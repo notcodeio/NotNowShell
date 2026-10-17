@@ -27,7 +27,7 @@ Language with the user: Russian.
 
 ## Next steps
 1. Launcher polish: GDI fallback has no tabs/animation, `[launcher] ai=`/`games=` lists need a UI in settings. (Done: vector glyphs for the five AetherUI actions in `glyphs.hpp`; launcher texts in the EN/RU table `strings.hpp`, `[ui] language=auto|en|ru`.)
-2. Check on screen the visual pass (not yet seen by the user): owner-drawn settings (checkboxes, buttons, flat edit fields, combo rows; the combo drop-down frame and scrollbar are still system DarkMode_CFD), `settingsOpacity` via a layered window with the Direct2D HwndRenderTarget, `popupOpacity` for notification/drawer. Tray: Ctrl+left/right click reorders, Alt+middle renames (UI is hint-only, no menu); a settings UI for these and for the opacity keys is still missing.
+2. Settings polish: the combo drop-down frame and scrollbar are still system DarkMode_CFD; no settings UI yet for tray ordering/renaming (Ctrl+left/right click reorders, Alt+middle renames) and for `popupOpacity`/`settingsOpacity`.
 3. First-run wizard, EN/RU strings for the remaining modules (panel menus, settings, tray, notifications still hard-code text; move them into `strings.hpp`), code signing, LICENSE (check tools/*.reference.cs origin).
 
 ## Finishing a task (definition of done)
