@@ -166,7 +166,7 @@ inline void field(const Canvas& c, const D2D1_RECT_F& box, bool focused) {
 // List row: optional icon (may be null), label, right-aligned detail (hotkey, value). `selected` is a keyboard or
 // pointer selection, `state.hot` the animated hover amount.
 inline void row(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& label, const std::wstring& detail,
-                ID2D1Bitmap* icon, bool selected, const State& state, bool danger = false) {
+                ID2D1Bitmap* icon, bool selected, const State& state, bool danger = false, float indent = 0.f) {
     const auto& st = c.st;
     float amount = std::max(state.hot, selected ? 1.f : 0.f);
     if (amount > .01f && !state.disabled)
@@ -178,6 +178,7 @@ inline void row(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& lab
                          D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     }
     if (icon) x += iconSize + st.px(space::Medium);
+    x += indent; // room for a glyph the caller draws itself
     auto ink = state.disabled ? c.fg(.35f) : danger ? render::color(st.danger) : c.fg(.95f);
     RECT detailBox{(LONG)(box.right - pad - 80 * st.s), (LONG)box.top, (LONG)(box.right - pad), (LONG)box.bottom};
     RECT labelBox{(LONG)x, (LONG)box.top, (LONG)(detail.empty() ? box.right - pad : detailBox.left - st.px(space::Small)), (LONG)box.bottom};

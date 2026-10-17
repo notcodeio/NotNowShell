@@ -1,0 +1,371 @@
+#pragma once
+// AetherUI popup menu: a Direct2D window that replaces TrackPopupMenu for the panel and task menus.
+// Rows with a glyph, a right-aligned detail (hotkey), separators, one level of submenus, keyboard control
+// (arrows, Home/End, Enter, Space, Right/Left, Esc), dismissal by a click outside, placement beside the panel
+// bar on any edge. `popup()` runs its own message loop and returns the chosen id (0 = nothing chosen), like
+// TrackPopupMenu with TPM_RETURNCMD. When Direct2D is unavailable it falls back to a native menu of the same items.
+#include "ui_kit.hpp"
+#include "glyphs.hpp"
+
+namespace ui {
+struct MenuItem {
+    int id = 0;
+    std::wstring label, detail;
+    glyphs::Kind glyph = glyphs::Kind::None;
+    bool separator = false, disabled = false, danger = false;
+    std::vector<MenuItem> sub;
+    static MenuItem line() {
+        MenuItem item;
+        item.separator = true;
+        return item;
+    }
+};
+struct MenuPlacement {
+    POINT at{};     // pointer position in screen pixels
+    RECT avoid{};   // panel bar in screen pixels; the menu opens on the side facing the screen centre
+    bool hasAvoid = false;
+    RECT beside{};  // for submenus: the row in the parent; the menu opens to the right of the parent (left if it does not fit)
+    RECT parent{};
+    bool hasBeside = false;
+};
+namespace menu_detail {
+constexpr UINT_PTR Tick = 1;
+struct Menu {
+    const std::vector<MenuItem>* items = nullptr;
+    Style st;
+    render::Device* device = nullptr;
+    render::Surface surface;
+    HWND window = nullptr;
+    std::vector<RECT> rows; // client coordinates
+    std::vector<float> hot;
+    RECT card{};
+    int sel = -1, margin = 0, result = 0;
+    float open = 0.f;
+    bool done = false, closeAll = false, childOpen = false, indent = false, nested = false;
+    bool anchorBottom = false, anchorRight = false; // corner of the card the animation grows from
+    ULONGLONG last = 0;
+};
+inline bool selectable(const MenuItem& item) { return !item.separator && !item.disabled; }
+inline float measure(IDWriteFactory* write, const std::wstring& text, const std::wstring& face, float size) {
+    IDWriteTextFormat* format = nullptr;
+    IDWriteTextLayout* layout = nullptr;
+    float width = 0;
+    if (SUCCEEDED(write->CreateTextFormat(face.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+                                          DWRITE_FONT_STRETCH_NORMAL, size, L"", &format)) &&
+        SUCCEEDED(write->CreateTextLayout(text.c_str(), (UINT32)text.size(), format, 4000.f, 100.f, &layout))) {
+        DWRITE_TEXT_METRICS metrics{};
+        if (SUCCEEDED(layout->GetMetrics(&metrics))) width = metrics.widthIncludingTrailingWhitespace;
+    }
+    render::release(layout);
+    render::release(format);
+    return width;
+}
+inline void step(Menu& m, int direction) {
+    int n = (int)m.items->size();
+    int i = m.sel;
+    for (int k = 0; k < n; ++k) {
+        i = i < 0 ? (direction > 0 ? 0 : n - 1) : (i + direction + n) % n;
+        if (selectable((*m.items)[i])) {
+            m.sel = i;
+            return;
+        }
+    }
+}
+inline void wake(Menu& m) {
+    m.last = GetTickCount64();
+    SetTimer(m.window, Tick, 15, nullptr);
+}
+inline void paint(Menu& m) {
+    auto dc = m.surface.begin();
+    if (!dc) return;
+    Canvas c{dc, m.device->write, m.st};
+    float s = m.st.s, shown = ease(m.open);
+    auto card = render::rect(m.card);
+    // The card grows a little from the corner it is anchored to and fades in.
+    auto pivot = D2D1::Point2F(m.anchorRight ? card.right : card.left, m.anchorBottom ? card.bottom : card.top);
+    dc->SetTransform(D2D1::Matrix3x2F::Scale(.96f + .04f * shown, .96f + .04f * shown, pivot));
+    dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                         D2D1::IdentityMatrix(), shown),
+                  nullptr);
+    shadow(c, card, radius::Card);
+    c.fill(card, radius::Card, render::color(m.st.bg, m.st.popupOpacity / 100.f));
+    c.stroke(card, radius::Card, c.fg(alpha::Border));
+    float iconSize = 18 * s, pad = space::Medium * s;
+    for (size_t i = 0; i < m.items->size(); ++i) {
+        const auto& item = (*m.items)[i];
+        auto r = render::rect(m.rows[i]);
+        if (item.separator) {
+            divider(c, r.left + pad, r.right - pad, (r.top + r.bottom) / 2);
+            continue;
+        }
+        State state;
+        state.hot = m.hot[i];
+        state.disabled = item.disabled;
+        row(c, r, item.label, item.sub.empty() ? std::wstring() : item.detail, nullptr, (int)i == m.sel, state, item.danger,
+            m.indent ? iconSize + pad * .5f : 0.f);
+        if (item.glyph != glyphs::Kind::None) {
+            auto ink = item.danger ? render::color(m.st.danger) : c.fg(item.disabled ? .35f : .8f);
+            float cy = (r.top + r.bottom) / 2;
+            glyphs::draw(dc, m.device->d2dFactory, item.glyph,
+                         D2D1::RectF(r.left + pad, cy - iconSize / 2, r.left + pad + iconSize, cy + iconSize / 2), s * .8f, ink);
+        }
+        if (!item.sub.empty()) chevron(c, r.right - pad - 2 * s, (r.top + r.bottom) / 2, true, c.fg(.6f));
+    }
+    dc->PopLayer();
+    dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    m.surface.end();
+}
+inline int rowAt(const Menu& m, int x, int y) {
+    POINT p{x, y};
+    for (size_t i = 0; i < m.rows.size(); ++i)
+        if (PtInRect(&m.rows[i], p) && selectable((*m.items)[i])) return (int)i;
+    return -1;
+}
+inline int run(render::Device& device, const Style& st, HWND owner, const std::vector<MenuItem>& items,
+               const MenuPlacement& where, bool* closeAll);
+inline void activate(Menu& m, int index) {
+    if (index < 0 || index >= (int)m.items->size()) return;
+    const auto& item = (*m.items)[index];
+    if (!selectable(item)) return;
+    if (item.sub.empty()) {
+        m.result = item.id;
+        m.done = true;
+        return;
+    }
+    // Submenu: its own loop on top of this one.
+    RECT window{};
+    GetWindowRect(m.window, &window);
+    MenuPlacement where;
+    where.hasBeside = true;
+    where.beside = {window.left + m.rows[index].left, window.top + m.rows[index].top, window.left + m.rows[index].right,
+                    window.top + m.rows[index].bottom};
+    where.parent = {window.left + m.card.left, window.top + m.card.top, window.left + m.card.right, window.top + m.card.bottom};
+    m.childOpen = true;
+    bool all = false;
+    int id = run(*m.device, m.st, m.window, item.sub, where, &all);
+    m.childOpen = false;
+    if (id < 0) id = 0;
+    if (id || all) {
+        m.result = id;
+        m.closeAll = all;
+        m.done = true;
+        return;
+    }
+    SetCapture(m.window);
+    SetForegroundWindow(m.window);
+    wake(m);
+}
+inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
+    auto* m = (Menu*)GetWindowLongPtrW(w, GWLP_USERDATA);
+    if (!m) return DefWindowProcW(w, msg, a, b);
+    switch (msg) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            paint(*m);
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_TIMER: {
+            if (a != Tick) break;
+            ULONGLONG now = GetTickCount64();
+            float dt = (float)(now - m->last) / 1000.f;
+            m->last = now;
+            bool moving = approach(m->open, 1.f, dt, time::Open);
+            for (size_t i = 0; i < m->hot.size(); ++i) moving |= approach(m->hot[i], (int)i == m->sel ? 1.f : 0.f, dt, time::Hover);
+            InvalidateRect(w, nullptr, FALSE);
+            if (!moving) KillTimer(w, Tick);
+            return 0;
+        }
+        case WM_MOUSEMOVE: {
+            int index = rowAt(*m, GET_X_LPARAM(b), GET_Y_LPARAM(b));
+            if (index != m->sel && (index >= 0 || m->sel >= 0)) {
+                m->sel = index;
+                wake(*m);
+            }
+            return 0;
+        }
+        case WM_LBUTTONDOWN:
+        case WM_RBUTTONDOWN: {
+            RECT client;
+            GetClientRect(w, &client);
+            POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (!PtInRect(&m->card, p)) {
+                m->done = true;
+                m->closeAll = true;
+            }
+            return 0;
+        }
+        case WM_LBUTTONUP:
+        case WM_RBUTTONUP: {
+            int index = rowAt(*m, GET_X_LPARAM(b), GET_Y_LPARAM(b));
+            if (index >= 0) activate(*m, index);
+            return 0;
+        }
+        case WM_KEYDOWN: {
+            switch (a) {
+                case VK_ESCAPE: m->done = true; break;
+                case VK_DOWN: step(*m, 1); wake(*m); break;
+                case VK_UP: step(*m, -1); wake(*m); break;
+                case VK_HOME: m->sel = -1; step(*m, 1); wake(*m); break;
+                case VK_END: m->sel = -1; step(*m, -1); wake(*m); break;
+                case VK_RETURN:
+                case VK_SPACE: activate(*m, m->sel); break;
+                case VK_RIGHT:
+                    if (m->sel >= 0 && !(*m->items)[m->sel].sub.empty()) activate(*m, m->sel);
+                    break;
+                case VK_LEFT:
+                    if (m->nested) m->done = true;
+                    break;
+            }
+            return 0;
+        }
+        case WM_MOUSEACTIVATE: return MA_ACTIVATE;
+        case WM_ACTIVATE:
+            if (LOWORD(a) == WA_INACTIVE && !m->childOpen) {
+                m->done = true;
+                m->closeAll = true;
+            }
+            return 0;
+        case WM_CAPTURECHANGED:
+            if (!m->childOpen && (HWND)b != w) {
+                m->done = true;
+                m->closeAll = true;
+            }
+            return 0;
+        case WM_CLOSE: m->done = true; m->closeAll = true; return 0;
+    }
+    return DefWindowProcW(w, msg, a, b);
+}
+inline void registerClass() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = proc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"AetherUI.Menu";
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    RegisterClassW(&wc);
+}
+inline int run(render::Device& device, const Style& st, HWND owner, const std::vector<MenuItem>& items,
+               const MenuPlacement& where, bool* closeAll) {
+    if (items.empty() || !device.ready()) return -1;
+    registerClass();
+    Menu m;
+    m.items = &items;
+    m.st = st;
+    m.device = &device;
+    m.nested = where.hasBeside;
+    float s = st.s;
+    m.margin = (int)(10 * s + .5f);
+    int rowHeight = (int)(30 * s + .5f), sepHeight = (int)(9 * s + .5f), padY = (int)(6 * s + .5f);
+    bool anyGlyph = false;
+    float widest = 0;
+    for (auto& item : items) {
+        if (item.glyph != glyphs::Kind::None) anyGlyph = true;
+        float w = measure(device.write, item.label, st.face, font::Text * s);
+        if (!item.detail.empty() && item.sub.empty()) w += measure(device.write, item.detail, st.face, font::Caption * s) + 24 * s;
+        if (!item.sub.empty()) w += 20 * s;
+        widest = std::max(widest, w);
+    }
+    m.indent = anyGlyph;
+    int cardW = (int)(std::max(190 * s, widest + 2 * space::Medium * s + (anyGlyph ? 18 * s + 6 * s : 0) + 12 * s) + .5f);
+    int y = m.margin + padY, side = (int)(6 * s + .5f);
+    for (auto& item : items) {
+        int h = item.separator ? sepHeight : rowHeight;
+        m.rows.push_back({m.margin + side, y, m.margin + cardW - side, y + h});
+        y += h;
+    }
+    int cardH = y + padY - m.margin;
+    m.hot.assign(items.size(), 0.f);
+    // Placement in screen pixels: the card's top-left corner.
+    POINT anchor = where.hasBeside ? POINT{where.beside.right, where.beside.top} : where.at;
+    HMONITOR monitor = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(monitor, &mi);
+    RECT area = where.hasAvoid ? mi.rcMonitor : mi.rcWork;
+    int gap = (int)(4 * s + .5f);
+    int x = where.at.x, top = where.at.y;
+    if (where.hasBeside) {
+        x = where.parent.right - gap;
+        top = where.beside.top - padY;
+        if (x + cardW > area.right) x = where.parent.left - cardW + gap;
+        if (top + cardH > area.bottom) top = area.bottom - cardH;
+    } else if (where.hasAvoid) {
+        int cx = (area.left + area.right) / 2, cy = (area.top + area.bottom) / 2;
+        const RECT& bar = where.avoid;
+        if (bar.right - bar.left < bar.bottom - bar.top) { // vertical panel: open beside it
+            x = (bar.left + bar.right) / 2 < cx ? bar.right + gap : bar.left - cardW - gap;
+        } else {
+            top = (bar.top + bar.bottom) / 2 < cy ? bar.bottom + gap : bar.top - cardH - gap;
+        }
+    } else {
+        if (x + cardW > area.right) x -= cardW;
+        if (top + cardH > area.bottom) top -= cardH;
+    }
+    x = std::clamp(x, (int)area.left, std::max((int)area.left, (int)area.right - cardW));
+    top = std::clamp(top, (int)area.top, std::max((int)area.top, (int)area.bottom - cardH));
+    m.card = {m.margin, m.margin, m.margin + cardW, m.margin + cardH};
+    m.anchorBottom = !where.hasBeside && top + cardH <= where.at.y + 1;
+    m.anchorRight = !where.hasBeside && x + cardW <= where.at.x + 1;
+    m.window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.Menu", L"AetherUI Menu",
+                               WS_POPUP, x - m.margin, top - m.margin, cardW + 2 * m.margin, cardH + 2 * m.margin, owner, nullptr,
+                               GetModuleHandleW(nullptr), nullptr);
+    if (!m.window) return -1;
+    SetWindowLongPtrW(m.window, GWLP_USERDATA, (LONG_PTR)&m);
+    if (!m.surface.attach(device, m.window)) {
+        DestroyWindow(m.window);
+        return -1;
+    }
+    ShowWindow(m.window, SW_SHOW);
+    SetForegroundWindow(m.window);
+    SetFocus(m.window);
+    SetCapture(m.window);
+    wake(m);
+    MSG msg;
+    while (!m.done) {
+        BOOL got = GetMessageW(&msg, nullptr, 0, 0);
+        if (got <= 0) {
+            if (got == 0) PostQuitMessage((int)msg.wParam);
+            break;
+        }
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    ReleaseCapture();
+    m.surface.detach();
+    SetWindowLongPtrW(m.window, GWLP_USERDATA, 0);
+    DestroyWindow(m.window);
+    if (closeAll) *closeAll = m.closeAll;
+    return m.result;
+}
+// Same items in a native menu, for machines where the Direct2D device cannot be created.
+inline void fill(HMENU menu, const std::vector<MenuItem>& items) {
+    for (auto& item : items) {
+        if (item.separator)
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        else if (!item.sub.empty()) {
+            auto sub = CreatePopupMenu();
+            fill(sub, item.sub);
+            AppendMenuW(menu, MF_POPUP | MF_STRING, (UINT_PTR)sub, item.label.c_str());
+        } else
+            AppendMenuW(menu, MF_STRING | (item.disabled ? MF_GRAYED : 0), item.id,
+                        (item.label + (item.detail.empty() ? L"" : L"\t" + item.detail)).c_str());
+    }
+}
+} // namespace menu_detail
+// Shows the menu and returns the chosen id, 0 when dismissed.
+inline int popup(render::Device& device, const Style& st, HWND owner, const std::vector<MenuItem>& items,
+                 const MenuPlacement& where) {
+    int id = menu_detail::run(device, st, owner, items, where, nullptr);
+    if (id >= 0) return id;
+    auto native = CreatePopupMenu();
+    menu_detail::fill(native, items);
+    SetForegroundWindow(owner);
+    int chosen = TrackPopupMenu(native, TPM_RETURNCMD | TPM_RIGHTBUTTON, where.at.x, where.at.y, 0, owner, nullptr);
+    DestroyMenu(native);
+    return chosen;
+}
+} // namespace ui

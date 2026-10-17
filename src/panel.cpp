@@ -4,6 +4,8 @@
 #include "snip.hpp"
 #include "audio.hpp"
 #include "glyphs.hpp"
+#include "strings.hpp"
+#include "ui_menu.hpp"
 #include <map>
 #include <shellapi.h>
 MODULE_ABI_EXPORT
@@ -169,6 +171,7 @@ static void loadSettings() {
     panelRadius = number(host.config, L"appearance", L"panelRadius", 12, 0, 20);
     panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
+    tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
     edge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
     reserveWorkArea = GetPrivateProfileIntW(L"appearance", L"reserveWorkArea", 0, host.config) != 0;
     middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
@@ -691,42 +694,75 @@ static void snipStart() {
     SetFocus(s.w);
     SetTimer(s.w, 1, 15, nullptr);
 }
+// Placement for a menu opened by a click on `w`: beside the panel bar when `w` is a panel, at the pointer otherwise.
+static ui::MenuPlacement menuPlacement(HWND w) {
+    ui::MenuPlacement where;
+    GetCursorPos(&where.at);
+    for (auto p : panels)
+        if (p->w == w) {
+            RECT window{};
+            GetWindowRect(w, &window);
+            if (p->layout.bar.right == 0) p->layout = layoutFor(p);
+            where.avoid = {window.left + p->layout.bar.left, window.top + p->layout.bar.top, window.left + p->layout.bar.right,
+                           window.top + p->layout.bar.bottom};
+            where.hasAvoid = true;
+        }
+    return where;
+}
+static ui::Style menuStyle(HWND w) {
+    ui::Style style;
+    style.init(host.config, (int)GetDpiForWindow(w));
+    return style;
+}
 static void menu(HWND w) {
-    auto m = CreatePopupMenu();
-    AppendMenuW(m, MF_STRING, Launch, L"Launch application");
-    AppendMenuW(m, MF_STRING, ToggleTile, tiled ? L"Pause tiling" : L"Enable tiling");
-    AppendMenuW(m, MF_STRING, LayoutMaster, L"Layout: master / stack");
-    AppendMenuW(m, MF_STRING, LayoutGrid, L"Layout: grid");
-    AppendMenuW(m, MF_STRING, LayoutColumns, L"Layout: columns");
-    AppendMenuW(m, MF_STRING, LayoutMonocle, L"Layout: monocle");
-    AppendMenuW(m, MF_STRING, OpenFiles, L"File manager");
-    AppendMenuW(m, MF_STRING, OpenSound, L"Sound");
-    AppendMenuW(m, MF_STRING, OpenNetwork, L"Network");
-    AppendMenuW(m, MF_STRING, OpenPower, L"Power settings");
-    AppendMenuW(m, MF_STRING, Screenshot, L"Screenshot (region)");
-    AppendMenuW(m, MF_STRING, ShowSettings, L"AetherUI settings");
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, RestoreExplorer, L"Restore Explorer and exit");
-    AppendMenuW(m, MF_STRING, Quit, L"Exit AetherUI");
-    POINT pt;
-    GetCursorPos(&pt);
-    SetForegroundWindow(w);
-    auto c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, w, nullptr);
-    DestroyMenu(m);
+    using ui::MenuItem;
+    auto item = [](int id, tr::Id label, glyphs::Kind glyph = glyphs::Kind::None) {
+        MenuItem entry;
+        entry.id = id;
+        entry.label = tr::get(label);
+        entry.glyph = glyph;
+        return entry;
+    };
+    MenuItem layout = item(0, tr::MenuLayout);
+    layout.sub = {item(LayoutMaster, tr::MenuLayoutMaster), item(LayoutGrid, tr::MenuLayoutGrid),
+                  item(LayoutColumns, tr::MenuLayoutColumns), item(LayoutMonocle, tr::MenuLayoutMonocle)};
+    MenuItem quit = item(Quit, tr::MenuQuit);
+    quit.danger = true;
+    std::vector<MenuItem> items = {item(Launch, tr::MenuLaunch),
+                                   item(ToggleTile, tiled ? tr::MenuTilingPause : tr::MenuTilingEnable),
+                                   layout,
+                                   MenuItem::line(),
+                                   item(OpenFiles, tr::MenuFiles, glyphs::Kind::Files),
+                                   item(OpenSound, tr::MenuSound, glyphs::Kind::Sound),
+                                   item(OpenNetwork, tr::MenuNetwork, glyphs::Kind::Network),
+                                   item(OpenPower, tr::MenuPower, glyphs::Kind::Power),
+                                   item(Screenshot, tr::MenuScreenshot),
+                                   item(ShowSettings, tr::MenuSettings, glyphs::Kind::Settings),
+                                   MenuItem::line(),
+                                   item(RestoreExplorer, tr::MenuRestoreExplorer),
+                                   quit};
+    auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c) command(host, c);
 }
 static void taskMenu(HWND w, HWND task) {
-    auto m = CreatePopupMenu();
-    AppendMenuW(m, MF_STRING, 1, L"Activate");
-    AppendMenuW(m, MF_STRING, 2, L"Minimize");
-    AppendMenuW(m, MF_STRING, 3, L"Close");
-    for (int i = 0; i < spaces; ++i)
-        AppendMenuW(m, MF_STRING, 100 + i, (L"Move to workspace " + std::to_wstring(i + 1)).c_str());
-    POINT pt;
-    GetCursorPos(&pt);
-    SetForegroundWindow(w);
-    int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, w, nullptr);
-    DestroyMenu(m);
+    using ui::MenuItem;
+    auto item = [](int id, tr::Id label) {
+        MenuItem entry;
+        entry.id = id;
+        entry.label = tr::get(label);
+        return entry;
+    };
+    MenuItem move = item(0, tr::TaskMoveTo);
+    for (int i = 0; i < spaces; ++i) {
+        MenuItem target;
+        target.id = 100 + i;
+        target.label = tr::format(tr::get(tr::TaskWorkspace), std::to_wstring(i + 1));
+        move.sub.push_back(target);
+    }
+    MenuItem close = item(3, tr::TaskClose);
+    close.danger = true;
+    std::vector<MenuItem> items = {item(1, tr::TaskActivate), item(2, tr::TaskMinimize), MenuItem::line(), move, MenuItem::line(), close};
+    int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 1) activate(task);
     if (c == 2) ShowWindowAsync(task, SW_MINIMIZE);
     if (c == 3) PostMessageW(task, WM_CLOSE, 0, 0);
