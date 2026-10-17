@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 #include <cwctype>
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -32,6 +33,18 @@ inline int matchFolded(const std::wstring& text, const std::wstring& query) {
             ++j;
         }
     return j == query.size() ? score - (int)text.size() / 4 : -1;
+}
+// Character positions matched by matchFolded (same greedy walk) for highlighting.
+inline std::vector<size_t> matchPositions(const std::wstring& text, const std::wstring& query) {
+    std::vector<size_t> positions;
+    size_t j = 0;
+    for (size_t i = 0; i < text.size() && j < query.size(); ++i)
+        if (text[i] == query[j]) {
+            positions.push_back(i);
+            ++j;
+        }
+    if (j < query.size()) positions.clear();
+    return positions;
 }
 inline int matchScore(const std::wstring& text, const std::wstring& query) {
     return matchFolded(searchFold(text), searchFold(query));

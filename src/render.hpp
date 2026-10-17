@@ -30,9 +30,24 @@ struct Device {
     IDWriteFactory* write = nullptr;
     IDCompositionDevice* composition = nullptr;
     bool failed = false;
+    // Factories only: enough for HWND render targets (no Direct3D device).
+    bool factories() {
+        if (d2dFactory && write) return true;
+        D2D1_FACTORY_OPTIONS options{};
+        if (!d2dFactory && FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1),
+                                                    &options, (void**)&d2dFactory)))
+            return false;
+        if (!write && FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), (IUnknown**)&write)))
+            return false;
+        return true;
+    }
     bool ready() {
         if (dc) return true;
         if (failed) return false;
+        if (!factories()) {
+            failed = true;
+            return false;
+        }
         UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
         HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0,
                                        D3D11_SDK_VERSION, &d3d, nullptr, nullptr);
@@ -44,14 +59,8 @@ struct Device {
         if (SUCCEEDED(hr)) hr = dxgi->GetAdapter(&adapter);
         if (SUCCEEDED(hr)) hr = adapter->GetParent(__uuidof(IDXGIFactory2), (void**)&factory);
         release(adapter);
-        D2D1_FACTORY_OPTIONS options{};
-        if (SUCCEEDED(hr))
-            hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &options,
-                                   (void**)&d2dFactory);
         if (SUCCEEDED(hr)) hr = d2dFactory->CreateDevice(dxgi, &d2d);
         if (SUCCEEDED(hr)) hr = d2d->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc);
-        if (SUCCEEDED(hr))
-            hr = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), (IUnknown**)&write);
         if (SUCCEEDED(hr)) hr = DCompositionCreateDevice(dxgi, __uuidof(IDCompositionDevice), (void**)&composition);
         if (FAILED(hr)) {
             reset();
@@ -163,12 +172,38 @@ struct Surface {
         swap->Present(0, 0);
     }
 };
+// Plain HWND render target for windows that keep GDI child controls (an EDIT box
+// cannot draw into a composition-only window). Antialiased Direct2D, no D3D device.
+struct HwndTarget {
+    ID2D1HwndRenderTarget* target = nullptr;
+    ID2D1RenderTarget* begin(Device& device, HWND window) {
+        if (!device.factories()) return nullptr;
+        RECT r;
+        GetClientRect(window, &r);
+        auto size = D2D1::SizeU((UINT32)std::max(1L, r.right), (UINT32)std::max(1L, r.bottom));
+        if (!target) {
+            auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                                                      D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE),
+                                                      96.f, 96.f);
+            if (FAILED(device.d2dFactory->CreateHwndRenderTarget(props, D2D1::HwndRenderTargetProperties(window, size),
+                                                                 &target)))
+                return nullptr;
+            target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+        } else if (target->GetPixelSize().width != size.width || target->GetPixelSize().height != size.height)
+            target->Resize(size);
+        target->BeginDraw();
+        return target;
+    }
+    void end() {
+        if (target && target->EndDraw() == (HRESULT)D2DERR_RECREATE_TARGET) release(target);
+    }
+};
 inline D2D1_COLOR_F color(COLORREF c, float alpha = 1.f) {
     return D2D1::ColorF(GetRValue(c) / 255.f, GetGValue(c) / 255.f, GetBValue(c) / 255.f, alpha);
 }
 inline D2D1_RECT_F rect(const RECT& r) { return D2D1::RectF((float)r.left, (float)r.top, (float)r.right, (float)r.bottom); }
 // Draws one line of text vertically centred in `box`; returns false when DirectWrite refused.
-inline bool text(ID2D1DeviceContext* dc, IDWriteFactory* write, const std::wstring& value, const RECT& box,
+inline bool text(ID2D1RenderTarget* dc, IDWriteFactory* write, const std::wstring& value, const RECT& box,
                  const wchar_t* face, float size, DWRITE_FONT_WEIGHT weight, D2D1_COLOR_F fill,
                  DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT_LEADING) {
     IDWriteTextFormat* format = nullptr;
@@ -189,13 +224,13 @@ inline bool text(ID2D1DeviceContext* dc, IDWriteFactory* write, const std::wstri
     release(format);
     return true;
 }
-inline void fillRound(ID2D1DeviceContext* dc, const D2D1_RECT_F& r, float radius, D2D1_COLOR_F fill) {
+inline void fillRound(ID2D1RenderTarget* dc, const D2D1_RECT_F& r, float radius, D2D1_COLOR_F fill) {
     ID2D1SolidColorBrush* brush = nullptr;
     dc->CreateSolidColorBrush(fill, &brush);
     if (brush) dc->FillRoundedRectangle(D2D1::RoundedRect(r, radius, radius), brush);
     release(brush);
 }
-inline void strokeRound(ID2D1DeviceContext* dc, const D2D1_RECT_F& r, float radius, D2D1_COLOR_F stroke, float width) {
+inline void strokeRound(ID2D1RenderTarget* dc, const D2D1_RECT_F& r, float radius, D2D1_COLOR_F stroke, float width) {
     ID2D1SolidColorBrush* brush = nullptr;
     dc->CreateSolidColorBrush(stroke, &brush);
     if (brush) dc->DrawRoundedRectangle(D2D1::RoundedRect(r, radius, radius), brush, width);
