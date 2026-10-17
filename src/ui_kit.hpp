@@ -41,6 +41,21 @@ inline bool approach(float& value, float target, float dt, float seconds) {
     value = value < target ? std::min(target, value + step) : std::max(target, value - step);
     return value != target;
 }
+// Width in pixels of one line of `text` (no wrapping) at `size` px.
+inline float measure(IDWriteFactory* write, const std::wstring& text, const std::wstring& face, float size) {
+    IDWriteTextFormat* format = nullptr;
+    IDWriteTextLayout* layout = nullptr;
+    float width = 0;
+    if (SUCCEEDED(write->CreateTextFormat(face.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+                                          DWRITE_FONT_STRETCH_NORMAL, size, L"", &format)) &&
+        SUCCEEDED(write->CreateTextLayout(text.c_str(), (UINT32)text.size(), format, 4000.f, 100.f, &layout))) {
+        DWRITE_TEXT_METRICS metrics{};
+        if (SUCCEEDED(layout->GetMetrics(&metrics))) width = metrics.widthIncludingTrailingWhitespace;
+    }
+    render::release(layout);
+    render::release(format);
+    return width;
+}
 // Colours, font and scale of one window. `init` reads the same keys as common.hpp's Theme.
 struct Style {
     COLORREF bg = 0, fg = 0, accent = 0, muted = 0;

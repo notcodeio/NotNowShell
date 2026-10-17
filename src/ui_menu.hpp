@@ -47,20 +47,6 @@ struct Menu {
     ULONGLONG last = 0;
 };
 inline bool selectable(const MenuItem& item) { return !item.separator && !item.disabled; }
-inline float measure(IDWriteFactory* write, const std::wstring& text, const std::wstring& face, float size) {
-    IDWriteTextFormat* format = nullptr;
-    IDWriteTextLayout* layout = nullptr;
-    float width = 0;
-    if (SUCCEEDED(write->CreateTextFormat(face.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-                                          DWRITE_FONT_STRETCH_NORMAL, size, L"", &format)) &&
-        SUCCEEDED(write->CreateTextLayout(text.c_str(), (UINT32)text.size(), format, 4000.f, 100.f, &layout))) {
-        DWRITE_TEXT_METRICS metrics{};
-        if (SUCCEEDED(layout->GetMetrics(&metrics))) width = metrics.widthIncludingTrailingWhitespace;
-    }
-    render::release(layout);
-    render::release(format);
-    return width;
-}
 inline void step(Menu& m, int direction) {
     int n = (int)m.items->size();
     int i = m.sel;
@@ -266,8 +252,8 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     float widest = 0;
     for (auto& item : items) {
         if (item.glyph != glyphs::Kind::None) anyGlyph = true;
-        float w = measure(device.write, item.label, st.face, font::Text * s);
-        if (!item.detail.empty() && item.sub.empty()) w += measure(device.write, item.detail, st.face, font::Caption * s) + 24 * s;
+        float w = ui::measure(device.write, item.label, st.face, font::Text * s);
+        if (!item.detail.empty() && item.sub.empty()) w += ui::measure(device.write, item.detail, st.face, font::Caption * s) + 24 * s;
         if (!item.sub.empty()) w += 20 * s;
         widest = std::max(widest, w);
     }

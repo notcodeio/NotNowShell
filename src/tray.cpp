@@ -6,6 +6,7 @@
 #include "taskbar.hpp"
 #include "glyphs.hpp"
 #include "audio.hpp"
+#include "ui_tooltip.hpp"
 #include "strings.hpp"
 #include <winsock2.h>
 #include <iphlpapi.h>
@@ -56,7 +57,7 @@ struct Icon {
     float appear = 0.f; // 0..1 entrance progress
 };
 static Host host;
-static HWND tray = nullptr, notify = nullptr, tooltip = nullptr;
+static HWND tray = nullptr, notify = nullptr;
 static Theme theme;
 static std::vector<Icon> icons;
 static int cell = 30;
@@ -105,12 +106,15 @@ static panel::Edge panelEdge = panel::Edge::Top;
 static int panelHeight = 42, panelMargin = 8;
 static RECT lastTray{};
 static bool lastVisible = false;
+static ui::Tooltip tip;
+static ui::Style tipStyle;
 static void loadLayout() {
     panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, host.config) != 0;
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
     panelEdge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
+    tipStyle.init(host.config, 96);
     collapse = GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0;
     pinned = traylayout::parse(ini(host.config, L"tray", L"pinned", L""));
     order = traylayout::parse(ini(host.config, L"tray", L"order", L""));
@@ -593,6 +597,18 @@ static int along(LPARAM b) {
 static D2D1_POINT_2F slotCenter(int j, const RECT& r, float part = -1.f) {
     float mid = part < 0 ? slotStart(j) + slotLength(j) / 2.f : slotStart(j) + (part + .5f) * cell;
     return vertical() ? D2D1::Point2F((r.left + r.right) / 2.f, mid) : D2D1::Point2F(mid, (r.top + r.bottom) / 2.f);
+}
+// Tooltips are the kit's Direct2D card, opened on the side of the slot that faces the screen centre.
+static void showTip(const std::wstring& text, int slot) {
+    RECT window{};
+    GetWindowRect(tray, &window);
+    tipStyle.s = GetDpiForWindow(tray) / 96.f;
+    int start = slotStart(slot), length = slotLength(slot);
+    RECT anchor = vertical() ? RECT{window.left, window.top + start, window.right, window.top + start + length}
+                             : RECT{window.left + start, window.top, window.left + start + length, window.bottom};
+    auto side = vertical() ? (panelEdge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
+                           : (panelEdge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
+    tip.hover(device, tipStyle, text, anchor, side);
 }
 static void closeDrawer();
 static void position() {
@@ -1378,6 +1394,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_ERASEBKGND: return 1;
         case WM_MOUSELEAVE:
+            tip.leave();
             if (hover >= 0) {
                 hover = -1;
                 kick();
@@ -1386,38 +1403,24 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSEMOVE: {
             int index = slotAt(along(b));
             bool overIndicator = along(b) >= 0 && along(b) < leadCells() * cell;
-            if (!at(along(b)) && !onChevron(along(b)) && !overIndicator) index = -1;
-            if (overIndicator) {
-                TOOLINFOW tool{sizeof(tool)};
-                tool.hwnd = w;
-                tool.uId = 1;
-                tool.lpszText = (LPWSTR)indicators[slotAt(along(b))].tip.c_str();
-                SendMessageW(tooltip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&tool);
-            }
-            if (onChevron(along(b))) {
-                TOOLINFOW tool{sizeof(tool)};
-                tool.hwnd = w;
-                tool.uId = 1;
-                tool.lpszText = (LPWSTR)L"Скрытые значки";
-                SendMessageW(tooltip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&tool);
-            }
+            auto icon = at(along(b));
+            if (!icon && !onChevron(along(b)) && !overIndicator) index = -1;
             if (index != hover) {
                 hover = index;
                 kick();
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
             TrackMouseEvent(&track);
-            if (auto i = at(along(b))) {
-                callback(*i, WM_MOUSEMOVE);
-                TOOLINFOW tool{sizeof(tool)};
-                tool.hwnd = w;
-                tool.uId = 1;
-                auto label = displayName(*i);
-                tool.lpszText = (LPWSTR)label.c_str();
-                SendMessageW(tooltip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&tool);
-            }
-            MSG msg{w, m, a, b};
-            SendMessageW(tooltip, TTM_RELAYEVENT, 0, (LPARAM)&msg);
+            if (icon) callback(*icon, WM_MOUSEMOVE);
+            // Tooltip: the module's state, "hidden icons" at the chevron, or the application's own name.
+            if (overIndicator)
+                showTip(indicators[index].tip, index);
+            else if (onChevron(along(b)))
+                showTip(tr::get(tr::TipHiddenIcons), index);
+            else if (icon)
+                showTip(displayName(*icon), index);
+            else
+                tip.leave();
             return 0;
         }
         case WM_LBUTTONDOWN:
@@ -1427,6 +1430,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_LBUTTONDBLCLK:
         case WM_MBUTTONDOWN:
         case WM_MBUTTONUP: {
+            if (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN) tip.leave();
             int x = along(b);
             if (x >= 0 && x < leadCells() * cell) {
                 if (m == WM_LBUTTONUP || m == WM_MBUTTONUP) activateIndicator(slotAt(x), m == WM_MBUTTONUP);
@@ -1521,8 +1525,6 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.lpszClassName = L"TrayNotifyWnd";
     RegisterClassW(&wc);
     notify = CreateWindowExW(0, wc.lpszClassName, L"", WS_CHILD, 0, 0, 1, 1, tray, nullptr, wc.hInstance, nullptr);
-    tooltip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP, 0, 0, 0, 0, tray,
-                              nullptr, wc.hInstance, nullptr);
     wc.lpszClassName = L"AetherUI.Notification";
     wc.lpfnWndProc = balloonProc;
     RegisterClassW(&wc);
@@ -1538,12 +1540,6 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (trayDirect)
         drawer = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName, L"",
                                  WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, wc.hInstance, nullptr);
-    TOOLINFOW tool{sizeof(tool)};
-    tool.hwnd = tray;
-    tool.uId = 1;
-    tool.rect = {0, 0, 10000, 10000};
-    tool.lpszText = (LPWSTR)L"";
-    SendMessageW(tooltip, TTM_ADDTOOLW, 0, (LPARAM)&tool);
     ChangeWindowMessageFilterEx(tray, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
     if (takeover) {
         // Applications address the first window of class Shell_TrayWnd in z-order: keep ours ahead of Explorer's.
@@ -1601,10 +1597,10 @@ extern "C" __declspec(dllexport) void Stop() {
         drawer = nullptr;
         if (balloon) DestroyWindow(balloon);
         balloon = nullptr;
-        DestroyWindow(tooltip);
+        tip.destroy();
         DestroyWindow(notify);
         DestroyWindow(tray);
-        tray = notify = tooltip = nullptr;
+        tray = notify = nullptr;
         UnregisterClassW(L"Shell_TrayWnd", GetModuleHandleW(nullptr));
         UnregisterClassW(L"TrayNotifyWnd", GetModuleHandleW(nullptr));
         UnregisterClassW(L"AetherUI.Notification", GetModuleHandleW(nullptr));
