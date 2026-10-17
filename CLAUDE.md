@@ -7,6 +7,7 @@ Language with the user: Russian.
 - `./build.ps1 -Tests` (Zig 0.15.2 `zig c++` from `tools/compiler`, target x86_64-windows-gnu). Must pass before commit:
   unit (~598k checks), integration (~310, count varies with installed Store apps), hot swap, optimizer, shell.
 - A running preview locks `build\AetherUI.exe`: close it (panel right click → Exit AetherUI) before building.
+- Preview hotkey: Ctrl+Alt+Space is taken by the Claude desktop app (quick entry) and Ctrl+Alt+L/J/K by other tools on the dev PC; the local `build\preview.ini` uses `launcher=Ctrl+Alt+G`. If the launcher does not open, check `build\preview.ini.log` for `cannot register hotkey`.
 - `./start-preview.ps1` runs next to Explorer; `./start-hot-swap.ps1` replaces Explorer for the session.
 - `dev/build-agent.ps1` was only a workaround for a session without a local shell; not needed in Claude Code.
 - Format with the repo `.clang-format` (no include sorting).
@@ -14,7 +15,7 @@ Language with the user: Russian.
 ## Layout
 - `src/main.cpp` core + module host; modules `windows`, `panel`, `launcher`, `tray`, `settings` (DLLs, ABI in common.hpp).
 - Rendering: `render.hpp` (Direct2D/DirectWrite; DirectComposition surfaces, HwndTarget for windows with GDI children),
-  `panel_layout.hpp` pure geometry. Panel and launcher are on Direct2D; tray, notifications, settings still GDI.
+  `panel_layout.hpp` pure geometry. Panel and launcher are on Direct2D (launcher: category tabs, animations, shell icons loaded on pool threads); tray, notifications, settings still GDI.
 - `game.hpp` game detection by process tree (never inject into games), `paths.hpp` `--user-config` for Steam.
 
 ## Decisions
@@ -23,7 +24,7 @@ Language with the user: Russian.
 - Mod key = Win without Explorer, Ctrl+Alt in preview. Visual target: design mockup (Direct2D canvas artifact).
 
 ## Next steps
-1. Visual check of the Direct2D launcher; tune spacing.
+1. Launcher polish: real icons for AetherUI actions (now letter tiles), tab labels/kinds into the EN/RU string table, GDI fallback has no tabs/animation, `[launcher] ai=`/`games=` lists need a UI in settings.
 2. Notifications and settings window on Direct2D; tray drawn inside the panel (then translucency everywhere).
 3. First-run wizard, EN/RU strings, code signing, LICENSE (check tools/*.reference.cs origin).
 
