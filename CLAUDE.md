@@ -27,7 +27,7 @@ Language with the user: Russian.
 
 ## Next steps
 1. Launcher polish: real icons for AetherUI actions (now letter tiles), tab labels/kinds into the EN/RU string table, GDI fallback has no tabs/animation, `[launcher] ai=`/`games=` lists need a UI in settings.
-2. Translucency for notification/settings; settings native controls use DarkMode_Explorer but still look system-like (owner-draw would finish it). Tray drawer: no per-icon rename/ordering, pin key is the owner exe name. Mouse-driven checks: do not send Esc from scripts (it reaches the Claude window and interrupts the turn); capture with a DPI-aware PowerShell (screen is 3840x2160 at 150%).
+2. Check on screen the visual pass (not yet seen by the user): owner-drawn settings (checkboxes, buttons, flat edit fields, combo rows; the combo drop-down frame and scrollbar are still system DarkMode_CFD), `settingsOpacity` via a layered window with the Direct2D HwndRenderTarget, `popupOpacity` for notification/drawer. Tray: Ctrl+left/right click reorders, Alt+middle renames (UI is hint-only, no menu); a settings UI for these and for the opacity keys is still missing.
 3. First-run wizard, EN/RU strings, code signing, LICENSE (check tools/*.reference.cs origin).
 
 ## Finishing a task (definition of done)
@@ -41,6 +41,9 @@ Then end the reply with exactly this line, so the user knows to start a fresh se
 If something blocks closing (failing test, waiting for a screenshot), say what is missing instead of that line.
 
 ## Findings worth remembering
+- Mouse-driven checks: do not send Esc from scripts (it reaches the Claude window and interrupts the turn); capture with a DPI-aware PowerShell (screen is 3840x2160 at 150%).
+- A running shell/preview locks `build\AetherUI.exe`; build and test into another folder with `./build.ps1 -Tests -OutputDirectory build-claude` instead of killing it.
+- Tray keys: a pin is `exe#id` (id = uID, or the GUID with NIF_GUID); an old bare `exe` entry in `[tray] pinned` still pins every icon of that program. `[tray] order=` lists keys, `[trayNames]` holds `exe#id=Name`.
 - Hot swap: on this Windows 11 build 0x05B4 closes only a logon-started Explorer; a relaunched Explorer ignores it, so main.cpp waits 3 s for the taskbar and then terminates the shell process. Do not wait for the Explorer process to exit.
 - The Snipping Tool (Win+Shift+S, `ms-screenclip:`) crashes in combase.dll without Explorer; `snip.hpp` + panel overlay replace it (hotkey `[keys] screenshot`, CLI `--screenshot`, panel menu). Desktop duplication needs a nudge (panel repaint) because its first frame is empty.
 - Tray: `[tray] collapse=1` hides icons in a drawer (chevron-grid button), `pinned=` lists owner exe names; middle click pins/unpins. The tray window must stay directly above the panel but never re-raised over an app's open menu (see `position()` in tray.cpp).

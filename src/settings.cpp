@@ -3,6 +3,7 @@
 #include "render.hpp"
 #include <uxtheme.h>
 #include <map>
+#include <d2d1.h>
 MODULE_ABI_EXPORT
 static Host host;
 static HWND window, sink;
@@ -20,8 +21,21 @@ struct Card {
     std::wstring title;
     RECT box;
 };
+// Rounded field drawn behind a native EDIT (the edit itself is borderless and fills the same colour).
+struct Field {
+    int id;
+    RECT box;
+};
 static std::vector<Label> labels;
 static std::vector<Card> cards;
+static std::vector<Field> fields;
+// Checkboxes and push buttons are owner-drawn, so their state lives here instead of in the BUTTON control.
+static std::map<int, bool> checks;
+static HWND hot = nullptr;
+static int focusedEdit = 0;
+static HBRUSH fieldBrush = nullptr, windowBrush = nullptr;
+static COLORREF fieldColor = 0;
+static WNDPROC baseButton = nullptr;
 static std::wstring face = L"Segoe UI";
 static render::Device device;
 static render::HwndTarget target;
@@ -47,14 +61,19 @@ enum {
 static int px(int value) {
     return MulDiv(value, dpi, 96);
 }
+static LRESULT CALLBACK buttonProc(HWND w, UINT m, WPARAM a, LPARAM b);
 static HWND control(const wchar_t* cls, const wchar_t* text, int id, int x, int y, int width, int height,
                     DWORD style = 0) {
-    auto w =
-        CreateWindowExW(!wcscmp(cls, L"EDIT") ? WS_EX_CLIENTEDGE : 0, cls, text, WS_CHILD | WS_VISIBLE | style, px(x),
-                        px(y), px(width), px(height), window, (HMENU)(INT_PTR)id, GetModuleHandleW(nullptr), nullptr);
+    auto w = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style, px(x), px(y), px(width), px(height), window,
+                             (HMENU)(INT_PTR)id, GetModuleHandleW(nullptr), nullptr);
     SendMessageW(w, WM_SETFONT, (WPARAM)theme.font, TRUE);
     // The palettes are dark, so use the system dark visual style for native controls.
     SetWindowTheme(w, !wcscmp(cls, L"BUTTON") ? L"DarkMode_Explorer" : L"DarkMode_CFD", nullptr);
+    if (!wcscmp(cls, L"BUTTON")) {
+        // Buttons are owner-drawn; the subclass only tracks the hover state.
+        auto previous = (WNDPROC)SetWindowLongPtrW(w, GWLP_WNDPROC, (LONG_PTR)buttonProc);
+        if (!baseButton) baseButton = previous;
+    }
     if (id) controls[id] = w;
     return w;
 }
@@ -64,10 +83,13 @@ static void text(const wchar_t* caption, int x, int y) {
 }
 static void edit(int id, const wchar_t* section, const wchar_t* key, const wchar_t* fallback, int x, int y) {
     auto s = ini(host.config, section, key, fallback);
-    control(L"EDIT", s.c_str(), id, x + FieldOffset, y, FieldWidth, 24, WS_TABSTOP | ES_AUTOHSCROLL);
+    fields.push_back({id, {x + FieldOffset, y, x + FieldOffset + FieldWidth, y + 24}});
+    control(L"EDIT", s.c_str(), id, x + FieldOffset + 9, y + 3, FieldWidth - 18, 19, WS_TABSTOP | ES_AUTOHSCROLL);
 }
 static void combo(int id, int x, int y, const std::vector<std::wstring>& items, int selected) {
-    auto w = control(L"COMBOBOX", L"", id, x + FieldOffset, y, FieldWidth, 200, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL);
+    auto w = control(L"COMBOBOX", L"", id, x + FieldOffset, y, FieldWidth, 200,
+                     CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP | WS_VSCROLL);
+    SendMessageW(w, CB_SETITEMHEIGHT, (WPARAM)-1, px(18));
     for (auto& item : items) SendMessageW(w, CB_ADDSTRING, 0, (LPARAM)item.c_str());
     SendMessageW(w, CB_SETCURSEL, selected, 0);
 }
@@ -156,14 +178,14 @@ static void save() {
         for (int i = 0; i < 4; ++i) write(L"keys", keys[i], title(controls[LauncherKey + i]));
         write(L"applications", L"File Manager", title(controls[Files]));
         write(L"mouse", L"workspaceWheel",
-              SendMessageW(controls[Wheel], BM_GETCHECK, 0, 0) == BST_CHECKED ? L"1" : L"0");
+              checks[Wheel] ? L"1" : L"0");
         write(L"mouse", L"taskMiddleClose",
-              SendMessageW(controls[Middle], BM_GETCHECK, 0, 0) == BST_CHECKED ? L"1" : L"0");
-        write(L"launcher", L"history", SendMessageW(controls[History], BM_GETCHECK, 0, 0) == BST_CHECKED ? L"1" : L"0");
+              checks[Middle] ? L"1" : L"0");
+        write(L"launcher", L"history", checks[History] ? L"1" : L"0");
         const wchar_t* modules[] = {L"windows", L"panel", L"launcher", L"tray", L"settings"};
         for (int i = 0; i < 5; ++i)
             write(L"modules", modules[i],
-                  SendMessageW(controls[200 + i], BM_GETCHECK, 0, 0) == BST_CHECKED ? L"1" : L"0");
+                  checks[200 + i] ? L"1" : L"0");
         if (!staged.commit())
             throw std::wstring(L"Не удалось заменить INI. Исходные настройки не изменены; проверьте доступ к файлу.");
     } catch (const std::wstring& error) {
@@ -181,6 +203,10 @@ static RECT scaled(const RECT& r) {
 static COLORREF shade(COLORREF c, int percent) {
     return RGB(GetRValue(c) * percent / 100, GetGValue(c) * percent / 100, GetBValue(c) * percent / 100);
 }
+static COLORREF blend(COLORREF a, COLORREF b, int percent) {
+    auto mix = [&](int x, int y) { return (x * (100 - percent) + y * percent) / 100; };
+    return RGB(mix(GetRValue(a), GetRValue(b)), mix(GetGValue(a), GetGValue(b)), mix(GetBValue(a), GetBValue(b)));
+}
 static bool drawDirect() {
     auto rt = target.begin(device, window);
     if (!rt) return false;
@@ -194,6 +220,13 @@ static bool drawDirect() {
         RECT caption{card.box.left + 16, card.box.top + 8, card.box.right - 16, card.box.top + 32};
         render::text(rt, device.write, card.title, scaled(caption), face.c_str(), 11 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      render::color(theme.accent));
+    }
+    for (auto& f : fields) {
+        auto box = render::rect(scaled(f.box));
+        render::fillRound(rt, box, 7 * s, render::color(fieldColor));
+        bool focus = f.id == focusedEdit;
+        render::strokeRound(rt, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), 7 * s,
+                            focus ? render::color(theme.accent, .9f) : render::color(theme.fg, .14f), 1.f);
     }
     for (auto& l : labels) {
         auto fill = render::color(theme.fg, l.wrap ? .65f : .9f);
@@ -219,8 +252,125 @@ static void drawGdi(HDC dc) {
         label(dc, scaled(l.box), l.text, theme.fg, l.wrap ? DT_WORDBREAK : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     SelectObject(dc, old);
 }
+static LRESULT CALLBACK buttonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    Activity active(host);
+    if (m == WM_MOUSEMOVE && hot != w) {
+        auto old = hot;
+        hot = w;
+        if (old) InvalidateRect(old, nullptr, FALSE);
+        InvalidateRect(w, nullptr, FALSE);
+        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+        TrackMouseEvent(&track);
+    }
+    if (m == WM_MOUSELEAVE && hot == w) {
+        hot = nullptr;
+        InvalidateRect(w, nullptr, FALSE);
+    }
+    return CallWindowProcW(baseButton, w, m, a, b);
+}
+// Checkbox or push button painted with Direct2D on the control's own DC.
+static void drawButton(const DRAWITEMSTRUCT* d) {
+    RECT r = d->rcItem;
+    bool check = checks.count(d->CtlID) != 0, on = check && checks[d->CtlID];
+    bool pressed = (d->itemState & ODS_SELECTED) != 0, focus = (d->itemState & ODS_FOCUS) != 0, over = d->hwndItem == hot;
+    FillRect(d->hDC, &r, check ? theme.brush : windowBrush);
+    ID2D1DCRenderTarget* rt = nullptr;
+    if (device.factories()) {
+        auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                                                  D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+                                                  96.f, 96.f);
+        if (FAILED(device.d2dFactory->CreateDCRenderTarget(&props, &rt))) rt = nullptr;
+    }
+    wchar_t caption[128];
+    GetWindowTextW(d->hwndItem, caption, 128);
+    if (!rt || FAILED(rt->BindDC(d->hDC, &r))) {
+        render::release(rt);
+        // Plain GDI fallback.
+        DrawFrameControl(d->hDC, &r, DFC_BUTTON,
+                         (check ? DFCS_BUTTONCHECK | (on ? DFCS_CHECKED : 0) : DFCS_BUTTONPUSH) | (pressed ? DFCS_PUSHED : 0));
+        label(d->hDC, r, caption, theme.fg, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        return;
+    }
+    float s = dpi / 96.f, width = (float)(r.right - r.left), height = (float)(r.bottom - r.top);
+    rt->BeginDraw();
+    rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+    rt->Clear(render::color(check ? theme.bg : shade(theme.bg, 78)));
+    if (check) {
+        float side = 18 * s, top = (height - side) / 2;
+        auto box = D2D1::RectF(1.f, top, 1.f + side, top + side);
+        if (on)
+            render::fillRound(rt, box, 5 * s, render::color(theme.accent));
+        else {
+            render::fillRound(rt, box, 5 * s, render::color(fieldColor));
+            render::strokeRound(rt, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), 5 * s,
+                                render::color(theme.fg, over ? .55f : .30f), 1.f);
+        }
+        if (on) {
+            ID2D1SolidColorBrush* brush = nullptr;
+            rt->CreateSolidColorBrush(render::color(theme.bg), &brush);
+            if (brush) {
+                float x = box.left, y = box.top;
+                rt->DrawLine(D2D1::Point2F(x + side * .27f, y + side * .53f), D2D1::Point2F(x + side * .43f, y + side * .69f),
+                             brush, 2.f * s);
+                rt->DrawLine(D2D1::Point2F(x + side * .43f, y + side * .69f), D2D1::Point2F(x + side * .75f, y + side * .33f),
+                             brush, 2.f * s);
+            }
+            render::release(brush);
+        }
+        if (focus)
+            render::strokeRound(rt, D2D1::RectF(box.left - 2.f * s, box.top - 2.f * s, box.right + 2.f * s, box.bottom + 2.f * s),
+                                7 * s, render::color(theme.accent, .9f), 1.5f);
+        RECT t{(LONG)(side + 12 * s), 0, (LONG)width, (LONG)height};
+        render::text(rt, device.write, caption, t, face.c_str(), 14 * s, DWRITE_FONT_WEIGHT_NORMAL,
+                     render::color(theme.fg, over ? 1.f : .9f));
+    } else {
+        bool primary = d->CtlID == Save;
+        auto box = D2D1::RectF(0.f, 0.f, width, height);
+        COLORREF fill = primary ? blend(theme.accent, RGB(0, 0, 0), pressed ? 25 : 0)
+                                : blend(shade(theme.bg, 78), theme.fg, pressed ? 22 : over ? 16 : 10);
+        if (primary && over && !pressed) fill = blend(theme.accent, RGB(255, 255, 255), 12);
+        render::fillRound(rt, box, 8 * s, render::color(fill));
+        if (focus)
+            render::strokeRound(rt, D2D1::RectF(1.f, 1.f, width - 1.f, height - 1.f), 8 * s,
+                                render::color(primary ? theme.fg : theme.accent, .9f), 1.5f);
+        RECT t{0, 0, (LONG)width, (LONG)height};
+        render::text(rt, device.write, caption, t, face.c_str(), 14 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                     render::color(primary ? theme.bg : theme.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    rt->EndDraw();
+    render::release(rt);
+}
+// Item of an owner-drawn combo box: the closed field and the drop-down rows share the app palette.
+static void drawComboItem(const DRAWITEMSTRUCT* d) {
+    if ((int)d->itemID < 0) return;
+    bool field = (d->itemState & ODS_COMBOBOXEDIT) != 0, selected = (d->itemState & ODS_SELECTED) != 0 && !field;
+    auto background = CreateSolidBrush(selected ? blend(theme.bg, theme.accent, 35) : field ? fieldColor : theme.bg);
+    FillRect(d->hDC, &d->rcItem, background);
+    DeleteObject(background);
+    wchar_t text[128]{};
+    SendMessageW(d->hwndItem, CB_GETLBTEXT, d->itemID, (LPARAM)text);
+    auto old = SelectObject(d->hDC, theme.font);
+    RECT r = d->rcItem;
+    r.left += px(9);
+    label(d->hDC, r, text, theme.fg);
+    SelectObject(d->hDC, old);
+}
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == WM_DRAWITEM) {
+        auto d = (const DRAWITEMSTRUCT*)b;
+        if (d->CtlType == ODT_BUTTON) drawButton(d);
+        if (d->CtlType == ODT_COMBOBOX) drawComboItem(d);
+        return TRUE;
+    }
+    if (m == WM_MEASUREITEM) {
+        auto item = (MEASUREITEMSTRUCT*)b;
+        if (item->CtlType == ODT_COMBOBOX) {
+            item->itemHeight = px(24);
+            return TRUE;
+        }
+    }
+    if (m == DM_GETDEFID) return MAKELRESULT(Save, DC_HASDEFID);
     if (m == WM_PAINT && w == window) {
         PAINTSTRUCT ps;
         auto dc = BeginPaint(w, &ps);
@@ -238,11 +388,25 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     if (m == WM_COMMAND) {
+        int id = LOWORD(a), code = HIWORD(a);
+        if (code == EN_SETFOCUS || code == EN_KILLFOCUS) {
+            focusedEdit = code == EN_SETFOCUS ? id : 0;
+            InvalidateRect(window, nullptr, FALSE);
+        }
+        if (code == BN_CLICKED && checks.count(id)) {
+            checks[id] = !checks[id];
+            InvalidateRect(controls[id], nullptr, FALSE);
+        }
         if (LOWORD(a) == Save) save();
         if (LOWORD(a) == IDCANCEL) DestroyWindow(w);
         return 0;
     }
-    if (m == WM_CTLCOLORSTATIC || m == WM_CTLCOLOREDIT || m == WM_CTLCOLORLISTBOX || m == WM_CTLCOLORBTN) {
+    if (m == WM_CTLCOLOREDIT) {
+        SetTextColor((HDC)a, theme.fg);
+        SetBkColor((HDC)a, fieldColor);
+        return (LRESULT)fieldBrush;
+    }
+    if (m == WM_CTLCOLORSTATIC || m == WM_CTLCOLORLISTBOX || m == WM_CTLCOLORBTN) {
         SetTextColor((HDC)a, theme.fg);
         SetBkColor((HDC)a, theme.bg);
         return (LRESULT)theme.brush;
@@ -262,6 +426,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         controls.clear();
         labels.clear();
         cards.clear();
+        fields.clear();
+        checks.clear();
+        hot = nullptr;
+        focusedEdit = 0;
+        if (fieldBrush) DeleteObject(fieldBrush);
+        if (windowBrush) DeleteObject(windowBrush);
+        fieldBrush = windowBrush = nullptr;
         render::release(target.target);
         theme.free();
         return 0;
@@ -282,7 +453,8 @@ static void open() {
     theme.init(host.config, dpi, 14);
     RECT r{0, 0, px(928), px(632)};
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE, 0, dpi);
-    window = CreateWindowExW(WS_EX_APPWINDOW, L"AetherUI.Settings", L"AetherUI — настройки",
+    int opacity = number(host.config, L"appearance", L"settingsOpacity", 96, 60, 100);
+    window = CreateWindowExW(WS_EX_APPWINDOW | (opacity < 100 ? WS_EX_LAYERED : 0), L"AetherUI.Settings", L"AetherUI — настройки",
                              WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, mi.rcWork.left + 30,
                              mi.rcWork.top + 30, r.right - r.left, r.bottom - r.top, nullptr, nullptr,
                              GetModuleHandleW(nullptr), nullptr);
@@ -290,11 +462,17 @@ static void open() {
         theme.free();
         return;
     }
+    if (opacity < 100) SetLayeredWindowAttributes(window, 0, (BYTE)(opacity * 255 / 100), LWA_ALPHA);
+    fieldColor = blend(theme.bg, theme.fg, 8);
+    fieldBrush = CreateSolidBrush(fieldColor);
+    windowBrush = CreateSolidBrush(shade(theme.bg, 78));
     BOOL dark = TRUE;
     DwmSetWindowAttribute(window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
     face = ini(host.config, L"appearance", L"font", L"Segoe UI");
     labels.clear();
     cards.clear();
+    fields.clear();
+    checks.clear();
     const int left = 16, right = left + ColumnWidth + 16;
     // A card is a captioned group; its rows start CardHeader below the top edge.
     auto card = [&](const wchar_t* title, int x, int y, int rows, int pitch) {
@@ -336,9 +514,8 @@ static void open() {
     edit(Files, L"applications", L"File Manager", L"", left, y + 4 * RowPitch);
     constexpr int CheckPitch = 30;
     auto check = [&](int id, const wchar_t* caption, const wchar_t* section, const wchar_t* key, int fallback, int x, int top) {
-        control(L"BUTTON", caption, id, x + 16, top, ColumnWidth - 32, 24, BS_AUTOCHECKBOX | WS_TABSTOP);
-        SendMessageW(controls[id], BM_SETCHECK,
-                     GetPrivateProfileIntW(section, key, fallback, host.config) ? BST_CHECKED : BST_UNCHECKED, 0);
+        control(L"BUTTON", caption, id, x + 16, top, ColumnWidth - 32, 24, BS_OWNERDRAW | WS_TABSTOP);
+        checks[id] = GetPrivateProfileIntW(section, key, fallback, host.config) != 0;
     };
     y = card(L"ПОВЕДЕНИЕ", right, 14, 3, CheckPitch);
     check(Wheel, L"Колесо переключает пространства", L"mouse", L"workspaceWheel", 1, right, y);
@@ -353,8 +530,8 @@ static void open() {
                       L"не меняется.",
                       {right + 16, y, right + ColumnWidth - 16, y + 2 * CheckPitch},
                       true});
-    control(L"BUTTON", L"Применить", Save, right + ColumnWidth - 240, 584, 115, 30, BS_DEFPUSHBUTTON | WS_TABSTOP);
-    control(L"BUTTON", L"Отмена", IDCANCEL, right + ColumnWidth - 115, 584, 115, 30, WS_TABSTOP);
+    control(L"BUTTON", L"Применить", Save, right + ColumnWidth - 240, 584, 115, 30, BS_OWNERDRAW | WS_TABSTOP);
+    control(L"BUTTON", L"Отмена", IDCANCEL, right + ColumnWidth - 115, 584, 115, 30, BS_OWNERDRAW | WS_TABSTOP);
     ShowWindow(window, SW_SHOWNORMAL);
     ShowWindowAsync(window, SW_SHOW);
     SetForegroundWindow(window);

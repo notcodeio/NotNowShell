@@ -6,6 +6,7 @@
 #include "panel_layout.hpp"
 #include <commctrl.h>
 #include <cstring>
+#include <map>
 MODULE_ABI_EXPORT
 // Shell32 transports NOTIFYICONDATA as fixed-width 32-bit handles, including on x64.
 // This Explorer-compatible WM_COPYDATA protocol is undocumented: keep it isolated.
@@ -39,7 +40,8 @@ struct Icon {
     bool byGuid = false, hidden = false;
     HICON image = nullptr;
     std::wstring tip;
-    std::wstring exe; // lower-case name of the owner process, the key for pinning
+    std::wstring exe; // lower-case name of the owner process
+    std::wstring key; // "exe#id": identifies one icon for pinning, ordering and renaming
     // Direct2D copy of `image` for the current device and size; owned by the icons list only.
     ID2D1Bitmap* bitmap = nullptr;
     int bitmapSize = 0;
@@ -61,7 +63,9 @@ static int hover = -1;
 static bool closeHover = false;
 // Tray drawer: icons that are not pinned live in a popup opened by a chevron on the panel (like a Linux tray).
 static bool collapse = false;
-static std::vector<std::wstring> pinned;
+static std::vector<std::wstring> pinned, order;
+static std::map<std::wstring, std::wstring> names; // icon key -> user chosen name
+static int popupOpacity = 92;                     // notification and drawer card, percent
 static HWND drawer = nullptr;
 static render::Surface drawerSurface;
 static bool drawerOpen = false;
@@ -95,6 +99,27 @@ static void loadLayout() {
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
     collapse = GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0;
     pinned = traylayout::parse(ini(host.config, L"tray", L"pinned", L""));
+    order = traylayout::parse(ini(host.config, L"tray", L"order", L""));
+    popupOpacity = number(host.config, L"appearance", L"popupOpacity", 92, 40, 100);
+    // [trayNames] holds "exe#id=Custom name" lines.
+    names.clear();
+    std::vector<wchar_t> section(32768);
+    DWORD size = GetPrivateProfileSectionW(L"trayNames", section.data(), (DWORD)section.size(), host.config);
+    for (size_t p = 0; p < size && section[p];) {
+        std::wstring line = section.data() + p;
+        p += line.size() + 1;
+        auto eq = line.find(L'=');
+        if (eq != std::wstring::npos && eq + 1 < line.size()) names[traylayout::lower(line.substr(0, eq))] = line.substr(eq + 1);
+    }
+}
+// What the user sees for an icon: the chosen name, else the application's tooltip.
+static std::wstring displayName(const Icon& i) {
+    auto it = names.find(i.key);
+    return it != names.end() ? it->second : i.tip;
+}
+static void sortIcons() {
+    std::stable_sort(icons.begin(), icons.end(),
+                     [](const Icon& a, const Icon& b) { return traylayout::rank(order, a.key) < traylayout::rank(order, b.key); });
 }
 static std::wstring exeOf(HWND window) {
     DWORD pid = 0;
@@ -282,7 +307,7 @@ static bool drawBalloon() {
     for (int k = 4; k >= 1; --k)
         render::fillRound(dc, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
                           radius + k * 2 * s, render::color(RGB(0, 0, 0), .05f));
-    render::fillRound(dc, card, radius, render::color(theme.bg, .96f));
+    render::fillRound(dc, card, radius, render::color(theme.bg, popupOpacity / 100.f));
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);
     render::fillRound(dc, D2D1::RectF(card.left + 14 * s, card.top + 16 * s, card.left + 17 * s, card.top + 36 * s), 1.5f * s,
@@ -381,7 +406,7 @@ static bool collapsing() {
     return collapse && trayDirect;
 }
 static bool inDrawerIcon(const Icon& i) {
-    return traylayout::inDrawer(collapsing(), i.hidden, pinned, i.exe);
+    return traylayout::inDrawerKey(collapsing(), i.hidden, pinned, i.exe, i.key);
 }
 static bool hasChevron() {
     return std::any_of(icons.begin(), icons.end(), [](const Icon& i) { return inDrawerIcon(i); });
@@ -464,8 +489,15 @@ static bool receive(DWORD message, const WireIcon& n) {
         i.byGuid = (n.flags & NIF_GUID) != 0;
         i.guid = n.guid;
         i.exe = exeOf(i.owner);
+        if (i.byGuid) {
+            wchar_t text[64]{};
+            StringFromGUID2(i.guid, text, 64);
+            i.key = traylayout::key(i.exe, text);
+        } else
+            i.key = traylayout::key(i.exe, std::to_wstring(i.id));
         icons.push_back(i);
-        it = icons.end() - 1;
+        sortIcons();
+        it = std::find_if(icons.begin(), icons.end(), [&](auto& x) { return same(x, n); });
     }
     if (it == icons.end()) return false;
     if (message == NIM_SETVERSION) {
@@ -544,10 +576,122 @@ static void hideDrawerNow() {
     }
 }
 static void togglePin(Icon& icon) {
-    if (!traylayout::toggle(pinned, icon.exe)) return;
+    if (!traylayout::toggleKey(pinned, icon.exe, icon.key)) return;
     WritePrivateProfileStringW(L"tray", L"pinned", traylayout::join(pinned).c_str(), host.config);
     closeDrawer();
     position();
+}
+// Ctrl+left / Ctrl+right click moves an icon one step towards the front / back of its strip (panel or drawer).
+static void moveIcon(const Icon& icon, int delta) {
+    bool inDrawer = inDrawerIcon(icon);
+    std::vector<std::wstring> all, group;
+    for (auto& i : icons) {
+        all.push_back(i.key);
+        if (!i.hidden && inDrawerIcon(i) == inDrawer) group.push_back(i.key);
+    }
+    if (!traylayout::move(all, group, icon.key, delta)) return;
+    order = all;
+    WritePrivateProfileStringW(L"tray", L"order", traylayout::join(order).c_str(), host.config);
+    sortIcons();
+    position();
+    if (drawer && IsWindowVisible(drawer)) InvalidateRect(drawer, nullptr, FALSE);
+}
+// Alt+middle click renames an icon: a small box with one edit field; Enter saves (empty restores the tooltip), Esc cancels.
+static HWND renameBox = nullptr, renameEdit = nullptr;
+static std::wstring renameKey;
+static WNDPROC renameBase = nullptr;
+static void closeRename(bool commit) {
+    if (!renameBox) return;
+    if (commit) {
+        auto value = title(renameEdit);
+        while (!value.empty() && iswspace(value.back())) value.pop_back();
+        while (!value.empty() && iswspace(value.front())) value.erase(value.begin());
+        WritePrivateProfileStringW(L"trayNames", renameKey.c_str(), value.empty() ? nullptr : value.c_str(), host.config);
+        if (value.empty())
+            names.erase(renameKey);
+        else
+            names[renameKey] = value;
+    }
+    auto box = renameBox;
+    renameBox = renameEdit = nullptr;
+    DestroyWindow(box);
+}
+static LRESULT CALLBACK renameEditProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    Activity active(host);
+    if (m == WM_KEYDOWN && (a == VK_RETURN || a == VK_ESCAPE)) {
+        closeRename(a == VK_RETURN);
+        return 0;
+    }
+    if (m == WM_CHAR && (a == VK_RETURN || a == VK_ESCAPE)) return 0;
+    // Clicking elsewhere cancels; closing is posted so the edit is not destroyed inside its own focus change.
+    if (m == WM_KILLFOCUS && renameBox) PostMessageW(renameBox, WM_APP, 0, 0);
+    return CallWindowProcW(renameBase, w, m, a, b);
+}
+static LRESULT CALLBACK renameProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    Activity active(host);
+    if (m == WM_APP) {
+        if (w == renameBox) closeRename(false);
+        return 0;
+    }
+    if (m == WM_CTLCOLOREDIT) {
+        SetTextColor((HDC)a, theme.fg);
+        SetBkColor((HDC)a, theme.bg);
+        return (LRESULT)theme.brush;
+    }
+    if (m == WM_ERASEBKGND) {
+        RECT r;
+        GetClientRect(w, &r);
+        FillRect((HDC)a, &r, theme.brush);
+        return 1;
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+static void openRename(const Icon& icon) {
+    closeRename(false);
+    POINT pt;
+    GetCursorPos(&pt);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi);
+    UINT dpi = GetDpiForWindow(tray);
+    int width = MulDiv(260, dpi, 96), height = MulDiv(36, dpi, 96), pad = MulDiv(6, dpi, 96);
+    int x = std::clamp((int)pt.x - width / 2, (int)mi.rcWork.left, (int)mi.rcWork.right - width);
+    int y = pt.y > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2 ? (int)pt.y - height - MulDiv(24, dpi, 96)
+                                                                : (int)pt.y + MulDiv(24, dpi, 96);
+    renameKey = icon.key;
+    renameBox = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"AetherUI.TrayRename", L"", WS_POPUP | WS_BORDER, x, y,
+                                width, height, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!renameBox) return;
+    renameEdit = CreateWindowExW(0, L"EDIT", displayName(icon).c_str(), WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, pad,
+                                 (height - MulDiv(20, dpi, 96)) / 2 - 1, width - 2 * pad - 2, MulDiv(20, dpi, 96), renameBox,
+                                 nullptr, GetModuleHandleW(nullptr), nullptr);
+    SendMessageW(renameEdit, WM_SETFONT, (WPARAM)theme.font, TRUE);
+    SendMessageW(renameEdit, EM_SETLIMITTEXT, 64, 0);
+    auto previous = (WNDPROC)SetWindowLongPtrW(renameEdit, GWLP_WNDPROC, (LONG_PTR)renameEditProc);
+    if (!renameBase) renameBase = previous;
+    ShowWindow(renameBox, SW_SHOW);
+    AllowSetForegroundWindow(ASFW_ANY);
+    SetForegroundWindow(renameBox);
+    SetFocus(renameEdit);
+    SendMessageW(renameEdit, EM_SETSEL, 0, -1);
+}
+// Click with a modifier on an icon: Ctrl reorders, Alt+middle renames. True when the click was consumed.
+static bool modifierClick(Icon& icon, UINT m) {
+    bool ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
+    if (ctrl && (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN || m == WM_LBUTTONDBLCLK)) return true;
+    if (ctrl && m == WM_LBUTTONUP) {
+        moveIcon(icon, -1);
+        return true;
+    }
+    if (ctrl && m == WM_RBUTTONUP) {
+        moveIcon(icon, 1);
+        return true;
+    }
+    if (alt && m == WM_MBUTTONDOWN) return true;
+    if (alt && m == WM_MBUTTONUP) {
+        openRename(icon);
+        return true;
+    }
+    return false;
 }
 static std::vector<Icon*> drawerIcons() {
     std::vector<Icon*> list;
@@ -584,7 +728,8 @@ static void openDrawer() {
     auto list = drawerIcons();
     if (!drawer || !tray || list.empty()) return;
     auto d = drawerMetrics((int)list.size());
-    int cardWidth = (int)(d.columns * cell + 2 * d.pad), cardHeight = (int)(d.rows * cell + 2 * d.pad + d.caption);
+    // At least 8 cells wide so the caption with the shortcuts stays readable for a handful of icons.
+    int cardWidth = (int)(std::max(d.columns, 8) * cell + 2 * d.pad), cardHeight = (int)(d.rows * cell + 2 * d.pad + d.caption);
     int m = (int)d.margin;
     RECT bar;
     GetWindowRect(tray, &bar);
@@ -633,7 +778,7 @@ static bool drawDrawer() {
     for (int k = 4; k >= 1; --k)
         render::fillRound(dc, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
                           radius + k * 2 * s, render::color(RGB(0, 0, 0), .05f));
-    render::fillRound(dc, card, radius, render::color(theme.bg, .96f));
+    render::fillRound(dc, card, radius, render::color(theme.bg, popupOpacity / 100.f));
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);
     int size = std::max(16, (int)(20 * s + .5f));
@@ -652,9 +797,9 @@ static bool drawDrawer() {
         }
     }
     // Caption: tooltip of the hovered icon, otherwise how to pin.
-    std::wstring hint = drawerHover >= 0 && drawerHover < (int)list.size() && !list[drawerHover]->tip.empty()
-                            ? list[drawerHover]->tip
-                            : L"Средняя кнопка — закрепить";
+    std::wstring hint = drawerHover >= 0 && drawerHover < (int)list.size() && !displayName(*list[drawerHover]).empty()
+                            ? displayName(*list[drawerHover])
+                            : L"СКМ — закрепить · Ctrl+клик — порядок";
     RECT box{(LONG)(card.left + pad + 2 * s), (LONG)(card.bottom - d.caption - pad / 2), (LONG)(card.right - pad),
              (LONG)(card.bottom - pad / 2)};
     render::text(dc, device.write, hint, box, fontFace.c_str(), 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
@@ -701,6 +846,7 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             int index = drawerHit(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             auto list = drawerIcons();
             if (index >= 0 && index < (int)list.size()) {
+                if (modifierClick(*list[index], m)) return 0;
                 if (m == WM_MBUTTONUP)
                     togglePin(*list[index]);
                 else {
@@ -903,7 +1049,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 TOOLINFOW tool{sizeof(tool)};
                 tool.hwnd = w;
                 tool.uId = 1;
-                tool.lpszText = (LPWSTR)i->tip.c_str();
+                auto label = displayName(*i);
+                tool.lpszText = (LPWSTR)label.c_str();
                 SendMessageW(tooltip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&tool);
             }
             MSG msg{w, m, a, b};
@@ -923,6 +1070,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (auto i = at(x)) {
+                if (modifierClick(*i, m)) return 0;
                 // Middle click unpins an icon from the panel (it moves back into the drawer).
                 if (collapsing() && (m == WM_MBUTTONDOWN || m == WM_MBUTTONUP)) {
                     if (m == WM_MBUTTONUP) togglePin(*i);
@@ -983,6 +1131,9 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     balloon = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName, L"",
                               WS_POPUP | (balloonDirect ? 0 : WS_BORDER), 0, 0, 380, 180, nullptr, nullptr, wc.hInstance,
                               nullptr);
+    wc.lpszClassName = L"AetherUI.TrayRename";
+    wc.lpfnWndProc = renameProc;
+    RegisterClassW(&wc);
     wc.lpszClassName = L"AetherUI.TrayDrawer";
     wc.lpfnWndProc = drawerProc;
     RegisterClassW(&wc);
@@ -1005,6 +1156,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
     Activity active(host);
     if (m == EV_CONFIG && tray) {
         loadLayout();
+        sortIcons();
         theme.free();
         theme.init(host.config);
         closeDrawer();
@@ -1038,6 +1190,7 @@ extern "C" __declspec(dllexport) void Stop() {
     icons.clear();
     if (tray) {
         hideDrawerNow();
+        closeRename(false);
         animRunning = false;
         if (drawer) DestroyWindow(drawer);
         drawer = nullptr;
@@ -1051,6 +1204,7 @@ extern "C" __declspec(dllexport) void Stop() {
         UnregisterClassW(L"TrayNotifyWnd", GetModuleHandleW(nullptr));
         UnregisterClassW(L"AetherUI.Notification", GetModuleHandleW(nullptr));
         UnregisterClassW(L"AetherUI.TrayDrawer", GetModuleHandleW(nullptr));
+        UnregisterClassW(L"AetherUI.TrayRename", GetModuleHandleW(nullptr));
     }
     traySurface.detach();
     drawerSurface.detach();

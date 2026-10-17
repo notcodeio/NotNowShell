@@ -303,6 +303,25 @@ int main() {
         auto g = traylayout::grid(13);
         check(g.columns == 6 && g.rows == 3 && traylayout::grid(0).rows == 0 && traylayout::grid(2).columns == 2,
               "drawer grid wraps after six columns");
+        // Per-icon keys: two icons of one program are pinned, ordered and found independently.
+        auto first = traylayout::key(L"Discord.exe", L"1"), second = traylayout::key(L"discord.exe", L"2");
+        check(first == L"discord.exe#1" && first != second, "icon key is exe plus id");
+        std::vector<std::wstring> pins;
+        check(traylayout::toggleKey(pins, L"discord.exe", first) && traylayout::pinnedKey(pins, L"discord.exe", first) &&
+                  !traylayout::pinnedKey(pins, L"discord.exe", second) &&
+                  traylayout::inDrawerKey(true, false, pins, L"discord.exe", second) &&
+                  !traylayout::inDrawerKey(true, false, pins, L"discord.exe", first),
+              "pinning one icon leaves its sibling in the drawer");
+        auto legacy = traylayout::parse(L"discord.exe");
+        check(traylayout::pinnedKey(legacy, L"discord.exe", second) && traylayout::toggleKey(legacy, L"discord.exe", second) &&
+                  legacy.empty() && !traylayout::toggleKey(legacy, L"discord.exe", L""),
+              "an old exe-only pin still matches every icon and unpins cleanly");
+        std::vector<std::wstring> all{L"a#1", L"b#1", L"c#1", L"d#1"}, group{L"a#1", L"c#1", L"d#1"};
+        check(traylayout::move(all, group, L"c#1", -1) && all == std::vector<std::wstring>({L"c#1", L"b#1", L"a#1", L"d#1"}),
+              "moving an icon swaps it with the previous icon of its strip");
+        check(!traylayout::move(all, group, L"d#1", 1) && !traylayout::move(all, group, L"zz#1", 1),
+              "an icon cannot move past the end of its strip");
+        check(traylayout::rank(all, L"C#1") == 0 && traylayout::rank(all, L"new#1") == all.size(), "unlisted icons sort last");
     }
     {
         auto r = snip::selection({50, 80}, {10, 20}, 100, 60);
