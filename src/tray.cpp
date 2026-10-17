@@ -2,6 +2,7 @@
 #include "render.hpp"
 #include "icon_pixels.hpp"
 #include "tray_layout.hpp"
+#include "taskbar.hpp"
 #include <cmath>
 #include "panel_layout.hpp"
 #include <commctrl.h>
@@ -61,6 +62,7 @@ static ID2D1DeviceContext* bitmapOwner = nullptr;
 static std::wstring fontFace = L"Segoe UI";
 static int hover = -1;
 static bool closeHover = false;
+static bool takeover = false;
 // Tray drawer: icons that are not pinned live in a popup opened by a chevron on the panel (like a Linux tray).
 static bool collapse = false;
 static std::vector<std::wstring> pinned, order;
@@ -1095,8 +1097,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
-    // Never impersonate or hijack Explorer's notification area during preview.
-    if (!h->shell || FindWindowW(L"Shell_TrayWnd", nullptr)) return TRUE;
+    // Next to Explorer the notification area is only taken over on request: our Shell_TrayWnd then sits above
+    // Explorer's, applications find it first and re-add their icons when TaskbarCreated is broadcast.
+    takeover = GetPrivateProfileIntW(L"tray", L"takeover", 0, h->config) != 0;
+    if (!h->shell && !takeover) return TRUE;
+    if (!takeover && FindWindowW(L"Shell_TrayWnd", nullptr)) return TRUE;
     theme.init(h->config);
     loadLayout();
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_WIN95_CLASSES};
@@ -1147,6 +1152,11 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     tool.lpszText = (LPWSTR)L"";
     SendMessageW(tooltip, TTM_ADDTOOLW, 0, (LPARAM)&tool);
     ChangeWindowMessageFilterEx(tray, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
+    if (takeover) {
+        // Applications address the first window of class Shell_TrayWnd in z-order: keep ours ahead of Explorer's.
+        for (auto window : taskbar::windows()) SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        startupLog(host, FindWindowW(L"Shell_TrayWnd", nullptr) == tray ? L"Tray: takeover active" : L"Tray: takeover failed, Explorer's taskbar is still first");
+    }
     DWORD_PTR result;
     SendMessageTimeoutW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0, SMTO_ABORTIFHUNG, 1000,
                         &result);
@@ -1205,6 +1215,11 @@ extern "C" __declspec(dllexport) void Stop() {
         UnregisterClassW(L"AetherUI.Notification", GetModuleHandleW(nullptr));
         UnregisterClassW(L"AetherUI.TrayDrawer", GetModuleHandleW(nullptr));
         UnregisterClassW(L"AetherUI.TrayRename", GetModuleHandleW(nullptr));
+        if (takeover) {
+            // Our tray window is gone: applications register with Explorer's taskbar again.
+            DWORD_PTR result;
+            SendMessageTimeoutW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0, SMTO_ABORTIFHUNG, 1000, &result);
+        }
     }
     traySurface.detach();
     drawerSurface.detach();
