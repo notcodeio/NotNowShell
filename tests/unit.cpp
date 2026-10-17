@@ -14,6 +14,7 @@
 #include "../src/snip.hpp"
 #include "../src/strings.hpp"
 #include "../src/taskbar.hpp"
+#include "../src/autostart.hpp"
 #include "../src/glyphs.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -391,6 +392,12 @@ int main() {
         if (window) DestroyWindow(window);
         check(taskbar::hidden(ABS_AUTOHIDE | ABS_ALWAYSONTOP) && !taskbar::hidden(ABS_ALWAYSONTOP) && !taskbar::hidden(-1),
               "taskbar auto-hide flag is read from the Explorer state");
+    }
+    {
+        check(autostart::command(L"C:\Games\AetherUI\AetherUI.exe", true, L"") == L"\"C:\Games\AetherUI\AetherUI.exe\" --user-config",
+              "autostart command line quotes the executable and keeps --user-config");
+        check(autostart::command(L"C:\A\a.exe", false, L"D:\my.ini") == L"\"C:\A\a.exe\" --config \"D:\my.ini\"",
+              "autostart command line carries an explicit config");
     }
     std::cout << checks << " checks passed\n";
 }

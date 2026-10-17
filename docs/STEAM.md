@@ -8,10 +8,15 @@
 ## Параметры запуска (Steamworks → Installation → General → Launch Options)
 | Название | Executable | Arguments |
 |---|---|---|
-| AetherUI | `AetherUI.exe` | `--hot-swap --user-config` |
-| Preview (Explorer stays) | `AetherUI.exe` | `--user-config` |
+| AetherUI | `AetherUI.exe` | `--user-config` |
+| AetherUI (experimental, no Explorer) | `AetherUI.exe` | `--hot-swap --user-config` |
 
-- `--hot-swap`: панель, тайлинг и watchdog стартуют, затем Explorer закрывается сообщением 0x05B4.
+- Без флагов режима AetherUI работает **поверх Explorer** (решение 18.10.2026): панель задач Explorer убирается
+  (`[explorer] hideTaskbar=1`), сочетания на Win перехватываются хуком (`[keys] modifier=win`), область уведомлений
+  берёт наше окно (`[tray] takeover=1`). При выходе и после падения панель задач возвращается.
+- `--autostart on|off|status` включает запуск при входе в Windows (ключ Run текущего пользователя); то же делает
+  `[general] autostart=1` в `aetherui.ini`.
+- `--hot-swap` (экспериментально): панель, тайлинг и watchdog стартуют, затем Explorer закрывается сообщением 0x05B4.
   Выход из AetherUI или Ctrl+Alt+Shift+Esc возвращает Explorer.
 - `--user-config`: настройки, история и индекс Store живут в `%APPDATA%\AetherUI`; при первом
   запуске копируются из `aetherui.ini` рядом с EXE. Обновления Steam их не затрагивают.

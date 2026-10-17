@@ -2,6 +2,7 @@
 #include "recovery.hpp"
 #include "boot_log.hpp"
 #include "paths.hpp"
+#include "autostart.hpp"
 #include <fstream>
 
 struct Module {
@@ -294,6 +295,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (!existing) return 9;
             return PostMessageW(existing, EV_COMMAND, request.second, 0) ? 0 : 10;
         }
+    // --autostart on|off|status [--autostart-key <HKCU subkey>]: manage the sign-in entry and exit (status: 0 = on).
+    if (flag(L"--autostart")) {
+        auto action = option(L"--autostart", L"status");
+        std::wstring key = option(L"--autostart-key", autostart::defaultKey);
+        wchar_t exe[32768];
+        GetModuleFileNameW(nullptr, exe, 32768);
+        auto line = autostart::command(exe, true, L"");
+        if (action == L"on") return autostart::apply(true, line, key) ? 0 : 12;
+        if (action == L"off") return autostart::apply(false, line, key) ? 0 : 12;
+        return autostart::enabled(key) ? 0 : 1;
+    }
     if (flag(L"--watch"))
         return recovery::watch(
             wcstoul(option(L"--watch", L"0").c_str(), nullptr, 10), option(L"--ready", L""),
@@ -321,6 +333,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     configPath = option(L"--config", configPath.c_str());
     hotSwapMode = flag(L"--hot-swap");
     shellMode = flag(L"--shell") || hotSwapMode;
+    // [general] autostart=1|0 keeps the sign-in entry in line with the config (absent: leave the entry alone).
+    if (!hotSwapMode && !shellMode) {
+        int wanted = (int)GetPrivateProfileIntW(L"general", L"autostart", -1, configPath.c_str());
+        if (wanted >= 0) {
+            auto line = autostart::command(path, flag(L"--user-config"), flag(L"--config") ? configPath : L"");
+            if (autostart::apply(wanted != 0, line)) trace(wanted ? L"Autostart entry written" : L"Autostart entry removed");
+        }
+    }
     // Standalone mode never kills or hides Explorer implicitly.
     if (shellMode && !hotSwapMode && FindWindowW(L"Shell_TrayWnd", nullptr)) {
         MessageBoxW(nullptr,
