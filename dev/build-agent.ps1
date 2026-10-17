@@ -20,8 +20,11 @@ while ($true) {
         $ok = $true
         try {
             Push-Location $root
-            if ($tests) { & (Join-Path $root 'build.ps1') -Tests *>&1 | Out-File -LiteralPath $log -Encoding UTF8 }
-            else { & (Join-Path $root 'build.ps1') *>&1 | Out-File -LiteralPath $log -Encoding UTF8 }
+            # Child process: compiler warnings on stderr must not become terminating errors.
+            $buildArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'build.ps1'))
+            if ($tests) { $buildArgs += '-Tests' }
+            & powershell.exe @buildArgs 2>&1 | ForEach-Object { "$_" } | Out-File -LiteralPath $log -Encoding UTF8
+            if ($LASTEXITCODE -ne 0) { $ok = $false }
         } catch {
             $ok = $false
             "EXCEPTION: $($_.Exception.Message)" | Out-File -LiteralPath $log -Append -Encoding UTF8
