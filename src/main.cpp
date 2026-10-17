@@ -26,10 +26,16 @@ static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
 static void applyTaskbar() {
     bool wanted = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
-    if (wanted && !taskbarHidden && taskbarOriginal >= 0 && !taskbar::hidden(taskbarOriginal)) {
-        taskbarHidden = taskbar::set(taskbarOriginal | ABS_AUTOHIDE);
+    if (wanted && !taskbarHidden && taskbarOriginal >= 0) {
+        // Auto-hide first (no reserved area, no hover pop-up), then take the window off the screen and keep it off.
+        if (!taskbar::hidden(taskbarOriginal)) taskbar::set(taskbarOriginal | ABS_AUTOHIDE);
+        taskbar::conceal();
+        SetTimer(controller, 3, 1000, nullptr);
+        taskbarHidden = true;
     } else if (!wanted && taskbarHidden) {
+        KillTimer(controller, 3);
         taskbar::set(taskbarOriginal);
+        taskbar::reveal();
         taskbarHidden = false;
     }
 }
@@ -163,6 +169,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_TIMER:
+            if (a == 3) {
+                if (taskbarHidden) taskbar::conceal();
+                return 0;
+            }
             if (a == 2 && hotSwapMode) {
                 if (auto explorer = hotSwap::explorerShell(nullptr, true)) {
                     CloseHandle(explorer);
@@ -348,8 +358,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     // Explorer's taskbar state is read before anything changes it; the watcher restores it if the core dies.
     taskbarOriginal = shellMode ? -1 : taskbar::state();
-    int watcherTaskbar = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) && taskbarOriginal >= 0 &&
-                                 !taskbar::hidden(taskbarOriginal)
+    int watcherTaskbar = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) && taskbarOriginal >= 0
                              ? taskbarOriginal
                              : -1;
     if (!recovery::start(path,
@@ -455,6 +464,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     if (taskbarHidden) {
         taskbar::set(taskbarOriginal);
+        taskbar::reveal();
+        KillTimer(controller, 3);
         taskbarHidden = false;
     }
     for (auto hook : hooks)

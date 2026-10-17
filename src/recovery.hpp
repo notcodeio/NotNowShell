@@ -119,7 +119,10 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     CloseHandle(parent);
     if (running) CloseHandle(running);
     EnumWindows(restore, (LPARAM)pid);
-    if (taskbarState >= 0) taskbar::set(taskbarState);
+    if (taskbarState >= 0) {
+        taskbar::set(taskbarState);
+        taskbar::reveal();
+    }
     UnregisterHotKey(window, 1);
     DestroyWindow(window);
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
