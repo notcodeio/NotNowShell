@@ -13,6 +13,7 @@ struct Panel {
     std::vector<RECT> taskRects;
     render::Surface surface;
     bool direct = false;
+    ULONGLONG uncoveredSince = 0;
     panel::Layout layout;
 };
 static Host host;
@@ -107,15 +108,27 @@ static BOOL CALLBACK collect(HWND w, LPARAM arg) {
     return TRUE;
 }
 static void refresh(Panel* p) {
-    // Step aside for fullscreen games and video like the Windows taskbar does.
+    // Step aside for fullscreen games and video like the Windows taskbar does. Hiding is immediate, coming
+    // back waits until the foreground has stayed uncovered for a moment: a game that flaps between covered and
+    // uncovered (overlays, launchers) would otherwise make a topmost window pop over it and flash the screen.
     bool covered = fullscreenForeground(p->monitor) != nullptr;
-    if (covered == (IsWindowVisible(p->w) != 0)) {
-        if (covered)
-            ShowWindow(p->w, SW_HIDE);
-        else {
-            ShowWindow(p->w, SW_SHOWNOACTIVATE);
-            SetWindowPos(p->w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    bool visible = IsWindowVisible(p->w) != 0;
+    if (covered) {
+        p->uncoveredSince = 0;
+        if (visible) ShowWindow(p->w, SW_HIDE);
+        return;
+    }
+    if (!visible) {
+        auto now = GetTickCount64();
+        if (!p->uncoveredSince) p->uncoveredSince = now;
+        if (now - p->uncoveredSince < 400) {
+            SetTimer(p->w, 2, 450, nullptr);
+            return;
         }
+        p->uncoveredSince = 0;
+        ShowWindow(p->w, SW_SHOWNOACTIVATE);
+        SetWindowPos(p->w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        PostMessageW(host.window, EV_REFRESH, 0, 0);
     }
     p->tasks.clear();
     EnumWindows(collect, (LPARAM)p);
@@ -549,6 +562,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
             return 0;
         case WM_TIMER:
+            if (a == 2) {
+                KillTimer(w, 2);
+                refresh(p);
+                return 0;
+            }
             KillTimer(w, 1);
             {
                 SYSTEMTIME now;

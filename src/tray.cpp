@@ -426,17 +426,20 @@ static void position() {
     SetWindowPos(tray, nullptr, target.left, target.top, target.right - target.left, target.bottom - target.top,
                  SWP_NOACTIVATE | SWP_NOZORDER);
     if (insertAfter) SetWindowPos(tray, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    // Repaint the panel right away so its layout follows the new tray width instead of lagging a refresh behind.
-    for (HWND panelWindow = FindWindowW(L"AetherUI.Panel", nullptr); panelWindow;
-         panelWindow = FindWindowExW(nullptr, panelWindow, L"AetherUI.Panel", nullptr))
-        InvalidateRect(panelWindow, nullptr, FALSE);
+    // Hidden while a fullscreen game covers the monitor, and whenever the panel it lives in is hidden.
     bool covered = fullscreenForeground(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY)) != nullptr;
+    if (panelEnabled)
+        if (auto panelWindow = FindWindowW(L"AetherUI.Panel", nullptr)) covered = covered || !IsWindowVisible(panelWindow);
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.
     if (!EqualRect(&target, &lastTray) || lastVisible != (count != 0)) {
         lastTray = target;
         lastVisible = count != 0;
+        // Repaint the panel right away so its layout follows the new tray width instead of lagging a refresh behind.
+        for (HWND panelWindow = FindWindowW(L"AetherUI.Panel", nullptr); panelWindow;
+             panelWindow = FindWindowExW(nullptr, panelWindow, L"AetherUI.Panel", nullptr))
+            InvalidateRect(panelWindow, nullptr, FALSE);
         PostMessageW(host.window, EV_REFRESH, 0, 0);
     }
 }
