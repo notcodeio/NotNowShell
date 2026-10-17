@@ -40,6 +40,17 @@ static HWND tray = nullptr, notify = nullptr, tooltip = nullptr;
 static Theme theme;
 static std::vector<Icon> icons;
 static int cell = 30;
+// The tray sits inside the panel band on the primary monitor, left of the clock,
+// so tiled windows never end up underneath it.
+static bool panelEnabled = true, panelBottom = false;
+static int panelHeight = 42;
+static RECT lastTray{};
+static bool lastVisible = false;
+static void loadLayout() {
+    panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, host.config) != 0;
+    panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
+    panelBottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
+}
 struct Notice {
     Icon source;
     std::wstring title, text;
@@ -67,8 +78,12 @@ static void showNotice() {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY), &mi);
     int width = std::min(380, (int)(mi.rcWork.right - mi.rcWork.left) - 24), height = 180;
-    SetWindowPos(balloon, HWND_TOPMOST, mi.rcWork.right - width - 12, mi.rcWork.bottom - height - cell - 24, width,
-                 height, SWP_NOACTIVATE);
+    int y = mi.rcWork.bottom - height - cell - 24;
+    if (panelEnabled) {
+        int band = MulDiv(panelHeight, GetDpiForWindow(tray), 96);
+        y = panelBottom ? mi.rcMonitor.bottom - band - height - 12 : mi.rcMonitor.top + band + 12;
+    }
+    SetWindowPos(balloon, HWND_TOPMOST, mi.rcWork.right - width - 12, y, width, height, SWP_NOACTIVATE);
     SetWindowTextW(balloon, notices.front().title.c_str());
     noticeVisible = true;
     ShowWindow(balloon, SW_SHOWNOACTIVATE);
@@ -166,10 +181,27 @@ static void position() {
     int count = 0;
     for (auto& i : icons)
         if (!i.hidden) ++count;
-    SetWindowPos(tray, HWND_TOPMOST, mi.rcWork.right - cell * count - 12, mi.rcWork.bottom - cell - 12,
-                 std::max(cell, cell * count), cell, SWP_NOACTIVATE);
+    int width = std::max(cell, cell * count);
+    RECT target{mi.rcWork.right - width - 12, mi.rcWork.bottom - cell - 12, 0, 0};
+    target.right = target.left + width;
+    target.bottom = target.top + cell;
+    if (panelEnabled) {
+        UINT dpi = GetDpiForWindow(tray);
+        int band = MulDiv(panelHeight, dpi, 96), clock = MulDiv(160, dpi, 96);
+        target = {mi.rcMonitor.right - clock - width, panelBottom ? mi.rcMonitor.bottom - band : mi.rcMonitor.top, 0, 0};
+        target.right = target.left + width;
+        target.bottom = target.top + band;
+    }
+    SetWindowPos(tray, HWND_TOPMOST, target.left, target.top, target.right - target.left, target.bottom - target.top,
+                 SWP_NOACTIVATE);
     ShowWindow(tray, count ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
+    // Let the panel shrink its task area when the tray footprint changes.
+    if (!EqualRect(&target, &lastTray) || lastVisible != (count != 0)) {
+        lastTray = target;
+        lastVisible = count != 0;
+        PostMessageW(host.window, EV_REFRESH, 0, 0);
+    }
 }
 static bool receive(DWORD message, const WireIcon& n) {
     if (n.size < 24) return false;
@@ -278,7 +310,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             for (auto& i : icons)
                 if (!i.hidden) {
                     if (i.image)
-                        DrawIconEx(dc, j * cell + (cell - 20) / 2, (cell - 20) / 2, i.image, 20, 20, 0, nullptr,
+                        DrawIconEx(dc, j * cell + (cell - 20) / 2, (r.bottom - 20) / 2, i.image, 20, 20, 0, nullptr,
                                    DI_NORMAL);
                     ++j;
                 }
@@ -331,6 +363,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     // Never impersonate or hijack Explorer's notification area during preview.
     if (!h->shell || FindWindowW(L"Shell_TrayWnd", nullptr)) return TRUE;
     theme.init(h->config);
+    loadLayout();
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_WIN95_CLASSES};
     InitCommonControlsEx(&controls);
     WNDCLASSW wc{};
@@ -368,6 +401,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
     Activity active(host);
     if (m == EV_CONFIG && tray) {
+        loadLayout();
         theme.free();
         theme.init(host.config);
         position();
