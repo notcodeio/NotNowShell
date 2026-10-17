@@ -377,17 +377,17 @@ static void configure() {
 static void bindKeys() {
     auto h = &host;
     // Every shortcut is registered even when an earlier one fails.
-    bool ok = bind(sink, ToggleTile, h->config, L"tile", L"Ctrl+Alt+T");
-    ok = bind(sink, ToggleFloat, h->config, L"float", L"Ctrl+Alt+F") && ok;
-    ok = bind(sink, FocusNext, h->config, L"next", L"Ctrl+Alt+J") && ok;
-    ok = bind(sink, FocusPrevious, h->config, L"previous", L"Ctrl+Alt+K") && ok;
-    ok = bind(sink, NextLayout, h->config, L"layout", L"Ctrl+Alt+L") && ok;
-    ok = bind(sink, GrowMaster, h->config, L"growMaster", L"Ctrl+Alt+O") && ok;
-    ok = bind(sink, ShrinkMaster, h->config, L"shrinkMaster", L"Ctrl+Alt+I") && ok;
+    bool ok = bind(sink, ToggleTile, h->config, L"tile", L"Mod+T", host.shell);
+    ok = bind(sink, ToggleFloat, h->config, L"float", L"Mod+F", host.shell) && ok;
+    ok = bind(sink, FocusNext, h->config, L"next", L"Mod+J", host.shell) && ok;
+    ok = bind(sink, FocusPrevious, h->config, L"previous", L"Mod+K", host.shell) && ok;
+    ok = bind(sink, NextLayout, h->config, L"layout", L"Mod+L", host.shell) && ok;
+    ok = bind(sink, GrowMaster, h->config, L"growMaster", L"Mod+O", host.shell) && ok;
+    ok = bind(sink, ShrinkMaster, h->config, L"shrinkMaster", L"Mod+I", host.shell) && ok;
     for (int i = 0; i < spaces; ++i) {
         auto n = std::to_wstring(i + 1);
-        ok = bind(sink, Workspace + i, h->config, (L"workspace" + n).c_str(), (L"Ctrl+Alt+" + n).c_str()) && ok;
-        ok = bind(sink, MoveWorkspace + i, h->config, (L"move" + n).c_str(), (L"Ctrl+Alt+Shift+" + n).c_str()) && ok;
+        ok = bind(sink, Workspace + i, h->config, (L"workspace" + n).c_str(), (L"Mod+" + n).c_str(), host.shell) && ok;
+        ok = bind(sink, MoveWorkspace + i, h->config, (L"move" + n).c_str(), (L"Mod+Shift+" + n).c_str(), host.shell) && ok;
     }
     if (!ok) OutputDebugStringW(L"AetherUI: some window shortcuts are unavailable; edit [keys] in aetherui.ini.\n");
 }

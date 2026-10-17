@@ -54,6 +54,11 @@ int main() {
     check(!parseHotkey(L"Ctrl+Alt+J+K", mods, key), "reject multiple key tokens");
     check(!parseHotkey(L"Ctrl+", mods, key), "reject unfinished chord");
     check(!parseHotkey(L"Ctrl+F25", mods, key), "reject invalid function key");
+    check(parseHotkey(L"Mod+1", mods, key, MOD_WIN) && mods == (MOD_WIN | MOD_NOREPEAT) && key == L'1',
+          "Mod resolves to Win in shell mode");
+    check(parseHotkey(L"mod+shift+space", mods, key) && mods == (MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT) &&
+              key == VK_SPACE,
+          "Mod resolves to Ctrl+Alt in preview");
     check(files::validLeaf(L"Пример.txt") && !files::validLeaf(L"..") && !files::validLeaf(L"a/b") &&
               !files::validLeaf(L"trailing."),
           "file rename boundaries");

@@ -480,7 +480,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
     SendMessageW(edit, EM_SETCUEBANNER, TRUE, (LPARAM)L"Search applications or enter a command…");
     oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
-    if (!bind(window, 1, h->config, L"launcher", L"Ctrl+Alt+Space"))
+    if (!bind(window, 1, h->config, L"launcher", L"Mod+Space", h->shell))
         OutputDebugStringW(L"AetherUI: launcher hotkey unavailable; open it from the panel.\n");
     return TRUE;
 }
@@ -494,7 +494,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         theme.init(host.config, dpi, 18);
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         UnregisterHotKey(window, 1);
-        bind(window, 1, host.config, L"launcher", L"Ctrl+Alt+Space");
+        bind(window, 1, host.config, L"launcher", L"Mod+Space", host.shell);
         apps.clear();
         results.clear();
         recent.clear();
