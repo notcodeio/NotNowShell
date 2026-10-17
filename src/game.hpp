@@ -38,13 +38,17 @@ inline Table snapshot() {
     return table;
 }
 // True when an ancestor of `pid` is a launcher and `pid` itself is not a helper.
-inline bool launchedBy(DWORD pid, const Table& table, const std::wstring& launchers, const std::wstring& helpers) {
+// The walk stops at `shell` (AetherUI itself): when AetherUI is started from
+// Steam, everything launched from AetherUI also descends from steam.exe.
+inline bool launchedBy(DWORD pid, const Table& table, const std::wstring& launchers, const std::wstring& helpers,
+                       DWORD shell = 0) {
     auto self = table.find(pid);
     if (self == table.end() || matchesProcessList(helpers, self->second.name) ||
         matchesProcessList(launchers, self->second.name))
         return false;
     DWORD current = self->second.parent;
     for (int depth = 0; depth < 8 && current && current != pid; ++depth) {
+        if (shell && current == shell) return false;
         auto it = table.find(current);
         if (it == table.end()) return false;
         if (matchesProcessList(launchers, it->second.name)) return true;

@@ -206,7 +206,11 @@ int main() {
                           {300, {200, L"GameLauncher.exe"}},
                           {310, {300, L"Game-Win64-Shipping.exe"}},
                           {400, {100, L"notepad.exe"}},
-                          {500, {500, L"self-parent.exe"}}};
+                          {500, {500, L"self-parent.exe"}},
+                          {600, {200, L"AetherUI.exe"}},
+                          {610, {600, L"notepad.exe"}},
+                          {620, {600, L"explorer.exe"}},
+                          {630, {620, L"code.exe"}}};
         std::wstring launchers = game::defaultLaunchers, helpers = game::defaultHelpers;
         check(game::launchedBy(300, table, launchers, helpers) && game::launchedBy(310, table, launchers, helpers),
               "games started directly or through a game launcher chain are detected");
@@ -215,6 +219,9 @@ int main() {
         check(!game::launchedBy(400, table, launchers, helpers) && !game::launchedBy(500, table, launchers, helpers) &&
                   !game::launchedBy(999, table, launchers, helpers),
               "ordinary, self-parented and unknown processes are not games");
+        check(!game::launchedBy(610, table, launchers, helpers, 600) && !game::launchedBy(630, table, launchers, helpers, 600),
+              "apps started from AetherUI launched by Steam are not games");
+        check(game::launchedBy(310, table, launchers, helpers, 600), "games stay detected when AetherUI runs from Steam");
     }
     std::cout << checks << " checks passed\n";
 }
