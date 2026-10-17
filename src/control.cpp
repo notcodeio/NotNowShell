@@ -8,7 +8,7 @@ static Theme theme;
 static audio::Endpoint output;
 static std::wstring configPath;
 static int dpi = 96, mode = 0;
-enum { Volume = 100, Mute, Refresh, WindowsSettings, Lock = 110, SleepAction, Restart, Shutdown };
+enum { Volume = 100, Mute, Refresh, WindowsSettings, Lock = 110, SleepAction, Restart, Shutdown, SignOut };
 static int px(int n) {
     return MulDiv(n, dpi, 96);
 }
@@ -92,10 +92,14 @@ static void powerAction(int command) {
     const wchar_t* question = command == SleepAction ? L"Перевести компьютер в сон?"
                               : command == Restart ? L"Перезагрузить компьютер? Сохраните открытые документы."
                               : command == Shutdown ? L"Выключить компьютер? Сохраните открытые документы."
+                              : command == SignOut  ? L"Выйти из системы? Сохраните открытые документы."
                                                     : L"Заблокировать рабочую станцию?";
     if (MessageBoxW(window, question, L"AetherUI — питание", MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) != IDYES)
         return;
-    bool success = command == Lock ? LockWorkStation() != 0 : shutdownOperation(command);
+    // Signing out needs no shutdown privilege; without Explorer this is the only sign-out entry point.
+    bool success = command == Lock      ? LockWorkStation() != 0
+                   : command == SignOut ? ExitWindowsEx(EWX_LOGOFF, SHTDN_REASON_MAJOR_APPLICATION) != 0
+                                        : shutdownOperation(command);
     if (!success) failure(L"Windows не разрешила выполнить операцию. Приложения не завершаются принудительно.");
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
@@ -126,7 +130,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 run(w, mode == 0   ? L"ms-settings:sound"
                        : mode == 1 ? L"ms-settings:network-status"
                                    : L"ms-settings:powersleep");
-            if (LOWORD(a) >= Lock && LOWORD(a) <= Shutdown) powerAction(LOWORD(a));
+            if (LOWORD(a) >= Lock && LOWORD(a) <= SignOut) powerAction(LOWORD(a));
             return 0;
         case WM_CTLCOLORSTATIC:
         case WM_CTLCOLORBTN:
@@ -206,6 +210,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             widget(L"BUTTON", L"Сон", SleepAction, 180, 120, 145, 30, WS_TABSTOP);
             widget(L"BUTTON", L"Перезагрузка", Restart, 20, 165, 145, 30, WS_TABSTOP);
             widget(L"BUTTON", L"Выключение", Shutdown, 180, 165, 145, 30, WS_TABSTOP);
+            widget(L"BUTTON", L"Выйти из системы", SignOut, 340, 120, 180, 30, WS_TABSTOP);
         }
     }
     int bottom = mode == 0 ? 200 : 270;
