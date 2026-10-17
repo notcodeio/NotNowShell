@@ -139,9 +139,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     auto face = fontFace.c_str();
     auto bar = render::rect(l.bar);
     float radius = panelRadius * s;
-    // The tray window is opaque GDI; keep the bar opaque while it is embedded.
-    float opacity = trayWidth(p) ? 1.f : panelOpacity / 100.f;
-    render::fillRound(dc, bar, radius, render::color(t.bg, opacity));
+    // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
+    render::fillRound(dc, bar, radius, render::color(t.bg, panelOpacity / 100.f));
     render::strokeRound(dc, D2D1::RectF(bar.left + .5f, bar.top + .5f, bar.right - .5f, bar.bottom - .5f), radius,
                         render::color(t.fg, .08f), 1.f);
     // Logo: a diamond outline with a filled core, then the wordmark.

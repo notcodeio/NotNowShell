@@ -15,7 +15,9 @@ Language with the user: Russian.
 ## Layout
 - `src/main.cpp` core + module host; modules `windows`, `panel`, `launcher`, `tray`, `settings` (DLLs, ABI in common.hpp).
 - Rendering: `render.hpp` (Direct2D/DirectWrite; DirectComposition surfaces, HwndTarget for windows with GDI children),
-  `panel_layout.hpp` pure geometry. Panel and launcher are on Direct2D (launcher: category tabs, animations, shell icons loaded on pool threads); tray, notifications, settings still GDI.
+  `panel_layout.hpp` pure geometry. Panel, launcher, tray, notifications and settings are on Direct2D (launcher: category tabs, animations, shell icons loaded on pool threads;
+  tray = transparent composition layer over the panel bar, icons converted to D2D bitmaps by `icon_pixels.hpp` (black/white pass); notification = rounded card with shadow margin;
+  settings = HwndTarget cards/labels behind native EDIT/COMBOBOX/checkbox children, because tests and IsDialogMessage rely on them). Each keeps a GDI fallback.
 - `game.hpp` game detection by process tree (never inject into games), `paths.hpp` `--user-config` for Steam.
 
 ## Decisions
@@ -25,7 +27,7 @@ Language with the user: Russian.
 
 ## Next steps
 1. Launcher polish: real icons for AetherUI actions (now letter tiles), tab labels/kinds into the EN/RU string table, GDI fallback has no tabs/animation, `[launcher] ai=`/`games=` lists need a UI in settings.
-2. Notifications and settings window on Direct2D; tray drawn inside the panel (then translucency everywhere).
+2. Tray/notification are only visible in shell or hot-swap mode (preview skips the tray next to Explorer): check them once with `./start-hot-swap.ps1`. Settings: native controls are still light/system-styled on the dark cards (owner-draw or DarkMode_Explorer theme); then translucency for notification/settings.
 3. First-run wizard, EN/RU strings, code signing, LICENSE (check tools/*.reference.cs origin).
 
 ## Finishing a task (definition of done)

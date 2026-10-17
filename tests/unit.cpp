@@ -9,6 +9,7 @@
 #include "../src/game.hpp"
 #include "../src/paths.hpp"
 #include "../src/panel_layout.hpp"
+#include "../src/icon_pixels.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -276,5 +277,16 @@ int main() {
                 if (tray) ok = ok && l.clock.left - l.mode.right >= metrics.tray;
                 check(ok, "floating panel layout keeps every element inside the bar without overlap");
             }
+    {
+        // Icon drawn over black/white: opaque, transparent, half-covered pixels.
+        uint8_t black[12] = {10, 20, 30, 255, 0, 0, 0, 255, 50, 50, 50, 255};
+        uint8_t white[12] = {10, 20, 30, 255, 255, 255, 255, 255, 178, 178, 178, 255};
+        uint8_t out[12]{};
+        iconpixels::resolve(black, white, out, 3);
+        check(out[0] == 10 && out[1] == 20 && out[2] == 30 && out[3] == 255, "opaque icon pixel keeps colour and alpha");
+        check(out[4] == 0 && out[5] == 0 && out[6] == 0 && out[7] == 0, "transparent icon pixel has zero alpha");
+        check(out[11] == 127 && out[8] <= out[11] && out[9] <= out[11] && out[10] <= out[11],
+              "translucent icon pixel is premultiplied");
+    }
     std::cout << checks << " checks passed\n";
 }

@@ -224,6 +224,25 @@ inline bool text(ID2D1RenderTarget* dc, IDWriteFactory* write, const std::wstrin
     release(format);
     return true;
 }
+// Word-wrapped text anchored to the top-left of `box`, clipped with an ellipsis at the bottom.
+inline bool paragraph(ID2D1RenderTarget* dc, IDWriteFactory* write, const std::wstring& value, const RECT& box,
+                      const wchar_t* face, float size, DWRITE_FONT_WEIGHT weight, D2D1_COLOR_F fill) {
+    IDWriteTextFormat* format = nullptr;
+    if (FAILED(write->CreateTextFormat(face, nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size,
+                                       L"", &format)))
+        return false;
+    format->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+    DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+    IDWriteInlineObject* ellipsis = nullptr;
+    if (SUCCEEDED(write->CreateEllipsisTrimmingSign(format, &ellipsis))) format->SetTrimming(&trimming, ellipsis);
+    ID2D1SolidColorBrush* brush = nullptr;
+    dc->CreateSolidColorBrush(fill, &brush);
+    if (brush) dc->DrawText(value.c_str(), (UINT32)value.size(), format, rect(box), brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    release(brush);
+    release(ellipsis);
+    release(format);
+    return true;
+}
 inline void fillRound(ID2D1RenderTarget* dc, const D2D1_RECT_F& r, float radius, D2D1_COLOR_F fill) {
     ID2D1SolidColorBrush* brush = nullptr;
     dc->CreateSolidColorBrush(fill, &brush);
