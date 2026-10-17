@@ -95,6 +95,7 @@ enum Id {
     TipSound, // contains %s for the level, e.g. 42%
     TipSoundMuted,
     TipSoundOff,
+    TipHiddenIcons,
     SettingsTitle,
     SettingsDialogTitle,
     SettingsCheckValues,
@@ -221,6 +222,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Sound: %s",
                                        L"Sound muted",
                                        L"Sound device unavailable",
+                                       L"Hidden icons",
                                        L"AetherUI — settings",
                                        L"Settings",
                                        L"Check the values",
@@ -347,6 +349,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Звук: %s",
                                        L"Звук выключен",
                                        L"Устройство звука недоступно",
+                                       L"Скрытые значки",
                                        L"AetherUI — настройки",
                                        L"Настройки",
                                        L"Проверьте значения",

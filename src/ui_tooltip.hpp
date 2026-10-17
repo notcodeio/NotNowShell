@@ -1,0 +1,175 @@
+#pragma once
+// AetherUI tooltip: a small Direct2D card that fades in after a short hover delay, replacing the system tooltip
+// control. One instance per owner window. `hover()` is called on every mouse move with the same target and is cheap;
+// `leave()` hides the card (fade-out). Mouse input passes through it.
+#include "ui_kit.hpp"
+
+namespace ui {
+enum class TipSide { Below, Above, Right, Left };
+class Tooltip {
+  public:
+    // `anchor` is the hovered element in screen pixels; the card opens on `side` of it, centred, kept on the monitor.
+    void hover(render::Device& device, const Style& style, const std::wstring& text, const RECT& anchor, TipSide side) {
+        if (text.empty()) {
+            leave();
+            return;
+        }
+        device_ = &device;
+        style_ = style;
+        bool same = text == text_ && EqualRect(&anchor, &anchor_) && side == side_;
+        if (same && (want_ || pending_)) return;
+        text_ = text;
+        anchor_ = anchor;
+        side_ = side;
+        if (visible_) { // already open: follow the pointer to the new target at once
+            place();
+            want_ = true;
+            wake();
+            return;
+        }
+        pending_ = true;
+        SetTimer(ensure(), DelayTimer, delayMs_, nullptr);
+    }
+    void leave() {
+        pending_ = false;
+        want_ = false;
+        if (window_) {
+            KillTimer(window_, DelayTimer);
+            if (visible_) wake();
+        }
+        text_.clear();
+        anchor_ = {};
+    }
+    void destroy() {
+        if (window_) {
+            surface_.detach();
+            SetWindowLongPtrW(window_, GWLP_USERDATA, 0);
+            DestroyWindow(window_);
+        }
+        window_ = nullptr;
+        visible_ = want_ = pending_ = false;
+    }
+    ~Tooltip() { destroy(); }
+
+  private:
+    static constexpr UINT_PTR DelayTimer = 1, AnimTimer = 2;
+    render::Device* device_ = nullptr;
+    Style style_;
+    render::Surface surface_;
+    HWND window_ = nullptr;
+    std::wstring text_;
+    RECT anchor_{};
+    TipSide side_ = TipSide::Below;
+    bool want_ = false, pending_ = false, visible_ = false;
+    float shown_ = 0.f;
+    ULONGLONG last_ = 0;
+    int delayMs_ = 450, margin_ = 0, textWidth_ = 0;
+    void wake() {
+        last_ = GetTickCount64();
+        SetTimer(window_, AnimTimer, 15, nullptr);
+    }
+    static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
+        auto* self = (Tooltip*)GetWindowLongPtrW(w, GWLP_USERDATA);
+        if (!self) return DefWindowProcW(w, m, a, b);
+        switch (m) {
+            case WM_NCHITTEST: return HTTRANSPARENT;
+            case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+            case WM_ERASEBKGND: return 1;
+            case WM_PAINT: {
+                PAINTSTRUCT ps;
+                BeginPaint(w, &ps);
+                self->paint();
+                EndPaint(w, &ps);
+                return 0;
+            }
+            case WM_TIMER:
+                if (a == DelayTimer) {
+                    KillTimer(w, DelayTimer);
+                    if (self->pending_) {
+                        self->pending_ = false;
+                        self->want_ = true;
+                        self->visible_ = true;
+                        self->place();
+                        ShowWindow(w, SW_SHOWNOACTIVATE);
+                        self->wake();
+                    }
+                } else if (a == AnimTimer) {
+                    ULONGLONG now = GetTickCount64();
+                    float dt = (float)(now - self->last_) / 1000.f;
+                    self->last_ = now;
+                    bool moving = approach(self->shown_, self->want_ ? 1.f : 0.f, dt, self->want_ ? time::Open : time::Hover);
+                    InvalidateRect(w, nullptr, FALSE);
+                    if (!moving) {
+                        KillTimer(w, AnimTimer);
+                        if (!self->want_) {
+                            ShowWindow(w, SW_HIDE);
+                            self->visible_ = false;
+                        }
+                    }
+                }
+                return 0;
+        }
+        return DefWindowProcW(w, m, a, b);
+    }
+    HWND ensure() {
+        if (window_) return window_;
+        static bool registered = false;
+        if (!registered) {
+            registered = true;
+            WNDCLASSW wc{};
+            wc.lpfnWndProc = proc;
+            wc.hInstance = GetModuleHandleW(nullptr);
+            wc.lpszClassName = L"AetherUI.Tooltip";
+            RegisterClassW(&wc);
+        }
+        window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
+                                  L"AetherUI.Tooltip", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (window_) SetWindowLongPtrW(window_, GWLP_USERDATA, (LONG_PTR)this);
+        return window_;
+    }
+    // Sizes the window around the text and puts it beside the anchor.
+    void place() {
+        if (!ensure() || !device_ || !device_->factories()) return;
+        float s = style_.s;
+        margin_ = (int)(8 * s + .5f);
+        textWidth_ = (int)(measure(device_->write, text_, style_.face, font::Caption * s) + .5f);
+        int cardW = textWidth_ + (int)(2 * space::Medium * s), cardH = (int)(28 * s + .5f);
+        int gap = (int)(6 * s + .5f);
+        POINT center{(anchor_.left + anchor_.right) / 2, (anchor_.top + anchor_.bottom) / 2};
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST), &mi);
+        int x = center.x - cardW / 2, y = center.y - cardH / 2;
+        if (side_ == TipSide::Below) y = anchor_.bottom + gap;
+        if (side_ == TipSide::Above) y = anchor_.top - gap - cardH;
+        if (side_ == TipSide::Right) x = anchor_.right + gap;
+        if (side_ == TipSide::Left) x = anchor_.left - gap - cardW;
+        x = std::clamp(x, (int)mi.rcMonitor.left + 4, std::max((int)mi.rcMonitor.left + 4, (int)mi.rcMonitor.right - cardW - 4));
+        y = std::clamp(y, (int)mi.rcMonitor.top + 4, std::max((int)mi.rcMonitor.top + 4, (int)mi.rcMonitor.bottom - cardH - 4));
+        SetWindowPos(window_, HWND_TOPMOST, x - margin_, y - margin_, cardW + 2 * margin_, cardH + 2 * margin_,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        if (!surface_.ok()) surface_.attach(*device_, window_);
+        InvalidateRect(window_, nullptr, FALSE);
+    }
+    void paint() {
+        if (!device_ || !surface_.ok()) return;
+        auto dc = surface_.begin();
+        if (!dc) return;
+        Canvas c{dc, device_->write, style_};
+        RECT r;
+        GetClientRect(window_, &r);
+        float s = style_.s, shown = ease(shown_);
+        auto card = D2D1::RectF((float)margin_, (float)margin_, (float)(r.right - margin_), (float)(r.bottom - margin_));
+        dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                             D2D1::IdentityMatrix(), shown),
+                      nullptr);
+        shadow(c, card, radius::Button);
+        c.fill(card, radius::Button, render::color(style_.bg, style_.popupOpacity / 100.f));
+        c.stroke(card, radius::Button, c.fg(alpha::Border));
+        RECT text{(LONG)card.left, (LONG)card.top, (LONG)card.right, (LONG)card.bottom};
+        c.text(text_, text, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        (void)s;
+        dc->PopLayer();
+        surface_.end();
+    }
+};
+} // namespace ui

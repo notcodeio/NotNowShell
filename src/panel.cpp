@@ -4,6 +4,7 @@
 #include "glyphs.hpp"
 #include "strings.hpp"
 #include "ui_menu.hpp"
+#include "ui_tooltip.hpp"
 #include <map>
 #include <shellapi.h>
 MODULE_ABI_EXPORT
@@ -26,8 +27,7 @@ struct Panel {
     };
     std::map<HWND, TaskIcon> icons;
     ID2D1DeviceContext* iconOwner = nullptr;
-    HWND tip = nullptr;
-    int tipTarget = -2;
+    ui::Tooltip tip;
     render::Surface surface;
     bool direct = false;
     ULONGLONG uncoveredSince = 0;
@@ -567,45 +567,30 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->dpi = GetDpiForWindow(w);
             p->theme.init(host.config, p->dpi);
             SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
-            // One tool over the whole bar: a vertical panel names the window under the cursor (see WM_MOUSEMOVE).
-            p->tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP, 0, 0, 0, 0, w, nullptr,
-                                     GetModuleHandleW(nullptr), nullptr);
-            if (p->tip) {
-                TOOLINFOW tool{sizeof(tool)};
-                tool.hwnd = w;
-                tool.uId = 1;
-                tool.rect = {0, 0, 10000, 10000};
-                tool.lpszText = (LPWSTR)L"";
-                SendMessageW(p->tip, TTM_ADDTOOLW, 0, (LPARAM)&tool);
-            }
             return 0;
         case WM_MOUSEMOVE: {
-            if (!p->tip) return 0;
+            // Tooltip: the title of the window under the pointer (the row of a vertical panel shows only an icon).
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
             int target = -1;
-            std::wstring text;
             for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
-                if (PtInRect(&p->taskRects[i], pt)) {
-                    target = (int)i;
-                    text = title(p->tasks[i]);
-                }
-            if (target != p->tipTarget) {
-                p->tipTarget = target;
-                TOOLINFOW tool{sizeof(tool)};
-                tool.hwnd = w;
-                tool.uId = 1;
-                tool.lpszText = (LPWSTR)text.c_str();
-                SendMessageW(p->tip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&tool);
-                SendMessageW(p->tip, TTM_POP, 0, 0); // restart the delay so the new text shows
-            }
+                if (PtInRect(&p->taskRects[i], pt)) target = (int)i;
+            if (target >= 0) {
+                RECT window{}, anchor = p->taskRects[target];
+                GetWindowRect(w, &window);
+                OffsetRect(&anchor, window.left, window.top);
+                ui::Style style;
+                style.init(host.config, p->dpi);
+                auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
+                                                    : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
+                p->tip.hover(device, style, title(p->tasks[target]), anchor, side);
+            } else
+                p->tip.leave();
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
             TrackMouseEvent(&track);
-            MSG msg{w, m, a, b};
-            SendMessageW(p->tip, TTM_RELAYEVENT, 0, (LPARAM)&msg);
             return 0;
         }
-        case WM_MOUSELEAVE: p->tipTarget = -2; return 0;
+        case WM_MOUSELEAVE: p->tip.leave(); return 0;
         case WM_TIMER:
             if (a == 2) {
                 KillTimer(w, 2);
