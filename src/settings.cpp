@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "config_transaction.hpp"
 #include "render.hpp"
+#include <uxtheme.h>
 #include <map>
 MODULE_ABI_EXPORT
 static Host host;
@@ -52,6 +53,8 @@ static HWND control(const wchar_t* cls, const wchar_t* text, int id, int x, int 
         CreateWindowExW(!wcscmp(cls, L"EDIT") ? WS_EX_CLIENTEDGE : 0, cls, text, WS_CHILD | WS_VISIBLE | style, px(x),
                         px(y), px(width), px(height), window, (HMENU)(INT_PTR)id, GetModuleHandleW(nullptr), nullptr);
     SendMessageW(w, WM_SETFONT, (WPARAM)theme.font, TRUE);
+    // The palettes are dark, so use the system dark visual style for native controls.
+    SetWindowTheme(w, !wcscmp(cls, L"BUTTON") ? L"DarkMode_Explorer" : L"DarkMode_CFD", nullptr);
     if (id) controls[id] = w;
     return w;
 }
@@ -286,6 +289,8 @@ static void open() {
         theme.free();
         return;
     }
+    BOOL dark = TRUE;
+    DwmSetWindowAttribute(window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
     face = ini(host.config, L"appearance", L"font", L"Segoe UI");
     labels.clear();
     cards.clear();
