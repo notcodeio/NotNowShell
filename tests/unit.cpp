@@ -126,6 +126,13 @@ int main() {
     check(matchScore(L"Terminal", L"TERM") == matchScore(L"Terminal", L"term"), "case insensitive");
     check(matchScore(L"Калькулятор", L"КАЛЬК") >= 0 && matchScore(L"Ёлка", L"ёл") >= 0,
           "Unicode Cyrillic case folding");
+    check(matchScore(L"Windows Defender Firewall with Advanced Security", L"dota") == -1, "scattered letters do not match");
+    check(matchScore(L"Unified Remote Manager", L"dota") == -1 && matchScore(L"NVIDIA Control Panel", L"dota") == -1,
+          "unrelated names stay out");
+    check(matchScore(L"Dota 2", L"dota") > matchScore(L"Wallpaper Engine for Dota", L"dota"), "name start ranks first");
+    check(matchScore(L"Task Manager", L"tm") >= 0, "word initials still match");
+    check(matchPositions(searchFold(L"Windows Terminal"), L"wtr") == std::vector<size_t>({0, 8, 10}), "fuzzy positions");
+    check(matchPositions(searchFold(L"Dota 2"), L"ota") == std::vector<size_t>({1, 2, 3}), "substring positions");
     std::vector<history::Record> recent;
     history::record(recent, L"C:\\Пример\\app.exe");
     history::record(recent, L"C:\\Пример\\app.exe");
