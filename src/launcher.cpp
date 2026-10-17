@@ -331,6 +331,12 @@ static void compose() {
             if (!target.empty()) apps.push_back({s.substr(0, pos), target});
         }
     }
+    // The configured "Settings=ms-settings:" entry is Windows' own settings app: localize it like the actions.
+    for (auto& app : apps)
+        if (app.target == L"ms-settings:" && _wcsicmp(app.name.c_str(), L"Settings") == 0) {
+            app.name = tr::get(tr::WinSettings);
+            app.alias = tr::get(tr::WinSettings, !tr::russian());
+        }
     // AetherUI's own actions: shown in the UI language, still found by their name in the other one.
     const struct {
         const wchar_t* target;
@@ -538,6 +544,10 @@ static void filter() {
     }
     std::stable_sort(scored.begin(), scored.end(), [](auto a, auto b) {
         if (a.first != b.first) return a.first > b.first;
+        if (tab == CatSystem) {
+            bool actionA = apps[a.second].target.rfind(L"action:", 0) == 0, actionB = apps[b.second].target.rfind(L"action:", 0) == 0;
+            if (actionA != actionB) return actionA;
+        }
         if (apps[a.second].last != apps[b.second].last) return apps[a.second].last > apps[b.second].last;
         return apps[a.second].uses > apps[b.second].uses;
     });
@@ -636,6 +646,7 @@ static void open() {
 }
 static const wchar_t* kindOf(const std::wstring& target) {
     if (target.rfind(L"action:", 0) == 0) return tr::get(tr::KindAction);
+    if (target.rfind(L"ms-settings:", 0) == 0) return tr::get(tr::KindWinSettings);
     if (target.rfind(L"store:", 0) == 0) return tr::get(tr::KindStore);
     auto dot = target.find_last_of(L'.');
     if (dot != std::wstring::npos && _wcsicmp(target.c_str() + dot, L".url") == 0) return tr::get(tr::KindLink);
@@ -717,10 +728,13 @@ static bool drawDirect() {
                 rt->DrawBitmap(bitmap, box, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
                 return;
             }
+        bool system = appTarget.rfind(L"ms-settings:", 0) == 0;
         render::fillRound(rt, box, 9 * s, action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f));
         render::strokeRound(rt, box, 9 * s, render::color(theme.fg, .10f), 1.f);
         // AetherUI's own actions get a vector glyph instead of a letter.
-        if (action && glyphs::draw(rt, device.d2dFactory, glyphs::kindOf(appTarget), box, s, render::color(theme.accent))) return;
+        if ((action || system) && glyphs::draw(rt, device.d2dFactory, glyphs::kindOf(appTarget), box, s,
+                                                 action ? render::color(theme.accent) : render::color(theme.fg, .85f)))
+            return;
         RECT g{(LONG)x, (LONG)y, (LONG)(x + size), (LONG)(y + size)};
         render::text(rt, write, glyph, g, face, 15 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      action ? render::color(theme.accent) : render::color(theme.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
