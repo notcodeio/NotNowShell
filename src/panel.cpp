@@ -21,6 +21,17 @@ static int panelHeight = 42;
 static bool panelBottom = false, middleClose = false, wheelSwitch = true;
 static Theme desktopTheme;
 static int desktopDpi = 0;
+// Width of AetherUI's own tray when it is embedded in this panel's band.
+static int trayWidth(const Panel* p) {
+    auto tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (!tray || !IsWindowVisible(tray)) return 0;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(tray, &pid);
+    if (pid != GetCurrentProcessId() || MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
+    RECT r;
+    GetWindowRect(tray, &r);
+    return r.right - r.left;
+}
 static void loadSettings() {
     spaces = number(host.config, L"windows", L"workspaces", 5, 1, 9);
     windowModule = GetPrivateProfileIntW(L"modules", L"windows", 1, host.config) != 0;
@@ -214,7 +225,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     DeleteObject(br);
                 }
             }
-            int x = left + spaces * unit + 16, end = r.right - MulDiv(240, p->dpi, 96);
+            int tray = trayWidth(p);
+            int x = left + spaces * unit + 16, end = r.right - MulDiv(240, p->dpi, 96) - tray;
             int available = std::max(0, end - x);
             int width = p->tasks.empty() ? 0 : std::min(MulDiv(220, p->dpi, 96), available / (int)p->tasks.size());
             p->taskRects.clear();
@@ -233,7 +245,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             swprintf(time, 64, L"%02d.%02d   %02d:%02d", now.wDay, now.wMonth, now.wHour, now.wMinute);
             RECT clock{r.right - MulDiv(160, p->dpi, 96), 0, r.right - 16, r.bottom};
             label(dc, clock, time, p->theme.fg, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-            RECT mode{end, 0, clock.left - 6, r.bottom};
+            RECT mode{end, 0, clock.left - 6 - tray, r.bottom};
             label(dc, mode, windowModule ? (tiled ? L"TILE" : L"FLOAT") : L"", p->theme.muted,
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             BitBlt(target, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
