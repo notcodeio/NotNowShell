@@ -16,6 +16,7 @@ static WNDPROC baseButton = nullptr;
 static std::wstring configPath, status, notice;
 static int dpi = 96, mode = 1; // 1 network, 2 power; --sound hands over to the mixer
 static int pending = 0;        // power action waiting for confirmation
+static int headlessAction = 0; // --power-action: perform it without showing the window (the launcher's power menu)
 static int batteryPercent = -1;
 enum { Refresh = 102, WindowsSettings = 103, Lock = 110, SleepAction, Restart, Shutdown, SignOut, Confirm = 120, Cancel };
 static int px(int n) {
@@ -253,7 +254,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                 mode = 0;
             else if (!wcscmp(args[i], L"--network"))
                 mode = 1;
-            else if (!wcscmp(args[i], L"--power"))
+            else if (!wcscmp(args[i], L"--power-action") && i + 1 < argc) {
+                mode = 2;
+                auto name = std::wstring(args[++i]);
+                headlessAction = name == L"lock" ? Lock : name == L"sleep" ? SleepAction : name == L"restart" ? Restart : name == L"shutdown" ? Shutdown : name == L"signout" ? SignOut : 0;
+            } else if (!wcscmp(args[i], L"--power"))
                 mode = 2;
         }
         LocalFree(args);
@@ -265,6 +270,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return 0;
     }
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    if (headlessAction) {
+        performAction(headlessAction);
+        if (notice.empty()) { // done; a refusal falls through to the power window, which shows it
+            if (SUCCEEDED(com)) CoUninitialize();
+            return 0;
+        }
+    }
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_BAR_CLASSES};
     InitCommonControlsEx(&controls);
     dpi = GetDpiForSystem();

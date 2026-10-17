@@ -735,7 +735,6 @@ static void menu(HWND w) {
                                    item(OpenFiles, tr::MenuFiles, glyphs::Kind::Files),
                                    item(OpenSound, tr::MenuSound, glyphs::Kind::Sound),
                                    item(OpenNetwork, tr::MenuNetwork, glyphs::Kind::Network),
-                                   item(OpenPower, tr::MenuPower, glyphs::Kind::Power),
                                    item(Screenshot, tr::MenuScreenshot),
                                    item(ShowSettings, tr::MenuSettings, glyphs::Kind::Settings),
                                    MenuItem::line(),
