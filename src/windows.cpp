@@ -135,12 +135,21 @@ static BOOL CALLBACK discover(HWND w, LPARAM) {
 }
 // Also re-hides windows that their application showed again while they belong
 // to another workspace (notifications, "restore from tray").
+// Diagnostics for screen flashes: timestamped window actions in the startup log.
+static void trace(const wchar_t* what, HWND w) {
+    wchar_t cls[64]{}, text[64]{};
+    GetClassNameW(w, cls, 64);
+    GetWindowTextW(w, text, 64);
+    auto line = std::wstring(what) + L" " + cls + L" '" + text + L"' t=" + stamp();
+    startupLog(host, line.c_str());
+}
 static void hide(Client& c) {
     if (!IsWindowVisible(c.w)) return;
     if (!c.hidden) {
         SetPropW(c.w, L"AetherUI.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
         c.hiddenAt = GetTickCount64();
     }
+    trace(L"win hide", c.w);
     ShowWindowAsync(c.w, SW_HIDE);
     c.hidden = true;
 }
@@ -157,6 +166,7 @@ static bool reclaimed(Client& c) {
 }
 static void show(Client& c) {
     if (c.hidden) {
+        trace(L"win show", c.w);
         ShowWindowAsync(c.w, SW_SHOWNA);
         RemovePropW(c.w, L"AetherUI.Hidden");
         c.hidden = false;
@@ -213,6 +223,12 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         if (outer.left == x && outer.top == y && outer.right - outer.left == width &&
             outer.bottom - outer.top == height)
             continue;
+        {
+            wchar_t detail[160];
+            swprintf(detail, 160, L"win tile have=%ld,%ld,%ldx%ld want=%d,%d,%dx%d zoomed=%d", outer.left, outer.top, outer.right - outer.left,
+                     outer.bottom - outer.top, x, y, width, height, (int)IsZoomed(w));
+            trace(detail, w);
+        }
         SetWindowPos(w, nullptr, x, y, width, height,
                      SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
     }
