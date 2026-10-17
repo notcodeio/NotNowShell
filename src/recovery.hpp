@@ -1,6 +1,7 @@
 #pragma once
 #include "common.hpp"
 #include "hot_swap.hpp"
+#include "taskbar.hpp"
 
 namespace recovery {
 inline HANDLE runningSignal = nullptr;
@@ -55,7 +56,7 @@ inline ULONGLONG awakeMilliseconds() {
     return QueryUnbiasedInterruptTime(&ticks) ? ticks / 10000 : GetTickCount64();
 }
 inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int timeoutSeconds,
-                 UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false) {
+                 UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false, int taskbarState = -1) {
     auto parent = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, FALSE, pid);
     if (!parent) return 7;
     WNDCLASSW wc{};
@@ -118,6 +119,7 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     CloseHandle(parent);
     if (running) CloseHandle(running);
     EnumWindows(restore, (LPARAM)pid);
+    if (taskbarState >= 0) taskbar::set(taskbarState);
     UnregisterHotKey(window, 1);
     DestroyWindow(window);
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
@@ -134,7 +136,7 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     return 0;
 }
 inline bool start(const wchar_t* executable, bool explorer, int timeoutSeconds,
-                  UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false) {
+                  UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false, int taskbarState = -1) {
     auto readyName = L"Local\\AetherUI.Recovery.Ready." + std::to_wstring(GetCurrentProcessId());
     auto ready = CreateEventW(nullptr, TRUE, FALSE, readyName.c_str());
     if (!ready) return false;
@@ -156,7 +158,8 @@ inline bool start(const wchar_t* executable, bool explorer, int timeoutSeconds,
     auto args = L"\"" + std::wstring(executable) + L"\" --watch " + std::to_wstring(GetCurrentProcessId()) +
                 L" --ready " + readyName + L" --timeout " + std::to_wstring(timeoutSeconds) + L" --modifiers " +
                 std::to_wstring(modifiers) + L" --key " + std::to_wstring(key) +
-                (explorer ? L" --recover-explorer" : L"") + (hotSwapMode ? L" --hot-swap-watch" : L"");
+                (explorer ? L" --recover-explorer" : L"") + (hotSwapMode ? L" --hot-swap-watch" : L"") +
+                (taskbarState >= 0 ? L" --taskbar-state " + std::to_wstring(taskbarState) : L"");
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(executable, args.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,

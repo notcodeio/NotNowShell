@@ -113,7 +113,7 @@ static void save() {
     std::vector<std::pair<UINT, UINT>> used;
     auto reserve = [&](const wchar_t* name, const wchar_t* fallback) {
         UINT mods = 0, key = 0;
-        if (parseHotkey(ini(host.config, L"keys", name, fallback), mods, key, shellModifier(host.shell)))
+        if (parseHotkey(ini(host.config, L"keys", name, fallback), mods, key, modifierFor(host.config, host.shell)))
             used.push_back({mods, key});
     };
     reserve(L"emergency", L"Ctrl+Alt+Shift+Escape");
@@ -131,7 +131,7 @@ static void save() {
     for (int id : {LauncherKey, TileKey, FloatKey, LayoutKey}) {
         UINT mods = 0, key = 0;
         auto text = title(controls[id]);
-        if (!parseHotkey(text, mods, key, shellModifier(host.shell)) ||
+        if (!parseHotkey(text, mods, key, modifierFor(host.config, host.shell)) ||
             std::find(used.begin(), used.end(), std::make_pair(mods, key)) != used.end()) {
             MessageBoxW(window,
                         L"Проверьте сочетания: например Mod+Space или Ctrl+Alt+F2 (Mod — Win без Explorer, Ctrl+Alt "
@@ -557,7 +557,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
     Activity active(host);
     if (m == EV_COMMAND && a == ShowSettings) open();
     if (m == EV_CONFIG) {
-        UnregisterHotKey(sink, 1);
+        unbind(sink, 1);
         bind(sink, 1, host.config, L"settings", L"Mod+S", host.shell);
     }
 }
@@ -568,7 +568,7 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
     if (window) DestroyWindow(window);
-    UnregisterHotKey(sink, 1);
+    unbind(sink, 1);
     DestroyWindow(sink);
     UnregisterClassW(L"AetherUI.Settings", GetModuleHandleW(nullptr));
     UnregisterClassW(L"AetherUI.SettingsHost", GetModuleHandleW(nullptr));

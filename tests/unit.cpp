@@ -13,6 +13,7 @@
 #include "../src/tray_layout.hpp"
 #include "../src/snip.hpp"
 #include "../src/strings.hpp"
+#include "../src/taskbar.hpp"
 #include "../src/glyphs.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -361,6 +362,35 @@ int main() {
               "launcher actions map to their vector glyphs");
     check(glyphs::kindOf(L"ms-settings:") == glyphs::Kind::WinSettings && glyphs::kindOf(L"ms-settings:sound") == glyphs::Kind::WinSettings,
           "Windows settings links get their own glyph");
+    }
+    {
+        wchar_t temp[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, temp);
+        auto file = std::wstring(temp) + L"aetherui-modifier-test.ini";
+        DeleteFileW(file.c_str());
+        check(modifierFor(file.c_str(), FALSE) == (MOD_CONTROL | MOD_ALT), "Mod defaults to Ctrl+Alt next to Explorer");
+        check(modifierFor(file.c_str(), TRUE) == MOD_WIN, "Mod is Win when AetherUI is the shell");
+        WritePrivateProfileStringW(L"keys", L"modifier", L"win", file.c_str());
+        check(modifierFor(file.c_str(), FALSE) == MOD_WIN, "[keys] modifier=win makes Mod the Win key next to Explorer");
+        WritePrivateProfileStringW(L"keys", L"modifier", L"ctrlalt", file.c_str());
+        check(modifierFor(file.c_str(), FALSE) == (MOD_CONTROL | MOD_ALT), "[keys] modifier=ctrlalt keeps Ctrl+Alt");
+        WritePrivateProfileStringW(nullptr, nullptr, nullptr, file.c_str());
+        DeleteFileW(file.c_str());
+        // The hook table adds, replaces and removes entries and unhooks when it is empty.
+        auto window = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        check(window && winkeys::add(window, 7, MOD_WIN | MOD_NOREPEAT, VK_SPACE) && winkeys::table().size() == 1 &&
+                  winkeys::table()[0].mods == MOD_WIN && winkeys::handle() != nullptr,
+              "Win shortcut is registered with the keyboard hook");
+        winkeys::add(window, 7, MOD_WIN, 'T');
+        check(winkeys::table().size() == 1 && winkeys::table()[0].vk == 'T', "re-adding the same id replaces the entry");
+        winkeys::add(window, 8, MOD_WIN | MOD_SHIFT, 'S');
+        winkeys::remove(window, 7);
+        check(winkeys::table().size() == 1 && winkeys::handle() != nullptr, "removing one entry keeps the hook for the others");
+        unbindAll(window);
+        check(winkeys::table().empty() && winkeys::handle() == nullptr, "removing the last entry unhooks the keyboard");
+        if (window) DestroyWindow(window);
+        check(taskbar::hidden(ABS_AUTOHIDE | ABS_ALWAYSONTOP) && !taskbar::hidden(ABS_ALWAYSONTOP) && !taskbar::hidden(-1),
+              "taskbar auto-hide flag is read from the Explorer state");
     }
     std::cout << checks << " checks passed\n";
 }
