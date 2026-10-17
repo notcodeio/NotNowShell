@@ -8,6 +8,7 @@
 #include "../src/config_transaction.hpp"
 #include "../src/game.hpp"
 #include "../src/paths.hpp"
+#include "../src/panel_layout.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -247,5 +248,26 @@ int main() {
         DeleteFileW((install + L"\\aetherui.ini").c_str());
         check(RemoveDirectoryW(install.c_str()) != 0, "user config fixture removed");
     }
+    for (int dpi : {96, 144, 192})
+        for (int tasks : {0, 1, 7, 40})
+            for (int tray : {0, 150}) {
+                panel::Metrics metrics;
+                metrics.width = MulDiv(1920, dpi, 96);
+                metrics.height = MulDiv(58, dpi, 96);
+                metrics.dpi = dpi;
+                metrics.tasks = tasks;
+                metrics.tray = MulDiv(tray, dpi, 96);
+                auto l = panel::compute(metrics);
+                auto inside = [&](const RECT& r) {
+                    return r.left >= l.bar.left && r.right <= l.bar.right && r.top >= l.bar.top && r.bottom <= l.bar.bottom;
+                };
+                bool ok = inside(l.logo) && inside(l.mode) && inside(l.clock) && (int)l.spaces.size() == 5 &&
+                          (int)l.tasks.size() == tasks && l.logo.right <= l.spaces[0].left &&
+                          l.spaces.back().right <= (tasks ? l.tasks[0].left : l.mode.left) && l.mode.right <= l.clock.left;
+                for (size_t i = 1; i < l.spaces.size(); ++i) ok = ok && l.spaces[i - 1].right <= l.spaces[i].left;
+                for (auto& t : l.tasks) ok = ok && inside(t) && t.right <= l.mode.left;
+                if (tray) ok = ok && l.clock.left - l.mode.right >= metrics.tray;
+                check(ok, "floating panel layout keeps every element inside the bar without overlap");
+            }
     std::cout << checks << " checks passed\n";
 }

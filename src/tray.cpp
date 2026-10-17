@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "panel_layout.hpp"
 #include <commctrl.h>
 #include <cstring>
 MODULE_ABI_EXPORT
@@ -43,12 +44,13 @@ static int cell = 30;
 // The tray sits inside the panel band on the primary monitor, left of the clock,
 // so tiled windows never end up underneath it.
 static bool panelEnabled = true, panelBottom = false;
-static int panelHeight = 42;
+static int panelHeight = 42, panelMargin = 8;
 static RECT lastTray{};
 static bool lastVisible = false;
 static void loadLayout() {
     panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, host.config) != 0;
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
+    panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
     panelBottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
 }
 struct Notice {
@@ -82,7 +84,7 @@ static void showNotice() {
     int width = std::min(380, (int)(mi.rcWork.right - mi.rcWork.left) - 24), height = 180;
     int y = mi.rcWork.bottom - height - cell - 24;
     if (panelEnabled) {
-        int band = MulDiv(panelHeight, GetDpiForWindow(tray), 96);
+        int band = MulDiv(panelHeight + 2 * panelMargin, GetDpiForWindow(tray), 96);
         y = panelBottom ? mi.rcMonitor.bottom - band - height - 12 : mi.rcMonitor.top + band + 12;
     }
     SetWindowPos(balloon, HWND_TOPMOST, mi.rcWork.right - width - 12, y, width, height, SWP_NOACTIVATE);
@@ -189,11 +191,13 @@ static void position() {
     target.bottom = target.top + cell;
     if (panelEnabled) {
         UINT dpi = GetDpiForWindow(tray);
-        int band = MulDiv(panelHeight, dpi, 96), clock = MulDiv(160, dpi, 96);
-        target = {mi.rcMonitor.right - clock - width, panelBottom ? mi.rcMonitor.bottom - band : mi.rcMonitor.top, 0,
-                  0};
+        // Inside the floating bar, left of the clock (see panel_layout.hpp).
+        int bar = MulDiv(panelHeight, dpi, 96), margin = MulDiv(panelMargin, dpi, 96);
+        int band = bar + 2 * margin;
+        target = {mi.rcMonitor.right - panel::trayInset(panelMargin, (int)dpi) - width,
+                  (panelBottom ? mi.rcMonitor.bottom - band : mi.rcMonitor.top) + margin, 0, 0};
         target.right = target.left + width;
-        target.bottom = target.top + band;
+        target.bottom = target.top + bar;
     }
     SetWindowPos(tray, HWND_TOPMOST, target.left, target.top, target.right - target.left, target.bottom - target.top,
                  SWP_NOACTIVATE);
