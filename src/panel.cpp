@@ -194,7 +194,17 @@ static void place(Panel* p) {
         SHAppBarMessage(ABM_REMOVE, &a);
         p->appbar = false;
     }
-    if (!host.shell && !p->appbar) {
+    // With our own Shell_TrayWnd on top (tray takeover) appbar messages go to nobody: registering would only leave
+    // a reservation Explorer never releases. The windows module cuts the band out of the tiling area instead.
+    bool ownTaskbar = !host.shell && GetPrivateProfileIntW(L"tray", L"takeover", 0, host.config) != 0 &&
+                      GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, host.config) != 0;
+    if (p->appbar && ownTaskbar) {
+        SHAppBarMessage(ABM_REMOVE, &a);
+        p->appbar = false;
+    }
+    if (ownTaskbar && !EqualRect(&mi.rcWork, &mi.rcMonitor)) // drop reservations left behind by an earlier appbar
+        SystemParametersInfoW(SPI_SETWORKAREA, 0, &mi.rcMonitor, SPIF_SENDCHANGE);
+    if (!host.shell && !ownTaskbar && !p->appbar) {
         a.uCallbackMessage = appbarMsg;
         p->appbar = SHAppBarMessage(ABM_NEW, &a) != 0;
         p->appbarEdge = abEdge;
