@@ -7,7 +7,7 @@ inline HANDLE explorerForWindow(HWND window) {
     if (!ProcessIdToSessionId(pid, &session) || !ProcessIdToSessionId(GetCurrentProcessId(), &ownSession) ||
         session != ownSession)
         return nullptr;
-    auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, pid);
+    auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE | PROCESS_TERMINATE, FALSE, pid);
     if (!process) return nullptr;
     wchar_t image[32768]{}, windows[32768]{};
     DWORD size = 32768;

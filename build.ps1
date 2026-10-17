@@ -13,7 +13,7 @@ try {
     if ($LASTEXITCODE) { throw 'Session entrypoint build failed' }
     foreach ($module in @('windows', 'panel', 'launcher', 'tray', 'settings')) {
         # Everything with its own UI draws with Direct2D; the windows (tiling) module stays free of D2D/D3D imports.
-        $extra = if ($module -eq 'windows') { @() } else { @('-luxtheme', '-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp') }
+        $extra = if ($module -eq 'windows') { @() } else { @('-luxtheme', '-lwindowscodecs', '-luuid', '-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp') }
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
         if ($LASTEXITCODE) { throw "Module build failed: $module" }
     }
