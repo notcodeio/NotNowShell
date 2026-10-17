@@ -117,7 +117,7 @@ static BOOL CALLBACK discover(HWND w, LPARAM) {
             processes = game::snapshot();
             processesFresh = true;
         }
-        if (game::launchedBy(pid, processes, gameLaunchers, gameHelpers)) client.floating = true;
+        if (game::launchedBy(pid, processes, gameLaunchers, gameHelpers, GetCurrentProcessId())) client.floating = true;
     }
     if (auto rule = ruleFor(w, process)) {
         if (rule->floating >= 0) client.floating = rule->floating != 0;
