@@ -7,6 +7,7 @@
 #include "glyphs.hpp"
 #include "ui_menu.hpp"
 #include "vsync.hpp"
+#include "ui_settings_page.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -34,6 +35,9 @@ static int maxResults = 9, dpi = 96;
 static render::Device device;
 static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
+static preferences::Page settingsPage;
+static int launcherOpacity = 96;
+static void openSettings();
 // Launcher geometry (physical pixels): search header, result rows, key hints footer.
 static int headerHeight() { return MulDiv(64, dpi, 96); }
 static int tabsHeight() { return MulDiv(44, dpi, 96); }
@@ -88,7 +92,7 @@ static void ensureVisible() {
 }
 static void applyWindowAnim() {
     float e = wantShown ? 1 - powf(1 - shown, 3) : shown * shown;
-    SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e + .5f), LWA_ALPHA);
+    SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e * launcherOpacity / 100.f + .5f), LWA_ALPHA);
     SetWindowPos(window, nullptr, baseX, baseY + (int)((1 - e) * MulDiv(12, dpi, 96)), 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
@@ -97,6 +101,7 @@ static void animStep() {
     float dt = (float)std::min(now - animLast, 50.0) / 1000.f;
     animLast = now;
     bool busy = false;
+    busy |= settingsPage.step(dt);
     float goal = wantShown ? 1.f : 0.f;
     if (shown != goal) {
         shown = wantShown ? std::min(1.f, shown + dt / .16f) : std::max(0.f, shown - dt / .11f);
@@ -135,10 +140,13 @@ static void animKick() {
 }
 static void hideWindow() {
     if (!IsWindowVisible(window) || !wantShown) return;
+    settingsPage.flush();
+    settingsPage.pause();
     wantShown = false;
     animKick();
 }
 static void hideNow() {
+    settingsPage.pause();
     wantShown = false;
     shown = 0;
     if (animRunning) {
@@ -541,12 +549,24 @@ static void fitHeight() {
     GetWindowRect(window, &r);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi);
-    int rows = std::max<int>(1, std::min<int>((int)results.size(), maxResults));
+    int rows = std::max<int>(1, std::min<int>(settingsPage.active ? settingsPage.count() : (int)results.size(), maxResults));
     int height = listTop() + rows * row + MulDiv(8, dpi, 96) + footerHeight();
     height = std::min<int>(height, mi.rcWork.bottom - r.top - 12);
-    SetWindowPos(window, nullptr, 0, 0, r.right - r.left, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    settingsPage.top = listTop();
+    settingsPage.rowHeight = row;
+    settingsPage.visibleRows = std::max(1, (height - listTop() - footerHeight()) / row);
+    int width = r.right - r.left;
+    if (settingsPage.active) {
+        int requested = std::min<int>(MulDiv(number(host.config, L"launcher", L"width", 560, 420, 900), dpi, 96),
+                                      mi.rcWork.right - mi.rcWork.left - 24);
+        baseX += (width - requested) / 2;
+        width = requested;
+    }
+    SetWindowPos(window, nullptr, settingsPage.active ? baseX : r.left, r.top, width, height,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
 }
 static void filter() {
+    if (settingsPage.active) { fitHeight(); return; }
     auto query = searchFold(title(edit));
     std::vector<std::pair<int, size_t>> scored;
     for (size_t i = 0; i < apps.size(); ++i) {
@@ -579,6 +599,7 @@ static void filter() {
 static void execute() {
     if (!results.empty()) {
         auto target = apps[results[selected]].target;
+        if (target == L"action:settings") { openSettings(); return; }
         auto arguments = L"--config \"" + std::wstring(host.config) + L"\"";
         bool launched = false;
         if (target.rfind(L"action:", 0) == 0) {
@@ -627,8 +648,13 @@ static void execute() {
     }
     hideWindow();
 }
-static void open() {
-    if (IsWindowVisible(window) && wantShown) {
+static void open(bool force = false) {
+    if (!force && settingsPage.active) {
+        settingsPage.leave();
+        ShowWindow(edit, SW_SHOW);
+        force = true;
+    }
+    if (IsWindowVisible(window) && wantShown && !force) {
         hideWindow();
         return;
     }
@@ -656,6 +682,26 @@ static void open() {
     animKick();
     SetForegroundWindow(window);
     SetFocus(edit);
+}
+static void openSettings() {
+    if (!device.factories()) {
+        run(window, L"notepad.exe", (L"\"" + std::wstring(host.config) + L"\"").c_str());
+        return;
+    }
+    settingsPage.enter();
+    open(true);
+    ShowWindow(edit, SW_HIDE);
+    SetFocus(window);
+    fitHeight();
+    animKick();
+}
+static void finishSettings() {
+    ShowWindow(edit, SW_SHOW);
+    SetWindowTextW(edit, L"");
+    indexApps();
+    filter();
+    SetFocus(edit);
+    animKick();
 }
 static const wchar_t* kindOf(const std::wstring& target) {
     if (target.rfind(L"action:", 0) == 0) return tr::get(tr::KindAction);
@@ -700,6 +746,18 @@ static bool drawDirect() {
     if (!rt) return false;
     RECT r;
     GetClientRect(window, &r);
+    if (settingsPage.active) {
+        settingsPage.draw(rt, r);
+        target.end();
+        return true;
+    }
+    bool returning = settingsPage.returning && settingsPage.transition < 1.f;
+    if (returning) {
+        auto amount = ui::ease(settingsPage.transition);
+        rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - amount) * ui::space::Large * dpi / 96.f, 0));
+        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                           D2D1::IdentityMatrix(), amount), nullptr);
+    }
     float s = dpi / 96.f;
     auto face = fontFace.c_str();
     auto write = device.write;
@@ -795,11 +853,19 @@ static bool drawDirect() {
     render::fillRound(rt, pbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * powerHot));
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Power, pbox, s * .8f,
                  powerHot > .01f ? render::color(theme.accent, .7f + .3f * powerHot) : render::color(theme.fg, .6f));
+    if (returning) { rt->PopLayer(); rt->SetTransform(D2D1::Matrix3x2F::Identity()); }
     target.end();
     return true;
 }
 static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (settingsPage.active && (m == WM_KEYDOWN || m == WM_CHAR)) {
+        if (m == WM_KEYDOWN) settingsPage.key((UINT)a);
+        else settingsPage.character((wchar_t)a);
+        if (!settingsPage.active) finishSettings();
+        fitHeight(); animKick();
+        return 0;
+    }
     if (m == WM_CHAR && a == VK_TAB) return 0;
     if (m == WM_KEYDOWN) {
         bool ctrl = GetKeyState(VK_CONTROL) < 0;
@@ -825,8 +891,8 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if (a == VK_DOWN || a == VK_UP) {
             if (!results.empty())
                 selected = (selected + (a == VK_DOWN ? 1 : (int)results.size() - 1)) % (int)results.size();
-                ensureVisible();
-                animKick();
+            ensureVisible();
+            animKick();
             InvalidateRect(window, nullptr, FALSE);
             return 0;
         }
@@ -886,13 +952,35 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     switch (m) {
-        case WM_HOTKEY: open(); return 0;
+        case WM_HOTKEY:
+            if (a == 2) openSettings(); else open();
+            return 0;
+        case preferences::CaptureMessage:
+            if (settingsPage.active) settingsPage.key((UINT)a, (UINT)b);
+            return 0;
+        case WM_KEYDOWN:
+        case WM_SYSKEYDOWN:
+            if (settingsPage.active) {
+                settingsPage.key((UINT)a);
+                if (!settingsPage.active) finishSettings();
+                fitHeight(); animKick();
+                return 0;
+            }
+            break;
+        case WM_CHAR:
+            if (settingsPage.active) { settingsPage.character((wchar_t)a); return 0; }
+            break;
         case WM_ACTIVATE:
-            if (LOWORD(a) == WA_INACTIVE && !menuOpen) hideWindow();
+            if (LOWORD(a) == WA_INACTIVE && !menuOpen && !settingsPage.popupOpen) hideWindow();
             return 0;
         case WM_MOUSEMOVE: {
             RECT client;
             GetClientRect(w, &client);
+            if (settingsPage.active) {
+                if (settingsPage.dragging) settingsPage.drag(GET_X_LPARAM(b), client);
+                else settingsPage.mouse(GET_X_LPARAM(b), GET_Y_LPARAM(b), client, false);
+                return 0;
+            }
             auto power = powerRect(client);
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             bool over = PtInRect(&power, p) != 0;
@@ -906,6 +994,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSELEAVE:
+            if (settingsPage.active) settingsPage.pointerLeave();
             if (powerOver) {
                 powerOver = false;
                 animKick();
@@ -922,12 +1011,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             row = MulDiv(56, dpi, 96);
             theme.free();
             theme.init(host.config, dpi, 18);
+            settingsPage.refresh();
             SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
             {
                 auto r = (RECT*)b;
+                baseX = r->left;
+                baseY = r->top;
                 SetWindowPos(w, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top,
                              SWP_NOZORDER | SWP_NOACTIVATE);
             }
+            if (settingsPage.active) fitHeight();
             return 0;
         case WM_CTLCOLOREDIT: {
             auto dc = (HDC)a;
@@ -943,12 +1036,25 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (animRunning) animStep();
             return 0;
         case WM_TIMER:
+            if (settingsPage.timer(a)) return 0;
             if (a == AnimTimer) animStep();
             return 0;
         case WM_COMMAND:
             if (HIWORD(a) == EN_CHANGE) filter();
             return 0;
         case WM_ERASEBKGND: return 1;
+        case WM_LBUTTONDOWN:
+            if (settingsPage.active) {
+                RECT client;
+                GetClientRect(w, &client);
+                if (settingsPage.beginDrag(GET_X_LPARAM(b), GET_Y_LPARAM(b), client)) SetCapture(w);
+                return 0;
+            }
+            break;
+        case WM_CAPTURECHANGED:
+            settingsPage.dragging = false;
+            animKick();
+            return 0;
         case WM_PAINT: {
             PAINTSTRUCT ps;
             auto dc = BeginPaint(w, &ps);
@@ -987,6 +1093,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             POINT click{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             RECT client;
             GetClientRect(w, &client);
+            if (settingsPage.active) {
+                if (settingsPage.dragging) {
+                    settingsPage.drag(click.x, client);
+                    settingsPage.dragging = false;
+                    ReleaseCapture();
+                    animKick();
+                    return 0;
+                }
+                settingsPage.mouse(click.x, click.y, client, true);
+                if (!settingsPage.active) finishSettings();
+                fitHeight(); animKick();
+                return 0;
+            }
             auto power = powerRect(client);
             if (PtInRect(&power, click)) {
                 powerMenu(power);
@@ -1008,6 +1127,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSEWHEEL:
+            if (settingsPage.active) { settingsPage.wheel(GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1); return 0; }
             if (!results.empty()) {
                 selected = std::clamp(selected + (GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1), 0, (int)results.size() - 1);
                 ensureVisible();
@@ -1046,6 +1166,8 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     dpi = GetDpiForWindow(window);
     row = MulDiv(56, dpi, 96);
     theme.init(h->config, dpi, 18);
+    launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 96, 60, 100);
+    settingsPage.init(host, window, device, animKick);
     COLORREF border = RGB((GetRValue(theme.bg) * 4 + GetRValue(theme.fg)) / 5, (GetGValue(theme.bg) * 4 + GetGValue(theme.fg)) / 5,
                           (GetBValue(theme.bg) * 4 + GetBValue(theme.fg)) / 5);
     DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
@@ -1057,35 +1179,49 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
     if (!bind(window, 1, h->config, L"launcher", L"Mod+Space", h->shell))
         OutputDebugStringW(L"AetherUI: launcher hotkey unavailable; open it from the panel.\n");
+    bind(window, 2, h->config, L"settings", L"Mod+S", h->shell);
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
     Activity active(host);
     if (m == EV_COMMAND && a == Launch)
         open();
+    else if (m == EV_COMMAND && a == ShowSettings)
+        openSettings();
     else if (m == EV_CONFIG) {
         stopStore();
         fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
         tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
         theme.free();
         theme.init(host.config, dpi, 18);
+        launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 96, 60, 100);
+        settingsPage.refresh();
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         unbind(window, 1);
+        unbind(window, 2);
         bind(window, 1, host.config, L"launcher", L"Mod+Space", host.shell);
+        bind(window, 2, host.config, L"settings", L"Mod+S", host.shell);
         updateHotkeyLabel();
         apps.clear();
         results.clear();
         recent.clear();
         indexed = false;
         maxResults = number(host.config, L"launcher", L"maxResults", 9, 3, 15);
-        hideNow();
+        if (wantShown && IsWindowVisible(window)) {
+            if (!settingsPage.active) { indexApps(); filter(); }
+            fitHeight();
+            applyWindowAnim();
+            InvalidateRect(window, nullptr, FALSE);
+        } else hideNow();
     }
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    settingsPage.stop();
     stopScan();
     stopStore();
     unbind(window, 1);
+    unbind(window, 2);
     while (iconJobs.load() > 0) Sleep(5); // workers post to the window; wait before it goes away
     releaseIconBitmaps();
     icons.clear();

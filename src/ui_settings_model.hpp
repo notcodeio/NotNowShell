@@ -1,0 +1,138 @@
+#pragma once
+#include <algorithm>
+#include <climits>
+#include <cwctype>
+#include <string>
+#include <vector>
+
+namespace preferences {
+enum class Kind { Toggle, Number, Choice, Text, Hotkey, Color, Indicator, Preset };
+struct Field {
+    int group;
+    std::wstring section, key, fallback;
+    Kind kind;
+    int low = 0, high = 0;
+    std::vector<std::wstring> options;
+};
+inline const std::vector<Field>& fields() {
+    static const std::vector<Field> values = {
+        {0, L"appearance", L"palette", L"custom", Kind::Preset, 0, 0, {L"custom", L"aether", L"tokyo", L"gruvbox", L"nord"}},
+        {0, L"appearance", L"background", L"181B24", Kind::Color},
+        {0, L"appearance", L"foreground", L"C6D0F5", Kind::Color},
+        {0, L"appearance", L"accent", L"8CAAEE", Kind::Color},
+        {0, L"appearance", L"muted", L"737994", Kind::Color},
+        {0, L"appearance", L"font", L"Segoe UI", Kind::Text},
+        {0, L"appearance", L"panelOpacity", L"88", Kind::Number, 40, 100},
+        {0, L"appearance", L"popupOpacity", L"92", Kind::Number, 40, 100},
+        {0, L"appearance", L"settingsOpacity", L"96", Kind::Number, 60, 100},
+        {1, L"windows", L"tiling", L"1", Kind::Toggle},
+        {1, L"windows", L"gap", L"10", Kind::Number, 0, 100},
+        {1, L"windows", L"masterPercent", L"58", Kind::Number, 20, 80},
+        {1, L"windows", L"workspaces", L"5", Kind::Number, 1, 9},
+        {1, L"windows", L"layout", L"master", Kind::Choice, 0, 0, {L"master", L"grid", L"columns", L"monocle"}},
+        {1, L"windows", L"gameFloat", L"1", Kind::Toggle},
+        {2, L"keys", L"modifier", L"win", Kind::Choice, 0, 0, {L"ctrlalt", L"win"}},
+        {2, L"keys", L"launcher", L"Mod+Space", Kind::Hotkey},
+        {2, L"keys", L"settings", L"Mod+S", Kind::Hotkey},
+        {2, L"keys", L"tile", L"Mod+T", Kind::Hotkey},
+        {2, L"keys", L"float", L"Mod+F", Kind::Hotkey},
+        {2, L"keys", L"layout", L"Mod+L", Kind::Hotkey},
+        {2, L"keys", L"next", L"Mod+J", Kind::Hotkey},
+        {2, L"keys", L"previous", L"Mod+K", Kind::Hotkey},
+        {2, L"keys", L"growMaster", L"Mod+O", Kind::Hotkey},
+        {2, L"keys", L"shrinkMaster", L"Mod+I", Kind::Hotkey},
+        {2, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape", Kind::Hotkey},
+        {3, L"appearance", L"panelPosition", L"top", Kind::Choice, 0, 0, {L"top", L"bottom", L"left", L"right"}},
+        {3, L"appearance", L"panelHeight", L"42", Kind::Number, 28, 90},
+        {3, L"appearance", L"panelMargin", L"8", Kind::Number, 0, 24},
+        {3, L"appearance", L"panelRadius", L"12", Kind::Number, 0, 32},
+        {3, L"modules", L"windows", L"1", Kind::Toggle},
+        {3, L"modules", L"panel", L"1", Kind::Toggle},
+        {3, L"modules", L"launcher", L"1", Kind::Toggle},
+        {3, L"modules", L"tray", L"1", Kind::Toggle},
+        {3, L"mouse", L"workspaceWheel", L"1", Kind::Toggle},
+        {3, L"mouse", L"taskMiddleClose", L"0", Kind::Toggle},
+        {4, L"tray", L"collapse", L"1", Kind::Toggle},
+        {4, L"tray", L"takeover", L"1", Kind::Toggle},
+        {4, L"tray", L"pinned", L"", Kind::Text},
+        {4, L"tray", L"layout", L"", Kind::Indicator},
+        {4, L"tray", L"network", L"", Kind::Indicator},
+        {4, L"tray", L"sound", L"", Kind::Indicator},
+        {4, L"tray", L"battery", L"", Kind::Indicator},
+        {4, L"tray", L"files", L"", Kind::Indicator},
+        {5, L"launcher", L"ai", L"", Kind::Text},
+        {5, L"launcher", L"games", L"", Kind::Text},
+        {5, L"launcher", L"history", L"1", Kind::Toggle},
+        {5, L"launcher", L"storeApps", L"1", Kind::Toggle},
+        {5, L"launcher", L"width", L"560", Kind::Number, 420, 900},
+        {5, L"launcher", L"maxResults", L"9", Kind::Number, 3, 15},
+        {5, L"launcher", L"refreshSeconds", L"60", Kind::Number, 5, 3600},
+        {5, L"applications", L"File Manager", L"", Kind::Text},
+        {6, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}
+    };
+    return values;
+}
+inline bool integer(const std::wstring& value, int low, int high) {
+    if (value.empty()) return false;
+    int result = 0;
+    for (auto character : value) {
+        if (character < L'0' || character > L'9' || result > (INT_MAX - (character - L'0')) / 10) return false;
+        result = result * 10 + character - L'0';
+    }
+    return result >= low && result <= high;
+}
+inline bool valid(const Field& field, const std::wstring& value) {
+    if (value.size() > 4095 || value.find_first_of(L"\r\n") != std::wstring::npos ||
+        value.find(L'\0') != std::wstring::npos) return false;
+    if (field.section == L"modules" && field.key == L"launcher" && value != L"1") return false;
+    if (field.kind == Kind::Number) return integer(value, field.low, field.high);
+    if (field.kind == Kind::Toggle) return value == L"0" || value == L"1";
+    if (field.kind == Kind::Color)
+        return value.size() == 6 && std::all_of(value.begin(), value.end(), [](auto character) {
+            return (character >= L'0' && character <= L'9') || (character >= L'a' && character <= L'f') ||
+                   (character >= L'A' && character <= L'F');
+        });
+    if (field.kind == Kind::Choice || field.kind == Kind::Preset)
+        return std::find(field.options.begin(), field.options.end(), value) != field.options.end();
+    if ((field.kind == Kind::Hotkey || field.key == L"font") && value.empty()) return false;
+    return true;
+}
+inline std::vector<std::wstring> indicators(const std::wstring& text) {
+    std::vector<std::wstring> values;
+    size_t begin = 0;
+    while (begin < text.size()) {
+        auto end = text.find(L',', begin);
+        auto value = text.substr(begin, end == std::wstring::npos ? end : end - begin);
+        while (!value.empty() && iswspace(value.front())) value.erase(value.begin());
+        while (!value.empty() && iswspace(value.back())) value.pop_back();
+        for (auto& character : value) character = (wchar_t)towlower(character);
+        if (!value.empty() && std::find(values.begin(), values.end(), value) == values.end()) values.push_back(value);
+        if (end == std::wstring::npos) break;
+        begin = end + 1;
+    }
+    return values;
+}
+inline std::wstring join(const std::vector<std::wstring>& values) {
+    std::wstring text;
+    for (auto& value : values) {
+        if (!text.empty()) text += L",";
+        text += value;
+    }
+    return text;
+}
+inline std::wstring toggleIndicator(const std::wstring& text, const std::wstring& name) {
+    auto values = indicators(text);
+    auto found = std::find(values.begin(), values.end(), name);
+    if (found == values.end()) values.push_back(name);
+    else values.erase(found);
+    return join(values);
+}
+inline std::wstring moveIndicator(const std::wstring& text, const std::wstring& name, int direction) {
+    auto values = indicators(text);
+    auto found = std::find(values.begin(), values.end(), name);
+    if (found == values.end()) return join(values);
+    int index = (int)(found - values.begin()), next = index + direction;
+    if (next >= 0 && next < (int)values.size()) std::swap(values[index], values[next]);
+    return join(values);
+}
+}

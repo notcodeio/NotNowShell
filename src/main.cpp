@@ -123,7 +123,7 @@ static void reload() {
         }
     for (auto& m : modules)
         if (m.event) m.event(EV_CONFIG, 0, 0);
-    for (auto name : {L"windows", L"panel", L"launcher", L"tray", L"settings"}) {
+    for (auto name : {L"windows", L"panel", L"launcher", L"tray"}) {
         bool loaded = std::any_of(modules.begin(), modules.end(), [&](auto& m) { return m.name == name; });
         if (!loaded && GetPrivateProfileIntW(L"modules", name, 1, configPath.c_str())) loadModule(name);
     }
@@ -198,6 +198,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == ReloadConfig) {
                 reload();
                 return 0;
+            }
+            if (a == ShowSettings && std::none_of(modules.begin(), modules.end(), [](auto& module) {
+                    return module.name == L"launcher";
+                })) {
+                if (!loadModule(L"launcher")) {
+                    run(w, L"notepad.exe", (L"\"" + configPath + L"\"").c_str());
+                    return 0;
+                }
             }
             if (a == OpenFiles) {
                 auto manager = ini(configPath.c_str(), L"applications", L"File Manager", L"AetherUIFiles.exe");
@@ -397,7 +405,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     EnumWindows(adoptOrphan, 0);
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
-    const wchar_t* names[] = {L"windows", L"panel", L"launcher", L"tray", L"settings"};
+    const wchar_t* names[] = {L"windows", L"panel", L"launcher", L"tray"};
     for (auto name : names) {
         if (!GetPrivateProfileIntW(L"modules", name, 1, configPath.c_str())) continue;
         if (!loadModule(name)) {

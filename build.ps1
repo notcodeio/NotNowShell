@@ -11,7 +11,7 @@ try {
     if ($LASTEXITCODE) { throw 'Core build failed' }
     & $Compiler c++ @common src/session.cpp -o "$out\AetherUISession.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
     if ($LASTEXITCODE) { throw 'Session entrypoint build failed' }
-    foreach ($module in @('windows', 'panel', 'launcher', 'tray', 'settings')) {
+    foreach ($module in @('windows', 'panel', 'launcher', 'tray')) {
         # Everything with its own UI draws with Direct2D; the windows (tiling) module stays free of D2D/D3D imports.
         $extra = if ($module -eq 'windows') { @() } else { @('-luxtheme', '-lwindowscodecs', '-luuid', '-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp') }
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
