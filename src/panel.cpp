@@ -115,7 +115,10 @@ static void refresh(Panel* p) {
     bool visible = IsWindowVisible(p->w) != 0;
     if (covered) {
         p->uncoveredSince = 0;
-        if (visible) ShowWindow(p->w, SW_HIDE);
+        if (visible) {
+            startupLog(host, (L"panel hide (covered) at " + stamp()).c_str());
+            ShowWindow(p->w, SW_HIDE);
+        }
         return;
     }
     if (!visible) {
@@ -128,6 +131,7 @@ static void refresh(Panel* p) {
         p->uncoveredSince = 0;
         ShowWindow(p->w, SW_SHOWNOACTIVATE);
         SetWindowPos(p->w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        startupLog(host, (L"panel show at " + stamp()).c_str());
         PostMessageW(host.window, EV_REFRESH, 0, 0);
     }
     p->tasks.clear();
@@ -515,6 +519,7 @@ static void taskMenu(HWND w, HWND task) {
 static LRESULT CALLBACK desktopProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == WM_PAINT) {
+        startupLog(host, (L"desktop paint at " + stamp()).c_str());
         PAINTSTRUCT ps;
         auto dc = BeginPaint(w, &ps);
         RECT r;

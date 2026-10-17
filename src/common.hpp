@@ -64,6 +64,13 @@ struct Activity {
     Activity(const Activity&) = delete;
     Activity& operator=(const Activity&) = delete;
 };
+inline std::wstring stamp() {
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    wchar_t text[32];
+    swprintf(text, 32, L"%02d:%02d:%02d.%03d", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+    return text;
+}
 inline void startupLog(const Host& host, const wchar_t* message) {
     auto path = std::wstring(host.config) + L".log";
     auto f = _wfopen(path.c_str(), L"a");
