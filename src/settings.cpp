@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "config_transaction.hpp"
 #include "render.hpp"
+#include "ui_kit.hpp"
 #include <uxtheme.h>
 #include <map>
 #include <d2d1.h>
@@ -203,13 +204,8 @@ static void save() {
 static RECT scaled(const RECT& r) {
     return {px(r.left), px(r.top), px(r.right), px(r.bottom)};
 }
-static COLORREF shade(COLORREF c, int percent) {
-    return RGB(GetRValue(c) * percent / 100, GetGValue(c) * percent / 100, GetBValue(c) * percent / 100);
-}
-static COLORREF blend(COLORREF a, COLORREF b, int percent) {
-    auto mix = [&](int x, int y) { return (x * (100 - percent) + y * percent) / 100; };
-    return RGB(mix(GetRValue(a), GetRValue(b)), mix(GetGValue(a), GetGValue(b)), mix(GetBValue(a), GetBValue(b)));
-}
+using ui::blend;
+using ui::shade;
 static bool drawDirect() {
     auto rt = target.begin(device, window);
     if (!rt) return false;
@@ -217,9 +213,9 @@ static bool drawDirect() {
     rt->Clear(render::color(shade(theme.bg, 78)));
     for (auto& card : cards) {
         auto box = render::rect(scaled(card.box));
-        render::fillRound(rt, box, 12 * s, render::color(theme.bg));
-        render::strokeRound(rt, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), 12 * s,
-                            render::color(theme.fg, .10f), 1.f);
+        render::fillRound(rt, box, ui::radius::Card * s, render::color(theme.bg));
+        render::strokeRound(rt, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f),
+                            ui::radius::Card * s, render::color(theme.fg, ui::alpha::Border), 1.f);
         RECT caption{card.box.left + 16, card.box.top + 8, card.box.right - 16, card.box.top + 32};
         render::text(rt, device.write, card.title, scaled(caption), face.c_str(), 11 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      render::color(theme.accent));
