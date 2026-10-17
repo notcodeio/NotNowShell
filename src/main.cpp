@@ -368,7 +368,20 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             ok = PostMessageW(explorerTray, 0x05B4, 0, 0) != 0;
             trace(ok ? L"Posted Explorer exit message 0x05B4" : L"Explorer exit message rejected");
         }
-        if (ok) ok = WaitForSingleObject(explorer, 3000) == WAIT_OBJECT_0;
+        if (ok) {
+            // Newer Windows 11 builds drop the taskbar on 0x05B4 but can keep the Explorer process alive,
+            // so the shell is gone when its tray window is destroyed or the process exits.
+            ULONGLONG deadline = GetTickCount64() + 5000;
+            ok = false;
+            while (GetTickCount64() < deadline) {
+                if (!IsWindow(explorerTray) || WaitForSingleObject(explorer, 0) == WAIT_OBJECT_0) {
+                    ok = true;
+                    break;
+                }
+                Sleep(50);
+            }
+            if (!ok) trace(L"Explorer taskbar did not close within 5 seconds");
+        }
         if (explorer) CloseHandle(explorer);
         if (ok) {
             for (auto& module : modules)
@@ -376,6 +389,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                     module.stop();
                     auto start = (StartFn)GetProcAddress(module.library, "Start");
                     ok = start && start(&host);
+                    if (!ok) trace(L"Tray module failed to restart after Explorer exit");
                     break;
                 }
         }

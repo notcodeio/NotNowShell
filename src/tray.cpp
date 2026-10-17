@@ -570,13 +570,19 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.lpszClassName = L"Shell_TrayWnd";
     wc.style = CS_DBLCLKS;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    if (!RegisterClassW(&wc)) return FALSE;
+    if (!RegisterClassW(&wc)) {
+        startupLog(host, (L"Tray: RegisterClass failed error=" + std::to_wstring(GetLastError())).c_str());
+        return FALSE;
+    }
     // Composition windows have no redirection bitmap, so they are only used when Direct2D can draw.
     trayDirect = balloonDirect = device.ready();
     DWORD composition = trayDirect ? WS_EX_NOREDIRECTIONBITMAP : 0;
     tray = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName,
                            L"AetherUI Tray", WS_POPUP, 0, 0, 30, 30, nullptr, nullptr, wc.hInstance, nullptr);
-    if (!tray) return FALSE;
+    if (!tray) {
+        startupLog(host, (L"Tray: CreateWindow failed error=" + std::to_wstring(GetLastError())).c_str());
+        return FALSE;
+    }
     wc.lpszClassName = L"TrayNotifyWnd";
     RegisterClassW(&wc);
     notify = CreateWindowExW(0, wc.lpszClassName, L"", WS_CHILD, 0, 0, 1, 1, tray, nullptr, wc.hInstance, nullptr);
