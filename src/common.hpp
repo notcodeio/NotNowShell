@@ -150,7 +150,11 @@ inline void activate(HWND w) {
     if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
     SetForegroundWindow(w);
 }
-inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk) {
+// "Mod" is the main shell modifier: Win when AetherUI replaces Explorer
+// (shell or hot-swap mode, where Explorer no longer owns Win shortcuts) and
+// Ctrl+Alt in preview next to Explorer.
+inline UINT shellModifier(BOOL shell) { return shell ? MOD_WIN : (MOD_CONTROL | MOD_ALT); }
+inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk, UINT modifier = MOD_CONTROL | MOD_ALT) {
     mods = MOD_NOREPEAT;
     vk = 0;
     size_t p = 0;
@@ -160,7 +164,9 @@ inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk) {
         while (!t.empty() && iswspace(t.front())) t.erase(t.begin());
         while (!t.empty() && iswspace(t.back())) t.pop_back();
         std::transform(t.begin(), t.end(), t.begin(), towlower);
-        if (t == L"ctrl")
+        if (t == L"mod")
+            mods |= modifier;
+        else if (t == L"ctrl")
             mods |= MOD_CONTROL;
         else if (t == L"alt")
             mods |= MOD_ALT;
@@ -201,11 +207,17 @@ inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk) {
     }
     return vk != 0 && !s.empty() && s.back() != L'+';
 }
-inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const wchar_t* def) {
+inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const wchar_t* def, BOOL shell = FALSE) {
     auto s = ini(file, L"keys", key, def);
     UINT mods = 0, vk = 0;
-    if (!parseHotkey(s, mods, vk)) return false;
+    if (!parseHotkey(s, mods, vk, shellModifier(shell))) return false;
     if (vk && RegisterHotKey(w, id, mods, vk)) return true;
+    // Some Win chords stay reserved by Windows (Win+L) or another app; fall back to Ctrl+Alt.
+    if (shell && parseHotkey(s, mods, vk, MOD_CONTROL | MOD_ALT) && RegisterHotKey(w, id, mods, vk)) {
+        Host logHost{w, file, FALSE};
+        startupLog(logHost, (L"AetherUI: hotkey " + s + L" uses Ctrl+Alt instead of Win").c_str());
+        return true;
+    }
     std::wstring message = L"AetherUI: cannot register hotkey " + s + L"\n";
     OutputDebugStringW(message.c_str());
     Host logHost{w, file, FALSE};

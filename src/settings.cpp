@@ -69,26 +69,26 @@ static void save() {
     std::vector<std::pair<UINT, UINT>> used;
     auto reserve = [&](const wchar_t* name, const wchar_t* fallback) {
         UINT mods = 0, key = 0;
-        if (parseHotkey(ini(host.config, L"keys", name, fallback), mods, key)) used.push_back({mods, key});
+        if (parseHotkey(ini(host.config, L"keys", name, fallback), mods, key, shellModifier(host.shell))) used.push_back({mods, key});
     };
     reserve(L"emergency", L"Ctrl+Alt+Shift+Escape");
-    reserve(L"settings", L"Ctrl+Alt+S");
-    reserve(L"next", L"Ctrl+Alt+J");
-    reserve(L"previous", L"Ctrl+Alt+K");
-    reserve(L"growMaster", L"Ctrl+Alt+O");
-    reserve(L"shrinkMaster", L"Ctrl+Alt+I");
+    reserve(L"settings", L"Mod+S");
+    reserve(L"next", L"Mod+J");
+    reserve(L"previous", L"Mod+K");
+    reserve(L"growMaster", L"Mod+O");
+    reserve(L"shrinkMaster", L"Mod+I");
     for (int i = 1; i <= _wtoi(title(controls[Spaces]).c_str()); ++i) {
         auto n = std::to_wstring(i);
-        reserve((L"workspace" + n).c_str(), (L"Ctrl+Alt+" + n).c_str());
-        reserve((L"move" + n).c_str(), (L"Ctrl+Alt+Shift+" + n).c_str());
+        reserve((L"workspace" + n).c_str(), (L"Mod+" + n).c_str());
+        reserve((L"move" + n).c_str(), (L"Mod+Shift+" + n).c_str());
     }
     for (int id : {LauncherKey, TileKey, FloatKey, LayoutKey}) {
         UINT mods = 0, key = 0;
         auto text = title(controls[id]);
-        if (!parseHotkey(text, mods, key) ||
+        if (!parseHotkey(text, mods, key, shellModifier(host.shell)) ||
             std::find(used.begin(), used.end(), std::make_pair(mods, key)) != used.end()) {
             MessageBoxW(window,
-                        L"Проверьте сочетания: например Ctrl+Alt+Space или Ctrl+Alt+F2. Они не должны совпадать друг с "
+                        L"Проверьте сочетания: например Mod+Space или Ctrl+Alt+F2 (Mod — Win без Explorer, Ctrl+Alt рядом с ним). Они не должны совпадать друг с "
                         L"другом, аварийной клавишей, настройками, переключением окон или пространств.",
                         L"Настройки", MB_ICONWARNING);
             return;
@@ -225,13 +225,13 @@ static void open() {
           : mode == L"monocle" ? 3
                                : 0);
     text(L"Открыть лаунчер", 258);
-    edit(LauncherKey, L"keys", L"launcher", L"Ctrl+Alt+Space", 258);
+    edit(LauncherKey, L"keys", L"launcher", L"Mod+Space", 258);
     text(L"Вкл. / выкл. тайлинг", 292);
-    edit(TileKey, L"keys", L"tile", L"Ctrl+Alt+T", 292);
+    edit(TileKey, L"keys", L"tile", L"Mod+T", 292);
     text(L"Плавающее окно", 326);
-    edit(FloatKey, L"keys", L"float", L"Ctrl+Alt+F", 326);
+    edit(FloatKey, L"keys", L"float", L"Mod+F", 326);
     text(L"Следующая раскладка", 360);
-    edit(LayoutKey, L"keys", L"layout", L"Ctrl+Alt+L", 360);
+    edit(LayoutKey, L"keys", L"layout", L"Mod+L", 360);
     text(L"Файловый менеджер: EXE", 394);
     edit(Files, L"applications", L"File Manager", L"", 394);
     control(L"BUTTON", L"Колесо переключает пространства", Wheel, 22, 432, 310, 24, BS_AUTOCHECKBOX | WS_TABSTOP);
@@ -275,7 +275,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     sink = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
                            wc.hInstance, nullptr);
     if (!sink) return FALSE;
-    bind(sink, 1, h->config, L"settings", L"Ctrl+Alt+S");
+    bind(sink, 1, h->config, L"settings", L"Mod+S", h->shell);
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
@@ -283,7 +283,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
     if (m == EV_COMMAND && a == ShowSettings) open();
     if (m == EV_CONFIG) {
         UnregisterHotKey(sink, 1);
-        bind(sink, 1, host.config, L"settings", L"Ctrl+Alt+S");
+        bind(sink, 1, host.config, L"settings", L"Mod+S", host.shell);
     }
 }
 extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
