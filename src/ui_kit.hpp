@@ -1,0 +1,202 @@
+#pragma once
+// AetherUI interface kit: design tokens and Direct2D elements shared by every window of the shell
+// (settings, system controls, mixer, popup menu). The values are the ones the first windows used,
+// so moving a window onto the kit does not change how it looks. Colours come from `[appearance]`.
+#include "render.hpp"
+
+namespace ui {
+// ---- Tokens ---------------------------------------------------------------------------------------------------
+// Sizes are in device-independent pixels at 96 dpi; multiply by Style::s (done once per window).
+namespace radius {
+constexpr float Card = 12, Button = 8, Field = 7, Check = 5, Row = 10, Chip = 6;
+}
+namespace space {
+constexpr float Tiny = 4, Small = 8, Medium = 12, Large = 16;
+}
+namespace font {
+constexpr float Title = 14, Text = 14, Paragraph = 13, Caption = 12, Small = 11;
+}
+namespace alpha { // fractions of the foreground colour
+constexpr float Border = .10f, FieldBorder = .14f, CheckBorder = .30f, CheckBorderHot = .55f, TextDim = .65f, Hint = .60f,
+                Hover = .10f, Selection = .12f;
+}
+namespace time { // seconds
+constexpr float Hover = .12f, Open = .18f, Press = .06f;
+}
+inline COLORREF shade(COLORREF c, int percent) {
+    return RGB(GetRValue(c) * percent / 100, GetGValue(c) * percent / 100, GetBValue(c) * percent / 100);
+}
+inline COLORREF blend(COLORREF a, COLORREF b, int percent) {
+    auto mix = [&](int x, int y) { return (x * (100 - percent) + y * percent) / 100; };
+    return RGB(mix(GetRValue(a), GetRValue(b)), mix(GetGValue(a), GetGValue(b)), mix(GetBValue(a), GetBValue(b)));
+}
+inline float ease(float t) {
+    t = std::clamp(t, 0.f, 1.f);
+    return 1.f - (1.f - t) * (1.f - t) * (1.f - t);
+}
+// Moves `value` towards `target` so that a full 0..1 swing takes `seconds`; true while it is still moving.
+inline bool approach(float& value, float target, float dt, float seconds) {
+    if (value == target) return false;
+    float step = seconds > 0 ? dt / seconds : 1.f;
+    value = value < target ? std::min(target, value + step) : std::max(target, value - step);
+    return value != target;
+}
+// Colours, font and scale of one window. `init` reads the same keys as common.hpp's Theme.
+struct Style {
+    COLORREF bg = 0, fg = 0, accent = 0, muted = 0;
+    COLORREF chrome = 0;  // window background behind cards
+    COLORREF field = 0;   // input field and unchecked box
+    COLORREF danger = RGB(235, 92, 92);
+    std::wstring face = L"Segoe UI";
+    float s = 1.f;        // DPI scale
+    int popupOpacity = 92; // percent, menus and drawers
+    void init(const wchar_t* config, int dpi) {
+        bg = color(config, L"background", L"181B24");
+        fg = color(config, L"foreground", L"C6D0F5");
+        accent = color(config, L"accent", L"8CAAEE");
+        muted = color(config, L"muted", L"737994");
+        chrome = shade(bg, 78);
+        field = blend(bg, fg, 8);
+        face = ::ini(config, L"appearance", L"font", L"Segoe UI");
+        popupOpacity = number(config, L"appearance", L"popupOpacity", 92, 40, 100);
+        s = dpi / 96.f;
+    }
+    float px(float v) const { return v * s; }
+};
+// ---- Drawing context ------------------------------------------------------------------------------------------
+struct Canvas {
+    ID2D1RenderTarget* rt;
+    IDWriteFactory* write;
+    const Style& st;
+    D2D1_COLOR_F fg(float a = 1.f) const { return render::color(st.fg, a); }
+    D2D1_COLOR_F accent(float a = 1.f) const { return render::color(st.accent, a); }
+    void text(const std::wstring& value, const RECT& box, float size, DWRITE_FONT_WEIGHT weight, D2D1_COLOR_F fill,
+              DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT_LEADING) const {
+        render::text(rt, write, value, box, st.face.c_str(), size * st.s, weight, fill, align);
+    }
+    void paragraph(const std::wstring& value, const RECT& box, float size, D2D1_COLOR_F fill) const {
+        render::paragraph(rt, write, value, box, st.face.c_str(), size * st.s, DWRITE_FONT_WEIGHT_NORMAL, fill);
+    }
+    void fill(const D2D1_RECT_F& r, float rad, D2D1_COLOR_F c) const { render::fillRound(rt, r, rad * st.s, c); }
+    void stroke(const D2D1_RECT_F& r, float rad, D2D1_COLOR_F c, float width = 1.f) const {
+        render::strokeRound(rt, D2D1::RectF(r.left + .5f, r.top + .5f, r.right - .5f, r.bottom - .5f), rad * st.s, c, width);
+    }
+    void line(D2D1_POINT_2F a, D2D1_POINT_2F b, D2D1_COLOR_F c, float width) const {
+        ID2D1SolidColorBrush* brush = nullptr;
+        rt->CreateSolidColorBrush(c, &brush);
+        if (brush) rt->DrawLine(a, b, brush, width);
+        render::release(brush);
+    }
+};
+// ---- Elements -------------------------------------------------------------------------------------------------
+// `hot` is the hover amount 0..1 (animated by the caller with approach()), `down` the pressed state.
+enum class Kind { Normal, Primary, Danger };
+struct State {
+    float hot = 0.f;
+    bool down = false, focus = false, disabled = false;
+};
+inline void card(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& title = L"", float opacity = 1.f) {
+    c.fill(box, radius::Card, render::color(c.st.bg, opacity));
+    c.stroke(box, radius::Card, c.fg(alpha::Border));
+    if (title.empty()) return;
+    RECT caption{(LONG)(box.left + c.st.px(space::Large)), (LONG)(box.top + c.st.px(space::Small)),
+                 (LONG)(box.right - c.st.px(space::Large)), (LONG)(box.top + c.st.px(32))};
+    c.text(title, caption, font::Caption - 1, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent());
+}
+inline void divider(const Canvas& c, float x0, float x1, float y) {
+    c.fill(D2D1::RectF(x0, y, x1, y + std::max(1.f, c.st.s)), 0, c.fg(alpha::Border));
+}
+inline void hint(const Canvas& c, const std::wstring& value, const RECT& box) {
+    c.text(value, box, font::Small, DWRITE_FONT_WEIGHT_NORMAL, c.fg(alpha::Hint));
+}
+inline void button(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& caption, Kind kind, const State& state) {
+    const auto& st = c.st;
+    COLORREF base = kind == Kind::Danger ? st.danger : st.accent, fill;
+    if (state.disabled)
+        fill = blend(st.chrome, st.fg, 5);
+    else if (kind == Kind::Normal)
+        fill = blend(st.chrome, st.fg, state.down ? 22 : (int)(10 + 6 * state.hot + .5f));
+    else
+        fill = state.down ? blend(base, RGB(0, 0, 0), 25) : blend(base, RGB(255, 255, 255), (int)(12 * state.hot + .5f));
+    c.fill(box, radius::Button, render::color(fill));
+    if (state.focus)
+        c.stroke(D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), radius::Button,
+                 render::color(kind == Kind::Normal ? st.accent : st.fg, .9f), 1.5f);
+    RECT t{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
+    auto ink = kind == Kind::Normal ? render::color(st.fg, state.disabled ? .35f : 1.f) : render::color(st.bg);
+    c.text(caption, t, font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+}
+// Check box with its caption; `box` is the whole control, the square sits at its left edge.
+inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& caption, bool on, const State& state) {
+    const auto& st = c.st;
+    float side = 18 * st.s, top = (box.top + box.bottom - side) / 2, left = box.left + 1.f;
+    auto sq = D2D1::RectF(left, top, left + side, top + side);
+    if (on)
+        c.fill(sq, radius::Check, c.accent(state.disabled ? .4f : 1.f));
+    else {
+        c.fill(sq, radius::Check, render::color(st.field));
+        float edge = alpha::CheckBorder + (alpha::CheckBorderHot - alpha::CheckBorder) * state.hot;
+        c.stroke(sq, radius::Check, c.fg(edge));
+        if (state.disabled) c.fill(sq, radius::Check, render::color(st.bg, .5f));
+    }
+    if (on) {
+        auto ink = render::color(st.bg);
+        c.line(D2D1::Point2F(left + side * .27f, top + side * .53f), D2D1::Point2F(left + side * .43f, top + side * .69f), ink, 2.f * st.s);
+        c.line(D2D1::Point2F(left + side * .43f, top + side * .69f), D2D1::Point2F(left + side * .75f, top + side * .33f), ink, 2.f * st.s);
+    }
+    if (state.focus)
+        c.stroke(D2D1::RectF(sq.left - 2.f * st.s, sq.top - 2.f * st.s, sq.right + 2.f * st.s, sq.bottom + 2.f * st.s),
+                 7, render::color(st.accent, .9f), 1.5f);
+    RECT t{(LONG)(left + side + 12 * st.s), (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
+    c.text(caption, t, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(state.disabled ? .4f : .9f + .1f * state.hot));
+}
+// On/off switch; `box` is the track.
+inline void toggle(const Canvas& c, const D2D1_RECT_F& box, bool on, const State& state) {
+    const auto& st = c.st;
+    float h = box.bottom - box.top, pad = 3 * st.s;
+    c.fill(box, h / st.s / 2, on ? c.accent(state.disabled ? .4f : 1.f) : render::color(st.field));
+    if (!on) c.stroke(box, h / st.s / 2, c.fg(alpha::CheckBorder + .25f * state.hot));
+    float d = h - 2 * pad, x = on ? box.right - pad - d : box.left + pad;
+    render::fillRound(c.rt, D2D1::RectF(x, box.top + pad, x + d, box.top + pad + d), d / 2, on ? render::color(st.bg) : c.fg(.7f));
+}
+inline void field(const Canvas& c, const D2D1_RECT_F& box, bool focused) {
+    c.fill(box, radius::Field, render::color(c.st.field));
+    c.stroke(box, radius::Field, focused ? c.accent(.9f) : c.fg(alpha::FieldBorder));
+}
+// List row: optional icon (may be null), label, right-aligned detail (hotkey, value). `selected` is a keyboard or
+// pointer selection, `state.hot` the animated hover amount.
+inline void row(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& label, const std::wstring& detail,
+                ID2D1Bitmap* icon, bool selected, const State& state, bool danger = false) {
+    const auto& st = c.st;
+    float amount = std::max(state.hot, selected ? 1.f : 0.f);
+    if (amount > .01f && !state.disabled)
+        c.fill(box, radius::Row - 2, danger ? render::color(st.danger, .16f * amount) : c.fg(alpha::Selection * amount));
+    float pad = st.px(space::Medium), iconSize = 18 * st.s, x = box.left + pad;
+    if (icon) {
+        float cy = (box.top + box.bottom) / 2;
+        c.rt->DrawBitmap(icon, D2D1::RectF(x, cy - iconSize / 2, x + iconSize, cy + iconSize / 2), state.disabled ? .4f : 1.f,
+                         D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+    }
+    if (icon) x += iconSize + st.px(space::Medium);
+    auto ink = state.disabled ? c.fg(.35f) : danger ? render::color(st.danger) : c.fg(.95f);
+    RECT detailBox{(LONG)(box.right - pad - 80 * st.s), (LONG)box.top, (LONG)(box.right - pad), (LONG)box.bottom};
+    RECT labelBox{(LONG)x, (LONG)box.top, (LONG)(detail.empty() ? box.right - pad : detailBox.left - st.px(space::Small)), (LONG)box.bottom};
+    c.text(label, labelBox, font::Text, DWRITE_FONT_WEIGHT_NORMAL, ink);
+    if (!detail.empty())
+        c.text(detail, detailBox, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(state.disabled ? .25f : alpha::Hint),
+               DWRITE_TEXT_ALIGNMENT_TRAILING);
+}
+// Small chevron for rows that open a submenu; centred on (cx, cy).
+inline void chevron(const Canvas& c, float cx, float cy, bool right, D2D1_COLOR_F ink) {
+    float a = 4 * c.st.s, dir = right ? 1.f : -1.f;
+    c.line(D2D1::Point2F(cx - a * dir * .5f, cy - a), D2D1::Point2F(cx + a * dir * .5f, cy), ink, 1.5f * c.st.s);
+    c.line(D2D1::Point2F(cx + a * dir * .5f, cy), D2D1::Point2F(cx - a * dir * .5f, cy + a), ink, 1.5f * c.st.s);
+}
+// Soft shadow under a floating card (same four widening outlines the tray drawer uses).
+inline void shadow(const Canvas& c, const D2D1_RECT_F& card, float rad) {
+    float s = c.st.s;
+    for (int k = 4; k >= 1; --k)
+        render::fillRound(c.rt, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
+                          rad * s + k * 2 * s, render::color(RGB(0, 0, 0), .05f));
+}
+} // namespace ui

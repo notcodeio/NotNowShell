@@ -1,5 +1,6 @@
 #include "common.hpp"
 #include "render.hpp"
+#include "ui_kit.hpp"
 #include "icon_pixels.hpp"
 #include "tray_layout.hpp"
 #include "taskbar.hpp"
@@ -88,8 +89,7 @@ static vsync::Pump pump; // one frame per display refresh while animating
 constexpr UINT FrameMsg = WM_APP + 30;
 constexpr UINT_PTR AnimTimer = 100;
 static float ease(float t) {
-    t = std::clamp(t, 0.f, 1.f);
-    return 1.f - (1.f - t) * (1.f - t) * (1.f - t);
+    return ui::ease(t);
 }
 static void kick() {
     if (animRunning || !tray) return;
@@ -285,7 +285,7 @@ static bool drawBalloon() {
     if (!dc) return false;
     RECT r;
     GetClientRect(balloon, &r);
-    float s = GetDpiForWindow(balloon) / 96.f, margin = 10 * s, radius = 12 * s;
+    float s = GetDpiForWindow(balloon) / 96.f, margin = 10 * s, radius = ui::radius::Card * s;
     auto write = device.write;
     auto face = fontFace.c_str();
     auto card = D2D1::RectF(margin, margin, r.right - margin, r.bottom - margin);
@@ -883,7 +883,7 @@ static bool drawDrawer() {
     float s = d.s, margin = d.margin, pad = d.pad;
     RECT r;
     GetClientRect(drawer, &r);
-    float radius = 12 * s;
+    float radius = ui::radius::Card * s;
     auto card = D2D1::RectF(margin, margin, r.right - margin, r.bottom - margin);
     // The card fades in, grows slightly from the panel edge and slides away from it.
     float shown = ease(drawerT);
