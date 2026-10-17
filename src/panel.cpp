@@ -26,6 +26,7 @@ static bool windowModule = true;
 static int panelHeight = 42, panelMargin = 8, panelRadius = 12, panelOpacity = 88;
 static WPARAM occupiedSpaces = 0;
 static bool panelBottom = false, middleClose = false, wheelSwitch = true;
+static bool reserveWorkArea = false;
 static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
 static Theme desktopTheme;
@@ -50,6 +51,7 @@ static void loadSettings() {
     panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
     panelBottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
+    reserveWorkArea = GetPrivateProfileIntW(L"appearance", L"reserveWorkArea", 0, host.config) != 0;
     middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
     desktopTheme.free();
@@ -83,6 +85,21 @@ static void place(Panel* p) {
     else
         r.bottom = r.top + p->height;
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
+    // Without Explorer nobody reserves the panel band: shrink the work area so maximised windows, app menus
+    // and dialogs stay clear of the bar (restored in releaseWorkArea).
+    if (host.shell && reserveWorkArea) {
+        RECT work = mi.rcMonitor;
+        if (bottom)
+            work.bottom -= p->height;
+        else
+            work.top += p->height;
+        SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
+    }
+}
+static void releaseWorkArea(const Panel* p) {
+    if (!host.shell || !reserveWorkArea) return;
+    MONITORINFO mi{sizeof(mi)};
+    if (GetMonitorInfoW(p->monitor, &mi)) SystemParametersInfoW(SPI_SETWORKAREA, 0, &mi.rcMonitor, SPIF_SENDCHANGE);
 }
 static BOOL CALLBACK collect(HWND w, LPARAM arg) {
     auto p = (Panel*)arg;
@@ -695,6 +712,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             MONITORINFO mi{sizeof(mi)};
             if (!GetMonitorInfoW((*it)->monitor, &mi)) {
                 auto p = *it;
+                releaseWorkArea(p);
                 DestroyWindow(p->w);
                 p->theme.free();
                 delete p;
@@ -722,6 +740,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
     for (auto p : panels) {
+        releaseWorkArea(p);
         DestroyWindow(p->w);
         p->theme.free();
         delete p;
