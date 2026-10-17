@@ -27,7 +27,7 @@ Language with the user: Russian.
 
 ## Next steps
 1. Launcher polish: real icons for AetherUI actions (now letter tiles), tab labels/kinds into the EN/RU string table, GDI fallback has no tabs/animation, `[launcher] ai=`/`games=` lists need a UI in settings.
-2. Tray/notification are only visible in shell or hot-swap mode (preview skips the tray next to Explorer): check them once with `./start-hot-swap.ps1`. Settings: native controls are still light/system-styled on the dark cards (owner-draw or DarkMode_Explorer theme); then translucency for notification/settings.
+2. Translucency for notification/settings; settings native controls use DarkMode_Explorer but still look system-like (owner-draw would finish it). Tray drawer: no per-icon rename/ordering, pin key is the owner exe name. Mouse-driven checks: do not send Esc from scripts (it reaches the Claude window and interrupts the turn); capture with a DPI-aware PowerShell (screen is 3840x2160 at 150%).
 3. First-run wizard, EN/RU strings, code signing, LICENSE (check tools/*.reference.cs origin).
 
 ## Finishing a task (definition of done)
@@ -39,3 +39,9 @@ A task is closed only when all of these hold:
 Then end the reply with exactly this line, so the user knows to start a fresh session:
 `✅ ЗАДАЧА ЗАКРЫТА — можно начинать новый сеанс (/clear). Следующая задача: <one line>`
 If something blocks closing (failing test, waiting for a screenshot), say what is missing instead of that line.
+
+## Findings worth remembering
+- Hot swap: on this Windows 11 build 0x05B4 closes only a logon-started Explorer; a relaunched Explorer ignores it, so main.cpp waits 3 s for the taskbar and then terminates the shell process. Do not wait for the Explorer process to exit.
+- The Snipping Tool (Win+Shift+S, `ms-screenclip:`) crashes in combase.dll without Explorer; `snip.hpp` + panel overlay replace it (hotkey `[keys] screenshot`, CLI `--screenshot`, panel menu). Desktop duplication needs a nudge (panel repaint) because its first frame is empty.
+- Tray: `[tray] collapse=1` hides icons in a drawer (chevron-grid button), `pinned=` lists owner exe names; middle click pins/unpins. The tray window must stay directly above the panel but never re-raised over an app's open menu (see `position()` in tray.cpp).
+- Launcher hotkey default Ctrl+Alt+Space is taken by the Claude desktop app; the local build/aetherui.ini uses Ctrl+Alt+G.

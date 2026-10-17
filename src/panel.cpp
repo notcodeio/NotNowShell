@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "render.hpp"
 #include "panel_layout.hpp"
+#include "snip.hpp"
 MODULE_ABI_EXPORT
 struct Panel {
     HWND w;
@@ -230,6 +231,216 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
     DeleteObject(bmp);
     DeleteDC(dc);
 }
+// ---- Region screenshot overlay (see snip.hpp) ----
+struct Snip {
+    HWND w = nullptr;
+    render::Surface surface;
+    snip::Shot shot;
+    ID2D1Bitmap* image = nullptr;
+    ID2D1DeviceContext* owner = nullptr;
+    Theme theme;
+    bool dragging = false, hasSelection = false, finished = false;
+    POINT a{}, b{};
+    ULONGLONG born = 0, doneAt = 0;
+    std::wstring toast;
+};
+static Snip snipState;
+static void snipClose() {
+    if (!snipState.w) return;
+    KillTimer(snipState.w, 1);
+    ReleaseCapture();
+    snipState.surface.detach();
+    render::release(snipState.image);
+    snipState.owner = nullptr;
+    auto w = snipState.w;
+    snipState.w = nullptr;
+    snipState.theme.free();
+    snipState.shot = {};
+    DestroyWindow(w);
+}
+static void snipFinish() {
+    auto& s = snipState;
+    RECT r = snip::selection(s.a, s.b, s.shot.w, s.shot.h);
+    int width = r.right - r.left, height = r.bottom - r.top;
+    if (width < 6 || height < 6) {
+        s.hasSelection = false;
+        InvalidateRect(s.w, nullptr, FALSE);
+        return;
+    }
+    auto pixels = snip::crop(s.shot, r);
+    auto path = snip::targetPath();
+    bool saved = !path.empty() && snip::savePng(path, pixels, width, height);
+    bool copied = snip::toClipboard(s.w, pixels, width, height, saved ? snip::readFile(path) : std::vector<uint8_t>{});
+    s.toast = copied ? (saved ? L"Скопировано и сохранено в Изображения\\Screenshots" : L"Скопировано в буфер обмена")
+                     : (saved ? L"Сохранено в Изображения\\Screenshots" : L"Не удалось сохранить снимок");
+    s.finished = true;
+    s.dragging = false;
+    ReleaseCapture();
+    s.doneAt = GetTickCount64();
+    InvalidateRect(s.w, nullptr, FALSE);
+}
+static void snipDraw() {
+    auto& s = snipState;
+    if (!s.w || !device.ready()) return;
+    if (!s.surface.ok() && !s.surface.attach(device, s.w)) return;
+    auto dc = s.surface.begin();
+    if (!dc) {
+        if (s.surface.ok()) s.surface.detach();
+        return;
+    }
+    if (dc != s.owner) {
+        render::release(s.image);
+        s.owner = dc;
+    }
+    if (!s.image) {
+        ID2D1Bitmap1* bitmap = nullptr;
+        auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
+                                             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE));
+        if (SUCCEEDED(dc->CreateBitmap(D2D1::SizeU(s.shot.w, s.shot.h), s.shot.pixels.data(), s.shot.w * 4, props, &bitmap)))
+            s.image = bitmap;
+    }
+    float scale = GetDpiForWindow(s.w) / 96.f;
+    float fade = std::min(1.f, (GetTickCount64() - s.born) / 160.f);
+    auto whole = D2D1::RectF(0, 0, (float)s.shot.w, (float)s.shot.h);
+    auto face = fontFace.c_str();
+    if (s.image) dc->DrawBitmap(s.image, whole, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+    render::fillRound(dc, whole, 0, render::color(RGB(0, 0, 0), .55f * fade));
+    RECT sel = snip::selection(s.a, s.b, s.shot.w, s.shot.h);
+    bool showSelection = s.hasSelection && sel.right > sel.left && sel.bottom > sel.top;
+    if (showSelection) {
+        auto box = render::rect(sel);
+        if (s.image) {
+            dc->PushAxisAlignedClip(box, D2D1_ANTIALIAS_MODE_ALIASED);
+            dc->DrawBitmap(s.image, whole, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            dc->PopAxisAlignedClip();
+        }
+        render::strokeRound(dc, D2D1::RectF(box.left - .5f, box.top - .5f, box.right + .5f, box.bottom + .5f), 0,
+                            render::color(s.theme.accent), 1.5f * scale);
+        for (int k = 0; k < 4; ++k) {
+            float cx = (k & 1) ? box.right : box.left, cy = (k & 2) ? box.bottom : box.top;
+            ID2D1SolidColorBrush* fill = nullptr;
+            ID2D1SolidColorBrush* ring = nullptr;
+            dc->CreateSolidColorBrush(render::color(s.theme.accent), &fill);
+            dc->CreateSolidColorBrush(render::color(s.theme.bg), &ring);
+            if (fill && ring) {
+                dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 5.f * scale, 5.f * scale), ring);
+                dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 3.5f * scale, 3.5f * scale), fill);
+            }
+            render::release(fill);
+            render::release(ring);
+        }
+        // Size badge above the selection, below it when there is no room.
+        wchar_t text[48];
+        swprintf(text, 48, L"%d × %d", (int)(sel.right - sel.left), (int)(sel.bottom - sel.top));
+        float badgeW = (float)(wcslen(text) * 8 + 24) * scale, badgeH = 26 * scale;
+        float bx = std::min(box.left, (float)s.shot.w - badgeW - 8 * scale);
+        float by = box.top - badgeH - 10 * scale < 0 ? box.bottom + 10 * scale : box.top - badgeH - 10 * scale;
+        auto pill = D2D1::RectF(bx, by, bx + badgeW, by + badgeH);
+        render::fillRound(dc, pill, badgeH / 2, render::color(s.theme.bg, .94f));
+        render::strokeRound(dc, D2D1::RectF(pill.left + .5f, pill.top + .5f, pill.right - .5f, pill.bottom - .5f), badgeH / 2,
+                            render::color(s.theme.fg, .12f), 1.f);
+        render::text(dc, device.write, text, RECT{(LONG)pill.left, (LONG)pill.top, (LONG)pill.right, (LONG)pill.bottom}, face,
+                     12.5f * scale, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(s.theme.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    // One pill at the top centre: the hint while selecting, the result once the image is saved.
+    std::wstring message = s.finished ? s.toast : L"Выделите область   ·   Esc — отмена";
+    if (!s.dragging || s.finished) {
+        float pillW = std::min((float)s.shot.w - 40 * scale, (float)(message.size() * 8 + 48) * scale), pillH = 36 * scale;
+        float px = ((float)s.shot.w - pillW) / 2, py = 28 * scale;
+        float alpha = s.finished ? std::min(1.f, (GetTickCount64() - s.doneAt) / 140.f) : fade;
+        auto pill = D2D1::RectF(px, py, px + pillW, py + pillH);
+        render::fillRound(dc, pill, pillH / 2, render::color(s.theme.bg, .96f * alpha));
+        render::strokeRound(dc, D2D1::RectF(pill.left + .5f, pill.top + .5f, pill.right - .5f, pill.bottom - .5f), pillH / 2,
+                            render::color(s.finished ? s.theme.accent : s.theme.fg, (s.finished ? .5f : .12f) * alpha), 1.f);
+        render::text(dc, device.write, message, RECT{(LONG)pill.left, (LONG)pill.top, (LONG)pill.right, (LONG)pill.bottom}, face,
+                     13.5f * scale, DWRITE_FONT_WEIGHT_MEDIUM, render::color(s.theme.fg, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    s.surface.end();
+}
+static LRESULT CALLBACK snipProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    Activity active(host);
+    auto& s = snipState;
+    switch (m) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            snipDraw();
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_SETCURSOR: SetCursor(LoadCursorW(nullptr, IDC_CROSS)); return TRUE;
+        case WM_TIMER:
+            if (a == 1) {
+                auto now = GetTickCount64();
+                if (s.finished && now - s.doneAt > 1100) {
+                    snipClose();
+                    return 0;
+                }
+                if (now - s.born < 200 || s.finished) InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        case WM_LBUTTONDOWN:
+            if (s.finished) return 0;
+            SetCapture(w);
+            s.dragging = s.hasSelection = true;
+            s.a = s.b = POINT{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case WM_MOUSEMOVE:
+            if (s.dragging) {
+                s.b = POINT{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        case WM_LBUTTONUP:
+            if (s.dragging) {
+                s.dragging = false;
+                s.b = POINT{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+                snipFinish();
+            }
+            return 0;
+        case WM_RBUTTONUP: snipClose(); return 0;
+        case WM_KEYDOWN:
+            if (a == VK_ESCAPE) snipClose();
+            if ((a == VK_RETURN || a == VK_SPACE) && s.hasSelection && !s.finished) snipFinish();
+            return 0;
+        case WM_KILLFOCUS:
+            // Alt+Tab or a click on another window abandons the selection; the result toast stays until it fades.
+            if (!s.finished && !s.dragging) snipClose();
+            return 0;
+        case WM_CLOSE: snipClose(); return 0;
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+static void snipStart() {
+    auto& s = snipState;
+    if (s.w || !device.ready()) return;
+    // Redrawing the panels makes DWM present a frame, which desktop duplication needs for its first image.
+    bool captured = snip::capture(device, s.shot, [] {
+        for (auto p : panels) {
+            InvalidateRect(p->w, nullptr, FALSE);
+            UpdateWindow(p->w);
+        }
+        Sleep(40);
+    });
+    startupLog(host, (L"Snip capture " + snip::report).c_str());
+    if (!captured) return;
+    s.theme.init(host.config);
+    s.dragging = s.hasSelection = s.finished = false;
+    s.born = GetTickCount64();
+    s.w = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.Snip", L"AetherUI Snip", WS_POPUP,
+                          s.shot.x, s.shot.y, s.shot.w, s.shot.h, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!s.w) {
+        s.theme.free();
+        s.shot = {};
+        return;
+    }
+    ShowWindow(s.w, SW_SHOW);
+    SetForegroundWindow(s.w);
+    SetFocus(s.w);
+    SetTimer(s.w, 1, 15, nullptr);
+}
 static void menu(HWND w) {
     auto m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, Launch, L"Launch application");
@@ -242,6 +453,7 @@ static void menu(HWND w) {
     AppendMenuW(m, MF_STRING, OpenSound, L"Sound");
     AppendMenuW(m, MF_STRING, OpenNetwork, L"Network");
     AppendMenuW(m, MF_STRING, OpenPower, L"Power settings");
+    AppendMenuW(m, MF_STRING, Screenshot, L"Screenshot (region)");
     AppendMenuW(m, MF_STRING, ShowSettings, L"AetherUI settings");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, RestoreExplorer, L"Restore Explorer and exit");
@@ -447,6 +659,11 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.lpszClassName = L"AetherUI.Panel";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
+    wc.lpfnWndProc = snipProc;
+    wc.lpszClassName = L"AetherUI.Snip";
+    RegisterClassW(&wc);
+    wc.lpfnWndProc = proc;
+    wc.lpszClassName = L"AetherUI.Panel";
     if (h->shell) {
         wc.lpfnWndProc = desktopProc;
         wc.lpszClassName = L"AetherUI.Desktop";
@@ -490,6 +707,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             SetWindowPos(desktop, HWND_BOTTOM, GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
                          GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN), SWP_NOACTIVATE);
     }
+    if (m == EV_COMMAND && a == Screenshot) snipStart();
     if (m == EV_STATUS) {
         current = (int)a;
         tiled = b != 0;
@@ -510,6 +728,8 @@ extern "C" __declspec(dllexport) void Stop() {
     }
     panels.clear();
     if (desktop) DestroyWindow(desktop);
+    snipClose();
+    UnregisterClassW(L"AetherUI.Snip", GetModuleHandleW(nullptr));
     UnregisterClassW(L"AetherUI.Panel", GetModuleHandleW(nullptr));
     UnregisterClassW(L"AetherUI.Desktop", GetModuleHandleW(nullptr));
     desktopTheme.free();

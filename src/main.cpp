@@ -255,7 +255,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const std::pair<const wchar_t*, int> requests[] = {
         {L"--quit", Quit},           {L"--launcher", Launch}, {L"--settings", ShowSettings},
         {L"--reload", ReloadConfig}, {L"--sound", OpenSound}, {L"--network", OpenNetwork},
-        {L"--power", OpenPower},     {L"--files", OpenFiles}};
+        {L"--power", OpenPower},     {L"--files", OpenFiles},     {L"--screenshot", Screenshot}};
     for (auto request : requests)
         if (flag(request.first)) {
             HWND existing = nullptr;
@@ -371,7 +371,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (ok) {
             // Newer Windows 11 builds drop the taskbar on 0x05B4 but can keep the Explorer process alive,
             // so the shell is gone when its tray window is destroyed or the process exits.
-            ULONGLONG deadline = GetTickCount64() + 5000;
+            ULONGLONG deadline = GetTickCount64() + 3000;
             ok = false;
             while (GetTickCount64() < deadline) {
                 if (!IsWindow(explorerTray) || WaitForSingleObject(explorer, 0) == WAIT_OBJECT_0) {
@@ -380,7 +380,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                 }
                 Sleep(50);
             }
-            if (!ok) trace(L"Explorer taskbar did not close within 5 seconds");
+            // An Explorer that was not started at logon (for example restarted after an earlier hot swap)
+            // ignores 0x05B4. The panel and recovery watcher are already running, so end that shell instead.
+            if (!ok) {
+                trace(L"Explorer taskbar did not close within 3 seconds; terminating the Explorer shell process");
+                if (TerminateProcess(explorer, 0)) {
+                    WaitForSingleObject(explorer, 3000);
+                    ok = !IsWindow(explorerTray);
+                }
+            }
         }
         if (explorer) CloseHandle(explorer);
         if (ok) {

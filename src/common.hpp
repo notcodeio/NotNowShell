@@ -36,6 +36,7 @@ enum Command {
     OpenSound = 12,
     OpenNetwork = 13,
     OpenPower = 14,
+    Screenshot = 15,
     LayoutMaster = 20,
     LayoutGrid = 21,
     LayoutColumns = 22,

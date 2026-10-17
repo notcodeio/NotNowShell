@@ -12,3 +12,4 @@ __pycache__/
 dev/build.log
 dev/build-status.txt
 dev/.build-request
+build-test/

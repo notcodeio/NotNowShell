@@ -10,6 +10,8 @@
 #include "../src/paths.hpp"
 #include "../src/panel_layout.hpp"
 #include "../src/icon_pixels.hpp"
+#include "../src/tray_layout.hpp"
+#include "../src/snip.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -287,6 +289,31 @@ int main() {
         check(out[4] == 0 && out[5] == 0 && out[6] == 0 && out[7] == 0, "transparent icon pixel has zero alpha");
         check(out[11] == 127 && out[8] <= out[11] && out[9] <= out[11] && out[10] <= out[11],
               "translucent icon pixel is premultiplied");
+    }
+    {
+        auto names = traylayout::parse(L" Discord.exe,steam.exe , ,DISCORD.EXE");
+        check(names.size() == 2 && names[0] == L"discord.exe" && names[1] == L"steam.exe", "tray pin list is trimmed and de-duplicated");
+        check(traylayout::join(names) == L"discord.exe, steam.exe", "tray pin list round-trips");
+        check(traylayout::inDrawer(true, false, names, L"obs64.exe") && !traylayout::inDrawer(true, false, names, L"Steam.exe") &&
+                  !traylayout::inDrawer(false, false, names, L"obs64.exe") && !traylayout::inDrawer(true, true, names, L"obs64.exe"),
+              "only unpinned visible icons go into the drawer while collapsing");
+        check(traylayout::toggle(names, L"OBS64.exe") && traylayout::pinned(names, L"obs64.exe") && traylayout::toggle(names, L"obs64.exe") &&
+                  !traylayout::pinned(names, L"obs64.exe") && !traylayout::toggle(names, L""),
+              "pin toggle adds, removes and rejects unknown owners");
+        auto g = traylayout::grid(13);
+        check(g.columns == 6 && g.rows == 3 && traylayout::grid(0).rows == 0 && traylayout::grid(2).columns == 2,
+              "drawer grid wraps after six columns");
+    }
+    {
+        auto r = snip::selection({50, 80}, {10, 20}, 100, 60);
+        check(r.left == 10 && r.top == 20 && r.right == 50 && r.bottom == 60, "snip selection is normalised and clamped to the shot");
+        snip::Shot shot;
+        shot.w = 4;
+        shot.h = 3;
+        shot.pixels.resize(4 * 3 * 4);
+        for (size_t i = 0; i < shot.pixels.size(); ++i) shot.pixels[i] = (uint8_t)i;
+        auto part = snip::crop(shot, RECT{1, 1, 3, 3});
+        check(part.size() == 2 * 2 * 4 && part[0] == shot.pixels[(1 * 4 + 1) * 4] && part[8] == shot.pixels[(2 * 4 + 1) * 4], "snip crop copies the selected rows");
     }
     std::cout << checks << " checks passed\n";
 }
