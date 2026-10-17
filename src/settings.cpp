@@ -9,6 +9,7 @@ MODULE_ABI_EXPORT
 static Host host;
 static HWND window, sink;
 static Theme theme;
+static ui::Style style;
 static int dpi = 96;
 static std::map<int, HWND> controls;
 // The window is painted with Direct2D: rounded cards, captions and labels. The editable controls stay native
@@ -210,23 +211,10 @@ static bool drawDirect() {
     auto rt = target.begin(device, window);
     if (!rt) return false;
     float s = dpi / 96.f;
-    rt->Clear(render::color(shade(theme.bg, 78)));
-    for (auto& card : cards) {
-        auto box = render::rect(scaled(card.box));
-        render::fillRound(rt, box, ui::radius::Card * s, render::color(theme.bg));
-        render::strokeRound(rt, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f),
-                            ui::radius::Card * s, render::color(theme.fg, ui::alpha::Border), 1.f);
-        RECT caption{card.box.left + 16, card.box.top + 8, card.box.right - 16, card.box.top + 32};
-        render::text(rt, device.write, card.title, scaled(caption), face.c_str(), 11 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                     render::color(theme.accent));
-    }
-    for (auto& f : fields) {
-        auto box = render::rect(scaled(f.box));
-        render::fillRound(rt, box, 7 * s, render::color(fieldColor));
-        bool focus = f.id == focusedEdit;
-        render::strokeRound(rt, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), 7 * s,
-                            focus ? render::color(theme.accent, .9f) : render::color(theme.fg, .14f), 1.f);
-    }
+    ui::Canvas canvas{rt, device.write, style};
+    rt->Clear(render::color(style.chrome));
+    for (auto& card : cards) ui::card(canvas, render::rect(scaled(card.box)), card.title);
+    for (auto& f : fields) ui::field(canvas, render::rect(scaled(f.box)), f.id == focusedEdit);
     for (auto& l : labels) {
         auto fill = render::color(theme.fg, l.wrap ? .65f : .9f);
         if (l.wrap)
@@ -290,52 +278,20 @@ static void drawButton(const DRAWITEMSTRUCT* d) {
         label(d->hDC, r, caption, theme.fg, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
         return;
     }
-    float s = dpi / 96.f, width = (float)(r.right - r.left), height = (float)(r.bottom - r.top);
+    float width = (float)(r.right - r.left), height = (float)(r.bottom - r.top);
     rt->BeginDraw();
     rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-    rt->Clear(render::color(check ? theme.bg : shade(theme.bg, 78)));
-    if (check) {
-        float side = 18 * s, top = (height - side) / 2;
-        auto box = D2D1::RectF(1.f, top, 1.f + side, top + side);
-        if (on)
-            render::fillRound(rt, box, 5 * s, render::color(theme.accent));
-        else {
-            render::fillRound(rt, box, 5 * s, render::color(fieldColor));
-            render::strokeRound(rt, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), 5 * s,
-                                render::color(theme.fg, over ? .55f : .30f), 1.f);
-        }
-        if (on) {
-            ID2D1SolidColorBrush* brush = nullptr;
-            rt->CreateSolidColorBrush(render::color(theme.bg), &brush);
-            if (brush) {
-                float x = box.left, y = box.top;
-                rt->DrawLine(D2D1::Point2F(x + side * .27f, y + side * .53f), D2D1::Point2F(x + side * .43f, y + side * .69f),
-                             brush, 2.f * s);
-                rt->DrawLine(D2D1::Point2F(x + side * .43f, y + side * .69f), D2D1::Point2F(x + side * .75f, y + side * .33f),
-                             brush, 2.f * s);
-            }
-            render::release(brush);
-        }
-        if (focus)
-            render::strokeRound(rt, D2D1::RectF(box.left - 2.f * s, box.top - 2.f * s, box.right + 2.f * s, box.bottom + 2.f * s),
-                                7 * s, render::color(theme.accent, .9f), 1.5f);
-        RECT t{(LONG)(side + 12 * s), 0, (LONG)width, (LONG)height};
-        render::text(rt, device.write, caption, t, face.c_str(), 14 * s, DWRITE_FONT_WEIGHT_NORMAL,
-                     render::color(theme.fg, over ? 1.f : .9f));
-    } else {
-        bool primary = d->CtlID == Save;
-        auto box = D2D1::RectF(0.f, 0.f, width, height);
-        COLORREF fill = primary ? blend(theme.accent, RGB(0, 0, 0), pressed ? 25 : 0)
-                                : blend(shade(theme.bg, 78), theme.fg, pressed ? 22 : over ? 16 : 10);
-        if (primary && over && !pressed) fill = blend(theme.accent, RGB(255, 255, 255), 12);
-        render::fillRound(rt, box, 8 * s, render::color(fill));
-        if (focus)
-            render::strokeRound(rt, D2D1::RectF(1.f, 1.f, width - 1.f, height - 1.f), 8 * s,
-                                render::color(primary ? theme.fg : theme.accent, .9f), 1.5f);
-        RECT t{0, 0, (LONG)width, (LONG)height};
-        render::text(rt, device.write, caption, t, face.c_str(), 14 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                     render::color(primary ? theme.bg : theme.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
-    }
+    rt->Clear(render::color(check ? theme.bg : style.chrome));
+    ui::Canvas canvas{rt, device.write, style};
+    ui::State state;
+    state.hot = over ? 1.f : 0.f;
+    state.down = pressed;
+    state.focus = focus;
+    if (check)
+        ui::check(canvas, D2D1::RectF(0.f, 0.f, width, height), caption, on, state);
+    else
+        ui::button(canvas, D2D1::RectF(0.f, 0.f, width, height), caption,
+                   d->CtlID == Save ? ui::Kind::Primary : ui::Kind::Normal, state);
     rt->EndDraw();
     render::release(rt);
 }
@@ -462,7 +418,8 @@ static void open() {
         return;
     }
     if (opacity < 100) SetLayeredWindowAttributes(window, 0, (BYTE)(opacity * 255 / 100), LWA_ALPHA);
-    fieldColor = blend(theme.bg, theme.fg, 8);
+    style.init(host.config, dpi);
+    fieldColor = style.field;
     fieldBrush = CreateSolidBrush(fieldColor);
     windowBrush = CreateSolidBrush(shade(theme.bg, 78));
     BOOL dark = TRUE;
