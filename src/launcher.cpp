@@ -519,7 +519,7 @@ static std::wstring hotkeyLabel;
 static void updateHotkeyLabel() {
     hotkeyLabel = ini(host.config, L"keys", L"launcher", L"Mod+Space");
     auto mod = hotkeyLabel.find(L"Mod");
-    if (mod != std::wstring::npos) hotkeyLabel.replace(mod, 3, host.shell ? L"Win" : L"Ctrl+Alt");
+    if (mod != std::wstring::npos) hotkeyLabel.replace(mod, 3, modifierFor(host.config, host.shell) == MOD_WIN ? L"Win" : L"Ctrl+Alt");
 }
 // Keep the top edge fixed and shrink the list to the rows actually shown.
 static void fitHeight() {
@@ -975,7 +975,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         theme.free();
         theme.init(host.config, dpi, 18);
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
-        UnregisterHotKey(window, 1);
+        unbind(window, 1);
         bind(window, 1, host.config, L"launcher", L"Mod+Space", host.shell);
         updateHotkeyLabel();
         apps.clear();
@@ -990,7 +990,7 @@ extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
     stopScan();
     stopStore();
-    UnregisterHotKey(window, 1);
+    unbind(window, 1);
     while (iconJobs.load() > 0) Sleep(5); // workers post to the window; wait before it goes away
     releaseIconBitmaps();
     icons.clear();

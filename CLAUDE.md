@@ -21,7 +21,7 @@ Language with the user: Russian.
 - `game.hpp` game detection by process tree (never inject into games), `paths.hpp` `--user-config` for Steam.
 
 ## Decisions
-- First Steam release = hot-swap over the session (`AetherUI.exe --hot-swap --user-config`); logon-shell replacement
+- (17.10.2026, superseded) First Steam release = hot-swap over the session (`AetherUI.exe --hot-swap --user-config`); logon-shell replacement
   (AetherUISession.exe, autostart C1, logon path C3) is postponed. See docs/PRODUCT-PLAN.md, docs/STEAM.md, AUDIT.md.
 - Mod key = Win without Explorer, Ctrl+Alt in preview. Visual target: design mockup (Direct2D canvas artifact).
 
@@ -48,3 +48,4 @@ If something blocks closing (failing test, waiting for a screenshot), say what i
 - The Snipping Tool (Win+Shift+S, `ms-screenclip:`) crashes in combase.dll without Explorer; `snip.hpp` + panel overlay replace it (hotkey `[keys] screenshot`, CLI `--screenshot`, panel menu). Desktop duplication needs a nudge (panel repaint) because its first frame is empty.
 - Tray: `[tray] collapse=1` hides icons in a drawer (chevron-grid button), `pinned=` lists owner exe names; middle click pins/unpins. The tray window must stay directly above the panel but never re-raised over an app's open menu (see `position()` in tray.cpp).
 - Launcher hotkey default Ctrl+Alt+Space is taken by the Claude desktop app; the local build/aetherui.ini uses Ctrl+Alt+G.
+- Decision 18.10.2026: the first release is an overlay next to Explorer (the old preview mode, now first-class); running without Explorer (hot swap / logon shell) comes after release as an experimental mode. Overlay config: `[keys] modifier=win` (Win chords taken from Explorer by a low-level hook, `winkeys` in common.hpp; Win+L still falls back to Ctrl+Alt; injected dummy key 0xE8 stops the Start menu opening on Win release) and `[explorer] hideTaskbar=1` (`taskbar.hpp`: Explorer's taskbar set to auto-hide via ABM_SETSTATE, restored on exit, on reload and by the recovery watcher after a crash via `--taskbar-state`). Still open for overlay mode: the tray (Explorer owns the notification area), notifications, and a proper installer/autostart.

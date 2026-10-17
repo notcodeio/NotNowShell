@@ -21,6 +21,18 @@ static std::wstring configPath;
 static std::wstring root;
 static Host host;
 static bool initialized = false;
+// Explorer's taskbar when AetherUI runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
+static int taskbarOriginal = -1;
+static bool taskbarHidden = false;
+static void applyTaskbar() {
+    bool wanted = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
+    if (wanted && !taskbarHidden && taskbarOriginal >= 0 && !taskbar::hidden(taskbarOriginal)) {
+        taskbarHidden = taskbar::set(taskbarOriginal | ABS_AUTOHIDE);
+    } else if (!wanted && taskbarHidden) {
+        taskbar::set(taskbarOriginal);
+        taskbarHidden = false;
+    }
+}
 extern "C" __declspec(dllexport) UINT HostAbiVersion() {
     return ModuleAbi;
 }
@@ -109,6 +121,7 @@ static void reload() {
         if (!loaded && GetPrivateProfileIntW(L"modules", name, 1, configPath.c_str())) loadModule(name);
     }
     syncHooks();
+    applyTaskbar();
     reloading = false;
     if (reloadPending) PostMessageW(controller, EV_RELOAD, 0, 0);
     PostMessageW(controller, EV_REFRESH, 0, 0);
@@ -182,11 +195,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 run(w, manager, manager == L"AetherUIFiles.exe" ? arguments.c_str() : nullptr);
                 return 0;
             }
-            if (a == OpenSound || a == OpenNetwork || a == OpenPower) {
-                auto args = std::wstring(a == OpenSound     ? L"--sound"
-                                         : a == OpenNetwork ? L"--network"
-                                                            : L"--power") +
-                            L" --config \"" + configPath + L"\"";
+            if (a == OpenSound) {
+                // A second request while the mixer is open closes it, so the panel button works as a toggle.
+                if (auto open = FindWindowW(L"AetherUI.Mixer", nullptr))
+                    PostMessageW(open, WM_CLOSE, 0, 0);
+                else
+                    run(w, L"AetherUIMixer.exe", (L"--config \"" + configPath + L"\"").c_str());
+                return 0;
+            }
+            if (a == OpenNetwork || a == OpenPower) {
+                auto args = std::wstring(a == OpenNetwork ? L"--network" : L"--power") + L" --config \"" + configPath + L"\"";
                 run(w, L"AetherUIControl.exe", args.c_str());
                 return 0;
             }
@@ -271,7 +289,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             wcstoul(option(L"--watch", L"0").c_str(), nullptr, 10), option(L"--ready", L""),
             flag(L"--recover-explorer"), std::clamp(_wtoi(option(L"--timeout", L"15").c_str()), 5, 120),
             (UINT)_wtoi(option(L"--modifiers", L"7").c_str()) & (MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_WIN),
-            (UINT)std::clamp(_wtoi(option(L"--key", L"27").c_str()), 1, 255), flag(L"--hot-swap-watch"));
+            (UINT)std::clamp(_wtoi(option(L"--key", L"27").c_str()), 1, 255), flag(L"--hot-swap-watch"),
+            std::clamp(_wtoi(option(L"--taskbar-state", L"-1").c_str()), -1, 255));
     wchar_t desktopName[256]{};
     DWORD desktopBytes = 0;
     GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopName, sizeof(desktopName),
@@ -327,11 +346,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         CloseHandle(mutex);
         return 6;
     }
+    // Explorer's taskbar state is read before anything changes it; the watcher restores it if the core dies.
+    taskbarOriginal = shellMode ? -1 : taskbar::state();
+    int watcherTaskbar = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) && taskbarOriginal >= 0 &&
+                                 !taskbar::hidden(taskbarOriginal)
+                             ? taskbarOriginal
+                             : -1;
     if (!recovery::start(path,
                          !hotSwapMode && shellMode &&
                              GetPrivateProfileIntW(L"recovery", L"explorerOnCrash", 1, configPath.c_str()),
                          number(configPath.c_str(), L"recovery", L"hangTimeoutSeconds", 15, 5, 120), emergencyModifiers,
-                         emergencyKey, hotSwapMode)) {
+                         emergencyKey, hotSwapMode, watcherTaskbar)) {
         trace(L"Recovery process failed; emergency shortcut may be in use");
         DestroyWindow(controller);
         CloseHandle(mutex);
@@ -358,6 +383,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
     }
     syncHooks();
+    applyTaskbar();
     initialized = true;
     if (hotSwapMode) {
         HWND explorerTray = nullptr;
@@ -426,6 +452,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+    }
+    if (taskbarHidden) {
+        taskbar::set(taskbarOriginal);
+        taskbarHidden = false;
     }
     for (auto hook : hooks)
         if (hook) UnhookWinEvent(hook);

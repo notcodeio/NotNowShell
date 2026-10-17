@@ -181,11 +181,17 @@ inline void activate(HWND w) {
     if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
     SetForegroundWindow(w);
 }
-// "Mod" is the main shell modifier: Win when AetherUI replaces Explorer
-// (shell or hot-swap mode, where Explorer no longer owns Win shortcuts) and
-// Ctrl+Alt in preview next to Explorer.
+// "Mod" is the main shell modifier: Win when AetherUI replaces Explorer (shell or hot-swap mode, where Explorer
+// no longer owns Win shortcuts), or when `[keys] modifier=win` asks for Win next to Explorer (the shortcuts are
+// then caught by a low-level hook, see winkeys). Ctrl+Alt otherwise.
 inline UINT shellModifier(BOOL shell) {
     return shell ? MOD_WIN : (MOD_CONTROL | MOD_ALT);
+}
+inline UINT modifierFor(const wchar_t* config, BOOL shell) {
+    if (shell) return MOD_WIN;
+    wchar_t value[16]{};
+    GetPrivateProfileStringW(L"keys", L"modifier", L"ctrlalt", value, 16, config);
+    return !_wcsicmp(value, L"win") ? MOD_WIN : (MOD_CONTROL | MOD_ALT);
 }
 inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk, UINT modifier = MOD_CONTROL | MOD_ALT) {
     mods = MOD_NOREPEAT;
@@ -240,13 +246,111 @@ inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk, UINT modifi
     }
     return vk != 0 && !s.empty() && s.back() != L'+';
 }
+// Win shortcuts that RegisterHotKey cannot get (Explorer owns them, or Windows reserves them) are caught with a
+// low-level keyboard hook instead: the matching key is swallowed and WM_HOTKEY is posted to the registered
+// window. A dummy key press keeps Explorer from opening the Start menu when Win is released afterwards.
+// Each module DLL has its own copy of this table and hook; modules must call unbindAll before they unload.
+namespace winkeys {
+struct Entry {
+    UINT mods, vk;
+    HWND window;
+    int id;
+};
+inline std::vector<Entry>& table() {
+    static std::vector<Entry> entries;
+    return entries;
+}
+inline std::vector<DWORD>& held() {
+    static std::vector<DWORD> keys;
+    return keys;
+}
+inline HHOOK& handle() {
+    static HHOOK hook = nullptr;
+    return hook;
+}
+inline UINT currentMods() {
+    auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
+    return (down(VK_LWIN) || down(VK_RWIN) ? MOD_WIN : 0) | (down(VK_CONTROL) ? MOD_CONTROL : 0) |
+           (down(VK_MENU) ? MOD_ALT : 0) | (down(VK_SHIFT) ? MOD_SHIFT : 0);
+}
+inline LRESULT CALLBACK proc(int code, WPARAM w, LPARAM l) {
+    if (code == HC_ACTION) {
+        auto key = (KBDLLHOOKSTRUCT*)l;
+        // Only the dummy key sent below is ignored; other synthetic input (remote tools, macros) still counts.
+        if (!((key->flags & LLKHF_INJECTED) && key->vkCode == 0xE8)) {
+            auto& keys = held();
+            auto at = std::find(keys.begin(), keys.end(), key->vkCode);
+            if (w == WM_KEYUP || w == WM_SYSKEYUP) {
+                if (at != keys.end()) {
+                    keys.erase(at);
+                    return 1;
+                }
+            } else if (w == WM_KEYDOWN || w == WM_SYSKEYDOWN) {
+                if (at != keys.end()) return 1; // auto-repeat of a swallowed key
+                UINT mods = currentMods();
+                for (auto& e : table())
+                    if (e.vk == key->vkCode && e.mods == mods && IsWindow(e.window)) {
+                        keys.push_back(key->vkCode);
+                        PostMessageW(e.window, WM_HOTKEY, (WPARAM)e.id, MAKELPARAM(mods, key->vkCode));
+                        INPUT dummy[2]{};
+                        dummy[0].type = dummy[1].type = INPUT_KEYBOARD;
+                        dummy[0].ki.wVk = dummy[1].ki.wVk = 0xE8; // unassigned virtual key
+                        dummy[1].ki.dwFlags = KEYEVENTF_KEYUP;
+                        SendInput(2, dummy, sizeof(INPUT));
+                        return 1;
+                    }
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+inline bool add(HWND window, int id, UINT mods, UINT vk) {
+    mods &= ~(UINT)MOD_NOREPEAT;
+    auto& entries = table();
+    entries.erase(std::remove_if(entries.begin(), entries.end(), [&](auto& e) { return e.window == window && e.id == id; }),
+                  entries.end());
+    entries.push_back({mods, vk, window, id});
+    if (!handle()) handle() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
+    return handle() != nullptr;
+}
+inline void remove(HWND window, int id) {
+    auto& entries = table();
+    entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                 [&](auto& e) { return e.window == window && (id < 0 || e.id == id); }),
+                  entries.end());
+    if (entries.empty() && handle()) {
+        UnhookWindowsHookEx(handle());
+        handle() = nullptr;
+        held().clear();
+    }
+}
+} // namespace winkeys
+inline void unbind(HWND w, int id) {
+    UnregisterHotKey(w, id);
+    winkeys::remove(w, id);
+}
+inline void unbindAll(HWND w) {
+    for (int i = 1; i < 256; ++i) UnregisterHotKey(w, i);
+    winkeys::remove(w, -1);
+}
 inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const wchar_t* def, BOOL shell = FALSE) {
     auto s = ini(file, L"keys", key, def);
     UINT mods = 0, vk = 0;
-    if (!parseHotkey(s, mods, vk, shellModifier(shell))) return false;
+    if (!parseHotkey(s, mods, vk, modifierFor(file, shell))) return false;
+    bool win = (mods & MOD_WIN) != 0;
+    // Win+L locks the workstation before any hook sees it, so it never goes through the hook path.
+    bool lockChord = win && vk == 'L' && (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;
+    // Next to Explorer a Win chord belongs to Explorer: take it with the hook rather than RegisterHotKey.
+    if (vk && win && !shell && !lockChord && winkeys::add(w, id, mods, vk)) return true;
     if (vk && RegisterHotKey(w, id, mods, vk)) return true;
-    // Some Win chords stay reserved by Windows (Win+L) or another app; fall back to Ctrl+Alt.
-    if (shell && parseHotkey(s, mods, vk, MOD_CONTROL | MOD_ALT) && RegisterHotKey(w, id, mods, vk)) {
+    // Win chords that stay reserved by Windows or another app are taken with the hook too.
+    if (vk && win && !lockChord && winkeys::add(w, id, mods, vk)) {
+        Host logHost{w, file, FALSE};
+        startupLog(logHost, (L"AetherUI: hotkey " + s + L" is caught with a keyboard hook").c_str());
+        return true;
+    }
+    // Chords that cannot be had at all (Win+L): fall back to Ctrl+Alt.
+    if ((shell || win) && parseHotkey(s, mods, vk, MOD_CONTROL | MOD_ALT) && RegisterHotKey(w, id, mods, vk)) {
         Host logHost{w, file, FALSE};
         startupLog(logHost, (L"AetherUI: hotkey " + s + L" uses Ctrl+Alt instead of Win").c_str());
         return true;
