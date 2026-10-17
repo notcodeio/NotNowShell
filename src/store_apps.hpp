@@ -72,7 +72,8 @@ inline std::vector<App> load(const std::wstring& path) {
     std::wstring text;
     wchar_t buffer[4096];
     size_t read = 0;
-    while ((read = fread(buffer, sizeof(wchar_t), 4096, file)) > 0 && text.size() < (8u << 20)) text.append(buffer, read);
+    while ((read = fread(buffer, sizeof(wchar_t), 4096, file)) > 0 && text.size() < (8u << 20))
+        text.append(buffer, read);
     fclose(file);
     if (!text.empty() && text[0] == 0xFEFF) text.erase(0, 1);
     std::wstring name, id;
@@ -92,8 +93,10 @@ inline std::vector<App> load(const std::wstring& path) {
             flush();
             inApp = line.rfind(L"[app:", 0) == 0;
         } else if (inApp) {
-            if (line.rfind(L"name=", 0) == 0) name = line.substr(5);
-            else if (line.rfind(L"id=", 0) == 0) id = line.substr(3);
+            if (line.rfind(L"name=", 0) == 0)
+                name = line.substr(5);
+            else if (line.rfind(L"id=", 0) == 0)
+                id = line.substr(3);
         }
         pos = end + 1;
     }

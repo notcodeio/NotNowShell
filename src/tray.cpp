@@ -190,7 +190,8 @@ static void position() {
     if (panelEnabled) {
         UINT dpi = GetDpiForWindow(tray);
         int band = MulDiv(panelHeight, dpi, 96), clock = MulDiv(160, dpi, 96);
-        target = {mi.rcMonitor.right - clock - width, panelBottom ? mi.rcMonitor.bottom - band : mi.rcMonitor.top, 0, 0};
+        target = {mi.rcMonitor.right - clock - width, panelBottom ? mi.rcMonitor.bottom - band : mi.rcMonitor.top, 0,
+                  0};
         target.right = target.left + width;
         target.bottom = target.top + band;
     }
