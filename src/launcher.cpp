@@ -253,6 +253,24 @@ static void indexApps() {
     startScan();
     beginStore();
 }
+static std::wstring hotkeyLabel;
+static void updateHotkeyLabel() {
+    hotkeyLabel = ini(host.config, L"keys", L"launcher", L"Mod+Space");
+    auto mod = hotkeyLabel.find(L"Mod");
+    if (mod != std::wstring::npos) hotkeyLabel.replace(mod, 3, host.shell ? L"Win" : L"Ctrl+Alt");
+}
+// Keep the top edge fixed and shrink the list to the rows actually shown.
+static void fitHeight() {
+    if (!IsWindowVisible(window)) return;
+    RECT r;
+    GetWindowRect(window, &r);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi);
+    int rows = std::max<int>(1, (int)results.size());
+    int height = listTop() + rows * row + MulDiv(8, dpi, 96) + footerHeight();
+    height = std::min<int>(height, mi.rcWork.bottom - r.top - 12);
+    SetWindowPos(window, nullptr, 0, 0, r.right - r.left, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
 static void filter() {
     auto query = searchFold(title(edit));
     std::vector<std::pair<int, size_t>> scored;
@@ -271,6 +289,7 @@ static void filter() {
         if (results.size() >= (size_t)maxResults) break;
     }
     selected = 0;
+    fitHeight();
     InvalidateRect(window, nullptr, FALSE);
 }
 static void execute() {
@@ -404,7 +423,7 @@ static bool drawDirect() {
     render::release(muted);
     RECT badge{r.right - (LONG)(110 * s), (LONG)(20 * s), r.right - (LONG)(20 * s), headerHeight() - (LONG)(20 * s)};
     render::fillRound(rt, render::rect(badge), 6 * s, render::color(theme.fg, .06f));
-    render::text(rt, write, host.shell ? L"Win+Space" : L"Ctrl+Alt+Space", badge, L"Cascadia Mono", 10 * s,
+    render::text(rt, write, hotkeyLabel, badge, L"Cascadia Mono", 10 * s,
                  DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .6f), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
                       render::color(theme.fg, .08f));
@@ -583,6 +602,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
     maxResults = number(h->config, L"launcher", L"maxResults", 9, 3, 15);
+    updateHotkeyLabel();
     startupLog(host, L"Launcher: registering class");
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
@@ -627,6 +647,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         UnregisterHotKey(window, 1);
         bind(window, 1, host.config, L"launcher", L"Mod+Space", host.shell);
+        updateHotkeyLabel();
         apps.clear();
         results.clear();
         recent.clear();
