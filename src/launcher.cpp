@@ -10,7 +10,10 @@ struct App {
     unsigned uses = 0;
     ULONGLONG last = 0;
     std::wstring folded;
+    int category = 0;
+    bool game = false; // Steam/Epic shortcut, set by the scanner
 };
+enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatCount };
 static Host host;
 static HWND window, edit;
 static WNDPROC oldEdit;
@@ -23,8 +26,23 @@ static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
 // Launcher geometry (physical pixels): search header, result rows, key hints footer.
 static int headerHeight() { return MulDiv(64, dpi, 96); }
-static int listTop() { return headerHeight() + MulDiv(8, dpi, 96); }
+static int tabsHeight() { return MulDiv(44, dpi, 96); }
+static int listTop() { return headerHeight() + tabsHeight(); }
 static int footerHeight() { return MulDiv(40, dpi, 96); }
+static int tab = CatAll;
+static const wchar_t* tabLabel(int i) {
+    static const bool russian = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN;
+    static const wchar_t* en[CatCount] = {L"All", L"Apps", L"Games", L"AI", L"System"};
+    static const wchar_t* ru[CatCount] = {L"Все", L"Программы", L"Игры", L"ИИ", L"Система"};
+    return russian ? ru[i] : en[i];
+}
+// Chip row under the search header; one geometry for drawing and hit testing.
+static RECT tabRect(int i) {
+    int x = MulDiv(16, dpi, 96);
+    for (int k = 0; k < i; ++k) x += MulDiv((int)wcslen(tabLabel(k)) * 8 + 28, dpi, 96) + MulDiv(6, dpi, 96);
+    int y = headerHeight() + MulDiv(8, dpi, 96);
+    return RECT{x, y, x + MulDiv((int)wcslen(tabLabel(i)) * 8 + 28, dpi, 96), y + MulDiv(28, dpi, 96)};
+}
 static bool indexed = false;
 static ULONGLONG builtAt = 0;
 static std::vector<history::Record> recent;
@@ -157,6 +175,13 @@ static void scan(std::vector<App>& found, const std::wstring& dir, int depth = 0
             if (ext == L".lnk" || ext == L".url" || ext == L".exe") {
                 name.resize(dot);
                 found.push_back({name, path});
+                if (ext == L".url") {
+                    wchar_t url[1024];
+                    GetPrivateProfileStringW(L"InternetShortcut", L"URL", L"", url, 1024, path.c_str());
+                    std::wstring u = url;
+                    found.back().game = u.rfind(L"steam://", 0) == 0 || u.rfind(L"com.epicgames", 0) == 0 ||
+                                        u.find(L"rungameid") != std::wstring::npos;
+                }
             }
         }
     } while (FindNextFileW(h, &data));
@@ -229,8 +254,23 @@ static void compose() {
     apps.erase(std::unique(apps.begin(), apps.end(),
                            [](auto& a, auto& b) { return a.name == b.name && a.target == b.target; }),
                apps.end());
+    auto listed = [&](const wchar_t* key, const wchar_t* fallback, const std::wstring& folded) {
+        auto list = ini(host.config, L"launcher", key, fallback);
+        for (size_t p = 0; p < list.size();) {
+            auto e = list.find(L';', p);
+            auto token = searchFold(list.substr(p, e == std::wstring::npos ? e : e - p));
+            if (!token.empty() && folded.find(token) != std::wstring::npos) return true;
+            if (e == std::wstring::npos) break;
+            p = e + 1;
+        }
+        return false;
+    };
     for (auto& app : apps) {
         app.folded = searchFold(app.name);
+        app.category = app.target.rfind(L"action:", 0) == 0 || app.target.rfind(L"ms-settings:", 0) == 0 ? CatSystem
+                       : listed(L"ai", L"chatgpt;claude;copilot;gemini;perplexity;ollama;lm studio", app.folded) ? CatAi
+                       : app.game || listed(L"games", L"", app.folded)                                          ? CatGames
+                                                                                                                : CatApps;
         for (auto& entry : recent)
             if (app.target == entry.target) {
                 app.uses = entry.uses;
@@ -275,6 +315,7 @@ static void filter() {
     auto query = searchFold(title(edit));
     std::vector<std::pair<int, size_t>> scored;
     for (size_t i = 0; i < apps.size(); ++i) {
+        if (tab != CatAll && apps[i].category != tab) continue;
         auto s = matchFolded(apps[i].folded, query);
         if (s >= 0) scored.push_back({s, i});
     }
@@ -355,7 +396,8 @@ static void open() {
     GetCursorPos(&pt);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi);
-    int width = MulDiv(680, dpi, 96), height = listTop() + maxResults * row + MulDiv(8, dpi, 96) + footerHeight();
+    tab = CatAll;
+    int width = MulDiv(number(host.config, L"launcher", L"width", 560, 420, 900), dpi, 96), height = listTop() + maxResults * row + MulDiv(8, dpi, 96) + footerHeight();
     width = std::min<int>(width, mi.rcWork.right - mi.rcWork.left - 24);
     height = std::min<int>(height, mi.rcWork.bottom - mi.rcWork.top - 24);
     SetWindowPos(window, HWND_TOPMOST, mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - width) / 2,
@@ -427,6 +469,13 @@ static bool drawDirect() {
                  DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .6f), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
                       render::color(theme.fg, .08f));
+    for (int i = 0; i < CatCount; ++i) {
+        auto chip = tabRect(i);
+        bool on = i == tab;
+        if (on) render::fillRound(rt, render::rect(chip), (chip.bottom - chip.top) / 2.f, render::color(theme.accent, .18f));
+        render::text(rt, write, tabLabel(i), chip, face, 12.5f * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
+                     on ? render::color(theme.accent) : render::color(theme.fg, .6f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
     auto query = searchFold(title(edit));
     int top = listTop();
     auto row_ = [&](int i) { return RECT{(LONG)(8 * s), top + i * row, r.right - (LONG)(8 * s), top + (i + 1) * row}; };
@@ -451,7 +500,7 @@ static bool drawDirect() {
         RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
         RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
         drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
-        render::text(rt, write, kindOf(app.target), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
+        render::text(rt, write, app.category == CatGames ? L"Game" : kindOf(app.target), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
                      render::color(theme.fg, .55f));
         if (active) {
             RECT hint{line.right - (LONG)(66 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
@@ -462,24 +511,32 @@ static bool drawDirect() {
     if (results.empty()) {
         auto line = row_(0);
         auto typed = title(edit);
-        icon(line, L"›", false);
+        icon(line, tab == CatAll ? L"›" : L"∅", false);
         RECT label{line.left + (LONG)(62 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
         render::text(rt, write,
-                     typed.empty() ? (scanning ? L"Indexing Start menu…" : L"Type to search")
-                                   : L"Run “" + typed + L"”  —  Enter",
+                     tab != CatAll ? L"Nothing here"
+                     : typed.empty() ? (scanning ? L"Indexing Start menu…" : L"Type to search")
+                                     : L"Run “" + typed + L"”  —  Enter",
                      label, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .8f));
     }
     RECT footer{(LONG)(20 * s), r.bottom - footerHeight(), r.right - (LONG)(20 * s), r.bottom};
     render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0,
                       render::color(theme.fg, .08f));
-    render::text(rt, write, L"↑ ↓ select    Enter open    F5 refresh    Esc close", footer, L"Cascadia Mono",
+    render::text(rt, write, L"↑ ↓ select    Enter open    Tab category    F5 refresh    Esc close", footer, L"Cascadia Mono",
                  11 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .55f));
     target.end();
     return true;
 }
 static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == WM_CHAR && a == VK_TAB) return 0;
     if (m == WM_KEYDOWN) {
+        bool ctrl = GetKeyState(VK_CONTROL) < 0;
+        if (a == VK_TAB || (ctrl && a >= '1' && a <= '0' + CatCount)) {
+            tab = a == VK_TAB ? (tab + (GetKeyState(VK_SHIFT) < 0 ? CatCount - 1 : 1)) % CatCount : (int)(a - '1');
+            filter();
+            return 0;
+        }
         if (a == VK_ESCAPE) {
             ShowWindow(window, SW_HIDE);
             return 0;
@@ -581,7 +638,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_LBUTTONUP: {
-            int i = (GET_Y_LPARAM(b) - listTop()) / row;
+            POINT click{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            for (int t = 0; t < CatCount; ++t) {
+                auto chip = tabRect(t);
+                if (PtInRect(&chip, click)) {
+                    tab = t;
+                    filter();
+                    return 0;
+                }
+            }
+            int i =(GET_Y_LPARAM(b) - listTop()) / row;
             if (GET_Y_LPARAM(b) >= listTop() && i >= 0 && i < (int)results.size()) {
                 selected = i;
                 execute();
