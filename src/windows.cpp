@@ -523,11 +523,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     if (m == WM_HOTKEY) {
-        // The overlay lives in the panel module; the controller forwards the command to it.
-        if ((int)a == Screenshot)
-            command(host, Screenshot);
-        else
-            action((int)a);
+        action((int)a);
         return 0;
     }
     if (m == WM_DISPLAYCHANGE || m == WM_SETTINGCHANGE) {
@@ -586,7 +582,6 @@ static void bindKeys() {
     ok = bind(sink, NextLayout, h->config, L"layout", L"Mod+L", host.shell) && ok;
     ok = bind(sink, GrowMaster, h->config, L"growMaster", L"Mod+O", host.shell) && ok;
     ok = bind(sink, ShrinkMaster, h->config, L"shrinkMaster", L"Mod+I", host.shell) && ok;
-    ok = bind(sink, Screenshot, h->config, L"screenshot", L"Mod+Shift+S", host.shell) && ok;
     for (int i = 0; i < spaces; ++i) {
         auto n = std::to_wstring(i + 1);
         ok = bind(sink, Workspace + i, h->config, (L"workspace" + n).c_str(), (L"Mod+" + n).c_str(), host.shell) && ok;
