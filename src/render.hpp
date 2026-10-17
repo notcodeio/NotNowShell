@@ -1,0 +1,204 @@
+#pragma once
+// Direct2D + DirectWrite drawing presented through DirectComposition.
+// Each AetherUI surface window (WS_EX_NOREDIRECTIONBITMAP) owns a composition
+// swap chain with per-pixel alpha, so rounded and translucent shapes need no
+// layered-window tricks. One D3D11/D2D device is shared by all surfaces of a
+// module. Any failure leaves `ok()` false and the caller falls back to GDI.
+#include "common.hpp"
+#ifndef WS_EX_NOREDIRECTIONBITMAP
+#define WS_EX_NOREDIRECTIONBITMAP 0x00200000L
+#endif
+#include <d3d11.h>
+#include <dxgi1_2.h>
+#include <d2d1_1.h>
+#include <d2d1_1helper.h>
+#include <dwrite.h>
+#include <dcomp.h>
+
+namespace render {
+template <class T> inline void release(T*& p) {
+    if (p) p->Release();
+    p = nullptr;
+}
+struct Device {
+    ID3D11Device* d3d = nullptr;
+    IDXGIDevice* dxgi = nullptr;
+    IDXGIFactory2* factory = nullptr;
+    ID2D1Factory1* d2dFactory = nullptr;
+    ID2D1Device* d2d = nullptr;
+    ID2D1DeviceContext* dc = nullptr;
+    IDWriteFactory* write = nullptr;
+    IDCompositionDevice* composition = nullptr;
+    bool failed = false;
+    bool ready() {
+        if (dc) return true;
+        if (failed) return false;
+        UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+        HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0,
+                                       D3D11_SDK_VERSION, &d3d, nullptr, nullptr);
+        if (FAILED(hr))
+            hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION, &d3d,
+                                   nullptr, nullptr);
+        IDXGIAdapter* adapter = nullptr;
+        if (SUCCEEDED(hr)) hr = d3d->QueryInterface(__uuidof(IDXGIDevice), (void**)&dxgi);
+        if (SUCCEEDED(hr)) hr = dxgi->GetAdapter(&adapter);
+        if (SUCCEEDED(hr)) hr = adapter->GetParent(__uuidof(IDXGIFactory2), (void**)&factory);
+        release(adapter);
+        D2D1_FACTORY_OPTIONS options{};
+        if (SUCCEEDED(hr))
+            hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &options,
+                                   (void**)&d2dFactory);
+        if (SUCCEEDED(hr)) hr = d2dFactory->CreateDevice(dxgi, &d2d);
+        if (SUCCEEDED(hr)) hr = d2d->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc);
+        if (SUCCEEDED(hr))
+            hr = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), (IUnknown**)&write);
+        if (SUCCEEDED(hr)) hr = DCompositionCreateDevice(dxgi, __uuidof(IDCompositionDevice), (void**)&composition);
+        if (FAILED(hr)) {
+            reset();
+            failed = true;
+            return false;
+        }
+        dc->SetUnitMode(D2D1_UNIT_MODE_PIXELS);
+        dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        return true;
+    }
+    void reset() {
+        release(composition);
+        release(write);
+        release(dc);
+        release(d2d);
+        release(d2dFactory);
+        release(factory);
+        release(dxgi);
+        release(d3d);
+    }
+};
+struct Surface {
+    Device* device = nullptr;
+    HWND window = nullptr;
+    IDXGISwapChain1* swap = nullptr;
+    IDCompositionTarget* target = nullptr;
+    IDCompositionVisual* visual = nullptr;
+    UINT width = 0, height = 0;
+    bool ok() const { return swap != nullptr; }
+    bool attach(Device& d, HWND w) {
+        device = &d;
+        window = w;
+        return ensure();
+    }
+    bool ensure() {
+        if (swap) return true;
+        if (!device || !device->ready()) return false;
+        RECT r;
+        GetClientRect(window, &r);
+        width = (UINT)std::max(1L, r.right);
+        height = (UINT)std::max(1L, r.bottom);
+        DXGI_SWAP_CHAIN_DESC1 desc{};
+        desc.Width = width;
+        desc.Height = height;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        desc.BufferCount = 2;
+        desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+        desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+        HRESULT hr = device->factory->CreateSwapChainForComposition(device->d3d, &desc, nullptr, &swap);
+        if (SUCCEEDED(hr)) hr = device->composition->CreateTargetForHwnd(window, TRUE, &target);
+        if (SUCCEEDED(hr)) hr = device->composition->CreateVisual(&visual);
+        if (SUCCEEDED(hr)) hr = visual->SetContent(swap);
+        if (SUCCEEDED(hr)) hr = target->SetRoot(visual);
+        if (SUCCEEDED(hr)) hr = device->composition->Commit();
+        if (FAILED(hr)) {
+            detach();
+            return false;
+        }
+        return true;
+    }
+    void detach() {
+        release(visual);
+        release(target);
+        release(swap);
+    }
+    // Returns the device context with the back buffer bound, or nullptr.
+    ID2D1DeviceContext* begin() {
+        if (!ensure()) return nullptr;
+        RECT r;
+        GetClientRect(window, &r);
+        UINT w = (UINT)std::max(1L, r.right), h = (UINT)std::max(1L, r.bottom);
+        if (w != width || h != height) {
+            device->dc->SetTarget(nullptr);
+            if (FAILED(swap->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, 0))) {
+                detach();
+                return nullptr;
+            }
+            width = w;
+            height = h;
+        }
+        IDXGISurface* buffer = nullptr;
+        ID2D1Bitmap1* bitmap = nullptr;
+        auto props = D2D1::BitmapProperties1((D2D1_BITMAP_OPTIONS)(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW),
+                                             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        HRESULT hr = swap->GetBuffer(0, __uuidof(IDXGISurface), (void**)&buffer);
+        if (SUCCEEDED(hr)) hr = device->dc->CreateBitmapFromDxgiSurface(buffer, &props, &bitmap);
+        release(buffer);
+        if (FAILED(hr)) {
+            release(bitmap);
+            return nullptr;
+        }
+        device->dc->SetTarget(bitmap);
+        release(bitmap);
+        device->dc->BeginDraw();
+        device->dc->Clear(D2D1::ColorF(0, 0, 0, 0));
+        return device->dc;
+    }
+    void end() {
+        HRESULT hr = device->dc->EndDraw();
+        device->dc->SetTarget(nullptr);
+        if (hr == (HRESULT)D2DERR_RECREATE_TARGET) {
+            detach();
+            device->reset();
+            InvalidateRect(window, nullptr, FALSE);
+            return;
+        }
+        swap->Present(0, 0);
+    }
+};
+inline D2D1_COLOR_F color(COLORREF c, float alpha = 1.f) {
+    return D2D1::ColorF(GetRValue(c) / 255.f, GetGValue(c) / 255.f, GetBValue(c) / 255.f, alpha);
+}
+inline D2D1_RECT_F rect(const RECT& r) { return D2D1::RectF((float)r.left, (float)r.top, (float)r.right, (float)r.bottom); }
+// Draws one line of text vertically centred in `box`; returns false when DirectWrite refused.
+inline bool text(ID2D1DeviceContext* dc, IDWriteFactory* write, const std::wstring& value, const RECT& box,
+                 const wchar_t* face, float size, DWRITE_FONT_WEIGHT weight, D2D1_COLOR_F fill,
+                 DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT_LEADING) {
+    IDWriteTextFormat* format = nullptr;
+    if (FAILED(write->CreateTextFormat(face, nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size,
+                                       L"", &format)))
+        return false;
+    format->SetTextAlignment(align);
+    format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+    DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+    IDWriteInlineObject* ellipsis = nullptr;
+    if (SUCCEEDED(write->CreateEllipsisTrimmingSign(format, &ellipsis))) format->SetTrimming(&trimming, ellipsis);
+    ID2D1SolidColorBrush* brush = nullptr;
+    dc->CreateSolidColorBrush(fill, &brush);
+    if (brush) dc->DrawText(value.c_str(), (UINT32)value.size(), format, rect(box), brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    release(brush);
+    release(ellipsis);
+    release(format);
+    return true;
+}
+inline void fillRound(ID2D1DeviceContext* dc, const D2D1_RECT_F& r, float radius, D2D1_COLOR_F fill) {
+    ID2D1SolidColorBrush* brush = nullptr;
+    dc->CreateSolidColorBrush(fill, &brush);
+    if (brush) dc->FillRoundedRectangle(D2D1::RoundedRect(r, radius, radius), brush);
+    release(brush);
+}
+inline void strokeRound(ID2D1DeviceContext* dc, const D2D1_RECT_F& r, float radius, D2D1_COLOR_F stroke, float width) {
+    ID2D1SolidColorBrush* brush = nullptr;
+    dc->CreateSolidColorBrush(stroke, &brush);
+    if (brush) dc->DrawRoundedRectangle(D2D1::RoundedRect(r, radius, radius), brush, width);
+    release(brush);
+}
+} // namespace render

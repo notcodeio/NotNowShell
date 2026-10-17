@@ -20,7 +20,7 @@ static bool tiling = true, arranging = false;
 static std::wstring floatClasses;
 // Cached panel geometry; read from the INI only in configure().
 static bool panelEnabled = true, panelBottom = false;
-static int panelHeight = 42;
+static int panelHeight = 42, panelMargin = 8;
 static std::wstring includeProcesses, excludeProcesses;
 // Game mode: windows of processes started by game launchers float by default.
 static bool gameFloat = true;
@@ -190,7 +190,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     if (host.shell) {
         r = mi.rcMonitor;
         if (panelEnabled) {
-            auto height = MulDiv(panelHeight, dpi, 96);
+            auto height = MulDiv(panelHeight + 2 * panelMargin, dpi, 96);
             if (panelBottom)
                 r.bottom -= height;
             else
@@ -390,6 +390,7 @@ static void configure() {
     gameHelpers = ini(h->config, L"windows", L"gameHelpers", game::defaultHelpers);
     panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, h->config) != 0;
     panelHeight = number(h->config, L"appearance", L"panelHeight", 42, 28, 90);
+    panelMargin = number(h->config, L"appearance", L"panelMargin", 8, 0, 24);
     panelBottom = ini(h->config, L"appearance", L"panelPosition", L"top") == L"bottom";
     current = std::min(current, spaces - 1);
     for (auto& c : clients) c.space = std::min(c.space, spaces - 1);

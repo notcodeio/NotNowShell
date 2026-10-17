@@ -1,4 +1,6 @@
 #include "common.hpp"
+#include "render.hpp"
+#include "panel_layout.hpp"
 MODULE_ABI_EXPORT
 struct Panel {
     HWND w;
@@ -8,6 +10,9 @@ struct Panel {
     bool appbar = false;
     std::vector<HWND> tasks;
     std::vector<RECT> taskRects;
+    render::Surface surface;
+    bool direct = false;
+    panel::Layout layout;
 };
 static Host host;
 static std::vector<Panel*> panels;
@@ -17,8 +22,10 @@ static UINT appbarMsg;
 static HWND desktop = nullptr;
 static bool windowModule = true;
 // Settings cached from the INI at Start and on EV_CONFIG, never in input or paint handlers.
-static int panelHeight = 42;
+static int panelHeight = 42, panelMargin = 8, panelRadius = 12;
 static bool panelBottom = false, middleClose = false, wheelSwitch = true;
+static std::wstring fontFace = L"Segoe UI";
+static render::Device device;
 static Theme desktopTheme;
 static int desktopDpi = 0;
 // Width of AetherUI's own tray when it is embedded in this panel's band.
@@ -36,6 +43,9 @@ static void loadSettings() {
     spaces = number(host.config, L"windows", L"workspaces", 5, 1, 9);
     windowModule = GetPrivateProfileIntW(L"modules", L"windows", 1, host.config) != 0;
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
+    panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
+    panelRadius = number(host.config, L"appearance", L"panelRadius", 12, 0, 20);
+    fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
     panelBottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
     middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
@@ -46,7 +56,8 @@ static void place(Panel* p) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(p->monitor, &mi);
     RECT r = mi.rcMonitor;
-    p->height = MulDiv(panelHeight, p->dpi, 96);
+    // The window is the whole band; the visible bar floats inside it by panelMargin.
+    p->height = MulDiv(panelHeight + 2 * panelMargin, p->dpi, 96);
     bool bottom = panelBottom;
     APPBARDATA a{sizeof(a)};
     a.hWnd = p->w;
@@ -89,6 +100,128 @@ static void refresh(Panel* p) {
     p->tasks.clear();
     EnumWindows(collect, (LPARAM)p);
     InvalidateRect(p->w, nullptr, FALSE);
+}
+static panel::Layout layoutFor(Panel* p) {
+    RECT r;
+    GetClientRect(p->w, &r);
+    panel::Metrics m;
+    m.width = r.right;
+    m.height = r.bottom;
+    m.dpi = p->dpi;
+    m.margin = panelMargin;
+    m.spaces = spaces;
+    m.tasks = (int)p->tasks.size();
+    m.tray = trayWidth(p);
+    return panel::compute(m);
+}
+static std::wstring clockTime(const SYSTEMTIME& now) {
+    wchar_t text[16];
+    swprintf(text, 16, L"%02d:%02d", now.wHour, now.wMinute);
+    return text;
+}
+static std::wstring clockDate(const SYSTEMTIME& now) {
+    wchar_t text[64]{};
+    if (!GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"ddd d MMM", text, 64, nullptr))
+        swprintf(text, 64, L"%02d.%02d", now.wDay, now.wMonth);
+    return text;
+}
+// Direct2D frame: rounded floating bar, antialiased text, transparent margins.
+static bool drawDirect(Panel* p, const panel::Layout& l) {
+    if (!p->direct) return false;
+    if (!p->surface.ok() && !p->surface.attach(device, p->w)) return false;
+    auto dc = p->surface.begin();
+    if (!dc) return false;
+    auto& t = p->theme;
+    auto write = device.write;
+    float s = p->dpi / 96.f;
+    auto face = fontFace.c_str();
+    auto bar = render::rect(l.bar);
+    float radius = panelRadius * s;
+    render::fillRound(dc, bar, radius, render::color(t.bg));
+    render::strokeRound(dc, D2D1::RectF(bar.left + .5f, bar.top + .5f, bar.right - .5f, bar.bottom - .5f), radius,
+                        render::color(t.fg, .08f), 1.f);
+    // Logo: a diamond outline with a filled core, then the wordmark.
+    ID2D1SolidColorBrush* accent = nullptr;
+    dc->CreateSolidColorBrush(render::color(t.accent), &accent);
+    if (accent) {
+        float cx = l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
+        dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)));
+        float outer = 4.6f * s, inner = 2.1f * s;
+        dc->DrawRectangle(D2D1::RectF(cx - outer, cy - outer, cx + outer, cy + outer), accent, 1.6f * s);
+        dc->FillRectangle(D2D1::RectF(cx - inner, cy - inner, cx + inner, cy + inner), accent);
+        dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    }
+    render::release(accent);
+    RECT word = l.logo;
+    word.left += (LONG)(30 * s);
+    render::text(dc, write, L"AETHER", word, face, 13 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+    for (size_t i = 0; i < l.spaces.size(); ++i) {
+        auto cell = render::rect(l.spaces[i]);
+        bool active = (int)i == current;
+        if (active) {
+            render::fillRound(dc, cell, 8 * s, render::color(t.accent, .18f));
+            float cx = (cell.left + cell.right) / 2;
+            render::fillRound(dc, D2D1::RectF(cx - 3 * s, cell.bottom - 5 * s, cx + 3 * s, cell.bottom - 3 * s), 1 * s,
+                              render::color(t.accent));
+        }
+        render::text(dc, write, std::to_wstring(i + 1), l.spaces[i], face, 13 * s,
+                     active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+                     active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    auto foreground = GetForegroundWindow();
+    for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
+        bool focused = p->tasks[i] == foreground;
+        if (focused) render::fillRound(dc, render::rect(l.tasks[i]), 8 * s, render::color(t.accent, .12f));
+        RECT label = l.tasks[i];
+        label.left += (LONG)(10 * s);
+        label.right -= (LONG)(8 * s);
+        render::text(dc, write, title(p->tasks[i]), label, face, 13 * s, DWRITE_FONT_WEIGHT_NORMAL,
+                     focused ? render::color(t.fg) : render::color(t.fg, .65f));
+    }
+    if (windowModule) {
+        render::fillRound(dc, render::rect(l.mode), 6 * s, render::color(t.fg, .06f));
+        render::text(dc, write, tiled ? L"TILE" : L"FLOAT", l.mode, L"Cascadia Mono", 11 * s, DWRITE_FONT_WEIGHT_MEDIUM,
+                     render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    int middle = (l.clock.top + l.clock.bottom) / 2;
+    RECT upper{l.clock.left, l.clock.top + (LONG)(3 * s), l.clock.right, middle + (LONG)(2 * s)};
+    RECT lower{l.clock.left, middle, l.clock.right, l.clock.bottom - (LONG)(4 * s)};
+    render::text(dc, write, clockTime(now), upper, face, 13 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg),
+                 DWRITE_TEXT_ALIGNMENT_TRAILING);
+    render::text(dc, write, clockDate(now), lower, face, 11 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f),
+                 DWRITE_TEXT_ALIGNMENT_TRAILING);
+    p->surface.end();
+    return true;
+}
+// GDI fallback when Direct3D/DirectComposition is unavailable: same layout, square shapes.
+static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l) {
+    auto dc = CreateCompatibleDC(target);
+    auto bmp = CreateCompatibleBitmap(target, std::max(1L, r.right), std::max(1L, r.bottom));
+    auto old = SelectObject(dc, bmp);
+    auto font = SelectObject(dc, p->theme.font);
+    FillRect(dc, &r, p->theme.brush);
+    label(dc, l.logo, L"      AETHER", p->theme.accent);
+    for (size_t i = 0; i < l.spaces.size(); ++i)
+        label(dc, l.spaces[i], std::to_wstring(i + 1), (int)i == current ? p->theme.accent : p->theme.muted,
+              DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    auto foreground = GetForegroundWindow();
+    for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
+        RECT text = l.tasks[i];
+        text.left += 10;
+        label(dc, text, title(p->tasks[i]), p->tasks[i] == foreground ? p->theme.accent : p->theme.fg);
+    }
+    if (windowModule)
+        label(dc, l.mode, tiled ? L"TILE" : L"FLOAT", p->theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    label(dc, l.clock, clockDate(now) + L"  " + clockTime(now), p->theme.fg, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    BitBlt(target, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, font);
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
 }
 static void menu(HWND w) {
     auto m = CreatePopupMenu();
@@ -173,7 +306,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         place(p);
         return 0;
     }
-    int unit = MulDiv(38, p->dpi, 96), left = MulDiv(138, p->dpi, 96);
     switch (m) {
         case WM_CREATE:
             p->dpi = GetDpiForWindow(w);
@@ -217,55 +349,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             auto target = BeginPaint(w, &ps);
             RECT r;
             GetClientRect(w, &r);
-            auto dc = CreateCompatibleDC(target);
-            auto bmp = CreateCompatibleBitmap(target, std::max(1L, r.right), std::max(1L, r.bottom));
-            auto old = SelectObject(dc, bmp);
-            auto font = SelectObject(dc, p->theme.font);
-            FillRect(dc, &r, p->theme.brush);
-            RECT logo{16, 0, left - 5, r.bottom};
-            label(dc, logo, L"◈  AETHERUI", p->theme.accent);
-            for (int i = 0; i < spaces; ++i) {
-                RECT cell{left + i * unit, 0, left + (i + 1) * unit, r.bottom};
-                label(dc, cell, std::to_wstring(i + 1), i == current ? p->theme.accent : p->theme.muted,
-                      DT_CENTER | DT_SINGLELINE | DT_VCENTER);
-                if (i == current) {
-                    RECT line{cell.left + 9, r.bottom - 3, cell.right - 9, r.bottom};
-                    auto br = CreateSolidBrush(p->theme.accent);
-                    FillRect(dc, &line, br);
-                    DeleteObject(br);
-                }
-            }
-            int tray = trayWidth(p);
-            int x = left + spaces * unit + 16, end = r.right - MulDiv(240, p->dpi, 96) - tray;
-            int available = std::max(0, end - x);
-            int width = p->tasks.empty() ? 0 : std::min(MulDiv(220, p->dpi, 96), available / (int)p->tasks.size());
-            p->taskRects.clear();
-            for (auto task : p->tasks) {
-                RECT cell{x, 0, x + width, r.bottom};
-                p->taskRects.push_back(cell);
-                RECT text = cell;
-                text.left += 10;
-                text.right -= 8;
-                label(dc, text, title(task), GetForegroundWindow() == task ? p->theme.accent : p->theme.fg);
-                x += width;
-            }
-            SYSTEMTIME now;
-            GetLocalTime(&now);
-            wchar_t time[64];
-            swprintf(time, 64, L"%02d.%02d   %02d:%02d", now.wDay, now.wMonth, now.wHour, now.wMinute);
-            RECT clock{r.right - MulDiv(160, p->dpi, 96), 0, r.right - 16, r.bottom};
-            label(dc, clock, time, p->theme.fg, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-            RECT mode{end, 0, clock.left - 6 - tray, r.bottom};
-            label(dc, mode, windowModule ? (tiled ? L"TILE" : L"FLOAT") : L"", p->theme.muted,
-                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-            BitBlt(target, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
-            SelectObject(dc, font);
-            SelectObject(dc, old);
-            DeleteObject(bmp);
-            DeleteDC(dc);
+            p->layout = layoutFor(p);
+            p->taskRects = p->layout.tasks;
+            if (!drawDirect(p, p->layout)) drawGdi(p, target, r, p->layout);
             EndPaint(w, &ps);
             return 0;
         }
+        case WM_SIZE: InvalidateRect(w, nullptr, FALSE); return 0;
         case WM_LBUTTONUP:
         case WM_MBUTTONUP:
         case WM_RBUTTONUP: {
@@ -285,10 +375,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (m != WM_LBUTTONUP) return 0;
-            if (pt.x < left)
-                command(host, Launch);
-            else if (pt.x < left + spaces * unit)
-                command(host, Workspace + (pt.x - left) / unit);
+            if (p->layout.spaces.empty()) p->layout = layoutFor(p);
+            if (PtInRect(&p->layout.logo, pt)) command(host, Launch);
+            for (size_t i = 0; i < p->layout.spaces.size(); ++i)
+                if (PtInRect(&p->layout.spaces[i], pt)) command(host, Workspace + (int)i);
             return 0;
         }
         case WM_MOUSEWHEEL:
@@ -297,6 +387,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_DESTROY:
             KillTimer(w, 1);
+            p->surface.detach();
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};
                 d.hWnd = w;
@@ -318,14 +409,17 @@ static BOOL CALLBACK createPanel(HMONITOR mon, HDC, LPRECT, LPARAM) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(mon, &mi);
     auto inspect = GetPrivateProfileIntW(L"appearance", L"inspectPanel", 0, host.config);
-    auto w = CreateWindowExW(WS_EX_TOPMOST | (inspect ? WS_EX_APPWINDOW : WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE),
+    // Composition windows have no redirection bitmap; only use the style when Direct2D can draw.
+    p->direct = device.ready();
+    DWORD composition = p->direct ? WS_EX_NOREDIRECTIONBITMAP : 0;
+    auto w = CreateWindowExW(WS_EX_TOPMOST | composition | (inspect ? WS_EX_APPWINDOW : WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE),
                              L"AetherUI.Panel", L"AetherUI Panel", WS_POPUP, mi.rcMonitor.left, mi.rcMonitor.top, 100,
                              42, nullptr, nullptr, GetModuleHandleW(nullptr), p);
     if (!w) {
         delete p;
         return TRUE;
     }
-    startupLog(host, L"Panel created");
+    startupLog(host, p->direct ? L"Panel created (Direct2D/DirectComposition)" : L"Panel created (GDI fallback)");
     panels.push_back(p);
     place(p);
     startupLog(host, L"Panel positioned");
@@ -409,4 +503,6 @@ extern "C" __declspec(dllexport) void Stop() {
     UnregisterClassW(L"AetherUI.Desktop", GetModuleHandleW(nullptr));
     desktopTheme.free();
     desktopDpi = 0;
+    device.reset();
+    device.failed = false;
 }
