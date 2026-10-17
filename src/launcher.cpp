@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "render.hpp"
 #include "search.hpp"
 #include "history.hpp"
 #include "store_apps.hpp"
@@ -16,7 +17,14 @@ static WNDPROC oldEdit;
 static Theme theme;
 static std::vector<App> apps;
 static std::vector<size_t> results;
-static int selected = 0, maxResults = 9, dpi = 96, row = 44;
+static int selected = 0, maxResults = 9, dpi = 96, row = 56;
+static render::Device device;
+static render::HwndTarget target;
+static std::wstring fontFace = L"Segoe UI";
+// Launcher geometry (physical pixels): search header, result rows, key hints footer.
+static int headerHeight() { return MulDiv(64, dpi, 96); }
+static int listTop() { return headerHeight() + MulDiv(8, dpi, 96); }
+static int footerHeight() { return MulDiv(40, dpi, 96); }
 static bool indexed = false;
 static ULONGLONG builtAt = 0;
 static std::vector<history::Record> recent;
@@ -328,7 +336,7 @@ static void open() {
     GetCursorPos(&pt);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi);
-    int width = MulDiv(640, dpi, 96), height = MulDiv(96, dpi, 96) + maxResults * row;
+    int width = MulDiv(680, dpi, 96), height = listTop() + maxResults * row + MulDiv(8, dpi, 96) + footerHeight();
     width = std::min<int>(width, mi.rcWork.right - mi.rcWork.left - 24);
     height = std::min<int>(height, mi.rcWork.bottom - mi.rcWork.top - 24);
     SetWindowPos(window, HWND_TOPMOST, mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - width) / 2,
@@ -338,6 +346,117 @@ static void open() {
     filter();
     SetForegroundWindow(window);
     SetFocus(edit);
+}
+static const wchar_t* kindOf(const std::wstring& target) {
+    if (target.rfind(L"action:", 0) == 0) return L"AetherUI action";
+    if (target.rfind(L"store:", 0) == 0) return L"Store app";
+    auto dot = target.find_last_of(L'.');
+    if (dot != std::wstring::npos && _wcsicmp(target.c_str() + dot, L".url") == 0) return L"Link";
+    return L"Application";
+}
+static void drawName(ID2D1RenderTarget* rt, const std::wstring& name, const std::wstring& folded, const std::wstring& query,
+                     const RECT& box, float size, D2D1_COLOR_F base, D2D1_COLOR_F highlight) {
+    IDWriteTextFormat* format = nullptr;
+    if (FAILED(device.write->CreateTextFormat(fontFace.c_str(), nullptr, DWRITE_FONT_WEIGHT_MEDIUM,
+                                              DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", &format)))
+        return;
+    format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+    format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    IDWriteTextLayout* layout = nullptr;
+    device.write->CreateTextLayout(name.c_str(), (UINT32)name.size(), format, (float)(box.right - box.left),
+                                   (float)(box.bottom - box.top), &layout);
+    ID2D1SolidColorBrush *baseBrush = nullptr, *accentBrush = nullptr;
+    rt->CreateSolidColorBrush(base, &baseBrush);
+    rt->CreateSolidColorBrush(highlight, &accentBrush);
+    if (layout && baseBrush && accentBrush) {
+        // Folding keeps lengths for ordinary text; skip highlighting when it does not.
+        if (folded.size() == name.size())
+            for (auto position : matchPositions(folded, query)) {
+                DWRITE_TEXT_RANGE range{(UINT32)position, 1};
+                layout->SetDrawingEffect(accentBrush, range);
+                layout->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, range);
+            }
+        rt->DrawTextLayout(D2D1::Point2F((float)box.left, (float)box.top), layout, baseBrush,
+                           D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    }
+    render::release(accentBrush);
+    render::release(baseBrush);
+    render::release(layout);
+    render::release(format);
+}
+static bool drawDirect() {
+    auto rt = target.begin(device, window);
+    if (!rt) return false;
+    RECT r;
+    GetClientRect(window, &r);
+    float s = dpi / 96.f;
+    auto face = fontFace.c_str();
+    auto write = device.write;
+    rt->Clear(render::color(theme.bg));
+    // Search glyph left of the edit box, divider under the header.
+    ID2D1SolidColorBrush* muted = nullptr;
+    rt->CreateSolidColorBrush(render::color(theme.fg, .55f), &muted);
+    if (muted) {
+        float cx = 30 * s, cy = headerHeight() / 2.f - 1 * s;
+        rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 7 * s, 7 * s), muted, 1.8f * s);
+        rt->DrawLine(D2D1::Point2F(cx + 5 * s, cy + 5 * s), D2D1::Point2F(cx + 10 * s, cy + 10 * s), muted, 1.8f * s);
+    }
+    render::release(muted);
+    RECT badge{r.right - (LONG)(110 * s), (LONG)(20 * s), r.right - (LONG)(20 * s), headerHeight() - (LONG)(20 * s)};
+    render::fillRound(rt, render::rect(badge), 6 * s, render::color(theme.fg, .06f));
+    render::text(rt, write, host.shell ? L"Win+Space" : L"Ctrl+Alt+Space", badge, L"Cascadia Mono", 10 * s,
+                 DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .6f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
+                      render::color(theme.fg, .08f));
+    auto query = searchFold(title(edit));
+    int top = listTop();
+    auto row_ = [&](int i) { return RECT{(LONG)(8 * s), top + i * row, r.right - (LONG)(8 * s), top + (i + 1) * row}; };
+    auto icon = [&](const RECT& line, const std::wstring& glyph, bool action) {
+        float size = 36 * s, x = line.left + 12 * s, y = (line.top + line.bottom - size) / 2;
+        auto box = D2D1::RectF(x, y, x + size, y + size);
+        render::fillRound(rt, box, 9 * s, action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f));
+        render::strokeRound(rt, box, 9 * s, render::color(theme.fg, .10f), 1.f);
+        RECT g{(LONG)x, (LONG)y, (LONG)(x + size), (LONG)(y + size)};
+        render::text(rt, write, glyph, g, face, 15 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                     action ? render::color(theme.accent) : render::color(theme.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    };
+    for (size_t i = 0; i < results.size(); ++i) {
+        auto& app = apps[results[i]];
+        auto line = row_((int)i);
+        bool active = (int)i == selected;
+        if (active) render::fillRound(rt, render::rect(line), 10 * s, render::color(theme.accent, .14f));
+        bool action = app.target.rfind(L"action:", 0) == 0;
+        icon(line, app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action);
+        int textLeft = line.left + (LONG)(62 * s), textRight = line.right - (LONG)(70 * s);
+        int middle = (line.top + line.bottom) / 2;
+        RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
+        RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
+        drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
+        render::text(rt, write, kindOf(app.target), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
+                     render::color(theme.fg, .55f));
+        if (active) {
+            RECT hint{line.right - (LONG)(66 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
+            render::text(rt, write, L"Enter", hint, L"Cascadia Mono", 11 * s, DWRITE_FONT_WEIGHT_MEDIUM,
+                         render::color(theme.accent), DWRITE_TEXT_ALIGNMENT_TRAILING);
+        }
+    }
+    if (results.empty()) {
+        auto line = row_(0);
+        auto typed = title(edit);
+        icon(line, L"›", false);
+        RECT label{line.left + (LONG)(62 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
+        render::text(rt, write,
+                     typed.empty() ? (scanning ? L"Indexing Start menu…" : L"Type to search")
+                                   : L"Run “" + typed + L"”  —  Enter",
+                     label, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .8f));
+    }
+    RECT footer{(LONG)(20 * s), r.bottom - footerHeight(), r.right - (LONG)(20 * s), r.bottom};
+    render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0,
+                      render::color(theme.fg, .08f));
+    render::text(rt, write, L"↑ ↓ select    Enter open    F5 refresh    Esc close", footer, L"Cascadia Mono",
+                 11 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .55f));
+    target.end();
+    return true;
 }
 static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
@@ -382,12 +501,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_SIZE:
             if (edit)
-                MoveWindow(edit, MulDiv(22, dpi, 96), MulDiv(24, dpi, 96), LOWORD(b) - MulDiv(44, dpi, 96),
-                           MulDiv(30, dpi, 96), TRUE);
+                MoveWindow(edit, MulDiv(52, dpi, 96), (headerHeight() - MulDiv(30, dpi, 96)) / 2,
+                           LOWORD(b) - MulDiv(52 + 124, dpi, 96), MulDiv(30, dpi, 96), TRUE);
+            InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_DPICHANGED:
             dpi = HIWORD(a);
-            row = MulDiv(44, dpi, 96);
+            row = MulDiv(56, dpi, 96);
             theme.free();
             theme.init(host.config, dpi, 18);
             SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
@@ -410,11 +530,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
             auto dc = BeginPaint(w, &ps);
+            if (drawDirect()) {
+                EndPaint(w, &ps);
+                return 0;
+            }
             RECT r;
             GetClientRect(w, &r);
             FillRect(dc, &r, theme.brush);
             auto font = SelectObject(dc, theme.font);
-            int top = MulDiv(76, dpi, 96);
+            int top = listTop();
             for (size_t i = 0; i < results.size(); ++i) {
                 RECT line{16, top + (int)i * row, r.right - 16, top + ((int)i + 1) * row};
                 if ((int)i == selected) {
@@ -438,8 +562,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_LBUTTONUP: {
-            int i = (GET_Y_LPARAM(b) - MulDiv(76, dpi, 96)) / row;
-            if (GET_Y_LPARAM(b) >= MulDiv(76, dpi, 96) && i >= 0 && i < (int)results.size()) {
+            int i = (GET_Y_LPARAM(b) - listTop()) / row;
+            if (GET_Y_LPARAM(b) >= listTop() && i >= 0 && i < (int)results.size()) {
                 selected = i;
                 execute();
             }
@@ -468,12 +592,19 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     RegisterClassW(&wc);
     startupLog(host, L"Launcher: creating window");
     window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST, wc.lpszClassName, L"AetherUI Launcher",
-                             WS_POPUP | WS_BORDER, 0, 0, 640, 480, nullptr, nullptr, wc.hInstance, nullptr);
+                             WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, wc.hInstance, nullptr);
     if (!window) return FALSE;
+    // Windows 11 rounds the corners and draws a soft shadow; earlier versions ignore these attributes.
+    DWORD corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+    fontFace = ini(h->config, L"appearance", L"font", L"Segoe UI");
     startupLog(host, L"Launcher: creating font");
     dpi = GetDpiForWindow(window);
-    row = MulDiv(44, dpi, 96);
+    row = MulDiv(56, dpi, 96);
     theme.init(h->config, dpi, 18);
+    COLORREF border = RGB((GetRValue(theme.bg) * 4 + GetRValue(theme.fg)) / 5, (GetGValue(theme.bg) * 4 + GetGValue(theme.fg)) / 5,
+                          (GetBValue(theme.bg) * 4 + GetBValue(theme.fg)) / 5);
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     startupLog(host, L"Launcher: creating edit");
     edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 22, 24, 596, 30, window, (HMENU)1,
                            wc.hInstance, nullptr);
@@ -490,6 +621,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         open();
     else if (m == EV_CONFIG) {
         stopStore();
+        fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
         theme.free();
         theme.init(host.config, dpi, 18);
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
@@ -508,7 +640,10 @@ extern "C" __declspec(dllexport) void Stop() {
     stopScan();
     stopStore();
     UnregisterHotKey(window, 1);
+    render::release(target.target);
     DestroyWindow(window);
+    device.reset();
+    device.failed = false;
     theme.free();
     apps.clear();
     results.clear();

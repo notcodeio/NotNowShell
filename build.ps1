@@ -12,8 +12,8 @@ try {
     & $Compiler c++ @common src/session.cpp -o "$out\AetherUISession.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
     if ($LASTEXITCODE) { throw 'Session entrypoint build failed' }
     foreach ($module in @('windows', 'panel', 'launcher', 'tray', 'settings')) {
-        # Only the panel draws with Direct2D/DirectComposition so far; other modules stay free of D3D imports.
-        $extra = if ($module -eq 'panel') { @('-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp') } else { @() }
+        # Panel and launcher draw with Direct2D; other modules stay free of D2D/D3D imports.
+        $extra = if ($module -eq 'panel') { @('-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp') } elseif ($module -eq 'launcher') { @('-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp') } else { @() }
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
         if ($LASTEXITCODE) { throw "Module build failed: $module" }
     }
