@@ -139,6 +139,19 @@ int main() {
     check(store::validId(L"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App") && !store::validId(L"bad\"!id") &&
               !store::validId(L"no-package") && !store::validId(L"a!b!c"),
           "packaged application ID boundaries");
+    {
+        wchar_t storeTemp[MAX_PATH];
+        check(GetTempFileNameW(temp, L"WOS", 0, storeTemp) != 0, "store index fixture reserved");
+        std::vector<store::App> indexed{{L"Калькулятор", L"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"},
+                                        {L"Bad", L"bad\"!id"},
+                                        {L"Terminal", L"Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"}};
+        check(store::save(storeTemp, indexed), "store index saved");
+        auto loaded = store::load(storeTemp);
+        check(loaded.size() == 2 && loaded[0].name == L"Калькулятор" && loaded[1].id == indexed[2].id,
+              "store index single-pass load keeps valid entries in order");
+        check(store::load(std::wstring(storeTemp) + L".missing").empty(), "missing store index loads empty");
+        DeleteFileW(storeTemp);
+    }
     wchar_t configTemp[MAX_PATH];
     check(GetTempFileNameW(temp, L"WOC", 0, configTemp) != 0, "configuration transaction fixture reserved");
     auto configFixture = _wfopen(configTemp, L"wb");

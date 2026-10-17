@@ -1,6 +1,8 @@
 #include "common.hpp"
 #include "search.hpp"
 #include "history.hpp"
+#include "store_apps.hpp"
+#include <atomic>
 MODULE_ABI_EXPORT
 struct App {
     std::wstring name, target;
@@ -22,6 +24,17 @@ static HANDLE storeProcess = nullptr, storeWait = nullptr, storeJob = nullptr;
 static std::wstring storeOutput;
 static UINT_PTR storeGeneration = 0;
 static constexpr UINT StoreReady = WM_APP + 71;
+static constexpr UINT ScanReady = WM_APP + 72;
+// Start Menu shortcuts are scanned on a thread pool worker so the shared shell
+// message loop (panel, tiling, tray) never blocks on the file system.
+// The worker only touches `scanFound`; the UI thread reads it after ScanReady
+// and always waits for the worker before starting a new scan or unloading.
+static PTP_WORK scanWork = nullptr;
+static std::atomic<bool> scanCancel{false};
+static std::vector<App> scanFound, shortcuts, storeApps;
+static UINT_PTR scanGeneration = 0;
+static bool scanning = false;
+static void compose();
 static void filter();
 static void CALLBACK storeFinished(void* generation, BOOLEAN timeout) {
     PostMessageW(window, StoreReady, timeout, (LPARAM)(UINT_PTR)generation);
@@ -111,30 +124,14 @@ static void acceptStore(bool timeout) {
     DWORD exitCode = STILL_ACTIVE;
     GetExitCodeProcess(storeProcess, &exitCode);
     if (!timeout && exitCode == 0 && GetPrivateProfileIntW(L"launcher", L"storeApps", 1, host.config)) {
-        int count = number(storeOutput.c_str(), L"index", L"count", 0, 0, 2048);
-        for (int i = 0; i < count; ++i) {
-            auto section = L"app:" + std::to_wstring(i);
-            auto id = ini(storeOutput.c_str(), section.c_str(), L"id"),
-                 name = ini(storeOutput.c_str(), section.c_str(), L"name");
-            if (id.empty() || name.empty() || id.find(L'!') == std::wstring::npos) continue;
-            auto target = L"store:" + id;
-            if (std::any_of(apps.begin(), apps.end(), [&](auto& app) { return app.target == target; })) continue;
-            App app{name, target};
-            app.folded = searchFold(name);
-            for (auto& record : recent)
-                if (record.target == target) {
-                    app.uses = record.uses;
-                    app.last = record.last;
-                    break;
-                }
-            apps.push_back(std::move(app));
-        }
+        storeApps.clear();
+        for (auto& entry : store::load(storeOutput)) storeApps.push_back({entry.name, L"store:" + entry.id});
     }
     stopStore();
-    filter();
+    compose();
 }
-static void scan(const std::wstring& dir, int depth = 0) {
-    if (depth > 12 || apps.size() > 10000) return;
+static void scan(std::vector<App>& found, const std::wstring& dir, int depth = 0) {
+    if (depth > 12 || found.size() > 10000 || scanCancel.load(std::memory_order_relaxed)) return;
     WIN32_FIND_DATAW data;
     auto h = FindFirstFileW((dir + L"\\*").c_str(), &data);
     if (h == INVALID_HANDLE_VALUE) return;
@@ -142,7 +139,7 @@ static void scan(const std::wstring& dir, int depth = 0) {
         if (data.cFileName[0] == L'.' || (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) continue;
         auto path = dir + L"\\" + data.cFileName;
         if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-            scan(path, depth + 1);
+            scan(found, path, depth + 1);
         else {
             std::wstring name = data.cFileName;
             auto dot = name.find_last_of(L'.');
@@ -151,22 +148,54 @@ static void scan(const std::wstring& dir, int depth = 0) {
             std::transform(ext.begin(), ext.end(), ext.begin(), towlower);
             if (ext == L".lnk" || ext == L".url" || ext == L".exe") {
                 name.resize(dot);
-                apps.push_back({name, path});
+                found.push_back({name, path});
             }
         }
     } while (FindNextFileW(h, &data));
     FindClose(h);
 }
-static void indexApps() {
-    if (indexed) return;
-    stopStore();
-    apps.clear();
-    indexed = true;
-    builtAt = GetTickCount64();
+static void CALLBACK scanCallback(PTP_CALLBACK_INSTANCE, void* generation, PTP_WORK) {
+    std::vector<App> found;
     for (auto id : {CSIDL_PROGRAMS, CSIDL_COMMON_PROGRAMS}) {
         wchar_t path[MAX_PATH];
-        if (SUCCEEDED(SHGetFolderPathW(nullptr, id, nullptr, SHGFP_TYPE_CURRENT, path))) scan(path);
+        if (SUCCEEDED(SHGetFolderPathW(nullptr, id, nullptr, SHGFP_TYPE_CURRENT, path))) scan(found, path);
     }
+    if (scanCancel.load()) return;
+    scanFound = std::move(found);
+    PostMessageW(window, ScanReady, 0, (LPARAM)generation);
+}
+static void stopScan() {
+    if (!scanWork) return;
+    scanCancel = true;
+    WaitForThreadpoolWorkCallbacks(scanWork, FALSE);
+    CloseThreadpoolWork(scanWork);
+    scanWork = nullptr;
+    scanning = false;
+    ++scanGeneration;
+}
+static void startScan() {
+    stopScan();
+    scanCancel = false;
+    scanFound.clear();
+    scanWork = CreateThreadpoolWork(scanCallback, (void*)++scanGeneration, nullptr);
+    if (!scanWork) return;
+    scanning = true;
+    SubmitThreadpoolWork(scanWork);
+}
+static void acceptScan(UINT_PTR generation) {
+    if (generation != scanGeneration || !scanWork) return;
+    WaitForThreadpoolWorkCallbacks(scanWork, FALSE);
+    CloseThreadpoolWork(scanWork);
+    scanWork = nullptr;
+    scanning = false;
+    shortcuts = std::move(scanFound);
+    scanFound.clear();
+    compose();
+}
+// Rebuilds the visible index from cached shortcuts, INI entries, built-in actions
+// and the last Store index. Cheap: no file system scan.
+static void compose() {
+    apps = shortcuts;
     wchar_t entries[16384];
     GetPrivateProfileSectionW(L"applications", entries, 16384, host.config);
     for (auto p = entries; *p; p += wcslen(p) + 1) {
@@ -184,14 +213,14 @@ static void indexApps() {
     apps.push_back({L"Power / Питание", L"action:power"});
     if (GetPrivateProfileIntW(L"modules", L"settings", 1, host.config))
         apps.push_back({L"AetherUI Settings / Настройки", L"action:settings"});
+    for (auto& app : storeApps)
+        if (std::none_of(apps.begin(), apps.end(), [&](auto& existing) { return existing.target == app.target; }))
+            apps.push_back(app);
     std::stable_sort(apps.begin(), apps.end(),
                      [](auto& a, auto& b) { return _wcsicmp(a.name.c_str(), b.name.c_str()) < 0; });
     apps.erase(std::unique(apps.begin(), apps.end(),
                            [](auto& a, auto& b) { return a.name == b.name && a.target == b.target; }),
                apps.end());
-    recent.clear();
-    if (GetPrivateProfileIntW(L"launcher", L"history", 1, host.config))
-        recent = history::load(std::wstring(host.config) + L".history.ini");
     for (auto& app : apps) {
         app.folded = searchFold(app.name);
         for (auto& entry : recent)
@@ -201,6 +230,19 @@ static void indexApps() {
                 break;
             }
     }
+    filter();
+}
+static void indexApps() {
+    if (indexed) return;
+    stopStore();
+    indexed = true;
+    builtAt = GetTickCount64();
+    recent.clear();
+    if (GetPrivateProfileIntW(L"launcher", L"history", 1, host.config))
+        recent = history::load(std::wstring(host.config) + L".history.ini");
+    if (!GetPrivateProfileIntW(L"launcher", L"storeApps", 1, host.config)) storeApps.clear();
+    compose();
+    startScan();
     beginStore();
 }
 static void filter() {
@@ -329,6 +371,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if ((UINT_PTR)b == storeGeneration) acceptStore(a != 0);
         return 0;
     }
+    if (m == ScanReady) {
+        acceptScan((UINT_PTR)b);
+        return 0;
+    }
     switch (m) {
         case WM_HOTKEY: open(); return 0;
         case WM_ACTIVATE:
@@ -383,7 +429,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (results.empty()) {
                 RECT line{24, top, r.right - 24, top + row};
-                label(dc, line, L"Enter — run command / URL", theme.muted);
+                label(dc, line, scanning ? L"Indexing Start menu…" : L"Enter — run command / URL", theme.muted);
             }
             RECT footer{24, r.bottom - 22, r.right - 24, r.bottom};
             label(dc, footer, L"F5 — обновить список · Esc — закрыть", theme.muted);
@@ -459,6 +505,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    stopScan();
     stopStore();
     UnregisterHotKey(window, 1);
     DestroyWindow(window);
@@ -466,5 +513,8 @@ extern "C" __declspec(dllexport) void Stop() {
     apps.clear();
     results.clear();
     recent.clear();
+    shortcuts.clear();
+    storeApps.clear();
+    scanFound.clear();
     UnregisterClassW(L"AetherUI.Launcher", GetModuleHandleW(nullptr));
 }
