@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "layout.hpp"
 #include "rules.hpp"
+#include "game.hpp"
 MODULE_ABI_EXPORT
 struct Client {
     HWND w;
@@ -21,6 +22,11 @@ static std::wstring floatClasses;
 static bool panelEnabled = true, panelBottom = false;
 static int panelHeight = 42;
 static std::wstring includeProcesses, excludeProcesses;
+// Game mode: windows of processes started by game launchers float by default.
+static bool gameFloat = true;
+static std::wstring gameLaunchers, gameHelpers;
+static game::Table processes;
+static bool processesFresh = false;
 struct Rule {
     std::wstring process, cls;
     int floating, space, monitor;
@@ -106,6 +112,13 @@ static BOOL CALLBACK discover(HWND w, LPARAM) {
     if (!SetPropW(w, L"AetherUI.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId())) return TRUE;
     remember(w, p);
     Client client{w, pid, current, excluded(w) || !(style & WS_THICKFRAME), false, p};
+    if (gameFloat && !client.floating) {
+        if (!processesFresh) {
+            processes = game::snapshot();
+            processesFresh = true;
+        }
+        if (game::launchedBy(pid, processes, gameLaunchers, gameHelpers)) client.floating = true;
+    }
     if (auto rule = ruleFor(w, process)) {
         if (rule->floating >= 0) client.floating = rule->floating != 0;
         if (rule->space >= 0) client.space = rule->space;
@@ -158,6 +171,8 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(monitor, &mi);
     if (dragging && MonitorFromWindow(dragging, MONITOR_DEFAULTTONEAREST) == monitor) return TRUE;
+    // Leave the monitor alone while a fullscreen game or video is in front.
+    if (fullscreenForeground(monitor)) return TRUE;
     std::vector<Client*> group;
     for (auto& c : clients)
         if (c.space == current && !c.floating && !c.hidden && !IsIconic(c.w) && c.w != dragging &&
@@ -210,7 +225,9 @@ static void refresh() {
     clients.erase(std::remove_if(clients.begin(), clients.end(), [](auto& c) { return !valid(c); }), clients.end());
     monitors.clear();
     EnumDisplayMonitors(nullptr, nullptr, listMonitor, 0);
+    processesFresh = false;
     EnumWindows(discover, 0);
+    processes.clear();
     for (auto& c : clients) {
         if (c.space == current)
             show(c);
@@ -368,6 +385,9 @@ static void configure() {
     rules.clear();
     loadRules();
     floatClasses = ini(h->config, L"windows", L"floatClasses", L"ConsoleWindowClass;TaskManagerWindow");
+    gameFloat = GetPrivateProfileIntW(L"windows", L"gameFloat", 1, h->config) != 0;
+    gameLaunchers = ini(h->config, L"windows", L"gameLaunchers", game::defaultLaunchers);
+    gameHelpers = ini(h->config, L"windows", L"gameHelpers", game::defaultHelpers);
     panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, h->config) != 0;
     panelHeight = number(h->config, L"appearance", L"panelHeight", 42, 28, 90);
     panelBottom = ini(h->config, L"appearance", L"panelPosition", L"top") == L"bottom";

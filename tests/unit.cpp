@@ -6,6 +6,7 @@
 #include "../src/history.hpp"
 #include "../src/store_apps.hpp"
 #include "../src/config_transaction.hpp"
+#include "../src/game.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -197,5 +198,23 @@ int main() {
     check(GetFileAttributesW(stagePath.c_str()) == INVALID_FILE_ATTRIBUTES,
           "transaction cleans temporary file after failure or cancellation");
     check(DeleteFileW(configTemp) != 0, "configuration transaction fixture removed");
+    {
+        game::Table table{{4, {0, L"System"}},
+                          {100, {4, L"explorer.exe"}},
+                          {200, {100, L"steam.exe"}},
+                          {210, {200, L"steamwebhelper.exe"}},
+                          {300, {200, L"GameLauncher.exe"}},
+                          {310, {300, L"Game-Win64-Shipping.exe"}},
+                          {400, {100, L"notepad.exe"}},
+                          {500, {500, L"self-parent.exe"}}};
+        std::wstring launchers = game::defaultLaunchers, helpers = game::defaultHelpers;
+        check(game::launchedBy(300, table, launchers, helpers) && game::launchedBy(310, table, launchers, helpers),
+              "games started directly or through a game launcher chain are detected");
+        check(!game::launchedBy(210, table, launchers, helpers) && !game::launchedBy(200, table, launchers, helpers),
+              "launcher UI and launcher itself are not games");
+        check(!game::launchedBy(400, table, launchers, helpers) && !game::launchedBy(500, table, launchers, helpers) &&
+                  !game::launchedBy(999, table, launchers, helpers),
+              "ordinary, self-parented and unknown processes are not games");
+    }
     std::cout << checks << " checks passed\n";
 }

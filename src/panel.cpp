@@ -76,6 +76,16 @@ static BOOL CALLBACK collect(HWND w, LPARAM arg) {
     return TRUE;
 }
 static void refresh(Panel* p) {
+    // Step aside for fullscreen games and video like the Windows taskbar does.
+    bool covered = fullscreenForeground(p->monitor) != nullptr;
+    if (covered == (IsWindowVisible(p->w) != 0)) {
+        if (covered)
+            ShowWindow(p->w, SW_HIDE);
+        else {
+            ShowWindow(p->w, SW_SHOWNOACTIVATE);
+            SetWindowPos(p->w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
     p->tasks.clear();
     EnumWindows(collect, (LPARAM)p);
     InvalidateRect(p->w, nullptr, FALSE);

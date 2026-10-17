@@ -146,6 +146,27 @@ inline bool appWindow(HWND w) {
     return wcscmp(cls, L"Progman") && wcscmp(cls, L"WorkerW") && wcscmp(cls, L"Shell_TrayWnd") &&
            wcscmp(cls, L"Shell_SecondaryTrayWnd");
 }
+// The foreground window when it covers `monitor` like a fullscreen game or
+// video: borderless or exclusive, not maximized. Shell surfaces are ignored.
+inline HWND fullscreenForeground(HMONITOR monitor) {
+    auto w = GetForegroundWindow();
+    if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w)) return nullptr;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid == GetCurrentProcessId()) return nullptr;
+    wchar_t cls[64]{};
+    GetClassNameW(w, cls, 64);
+    if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || !wcscmp(cls, L"Shell_TrayWnd")) return nullptr;
+    if (MonitorFromWindow(w, MONITOR_DEFAULTTONULL) != monitor) return nullptr;
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(monitor, &mi)) return nullptr;
+    RECT r{};
+    if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r)))) GetWindowRect(w, &r);
+    return r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right &&
+                   r.bottom >= mi.rcMonitor.bottom
+               ? w
+               : nullptr;
+}
 inline void activate(HWND w) {
     if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
     SetForegroundWindow(w);

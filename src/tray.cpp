@@ -75,6 +75,8 @@ static void showNotice() {
     if (noticeVisible || !balloon) return;
     while (!notices.empty() && !IsWindow(notices.front().source.owner)) notices.erase(notices.begin());
     if (notices.empty()) return;
+    // Keep notifications queued while a fullscreen game or video is in front.
+    if (fullscreenForeground(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY))) return;
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY), &mi);
     int width = std::min(380, (int)(mi.rcWork.right - mi.rcWork.left) - 24), height = 180;
@@ -194,7 +196,8 @@ static void position() {
     }
     SetWindowPos(tray, HWND_TOPMOST, target.left, target.top, target.right - target.left, target.bottom - target.top,
                  SWP_NOACTIVATE);
-    ShowWindow(tray, count ? SW_SHOWNOACTIVATE : SW_HIDE);
+    bool covered = fullscreenForeground(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY)) != nullptr;
+    ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.
     if (!EqualRect(&target, &lastTray) || lastVisible != (count != 0)) {
@@ -418,6 +421,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
                                    }),
                     icons.end());
         position();
+        showNotice();
     }
 }
 extern "C" __declspec(dllexport) void Stop() {
