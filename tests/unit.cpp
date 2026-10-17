@@ -12,6 +12,8 @@
 #include "../src/icon_pixels.hpp"
 #include "../src/tray_layout.hpp"
 #include "../src/snip.hpp"
+#include "../src/strings.hpp"
+#include "../src/glyphs.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -333,6 +335,30 @@ int main() {
         for (size_t i = 0; i < shot.pixels.size(); ++i) shot.pixels[i] = (uint8_t)i;
         auto part = snip::crop(shot, RECT{1, 1, 3, 3});
         check(part.size() == 2 * 2 * 4 && part[0] == shot.pixels[(1 * 4 + 1) * 4] && part[8] == shot.pixels[(2 * 4 + 1) * 4], "snip crop copies the selected rows");
+    }
+    {
+        bool complete = true, differ = true;
+        for (int i = 0; i < tr::Count; ++i) {
+            auto en = tr::get((tr::Id)i, false), ru = tr::get((tr::Id)i, true);
+            complete = complete && en && ru && *en && *ru;
+            // The language-neutral strings are the only ones allowed to match.
+            differ = differ && wcscmp(en, ru) != 0;
+        }
+        check(complete && differ, "every UI string exists in English and Russian");
+        check(std::wstring(tr::get(tr::TabGames, true)) == L"Игры" && std::wstring(tr::get(tr::TabGames, false)) == L"Games",
+              "string table returns the requested language");
+        check(tr::format(tr::get(tr::RunQuoted, false), L"calc") == L"Run “calc”  —  Enter" &&
+                  tr::format(tr::get(tr::RunQuoted, true), L"calc") == L"Запустить «calc»  —  Enter",
+              "string template substitutes the typed text");
+        tr::setLanguage(L"ru");
+        bool forcedRussian = tr::russian();
+        tr::setLanguage(L"en");
+        bool forcedEnglish = !tr::russian();
+        tr::setLanguage(L"auto");
+        check(forcedRussian && forcedEnglish, "UI language can be forced from the config");
+        check(glyphs::kindOf(L"action:power") == glyphs::Kind::Power && glyphs::kindOf(L"action:files") == glyphs::Kind::Files &&
+                  glyphs::kindOf(L"C:\app.exe") == glyphs::Kind::None,
+              "launcher actions map to their vector glyphs");
     }
     std::cout << checks << " checks passed\n";
 }

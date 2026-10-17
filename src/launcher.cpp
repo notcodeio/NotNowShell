@@ -3,6 +3,8 @@
 #include "search.hpp"
 #include "history.hpp"
 #include "store_apps.hpp"
+#include "strings.hpp"
+#include "glyphs.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -17,6 +19,7 @@ struct App {
     std::wstring folded;
     int category = 0;
     bool game = false; // Steam/Epic shortcut, set by the scanner
+    std::wstring alias, aliasFolded; // the same name in the other UI language (launcher actions only)
 };
 enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatCount };
 static Host host;
@@ -36,10 +39,7 @@ static int listTop() { return headerHeight() + tabsHeight(); }
 static int footerHeight() { return MulDiv(40, dpi, 96); }
 static int tab = CatAll;
 static const wchar_t* tabLabel(int i) {
-    static const bool russian = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN;
-    static const wchar_t* en[CatCount] = {L"All", L"Apps", L"Games", L"AI", L"System"};
-    static const wchar_t* ru[CatCount] = {L"Все", L"Программы", L"Игры", L"ИИ", L"Система"};
-    return russian ? ru[i] : en[i];
+    return tr::get((tr::Id)(tr::TabAll + i));
 }
 // Chip row under the search header; one geometry for drawing and hit testing.
 static RECT tabRect(int i) {
@@ -331,12 +331,17 @@ static void compose() {
             if (!target.empty()) apps.push_back({s.substr(0, pos), target});
         }
     }
-    apps.push_back({L"Files / Файлы", L"action:files"});
-    apps.push_back({L"Sound / Звук", L"action:sound"});
-    apps.push_back({L"Network / Сеть Wi-Fi", L"action:network"});
-    apps.push_back({L"Power / Питание", L"action:power"});
-    if (GetPrivateProfileIntW(L"modules", L"settings", 1, host.config))
-        apps.push_back({L"AetherUI Settings / Настройки", L"action:settings"});
+    // AetherUI's own actions: shown in the UI language, still found by their name in the other one.
+    const struct {
+        const wchar_t* target;
+        tr::Id id;
+    } actions[] = {{L"action:files", tr::ActFiles},       {L"action:sound", tr::ActSound}, {L"action:network", tr::ActNetwork},
+                   {L"action:power", tr::ActPower},       {L"action:settings", tr::ActSettings}};
+    for (auto& action : actions) {
+        if (!wcscmp(action.target, L"action:settings") && !GetPrivateProfileIntW(L"modules", L"settings", 1, host.config)) continue;
+        apps.push_back({tr::get(action.id), action.target});
+        apps.back().alias = tr::get(action.id, !tr::russian());
+    }
     for (auto& app : storeApps)
         if (std::none_of(apps.begin(), apps.end(), [&](auto& existing) { return existing.target == app.target; }))
             apps.push_back(app);
@@ -358,6 +363,7 @@ static void compose() {
     };
     for (auto& app : apps) {
         app.folded = searchFold(app.name);
+        app.aliasFolded = searchFold(app.alias);
         app.category = app.target.rfind(L"action:", 0) == 0 || app.target.rfind(L"ms-settings:", 0) == 0 ? CatSystem
                        : listed(L"ai", L"chatgpt;claude;copilot;gemini;perplexity;ollama;lm studio", app.folded) ? CatAi
                        : app.game || listed(L"games", L"", app.folded)                                          ? CatGames
@@ -527,6 +533,7 @@ static void filter() {
     for (size_t i = 0; i < apps.size(); ++i) {
         if (tab != CatAll && apps[i].category != tab) continue;
         auto s = matchFolded(apps[i].folded, query);
+        if (!apps[i].aliasFolded.empty()) s = std::max(s, matchFolded(apps[i].aliasFolded, query));
         if (s >= 0) scored.push_back({s, i});
     }
     std::stable_sort(scored.begin(), scored.end(), [](auto a, auto b) {
@@ -628,11 +635,11 @@ static void open() {
     SetFocus(edit);
 }
 static const wchar_t* kindOf(const std::wstring& target) {
-    if (target.rfind(L"action:", 0) == 0) return L"AetherUI action";
-    if (target.rfind(L"store:", 0) == 0) return L"Store app";
+    if (target.rfind(L"action:", 0) == 0) return tr::get(tr::KindAction);
+    if (target.rfind(L"store:", 0) == 0) return tr::get(tr::KindStore);
     auto dot = target.find_last_of(L'.');
-    if (dot != std::wstring::npos && _wcsicmp(target.c_str() + dot, L".url") == 0) return L"Link";
-    return L"Application";
+    if (dot != std::wstring::npos && _wcsicmp(target.c_str() + dot, L".url") == 0) return tr::get(tr::KindLink);
+    return tr::get(tr::KindApp);
 }
 static void drawName(ID2D1RenderTarget* rt, const std::wstring& name, const std::wstring& folded, const std::wstring& query,
                      const RECT& box, float size, D2D1_COLOR_F base, D2D1_COLOR_F highlight) {
@@ -712,6 +719,8 @@ static bool drawDirect() {
             }
         render::fillRound(rt, box, 9 * s, action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f));
         render::strokeRound(rt, box, 9 * s, render::color(theme.fg, .10f), 1.f);
+        // AetherUI's own actions get a vector glyph instead of a letter.
+        if (action && glyphs::draw(rt, device.d2dFactory, glyphs::kindOf(appTarget), box, s, render::color(theme.accent))) return;
         RECT g{(LONG)x, (LONG)y, (LONG)(x + size), (LONG)(y + size)};
         render::text(rt, write, glyph, g, face, 15 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      action ? render::color(theme.accent) : render::color(theme.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -732,7 +741,7 @@ static bool drawDirect() {
         RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
         RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
         drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
-        render::text(rt, write, app.category == CatGames ? L"Game" : kindOf(app.target), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
+        render::text(rt, write, app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
                      render::color(theme.fg, .55f));
     }
     rt->PopAxisAlignedClip();
@@ -742,15 +751,15 @@ static bool drawDirect() {
         icon(line, tab == CatAll ? L"›" : L"∅", false);
         RECT label{line.left + (LONG)(62 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
         render::text(rt, write,
-                     tab != CatAll ? L"Nothing here"
-                     : typed.empty() ? (scanning ? L"Indexing Start menu…" : L"Type to search")
-                                     : L"Run “" + typed + L"”  —  Enter",
+                     tab != CatAll ? std::wstring(tr::get(tr::NothingHere))
+                     : typed.empty() ? std::wstring(scanning ? tr::get(tr::Indexing) : tr::get(tr::TypeToSearch))
+                                     : tr::format(tr::get(tr::RunQuoted), typed),
                      label, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .8f));
     }
     RECT footer{(LONG)(20 * s), r.bottom - footerHeight(), r.right - (LONG)(20 * s), r.bottom};
     render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0,
                       render::color(theme.fg, .08f));
-    render::text(rt, write, L"↑ ↓ select    Enter open    Tab category    F5 refresh    Esc close", footer, L"Cascadia Mono",
+    render::text(rt, write, tr::get(tr::Hints), footer, L"Cascadia Mono",
                  11 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .55f));
     target.end();
     return true;
@@ -923,6 +932,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     fontFace = ini(h->config, L"appearance", L"font", L"Segoe UI");
+    tr::setLanguage(ini(h->config, L"ui", L"language", L"auto"));
     startupLog(host, L"Launcher: creating font");
     dpi = GetDpiForWindow(window);
     row = MulDiv(56, dpi, 96);
@@ -947,6 +957,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
     else if (m == EV_CONFIG) {
         stopStore();
         fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
+        tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
         theme.free();
         theme.init(host.config, dpi, 18);
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
