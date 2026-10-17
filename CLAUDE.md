@@ -26,3 +26,13 @@ Language with the user: Russian.
 1. Visual check of the Direct2D launcher; tune spacing.
 2. Notifications and settings window on Direct2D; tray drawn inside the panel (then translucency everywhere).
 3. First-run wizard, EN/RU strings, code signing, LICENSE (check tools/*.reference.cs origin).
+
+## Finishing a task (definition of done)
+A task is closed only when all of these hold:
+1. `./build.ps1 -Tests` passes (report only FAIL lines and the final "checks passed" lines, not the whole log).
+2. Changes are committed with a clear message.
+3. For visible UI changes: the user has checked the result on screen (ask for a screenshot) or explicitly skipped it.
+4. "Next steps" above is updated (finished item removed, new findings added) and committed.
+Then end the reply with exactly this line, so the user knows to start a fresh session:
+`✅ ЗАДАЧА ЗАКРЫТА — можно начинать новый сеанс (/clear). Следующая задача: <one line>`
+If something blocks closing (failing test, waiting for a screenshot), say what is missing instead of that line.
