@@ -5,6 +5,7 @@
 #include "glyphs.hpp"
 #include "strings.hpp"
 #include "vsync.hpp"
+#include "ui_slider.hpp"
 #include <shobjidl.h>
 #include <atomic>
 #include <cmath>
@@ -12,12 +13,12 @@
 #include <memory>
 #include <mutex>
 static HWND window;
-static Theme theme;
+static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
 static audio::Endpoint output;
 static audio::Sessions sessions;
-static std::wstring configPath, fontFace;
+static std::wstring configPath;
 static int dpi = 96, hover = -1, hoverPart = 0, dragging = -1;
 static bool activated = false, outputOk = false, tracking = false, hasAnchor = false, loaded = false, closing = false;
 static int anchorX = 0, anchorY = 0;
@@ -115,7 +116,8 @@ static ID2D1Bitmap* iconFor(ID2D1RenderTarget* rt, const audio::AppVolume& app) 
 
 // ---- animation state ----
 struct RowAnim {
-    float hover = 0, appear = 0, level = 0, peak = 0, mute = 0, active = 0;
+    float hover = 0, appear = 0, level = 0, peak = 0, mute = 0;
+    ui::SliderState slider;
     bool fresh = true;
 };
 static std::map<std::wstring, RowAnim> anims; // by program key, "" is the master volume
@@ -127,12 +129,8 @@ constexpr double openMs = 190, closeMs = 120;
 static float lerp(float a, float b, float t) {
     return a + (b - a) * t;
 }
-static D2D1_COLOR_F mix(D2D1_COLOR_F a, D2D1_COLOR_F b, float t) {
-    return D2D1::ColorF(lerp(a.r, b.r, t), lerp(a.g, b.g, t), lerp(a.b, b.b, t), lerp(a.a, b.a, t));
-}
-
 static float scale() {
-    return dpi / 96.f;
+    return style.s;
 }
 static int px(int n) {
     return MulDiv(n, dpi, 96);
@@ -281,7 +279,7 @@ static bool stepAnimations(float dt) {
         bool turn = i <= 1 || anims[rowKey(i - 1)].appear > .35f;
         approach(a.appear, turn ? 1.f : 0.f, 12.f);
         approach(a.hover, hover == i ? 1.f : 0.f, 18.f);
-        approach(a.active, (hover == i && hoverPart == PartSlider) || dragging == i ? 1.f : 0.f, 24.f);
+        busy |= a.slider.animate(dt, hover == i && hoverPart == PartSlider, dragging == i);
         approach(a.mute, rowMuted(i) ? 1.f : 0.f, 16.f);
         if (dragging == i)
             a.level = rowLevel(i); // follows the mouse without lag
@@ -357,35 +355,38 @@ static std::wstring rowName(int row) {
     return app.system ? std::wstring(tr::get(tr::MixerSystem)) : app.name;
 }
 static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
-    auto face = fontFace.c_str();
     auto line = rowRect(row, width);
     auto& a = anims[rowKey(row)];
     bool enabled = row > 0 || outputOk;
     float level = rowLevel(row), fade = a.appear;
+    ui::Canvas canvas{rt, device.write, style};
     // Rows rise a few pixels into place while they fade in.
     rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - a.appear) * 8 * s));
-    auto fg = [&](float alpha) { return render::color(theme.fg, alpha * fade); };
-    auto accent = [&](float alpha) { return render::color(theme.accent, alpha * fade); };
-    if (enabled && a.hover > 0.f)
-        render::fillRound(rt, D2D1::RectF(8 * s, line.top + 2 * s, width - 8 * s, line.bottom - 2 * s), 10 * s,
-                          fg(.05f * a.hover));
+    rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                       D2D1::IdentityMatrix(), fade), nullptr);
+    ui::State rowState;
+    rowState.hot = a.hover;
+    rowState.disabled = !enabled;
+    ui::row(canvas, D2D1::RectF(ui::space::Small * s, line.top + 2 * s,
+                               width - ui::space::Small * s, line.bottom - 2 * s),
+            L"", L"", nullptr, false, rowState);
     // Icon: the program's own, or the speaker glyph for the master volume and system sounds.
     auto icon = iconRect(row, width);
     auto box = render::rect(icon);
     ID2D1Bitmap* bitmap = row > 0 && !apps[row - 1].system ? iconFor(rt, apps[row - 1]) : nullptr;
-    float dim = enabled ? 1.f - .6f * a.mute : .4f;
+    float dim = enabled ? 1.f - (1.f - ui::alpha::Hint) * a.mute : ui::alpha::TextDim;
     if (bitmap) {
         float inset = 2 * s;
         rt->DrawBitmap(bitmap, D2D1::RectF(box.left + inset, box.top + inset, box.right - inset, box.bottom - inset),
-                       dim * fade, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                       dim, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     } else {
-        render::fillRound(rt, box, 9 * s, accent(.12f * dim));
-        render::strokeRound(rt, box, 9 * s, fg(.10f), 1.f);
-        glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Sound, box, s, accent(dim));
+        canvas.fill(box, ui::radius::Button, canvas.accent(ui::alpha::Selection * dim));
+        canvas.stroke(box, ui::radius::Button, canvas.fg(ui::alpha::Border));
+        glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Sound, box, s, canvas.accent(dim));
     }
     if (a.mute > 0.f && enabled) { // slash drawn across the icon
         ID2D1SolidColorBrush* brush = nullptr;
-        rt->CreateSolidColorBrush(fg(.85f * a.mute), &brush);
+        rt->CreateSolidColorBrush(canvas.fg(a.mute), &brush);
         if (brush) {
             auto cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
             float reach = 22 * s * a.mute; // the stroke grows from the top left corner
@@ -396,39 +397,29 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     }
     // Name above the slider.
     RECT name{px(16 + 36 + 14), line.top + px(8), width - px(16 + 46), line.top + px(30)};
-    render::text(rt, device.write, rowName(row), name, face, 13.5f * s,
-                 row == 0 ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
-                 fg(enabled ? lerp(.95f, .55f, a.mute) : .5f));
+    canvas.text(rowName(row), name, ui::font::Text,
+                row == 0 ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
+                canvas.fg(enabled ? lerp(1.f, ui::alpha::TextDim, a.mute) : ui::alpha::TextDim));
     if (!enabled) {
+        rt->PopLayer();
         rt->SetTransform(D2D1::Matrix3x2F::Identity());
         return;
     }
     // Track, fill, level-meter sliver and thumb.
     auto track = trackRect(row, width);
-    float radius = (track.bottom - track.top) / 2.f;
-    int fillX = mixer::xAt(a.level, track.left, track.right);
-    render::fillRound(rt, render::rect(track), radius, fg(.12f));
-    if (fillX > track.left)
-        render::fillRound(rt, D2D1::RectF((float)track.left, (float)track.top, (float)fillX, (float)track.bottom), radius,
-                          mix(accent(1.f), fg(.30f), a.mute));
+    a.slider.muted = a.mute;
+    a.slider.disabled = !enabled;
+    ui::slider(canvas, render::rect(track), a.level, a.slider);
     if (row > 0 && a.peak > .004f) {
         int peakX = mixer::xAt(std::clamp(a.peak, 0.f, 1.f), track.left, track.right);
         float y = track.bottom + 5 * s;
-        render::fillRound(rt, D2D1::RectF((float)track.left, y, (float)std::max<int>(peakX, track.left + 2), y + 2 * s), s,
-                          accent(.55f * (1.f - a.mute)));
+        canvas.fill(D2D1::RectF((float)track.left, y, (float)std::max<int>(peakX, track.left + 2), y + 2 * s),
+                    ui::space::Tiny / 4, canvas.accent(ui::alpha::CheckBorderHot * (1.f - a.mute)));
     }
-    float thumb = (6.5f + 1.5f * a.active) * s;
-    auto center = D2D1::Point2F((float)fillX, (track.top + track.bottom) / 2.f);
-    if (a.active > 0.f) { // soft halo while the slider is hot
-        float halo = thumb + 4.f * s * a.active;
-        render::fillRound(rt, D2D1::RectF(center.x - halo, center.y - halo, center.x + halo, center.y + halo), halo,
-                          accent(.18f * a.active * (1.f - a.mute)));
-    }
-    render::fillRound(rt, D2D1::RectF(center.x - thumb, center.y - thumb, center.x + thumb, center.y + thumb), thumb,
-                      mix(fg(1.f), fg(.55f), a.mute));
     RECT percent{width - px(16 + 40), line.top + px(26), width - px(16), line.top + px(46)};
-    render::text(rt, device.write, std::to_wstring(mixer::percent(level)), percent, L"Cascadia Mono", 11.5f * s,
-                 DWRITE_FONT_WEIGHT_MEDIUM, fg(lerp(.7f, .4f, a.mute)), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    canvas.text(std::to_wstring(mixer::percent(level)), percent, ui::font::Caption,
+                DWRITE_FONT_WEIGHT_MEDIUM, canvas.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    rt->PopLayer();
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
 }
 static void draw() {
@@ -437,24 +428,26 @@ static void draw() {
     RECT r;
     GetClientRect(window, &r);
     float s = scale();
-    rt->Clear(render::color(theme.bg));
+    ui::Canvas canvas{rt, device.write, style};
+    rt->Clear(render::color(style.bg));
+    ui::card(canvas, render::rect(r));
     auto footer = footerRect(r.right);
     // Rows are clipped to the area above the footer while the window is still growing.
     rt->PushAxisAlignedClip(D2D1::RectF(0, 0, (float)r.right, (float)footer.top), D2D1_ANTIALIAS_MODE_ALIASED);
     drawRow(rt, 0, r.right, s);
     float dividerY = (float)rowTop(1) - 5 * s;
-    render::fillRound(rt, D2D1::RectF(16 * s, dividerY, r.right - 16 * s, dividerY + 1.f), 0, render::color(theme.fg, .08f));
+    ui::divider(canvas, ui::space::Large * s, r.right - ui::space::Large * s, dividerY);
     if (loaded && apps.empty()) {
         RECT line{px(16), rowTop(1), r.right - px(16), rowTop(1) + px(56)};
-        render::text(rt, device.write, tr::get(tr::MixerEmpty), line, fontFace.c_str(), 13.5f * s, DWRITE_FONT_WEIGHT_NORMAL,
-                     render::color(theme.fg, .55f * std::clamp(openVisibility(), 0.f, 1.f)));
+        canvas.text(tr::get(tr::MixerEmpty), line, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL,
+                    canvas.fg(ui::alpha::TextDim * std::clamp(openVisibility(), 0.f, 1.f)));
     }
     for (int i = 1; i < rowCount(); ++i) drawRow(rt, i, r.right, s);
     rt->PopAxisAlignedClip();
-    render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0, render::color(theme.fg, .08f));
+    ui::divider(canvas, 0, (float)r.right, (float)footer.top);
     auto link = settingsRect(r.right);
-    render::text(rt, device.write, tr::get(tr::MixerSettings), link, fontFace.c_str(), 12.f * s, DWRITE_FONT_WEIGHT_MEDIUM,
-                 render::color(theme.accent, lerp(.8f, 1.f, linkHover)), DWRITE_TEXT_ALIGNMENT_CENTER);
+    canvas.text(tr::get(tr::MixerSettings), link, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
+                canvas.accent(lerp(ui::alpha::TextDim, 1.f, linkHover)), DWRITE_TEXT_ALIGNMENT_CENTER);
     target.end();
 }
 static void place() {
@@ -616,7 +609,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             }
         LocalFree(args);
     }
-    fontFace = ini(configPath.c_str(), L"appearance", L"font", L"Segoe UI");
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     WNDCLASSW wc{};
     wc.hInstance = instance;
@@ -631,11 +623,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return 1;
     }
     dpi = GetDpiForWindow(window);
-    theme.init(configPath.c_str(), dpi);
+    style.init(configPath.c_str(), dpi);
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
-    COLORREF border = RGB((GetRValue(theme.bg) * 4 + GetRValue(theme.fg)) / 5, (GetGValue(theme.bg) * 4 + GetGValue(theme.fg)) / 5,
-                          (GetBValue(theme.bg) * 4 + GetBValue(theme.fg)) / 5);
+    COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
     DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     // Show the frame first (just the master row); sessions and icons are filled in a moment later.
     heightShown = (float)px(mixer::windowHeight(0, maxRows));
@@ -658,7 +649,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (auto& entry : icons) render::release(entry.second.bitmap);
     render::release(target.target);
     device.reset();
-    theme.free();
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
 }
