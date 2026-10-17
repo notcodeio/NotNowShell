@@ -34,6 +34,11 @@ enum Id {
     TypeToSearch,
     RunQuoted, // contains %s for the typed text
     Hints,
+    MixerEmpty,
+    MixerSystem,
+    MixerSettings,
+    MixerNoDevice,
+    MixerTitle,
     Count
 };
 inline const wchar_t* get(Id id, bool russian) {
@@ -58,7 +63,12 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Indexing Start menu…",
                                        L"Type to search",
                                        L"Run “%s”  —  Enter",
-                                       L"↑ ↓ select    Enter open    Tab category    F5 refresh    Esc close"};
+                                       L"↑ ↓ select    Enter open    Tab category    F5 refresh    Esc close",
+                                       L"No app is playing sound",
+                                       L"System sounds",
+                                       L"Sound settings",
+                                       L"Output device unavailable",
+                                       L"AetherUI — sound"};
     static const wchar_t* ru[Count] = {L"Все",
                                        L"Программы",
                                        L"Игры",
@@ -80,7 +90,12 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Индексирую меню «Пуск»…",
                                        L"Начните вводить",
                                        L"Запустить «%s»  —  Enter",
-                                       L"↑ ↓ выбор    Enter открыть    Tab категория    F5 обновить    Esc закрыть"};
+                                       L"↑ ↓ выбор    Enter открыть    Tab категория    F5 обновить    Esc закрыть",
+                                       L"Сейчас ничего не играет",
+                                       L"Системные звуки",
+                                       L"Параметры звука",
+                                       L"Устройство вывода недоступно",
+                                       L"AetherUI — звук"};
     return id >= 0 && id < Count ? (russian ? ru : en)[id] : L"";
 }
 inline int& forced() { // 0 = follow Windows, 1 = English, 2 = Russian

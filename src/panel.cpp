@@ -2,15 +2,32 @@
 #include "render.hpp"
 #include "panel_layout.hpp"
 #include "snip.hpp"
+#include "audio.hpp"
+#include "glyphs.hpp"
+#include <map>
+#include <shellapi.h>
 MODULE_ABI_EXPORT
 struct Panel {
     HWND w;
     HMONITOR monitor;
     Theme theme;
-    int dpi, height;
+    int dpi, height; // `height` is the band thickness: height of a top/bottom panel, width of a left/right one
     bool appbar = false;
+    UINT appbarEdge = 0; // edge the appbar is registered for; a change needs ABM_REMOVE + ABM_NEW
     std::vector<HWND> tasks;
     std::vector<RECT> taskRects;
+    // Vertical panels show a window as its icon: handle (owned only when it came from SHGetFileInfo) and D2D bitmap.
+    struct TaskIcon {
+        HICON icon = nullptr;
+        bool owned = false;
+        ID2D1Bitmap* bitmap = nullptr;
+        int size = 0;
+        ULONGLONG fetched = 0;
+    };
+    std::map<HWND, TaskIcon> icons;
+    ID2D1DeviceContext* iconOwner = nullptr;
+    HWND tip = nullptr;
+    int tipTarget = -2;
     render::Surface surface;
     bool direct = false;
     ULONGLONG uncoveredSince = 0;
@@ -26,14 +43,52 @@ static bool windowModule = true;
 // Settings cached from the INI at Start and on EV_CONFIG, never in input or paint handlers.
 static int panelHeight = 42, panelMargin = 8, panelRadius = 12, panelOpacity = 88;
 static WPARAM occupiedSpaces = 0;
-static bool panelBottom = false, middleClose = false, wheelSwitch = true;
+static panel::Edge edge = panel::Edge::Top;
+static bool middleClose = false, wheelSwitch = true;
 static bool reserveWorkArea = false;
 static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
 static Theme desktopTheme;
 static int desktopDpi = 0;
-// Width of AetherUI's own tray when it is embedded in this panel's band.
-static int trayWidth(const Panel* p) {
+// Master volume behind the speaker button. COM is initialised lazily on the panel (UI) thread.
+static audio::Endpoint endpoint;
+static float volumeLevel = 0;
+static BOOL volumeMuted = FALSE;
+static bool volumeKnown = false, comReady = false;
+static ULONGLONG volumeShownUntil = 0; // after a wheel step the button shows the percentage for a moment
+constexpr UINT_PTR VolumeTimer = 3;
+static bool readVolume() {
+    if (!comReady) {
+        auto hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        comReady = SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE;
+    }
+    float level = 0;
+    BOOL muted = FALSE;
+    bool ok = comReady && endpoint.read(level, muted);
+    bool changed = ok != volumeKnown || (ok && (level != volumeLevel || muted != volumeMuted));
+    volumeKnown = ok;
+    if (ok) {
+        volumeLevel = level;
+        volumeMuted = muted;
+    }
+    return changed;
+}
+static void nudgeVolume(int notches) {
+    readVolume();
+    if (!volumeKnown) return;
+    float next = mixer::stepped(volumeLevel, notches);
+    if (endpoint.setLevel(next)) {
+        volumeLevel = next;
+        if (next > 0.f && volumeMuted && endpoint.setMute(FALSE)) volumeMuted = FALSE;
+        volumeShownUntil = GetTickCount64() + 1400;
+    }
+}
+static void toggleVolumeMute() {
+    readVolume();
+    if (volumeKnown && endpoint.setMute(!volumeMuted)) volumeMuted = !volumeMuted;
+}
+// Length (width, or height on a left/right panel) of AetherUI's own tray when it is embedded in this panel's band.
+static int trayLength(const Panel* p) {
     auto tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (!tray || !IsWindowVisible(tray)) return 0;
     DWORD pid = 0;
@@ -41,7 +96,74 @@ static int trayWidth(const Panel* p) {
     if (pid != GetCurrentProcessId() || MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
     RECT r;
     GetWindowRect(tray, &r);
-    return r.right - r.left;
+    return panel::isVertical(edge) ? r.bottom - r.top : r.right - r.left;
+}
+// Icon of a window for the vertical panel: its own (WM_GETICON, class icon), else the icon of its executable.
+static HICON windowIcon(HWND w, bool& owned) {
+    owned = false;
+    DWORD_PTR icon = 0;
+    for (WPARAM kind : {(WPARAM)ICON_BIG, (WPARAM)ICON_SMALL2, (WPARAM)ICON_SMALL})
+        if (SendMessageTimeoutW(w, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 30, &icon) && icon)
+            return (HICON)icon;
+    if (auto h = (HICON)GetClassLongPtrW(w, GCLP_HICON)) return h;
+    if (auto h = (HICON)GetClassLongPtrW(w, GCLP_HICONSM)) return h;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        wchar_t path[MAX_PATH * 2];
+        DWORD size = MAX_PATH * 2;
+        bool got = QueryFullProcessImageNameW(process, 0, path, &size) != 0;
+        CloseHandle(process);
+        SHFILEINFOW info{};
+        if (got && SHGetFileInfoW(path, 0, &info, sizeof(info), SHGFI_ICON | SHGFI_LARGEICON) && info.hIcon) {
+            owned = true;
+            return info.hIcon;
+        }
+    }
+    return nullptr;
+}
+static void dropIcon(Panel::TaskIcon& i) {
+    render::release(i.bitmap);
+    if (i.owned && i.icon) DestroyIcon(i.icon);
+    i = {};
+}
+static void freeIcons(Panel* p) {
+    for (auto& entry : p->icons) dropIcon(entry.second);
+    p->icons.clear();
+    p->iconOwner = nullptr;
+}
+// Keeps one icon per listed window (refetched every few seconds: browsers and players change theirs) and forgets the rest.
+static void syncIcons(Panel* p) {
+    if (!panel::isVertical(edge)) {
+        freeIcons(p);
+        return;
+    }
+    auto now = GetTickCount64();
+    for (auto it = p->icons.begin(); it != p->icons.end();)
+        if (std::find(p->tasks.begin(), p->tasks.end(), it->first) == p->tasks.end()) {
+            dropIcon(it->second);
+            it = p->icons.erase(it);
+        } else
+            ++it;
+    for (auto w : p->tasks) {
+        auto& entry = p->icons[w];
+        if (entry.fetched && now - entry.fetched < 4000) continue;
+        if (entry.owned && entry.icon) { // the executable's icon never changes
+            entry.fetched = now;
+            continue;
+        }
+        bool owned = false;
+        auto icon = windowIcon(w, owned);
+        // A window answering with the same handle keeps its converted bitmap.
+        if (icon && icon == entry.icon) {
+            if (owned) DestroyIcon(icon);
+        } else {
+            dropIcon(entry);
+            entry.icon = icon;
+            entry.owned = owned;
+        }
+        entry.fetched = now;
+    }
 }
 static void loadSettings() {
     spaces = number(host.config, L"windows", L"workspaces", 5, 1, 9);
@@ -51,7 +173,7 @@ static void loadSettings() {
     panelRadius = number(host.config, L"appearance", L"panelRadius", 12, 0, 20);
     panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
-    panelBottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
+    edge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
     reserveWorkArea = GetPrivateProfileIntW(L"appearance", L"reserveWorkArea", 0, host.config) != 0;
     middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
@@ -64,36 +186,35 @@ static void place(Panel* p) {
     RECT r = mi.rcMonitor;
     // The window is the whole band; the visible bar floats inside it by panelMargin.
     p->height = MulDiv(panelHeight + 2 * panelMargin, p->dpi, 96);
-    bool bottom = panelBottom;
+    UINT abEdge = edge == panel::Edge::Bottom ? ABE_BOTTOM
+                  : edge == panel::Edge::Left ? ABE_LEFT
+                  : edge == panel::Edge::Right ? ABE_RIGHT
+                                               : ABE_TOP;
     APPBARDATA a{sizeof(a)};
     a.hWnd = p->w;
-    a.uEdge = bottom ? ABE_BOTTOM : ABE_TOP;
+    a.uEdge = abEdge;
     a.rc = r;
+    if (p->appbar && p->appbarEdge != abEdge) {
+        SHAppBarMessage(ABM_REMOVE, &a);
+        p->appbar = false;
+    }
     if (!host.shell && !p->appbar) {
         a.uCallbackMessage = appbarMsg;
         p->appbar = SHAppBarMessage(ABM_NEW, &a) != 0;
+        p->appbarEdge = abEdge;
     }
     if (p->appbar) {
         SHAppBarMessage(ABM_QUERYPOS, &a);
-        if (bottom)
-            a.rc.top = a.rc.bottom - p->height;
-        else
-            a.rc.bottom = a.rc.top + p->height;
+        a.rc = panel::band(a.rc, p->height, edge);
         SHAppBarMessage(ABM_SETPOS, &a);
         r = a.rc;
-    } else if (bottom)
-        r.top = r.bottom - p->height;
-    else
-        r.bottom = r.top + p->height;
+    } else
+        r = panel::band(r, p->height, edge);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
     // Without Explorer nobody reserves the panel band: shrink the work area so maximised windows, app menus
     // and dialogs stay clear of the bar (restored in releaseWorkArea).
     if (host.shell && reserveWorkArea) {
-        RECT work = mi.rcMonitor;
-        if (bottom)
-            work.bottom -= p->height;
-        else
-            work.top += p->height;
+        RECT work = panel::without(mi.rcMonitor, p->height, edge);
         SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
     }
 }
@@ -136,6 +257,7 @@ static void refresh(Panel* p) {
     }
     p->tasks.clear();
     EnumWindows(collect, (LPARAM)p);
+    syncIcons(p);
     InvalidateRect(p->w, nullptr, FALSE);
 }
 static panel::Layout layoutFor(Panel* p) {
@@ -148,7 +270,8 @@ static panel::Layout layoutFor(Panel* p) {
     m.margin = panelMargin;
     m.spaces = spaces;
     m.tasks = (int)p->tasks.size();
-    m.tray = trayWidth(p);
+    m.tray = trayLength(p);
+    m.vertical = panel::isVertical(edge);
     return panel::compute(m);
 }
 static std::wstring clockTime(const SYSTEMTIME& now) {
@@ -162,16 +285,26 @@ static std::wstring clockDate(const SYSTEMTIME& now) {
         swprintf(text, 64, L"%02d.%02d", now.wDay, now.wMonth);
     return text;
 }
+static std::wstring clockDateShort(const SYSTEMTIME& now) {
+    wchar_t text[16];
+    swprintf(text, 16, L"%02d.%02d", now.wDay, now.wMonth);
+    return text;
+}
 // Direct2D frame: rounded floating bar, antialiased text, transparent margins.
 static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (!p->direct) return false;
     if (!p->surface.ok() && !p->surface.attach(device, p->w)) return false;
     auto dc = p->surface.begin();
+    if (dc && dc != p->iconOwner) { // bitmaps belong to the device context that made them
+        for (auto& entry : p->icons) render::release(entry.second.bitmap);
+        p->iconOwner = dc;
+    }
     if (!dc) return false;
     auto& t = p->theme;
     auto write = device.write;
     float s = p->dpi / 96.f;
     auto face = fontFace.c_str();
+    bool vertical = panel::isVertical(edge);
     auto bar = render::rect(l.bar);
     float radius = panelRadius * s;
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
@@ -182,7 +315,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     ID2D1SolidColorBrush* accent = nullptr;
     dc->CreateSolidColorBrush(render::color(t.accent), &accent);
     if (accent) {
-        float cx = l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
+        float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
         dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)));
         float outer = 4.6f * s, inner = 2.1f * s;
         dc->DrawRectangle(D2D1::RectF(cx - outer, cy - outer, cx + outer, cy + outer), accent, 1.6f * s);
@@ -190,9 +323,11 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         dc->SetTransform(D2D1::Matrix3x2F::Identity());
     }
     render::release(accent);
-    RECT word = l.logo;
-    word.left += (LONG)(30 * s);
-    render::text(dc, write, L"AETHER", word, face, 13 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+    if (!vertical) {
+        RECT word = l.logo;
+        word.left += (LONG)(30 * s);
+        render::text(dc, write, L"AETHER", word, face, 13 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+    }
     for (size_t i = 0; i < l.spaces.size(); ++i) {
         auto cell = render::rect(l.spaces[i]);
         bool active = (int)i == current;
@@ -213,6 +348,41 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     auto foreground = GetForegroundWindow();
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
         bool focused = p->tasks[i] == foreground;
+        if (vertical) {
+            // A window is its icon: a square tile centred in the row, tinted while it has focus.
+            RECT row = l.tasks[i];
+            int side = std::min<int>(row.bottom - row.top, l.spaces.empty() ? 0 : l.spaces[0].right - l.spaces[0].left);
+            int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2;
+            RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
+            if (focused) {
+                render::fillRound(dc, render::rect(tile), 8 * s, render::color(t.accent, .16f));
+                render::fillRound(dc, D2D1::RectF((float)l.bar.left + 2 * s, (float)tile.top + side * .25f,
+                                                  (float)l.bar.left + 4.5f * s, (float)tile.bottom - side * .25f),
+                                  1.2f * s, render::color(t.accent));
+            }
+            int size = std::max(16, (int)(20 * s + .5f));
+            auto found = p->icons.find(p->tasks[i]);
+            ID2D1Bitmap* bitmap = nullptr;
+            if (found != p->icons.end()) {
+                auto& entry = found->second;
+                if (!entry.bitmap || entry.size != size) {
+                    render::release(entry.bitmap);
+                    entry.bitmap = render::iconBitmap(dc, entry.icon, size);
+                    entry.size = entry.bitmap ? size : 0;
+                }
+                bitmap = entry.bitmap;
+            }
+            if (bitmap) {
+                float half = size / 2.f;
+                dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), focused ? 1.f : .8f,
+                               D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            } else {
+                auto name = title(p->tasks[i]);
+                render::text(dc, write, name.empty() ? L"?" : name.substr(0, 1), tile, face, 14 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                             focused ? render::color(t.fg) : render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            continue;
+        }
         if (focused) render::fillRound(dc, render::rect(l.tasks[i]), 8 * s, render::color(t.accent, .12f));
         RECT label = l.tasks[i];
         label.left += (LONG)(10 * s);
@@ -222,18 +392,43 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     if (windowModule) {
         render::fillRound(dc, render::rect(l.mode), 6 * s, render::color(t.fg, .06f));
-        render::text(dc, write, tiled ? L"TILE" : L"FLOAT", l.mode, L"Cascadia Mono", 11 * s, DWRITE_FONT_WEIGHT_MEDIUM,
+        render::text(dc, write, tiled ? L"TILE" : L"FLOAT", l.mode, L"Cascadia Mono", (vertical ? 9.f : 11.f) * s, DWRITE_FONT_WEIGHT_MEDIUM,
                      render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    {
+        // Speaker button: glyph (slashed when muted), or the percentage right after a wheel step.
+        auto box = render::rect(l.volume);
+        bool showPercent = volumeKnown && GetTickCount64() < volumeShownUntil;
+        float fade = !volumeKnown || volumeMuted ? .45f : 1.f;
+        if (showPercent) {
+            render::fillRound(dc, box, 8 * s, render::color(t.accent, .14f));
+            render::text(dc, write, std::to_wstring(mixer::percent(volumeLevel)), l.volume, L"Cascadia Mono", 11 * s,
+                         DWRITE_FONT_WEIGHT_MEDIUM, render::color(t.accent), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else {
+            glyphs::draw(dc, device.d2dFactory, glyphs::Kind::Sound, box, s * .9f, render::color(t.fg, .85f * fade));
+            if (volumeKnown && volumeMuted) {
+                ID2D1SolidColorBrush* brush = nullptr;
+                dc->CreateSolidColorBrush(render::color(t.accent), &brush);
+                if (brush) {
+                    float cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
+                    glyphs::line(dc, device.d2dFactory, brush, D2D1::Point2F(cx - 9 * s, cy - 9 * s),
+                                 D2D1::Point2F(cx + 9 * s, cy + 9 * s), 1.8f * s);
+                }
+                render::release(brush);
+            }
+        }
     }
     SYSTEMTIME now;
     GetLocalTime(&now);
     int middle = (l.clock.top + l.clock.bottom) / 2;
     RECT upper{l.clock.left, l.clock.top + (LONG)(3 * s), l.clock.right, middle + (LONG)(2 * s)};
     RECT lower{l.clock.left, middle, l.clock.right, l.clock.bottom - (LONG)(4 * s)};
-    render::text(dc, write, clockTime(now), upper, face, 13 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg),
-                 DWRITE_TEXT_ALIGNMENT_TRAILING);
-    render::text(dc, write, clockDate(now), lower, face, 11 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f),
-                 DWRITE_TEXT_ALIGNMENT_TRAILING);
+    // In a column the two lines are centred and the date is short (day.month).
+    auto align = vertical ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_TRAILING;
+    render::text(dc, write, clockTime(now), upper, face, (vertical ? 12.f : 13.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                 render::color(t.fg), align);
+    render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, (vertical ? 10.f : 11.f) * s,
+                 DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f), align);
     p->surface.end();
     return true;
 }
@@ -244,21 +439,43 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
     auto old = SelectObject(dc, bmp);
     auto font = SelectObject(dc, p->theme.font);
     FillRect(dc, &r, p->theme.brush);
-    label(dc, l.logo, L"      AETHER", p->theme.accent);
+    bool vertical = panel::isVertical(edge);
+    label(dc, l.logo, vertical ? L"A" : L"      AETHER", p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     for (size_t i = 0; i < l.spaces.size(); ++i)
         label(dc, l.spaces[i], std::to_wstring(i + 1), (int)i == current ? p->theme.accent : p->theme.muted,
               DT_CENTER | DT_SINGLELINE | DT_VCENTER);
     auto foreground = GetForegroundWindow();
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
+        if (vertical) {
+            auto found = p->icons.find(p->tasks[i]);
+            const RECT& row = l.tasks[i];
+            if (found != p->icons.end() && found->second.icon)
+                DrawIconEx(dc, (row.left + row.right) / 2 - 10, (row.top + row.bottom) / 2 - 10, found->second.icon, 20, 20, 0,
+                           nullptr, DI_NORMAL);
+            else
+                label(dc, row, title(p->tasks[i]).substr(0, 1), p->tasks[i] == foreground ? p->theme.accent : p->theme.fg,
+                      DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+            if (p->tasks[i] == foreground) {
+                RECT mark{row.left + 2, row.top + 6, row.left + 5, row.bottom - 6};
+                auto accent = CreateSolidBrush(p->theme.accent);
+                FillRect(dc, &mark, accent);
+                DeleteObject(accent);
+            }
+            continue;
+        }
         RECT text = l.tasks[i];
         text.left += 10;
         label(dc, text, title(p->tasks[i]), p->tasks[i] == foreground ? p->theme.accent : p->theme.fg);
     }
     if (windowModule)
         label(dc, l.mode, tiled ? L"TILE" : L"FLOAT", p->theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    label(dc, l.volume, volumeKnown && !volumeMuted ? L"VOL" : L"MUTE", p->theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SYSTEMTIME now;
     GetLocalTime(&now);
-    label(dc, l.clock, clockDate(now) + L"  " + clockTime(now), p->theme.fg, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    if (vertical)
+        label(dc, l.clock, clockTime(now) + L"\n" + clockDateShort(now), p->theme.fg, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
+    else
+        label(dc, l.clock, clockDate(now) + L"  " + clockTime(now), p->theme.fg, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     BitBlt(target, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
     SelectObject(dc, font);
     SelectObject(dc, old);
@@ -516,25 +733,55 @@ static void taskMenu(HWND w, HWND task) {
     if (c == 3) PostMessageW(task, WM_CLOSE, 0, 0);
     if (c >= 100) command(host, MoveWorkspace + c - 100, (LPARAM)task);
 }
-static LRESULT CALLBACK desktopProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+static LRESULT CALLBACK desktopProc(HWND w, UINT m, WPARAM a, LPARAM b);
+static void paintDesktop(HWND w) {
+    startupLog(host, (L"desktop paint at " + stamp()).c_str());
+    PAINTSTRUCT ps;
+    auto dc = BeginPaint(w, &ps);
+    RECT r;
+    GetClientRect(w, &r);
+    int dpi = (int)GetDpiForWindow(w);
+    if (desktopDpi != dpi) {
+        desktopTheme.free();
+        desktopTheme.init(host.config, dpi, 40);
+        desktopDpi = dpi;
+    }
+    FillRect(dc, &r, desktopTheme.brush);
+    auto old = SelectObject(dc, desktopTheme.font);
+    label(dc, r, L"A E T H E R U I", desktopTheme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    SelectObject(dc, old);
+    EndPaint(w, &ps);
+}
+// Wallpaper Engine (and similar tools) look for Progman, send it 0x052C and parent their render window to the
+// WorkerW child that Explorer spawns. Without Explorer this window plays both roles.
+static LRESULT CALLBACK workerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == WM_PAINT) {
-        startupLog(host, (L"desktop paint at " + stamp()).c_str());
-        PAINTSTRUCT ps;
-        auto dc = BeginPaint(w, &ps);
-        RECT r;
-        GetClientRect(w, &r);
-        int dpi = (int)GetDpiForWindow(w);
-        if (desktopDpi != dpi) {
-            desktopTheme.free();
-            desktopTheme.init(host.config, dpi, 40);
-            desktopDpi = dpi;
+        paintDesktop(w);
+        return 0;
+    }
+    if (m == WM_ERASEBKGND) return 1;
+    if (m == WM_RBUTTONUP || m == WM_LBUTTONDBLCLK) return desktopProc(GetParent(w), m, a, b);
+    return DefWindowProcW(w, m, a, b);
+}
+static LRESULT CALLBACK desktopProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    Activity active(host);
+    if (m == 0x052C) {
+        if (!FindWindowExW(w, nullptr, L"WorkerW", nullptr)) {
+            RECT r;
+            GetClientRect(w, &r);
+            CreateWindowExW(0, L"WorkerW", L"", WS_CHILD | WS_VISIBLE, 0, 0, r.right, r.bottom, w, nullptr,
+                            GetModuleHandleW(nullptr), nullptr);
         }
-        FillRect(dc, &r, desktopTheme.brush);
-        auto old = SelectObject(dc, desktopTheme.font);
-        label(dc, r, L"A E T H E R U I", desktopTheme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        SelectObject(dc, old);
-        EndPaint(w, &ps);
+        return 0;
+    }
+    if (m == WM_SIZE) {
+        if (auto worker = FindWindowExW(w, nullptr, L"WorkerW", nullptr))
+            SetWindowPos(worker, nullptr, 0, 0, LOWORD(b), HIWORD(b), SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
+    if (m == WM_PAINT) {
+        paintDesktop(w);
         return 0;
     }
     if (m == WM_RBUTTONUP) {
@@ -565,8 +812,61 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->dpi = GetDpiForWindow(w);
             p->theme.init(host.config, p->dpi);
             SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
+            SetTimer(w, VolumeTimer, 1500, nullptr);
+            readVolume();
+            // One tool over the whole bar: a vertical panel names the window under the cursor (see WM_MOUSEMOVE).
+            p->tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP, 0, 0, 0, 0, w, nullptr,
+                                     GetModuleHandleW(nullptr), nullptr);
+            if (p->tip) {
+                TOOLINFOW tool{sizeof(tool)};
+                tool.hwnd = w;
+                tool.uId = 1;
+                tool.rect = {0, 0, 10000, 10000};
+                tool.lpszText = (LPWSTR)L"";
+                SendMessageW(p->tip, TTM_ADDTOOLW, 0, (LPARAM)&tool);
+            }
             return 0;
+        case WM_MOUSEMOVE: {
+            if (!p->tip || !panel::isVertical(edge)) return 0;
+            POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (p->layout.volume.right == 0) p->layout = layoutFor(p);
+            int target = -1;
+            std::wstring text;
+            for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
+                if (PtInRect(&p->taskRects[i], pt)) {
+                    target = (int)i;
+                    text = title(p->tasks[i]);
+                }
+            if (target < 0 && PtInRect(&p->layout.volume, pt)) {
+                target = 1000;
+                text = L"Volume";
+            }
+            if (target != p->tipTarget) {
+                p->tipTarget = target;
+                TOOLINFOW tool{sizeof(tool)};
+                tool.hwnd = w;
+                tool.uId = 1;
+                tool.lpszText = (LPWSTR)text.c_str();
+                SendMessageW(p->tip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&tool);
+                SendMessageW(p->tip, TTM_POP, 0, 0); // restart the delay so the new text shows
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            MSG msg{w, m, a, b};
+            SendMessageW(p->tip, TTM_RELAYEVENT, 0, (LPARAM)&msg);
+            return 0;
+        }
+        case WM_MOUSELEAVE: p->tipTarget = -2; return 0;
         case WM_TIMER:
+            if (a == VolumeTimer) {
+                if (readVolume()) InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
+            if (a == 4) { // the transient percentage on the volume button has run out
+                KillTimer(w, 4);
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
             if (a == 2) {
                 KillTimer(w, 2);
                 refresh(p);
@@ -619,6 +919,25 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MBUTTONUP:
         case WM_RBUTTONUP: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (p->layout.volume.right == 0) p->layout = layoutFor(p);
+            if (m != WM_RBUTTONUP && PtInRect(&p->layout.volume, pt)) {
+                if (m == WM_MBUTTONUP) {
+                    toggleVolumeMute();
+                    InvalidateRect(w, nullptr, FALSE);
+                } else {
+                    // The mixer opens next to the button: tell it where the button's open side is on screen.
+                    RECT window{};
+                    GetWindowRect(w, &window);
+                    int x = window.left + (p->layout.volume.left + p->layout.volume.right) / 2;
+                    int y = edge == panel::Edge::Bottom ? window.top + p->layout.bar.top : window.top + p->layout.bar.bottom;
+                    if (panel::isVertical(edge)) {
+                        x = window.left + (edge == panel::Edge::Left ? p->layout.bar.right : p->layout.bar.left);
+                        y = window.top + (p->layout.volume.top + p->layout.volume.bottom) / 2;
+                    }
+                    command(host, OpenSound, MAKELPARAM((short)x, (short)y));
+                }
+                return 0;
+            }
             for (size_t i = 0; i < p->taskRects.size(); ++i)
                 if (PtInRect(&p->taskRects[i], pt)) {
                     if (m == WM_RBUTTONUP)
@@ -640,13 +959,26 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (PtInRect(&p->layout.spaces[i], pt)) command(host, Workspace + (int)i);
             return 0;
         }
-        case WM_MOUSEWHEEL:
+        case WM_MOUSEWHEEL: {
+            POINT at{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            ScreenToClient(w, &at);
+            if (p->layout.volume.right == 0) p->layout = layoutFor(p);
+            if (PtInRect(&p->layout.volume, at)) {
+                nudgeVolume(GET_WHEEL_DELTA_WPARAM(a) / WHEEL_DELTA);
+                SetTimer(w, 4, 1450, nullptr);
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
             if (wheelSwitch)
                 command(host, Workspace + (current + spaces + (GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1)) % spaces);
             return 0;
+        }
         case WM_DESTROY:
             KillTimer(w, 1);
+            KillTimer(w, VolumeTimer);
+            KillTimer(w, 4);
             p->surface.detach();
+            freeIcons(p);
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};
                 d.hWnd = w;
@@ -706,10 +1038,13 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.lpszClassName = L"AetherUI.Panel";
     if (h->shell) {
         wc.lpfnWndProc = desktopProc;
-        wc.lpszClassName = L"AetherUI.Desktop";
+        wc.lpszClassName = L"Progman";
         wc.style = CS_DBLCLKS;
         RegisterClassW(&wc);
-        desktop = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"AetherUI Desktop", WS_POPUP | WS_VISIBLE,
+        wc.lpfnWndProc = workerProc;
+        wc.lpszClassName = L"WorkerW";
+        RegisterClassW(&wc);
+        desktop = CreateWindowExW(WS_EX_TOOLWINDOW, L"Progman", L"Program Manager", WS_POPUP | WS_VISIBLE,
                                   GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
                                   GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN), nullptr,
                                   nullptr, wc.hInstance, nullptr);
@@ -769,11 +1104,14 @@ extern "C" __declspec(dllexport) void Stop() {
         delete p;
     }
     panels.clear();
+    endpoint.close();
+    volumeKnown = false;
     if (desktop) DestroyWindow(desktop);
     snipClose();
     UnregisterClassW(L"AetherUI.Snip", GetModuleHandleW(nullptr));
     UnregisterClassW(L"AetherUI.Panel", GetModuleHandleW(nullptr));
-    UnregisterClassW(L"AetherUI.Desktop", GetModuleHandleW(nullptr));
+    UnregisterClassW(L"Progman", GetModuleHandleW(nullptr));
+    UnregisterClassW(L"WorkerW", GetModuleHandleW(nullptr));
     desktopTheme.free();
     desktopDpi = 0;
     device.reset();

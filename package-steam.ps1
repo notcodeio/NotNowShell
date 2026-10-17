@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 $content = Join-Path $PSScriptRoot 'dist\steam\content'
 if (Test-Path -LiteralPath $content) { Remove-Item -LiteralPath $content -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $content 'themes') | Out-Null
-foreach ($file in @('AetherUI.exe', 'AetherUIFiles.exe', 'AetherUIControl.exe', 'AetherUIApps.exe',
+foreach ($file in @('AetherUI.exe', 'AetherUIFiles.exe', 'AetherUIControl.exe','AetherUIMixer.exe', 'AetherUIApps.exe',
                     'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll', 'settings.dll')) {
     $source = Join-Path $PSScriptRoot "$BuildDirectory\$file"
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }

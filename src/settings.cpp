@@ -165,8 +165,11 @@ static void save() {
             const wchar_t* keys[] = {L"background", L"foreground", L"accent", L"muted"};
             for (int i = 0; i < 4; ++i) write(L"appearance", keys[i], values[palette - 1][i]);
         }
-        write(L"appearance", L"panelPosition",
-              SendMessageW(controls[Position], CB_GETCURSEL, 0, 0) ? L"bottom" : L"top");
+        {
+            const wchar_t* edges[] = {L"top", L"bottom", L"left", L"right"};
+            auto edge = (int)SendMessageW(controls[Position], CB_GETCURSEL, 0, 0);
+            write(L"appearance", L"panelPosition", edges[std::clamp(edge, 0, 3)]);
+        }
         write(L"appearance", L"panelHeight", title(controls[Height]));
         write(L"windows", L"gap", title(controls[Gap]));
         write(L"windows", L"masterPercent", title(controls[Ratio]));
@@ -483,8 +486,9 @@ static void open() {
     text(L"Цветовая тема", left, y);
     combo(Palette, left, y, {L"Сохранить текущую", L"AetherUI", L"Tokyo Night", L"Gruvbox", L"Nord"}, 0);
     text(L"Положение панели", left, y + RowPitch);
-    combo(Position, left, y + RowPitch, {L"Сверху", L"Снизу"},
-          ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom");
+    auto edge = ini(host.config, L"appearance", L"panelPosition", L"top");
+    combo(Position, left, y + RowPitch, {L"Сверху", L"Снизу", L"Слева", L"Справа"},
+          !_wcsicmp(edge.c_str(), L"bottom") ? 1 : !_wcsicmp(edge.c_str(), L"left") ? 2 : !_wcsicmp(edge.c_str(), L"right") ? 3 : 0);
     text(L"Высота панели", left, y + 2 * RowPitch);
     edit(Height, L"appearance", L"panelHeight", L"42", left, y + 2 * RowPitch);
     y = card(L"ОКНА", left, 170, 4, RowPitch);

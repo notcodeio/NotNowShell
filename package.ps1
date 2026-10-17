@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $dist = Join-Path $PSScriptRoot 'dist'
 $package = Join-Path $dist 'AetherUI'
 New-Item -ItemType Directory -Force -Path (Join-Path $package 'build'), (Join-Path $package 'config\themes') | Out-Null
-foreach ($file in @('AetherUISession.exe','AetherUI.exe','AetherUIFiles.exe','AetherUIControl.exe','AetherUIApps.exe','windows.dll','panel.dll','launcher.dll','tray.dll','settings.dll')) {
+foreach ($file in @('AetherUISession.exe','AetherUI.exe','AetherUIFiles.exe','AetherUIControl.exe','AetherUIMixer.exe','AetherUIApps.exe','windows.dll','panel.dll','launcher.dll','tray.dll','settings.dll')) {
     $source = Join-Path $PSScriptRoot "$BuildDirectory\$file"
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }
     Copy-Item -LiteralPath $source -Destination (Join-Path $package "build\$file") -Force

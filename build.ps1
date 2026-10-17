@@ -21,6 +21,8 @@ try {
     if ($LASTEXITCODE) { throw 'File manager build failed' }
     & $Compiler c++ @common src/control.cpp -o "$out\AetherUIControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof
     if ($LASTEXITCODE) { throw 'System controls build failed' }
+    & $Compiler c++ @common src/mixer.cpp -o "$out\AetherUIMixer.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lversion -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    if ($LASTEXITCODE) { throw 'Volume mixer build failed' }
     & $Compiler c++ @common src/apps.cpp -o "$out\AetherUIApps.exe" -municode '-Wl,--subsystem,windows' @libs -luuid
     if ($LASTEXITCODE) { throw 'Store helper build failed' }
     Copy-Item config/aetherui.ini "$out\aetherui.example.ini" -Force
@@ -30,11 +32,15 @@ try {
         if ($LASTEXITCODE) { throw 'Test build failed' }
         & "$out\unit-tests.exe"
         if ($LASTEXITCODE) { throw 'Tests failed' }
+        & $Compiler c++ @common tests/tiling.cpp -o "$out\tiling-tests.exe" @libs
+        if ($LASTEXITCODE) { throw 'Tiling test build failed' }
+        & "$out\tiling-tests.exe"
+        if ($LASTEXITCODE) { throw 'Tiling tests failed' }
         & $Compiler c++ @common tests/integration.cpp -o "$out\integration-tests.exe" -municode @libs -limm32
         if ($LASTEXITCODE) { throw 'Integration test build failed' }
         & "$out\integration-tests.exe" "$out\AetherUI.exe"
         if ($LASTEXITCODE) { throw 'Integration tests failed' }
-        & $Compiler c++ @common tests/audio.cpp -o "$out\audio-tests.exe" @libs -luuid
+        & $Compiler c++ @common tests/audio.cpp -o "$out\audio-tests.exe" @libs -luuid -lversion
         if ($LASTEXITCODE) { throw 'Audio test build failed' }
         & "$out\audio-tests.exe"
         if ($LASTEXITCODE) { throw 'Audio tests failed' }
