@@ -725,21 +725,15 @@ static bool drawDirect() {
         auto line = row_((int)i);
         if (line.bottom < top || line.top > listBottom) continue;
         requestIcon(app.target);
-        bool active = (int)i == selected;
         bool action = app.target.rfind(L"action:", 0) == 0;
         icon(line, app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action, app.target);
-        int textLeft = line.left + (LONG)(62 * s), textRight = line.right - (LONG)(70 * s);
+        int textLeft = line.left + (LONG)(62 * s), textRight = line.right - (LONG)(16 * s);
         int middle = (line.top + line.bottom) / 2;
         RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
         RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
         drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
         render::text(rt, write, app.category == CatGames ? L"Game" : kindOf(app.target), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
                      render::color(theme.fg, .55f));
-        if (active) {
-            RECT hint{line.right - (LONG)(66 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
-            render::text(rt, write, L"Enter", hint, L"Cascadia Mono", 11 * s, DWRITE_FONT_WEIGHT_MEDIUM,
-                         render::color(theme.accent), DWRITE_TEXT_ALIGNMENT_TRAILING);
-        }
     }
     rt->PopAxisAlignedClip();
     if (results.empty()) {
