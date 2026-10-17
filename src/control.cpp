@@ -1,14 +1,13 @@
 #include <winsock2.h>
-#include "audio.hpp"
+#include "common.hpp"
 #include <commctrl.h>
 #include <iphlpapi.h>
 #include <powrprof.h>
-static HWND window, slider, mute, description, valueLabel;
+static HWND window, description;
 static Theme theme;
-static audio::Endpoint output;
 static std::wstring configPath;
-static int dpi = 96, mode = 0;
-enum { Volume = 100, Mute, Refresh, WindowsSettings, Lock = 110, SleepAction, Restart, Shutdown, SignOut };
+static int dpi = 96, mode = 1; // 1 network, 2 power; --sound hands over to the mixer
+enum { Refresh = 102, WindowsSettings = 103, Lock = 110, SleepAction, Restart, Shutdown, SignOut };
 static int px(int n) {
     return MulDiv(n, dpi, 96);
 }
@@ -21,21 +20,6 @@ static HWND widget(const wchar_t* cls, const wchar_t* text, int id, int x, int y
 }
 static void failure(const wchar_t* action) {
     MessageBoxW(window, action, L"AetherUI", MB_ICONERROR);
-}
-static void soundState() {
-    float level = 0;
-    BOOL silent = FALSE;
-    bool available = output.read(level, silent);
-    EnableWindow(slider, available);
-    EnableWindow(mute, available);
-    SetWindowTextW(description, available ? output.name.c_str()
-                                          : L"Устройство вывода недоступно. Проверьте подключение и службу звука.");
-    if (available) {
-        if (GetCapture() != slider) SendMessageW(slider, TBM_SETPOS, TRUE, (LPARAM)(level * 100.f + .5f));
-        SendMessageW(mute, BM_SETCHECK, silent ? BST_CHECKED : BST_UNCHECKED, 0);
-        SetWindowTextW(valueLabel, (std::to_wstring((int)(level * 100.f + .5f)) + L" %").c_str());
-    } else
-        SetWindowTextW(valueLabel, L"—");
 }
 static std::wstring networkState() {
     ULONG size = 16384;
@@ -104,32 +88,10 @@ static void powerAction(int command) {
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
-        case WM_TIMER:
-            if (mode == 0) soundState();
-            return 0;
-        case WM_HSCROLL:
-            if ((HWND)b == slider) {
-                int level = (int)SendMessageW(slider, TBM_GETPOS, 0, 0);
-                if (!output.setLevel(level / 100.f)) failure(L"Не удалось изменить громкость.");
-                soundState();
-            }
-            return 0;
         case WM_COMMAND:
-            if (LOWORD(a) == Mute) {
-                if (!output.setMute(SendMessageW(mute, BM_GETCHECK, 0, 0) == BST_CHECKED))
-                    failure(L"Не удалось изменить состояние звука.");
-                soundState();
-            }
-            if (LOWORD(a) == Refresh) {
-                if (mode == 0)
-                    soundState();
-                else
-                    SetWindowTextW(description, mode == 1 ? networkState().c_str() : powerState().c_str());
-            }
-            if (LOWORD(a) == WindowsSettings)
-                run(w, mode == 0   ? L"ms-settings:sound"
-                       : mode == 1 ? L"ms-settings:network-status"
-                                   : L"ms-settings:powersleep");
+            if (LOWORD(a) == Refresh)
+                SetWindowTextW(description, mode == 1 ? networkState().c_str() : powerState().c_str());
+            if (LOWORD(a) == WindowsSettings) run(w, mode == 1 ? L"ms-settings:network-status" : L"ms-settings:powersleep");
             if (LOWORD(a) >= Lock && LOWORD(a) <= SignOut) powerAction(LOWORD(a));
             return 0;
         case WM_CTLCOLORSTATIC:
@@ -144,8 +106,6 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 1;
         }
         case WM_DESTROY:
-            KillTimer(w, 1);
-            output.close();
             PostQuitMessage(0);
             return 0;
     }
@@ -165,12 +125,20 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         for (int i = 1; i < argc; ++i) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc)
                 configPath = args[++i];
+            else if (!wcscmp(args[i], L"--sound"))
+                mode = 0;
             else if (!wcscmp(args[i], L"--network"))
                 mode = 1;
             else if (!wcscmp(args[i], L"--power"))
                 mode = 2;
         }
         LocalFree(args);
+    }
+    if (mode == 0) { // the volume mixer is its own Direct2D window
+        auto mixerArguments = L"--config \"" + configPath + L"\"";
+        run(nullptr, L"AetherUIMixer.exe", mixerArguments.c_str());
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 0;
     }
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_BAR_CLASSES};
     InitCommonControlsEx(&controls);
@@ -182,12 +150,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = L"AetherUI.Control";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    RECT r{0, 0, px(540), px(mode == 0 ? 250 : 330)};
+    RECT r{0, 0, px(540), px(330)};
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE, 0, dpi);
     window = CreateWindowExW(0, wc.lpszClassName,
-                             mode == 0   ? L"AetherUI — звук"
-                             : mode == 1 ? L"AetherUI — сеть"
-                                         : L"AetherUI — питание",
+                             mode == 1 ? L"AetherUI — сеть" : L"AetherUI — питание",
                              WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left,
                              r.bottom - r.top, nullptr, nullptr, instance, nullptr);
     if (!window) {
@@ -195,27 +161,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
     }
-    description = widget(L"STATIC", L"", 10, 20, 20, 500, mode == 0 ? 50 : 180);
-    if (mode == 0) {
-        slider = widget(TRACKBAR_CLASSW, L"", Volume, 20, 84, 410, 36, TBS_AUTOTICKS | WS_TABSTOP);
-        SendMessageW(slider, TBM_SETRANGE, TRUE, MAKELPARAM(0, 100));
-        valueLabel = widget(L"STATIC", L"", 11, 445, 88, 70, 24);
-        mute = widget(L"BUTTON", L"Без звука", Mute, 20, 135, 180, 28, BS_AUTOCHECKBOX | WS_TABSTOP);
-        soundState();
-        SetTimer(window, 1, 1000, nullptr);
-    } else {
-        SetWindowTextW(description, mode == 1 ? networkState().c_str() : powerState().c_str());
-        if (mode == 2) {
-            widget(L"BUTTON", L"Блокировка", Lock, 20, 120, 145, 30, WS_TABSTOP);
-            widget(L"BUTTON", L"Сон", SleepAction, 180, 120, 145, 30, WS_TABSTOP);
-            widget(L"BUTTON", L"Перезагрузка", Restart, 20, 165, 145, 30, WS_TABSTOP);
-            widget(L"BUTTON", L"Выключение", Shutdown, 180, 165, 145, 30, WS_TABSTOP);
-            widget(L"BUTTON", L"Выйти из системы", SignOut, 340, 120, 180, 30, WS_TABSTOP);
-        }
+    description = widget(L"STATIC", L"", 10, 20, 20, 500, 180);
+    SetWindowTextW(description, mode == 1 ? networkState().c_str() : powerState().c_str());
+    if (mode == 2) {
+        widget(L"BUTTON", L"Блокировка", Lock, 20, 120, 145, 30, WS_TABSTOP);
+        widget(L"BUTTON", L"Сон", SleepAction, 180, 120, 145, 30, WS_TABSTOP);
+        widget(L"BUTTON", L"Перезагрузка", Restart, 20, 165, 145, 30, WS_TABSTOP);
+        widget(L"BUTTON", L"Выключение", Shutdown, 180, 165, 145, 30, WS_TABSTOP);
+        widget(L"BUTTON", L"Выйти из системы", SignOut, 340, 120, 180, 30, WS_TABSTOP);
     }
-    int bottom = mode == 0 ? 200 : 270;
-    widget(L"BUTTON", L"Обновить", Refresh, 20, bottom, 120, 30, WS_TABSTOP);
-    widget(L"BUTTON", L"Настройки Windows", WindowsSettings, 290, bottom, 230, 30, WS_TABSTOP);
+    widget(L"BUTTON", L"Обновить", Refresh, 20, 270, 120, 30, WS_TABSTOP);
+    widget(L"BUTTON", L"Настройки Windows", WindowsSettings, 290, 270, 230, 30, WS_TABSTOP);
     ShowWindow(window, SW_SHOWNORMAL);
     ShowWindowAsync(window, SW_SHOW);
     MSG message;

@@ -6,6 +6,9 @@ namespace layout {
 struct Rect {
     int x, y, w, h;
 };
+struct Size {
+    int w, h;
+};
 enum class Mode { Master, Grid, Columns, Monocle };
 inline const wchar_t* name(Mode mode) {
     switch (mode) {
@@ -23,6 +26,12 @@ inline std::vector<Rect> tile(Rect area, int count, int gap, int percent, Mode m
     area.y += gap;
     area.w = std::max(1, area.w - 2 * gap);
     area.h = std::max(1, area.h - 2 * gap);
+    if ((mode == Mode::Columns && count > area.w) ||
+        (mode == Mode::Grid && ((int)std::ceil(std::sqrt((double)count)) > area.w ||
+                               (count + (int)std::ceil(std::sqrt((double)count)) - 1) /
+                                       (int)std::ceil(std::sqrt((double)count)) > area.h)) ||
+        (mode == Mode::Master && (area.w < gap + 2 || count - 1 > area.h)))
+        mode = Mode::Monocle;
     if (count == 1) {
         out.push_back(area);
         return out;
@@ -55,5 +64,68 @@ inline std::vector<Rect> tile(Rect area, int count, int gap, int percent, Mode m
             {area.x + master + gap, area.y + top + i * verticalGap, std::max(1, area.w - master - gap), bottom - top});
     }
     return out;
+}
+inline std::vector<int> distribute(int extent, int gap, const std::vector<int>& minimums) {
+    int available = extent - gap * ((int)minimums.size() - 1);
+    for (auto minimum : minimums) available -= minimum;
+    if (available < 0) return {};
+    auto sizes = minimums;
+    for (size_t index = 0; index < sizes.size(); ++index)
+        sizes[index] += (int)((index + 1) * available / sizes.size() - index * available / sizes.size());
+    return sizes;
+}
+inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode, const std::vector<Size>& minimums) {
+    int count = (int)minimums.size();
+    auto rects = tile(area, count, gap, percent, mode);
+    bool fits = true;
+    for (int index = 0; index < count; ++index)
+        fits = fits && rects[index].w >= minimums[index].w && rects[index].h >= minimums[index].h;
+    if (fits || count < 2 || mode == Mode::Monocle) return rects;
+    auto inner = tile(area, 1, gap, percent).front();
+    gap = std::clamp(gap, 0, std::max(0, std::min(area.w, area.h) / 8));
+    if (mode == Mode::Master) {
+        int stackWidth = 1;
+        std::vector<int> heights;
+        for (int index = 1; index < count; ++index) {
+            stackWidth = std::max(stackWidth, minimums[index].w);
+            heights.push_back(minimums[index].h);
+        }
+        auto rows = distribute(inner.h, gap, heights);
+        if (!rows.empty() && minimums.front().h <= inner.h &&
+            minimums.front().w + gap + stackWidth <= inner.w) {
+            int masterWidth = std::clamp((inner.w - gap) * percent / 100, minimums.front().w,
+                                         inner.w - gap - stackWidth);
+            rects = {{inner.x, inner.y, masterWidth, inner.h}};
+            int top = inner.y;
+            for (auto height : rows) {
+                rects.push_back({inner.x + masterWidth + gap, top, inner.w - masterWidth - gap, height});
+                top += height + gap;
+            }
+            return rects;
+        }
+    } else {
+        int columns = mode == Mode::Columns ? count : (int)std::ceil(std::sqrt((double)count));
+        int rows = (count + columns - 1) / columns;
+        std::vector<int> widths(columns, 1), heights(rows, 1);
+        for (int index = 0; index < count; ++index) {
+            widths[index % columns] = std::max(widths[index % columns], minimums[index].w);
+            heights[index / columns] = std::max(heights[index / columns], minimums[index].h);
+        }
+        widths = distribute(inner.w, gap, widths);
+        heights = distribute(inner.h, gap, heights);
+        if (!widths.empty() && !heights.empty()) {
+            int top = inner.y;
+            for (int row = 0; row < rows; ++row) {
+                int left = inner.x;
+                for (int column = 0; column < columns && row * columns + column < count; ++column) {
+                    rects[row * columns + column] = {left, top, widths[column], heights[row]};
+                    left += widths[column] + gap;
+                }
+                top += heights[row] + gap;
+            }
+            return rects;
+        }
+    }
+    return tile(area, count, gap, percent, Mode::Monocle);
 }
 } // namespace layout

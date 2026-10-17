@@ -1,0 +1,212 @@
+#include "../src/windows.cpp"
+#include <iostream>
+
+static int checks = 0;
+static void check(bool condition, const char* message) {
+    ++checks;
+    if (!condition) {
+        std::cerr << "FAIL: " << message << std::endl;
+        std::exit(1);
+    }
+}
+static void pump() {
+    MSG message;
+    while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+}
+static LRESULT CALLBACK fixture(HWND window, UINT message, WPARAM first, LPARAM second) {
+    auto result = DefWindowProcW(window, message, first, second);
+    if (message == WM_GETMINMAXINFO) {
+        auto minimum = (MINMAXINFO*)second;
+        if (auto width = GetPropW(window, L"Audit.MinimumWidth")) minimum->ptMinTrackSize.x = (LONG)(INT_PTR)width;
+        if (auto height = GetPropW(window, L"Audit.MinimumHeight")) minimum->ptMinTrackSize.y = (LONG)(INT_PTR)height;
+    }
+    return result;
+}
+static HWND createClient() {
+    auto window = CreateWindowExW(0, L"AetherUI.TilingFixture", L"Tiling fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                  100, 100, 600, 400, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    check(window != nullptr, "fixture created");
+    WINDOWPLACEMENT placement{sizeof(placement)};
+    GetWindowPlacement(window, &placement);
+    clients.push_back({window, GetCurrentProcessId(), current, false, false, placement});
+    return window;
+}
+static RECT bounds(HWND window) {
+    RECT rect{};
+    GetWindowRect(window, &rect);
+    return rect;
+}
+static void resizeClient(HWND window, int widthDelta, int heightDelta) {
+    auto before = bounds(window);
+    dragEvent(EVENT_SYSTEM_MOVESIZESTART, window);
+    SetWindowPos(window, nullptr, 0, 0, before.right - before.left + widthDelta,
+                 before.bottom - before.top + heightDelta, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    dragEvent(EVENT_SYSTEM_MOVESIZEEND, window);
+    pump();
+}
+int main() {
+    for (auto layoutMode : {layout::Mode::Master, layout::Mode::Grid, layout::Mode::Columns, layout::Mode::Monocle})
+        for (int width : {1, 2, 20, 800})
+            for (int height : {1, 2, 20, 600})
+                for (int count : {1, 2, 3, 30}) {
+                    auto rects = layout::tile({-width, 0, width, height}, count, 10, 58, layoutMode);
+                    check((int)rects.size() == count, "small area preserves window count");
+                    for (auto rect : rects)
+                        check(rect.w > 0 && rect.h > 0 && rect.x >= -width && rect.x + rect.w <= 0 &&
+                                  rect.y >= 0 && rect.y + rect.h <= height,
+                              "small area never overflows monitor");
+                }
+    auto columns = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Columns, {{650, 100}, {100, 100}});
+    check(columns[0].w >= 650 && columns[0].x + columns[0].w < columns[1].x,
+          "columns redistribute space for a larger minimum width");
+    auto master = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Master,
+                                      {{100, 100}, {550, 500}, {100, 100}});
+    check(master[1].w >= 550 && master[1].h >= 500 && master[0].x + master[0].w < master[1].x &&
+              master[1].y + master[1].h < master[2].y,
+          "master respects stack width and individual minimum heights");
+    auto grid = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Grid,
+                                    {{600, 450}, {100, 100}, {100, 100}, {100, 100}});
+    check(grid[0].w >= 600 && grid[0].h >= 450 && grid[0].x + grid[0].w < grid[1].x &&
+              grid[0].y + grid[0].h < grid[2].y,
+          "grid redistributes rows and columns to fit minimums");
+    auto fallback = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Columns, {{700, 100}, {700, 100}});
+    check(fallback[0].x == fallback[1].x && fallback[0].w == 980 && fallback[1].w == 980,
+          "impossible columns temporarily use full-area monocle");
+
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    auto originalDesktop = GetThreadDesktop(GetCurrentThreadId());
+    auto name = L"AetherUI.TilingTests." + std::to_wstring(GetCurrentProcessId());
+    auto desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
+    check(desktop && SetThreadDesktop(desktop), "isolated tiling desktop created");
+    WNDCLASSW windowClass{};
+    windowClass.lpfnWndProc = fixture;
+    windowClass.hInstance = GetModuleHandleW(nullptr);
+    windowClass.lpszClassName = L"AetherUI.TilingFixture";
+    check(RegisterClassW(&windowClass) != 0, "fixture class registered");
+    wchar_t temporaryPath[MAX_PATH]{}, config[MAX_PATH]{};
+    GetTempPathW(MAX_PATH, temporaryPath);
+    check(GetTempFileNameW(temporaryPath, L"aui", 0, config) != 0, "temporary configuration created");
+    host = {nullptr, config, FALSE};
+    sink = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+                           GetModuleHandleW(nullptr), nullptr);
+    auto first = createClient();
+    auto monitor = MonitorFromWindow(first, MONITOR_DEFAULTTONEAREST);
+    auto dpi = GetDpiForWindow(first);
+    check(monitorDpi(monitor) == dpi, "monitor scale matches own per-monitor-aware window");
+    auto previousContext = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
+    auto legacy = createClient();
+    SetThreadDpiAwarenessContext(previousContext);
+    check(GetDpiForWindow(legacy) == 96 && monitorDpi(monitor) == dpi,
+          "legacy application's DPI cannot change monitor scale");
+    clients[1].floating = true;
+    refresh();
+    pump();
+    setRatio(58);
+    resizeClient(first, 0, -40);
+    check(ratio == 58, "single-window vertical resize preserves master ratio");
+    resizeClient(first, -100, 0);
+    check(ratio == 58, "single-window horizontal resize preserves master ratio");
+    clients[1].floating = false;
+    refresh();
+    pump();
+    resizeClient(first, 0, -40);
+    check(ratio == 58, "multi-window vertical resize preserves master ratio");
+    resizeClient(first, -100, 0);
+    check(ratio < 58, "multi-window horizontal resize persists master ratio");
+    auto area = workArea(monitor, dpi);
+    int minimumWidth = (area.right - area.left) * 3 / 4;
+    SetPropW(first, L"Audit.MinimumWidth", (HANDLE)(INT_PTR)minimumWidth);
+    SetPropW(legacy, L"Audit.MinimumWidth", (HANDLE)(INT_PTR)MulDiv(minimumWidth, 96, dpi));
+    for (auto& client : clients) client.minimumChecked = 0;
+    mode = layout::Mode::Columns;
+    refresh();
+    pump();
+    auto firstBounds = bounds(first);
+    auto legacyBounds = bounds(legacy);
+    check(clients.front().overlapping && abs(firstBounds.left - legacyBounds.left) <= 2 &&
+              abs((firstBounds.right - firstBounds.left) - (legacyBounds.right - legacyBounds.left)) <= 8,
+          "real minimum-constrained windows use monocle instead of overflowing columns");
+    mode = layout::Mode::Master;
+    refresh();
+    pump();
+    auto fallbackRatio = ratio;
+    resizeClient(first, -100, 0);
+    check(ratio == fallbackRatio, "resizing fallback monocle does not alter master ratio");
+    RemovePropW(first, L"Audit.MinimumWidth");
+    RemovePropW(legacy, L"Audit.MinimumWidth");
+    for (auto& client : clients) client.minimumChecked = 0;
+    refresh();
+    pump();
+    check(!clients.front().overlapping, "normal tiling resumes when size constraints are removed");
+    SetPropW(first, L"Audit.MinimumWidth", (HANDLE)(INT_PTR)((area.right - area.left) * 2));
+    clients.front().minimumChecked = 0;
+    refresh();
+    pump();
+    check(clients.front().overlapping && !clients[1].overlapping,
+          "window larger than monitor leaves other clients in normal tiling");
+    RemovePropW(first, L"Audit.MinimumWidth");
+    clients.front().minimumChecked = 0;
+    refresh();
+    pump();
+    ShowWindow(first, SW_MAXIMIZE);
+    refresh();
+    pump();
+    refresh();
+    pump();
+    check(!IsZoomed(first) && !clients.front().overlapping, "maximized client restores before normal tiling");
+    action(LayoutGrid);
+    configure();
+    check(mode == layout::Mode::Grid, "layout selection survives config reload");
+    action(ToggleTile);
+    configure();
+    check(!tiling, "disabled tiling survives config reload");
+    action(ToggleTile);
+    configure();
+    check(tiling, "enabled tiling survives config reload");
+    ShowWindow(first, SW_HIDE);
+    action(FocusNext);
+    check(focused[current] == legacy, "focus traversal skips an application-hidden window");
+    ShowWindow(first, SW_SHOWNA);
+    ShowWindow(legacy, SW_MINIMIZE);
+    action(FocusPrevious);
+    check(focused[current] == first, "focus traversal skips minimized windows");
+    ShowWindow(legacy, SW_RESTORE);
+    if (!find(GetForegroundWindow())) {
+        action(FocusNext);
+        check(focused[current] == first, "next focus starts at first client when foreground is unmanaged");
+        action(FocusPrevious);
+        check(focused[current] == legacy, "previous focus starts at last client when foreground is unmanaged");
+    }
+    focused[0] = legacy;
+    switchSpace(1);
+    pump();
+    switchSpace(0);
+    pump();
+    check(focused[0] == legacy, "workspace restores remembered focus target");
+    ShowWindow(first, SW_MINIMIZE);
+    switchSpace(1);
+    pump();
+    switchSpace(0);
+    pump();
+    check(IsIconic(first), "workspace roundtrip preserves minimized state");
+    ShowWindow(first, SW_RESTORE);
+    focused[current] = first;
+    ShowWindow(first, SW_HIDE);
+    switchSpace(current);
+    check(focused[current] == legacy && !pendingFocus, "workspace skips a remembered window hidden by its application");
+    clients.clear();
+    for (auto& probe : dpiProbes) DestroyWindow(probe.window);
+    dpiProbes.clear();
+    DestroyWindow(first);
+    DestroyWindow(legacy);
+    DestroyWindow(sink);
+    UnregisterClassW(windowClass.lpszClassName, windowClass.hInstance);
+    SetThreadDesktop(originalDesktop);
+    CloseDesktop(desktop);
+    DeleteFileW(config);
+    DeleteFileW((std::wstring(config) + L".log").c_str());
+    std::cout << checks << " tiling checks passed\n";
+}

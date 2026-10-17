@@ -5,6 +5,7 @@
 #include "store_apps.hpp"
 #include "strings.hpp"
 #include "glyphs.hpp"
+#include "vsync.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -55,7 +56,9 @@ static int selected = 0, scroll = 0, row = 56;
 static float shown = 0, tabX = 0, tabW = 0, selY = 0, scrollPos = 0;
 static bool wantShown = false, animRunning = false;
 static int baseX = 0, baseY = 0;
-static ULONGLONG animLast = 0;
+static double animLast = 0;
+static vsync::Pump pump; // one frame per display refresh while animating
+static constexpr UINT FrameMsg = WM_APP + 74;
 static void animTargets(float& x, float& w, float& y) {
     auto chip = tabRect(tab);
     x = (float)chip.left;
@@ -81,8 +84,8 @@ static void applyWindowAnim() {
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 static void animStep() {
-    ULONGLONG now = GetTickCount64();
-    float dt = std::min<ULONGLONG>(now - animLast, 50) / 1000.f;
+    double now = vsync::nowMs();
+    float dt = (float)std::min(now - animLast, 50.0) / 1000.f;
     animLast = now;
     bool busy = false;
     float goal = wantShown ? 1.f : 0.f;
@@ -110,15 +113,15 @@ static void animStep() {
     }
     InvalidateRect(window, nullptr, FALSE);
     if (!busy) {
-        KillTimer(window, AnimTimer);
+        pump.enable(false);
         animRunning = false;
     }
 }
 static void animKick() {
     if (animRunning) return;
     animRunning = true;
-    animLast = GetTickCount64();
-    SetTimer(window, AnimTimer, 15, nullptr);
+    animLast = vsync::nowMs();
+    pump.enable(true);
 }
 static void hideWindow() {
     if (!IsWindowVisible(window) || !wantShown) return;
@@ -129,7 +132,7 @@ static void hideNow() {
     wantShown = false;
     shown = 0;
     if (animRunning) {
-        KillTimer(window, AnimTimer);
+        pump.enable(false);
         animRunning = false;
     }
     ShowWindow(window, SW_HIDE);
@@ -855,6 +858,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case IconReady:
             InvalidateRect(w, nullptr, FALSE);
             return 0;
+        case FrameMsg:
+            pump.ack();
+            if (animRunning) animStep();
+            return 0;
         case WM_TIMER:
             if (a == AnimTimer) animStep();
             return 0;
@@ -941,6 +948,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, wc.lpszClassName, L"AetherUI Launcher",
                              WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, wc.hInstance, nullptr);
     if (!window) return FALSE;
+    pump.start(window, FrameMsg);
     SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
     // Windows 11 rounds the corners and draws a soft shadow; earlier versions ignore these attributes.
     DWORD corner = 2; // DWMWCP_ROUND
@@ -995,6 +1003,7 @@ extern "C" __declspec(dllexport) void Stop() {
     releaseIconBitmaps();
     icons.clear();
     render::release(target.target);
+    pump.stop();
     DestroyWindow(window);
     device.reset();
     device.failed = false;

@@ -16,6 +16,7 @@
 #include "../src/taskbar.hpp"
 #include "../src/autostart.hpp"
 #include "../src/glyphs.hpp"
+#include "../src/mixer_model.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -280,9 +281,61 @@ int main() {
                           l.spaces.back().right <= (tasks ? l.tasks[0].left : l.mode.left) && l.mode.right <= l.clock.left;
                 for (size_t i = 1; i < l.spaces.size(); ++i) ok = ok && l.spaces[i - 1].right <= l.spaces[i].left;
                 for (auto& t : l.tasks) ok = ok && inside(t) && t.right <= l.mode.left;
-                if (tray) ok = ok && l.clock.left - l.mode.right >= metrics.tray;
+                ok = ok && inside(l.volume) && l.volume.right <= l.clock.left && l.mode.right <= l.volume.left &&
+                     l.volume.right - l.volume.left == panel::volumeWidth(dpi);
+                // The embedded tray ends where the volume button begins (the tray module positions itself with trayInset).
+                ok = ok && metrics.width - panel::trayInset(metrics.margin, dpi) == l.volume.left - panel::scale(8, dpi);
+                if (tray) ok = ok && l.volume.left - l.mode.right >= metrics.tray;
                 check(ok, "floating panel layout keeps every element inside the bar without overlap");
             }
+    for (int dpi : {96, 144, 192})
+        for (int tasks : {0, 1, 7, 60})
+            for (int tray : {0, 150})
+                for (int thickness : {44, 58, 106}) {
+                    panel::Metrics metrics;
+                    metrics.vertical = true;
+                    metrics.width = MulDiv(thickness, dpi, 96);
+                    metrics.height = MulDiv(1080, dpi, 96);
+                    metrics.dpi = dpi;
+                    metrics.tasks = tasks;
+                    metrics.tray = MulDiv(tray, dpi, 96);
+                    auto l = panel::compute(metrics);
+                    auto inside = [&](const RECT& r) {
+                        return r.left >= l.bar.left && r.right <= l.bar.right && r.top >= l.bar.top && r.bottom <= l.bar.bottom;
+                    };
+                    bool ok = inside(l.logo) && inside(l.mode) && inside(l.clock) && inside(l.volume) &&
+                              (int)l.spaces.size() == 5 && (int)l.tasks.size() == tasks && l.logo.bottom <= l.spaces[0].top &&
+                              l.spaces.back().bottom <= (tasks ? l.tasks[0].top : l.mode.top) &&
+                              l.mode.bottom <= l.volume.top && l.volume.bottom <= l.clock.top;
+                    for (size_t i = 1; i < l.spaces.size(); ++i) ok = ok && l.spaces[i - 1].bottom <= l.spaces[i].top;
+                    for (size_t i = 0; i < l.tasks.size(); ++i)
+                        ok = ok && inside(l.tasks[i]) && l.tasks[i].bottom <= l.mode.top &&
+                             (i == 0 || l.tasks[i - 1].bottom <= l.tasks[i].top);
+                    // The tray slot ends where the volume button begins and starts below the mode label.
+                    ok = ok && metrics.height - panel::trayInsetVertical(metrics.margin, dpi) ==
+                                   l.volume.top - panel::scale(8, dpi);
+                    if (tray) ok = ok && l.volume.top - l.mode.bottom >= metrics.tray;
+                    check(ok, "vertical panel layout stacks every element inside the bar without overlap");
+                }
+    {
+        check(panel::parseEdge(L"bottom") == panel::Edge::Bottom && panel::parseEdge(L"LEFT") == panel::Edge::Left &&
+                  panel::parseEdge(L"Right") == panel::Edge::Right && panel::parseEdge(L"top") == panel::Edge::Top &&
+                  panel::parseEdge(L"") == panel::Edge::Top && panel::parseEdge(L"diagonal") == panel::Edge::Top,
+              "panelPosition accepts the four edges and falls back to top");
+        RECT monitor{100, 50, 2100, 1250};
+        auto left = panel::band(monitor, 60, panel::Edge::Left), right = panel::band(monitor, 60, panel::Edge::Right);
+        auto top = panel::band(monitor, 60, panel::Edge::Top), bottom = panel::band(monitor, 60, panel::Edge::Bottom);
+        check(left.left == 100 && left.right == 160 && left.top == 50 && left.bottom == 1250 && right.left == 2040 &&
+                  right.right == 2100 && top.top == 50 && top.bottom == 110 && top.left == 100 && top.right == 2100 &&
+                  bottom.top == 1190 && bottom.bottom == 1250,
+              "panel band hugs the chosen monitor edge");
+        auto rest = panel::without(monitor, 60, panel::Edge::Right);
+        auto restLeft = panel::without(monitor, 60, panel::Edge::Left);
+        check(rest.right == 2040 && rest.left == 100 && restLeft.left == 160 && restLeft.right == 2100 &&
+                  panel::without(monitor, 60, panel::Edge::Top).top == 110 &&
+                  panel::without(monitor, 60, panel::Edge::Bottom).bottom == 1190,
+              "tiling area excludes the panel band on any edge");
+    }
     {
         // Icon drawn over black/white: opaque, transparent, half-covered pixels.
         uint8_t black[12] = {10, 20, 30, 255, 0, 0, 0, 255, 50, 50, 50, 255};
@@ -393,6 +446,39 @@ int main() {
         check(taskbar::hidden(ABS_AUTOHIDE | ABS_ALWAYSONTOP) && !taskbar::hidden(ABS_ALWAYSONTOP) && !taskbar::hidden(-1),
               "taskbar auto-hide flag is read from the Explorer state");
     }
+    // Volume mixer model.
+    check(mixer::groupKey(L"C:\\Apps\\Spotify.EXE", false) == L"c:\\apps\\spotify.exe", "mixer groups sessions by lower-case image path");
+    check(mixer::groupKey(L"", true) == L"system" && mixer::groupKey(L"C:\\x.exe", true) == L"system", "system sounds share one key");
+    check(mixer::nameFromPath(L"C:\\Apps\\spotify.exe") == L"Spotify" && mixer::nameFromPath(L"chrome.exe") == L"Chrome" &&
+              mixer::nameFromPath(L"") == L"" && mixer::nameFromPath(L"C:\\a\\.hidden") == L".hidden",
+          "mixer derives a name from the image path");
+    check(mixer::resourceReference(L"@%SystemRoot%\\System32\\AudioSrv.Dll,-202") && !mixer::resourceReference(L"Spotify") &&
+              !mixer::resourceReference(L""),
+          "mixer recognises resource-reference names");
+    check(mixer::percent(0.f) == 0 && mixer::percent(1.f) == 100 && mixer::percent(.455f) == 46 && mixer::percent(-1.f) == 0 &&
+              mixer::percent(7.f) == 100,
+          "mixer percent is clamped and rounded");
+    check(mixer::levelAt(50, 50, 250) == 0.f && mixer::levelAt(250, 50, 250) == 1.f && mixer::levelAt(150, 50, 250) == .5f &&
+              mixer::levelAt(-30, 50, 250) == 0.f && mixer::levelAt(999, 50, 250) == 1.f && mixer::levelAt(10, 5, 5) == 0.f,
+          "slider x maps to a clamped level");
+    for (int level = 0; level <= 100; ++level)
+        check(mixer::percent(mixer::levelAt(mixer::xAt(level / 100.f, 40, 340), 40, 340)) == level, "slider position round-trips");
+    check(mixer::stepped(.5f, 1) == .55f && mixer::stepped(.5f, -2) == .4f && mixer::stepped(.98f, 3) == 1.f &&
+              mixer::stepped(.02f, -3) == 0.f && mixer::stepped(.5f, 0) == .5f,
+          "wheel steps by five percent and stays in range");
+    {
+        mixer::Merge group;
+        group.add(.3f, .1f, true);
+        group.add(.6f, .0f, true);
+        check(group.level == .6f && group.peak == .1f && group.muted, "program with only muted sessions is muted");
+        group.add(.2f, .5f, false);
+        check(group.level == .6f && group.peak == .5f && !group.muted, "one audible session un-mutes the program row");
+    }
+    check(mixer::windowHeight(0) == mixer::windowHeight(1) && mixer::windowHeight(3) > mixer::windowHeight(2) &&
+              mixer::windowHeight(50) == mixer::windowHeight(8),
+          "mixer window height grows with programs and is capped");
+    check(tr::get(tr::MixerEmpty, false)[0] && tr::get(tr::MixerTitle, true)[0],
+          "mixer strings exist in both languages");
     {
         check(autostart::command(L"C:\Games\AetherUI\AetherUI.exe", true, L"") == L"\"C:\Games\AetherUI\AetherUI.exe\" --user-config",
               "autostart command line quotes the executable and keeps --user-config");

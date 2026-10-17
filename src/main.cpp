@@ -210,8 +210,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 // A second request while the mixer is open closes it, so the panel button works as a toggle.
                 if (auto open = FindWindowW(L"AetherUI.Mixer", nullptr))
                     PostMessageW(open, WM_CLOSE, 0, 0);
-                else
-                    run(w, L"AetherUIMixer.exe", (L"--config \"" + configPath + L"\"").c_str());
+                else {
+                    auto arguments = L"--config \"" + configPath + L"\"";
+                    // The panel button passes its screen position (packed signed words) so the mixer opens under it.
+                    if (b) arguments += L" --anchor " + std::to_wstring((short)LOWORD(b)) + L" " + std::to_wstring((short)HIWORD(b));
+                    run(w, L"AetherUIMixer.exe", arguments.c_str());
+                }
                 return 0;
             }
             if (a == OpenNetwork || a == OpenPower) {

@@ -776,7 +776,19 @@ int wmain(int argc, wchar_t** argv) {
     RemoveDirectoryW((fileRoot + L"\\child").c_str());
     check(RemoveDirectoryW(fileRoot.c_str()) != 0, "file browser fixture removed");
     auto controlExe = root + L"\\AetherUIControl.exe";
-    for (auto option : {L"--sound", L"--network", L"--power"}) {
+    auto mixerExe = root + L"\\AetherUIMixer.exe";
+    cmd = L"\"" + mixerExe + L"\" --config \"" + config + L"\"";
+    check(CreateProcessW(mixerExe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) != 0,
+          "volume mixer starts without Explorer");
+    check(until([] { return locate(L"AetherUI.Mixer") != nullptr; }), "volume mixer window appears");
+    check(IsWindowVisible(locate(L"AetherUI.Mixer")), "volume mixer window is visible");
+    PostMessageW(locate(L"AetherUI.Mixer"), WM_CLOSE, 0, 0);
+    check(until([] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }),
+          "volume mixer leaves no background process after close");
+    CloseHandle(child.hProcess);
+    CloseHandle(child.hThread);
+    child = {};
+    for (auto option : {L"--network", L"--power"}) {
         cmd = L"\"" + controlExe + L"\" " + option + L" --config \"" + config + L"\"";
         check(CreateProcessW(controlExe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si,
                              &child) != 0,
@@ -784,10 +796,7 @@ int wmain(int argc, wchar_t** argv) {
         check(until([] { return locate(L"AetherUI.Control") && GetDlgItem(locate(L"AetherUI.Control"), 103); }),
               "native system control UI ready");
         auto systemWindow = locate(L"AetherUI.Control");
-        if (!wcscmp(option, L"--sound")) {
-            check(GetDlgItem(systemWindow, 100) && GetDlgItem(systemWindow, 101),
-                  "native sound slider and mute controls exist");
-        } else if (!wcscmp(option, L"--network"))
+        if (!wcscmp(option, L"--network"))
             check(until([&] { return !controlText(GetDlgItem(systemWindow, 10)).empty(); }),
                   "network state or explicit error is displayed");
         else

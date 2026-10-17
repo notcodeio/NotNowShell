@@ -2,6 +2,7 @@
 #include "layout.hpp"
 #include "rules.hpp"
 #include "game.hpp"
+#include "panel_layout.hpp"
 MODULE_ABI_EXPORT
 struct Client {
     HWND w;
@@ -11,6 +12,10 @@ struct Client {
     WINDOWPLACEMENT original;
     HMONITOR monitorOverride = nullptr;
     ULONGLONG hiddenAt = 0;
+    POINT minimumTrack{};
+    UINT minimumDpi = 0;
+    ULONGLONG minimumChecked = 0;
+    bool overlapping = false;
 };
 static Host host;
 static HWND sink;
@@ -19,7 +24,8 @@ static int current = 0, spaces = 5, gap = 10, ratio = 58;
 static bool tiling = true, arranging = false;
 static std::wstring floatClasses;
 // Cached panel geometry; read from the INI only in configure().
-static bool panelEnabled = true, panelBottom = false;
+static bool panelEnabled = true;
+static panel::Edge panelEdge = panel::Edge::Top;
 static int panelHeight = 42, panelMargin = 8;
 static std::wstring includeProcesses, excludeProcesses;
 // Game mode: windows of processes started by game launchers float by default.
@@ -36,6 +42,66 @@ static std::vector<HMONITOR> monitors;
 static layout::Mode mode = layout::Mode::Master;
 static HWND dragging = nullptr;
 static RECT dragBefore{};
+static RECT visibleDragBefore{};
+static HMONITOR dragMonitor = nullptr;
+static bool dragSplit = false;
+static HWND focused[9]{};
+static HWND pendingFocus = nullptr;
+static int focusAttempts = 0;
+static void focusWindow(HWND window) {
+    focused[current] = window;
+    if (IsWindowVisible(window)) {
+        activate(window);
+        pendingFocus = nullptr;
+        KillTimer(sink, 1);
+    } else {
+        pendingFocus = window;
+        focusAttempts = 20;
+        SetTimer(sink, 1, 25, nullptr);
+    }
+}
+struct DpiProbe {
+    HMONITOR monitor;
+    HWND window;
+};
+static std::vector<DpiProbe> dpiProbes;
+static UINT monitorDpi(HMONITOR monitor) {
+    MONITORINFO info{sizeof(info)};
+    if (!GetMonitorInfoW(monitor, &info)) return GetDpiForSystem();
+    for (auto& probe : dpiProbes)
+        if (probe.monitor == monitor) {
+            SetWindowPos(probe.window, nullptr, info.rcMonitor.left, info.rcMonitor.top, 1, 1,
+                         SWP_NOACTIVATE | SWP_NOZORDER);
+            return GetDpiForWindow(probe.window);
+        }
+    auto window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"", WS_POPUP,
+                                  info.rcMonitor.left, info.rcMonitor.top, 1, 1, nullptr, nullptr,
+                                  GetModuleHandleW(nullptr), nullptr);
+    if (!window) return GetDpiForSystem();
+    dpiProbes.push_back({monitor, window});
+    return GetDpiForWindow(window);
+}
+static RECT workArea(HMONITOR monitor, UINT dpi) {
+    MONITORINFO info{sizeof(info)};
+    if (!GetMonitorInfoW(monitor, &info)) return {};
+    auto area = info.rcWork;
+    if (host.shell) {
+        area = info.rcMonitor;
+        if (panelEnabled) area = panel::without(area, MulDiv(panelHeight + 2 * panelMargin, dpi, 96), panelEdge);
+    } else if (panelEnabled) {
+        // Next to Explorer the panel is an appbar, but with the tray takeover our own Shell_TrayWnd answers the
+        // appbar messages (nobody), so the band is cut out here too: the intersection never counts it twice.
+        auto band = panel::without(info.rcMonitor, MulDiv(panelHeight + 2 * panelMargin, dpi, 96), panelEdge);
+        area = {std::max(area.left, band.left), std::max(area.top, band.top), std::min(area.right, band.right),
+                std::min(area.bottom, band.bottom)};
+    }
+    return area;
+}
+static void persistMode() {
+    const wchar_t* names[] = {L"master", L"grid", L"columns", L"monocle"};
+    if (!WritePrivateProfileStringW(L"windows", L"layout", names[(int)mode], host.config))
+        startupLog(host, L"Failed to save layout.");
+}
 static void setRatio(int value) {
     ratio = std::clamp(value, 20, 80);
     auto text = std::to_wstring(ratio);
@@ -177,6 +243,38 @@ static HMONITOR monitorFor(Client& c) {
     if (c.monitorOverride && !GetMonitorInfoW(c.monitorOverride, &info)) c.monitorOverride = nullptr;
     return c.monitorOverride ? c.monitorOverride : MonitorFromWindow(c.w, MONITOR_DEFAULTTONEAREST);
 }
+static layout::Size minimumSize(Client& client, UINT targetDpi) {
+    UINT dpi = GetDpiForWindow(client.w);
+    auto now = GetTickCount64();
+    if (!client.minimumChecked || client.minimumDpi != targetDpi || now - client.minimumChecked >= 2000) {
+        MINMAXINFO limits{};
+        limits.ptMinTrackSize = {GetSystemMetricsForDpi(SM_CXMINTRACK, dpi),
+                                GetSystemMetricsForDpi(SM_CYMINTRACK, dpi)};
+        DWORD_PTR reply = 0;
+        if (SendMessageTimeoutW(client.w, WM_GETMINMAXINFO, 0, (LPARAM)&limits,
+                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 20, &reply)) {
+            client.minimumTrack = limits.ptMinTrackSize;
+            if (dpi) {
+                client.minimumTrack.x = MulDiv(client.minimumTrack.x, targetDpi, dpi);
+                client.minimumTrack.y = MulDiv(client.minimumTrack.y, targetDpi, dpi);
+            }
+        } else if (!client.minimumChecked) {
+            client.minimumTrack = {GetSystemMetricsForDpi(SM_CXMINTRACK, targetDpi),
+                                   GetSystemMetricsForDpi(SM_CYMINTRACK, targetDpi)};
+        } else if (client.minimumDpi && client.minimumDpi != targetDpi) {
+            client.minimumTrack.x = MulDiv(client.minimumTrack.x, targetDpi, client.minimumDpi);
+            client.minimumTrack.y = MulDiv(client.minimumTrack.y, targetDpi, client.minimumDpi);
+        }
+        client.minimumDpi = targetDpi;
+        client.minimumChecked = now;
+    }
+    RECT outer{}, visible{};
+    GetWindowRect(client.w, &outer);
+    visible = outer;
+    DwmGetWindowAttribute(client.w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible));
+    return {std::max(1L, client.minimumTrack.x - ((outer.right - outer.left) - (visible.right - visible.left))),
+            std::max(1L, client.minimumTrack.y - ((outer.bottom - outer.top) - (visible.bottom - visible.top)))};
+}
 static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(monitor, &mi);
@@ -195,24 +293,38 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
                 return TRUE;
             group.push_back(&c);
         }
-    UINT dpi = group.empty() ? 96 : GetDpiForWindow(group.front()->w);
-    auto r = mi.rcWork;
-    if (host.shell) {
-        r = mi.rcMonitor;
-        if (panelEnabled) {
-            auto height = MulDiv(panelHeight + 2 * panelMargin, dpi, 96);
-            if (panelBottom)
-                r.bottom -= height;
-            else
-                r.top += height;
-        }
-    }
-    auto rects = layout::tile({r.left, r.top, r.right - r.left, r.bottom - r.top}, (int)group.size(),
-                              MulDiv(gap, dpi, 96), ratio, mode);
+    UINT dpi = monitorDpi(monitor);
+    auto r = workArea(monitor, dpi);
+    layout::Rect area{r.left, r.top, r.right - r.left, r.bottom - r.top};
+    int scaledGap = MulDiv(gap, dpi, 96);
+    auto inner = layout::tile(area, 1, scaledGap, ratio).front();
+    std::vector<layout::Size> minimums;
+    group.erase(std::remove_if(group.begin(), group.end(), [&](auto client) {
+                    auto minimum = minimumSize(*client, dpi);
+                    if (minimum.w <= inner.w && minimum.h <= inner.h) {
+                        minimums.push_back(minimum);
+                        return false;
+                    }
+                    RECT bounds{};
+                    GetWindowRect(client->w, &bounds);
+                    if (bounds.left != inner.x || bounds.top != inner.y)
+                        SetWindowPos(client->w, nullptr, inner.x, inner.y, 0, 0,
+                                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+                    client->overlapping = true;
+                    return true;
+                }), group.end());
+    auto rects = layout::constrained(area, scaledGap, ratio, mode, minimums);
     for (size_t i = 0; i < group.size(); ++i) {
+        group[i]->overlapping = rects.size() > 1 && rects[0].x == rects[1].x && rects[0].y == rects[1].y;
         auto w = group[i]->w;
         auto a = rects[i];
-        if (IsZoomed(w)) ShowWindowAsync(w, SW_RESTORE);
+        if (IsZoomed(w)) {
+            ShowWindowAsync(w, SW_RESTORE);
+            if (IsZoomed(w)) {
+                PostMessageW(host.window, EV_REFRESH, 0, 0);
+                continue;
+            }
+        }
         RECT outer{}, visible{};
         GetWindowRect(w, &outer);
         visible = outer;
@@ -241,9 +353,16 @@ static void refresh() {
     clients.erase(std::remove_if(clients.begin(), clients.end(), [](auto& c) { return !valid(c); }), clients.end());
     monitors.clear();
     EnumDisplayMonitors(nullptr, nullptr, listMonitor, 0);
+    dpiProbes.erase(std::remove_if(dpiProbes.begin(), dpiProbes.end(), [](auto& probe) {
+                        if (std::find(monitors.begin(), monitors.end(), probe.monitor) != monitors.end()) return false;
+                        DestroyWindow(probe.window);
+                        return true;
+                    }), dpiProbes.end());
     processesFresh = false;
     EnumWindows(discover, 0);
     processes.clear();
+    if (auto active = find(GetForegroundWindow()))
+        if (active->space == current && !active->hidden) focused[current] = active->w;
     for (auto& c : clients) {
         if (c.space == current)
             show(c);
@@ -260,11 +379,25 @@ static void refresh() {
 }
 static void switchSpace(int space) {
     if (space < 0 || space >= spaces) return;
+    std::vector<HWND> restored;
+    for (auto& client : clients)
+        if (client.space == space && client.hidden) restored.push_back(client.w);
+    auto available = [&](const Client& client) {
+        return client.space == current && !client.hidden && !IsIconic(client.w) &&
+               (IsWindowVisible(client.w) || std::find(restored.begin(), restored.end(), client.w) != restored.end());
+    };
+    if (auto active = find(GetForegroundWindow()))
+        if (active->space == current && !active->hidden) focused[current] = active->w;
     current = space;
     refresh();
+    if (auto previous = find(focused[current]))
+        if (available(*previous)) {
+            focusWindow(previous->w);
+            return;
+        }
     for (auto& c : clients)
-        if (c.space == current && !IsIconic(c.w)) {
-            activate(c.w);
+        if (available(c)) {
+            focusWindow(c.w);
             break;
         }
 }
@@ -278,12 +411,16 @@ static void action(int c, HWND target = nullptr) {
         }
     } else if (c == ToggleTile) {
         tiling = !tiling;
+        if (!WritePrivateProfileStringW(L"windows", L"tiling", tiling ? L"1" : L"0", host.config))
+            startupLog(host, L"Failed to save tiling state.");
         refresh();
     } else if (c == NextLayout) {
         mode = (layout::Mode)(((int)mode + 1) % 4);
+        persistMode();
         refresh();
     } else if (c >= LayoutMaster && c <= LayoutMonocle) {
         mode = (layout::Mode)(c - LayoutMaster);
+        persistMode();
         refresh();
     } else if (c == GrowMaster || c == ShrinkMaster) {
         setRatio(ratio + (c == GrowMaster ? 5 : -5));
@@ -296,12 +433,14 @@ static void action(int c, HWND target = nullptr) {
     } else if (c == FocusNext || c == FocusPrevious) {
         std::vector<HWND> list;
         for (auto& cl : clients)
-            if (cl.space == current && !cl.hidden) list.push_back(cl.w);
+            if (valid(cl) && cl.space == current && !cl.hidden && IsWindowVisible(cl.w) && !IsIconic(cl.w))
+                list.push_back(cl.w);
         if (list.empty()) return;
         auto it = std::find(list.begin(), list.end(), GetForegroundWindow());
-        int i = it == list.end() ? 0 : (int)(it - list.begin());
-        i = (i + (c == FocusNext ? 1 : (int)list.size() - 1)) % (int)list.size();
-        activate(list[i]);
+        int i = it == list.end() ? (c == FocusNext ? 0 : (int)list.size() - 1)
+                                : ((int)(it - list.begin()) + (c == FocusNext ? 1 : (int)list.size() - 1)) %
+                                      (int)list.size();
+        focusWindow(list[i]);
     }
 }
 static void dragEvent(DWORD event, HWND w) {
@@ -313,6 +452,10 @@ static void dragEvent(DWORD event, HWND w) {
         client->monitorOverride = nullptr;
         dragging = w;
         GetWindowRect(w, &dragBefore);
+        visibleDragBefore = dragBefore;
+        DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &visibleDragBefore, sizeof(visibleDragBefore));
+        dragMonitor = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
+        dragSplit = !client->overlapping;
         return;
     }
     if (event != EVENT_SYSTEM_MOVESIZEEND) return;
@@ -326,19 +469,22 @@ static void dragEvent(DWORD event, HWND w) {
     bool resized = after.right - after.left != dragBefore.right - dragBefore.left ||
                    after.bottom - after.top != dragBefore.bottom - dragBefore.top;
     auto mon = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
-    if (resized && mode == layout::Mode::Master) {
+    bool widthChanged = visibleAfter.right - visibleAfter.left != visibleDragBefore.right - visibleDragBefore.left;
+    client->minimumChecked = 0;
+    if (widthChanged && mode == layout::Mode::Master && mon == dragMonitor && dragSplit) {
         HWND master = nullptr;
+        int count = 0;
         for (auto& cl : clients)
-            if (cl.space == current && !cl.floating && !cl.hidden && !IsIconic(cl.w) && IsWindowVisible(cl.w) &&
-                monitorFor(cl) == mon) {
-                master = cl.w;
-                break;
+            if (cl.space == current && !cl.floating && !cl.hidden && !cl.overlapping && !IsIconic(cl.w) &&
+                IsWindowVisible(cl.w) && monitorFor(cl) == mon) {
+                if (!master) master = cl.w;
+                ++count;
             }
-        if (master == w) {
-            MONITORINFO mi{sizeof(mi)};
-            GetMonitorInfoW(mon, &mi);
-            int edge = MulDiv(gap, GetDpiForWindow(w), 96);
-            auto area = host.shell ? mi.rcMonitor : mi.rcWork;
+        if (master == w && count > 1) {
+            UINT dpi = monitorDpi(mon);
+            auto area = workArea(mon, dpi);
+            int edge = std::clamp(MulDiv(gap, dpi, 96), 0,
+                                   (int)std::max(0L, std::min(area.right - area.left, area.bottom - area.top) / 8));
             int width = area.right - area.left - 3 * edge;
             if (width > 0) setRatio(((visibleAfter.right - visibleAfter.left) * 100 + width / 2) / width);
         }
@@ -347,7 +493,8 @@ static void dragEvent(DWORD event, HWND w) {
         GetCursorPos(&point);
         HWND target = nullptr;
         for (auto& cl : clients)
-            if (cl.w != w && cl.space == current && !cl.floating && !cl.hidden) {
+            if (cl.w != w && valid(cl) && cl.space == current && !cl.floating && !cl.hidden &&
+                !IsIconic(cl.w) && IsWindowVisible(cl.w) && monitorFor(cl) == mon) {
                 RECT r;
                 GetWindowRect(cl.w, &r);
                 if (PtInRect(&r, point)) {
@@ -365,6 +512,16 @@ static void dragEvent(DWORD event, HWND w) {
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == WM_TIMER && a == 1) {
+        auto client = find(pendingFocus);
+        if (!client || client->space != current || client->hidden || IsIconic(client->w) || --focusAttempts <= 0) {
+            pendingFocus = nullptr;
+            KillTimer(w, 1);
+        } else if (IsWindowVisible(client->w)) {
+            focusWindow(client->w);
+        }
+        return 0;
+    }
     if (m == WM_HOTKEY) {
         // The overlay lives in the panel module; the controller forwards the command to it.
         if ((int)a == Screenshot)
@@ -415,7 +572,7 @@ static void configure() {
     panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, h->config) != 0;
     panelHeight = number(h->config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(h->config, L"appearance", L"panelMargin", 8, 0, 24);
-    panelBottom = ini(h->config, L"appearance", L"panelPosition", L"top") == L"bottom";
+    panelEdge = panel::parseEdge(ini(h->config, L"appearance", L"panelPosition", L"top"));
     current = std::min(current, spaces - 1);
     for (auto& c : clients) c.space = std::min(c.space, spaces - 1);
 }
@@ -455,6 +612,8 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == EV_DISPLAY)
+        for (auto& client : clients) client.minimumChecked = 0;
     if (m == EV_REFRESH || m == EV_DISPLAY)
         refresh();
     else if (m == EV_COMMAND)
@@ -463,6 +622,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         dragEvent((DWORD)a, (HWND)b);
     else if (m == EV_CONFIG) {
         unbindAll(sink);
+        for (auto& client : clients) client.minimumChecked = 0;
         configure();
         bindKeys();
         refresh();
@@ -480,6 +640,11 @@ extern "C" __declspec(dllexport) void Stop() {
             forget(c.w);
         }
     clients.clear();
+    for (auto& probe : dpiProbes) DestroyWindow(probe.window);
+    dpiProbes.clear();
+    std::fill(std::begin(focused), std::end(focused), nullptr);
+    dragging = nullptr;
+    pendingFocus = nullptr;
     DestroyWindow(sink);
     UnregisterClassW(L"AetherUI.Windows", GetModuleHandleW(nullptr));
 }

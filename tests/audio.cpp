@@ -40,6 +40,35 @@ int main() {
             }
         }
     }
+    if (result == 0) {
+        audio::Sessions sessions;
+        std::vector<audio::AppVolume> apps;
+        if (!sessions.snapshot(apps))
+            std::cout << "SKIP session enumeration: no accessible default endpoint, HRESULT=" << std::hex
+                      << (unsigned long)sessions.lastError << std::dec << "\n";
+        else {
+            bool valid = true;
+            for (auto& app : apps) {
+                valid &= !app.key.empty() && app.level >= 0.f && app.level <= 1.f && app.peak >= 0.f && app.peak <= 1.001f;
+                valid &= app.system || (!app.name.empty() && !app.imagePath.empty());
+                for (auto& other : apps) valid &= &other == &app || other.key != app.key;
+                // Re-applying the level that was just read changes nothing audible.
+                valid &= sessions.apply(app.key, app.level, -1);
+            }
+            if (!valid) {
+                std::cerr << "Invalid session snapshot\n";
+                result = 1;
+            } else {
+                std::cout << "PASS " << apps.size() << " audio programs listed with unique keys and valid levels\n";
+                if (!sessions.apply(L"no such program", .5f, -1))
+                    std::cout << "PASS applying to an unknown program reports failure\n";
+                else {
+                    std::cerr << "Unknown program was reported as changed\n";
+                    result = 1;
+                }
+            }
+        }
+    }
     CoUninitialize();
     return result;
 }

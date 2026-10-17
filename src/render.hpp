@@ -5,6 +5,7 @@
 // layered-window tricks. One D3D11/D2D device is shared by all surfaces of a
 // module. Any failure leaves `ok()` false and the caller falls back to GDI.
 #include "common.hpp"
+#include "icon_pixels.hpp"
 #ifndef WS_EX_NOREDIRECTIONBITMAP
 #define WS_EX_NOREDIRECTIONBITMAP 0x00200000L
 #endif
@@ -254,5 +255,40 @@ inline void strokeRound(ID2D1RenderTarget* dc, const D2D1_RECT_F& r, float radiu
     dc->CreateSolidColorBrush(stroke, &brush);
     if (brush) dc->DrawRoundedRectangle(D2D1::RoundedRect(r, radius, radius), brush, width);
     release(brush);
+}
+// Premultiplied D2D bitmap of an icon: it is drawn over black and over white to recover per-pixel alpha, whatever
+// kind of icon it is. Null when GDI or Direct2D refuse. The bitmap belongs to `dc`'s device.
+inline ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, HICON icon, int size) {
+    if (!dc || !icon || size <= 0) return nullptr;
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    size_t count = (size_t)size * size;
+    std::vector<uint8_t> pass[2];
+    auto memory = CreateCompatibleDC(nullptr);
+    bool ok = memory != nullptr;
+    for (int k = 0; k < 2 && ok; ++k) {
+        void* bits = nullptr;
+        auto dib = CreateDIBSection(memory, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!dib || !bits) {
+            ok = false;
+            break;
+        }
+        auto old = SelectObject(memory, dib);
+        memset(bits, k ? 0xFF : 0x00, count * 4);
+        DrawIconEx(memory, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL);
+        GdiFlush();
+        pass[k].assign((uint8_t*)bits, (uint8_t*)bits + count * 4);
+        SelectObject(memory, old);
+        DeleteObject(dib);
+    }
+    if (memory) DeleteDC(memory);
+    if (!ok) return nullptr;
+    std::vector<uint8_t> pixels(count * 4);
+    iconpixels::resolve(pass[0].data(), pass[1].data(), pixels.data(), count);
+    ID2D1Bitmap1* bitmap = nullptr;
+    auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
+                                         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (FAILED(dc->CreateBitmap(D2D1::SizeU(size, size), pixels.data(), size * 4, props, &bitmap))) return nullptr;
+    return bitmap;
 }
 } // namespace render

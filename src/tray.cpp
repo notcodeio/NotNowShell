@@ -3,6 +3,11 @@
 #include "icon_pixels.hpp"
 #include "tray_layout.hpp"
 #include "taskbar.hpp"
+#include "glyphs.hpp"
+#include "strings.hpp"
+#include <winsock2.h>
+#include <iphlpapi.h>
+#include "vsync.hpp"
 #include <cmath>
 #include "panel_layout.hpp"
 #include <commctrl.h>
@@ -74,8 +79,13 @@ static bool drawerOpen = false;
 static int drawerHover = -1;
 // Animation state, advanced by one timer on the tray window while anything is moving.
 static float drawerT = 0.f, noticeT = 1.f, slotAmt[260]{}, drawerAmt[256]{};
-static bool drawerAbove = false, animRunning = false;
-static ULONGLONG lastTick = 0;
+enum class Side { Below, Above, RightOf, LeftOf }; // where the drawer opens relative to the tray
+static Side drawerSide = Side::Below;
+static bool animRunning = false;
+static int noticeDirection = 1; // the notification slides in from the right, or from the left beside a left panel
+static double lastTick = 0;
+static vsync::Pump pump; // one frame per display refresh while animating
+constexpr UINT FrameMsg = WM_APP + 30;
 constexpr UINT_PTR AnimTimer = 100;
 static float ease(float t) {
     t = std::clamp(t, 0.f, 1.f);
@@ -84,12 +94,13 @@ static float ease(float t) {
 static void kick() {
     if (animRunning || !tray) return;
     animRunning = true;
-    lastTick = GetTickCount64();
-    SetTimer(tray, AnimTimer, 15, nullptr);
+    lastTick = vsync::nowMs();
+    pump.enable(true);
 }
 // The tray sits inside the panel band on the primary monitor, left of the clock,
 // so tiled windows never end up underneath it.
-static bool panelEnabled = true, panelBottom = false;
+static bool panelEnabled = true;
+static panel::Edge panelEdge = panel::Edge::Top;
 static int panelHeight = 42, panelMargin = 8;
 static RECT lastTray{};
 static bool lastVisible = false;
@@ -97,7 +108,7 @@ static void loadLayout() {
     panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, host.config) != 0;
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
-    panelBottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
+    panelEdge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
     collapse = GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0;
     pinned = traylayout::parse(ini(host.config, L"tray", L"pinned", L""));
@@ -158,42 +169,12 @@ static ID2D1DeviceContext* acquire(render::Surface& surface, HWND window) {
     }
     return dc;
 }
-// The icon drawn over black and over white gives its alpha, whatever kind of icon it is.
+// Icons are converted once per size; see render::iconBitmap.
 static ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, Icon& i, int size) {
     if (i.bitmap && i.bitmapSize == size) return i.bitmap;
     releaseBitmap(i);
-    if (!i.image || size <= 0) return nullptr;
-    BITMAPINFO info{};
-    info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
-    size_t count = (size_t)size * size;
-    std::vector<uint8_t> pass[2];
-    auto memory = CreateCompatibleDC(nullptr);
-    bool ok = memory != nullptr;
-    for (int k = 0; k < 2 && ok; ++k) {
-        void* bits = nullptr;
-        auto dib = CreateDIBSection(memory, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-        if (!dib || !bits) {
-            ok = false;
-            break;
-        }
-        auto old = SelectObject(memory, dib);
-        memset(bits, k ? 0xFF : 0x00, count * 4);
-        DrawIconEx(memory, 0, 0, i.image, size, size, 0, nullptr, DI_NORMAL);
-        GdiFlush();
-        pass[k].assign((uint8_t*)bits, (uint8_t*)bits + count * 4);
-        SelectObject(memory, old);
-        DeleteObject(dib);
-    }
-    if (memory) DeleteDC(memory);
-    if (!ok) return nullptr;
-    std::vector<uint8_t> pixels(count * 4);
-    iconpixels::resolve(pass[0].data(), pass[1].data(), pixels.data(), count);
-    ID2D1Bitmap1* bitmap = nullptr;
-    auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
-                                         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
-    if (FAILED(dc->CreateBitmap(D2D1::SizeU(size, size), pixels.data(), size * 4, props, &bitmap))) return nullptr;
-    i.bitmap = bitmap;
-    i.bitmapSize = size;
+    i.bitmap = render::iconBitmap(dc, i.image, size);
+    i.bitmapSize = i.bitmap ? size : 0;
     return i.bitmap;
 }
 struct Notice {
@@ -228,13 +209,22 @@ static void showNotice() {
     UINT dpi = GetDpiForWindow(tray);
     int m = MulDiv(10, dpi, 96);
     int width = std::min(MulDiv(380, dpi, 96), (int)(mi.rcWork.right - mi.rcWork.left) - 24), height = MulDiv(140, dpi, 96);
-    int y = mi.rcWork.bottom - height - cell - 24;
+    int x = mi.rcWork.right - width - 12, y = mi.rcWork.bottom - height - cell - 24;
+    noticeDirection = 1;
     if (panelEnabled) {
         int band = MulDiv(panelHeight + 2 * panelMargin, dpi, 96);
-        y = panelBottom ? mi.rcMonitor.bottom - band - height - 12 : mi.rcMonitor.top + band + 12;
+        // Beside a left/right panel the card stands at the bottom, next to the tray.
+        if (panelEdge == panel::Edge::Left) {
+            x = mi.rcMonitor.left + band + 12;
+            y = mi.rcMonitor.bottom - height - 12;
+            noticeDirection = -1;
+        } else if (panelEdge == panel::Edge::Right) {
+            x = mi.rcMonitor.right - band - width - 12;
+            y = mi.rcMonitor.bottom - height - 12;
+        } else
+            y = panelEdge == panel::Edge::Bottom ? mi.rcMonitor.bottom - band - height - 12 : mi.rcMonitor.top + band + 12;
     }
-    SetWindowPos(balloon, HWND_TOPMOST, mi.rcWork.right - width - 12 - m, y - m, width + 2 * m, height + 2 * m,
-                 SWP_NOACTIVATE);
+    SetWindowPos(balloon, HWND_TOPMOST, x - m, y - m, width + 2 * m, height + 2 * m, SWP_NOACTIVATE);
     SetWindowTextW(balloon, notices.front().title.c_str());
     noticeVisible = true;
     closeHover = false;
@@ -301,7 +291,7 @@ static bool drawBalloon() {
     auto card = D2D1::RectF(margin, margin, r.right - margin, r.bottom - margin);
     // Entrance: the card fades in while sliding a little from the screen edge.
     float shown = ease(noticeT);
-    dc->SetTransform(D2D1::Matrix3x2F::Translation(28 * s * (1 - shown), 0));
+    dc->SetTransform(D2D1::Matrix3x2F::Translation(noticeDirection * 28 * s * (1 - shown), 0));
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                          D2D1::IdentityMatrix(), shown),
                   nullptr);
@@ -413,14 +403,123 @@ static bool inDrawerIcon(const Icon& i) {
 static bool hasChevron() {
     return std::any_of(icons.begin(), icons.end(), [](const Icon& i) { return inDrawerIcon(i); });
 }
+// ---- System indicators: keyboard layout, network, battery ----
+// Explorer's own system icons are not part of the notification protocol, so with the taskbar gone the panel
+// shows them itself. They are ordinary one-cell slots before the drawer button; `[tray] indicators=` picks them.
+struct Indicator {
+    enum Kind { Layout, Network, Battery } kind;
+    std::wstring text, tip;
+    int level = 0;        // battery percent
+    bool charging = false; // battery: on mains power
+    int link = 0;          // network: 0 none, 1 Ethernet, 2 Wi-Fi
+    bool same(const Indicator& o) const {
+        return kind == o.kind && text == o.text && tip == o.tip && level == o.level && charging == o.charging && link == o.link;
+    }
+};
+static std::vector<Indicator> indicators;
+static std::vector<Indicator::Kind> wantedIndicators;
+static void loadIndicators() {
+    wantedIndicators.clear();
+    for (auto& name : traylayout::parse(ini(host.config, L"tray", L"indicators", L"")))
+        if (name == L"layout")
+            wantedIndicators.push_back(Indicator::Layout);
+        else if (name == L"network")
+            wantedIndicators.push_back(Indicator::Network);
+        else if (name == L"battery")
+            wantedIndicators.push_back(Indicator::Battery);
+}
+static std::wstring layoutCode(std::wstring* name) {
+    DWORD thread = 0;
+    if (auto foreground = GetForegroundWindow()) thread = GetWindowThreadProcessId(foreground, nullptr);
+    LANGID language = LOWORD((UINT_PTR)GetKeyboardLayout(thread));
+    wchar_t code[16]{}, full[64]{};
+    GetLocaleInfoW(MAKELCID(language, SORT_DEFAULT), LOCALE_SISO639LANGNAME, code, 16);
+    GetLocaleInfoW(MAKELCID(language, SORT_DEFAULT), LOCALE_SLOCALIZEDLANGUAGENAME, full, 64);
+    if (name) *name = full;
+    std::wstring text = code;
+    for (auto& c : text) c = (wchar_t)towupper(c);
+    return text.empty() ? L"?" : text;
+}
+// 0 = no connection, 1 = Ethernet, 2 = Wi-Fi: the best adapter that is up and has a gateway.
+static int networkLink() {
+    using Fn = ULONG(WINAPI*)(ULONG, ULONG, PVOID, PIP_ADAPTER_ADDRESSES, PULONG);
+    static Fn adapters = []() -> Fn {
+        auto library = LoadLibraryW(L"iphlpapi.dll");
+        return library ? (Fn)GetProcAddress(library, "GetAdaptersAddresses") : nullptr;
+    }();
+    if (!adapters) return 0;
+    ULONG size = 16384;
+    std::vector<uint8_t> buffer(size);
+    ULONG result = adapters(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS, nullptr,
+                            (PIP_ADAPTER_ADDRESSES)buffer.data(), &size);
+    if (result == ERROR_BUFFER_OVERFLOW) {
+        buffer.resize(size);
+        result = adapters(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS, nullptr,
+                          (PIP_ADAPTER_ADDRESSES)buffer.data(), &size);
+    }
+    if (result != NO_ERROR) return 0;
+    int best = 0;
+    for (auto a = (PIP_ADAPTER_ADDRESSES)buffer.data(); a; a = a->Next) {
+        if (a->OperStatus != IfOperStatusUp || !a->FirstGatewayAddress) continue;
+        if (a->IfType == IF_TYPE_IEEE80211) best = std::max(best, 2);
+        if (a->IfType == IF_TYPE_ETHERNET_CSMACD) best = std::max(best, 1);
+    }
+    return best;
+}
+// Rebuilds the indicator list from the system; returns true when anything visible changed.
+static bool refreshIndicators() {
+    bool russian = tr::russian();
+    std::vector<Indicator> now;
+    for (auto kind : wantedIndicators) {
+        Indicator i{kind};
+        if (kind == Indicator::Layout) {
+            std::wstring name;
+            i.text = layoutCode(&name);
+            i.tip = (russian ? L"Раскладка: " : L"Keyboard layout: ") + name;
+        } else if (kind == Indicator::Network) {
+            i.link = networkLink();
+            i.tip = i.link == 2 ? (russian ? L"Сеть: Wi-Fi" : L"Network: Wi-Fi")
+                    : i.link == 1 ? (russian ? L"Сеть: Ethernet" : L"Network: Ethernet")
+                                  : (russian ? L"Нет подключения к сети" : L"No network connection");
+        } else {
+            SYSTEM_POWER_STATUS power{};
+            if (!GetSystemPowerStatus(&power) || (power.BatteryFlag & 128) || power.BatteryLifePercent > 100) continue; // no battery
+            i.level = power.BatteryLifePercent;
+            i.charging = power.ACLineStatus == 1;
+            i.tip = (russian ? L"Батарея " : L"Battery ") + std::to_wstring(i.level) + L"%" +
+                    (i.charging ? (russian ? L", питание от сети" : L", on mains power") : L"");
+        }
+        now.push_back(i);
+    }
+    bool changed = now.size() != indicators.size();
+    for (size_t k = 0; !changed && k < now.size(); ++k) changed = !now[k].same(indicators[k]);
+    if (changed) indicators = now;
+    return changed;
+}
+static int lead() {
+    return (int)indicators.size();
+}
+// A panel on the left or right edge turns the tray into a column of slots.
+static bool vertical() {
+    return panelEnabled && panel::isVertical(panelEdge);
+}
+// Mouse position along the slot axis: x for a row of icons, y for a column.
+static int along(LPARAM b) {
+    return vertical() ? GET_Y_LPARAM(b) : GET_X_LPARAM(b);
+}
+// Centre of slot `j` inside the tray window's client rectangle `r`.
+static D2D1_POINT_2F slotCenter(int j, const RECT& r) {
+    float mid = j * (float)cell + cell / 2.f;
+    return vertical() ? D2D1::Point2F((r.left + r.right) / 2.f, mid) : D2D1::Point2F(mid, (r.top + r.bottom) / 2.f);
+}
 static void closeDrawer();
 static void position() {
     if (!tray) return;
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
     cell = MulDiv(30, GetDpiForWindow(tray), 96);
-    // Slot 0 is the chevron when some icons sit in the drawer, then the pinned icons follow.
-    int count = hasChevron() ? 1 : 0;
+    // Indicators come first, then the drawer button when some icons sit in the drawer, then the pinned icons.
+    int count = lead() + (hasChevron() ? 1 : 0);
     for (auto& i : icons)
         if (!i.hidden && !inDrawerIcon(i)) ++count;
     if (drawerOpen && !hasChevron()) closeDrawer();
@@ -433,10 +532,19 @@ static void position() {
         // Inside the floating bar, left of the clock (see panel_layout.hpp).
         int bar = MulDiv(panelHeight, dpi, 96), margin = MulDiv(panelMargin, dpi, 96);
         int band = bar + 2 * margin;
-        target = {mi.rcMonitor.right - panel::trayInset(panelMargin, (int)dpi) - width,
-                  (panelBottom ? mi.rcMonitor.bottom - band : mi.rcMonitor.top) + margin, 0, 0};
-        target.right = target.left + width;
-        target.bottom = target.top + bar;
+        if (vertical()) {
+            // A column above the volume button at the bottom of the band, as wide as the bar.
+            int length = width;
+            RECT strip = panel::band(mi.rcMonitor, band, panelEdge);
+            target = {strip.left + margin, strip.bottom - panel::trayInsetVertical(panelMargin, (int)dpi) - length, 0, 0};
+            target.right = target.left + bar;
+            target.bottom = target.top + length;
+        } else {
+            target = {mi.rcMonitor.right - panel::trayInset(panelMargin, (int)dpi) - width,
+                      (panelEdge == panel::Edge::Bottom ? mi.rcMonitor.bottom - band : mi.rcMonitor.top) + margin, 0, 0};
+            target.right = target.left + width;
+            target.bottom = target.top + bar;
+        }
     }
     // Keep the tray directly above the panel bar, but never above an app's menu that is open over the panel:
     // only reorder when a panel window has ended up above the tray.
@@ -525,12 +633,12 @@ static bool receive(DWORD message, const WireIcon& n) {
     return true;
 }
 static bool onChevron(int x) {
-    return hasChevron() && x >= 0 && x < cell;
+    return hasChevron() && x >= lead() * cell && x < (lead() + 1) * cell;
 }
-// Pinned icon under panel x coordinate `x` (the chevron slot is not an icon).
+// Pinned icon under slot-axis coordinate `x` (see along(); the chevron slot is not an icon).
 static Icon* at(int x) {
     if (x < 0) return nullptr;
-    int j = hasChevron() ? 1 : 0;
+    int j = lead() + (hasChevron() ? 1 : 0);
     for (auto& i : icons)
         if (!i.hidden && !inDrawerIcon(i)) {
             if (x >= j * cell && x < (j + 1) * cell) return &i;
@@ -737,10 +845,19 @@ static void openDrawer() {
     GetWindowRect(tray, &bar);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY), &mi);
-    int x = std::min((int)bar.left, (int)mi.rcMonitor.right - cardWidth - 8);
-    bool above = bar.top > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2;
-    drawerAbove = above;
-    int y = above ? bar.top - cardHeight - (int)(6 * d.s) : bar.bottom + (int)(6 * d.s);
+    int x, y;
+    if (vertical()) {
+        // Beside the column, the card's bottom edge level with the tray's.
+        bool right = panelEdge == panel::Edge::Left;
+        drawerSide = right ? Side::RightOf : Side::LeftOf;
+        x = right ? bar.right + (int)(6 * d.s) : bar.left - cardWidth - (int)(6 * d.s);
+        y = std::max((int)mi.rcMonitor.top + 8, std::min((int)bar.bottom, (int)mi.rcMonitor.bottom - 8) - cardHeight);
+    } else {
+        x = std::min((int)bar.left + lead() * cell, (int)mi.rcMonitor.right - cardWidth - 8);
+        bool above = bar.top > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2;
+        drawerSide = above ? Side::Above : Side::Below;
+        y = above ? bar.top - cardHeight - (int)(6 * d.s) : bar.bottom + (int)(6 * d.s);
+    }
     SetWindowPos(drawer, HWND_TOPMOST, x - m, y - m, cardWidth + 2 * m, cardHeight + 2 * m, SWP_NOACTIVATE);
     drawerOpen = true;
     drawerHover = -1;
@@ -770,10 +887,16 @@ static bool drawDrawer() {
     auto card = D2D1::RectF(margin, margin, r.right - margin, r.bottom - margin);
     // The card fades in, grows slightly from the panel edge and slides away from it.
     float shown = ease(drawerT);
-    float edgeY = drawerAbove ? card.bottom : card.top, centerX = (card.left + card.right) / 2;
-    float slide = (drawerAbove ? 1.f : -1.f) * (1 - shown) * 10 * s;
-    dc->SetTransform(D2D1::Matrix3x2F::Scale(.94f + .06f * shown, .94f + .06f * shown, D2D1::Point2F(centerX, edgeY)) *
-                     D2D1::Matrix3x2F::Translation(0, slide));
+    // The pivot is the middle of the edge facing the panel; the card starts shifted towards it.
+    bool sideways = drawerSide == Side::RightOf || drawerSide == Side::LeftOf;
+    D2D1_POINT_2F pivot = D2D1::Point2F((card.left + card.right) / 2, (card.top + card.bottom) / 2);
+    float slide = (1 - shown) * 10 * s;
+    if (drawerSide == Side::Above) pivot.y = card.bottom;
+    if (drawerSide == Side::Below) pivot.y = card.top, slide = -slide;
+    if (drawerSide == Side::RightOf) pivot.x = card.left, slide = -slide;
+    if (drawerSide == Side::LeftOf) pivot.x = card.right;
+    dc->SetTransform(D2D1::Matrix3x2F::Scale(.94f + .06f * shown, .94f + .06f * shown, pivot) *
+                     D2D1::Matrix3x2F::Translation(sideways ? slide : 0, sideways ? 0 : slide));
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                          D2D1::IdentityMatrix(), shown),
                   nullptr);
@@ -879,8 +1002,8 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
 }
 // Moves every animation forward by the time since the last frame and repaints what changed.
 static void stepAnimations() {
-    ULONGLONG now = GetTickCount64();
-    float dt = std::min(100.f, (float)(now - lastTick)) / 1000.f;
+    double now = vsync::nowMs();
+    float dt = (float)std::min(100.0, now - lastTick) / 1000.f;
     lastTick = now;
     bool active = false;
     auto approach = [&](float& value, float target, float tau) {
@@ -912,9 +1035,93 @@ static void stepAnimations() {
     if (drawer && IsWindowVisible(drawer)) InvalidateRect(drawer, nullptr, FALSE);
     if (balloon && noticeVisible) InvalidateRect(balloon, nullptr, FALSE);
     if (!active) {
-        KillTimer(tray, AnimTimer);
+        pump.enable(false);
         animRunning = false;
     }
+}
+// One indicator in the cell starting at `left`; `amount` is its hover glow.
+static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, float left, float cy, float s, float amount) {
+    float slotHalf = (cell - 4 * s) / 2, cx = left + cell / 2.f;
+    if (amount > .01f)
+        render::fillRound(dc, D2D1::RectF(left + 2 * s, cy - slotHalf, left + cell - 2 * s, cy + slotHalf), 8 * s,
+                          render::color(theme.fg, .12f * amount));
+    float alpha = .72f + .23f * amount;
+    auto ink = render::color(theme.fg, alpha);
+    if (i.kind == Indicator::Layout) {
+        RECT box{(LONG)(left + 1 * s), (LONG)(cy - slotHalf), (LONG)(left + cell - 1 * s), (LONG)(cy + slotHalf)};
+        render::text(dc, device.write, i.text, box, fontFace.c_str(), 11.5f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink,
+                     DWRITE_TEXT_ALIGNMENT_CENTER);
+        return;
+    }
+    ID2D1SolidColorBrush* brush = nullptr;
+    dc->CreateSolidColorBrush(ink, &brush);
+    auto* factory = device.d2dFactory;
+    if (brush && factory) {
+        if (i.kind == Indicator::Network) {
+            float w = 1.6f * s;
+            if (i.link == 1) {
+                // Ethernet: a plug (body with three contacts).
+                dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 6 * s, cy - 4.5f * s, cx + 6 * s, cy + 3.5f * s), 2 * s, 2 * s), brush, w);
+                for (int k = -1; k <= 1; ++k) glyphs::line(dc, factory, brush, D2D1::Point2F(cx + k * 3.2f * s, cy - 1 * s), D2D1::Point2F(cx + k * 3.2f * s, cy + 1.5f * s), w);
+                glyphs::line(dc, factory, brush, D2D1::Point2F(cx, cy + 3.5f * s), D2D1::Point2F(cx, cy + 6.5f * s), w);
+            } else {
+                dc->SetTransform(D2D1::Matrix3x2F::Identity());
+                auto origin = D2D1::Point2F(cx, cy + 5 * s);
+                ID2D1SolidColorBrush* dim = nullptr;
+                dc->CreateSolidColorBrush(render::color(theme.fg, i.link ? alpha : .38f), &dim);
+                if (dim) {
+                    for (int k = 1; k <= 3; ++k) glyphs::arc(dc, factory, dim, origin, 3.6f * k * s, -135, 90, w);
+                    dc->FillEllipse(D2D1::Ellipse(origin, 1.4f * s, 1.4f * s), dim);
+                    if (!i.link) glyphs::line(dc, factory, dim, D2D1::Point2F(cx - 7 * s, cy - 6 * s), D2D1::Point2F(cx + 7 * s, cy + 6.5f * s), w);
+                }
+                render::release(dim);
+            }
+        } else {
+            // Battery: outline, level fill, mains bolt; red when low and not charging.
+            float w = 1.5f * s, bodyW = 17 * s, bodyH = 9.5f * s, x0 = cx - bodyW / 2 - 1 * s, y0 = cy - bodyH / 2;
+            bool low = i.level <= 20 && !i.charging;
+            ID2D1SolidColorBrush* fill = nullptr;
+            dc->CreateSolidColorBrush(low ? D2D1::ColorF(.92f, .36f, .36f) : render::color(i.charging ? theme.accent : theme.fg, alpha), &fill);
+            dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0, y0, x0 + bodyW, y0 + bodyH), 2.2f * s, 2.2f * s), brush, w);
+            dc->FillRectangle(D2D1::RectF(x0 + bodyW + 1 * s, cy - 2 * s, x0 + bodyW + 3 * s, cy + 2 * s), brush);
+            if (fill) {
+                float inner = (bodyW - 5 * s) * std::clamp(i.level, 3, 100) / 100.f;
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0 + 2.5f * s, y0 + 2.5f * s, x0 + 2.5f * s + inner, y0 + bodyH - 2.5f * s), 1 * s, 1 * s), fill);
+            }
+            render::release(fill);
+        }
+    }
+    render::release(brush);
+}
+constexpr UINT_PTR IndicatorTimer = 101;
+static void syncIndicators() {
+    if (!tray) return;
+    loadIndicators();
+    refreshIndicators();
+    if (wantedIndicators.empty())
+        KillTimer(tray, IndicatorTimer);
+    else
+        SetTimer(tray, IndicatorTimer, 1000, nullptr);
+    position();
+}
+static void activateIndicator(const Indicator& i) {
+    if (i.kind == Indicator::Layout) {
+        // Next installed layout for the focused window (the same request the language bar sends); the tray window
+        // itself never takes the focus.
+        if (auto foreground = GetForegroundWindow()) {
+            HKL layouts[32];
+            int count = GetKeyboardLayoutList(32, layouts);
+            HKL current = GetKeyboardLayout(GetWindowThreadProcessId(foreground, nullptr));
+            int at = 0;
+            for (int k = 0; k < count; ++k)
+                if ((UINT_PTR)layouts[k] == (UINT_PTR)current) at = k;
+            if (count > 1) PostMessageW(foreground, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)layouts[(at + 1) % count]);
+        }
+        SetTimer(tray, IndicatorTimer, 150, nullptr); // look again soon, then back to the slow poll
+    } else if (i.kind == Indicator::Network)
+        command(host, OpenNetwork);
+    else
+        command(host, OpenPower);
 }
 // Icons float inside the panel bar: hover pills fade in, icons swell and pop in, the chevron turns as the drawer opens.
 static bool drawTray() {
@@ -924,12 +1131,23 @@ static bool drawTray() {
     RECT r;
     GetClientRect(tray, &r);
     float s = GetDpiForWindow(tray) / 96.f;
-    float cy = (r.top + r.bottom) / 2.f, slotHalf = (cell - 4 * s) / 2;
+    float slotHalf = (cell - 4 * s) / 2;
+    // Every slot is a square around its centre; along the long axis they are `cell` apart (a row, or a column on a left/right panel).
+    auto squareAt = [&](int slot, float inset = 0) {
+        auto c = slotCenter(slot, r);
+        return D2D1::RectF(c.x - slotHalf + inset, c.y - slotHalf + inset, c.x + slotHalf - inset, c.y + slotHalf - inset);
+    };
     int size = std::max(16, (int)(20 * s + .5f)), j = 0;
+    for (int k = 0; k < lead(); ++k) {
+        auto c = slotCenter(k, r);
+        drawIndicator(dc, indicators[k], c.x - cell / 2.f, c.y, s, slotAmt[k]);
+    }
+    j = lead();
     if (hasChevron()) {
         // Slot 0 opens the drawer: four rounded tiles that spread, turn into a diamond and take the accent colour while it is open.
-        float cx = cell / 2.f, open = ease(drawerT), amount = slotAmt[0], emphasis = std::max(amount, open);
-        auto slotRect = D2D1::RectF(2 * s, cy - slotHalf, cell - 2 * s, cy + slotHalf);
+        auto center = slotCenter(lead(), r);
+        float cx = center.x, cy = center.y, open = ease(drawerT), amount = slotAmt[lead()], emphasis = std::max(amount, open);
+        auto slotRect = squareAt(lead());
         if (amount > .01f) render::fillRound(dc, slotRect, 8 * s, render::color(theme.fg, .10f * amount * (1 - open)));
         if (open > .01f) render::fillRound(dc, slotRect, 8 * s, render::color(theme.accent, .20f * open));
         auto base = render::color(theme.fg, .65f + .25f * amount), lit = render::color(theme.accent);
@@ -947,17 +1165,16 @@ static bool drawTray() {
             dc->SetTransform(D2D1::Matrix3x2F::Identity());
         }
         render::release(brush);
-        j = 1;
+        j = lead() + 1;
     }
     for (auto& i : icons) {
         if (i.hidden || inDrawerIcon(i)) continue;
-        float left = (float)(j * cell), amount = j < 260 ? slotAmt[j] : 0.f, entrance = ease(i.appear);
-        if (amount > .01f)
-            render::fillRound(dc, D2D1::RectF(left + 2 * s, cy - slotHalf, left + cell - 2 * s, cy + slotHalf), 8 * s,
-                              render::color(theme.fg, .12f * amount));
+        float amount = j < 260 ? slotAmt[j] : 0.f, entrance = ease(i.appear);
+        auto center = slotCenter(j, r);
+        if (amount > .01f) render::fillRound(dc, squareAt(j), 8 * s, render::color(theme.fg, .12f * amount));
         if (auto bitmap = iconBitmap(dc, i, size)) {
             float scale = (.55f + .45f * entrance) * (1.f + .12f * amount), half = size * scale / 2;
-            float x = left + cell / 2.f, y = cy - (1 - entrance) * 4 * s;
+            float x = center.x, y = center.y - (1 - entrance) * 4 * s;
             dc->DrawBitmap(bitmap, D2D1::RectF(x - half, y - half, x + half, y + half), entrance,
                            D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
         }
@@ -979,7 +1196,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (id.message != 1 && id.message != 2) return FALSE;
             RECT r;
             GetWindowRect(tray, &r);
-            int index = hasChevron() ? 1 : 0;
+            int index = lead() + (hasChevron() ? 1 : 0);
             GUID empty{};
             for (auto& icon : icons) {
                 bool match = (!IsEqualGUID(id.guid, empty) && icon.byGuid && IsEqualGUID(icon.guid, id.guid)) ||
@@ -987,8 +1204,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (match) {
                     if (icon.hidden) return FALSE;
                     // Icons in the drawer are reported at the chevron, like Windows does for the overflow area.
-                    int left = r.left + (inDrawerIcon(icon) ? 0 : index) * cell;
-                    return id.message == 1 ? MAKELPARAM(left, r.top) : MAKELPARAM(left + cell, r.top + cell);
+                    int slot = (inDrawerIcon(icon) ? lead() : index) * cell;
+                    int left = r.left + (vertical() ? 0 : slot), top = r.top + (vertical() ? slot : 0);
+                    int width = vertical() ? r.right - r.left : cell;
+                    return id.message == 1 ? MAKELPARAM(left, top) : MAKELPARAM(left + width, top + cell);
                 }
                 if (!icon.hidden && !inDrawerIcon(icon)) ++index;
             }
@@ -1012,12 +1231,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             RECT r;
             GetClientRect(w, &r);
             FillRect(dc, &r, theme.brush);
-            int j = hasChevron() ? 1 : 0;
+            int j = lead() + (hasChevron() ? 1 : 0);
             for (auto& i : icons)
                 if (!i.hidden && !inDrawerIcon(i)) {
-                    if (i.image)
-                        DrawIconEx(dc, j * cell + (cell - 20) / 2, (r.bottom - 20) / 2, i.image, 20, 20, 0, nullptr,
-                                   DI_NORMAL);
+                    if (i.image) {
+                        auto c = slotCenter(j, r);
+                        DrawIconEx(dc, (int)c.x - 10, (int)c.y - 10, i.image, 20, 20, 0, nullptr, DI_NORMAL);
+                    }
                     ++j;
                 }
             EndPaint(w, &ps);
@@ -1031,9 +1251,17 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_MOUSEMOVE: {
-            int index = GET_X_LPARAM(b) >= 0 ? GET_X_LPARAM(b) / std::max(1, cell) : -1;
-            if (!at(GET_X_LPARAM(b)) && !onChevron(GET_X_LPARAM(b))) index = -1;
-            if (onChevron(GET_X_LPARAM(b))) {
+            int index = along(b) >= 0 ? along(b) / std::max(1, cell) : -1;
+            bool overIndicator = along(b) >= 0 && along(b) < lead() * cell;
+            if (!at(along(b)) && !onChevron(along(b)) && !overIndicator) index = -1;
+            if (overIndicator) {
+                TOOLINFOW tool{sizeof(tool)};
+                tool.hwnd = w;
+                tool.uId = 1;
+                tool.lpszText = (LPWSTR)indicators[along(b) / std::max(1, cell)].tip.c_str();
+                SendMessageW(tooltip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&tool);
+            }
+            if (onChevron(along(b))) {
                 TOOLINFOW tool{sizeof(tool)};
                 tool.hwnd = w;
                 tool.uId = 1;
@@ -1046,7 +1274,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
             TrackMouseEvent(&track);
-            if (auto i = at(GET_X_LPARAM(b))) {
+            if (auto i = at(along(b))) {
                 callback(*i, WM_MOUSEMOVE);
                 TOOLINFOW tool{sizeof(tool)};
                 tool.hwnd = w;
@@ -1066,7 +1294,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_LBUTTONDBLCLK:
         case WM_MBUTTONDOWN:
         case WM_MBUTTONUP: {
-            int x = GET_X_LPARAM(b);
+            int x = along(b);
+            if (x >= 0 && x < lead() * cell) {
+                if (m == WM_LBUTTONUP) activateIndicator(indicators[x / std::max(1, cell)]);
+                return 0;
+            }
             if (onChevron(x)) {
                 if (m == WM_LBUTTONUP) toggleDrawer();
                 return 0;
@@ -1082,7 +1314,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         }
+        case FrameMsg:
+            pump.ack();
+            if (animRunning) stepAnimations();
+            return 0;
         case WM_TIMER:
+            if (a == IndicatorTimer) {
+                SetTimer(w, IndicatorTimer, 1000, nullptr);
+                if (refreshIndicators()) {
+                    position();
+                    kick();
+                }
+                return 0;
+            }
             if (a == AnimTimer) {
                 stepAnimations();
                 return 0;
@@ -1125,6 +1369,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         startupLog(host, (L"Tray: CreateWindow failed error=" + std::to_wstring(GetLastError())).c_str());
         return FALSE;
     }
+    pump.start(tray, FrameMsg);
     wc.lpszClassName = L"TrayNotifyWnd";
     RegisterClassW(&wc);
     notify = CreateWindowExW(0, wc.lpszClassName, L"", WS_CHILD, 0, 0, 1, 1, tray, nullptr, wc.hInstance, nullptr);
@@ -1148,7 +1393,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     TOOLINFOW tool{sizeof(tool)};
     tool.hwnd = tray;
     tool.uId = 1;
-    tool.rect = {0, 0, 10000, 100};
+    tool.rect = {0, 0, 10000, 10000};
     tool.lpszText = (LPWSTR)L"";
     SendMessageW(tooltip, TTM_ADDTOOLW, 0, (LPARAM)&tool);
     ChangeWindowMessageFilterEx(tray, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
@@ -1157,6 +1402,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         for (auto window : taskbar::windows()) SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         startupLog(host, FindWindowW(L"Shell_TrayWnd", nullptr) == tray ? L"Tray: takeover active" : L"Tray: takeover failed, Explorer's taskbar is still first");
     }
+    syncIndicators();
     DWORD_PTR result;
     SendMessageTimeoutW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0, SMTO_ABORTIFHUNG, 1000,
                         &result);
@@ -1170,7 +1416,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
         theme.free();
         theme.init(host.config);
         closeDrawer();
-        position();
+        syncIndicators();
         if (balloon) InvalidateRect(balloon, nullptr, TRUE);
     }
     if (m == EV_REFRESH && tray) {
@@ -1202,6 +1448,7 @@ extern "C" __declspec(dllexport) void Stop() {
         hideDrawerNow();
         closeRename(false);
         animRunning = false;
+        pump.stop();
         if (drawer) DestroyWindow(drawer);
         drawer = nullptr;
         if (balloon) DestroyWindow(balloon);
@@ -1221,6 +1468,7 @@ extern "C" __declspec(dllexport) void Stop() {
             SendMessageTimeoutW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0, SMTO_ABORTIFHUNG, 1000, &result);
         }
     }
+    indicators.clear();
     traySurface.detach();
     drawerSurface.detach();
     balloonSurface.detach();
