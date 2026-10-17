@@ -4,13 +4,14 @@
 #include "render.hpp"
 #include <cmath>
 namespace glyphs {
-enum class Kind { Files, Sound, Network, Power, Settings, None };
+enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, None };
 inline Kind kindOf(const std::wstring& target) {
     if (target == L"action:files") return Kind::Files;
     if (target == L"action:sound") return Kind::Sound;
     if (target == L"action:network") return Kind::Network;
     if (target == L"action:power") return Kind::Power;
     if (target == L"action:settings") return Kind::Settings;
+    if (target.rfind(L"ms-settings:", 0) == 0) return Kind::WinSettings;
     return Kind::None;
 }
 inline D2D1_POINT_2F onCircle(D2D1_POINT_2F c, float radius, float degrees) {
@@ -72,7 +73,7 @@ inline bool draw(ID2D1RenderTarget* rt, ID2D1Factory* factory, Kind kind, const 
             ID2D1GeometrySink* sink = nullptr;
             if (SUCCEEDED(factory->CreatePathGeometry(&path)) && SUCCEEDED(path->Open(&sink))) {
                 float x = c.x - 9 * u;
-                sink->BeginFigure(D2D1::Point2F(x, c.y - 3 * u), D2D1_FIGURE_BEGIN_FILLED);
+                sink->BeginFigure(D2D1::Point2F(x, c.y - 3 * u), D2D1_FIGURE_BEGIN_HOLLOW);
                 sink->AddLine(D2D1::Point2F(x + 3.5f * u, c.y - 3 * u));
                 sink->AddLine(D2D1::Point2F(x + 8 * u, c.y - 7 * u));
                 sink->AddLine(D2D1::Point2F(x + 8 * u, c.y + 7 * u));
@@ -80,7 +81,10 @@ inline bool draw(ID2D1RenderTarget* rt, ID2D1Factory* factory, Kind kind, const 
                 sink->AddLine(D2D1::Point2F(x, c.y + 3 * u));
                 sink->EndFigure(D2D1_FIGURE_END_CLOSED);
                 sink->Close();
-                rt->FillGeometry(path, brush);
+                ID2D1StrokeStyle* join = nullptr;
+                factory->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND), nullptr, 0, &join);
+                rt->DrawGeometry(path, brush, w, join);
+                render::release(join);
             }
             render::release(sink);
             render::release(path);
@@ -103,10 +107,20 @@ inline bool draw(ID2D1RenderTarget* rt, ID2D1Factory* factory, Kind kind, const 
         }
         case Kind::Settings: {
             // Gear: ring, eight teeth and a hub.
-            rt->DrawEllipse(D2D1::Ellipse(c, 5.5f * u, 5.5f * u), brush, w);
+            rt->DrawEllipse(D2D1::Ellipse(c, 4.6f * u, 4.6f * u), brush, w);
             for (int k = 0; k < 8; ++k)
-                line(rt, factory, brush, onCircle(c, 7.6f * u, k * 45.f), onCircle(c, 10 * u, k * 45.f), 2.2f * s);
-            rt->FillEllipse(D2D1::Ellipse(c, 1.8f * u, 1.8f * u), brush);
+                line(rt, factory, brush, onCircle(c, 6.7f * u, k * 45.f), onCircle(c, 8.8f * u, k * 45.f), 2.0f * s);
+            rt->FillEllipse(D2D1::Ellipse(c, 1.6f * u, 1.6f * u), brush);
+            break;
+        }
+        case Kind::WinSettings: {
+            // Windows settings: three sliders with knobs at different positions.
+            const float rows[3] = {-6.f, 0.f, 6.f}, knobs[3] = {-3.f, 4.f, -1.f};
+            for (int k = 0; k < 3; ++k) {
+                float y = c.y + rows[k] * u;
+                line(rt, factory, brush, D2D1::Point2F(c.x - 9 * u, y), D2D1::Point2F(c.x + 9 * u, y), w);
+                rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(c.x + knobs[k] * u, y), 2.6f * u, 2.6f * u), brush);
+            }
             break;
         }
         default: break;

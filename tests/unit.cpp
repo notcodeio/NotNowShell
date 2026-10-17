@@ -359,6 +359,8 @@ int main() {
         check(glyphs::kindOf(L"action:power") == glyphs::Kind::Power && glyphs::kindOf(L"action:files") == glyphs::Kind::Files &&
                   glyphs::kindOf(L"C:\app.exe") == glyphs::Kind::None,
               "launcher actions map to their vector glyphs");
+    check(glyphs::kindOf(L"ms-settings:") == glyphs::Kind::WinSettings && glyphs::kindOf(L"ms-settings:sound") == glyphs::Kind::WinSettings,
+          "Windows settings links get their own glyph");
     }
     std::cout << checks << " checks passed\n";
 }
