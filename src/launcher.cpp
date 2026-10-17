@@ -4,6 +4,7 @@
 #include "history.hpp"
 #include "store_apps.hpp"
 #include <atomic>
+#include <cmath>
 MODULE_ABI_EXPORT
 struct App {
     std::wstring name, target;
@@ -20,7 +21,7 @@ static WNDPROC oldEdit;
 static Theme theme;
 static std::vector<App> apps;
 static std::vector<size_t> results;
-static int selected = 0, maxResults = 9, dpi = 96, row = 56;
+static int maxResults = 9, dpi = 96;
 static render::Device device;
 static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
@@ -42,6 +43,80 @@ static RECT tabRect(int i) {
     for (int k = 0; k < i; ++k) x += MulDiv((int)wcslen(tabLabel(k)) * 8 + 28, dpi, 96) + MulDiv(6, dpi, 96);
     int y = headerHeight() + MulDiv(8, dpi, 96);
     return RECT{x, y, x + MulDiv((int)wcslen(tabLabel(i)) * 8 + 28, dpi, 96), y + MulDiv(28, dpi, 96)};
+}
+// Animation: the window fades/slides, the tab pill and the selection bar chase their targets. One 15 ms timer runs
+// only while something is still moving, so an idle launcher costs nothing.
+static constexpr UINT_PTR AnimTimer = 1;
+static int selected = 0, row = 56;
+static float shown = 0, tabX = 0, tabW = 0, selY = 0;
+static bool wantShown = false, animRunning = false;
+static int baseX = 0, baseY = 0;
+static ULONGLONG animLast = 0;
+static void animTargets(float& x, float& w, float& y) {
+    auto chip = tabRect(tab);
+    x = (float)chip.left;
+    w = (float)(chip.right - chip.left);
+    y = (float)(selected * row);
+}
+static void animSnap() { animTargets(tabX, tabW, selY); }
+static void applyWindowAnim() {
+    float e = wantShown ? 1 - powf(1 - shown, 3) : shown * shown;
+    SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e + .5f), LWA_ALPHA);
+    SetWindowPos(window, nullptr, baseX, baseY + (int)((1 - e) * MulDiv(12, dpi, 96)), 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+static void animStep() {
+    ULONGLONG now = GetTickCount64();
+    float dt = std::min<ULONGLONG>(now - animLast, 50) / 1000.f;
+    animLast = now;
+    bool busy = false;
+    float goal = wantShown ? 1.f : 0.f;
+    if (shown != goal) {
+        shown = wantShown ? std::min(1.f, shown + dt / .16f) : std::max(0.f, shown - dt / .11f);
+        applyWindowAnim();
+        busy = shown != goal;
+    }
+    float gx, gw, gy, k = 1 - expf(-dt * 22.f);
+    animTargets(gx, gw, gy);
+    auto chase = [&](float& value, float goalValue) {
+        value += (goalValue - value) * k;
+        if (fabsf(goalValue - value) < .5f)
+            value = goalValue;
+        else
+            busy = true;
+    };
+    chase(tabX, gx);
+    chase(tabW, gw);
+    chase(selY, gy);
+    if (!wantShown && shown <= 0) {
+        ShowWindow(window, SW_HIDE);
+        busy = false;
+    }
+    InvalidateRect(window, nullptr, FALSE);
+    if (!busy) {
+        KillTimer(window, AnimTimer);
+        animRunning = false;
+    }
+}
+static void animKick() {
+    if (animRunning) return;
+    animRunning = true;
+    animLast = GetTickCount64();
+    SetTimer(window, AnimTimer, 15, nullptr);
+}
+static void hideWindow() {
+    if (!IsWindowVisible(window) || !wantShown) return;
+    wantShown = false;
+    animKick();
+}
+static void hideNow() {
+    wantShown = false;
+    shown = 0;
+    if (animRunning) {
+        KillTimer(window, AnimTimer);
+        animRunning = false;
+    }
+    ShowWindow(window, SW_HIDE);
 }
 static bool indexed = false;
 static ULONGLONG builtAt = 0;
@@ -331,6 +406,7 @@ static void filter() {
     }
     selected = 0;
     fitHeight();
+    animKick();
     InvalidateRect(window, nullptr, FALSE);
 }
 static void execute() {
@@ -382,11 +458,11 @@ static void execute() {
             if (argv) LocalFree(argv);
         }
     }
-    ShowWindow(window, SW_HIDE);
+    hideWindow();
 }
 static void open() {
-    if (IsWindowVisible(window)) {
-        ShowWindow(window, SW_HIDE);
+    if (IsWindowVisible(window) && wantShown) {
+        hideWindow();
         return;
     }
     if (GetTickCount64() - builtAt > (ULONGLONG)number(host.config, L"launcher", L"refreshSeconds", 60, 5, 3600) * 1000)
@@ -400,11 +476,17 @@ static void open() {
     int width = MulDiv(number(host.config, L"launcher", L"width", 560, 420, 900), dpi, 96), height = listTop() + maxResults * row + MulDiv(8, dpi, 96) + footerHeight();
     width = std::min<int>(width, mi.rcWork.right - mi.rcWork.left - 24);
     height = std::min<int>(height, mi.rcWork.bottom - mi.rcWork.top - 24);
-    SetWindowPos(window, HWND_TOPMOST, mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - width) / 2,
-                 mi.rcWork.top + std::max<int>(12, (mi.rcWork.bottom - mi.rcWork.top - height) / 3), width, height,
-                 SWP_SHOWWINDOW);
+    baseX = mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - width) / 2;
+    baseY = mi.rcWork.top + std::max<int>(12, (mi.rcWork.bottom - mi.rcWork.top - height) / 3);
+    if (!IsWindowVisible(window)) shown = 0;
+    wantShown = true;
+    applyWindowAnim();
+    SetWindowPos(window, HWND_TOPMOST, baseX, baseY, width, height, SWP_SHOWWINDOW);
+    applyWindowAnim();
     SetWindowTextW(edit, L"");
     filter();
+    animSnap();
+    animKick();
     SetForegroundWindow(window);
     SetFocus(edit);
 }
@@ -472,7 +554,9 @@ static bool drawDirect() {
     for (int i = 0; i < CatCount; ++i) {
         auto chip = tabRect(i);
         bool on = i == tab;
-        if (on) render::fillRound(rt, render::rect(chip), (chip.bottom - chip.top) / 2.f, render::color(theme.accent, .18f));
+        if (i == 0) // the pill glides between tabs
+            render::fillRound(rt, D2D1::RectF(tabX, (float)chip.top, tabX + tabW, (float)chip.bottom),
+                              (chip.bottom - chip.top) / 2.f, render::color(theme.accent, .18f));
         render::text(rt, write, tabLabel(i), chip, face, 12.5f * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
                      on ? render::color(theme.accent) : render::color(theme.fg, .6f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
@@ -488,11 +572,13 @@ static bool drawDirect() {
         render::text(rt, write, glyph, g, face, 15 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      action ? render::color(theme.accent) : render::color(theme.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
     };
+    if (!results.empty()) // the selection bar glides between rows
+        render::fillRound(rt, D2D1::RectF(8 * s, top + selY, r.right - 8 * s, top + selY + row), 10 * s,
+                          render::color(theme.accent, .14f));
     for (size_t i = 0; i < results.size(); ++i) {
         auto& app = apps[results[i]];
         auto line = row_((int)i);
         bool active = (int)i == selected;
-        if (active) render::fillRound(rt, render::rect(line), 10 * s, render::color(theme.accent, .14f));
         bool action = app.target.rfind(L"action:", 0) == 0;
         icon(line, app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action);
         int textLeft = line.left + (LONG)(62 * s), textRight = line.right - (LONG)(70 * s);
@@ -538,7 +624,7 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         if (a == VK_ESCAPE) {
-            ShowWindow(window, SW_HIDE);
+            hideWindow();
             return 0;
         }
         if (a == VK_RETURN) {
@@ -554,6 +640,7 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if (a == VK_DOWN || a == VK_UP) {
             if (!results.empty())
                 selected = (selected + (a == VK_DOWN ? 1 : (int)results.size() - 1)) % (int)results.size();
+                animKick();
             InvalidateRect(window, nullptr, FALSE);
             return 0;
         }
@@ -573,7 +660,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     switch (m) {
         case WM_HOTKEY: open(); return 0;
         case WM_ACTIVATE:
-            if (LOWORD(a) == WA_INACTIVE) ShowWindow(w, SW_HIDE);
+            if (LOWORD(a) == WA_INACTIVE) hideWindow();
             return 0;
         case WM_SIZE:
             if (edit)
@@ -599,6 +686,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             SetBkColor(dc, theme.bg);
             return (LRESULT)theme.brush;
         }
+        case WM_TIMER:
+            if (a == AnimTimer) animStep();
+            return 0;
         case WM_COMMAND:
             if (HIWORD(a) == EN_CHANGE) filter();
             return 0;
@@ -657,10 +747,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSEWHEEL:
             if (!results.empty()) {
                 selected = std::clamp(selected + (GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1), 0, (int)results.size() - 1);
+                animKick();
                 InvalidateRect(w, nullptr, FALSE);
             }
             return 0;
-        case WM_CLOSE: ShowWindow(w, SW_HIDE); return 0;
+        case WM_CLOSE: hideWindow(); return 0;
     }
     return DefWindowProcW(w, m, a, b);
 }
@@ -677,9 +768,10 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     startupLog(host, L"Launcher: creating window");
-    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST, wc.lpszClassName, L"AetherUI Launcher",
+    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, wc.lpszClassName, L"AetherUI Launcher",
                              WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, wc.hInstance, nullptr);
     if (!window) return FALSE;
+    SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
     // Windows 11 rounds the corners and draws a soft shadow; earlier versions ignore these attributes.
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
@@ -719,7 +811,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         recent.clear();
         indexed = false;
         maxResults = number(host.config, L"launcher", L"maxResults", 9, 3, 15);
-        ShowWindow(window, SW_HIDE);
+        hideNow();
     }
 }
 extern "C" __declspec(dllexport) void Stop() {
