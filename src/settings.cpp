@@ -124,7 +124,6 @@ static void save() {
     reserve(L"previous", L"Mod+K");
     reserve(L"growMaster", L"Mod+O");
     reserve(L"shrinkMaster", L"Mod+I");
-    reserve(L"screenshot", L"Mod+Shift+S");
     for (int i = 1; i <= _wtoi(title(controls[Spaces]).c_str()); ++i) {
         auto n = std::to_wstring(i);
         reserve((L"workspace" + n).c_str(), (L"Mod+" + n).c_str());

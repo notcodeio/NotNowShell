@@ -36,7 +36,7 @@ enum Command {
     OpenSound = 12,
     OpenNetwork = 13,
     OpenPower = 14,
-    Screenshot = 15,
+    // 15 was the region screenshot (removed: it clashed with the Snipping Tool)
     LayoutMaster = 20,
     LayoutGrid = 21,
     LayoutColumns = 22,

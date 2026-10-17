@@ -288,7 +288,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const std::pair<const wchar_t*, int> requests[] = {
         {L"--quit", Quit},           {L"--launcher", Launch}, {L"--settings", ShowSettings},
         {L"--reload", ReloadConfig}, {L"--sound", OpenSound}, {L"--network", OpenNetwork},
-        {L"--power", OpenPower},     {L"--files", OpenFiles},     {L"--screenshot", Screenshot}};
+        {L"--power", OpenPower},     {L"--files", OpenFiles}};
     for (auto request : requests)
         if (flag(request.first)) {
             HWND existing = nullptr;

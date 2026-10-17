@@ -11,7 +11,6 @@
 #include "../src/panel_layout.hpp"
 #include "../src/icon_pixels.hpp"
 #include "../src/tray_layout.hpp"
-#include "../src/snip.hpp"
 #include "../src/strings.hpp"
 #include "../src/taskbar.hpp"
 #include "../src/autostart.hpp"
@@ -379,17 +378,6 @@ int main() {
         check(!traylayout::move(all, group, L"d#1", 1) && !traylayout::move(all, group, L"zz#1", 1),
               "an icon cannot move past the end of its strip");
         check(traylayout::rank(all, L"C#1") == 0 && traylayout::rank(all, L"new#1") == all.size(), "unlisted icons sort last");
-    }
-    {
-        auto r = snip::selection({50, 80}, {10, 20}, 100, 60);
-        check(r.left == 10 && r.top == 20 && r.right == 50 && r.bottom == 60, "snip selection is normalised and clamped to the shot");
-        snip::Shot shot;
-        shot.w = 4;
-        shot.h = 3;
-        shot.pixels.resize(4 * 3 * 4);
-        for (size_t i = 0; i < shot.pixels.size(); ++i) shot.pixels[i] = (uint8_t)i;
-        auto part = snip::crop(shot, RECT{1, 1, 3, 3});
-        check(part.size() == 2 * 2 * 4 && part[0] == shot.pixels[(1 * 4 + 1) * 4] && part[8] == shot.pixels[(2 * 4 + 1) * 4], "snip crop copies the selected rows");
     }
     {
         bool complete = true, differ = true;
