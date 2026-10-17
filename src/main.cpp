@@ -3,160 +3,420 @@
 #include "boot_log.hpp"
 #include <fstream>
 
-struct Module { HMODULE library; StopFn stop; EventFn event;std::wstring name;FilterFn filter; };
+struct Module {
+    HMODULE library;
+    StopFn stop;
+    EventFn event;
+    std::wstring name;
+    FilterFn filter;
+};
 static std::vector<Module> modules;
 static HWND controller;
 static HWINEVENTHOOK hooks[4]{};
 static UINT shellMessage;
-static bool pending=false, shellMode=false;
-static bool hotSwapMode=false,sessionEnding=false;
+static bool pending = false, shellMode = false;
+static bool hotSwapMode = false, sessionEnding = false;
 static std::wstring configPath;
 static std::wstring root;
 static Host host;
-static bool initialized=false;
-extern "C" __declspec(dllexport) UINT HostAbiVersion(){return ModuleAbi;}
-static std::vector<std::pair<WPARAM,LPARAM>> startupCommands;
-static int moduleActivity=0;static bool reloadPending=false,reloading=false;
-static void enterModule(){++moduleActivity;}
-static void leaveModule(){--moduleActivity;if(moduleActivity==0&&reloadPending&&!reloading)PostMessageW(controller,EV_RELOAD,0,0);}
-static void trace(const std::wstring& text){
-    auto path=configPath+L".log";auto f=_wfopen(path.c_str(),L"a");if(f){fwprintf(f,L"%lu %ls\n",GetCurrentProcessId(),text.c_str());fclose(f);}
+static bool initialized = false;
+extern "C" __declspec(dllexport) UINT HostAbiVersion() {
+    return ModuleAbi;
 }
-static bool loadModule(const wchar_t* name){
-    trace(L"Loading "+std::wstring(name));auto path=root+L"\\"+name+L".dll";
-    auto lib=LoadLibraryExW(path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
-    trace((lib?L"Library loaded ":L"Library load failed ")+std::wstring(name)+(lib?L"":L" error="+std::to_wstring(GetLastError())));
-    auto version=lib?(UINT(*)())GetProcAddress(lib,"AbiVersion"):nullptr;if(!version||version()!=ModuleAbi){if(lib)FreeLibrary(lib);trace(L"Incompatible module ABI: "+std::wstring(name));return false;}
-    auto start=lib?(StartFn)GetProcAddress(lib,"Start"):nullptr;auto stop=lib?(StopFn)GetProcAddress(lib,"Stop"):nullptr;auto event=lib?(EventFn)GetProcAddress(lib,"Event"):nullptr;
-    if(!start||!stop||!start(&host)){if(start&&stop)stop();if(lib)FreeLibrary(lib);trace(L"Failed module "+std::wstring(name));return false;}
-    auto filter=(FilterFn)GetProcAddress(lib,"Filter");modules.push_back({lib,stop,event,name,filter});trace(L"Started "+std::wstring(name));return true;
+static std::vector<std::pair<WPARAM, LPARAM>> startupCommands;
+static int moduleActivity = 0;
+static bool reloadPending = false, reloading = false;
+static void enterModule() {
+    ++moduleActivity;
+}
+static void leaveModule() {
+    --moduleActivity;
+    if (moduleActivity == 0 && reloadPending && !reloading) PostMessageW(controller, EV_RELOAD, 0, 0);
+}
+static void trace(const std::wstring& text) {
+    auto path = configPath + L".log";
+    auto f = _wfopen(path.c_str(), L"a");
+    if (f) {
+        fwprintf(f, L"%lu %ls\n", GetCurrentProcessId(), text.c_str());
+        fclose(f);
+    }
+}
+static bool loadModule(const wchar_t* name) {
+    trace(L"Loading " + std::wstring(name));
+    auto path = root + L"\\" + name + L".dll";
+    auto lib = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    trace((lib ? L"Library loaded " : L"Library load failed ") + std::wstring(name) +
+          (lib ? L"" : L" error=" + std::to_wstring(GetLastError())));
+    auto version = lib ? (UINT(*)())GetProcAddress(lib, "AbiVersion") : nullptr;
+    if (!version || version() != ModuleAbi) {
+        if (lib) FreeLibrary(lib);
+        trace(L"Incompatible module ABI: " + std::wstring(name));
+        return false;
+    }
+    auto start = lib ? (StartFn)GetProcAddress(lib, "Start") : nullptr;
+    auto stop = lib ? (StopFn)GetProcAddress(lib, "Stop") : nullptr;
+    auto event = lib ? (EventFn)GetProcAddress(lib, "Event") : nullptr;
+    if (!start || !stop || !start(&host)) {
+        if (start && stop) stop();
+        if (lib) FreeLibrary(lib);
+        trace(L"Failed module " + std::wstring(name));
+        return false;
+    }
+    auto filter = (FilterFn)GetProcAddress(lib, "Filter");
+    modules.push_back({lib, stop, event, name, filter});
+    trace(L"Started " + std::wstring(name));
+    return true;
 }
 static void syncHooks();
 // Windows managed by a previous core that died together with its watcher
 // (for example via "End process tree") keep their AetherUI properties.
 // Return them before this core starts managing the desktop.
-static BOOL CALLBACK adoptOrphan(HWND w,LPARAM){
-    auto owner=(DWORD)(UINT_PTR)GetPropW(w,L"AetherUI.Managed");
-    if(!owner||owner==GetCurrentProcessId()||recovery::controller(owner))return TRUE;
-    recovery::restore(w,(LPARAM)owner);return TRUE;
+static BOOL CALLBACK adoptOrphan(HWND w, LPARAM) {
+    auto owner = (DWORD)(UINT_PTR)GetPropW(w, L"AetherUI.Managed");
+    if (!owner || owner == GetCurrentProcessId() || recovery::controller(owner)) return TRUE;
+    recovery::restore(w, (LPARAM)owner);
+    return TRUE;
 }
-static void signalShellReady(){
+static void signalShellReady() {
     // Winlogon waits for this event before dismissing the welcome screen.
-    if(auto ready=OpenEventW(EVENT_MODIFY_STATE,FALSE,L"msgina: ShellReadyEvent")){SetEvent(ready);CloseHandle(ready);trace(L"Signalled ShellReadyEvent");}
-    else trace(L"ShellReadyEvent unavailable error="+std::to_wstring(GetLastError()));
+    if (auto ready = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"msgina: ShellReadyEvent")) {
+        SetEvent(ready);
+        CloseHandle(ready);
+        trace(L"Signalled ShellReadyEvent");
+    } else
+        trace(L"ShellReadyEvent unavailable error=" + std::to_wstring(GetLastError()));
 }
-static void reload(){
-    if(moduleActivity||reloading){reloadPending=true;return;}reloading=true;reloadPending=false;
-    WritePrivateProfileStringW(nullptr,nullptr,nullptr,configPath.c_str());
-    for(size_t i=modules.size();i>0;--i)if(!GetPrivateProfileIntW(L"modules",modules[i-1].name.c_str(),1,configPath.c_str())){auto m=modules[i-1];m.stop();FreeLibrary(m.library);modules.erase(modules.begin()+i-1);}
-    for(auto& m:modules)if(m.event)m.event(EV_CONFIG,0,0);
-    for(auto name:{L"windows",L"panel",L"launcher",L"tray",L"settings"}){
-        bool loaded=std::any_of(modules.begin(),modules.end(),[&](auto& m){return m.name==name;});
-        if(!loaded&&GetPrivateProfileIntW(L"modules",name,1,configPath.c_str()))loadModule(name);
+static void reload() {
+    if (moduleActivity || reloading) {
+        reloadPending = true;
+        return;
     }
-    syncHooks();reloading=false;if(reloadPending)PostMessageW(controller,EV_RELOAD,0,0);PostMessageW(controller,EV_REFRESH,0,0);
+    reloading = true;
+    reloadPending = false;
+    WritePrivateProfileStringW(nullptr, nullptr, nullptr, configPath.c_str());
+    for (size_t i = modules.size(); i > 0; --i)
+        if (!GetPrivateProfileIntW(L"modules", modules[i - 1].name.c_str(), 1, configPath.c_str())) {
+            auto m = modules[i - 1];
+            m.stop();
+            FreeLibrary(m.library);
+            modules.erase(modules.begin() + i - 1);
+        }
+    for (auto& m : modules)
+        if (m.event) m.event(EV_CONFIG, 0, 0);
+    for (auto name : {L"windows", L"panel", L"launcher", L"tray", L"settings"}) {
+        bool loaded = std::any_of(modules.begin(), modules.end(), [&](auto& m) { return m.name == name; });
+        if (!loaded && GetPrivateProfileIntW(L"modules", name, 1, configPath.c_str())) loadModule(name);
+    }
+    syncHooks();
+    reloading = false;
+    if (reloadPending) PostMessageW(controller, EV_RELOAD, 0, 0);
+    PostMessageW(controller, EV_REFRESH, 0, 0);
 }
-static void CALLBACK changed(HWINEVENTHOOK,DWORD event,HWND w,LONG object,LONG,DWORD,DWORD){
-    if(event==EVENT_SYSTEM_MOVESIZESTART||event==EVENT_SYSTEM_MOVESIZEEND){PostMessageW(controller,EV_DRAG,event,(LPARAM)w);return;}
-    if(w && object==OBJID_WINDOW)PostMessageW(controller,EV_REFRESH,0,0);
+static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LONG, DWORD, DWORD) {
+    if (event == EVENT_SYSTEM_MOVESIZESTART || event == EVENT_SYSTEM_MOVESIZEEND) {
+        PostMessageW(controller, EV_DRAG, event, (LPARAM)w);
+        return;
+    }
+    if (w && object == OBJID_WINDOW) PostMessageW(controller, EV_REFRESH, 0, 0);
 }
-static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
-    if(m==shellMessage && shellMessage) {PostMessageW(w,EV_REFRESH,0,0);return 0;}
-    switch(m){
-    case EV_HEALTH:return moduleActivity;
-    case EV_RELOAD:if(reloadPending&&!moduleActivity&&!reloading)reload();return 0;
-    case WM_POWERBROADCAST:if(a==PBT_APMRESUMEAUTOMATIC||a==PBT_APMRESUMESUSPEND){for(auto& x:modules)if(x.event)x.event(EV_DISPLAY,0,0);PostMessageW(w,EV_REFRESH,0,0);}return TRUE;
-    case WM_SETTINGCHANGE:PostMessageW(w,EV_REFRESH,0,0);return 0;
-    case WM_DISPLAYCHANGE:for(auto& x:modules)if(x.event)x.event(EV_DISPLAY,0,0);PostMessageW(w,EV_REFRESH,0,0);return 0;
-    case EV_REFRESH: if(!pending){pending=true;SetTimer(w,1,80,nullptr);}return 0;
-    case WM_TIMER:
-        if(a==2&&hotSwapMode){if(auto explorer=hotSwap::explorerShell(nullptr,true)){CloseHandle(explorer);KillTimer(w,2);trace(L"Visible Explorer taskbar returned; ending hot swap");PostMessageW(w,WM_CLOSE,0,0);}return 0;}
-        if(a==1){KillTimer(w,1);pending=false;for(auto& x:modules)if(x.event)x.event(EV_REFRESH,0,0);}return 0;
-    case EV_COMMAND:
-        if(!initialized&&a!=Quit&&a!=RestoreExplorer){startupCommands.push_back({a,b});return 0;}
-        if(a==ReloadConfig){reload();return 0;}
-        if(a==OpenFiles){auto manager=ini(configPath.c_str(),L"applications",L"File Manager",L"AetherUIFiles.exe");if(manager.empty())manager=L"AetherUIFiles.exe";auto arguments=L"--config \""+configPath+L"\"";run(w,manager,manager==L"AetherUIFiles.exe"?arguments.c_str():nullptr);return 0;}
-        if(a==OpenSound||a==OpenNetwork||a==OpenPower){auto args=std::wstring(a==OpenSound?L"--sound":a==OpenNetwork?L"--network":L"--power")+L" --config \""+configPath+L"\"";run(w,L"AetherUIControl.exe",args.c_str());return 0;}
-        if(a==Quit || a==RestoreExplorer){if(!hotSwapMode&&(a==RestoreExplorer||shellMode))run(w,L"explorer.exe");DestroyWindow(w);return 0;}
-        [[fallthrough]];
-    case EV_STATUS:case EV_DRAG:for(auto& x:modules)if(x.event)x.event(m,a,b);return 0;
-    case WM_QUERYENDSESSION:return TRUE;
-    case WM_ENDSESSION:if(a){sessionEnding=true;DestroyWindow(w);}return 0;
-    case WM_CLOSE:DestroyWindow(w);return 0;
-    case WM_DESTROY:PostQuitMessage(0);return 0;
-    }return DefWindowProcW(w,m,a,b);
+static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    if (m == shellMessage && shellMessage) {
+        PostMessageW(w, EV_REFRESH, 0, 0);
+        return 0;
+    }
+    switch (m) {
+        case EV_HEALTH: return moduleActivity;
+        case EV_RELOAD:
+            if (reloadPending && !moduleActivity && !reloading) reload();
+            return 0;
+        case WM_POWERBROADCAST:
+            if (a == PBT_APMRESUMEAUTOMATIC || a == PBT_APMRESUMESUSPEND) {
+                for (auto& x : modules)
+                    if (x.event) x.event(EV_DISPLAY, 0, 0);
+                PostMessageW(w, EV_REFRESH, 0, 0);
+            }
+            return TRUE;
+        case WM_SETTINGCHANGE: PostMessageW(w, EV_REFRESH, 0, 0); return 0;
+        case WM_DISPLAYCHANGE:
+            for (auto& x : modules)
+                if (x.event) x.event(EV_DISPLAY, 0, 0);
+            PostMessageW(w, EV_REFRESH, 0, 0);
+            return 0;
+        case EV_REFRESH:
+            if (!pending) {
+                pending = true;
+                SetTimer(w, 1, 80, nullptr);
+            }
+            return 0;
+        case WM_TIMER:
+            if (a == 2 && hotSwapMode) {
+                if (auto explorer = hotSwap::explorerShell(nullptr, true)) {
+                    CloseHandle(explorer);
+                    KillTimer(w, 2);
+                    trace(L"Visible Explorer taskbar returned; ending hot swap");
+                    PostMessageW(w, WM_CLOSE, 0, 0);
+                }
+                return 0;
+            }
+            if (a == 1) {
+                KillTimer(w, 1);
+                pending = false;
+                for (auto& x : modules)
+                    if (x.event) x.event(EV_REFRESH, 0, 0);
+            }
+            return 0;
+        case EV_COMMAND:
+            if (!initialized && a != Quit && a != RestoreExplorer) {
+                startupCommands.push_back({a, b});
+                return 0;
+            }
+            if (a == ReloadConfig) {
+                reload();
+                return 0;
+            }
+            if (a == OpenFiles) {
+                auto manager = ini(configPath.c_str(), L"applications", L"File Manager", L"AetherUIFiles.exe");
+                if (manager.empty()) manager = L"AetherUIFiles.exe";
+                auto arguments = L"--config \"" + configPath + L"\"";
+                run(w, manager, manager == L"AetherUIFiles.exe" ? arguments.c_str() : nullptr);
+                return 0;
+            }
+            if (a == OpenSound || a == OpenNetwork || a == OpenPower) {
+                auto args = std::wstring(a == OpenSound     ? L"--sound"
+                                         : a == OpenNetwork ? L"--network"
+                                                            : L"--power") +
+                            L" --config \"" + configPath + L"\"";
+                run(w, L"AetherUIControl.exe", args.c_str());
+                return 0;
+            }
+            if (a == Quit || a == RestoreExplorer) {
+                if (!hotSwapMode && (a == RestoreExplorer || shellMode)) run(w, L"explorer.exe");
+                DestroyWindow(w);
+                return 0;
+            }
+            [[fallthrough]];
+        case EV_STATUS:
+        case EV_DRAG:
+            for (auto& x : modules)
+                if (x.event) x.event(m, a, b);
+            return 0;
+        case WM_QUERYENDSESSION: return TRUE;
+        case WM_ENDSESSION:
+            if (a) {
+                sessionEnding = true;
+                DestroyWindow(w);
+            }
+            return 0;
+        case WM_CLOSE: DestroyWindow(w); return 0;
+        case WM_DESTROY: PostQuitMessage(0); return 0;
+    }
+    return DefWindowProcW(w, m, a, b);
 }
-static void syncHooks(){
-    for(auto& hook:hooks){if(hook)UnhookWinEvent(hook);hook=nullptr;}DeregisterShellHookWindow(controller);
-    bool events=std::any_of(modules.begin(),modules.end(),[](auto& m){return m.name==L"windows"||m.name==L"panel";});
-    if(!events)return;
-    hooks[0]=SetWinEventHook(EVENT_OBJECT_CREATE,EVENT_OBJECT_HIDE,nullptr,changed,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
-    hooks[1]=SetWinEventHook(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,nullptr,changed,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
-    hooks[2]=SetWinEventHook(EVENT_OBJECT_NAMECHANGE,EVENT_OBJECT_NAMECHANGE,nullptr,changed,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
-    hooks[3]=SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART,EVENT_SYSTEM_MOVESIZEEND,nullptr,changed,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
-    shellMessage=RegisterWindowMessageW(L"SHELLHOOK");RegisterShellHookWindow(controller);
+static void syncHooks() {
+    for (auto& hook : hooks) {
+        if (hook) UnhookWinEvent(hook);
+        hook = nullptr;
+    }
+    DeregisterShellHookWindow(controller);
+    bool events =
+        std::any_of(modules.begin(), modules.end(), [](auto& m) { return m.name == L"windows" || m.name == L"panel"; });
+    if (!events) return;
+    hooks[0] = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, nullptr, changed, 0, 0,
+                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    hooks[1] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed, 0, 0,
+                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    hooks[2] = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, 0, 0,
+                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    hooks[3] = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, changed, 0, 0,
+                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    shellMessage = RegisterWindowMessageW(L"SHELLHOOK");
+    RegisterShellHookWindow(controller);
 }
-int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     writeBootEarly();
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);std::vector<std::wstring> arguments;
-    if(argv){for(int i=1;i<argc;++i)arguments.emplace_back(argv[i]);LocalFree(argv);}
-    auto flag=[&](const wchar_t* name){return std::find(arguments.begin(),arguments.end(),name)!=arguments.end();};
-    auto option=[&](const wchar_t* name,const wchar_t* def){for(size_t i=0;i+1<arguments.size();++i)if(arguments[i]==name)return arguments[i+1];return std::wstring(def);};
-    const std::pair<const wchar_t*,int> requests[]={{L"--quit",Quit},{L"--launcher",Launch},{L"--settings",ShowSettings},{L"--reload",ReloadConfig},{L"--sound",OpenSound},{L"--network",OpenNetwork},{L"--power",OpenPower},{L"--files",OpenFiles}};
-    for(auto request:requests)if(flag(request.first)){HWND existing=nullptr;for(int attempt=0;attempt<20&&!existing;++attempt){existing=FindWindowW(L"AetherUI.Controller",nullptr);if(!existing)Sleep(50);}if(!existing)return 9;return PostMessageW(existing,EV_COMMAND,request.second,0)?0:10;}
-    if(flag(L"--watch"))return recovery::watch(wcstoul(option(L"--watch",L"0").c_str(),nullptr,10),option(L"--ready",L""),flag(L"--recover-explorer"),std::clamp(_wtoi(option(L"--timeout",L"15").c_str()),5,120),(UINT)_wtoi(option(L"--modifiers",L"7").c_str())&(MOD_CONTROL|MOD_ALT|MOD_SHIFT|MOD_WIN),(UINT)std::clamp(_wtoi(option(L"--key",L"27").c_str()),1,255),flag(L"--hot-swap-watch"));
-    wchar_t desktopName[256]{};DWORD desktopBytes=0;GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()),UOI_NAME,desktopName,sizeof(desktopName),&desktopBytes);
-    auto mutexName=L"Local\\AetherUI.Shell."+std::wstring(desktopName);
-    auto mutex=CreateMutexW(nullptr,TRUE,mutexName.c_str());
-    if(!mutex || GetLastError()==ERROR_ALREADY_EXISTS){if(mutex)CloseHandle(mutex);return 1;}
-    wchar_t path[32768];GetModuleFileNameW(nullptr,path,32768);root=path;root.resize(root.find_last_of(L"\\/"));
-    configPath=root+L"\\aetherui.ini";
-    configPath=option(L"--config",configPath.c_str());hotSwapMode=flag(L"--hot-swap");shellMode=flag(L"--shell")||hotSwapMode;
-    // Standalone mode never kills or hides Explorer implicitly.
-    if(shellMode && !hotSwapMode && FindWindowW(L"Shell_TrayWnd",nullptr)){
-        MessageBoxW(nullptr,L"Explorer is still running. Use preview mode, or start --shell after signing in with AetherUI as your shell.",L"AetherUI",MB_ICONINFORMATION);CloseHandle(mutex);return 2;
+    int argc = 0;
+    auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    std::vector<std::wstring> arguments;
+    if (argv) {
+        for (int i = 1; i < argc; ++i) arguments.emplace_back(argv[i]);
+        LocalFree(argv);
     }
-    if(hotSwapMode&&(!GetPrivateProfileIntW(L"modules",L"windows",1,configPath.c_str())||!GetPrivateProfileIntW(L"modules",L"panel",1,configPath.c_str()))){trace(L"Hot swap requires panel and windows modules; Explorer unchanged");CloseHandle(mutex);return 11;}
-    WNDCLASSW wc{};wc.hInstance=instance;wc.lpfnWndProc=proc;wc.lpszClassName=L"AetherUI.Controller";RegisterClassW(&wc);
-    controller=CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"AetherUI Controller",WS_POPUP,0,0,0,0,nullptr,nullptr,instance,nullptr);
-    if(!controller){CloseHandle(mutex);return 3;}
-    host={controller,configPath.c_str(),shellMode,enterModule,leaveModule};
-    UINT emergencyModifiers=0,emergencyKey=0;auto emergency=ini(configPath.c_str(),L"keys",L"emergency",L"Ctrl+Alt+Shift+Escape");
-    if(!parseHotkey(emergency,emergencyModifiers,emergencyKey)){trace(L"Invalid emergency shortcut");DestroyWindow(controller);CloseHandle(mutex);return 6;}
-    if(!recovery::start(path,!hotSwapMode&&shellMode&&GetPrivateProfileIntW(L"recovery",L"explorerOnCrash",1,configPath.c_str()),number(configPath.c_str(),L"recovery",L"hangTimeoutSeconds",15,5,120),emergencyModifiers,emergencyKey,hotSwapMode)){
-        trace(L"Recovery process failed; emergency shortcut may be in use");DestroyWindow(controller);CloseHandle(mutex);return 6;}
-    EnumWindows(adoptOrphan,0);
-    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32|LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
-    const wchar_t* names[]={L"windows",L"panel",L"launcher",L"tray",L"settings"};
-    for(auto name:names){
-        if(!GetPrivateProfileIntW(L"modules",name,1,configPath.c_str()))continue;
-        if(!loadModule(name)){
-            MessageBoxW(controller,(L"Module failed to start: "+std::wstring(name)+L". Check that the matching DLL is beside AetherUI.exe.").c_str(),L"AetherUI",MB_ICONERROR);
-            for(auto it=modules.rbegin();it!=modules.rend();++it){it->stop();FreeLibrary(it->library);}DestroyWindow(controller);CloseHandle(mutex);return 5;
+    auto flag = [&](const wchar_t* name) {
+        return std::find(arguments.begin(), arguments.end(), name) != arguments.end();
+    };
+    auto option = [&](const wchar_t* name, const wchar_t* def) {
+        for (size_t i = 0; i + 1 < arguments.size(); ++i)
+            if (arguments[i] == name) return arguments[i + 1];
+        return std::wstring(def);
+    };
+    const std::pair<const wchar_t*, int> requests[] = {
+        {L"--quit", Quit},           {L"--launcher", Launch}, {L"--settings", ShowSettings},
+        {L"--reload", ReloadConfig}, {L"--sound", OpenSound}, {L"--network", OpenNetwork},
+        {L"--power", OpenPower},     {L"--files", OpenFiles}};
+    for (auto request : requests)
+        if (flag(request.first)) {
+            HWND existing = nullptr;
+            for (int attempt = 0; attempt < 20 && !existing; ++attempt) {
+                existing = FindWindowW(L"AetherUI.Controller", nullptr);
+                if (!existing) Sleep(50);
+            }
+            if (!existing) return 9;
+            return PostMessageW(existing, EV_COMMAND, request.second, 0) ? 0 : 10;
+        }
+    if (flag(L"--watch"))
+        return recovery::watch(
+            wcstoul(option(L"--watch", L"0").c_str(), nullptr, 10), option(L"--ready", L""),
+            flag(L"--recover-explorer"), std::clamp(_wtoi(option(L"--timeout", L"15").c_str()), 5, 120),
+            (UINT)_wtoi(option(L"--modifiers", L"7").c_str()) & (MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_WIN),
+            (UINT)std::clamp(_wtoi(option(L"--key", L"27").c_str()), 1, 255), flag(L"--hot-swap-watch"));
+    wchar_t desktopName[256]{};
+    DWORD desktopBytes = 0;
+    GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopName, sizeof(desktopName),
+                              &desktopBytes);
+    auto mutexName = L"Local\\AetherUI.Shell." + std::wstring(desktopName);
+    auto mutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());
+    if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
+        if (mutex) CloseHandle(mutex);
+        return 1;
+    }
+    wchar_t path[32768];
+    GetModuleFileNameW(nullptr, path, 32768);
+    root = path;
+    root.resize(root.find_last_of(L"\\/"));
+    configPath = root + L"\\aetherui.ini";
+    configPath = option(L"--config", configPath.c_str());
+    hotSwapMode = flag(L"--hot-swap");
+    shellMode = flag(L"--shell") || hotSwapMode;
+    // Standalone mode never kills or hides Explorer implicitly.
+    if (shellMode && !hotSwapMode && FindWindowW(L"Shell_TrayWnd", nullptr)) {
+        MessageBoxW(nullptr,
+                    L"Explorer is still running. Use preview mode, or start --shell after signing in with AetherUI as "
+                    L"your shell.",
+                    L"AetherUI", MB_ICONINFORMATION);
+        CloseHandle(mutex);
+        return 2;
+    }
+    if (hotSwapMode && (!GetPrivateProfileIntW(L"modules", L"windows", 1, configPath.c_str()) ||
+                        !GetPrivateProfileIntW(L"modules", L"panel", 1, configPath.c_str()))) {
+        trace(L"Hot swap requires panel and windows modules; Explorer unchanged");
+        CloseHandle(mutex);
+        return 11;
+    }
+    WNDCLASSW wc{};
+    wc.hInstance = instance;
+    wc.lpfnWndProc = proc;
+    wc.lpszClassName = L"AetherUI.Controller";
+    RegisterClassW(&wc);
+    controller = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"AetherUI Controller", WS_POPUP, 0, 0, 0, 0,
+                                 nullptr, nullptr, instance, nullptr);
+    if (!controller) {
+        CloseHandle(mutex);
+        return 3;
+    }
+    host = {controller, configPath.c_str(), shellMode, enterModule, leaveModule};
+    UINT emergencyModifiers = 0, emergencyKey = 0;
+    auto emergency = ini(configPath.c_str(), L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
+    if (!parseHotkey(emergency, emergencyModifiers, emergencyKey)) {
+        trace(L"Invalid emergency shortcut");
+        DestroyWindow(controller);
+        CloseHandle(mutex);
+        return 6;
+    }
+    if (!recovery::start(path,
+                         !hotSwapMode && shellMode &&
+                             GetPrivateProfileIntW(L"recovery", L"explorerOnCrash", 1, configPath.c_str()),
+                         number(configPath.c_str(), L"recovery", L"hangTimeoutSeconds", 15, 5, 120), emergencyModifiers,
+                         emergencyKey, hotSwapMode)) {
+        trace(L"Recovery process failed; emergency shortcut may be in use");
+        DestroyWindow(controller);
+        CloseHandle(mutex);
+        return 6;
+    }
+    EnumWindows(adoptOrphan, 0);
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
+    const wchar_t* names[] = {L"windows", L"panel", L"launcher", L"tray", L"settings"};
+    for (auto name : names) {
+        if (!GetPrivateProfileIntW(L"modules", name, 1, configPath.c_str())) continue;
+        if (!loadModule(name)) {
+            MessageBoxW(controller,
+                        (L"Module failed to start: " + std::wstring(name) +
+                         L". Check that the matching DLL is beside AetherUI.exe.")
+                            .c_str(),
+                        L"AetherUI", MB_ICONERROR);
+            for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
+                it->stop();
+                FreeLibrary(it->library);
+            }
+            DestroyWindow(controller);
+            CloseHandle(mutex);
+            return 5;
         }
     }
-    syncHooks();initialized=true;
-    if(hotSwapMode){
-        HWND explorerTray=nullptr;auto explorer=hotSwap::explorerShell(&explorerTray);bool ok=explorer&&FindWindowW(L"AetherUI.Panel",nullptr)&&FindWindowW(L"AetherUI.Windows",nullptr);
-        if(ok){SetEvent(recovery::hotSwapSignal);ok=PostMessageW(explorerTray,0x05B4,0,0)!=0;trace(ok?L"Posted Explorer exit message 0x05B4":L"Explorer exit message rejected");}
-        if(ok)ok=WaitForSingleObject(explorer,3000)==WAIT_OBJECT_0;
-        if(explorer)CloseHandle(explorer);
-        if(ok){for(auto& module:modules)if(module.name==L"tray"){
-            module.stop();auto start=(StartFn)GetProcAddress(module.library,"Start");ok=start&&start(&host);break;
-        }}
-        if(!ok){trace(L"Hot swap failed; restoring Explorer");PostMessageW(controller,WM_CLOSE,0,0);}
-        else {trace(L"Hot swap completed after panel, tiler and recovery startup");SetTimer(controller,2,1000,nullptr);}
+    syncHooks();
+    initialized = true;
+    if (hotSwapMode) {
+        HWND explorerTray = nullptr;
+        auto explorer = hotSwap::explorerShell(&explorerTray);
+        bool ok = explorer && FindWindowW(L"AetherUI.Panel", nullptr) && FindWindowW(L"AetherUI.Windows", nullptr);
+        if (ok) {
+            SetEvent(recovery::hotSwapSignal);
+            ok = PostMessageW(explorerTray, 0x05B4, 0, 0) != 0;
+            trace(ok ? L"Posted Explorer exit message 0x05B4" : L"Explorer exit message rejected");
+        }
+        if (ok) ok = WaitForSingleObject(explorer, 3000) == WAIT_OBJECT_0;
+        if (explorer) CloseHandle(explorer);
+        if (ok) {
+            for (auto& module : modules)
+                if (module.name == L"tray") {
+                    module.stop();
+                    auto start = (StartFn)GetProcAddress(module.library, "Start");
+                    ok = start && start(&host);
+                    break;
+                }
+        }
+        if (!ok) {
+            trace(L"Hot swap failed; restoring Explorer");
+            PostMessageW(controller, WM_CLOSE, 0, 0);
+        } else {
+            trace(L"Hot swap completed after panel, tiler and recovery startup");
+            SetTimer(controller, 2, 1000, nullptr);
+        }
     }
     recovery::ready();
-    if(shellMode&&!hotSwapMode)signalShellReady();
-    for(auto request:startupCommands)PostMessageW(controller,EV_COMMAND,request.first,request.second);startupCommands.clear();
-    PostMessageW(controller,EV_REFRESH,0,0);
-    MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){bool handled=false;for(auto& m:modules)if(m.filter&&m.filter(&msg)){handled=true;break;}if(!handled){TranslateMessage(&msg);DispatchMessageW(&msg);}}
-    for(auto hook:hooks)if(hook)UnhookWinEvent(hook);
+    if (shellMode && !hotSwapMode) signalShellReady();
+    for (auto request : startupCommands) PostMessageW(controller, EV_COMMAND, request.first, request.second);
+    startupCommands.clear();
+    PostMessageW(controller, EV_REFRESH, 0, 0);
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        bool handled = false;
+        for (auto& m : modules)
+            if (m.filter && m.filter(&msg)) {
+                handled = true;
+                break;
+            }
+        if (!handled) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    for (auto hook : hooks)
+        if (hook) UnhookWinEvent(hook);
     DeregisterShellHookWindow(controller);
-    for(auto it=modules.rbegin();it!=modules.rend();++it){it->stop();FreeLibrary(it->library);}
-    if(hotSwapMode&&recovery::hotSwapSignal&&WaitForSingleObject(recovery::hotSwapSignal,0)==WAIT_OBJECT_0&&!sessionEnding){auto explorer=hotSwap::explorerShell();if(explorer)CloseHandle(explorer);else run(nullptr,L"explorer.exe");}
-    if(recovery::hotSwapSignal)CloseHandle(recovery::hotSwapSignal);
-    CloseHandle(mutex);return 0;
+    for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
+        it->stop();
+        FreeLibrary(it->library);
+    }
+    if (hotSwapMode && recovery::hotSwapSignal && WaitForSingleObject(recovery::hotSwapSignal, 0) == WAIT_OBJECT_0 &&
+        !sessionEnding) {
+        auto explorer = hotSwap::explorerShell();
+        if (explorer)
+            CloseHandle(explorer);
+        else
+            run(nullptr, L"explorer.exe");
+    }
+    if (recovery::hotSwapSignal) CloseHandle(recovery::hotSwapSignal);
+    CloseHandle(mutex);
+    return 0;
 }
