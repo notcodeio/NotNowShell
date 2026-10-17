@@ -9,3 +9,6 @@ reports/
 __pycache__/
 *.bak
 *.tmp
+dev/build.log
+dev/build-status.txt
+dev/.build-request
