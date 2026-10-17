@@ -63,6 +63,43 @@ inline bool save(const std::wstring& path, const std::vector<App>& apps) {
     if (!ok) DeleteFileW(temp.c_str());
     return ok;
 }
+// Reads the index written by save() in one pass. GetPrivateProfileString would
+// reopen and reparse the file for every key, which is quadratic for 2048 apps.
+inline std::vector<App> load(const std::wstring& path) {
+    std::vector<App> apps;
+    auto file = _wfopen(path.c_str(), L"rb");
+    if (!file) return apps;
+    std::wstring text;
+    wchar_t buffer[4096];
+    size_t read = 0;
+    while ((read = fread(buffer, sizeof(wchar_t), 4096, file)) > 0 && text.size() < (8u << 20)) text.append(buffer, read);
+    fclose(file);
+    if (!text.empty() && text[0] == 0xFEFF) text.erase(0, 1);
+    std::wstring name, id;
+    bool inApp = false;
+    auto flush = [&] {
+        if (inApp && !name.empty() && validId(id) && apps.size() < 2048) apps.push_back({name, id});
+        name.clear();
+        id.clear();
+    };
+    size_t pos = 0;
+    while (pos < text.size()) {
+        auto end = text.find(L'\n', pos);
+        if (end == std::wstring::npos) end = text.size();
+        auto line = text.substr(pos, end - pos);
+        if (!line.empty() && line.back() == L'\r') line.pop_back();
+        if (!line.empty() && line[0] == L'[') {
+            flush();
+            inApp = line.rfind(L"[app:", 0) == 0;
+        } else if (inApp) {
+            if (line.rfind(L"name=", 0) == 0) name = line.substr(5);
+            else if (line.rfind(L"id=", 0) == 0) id = line.substr(3);
+        }
+        pos = end + 1;
+    }
+    flush();
+    return apps;
+}
 inline HRESULT activate(const std::wstring& id) {
     if (!validId(id)) return E_INVALIDARG;
     IApplicationActivationManager* manager = nullptr;
