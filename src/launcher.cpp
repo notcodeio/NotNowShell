@@ -51,8 +51,8 @@ static RECT tabRect(int i) {
 // Animation: the window fades/slides, the tab pill and the selection bar chase their targets. One 15 ms timer runs
 // only while something is still moving, so an idle launcher costs nothing.
 static constexpr UINT_PTR AnimTimer = 1;
-static int selected = 0, row = 56;
-static float shown = 0, tabX = 0, tabW = 0, selY = 0;
+static int selected = 0, scroll = 0, row = 56;
+static float shown = 0, tabX = 0, tabW = 0, selY = 0, scrollPos = 0;
 static bool wantShown = false, animRunning = false;
 static int baseX = 0, baseY = 0;
 static ULONGLONG animLast = 0;
@@ -62,7 +62,18 @@ static void animTargets(float& x, float& w, float& y) {
     w = (float)(chip.right - chip.left);
     y = (float)(selected * row);
 }
-static void animSnap() { animTargets(tabX, tabW, selY); }
+static void animSnap() {
+    animTargets(tabX, tabW, selY);
+    scrollPos = (float)scroll;
+}
+// Keeps the selected row inside the `maxResults` visible rows; the list itself glides there via scrollPos.
+static void ensureVisible() {
+    if (selected < scroll)
+        scroll = selected;
+    else if (selected >= scroll + maxResults)
+        scroll = selected - maxResults + 1;
+    scroll = std::max(0, scroll);
+}
 static void applyWindowAnim() {
     float e = wantShown ? 1 - powf(1 - shown, 3) : shown * shown;
     SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e + .5f), LWA_ALPHA);
@@ -92,6 +103,7 @@ static void animStep() {
     chase(tabX, gx);
     chase(tabW, gw);
     chase(selY, gy);
+    chase(scrollPos, (float)scroll);
     if (!wantShown && shown <= 0) {
         ShowWindow(window, SW_HIDE);
         busy = false;
@@ -392,7 +404,15 @@ static void releaseIconBitmaps() {
 static std::wstring iconSource(const std::wstring& target) {
     if (target.rfind(L"store:", 0) == 0) return L"shell:AppsFolder\\" + target.substr(6);
     if (target.rfind(L"action:", 0) == 0 || target.rfind(L"ms-settings:", 0) == 0) return {};
-    if (target.find(L'\\') != std::wstring::npos || target.find(L'/') != std::wstring::npos) return target;
+    if (target.find(L'\\') != std::wstring::npos || target.find(L'/') != std::wstring::npos) {
+        // Steam/Epic .url shortcuts name their icon file; the shell only shows a blank page for the .url itself.
+        if (target.size() > 4 && _wcsicmp(target.c_str() + target.size() - 4, L".url") == 0) {
+            wchar_t icon[MAX_PATH];
+            GetPrivateProfileStringW(L"InternetShortcut", L"IconFile", L"", icon, MAX_PATH, target.c_str());
+            if (*icon && GetFileAttributesW(icon) != INVALID_FILE_ATTRIBUTES) return icon;
+        }
+        return target;
+    }
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(nullptr, path, MAX_PATH);
     std::wstring local = path;
@@ -496,7 +516,7 @@ static void fitHeight() {
     GetWindowRect(window, &r);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi);
-    int rows = std::max<int>(1, (int)results.size());
+    int rows = std::max<int>(1, std::min<int>((int)results.size(), maxResults));
     int height = listTop() + rows * row + MulDiv(8, dpi, 96) + footerHeight();
     height = std::min<int>(height, mi.rcWork.bottom - r.top - 12);
     SetWindowPos(window, nullptr, 0, 0, r.right - r.left, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -517,10 +537,11 @@ static void filter() {
     results.clear();
     for (auto p : scored) {
         results.push_back(p.second);
-        requestIcon(apps[p.second].target);
-        if (results.size() >= (size_t)maxResults) break;
+        if (results.size() <= (size_t)maxResults) requestIcon(apps[p.second].target);
+        if (results.size() >= 300) break;
     }
     selected = 0;
+    scroll = 0;
     fitHeight();
     animKick();
     InvalidateRect(window, nullptr, FALSE);
@@ -678,7 +699,9 @@ static bool drawDirect() {
     }
     auto query = searchFold(title(edit));
     int top = listTop();
-    auto row_ = [&](int i) { return RECT{(LONG)(8 * s), top + i * row, r.right - (LONG)(8 * s), top + (i + 1) * row}; };
+    int scrolled = (int)lroundf(scrollPos * row);
+    int listBottom = std::min<int>(top + maxResults * row, r.bottom - footerHeight());
+    auto row_ = [&](int i) { return RECT{(LONG)(8 * s), top + i * row - scrolled, r.right - (LONG)(8 * s), top + (i + 1) * row - scrolled}; };
     auto icon = [&](const RECT& line, const std::wstring& glyph, bool action, const std::wstring& appTarget = {}) {
         float size = 36 * s, x = line.left + 12 * s, y = (line.top + line.bottom - size) / 2;
         auto box = D2D1::RectF(x, y, x + size, y + size);
@@ -693,12 +716,15 @@ static bool drawDirect() {
         render::text(rt, write, glyph, g, face, 15 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      action ? render::color(theme.accent) : render::color(theme.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
     };
+    rt->PushAxisAlignedClip(D2D1::RectF(0, (float)top, (float)r.right, (float)listBottom), D2D1_ANTIALIAS_MODE_ALIASED);
     if (!results.empty()) // the selection bar glides between rows
-        render::fillRound(rt, D2D1::RectF(8 * s, top + selY, r.right - 8 * s, top + selY + row), 10 * s,
+        render::fillRound(rt, D2D1::RectF(8 * s, top + selY - scrolled, r.right - 8 * s, top + selY - scrolled + row), 10 * s,
                           render::color(theme.accent, .14f));
     for (size_t i = 0; i < results.size(); ++i) {
         auto& app = apps[results[i]];
         auto line = row_((int)i);
+        if (line.bottom < top || line.top > listBottom) continue;
+        requestIcon(app.target);
         bool active = (int)i == selected;
         bool action = app.target.rfind(L"action:", 0) == 0;
         icon(line, app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action, app.target);
@@ -715,6 +741,7 @@ static bool drawDirect() {
                          render::color(theme.accent), DWRITE_TEXT_ALIGNMENT_TRAILING);
         }
     }
+    rt->PopAxisAlignedClip();
     if (results.empty()) {
         auto line = row_(0);
         auto typed = title(edit);
@@ -761,6 +788,7 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if (a == VK_DOWN || a == VK_UP) {
             if (!results.empty())
                 selected = (selected + (a == VK_DOWN ? 1 : (int)results.size() - 1)) % (int)results.size();
+                ensureVisible();
                 animKick();
             InvalidateRect(window, nullptr, FALSE);
             return 0;
@@ -861,8 +889,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     return 0;
                 }
             }
-            int i =(GET_Y_LPARAM(b) - listTop()) / row;
-            if (GET_Y_LPARAM(b) >= listTop() && i >= 0 && i < (int)results.size()) {
+            int i = (GET_Y_LPARAM(b) - listTop()) / row + scroll;
+            if (GET_Y_LPARAM(b) >= listTop() && i - scroll < maxResults && i >= 0 && i < (int)results.size()) {
                 selected = i;
                 execute();
             }
@@ -871,6 +899,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSEWHEEL:
             if (!results.empty()) {
                 selected = std::clamp(selected + (GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1), 0, (int)results.size() - 1);
+                ensureVisible();
                 animKick();
                 InvalidateRect(w, nullptr, FALSE);
             }
