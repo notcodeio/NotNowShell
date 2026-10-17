@@ -1,4 +1,5 @@
 #include "../src/layout.hpp"
+#include "../src/ui_settings_model.hpp"
 #include "../src/search.hpp"
 #include "../src/rules.hpp"
 #include "../src/common.hpp"
@@ -27,6 +28,45 @@ static void check(bool condition, const char* message) {
     }
 }
 int main() {
+    for (int id = 0; id < tr::Count; ++id)
+        for (bool russian : {false, true})
+            check(tr::get((tr::Id)id, russian) && tr::get((tr::Id)id, russian)[0], "every UI string exists in EN and RU");
+    for (auto& field : preferences::fields()) {
+        check(preferences::valid(field, field.fallback), "preference defaults validate");
+        check(!preferences::valid(field, L"x\ny"), "preference values cannot inject INI lines");
+        check(!preferences::valid(field, std::wstring(4096, L'x')), "profile values have bounded length");
+        if (field.kind == preferences::Kind::Number) {
+            check(preferences::valid(field, std::to_wstring(field.low)), "numeric lower bound accepted");
+            check(preferences::valid(field, std::to_wstring(field.high)), "numeric upper bound accepted");
+            check(!preferences::valid(field, std::to_wstring(field.high + 1)), "numeric overflow rejected");
+            check(!preferences::valid(field, L"99999999999999999999999"), "integer overflow rejected");
+            check(!preferences::valid(field, L"12px"), "numeric suffix rejected");
+            check(!preferences::valid(field, L""), "empty number rejected");
+        }
+        if (field.kind == preferences::Kind::Color) {
+            check(preferences::valid(field, L"a0B1c2"), "hex accepts either case");
+            check(!preferences::valid(field, L"#123456"), "hex prefix rejected");
+            check(!preferences::valid(field, L"12345z"), "non-hex characters rejected");
+        }
+        if (field.kind == preferences::Kind::Choice || field.kind == preferences::Kind::Preset) {
+            for (auto& option : field.options) check(preferences::valid(field, option), "choice option validates");
+            check(!preferences::valid(field, L"unknown"), "unknown preference choice rejected");
+        }
+        if (field.section == L"modules" && field.key == L"launcher")
+            check(!preferences::valid(field, L"0"), "settings cannot disable their own launcher");
+    }
+    check(preferences::join(preferences::indicators(L" sound, files, SOUND , network ")) == L"sound,files,network",
+          "indicator order normalizes and deduplicates");
+    check(preferences::toggleIndicator(L"layout,sound,files", L"sound") == L"layout,files",
+          "indicator can be removed without reordering others");
+    check(preferences::toggleIndicator(L"layout,files", L"sound") == L"layout,files,sound",
+          "new indicator appends");
+    check(preferences::moveIndicator(L"layout,sound,files", L"files", -1) == L"layout,files,sound",
+          "indicator moves one position");
+    check(preferences::moveIndicator(L"layout,sound,files", L"layout", -1) == L"layout,sound,files",
+          "indicator first position bounded");
+    check(preferences::moveIndicator(L"layout,sound,files", L"files", 1) == L"layout,sound,files",
+          "indicator last position bounded");
     check(layout::tile({0, 0, 1920, 1080}, 0, 10, 58).empty(), "no clients");
     auto one = layout::tile({-1920, 42, 1920, 1038}, 1, 10, 58);
     check(one.size() == 1 && one[0].x == -1910 && one[0].y == 52 && one[0].w == 1900 && one[0].h == 1018,

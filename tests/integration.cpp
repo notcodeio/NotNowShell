@@ -124,7 +124,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 2) return 2;
     std::wstring exe = argv[1], root = exe.substr(0, exe.find_last_of(L"\\/"));
     auto config = root + L"\\integration.ini";
-    for (auto name : {L"windows", L"panel", L"launcher", L"tray", L"settings"})
+    for (auto name : {L"windows", L"panel", L"launcher", L"tray"})
         WritePrivateProfileStringW(L"modules", name, L"1", config.c_str());
     WritePrivateProfileStringW(L"recovery", L"explorerOnCrash", L"0", config.c_str());
     WritePrivateProfileStringW(L"keys", L"emergency", L"Ctrl+Alt+Shift+F12", config.c_str());
@@ -135,7 +135,7 @@ int wmain(int argc, wchar_t** argv) {
     check(desk != nullptr, "isolated desktop created");
     check(SetThreadDesktop(desk) != 0, "test thread attached to isolated desktop");
     check(ImmDisableIME((DWORD)-1) != 0, "non-text fixture process does not hold shared IME locks");
-    for (auto name : {L"windows.dll", L"panel.dll", L"launcher.dll", L"tray.dll", L"settings.dll"}) {
+    for (auto name : {L"windows.dll", L"panel.dll", L"launcher.dll", L"tray.dll"}) {
         auto library = LoadLibraryW((root + L"\\" + name).c_str());
         check(library != nullptr, "module ABI inspection image loads");
         auto version = (UINT(*)())GetProcAddress(library, "AbiVersion");
@@ -163,7 +163,7 @@ int wmain(int argc, wchar_t** argv) {
           "all enabled module windows available");
     HWND host = locate(L"AetherUI.Controller");
     check(locate(L"AetherUI.Panel") != nullptr, "native panel created without Explorer");
-    for (auto dll : {L"windows.dll", L"panel.dll", L"launcher.dll", L"tray.dll", L"settings.dll"})
+    for (auto dll : {L"windows.dll", L"panel.dll", L"launcher.dll", L"tray.dll"})
         check(until([&] { return hasModule(child.dwProcessId, dll); }), "enabled module is loaded");
     WNDCLASSW wc{};
     wc.lpfnWndProc = fixture;
@@ -463,28 +463,89 @@ int wmain(int argc, wchar_t** argv) {
     CloseHandle(request.hThread);
     check(requestExit == 0, "settings CLI delivers request to running shell");
     check(until([] {
-              auto s = locate(L"AetherUI.Settings");
-              return s && IsWindowVisible(s);
-          }),
-          "native settings window opens");
-    auto settings = locate(L"AetherUI.Settings");
-    check(GetDlgItem(settings, 103) != nullptr && GetDlgItem(settings, 200) != nullptr,
-          "settings exposes layout and module controls");
-    auto originalLauncherKey = controlText(GetDlgItem(settings, 107)),
-         originalGap = ini(config.c_str(), L"windows", L"gap", L"10");
-    SendMessageW(GetDlgItem(settings, 107), WM_SETTEXT, 0, (LPARAM)L"Ctrl+Alt+Shift+F12");
-    PostMessageW(settings, WM_COMMAND, 150, 0);
-    check(until([] { return FindWindowW(L"#32770", L"Настройки") != nullptr; }),
-          "settings rejects configured custom emergency shortcut collision");
-    check(ini(config.c_str(), L"windows", L"gap", L"10") == originalGap,
-          "shortcut validation does not modify live configuration");
-    PostMessageW(FindWindowW(L"#32770", L"Настройки"), WM_CLOSE, 0, 0);
-    check(until([] { return !FindWindowW(L"#32770", L"Настройки"); }), "shortcut validation dialog closes safely");
-    SendMessageW(GetDlgItem(settings, 107), WM_SETTEXT, 0, (LPARAM)originalLauncherKey.c_str());
-    SendMessageW(GetDlgItem(settings, 103), WM_SETTEXT, 0, (LPARAM)L"12");
-    SendMessageW(GetDlgItem(settings, 101), CB_SETCURSEL, 1, 0);
-    SendMessageW(settings, WM_COMMAND, 150, 0);
-    check(until([] { return !IsWindowVisible(locate(L"AetherUI.Settings")); }), "Apply closes settings editor");
+              auto launcher = locate(L"AetherUI.Launcher");
+              return launcher && IsWindowVisible(launcher) && GetPropW(launcher, L"AetherUI.SettingsMode");
+          }), "settings CLI opens preferences inside launcher");
+    auto settings = locate(L"AetherUI.Launcher");
+    check(!locate(L"AetherUI.Settings") && !hasModule(child.dwProcessId, L"settings.dll"),
+          "settings have no separate native window or DLL");
+    auto settingsKey = [&](UINT key) { SendMessageW(settings, WM_KEYDOWN, key, 0); };
+    auto settingsText = [&](const wchar_t* value) {
+        for (auto character = value; *character; ++character) SendMessageW(settings, WM_CHAR, *character, 0);
+    };
+    settingsKey(VK_DOWN);
+    settingsKey(VK_RETURN);
+    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 3, "keyboard enters Windows preferences section");
+    settingsKey(VK_DOWN);
+    settingsKey(VK_RETURN);
+    settingsText(L"12");
+    settingsKey(VK_RETURN);
+    check(until([&] { return ini(config.c_str(), L"windows", L"gap") == L"12"; }),
+          "preferences debounce and persist a validated number");
+    check(GetFileAttributesW((config + L".before-settings.bak").c_str()) != INVALID_FILE_ATTRIBUTES,
+          "preferences create a configuration backup");
+    check(IsWindowVisible(settings) && GetPropW(settings, L"AetherUI.SettingsMode"),
+          "live reload preserves the open preferences page");
+    settingsKey(VK_RETURN);
+    settingsText(L"999");
+    settingsKey(VK_RETURN);
+    check(GetPropW(settings, L"AetherUI.SettingsInvalid") != nullptr, "invalid preference highlighted without a dialog");
+    Sleep(350);
+    pump();
+    check(ini(config.c_str(), L"windows", L"gap") == L"12", "invalid preference never reaches the INI");
+    auto lockedConfig = CreateFileW(config.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    check(lockedConfig != INVALID_HANDLE_VALUE, "configuration locked for rollback test");
+    settingsKey(VK_RETURN);
+    settingsText(L"13");
+    settingsKey(VK_RETURN);
+    check(until([&] { return !GetPropW(settings, L"AetherUI.SettingsPending") &&
+                             GetPropW(settings, L"AetherUI.SettingsInvalid"); }),
+          "failed atomic replacement rolls back pending preferences");
+    check(ini(config.c_str(), L"windows", L"gap") == L"12", "write failure preserves live configuration");
+    CloseHandle(lockedConfig);
+    settingsKey(VK_RETURN);
+    settingsText(L"14");
+    settingsKey(VK_RETURN);
+    check(until([&] { return ini(config.c_str(), L"windows", L"gap") == L"14"; }),
+          "preferences recover after file access is restored");
+    settingsKey(VK_RETURN);
+    settingsText(L"15");
+    settingsKey(VK_RETURN);
+    settingsKey(VK_ESCAPE);
+    check(until([&] { return ini(config.c_str(), L"windows", L"gap") == L"15" && IsWindowVisible(settings) &&
+                             !GetPropW(settings, L"AetherUI.SettingsMode"); }),
+          "returning to results flushes pending changes without closing launcher");
+    SendMessageW(host, EV_COMMAND, ShowSettings, 0);
+    settingsKey(VK_DOWN);
+    settingsKey(VK_RETURN);
+    settingsKey(VK_DOWN);
+    settingsKey(VK_RETURN);
+    settingsText(L"99");
+    settingsKey(VK_ESCAPE);
+    Sleep(350);
+    pump();
+    check(!GetPropW(settings, L"AetherUI.SettingsMode") && ini(config.c_str(), L"windows", L"gap") == L"15",
+          "Escape cancels an uncommitted edit and returns to application results");
+    SendMessageW(host, EV_COMMAND, ShowSettings, 0);
+    settingsKey(VK_TAB);
+    settingsKey(VK_TAB);
+    settingsKey(VK_TAB);
+    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 4, "Tab switches preferences sections");
+    settingsKey(VK_DOWN);
+    auto originalLauncherKey = ini(config.c_str(), L"keys", L"launcher", L"Mod+Space");
+    settingsKey(VK_RETURN);
+    SendMessageW(settings, WM_APP + 79, VK_F12, MOD_CONTROL | MOD_ALT | MOD_SHIFT);
+    check(GetPropW(settings, L"AetherUI.SettingsInvalid") != nullptr,
+          "captured shortcut cannot collide with configured emergency shortcut");
+    check(ini(config.c_str(), L"keys", L"launcher", L"Mod+Space") == originalLauncherKey,
+          "shortcut conflict leaves live binding unchanged");
+    settingsKey(VK_ESCAPE);
+    check(!GetPropW(settings, L"AetherUI.SettingsMode") && IsWindowVisible(settings),
+          "targeted Escape returns to application results");
+    SendMessageW(GetDlgItem(settings, 1), WM_KEYDOWN, VK_ESCAPE, 0);
+    check(until([&] { return !IsWindowVisible(settings); }), "second targeted Escape closes launcher");
+    WritePrivateProfileStringW(L"appearance", L"panelPosition", L"bottom", config.c_str());
+    SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
     check(until([&] {
               RECT r;
               auto panel = locate(L"AetherUI.Panel");
@@ -508,29 +569,18 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] { return hasModule(child.dwProcessId, L"launcher.dll") && locate(L"AetherUI.Launcher"); }),
           "live module enable loads launcher DLL");
     PostMessageW(host, EV_COMMAND, ShowSettings, 0);
-    check(until([] { return IsWindowVisible(locate(L"AetherUI.Settings")); }),
-          "settings opened for reentrant reload test");
-    settings = locate(L"AetherUI.Settings");
-    SendMessageW(GetDlgItem(settings, 102), WM_SETTEXT, 0, (LPARAM)L"1");
-    PostMessageW(settings, WM_COMMAND, 150, 0);
-    check(until([] { return FindWindowW(L"#32770", L"Проверьте значения") != nullptr; }),
-          "invalid settings open validation dialog");
-    auto validationDialog = FindWindowW(L"#32770", L"Проверьте значения");
-    WritePrivateProfileStringW(L"modules", L"settings", L"0", config.c_str());
+    check(until([] { return GetPropW(locate(L"AetherUI.Launcher"), L"AetherUI.SettingsMode") != nullptr; }),
+          "preferences reopen after launcher DLL reload");
+    WritePrivateProfileStringW(L"modules", L"launcher", L"0", config.c_str());
     PostMessageW(host, EV_COMMAND, ReloadConfig, 0);
-    pump();
-    Sleep(100);
-    pump();
-    check(hasModule(child.dwProcessId, L"settings.dll") && FindWindowW(L"#32770", L"Проверьте значения"),
-          "DLL remains loaded while its modal handler is on stack");
-    PostMessageW(validationDialog, WM_CLOSE, 0, 0);
-    check(until([&] { return !IsWindow(validationDialog); }), "validation dialog closes before deferred unload");
-    check(until([&] { return !hasModule(child.dwProcessId, L"settings.dll"); }),
-          "deferred reload unloads DLL after handler returns");
-    WritePrivateProfileStringW(L"modules", L"settings", L"1", config.c_str());
-    PostMessageW(host, EV_COMMAND, ReloadConfig, 0);
-    check(until([&] { return hasModule(child.dwProcessId, L"settings.dll"); }),
-          "settings module can reload after deferred unload");
+    check(until([&] { return !hasModule(child.dwProcessId, L"launcher.dll"); }),
+          "open preferences safely unload with launcher");
+    PostMessageW(host, EV_COMMAND, ShowSettings, 0);
+    check(until([] { return GetPropW(locate(L"AetherUI.Launcher"), L"AetherUI.SettingsMode") != nullptr; }),
+          "settings command loads launcher on demand when its module was disabled");
+    WritePrivateProfileStringW(L"modules", L"launcher", L"1", config.c_str());
+    SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+    PostMessageW(locate(L"AetherUI.Launcher"), WM_CLOSE, 0, 0);
     WritePrivateProfileStringW(L"rule:wrong", L"process", L"not-this-process.exe", config.c_str());
     WritePrivateProfileStringW(L"rule:wrong", L"workspace", L"3", config.c_str());
     WritePrivateProfileStringW(L"rule:fixture", L"process", L"integration-tests.exe", config.c_str());
@@ -617,14 +667,14 @@ int wmain(int argc, wchar_t** argv) {
     CloseHandle(child.hProcess);
     CloseHandle(child.hThread);
     child = {};
-    for (auto name : {L"windows", L"panel", L"launcher", L"tray", L"settings"})
+    for (auto name : {L"windows", L"panel", L"launcher", L"tray"})
         WritePrivateProfileStringW(L"modules", name, L"0", config.c_str());
     cmd = L"\"" + exe + L"\" --config \"" + config + L"\"";
     check(CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) != 0,
           "minimal core starts");
     check(until([] { return locate(L"AetherUI.Controller") != nullptr; }), "minimal core ready");
     Sleep(200);
-    for (auto dll : {L"windows.dll", L"panel.dll", L"launcher.dll", L"tray.dll", L"settings.dll"})
+    for (auto dll : {L"windows.dll", L"panel.dll", L"launcher.dll", L"tray.dll"})
         check(!hasModule(child.dwProcessId, dll), "disabled module absent from process memory");
     PostMessageW(locate(L"AetherUI.Controller"), WM_CLOSE, 0, 0);
     check(until([] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }), "minimal core shuts down");
@@ -867,7 +917,7 @@ int wmain(int argc, wchar_t** argv) {
     child = {};
     check(until([] { return !locate(L"AetherUI.Recovery"); }),
           "previous recovery process releases emergency shortcut before repeated cycles");
-    for (auto module : {L"windows", L"panel", L"launcher", L"tray", L"settings"})
+    for (auto module : {L"windows", L"panel", L"launcher", L"tray"})
         WritePrivateProfileStringW(L"modules", module, L"1", config.c_str());
     for (int cycle = 0; cycle < 4; ++cycle) {
         auto fixtureWindow =
@@ -929,7 +979,7 @@ int wmain(int argc, wchar_t** argv) {
     check(CopyFileW(testExecutable, (workerRoot + L"\\AetherUIApps.exe").c_str(), TRUE) != 0,
           "controlled stalled Store helper installed in test fixture only");
     auto workerConfig = workerRoot + L"\\aetherui.ini";
-    for (auto module : {L"windows", L"panel", L"tray", L"settings"})
+    for (auto module : {L"windows", L"panel", L"tray"})
         WritePrivateProfileStringW(L"modules", module, L"0", workerConfig.c_str());
     WritePrivateProfileStringW(L"modules", L"launcher", L"1", workerConfig.c_str());
     WritePrivateProfileStringW(L"launcher", L"storeApps", L"1", workerConfig.c_str());
@@ -1014,7 +1064,7 @@ int wmain(int argc, wchar_t** argv) {
         check(CopyFileW((root + L"\\" + file).c_str(), (sessionRoot + L"\\" + file).c_str(), TRUE) != 0,
               "session entrypoint fixture binary copied");
     auto sessionConfig = sessionRoot + L"\\aetherui.ini";
-    for (auto module : {L"windows", L"panel", L"launcher", L"tray", L"settings"})
+    for (auto module : {L"windows", L"panel", L"launcher", L"tray"})
         WritePrivateProfileStringW(L"modules", module, L"0", sessionConfig.c_str());
     WritePrivateProfileStringW(L"recovery", L"explorerOnCrash", L"0", sessionConfig.c_str());
     WritePrivateProfileStringW(L"keys", L"emergency", L"Ctrl+Alt+Shift+F12", sessionConfig.c_str());
