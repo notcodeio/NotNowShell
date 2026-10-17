@@ -27,6 +27,7 @@ struct MenuPlacement {
     RECT beside{};  // for submenus: the row in the parent; the menu opens to the right of the parent (left if it does not fit)
     RECT parent{};
     bool hasBeside = false;
+    bool aboveRight = false; // `at` is the top-right corner of a button: the card opens above it, right edges aligned
 };
 namespace menu_detail {
 constexpr UINT_PTR Tick = 1;
@@ -293,6 +294,9 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
         top = where.beside.top - padY;
         if (x + cardW > area.right) x = where.parent.left - cardW + gap;
         if (top + cardH > area.bottom) top = area.bottom - cardH;
+    } else if (where.aboveRight) {
+        x = where.at.x - cardW;
+        top = where.at.y - cardH - gap;
     } else if (where.hasAvoid) {
         int cx = (area.left + area.right) / 2, cy = (area.top + area.bottom) / 2;
         const RECT& bar = where.avoid;
@@ -308,8 +312,8 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     x = std::clamp(x, (int)area.left, std::max((int)area.left, (int)area.right - cardW));
     top = std::clamp(top, (int)area.top, std::max((int)area.top, (int)area.bottom - cardH));
     m.card = {m.margin, m.margin, m.margin + cardW, m.margin + cardH};
-    m.anchorBottom = !where.hasBeside && top + cardH <= where.at.y + 1;
-    m.anchorRight = !where.hasBeside && x + cardW <= where.at.x + 1;
+    m.anchorBottom = !where.hasBeside && top + cardH <= where.at.y + 1 + gap;
+    m.anchorRight = !where.hasBeside && x + cardW <= where.at.x + 1 + gap;
     m.window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.Menu", L"AetherUI Menu",
                                WS_POPUP, x - m.margin, top - m.margin, cardW + 2 * m.margin, cardH + 2 * m.margin, owner, nullptr,
                                GetModuleHandleW(nullptr), nullptr);

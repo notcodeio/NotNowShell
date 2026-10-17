@@ -5,6 +5,7 @@
 #include "store_apps.hpp"
 #include "strings.hpp"
 #include "glyphs.hpp"
+#include "ui_menu.hpp"
 #include "vsync.hpp"
 #include <atomic>
 #include <cmath>
@@ -38,6 +39,14 @@ static int headerHeight() { return MulDiv(64, dpi, 96); }
 static int tabsHeight() { return MulDiv(44, dpi, 96); }
 static int listTop() { return headerHeight() + tabsHeight(); }
 static int footerHeight() { return MulDiv(40, dpi, 96); }
+// Power button in the footer, right end; the hints text stops before it.
+static float powerHot = 0;
+static bool powerOver = false, menuOpen = false;
+static RECT powerRect(const RECT& client) {
+    int side = MulDiv(28, dpi, 96), right = client.right - MulDiv(16, dpi, 96);
+    int top = client.bottom - footerHeight() + (footerHeight() - side) / 2;
+    return RECT{right - side, top, right, top + side};
+}
 static int tab = CatAll;
 static const wchar_t* tabLabel(int i) {
     return tr::get((tr::Id)(tr::TabAll + i));
@@ -107,6 +116,7 @@ static void animStep() {
     chase(tabW, gw);
     chase(selY, gy);
     chase(scrollPos, (float)scroll);
+    if (ui::approach(powerHot, powerOver || menuOpen ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
     if (!wantShown && shown <= 0) {
         ShowWindow(window, SW_HIDE);
         busy = false;
@@ -776,8 +786,15 @@ static bool drawDirect() {
     RECT footer{(LONG)(20 * s), r.bottom - footerHeight(), r.right - (LONG)(20 * s), r.bottom};
     render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0,
                       render::color(theme.fg, .08f));
+    auto power = powerRect(r);
+    footer.right = power.left - (LONG)(8 * s);
     render::text(rt, write, tr::get(tr::Hints), footer, L"Cascadia Mono",
                  11 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .55f));
+    // Power button: soft square that lights up under the pointer (and while its menu is open).
+    auto pbox = render::rect(power);
+    render::fillRound(rt, pbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * powerHot));
+    glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Power, pbox, s * .8f,
+                 powerHot > .01f ? render::color(theme.accent, .7f + .3f * powerHot) : render::color(theme.fg, .6f));
     target.end();
     return true;
 }
@@ -816,6 +833,48 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     return CallWindowProcW(oldEdit, w, m, a, b);
 }
+// Footer power button: lock, sleep, sign out, restart, shut down. The last three ask once more in a second menu.
+static void powerMenu(const RECT& button) {
+    if (menuOpen) return;
+    using ui::MenuItem;
+    auto item = [](int id, tr::Id label, bool danger = false) {
+        MenuItem entry;
+        entry.id = id;
+        entry.label = tr::get(label);
+        entry.danger = danger;
+        return entry;
+    };
+    enum { Lock = 1, Sleep, SignOut, Restart, Shutdown };
+    ui::Style style;
+    style.init(host.config, dpi);
+    ui::MenuPlacement where;
+    where.at = POINT{button.right, button.top};
+    ClientToScreen(window, &where.at);
+    where.aboveRight = true;
+    menuOpen = true;
+    animKick();
+    int id = ui::popup(device, style, window,
+                       {item(Lock, tr::PowerLock), item(Sleep, tr::PowerSleep), MenuItem::line(), item(SignOut, tr::PowerSignOut),
+                        item(Restart, tr::PowerRestart, true), item(Shutdown, tr::PowerShutdown, true)},
+                       where);
+    if (id >= SignOut) {
+        MenuItem question = item(0, id == Restart ? tr::ConfirmRestart : id == Shutdown ? tr::ConfirmShutdown : tr::ConfirmSignOut);
+        question.disabled = true;
+        if (ui::popup(device, style, window, {question, MenuItem::line(), item(1, tr::Confirm, true), item(2, tr::Cancel)}, where) != 1)
+            id = 0;
+    }
+    menuOpen = false;
+    animKick();
+    if (!id) { // dismissed: the launcher stays open and takes the focus back
+        SetForegroundWindow(window);
+        SetFocus(edit);
+        return;
+    }
+    static const wchar_t* names[] = {L"", L"lock", L"sleep", L"signout", L"restart", L"shutdown"};
+    auto arguments = std::wstring(L"--power-action ") + names[id] + L" --config \"" + host.config + L"\"";
+    run(nullptr, L"AetherUIControl.exe", arguments.c_str());
+    hideWindow();
+}
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == StoreReady) {
@@ -829,7 +888,28 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     switch (m) {
         case WM_HOTKEY: open(); return 0;
         case WM_ACTIVATE:
-            if (LOWORD(a) == WA_INACTIVE) hideWindow();
+            if (LOWORD(a) == WA_INACTIVE && !menuOpen) hideWindow();
+            return 0;
+        case WM_MOUSEMOVE: {
+            RECT client;
+            GetClientRect(w, &client);
+            auto power = powerRect(client);
+            POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            bool over = PtInRect(&power, p) != 0;
+            if (over != powerOver) {
+                powerOver = over;
+                SetCursor(LoadCursorW(nullptr, over ? IDC_HAND : IDC_ARROW));
+                animKick();
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            if (powerOver) {
+                powerOver = false;
+                animKick();
+            }
             return 0;
         case WM_SIZE:
             if (edit)
@@ -905,6 +985,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_LBUTTONUP: {
             POINT click{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            RECT client;
+            GetClientRect(w, &client);
+            auto power = powerRect(client);
+            if (PtInRect(&power, click)) {
+                powerMenu(power);
+                return 0;
+            }
             for (int t = 0; t < CatCount; ++t) {
                 auto chip = tabRect(t);
                 if (PtInRect(&chip, click)) {

@@ -90,6 +90,9 @@ enum Id {
     NetUp,
     NetDown,
     NetNone,
+    ConfirmRestart,
+    ConfirmShutdown,
+    ConfirmSignOut,
     Count
 };
 inline const wchar_t* get(Id id, bool russian) {
@@ -170,7 +173,10 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Network adapter",
                                        L"connected",
                                        L"no connection",
-                                       L"No network interfaces found."};
+                                       L"No network interfaces found.",
+                                       L"Restart now?",
+                                       L"Shut down now?",
+                                       L"Sign out now?"};
     static const wchar_t* ru[Count] = {L"Все",
                                        L"Программы",
                                        L"Игры",
@@ -248,7 +254,10 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Сетевой адаптер",
                                        L"подключён",
                                        L"нет соединения",
-                                       L"Сетевые интерфейсы не найдены."};
+                                       L"Сетевые интерфейсы не найдены.",
+                                       L"Перезагрузить сейчас?",
+                                       L"Выключить сейчас?",
+                                       L"Выйти из системы сейчас?"};
     return id >= 0 && id < Count ? (russian ? ru : en)[id] : L"";
 }
 inline int& forced() { // 0 = follow Windows, 1 = English, 2 = Russian
