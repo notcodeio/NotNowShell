@@ -403,6 +403,28 @@ static void configure() {
     current = std::min(current, spaces - 1);
     for (auto& c : clients) c.space = std::min(c.space, spaces - 1);
 }
+// Windows keeps Win+Shift+S for itself (RegisterHotKey fails), so the shortcut is caught with a low-level hook
+// while AetherUI is the shell. It starts the built-in region screenshot instead of the Snipping Tool.
+static HHOOK screenshotHook = nullptr;
+static LRESULT CALLBACK screenshotKey(int code, WPARAM w, LPARAM l) {
+    if (code == HC_ACTION && (w == WM_KEYDOWN || w == WM_SYSKEYDOWN) && ((KBDLLHOOKSTRUCT*)l)->vkCode == 'S') {
+        auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
+        if ((down(VK_LWIN) || down(VK_RWIN)) && down(VK_SHIFT) && !down(VK_CONTROL) && !down(VK_MENU)) {
+            command(host, Screenshot);
+            return 1;
+        }
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+static void syncScreenshotHook() {
+    bool wanted = host.shell && ini(host.config, L"keys", L"screenshot", L"Mod+Shift+S") == L"Mod+Shift+S";
+    if (wanted && !screenshotHook)
+        screenshotHook = SetWindowsHookExW(WH_KEYBOARD_LL, screenshotKey, GetModuleHandleW(nullptr), 0);
+    else if (!wanted && screenshotHook) {
+        UnhookWindowsHookEx(screenshotHook);
+        screenshotHook = nullptr;
+    }
+}
 static void bindKeys() {
     auto h = &host;
     // Every shortcut is registered even when an earlier one fails.
@@ -435,6 +457,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                            wc.hInstance, nullptr);
     if (!sink) return FALSE;
     bindKeys();
+    syncScreenshotHook();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
@@ -449,11 +472,14 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         for (int i = 1; i < 256; ++i) UnregisterHotKey(sink, i);
         configure();
         bindKeys();
+        syncScreenshotHook();
         refresh();
     }
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    if (screenshotHook) UnhookWindowsHookEx(screenshotHook);
+    screenshotHook = nullptr;
     for (int i = 1; i < 256; ++i) UnregisterHotKey(sink, i);
     for (auto& c : clients)
         if (valid(c)) {
