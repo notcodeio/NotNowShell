@@ -351,7 +351,7 @@ int wmain(int argc,wchar_t** argv){
     WIN32_FILE_ATTRIBUTE_DATA sessionLog{};check(GetFileAttributesExW((sessionRoot+L"\\session-start.log").c_str(),GetFileExInfoStandard,&sessionLog)&&sessionLog.nFileSizeLow>0,"session startup writes persistent diagnostic evidence");
     PostMessageW(host,WM_CLOSE,0,0);check(until([&]{return WaitForSingleObject(sessionCore,0)==WAIT_OBJECT_0&&WaitForSingleObject(sessionWatcher,0)==WAIT_OBJECT_0;}),"session entrypoint fixture shuts down core and watcher cleanly");
     CloseHandle(sessionCore);CloseHandle(sessionWatcher);CloseHandle(child.hProcess);CloseHandle(child.hThread);child={};
-    for(auto file:{L"AetherUI.exe",L"AetherUISession.exe",L"aetherui.ini",L"session-start.log"}){auto path=sessionRoot+L"\\"+file;check(until([&]{return DeleteFileW(path.c_str())||GetFileAttributesW(path.c_str())==INVALID_FILE_ATTRIBUTES;}),"session fixture file released and removed");}
+    for(auto file:{L"AetherUI.exe",L"AetherUISession.exe",L"aetherui.ini",L"aetherui.ini.log",L"session-start.log"}){auto path=sessionRoot+L"\\"+file;check(until([&]{return DeleteFileW(path.c_str())||GetFileAttributesW(path.c_str())==INVALID_FILE_ATTRIBUTES;}),"session fixture file released and removed");}
     check(RemoveDirectoryW(sessionRoot.c_str())!=0,"session entrypoint fixture fully removed");
     SetThreadDesktop(original);CloseDesktop(desk);DeleteFileW(config.c_str());std::cout<<count<<" integration checks passed"<<std::endl;return 0;
 }
