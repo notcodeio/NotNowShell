@@ -36,6 +36,13 @@ try {
         if ($LASTEXITCODE) { throw 'Audio test build failed' }
         & "$out\audio-tests.exe"
         if ($LASTEXITCODE) { throw 'Audio tests failed' }
+        & $Compiler c++ @common tests/files_clipboard.cpp -o "$out\files-clipboard-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Clipboard test build failed' }
+        & "$out\files-clipboard-tests.exe" "$out\AetherUIFiles.exe"
+        if ($LASTEXITCODE) { throw 'Clipboard tests failed' }
+        # Manual QA helper: three plain windows for trying layouts by hand (not run automatically).
+        & $Compiler c++ @common tests/live-fixtures.cpp -o "$out\live-fixtures.exe" -municode '-Wl,--subsystem,windows' @libs
+        if ($LASTEXITCODE) { throw 'Live fixture build failed' }
         & $Compiler c++ @common tests/hot_swap.cpp -o "$out\hot-swap-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'Hot swap test build failed' }
         & "$out\hot-swap-tests.exe" "$out\AetherUI.exe"

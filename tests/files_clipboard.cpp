@@ -150,6 +150,11 @@ int wmain(int argc, wchar_t** argv) {
     auto originalStation = GetProcessWindowStation();
     auto stationName = L"AetherUI.ClipboardTest." + std::to_wstring(GetCurrentProcessId());
     auto station = CreateWindowStationW(stationName.c_str(), 0, WINSTA_ALL_ACCESS, nullptr);
+    if (!station && GetLastError() == ERROR_ACCESS_DENIED) {
+        // Creating a window station needs rights a standard user token usually lacks.
+        std::cout << "SKIP clipboard tests: private window station requires an elevated run" << std::endl;
+        return 0;
+    }
     check(station != nullptr, "private clipboard window station created");
     check(SetProcessWindowStation(station) != FALSE, "test process attached to private window station");
     auto desktop = CreateDesktopW(L"Default", nullptr, nullptr, 0, GENERIC_ALL, nullptr);
