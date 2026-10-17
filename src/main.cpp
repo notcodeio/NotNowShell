@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "recovery.hpp"
 #include "boot_log.hpp"
+#include "paths.hpp"
 #include <fstream>
 
 struct Module {
@@ -285,6 +286,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     root = path;
     root.resize(root.find_last_of(L"\\/"));
     configPath = root + L"\\aetherui.ini";
+    // --user-config: settings live in %APPDATA%\AetherUI (Steam installs); --config still wins.
+    if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
     configPath = option(L"--config", configPath.c_str());
     hotSwapMode = flag(L"--hot-swap");
     shellMode = flag(L"--shell") || hotSwapMode;

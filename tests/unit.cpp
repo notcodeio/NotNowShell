@@ -7,6 +7,7 @@
 #include "../src/store_apps.hpp"
 #include "../src/config_transaction.hpp"
 #include "../src/game.hpp"
+#include "../src/paths.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -222,6 +223,29 @@ int main() {
         check(!game::launchedBy(610, table, launchers, helpers, 600) && !game::launchedBy(630, table, launchers, helpers, 600),
               "apps started from AetherUI launched by Steam are not games");
         check(game::launchedBy(310, table, launchers, helpers, 600), "games stay detected when AetherUI runs from Steam");
+    }
+    {
+        wchar_t base[MAX_PATH];
+        check(GetTempFileNameW(temp, L"WOP", 0, base) != 0, "user config fixture reserved");
+        DeleteFileW(base);
+        std::wstring install = std::wstring(base) + L"-install", user = std::wstring(base) + L"-user";
+        check(CreateDirectoryW(install.c_str(), nullptr) && CreateDirectoryW(user.c_str(), nullptr),
+              "user config fixture folders created");
+        WritePrivateProfileStringW(L"windows", L"gap", L"10", (install + L"\\aetherui.ini").c_str());
+        auto config = paths::userConfig(install, user);
+        check(config == user + L"\\AetherUI\\aetherui.ini" && ini(config.c_str(), L"windows", L"gap") == L"10",
+              "first run seeds per-user configuration from shipped defaults");
+        WritePrivateProfileStringW(L"windows", L"gap", L"25", config.c_str());
+        WritePrivateProfileStringW(L"windows", L"gap", L"12", (install + L"\\aetherui.ini").c_str());
+        check(ini(paths::userConfig(install, user).c_str(), L"windows", L"gap") == L"25",
+              "updated shipped defaults never overwrite user settings");
+        check(paths::userConfig(install, L"") == install + L"\\aetherui.ini", "missing APPDATA falls back to install");
+        WritePrivateProfileStringW(nullptr, nullptr, nullptr, config.c_str());
+        DeleteFileW(config.c_str());
+        RemoveDirectoryW((user + L"\\AetherUI").c_str());
+        RemoveDirectoryW(user.c_str());
+        DeleteFileW((install + L"\\aetherui.ini").c_str());
+        check(RemoveDirectoryW(install.c_str()) != 0, "user config fixture removed");
     }
     std::cout << checks << " checks passed\n";
 }
