@@ -197,6 +197,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             [[fallthrough]];
         case EV_STATUS:
+        case EV_SPACES:
         case EV_DRAG:
             for (auto& x : modules)
                 if (x.event) x.event(m, a, b);
