@@ -1,0 +1,76 @@
+#include "../src/layout.hpp"
+#include "../src/search.hpp"
+#include "../src/rules.hpp"
+#include "../src/common.hpp"
+#include "../src/files_model.hpp"
+#include "../src/history.hpp"
+#include "../src/store_apps.hpp"
+#include "../src/config_transaction.hpp"
+#include <iostream>
+#include <cstdlib>
+static int checks=0;
+static void check(bool condition,const char* message){++checks;if(!condition){std::cerr<<"FAIL: "<<message<<'\n';std::exit(1);}}
+int main(){
+    check(layout::tile({0,0,1920,1080},0,10,58).empty(),"no clients");
+    auto one=layout::tile({-1920,42,1920,1038},1,10,58);check(one.size()==1&&one[0].x==-1910&&one[0].y==52&&one[0].w==1900&&one[0].h==1018,"single window and negative monitor origin");
+    for(auto mode:{layout::Mode::Master,layout::Mode::Grid,layout::Mode::Columns})for(int count=2;count<=50;++count)for(int width:{800,1920,3840})for(int height:{600,1080,2160}){
+        auto cells=layout::tile({-width,42,width,height},count,10,58,mode);check((int)cells.size()==count,"window count");
+        for(size_t i=0;i<cells.size();++i){auto a=cells[i];check(a.w>0&&a.h>0&&a.x>=-width&&a.y>=42&&a.x+a.w<=0&&a.y+a.h<=height+42,"inside work area");
+            for(size_t j=i+1;j<cells.size();++j){auto b=cells[j];check(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,"no overlapping tiles");}}
+    }
+    auto monocle=layout::tile({0,0,1920,1080},5,10,58,layout::Mode::Monocle);check(monocle.size()==5,"monocle count");for(auto r:monocle)check(r.x==10&&r.y==10&&r.w==1900&&r.h==1060,"monocle fills work area");
+    check(wildcard(L"*.EXE",L"notepad.exe"),"process wildcard case insensitive");check(wildcard(L"Aeth?rUI.*",L"AetherUI.Fixture"),"class wildcard");check(!wildcard(L"notepad.exe",L"notepad.exe.other"),"exact rule boundary");check(wildcard(L"*a*b*c*",L"aaaabxxxbc"),"multiple wildcard retry");
+    check(matchesProcessList(L" notepad.exe ; test-*.exe ",L"TEST-fixture.exe")&&!matchesProcessList(L"notepad.exe;calc.exe",L"brave.exe"),"management scope process list boundaries");
+    UINT mods=0,key=0;check(parseHotkey(L"Ctrl + Alt + F12",mods,key)&&key==VK_F12,"function hotkey syntax");check(!parseHotkey(L"Ctrl+Alt+J+K",mods,key),"reject multiple key tokens");check(!parseHotkey(L"Ctrl+",mods,key),"reject unfinished chord");check(!parseHotkey(L"Ctrl+F25",mods,key),"reject invalid function key");
+    check(files::validLeaf(L"Пример.txt")&&!files::validLeaf(L"..")&&!files::validLeaf(L"a/b")&&!files::validLeaf(L"trailing."),"file rename boundaries");
+    auto packed=files::doubleNull({L"C:\\one.txt",L"C:\\two.txt"});check(packed.size()>2&&packed.back()==0&&packed[packed.size()-2]==0,"shell file list double terminator");
+    wchar_t temp[MAX_PATH],unique[MAX_PATH];GetTempPathW(MAX_PATH,temp);check(GetTempFileNameW(temp,L"WOF",0,unique)!=0,"file model fixture reserved");DeleteFileW(unique);check(CreateDirectoryW(unique,nullptr)!=0,"file model fixture directory created");std::wstring dir=unique;
+    check(CreateDirectoryW((dir+L"\\z-folder").c_str(),nullptr)!=0,"file model subfolder created");
+    for(auto name:{L"a.txt",L"Пример.txt",L"hidden.txt"}){auto path=dir+L"\\"+name;auto file=CreateFileW(path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);check(file!=INVALID_HANDLE_VALUE,"file model fixture file created");CloseHandle(file);}
+    SetFileAttributesW((dir+L"\\hidden.txt").c_str(),FILE_ATTRIBUTE_HIDDEN);std::vector<files::Entry> listing;DWORD error=0;
+    check(files::list(dir,false,listing,error)&&listing.size()==3&&listing.front().directory(),"directory listing hides hidden entries and sorts folders first");
+    check(files::list(dir,true,listing,error)&&listing.size()==4,"directory listing includes hidden entries on request");
+    check(!files::list(dir+L"\\missing",false,listing,error)&&error!=0,"missing directory reports an error");
+    for(auto name:{L"CON",L"con.txt",L"AUX.log",L"NUL",L"PRN.tar.gz",L"COM1",L"lpt9.txt",L"COM¹.log",L"LPT²",L"CONIN$",L"CONOUT$.txt",L"a\nb",L"a\tb",L"CON .txt"})check(!files::validLeaf(name),"reserved device or control character rejected");
+    check(files::validLeaf(L"COM10.txt")&&files::validLeaf(L"console.txt")&&files::validLeaf(L"LPT0"),"ordinary names resembling devices accepted");
+    check(!files::validLeaf(std::wstring(L"a\0b",3))&&!files::validLeaf(std::wstring(256,L'x')),"embedded NUL and oversized leaf rejected");
+    check(files::createFolder(dir,L"Новая папка",error)&&error==0,"file manager creates Unicode folder");
+    check(!files::createFolder(dir,L"Новая папка",error)&&error==ERROR_ALREADY_EXISTS,"folder collision reports error without replacing content");
+    check(files::rename(dir,L"Новая папка",L"Переименовано",error)&&error==0,"file manager renames Unicode folder");
+    check(!files::rename(dir,L"a.txt",L"Пример.txt",error)&&error!=0,"rename refuses to overwrite existing file");
+    check(GetFileAttributesW((dir+L"\\a.txt").c_str())!=INVALID_FILE_ATTRIBUTES&&GetFileAttributesW((dir+L"\\Пример.txt").c_str())!=INVALID_FILE_ATTRIBUTES,"rename collision preserves both originals");
+    check(!files::rename(dir,L"a.txt",L"../escape",error)&&error==ERROR_INVALID_NAME,"rename cannot escape chosen directory");
+    check(!files::createFolder(dir,L"NUL.txt",error)&&error==ERROR_INVALID_NAME,"folder creation rejects device before filesystem call");
+    check(files::rename(dir,L"a.txt",L"проверка.txt",error)&&files::rename(dir,L"проверка.txt",L"a.txt",error),"file rename Unicode round trip");
+    check(RemoveDirectoryW((dir+L"\\Переименовано").c_str())!=0,"write operation fixture removed");
+    for(auto name:{L"a.txt",L"Пример.txt",L"hidden.txt"}){auto path=dir+L"\\"+name;SetFileAttributesW(path.c_str(),FILE_ATTRIBUTE_NORMAL);DeleteFileW(path.c_str());}RemoveDirectoryW((dir+L"\\z-folder").c_str());check(RemoveDirectoryW(dir.c_str())!=0,"file model fixture removed");
+    check(matchScore(L"Windows Terminal",L"wtr")>=0,"fuzzy subsequence");check(matchScore(L"Notepad",L"xyz")==-1,"nonmatch");
+    check(matchScore(L"Terminal",L"term")>matchScore(L"Other terminal",L"term"),"prefix ranking");check(matchScore(L"Terminal",L"TERM")==matchScore(L"Terminal",L"term"),"case insensitive");
+    check(matchScore(L"Калькулятор",L"КАЛЬК")>=0&&matchScore(L"Ёлка",L"ёл")>=0,"Unicode Cyrillic case folding");
+    std::vector<history::Record> recent;history::record(recent,L"C:\\Пример\\app.exe");history::record(recent,L"C:\\Пример\\app.exe");check(recent.size()==1&&recent.front().uses==2,"launch history deduplicates and increments usage");
+    wchar_t historyTemp[MAX_PATH];check(GetTempFileNameW(temp,L"WOH",0,historyTemp)!=0,"history fixture reserved");std::wstring historyPath=historyTemp;check(history::save(historyPath,recent),"history atomically saved");auto restored=history::load(historyPath);check(restored.size()==1&&restored.front().target==recent.front().target&&restored.front().uses==2&&restored.front().last==recent.front().last,"Unicode history round trip");
+    for(int i=0;i<60;++i)history::record(recent,L"entry-"+std::to_wstring(i));check(recent.size()==50,"history bounded to fifty applications");size_t before=recent.size();history::record(recent,L"bad\nentry");check(recent.size()==before,"history rejects line injection");DeleteFileW(historyPath.c_str());
+    check(store::validId(L"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App")&&!store::validId(L"bad\"!id")&&!store::validId(L"no-package")&&!store::validId(L"a!b!c"),"packaged application ID boundaries");
+    wchar_t configTemp[MAX_PATH];check(GetTempFileNameW(temp,L"WOC",0,configTemp)!=0,"configuration transaction fixture reserved");
+    auto configFixture=_wfopen(configTemp,L"wb");check(configFixture!=nullptr,"Unicode configuration fixture opened");wchar_t bom=0xFEFF;check(fwrite(&bom,sizeof(bom),1,configFixture)==1&&fclose(configFixture)==0,"Unicode configuration fixture initialized");
+    check(WritePrivateProfileStringW(L"windows",L"gap",L"10",configTemp)!=0,"configuration transaction original written");
+    {
+        ConfigTransaction transaction(configTemp);check(transaction.begin()&&transaction.write(L"windows",L"gap",L"27")&&transaction.write(L"custom",L"name",L"Пример"),"multiple configuration edits staged");
+        check(ini(configTemp,L"windows",L"gap")==L"10"&&ini(configTemp,L"custom",L"name").empty(),"staged settings do not affect live configuration");
+        check(transaction.commit(),"configuration transaction commits");
+    }
+    check(ini(configTemp,L"windows",L"gap")==L"27"&&ini(configTemp,L"custom",L"name")==L"Пример","committed configuration contains all staged edits");
+    {
+        ConfigTransaction transaction(configTemp);check(transaction.begin()&&transaction.write(L"windows",L"gap",L"99"),"failed commit fixture staged");
+        auto lock=CreateFileW(configTemp,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);check(lock!=INVALID_HANDLE_VALUE,"configuration locked against replacement");
+        check(!transaction.commit(),"locked destination rejects configuration commit");CloseHandle(lock);
+    }
+    check(ini(configTemp,L"windows",L"gap")==L"27"&&ini(configTemp,L"custom",L"name")==L"Пример","failed commit preserves every original setting");
+    {
+        ConfigTransaction transaction(configTemp);check(transaction.begin()&&transaction.write(L"windows",L"gap",L"31"),"cancelled edit fixture staged");
+    }
+    check(ini(configTemp,L"windows",L"gap")==L"27","abandoned transaction leaves live configuration unchanged");
+    auto stagePath=std::wstring(configTemp)+L".settings-"+std::to_wstring(GetCurrentProcessId())+L".tmp";check(GetFileAttributesW(stagePath.c_str())==INVALID_FILE_ATTRIBUTES,"transaction cleans temporary file after failure or cancellation");
+    check(DeleteFileW(configTemp)!=0,"configuration transaction fixture removed");
+    std::cout<<checks<<" checks passed\n";
+}

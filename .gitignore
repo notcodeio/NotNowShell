@@ -1,0 +1,11 @@
+tools/
+build/
+build-next/
+dist/
+reports/
+*.log
+*.user
+*.pdb
+__pycache__/
+*.bak
+*.tmp

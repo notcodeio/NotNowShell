@@ -1,0 +1,27 @@
+﻿param([string]$BuildDirectory='build-next')
+$ErrorActionPreference='Stop'
+$scriptPath=Join-Path $PSScriptRoot '..\shell.ps1'
+$testId=[string]$PID+'-'+[Guid]::NewGuid().ToString('N')
+$scope='Software\AetherUI.Tests\Shell'+$testId
+$state=Join-Path $PSScriptRoot "..\build\shell-test-$testId"
+$path="$scope\Microsoft\Windows\CurrentVersion\Policies\System"
+$root=[Microsoft.Win32.Registry]::CurrentUser
+$checks=0
+function Check($ok,$message){if(!$ok){throw "FAIL: $message"};$script:checks++;Write-Host "PASS $message"}
+function Invoke-Shell($action,[switch]$Force){& $scriptPath -Action $action -BuildDirectory $BuildDirectory -RegistryRoot $scope -StateDirectory $state -Force:$Force}
+try{
+    Invoke-Shell Plan;Check (!(Test-Path -LiteralPath $state)) 'Plan creates no backup directory'
+    Invoke-Shell Enable
+    $key=$root.OpenSubKey($path);$installed=$key.GetValue('Shell');$key.Dispose();Check ([IO.Path]::IsPathRooted($installed) -and [IO.File]::Exists($installed) -and $installed -like '*AetherUISession.exe') 'CustomShell stores existing executable filename without command-line quoting'
+    $backup=Join-Path $state 'shell-policy-backup.json';$first=[IO.File]::ReadAllText($backup)
+    Invoke-Shell Enable;Check ([IO.File]::ReadAllText($backup) -ceq $first) 'Repeated Enable preserves original backup'
+    $key=$root.CreateSubKey($path);$key.SetValue('Shell','another-shell.exe');$key.Dispose()
+    $blocked=$false;try{Invoke-Shell Restore}catch{$blocked=$true};Check $blocked 'Restore refuses subsequent external shell change'
+    Invoke-Shell Restore -Force
+    $key=$root.OpenSubKey($path);Check (@($key.GetValueNames()) -notcontains 'Shell') 'Restore removes originally absent Shell value';$key.Dispose()
+    Invoke-Shell Restore;Check (Test-Path -LiteralPath $backup) 'Repeated Restore keeps recovery backup'
+    $key=$root.CreateSubKey($path);$key.SetValue('Shell','%SystemRoot%\explorer.exe',[Microsoft.Win32.RegistryValueKind]::ExpandString);$key.Dispose()
+    Invoke-Shell Enable;Invoke-Shell Restore
+    $key=$root.OpenSubKey($path);Check ($key.GetValue('Shell',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ceq '%SystemRoot%\explorer.exe') 'New cycle captures current original without expanding variables';Check ($key.GetValueKind('Shell').ToString() -eq 'ExpandString') 'Original registry type restored';$key.Dispose()
+    Write-Host "$checks shell checks passed in isolated registry scope"
+}finally{if($scope -like 'Software\AetherUI.Tests\Shell*'){$root.DeleteSubKeyTree($scope,$false)};$root.Dispose()}

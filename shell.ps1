@@ -1,0 +1,82 @@
+﻿param([ValidateSet('Status','Plan','Enable','Restore')][string]$Action = 'Status',[string]$BuildDirectory='build',[string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'AetherUI'),[string]$RegistryRoot='Software',[switch]$Force,[switch]$Elevate,[string]$ExpectedUserSid='')
+$ErrorActionPreference = 'Stop'
+if($RegistryRoot -ne 'Software' -and $RegistryRoot -notlike 'Software\AetherUI.Tests\*'){throw 'RegistryRoot is reserved for isolated tests'}
+$identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+if($ExpectedUserSid -and $identity.User.Value -ne $ExpectedUserSid){throw 'Elevation changed the user account. Refusing to modify another user shell.'}
+if($Elevate -and $RegistryRoot -eq 'Software' -and $Action -in @('Enable','Restore')){
+    $principal=New-Object Security.Principal.WindowsPrincipal($identity)
+    if(!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
+        $elevatedArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$PSCommandPath+'"'),'-Action',$Action,'-BuildDirectory',('"'+$BuildDirectory+'"'),'-StateDirectory',('"'+$StateDirectory+'"'),'-ExpectedUserSid',$identity.User.Value)
+        if($Force){$elevatedArgs+='-Force'}
+        $process=Start-Process -FilePath 'powershell.exe' -ArgumentList $elevatedArgs -Verb RunAs -WindowStyle Hidden -Wait -PassThru
+        if($process.ExitCode -ne 0){throw "Elevated shell operation failed: exit $($process.ExitCode)"};return
+    }
+}
+$key = "HKCU:\$RegistryRoot\Microsoft\Windows\CurrentVersion\Policies\System"
+$stateDir = $StateDirectory
+$backup = Join-Path $stateDir 'shell-policy-backup.json'
+$buildRoot = [IO.Path]::GetFullPath($(if([IO.Path]::IsPathRooted($BuildDirectory)){$BuildDirectory}else{Join-Path $PSScriptRoot $BuildDirectory}))
+$exe = Join-Path $buildRoot 'AetherUISession.exe'
+# Custom User Interface stores an executable filename, not a command line.
+# AetherUISession owns the arguments passed to the actual core.
+$selectedCommand=$exe
+function Read-Shell {
+    $entry=Get-Item -LiteralPath $key -ErrorAction SilentlyContinue
+    $exists=$entry -and @($entry.GetValueNames()) -contains 'Shell'
+    [pscustomobject]@{existed=[bool]$exists;value=$(if($exists){$entry.GetValue('Shell',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)}else{$null});kind=$(if($exists){$entry.GetValueKind('Shell').ToString()}else{'String'})}
+}
+function Same-Shell($a,$b){return $a.existed -eq $b.existed -and (!$a.existed -or ($a.kind -eq $b.kind -and $a.value -ceq $b.value))}
+function Save-State($state){
+    $temporary=$backup+'.tmp';$state | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $temporary -Encoding UTF8
+    if(Test-Path -LiteralPath $backup){[IO.File]::Replace($temporary,$backup,[NullString]::Value)}else{[IO.File]::Move($temporary,$backup)}
+}
+if ($Action -eq 'Status') {
+    $value = Get-ItemProperty -LiteralPath $key -Name Shell -ErrorAction SilentlyContinue
+    if ($value) { Write-Host "Configured user shell policy: $($value.Shell)" } else { Write-Host 'User shell policy: not configured (Windows default)' }
+    Write-Host "Backup exists: $(Test-Path -LiteralPath $backup)"
+    return
+}
+if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
+    foreach ($name in @('AetherUISession.exe','AetherUI.exe','AetherUIFiles.exe','AetherUIControl.exe','AetherUIApps.exe','windows.dll','panel.dll','launcher.dll','tray.dll','settings.dll','aetherui.ini')) {
+        if (!(Test-Path -LiteralPath (Join-Path $buildRoot $name) -PathType Leaf)) { throw "Runtime file missing: $name. Build the selected directory first." }
+    }
+    if ($Action -eq 'Plan') {
+        Write-Host "Policy executable: $exe"
+        Write-Host "Configuration: $(Join-Path $buildRoot 'aetherui.ini')"
+        Write-Host "Recovery backup: $backup"
+        Write-Host 'All 11 runtime files exist. Plan only: no registry, sign-in, or desktop changes.'
+        Write-Host 'Runtime behavior and resource savings still require actual verification.'
+        return
+    }
+    New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
+    $current=Read-Shell
+    if(Test-Path -LiteralPath $backup){
+        $saved=Get-Content -LiteralPath $backup -Raw | ConvertFrom-Json
+        if($saved.active -ne $false -and !(Same-Shell $current $saved)){
+            if($saved.installedCommand -ceq $selectedCommand -and $current.kind -eq 'String' -and $current.value -ceq $selectedCommand){Write-Host 'Selected shell already enabled; original backup preserved.';return}
+            throw 'Active backup or subsequent Shell change detected. Restore before selecting another build. Original backup preserved.'
+        }
+    }
+    if($current.kind -notin @('String','ExpandString')){throw 'Unsupported existing Shell registry type; nothing changed'}
+    Save-State @{existed=$current.existed;value=$current.value;kind=$current.kind;installedCommand=$selectedCommand;active=$true;registryPath=$key}
+    New-Item -Path $key -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name Shell -Value $selectedCommand -PropertyType String -Force | Out-Null
+    Write-Host 'AetherUI selected for this user at next sign-in. The current desktop is unchanged.'
+    Write-Host 'To undo: ./shell.ps1 -Action Restore'
+} else {
+    if (!(Test-Path -LiteralPath $backup)) { throw 'No saved shell setting exists; nothing changed' }
+    $saved = Get-Content -LiteralPath $backup -Raw | ConvertFrom-Json
+    $current=Read-Shell;$sameOriginal=Same-Shell $current $saved
+    $installed=if($saved.installedCommand){$saved.installedCommand}else{$selectedCommand}
+    if(!$sameOriginal -and !$Force -and !($current.existed -and $current.kind -eq 'String' -and $current.value -ceq $installed)){throw 'Shell changed after Enable. Restore refused to overwrite it. Inspect backup; -Force intentionally restores the saved value.'}
+    if ($saved.existed) {
+        New-Item -Path $key -Force | Out-Null
+        New-ItemProperty -LiteralPath $key -Name Shell -Value $saved.value -PropertyType $saved.kind -Force | Out-Null
+    } elseif (Test-Path -LiteralPath $key) {
+        Remove-ItemProperty -LiteralPath $key -Name Shell -ErrorAction SilentlyContinue
+    }
+    # Keep the backup for recovery, including repeated Restore calls.
+    $saved | Add-Member -MemberType NoteProperty -Name active -Value $false -Force
+    Save-State $saved
+    Write-Host 'Previous user shell restored. It takes effect at next sign-in.'
+}
