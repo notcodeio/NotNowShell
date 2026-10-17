@@ -5,6 +5,10 @@
 #include "store_apps.hpp"
 #include <atomic>
 #include <cmath>
+#include <memory>
+#include <mutex>
+#include <unordered_map>
+#include <shobjidl.h>
 MODULE_ABI_EXPORT
 struct App {
     std::wstring name, target;
@@ -368,6 +372,117 @@ static void indexApps() {
     startScan();
     beginStore();
 }
+// App icons come from the shell (IShellItemImageFactory: .lnk/.url/.exe paths and shell:AppsFolder\<AUMID> for Store
+// apps). Pixels are loaded on thread-pool workers; the UI thread turns them into Direct2D bitmaps while drawing.
+struct Icon {
+    int state = 0; // 1 loading, 2 ready, 3 unavailable
+    int width = 0, height = 0;
+    std::vector<BYTE> pixels;
+    ID2D1Bitmap* bitmap = nullptr;
+};
+static constexpr UINT IconReady = WM_APP + 73;
+static std::mutex iconLock;
+static std::unordered_map<std::wstring, Icon> icons;
+static std::atomic<int> iconJobs{0};
+static ID2D1RenderTarget* iconOwner = nullptr;
+static void releaseIconBitmaps() {
+    for (auto& entry : icons) render::release(entry.second.bitmap);
+    iconOwner = nullptr;
+}
+static std::wstring iconSource(const std::wstring& target) {
+    if (target.rfind(L"store:", 0) == 0) return L"shell:AppsFolder\\" + target.substr(6);
+    if (target.rfind(L"action:", 0) == 0 || target.rfind(L"ms-settings:", 0) == 0) return {};
+    if (target.find(L'\\') != std::wstring::npos || target.find(L'/') != std::wstring::npos) return target;
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring local = path;
+    local.resize(local.find_last_of(L"\\/") + 1);
+    local += target;
+    if (GetFileAttributesW(local.c_str()) != INVALID_FILE_ATTRIBUTES) return local;
+    wchar_t found[MAX_PATH];
+    return SearchPathW(nullptr, target.c_str(), L".exe", MAX_PATH, found, nullptr) ? found : std::wstring();
+}
+static bool loadIconPixels(const std::wstring& source, Icon& icon) {
+    if (source.empty()) return false;
+    IShellItemImageFactory* factory = nullptr;
+    if (FAILED(SHCreateItemFromParsingName(source.c_str(), nullptr, IID_PPV_ARGS(&factory)))) return false;
+    HBITMAP bitmap = nullptr;
+    auto result = factory->GetImage(SIZE{64, 64}, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &bitmap);
+    factory->Release();
+    if (FAILED(result) || !bitmap) return false;
+    BITMAP info{};
+    GetObjectW(bitmap, sizeof(info), &info);
+    BITMAPINFO header{};
+    header.bmiHeader = {sizeof(BITMAPINFOHEADER), info.bmWidth, -info.bmHeight, 1, 32, BI_RGB};
+    icon.width = info.bmWidth;
+    icon.height = info.bmHeight;
+    icon.pixels.assign((size_t)icon.width * icon.height * 4, 0);
+    auto dc = GetDC(nullptr);
+    bool ok = GetDIBits(dc, bitmap, 0, icon.height, icon.pixels.data(), &header, DIB_RGB_COLORS) != 0;
+    ReleaseDC(nullptr, dc);
+    DeleteObject(bitmap);
+    if (!ok || icon.width <= 0 || icon.height <= 0) return false;
+    bool anyAlpha = false;
+    for (size_t i = 3; i < icon.pixels.size(); i += 4) anyAlpha |= icon.pixels[i] != 0;
+    if (!anyAlpha)
+        for (size_t i = 3; i < icon.pixels.size(); i += 4) icon.pixels[i] = 255;
+    return true;
+}
+static void CALLBACK iconWork(PTP_CALLBACK_INSTANCE, void* context) {
+    std::unique_ptr<std::wstring> key((std::wstring*)context);
+    Icon loaded;
+    auto co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    bool ok = loadIconPixels(iconSource(*key), loaded);
+    if (SUCCEEDED(co)) CoUninitialize();
+    {
+        std::lock_guard<std::mutex> lock(iconLock);
+        auto& slot = icons[*key];
+        slot.pixels = std::move(loaded.pixels);
+        slot.width = loaded.width;
+        slot.height = loaded.height;
+        slot.state = ok ? 2 : 3;
+    }
+    PostMessageW(window, IconReady, 0, 0);
+    --iconJobs;
+}
+static void requestIcon(const std::wstring& target) {
+    {
+        std::lock_guard<std::mutex> lock(iconLock);
+        if (icons.size() > 300) {
+            bool busy = false;
+            for (auto& entry : icons) busy |= entry.second.state == 1;
+            if (!busy) {
+                releaseIconBitmaps();
+                icons.clear();
+            }
+        }
+        auto& slot = icons[target];
+        if (slot.state) return;
+        slot.state = 1;
+    }
+    ++iconJobs;
+    if (!TrySubmitThreadpoolCallback(iconWork, new std::wstring(target), nullptr)) {
+        --iconJobs;
+        std::lock_guard<std::mutex> lock(iconLock);
+        icons[target].state = 3;
+    }
+}
+// Direct2D bitmap for a ready icon, or nullptr while it loads or when the app has none.
+static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, const std::wstring& target) {
+    std::lock_guard<std::mutex> lock(iconLock);
+    if (iconOwner != rt) {
+        releaseIconBitmaps();
+        iconOwner = rt;
+    }
+    auto found = icons.find(target);
+    if (found == icons.end() || found->second.state != 2) return nullptr;
+    auto& icon = found->second;
+    if (!icon.bitmap)
+        rt->CreateBitmap(D2D1::SizeU(icon.width, icon.height), icon.pixels.data(), icon.width * 4,
+                         D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)),
+                         &icon.bitmap);
+    return icon.bitmap;
+}
 static std::wstring hotkeyLabel;
 static void updateHotkeyLabel() {
     hotkeyLabel = ini(host.config, L"keys", L"launcher", L"Mod+Space");
@@ -402,6 +517,7 @@ static void filter() {
     results.clear();
     for (auto p : scored) {
         results.push_back(p.second);
+        requestIcon(apps[p.second].target);
         if (results.size() >= (size_t)maxResults) break;
     }
     selected = 0;
@@ -563,9 +679,14 @@ static bool drawDirect() {
     auto query = searchFold(title(edit));
     int top = listTop();
     auto row_ = [&](int i) { return RECT{(LONG)(8 * s), top + i * row, r.right - (LONG)(8 * s), top + (i + 1) * row}; };
-    auto icon = [&](const RECT& line, const std::wstring& glyph, bool action) {
+    auto icon = [&](const RECT& line, const std::wstring& glyph, bool action, const std::wstring& appTarget = {}) {
         float size = 36 * s, x = line.left + 12 * s, y = (line.top + line.bottom - size) / 2;
         auto box = D2D1::RectF(x, y, x + size, y + size);
+        if (!appTarget.empty())
+            if (auto bitmap = iconBitmap(rt, appTarget)) {
+                rt->DrawBitmap(bitmap, box, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                return;
+            }
         render::fillRound(rt, box, 9 * s, action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f));
         render::strokeRound(rt, box, 9 * s, render::color(theme.fg, .10f), 1.f);
         RECT g{(LONG)x, (LONG)y, (LONG)(x + size), (LONG)(y + size)};
@@ -580,7 +701,7 @@ static bool drawDirect() {
         auto line = row_((int)i);
         bool active = (int)i == selected;
         bool action = app.target.rfind(L"action:", 0) == 0;
-        icon(line, app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action);
+        icon(line, app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action, app.target);
         int textLeft = line.left + (LONG)(62 * s), textRight = line.right - (LONG)(70 * s);
         int middle = (line.top + line.bottom) / 2;
         RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
@@ -686,6 +807,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             SetBkColor(dc, theme.bg);
             return (LRESULT)theme.brush;
         }
+        case IconReady:
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
         case WM_TIMER:
             if (a == AnimTimer) animStep();
             return 0;
@@ -819,6 +943,9 @@ extern "C" __declspec(dllexport) void Stop() {
     stopScan();
     stopStore();
     UnregisterHotKey(window, 1);
+    while (iconJobs.load() > 0) Sleep(5); // workers post to the window; wait before it goes away
+    releaseIconBitmaps();
+    icons.clear();
     render::release(target.target);
     DestroyWindow(window);
     device.reset();
