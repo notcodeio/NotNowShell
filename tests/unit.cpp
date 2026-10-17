@@ -280,11 +280,9 @@ int main() {
                           l.spaces.back().right <= (tasks ? l.tasks[0].left : l.mode.left) && l.mode.right <= l.clock.left;
                 for (size_t i = 1; i < l.spaces.size(); ++i) ok = ok && l.spaces[i - 1].right <= l.spaces[i].left;
                 for (auto& t : l.tasks) ok = ok && inside(t) && t.right <= l.mode.left;
-                ok = ok && inside(l.volume) && l.volume.right <= l.clock.left && l.mode.right <= l.volume.left &&
-                     l.volume.right - l.volume.left == panel::volumeWidth(dpi);
-                // The embedded tray ends where the volume button begins (the tray module positions itself with trayInset).
-                ok = ok && metrics.width - panel::trayInset(metrics.margin, dpi) == l.volume.left - panel::scale(8, dpi);
-                if (tray) ok = ok && l.volume.left - l.mode.right >= metrics.tray;
+                // The embedded tray (it also holds the sound, network and battery modules) ends right before the clock.
+                ok = ok && metrics.width - panel::trayInset(metrics.margin, dpi) == l.clock.left - panel::scale(8, dpi);
+                if (tray) ok = ok && l.clock.left - l.mode.right >= metrics.tray;
                 check(ok, "floating panel layout keeps every element inside the bar without overlap");
             }
     for (int dpi : {96, 144, 192})
@@ -302,18 +300,18 @@ int main() {
                     auto inside = [&](const RECT& r) {
                         return r.left >= l.bar.left && r.right <= l.bar.right && r.top >= l.bar.top && r.bottom <= l.bar.bottom;
                     };
-                    bool ok = inside(l.logo) && inside(l.mode) && inside(l.clock) && inside(l.volume) &&
+                    bool ok = inside(l.logo) && inside(l.mode) && inside(l.clock) &&
                               (int)l.spaces.size() == 5 && (int)l.tasks.size() == tasks && l.logo.bottom <= l.spaces[0].top &&
                               l.spaces.back().bottom <= (tasks ? l.tasks[0].top : l.mode.top) &&
-                              l.mode.bottom <= l.volume.top && l.volume.bottom <= l.clock.top;
+                              l.mode.bottom <= l.clock.top;
                     for (size_t i = 1; i < l.spaces.size(); ++i) ok = ok && l.spaces[i - 1].bottom <= l.spaces[i].top;
                     for (size_t i = 0; i < l.tasks.size(); ++i)
                         ok = ok && inside(l.tasks[i]) && l.tasks[i].bottom <= l.mode.top &&
                              (i == 0 || l.tasks[i - 1].bottom <= l.tasks[i].top);
-                    // The tray slot ends where the volume button begins and starts below the mode label.
+                    // The tray slot ends right above the clock and starts below the mode label.
                     ok = ok && metrics.height - panel::trayInsetVertical(metrics.margin, dpi) ==
-                                   l.volume.top - panel::scale(8, dpi);
-                    if (tray) ok = ok && l.volume.top - l.mode.bottom >= metrics.tray;
+                                   l.clock.top - panel::scale(8, dpi);
+                    if (tray) ok = ok && l.clock.top - l.mode.bottom >= metrics.tray;
                     check(ok, "vertical panel layout stacks every element inside the bar without overlap");
                 }
     {

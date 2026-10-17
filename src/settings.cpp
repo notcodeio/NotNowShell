@@ -2,6 +2,7 @@
 #include "config_transaction.hpp"
 #include "render.hpp"
 #include "ui_kit.hpp"
+#include "strings.hpp"
 #include <uxtheme.h>
 #include <map>
 #include <d2d1.h>
@@ -38,7 +39,6 @@ static int focusedEdit = 0;
 static HBRUSH fieldBrush = nullptr, windowBrush = nullptr;
 static COLORREF fieldColor = 0;
 static WNDPROC baseButton = nullptr;
-static std::wstring face = L"Segoe UI";
 static render::Device device;
 static render::HwndTarget target;
 constexpr int ColumnWidth = 440, LabelWidth = 170, FieldOffset = 190, FieldWidth = 234, RowPitch = 34, CardHeader = 38;
@@ -104,11 +104,11 @@ static bool integer(int id, int low, int high) {
 static ConfigTransaction* transaction = nullptr;
 static void write(const wchar_t* section, const wchar_t* key, const std::wstring& value) {
     if (!transaction || !transaction->write(section, key, value))
-        throw std::wstring(L"Не удалось записать конфигурацию. Исходный INI не изменён.");
+        throw std::wstring(tr::get(tr::SettingsWriteError));
 }
 static void save() {
     if (!integer(Height, 28, 90) || !integer(Gap, 0, 100) || !integer(Ratio, 20, 80) || !integer(Spaces, 1, 9)) {
-        MessageBoxW(window, L"Высота: 28–90; отступы: 0–100; master: 20–80%; пространства: 1–9.", L"Проверьте значения",
+        MessageBoxW(window, tr::get(tr::SettingsValueRanges), tr::get(tr::SettingsCheckValues),
                     MB_ICONWARNING);
         return;
     }
@@ -134,24 +134,20 @@ static void save() {
         auto text = title(controls[id]);
         if (!parseHotkey(text, mods, key, modifierFor(host.config, host.shell)) ||
             std::find(used.begin(), used.end(), std::make_pair(mods, key)) != used.end()) {
-            MessageBoxW(window,
-                        L"Проверьте сочетания: например Mod+Space или Ctrl+Alt+F2 (Mod — Win без Explorer, Ctrl+Alt "
-                        L"рядом с ним). Они не должны совпадать друг с "
-                        L"другом, аварийной клавишей, настройками, переключением окон или пространств.",
-                        L"Настройки", MB_ICONWARNING);
+            MessageBoxW(window, tr::get(tr::SettingsHotkeysError), tr::get(tr::SettingsDialogTitle), MB_ICONWARNING);
             return;
         }
         used.push_back({mods, key});
     }
     auto backup = std::wstring(host.config) + L".before-settings.bak";
     if (!CopyFileW(host.config, backup.c_str(), FALSE)) {
-        MessageBoxW(window, L"Не удалось сохранить резервную копию INI. Настройки не изменены.", L"Настройки",
+        MessageBoxW(window, tr::get(tr::SettingsBackupError), tr::get(tr::SettingsDialogTitle),
                     MB_ICONERROR);
         return;
     }
     ConfigTransaction staged(host.config);
     if (!staged.begin()) {
-        MessageBoxW(window, L"Не удалось подготовить временный INI. Настройки не изменены.", L"Настройки",
+        MessageBoxW(window, tr::get(tr::SettingsStageError), tr::get(tr::SettingsDialogTitle),
                     MB_ICONERROR);
         return;
     }
@@ -191,10 +187,10 @@ static void save() {
             write(L"modules", modules[i],
                   checks[200 + i] ? L"1" : L"0");
         if (!staged.commit())
-            throw std::wstring(L"Не удалось заменить INI. Исходные настройки не изменены; проверьте доступ к файлу.");
+            throw std::wstring(tr::get(tr::SettingsCommitError));
     } catch (const std::wstring& error) {
         transaction = nullptr;
-        MessageBoxW(window, error.c_str(), L"Настройки", MB_ICONERROR);
+        MessageBoxW(window, error.c_str(), tr::get(tr::SettingsDialogTitle), MB_ICONERROR);
         return;
     }
     transaction = nullptr;
@@ -209,17 +205,19 @@ using ui::shade;
 static bool drawDirect() {
     auto rt = target.begin(device, window);
     if (!rt) return false;
-    float s = dpi / 96.f;
     ui::Canvas canvas{rt, device.write, style};
     rt->Clear(render::color(style.chrome));
     for (auto& card : cards) ui::card(canvas, render::rect(scaled(card.box)), card.title);
     for (auto& f : fields) ui::field(canvas, render::rect(scaled(f.box)), f.id == focusedEdit);
     for (auto& l : labels) {
-        auto fill = render::color(theme.fg, l.wrap ? .65f : .9f);
         if (l.wrap)
-            render::paragraph(rt, device.write, l.text, scaled(l.box), face.c_str(), 13 * s, DWRITE_FONT_WEIGHT_NORMAL, fill);
-        else
-            render::text(rt, device.write, l.text, scaled(l.box), face.c_str(), 14 * s, DWRITE_FONT_WEIGHT_NORMAL, fill);
+            canvas.paragraph(l.text, scaled(l.box), ui::font::Paragraph, canvas.fg(ui::alpha::TextDim));
+        else {
+            auto box = render::rect(scaled(l.box));
+            box.left -= style.px(ui::space::Medium);
+            box.right += style.px(ui::space::Medium);
+            ui::row(canvas, box, l.text, L"", nullptr, false, {});
+        }
     }
     target.end();
     return true;
@@ -273,11 +271,32 @@ static void drawButton(const DRAWITEMSTRUCT* d) {
 static void drawComboItem(const DRAWITEMSTRUCT* d) {
     if ((int)d->itemID < 0) return;
     bool field = (d->itemState & ODS_COMBOBOXEDIT) != 0, selected = (d->itemState & ODS_SELECTED) != 0 && !field;
-    auto background = CreateSolidBrush(selected ? blend(theme.bg, theme.accent, 35) : field ? fieldColor : theme.bg);
-    FillRect(d->hDC, &d->rcItem, background);
-    DeleteObject(background);
     wchar_t text[128]{};
     SendMessageW(d->hwndItem, CB_GETLBTEXT, d->itemID, (LPARAM)text);
+    ID2D1DCRenderTarget* rt = nullptr;
+    auto properties = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.f, 96.f);
+    if (device.factories() && SUCCEEDED(device.d2dFactory->CreateDCRenderTarget(&properties, &rt)) &&
+        SUCCEEDED(rt->BindDC(d->hDC, &d->rcItem))) {
+        rt->BeginDraw();
+        rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+        rt->Clear(render::color(style.field));
+        ui::Canvas canvas{rt, device.write, style};
+        ui::State state;
+        state.disabled = (d->itemState & ODS_DISABLED) != 0;
+        auto box = D2D1::RectF(0, 0, (float)(d->rcItem.right - d->rcItem.left),
+                               (float)(d->rcItem.bottom - d->rcItem.top));
+        ui::row(canvas, box, text, L"", nullptr, selected, state);
+        auto result = rt->EndDraw();
+        render::release(rt);
+        if (SUCCEEDED(result)) return;
+    }
+    render::release(rt);
+    auto background = CreateSolidBrush(selected ? blend(style.field, style.fg, (int)(ui::alpha::Selection * 100))
+                                                : style.field);
+    FillRect(d->hDC, &d->rcItem, background);
+    DeleteObject(background);
     auto old = SelectObject(d->hDC, theme.font);
     RECT r = d->rcItem;
     r.left += px(9);
@@ -379,11 +398,12 @@ static void open() {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &mi);
     dpi = GetDpiForWindow(host.window);
-    theme.init(host.config, dpi, 14);
+    tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
+    theme.init(host.config, dpi, (int)ui::font::Text);
     RECT r{0, 0, px(928), px(632)};
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE, 0, dpi);
     int opacity = number(host.config, L"appearance", L"settingsOpacity", 96, 60, 100);
-    window = CreateWindowExW(WS_EX_APPWINDOW | (opacity < 100 ? WS_EX_LAYERED : 0), L"AetherUI.Settings", L"AetherUI — настройки",
+    window = CreateWindowExW(WS_EX_APPWINDOW | (opacity < 100 ? WS_EX_LAYERED : 0), L"AetherUI.Settings", tr::get(tr::SettingsTitle),
                              WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, mi.rcWork.left + 30,
                              mi.rcWork.top + 30, r.right - r.left, r.bottom - r.top, nullptr, nullptr,
                              GetModuleHandleW(nullptr), nullptr);
@@ -395,10 +415,9 @@ static void open() {
     style.init(host.config, dpi);
     fieldColor = style.field;
     fieldBrush = CreateSolidBrush(fieldColor);
-    windowBrush = CreateSolidBrush(shade(theme.bg, 78));
+    windowBrush = CreateSolidBrush(style.chrome);
     BOOL dark = TRUE;
     DwmSetWindowAttribute(window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
-    face = ini(host.config, L"appearance", L"font", L"Segoe UI");
     labels.clear();
     cards.clear();
     fields.clear();
@@ -409,60 +428,63 @@ static void open() {
         cards.push_back({title, {x, y, x + ColumnWidth, y + CardHeader + rows * pitch + 4}});
         return y + CardHeader;
     };
-    int y = card(L"ВНЕШНИЙ ВИД", left, 14, 3, RowPitch);
-    text(L"Цветовая тема", left, y);
-    combo(Palette, left, y, {L"Сохранить текущую", L"AetherUI", L"Tokyo Night", L"Gruvbox", L"Nord"}, 0);
-    text(L"Положение панели", left, y + RowPitch);
+    int y = card(tr::get(tr::SettingsAppearance), left, 14, 3, RowPitch);
+    text(tr::get(tr::SettingsTheme), left, y);
+    combo(Palette, left, y, {tr::get(tr::SettingsKeepTheme), L"AetherUI", L"Tokyo Night", L"Gruvbox", L"Nord"}, 0);
+    text(tr::get(tr::SettingsPanelPosition), left, y + RowPitch);
     auto edge = ini(host.config, L"appearance", L"panelPosition", L"top");
-    combo(Position, left, y + RowPitch, {L"Сверху", L"Снизу", L"Слева", L"Справа"},
+    combo(Position, left, y + RowPitch, {tr::get(tr::SettingsTop), tr::get(tr::SettingsBottom),
+                                        tr::get(tr::SettingsLeft), tr::get(tr::SettingsRight)},
           !_wcsicmp(edge.c_str(), L"bottom") ? 1 : !_wcsicmp(edge.c_str(), L"left") ? 2 : !_wcsicmp(edge.c_str(), L"right") ? 3 : 0);
-    text(L"Высота панели", left, y + 2 * RowPitch);
+    text(tr::get(tr::SettingsPanelHeight), left, y + 2 * RowPitch);
     edit(Height, L"appearance", L"panelHeight", L"42", left, y + 2 * RowPitch);
-    y = card(L"ОКНА", left, 170, 4, RowPitch);
-    text(L"Отступы между окнами", left, y);
+    y = card(tr::get(tr::SettingsWindows), left, 170, 4, RowPitch);
+    text(tr::get(tr::SettingsGap), left, y);
     edit(Gap, L"windows", L"gap", L"10", left, y);
-    text(L"Доля главного окна, %", left, y + RowPitch);
+    text(tr::get(tr::SettingsMasterRatio), left, y + RowPitch);
     edit(Ratio, L"windows", L"masterPercent", L"58", left, y + RowPitch);
-    text(L"Рабочих пространств", left, y + 2 * RowPitch);
+    text(tr::get(tr::SettingsWorkspaces), left, y + 2 * RowPitch);
     edit(Spaces, L"windows", L"workspaces", L"5", left, y + 2 * RowPitch);
     auto mode = ini(host.config, L"windows", L"layout", L"master");
-    text(L"Раскладка", left, y + 3 * RowPitch);
-    combo(Layout, left, y + 3 * RowPitch, {L"Master / stack", L"Сетка", L"Колонки", L"Monocle"},
+    text(tr::get(tr::MenuLayout), left, y + 3 * RowPitch);
+    combo(Layout, left, y + 3 * RowPitch, {tr::get(tr::MenuLayoutMaster), tr::get(tr::MenuLayoutGrid),
+                                         tr::get(tr::MenuLayoutColumns), tr::get(tr::MenuLayoutMonocle)},
           mode == L"grid"      ? 1
           : mode == L"columns" ? 2
           : mode == L"monocle" ? 3
                                : 0);
-    y = card(L"КЛАВИШИ И ПРИЛОЖЕНИЯ", left, 360, 5, RowPitch);
-    text(L"Открыть лаунчер", left, y);
+    y = card(tr::get(tr::SettingsKeysApps), left, 360, 5, RowPitch);
+    text(tr::get(tr::SettingsOpenLauncher), left, y);
     edit(LauncherKey, L"keys", L"launcher", L"Mod+Space", left, y);
-    text(L"Вкл. / выкл. тайлинг", left, y + RowPitch);
+    text(tr::get(tr::SettingsToggleTiling), left, y + RowPitch);
     edit(TileKey, L"keys", L"tile", L"Mod+T", left, y + RowPitch);
-    text(L"Плавающее окно", left, y + 2 * RowPitch);
+    text(tr::get(tr::SettingsFloating), left, y + 2 * RowPitch);
     edit(FloatKey, L"keys", L"float", L"Mod+F", left, y + 2 * RowPitch);
-    text(L"Следующая раскладка", left, y + 3 * RowPitch);
+    text(tr::get(tr::SettingsNextLayout), left, y + 3 * RowPitch);
     edit(LayoutKey, L"keys", L"layout", L"Mod+L", left, y + 3 * RowPitch);
-    text(L"Файловый менеджер: EXE", left, y + 4 * RowPitch);
+    text(tr::get(tr::SettingsFileManager), left, y + 4 * RowPitch);
     edit(Files, L"applications", L"File Manager", L"", left, y + 4 * RowPitch);
     constexpr int CheckPitch = 30;
     auto check = [&](int id, const wchar_t* caption, const wchar_t* section, const wchar_t* key, int fallback, int x, int top) {
         control(L"BUTTON", caption, id, x + 16, top, ColumnWidth - 32, 24, BS_OWNERDRAW | WS_TABSTOP);
         checks[id] = GetPrivateProfileIntW(section, key, fallback, host.config) != 0;
     };
-    y = card(L"ПОВЕДЕНИЕ", right, 14, 3, CheckPitch);
-    check(Wheel, L"Колесо переключает пространства", L"mouse", L"workspaceWheel", 1, right, y);
-    check(Middle, L"Средняя кнопка закрывает задачу", L"mouse", L"taskMiddleClose", 0, right, y + CheckPitch);
-    check(History, L"История запуска", L"launcher", L"history", 1, right, y + 2 * CheckPitch);
+    y = card(tr::get(tr::SettingsBehavior), right, 14, 3, CheckPitch);
+    check(Wheel, tr::get(tr::SettingsWheel), L"mouse", L"workspaceWheel", 1, right, y);
+    check(Middle, tr::get(tr::SettingsMiddle), L"mouse", L"taskMiddleClose", 0, right, y + CheckPitch);
+    check(History, tr::get(tr::SettingsHistory), L"launcher", L"history", 1, right, y + 2 * CheckPitch);
     const wchar_t* names[] = {L"windows", L"panel", L"launcher", L"tray", L"settings"};
-    const wchar_t* captions[] = {L"Окна", L"Панель", L"Лаунчер", L"Трей", L"Настройки"};
-    y = card(L"ЗАГРУЖАЕМЫЕ МОДУЛИ", right, 158, 5, CheckPitch);
+    const wchar_t* captions[] = {tr::get(tr::SettingsWindowsModule), tr::get(tr::SettingsPanelModule),
+                                 tr::get(tr::SettingsLauncherModule), tr::get(tr::SettingsTrayModule),
+                                 tr::get(tr::SettingsDialogTitle)};
+    y = card(tr::get(tr::SettingsModules), right, 158, 5, CheckPitch);
     for (int i = 0; i < 5; ++i) check(200 + i, captions[i], L"modules", names[i], 1, right, y + i * CheckPitch);
-    y = card(L"ЗАМЕТКА", right, 362, 2, CheckPitch);
-    labels.push_back({L"Отключение модуля «Настройки» уберёт и это окно. Повторно включить его можно через INI. Explorer "
-                      L"не меняется.",
+    y = card(tr::get(tr::SettingsNote), right, 362, 2, CheckPitch);
+    labels.push_back({tr::get(tr::SettingsModuleWarning),
                       {right + 16, y, right + ColumnWidth - 16, y + 2 * CheckPitch},
                       true});
-    control(L"BUTTON", L"Применить", Save, right + ColumnWidth - 240, 584, 115, 30, BS_OWNERDRAW | WS_TABSTOP);
-    control(L"BUTTON", L"Отмена", IDCANCEL, right + ColumnWidth - 115, 584, 115, 30, BS_OWNERDRAW | WS_TABSTOP);
+    control(L"BUTTON", tr::get(tr::SettingsApply), Save, right + ColumnWidth - 240, 584, 115, 30, BS_OWNERDRAW | WS_TABSTOP);
+    control(L"BUTTON", tr::get(tr::Cancel), IDCANCEL, right + ColumnWidth - 115, 584, 115, 30, BS_OWNERDRAW | WS_TABSTOP);
     ShowWindow(window, SW_SHOWNORMAL);
     ShowWindowAsync(window, SW_SHOW);
     SetForegroundWindow(window);

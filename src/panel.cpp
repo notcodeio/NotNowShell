@@ -1,7 +1,6 @@
 #include "common.hpp"
 #include "render.hpp"
 #include "panel_layout.hpp"
-#include "audio.hpp"
 #include "glyphs.hpp"
 #include "strings.hpp"
 #include "ui_menu.hpp"
@@ -51,43 +50,6 @@ static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
 static Theme desktopTheme;
 static int desktopDpi = 0;
-// Master volume behind the speaker button. COM is initialised lazily on the panel (UI) thread.
-static audio::Endpoint endpoint;
-static float volumeLevel = 0;
-static BOOL volumeMuted = FALSE;
-static bool volumeKnown = false, comReady = false;
-static ULONGLONG volumeShownUntil = 0; // after a wheel step the button shows the percentage for a moment
-constexpr UINT_PTR VolumeTimer = 3;
-static bool readVolume() {
-    if (!comReady) {
-        auto hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-        comReady = SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE;
-    }
-    float level = 0;
-    BOOL muted = FALSE;
-    bool ok = comReady && endpoint.read(level, muted);
-    bool changed = ok != volumeKnown || (ok && (level != volumeLevel || muted != volumeMuted));
-    volumeKnown = ok;
-    if (ok) {
-        volumeLevel = level;
-        volumeMuted = muted;
-    }
-    return changed;
-}
-static void nudgeVolume(int notches) {
-    readVolume();
-    if (!volumeKnown) return;
-    float next = mixer::stepped(volumeLevel, notches);
-    if (endpoint.setLevel(next)) {
-        volumeLevel = next;
-        if (next > 0.f && volumeMuted && endpoint.setMute(FALSE)) volumeMuted = FALSE;
-        volumeShownUntil = GetTickCount64() + 1400;
-    }
-}
-static void toggleVolumeMute() {
-    readVolume();
-    if (volumeKnown && endpoint.setMute(!volumeMuted)) volumeMuted = !volumeMuted;
-}
 // Length (width, or height on a left/right panel) of AetherUI's own tray when it is embedded in this panel's band.
 static int trayLength(const Panel* p) {
     auto tray = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -398,29 +360,6 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         render::text(dc, write, tiled ? L"TILE" : L"FLOAT", l.mode, L"Cascadia Mono", (vertical ? 9.f : 11.f) * s, DWRITE_FONT_WEIGHT_MEDIUM,
                      render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
-    {
-        // Speaker button: glyph (slashed when muted), or the percentage right after a wheel step.
-        auto box = render::rect(l.volume);
-        bool showPercent = volumeKnown && GetTickCount64() < volumeShownUntil;
-        float fade = !volumeKnown || volumeMuted ? .45f : 1.f;
-        if (showPercent) {
-            render::fillRound(dc, box, 8 * s, render::color(t.accent, .14f));
-            render::text(dc, write, std::to_wstring(mixer::percent(volumeLevel)), l.volume, L"Cascadia Mono", 11 * s,
-                         DWRITE_FONT_WEIGHT_MEDIUM, render::color(t.accent), DWRITE_TEXT_ALIGNMENT_CENTER);
-        } else {
-            glyphs::draw(dc, device.d2dFactory, glyphs::Kind::Sound, box, s * .9f, render::color(t.fg, .85f * fade));
-            if (volumeKnown && volumeMuted) {
-                ID2D1SolidColorBrush* brush = nullptr;
-                dc->CreateSolidColorBrush(render::color(t.accent), &brush);
-                if (brush) {
-                    float cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
-                    glyphs::line(dc, device.d2dFactory, brush, D2D1::Point2F(cx - 9 * s, cy - 9 * s),
-                                 D2D1::Point2F(cx + 9 * s, cy + 9 * s), 1.8f * s);
-                }
-                render::release(brush);
-            }
-        }
-    }
     SYSTEMTIME now;
     GetLocalTime(&now);
     int middle = (l.clock.top + l.clock.bottom) / 2;
@@ -470,7 +409,6 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
     }
     if (windowModule)
         label(dc, l.mode, tiled ? L"TILE" : L"FLOAT", p->theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    label(dc, l.volume, volumeKnown && !volumeMuted ? L"VOL" : L"MUTE", p->theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SYSTEMTIME now;
     GetLocalTime(&now);
     if (vertical)
@@ -520,11 +458,6 @@ static void menu(HWND w) {
     std::vector<MenuItem> items = {item(Launch, tr::MenuLaunch),
                                    item(ToggleTile, tiled ? tr::MenuTilingPause : tr::MenuTilingEnable),
                                    layout,
-                                   MenuItem::line(),
-                                   item(OpenFiles, tr::MenuFiles, glyphs::Kind::Files),
-                                   item(OpenSound, tr::MenuSound, glyphs::Kind::Sound),
-                                   item(OpenNetwork, tr::MenuNetwork, glyphs::Kind::Network),
-                                   item(ShowSettings, tr::MenuSettings, glyphs::Kind::Settings),
                                    MenuItem::line(),
                                    item(RestoreExplorer, tr::MenuRestoreExplorer),
                                    quit};
@@ -634,8 +567,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->dpi = GetDpiForWindow(w);
             p->theme.init(host.config, p->dpi);
             SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
-            SetTimer(w, VolumeTimer, 1500, nullptr);
-            readVolume();
             // One tool over the whole bar: a vertical panel names the window under the cursor (see WM_MOUSEMOVE).
             p->tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP, 0, 0, 0, 0, w, nullptr,
                                      GetModuleHandleW(nullptr), nullptr);
@@ -651,7 +582,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSEMOVE: {
             if (!p->tip) return 0;
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
-            if (p->layout.volume.right == 0) p->layout = layoutFor(p);
+            if (p->layout.bar.right == 0) p->layout = layoutFor(p);
             int target = -1;
             std::wstring text;
             for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
@@ -659,10 +590,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     target = (int)i;
                     text = title(p->tasks[i]);
                 }
-            if (target < 0 && PtInRect(&p->layout.volume, pt)) {
-                target = 1000;
-                text = L"Volume";
-            }
             if (target != p->tipTarget) {
                 p->tipTarget = target;
                 TOOLINFOW tool{sizeof(tool)};
@@ -680,15 +607,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE: p->tipTarget = -2; return 0;
         case WM_TIMER:
-            if (a == VolumeTimer) {
-                if (readVolume()) InvalidateRect(w, nullptr, FALSE);
-                return 0;
-            }
-            if (a == 4) { // the transient percentage on the volume button has run out
-                KillTimer(w, 4);
-                InvalidateRect(w, nullptr, FALSE);
-                return 0;
-            }
             if (a == 2) {
                 KillTimer(w, 2);
                 refresh(p);
@@ -741,25 +659,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MBUTTONUP:
         case WM_RBUTTONUP: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
-            if (p->layout.volume.right == 0) p->layout = layoutFor(p);
-            if (m != WM_RBUTTONUP && PtInRect(&p->layout.volume, pt)) {
-                if (m == WM_MBUTTONUP) {
-                    toggleVolumeMute();
-                    InvalidateRect(w, nullptr, FALSE);
-                } else {
-                    // The mixer opens next to the button: tell it where the button's open side is on screen.
-                    RECT window{};
-                    GetWindowRect(w, &window);
-                    int x = window.left + (p->layout.volume.left + p->layout.volume.right) / 2;
-                    int y = edge == panel::Edge::Bottom ? window.top + p->layout.bar.top : window.top + p->layout.bar.bottom;
-                    if (panel::isVertical(edge)) {
-                        x = window.left + (edge == panel::Edge::Left ? p->layout.bar.right : p->layout.bar.left);
-                        y = window.top + (p->layout.volume.top + p->layout.volume.bottom) / 2;
-                    }
-                    command(host, OpenSound, MAKELPARAM((short)x, (short)y));
-                }
-                return 0;
-            }
+            if (p->layout.bar.right == 0) p->layout = layoutFor(p);
             for (size_t i = 0; i < p->taskRects.size(); ++i)
                 if (PtInRect(&p->taskRects[i], pt)) {
                     if (m == WM_RBUTTONUP)
@@ -782,22 +682,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSEWHEEL: {
-            POINT at{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
-            ScreenToClient(w, &at);
-            if (p->layout.volume.right == 0) p->layout = layoutFor(p);
-            if (PtInRect(&p->layout.volume, at)) {
-                nudgeVolume(GET_WHEEL_DELTA_WPARAM(a) / WHEEL_DELTA);
-                SetTimer(w, 4, 1450, nullptr);
-                InvalidateRect(w, nullptr, FALSE);
-                return 0;
-            }
             if (wheelSwitch)
                 command(host, Workspace + (current + spaces + (GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1)) % spaces);
             return 0;
         }
         case WM_DESTROY:
             KillTimer(w, 1);
-            KillTimer(w, VolumeTimer);
             KillTimer(w, 4);
             p->surface.detach();
             freeIcons(p);
@@ -922,8 +812,6 @@ extern "C" __declspec(dllexport) void Stop() {
         delete p;
     }
     panels.clear();
-    endpoint.close();
-    volumeKnown = false;
     if (desktop) DestroyWindow(desktop);
     UnregisterClassW(L"AetherUI.Panel", GetModuleHandleW(nullptr));
     UnregisterClassW(L"Progman", GetModuleHandleW(nullptr));

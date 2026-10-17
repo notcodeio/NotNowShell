@@ -5,6 +5,7 @@
 #include "tray_layout.hpp"
 #include "taskbar.hpp"
 #include "glyphs.hpp"
+#include "audio.hpp"
 #include "strings.hpp"
 #include <winsock2.h>
 #include <iphlpapi.h>
@@ -403,17 +404,22 @@ static bool inDrawerIcon(const Icon& i) {
 static bool hasChevron() {
     return std::any_of(icons.begin(), icons.end(), [](const Icon& i) { return inDrawerIcon(i); });
 }
-// ---- System indicators: keyboard layout, network, battery ----
+// ---- Panel modules: keyboard layout, network, sound, battery, file manager ----
 // Explorer's own system icons are not part of the notification protocol, so with the taskbar gone the panel
-// shows them itself. They are ordinary one-cell slots before the drawer button; `[tray] indicators=` picks them.
+// shows them itself. They are slots before the drawer button; `[tray] indicators=` picks them and their order.
+// Sound and battery are two cells wide (icon, then the percentage).
 struct Indicator {
-    enum Kind { Layout, Network, Battery } kind;
+    enum Kind { Layout, Network, Battery, Sound, Files } kind;
     std::wstring text, tip;
-    int level = 0;        // battery percent
+    int level = 0;         // battery or sound percent
     bool charging = false; // battery: on mains power
+    bool muted = false;    // sound: muted, or no device (level then 0)
+    bool known = true;     // sound: an output device was read
     int link = 0;          // network: 0 none, 1 Ethernet, 2 Wi-Fi
+    int cells() const { return kind == Battery || kind == Sound ? 2 : 1; }
     bool same(const Indicator& o) const {
-        return kind == o.kind && text == o.text && tip == o.tip && level == o.level && charging == o.charging && link == o.link;
+        return kind == o.kind && text == o.text && tip == o.tip && level == o.level && charging == o.charging &&
+               link == o.link && muted == o.muted && known == o.known;
     }
 };
 static std::vector<Indicator> indicators;
@@ -427,6 +433,41 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::Network);
         else if (name == L"battery")
             wantedIndicators.push_back(Indicator::Battery);
+        else if (name == L"sound")
+            wantedIndicators.push_back(Indicator::Sound);
+        else if (name == L"files")
+            wantedIndicators.push_back(Indicator::Files);
+}
+// Master volume behind the sound module. COM is initialised lazily on the tray (UI) thread.
+static audio::Endpoint endpoint;
+static float volumeLevel = 0;
+static BOOL volumeMuted = FALSE;
+static bool volumeKnown = false, comReady = false;
+static void readVolume() {
+    if (!comReady) {
+        auto hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        comReady = SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE;
+    }
+    float level = 0;
+    BOOL muted = FALSE;
+    volumeKnown = comReady && endpoint.read(level, muted);
+    if (volumeKnown) {
+        volumeLevel = level;
+        volumeMuted = muted;
+    }
+}
+static void nudgeVolume(int notches) {
+    readVolume();
+    if (!volumeKnown) return;
+    float next = mixer::stepped(volumeLevel, notches);
+    if (endpoint.setLevel(next)) {
+        volumeLevel = next;
+        if (next > 0.f && volumeMuted && endpoint.setMute(FALSE)) volumeMuted = FALSE;
+    }
+}
+static void toggleVolumeMute() {
+    readVolume();
+    if (volumeKnown && endpoint.setMute(!volumeMuted)) volumeMuted = !volumeMuted;
 }
 static std::wstring layoutCode(std::wstring* name) {
     DWORD thread = 0;
@@ -481,6 +522,17 @@ static bool refreshIndicators() {
             i.tip = i.link == 2 ? (russian ? L"Сеть: Wi-Fi" : L"Network: Wi-Fi")
                     : i.link == 1 ? (russian ? L"Сеть: Ethernet" : L"Network: Ethernet")
                                   : (russian ? L"Нет подключения к сети" : L"No network connection");
+        } else if (kind == Indicator::Files) {
+            i.tip = tr::get(tr::MenuFiles);
+        } else if (kind == Indicator::Sound) {
+            readVolume();
+            i.known = volumeKnown;
+            i.muted = !volumeKnown || volumeMuted;
+            i.level = volumeKnown ? mixer::percent(volumeLevel) : 0;
+            auto percent = std::to_wstring(i.level) + L"%";
+            i.tip = !volumeKnown ? tr::get(tr::TipSoundOff)
+                    : volumeMuted ? tr::get(tr::TipSoundMuted)
+                                  : tr::format(tr::get(tr::TipSound), percent);
         } else {
             SYSTEM_POWER_STATUS power{};
             if (!GetSystemPowerStatus(&power) || (power.BatteryFlag & 128) || power.BatteryLifePercent > 100) continue; // no battery
@@ -499,6 +551,36 @@ static bool refreshIndicators() {
 static int lead() {
     return (int)indicators.size();
 }
+// Width of the leading modules in cells (sound and battery take two).
+static int leadCells() {
+    int n = 0;
+    for (auto& i : indicators) n += i.cells();
+    return n;
+}
+// Slots are numbered 0..lead()-1 for the modules, then the drawer button and the pinned icons, one cell each.
+// Start (along the slot axis, relative to the tray window) and length of slot `j` in pixels.
+static int slotStart(int j) {
+    int cells = 0;
+    for (int k = 0; k < j && k < lead(); ++k) cells += indicators[k].cells();
+    if (j > lead()) cells += j - lead();
+    return cells * cell;
+}
+static int slotLength(int j) {
+    return (j < lead() ? indicators[j].cells() : 1) * cell;
+}
+// The slot under position `x` along the axis, or -1.
+static int slotAt(int x) {
+    if (x < 0) return -1;
+    int total = leadCells() * cell;
+    if (x < total) {
+        int start = 0;
+        for (int k = 0; k < lead(); ++k) {
+            start += indicators[k].cells() * cell;
+            if (x < start) return k;
+        }
+    }
+    return lead() + (x - total) / std::max(1, cell);
+}
 // A panel on the left or right edge turns the tray into a column of slots.
 static bool vertical() {
     return panelEnabled && panel::isVertical(panelEdge);
@@ -507,9 +589,9 @@ static bool vertical() {
 static int along(LPARAM b) {
     return vertical() ? GET_Y_LPARAM(b) : GET_X_LPARAM(b);
 }
-// Centre of slot `j` inside the tray window's client rectangle `r`.
-static D2D1_POINT_2F slotCenter(int j, const RECT& r) {
-    float mid = j * (float)cell + cell / 2.f;
+// Centre of slot `j` (offset `part` cells into it) inside the tray window's client rectangle `r`.
+static D2D1_POINT_2F slotCenter(int j, const RECT& r, float part = -1.f) {
+    float mid = part < 0 ? slotStart(j) + slotLength(j) / 2.f : slotStart(j) + (part + .5f) * cell;
     return vertical() ? D2D1::Point2F((r.left + r.right) / 2.f, mid) : D2D1::Point2F(mid, (r.top + r.bottom) / 2.f);
 }
 static void closeDrawer();
@@ -519,7 +601,7 @@ static void position() {
     GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
     cell = MulDiv(30, GetDpiForWindow(tray), 96);
     // Indicators come first, then the drawer button when some icons sit in the drawer, then the pinned icons.
-    int count = lead() + (hasChevron() ? 1 : 0);
+    int count = leadCells() + (hasChevron() ? 1 : 0);
     for (auto& i : icons)
         if (!i.hidden && !inDrawerIcon(i)) ++count;
     if (drawerOpen && !hasChevron()) closeDrawer();
@@ -633,7 +715,7 @@ static bool receive(DWORD message, const WireIcon& n) {
     return true;
 }
 static bool onChevron(int x) {
-    return hasChevron() && x >= lead() * cell && x < (lead() + 1) * cell;
+    return hasChevron() && x >= leadCells() * cell && x < (leadCells() + 1) * cell;
 }
 // Pinned icon under slot-axis coordinate `x` (see along(); the chevron slot is not an icon).
 static Icon* at(int x) {
@@ -641,7 +723,7 @@ static Icon* at(int x) {
     int j = lead() + (hasChevron() ? 1 : 0);
     for (auto& i : icons)
         if (!i.hidden && !inDrawerIcon(i)) {
-            if (x >= j * cell && x < (j + 1) * cell) return &i;
+            if (x >= slotStart(j) && x < slotStart(j) + cell) return &i;
             ++j;
         }
     return nullptr;
@@ -853,7 +935,7 @@ static void openDrawer() {
         x = right ? bar.right + (int)(6 * d.s) : bar.left - cardWidth - (int)(6 * d.s);
         y = std::max((int)mi.rcMonitor.top + 8, std::min((int)bar.bottom, (int)mi.rcMonitor.bottom - 8) - cardHeight);
     } else {
-        x = std::min((int)bar.left + lead() * cell, (int)mi.rcMonitor.right - cardWidth - 8);
+        x = std::min((int)bar.left + leadCells() * cell, (int)mi.rcMonitor.right - cardWidth - 8);
         bool above = bar.top > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2;
         drawerSide = above ? Side::Above : Side::Below;
         y = above ? bar.top - cardHeight - (int)(6 * d.s) : bar.bottom + (int)(6 * d.s);
@@ -1039,18 +1121,39 @@ static void stepAnimations() {
         animRunning = false;
     }
 }
-// One indicator in the cell starting at `left`; `amount` is its hover glow.
-static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, float left, float cy, float s, float amount) {
-    float slotHalf = (cell - 4 * s) / 2, cx = left + cell / 2.f;
-    if (amount > .01f)
-        render::fillRound(dc, D2D1::RectF(left + 2 * s, cy - slotHalf, left + cell - 2 * s, cy + slotHalf), 8 * s,
-                          render::color(theme.fg, .12f * amount));
+// One module: `icon` and `text` are the centres of its icon and (two-cell modules) percentage, `pill` the hover
+// background covering the whole slot; `amount` is the hover glow.
+static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT_2F icon, D2D1_POINT_2F text,
+                          const D2D1_RECT_F& pill, float s, float amount) {
+    float cx = icon.x, cy = icon.y;
+    if (amount > .01f) render::fillRound(dc, pill, ui::radius::Button * s, render::color(theme.fg, .12f * amount));
     float alpha = .72f + .23f * amount;
     auto ink = render::color(theme.fg, alpha);
+    auto percent = [&](int value, D2D1_COLOR_F color) {
+        RECT box{(LONG)(text.x - cell / 2.f), (LONG)(text.y - cell / 2.f), (LONG)(text.x + cell / 2.f), (LONG)(text.y + cell / 2.f)};
+        render::text(dc, device.write, std::to_wstring(value) + L"%", box, fontFace.c_str(), (vertical() ? 10.f : 11.5f) * s,
+                     DWRITE_FONT_WEIGHT_SEMI_BOLD, color, DWRITE_TEXT_ALIGNMENT_CENTER);
+    };
     if (i.kind == Indicator::Layout) {
-        RECT box{(LONG)(left + 1 * s), (LONG)(cy - slotHalf), (LONG)(left + cell - 1 * s), (LONG)(cy + slotHalf)};
+        RECT box{(LONG)(cx - cell / 2.f + 1 * s), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f - 1 * s), (LONG)(cy + cell / 2.f)};
         render::text(dc, device.write, i.text, box, fontFace.c_str(), 11.5f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink,
                      DWRITE_TEXT_ALIGNMENT_CENTER);
+        return;
+    }
+    if (i.kind == Indicator::Files || i.kind == Indicator::Sound) {
+        float dim = i.kind == Indicator::Sound && i.muted ? .55f : 1.f;
+        auto box = D2D1::RectF(cx - cell / 2.f, cy - cell / 2.f, cx + cell / 2.f, cy + cell / 2.f);
+        glyphs::draw(dc, device.d2dFactory, i.kind == Indicator::Sound ? glyphs::Kind::Sound : glyphs::Kind::Files, box,
+                     s * .72f, render::color(theme.fg, alpha * dim));
+        if (i.kind == Indicator::Sound) {
+            if (i.muted) { // slashed speaker
+                ID2D1SolidColorBrush* brush = nullptr;
+                dc->CreateSolidColorBrush(render::color(theme.accent), &brush);
+                if (brush) glyphs::line(dc, device.d2dFactory, brush, D2D1::Point2F(cx - 7 * s, cy - 7 * s), D2D1::Point2F(cx + 7 * s, cy + 7 * s), 1.6f * s);
+                render::release(brush);
+            }
+            percent(i.level, render::color(theme.fg, alpha * dim));
+        }
         return;
     }
     ID2D1SolidColorBrush* brush = nullptr;
@@ -1089,6 +1192,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, float left
                 dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0 + 2.5f * s, y0 + 2.5f * s, x0 + 2.5f * s + inner, y0 + bodyH - 2.5f * s), 1 * s, 1 * s), fill);
             }
             render::release(fill);
+            percent(i.level, low ? D2D1::ColorF(.92f, .36f, .36f) : render::color(theme.fg, alpha));
         }
     }
     render::release(brush);
@@ -1096,6 +1200,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, float left
 constexpr UINT_PTR IndicatorTimer = 101;
 static void syncIndicators() {
     if (!tray) return;
+    tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
     loadIndicators();
     refreshIndicators();
     if (wantedIndicators.empty())
@@ -1104,7 +1209,16 @@ static void syncIndicators() {
         SetTimer(tray, IndicatorTimer, 1000, nullptr);
     position();
 }
-static void activateIndicator(const Indicator& i) {
+static void activateIndicator(int slot, bool middle) {
+    if (slot < 0 || slot >= lead()) return;
+    const auto& i = indicators[slot];
+    if (middle) {
+        if (i.kind == Indicator::Sound) {
+            toggleVolumeMute();
+            SetTimer(tray, IndicatorTimer, 30, nullptr); // redraw soon with the new state
+        }
+        return;
+    }
     if (i.kind == Indicator::Layout) {
         // Next installed layout for the focused window (the same request the language bar sends); the tray window
         // itself never takes the focus.
@@ -1120,7 +1234,22 @@ static void activateIndicator(const Indicator& i) {
         SetTimer(tray, IndicatorTimer, 150, nullptr); // look again soon, then back to the slow poll
     } else if (i.kind == Indicator::Network)
         command(host, OpenNetwork);
-    else
+    else if (i.kind == Indicator::Files)
+        command(host, OpenFiles);
+    else if (i.kind == Indicator::Sound) {
+        // The mixer opens next to the module: pass where the module's open side is on screen.
+        RECT window{};
+        GetWindowRect(tray, &window);
+        int along = slotStart(slot) + slotLength(slot) / 2, x, y;
+        if (vertical()) {
+            x = panelEdge == panel::Edge::Left ? window.right : window.left;
+            y = window.top + along;
+        } else {
+            x = window.left + along;
+            y = panelEdge == panel::Edge::Bottom ? window.top : window.bottom;
+        }
+        command(host, OpenSound, MAKELPARAM((short)x, (short)y));
+    } else
         command(host, OpenPower);
 }
 // Icons float inside the panel bar: hover pills fade in, icons swell and pop in, the chevron turns as the drawer opens.
@@ -1139,8 +1268,12 @@ static bool drawTray() {
     };
     int size = std::max(16, (int)(20 * s + .5f)), j = 0;
     for (int k = 0; k < lead(); ++k) {
-        auto c = slotCenter(k, r);
-        drawIndicator(dc, indicators[k], c.x - cell / 2.f, c.y, s, slotAmt[k]);
+        auto c = slotCenter(k, r, indicators[k].cells() > 1 ? 0.f : -1.f);
+        auto t = slotCenter(k, r, indicators[k].cells() > 1 ? 1.f : -1.f);
+        float start = (float)slotStart(k), length = (float)slotLength(k);
+        auto pill = vertical() ? D2D1::RectF(c.x - slotHalf, start + 2 * s, c.x + slotHalf, start + length - 2 * s)
+                               : D2D1::RectF(start + 2 * s, c.y - slotHalf, start + length - 2 * s, c.y + slotHalf);
+        drawIndicator(dc, indicators[k], c, t, pill, s, slotAmt[k]);
     }
     j = lead();
     if (hasChevron()) {
@@ -1204,7 +1337,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (match) {
                     if (icon.hidden) return FALSE;
                     // Icons in the drawer are reported at the chevron, like Windows does for the overflow area.
-                    int slot = (inDrawerIcon(icon) ? lead() : index) * cell;
+                    int slot = slotStart(inDrawerIcon(icon) ? lead() : index);
                     int left = r.left + (vertical() ? 0 : slot), top = r.top + (vertical() ? slot : 0);
                     int width = vertical() ? r.right - r.left : cell;
                     return id.message == 1 ? MAKELPARAM(left, top) : MAKELPARAM(left + width, top + cell);
@@ -1251,14 +1384,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_MOUSEMOVE: {
-            int index = along(b) >= 0 ? along(b) / std::max(1, cell) : -1;
-            bool overIndicator = along(b) >= 0 && along(b) < lead() * cell;
+            int index = slotAt(along(b));
+            bool overIndicator = along(b) >= 0 && along(b) < leadCells() * cell;
             if (!at(along(b)) && !onChevron(along(b)) && !overIndicator) index = -1;
             if (overIndicator) {
                 TOOLINFOW tool{sizeof(tool)};
                 tool.hwnd = w;
                 tool.uId = 1;
-                tool.lpszText = (LPWSTR)indicators[along(b) / std::max(1, cell)].tip.c_str();
+                tool.lpszText = (LPWSTR)indicators[slotAt(along(b))].tip.c_str();
                 SendMessageW(tooltip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&tool);
             }
             if (onChevron(along(b))) {
@@ -1295,8 +1428,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MBUTTONDOWN:
         case WM_MBUTTONUP: {
             int x = along(b);
-            if (x >= 0 && x < lead() * cell) {
-                if (m == WM_LBUTTONUP) activateIndicator(indicators[x / std::max(1, cell)]);
+            if (x >= 0 && x < leadCells() * cell) {
+                if (m == WM_LBUTTONUP || m == WM_MBUTTONUP) activateIndicator(slotAt(x), m == WM_MBUTTONUP);
                 return 0;
             }
             if (onChevron(x)) {
@@ -1313,6 +1446,21 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 forward(*i, m);
             }
             return 0;
+        }
+        case WM_MOUSEWHEEL: {
+            POINT at{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            ScreenToClient(w, &at);
+            int slot = slotAt(vertical() ? at.y : at.x);
+            if (slot >= 0 && slot < lead() && indicators[slot].kind == Indicator::Sound) {
+                nudgeVolume(GET_WHEEL_DELTA_WPARAM(a) / WHEEL_DELTA);
+                if (refreshIndicators()) {
+                    position();
+                    kick();
+                }
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
+            break;
         }
         case FrameMsg:
             pump.ack();
@@ -1469,6 +1617,8 @@ extern "C" __declspec(dllexport) void Stop() {
         }
     }
     indicators.clear();
+    endpoint.close();
+    volumeKnown = false;
     traySurface.detach();
     drawerSurface.detach();
     balloonSurface.detach();
