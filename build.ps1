@@ -19,7 +19,7 @@ try {
     }
     & $Compiler c++ @common src/files.cpp -o "$out\AetherUIFiles.exe" -municode '-Wl,--subsystem,windows' @libs
     if ($LASTEXITCODE) { throw 'File manager build failed' }
-    & $Compiler c++ @common src/control.cpp -o "$out\AetherUIControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof
+    & $Compiler c++ @common src/control.cpp -o "$out\AetherUIControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'System controls build failed' }
     & $Compiler c++ @common src/mixer.cpp -o "$out\AetherUIMixer.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lversion -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Volume mixer build failed' }

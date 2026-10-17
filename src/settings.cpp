@@ -255,45 +255,20 @@ static LRESULT CALLBACK buttonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     return CallWindowProcW(baseButton, w, m, a, b);
 }
-// Checkbox or push button painted with Direct2D on the control's own DC.
+// Checkbox or push button painted with the kit's Direct2D elements on the control's own DC.
 static void drawButton(const DRAWITEMSTRUCT* d) {
     RECT r = d->rcItem;
     bool check = checks.count(d->CtlID) != 0, on = check && checks[d->CtlID];
-    bool pressed = (d->itemState & ODS_SELECTED) != 0, focus = (d->itemState & ODS_FOCUS) != 0, over = d->hwndItem == hot;
     FillRect(d->hDC, &r, check ? theme.brush : windowBrush);
-    ID2D1DCRenderTarget* rt = nullptr;
-    if (device.factories()) {
-        auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
-                                                  D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-                                                  96.f, 96.f);
-        if (FAILED(device.d2dFactory->CreateDCRenderTarget(&props, &rt))) rt = nullptr;
-    }
+    auto kind = d->CtlID == Save ? ui::Kind::Primary : ui::Kind::Normal;
+    if (ui::drawOwnerButton(device, style, d, kind, d->hwndItem == hot, check ? theme.bg : style.chrome, check, on)) return;
+    // Plain GDI fallback.
     wchar_t caption[128];
     GetWindowTextW(d->hwndItem, caption, 128);
-    if (!rt || FAILED(rt->BindDC(d->hDC, &r))) {
-        render::release(rt);
-        // Plain GDI fallback.
-        DrawFrameControl(d->hDC, &r, DFC_BUTTON,
-                         (check ? DFCS_BUTTONCHECK | (on ? DFCS_CHECKED : 0) : DFCS_BUTTONPUSH) | (pressed ? DFCS_PUSHED : 0));
-        label(d->hDC, r, caption, theme.fg, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
-        return;
-    }
-    float width = (float)(r.right - r.left), height = (float)(r.bottom - r.top);
-    rt->BeginDraw();
-    rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-    rt->Clear(render::color(check ? theme.bg : style.chrome));
-    ui::Canvas canvas{rt, device.write, style};
-    ui::State state;
-    state.hot = over ? 1.f : 0.f;
-    state.down = pressed;
-    state.focus = focus;
-    if (check)
-        ui::check(canvas, D2D1::RectF(0.f, 0.f, width, height), caption, on, state);
-    else
-        ui::button(canvas, D2D1::RectF(0.f, 0.f, width, height), caption,
-                   d->CtlID == Save ? ui::Kind::Primary : ui::Kind::Normal, state);
-    rt->EndDraw();
-    render::release(rt);
+    DrawFrameControl(d->hDC, &r, DFC_BUTTON,
+                     (check ? DFCS_BUTTONCHECK | (on ? DFCS_CHECKED : 0) : DFCS_BUTTONPUSH) |
+                         ((d->itemState & ODS_SELECTED) ? DFCS_PUSHED : 0));
+    label(d->hDC, r, caption, theme.fg, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
 }
 // Item of an owner-drawn combo box: the closed field and the drop-down rows share the app palette.
 static void drawComboItem(const DRAWITEMSTRUCT* d) {
