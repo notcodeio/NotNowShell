@@ -16,6 +16,9 @@ static std::vector<Client> clients;
 static int current = 0, spaces = 5, gap = 10, ratio = 58;
 static bool tiling = true, arranging = false;
 static std::wstring floatClasses;
+// Cached panel geometry; read from the INI only in configure().
+static bool panelEnabled = true, panelBottom = false;
+static int panelHeight = 42;
 static std::wstring includeProcesses, excludeProcesses;
 struct Rule {
     std::wstring process, cls;
@@ -155,9 +158,9 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     auto r = mi.rcWork;
     if (host.shell) {
         r = mi.rcMonitor;
-        if (GetPrivateProfileIntW(L"modules", L"panel", 1, host.config)) {
-            auto height = MulDiv(number(host.config, L"appearance", L"panelHeight", 42, 28, 90), dpi, 96);
-            if (ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom")
+        if (panelEnabled) {
+            auto height = MulDiv(panelHeight, dpi, 96);
+            if (panelBottom)
                 r.bottom -= height;
             else
                 r.top += height;
@@ -344,6 +347,9 @@ static void configure() {
     rules.clear();
     loadRules();
     floatClasses = ini(h->config, L"windows", L"floatClasses", L"ConsoleWindowClass;TaskManagerWindow");
+    panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, h->config) != 0;
+    panelHeight = number(h->config, L"appearance", L"panelHeight", 42, 28, 90);
+    panelBottom = ini(h->config, L"appearance", L"panelPosition", L"top") == L"bottom";
     current = std::min(current, spaces - 1);
     for (auto& c : clients) c.space = std::min(c.space, spaces - 1);
 }

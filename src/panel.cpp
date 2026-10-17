@@ -16,12 +16,27 @@ static bool tiled = true;
 static UINT appbarMsg;
 static HWND desktop = nullptr;
 static bool windowModule = true;
+// Settings cached from the INI at Start and on EV_CONFIG, never in input or paint handlers.
+static int panelHeight = 42;
+static bool panelBottom = false, middleClose = false, wheelSwitch = true;
+static Theme desktopTheme;
+static int desktopDpi = 0;
+static void loadSettings() {
+    spaces = number(host.config, L"windows", L"workspaces", 5, 1, 9);
+    windowModule = GetPrivateProfileIntW(L"modules", L"windows", 1, host.config) != 0;
+    panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
+    panelBottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
+    middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
+    wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
+    desktopTheme.free();
+    desktopDpi = 0;
+}
 static void place(Panel* p) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(p->monitor, &mi);
     RECT r = mi.rcMonitor;
-    p->height = MulDiv(number(host.config, L"appearance", L"panelHeight", 42, 28, 90), p->dpi, 96);
-    bool bottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
+    p->height = MulDiv(panelHeight, p->dpi, 96);
+    bool bottom = panelBottom;
     APPBARDATA a{sizeof(a)};
     a.hWnd = p->w;
     a.uEdge = bottom ? ABE_BOTTOM : ABE_TOP;
@@ -101,15 +116,16 @@ static LRESULT CALLBACK desktopProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         auto dc = BeginPaint(w, &ps);
         RECT r;
         GetClientRect(w, &r);
-        auto br = CreateSolidBrush(color(host.config, L"background", L"181B24"));
-        FillRect(dc, &r, br);
-        DeleteObject(br);
-        Theme t;
-        t.init(host.config, GetDpiForWindow(w), 40);
-        SelectObject(dc, t.font);
-        label(dc, r, L"A E T H E R U I", t.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        SelectObject(dc, GetStockObject(SYSTEM_FONT));
-        t.free();
+        int dpi = (int)GetDpiForWindow(w);
+        if (desktopDpi != dpi) {
+            desktopTheme.free();
+            desktopTheme.init(host.config, dpi, 40);
+            desktopDpi = dpi;
+        }
+        FillRect(dc, &r, desktopTheme.brush);
+        auto old = SelectObject(dc, desktopTheme.font);
+        label(dc, r, L"A E T H E R U I", desktopTheme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        SelectObject(dc, old);
         EndPaint(w, &ps);
         return 0;
     }
@@ -237,7 +253,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     if (m == WM_RBUTTONUP)
                         taskMenu(w, p->tasks[i]);
                     else if (m == WM_MBUTTONUP) {
-                        if (GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config))
+                        if (middleClose)
                             PostMessageW(p->tasks[i], WM_CLOSE, 0, 0);
                     } else
                         activate(p->tasks[i]);
@@ -255,7 +271,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSEWHEEL:
-            if (GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config))
+            if (wheelSwitch)
                 command(host, Workspace + (current + spaces + (GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1)) % spaces);
             return 0;
         case WM_DESTROY:
@@ -301,8 +317,7 @@ static BOOL CALLBACK createPanel(HMONITOR mon, HDC, LPRECT, LPARAM) {
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
-    spaces = number(h->config, L"windows", L"workspaces", 5, 1, 9);
-    windowModule = GetPrivateProfileIntW(L"modules", L"windows", 1, h->config) != 0;
+    loadSettings();
     appbarMsg = RegisterWindowMessageW(L"AetherUI.Appbar");
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
@@ -327,8 +342,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == EV_CONFIG) {
-        spaces = number(host.config, L"windows", L"workspaces", 5, 1, 9);
-        windowModule = GetPrivateProfileIntW(L"modules", L"windows", 1, host.config) != 0;
+        loadSettings();
         for (auto p : panels) {
             p->theme.free();
             p->theme.init(host.config, p->dpi);
@@ -372,4 +386,6 @@ extern "C" __declspec(dllexport) void Stop() {
     if (desktop) DestroyWindow(desktop);
     UnregisterClassW(L"AetherUI.Panel", GetModuleHandleW(nullptr));
     UnregisterClassW(L"AetherUI.Desktop", GetModuleHandleW(nullptr));
+    desktopTheme.free();
+    desktopDpi = 0;
 }
