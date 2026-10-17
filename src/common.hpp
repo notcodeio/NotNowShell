@@ -18,7 +18,9 @@
 #include <cstdio>
 
 constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = WM_APP + 12, EV_DISPLAY = WM_APP + 13,
-               EV_DRAG = WM_APP + 14, EV_HEALTH = WM_APP + 15, EV_CONFIG = WM_APP + 16, EV_RELOAD = WM_APP + 17;
+               EV_DRAG = WM_APP + 14, EV_HEALTH = WM_APP + 15, EV_CONFIG = WM_APP + 16, EV_RELOAD = WM_APP + 17,
+               // wParam: bit i set when workspace i holds at least one managed window.
+               EV_SPACES = WM_APP + 18;
 enum Command {
     Launch = 1,
     ToggleTile,

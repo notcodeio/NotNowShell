@@ -235,7 +235,11 @@ static void refresh() {
             hide(c);
     }
     if (tiling) EnumDisplayMonitors(nullptr, nullptr, tileMonitor, 0);
+    WPARAM occupied = 0;
+    for (auto& c : clients)
+        if (c.space >= 0 && c.space < 32) occupied |= (WPARAM)1 << c.space;
     PostMessageW(host.window, EV_STATUS, current, tiling);
+    PostMessageW(host.window, EV_SPACES, occupied, 0);
     arranging = false;
 }
 static void switchSpace(int space) {

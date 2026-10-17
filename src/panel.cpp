@@ -22,7 +22,8 @@ static UINT appbarMsg;
 static HWND desktop = nullptr;
 static bool windowModule = true;
 // Settings cached from the INI at Start and on EV_CONFIG, never in input or paint handlers.
-static int panelHeight = 42, panelMargin = 8, panelRadius = 12;
+static int panelHeight = 42, panelMargin = 8, panelRadius = 12, panelOpacity = 88;
+static WPARAM occupiedSpaces = 0;
 static bool panelBottom = false, middleClose = false, wheelSwitch = true;
 static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
@@ -45,6 +46,7 @@ static void loadSettings() {
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
     panelRadius = number(host.config, L"appearance", L"panelRadius", 12, 0, 20);
+    panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
     panelBottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
     middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
@@ -137,7 +139,9 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     auto face = fontFace.c_str();
     auto bar = render::rect(l.bar);
     float radius = panelRadius * s;
-    render::fillRound(dc, bar, radius, render::color(t.bg));
+    // The tray window is opaque GDI; keep the bar opaque while it is embedded.
+    float opacity = trayWidth(p) ? 1.f : panelOpacity / 100.f;
+    render::fillRound(dc, bar, radius, render::color(t.bg, opacity));
     render::strokeRound(dc, D2D1::RectF(bar.left + .5f, bar.top + .5f, bar.right - .5f, bar.bottom - .5f), radius,
                         render::color(t.fg, .08f), 1.f);
     // Logo: a diamond outline with a filled core, then the wordmark.
@@ -163,6 +167,10 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             float cx = (cell.left + cell.right) / 2;
             render::fillRound(dc, D2D1::RectF(cx - 3 * s, cell.bottom - 5 * s, cx + 3 * s, cell.bottom - 3 * s), 1 * s,
                               render::color(t.accent));
+        } else if (occupiedSpaces & ((WPARAM)1 << i)) {
+            float cx = (cell.left + cell.right) / 2;
+            render::fillRound(dc, D2D1::RectF(cx - 2 * s, cell.bottom - 6 * s, cx + 2 * s, cell.bottom - 2 * s), 2 * s,
+                              render::color(t.fg, .55f));
         }
         render::text(dc, write, std::to_wstring(i + 1), l.spaces[i], face, 13 * s,
                      active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
@@ -486,6 +494,10 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_STATUS) {
         current = (int)a;
         tiled = b != 0;
+    }
+    if (m == EV_SPACES && occupiedSpaces != a) {
+        occupiedSpaces = a;
+        for (auto p : panels) InvalidateRect(p->w, nullptr, FALSE);
     }
     if (m == EV_REFRESH || m == EV_STATUS)
         for (auto p : panels) refresh(p);
