@@ -174,7 +174,9 @@ inline void activate(HWND w) {
 // "Mod" is the main shell modifier: Win when AetherUI replaces Explorer
 // (shell or hot-swap mode, where Explorer no longer owns Win shortcuts) and
 // Ctrl+Alt in preview next to Explorer.
-inline UINT shellModifier(BOOL shell) { return shell ? MOD_WIN : (MOD_CONTROL | MOD_ALT); }
+inline UINT shellModifier(BOOL shell) {
+    return shell ? MOD_WIN : (MOD_CONTROL | MOD_ALT);
+}
 inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk, UINT modifier = MOD_CONTROL | MOD_ALT) {
     mods = MOD_NOREPEAT;
     vk = 0;

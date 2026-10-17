@@ -69,7 +69,8 @@ static void save() {
     std::vector<std::pair<UINT, UINT>> used;
     auto reserve = [&](const wchar_t* name, const wchar_t* fallback) {
         UINT mods = 0, key = 0;
-        if (parseHotkey(ini(host.config, L"keys", name, fallback), mods, key, shellModifier(host.shell))) used.push_back({mods, key});
+        if (parseHotkey(ini(host.config, L"keys", name, fallback), mods, key, shellModifier(host.shell)))
+            used.push_back({mods, key});
     };
     reserve(L"emergency", L"Ctrl+Alt+Shift+Escape");
     reserve(L"settings", L"Mod+S");
@@ -88,7 +89,8 @@ static void save() {
         if (!parseHotkey(text, mods, key, shellModifier(host.shell)) ||
             std::find(used.begin(), used.end(), std::make_pair(mods, key)) != used.end()) {
             MessageBoxW(window,
-                        L"Проверьте сочетания: например Mod+Space или Ctrl+Alt+F2 (Mod — Win без Explorer, Ctrl+Alt рядом с ним). Они не должны совпадать друг с "
+                        L"Проверьте сочетания: например Mod+Space или Ctrl+Alt+F2 (Mod — Win без Explorer, Ctrl+Alt "
+                        L"рядом с ним). Они не должны совпадать друг с "
                         L"другом, аварийной клавишей, настройками, переключением окон или пространств.",
                         L"Настройки", MB_ICONWARNING);
             return;

@@ -24,7 +24,8 @@ inline const wchar_t* defaultLaunchers =
 // Launcher UI and service processes are children of launchers but are not games.
 inline const wchar_t* defaultHelpers =
     L"steamwebhelper.exe;steamservice.exe;steamerrorreporter*.exe;gameoverlayui*.exe;EpicWebHelper.exe;"
-    L"GalaxyClient Helper.exe;CrashReportClient.exe;UnityCrashHandler*.exe;Battle.net Helper.exe;EABackgroundService.exe";
+    L"GalaxyClient Helper.exe;CrashReportClient.exe;UnityCrashHandler*.exe;Battle.net "
+    L"Helper.exe;EABackgroundService.exe";
 inline Table snapshot() {
     Table table;
     auto handle = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);

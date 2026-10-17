@@ -407,7 +407,8 @@ static void bindKeys() {
     for (int i = 0; i < spaces; ++i) {
         auto n = std::to_wstring(i + 1);
         ok = bind(sink, Workspace + i, h->config, (L"workspace" + n).c_str(), (L"Mod+" + n).c_str(), host.shell) && ok;
-        ok = bind(sink, MoveWorkspace + i, h->config, (L"move" + n).c_str(), (L"Mod+Shift+" + n).c_str(), host.shell) && ok;
+        ok = bind(sink, MoveWorkspace + i, h->config, (L"move" + n).c_str(), (L"Mod+Shift+" + n).c_str(), host.shell) &&
+             ok;
     }
     if (!ok) OutputDebugStringW(L"AetherUI: some window shortcuts are unavailable; edit [keys] in aetherui.ini.\n");
 }

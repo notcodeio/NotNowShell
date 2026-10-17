@@ -275,8 +275,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     if (m == WM_RBUTTONUP)
                         taskMenu(w, p->tasks[i]);
                     else if (m == WM_MBUTTONUP) {
-                        if (middleClose)
-                            PostMessageW(p->tasks[i], WM_CLOSE, 0, 0);
+                        if (middleClose) PostMessageW(p->tasks[i], WM_CLOSE, 0, 0);
                     } else
                         activate(p->tasks[i]);
                     return 0;
