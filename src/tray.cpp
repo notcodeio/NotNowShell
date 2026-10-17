@@ -1,4 +1,6 @@
 #include "common.hpp"
+#include "render.hpp"
+#include "icon_pixels.hpp"
 #include "panel_layout.hpp"
 #include <commctrl.h>
 #include <cstring>
@@ -35,12 +37,24 @@ struct Icon {
     bool byGuid = false, hidden = false;
     HICON image = nullptr;
     std::wstring tip;
+    // Direct2D copy of `image` for the current device and size; owned by the icons list only.
+    ID2D1Bitmap* bitmap = nullptr;
+    int bitmapSize = 0;
 };
 static Host host;
 static HWND tray = nullptr, notify = nullptr, tooltip = nullptr;
 static Theme theme;
 static std::vector<Icon> icons;
 static int cell = 30;
+// Direct2D: the tray is a transparent composition layer over the panel bar and the notification a rounded
+// card. Either falls back to GDI when Direct3D/DirectComposition is unavailable.
+static render::Device device;
+static render::Surface traySurface, balloonSurface;
+static bool trayDirect = false, balloonDirect = false;
+static ID2D1DeviceContext* bitmapOwner = nullptr;
+static std::wstring fontFace = L"Segoe UI";
+static int hover = -1;
+static bool closeHover = false;
 // The tray sits inside the panel band on the primary monitor, left of the clock,
 // so tiled windows never end up underneath it.
 static bool panelEnabled = true, panelBottom = false;
@@ -52,6 +66,64 @@ static void loadLayout() {
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
     panelBottom = ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom";
+    fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
+}
+static void releaseBitmap(Icon& i) {
+    render::release(i.bitmap);
+    i.bitmapSize = 0;
+}
+static void dropBitmaps() {
+    for (auto& i : icons) releaseBitmap(i);
+    bitmapOwner = nullptr;
+}
+// Back buffer of `surface` ready for drawing, or nullptr (the surface is then rebuilt on the next paint).
+static ID2D1DeviceContext* acquire(render::Surface& surface, HWND window) {
+    if (!surface.ok() && !surface.attach(device, window)) return nullptr;
+    auto dc = surface.begin();
+    if (!dc && surface.ok()) surface.detach();
+    if (dc && dc != bitmapOwner) {
+        dropBitmaps();
+        bitmapOwner = dc;
+    }
+    return dc;
+}
+// The icon drawn over black and over white gives its alpha, whatever kind of icon it is.
+static ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, Icon& i, int size) {
+    if (i.bitmap && i.bitmapSize == size) return i.bitmap;
+    releaseBitmap(i);
+    if (!i.image || size <= 0) return nullptr;
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    size_t count = (size_t)size * size;
+    std::vector<uint8_t> pass[2];
+    auto memory = CreateCompatibleDC(nullptr);
+    bool ok = memory != nullptr;
+    for (int k = 0; k < 2 && ok; ++k) {
+        void* bits = nullptr;
+        auto dib = CreateDIBSection(memory, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!dib || !bits) {
+            ok = false;
+            break;
+        }
+        auto old = SelectObject(memory, dib);
+        memset(bits, k ? 0xFF : 0x00, count * 4);
+        DrawIconEx(memory, 0, 0, i.image, size, size, 0, nullptr, DI_NORMAL);
+        GdiFlush();
+        pass[k].assign((uint8_t*)bits, (uint8_t*)bits + count * 4);
+        SelectObject(memory, old);
+        DeleteObject(dib);
+    }
+    if (memory) DeleteDC(memory);
+    if (!ok) return nullptr;
+    std::vector<uint8_t> pixels(count * 4);
+    iconpixels::resolve(pass[0].data(), pass[1].data(), pixels.data(), count);
+    ID2D1Bitmap1* bitmap = nullptr;
+    auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
+                                         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (FAILED(dc->CreateBitmap(D2D1::SizeU(size, size), pixels.data(), size * 4, props, &bitmap))) return nullptr;
+    i.bitmap = bitmap;
+    i.bitmapSize = size;
+    return i.bitmap;
 }
 struct Notice {
     Icon source;
@@ -81,15 +153,20 @@ static void showNotice() {
     if (fullscreenForeground(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY))) return;
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY), &mi);
-    int width = std::min(380, (int)(mi.rcWork.right - mi.rcWork.left) - 24), height = 180;
+    // The window is the card plus a transparent margin that holds its shadow.
+    UINT dpi = GetDpiForWindow(tray);
+    int m = MulDiv(10, dpi, 96);
+    int width = std::min(MulDiv(380, dpi, 96), (int)(mi.rcWork.right - mi.rcWork.left) - 24), height = MulDiv(140, dpi, 96);
     int y = mi.rcWork.bottom - height - cell - 24;
     if (panelEnabled) {
-        int band = MulDiv(panelHeight + 2 * panelMargin, GetDpiForWindow(tray), 96);
+        int band = MulDiv(panelHeight + 2 * panelMargin, dpi, 96);
         y = panelBottom ? mi.rcMonitor.bottom - band - height - 12 : mi.rcMonitor.top + band + 12;
     }
-    SetWindowPos(balloon, HWND_TOPMOST, mi.rcWork.right - width - 12, y, width, height, SWP_NOACTIVATE);
+    SetWindowPos(balloon, HWND_TOPMOST, mi.rcWork.right - width - 12 - m, y - m, width + 2 * m, height + 2 * m,
+                 SWP_NOACTIVATE);
     SetWindowTextW(balloon, notices.front().title.c_str());
     noticeVisible = true;
+    closeHover = false;
     ShowWindow(balloon, SW_SHOWNOACTIVATE);
     InvalidateRect(balloon, nullptr, TRUE);
     UINT seconds = 10;
@@ -133,12 +210,61 @@ static void receiveNotice(const Icon& icon, const WireIcon& n) {
         {icon, std::wstring(n.infoTitle, wcsnlen(n.infoTitle, 64)), std::wstring(n.info, wcsnlen(n.info, 256))});
     showNotice();
 }
+static RECT closeZone(HWND w) {
+    RECT r;
+    GetClientRect(w, &r);
+    int dpi = (int)GetDpiForWindow(w), margin = MulDiv(10, dpi, 96), size = MulDiv(44, dpi, 96);
+    return {r.right - margin - size, 0, r.right, margin + size};
+}
+static bool drawBalloon() {
+    if (!balloonDirect || notices.empty()) return false;
+    auto dc = acquire(balloonSurface, balloon);
+    if (!dc) return false;
+    RECT r;
+    GetClientRect(balloon, &r);
+    float s = GetDpiForWindow(balloon) / 96.f, margin = 10 * s, radius = 12 * s;
+    auto write = device.write;
+    auto face = fontFace.c_str();
+    auto card = D2D1::RectF(margin, margin, r.right - margin, r.bottom - margin);
+    // Soft shadow: a few widening translucent outlines under the card.
+    for (int k = 4; k >= 1; --k)
+        render::fillRound(dc, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
+                          radius + k * 2 * s, render::color(RGB(0, 0, 0), .05f));
+    render::fillRound(dc, card, radius, render::color(theme.bg, .96f));
+    render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
+                        render::color(theme.fg, .10f), 1.f);
+    render::fillRound(dc, D2D1::RectF(card.left + 14 * s, card.top + 16 * s, card.left + 17 * s, card.top + 36 * s), 1.5f * s,
+                      render::color(theme.accent));
+    RECT title{(LONG)(card.left + 26 * s), (LONG)(card.top + 12 * s), (LONG)(card.right - 44 * s), (LONG)(card.top + 40 * s)};
+    RECT body{(LONG)(card.left + 16 * s), (LONG)(card.top + 46 * s), (LONG)(card.right - 16 * s), (LONG)(card.bottom - 12 * s)};
+    render::text(dc, write, notices.front().title, title, face, 14 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(theme.fg));
+    render::paragraph(dc, write, notices.front().text, body, face, 13 * s, DWRITE_FONT_WEIGHT_NORMAL,
+                      render::color(theme.fg, .8f));
+    // Close glyph, highlighted under the cursor.
+    float cx = card.right - 24 * s, cy = card.top + 24 * s, arm = 5 * s;
+    if (closeHover) render::fillRound(dc, D2D1::RectF(cx - 13 * s, cy - 13 * s, cx + 13 * s, cy + 13 * s), 7 * s,
+                                      render::color(theme.fg, .10f));
+    ID2D1SolidColorBrush* brush = nullptr;
+    dc->CreateSolidColorBrush(render::color(theme.fg, closeHover ? .95f : .6f), &brush);
+    if (brush) {
+        dc->DrawLine(D2D1::Point2F(cx - arm, cy - arm), D2D1::Point2F(cx + arm, cy + arm), brush, 1.5f * s);
+        dc->DrawLine(D2D1::Point2F(cx - arm, cy + arm), D2D1::Point2F(cx + arm, cy - arm), brush, 1.5f * s);
+    }
+    render::release(brush);
+    balloonSurface.end();
+    if (!balloonSurface.ok()) dropBitmaps();
+    return true;
+}
 static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     switch (m) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
             auto dc = BeginPaint(w, &ps);
+            if (drawBalloon()) {
+                EndPaint(w, &ps);
+                return 0;
+            }
             RECT r;
             GetClientRect(w, &r);
             FillRect(dc, &r, theme.brush);
@@ -157,12 +283,30 @@ static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_LBUTTONUP: {
-            RECT r;
-            GetClientRect(w, &r);
-            dismissNotice(GET_X_LPARAM(b) >= r.right - 40 && GET_Y_LPARAM(b) < 40 ? NIN_BALLOONHIDE
-                                                                                  : NIN_BALLOONUSERCLICK);
+            RECT zone = closeZone(w);
+            POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            dismissNotice(PtInRect(&zone, pt) ? NIN_BALLOONHIDE : NIN_BALLOONUSERCLICK);
             return 0;
         }
+        case WM_MOUSEMOVE: {
+            RECT zone = closeZone(w);
+            POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            bool over = PtInRect(&zone, pt) != 0;
+            if (over != closeHover) {
+                closeHover = over;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            if (closeHover) {
+                closeHover = false;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        case WM_ERASEBKGND: return balloonDirect ? 1 : DefWindowProcW(w, m, a, b);
         case WM_TIMER:
             if (a == 1) {
                 dismissNotice(NIN_BALLOONTIMEOUT);
@@ -182,6 +326,7 @@ static void position() {
     if (!tray) return;
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
+    cell = MulDiv(30, GetDpiForWindow(tray), 96);
     int count = 0;
     for (auto& i : icons)
         if (!i.hidden) ++count;
@@ -218,6 +363,7 @@ static bool receive(DWORD message, const WireIcon& n) {
         if (it != icons.end()) {
             cancelNotices(*it);
             if (it->image) DestroyIcon(it->image);
+            releaseBitmap(*it);
             icons.erase(it);
         }
         position();
@@ -247,6 +393,7 @@ static bool receive(DWORD message, const WireIcon& n) {
     if (n.flags & NIF_ICON) {
         if (it->image) DestroyIcon(it->image);
         it->image = CopyIcon((HICON)(UINT_PTR)n.icon);
+        releaseBitmap(*it);
     }
     if (n.flags & NIF_TIP) it->tip = std::wstring(n.tip, wcsnlen(n.tip, 128));
     if (n.flags & NIF_STATE)
@@ -273,6 +420,31 @@ static void callback(Icon& i, UINT event) {
         PostMessageW(i.owner, i.callback, MAKEWPARAM(pt.x, pt.y), MAKELPARAM(event, i.id));
     else
         PostMessageW(i.owner, i.callback, i.id, event);
+}
+// Icons float inside the panel bar: only the hovered one gets a soft highlight pill.
+static bool drawTray() {
+    if (!trayDirect) return false;
+    auto dc = acquire(traySurface, tray);
+    if (!dc) return false;
+    RECT r;
+    GetClientRect(tray, &r);
+    float s = GetDpiForWindow(tray) / 96.f;
+    int size = std::max(16, (int)(20 * s + .5f)), j = 0;
+    for (auto& i : icons) {
+        if (i.hidden) continue;
+        float left = (float)(j * cell), top = (float)r.top;
+        auto slot = D2D1::RectF(left + 2 * s, top + (r.bottom - r.top - (cell - 4 * s)) / 2, left + cell - 2 * s,
+                                top + (r.bottom - r.top + (cell - 4 * s)) / 2);
+        if (j == hover) render::fillRound(dc, slot, 8 * s, render::color(theme.fg, .12f));
+        if (auto bitmap = iconBitmap(dc, i, size)) {
+            float x = left + (cell - size) / 2.f, y = top + (r.bottom - r.top - size) / 2.f;
+            dc->DrawBitmap(bitmap, D2D1::RectF(x, y, x + size, y + size), 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        }
+        ++j;
+    }
+    traySurface.end();
+    if (!traySurface.ok()) dropBitmaps();
+    return true;
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
@@ -311,6 +483,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
             auto dc = BeginPaint(w, &ps);
+            if (drawTray()) {
+                EndPaint(w, &ps);
+                return 0;
+            }
             RECT r;
             GetClientRect(w, &r);
             FillRect(dc, &r, theme.brush);
@@ -326,7 +502,21 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_ERASEBKGND: return 1;
+        case WM_MOUSELEAVE:
+            if (hover >= 0) {
+                hover = -1;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
         case WM_MOUSEMOVE: {
+            int index = GET_X_LPARAM(b) >= 0 ? GET_X_LPARAM(b) / std::max(1, cell) : -1;
+            if (!at(GET_X_LPARAM(b))) index = -1;
+            if (index != hover) {
+                hover = index;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
             if (auto i = at(GET_X_LPARAM(b))) {
                 callback(*i, WM_MOUSEMOVE);
                 TOOLINFOW tool{sizeof(tool)};
@@ -381,8 +571,11 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.style = CS_DBLCLKS;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     if (!RegisterClassW(&wc)) return FALSE;
-    tray = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, wc.lpszClassName, L"AetherUI Tray",
-                           WS_POPUP, 0, 0, 30, 30, nullptr, nullptr, wc.hInstance, nullptr);
+    // Composition windows have no redirection bitmap, so they are only used when Direct2D can draw.
+    trayDirect = balloonDirect = device.ready();
+    DWORD composition = trayDirect ? WS_EX_NOREDIRECTIONBITMAP : 0;
+    tray = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName,
+                           L"AetherUI Tray", WS_POPUP, 0, 0, 30, 30, nullptr, nullptr, wc.hInstance, nullptr);
     if (!tray) return FALSE;
     wc.lpszClassName = L"TrayNotifyWnd";
     RegisterClassW(&wc);
@@ -392,8 +585,9 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.lpszClassName = L"AetherUI.Notification";
     wc.lpfnWndProc = balloonProc;
     RegisterClassW(&wc);
-    balloon = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, wc.lpszClassName, L"",
-                              WS_POPUP | WS_BORDER, 0, 0, 380, 180, nullptr, nullptr, wc.hInstance, nullptr);
+    balloon = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName, L"",
+                              WS_POPUP | (balloonDirect ? 0 : WS_BORDER), 0, 0, 380, 180, nullptr, nullptr, wc.hInstance,
+                              nullptr);
     TOOLINFOW tool{sizeof(tool)};
     tool.hwnd = tray;
     tool.uId = 1;
@@ -422,6 +616,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
                                    [](auto& i) {
                                        if (IsWindow(i.owner)) return false;
                                        if (i.image) DestroyIcon(i.image);
+                                       releaseBitmap(i);
                                        return true;
                                    }),
                     icons.end());
@@ -434,8 +629,10 @@ extern "C" __declspec(dllexport) void Stop() {
     if (noticeVisible && !notices.empty()) callback(notices.front().source, NIN_BALLOONHIDE);
     notices.clear();
     noticeVisible = false;
-    for (auto& i : icons)
+    for (auto& i : icons) {
         if (i.image) DestroyIcon(i.image);
+        releaseBitmap(i);
+    }
     icons.clear();
     if (tray) {
         if (balloon) DestroyWindow(balloon);
@@ -448,5 +645,11 @@ extern "C" __declspec(dllexport) void Stop() {
         UnregisterClassW(L"TrayNotifyWnd", GetModuleHandleW(nullptr));
         UnregisterClassW(L"AetherUI.Notification", GetModuleHandleW(nullptr));
     }
+    traySurface.detach();
+    balloonSurface.detach();
+    bitmapOwner = nullptr;
+    hover = -1;
+    device.reset();
+    device.failed = false;
     theme.free();
 }

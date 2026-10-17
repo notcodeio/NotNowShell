@@ -1,5 +1,6 @@
 #include "common.hpp"
 #include "config_transaction.hpp"
+#include "render.hpp"
 #include <map>
 MODULE_ABI_EXPORT
 static Host host;
@@ -7,6 +8,23 @@ static HWND window, sink;
 static Theme theme;
 static int dpi = 96;
 static std::map<int, HWND> controls;
+// The window is painted with Direct2D: rounded cards, captions and labels. The editable controls stay native
+// children (EDIT, COMBOBOX, checkboxes) laid out on top of the cards. All coordinates are unscaled pixels.
+struct Label {
+    std::wstring text;
+    RECT box;
+    bool wrap = false;
+};
+struct Card {
+    std::wstring title;
+    RECT box;
+};
+static std::vector<Label> labels;
+static std::vector<Card> cards;
+static std::wstring face = L"Segoe UI";
+static render::Device device;
+static render::HwndTarget target;
+constexpr int ColumnWidth = 440, LabelWidth = 170, FieldOffset = 190, FieldWidth = 234, RowPitch = 34, CardHeader = 38;
 enum {
     Palette = 100,
     Position,
@@ -37,15 +55,16 @@ static HWND control(const wchar_t* cls, const wchar_t* text, int id, int x, int 
     if (id) controls[id] = w;
     return w;
 }
-static void text(const wchar_t* label, int y) {
-    control(L"STATIC", label, 0, 22, y, 230, 22);
+// `x` is the left edge of the card the row sits in.
+static void text(const wchar_t* caption, int x, int y) {
+    labels.push_back({caption, {x + 16, y, x + 16 + LabelWidth, y + 24}});
 }
-static void edit(int id, const wchar_t* section, const wchar_t* key, const wchar_t* fallback, int y) {
+static void edit(int id, const wchar_t* section, const wchar_t* key, const wchar_t* fallback, int x, int y) {
     auto s = ini(host.config, section, key, fallback);
-    control(L"EDIT", s.c_str(), id, 260, y, 330, 24, WS_TABSTOP | ES_AUTOHSCROLL);
+    control(L"EDIT", s.c_str(), id, x + FieldOffset, y, FieldWidth, 24, WS_TABSTOP | ES_AUTOHSCROLL);
 }
-static void combo(int id, int y, const std::vector<std::wstring>& items, int selected) {
-    auto w = control(L"COMBOBOX", L"", id, 260, y, 330, 200, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL);
+static void combo(int id, int x, int y, const std::vector<std::wstring>& items, int selected) {
+    auto w = control(L"COMBOBOX", L"", id, x + FieldOffset, y, FieldWidth, 200, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL);
     for (auto& item : items) SendMessageW(w, CB_ADDSTRING, 0, (LPARAM)item.c_str());
     SendMessageW(w, CB_SETCURSEL, selected, 0);
 }
@@ -152,8 +171,64 @@ static void save() {
     DestroyWindow(window);
     command(host, ReloadConfig);
 }
+static RECT scaled(const RECT& r) {
+    return {px(r.left), px(r.top), px(r.right), px(r.bottom)};
+}
+static COLORREF shade(COLORREF c, int percent) {
+    return RGB(GetRValue(c) * percent / 100, GetGValue(c) * percent / 100, GetBValue(c) * percent / 100);
+}
+static bool drawDirect() {
+    auto rt = target.begin(device, window);
+    if (!rt) return false;
+    float s = dpi / 96.f;
+    rt->Clear(render::color(shade(theme.bg, 78)));
+    for (auto& card : cards) {
+        auto box = render::rect(scaled(card.box));
+        render::fillRound(rt, box, 12 * s, render::color(theme.bg));
+        render::strokeRound(rt, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), 12 * s,
+                            render::color(theme.fg, .10f), 1.f);
+        RECT caption{card.box.left + 16, card.box.top + 8, card.box.right - 16, card.box.top + 32};
+        render::text(rt, device.write, card.title, scaled(caption), face.c_str(), 11 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                     render::color(theme.accent));
+    }
+    for (auto& l : labels) {
+        auto fill = render::color(theme.fg, l.wrap ? .65f : .9f);
+        if (l.wrap)
+            render::paragraph(rt, device.write, l.text, scaled(l.box), face.c_str(), 13 * s, DWRITE_FONT_WEIGHT_NORMAL, fill);
+        else
+            render::text(rt, device.write, l.text, scaled(l.box), face.c_str(), 14 * s, DWRITE_FONT_WEIGHT_NORMAL, fill);
+    }
+    target.end();
+    return true;
+}
+// Plain GDI version of the same layout for machines without Direct2D.
+static void drawGdi(HDC dc) {
+    SetBkMode(dc, TRANSPARENT);
+    auto old = SelectObject(dc, theme.font);
+    for (auto& card : cards) {
+        auto box = scaled(card.box);
+        FrameRect(dc, &box, (HBRUSH)GetStockObject(GRAY_BRUSH));
+        label(dc, scaled({card.box.left + 16, card.box.top + 8, card.box.right - 16, card.box.top + 32}), card.title,
+              theme.accent);
+    }
+    for (auto& l : labels)
+        label(dc, scaled(l.box), l.text, theme.fg, l.wrap ? DT_WORDBREAK : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    SelectObject(dc, old);
+}
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == WM_PAINT && w == window) {
+        PAINTSTRUCT ps;
+        auto dc = BeginPaint(w, &ps);
+        if (!drawDirect()) {
+            RECT r;
+            GetClientRect(w, &r);
+            FillRect(dc, &r, theme.brush);
+            drawGdi(dc);
+        }
+        EndPaint(w, &ps);
+        return 0;
+    }
     if (m == WM_HOTKEY) {
         command(host, ShowSettings);
         return 0;
@@ -181,6 +256,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_DESTROY && w == window) {
         window = nullptr;
         controls.clear();
+        labels.clear();
+        cards.clear();
+        render::release(target.target);
         theme.free();
         return 0;
     }
@@ -198,67 +276,79 @@ static void open() {
     GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &mi);
     dpi = GetDpiForWindow(host.window);
     theme.init(host.config, dpi, 14);
-    RECT r{0, 0, px(620), px(665)};
+    RECT r{0, 0, px(928), px(632)};
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE, 0, dpi);
     window = CreateWindowExW(WS_EX_APPWINDOW, L"AetherUI.Settings", L"AetherUI — настройки",
-                             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, mi.rcWork.left + 30, mi.rcWork.top + 30,
-                             r.right - r.left, r.bottom - r.top, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+                             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, mi.rcWork.left + 30,
+                             mi.rcWork.top + 30, r.right - r.left, r.bottom - r.top, nullptr, nullptr,
+                             GetModuleHandleW(nullptr), nullptr);
     if (!window) {
         theme.free();
         return;
     }
-    text(L"Цветовая тема", 20);
-    combo(Palette, 20, {L"Сохранить текущую", L"AetherUI", L"Tokyo Night", L"Gruvbox", L"Nord"}, 0);
-    text(L"Положение панели", 54);
-    combo(Position, 54, {L"Сверху", L"Снизу"}, ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom");
-    text(L"Высота панели", 88);
-    edit(Height, L"appearance", L"panelHeight", L"42", 88);
-    text(L"Отступы между окнами", 122);
-    edit(Gap, L"windows", L"gap", L"10", 122);
-    text(L"Доля главного окна, %", 156);
-    edit(Ratio, L"windows", L"masterPercent", L"58", 156);
-    text(L"Рабочих пространств", 190);
-    edit(Spaces, L"windows", L"workspaces", L"5", 190);
+    face = ini(host.config, L"appearance", L"font", L"Segoe UI");
+    labels.clear();
+    cards.clear();
+    const int left = 16, right = left + ColumnWidth + 16;
+    // A card is a captioned group; its rows start CardHeader below the top edge.
+    auto card = [&](const wchar_t* title, int x, int y, int rows, int pitch) {
+        cards.push_back({title, {x, y, x + ColumnWidth, y + CardHeader + rows * pitch + 4}});
+        return y + CardHeader;
+    };
+    int y = card(L"ВНЕШНИЙ ВИД", left, 14, 3, RowPitch);
+    text(L"Цветовая тема", left, y);
+    combo(Palette, left, y, {L"Сохранить текущую", L"AetherUI", L"Tokyo Night", L"Gruvbox", L"Nord"}, 0);
+    text(L"Положение панели", left, y + RowPitch);
+    combo(Position, left, y + RowPitch, {L"Сверху", L"Снизу"},
+          ini(host.config, L"appearance", L"panelPosition", L"top") == L"bottom");
+    text(L"Высота панели", left, y + 2 * RowPitch);
+    edit(Height, L"appearance", L"panelHeight", L"42", left, y + 2 * RowPitch);
+    y = card(L"ОКНА", left, 170, 4, RowPitch);
+    text(L"Отступы между окнами", left, y);
+    edit(Gap, L"windows", L"gap", L"10", left, y);
+    text(L"Доля главного окна, %", left, y + RowPitch);
+    edit(Ratio, L"windows", L"masterPercent", L"58", left, y + RowPitch);
+    text(L"Рабочих пространств", left, y + 2 * RowPitch);
+    edit(Spaces, L"windows", L"workspaces", L"5", left, y + 2 * RowPitch);
     auto mode = ini(host.config, L"windows", L"layout", L"master");
-    text(L"Раскладка", 224);
-    combo(Layout, 224, {L"Master / stack", L"Сетка", L"Колонки", L"Monocle"},
+    text(L"Раскладка", left, y + 3 * RowPitch);
+    combo(Layout, left, y + 3 * RowPitch, {L"Master / stack", L"Сетка", L"Колонки", L"Monocle"},
           mode == L"grid"      ? 1
           : mode == L"columns" ? 2
           : mode == L"monocle" ? 3
                                : 0);
-    text(L"Открыть лаунчер", 258);
-    edit(LauncherKey, L"keys", L"launcher", L"Mod+Space", 258);
-    text(L"Вкл. / выкл. тайлинг", 292);
-    edit(TileKey, L"keys", L"tile", L"Mod+T", 292);
-    text(L"Плавающее окно", 326);
-    edit(FloatKey, L"keys", L"float", L"Mod+F", 326);
-    text(L"Следующая раскладка", 360);
-    edit(LayoutKey, L"keys", L"layout", L"Mod+L", 360);
-    text(L"Файловый менеджер: EXE", 394);
-    edit(Files, L"applications", L"File Manager", L"", 394);
-    control(L"BUTTON", L"Колесо переключает пространства", Wheel, 22, 432, 310, 24, BS_AUTOCHECKBOX | WS_TABSTOP);
-    SendMessageW(controls[Wheel], BM_SETCHECK,
-                 GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) ? BST_CHECKED : BST_UNCHECKED, 0);
-    control(L"BUTTON", L"История запуска", History, 350, 432, 240, 24, BS_AUTOCHECKBOX | WS_TABSTOP);
-    SendMessageW(controls[History], BM_SETCHECK,
-                 GetPrivateProfileIntW(L"launcher", L"history", 1, host.config) ? BST_CHECKED : BST_UNCHECKED, 0);
-    control(L"BUTTON", L"Средняя кнопка закрывает задачу", Middle, 22, 460, 330, 24, BS_AUTOCHECKBOX | WS_TABSTOP);
-    SendMessageW(controls[Middle], BM_SETCHECK,
-                 GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) ? BST_CHECKED : BST_UNCHECKED, 0);
+    y = card(L"КЛАВИШИ И ПРИЛОЖЕНИЯ", left, 360, 5, RowPitch);
+    text(L"Открыть лаунчер", left, y);
+    edit(LauncherKey, L"keys", L"launcher", L"Mod+Space", left, y);
+    text(L"Вкл. / выкл. тайлинг", left, y + RowPitch);
+    edit(TileKey, L"keys", L"tile", L"Mod+T", left, y + RowPitch);
+    text(L"Плавающее окно", left, y + 2 * RowPitch);
+    edit(FloatKey, L"keys", L"float", L"Mod+F", left, y + 2 * RowPitch);
+    text(L"Следующая раскладка", left, y + 3 * RowPitch);
+    edit(LayoutKey, L"keys", L"layout", L"Mod+L", left, y + 3 * RowPitch);
+    text(L"Файловый менеджер: EXE", left, y + 4 * RowPitch);
+    edit(Files, L"applications", L"File Manager", L"", left, y + 4 * RowPitch);
+    constexpr int CheckPitch = 30;
+    auto check = [&](int id, const wchar_t* caption, const wchar_t* section, const wchar_t* key, int fallback, int x, int top) {
+        control(L"BUTTON", caption, id, x + 16, top, ColumnWidth - 32, 24, BS_AUTOCHECKBOX | WS_TABSTOP);
+        SendMessageW(controls[id], BM_SETCHECK,
+                     GetPrivateProfileIntW(section, key, fallback, host.config) ? BST_CHECKED : BST_UNCHECKED, 0);
+    };
+    y = card(L"ПОВЕДЕНИЕ", right, 14, 3, CheckPitch);
+    check(Wheel, L"Колесо переключает пространства", L"mouse", L"workspaceWheel", 1, right, y);
+    check(Middle, L"Средняя кнопка закрывает задачу", L"mouse", L"taskMiddleClose", 0, right, y + CheckPitch);
+    check(History, L"История запуска", L"launcher", L"history", 1, right, y + 2 * CheckPitch);
     const wchar_t* names[] = {L"windows", L"panel", L"launcher", L"tray", L"settings"};
     const wchar_t* captions[] = {L"Окна", L"Панель", L"Лаунчер", L"Трей", L"Настройки"};
-    text(L"Загружаемые модули", 500);
-    for (int i = 0; i < 5; ++i) {
-        control(L"BUTTON", captions[i], 200 + i, 22 + i * 117, 528, 115, 24, BS_AUTOCHECKBOX | WS_TABSTOP);
-        SendMessageW(controls[200 + i], BM_SETCHECK,
-                     GetPrivateProfileIntW(L"modules", names[i], 1, host.config) ? BST_CHECKED : BST_UNCHECKED, 0);
-    }
-    control(L"STATIC",
-            L"Отключение модуля «Настройки» уберёт и это окно.\nПовторно включить его можно через INI. Explorer не "
-            L"меняется.",
-            0, 22, 565, 570, 40);
-    control(L"BUTTON", L"Применить", Save, 350, 620, 115, 30, BS_DEFPUSHBUTTON | WS_TABSTOP);
-    control(L"BUTTON", L"Отмена", IDCANCEL, 475, 620, 115, 30, WS_TABSTOP);
+    y = card(L"ЗАГРУЖАЕМЫЕ МОДУЛИ", right, 158, 5, CheckPitch);
+    for (int i = 0; i < 5; ++i) check(200 + i, captions[i], L"modules", names[i], 1, right, y + i * CheckPitch);
+    y = card(L"ЗАМЕТКА", right, 362, 2, CheckPitch);
+    labels.push_back({L"Отключение модуля «Настройки» уберёт и это окно. Повторно включить его можно через INI. Explorer "
+                      L"не меняется.",
+                      {right + 16, y, right + ColumnWidth - 16, y + 2 * CheckPitch},
+                      true});
+    control(L"BUTTON", L"Применить", Save, right + ColumnWidth - 240, 584, 115, 30, BS_DEFPUSHBUTTON | WS_TABSTOP);
+    control(L"BUTTON", L"Отмена", IDCANCEL, right + ColumnWidth - 115, 584, 115, 30, WS_TABSTOP);
     ShowWindow(window, SW_SHOWNORMAL);
     ShowWindowAsync(window, SW_SHOW);
     SetForegroundWindow(window);
@@ -299,4 +389,6 @@ extern "C" __declspec(dllexport) void Stop() {
     DestroyWindow(sink);
     UnregisterClassW(L"AetherUI.Settings", GetModuleHandleW(nullptr));
     UnregisterClassW(L"AetherUI.SettingsHost", GetModuleHandleW(nullptr));
+    device.reset();
+    device.failed = false;
 }
