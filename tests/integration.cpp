@@ -448,6 +448,9 @@ int wmain(int argc, wchar_t** argv) {
     check(!IsWindowVisible(balloon), "deleting tray icon removes its pending notifications");
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] { return !IsWindowVisible(windows[0]); }), "workspace prepared for live settings test");
+    ShowWindow(windows[0], SW_SHOWNOACTIVATE);
+    check(until([&] { return !IsWindowVisible(windows[0]); }),
+          "window re-shown by its application on another workspace is hidden again");
     auto requestCmd = L"\"" + exe + L"\" --settings ";
     PROCESS_INFORMATION request{};
     check(CreateProcessW(exe.c_str(), requestCmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si,

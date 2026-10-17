@@ -9,6 +9,7 @@ struct Client {
     bool floating, hidden;
     WINDOWPLACEMENT original;
     HMONITOR monitorOverride = nullptr;
+    ULONGLONG hiddenAt = 0;
 };
 static Host host;
 static HWND sink;
@@ -119,12 +120,27 @@ static BOOL CALLBACK discover(HWND w, LPARAM) {
     clients.push_back(client);
     return TRUE;
 }
+// Also re-hides windows that their application showed again while they belong
+// to another workspace (notifications, "restore from tray").
 static void hide(Client& c) {
-    if (!c.hidden && IsWindowVisible(c.w)) {
+    if (!IsWindowVisible(c.w)) return;
+    if (!c.hidden) {
         SetPropW(c.w, L"AetherUI.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
-        ShowWindowAsync(c.w, SW_HIDE);
-        c.hidden = true;
+        c.hiddenAt = GetTickCount64();
     }
+    ShowWindowAsync(c.w, SW_HIDE);
+    c.hidden = true;
+}
+// A hidden window the user brought to the foreground (for example by clicking
+// its notification) follows the user to the current workspace. The delay keeps
+// a window whose asynchronous hide is still pending from being pulled back.
+static bool reclaimed(Client& c) {
+    if (!c.hidden || !IsWindowVisible(c.w) || GetForegroundWindow() != c.w) return false;
+    if (GetTickCount64() - c.hiddenAt < 750) return false;
+    RemovePropW(c.w, L"AetherUI.Hidden");
+    c.hidden = false;
+    c.space = current;
+    return true;
 }
 static void show(Client& c) {
     if (c.hidden) {
@@ -198,7 +214,7 @@ static void refresh() {
     for (auto& c : clients) {
         if (c.space == current)
             show(c);
-        else
+        else if (!reclaimed(c))
             hide(c);
     }
     if (tiling) EnumDisplayMonitors(nullptr, nullptr, tileMonitor, 0);
@@ -265,6 +281,10 @@ static void dragEvent(DWORD event, HWND w) {
     if (event != EVENT_SYSTEM_MOVESIZEEND) return;
     RECT after;
     GetWindowRect(w, &after);
+    // Measure the visible frame, as tileMonitor() lays out visible frames;
+    // the outer rect includes invisible DWM resize borders and made the ratio drift.
+    RECT visibleAfter = after;
+    DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &visibleAfter, sizeof(visibleAfter));
     dragging = nullptr;
     bool resized = after.right - after.left != dragBefore.right - dragBefore.left ||
                    after.bottom - after.top != dragBefore.bottom - dragBefore.top;
@@ -281,8 +301,9 @@ static void dragEvent(DWORD event, HWND w) {
             MONITORINFO mi{sizeof(mi)};
             GetMonitorInfoW(mon, &mi);
             int edge = MulDiv(gap, GetDpiForWindow(w), 96);
-            int width = mi.rcWork.right - mi.rcWork.left - 3 * edge;
-            if (width > 0) setRatio((after.right - after.left) * 100 / width);
+            auto area = host.shell ? mi.rcMonitor : mi.rcWork;
+            int width = area.right - area.left - 3 * edge;
+            if (width > 0) setRatio(((visibleAfter.right - visibleAfter.left) * 100 + width / 2) / width);
         }
     } else if (!resized) {
         POINT point;
