@@ -1,0 +1,65 @@
+#pragma once
+#include "common.hpp"
+#include "hot_swap.hpp"
+
+namespace recovery {
+inline HANDLE runningSignal=nullptr;
+inline HANDLE hotSwapSignal=nullptr;
+inline void ready(){if(runningSignal){SetEvent(runningSignal);CloseHandle(runningSignal);runningSignal=nullptr;}}
+inline BOOL CALLBACK restore(HWND w,LPARAM pid){
+    if((UINT_PTR)GetPropW(w,L"AetherUI.Managed")!=(UINT_PTR)pid)return TRUE;
+    WINDOWPLACEMENT p{sizeof(p)};
+    if(GetWindowPlacement(w,&p)){
+        int v[5];for(int i=0;i<5;++i)v[i]=(int)(INT_PTR)GetPropW(w,recoveryKeys[i])-1;
+        if(v[2]>0&&v[3]>0){p.rcNormalPosition={v[0],v[1],v[0]+v[2],v[1]+v[3]};p.showCmd=v[4];p.flags|=WPF_ASYNCWINDOWPLACEMENT;SetWindowPlacement(w,&p);}
+    }
+    if(GetPropW(w,L"AetherUI.Hidden"))ShowWindowAsync(w,SW_SHOWNA);
+    forget(w);return TRUE;
+}
+struct Find {DWORD pid;HWND window;};
+inline BOOL CALLBACK find(HWND w,LPARAM value){auto p=(Find*)value;DWORD pid=0;GetWindowThreadProcessId(w,&pid);wchar_t cls[64];GetClassNameW(w,cls,64);
+    if(pid==p->pid&&!wcscmp(cls,L"AetherUI.Controller")){p->window=w;return FALSE;}return TRUE;}
+inline HWND controller(DWORD pid){Find f{pid,nullptr};EnumWindows(find,(LPARAM)&f);return f.window;}
+inline ULONGLONG awakeMilliseconds(){ULONGLONG ticks=0;return QueryUnbiasedInterruptTime(&ticks)?ticks/10000:GetTickCount64();}
+inline int watch(DWORD pid,const std::wstring& readyName,bool explorer,int timeoutSeconds,UINT modifiers=MOD_CONTROL|MOD_ALT|MOD_SHIFT,UINT key=VK_ESCAPE,bool hotSwapMode=false){
+    auto parent=OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_TERMINATE,FALSE,pid);if(!parent)return 7;
+    WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpfnWndProc=DefWindowProcW;wc.lpszClassName=L"AetherUI.Recovery";RegisterClassW(&wc);
+    auto window=CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"AetherUI Recovery",WS_POPUP,0,0,0,0,nullptr,nullptr,wc.hInstance,nullptr);
+    bool bound=false;for(int attempt=0;window&&attempt<30&&!bound;++attempt){bound=RegisterHotKey(window,1,modifiers|MOD_NOREPEAT,key)!=0;if(!bound)Sleep(50);}
+    if(!bound){if(window)DestroyWindow(window);CloseHandle(parent);return 8;}
+    auto running=OpenEventW(SYNCHRONIZE,FALSE,(readyName+L".Running").c_str());
+    auto swappedSignal=hotSwapMode?OpenEventW(SYNCHRONIZE,FALSE,(L"Local\\AetherUI.HotSwap.Armed."+std::to_wstring(pid)).c_str()):nullptr;
+    auto ready=OpenEventW(EVENT_MODIFY_STATE,FALSE,readyName.c_str());if(ready){SetEvent(ready);CloseHandle(ready);}
+    bool emergency=false,killed=false;ULONGLONG emergencyAt=0,lastResponsive=awakeMilliseconds();
+    while(true){
+        auto result=MsgWaitForMultipleObjects(1,&parent,FALSE,2000,QS_ALLINPUT);
+        if(result==WAIT_OBJECT_0)break;
+        MSG msg;while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
+            if(msg.message==WM_HOTKEY){emergency=true;emergencyAt=awakeMilliseconds();if(auto core=controller(pid))PostMessageW(core,WM_CLOSE,0,0);}
+            TranslateMessage(&msg);DispatchMessageW(&msg);
+        }
+        auto now=awakeMilliseconds();auto core=controller(pid);DWORD_PTR reply=0;
+        if(core&&SendMessageTimeoutW(core,WM_NULL,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,250,&reply))lastResponsive=now;
+        auto allowed=running&&WaitForSingleObject(running,0)==WAIT_OBJECT_0?timeoutSeconds:60;
+        if((emergency&&now-emergencyAt>=2000)||now-lastResponsive>=(ULONGLONG)allowed*1000){
+            if(TerminateProcess(parent,86)){killed=true;WaitForSingleObject(parent,3000);break;}
+        }
+    }
+    DWORD code=0;GetExitCodeProcess(parent,&code);CloseHandle(parent);if(running)CloseHandle(running);EnumWindows(restore,(LPARAM)pid);
+    UnregisterHotKey(window,1);DestroyWindow(window);UnregisterClassW(wc.lpszClassName,wc.hInstance);
+    bool swapped=swappedSignal&&WaitForSingleObject(swappedSignal,0)==WAIT_OBJECT_0;if(swappedSignal)CloseHandle(swappedSignal);
+    if(hotSwapMode&&swapped&&(emergency||killed||code!=0)){auto existing=hotSwap::explorerShell();if(existing)CloseHandle(existing);else run(nullptr,L"explorer.exe");}
+    else if(explorer&&(emergency||killed||code!=0))run(nullptr,L"explorer.exe");return 0;
+}
+inline bool start(const wchar_t* executable,bool explorer,int timeoutSeconds,UINT modifiers=MOD_CONTROL|MOD_ALT|MOD_SHIFT,UINT key=VK_ESCAPE,bool hotSwapMode=false){
+    auto readyName=L"Local\\AetherUI.Recovery.Ready."+std::to_wstring(GetCurrentProcessId());auto ready=CreateEventW(nullptr,TRUE,FALSE,readyName.c_str());if(!ready)return false;
+    runningSignal=CreateEventW(nullptr,TRUE,FALSE,(readyName+L".Running").c_str());if(!runningSignal){CloseHandle(ready);return false;}
+    if(hotSwapMode){hotSwapSignal=CreateEventW(nullptr,TRUE,FALSE,(L"Local\\AetherUI.HotSwap.Armed."+std::to_wstring(GetCurrentProcessId())).c_str());if(!hotSwapSignal){CloseHandle(ready);CloseHandle(runningSignal);runningSignal=nullptr;return false;}}
+    auto args=L"\""+std::wstring(executable)+L"\" --watch "+std::to_wstring(GetCurrentProcessId())+L" --ready "+readyName+L" --timeout "+std::to_wstring(timeoutSeconds)+L" --modifiers "+std::to_wstring(modifiers)+L" --key "+std::to_wstring(key)+(explorer?L" --recover-explorer":L"")+(hotSwapMode?L" --hot-swap-watch":L"");
+    STARTUPINFOW si{sizeof(si)};PROCESS_INFORMATION pi{};
+    if(!CreateProcessW(executable,args.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi)){CloseHandle(ready);CloseHandle(runningSignal);runningSignal=nullptr;return false;}
+    HANDLE handles[]={ready,pi.hProcess};bool ok=WaitForMultipleObjects(2,handles,FALSE,5000)==WAIT_OBJECT_0;
+    if(!ok){TerminateProcess(pi.hProcess,8);WaitForSingleObject(pi.hProcess,3000);}
+    CloseHandle(pi.hThread);CloseHandle(pi.hProcess);CloseHandle(ready);if(!ok){CloseHandle(runningSignal);runningSignal=nullptr;}return ok;
+}
+}
