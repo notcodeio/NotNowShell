@@ -90,7 +90,7 @@ struct Canvas {
 };
 // ---- Elements -------------------------------------------------------------------------------------------------
 // `hot` is the hover amount 0..1 (animated by the caller with approach()), `down` the pressed state.
-enum class Kind { Normal, Primary, Danger };
+enum class Kind { Normal, Primary, Danger, Destructive }; // Danger is tinted, Destructive solid (confirmations)
 struct State {
     float hot = 0.f;
     bool down = false, focus = false, disabled = false;
@@ -111,19 +111,24 @@ inline void hint(const Canvas& c, const std::wstring& value, const RECT& box) {
 }
 inline void button(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& caption, Kind kind, const State& state) {
     const auto& st = c.st;
-    COLORREF base = kind == Kind::Danger ? st.danger : st.accent, fill;
+    bool tinted = kind == Kind::Danger, soft = kind == Kind::Normal || tinted;
+    COLORREF base = kind == Kind::Destructive ? st.danger : st.accent, fill;
     if (state.disabled)
         fill = blend(st.chrome, st.fg, 5);
-    else if (kind == Kind::Normal)
-        fill = blend(st.chrome, st.fg, state.down ? 22 : (int)(10 + 6 * state.hot + .5f));
-    else
+    else if (soft) {
+        COLORREF tint = tinted ? st.danger : st.fg;
+        int amount = tinted ? 20 : 10, hover = tinted ? 8 : 6, down = tinted ? 38 : 22;
+        fill = blend(st.chrome, tint, state.down ? down : (int)(amount + hover * state.hot + .5f));
+    } else
         fill = state.down ? blend(base, RGB(0, 0, 0), 25) : blend(base, RGB(255, 255, 255), (int)(12 * state.hot + .5f));
     c.fill(box, radius::Button, render::color(fill));
     if (state.focus)
         c.stroke(D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), radius::Button,
-                 render::color(kind == Kind::Normal ? st.accent : st.fg, .9f), 1.5f);
+                 render::color(soft ? st.accent : st.fg, .9f), 1.5f);
     RECT t{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
-    auto ink = kind == Kind::Normal ? render::color(st.fg, state.disabled ? .35f : 1.f) : render::color(st.bg);
+    auto ink = tinted ? render::color(st.danger, state.disabled ? .35f : 1.f)
+               : kind == Kind::Normal ? render::color(st.fg, state.disabled ? .35f : 1.f)
+                                      : render::color(st.bg);
     c.text(caption, t, font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 // Check box with its caption; `box` is the whole control, the square sits at its left edge.
@@ -199,5 +204,41 @@ inline void shadow(const Canvas& c, const D2D1_RECT_F& card, float rad) {
     for (int k = 4; k >= 1; --k)
         render::fillRound(c.rt, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
                           rad * s + k * 2 * s, render::color(RGB(0, 0, 0), .05f));
+}
+} // namespace ui
+
+namespace ui {
+// Owner-drawn BUTTON control (push button or check box) painted with Direct2D on the control's own DC. `clear` is the
+// colour behind the control. Returns false when Direct2D refused and the caller should draw a plain fallback.
+inline bool drawOwnerButton(render::Device& device, const Style& st, const DRAWITEMSTRUCT* d, Kind kind, bool hot,
+                            COLORREF clear, bool check = false, bool on = false) {
+    if (!device.factories()) return false;
+    RECT r = d->rcItem;
+    ID2D1DCRenderTarget* rt = nullptr;
+    auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                                              D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.f, 96.f);
+    if (FAILED(device.d2dFactory->CreateDCRenderTarget(&props, &rt)) || FAILED(rt->BindDC(d->hDC, &r))) {
+        render::release(rt);
+        return false;
+    }
+    wchar_t caption[128];
+    GetWindowTextW(d->hwndItem, caption, 128);
+    State state;
+    state.hot = hot ? 1.f : 0.f;
+    state.down = (d->itemState & ODS_SELECTED) != 0;
+    state.focus = (d->itemState & ODS_FOCUS) != 0;
+    state.disabled = (d->itemState & ODS_DISABLED) != 0;
+    auto box = D2D1::RectF(0.f, 0.f, (float)(r.right - r.left), (float)(r.bottom - r.top));
+    rt->BeginDraw();
+    rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+    rt->Clear(render::color(clear));
+    Canvas canvas{rt, device.write, st};
+    if (check)
+        ui::check(canvas, box, caption, on, state);
+    else
+        button(canvas, box, caption, kind, state);
+    rt->EndDraw();
+    render::release(rt);
+    return true;
 }
 } // namespace ui
