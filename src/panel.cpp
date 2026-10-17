@@ -134,10 +134,6 @@ static void freeIcons(Panel* p) {
 }
 // Keeps one icon per listed window (refetched every few seconds: browsers and players change theirs) and forgets the rest.
 static void syncIcons(Panel* p) {
-    if (!panel::isVertical(edge)) {
-        freeIcons(p);
-        return;
-    }
     auto now = GetTickCount64();
     for (auto it = p->icons.begin(); it != p->icons.end();)
         if (std::find(p->tasks.begin(), p->tasks.end(), it->first) == p->tasks.end()) {
@@ -348,7 +344,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     auto foreground = GetForegroundWindow();
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
         bool focused = p->tasks[i] == foreground;
-        if (vertical) {
+        {
             // A window is its icon: a square tile centred in the row, tinted while it has focus.
             RECT row = l.tasks[i];
             int side = std::min<int>(row.bottom - row.top, l.spaces.empty() ? 0 : l.spaces[0].right - l.spaces[0].left);
@@ -356,9 +352,10 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
             if (focused) {
                 render::fillRound(dc, render::rect(tile), 8 * s, render::color(t.accent, .16f));
-                render::fillRound(dc, D2D1::RectF((float)l.bar.left + 2 * s, (float)tile.top + side * .25f,
-                                                  (float)l.bar.left + 4.5f * s, (float)tile.bottom - side * .25f),
-                                  1.2f * s, render::color(t.accent));
+                // Focus mark on the edge of the tile that faces the bar's inner side.
+                auto mark = vertical ? D2D1::RectF((float)l.bar.left + 2 * s, (float)tile.top + side * .25f, (float)l.bar.left + 4.5f * s, (float)tile.bottom - side * .25f)
+                                     : D2D1::RectF((float)tile.left + side * .25f, (float)tile.bottom + 0.f, (float)tile.right - side * .25f, (float)tile.bottom + 2.5f * s);
+                render::fillRound(dc, mark, 1.2f * s, render::color(t.accent));
             }
             int size = std::max(16, (int)(20 * s + .5f));
             auto found = p->icons.find(p->tasks[i]);
@@ -383,12 +380,6 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             }
             continue;
         }
-        if (focused) render::fillRound(dc, render::rect(l.tasks[i]), 8 * s, render::color(t.accent, .12f));
-        RECT label = l.tasks[i];
-        label.left += (LONG)(10 * s);
-        label.right -= (LONG)(8 * s);
-        render::text(dc, write, title(p->tasks[i]), label, face, 13 * s, DWRITE_FONT_WEIGHT_NORMAL,
-                     focused ? render::color(t.fg) : render::color(t.fg, .65f));
     }
     if (windowModule) {
         render::fillRound(dc, render::rect(l.mode), 6 * s, render::color(t.fg, .06f));
@@ -446,7 +437,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
               DT_CENTER | DT_SINGLELINE | DT_VCENTER);
     auto foreground = GetForegroundWindow();
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
-        if (vertical) {
+        {
             auto found = p->icons.find(p->tasks[i]);
             const RECT& row = l.tasks[i];
             if (found != p->icons.end() && found->second.icon)
@@ -456,16 +447,14 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
                 label(dc, row, title(p->tasks[i]).substr(0, 1), p->tasks[i] == foreground ? p->theme.accent : p->theme.fg,
                       DT_CENTER | DT_SINGLELINE | DT_VCENTER);
             if (p->tasks[i] == foreground) {
-                RECT mark{row.left + 2, row.top + 6, row.left + 5, row.bottom - 6};
+                RECT mark = vertical ? RECT{row.left + 2, row.top + 6, row.left + 5, row.bottom - 6}
+                                     : RECT{row.left + 6, row.bottom - 4, row.right - 6, row.bottom - 2};
                 auto accent = CreateSolidBrush(p->theme.accent);
                 FillRect(dc, &mark, accent);
                 DeleteObject(accent);
             }
             continue;
         }
-        RECT text = l.tasks[i];
-        text.left += 10;
-        label(dc, text, title(p->tasks[i]), p->tasks[i] == foreground ? p->theme.accent : p->theme.fg);
     }
     if (windowModule)
         label(dc, l.mode, tiled ? L"TILE" : L"FLOAT", p->theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -827,7 +816,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_MOUSEMOVE: {
-            if (!p->tip || !panel::isVertical(edge)) return 0;
+            if (!p->tip) return 0;
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (p->layout.volume.right == 0) p->layout = layoutFor(p);
             int target = -1;

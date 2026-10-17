@@ -118,7 +118,7 @@ inline Layout compute(const Metrics& m) {
     l.mode = {right - scale(64, m.dpi), modeTop, right, modeTop + modeHeight};
     int start = x + scale(12, m.dpi), end = l.mode.left - scale(12, m.dpi);
     int available = std::max(0, end - start);
-    int cell = m.tasks ? std::min(scale(220, m.dpi), available / m.tasks) : 0;
+    int cell = m.tasks ? std::min(pill + scale(4, m.dpi), available / m.tasks) : 0;
     for (int i = 0; i < m.tasks; ++i) l.tasks.push_back({start + i * cell, pillTop, start + (i + 1) * cell, pillTop + pill});
     return l;
 }
