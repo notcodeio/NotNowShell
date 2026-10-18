@@ -152,6 +152,55 @@ static void loadSettings() {
     desktopTheme.free();
     desktopDpi = 0;
 }
+// With our own Shell_TrayWnd on top (tray takeover) appbar messages go to nobody: registering would only leave
+// a reservation Explorer never releases. The windows module cuts the band out of the tiling area instead.
+static bool ownTaskbarMode() {
+    return !host.shell && GetPrivateProfileIntW(L"tray", L"takeover", 0, host.config) != 0 &&
+           GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, host.config) != 0;
+}
+// Nobody else reserves the band then (our own taskbar, or no Explorer): the work area is cut here so desktop icons,
+// maximised windows and dialogs never end up behind the panel. Explorer, another AetherUI instance or a display
+// event can reset it, so this runs again on WM_SETTINGCHANGE and from a slow timer; it only writes on a mismatch.
+// Windows applies SPI_SETWORKAREA to the primary monitor only.
+// The write is not broadcast (SPIF_SENDCHANGE reaches Explorer's taskbar, which answered by resetting the work area
+// within 100 ms and made every window relayout twice a second); only the desktop icon view is told.
+static void tellDesktop() {
+    auto notify = [](HWND parent) {
+        for (HWND view = FindWindowExW(parent, nullptr, L"SHELLDLL_DefView", nullptr); view;
+             view = FindWindowExW(parent, view, L"SHELLDLL_DefView", nullptr)) {
+            SendNotifyMessageW(view, WM_SETTINGCHANGE, SPI_SETWORKAREA, 0);
+            if (auto list = FindWindowExW(view, nullptr, L"SysListView32", nullptr))
+                SendNotifyMessageW(list, WM_SETTINGCHANGE, SPI_SETWORKAREA, 0);
+        }
+    };
+    notify(FindWindowW(L"Progman", nullptr));
+    for (HWND w = FindWindowW(L"WorkerW", nullptr); w; w = FindWindowExW(nullptr, w, L"WorkerW", nullptr)) notify(w);
+}
+static void keepWorkArea(Panel* p) {
+    if (!ownTaskbarMode() && !(host.shell && reserveWorkArea)) return;
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(p->monitor, &mi)) return;
+    RECT work = panel::without(mi.rcMonitor, p->height, edge);
+    p->workReserved = true;
+    if (EqualRect(&mi.rcWork, &work)) return;
+    // Something keeps resetting it: Explorer settles for a few seconds after start (taskbar auto-hide): pause between bursts instead of writing every tick.
+    static ULONGLONG windowStart = 0, quietUntil = 0;
+    static int rounds = 0;
+    auto now = GetTickCount64();
+    if (now < quietUntil) return;
+    if (now - windowStart > 10000) { windowStart = now; rounds = 0; }
+    if (++rounds > 4) {
+        quietUntil = now + 5000;
+        startupLog(host, L"work area keeps being reset by another program; retrying in 5 s");
+        return;
+    }
+    wchar_t line[160];
+    swprintf(line, 160, L"work area reasserted was=%ld,%ld,%ld,%ld want=%ld,%ld,%ld,%ld t=%ls", mi.rcWork.left, mi.rcWork.top,
+             mi.rcWork.right, mi.rcWork.bottom, work.left, work.top, work.right, work.bottom, stamp().c_str());
+    startupLog(host, line);
+    SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, 0);
+    tellDesktop();
+}
 static void place(Panel* p) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(p->monitor, &mi);
@@ -170,20 +219,10 @@ static void place(Panel* p) {
         taskbar::appBarMessage(ABM_REMOVE, &a);
         p->appbar = false;
     }
-    // With our own Shell_TrayWnd on top (tray takeover) appbar messages go to nobody: registering would only leave
-    // a reservation Explorer never releases. The windows module cuts the band out of the tiling area instead.
-    bool ownTaskbar = !host.shell && GetPrivateProfileIntW(L"tray", L"takeover", 0, host.config) != 0 &&
-                      GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, host.config) != 0;
+    bool ownTaskbar = ownTaskbarMode();
     if (p->appbar && ownTaskbar) {
         taskbar::appBarMessage(ABM_REMOVE, &a);
         p->appbar = false;
-    }
-    // Nobody else reserves the band then: the work area is cut here so desktop icons, maximised windows and
-    // dialogs never end up behind the panel (this also replaces any reservation an earlier appbar left behind).
-    if (ownTaskbar) {
-        RECT work = panel::without(mi.rcMonitor, p->height, edge);
-        if (!EqualRect(&mi.rcWork, &work)) SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
-        p->workReserved = true;
     }
     if (!host.shell && !ownTaskbar && !p->appbar) {
         a.uCallbackMessage = appbarMsg;
@@ -198,12 +237,7 @@ static void place(Panel* p) {
     } else
         r = panel::band(r, p->height, edge);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
-    // Without Explorer nobody reserves the panel band: shrink the work area so maximised windows, app menus
-    // and dialogs stay clear of the bar (restored in releaseWorkArea).
-    if (host.shell && reserveWorkArea) {
-        RECT work = panel::without(mi.rcMonitor, p->height, edge);
-        SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
-    }
+    keepWorkArea(p); // restored in releaseWorkArea
 }
 static void releaseWorkArea(const Panel* p) {
     if (!p->workReserved && (!host.shell || !reserveWorkArea)) return;
@@ -644,6 +678,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->dpi = GetDpiForWindow(w);
             p->theme.init(host.config, p->dpi);
             SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
+            SetTimer(w, 5, 5000, nullptr);
+            return 0;
+        case WM_SETTINGCHANGE:
+            if (a == SPI_SETWORKAREA) SetTimer(w, 5, 300, nullptr); // debounced: our own write comes back here too
             return 0;
         case WM_MOUSEMOVE: {
             // Tooltip: the title of the window under the pointer (the row of a vertical panel shows only an icon).
@@ -695,6 +733,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 2) {
                 KillTimer(w, 2);
                 refresh(p);
+                return 0;
+            }
+            if (a == 5) {
+                SetTimer(w, 5, 5000, nullptr);
+                keepWorkArea(p);
                 return 0;
             }
             KillTimer(w, 1);
@@ -785,6 +828,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_DESTROY:
             KillTimer(w, 1);
             KillTimer(w, 4);
+            KillTimer(w, 5);
             p->surface.detach();
             freeIcons(p);
             if (p->appbar || !host.shell) { // also covers an ABM_NEW that finished after place() gave up waiting
