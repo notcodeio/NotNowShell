@@ -5,6 +5,10 @@
 #include "strings.hpp"
 #include "ui_menu.hpp"
 #include "ui_tooltip.hpp"
+#include "ui_tiling_feedback.hpp"
+#include "ui_tiling_frame.hpp"
+#include "ui_tiling_groups.hpp"
+#include "tiling_memory_options.hpp"
 #include <map>
 #include <shellapi.h>
 MODULE_ABI_EXPORT
@@ -48,6 +52,10 @@ static bool middleClose = false, wheelSwitch = true;
 static bool reserveWorkArea = false;
 static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
+static ui::TilingOverlay tilingOverlay;
+static ui::TilingNotice tilingNotice;
+static ui::TilingFrame tilingFrame;
+static ui::TilingGroups tilingGroups;
 static Theme desktopTheme;
 static int desktopDpi = 0;
 // Length (width, or height on a left/right panel) of AetherUI's own tray when it is embedded in this panel's band.
@@ -452,7 +460,10 @@ static void menu(HWND w) {
     };
     MenuItem layout = item(0, tr::MenuLayout);
     layout.sub = {item(LayoutMaster, tr::MenuLayoutMaster), item(LayoutGrid, tr::MenuLayoutGrid),
-                  item(LayoutColumns, tr::MenuLayoutColumns), item(LayoutMonocle, tr::MenuLayoutMonocle)};
+                  item(LayoutColumns, tr::MenuLayoutColumns), item(LayoutMonocle, tr::MenuLayoutMonocle),
+                  item(LayoutSmart, tr::MenuLayoutSmart), item(LayoutRibbon, tr::RibbonLayout),item(LayoutGroups,tr::GroupsLayout)};
+    layout.sub[5].description = tr::get(tr::RibbonHint);
+    layout.sub[6].description = tr::get(tr::GroupsHint);
     MenuItem quit = item(Quit, tr::MenuQuit);
     quit.danger = true;
     std::vector<MenuItem> items = {item(Launch, tr::MenuLaunch),
@@ -461,10 +472,26 @@ static void menu(HWND w) {
                                    MenuItem::line(),
                                    item(RestoreExplorer, tr::MenuRestoreExplorer),
                                    quit};
+    if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config,L"windows",L"layout")==L"groups")
+        items.insert(items.begin() + 3, item(UndoTiling, tr::SmartUndo));
+    if (ini(host.config,L"windows",L"layout")==L"groups")items.insert(items.begin()+3,item(6001,tr::GroupJoinWith));
+    if (ini(host.config, L"windows", L"layout") == L"ribbon") {
+        items.insert(items.begin() + 3, item(FocusPrevious, tr::RibbonPrevious));
+        items.insert(items.begin() + 4, item(FocusNext, tr::RibbonNext));
+        items.insert(items.begin() + 5, item(UndoTiling, tr::RibbonUndo));
+    }
+    if (tilememory::enabled(host.config)) {
+        auto saved = item(SaveTilingLayout, tr::LayoutSave);
+        saved.detail = tr::get(tr::LayoutMemoryHint);
+        items.insert(items.begin() + 4, std::move(saved));
+        items.insert(items.begin() + 5, item(RestoreTilingLayout, tr::LayoutRestore));
+    }
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
-    if (c) command(host, c);
+    if (c==6001)tilingGroups.manage(device,host,w);
+    else if (c) command(host, c);
 }
 static void taskMenu(HWND w, HWND task) {
+    auto groupSourceGeneration=(std::uint64_t)(UINT_PTR)GetPropW(task,L"AetherUI.Generation");
     using ui::MenuItem;
     auto item = [](int id, tr::Id label) {
         MenuItem entry;
@@ -481,12 +508,36 @@ static void taskMenu(HWND w, HWND task) {
     }
     MenuItem close = item(3, tr::TaskClose);
     close.danger = true;
-    std::vector<MenuItem> items = {item(1, tr::TaskActivate), item(2, tr::TaskMinimize), MenuItem::line(), move, MenuItem::line(), close};
+    std::vector<MenuItem> items = {item(1, tr::TaskActivate), item(2, tr::TaskMinimize),
+                                  item(4, GetPropW(task, L"AetherUI.Floating") ? tr::SmartReturn : tr::SettingsFloating),
+                                  MenuItem::line(), move};
+    if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config, L"windows", L"layout") == L"ribbon" || ini(host.config,L"windows",L"layout")==L"groups") {
+        auto focus = item(0, tr::SmartFocus);
+        auto swap = item(0, tr::SmartSwap);
+        const tr::Id directions[] = {tr::SettingsLeft, tr::SettingsRight, tr::SettingsTop, tr::SettingsBottom};
+        for (int index = 0; index < (ini(host.config, L"windows", L"layout") == L"ribbon" ? 2 : 4); ++index) {
+            focus.sub.push_back(item(1000 + FocusLeft + index, directions[index]));
+            swap.sub.push_back(item(1000 + SwapLeft + index, directions[index]));
+        }
+        items.push_back(focus);
+        items.push_back(swap);
+        items.push_back(item(5, tr::SmartUndo));
+    }
+    if(ini(host.config,L"windows",L"layout")==L"groups")items.push_back(item(6,tr::GroupJoinWith));
+    items.push_back(MenuItem::line());
+    items.push_back(close);
     int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 1) activate(task);
-    if (c == 2) ShowWindowAsync(task, SW_MINIMIZE);
+    if (c == 2) {
+        if (GetPropW(task, L"AetherUI.RibbonParked")) command(host, MinimizeManaged, (LPARAM)task);
+        else ShowWindowAsync(task, SW_MINIMIZE);
+    }
     if (c == 3) PostMessageW(task, WM_CLOSE, 0, 0);
-    if (c >= 100) command(host, MoveWorkspace + c - 100, (LPARAM)task);
+    if (c == 4) command(host, ToggleFloat, (LPARAM)task);
+    if (c == 5) command(host, UndoTiling, (LPARAM)task);
+    if (c == 6)tilingGroups.manage(device,host,w,task,groupSourceGeneration);
+    if (c >= 100 && c < 100 + spaces) command(host, MoveWorkspace + c - 100, (LPARAM)task);
+    if (c >= 1000 + FocusLeft && c <= 1000 + SwapDown) command(host, c - 1000, (LPARAM)task);
 }
 static LRESULT CALLBACK desktopProc(HWND w, UINT m, WPARAM a, LPARAM b);
 static void paintDesktop(HWND w) {
@@ -721,6 +772,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
     loadSettings();
+    tilingFrame.configure(host);
     appbarMsg = RegisterWindowMessageW(L"AetherUI.Appbar");
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
@@ -749,8 +801,22 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == EV_TILING_NOTICE) tilingNotice.show(device, host, a, (HWND)b);
+    if (m == EV_TILING_FRAME) tilingFrame.update(a != 0, (HWND)b);
+    if (m == EV_GROUPS)tilingGroups.update(device,host);
+    if (m == EV_DRAG) {
+        if(a==EVENT_SYSTEM_MOVESIZESTART)tilingGroups.destroy();
+        if (a == EVENT_SYSTEM_MOVESIZESTART && tiled && ini(host.config, L"windows", L"layout") == L"smart")
+            tilingOverlay.start(device, host, (HWND)b);
+        else if (a == EVENT_SYSTEM_MOVESIZEEND) tilingOverlay.end();
+    }
     if (m == EV_CONFIG) {
+        tilingGroups.update(device,host,true);
+        tilingFrame.configure(host);
+        tilingOverlay.end();
         loadSettings();
+        if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config, L"windows", L"layout") == L"ribbon") tilingNotice.refresh(device, host);
+        else tilingNotice.destroy();
         for (auto p : panels) {
             p->theme.free();
             p->theme.init(host.config, p->dpi);
@@ -760,6 +826,10 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (desktop) InvalidateRect(desktop, nullptr, TRUE);
     }
     if (m == EV_DISPLAY) {
+        tilingGroups.destroy();
+        tilingFrame.hide();
+        tilingOverlay.end();
+        tilingNotice.destroy();
         for (auto it = panels.begin(); it != panels.end();) {
             MONITORINFO mi{sizeof(mi)};
             if (!GetMonitorInfoW((*it)->monitor, &mi)) {
@@ -780,6 +850,8 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_STATUS) {
         current = (int)a;
         tiled = b != 0;
+        if (!tiled) { tilingOverlay.end(); tilingNotice.hide(); }
+        if (!tiled) tilingFrame.hide();
     }
     if (m == EV_SPACES && occupiedSpaces != a) {
         occupiedSpaces = a;
@@ -788,8 +860,16 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_REFRESH || m == EV_STATUS)
         for (auto p : panels) refresh(p);
 }
+extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
+    Activity active(host);
+    return tilingNotice.filter(message);
+}
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    tilingGroups.destroy();
+    tilingOverlay.destroy();
+    tilingNotice.destroy();
+    tilingFrame.destroy();
     for (auto p : panels) {
         releaseWorkArea(p);
         DestroyWindow(p->w);

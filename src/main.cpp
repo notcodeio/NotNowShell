@@ -3,6 +3,8 @@
 #include "boot_log.hpp"
 #include "paths.hpp"
 #include "autostart.hpp"
+#include "accessibility_provider.hpp"
+#include "tiling_group_ui_types.hpp"
 #include <fstream>
 
 struct Module {
@@ -14,7 +16,26 @@ struct Module {
 };
 static std::vector<Module> modules;
 static HWND controller;
-static HWINEVENTHOOK hooks[4]{};
+extern "C" __declspec(dllexport) BOOL AetherUIQueryGroups(groupui::Snapshot* snapshot) {
+    if (!snapshot || snapshot->size != sizeof(groupui::Snapshot) || snapshot->version != 1 ||
+        GetWindowThreadProcessId(controller,nullptr) != GetCurrentThreadId()) return FALSE;
+    snapshot->count = snapshot->members = snapshot->candidates = 0;
+    for (const auto& module : modules) if (module.name == L"windows") {
+        auto query = (groupui::QueryFn)GetProcAddress(module.library,"QueryTilingGroups");
+        return query ? query(snapshot) : FALSE;
+    }
+    return TRUE;
+}
+extern "C" __declspec(dllexport) BOOL AetherUIGroupCommand(const groupui::Request* request) {
+    if (!request || request->size != sizeof(groupui::Request) || request->version != 1 ||
+        GetWindowThreadProcessId(controller,nullptr) != GetCurrentThreadId()) return FALSE;
+    for (const auto& module : modules) if (module.name == L"windows") {
+        auto execute = (groupui::ExecuteFn)GetProcAddress(module.library,"ExecuteGroupCommand");
+        return execute && execute(request);
+    }
+    return FALSE;
+}
+static HWINEVENTHOOK hooks[5]{};
 static UINT shellMessage;
 static bool pending = false, shellMode = false;
 static bool hotSwapMode = false, sessionEnding = false;
@@ -22,6 +43,7 @@ static std::wstring configPath;
 static std::wstring root;
 static Host host;
 static bool initialized = false;
+static UINT_PTR configRevision = 0;
 // Explorer's taskbar when AetherUI runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
 static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
@@ -44,6 +66,7 @@ extern "C" __declspec(dllexport) UINT HostAbiVersion() {
     return ModuleAbi;
 }
 static std::vector<std::pair<WPARAM, LPARAM>> startupCommands;
+static std::vector<std::pair<WPARAM, LPARAM>> startupNotices;
 static int moduleActivity = 0;
 static bool reloadPending = false, reloading = false;
 static void enterModule() {
@@ -129,11 +152,16 @@ static void reload() {
     }
     syncHooks();
     applyTaskbar();
+    SetPropW(controller, L"AetherUI.ConfigRevision", (HANDLE)++configRevision);
     reloading = false;
     if (reloadPending) PostMessageW(controller, EV_RELOAD, 0, 0);
     PostMessageW(controller, EV_REFRESH, 0, 0);
 }
 static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LONG, DWORD, DWORD) {
+    if (event == EVENT_SYSTEM_FOREGROUND && w) PostMessageW(controller, EV_FOREGROUND, 0, (LPARAM)w);
+    if ((event == EVENT_SYSTEM_MINIMIZESTART || event == EVENT_SYSTEM_MINIMIZEEND) && w) {
+        PostMessageW(controller, EV_MINIMIZE, event, (LPARAM)w); return;
+    }
     if (event == EVENT_SYSTEM_MOVESIZESTART || event == EVENT_SYSTEM_MOVESIZEEND) {
         PostMessageW(controller, EV_DRAG, event, (LPARAM)w);
         return;
@@ -157,6 +185,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 PostMessageW(w, EV_REFRESH, 0, 0);
             }
             return TRUE;
+        case WM_SYSCOLORCHANGE:
         case WM_SETTINGCHANGE: PostMessageW(w, EV_REFRESH, 0, 0); return 0;
         case WM_DISPLAYCHANGE:
             for (auto& x : modules)
@@ -166,7 +195,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case EV_REFRESH:
             if (!pending) {
                 pending = true;
-                SetTimer(w, 1, 80, nullptr);
+                SetTimer(w, 1, 16, nullptr);
             }
             return 0;
         case WM_TIMER:
@@ -208,8 +237,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }
             }
             if (a == OpenFiles) {
-                auto manager = ini(configPath.c_str(), L"applications", L"File Manager", L"AetherUIFiles.exe");
-                if (manager.empty()) manager = L"AetherUIFiles.exe";
+                // Default: Windows Explorer. Without Explorer as the shell (hot swap, logon shell) running explorer.exe
+                // would restart the desktop, so AetherUI Files is used there.
+                auto manager = ini(configPath.c_str(), L"applications", L"File Manager", L"explorer.exe");
+                if (manager.empty() || ((hotSwapMode || shellMode) && !_wcsicmp(manager.c_str(), L"explorer.exe"))) manager = L"AetherUIFiles.exe";
                 auto arguments = L"--config \"" + configPath + L"\"";
                 run(w, manager, manager == L"AetherUIFiles.exe" ? arguments.c_str() : nullptr);
                 return 0;
@@ -227,7 +258,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == OpenNetwork || a == OpenPower) {
+                // A second request while the flyout is open closes it, like the mixer.
+                if (auto open = FindWindowW(L"AetherUI.Control", nullptr)) {
+                    PostMessageW(open, WM_CLOSE, 0, 0);
+                    return 0;
+                }
                 auto args = std::wstring(a == OpenNetwork ? L"--network" : L"--power") + L" --config \"" + configPath + L"\"";
+                if (b) args += L" --anchor " + std::to_wstring((short)LOWORD(b)) + L" " + std::to_wstring((short)HIWORD(b));
                 run(w, L"AetherUIControl.exe", args.c_str());
                 return 0;
             }
@@ -239,10 +276,28 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             [[fallthrough]];
         case EV_STATUS:
         case EV_SPACES:
+        case EV_FOREGROUND:
         case EV_DRAG:
+        case EV_MINIMIZE:
             for (auto& x : modules)
                 if (x.event) x.event(m, a, b);
+            if (m == EV_MINIMIZE) PostMessageW(w, EV_REFRESH, 0, 0);
             return 0;
+        case EV_TILING_FRAME:
+        case EV_GROUPS:
+        case EV_TILING_NOTICE: {
+            if (!initialized) { if (m == EV_TILING_NOTICE) startupNotices.push_back({a, b}); return 0; }
+            if (m == EV_TILING_FRAME && std::none_of(modules.begin(), modules.end(), [](const auto& module) {
+                    return module.name == L"windows";
+                })) a = 0;
+            if (m == EV_TILING_FRAME && a) b = (LPARAM)GetForegroundWindow();
+            auto target = std::find_if(modules.begin(), modules.end(), [](const auto& module) { return module.name == L"panel"; });
+            if (target == modules.end())
+                target = std::find_if(modules.begin(), modules.end(), [](const auto& module) { return module.name == L"launcher"; });
+            if (target != modules.end() && target->event) target->event(m, a, b);
+            else if (m == EV_TILING_NOTICE) trace(L"Tiling notification not shown: UI modules are disabled.");
+            return 0;
+        }
         case WM_QUERYENDSESSION: return TRUE;
         case WM_ENDSESSION:
             if (a) {
@@ -267,10 +322,12 @@ static void syncHooks() {
     hooks[0] = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, nullptr, changed, 0, 0,
                                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     hooks[1] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed, 0, 0,
-                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+                               WINEVENT_OUTOFCONTEXT);
     hooks[2] = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, 0, 0,
                                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     hooks[3] = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, changed, 0, 0,
+                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    hooks[4] = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, changed, 0, 0,
                                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     shellMessage = RegisterWindowMessageW(L"SHELLHOOK");
     RegisterShellHookWindow(controller);
@@ -368,6 +425,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         CloseHandle(mutex);
         return 11;
     }
+    struct Apartment {
+        HRESULT status = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        ~Apartment() { if (SUCCEEDED(status)) CoUninitialize(); }
+    } apartment;
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = proc;
@@ -426,6 +487,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     syncHooks();
     applyTaskbar();
     initialized = true;
+    SetPropW(controller, L"AetherUI.ConfigRevision", (HANDLE)++configRevision);
     if (hotSwapMode) {
         HWND explorerTray = nullptr;
         auto explorer = hotSwap::explorerShell(&explorerTray);
@@ -480,6 +542,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (shellMode && !hotSwapMode) signalShellReady();
     for (auto request : startupCommands) PostMessageW(controller, EV_COMMAND, request.first, request.second);
     startupCommands.clear();
+    for (auto notice : startupNotices) PostMessageW(controller, EV_TILING_NOTICE, notice.first, notice.second);
+    startupNotices.clear();
     PostMessageW(controller, EV_REFRESH, 0, 0);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {

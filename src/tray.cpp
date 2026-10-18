@@ -1248,12 +1248,10 @@ static void activateIndicator(int slot, bool middle) {
             if (count > 1) PostMessageW(foreground, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)layouts[(at + 1) % count]);
         }
         SetTimer(tray, IndicatorTimer, 150, nullptr); // look again soon, then back to the slow poll
-    } else if (i.kind == Indicator::Network)
-        command(host, OpenNetwork);
-    else if (i.kind == Indicator::Files)
+    } else if (i.kind == Indicator::Files)
         command(host, OpenFiles);
-    else if (i.kind == Indicator::Sound) {
-        // The mixer opens next to the module: pass where the module's open side is on screen.
+    else {
+        // The mixer, network and power flyouts open next to the module: pass where its open side is on screen.
         RECT window{};
         GetWindowRect(tray, &window);
         int along = slotStart(slot) + slotLength(slot) / 2, x, y;
@@ -1264,9 +1262,9 @@ static void activateIndicator(int slot, bool middle) {
             x = window.left + along;
             y = panelEdge == panel::Edge::Bottom ? window.top : window.bottom;
         }
-        command(host, OpenSound, MAKELPARAM((short)x, (short)y));
-    } else
-        command(host, OpenPower);
+        command(host, i.kind == Indicator::Sound ? OpenSound : i.kind == Indicator::Network ? OpenNetwork : OpenPower,
+                MAKELPARAM((short)x, (short)y));
+    }
 }
 // Icons float inside the panel bar: hover pills fade in, icons swell and pop in, the chevron turns as the drawer opens.
 static bool drawTray() {

@@ -1,13 +1,14 @@
-﻿param([string]$Compiler = "$PSScriptRoot\tools\compiler\ziglang\zig.exe", [switch]$Tests,[string]$OutputDirectory='build')
+﻿param([string]$Compiler = "$PSScriptRoot\tools\compiler\ziglang\zig.exe", [switch]$Tests,[string]$OutputDirectory='build',[switch]$ElevateClipboardTests,[switch]$Performance,[switch]$Applications,[string]$Browser='',[ValidateRange(3,20)][int]$ApplicationWindows=3,[ValidateRange(1,120)][int]$ApplicationIdleSeconds=30)
 $ErrorActionPreference = 'Stop'
 if (!(Test-Path -LiteralPath $Compiler)) { throw 'Compiler missing. Run ./setup-toolchain.ps1 or pass -Compiler with the path to zig.exe.' }
+if ($Applications -and (!(Test-Path -LiteralPath $Browser -PathType Leaf))) { throw 'Pass -Browser with an explicitly selected installed Chromium browser executable.' }
 $out = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot $OutputDirectory))
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $common = @('-std=c++17', '-O2', '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-Wno-cast-function-type-mismatch', '-DUNICODE', '-D_UNICODE', '-target', 'x86_64-windows-gnu')
 $libs = @('-luser32', '-lgdi32', '-lshell32', '-lole32', '-ldwmapi', '-ladvapi32', '-lcomctl32')
 Push-Location $PSScriptRoot
 try {
-    & $Compiler c++ @common src/main.cpp -o "$out\AetherUI.exe" -municode '-Wl,--subsystem,windows' @libs
+    & $Compiler c++ @common src/main.cpp -o "$out\AetherUI.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32
     if ($LASTEXITCODE) { throw 'Core build failed' }
     & $Compiler c++ @common src/session.cpp -o "$out\AetherUISession.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
     if ($LASTEXITCODE) { throw 'Session entrypoint build failed' }
@@ -17,7 +18,7 @@ try {
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
         if ($LASTEXITCODE) { throw "Module build failed: $module" }
     }
-    & $Compiler c++ @common src/files.cpp -o "$out\AetherUIFiles.exe" -municode '-Wl,--subsystem,windows' @libs
+    & $Compiler c++ @common src/files.cpp -o "$out\AetherUIFiles.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'File manager build failed' }
     & $Compiler c++ @common src/control.cpp -o "$out\AetherUIControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'System controls build failed' }
@@ -36,7 +37,31 @@ try {
         if ($LASTEXITCODE) { throw 'Tiling test build failed' }
         & "$out\tiling-tests.exe"
         if ($LASTEXITCODE) { throw 'Tiling tests failed' }
-        & $Compiler c++ @common tests/integration.cpp -o "$out\integration-tests.exe" -municode @libs -limm32
+        & $Compiler c++ @common tests/tiling_memory.cpp -o "$out\tiling-memory-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Layout memory test build failed' }
+        & "$out\tiling-memory-tests.exe"
+        if ($LASTEXITCODE) { throw 'Layout memory tests failed' }
+        & $Compiler c++ @common tests/tiling_ribbon.cpp -o "$out\tiling-ribbon-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Ribbon test build failed' }
+        & "$out\tiling-ribbon-tests.exe"
+        if ($LASTEXITCODE) { throw 'Ribbon tests failed' }
+        & $Compiler c++ @common tests/tiling_groups.cpp -o "$out\tiling-group-tests.exe"
+        if ($LASTEXITCODE) { throw 'Tiling group model build failed' }
+        & "$out\tiling-group-tests.exe"
+        if ($LASTEXITCODE) { throw 'Tiling group model tests failed' }
+        & $Compiler c++ @common tests/tiling_groups_native.cpp -o "$out\tiling-group-native-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Native group test build failed' }
+        & "$out\tiling-group-native-tests.exe"
+        if ($LASTEXITCODE) { throw 'Native group tests failed' }
+        & $Compiler c++ @common tests/tiling_groups_ui.cpp -o "$out\tiling-group-ui-tests.exe" -municode @libs -luuid -loleacc -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+        if ($LASTEXITCODE) { throw 'Group UI test build failed' }
+        & "$out\tiling-group-ui-tests.exe"
+        if ($LASTEXITCODE) { throw 'Group UI tests failed' }
+        & $Compiler c++ @common tests/tiling_ui.cpp -o "$out\tiling-ui-tests.exe" @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleacc -loleaut32
+        if ($LASTEXITCODE) { throw 'Tiling feedback UI test build failed' }
+        & "$out\tiling-ui-tests.exe"
+        if ($LASTEXITCODE) { throw 'Tiling feedback UI tests failed' }
+        & $Compiler c++ @common tests/integration.cpp -o "$out\integration-tests.exe" -municode @libs -limm32 -luuid -loleacc -loleaut32
         if ($LASTEXITCODE) { throw 'Integration test build failed' }
         & "$out\integration-tests.exe" "$out\AetherUI.exe"
         if ($LASTEXITCODE) { throw 'Integration tests failed' }
@@ -46,8 +71,20 @@ try {
         if ($LASTEXITCODE) { throw 'Audio tests failed' }
         & $Compiler c++ @common tests/files_clipboard.cpp -o "$out\files-clipboard-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'Clipboard test build failed' }
-        & "$out\files-clipboard-tests.exe" "$out\AetherUIFiles.exe"
-        if ($LASTEXITCODE) { throw 'Clipboard tests failed' }
+        if ($ElevateClipboardTests) {
+            $clipboardLog = Join-Path $out 'files-clipboard-test.log'
+            $clipboardProcess = Start-Process -FilePath "$out\files-clipboard-tests.exe" -ArgumentList ('"'+$out+'\AetherUIFiles.exe"'),('"'+$clipboardLog+'"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
+            if ($clipboardProcess.ExitCode) { throw "Clipboard tests failed: $($clipboardProcess.ExitCode)" }
+            Get-Content -LiteralPath $clipboardLog
+            if (Select-String -LiteralPath $clipboardLog -Pattern '^SKIP' -Quiet) { throw 'Elevated clipboard test did not execute' }
+        } else {
+            & "$out\files-clipboard-tests.exe" "$out\AetherUIFiles.exe"
+            if ($LASTEXITCODE) { throw 'Clipboard tests failed' }
+        }
+        & $Compiler c++ @common tests/files_ui.cpp -o "$out\files-ui-tests.exe" -municode @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+        if ($LASTEXITCODE) { throw 'Files UI test build failed' }
+        & "$out\files-ui-tests.exe"
+        if ($LASTEXITCODE) { throw 'Files UI tests failed' }
         # Manual QA helper: three plain windows for trying layouts by hand (not run automatically).
         & $Compiler c++ @common tests/live-fixtures.cpp -o "$out\live-fixtures.exe" -municode '-Wl,--subsystem,windows' @libs
         if ($LASTEXITCODE) { throw 'Live fixture build failed' }
@@ -55,8 +92,24 @@ try {
         if ($LASTEXITCODE) { throw 'Hot swap test build failed' }
         & "$out\hot-swap-tests.exe" "$out\AetherUI.exe"
         if ($LASTEXITCODE) { throw 'Hot swap precondition tests failed' }
-        & (Join-Path $PSScriptRoot 'tests\optimizer.ps1')
+        & (Join-Path $PSScriptRoot 'tests\optimizer.ps1') -BuildDirectory $OutputDirectory
         & (Join-Path $PSScriptRoot 'tests\shell.ps1') -BuildDirectory $OutputDirectory
+    }
+    if ($Applications) {
+        & $Compiler c++ @common tests/tiling_applications.cpp -o "$out\tiling-application-tests.exe" -municode @libs -limm32
+        if ($LASTEXITCODE) { throw 'Application compatibility harness build failed' }
+        & "$out\tiling-application-tests.exe" "$out\AetherUI.exe" ([IO.Path]::GetFullPath($Browser)) $ApplicationWindows $ApplicationIdleSeconds "$out\AetherUIFiles.exe" | Tee-Object -FilePath "$out\tiling-applications-tests.log"
+        if ($LASTEXITCODE) { throw 'Real application compatibility checks failed' }
+    }
+    if ($Performance) {
+        & $Compiler c++ @common tests/tiling_performance.cpp -o "$out\tiling-performance.exe" -municode @libs -limm32 -lpsapi
+        if ($LASTEXITCODE) { throw 'Performance benchmark build failed' }
+        foreach ($benchmarkProfile in @('windows', 'full-ui')) {
+            $arguments = @("$out\AetherUI.exe")
+            if ($benchmarkProfile -eq 'full-ui') { $arguments += '--full-ui' }
+            & "$out\tiling-performance.exe" @arguments | Tee-Object -FilePath "$out\tiling-performance-$benchmarkProfile.log"
+            if ($LASTEXITCODE) { throw "Performance correctness checks failed: $benchmarkProfile" }
+        }
     }
 } finally { Pop-Location }
 Write-Host "Built: $out\AetherUI.exe"

@@ -6,6 +6,7 @@
 // TrackPopupMenu with TPM_RETURNCMD. When Direct2D is unavailable it falls back to a native menu of the same items.
 #include "ui_kit.hpp"
 #include "glyphs.hpp"
+#include "accessibility_types.hpp"
 
 namespace ui {
 struct MenuItem {
@@ -14,6 +15,7 @@ struct MenuItem {
     glyphs::Kind glyph = glyphs::Kind::None;
     bool separator = false, disabled = false, danger = false;
     std::vector<MenuItem> sub;
+    std::wstring description;
     static MenuItem line() {
         MenuItem item;
         item.separator = true;
@@ -45,8 +47,25 @@ struct Menu {
     bool done = false, closeAll = false, childOpen = false, indent = false, nested = false;
     bool anchorBottom = false, anchorRight = false; // corner of the card the animation grows from
     ULONGLONG last = 0;
+    a11y::Bridge accessible;
 };
 inline bool selectable(const MenuItem& item) { return !item.separator && !item.disabled; }
+inline void accessibilitySync(Menu& menu) {
+    std::vector<a11y::Item> items;
+    for (size_t index = 0; index < menu.items->size(); ++index) {
+        const auto& item = (*menu.items)[index];
+        LONG state = selectable(item) ? STATE_SYSTEM_FOCUSABLE : STATE_SYSTEM_UNAVAILABLE;
+        if (!item.sub.empty()) state |= STATE_SYSTEM_HASPOPUP;
+        if (item.detail == L"✓") state |= STATE_SYSTEM_CHECKED;
+        items.push_back({(LONG)index + 1, item.separator ? ROLE_SYSTEM_SEPARATOR : ROLE_SYSTEM_MENUITEM, state,
+                         selectable(item) ? (UINT)(a11y::Focus | a11y::Activate) : 0, menu.rows[index],
+                         item.label.c_str(), item.detail.c_str(), (item.description.empty() ? item.detail : item.description).c_str(), item.label.c_str(), L""});
+    }
+    a11y::View view;
+    view.active = !menu.done && !menu.childOpen; view.role = ROLE_SYSTEM_MENUPOPUP;
+    view.name = L"AetherUI"; view.items = items.data(); view.count = (UINT)items.size(); view.focus = menu.sel + 1;
+    menu.accessible.update(view);
+}
 inline void step(Menu& m, int direction) {
     int n = (int)m.items->size();
     int i = m.sel;
@@ -59,6 +78,7 @@ inline void step(Menu& m, int direction) {
     }
 }
 inline void wake(Menu& m) {
+    accessibilitySync(m);
     m.last = GetTickCount64();
     SetTimer(m.window, Tick, 15, nullptr);
 }
@@ -88,11 +108,21 @@ inline void paint(Menu& m) {
         State state;
         state.hot = m.hot[i];
         state.disabled = item.disabled;
-        row(c, r, item.label, item.sub.empty() ? std::wstring() : item.detail, nullptr, (int)i == m.sel, state, item.danger,
-            m.indent ? iconSize + pad * .5f : 0.f);
+        auto titleRow = r;
+        if (!item.description.empty()) {
+            row(c, r, L"", L"", nullptr, (int)i == m.sel, state, item.danger);
+            titleRow.bottom = titleRow.top + 30 * s;
+            state.hot = 0;
+        }
+        row(c, titleRow, item.label, item.sub.empty() ? std::wstring() : item.detail, nullptr,
+            item.description.empty() && (int)i == m.sel, state, item.danger, m.indent ? iconSize + pad * .5f : 0.f);
+        if (!item.description.empty()) {
+            RECT description{(LONG)(r.left + pad), (LONG)(titleRow.bottom), (LONG)(r.right - pad), (LONG)(r.bottom - 4*s)};
+            c.paragraph(item.description, description, font::Caption, c.fg(item.disabled ? .25f : alpha::Hint));
+        }
         if (item.glyph != glyphs::Kind::None) {
             auto ink = item.danger ? render::color(m.st.danger) : c.fg(item.disabled ? .35f : .8f);
-            float cy = (r.top + r.bottom) / 2;
+            float cy = (titleRow.top + titleRow.bottom) / 2;
             glyphs::draw(dc, m.device->d2dFactory, item.glyph,
                          D2D1::RectF(r.left + pad, cy - iconSize / 2, r.left + pad + iconSize, cy + iconSize / 2), s * .8f, ink);
         }
@@ -128,6 +158,7 @@ inline void activate(Menu& m, int index) {
                     window.top + m.rows[index].bottom};
     where.parent = {window.left + m.card.left, window.top + m.card.top, window.left + m.card.right, window.top + m.card.bottom};
     m.childOpen = true;
+    accessibilitySync(m);
     bool all = false;
     int id = run(*m.device, m.st, m.window, item.sub, where, &all);
     m.childOpen = false;
@@ -145,6 +176,16 @@ inline void activate(Menu& m, int index) {
 inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     auto* m = (Menu*)GetWindowLongPtrW(w, GWLP_USERDATA);
     if (!m) return DefWindowProcW(w, msg, a, b);
+    if (msg == WM_GETOBJECT)
+        if (auto object = m->accessible.object(a, b)) return object;
+    if (msg == a11y::ActionMessage) {
+        a11y::Request request;
+        if (m->done || m->childOpen || !m->accessible.request(a, b, request) || request.child < 1 ||
+            request.child > (LONG)m->items->size() || !selectable((*m->items)[request.child - 1])) return FALSE;
+        if (request.action == a11y::Focus) { m->sel = request.child - 1; wake(*m); return TRUE; }
+        if (request.action == a11y::Activate) { activate(*m, request.child - 1); return TRUE; }
+        return FALSE;
+    }
     switch (msg) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
@@ -225,21 +266,31 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, msg, a, b);
 }
-inline void registerClass() {
-    static bool done = false;
-    if (done) return;
-    done = true;
+inline HINSTANCE menuInstance() {
+    HMODULE module=nullptr;
+    if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          reinterpret_cast<LPCWSTR>(&proc),&module))return nullptr;
+    return module;
+}
+inline bool registerClass(HINSTANCE instance) {
     WNDCLASSW wc{};
     wc.lpfnWndProc = proc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = instance;
     wc.lpszClassName = L"AetherUI.Menu";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    RegisterClassW(&wc);
+    if(RegisterClassW(&wc))return true;
+    WNDCLASSW existing{};
+    return GetClassInfoW(instance,wc.lpszClassName,&existing)&&existing.lpfnWndProc==proc;
 }
 inline int run(render::Device& device, const Style& st, HWND owner, const std::vector<MenuItem>& items,
                const MenuPlacement& where, bool* closeAll) {
     if (items.empty() || !device.ready()) return -1;
-    registerClass();
+    auto instance=menuInstance();
+    if(!instance||!registerClass(instance))return -1;
+    struct Registration {
+        HINSTANCE instance;
+        ~Registration(){UnregisterClassW(L"AetherUI.Menu",instance);}
+    } registration{instance};
     Menu m;
     m.items = &items;
     m.st = st;
@@ -254,6 +305,7 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
         if (item.glyph != glyphs::Kind::None) anyGlyph = true;
         float w = ui::measure(device.write, item.label, st.face, font::Text * s);
         if (!item.detail.empty() && item.sub.empty()) w += ui::measure(device.write, item.detail, st.face, font::Caption * s) + 24 * s;
+        if (!item.description.empty()) w = std::max(w, std::min(360*s, ui::measure(device.write,item.description,st.face,font::Caption*s)));
         if (!item.sub.empty()) w += 20 * s;
         widest = std::max(widest, w);
     }
@@ -261,7 +313,7 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     int cardW = (int)(std::max(190 * s, widest + 2 * space::Medium * s + (anyGlyph ? 18 * s + 6 * s : 0) + 12 * s) + .5f);
     int y = m.margin + padY, side = (int)(6 * s + .5f);
     for (auto& item : items) {
-        int h = item.separator ? sepHeight : rowHeight;
+        int h = item.separator ? sepHeight : rowHeight + (item.description.empty() ? 0 : (int)(36*s+.5f));
         m.rows.push_back({m.margin + side, y, m.margin + cardW - side, y + h});
         y += h;
     }
@@ -302,13 +354,14 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     m.anchorRight = !where.hasBeside && x + cardW <= where.at.x + 1 + gap;
     m.window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.Menu", L"AetherUI Menu",
                                WS_POPUP, x - m.margin, top - m.margin, cardW + 2 * m.margin, cardH + 2 * m.margin, owner, nullptr,
-                               GetModuleHandleW(nullptr), nullptr);
+                               instance, nullptr);
     if (!m.window) return -1;
     SetWindowLongPtrW(m.window, GWLP_USERDATA, (LONG_PTR)&m);
     if (!m.surface.attach(device, m.window)) {
         DestroyWindow(m.window);
         return -1;
     }
+    m.accessible.attach(m.window);
     ShowWindow(m.window, SW_SHOW);
     SetForegroundWindow(m.window);
     SetFocus(m.window);
@@ -325,6 +378,7 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
         DispatchMessageW(&msg);
     }
     ReleaseCapture();
+    m.accessible.detach();
     m.surface.detach();
     SetWindowLongPtrW(m.window, GWLP_USERDATA, 0);
     DestroyWindow(m.window);
@@ -342,7 +396,8 @@ inline void fill(HMENU menu, const std::vector<MenuItem>& items) {
             AppendMenuW(menu, MF_POPUP | MF_STRING, (UINT_PTR)sub, item.label.c_str());
         } else
             AppendMenuW(menu, MF_STRING | (item.disabled ? MF_GRAYED : 0), item.id,
-                        (item.label + (item.detail.empty() ? L"" : L"\t" + item.detail)).c_str());
+                        (item.label + (item.detail.empty() ? L"" : L"\t" + item.detail) +
+                         (item.description.empty() ? L"" : L" — " + item.description)).c_str());
     }
 }
 } // namespace menu_detail

@@ -90,10 +90,12 @@ struct Surface {
     IDCompositionTarget* target = nullptr;
     IDCompositionVisual* visual = nullptr;
     UINT width = 0, height = 0;
+    BOOL composeAboveChildren = TRUE;
     bool ok() const { return swap != nullptr; }
-    bool attach(Device& d, HWND w) {
+    bool attach(Device& d, HWND w, BOOL aboveChildren = TRUE) {
         device = &d;
         window = w;
+        composeAboveChildren = aboveChildren;
         return ensure();
     }
     bool ensure() {
@@ -113,7 +115,7 @@ struct Surface {
         desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
         desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
         HRESULT hr = device->factory->CreateSwapChainForComposition(device->d3d, &desc, nullptr, &swap);
-        if (SUCCEEDED(hr)) hr = device->composition->CreateTargetForHwnd(window, TRUE, &target);
+        if (SUCCEEDED(hr)) hr = device->composition->CreateTargetForHwnd(window, composeAboveChildren, &target);
         if (SUCCEEDED(hr)) hr = device->composition->CreateVisual(&visual);
         if (SUCCEEDED(hr)) hr = visual->SetContent(swap);
         if (SUCCEEDED(hr)) hr = target->SetRoot(visual);
@@ -177,13 +179,16 @@ struct Surface {
 // cannot draw into a composition-only window). Antialiased Direct2D, no D3D device.
 struct HwndTarget {
     ID2D1HwndRenderTarget* target = nullptr;
+    // Short-lived helper windows (mixer, control): the default target loads the GPU driver, ~190 ms in a fresh process;
+    // the CPU rasteriser starts at once and is plenty for a small flyout.
+    bool software = false;
     ID2D1RenderTarget* begin(Device& device, HWND window) {
         if (!device.factories()) return nullptr;
         RECT r;
         GetClientRect(window, &r);
         auto size = D2D1::SizeU((UINT32)std::max(1L, r.right), (UINT32)std::max(1L, r.bottom));
         if (!target) {
-            auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+            auto props = D2D1::RenderTargetProperties(software ? D2D1_RENDER_TARGET_TYPE_SOFTWARE : D2D1_RENDER_TARGET_TYPE_DEFAULT,
                                                       D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE),
                                                       96.f, 96.f);
             if (FAILED(device.d2dFactory->CreateHwndRenderTarget(props, D2D1::HwndRenderTargetProperties(window, size),

@@ -9,8 +9,10 @@ reports/
 __pycache__/
 *.bak
 *.tmp
+*.layout-[1-9].bin
 dev/build.log
 dev/build-status.txt
 dev/.build-request
 build-test/
 build-*/
+.zig-cache-codex/

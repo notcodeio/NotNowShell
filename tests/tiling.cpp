@@ -1,4 +1,6 @@
 #include "../src/windows.cpp"
+#include "tiling_model.hpp"
+#include "tiling_scene.hpp"
 #include <iostream>
 
 static int checks = 0;
@@ -17,6 +19,8 @@ static void pump() {
     }
 }
 static LRESULT CALLBACK fixture(HWND window, UINT message, WPARAM first, LPARAM second) {
+    if (message == WM_WINDOWPOSCHANGING && GetPropW(window, L"Audit.RefuseGeometry"))
+        ((WINDOWPOS*)second)->flags |= SWP_NOMOVE | SWP_NOSIZE;
     auto result = DefWindowProcW(window, message, first, second);
     if (message == WM_GETMINMAXINFO) {
         auto minimum = (MINMAXINFO*)second;
@@ -47,7 +51,11 @@ static void resizeClient(HWND window, int widthDelta, int heightDelta) {
     dragEvent(EVENT_SYSTEM_MOVESIZEEND, window);
     pump();
 }
+#include "tiling_compatibility.hpp"
+#include "tiling_smart.hpp"
 int main() {
+    tiling_test::run();
+    scene_test::run();
     for (auto layoutMode : {layout::Mode::Master, layout::Mode::Grid, layout::Mode::Columns, layout::Mode::Monocle})
         for (int width : {1, 2, 20, 800})
             for (int height : {1, 2, 20, 600})
@@ -197,6 +205,7 @@ int main() {
     ShowWindow(first, SW_HIDE);
     switchSpace(current);
     check(focused[current] == legacy && !pendingFocus, "workspace skips a remembered window hidden by its application");
+    runSmartTilingTests(first, legacy);
     clients.clear();
     for (auto& probe : dpiProbes) DestroyWindow(probe.window);
     dpiProbes.clear();

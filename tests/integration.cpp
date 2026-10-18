@@ -7,6 +7,7 @@
 #include <functional>
 #include <wct.h>
 #include <imm.h>
+#include <oleacc.h>
 static int count = 0;
 static UINT callbackEvent = 0;
 static PROCESS_INFORMATION child{};
@@ -113,6 +114,9 @@ static DWORD WINAPI foreignWindow(void* value) {
     DestroyWindow(f->window);
     return 0;
 }
+#include "tiling_memory_integration.hpp"
+#include "tiling_ribbon_integration.hpp"
+#include "tiling_groups_integration.hpp"
 int wmain(int argc, wchar_t** argv) {
     // Copied under the helper filename by the lifecycle test. It deliberately
     // never finishes indexing so cancellation and job cleanup are observable.
@@ -129,12 +133,16 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"recovery", L"explorerOnCrash", L"0", config.c_str());
     WritePrivateProfileStringW(L"keys", L"emergency", L"Ctrl+Alt+Shift+F12", config.c_str());
     WritePrivateProfileStringW(L"windows", L"floatClasses", L"", config.c_str());
+    WritePrivateProfileStringW(L"windows", L"layout", L"master", config.c_str());
+    WritePrivateProfileStringW(L"windows", L"tiling", L"1", config.c_str());
     original = GetThreadDesktop(GetCurrentThreadId());
     std::wstring name = L"AetherUI.Tests." + std::to_wstring(GetCurrentProcessId());
     desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk != nullptr, "isolated desktop created");
     check(SetThreadDesktop(desk) != 0, "test thread attached to isolated desktop");
     check(ImmDisableIME((DWORD)-1) != 0, "non-text fixture process does not hold shared IME locks");
+    auto accessibilityApartment = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    check(SUCCEEDED(accessibilityApartment), "accessibility client initializes STA on isolated desktop");
     for (auto name : {L"windows.dll", L"panel.dll", L"launcher.dll", L"tray.dll"}) {
         auto library = LoadLibraryW((root + L"\\" + name).c_str());
         check(library != nullptr, "module ABI inspection image loads");
@@ -191,6 +199,24 @@ int wmain(int argc, wchar_t** argv) {
               return a.right - a.left > 400 && b.right - b.left > 400 && c.right - c.left > 400;
           }),
           "three fixtures automatically tiled");
+    if(argc>=3&&!wcscmp(argv[2],L"--groups-smoke")) {
+        groupsIntegration(host,config,windows);
+        PostMessageW(host,WM_CLOSE,0,0);
+        check(until([]{return WaitForSingleObject(child.hProcess,0)==WAIT_OBJECT_0;}),"group smoke core shuts down");
+        for(auto window:windows)DestroyWindow(window);
+        CloseHandle(child.hProcess);CloseHandle(child.hThread);
+        CoUninitialize();SetThreadDesktop(original);CloseDesktop(desk);
+        std::cout<<count<<" group integration smoke checks passed\n";return 0;
+    }
+    if(argc>=3&&!wcscmp(argv[2],L"--ribbon-smoke")) {
+        ribbonIntegration(host,config,windows);
+        PostMessageW(host,WM_CLOSE,0,0);
+        check(until([]{return WaitForSingleObject(child.hProcess,0)==WAIT_OBJECT_0;}),"ribbon smoke core shuts down");
+        for(auto window:windows)DestroyWindow(window);
+        CloseHandle(child.hProcess);CloseHandle(child.hThread);
+        CoUninitialize();SetThreadDesktop(original);CloseDesktop(desk);
+        std::cout<<count<<" ribbon integration smoke checks passed\n";return 0;
+    }
     SendMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] {
               return !IsWindowVisible(windows[0]) && !IsWindowVisible(windows[1]) && !IsWindowVisible(windows[2]);
@@ -244,6 +270,163 @@ int wmain(int argc, wchar_t** argv) {
               }),
               "runtime layout selection changes real window geometry");
     }
+    SendMessageW(host, EV_COMMAND, LayoutSmart, 0);
+    check(until([&] {
+              if (ini(config.c_str(), L"windows", L"layout") != L"smart") return false;
+              for (int first = 0; first < 3; ++first) {
+                  if (!GetPropW(windows[first], L"AetherUI.Generation")) return false;
+                  RECT left{};
+                  GetWindowRect(windows[first], &left);
+                  DwmGetWindowAttribute(windows[first], DWMWA_EXTENDED_FRAME_BOUNDS, &left, sizeof(left));
+                  for (int second = first + 1; second < 3; ++second) {
+                      RECT right{};
+                      GetWindowRect(windows[second], &right);
+                      DwmGetWindowAttribute(windows[second], DWMWA_EXTENDED_FRAME_BOUNDS, &right, sizeof(right));
+                      if (!(left.right <= right.left || right.right <= left.left ||
+                            left.bottom <= right.top || right.bottom <= left.top)) return false;
+                  }
+              }
+              return true;
+          }), "smart mode persists and tiles foreign-process windows without overlap");
+    memoryIntegration(host, config);
+    ribbonIntegration(host, config, windows);
+    groupsIntegration(host, config, windows);
+    SetForegroundWindow(windows[0]);
+    SendMessageW(host, EV_FOREGROUND, 0, (LPARAM)windows[0]);
+    SendMessageW(host, EV_TILING_FRAME, 1, (LPARAM)windows[0]);
+    auto frameForeground = GetForegroundWindow();
+    bool fixtureForeground = std::find(windows.begin(), windows.end(), frameForeground) != windows.end();
+    check(until([&] {
+              auto frame = locate(L"AetherUI.TilingFrame");
+              return fixtureForeground ? frame && IsWindowVisible(frame) &&
+                         (HWND)GetPropW(frame, L"AetherUI.Frame.Target") == frameForeground : !IsWindowVisible(frame);
+          }), fixtureForeground ? "real controller routes current foreground frame to panel" :
+                                  "inactive private desktop does not fabricate focus from synthetic foreground event");
+    std::vector<RECT> workspaceBaseline(windows.size());
+    for (size_t index = 0; index < windows.size(); ++index) GetWindowRect(windows[index], &workspaceBaseline[index]);
+    auto restoredWorkspaceGeometry = [&] {
+        for (size_t index = 0; index < windows.size(); ++index) {
+            RECT bounds{};
+            GetWindowRect(windows[index], &bounds);
+            if (!IsWindowVisible(windows[index]) || GetPropW(windows[index], L"AetherUI.Hidden") ||
+                !EqualRect(&bounds, &workspaceBaseline[index])) return false;
+        }
+        return true;
+    };
+    SendMessageW(host, EV_COMMAND, MoveWorkspace + 1, (LPARAM)windows[0]);
+    check(until([&] { return GetPropW(windows[0], L"AetherUI.Hidden") && !IsWindowVisible(windows[0]); }),
+          "smart transfer hides foreign window on destination workspace");
+    SendMessageW(host, EV_COMMAND, UndoTiling, 0);
+    check(until(restoredWorkspaceGeometry), "global smart undo restores foreign workspace ownership and exact source layout");
+    for (auto window : windows) SendMessageW(host, EV_COMMAND, MoveWorkspace + 1, (LPARAM)window);
+    check(until([&] {
+              for (auto window : windows) if (!GetPropW(window, L"AetherUI.Hidden") || IsWindowVisible(window)) return false;
+              return true;
+          }), "all foreign tasks can leave source workspace empty");
+    PostMessageW(locate(L"AetherUI.Panel"), WM_RBUTTONUP, MK_RBUTTON, MAKELPARAM(1, 1));
+    HWND workspaceMenu = nullptr;
+    check(until([&] { workspaceMenu = locate(L"AetherUI.Menu"); return workspaceMenu && IsWindowVisible(workspaceMenu); }),
+          "empty workspace exposes global panel menu without a task target");
+    SendMessageW(workspaceMenu, WM_KEYDOWN, VK_HOME, 0);
+    for (int index = 0; index < 3; ++index) SendMessageW(workspaceMenu, WM_KEYDOWN, VK_DOWN, 0);
+    SendMessageW(workspaceMenu, WM_KEYDOWN, VK_RETURN, 0);
+    check(until([&] { return IsWindowVisible(windows.back()) && !GetPropW(windows.back(), L"AetherUI.Hidden"); }),
+          "real panel menu invokes global undo without configured shortcut or focused task");
+    for (size_t index = 1; index < windows.size(); ++index) SendMessageW(host, EV_COMMAND, UndoTiling, 0);
+    check(until(restoredWorkspaceGeometry), "undo with no focused source client restores all linked transfers in reverse order");
+    SendMessageW(host, EV_COMMAND, MoveWorkspace + 1, (LPARAM)windows[0]);
+    SendMessageW(host, EV_COMMAND, Workspace + 1, 0);
+    check(until([&] { return IsWindowVisible(windows[0]) && !IsWindowVisible(windows[1]); }),
+          "destination workspace exposes transferred foreign task");
+    SendMessageW(host, EV_COMMAND, UndoTiling, 0);
+    check(until([&] { return !IsWindowVisible(windows[0]) && GetPropW(windows[0], L"AetherUI.Hidden"); }),
+          "destination undo returns foreign task without switching the user's workspace");
+    SendMessageW(host, EV_COMMAND, Workspace, 0);
+    check(until(restoredWorkspaceGeometry), "destination undo preserves exact source layout on return");
+    WritePrivateProfileStringW(L"windows", L"smartMinWidth", L"1600", config.c_str());
+    SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+    HWND tilingNotice = nullptr;
+    check(until([&] {
+              tilingNotice = locate(L"AetherUI.TilingNotice");
+              return tilingNotice && IsWindowVisible(tilingNotice) &&
+                     (UINT_PTR)GetPropW(tilingNotice, L"AetherUI.TilingNoticeReason") == 1;
+          }), "real smart overflow displays nonmodal explanation in panel style");
+    auto retryTarget = (HWND)GetPropW(tilingNotice, L"AetherUI.TilingNoticeTarget");
+    check(retryTarget && GetPropW(retryTarget, L"AetherUI.Floating") &&
+              GetDlgItem(tilingNotice, 1) && GetDlgItem(tilingNotice, 2),
+          "real overflow exposes accessible retry and launcher-settings actions");
+    auto beforeRetryRevision = (UINT_PTR)GetPropW(host, L"AetherUI.ConfigRevision");
+    WritePrivateProfileStringW(L"windows", L"smartMinWidth", L"320", config.c_str());
+    SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+    check(until([&] { return (UINT_PTR)GetPropW(host, L"AetherUI.ConfigRevision") > beforeRetryRevision; }),
+          "configuration revision acknowledges completed module reload before retry");
+    check(until([&] {
+              tilingNotice = locate(L"AetherUI.TilingNotice");
+              return tilingNotice && IsWindowVisible(tilingNotice);
+          }), "overflow explanation survives live preference correction");
+    retryTarget = (HWND)GetPropW(tilingNotice, L"AetherUI.TilingNoticeTarget");
+    SendMessageW(GetDlgItem(tilingNotice, 1), BM_CLICK, 0, 0);
+    check(until([&] { return !GetPropW(retryTarget, L"AetherUI.Floating"); }),
+          "native retry button returns foreign window to smart tiling");
+    for (auto window : windows) SendMessageW(host, EV_COMMAND, RetryTiling, (LPARAM)window);
+    check(until([&] {
+              for (auto window : windows) if (GetPropW(window, L"AetherUI.Floating")) return false;
+              return true;
+          }), "remaining deferred windows can be explicitly retried without overlap fallback");
+    RECT smartBefore{};
+    RECT smartFirst{}, smartSecond{};
+    GetWindowRect(windows[2], &smartBefore);
+    GetWindowRect(windows[0], &smartFirst);
+    GetWindowRect(windows[1], &smartSecond);
+    ShowWindow(windows[2], SW_MINIMIZE);
+    check(until([&] {
+              RECT first{}, second{};
+              GetWindowRect(windows[0], &first);
+              GetWindowRect(windows[1], &second);
+              return IsIconic(windows[2]) && (!EqualRect(&first, &smartFirst) || !EqualRect(&second, &smartSecond));
+          }), "foreign smart minimize redistributes visible geometry");
+    ShowWindow(windows[2], SW_RESTORE);
+    check(until([&] {
+              RECT restored{};
+              GetWindowRect(windows[2], &restored);
+              return !IsIconic(windows[2]) && EqualRect(&smartBefore, &restored);
+          }), "foreign smart window restores its previous layout slot");
+    WritePrivateProfileStringW(L"modules", L"panel", L"0", config.c_str());
+    WritePrivateProfileStringW(L"keys", L"focusLeft", L"A", config.c_str());
+    SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+    HWND fallbackNotice = nullptr;
+    check(until([&] {
+              fallbackNotice = locate(L"AetherUI.LauncherTilingNotice");
+              return !locate(L"AetherUI.Panel") && fallbackNotice && IsWindowVisible(fallbackNotice) &&
+                     (UINT_PTR)GetPropW(fallbackNotice, L"AetherUI.TilingNoticeReason") == 4;
+          }), "disabled panel routes unsafe-shortcut explanation through launcher");
+    SendMessageW(GetDlgItem(fallbackNotice, 1), BM_CLICK, 0, 0);
+    check(until([&] { return !IsWindowVisible(fallbackNotice); }), "global shortcut warning acknowledges without window target");
+    SetForegroundWindow(windows[0]);
+    SendMessageW(host, EV_FOREGROUND, 0, (LPARAM)windows[0]);
+    SendMessageW(host, EV_TILING_FRAME, 1, (LPARAM)windows[0]);
+    frameForeground = GetForegroundWindow();
+    fixtureForeground = std::find(windows.begin(), windows.end(), frameForeground) != windows.end();
+    check(until([&] {
+              auto frame = locate(L"AetherUI.LauncherTilingFrame");
+              return fixtureForeground ? frame && IsWindowVisible(frame) &&
+                         (HWND)GetPropW(frame, L"AetherUI.Frame.Target") == frameForeground : !IsWindowVisible(frame);
+          }), fixtureForeground ? "active frame continues through launcher when panel is disabled" :
+                                  "launcher fallback also rejects fabricated foreground on inactive private desktop");
+    WritePrivateProfileStringW(L"keys", L"focusLeft", L"", config.c_str());
+    WritePrivateProfileStringW(L"modules", L"panel", L"1", config.c_str());
+    SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+    check(until([&] {
+              RECT restored{};
+              GetWindowRect(windows[2], &restored);
+              return locate(L"AetherUI.Panel") && EqualRect(&smartBefore, &restored);
+          }), "restoring panel and clearing optional key preserves smart layout");
+    SendMessageW(host, EV_COMMAND, LayoutMaster, 0);
+    check(until([&] { return ini(config.c_str(), L"windows", L"layout") == L"master"; }),
+          "smart mode can return to persisted legacy layout");
+    check(until([&] { return !IsWindowVisible(locate(L"AetherUI.TilingFrame")) &&
+                             !IsWindowVisible(locate(L"AetherUI.LauncherTilingFrame")); }),
+          "legacy layout releases all active-frame surfaces");
     auto originalRatio = number(config.c_str(), L"windows", L"masterPercent", 58, 20, 80);
     RECT beforeRatio;
     GetWindowRect(windows[0], &beforeRatio);
@@ -467,6 +650,26 @@ int wmain(int argc, wchar_t** argv) {
               return launcher && IsWindowVisible(launcher) && GetPropW(launcher, L"AetherUI.SettingsMode");
           }), "settings CLI opens preferences inside launcher");
     auto settings = locate(L"AetherUI.Launcher");
+    IAccessible* externalSettings = nullptr;
+    check(SUCCEEDED(AccessibleObjectFromWindow(settings, OBJID_CLIENT, IID_IAccessible, (void**)&externalSettings)) && externalSettings,
+          "external process retrieves settings accessibility from real launcher and core");
+    VARIANT section{}; section.vt = VT_I4; section.lVal = 1001;
+    check(externalSettings->accDoDefaultAction(section) == S_OK &&
+              (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 3,
+          "marshaled section action reaches actual settings page");
+    section.lVal = 1;
+    check(externalSettings->accDoDefaultAction(section) == S_OK &&
+              (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 1,
+          "marshaled back action returns to section list");
+    SendMessageW(settings, WM_ACTIVATE, WA_INACTIVE, 0);
+    SendMessageW(settings, WM_ACTIVATE, WA_ACTIVE, 0);
+    auto reactivatedAt = GetTickCount64();
+    check(until([&] { return GetTickCount64() - reactivatedAt >= 250 && IsWindowVisible(settings); }),
+          "reactivating preferences during fade cancels stale hide");
+    VARIANT reactivatedRole{}; section.lVal = 1001;
+    check(externalSettings->get_accState(section, &reactivatedRole) == S_OK && !(reactivatedRole.lVal & STATE_SYSTEM_UNAVAILABLE),
+          "reactivating page resumes actual accessibility actions");
+    externalSettings->Release();
     check(!locate(L"AetherUI.Settings") && !hasModule(child.dwProcessId, L"settings.dll"),
           "settings have no separate native window or DLL");
     auto settingsKey = [&](UINT key) { SendMessageW(settings, WM_KEYDOWN, key, 0); };
@@ -571,13 +774,25 @@ int wmain(int argc, wchar_t** argv) {
     PostMessageW(host, EV_COMMAND, ShowSettings, 0);
     check(until([] { return GetPropW(locate(L"AetherUI.Launcher"), L"AetherUI.SettingsMode") != nullptr; }),
           "preferences reopen after launcher DLL reload");
+    IAccessible* retainedSettings = nullptr;
+    check(SUCCEEDED(AccessibleObjectFromWindow(locate(L"AetherUI.Launcher"), OBJID_CLIENT, IID_IAccessible, (void**)&retainedSettings)) && retainedSettings,
+          "accessibility client retains interface across launcher unload");
     WritePrivateProfileStringW(L"modules", L"launcher", L"0", config.c_str());
     PostMessageW(host, EV_COMMAND, ReloadConfig, 0);
     check(until([&] { return !hasModule(child.dwProcessId, L"launcher.dll"); }),
           "open preferences safely unload with launcher");
+    VARIANT retainedSelf{}; retainedSelf.vt = VT_I4; retainedSelf.lVal = CHILDID_SELF;
+    BSTR retainedName = nullptr;
+    check(retainedSettings->get_accName(retainedSelf, &retainedName) == CO_E_OBJNOTCONNECTED,
+          "retained marshaled accessibility safely disconnects after DLL is absent");
+    SysFreeString(retainedName);
     PostMessageW(host, EV_COMMAND, ShowSettings, 0);
     check(until([] { return GetPropW(locate(L"AetherUI.Launcher"), L"AetherUI.SettingsMode") != nullptr; }),
           "settings command loads launcher on demand when its module was disabled");
+    retainedSelf.lVal = 1001;
+    check(retainedSettings->accDoDefaultAction(retainedSelf) == CO_E_OBJNOTCONNECTED,
+          "old accessibility client cannot operate reloaded launcher lifetime");
+    retainedSettings->Release();
     WritePrivateProfileStringW(L"modules", L"launcher", L"1", config.c_str());
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
     PostMessageW(locate(L"AetherUI.Launcher"), WM_CLOSE, 0, 0);
@@ -614,7 +829,7 @@ int wmain(int argc, wchar_t** argv) {
     PostMessageW(query, WM_KEYDOWN, VK_RETURN, 0);
     check(until([] {
               auto c = locate(L"AetherUI.Control");
-              return c && GetDlgItem(c, 103) && !GetDlgItem(c, 100);
+              return c && GetPropW(c, L"AetherUI.Control.Mode") == (HANDLE)1 && GetPropW(c, L"AetherUI.Control.Items");
           }),
           "F5 replaces changed application target and executes new network action");
     auto closeLaunchedControl = [&] {
@@ -643,7 +858,7 @@ int wmain(int argc, wchar_t** argv) {
     PostMessageW(query, WM_KEYDOWN, VK_RETURN, 0);
     check(until([] {
               auto c = locate(L"AetherUI.Control");
-              return c && GetDlgItem(c, 103);
+              return c && GetPropW(c, L"AetherUI.Control.Items");
           }),
           "history disabled still permits normal application launch");
     check(closeLaunchedControl(), "history-disabled launched control exits cleanly");
@@ -693,6 +908,22 @@ int wmain(int argc, wchar_t** argv) {
     host = locate(L"AetherUI.Controller");
     PostMessageW(host, EV_REFRESH, 0, 0);
     check(until([&] { return GetPropW(recovery, L"AetherUI.Managed") != nullptr; }), "recovery fixture managed");
+    auto previousRecoveryLayout = ini(config.c_str(),L"windows",L"layout");
+    std::vector<HWND> ribbonRecovery;
+    for(int index=0;index<3;++index) ribbonRecovery.push_back(CreateWindowExW(0,wc.lpszClassName,L"Ribbon crash fixture",
+        WS_OVERLAPPEDWINDOW|WS_VISIBLE,180+index*20,180,480,330,nullptr,nullptr,wc.hInstance,nullptr));
+    PostMessageW(host,EV_REFRESH,0,0);
+    check(until([&]{for(auto window:ribbonRecovery)if(!GetPropW(window,L"AetherUI.Managed"))return false;return true;}),
+          "ribbon recovery fixtures discovered by real core");
+    SendMessageW(host,EV_COMMAND,LayoutRibbon,0);
+    check(until([&]{for(auto window:ribbonRecovery)if(IsIconic(window)&&GetPropW(window,L"AetherUI.RibbonParked"))return true;return false;}),
+          "crash recovery test contains owned ribbon minimization");
+    HWND userMinimized = nullptr;
+    for(auto window:ribbonRecovery)if(!IsIconic(window)){userMinimized=window;break;}
+    check(userMinimized!=nullptr,"crash fixture has a visible window for genuine user minimize");
+    SendMessageW(host,EV_COMMAND,MinimizeManaged,LPARAM(userMinimized));
+    check(until([&]{return IsIconic(userMinimized)&&!GetPropW(userMinimized,L"AetherUI.RibbonParked");}),
+          "real core distinguishes user minimization from ribbon parking");
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] { return !IsWindowVisible(recovery); }), "recovery fixture hidden on other workspace");
     check(TerminateProcess(child.hProcess, 99) != 0, "simulate shell crash in isolated desktop");
@@ -701,10 +932,16 @@ int wmain(int argc, wchar_t** argv) {
     RECT recovered;
     GetWindowRect(recovery, &recovered);
     check(EqualRect(&recovered, &recoveryBefore) != 0, "watchdog restores original geometry after crash");
+    for(auto window:ribbonRecovery)check(until([&]{return IsWindowVisible(window)&&!GetPropW(window,L"AetherUI.Managed")&&
+        !GetPropW(window,L"AetherUI.RibbonParked")&&(window==userMinimized ? IsIconic(window):!IsIconic(window));}),
+        "independent watchdog releases ribbon ownership but preserves user minimize");
+    for(auto window:ribbonRecovery)DestroyWindow(window);
+    WritePrivateProfileStringW(L"windows",L"layout",previousRecoveryLayout.c_str(),config.c_str());
     DestroyWindow(recovery);
     CloseHandle(child.hProcess);
     CloseHandle(child.hThread);
     child = {};
+    groupsCrashRecovery(exe,root,config,si,wc.lpszClassName);
     WritePrivateProfileStringW(L"recovery", L"hangTimeoutSeconds", L"5", config.c_str());
     for (bool emergency : {false, true}) {
         cmd = L"\"" + exe + L"\" --config \"" + config + L"\"";
@@ -746,9 +983,9 @@ int wmain(int argc, wchar_t** argv) {
     cmd = L"\"" + fileExe + L"\" --config \"" + config + L"\" \"" + fileRoot + L"\"";
     check(CreateProcessW(fileExe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) !=
               0,
-          "standalone native file browser starts without Explorer");
+          "standalone kit file browser starts without Explorer");
     check(until([] { return locate(L"AetherUI.Files") && GetDlgItem(locate(L"AetherUI.Files"), 11); }),
-          "file browser native list is ready");
+          "file browser accessible list is ready");
     auto browser = locate(L"AetherUI.Files");
     check(until([&] {
               return controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot) &&
@@ -765,9 +1002,76 @@ int wmain(int argc, wchar_t** argv) {
                      SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 2;
           }),
           "file browser Up returns to parent directory");
+    check((UINT_PTR)GetPropW(browser, L"AetherUI.Files.Tabs") == 1,
+          "file browser starts with one real folder tab");
+    SendMessageW(browser, WM_COMMAND, 100, 0);
+    check(controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot + L"\\child"),
+          "file browser Back restores child directory");
+    SendMessageW(browser, WM_COMMAND, 112, 0);
+    check(controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot),
+          "file browser Forward restores parent directory");
+    SendMessageW(GetDlgItem(browser, 12), WM_SETTEXT, 0, (LPARAM)L"SAMPLE");
+    check(SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 1,
+          "file browser filters names case-insensitively");
+    SendMessageW(GetDlgItem(browser, 12), WM_SETTEXT, 0, (LPARAM)L"missing-file-query");
+    check(SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 0,
+          "file browser filter reports no matches without changing directory");
+    SendMessageW(browser, WM_COMMAND, 113, 0);
+    check((UINT_PTR)GetPropW(browser, L"AetherUI.Files.Tabs") == 2 &&
+              SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 2,
+          "new file browser tab has independent search state");
+    SendMessageW(GetDlgItem(browser, 10), WM_SETTEXT, 0, (LPARAM)(fileRoot + L"\\child").c_str());
+    PostMessageW(GetDlgItem(browser, 10), WM_KEYDOWN, VK_RETURN, 0);
+    check(until([&] { return controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot + L"\\child") &&
+                            SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 0; }),
+          "second tab navigates independently");
+    SendMessageW(browser, WM_COMMAND, 500, 0);
+    check(controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot) &&
+              controlText(GetDlgItem(browser, 12)) == L"missing-file-query",
+          "switching tabs restores folder and search query");
+    SendMessageW(browser, WM_COMMAND, 114, 0);
+    check((UINT_PTR)GetPropW(browser, L"AetherUI.Files.Tabs") == 1 &&
+              controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot + L"\\child"),
+          "closing active tab restores remaining folder without closing browser");
+    SendMessageW(browser, WM_COMMAND, 117, 0);
+    check(GetPropW(browser, L"AetherUI.Files.Details") == nullptr,
+          "file browser details pane can be hidden");
+    SendMessageW(browser, WM_COMMAND, 117, 0);
+    check((UINT_PTR)GetPropW(browser, L"AetherUI.Files.Details") == 1,
+          "file browser details pane can be restored");
+    SendMessageW(browser, WM_COMMAND, 106, 0);
+    HWND nameEditor = nullptr;
+    check(until([&] {
+              nameEditor = (HWND)SendMessageW(GetDlgItem(browser, 11), LVM_GETEDITCONTROL, 0, 0);
+              return IsWindow(nameEditor);
+          }), "new folder opens accessible inline rename editor");
+    SendMessageW(nameEditor, WM_SETTEXT, 0, (LPARAM)L"created-in-test");
+    PostMessageW(nameEditor, WM_KEYDOWN, VK_RETURN, 0);
+    auto createdFolder = fileRoot + L"\\child\\created-in-test";
+    check(until([&] { return GetFileAttributesW(createdFolder.c_str()) != INVALID_FILE_ATTRIBUTES; }),
+          "inline rename commits new folder name to filesystem");
+    auto unicodeFile = fileRoot + L"\\child\\ОТЧЁТ.txt";
+    auto unicodeHandle = CreateFileW(unicodeFile.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                                     FILE_ATTRIBUTE_NORMAL, nullptr);
+    check(unicodeHandle != INVALID_HANDLE_VALUE, "Unicode search fixture created");
+    CloseHandle(unicodeHandle);
+    SendMessageW(browser, WM_COMMAND, 102, 0);
+    SendMessageW(GetDlgItem(browser, 12), WM_SETTEXT, 0, (LPARAM)L"отчёт");
+    check(SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 1,
+          "file browser search folds Cyrillic case including accented letters");
+    SendMessageW(browser, WM_COMMAND, 111, 0);
+    SendMessageW(browser, WM_COMMAND, 113, 0);
+    check(ListView_GetSelectedCount(GetDlgItem(browser, 11)) == 0,
+          "new tab does not inherit selection from its source");
+    SendMessageW(browser, WM_COMMAND, 500, 0);
+    check(ListView_GetSelectedCount(GetDlgItem(browser, 11)) == 1 &&
+              controlText(GetDlgItem(browser, 12)) == L"отчёт",
+          "switching tabs restores selection and Unicode query together");
     PostMessageW(browser, WM_CLOSE, 0, 0);
     check(until([] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }),
           "file browser exits independently");
+    check(RemoveDirectoryW(createdFolder.c_str()) != 0, "inline rename folder fixture removed");
+    check(DeleteFileW(unicodeFile.c_str()) != 0, "Unicode search fixture removed");
     CloseHandle(child.hProcess);
     CloseHandle(child.hThread);
     child = {};
@@ -843,16 +1147,15 @@ int wmain(int argc, wchar_t** argv) {
         check(CreateProcessW(controlExe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si,
                              &child) != 0,
               "native system control starts without Explorer");
-        check(until([] { return locate(L"AetherUI.Control") && GetDlgItem(locate(L"AetherUI.Control"), 103); }),
-              "native system control UI ready");
+        check(until([] { return locate(L"AetherUI.Control") && GetPropW(locate(L"AetherUI.Control"), L"AetherUI.Control.Items"); }),
+              "system flyout UI ready");
         auto systemWindow = locate(L"AetherUI.Control");
         if (!wcscmp(option, L"--network"))
-            check(until([&] { return !controlText(GetDlgItem(systemWindow, 10)).empty(); }),
-                  "network state or explicit error is displayed");
+            check(GetPropW(systemWindow, L"AetherUI.Control.Status") != nullptr, "network adapters or explicit error are listed");
         else
-            check(GetDlgItem(systemWindow, 110) && GetDlgItem(systemWindow, 111) && GetDlgItem(systemWindow, 112) &&
-                      GetDlgItem(systemWindow, 113),
-                  "power controls exist; no power action invoked in tests");
+            check((INT_PTR)GetPropW(systemWindow, L"AetherUI.Control.Items") >= 6,
+                  "power actions and settings link exist; no power action invoked in tests");
+        check(!(GetWindowLongW(systemWindow, GWL_STYLE) & WS_CAPTION), "system flyout is a borderless popup");
         PostMessageW(systemWindow, WM_CLOSE, 0, 0);
         check(until([] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }),
               "system control leaves no background process after close");
@@ -1115,6 +1418,7 @@ int wmain(int argc, wchar_t** argv) {
               "session fixture file released and removed");
     }
     check(RemoveDirectoryW(sessionRoot.c_str()) != 0, "session entrypoint fixture fully removed");
+    if (SUCCEEDED(accessibilityApartment)) CoUninitialize();
     SetThreadDesktop(original);
     CloseDesktop(desk);
     DeleteFileW(config.c_str());
