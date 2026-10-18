@@ -73,6 +73,12 @@ inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
     auto key = (KBDLLHOOKSTRUCT*)data;
     if (key->dwExtraInfo == Marker) return CallNextHookEx(nullptr, code, message, data);
     bool up = message == WM_KEYUP || message == WM_SYSKEYUP;
+    // Windows shows Start only for a Win press with nothing in between, so a Win release that followed another key
+    // (Win+V clipboard, Win+A, Win+N ...) passes through untouched: the replayed dummy key used to close those flyouts.
+    static bool otherKeyWhileWin = false; // hook thread only
+    bool winKey = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
+    if (!winKey && !up && key->vkCode != 0xE8) otherKeyWhileWin = true;
+    if (winKey && !up && !((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000)) otherKeyWhileWin = false;
     if (key->vkCode == VK_ESCAPE) {
         bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0, other = (GetAsyncKeyState(VK_MENU) & 0x8000) ||
                     (GetAsyncKeyState(VK_SHIFT) & 0x8000) || (GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000);
@@ -85,7 +91,11 @@ inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
             return 1;
         }
     }
-    if (up && (key->vkCode == VK_LWIN || key->vkCode == VK_RWIN)) {
+    if (up && winKey) {
+        if (otherKeyWhileWin) {
+            otherKeyWhileWin = false;
+            return CallNextHookEx(nullptr, code, message, data);
+        }
         INPUT replay[3]{};
         for (auto& input : replay) {
             input.type = INPUT_KEYBOARD;
