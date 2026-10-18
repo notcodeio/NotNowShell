@@ -128,6 +128,10 @@ static float linkHover = 0, heightShown = 0;
 static double openedAt = 0, closingAt = 0, lastFrame = 0;
 static int posX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownH = -1, shownAlpha = -1;
 static bool anchoredTop = true;
+// Beside a left/right panel the window hangs level with the module that opened it (its top near the icon), grows
+// downwards and is kept inside the work area for its final height; it slides in sideways from the panel.
+static bool sideAnchored = false, sideLeft = false;
+static int sideTop = 0, workTop = 0, workBottom = 0;
 constexpr double openMs = ui::time::Open * 1000, closeMs = ui::time::Close * 1000; // shared with every popup
 static float lerp(float a, float b, float t) {
     return a + (b - a) * t;
@@ -249,10 +253,16 @@ static void applyGeometry() {
     // The window slides in from the panel edge it hangs from.
     int slide = (int)lroundf((1.f - visible) * px(10)) * (anchoredTop ? -1 : 1);
     int y = (anchoredTop ? baseY : baseY - height) + slide;
+    int x = posX;
+    if (sideAnchored) {
+        int goal = px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxRows));
+        y = std::clamp(sideTop, workTop + px(12), std::max(workTop + px(12), workBottom - px(12) - std::max(goal, height)));
+        x = posX + (sideLeft ? -slide : slide);
+    }
     int alpha = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
-    if (posX != shownX || y != shownY || height != shownH) {
-        SetWindowPos(window, nullptr, posX, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-        shownX = posX;
+    if (x != shownX || y != shownY || height != shownH) {
+        SetWindowPos(window, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        shownX = x;
         shownY = y;
         shownH = height;
     }
@@ -478,6 +488,11 @@ static void place() {
             posX = leftPanel ? anchorX + px(6) : anchorX - width - px(6);
             posX = std::clamp(posX, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - width - margin);
             baseY = mi.rcMonitor.bottom - margin;
+            sideAnchored = true;
+            sideLeft = leftPanel;
+            sideTop = anchorY - px(28);
+            workTop = mi.rcWork.top;
+            workBottom = mi.rcWork.bottom;
         }
     }
 }
