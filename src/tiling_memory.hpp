@@ -29,9 +29,7 @@ inline bool valid(const Document& document) {
         document.boards.empty() || document.boards.size() > 32) return false;
     for (std::size_t index = 0; index < document.selectors.size(); ++index) {
         const auto& selector = document.selectors[index];
-        if (!textValid(selector.image, 4096) || !textValid(selector.windowClass, 256) ||
-            std::find(document.selectors.begin(), document.selectors.begin() + index, selector) != document.selectors.begin() + index)
-            return false;
+        if (!textValid(selector.image, 4096) || !textValid(selector.windowClass, 256)) return false; // identical selectors are legal: several windows of one app
     }
     std::set<std::wstring> monitors;
     std::set<tiletree::WindowId> used;
@@ -52,9 +50,7 @@ inline std::optional<Document> capture(const tiletree::Scene& scene, const std::
         Board stored{board.monitor, board.tree.structure()};
         for (auto& branch : stored.branches) if (branch.window) {
             auto binding = std::find_if(bindings.begin(), bindings.end(), [&](const auto& entry) { return entry.window == branch.window; });
-            if (binding == bindings.end() || std::count_if(bindings.begin(), bindings.end(), [&](const auto& entry) {
-                return entry.selector == binding->selector;
-            }) != 1) return {};
+            if (binding == bindings.end()) return {};
             result.selectors.push_back(binding->selector);
             branch.window = result.selectors.size();
         }
@@ -66,13 +62,31 @@ inline std::optional<tiletree::Scene> restore(const Document& document, const ti
                                              const std::vector<Binding>& bindings, RestoreError* error = nullptr) {
     if (error) *error = RestoreError::Match;
     if (!valid(document) || !live.valid()) return {};
-    std::vector<tiletree::WindowId> matches;
-    for (const auto& selector : document.selectors) {
-        auto binding = std::find_if(bindings.begin(), bindings.end(), [&](const auto& entry) { return entry.selector == selector; });
-        if (binding == bindings.end() || !live.owner(binding->window) ||
-            std::count_if(bindings.begin(), bindings.end(), [&](const auto& entry) { return entry.selector == selector; }) != 1 ||
-            std::find(matches.begin(), matches.end(), binding->window) != matches.end()) return {};
-        matches.push_back(binding->window);
+    // Windows of the same app are interchangeable for the template: the Nth saved slot of a selector receives the Nth
+    // live window of that selector in current layout order. The number of live windows must equal the number of saved
+    // slots, otherwise it is unclear which windows belong to the layout and the restore is refused (Undo covers the rest).
+    std::vector<tiletree::WindowId> order;
+    for (const auto& board : live.boards) for (auto window : board.tree.windows()) order.push_back(window);
+    auto rank = [&](tiletree::WindowId window) { return std::find(order.begin(), order.end(), window) - order.begin(); };
+    std::vector<tiletree::WindowId> matches(document.selectors.size(), 0);
+    std::vector<bool> assigned(document.selectors.size(), false);
+    for (std::size_t first = 0; first < document.selectors.size(); ++first) {
+        if (assigned[first]) continue;
+        std::vector<std::size_t> slots;
+        for (std::size_t slot = first; slot < document.selectors.size(); ++slot)
+            if (document.selectors[slot] == document.selectors[first]) slots.push_back(slot);
+        std::vector<tiletree::WindowId> candidates;
+        for (const auto& binding : bindings)
+            if (binding.selector == document.selectors[first] && live.owner(binding.window) &&
+                std::find(candidates.begin(), candidates.end(), binding.window) == candidates.end()) candidates.push_back(binding.window);
+        if (candidates.size() != slots.size()) return {};
+        std::stable_sort(candidates.begin(), candidates.end(), [&](auto left, auto right) { return rank(left) < rank(right); });
+        for (std::size_t index = 0; index < slots.size(); ++index) { matches[slots[index]] = candidates[index]; assigned[slots[index]] = true; }
+    }
+    {
+        auto unique = matches;
+        std::sort(unique.begin(), unique.end());
+        if (std::adjacent_find(unique.begin(), unique.end()) != unique.end()) return {};
     }
     auto proposal = live;
     for (auto& board : proposal.boards) for (auto window : matches) board.tree.remove(window);
