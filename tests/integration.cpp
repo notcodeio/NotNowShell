@@ -10,11 +10,16 @@
 #include <oleacc.h>
 static int count = 0;
 static UINT callbackEvent = 0;
+static int hostilePosts = 0;
 static PROCESS_INFORMATION child{};
 static HDESK desk = nullptr, original = nullptr;
 static LRESULT CALLBACK fixture(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_APP + 50) {
         callbackEvent = LOWORD(b);
+        return 0;
+    }
+    if (m == WM_COMMAND && a == 77) { // posted by a hostile tray icon that chose a system message as its callback
+        ++hostilePosts;
         return 0;
     }
     return DefWindowProcW(w, m, a, b);
@@ -576,6 +581,34 @@ int wmain(int argc, wchar_t** argv) {
     callbackEvent = 0;
     SendMessageW(tray, WM_RBUTTONUP, 0, MAKELPARAM(15, 15));
     check(until([] { return callbackEvent == WM_CONTEXTMENU; }), "tray context callback delivered");
+    {
+        // A system message as the "callback" must never be posted into the victim window on a click.
+        auto victim = windows[0];
+        NOTIFYICONDATAW hostile{sizeof(hostile)};
+        hostile.hWnd = victim;
+        hostile.uID = 77;
+        hostile.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+        hostile.uCallbackMessage = WM_COMMAND;
+        hostile.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+        wcscpy(hostile.szTip, L"hostile callback");
+        check(Shell_NotifyIconW(NIM_ADD, &hostile) != 0, "icon with a system message as callback is accepted");
+        NOTIFYICONIDENTIFIER hostileId{sizeof(hostileId)};
+        hostileId.hWnd = victim;
+        hostileId.uID = 77;
+        RECT hostileRect{};
+        bool located = SUCCEEDED(Shell_NotifyIconGetRect(&hostileId, &hostileRect));
+        check(located, "hostile fixture icon has a position, so the click really lands on it");
+        if (located) {
+            POINT center{hostileRect.left + 10, hostileRect.top + 10}; // inside the slot; the far corner is not trusted here
+            RECT trayBox{}; GetWindowRect(tray, &trayBox); // the tray window has no frame: client origin = window origin
+            center.x -= trayBox.left; center.y -= trayBox.top;
+            callbackEvent = 0;
+            SendMessageW(tray, WM_LBUTTONUP, 0, MAKELPARAM(center.x, center.y));
+        }
+        for (int wait = 0; wait < 20; ++wait) { Sleep(25); pump(); }
+        check(hostilePosts == 0, "callback below WM_USER is never posted into another window");
+        Shell_NotifyIconW(NIM_DELETE, &hostile);
+    }
     wcscpy(nid.szTip, L"Changed");
     nid.uFlags = NIF_TIP;
     check(Shell_NotifyIconW(NIM_MODIFY, &nid) != 0, "tray icon modified");

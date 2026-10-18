@@ -9,7 +9,7 @@ struct State {
     tilegroups::BoardSolution last;
     std::vector<tilegroups::Board> history;
 };
-inline std::vector<State> states;
+inline std::deque<State> states; // a deque: references handed out by stateFor() survive later push_back calls
 inline tiletree::WindowId pendingJoin = 0;
 inline void clearHistory(int source, int destination) {
     for (auto& state : states) if (state.space == source || state.space == destination) state.history.clear();

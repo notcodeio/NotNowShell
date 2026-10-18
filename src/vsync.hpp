@@ -70,7 +70,9 @@ class Pump {
                 WaitForSingleObject(pump->wake, INFINITE);
                 continue;
             }
+            double before = nowMs();
             if (FAILED(DwmFlush())) Sleep(4); // composition off: fall back to a fixed pace
+            else if (nowMs() - before < 2.0) Sleep(8); // returned at once (display off, remote session): never spin
             if (pump->quit) break;
             if (pump->active && !pump->pending.exchange(true)) PostMessageW(pump->window, pump->id, 0, 0);
         }

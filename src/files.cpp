@@ -79,7 +79,7 @@ static void paint();
 static void paintList();
 static void updateDetails();
 static bool navigate(std::wstring path, bool remember);
-static void showMenu(POINT point, bool sorting = false);
+static void showMenu(POINT point, bool sorting = false, bool viewMenu = false);
 static void startRename(int index);
 static void setView(bool grid);
 static void saveTab() {
@@ -425,7 +425,7 @@ static void action(int command) {
     if (command == Sort || command == More) {
         POINT point{};
         GetCursorPos(&point);
-        showMenu(point, command == Sort);
+        showMenu(point, command == Sort, command == More);
     }
     InvalidateRect(window, nullptr, FALSE);
     SetPropW(window, L"AetherUI.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
@@ -583,7 +583,7 @@ static void paintList() {
             auto box = render::rect(row);
             box.top += px(2); box.bottom -= px(2);
             ui::row(canvas, box, L"", L"", nullptr, selected, state);
-            if (selected) {
+            if (selected && !gridView) {
                 canvas.fill(D2D1::RectF(box.left, box.top + px(5), box.left + px(3), box.bottom - px(5)), 2, canvas.accent());
             }
             if (gridView) {
@@ -595,9 +595,11 @@ static void paintList() {
                              iconBox, entry.directory() ? canvas.accent() : canvas.fg(.85f));
                 canvas.text(entry.name, {row.left + px(8), row.top + px(70), row.right - px(8), row.top + px(94)},
                             12, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
-                canvas.text(entry.directory() ? tr::get(tr::FilesFolder) : fileui::size(entry.size),
+                if (selected) canvas.stroke(box, 8, canvas.accent(.8f), 1.5f);
+                if (!entry.directory()) // a folder needs no caption: the icon says it
+                    canvas.text(fileui::size(entry.size),
                             {row.left + px(8), row.top + px(94), row.right - px(8), row.bottom},
-                            10, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                            11, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
                 if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
                     canvas.stroke(box, 8, canvas.accent(.45f));
                 continue;
@@ -653,7 +655,7 @@ static LRESULT CALLBACK listProc(HWND control, UINT message, WPARAM first, LPARA
         InvalidateRect(control, nullptr, FALSE);
     return result;
 }
-static void showMenu(POINT point, bool sorting) {
+static void showMenu(POINT point, bool sorting, bool viewMenu) {
     std::vector<ui::MenuItem> items;
     if (sorting) {
         for (int column = 0; column < 3; ++column)
@@ -661,19 +663,26 @@ static void showMenu(POINT point, bool sorting) {
                              sortColumn == column ? (descending ? L"↓" : L"↑") : L""});
     } else {
         bool empty = ListView_GetSelectedCount(list) == 0;
-        items = {{Open, tr::get(tr::FilesOpen), L"Enter", glyphs::Kind::Files, false, empty},
-                 {Copy, tr::get(tr::FilesCopy), L"Ctrl+C", glyphs::Kind::None, false, empty},
-                 {Cut, tr::get(tr::FilesCut), L"Ctrl+X", glyphs::Kind::None, false, empty},
-                 {Paste, tr::get(tr::FilesPaste), L"Ctrl+V"},
-                 {Rename, tr::get(tr::FilesRename), L"F2", glyphs::Kind::None, false, empty},
-                 {Delete, tr::get(tr::FilesRecycle), L"Del", glyphs::Kind::None, false, empty, true},
-                 ui::MenuItem::line(),
-                 {NewFolder, tr::get(tr::FilesNewFolder), L"Ctrl+Shift+N"},
-                 {ShowHidden, tr::get(tr::FilesHidden), hidden ? L"✓" : L""},
-                 {ToggleDetails, tr::get(tr::FilesPreview), details ? L"✓" : L""},
-                 {ViewList, tr::get(tr::FilesListView), gridView ? L"" : L"✓"},
-                 {ViewGrid, tr::get(tr::FilesGridView), gridView ? L"✓" : L""},
-                 {NewTab, tr::get(tr::FilesNewTab), L"Ctrl+T", glyphs::Kind::None, false, tabs.size() >= 8}};
+        ui::MenuItem newFolder{NewFolder, tr::get(tr::FilesNewFolder), L"Ctrl+Shift+N"};
+        ui::MenuItem newTab{NewTab, tr::get(tr::FilesNewTab), L"Ctrl+T", glyphs::Kind::None, false, tabs.size() >= 8};
+        // Right click on an item: what can be done with it. The "…" button and right click on empty space: the view.
+        std::vector<ui::MenuItem> view = {{ShowHidden, tr::get(tr::FilesHidden), hidden ? L"✓" : L""},
+                                          {ToggleDetails, tr::get(tr::FilesPreview), details ? L"✓" : L""},
+                                          {ViewList, tr::get(tr::FilesListView), gridView ? L"" : L"✓"},
+                                          {ViewGrid, tr::get(tr::FilesGridView), gridView ? L"✓" : L""}};
+        if (viewMenu || empty) {
+            items = {{Paste, tr::get(tr::FilesPaste), L"Ctrl+V"}, newFolder, newTab, ui::MenuItem::line()};
+            items.insert(items.end(), view.begin(), view.end());
+        } else {
+            items = {{Open, tr::get(tr::FilesOpen), L"Enter", glyphs::Kind::Files},
+                     {Copy, tr::get(tr::FilesCopy), L"Ctrl+C"},
+                     {Cut, tr::get(tr::FilesCut), L"Ctrl+X"},
+                     {Paste, tr::get(tr::FilesPaste), L"Ctrl+V"},
+                     {Rename, tr::get(tr::FilesRename), L"F2"},
+                     {Delete, tr::get(tr::FilesToRecycle), L"Del"},
+                     ui::MenuItem::line(),
+                     newFolder};
+        }
     }
     ui::MenuPlacement placement;
     placement.at = point;
@@ -692,7 +701,7 @@ static void paint() {
     auto box = [&](int left, int top, int right, int bottom) { return RECT{px(left), px(top), px(right), px(bottom)}; };
     auto text = [&](const std::wstring& value, RECT bounds, float size = 13, bool muted = false, bool bold = false) {
         canvas.text(value, bounds, size, bold ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
-                    canvas.fg(muted ? .6f : 1.f));
+                    canvas.fg(muted ? .72f : 1.f));
     };
     auto button = [&](RECT bounds, int command, fileui::Icon icon, const std::wstring& label = L"", bool enabled = true) {
         hits.push_back({bounds, enabled ? command : 0});
@@ -788,7 +797,7 @@ static void paint() {
     hits.push_back({searchBox, FocusSearch});
     ui::divider(canvas, 0, (float)width, (float)px(102));
     canvas.fill(D2D1::RectF(0, (float)px(103), (float)layout.sidebar, (float)layout.bottom), 0, render::color(style.chrome));
-    text(tr::get(tr::FilesFavorites), {px(22), px(116), layout.sidebar, px(148)}, 10, true);
+    text(tr::get(tr::FilesFavorites), {px(22), px(116), layout.sidebar, px(148)}, 11, true);
     int placeY = 155;
     bool driveHeading = false;
     for (size_t index = 0; index < places.size(); ++index) {
@@ -796,7 +805,7 @@ static void paint() {
         if (place.drive && !driveHeading) {
             placeY += 14;
             ui::divider(canvas, (float)px(20), (float)(layout.sidebar - px(20)), (float)px(placeY));
-            text(tr::get(tr::FilesDevices), {px(22), px(placeY + 8), layout.sidebar, px(placeY + 40)}, 10, true);
+            text(tr::get(tr::FilesDevices), {px(22), px(placeY + 8), layout.sidebar, px(placeY + 40)}, 11, true);
             placeY += 48; driveHeading = true;
         }
         int rowHeight = place.drive ? 66 : 38;
@@ -813,7 +822,7 @@ static void paint() {
             canvas.fill(D2D1::RectF(left, top, right, top + px(3)), 2, canvas.fg(.12f));
             canvas.fill(D2D1::RectF(left, top, left + (right - left) * (1.f - (float)place.free / place.total), top + px(3)), 2, canvas.accent(.7f));
             text(tr::format(tr::get(tr::FilesOf), fileui::size(place.free)),
-                 {px(55), row.top + px(44), row.right, row.bottom}, 9, true);
+                 {px(55), row.top + px(44), row.right, row.bottom}, 11, true);
         }
         placeY += rowHeight;
     }
@@ -856,11 +865,13 @@ static void paint() {
             canvas.paragraph(entry.name, {left + px(46), px(170), right, px(212)}, 13, canvas.fg());
             text(entry.directory() ? tr::get(tr::FilesFolder) : fileui::size(entry.size),
                  {left, px(218), right, px(240)}, 11, true);
-            int previewBottom = std::max(px(306), std::min(px(496), layout.bottom - px(180)));
+            bool folder = entry.directory(); // a folder has nothing to preview: no empty card, just its facts
+            int previewBottom = folder ? px(236) : std::max(px(306), std::min(px(496), layout.bottom - px(180)));
             previewBounds = {left, px(246), right, previewBottom};
-            ui::card(canvas, render::rect(previewBounds));
+            if (!folder) ui::card(canvas, render::rect(previewBounds));
             using PreviewKind = filepreview::Kind;
-            if (preview.kind == PreviewKind::Image) {
+            if (folder) {
+            } else if (preview.kind == PreviewKind::Image) {
                 if (previewTarget != context) {
                     render::release(previewBitmap);
                     previewTarget = context;
@@ -915,19 +926,19 @@ static void paint() {
             }
             currentY = previewBottom + px(10);
             if (preview.truncated) {
-                text(tr::get(tr::FilesPreviewTruncated), {left, currentY, right, currentY + px(20)}, 9, true);
+                text(tr::get(tr::FilesPreviewTruncated), {left, currentY, right, currentY + px(20)}, 11, true);
                 currentY += px(22);
             }
-            text(tr::get(tr::FilesModified), {left, currentY, right, currentY + px(20)}, 10, true);
+            text(tr::get(tr::FilesModified), {left, currentY, right, currentY + px(20)}, 11, true);
             text(fileui::date(entry.modified), {left, currentY + px(22), right, currentY + px(44)}, 11);
             if (currentY + px(112) < layout.bottom - px(58)) {
-                text(tr::get(tr::FilesLocation), {left, currentY + px(56), right, currentY + px(76)}, 10, true);
+                text(tr::get(tr::FilesLocation), {left, currentY + px(56), right, currentY + px(76)}, 11, true);
                 canvas.paragraph(directory, {left, currentY + px(78), right, currentY + px(112)}, 11, canvas.fg(.8f));
             }
             button({left, layout.bottom - px(48), right, layout.bottom - px(12)},
                    Open, fileui::Icon::Forward, tr::get(tr::FilesOpen));
         } else { // nothing selected: summarise the folder instead of asking the user to select something
-            text(tr::get(tr::FilesLocation), {left, currentY, right, currentY + px(20)}, 10, true);
+            text(tr::get(tr::FilesLocation), {left, currentY, right, currentY + px(20)}, 11, true);
             canvas.paragraph(directory, {left, currentY + px(22), right, currentY + px(80)}, 11, canvas.fg(.8f));
         }
     }
@@ -935,7 +946,7 @@ static void paint() {
     auto statusText = tr::format(tr::get(tr::FilesItems), std::to_wstring(entries.size()));
     int selectedCount = ListView_GetSelectedCount(list);
     if (selectedCount) statusText += L"   ·   " + tr::format(tr::get(tr::FilesSelected), std::to_wstring(selectedCount));
-    if (banner.empty()) text(statusText, {px(18), layout.bottom, width / 2, height}, 10, true);
+    if (banner.empty()) text(statusText, {px(18), layout.bottom, width / 2, height}, 11, true);
     else {
         int barHeight = height - layout.bottom, buttonHeight = px(26), top = layout.bottom + (barHeight - buttonHeight) / 2;
         int textRight = width - px(18);

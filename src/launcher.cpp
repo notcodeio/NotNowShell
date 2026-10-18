@@ -43,7 +43,7 @@ static ui::TilingGroups fallbackGroups{L"AetherUI.LauncherGroupTabs"};
 static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
 static preferences::Page settingsPage;
-static int launcherOpacity = 96;
+static int launcherOpacity = 100;
 static void openSettings();
 // Launcher geometry (physical pixels): search header, result rows, key hints footer.
 static int headerHeight() { return MulDiv(64, dpi, 96); }
@@ -544,7 +544,17 @@ static void requestIcon(const std::wstring& target) {
         slot.state = 1;
     }
     ++iconJobs;
-    if (!TrySubmitThreadpoolCallback(iconWork, new std::wstring(target), nullptr)) {
+    // The environment pins this DLL in memory until the callback has really returned, so Stop() can unload safely.
+    static TP_CALLBACK_ENVIRON environment = [] {
+        TP_CALLBACK_ENVIRON value;
+        InitializeThreadpoolEnvironment(&value);
+        HMODULE module = nullptr;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&iconWork), &module))
+            SetThreadpoolCallbackLibrary(&value, module);
+        return value;
+    }();
+    if (!TrySubmitThreadpoolCallback(iconWork, new std::wstring(target), &environment)) {
         --iconJobs;
         std::lock_guard<std::mutex> lock(iconLock);
         icons[target].state = 3;
@@ -583,11 +593,12 @@ static void fitHeight() {
     int pageTop = MulDiv(preferences::Page::TopDp, dpi, 96), pageFooter = MulDiv(preferences::Page::FooterDp, dpi, 96);
     int rows = std::max<int>(1, std::min<int>(page ? settingsPage.count() : (int)results.size(), page ? std::max(maxResults, 11) : maxResults));
     int top = page ? pageTop : listTop(), footer = page ? pageFooter : footerHeight();
-    int height = top + rows * row + MulDiv(8, dpi, 96) + footer;
+    int rowPx = page ? MulDiv(50, dpi, 96) : row; // settings rows are denser than launcher results
+    int height = top + rows * rowPx + MulDiv(8, dpi, 96) + footer;
     height = std::min<int>(height, mi.rcWork.bottom - r.top - 12);
     settingsPage.top = pageTop;
-    settingsPage.rowHeight = row;
-    settingsPage.visibleRows = std::max(1, (height - pageTop - pageFooter) / row);
+    settingsPage.rowHeight = page ? rowPx : row;
+    settingsPage.visibleRows = std::max(1, (height - pageTop - pageFooter) / rowPx);
     int width = r.right - r.left;
     if (settingsPage.active) {
         int requested = std::min<int>(MulDiv(number(host.config, L"launcher", L"width", 560, 420, 900), dpi, 96),
@@ -681,7 +692,7 @@ static void execute() {
                 std::wstring args;
                 for (int i = 1; i < argc; ++i) {
                     if (i > 1) args += L" ";
-                    args += L"\"" + std::wstring(argv[i]) + L"\"";
+                    args += quoteArgument(argv[i]);
                 }
                 if ((INT_PTR)ShellExecuteW(window, L"open", file.c_str(), args.c_str(), nullptr, SW_SHOWNORMAL) <= 32)
                     MessageBoxW(window, L"Application could not be started.", L"AetherUI", MB_ICONERROR);
@@ -818,8 +829,8 @@ static bool drawDirect() {
     render::release(muted);
     RECT badge{r.right - (LONG)(110 * s), (LONG)(20 * s), r.right - (LONG)(20 * s), headerHeight() - (LONG)(20 * s)};
     render::fillRound(rt, render::rect(badge), 6 * s, render::color(theme.fg, .06f));
-    render::text(rt, write, hotkeyLabel, badge, L"Cascadia Mono", 10 * s,
-                 DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .6f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    render::text(rt, write, hotkeyLabel, badge, L"Cascadia Mono", 11 * s,
+                 DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
                       render::color(theme.fg, .08f));
     for (int i = 0; i < CatCount; ++i) {
@@ -829,7 +840,7 @@ static bool drawDirect() {
             render::fillRound(rt, D2D1::RectF(tabX, (float)chip.top, tabX + tabW, (float)chip.bottom),
                               (chip.bottom - chip.top) / 2.f, render::color(theme.accent, .18f));
         render::text(rt, write, tabLabel(i), chip, face, 12.5f * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
-                     on ? render::color(theme.accent) : render::color(theme.fg, .6f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                     on ? render::color(theme.accent) : render::color(theme.fg, .72f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     auto query = searchFold(title(edit));
     int top = listTop();
@@ -872,32 +883,40 @@ static bool drawDirect() {
         RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
         drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
         render::text(rt, write, app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
-                     render::color(theme.fg, .55f));
+                     render::color(theme.fg, .7f));
     }
     rt->PopAxisAlignedClip();
     if (results.empty()) {
         auto line = row_(0);
         auto typed = title(edit);
-        icon(line, tab == CatAll ? L"›" : L"∅", false);
+        bool noMatch = tab == CatAll && !typed.empty(); // the typed text can still be run as a command
+        icon(line, noMatch ? L"∅" : tab == CatAll ? L"›" : L"∅", false);
         RECT label{line.left + (LONG)(62 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
-        render::text(rt, write,
-                     tab != CatAll ? std::wstring(tr::get(tr::NothingHere))
-                     : typed.empty() ? std::wstring(scanning ? tr::get(tr::Indexing) : tr::get(tr::TypeToSearch))
-                                     : tr::format(tr::get(tr::RunQuoted), typed),
-                     label, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .8f));
+        if (noMatch) {
+            int middle = (line.top + line.bottom) / 2;
+            RECT name{label.left, line.top + (LONG)(7 * s), label.right, middle + (LONG)(3 * s)};
+            RECT kind{label.left, middle + (LONG)(1 * s), label.right, line.bottom - (LONG)(7 * s)};
+            render::text(rt, write, tr::get(tr::NoMatchTitle), name, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .9f));
+            render::text(rt, write, tr::format(tr::get(tr::RunQuoted), typed), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
+                         render::color(theme.fg, .65f));
+        } else
+            render::text(rt, write,
+                         tab != CatAll ? std::wstring(tr::get(tr::NothingHere))
+                                       : std::wstring(scanning ? tr::get(tr::Indexing) : tr::get(tr::TypeToSearch)),
+                         label, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .8f));
     }
     RECT footer{(LONG)(20 * s), r.bottom - footerHeight(), r.right - (LONG)(20 * s), r.bottom};
     render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0,
                       render::color(theme.fg, .08f));
     auto power = powerRect(r);
     footer.right = power.left - (LONG)(8 * s);
-    render::text(rt, write, tr::get(tr::Hints), footer, L"Cascadia Mono",
-                 11 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .55f));
+    render::text(rt, write, tr::get(tr::Hints), footer, face,
+                 12 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .7f));
     // Power button: soft square that lights up under the pointer (and while its menu is open).
     auto pbox = render::rect(power);
     render::fillRound(rt, pbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * powerHot));
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Power, pbox, s * .8f,
-                 powerHot > .01f ? render::color(theme.accent, .7f + .3f * powerHot) : render::color(theme.fg, .6f));
+                 powerHot > .01f ? render::color(theme.accent, .7f + .3f * powerHot) : render::color(theme.fg, .72f));
     if (returning) { rt->PopLayer(); rt->SetTransform(D2D1::Matrix3x2F::Identity()); }
     target.end();
     return true;
@@ -911,9 +930,28 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         fitHeight(); animKick();
         return 0;
     }
-    if (m == WM_CHAR && a == VK_TAB) return 0;
+    if (m == WM_CHAR && (a == VK_TAB || a == 1)) return 0; // 1 = Ctrl+A, handled below, must not become a character
+    if (m == WM_PAINT || m == WM_ERASEBKGND) { // placeholder while empty (the native cue banner needs visual styles)
+        LRESULT result = CallWindowProcW(oldEdit, w, m, a, b);
+        if (m == WM_PAINT && GetWindowTextLengthW(w) == 0) {
+            HDC dc = GetDC(w);
+            RECT area;
+            SendMessageW(w, EM_GETRECT, 0, (LPARAM)&area);
+            HGDIOBJ old = SelectObject(dc, theme.font);
+            SetBkMode(dc, TRANSPARENT);
+            SetTextColor(dc, ui::blend(theme.bg, theme.fg, 45));
+            DrawTextW(dc, tr::get(tr::SearchPlaceholder), -1, &area, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            SelectObject(dc, old);
+            ReleaseDC(w, dc);
+        }
+        return result;
+    }
     if (m == WM_KEYDOWN) {
         bool ctrl = GetKeyState(VK_CONTROL) < 0;
+        if (ctrl && a == 'A') {
+            SendMessageW(w, EM_SETSEL, 0, -1);
+            return 0;
+        }
         if (a == VK_TAB || (ctrl && a >= '1' && a <= '0' + CatCount)) {
             tab = a == VK_TAB ? (tab + (GetKeyState(VK_SHIFT) < 0 ? CatCount - 1 : 1)) % CatCount : (int)(a - '1');
             filter();
@@ -942,7 +980,10 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
     }
-    return CallWindowProcW(oldEdit, w, m, a, b);
+    LRESULT result = CallWindowProcW(oldEdit, w, m, a, b);
+    if ((m == WM_KEYDOWN || m == WM_CHAR || m == WM_CUT || m == WM_CLEAR || m == WM_PASTE || m == WM_UNDO) && GetWindowTextLengthW(w) == 0)
+        InvalidateRect(w, nullptr, TRUE); // emptied: bring the placeholder back
+    return result;
 }
 // Footer power button: lock, sleep, sign out, restart, shut down. The last three ask once more in a second menu.
 static void powerMenu(const RECT& button) {
@@ -1235,7 +1276,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     dpi = GetDpiForWindow(window);
     row = MulDiv(56, dpi, 96);
     theme.init(h->config, dpi, 18);
-    launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 96, 60, 100);
+    launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
     settingsPage.init(host, window, device, animKick);
     COLORREF border = RGB((GetRValue(theme.bg) * 4 + GetRValue(theme.fg)) / 5, (GetGValue(theme.bg) * 4 + GetGValue(theme.fg)) / 5,
                           (GetBValue(theme.bg) * 4 + GetBValue(theme.fg)) / 5);
@@ -1244,7 +1285,6 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 22, 24, 596, 30, window, (HMENU)1,
                            wc.hInstance, nullptr);
     SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
-    SendMessageW(edit, EM_SETCUEBANNER, TRUE, (LPARAM)L"Search applications or enter a command…");
     oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
     if (!bind(window, 1, h->config, L"launcher", L"Mod+Space", h->shell))
         OutputDebugStringW(L"AetherUI: launcher hotkey unavailable; open it from the panel.\n");
@@ -1273,7 +1313,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         else fallbackNotice.destroy();
         theme.free();
         theme.init(host.config, dpi, 18);
-        launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 96, 60, 100);
+        launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
         settingsPage.refresh();
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         unbind(window, 1);
@@ -1308,7 +1348,8 @@ extern "C" __declspec(dllexport) void Stop() {
     stopStore();
     unbind(window, 1);
     unbind(window, 2);
-    while (iconJobs.load() > 0) Sleep(5); // workers post to the window; wait before it goes away
+    // Workers post to the window; give them a moment, but a stuck shell icon handler must not freeze the shell.
+    for (int waited = 0; iconJobs.load() > 0 && waited < 1500; waited += 5) Sleep(5);
     releaseIconBitmaps();
     icons.clear();
     render::release(target.target);

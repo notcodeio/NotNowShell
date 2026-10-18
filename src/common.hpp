@@ -94,9 +94,16 @@ inline std::wstring stamp() {
     swprintf(text, 32, L"%02d:%02d:%02d.%03d", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
     return text;
 }
+// Append-mode log file that rolls over to `<name>.1` after 1 MiB, so a long session cannot grow it without limit.
+inline FILE* openLog(const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) && data.nFileSizeHigh == 0 && data.nFileSizeLow > (1u << 20))
+        MoveFileExW(path.c_str(), (path + L".1").c_str(), MOVEFILE_REPLACE_EXISTING);
+    return _wfopen(path.c_str(), L"a");
+}
 inline void startupLog(const Host& host, const wchar_t* message) {
     auto path = std::wstring(host.config) + L".log";
-    auto f = _wfopen(path.c_str(), L"a");
+    auto f = openLog(path);
     if (f) {
         fwprintf(f, L"%lu %ls\n", GetCurrentProcessId(), message);
         fclose(f);
@@ -139,7 +146,7 @@ struct Theme {
         bg = color(f, L"background", L"181B24");
         fg = color(f, L"foreground", L"C6D0F5");
         accent = color(f, L"accent", L"8CAAEE");
-        muted = color(f, L"muted", L"737994");
+        muted = color(f, L"muted", L"8B91AD");
         auto face = ini(f, L"appearance", L"font", L"Segoe UI");
         font = CreateFontW(-MulDiv(size, dpi, 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face.c_str());
@@ -199,6 +206,13 @@ inline HWND fullscreenForeground(HMONITOR monitor) {
                    r.bottom >= mi.rcMonitor.bottom
                ? w
                : nullptr;
+}
+// True while a fullscreen game or video is in front: shell hotkeys must not touch windows then.
+inline bool gameInFront() {
+    auto w = GetForegroundWindow();
+    if (!w) return false;
+    auto monitor = MonitorFromWindow(w, MONITOR_DEFAULTTONULL);
+    return monitor && fullscreenForeground(monitor) != nullptr;
 }
 inline void activate(HWND w) {
     if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
@@ -293,6 +307,7 @@ inline bool safeOptionalHotkey(UINT modifiers, UINT key) {
 // low-level keyboard hook instead: the matching key is swallowed and WM_HOTKEY is posted to the registered
 // window. A dummy key press keeps Explorer from opening the Start menu when Win is released afterwards.
 // Each module DLL has its own copy of this table and hook; modules must call unbindAll before they unload.
+
 namespace winkeys {
 struct Entry {
     UINT mods, vk;
@@ -303,6 +318,7 @@ inline std::vector<Entry>& table() {
     static std::vector<Entry> entries;
     return entries;
 }
+// Only touched by the hook thread (and by add/remove after the thread has been joined).
 inline std::vector<DWORD>& held() {
     static std::vector<DWORD> keys;
     return keys;
@@ -310,6 +326,27 @@ inline std::vector<DWORD>& held() {
 inline HHOOK& handle() {
     static HHOOK hook = nullptr;
     return hook;
+}
+// The table is read by the hook thread and edited by the UI thread.
+struct Lock {
+    CRITICAL_SECTION section;
+    Lock() { InitializeCriticalSection(&section); }
+};
+inline CRITICAL_SECTION& lock() {
+    static Lock instance;
+    return instance.section;
+}
+struct Guard {
+    Guard() { EnterCriticalSection(&lock()); }
+    ~Guard() { LeaveCriticalSection(&lock()); }
+};
+struct Thread {
+    HANDLE thread = nullptr, ready = nullptr;
+    DWORD id = 0;
+};
+inline Thread& worker() {
+    static Thread instance;
+    return instance;
 }
 inline UINT currentMods() {
     auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
@@ -331,41 +368,96 @@ inline LRESULT CALLBACK proc(int code, WPARAM w, LPARAM l) {
             } else if (w == WM_KEYDOWN || w == WM_SYSKEYDOWN) {
                 if (at != keys.end()) return 1; // auto-repeat of a swallowed key
                 UINT mods = currentMods();
-                for (auto& e : table())
-                    if (e.vk == key->vkCode && e.mods == mods && IsWindow(e.window)) {
-                        keys.push_back(key->vkCode);
-                        PostMessageW(e.window, WM_HOTKEY, (WPARAM)e.id, MAKELPARAM(mods, key->vkCode));
-                        INPUT dummy[2]{};
-                        dummy[0].type = dummy[1].type = INPUT_KEYBOARD;
-                        dummy[0].ki.wVk = dummy[1].ki.wVk = 0xE8; // unassigned virtual key
-                        dummy[1].ki.dwFlags = KEYEVENTF_KEYUP;
-                        SendInput(2, dummy, sizeof(INPUT));
-                        return 1;
-                    }
+                Entry match{};
+                bool found = false;
+                {
+                    Guard guard;
+                    for (auto& e : table())
+                        if (e.vk == key->vkCode && e.mods == mods && IsWindow(e.window)) {
+                            match = e;
+                            found = true;
+                            break;
+                        }
+                }
+                if (found) {
+                    keys.push_back(key->vkCode);
+                    PostMessageW(match.window, WM_HOTKEY, (WPARAM)match.id, MAKELPARAM(mods, key->vkCode));
+                    INPUT dummy[2]{};
+                    dummy[0].type = dummy[1].type = INPUT_KEYBOARD;
+                    dummy[0].ki.wVk = dummy[1].ki.wVk = 0xE8; // unassigned virtual key
+                    dummy[1].ki.dwFlags = KEYEVENTF_KEYUP;
+                    SendInput(2, dummy, sizeof(INPUT));
+                    return 1;
+                }
             }
         }
     }
     return CallNextHookEx(nullptr, code, w, l);
 }
+// The low-level hook runs on its own thread with its own message loop: a stalled UI thread must never delay
+// the keyboard of the whole session (Windows waits for the hook thread on every key press).
+inline DWORD WINAPI threadMain(void*) {
+    MSG message;
+    PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // creates the thread's queue
+    handle() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
+    SetEvent(worker().ready);
+    if (handle()) {
+        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        }
+        UnhookWindowsHookEx(handle());
+    }
+    return 0;
+}
+inline void stopThread() {
+    auto& t = worker();
+    if (!t.thread) return;
+    PostThreadMessageW(t.id, WM_QUIT, 0, 0);
+    WaitForSingleObject(t.thread, 3000);
+    CloseHandle(t.thread);
+    CloseHandle(t.ready);
+    t = Thread{};
+    handle() = nullptr;
+    held().clear();
+}
 inline bool add(HWND window, int id, UINT mods, UINT vk) {
     mods &= ~(UINT)MOD_NOREPEAT;
+    {
+        Guard guard;
+        auto& entries = table();
+        entries.erase(std::remove_if(entries.begin(), entries.end(), [&](auto& e) { return e.window == window && e.id == id; }),
+                      entries.end());
+        entries.push_back({mods, vk, window, id});
+    }
+    auto& t = worker();
+    if (!t.thread) {
+        t.ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (t.ready) t.thread = CreateThread(nullptr, 0, threadMain, nullptr, 0, &t.id);
+        if (!t.thread) {
+            if (t.ready) CloseHandle(t.ready);
+            t = Thread{};
+        } else
+            WaitForSingleObject(t.ready, 3000);
+        if (t.thread && !handle()) stopThread(); // hook refused: do not keep a dead thread
+    }
+    if (handle()) return true;
+    // No hook: the entry must not linger and fire later when another chord creates a hook.
+    Guard guard;
     auto& entries = table();
     entries.erase(std::remove_if(entries.begin(), entries.end(), [&](auto& e) { return e.window == window && e.id == id; }),
                   entries.end());
-    entries.push_back({mods, vk, window, id});
-    if (!handle()) handle() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
-    return handle() != nullptr;
+    return false;
 }
 inline void remove(HWND window, int id) {
-    auto& entries = table();
-    entries.erase(std::remove_if(entries.begin(), entries.end(),
-                                 [&](auto& e) { return e.window == window && (id < 0 || e.id == id); }),
-                  entries.end());
-    if (entries.empty() && handle()) {
-        UnhookWindowsHookEx(handle());
-        handle() = nullptr;
-        held().clear();
+    bool empty = false;
+    {
+        Guard guard;
+        auto& entries = table();
+        entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                     [&](auto& e) { return e.window == window && (id < 0 || e.id == id); }),
+                      entries.end());
+        empty = entries.empty();
     }
+    if (empty) stopThread();
 }
 } // namespace winkeys
 inline void unbind(HWND w, int id) {
@@ -407,10 +499,37 @@ inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const 
 inline void command(const Host& h, int c, LPARAM v = 0) {
     PostMessageW(h.window, EV_COMMAND, c, v);
 }
+// The exact inverse of CommandLineToArgvW for one argument (quotes and trailing backslashes survive a round trip).
+inline std::wstring quoteArgument(const std::wstring& argument) {
+    if (!argument.empty() && argument.find_first_of(L" \t\n\v\"") == std::wstring::npos) return argument;
+    std::wstring result = L"\"";
+    for (size_t i = 0;; ++i) {
+        size_t slashes = 0;
+        while (i < argument.size() && argument[i] == L'\\') {
+            ++i;
+            ++slashes;
+        }
+        if (i == argument.size()) {
+            result.append(slashes * 2, L'\\');
+            break;
+        }
+        if (argument[i] == L'"') result.append(slashes * 2 + 1, L'\\');
+        else result.append(slashes, L'\\');
+        result.push_back(argument[i]);
+    }
+    result.push_back(L'"');
+    return result;
+}
 inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments = nullptr) {
     if (target.empty()) return false;
     auto resolved = target;
-    if (target.find(L':') == std::wstring::npos && target.rfind(L"\\", 0) != 0) {
+    // The system programs the shell relies on (also in crash recovery) never come from the install folder.
+    wchar_t systemFolder[MAX_PATH]{};
+    bool systemTool = false;
+    if (!_wcsicmp(target.c_str(), L"explorer.exe") && GetWindowsDirectoryW(systemFolder, MAX_PATH)) systemTool = true;
+    else if (!_wcsicmp(target.c_str(), L"notepad.exe") && GetSystemDirectoryW(systemFolder, MAX_PATH)) systemTool = true;
+    if (systemTool) resolved = std::wstring(systemFolder) + L"\\" + target;
+    else if (target.find(L':') == std::wstring::npos && target.rfind(L"\\", 0) != 0) {
         wchar_t path[32768];
         GetModuleFileNameW(nullptr, path, 32768);
         std::wstring root = path;

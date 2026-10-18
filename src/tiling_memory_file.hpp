@@ -24,8 +24,27 @@ inline std::optional<Document> read(const std::wstring& path) {
     CloseHandle(file);
     return loaded ? decode(bytes) : std::nullopt;
 }
+// A process killed between creating and replacing leaves `<file>.write-PID-N.tmp`; remove those older than a day.
+inline void removeStaleTemporaries(const std::wstring& path) {
+    auto slash = path.find_last_of(L"\\/");
+    auto folder = slash == std::wstring::npos ? std::wstring(L".") : path.substr(0, slash);
+    auto leaf = slash == std::wstring::npos ? path : path.substr(slash + 1);
+    WIN32_FIND_DATAW data;
+    auto search = FindFirstFileW((folder + L"\\" + leaf + L".write-*.tmp").c_str(), &data);
+    if (search == INVALID_HANDLE_VALUE) return;
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    auto ticks = [](const FILETIME& time) { return (ULONGLONG(time.dwHighDateTime) << 32) | time.dwLowDateTime; };
+    do {
+        if (!(data.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+            ticks(now) > ticks(data.ftLastWriteTime) && ticks(now) - ticks(data.ftLastWriteTime) > 24ULL * 3600 * 10000000)
+            DeleteFileW((folder + L"\\" + data.cFileName).c_str());
+    } while (FindNextFileW(search, &data));
+    FindClose(search);
+}
 inline bool write(const std::wstring& path, const Document& document, decltype(&ReplaceFileW) replace = ReplaceFileW) {
     auto bytes = encode(document);
+    removeStaleTemporaries(path);
     auto backup = path + L".bak";
     if (!bytes || !regularFile(path, true) || !regularFile(backup, true)) return false;
     static LONG sequence = 0;

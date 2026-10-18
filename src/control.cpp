@@ -135,7 +135,7 @@ static void layout(int width) {
         if (adapters.empty()) y += px(56);
         for (size_t i = 0; i < adapters.size() && i < 8; ++i) row(AdapterRow + (int)i);
     } else {
-        y += px(batteryPercent >= 0 ? 84 : 52); // state block
+        y += px(batteryPercent >= 0 ? 84 : 40); // state block
         y += px(8);
         if (pending) {
             y += px(56); // question
@@ -284,7 +284,7 @@ static void draw() {
             c.fill(fill, 3, batteryPercent <= 15 ? render::color(style.danger) : c.accent());
         }
         if (pending) {
-            int top = px(batteryPercent >= 0 ? 84 : 52) + px(8) + y;
+            int top = px(batteryPercent >= 0 ? 84 : 40) + px(8) + y;
             RECT ask{px(16), top, r.right - px(16), top + px(56)};
             c.paragraph(question(pending), ask, ui::font::Text, c.fg(.9f));
         }
@@ -310,7 +310,7 @@ static void draw() {
             const wchar_t* label = item.id == Lock ? tr::get(tr::PowerLock) : item.id == SleepAction ? tr::get(tr::PowerSleep)
                                    : item.id == SignOut ? tr::get(tr::PowerSignOut) : item.id == Restart ? tr::get(tr::PowerRestart)
                                                                                     : tr::get(tr::PowerShutdown);
-            ui::row(c, box, label, L"", nullptr, false, state, dangerous(item.id));
+            ui::row(c, box, label, L"", nullptr, false, state, item.id == Restart || item.id == Shutdown); // sign out is calm: red only where data can be lost
         }
     }
     if (!notice.empty()) {

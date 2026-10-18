@@ -4,6 +4,7 @@
 #include "icon_pixels.hpp"
 #include "tray_layout.hpp"
 #include "taskbar.hpp"
+#include "config_transaction.hpp"
 #include "glyphs.hpp"
 #include "audio.hpp"
 #include "ui_tooltip.hpp"
@@ -75,7 +76,7 @@ static bool takeover = false;
 static bool collapse = false;
 static std::vector<std::wstring> pinned, order;
 static std::map<std::wstring, std::wstring> names; // icon key -> user chosen name
-static int popupOpacity = 92;                     // notification and drawer card, percent
+static int popupOpacity = 98;                     // notification and drawer card, percent
 static HWND drawer = nullptr;
 static render::Surface drawerSurface;
 static bool drawerOpen = false;
@@ -107,6 +108,7 @@ static int panelHeight = 42, panelMargin = 8;
 static RECT lastTray{};
 static bool lastVisible = false;
 static ui::Tooltip tip;
+static int tipMuted = -1; // slot whose tooltip stays hidden after a click until the pointer leaves it
 static ui::Style tipStyle;
 static void loadLayout() {
     panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, host.config) != 0;
@@ -118,7 +120,7 @@ static void loadLayout() {
     collapse = GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0;
     pinned = traylayout::parse(ini(host.config, L"tray", L"pinned", L""));
     order = traylayout::parse(ini(host.config, L"tray", L"order", L""));
-    popupOpacity = number(host.config, L"appearance", L"popupOpacity", 92, 40, 100);
+    popupOpacity = number(host.config, L"appearance", L"popupOpacity", 98, 80, 100);
     // [trayNames] holds "exe#id=Custom name" lines.
     names.clear();
     std::vector<wchar_t> section(32768);
@@ -522,7 +524,17 @@ static bool refreshIndicators() {
             i.text = layoutCode(&name);
             i.tip = (russian ? L"Раскладка: " : L"Keyboard layout: ") + name;
         } else if (kind == Indicator::Network) {
-            i.link = networkLink();
+            {
+                // The adapter table is comparatively costly (about a millisecond): look at it every 5 s, not every tick.
+                static int cachedLink = 0;
+                static ULONGLONG cachedAt = 0;
+                auto tick = GetTickCount64();
+                if (!cachedAt || tick - cachedAt >= 5000) {
+                    cachedLink = networkLink();
+                    cachedAt = tick;
+                }
+                i.link = cachedLink;
+            }
             i.tip = i.link == 2 ? (russian ? L"Сеть: Wi-Fi" : L"Network: Wi-Fi")
                     : i.link == 1 ? (russian ? L"Сеть: Ethernet" : L"Network: Ethernet")
                                   : (russian ? L"Нет подключения к сети" : L"No network connection");
@@ -717,7 +729,9 @@ static bool receive(DWORD message, const WireIcon& n) {
         return true;
     }
     if (message != NIM_ADD && message != NIM_MODIFY) return false;
-    if (n.flags & NIF_MESSAGE) it->callback = n.callback;
+    // The sender picks the message posted to its window on a click. System messages (WM_CLOSE, WM_SYSCOMMAND, ...)
+    // are not callbacks: refusing everything below WM_USER stops an icon from steering AetherUI into other windows.
+    if (n.flags & NIF_MESSAGE) it->callback = n.callback >= WM_USER ? n.callback : 0;
     if (n.flags & NIF_ICON) {
         if (it->image) DestroyIcon(it->image);
         it->image = CopyIcon((HICON)(UINT_PTR)n.icon);
@@ -748,7 +762,9 @@ static void callback(Icon& i, UINT event) {
     if (!IsWindow(i.owner) || !i.callback) return;
     POINT pt;
     GetCursorPos(&pt);
-    AllowSetForegroundWindow(ASFW_ANY);
+    DWORD ownerProcess = 0;
+    GetWindowThreadProcessId(i.owner, &ownerProcess);
+    if (ownerProcess) AllowSetForegroundWindow(ownerProcess); // only the icon's own program, not every process
     if (i.version >= NOTIFYICON_VERSION_4)
         PostMessageW(i.owner, i.callback, MAKEWPARAM(pt.x, pt.y), MAKELPARAM(event, i.id));
     else
@@ -785,7 +801,7 @@ static void hideDrawerNow() {
 }
 static void togglePin(Icon& icon) {
     if (!traylayout::toggleKey(pinned, icon.exe, icon.key)) return;
-    WritePrivateProfileStringW(L"tray", L"pinned", traylayout::join(pinned).c_str(), host.config);
+    writeConfigValue(host.config, L"tray", L"pinned", traylayout::join(pinned).c_str());
     closeDrawer();
     position();
 }
@@ -799,7 +815,7 @@ static void moveIcon(const Icon& icon, int delta) {
     }
     if (!traylayout::move(all, group, icon.key, delta)) return;
     order = all;
-    WritePrivateProfileStringW(L"tray", L"order", traylayout::join(order).c_str(), host.config);
+    writeConfigValue(host.config, L"tray", L"order", traylayout::join(order).c_str());
     sortIcons();
     position();
     if (drawer && IsWindowVisible(drawer)) InvalidateRect(drawer, nullptr, FALSE);
@@ -814,7 +830,9 @@ static void closeRename(bool commit) {
         auto value = title(renameEdit);
         while (!value.empty() && iswspace(value.back())) value.pop_back();
         while (!value.empty() && iswspace(value.front())) value.erase(value.begin());
-        WritePrivateProfileStringW(L"trayNames", renameKey.c_str(), value.empty() ? nullptr : value.c_str(), host.config);
+        // An INI key cannot carry '=' (an exe name may): such an icon is renamed for this session only.
+        if (renameKey.find_first_of(L"=[];") == std::wstring::npos)
+            writeConfigValue(host.config, L"trayNames", renameKey.c_str(), value.empty() ? nullptr : value.c_str());
         if (value.empty())
             names.erase(renameKey);
         else
@@ -1022,11 +1040,11 @@ static bool drawDrawer() {
     // Caption: tooltip of the hovered icon, otherwise how to pin.
     std::wstring hint = drawerHover >= 0 && drawerHover < (int)list.size() && !displayName(*list[drawerHover]).empty()
                             ? displayName(*list[drawerHover])
-                            : L"СКМ — закрепить · Ctrl+клик — порядок";
+                            : tr::get(tr::DrawerHint);
     RECT box{(LONG)(card.left + pad + 2 * s), (LONG)(card.bottom - d.caption - pad / 2), (LONG)(card.right - pad),
              (LONG)(card.bottom - pad / 2)};
     render::text(dc, device.write, hint, box, fontFace.c_str(), 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
-                 render::color(theme.fg, .6f));
+                 render::color(theme.fg, .75f));
     dc->PopLayer();
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
     drawerSurface.end();
@@ -1105,7 +1123,7 @@ static void stepAnimations() {
     lastTick = now;
     bool active = false;
     auto approach = [&](float& value, float target, float tau) {
-        value += (target - value) * (1.f - expf(-dt / tau));
+        value = ui::reducedMotion() ? target : value + (target - value) * (1.f - expf(-dt / tau));
         if (fabsf(target - value) < .01f)
             value = target;
         else
@@ -1115,7 +1133,7 @@ static void stepAnimations() {
     for (int k = 0; k < 256; ++k) approach(drawerAmt[k], k == drawerHover ? 1.f : 0.f, .07f);
     float target = drawerOpen ? 1.f : 0.f;
     if (drawerT != target) {
-        drawerT = std::clamp(drawerT + (target > drawerT ? 1.f : -1.f) * dt / (drawerOpen ? .22f : .14f), 0.f, 1.f);
+        drawerT = std::clamp(drawerT + (target > drawerT ? 1.f : -1.f) * (ui::reducedMotion() ? 1.f : dt / (drawerOpen ? .22f : .14f)), 0.f, 1.f);
         if ((target > 0.f && drawerT >= 1.f) || (target == 0.f && drawerT <= 0.f)) drawerT = target;
         active = true;
     }
@@ -1228,6 +1246,11 @@ static void syncIndicators() {
 static void activateIndicator(int slot, bool middle) {
     if (slot < 0 || slot >= lead()) return;
     const auto& i = indicators[slot];
+    if (!middle) { // opening something: no stale tooltip and no second popup next to it
+        tip.hideNow();
+        tipMuted = slot;
+        closeDrawer();
+    }
     if (middle) {
         if (i.kind == Indicator::Sound) {
             toggleVolumeMute();
@@ -1393,6 +1416,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_ERASEBKGND: return 1;
         case WM_MOUSELEAVE:
             tip.leave();
+            tipMuted = -1;
             if (hover >= 0) {
                 hover = -1;
                 kick();
@@ -1411,8 +1435,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             TrackMouseEvent(&track);
             if (icon) callback(*icon, WM_MOUSEMOVE);
             // Tooltip: the module's state, "hidden icons" at the chevron, or the application's own name.
-            if (overIndicator)
+            if (tipMuted >= 0 && index != tipMuted) tipMuted = -1;
+            if (index == tipMuted)
+                tip.leave();
+            else if (overIndicator)
                 showTip(indicators[index].tip, index);
+            else if (onChevron(along(b)) && drawerOpen)
+                tip.leave();
             else if (onChevron(along(b)))
                 showTip(tr::get(tr::TipHiddenIcons), index);
             else if (icon)
@@ -1428,7 +1457,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_LBUTTONDBLCLK:
         case WM_MBUTTONDOWN:
         case WM_MBUTTONUP: {
-            if (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN) tip.leave();
+            if (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN) {
+                tip.hideNow();
+                tipMuted = slotAt(along(b));
+            }
             int x = along(b);
             if (x >= 0 && x < leadCells() * cell) {
                 if (m == WM_LBUTTONUP || m == WM_MBUTTONUP) activateIndicator(slotAt(x), m == WM_MBUTTONUP);
@@ -1541,13 +1573,12 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     ChangeWindowMessageFilterEx(tray, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
     if (takeover) {
         // Applications address the first window of class Shell_TrayWnd in z-order: keep ours ahead of Explorer's.
-        for (auto window : taskbar::windows()) SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        for (auto window : taskbar::windows())
+            if (!IsHungAppWindow(window)) SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         startupLog(host, FindWindowW(L"Shell_TrayWnd", nullptr) == tray ? L"Tray: takeover active" : L"Tray: takeover failed, Explorer's taskbar is still first");
     }
     syncIndicators();
-    DWORD_PTR result;
-    SendMessageTimeoutW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0, SMTO_ABORTIFHUNG, 1000,
-                        &result);
+    PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0); // posted: a hung window cannot stall the shell
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
@@ -1606,8 +1637,7 @@ extern "C" __declspec(dllexport) void Stop() {
         UnregisterClassW(L"AetherUI.TrayRename", GetModuleHandleW(nullptr));
         if (takeover) {
             // Our tray window is gone: applications register with Explorer's taskbar again.
-            DWORD_PTR result;
-            SendMessageTimeoutW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0, SMTO_ABORTIFHUNG, 1000, &result);
+            PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
         }
     }
     indicators.clear();

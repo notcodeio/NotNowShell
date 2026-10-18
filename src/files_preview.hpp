@@ -68,7 +68,7 @@ inline Result decodeText(const std::vector<BYTE>& bytes, bool truncated) {
         }
     return result;
 }
-inline Result decodeImage(std::vector<BYTE>& bytes) {
+inline Result decodeImage(std::vector<BYTE>& bytes, HANDLE cancel = nullptr) {
     Result result;
     result.kind = Kind::Unavailable;
     IWICImagingFactory* factory = nullptr;
@@ -98,7 +98,17 @@ inline Result decodeImage(std::vector<BYTE>& bytes) {
                                                      nullptr, 0, WICBitmapPaletteTypeCustom);
     if (SUCCEEDED(code)) {
         result.pixels.resize((size_t)result.width * result.height * 4);
-        code = converter->CopyPixels(nullptr, result.width * 4, (UINT)result.pixels.size(), result.pixels.data());
+        // The WIC pipeline is lazy: the real decoding happens here, so it runs in bands and can be cancelled between them.
+        const UINT band = 32;
+        for (UINT row = 0; row < result.height && SUCCEEDED(code); row += band) {
+            if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) {
+                code = E_ABORT;
+                break;
+            }
+            WICRect area{0, (INT)row, (INT)result.width, (INT)std::min(band, result.height - row)};
+            code = converter->CopyPixels(&area, result.width * 4, (UINT)(area.Height * result.width * 4),
+                                         result.pixels.data() + (size_t)row * result.width * 4);
+        }
     }
     if (SUCCEEDED(code)) result.kind = Kind::Image;
     else result.pixels.clear();
@@ -156,7 +166,7 @@ class Worker {
         if (operation.hEvent) CloseHandle(operation.hEvent);
         CloseHandle(file);
         if (!valid || WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) return {Kind::Unavailable};
-        return text ? decodeText(bytes, length.QuadPart > limit) : decodeImage(bytes);
+        return text ? decodeText(bytes, length.QuadPart > limit) : decodeImage(bytes, cancel);
     }
     void run() {
         HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);

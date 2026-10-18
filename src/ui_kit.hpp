@@ -14,14 +14,32 @@ namespace space {
 constexpr float Tiny = 4, Small = 8, Medium = 12, Large = 16;
 }
 namespace font {
-constexpr float Title = 14, Text = 14, Paragraph = 13, Caption = 12, Small = 11;
+constexpr float Title = 14, Text = 14, Paragraph = 13, Caption = 12, Small = 12;
 }
 namespace alpha { // fractions of the foreground colour
-constexpr float Border = .10f, FieldBorder = .14f, CheckBorder = .30f, CheckBorderHot = .55f, TextDim = .65f, Hint = .60f,
+constexpr float Border = .10f, FieldBorder = .14f, CheckBorder = .30f, CheckBorderHot = .55f, TextDim = .72f, Hint = .72f,
                 Hover = .10f, Selection = .12f;
 }
-namespace time { // seconds
-constexpr float Hover = .12f, Open = .18f, Press = .06f;
+namespace time { // seconds; the three speeds every window shares (fast = hover, base = open, slow = large moves)
+constexpr float Fast = .12f, Base = .18f, Slow = .24f;
+constexpr float Hover = Fast, Open = Base, Press = .06f;
+}
+// System settings the whole kit follows: "Show animations in Windows" off (reduced motion) and high contrast themes.
+inline bool reducedMotion() {
+    static ULONGLONG checked = 0;
+    static bool reduced = false;
+    ULONGLONG now = GetTickCount64();
+    if (!checked || now - checked > 2000) {
+        BOOL animations = TRUE;
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+        reduced = !animations;
+        checked = now ? now : 1;
+    }
+    return reduced;
+}
+inline bool highContrast() {
+    HIGHCONTRASTW hc{sizeof(hc)};
+    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON);
 }
 inline COLORREF shade(COLORREF c, int percent) {
     return RGB(GetRValue(c) * percent / 100, GetGValue(c) * percent / 100, GetBValue(c) * percent / 100);
@@ -37,6 +55,10 @@ inline float ease(float t) {
 // Moves `value` towards `target` so that a full 0..1 swing takes `seconds`; true while it is still moving.
 inline bool approach(float& value, float target, float dt, float seconds) {
     if (value == target) return false;
+    if (reducedMotion()) { // no easing: the state change is instant
+        value = target;
+        return false;
+    }
     float step = seconds > 0 ? dt / seconds : 1.f;
     value = value < target ? std::min(target, value + step) : std::max(target, value - step);
     return value != target;
@@ -64,17 +86,28 @@ struct Style {
     COLORREF danger = RGB(235, 92, 92);
     std::wstring face = L"Segoe UI";
     float s = 1.f;        // DPI scale
-    int popupOpacity = 92; // percent, menus and drawers
+    int popupOpacity = 98; // percent, menus and drawers
+    bool contrast = false; // Windows high contrast theme: system colours, near-opaque tints
     void init(const wchar_t* config, int dpi) {
         bg = color(config, L"background", L"181B24");
         fg = color(config, L"foreground", L"C6D0F5");
         accent = color(config, L"accent", L"8CAAEE");
-        muted = color(config, L"muted", L"737994");
+        muted = color(config, L"muted", L"8B91AD");
         chrome = shade(bg, 78);
         field = blend(bg, fg, 8);
         face = ::ini(config, L"appearance", L"font", L"Segoe UI");
-        popupOpacity = number(config, L"appearance", L"popupOpacity", 92, 40, 100);
+        popupOpacity = number(config, L"appearance", L"popupOpacity", 98, 80, 100);
         s = dpi / 96.f;
+        contrast = highContrast();
+        if (contrast) { // the user's own high contrast colours win over the palette
+            bg = GetSysColor(COLOR_WINDOW);
+            fg = GetSysColor(COLOR_WINDOWTEXT);
+            accent = GetSysColor(COLOR_HOTLIGHT);
+            muted = GetSysColor(COLOR_GRAYTEXT);
+            chrome = bg;
+            field = bg;
+            popupOpacity = 100;
+        }
     }
     float px(float v) const { return v * s; }
 };
@@ -83,7 +116,8 @@ struct Canvas {
     ID2D1RenderTarget* rt;
     IDWriteFactory* write;
     const Style& st;
-    D2D1_COLOR_F fg(float a = 1.f) const { return render::color(st.fg, a); }
+    // In high contrast every translucent tint (borders, hover, dim text) becomes nearly opaque.
+    D2D1_COLOR_F fg(float a = 1.f) const { return render::color(st.fg, st.contrast ? std::max(a, .85f) : a); }
     D2D1_COLOR_F accent(float a = 1.f) const { return render::color(st.accent, a); }
     void text(const std::wstring& value, const RECT& box, float size, DWRITE_FONT_WEIGHT weight, D2D1_COLOR_F fill,
               DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT_LEADING) const {
@@ -200,7 +234,8 @@ inline void row(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& lab
     if (icon) x += iconSize + st.px(space::Medium);
     x += indent; // room for a glyph the caller draws itself
     auto ink = state.disabled ? c.fg(.35f) : danger ? render::color(st.danger) : c.fg(.95f);
-    RECT detailBox{(LONG)(box.right - pad - 80 * st.s), (LONG)box.top, (LONG)(box.right - pad), (LONG)box.bottom};
+    float detailWidth = detail.empty() ? 0.f : std::min(140 * st.s, measure(c.write, detail, st.face, font::Caption * st.s) + 6 * st.s);
+    RECT detailBox{(LONG)(box.right - pad - detailWidth), (LONG)box.top, (LONG)(box.right - pad), (LONG)box.bottom};
     RECT labelBox{(LONG)x, (LONG)box.top, (LONG)(detail.empty() ? box.right - pad : detailBox.left - st.px(space::Small)), (LONG)box.bottom};
     c.text(label, labelBox, font::Text, DWRITE_FONT_WEIGHT_NORMAL, ink);
     if (!detail.empty())
