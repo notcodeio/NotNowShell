@@ -11,6 +11,7 @@
 #include <shlobj.h>
 #include <dwmapi.h>
 #include <string>
+#include <memory>
 #include <vector>
 #include <algorithm>
 #include <cwctype>
@@ -32,7 +33,9 @@ constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = W
                EV_DRAG = WM_APP + 14, EV_HEALTH = WM_APP + 15, EV_CONFIG = WM_APP + 16, EV_RELOAD = WM_APP + 17,
                // wParam: bit i set when workspace i holds at least one managed window.
                EV_SPACES = WM_APP + 18, EV_TILING_NOTICE = WM_APP + 19, EV_FOREGROUND = WM_APP + 20,
-               EV_TILING_FRAME = WM_APP + 21, EV_MINIMIZE = WM_APP + 22, EV_GROUPS = WM_APP + 23;
+               EV_TILING_FRAME = WM_APP + 21, EV_MINIMIZE = WM_APP + 22, EV_GROUPS = WM_APP + 23,
+               // Posted to the controller by a launch worker of the core process: wParam = Win32 error, lParam = 0.
+               EV_LAUNCH_FAILED = WM_APP + 24;
 enum Command {
     Launch = 1,
     ToggleTile,
@@ -520,8 +523,7 @@ inline std::wstring quoteArgument(const std::wstring& argument) {
     result.push_back(L'"');
     return result;
 }
-inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments = nullptr) {
-    if (target.empty()) return false;
+inline std::wstring resolveTarget(const std::wstring& target) {
     auto resolved = target;
     // The system programs the shell relies on (also in crash recovery) never come from the install folder.
     wchar_t systemFolder[MAX_PATH]{};
@@ -537,10 +539,66 @@ inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments
         auto local = root + L"\\" + target;
         if (GetFileAttributesW(local.c_str()) != INVALID_FILE_ATTRIBUTES) resolved = local;
     }
-    if ((INT_PTR)ShellExecuteW(owner, L"open", resolved.c_str(), arguments, nullptr, SW_SHOWNORMAL) <= 32) {
-        MessageBoxW(owner, (L"Could not launch: " + target).c_str(), L"AetherUI", MB_OK | MB_ICONERROR);
+    return resolved;
+}
+// Blocks until the shell has started the target (a dead network path can take over a minute): only for processes
+// that exit right afterwards (crash recovery, one-shot helpers). Never call it from the shared UI thread.
+inline bool launchNow(HWND owner, const std::wstring& target, const wchar_t* arguments = nullptr, DWORD* error = nullptr) {
+    if (target.empty()) return false;
+    auto resolved = resolveTarget(target);
+    SHELLEXECUTEINFOW info{sizeof(info)};
+    info.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
+    info.hwnd = owner;
+    info.lpVerb = L"open";
+    info.lpFile = resolved.c_str();
+    info.lpParameters = arguments;
+    info.nShow = SW_SHOWNORMAL;
+    if (ShellExecuteExW(&info)) return true;
+    if (error) *error = GetLastError();
+    return false;
+}
+struct LaunchJob {
+    HWND owner;
+    std::wstring target, arguments;
+    bool hasArguments;
+    HMODULE self;
+};
+inline DWORD WINAPI launchWorker(void* value) {
+    std::unique_ptr<LaunchJob> job((LaunchJob*)value);
+    // ShellExecute needs an STA; it may block for as long as the target's path or handler takes.
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    DWORD error = 0;
+    bool ok = launchNow(job->owner && IsWindow(job->owner) ? job->owner : nullptr, job->target,
+                        job->hasArguments ? job->arguments.c_str() : nullptr, &error);
+    if (!ok) {
+        // Only the error code crosses to the controller (a pointer would be meaningless in another process: Files and
+        // the mixer use run() too); the box is shown here, off the shared UI thread.
+        DWORD controllerProcess = 0;
+        auto controller = FindWindowW(L"AetherUI.Controller", nullptr);
+        if (controller && GetWindowThreadProcessId(controller, &controllerProcess) && controllerProcess == GetCurrentProcessId())
+            PostMessageW(controller, EV_LAUNCH_FAILED, error ? error : ERROR_GEN_FAILURE, 0);
+        MessageBoxW(nullptr, (L"Could not launch: " + job->target).c_str(), L"AetherUI", MB_OK | MB_ICONERROR | MB_TOPMOST);
+    }
+    HMODULE self = job->self;
+    job.reset();
+    if (SUCCEEDED(com)) CoUninitialize();
+    if (self) FreeLibraryAndExitThread(self, 0);
+    return 0;
+}
+// Starts the target without blocking the caller: the work runs on a worker thread and a failure is reported to the
+// controller with EV_LAUNCH_FAILED (never a modal box on the shared UI thread). The result only says it was queued.
+inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments = nullptr) {
+    if (target.empty()) return false;
+    HMODULE self = nullptr; // keeps this module's code mapped if it is unloaded while the worker runs
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&launchWorker, &self);
+    auto job = new LaunchJob{owner, target, arguments ? arguments : L"", arguments != nullptr, self};
+    auto thread = CreateThread(nullptr, 0, launchWorker, job, 0, nullptr);
+    if (!thread) {
+        delete job;
+        if (self) FreeLibrary(self);
         return false;
     }
+    CloseHandle(thread);
     return true;
 }
 inline const wchar_t* recoveryKeys[] = {L"AetherUI.X", L"AetherUI.Y", L"AetherUI.W", L"AetherUI.H", L"AetherUI.Show"};

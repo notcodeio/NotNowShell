@@ -230,7 +230,7 @@ static int itemAt(int x, int y) {
 }
 static void activate(int id) {
     if (id == WindowsSettings || id >= AdapterRow) {
-        run(window, mode == 1 ? L"ms-settings:network-status" : L"ms-settings:powersleep");
+        launchNow(window, mode == 1 ? L"ms-settings:network-status" : L"ms-settings:powersleep");
         startClose();
     } else if (id == Lock || id == SleepAction) {
         performAction(id);
@@ -432,7 +432,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     if (mode == 0) { // the volume mixer is its own Direct2D window
         auto mixerArguments = L"--config \"" + configPath + L"\"";
-        run(nullptr, L"AetherUIMixer.exe", mixerArguments.c_str());
+        launchNow(nullptr, L"AetherUIMixer.exe", mixerArguments.c_str());
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }

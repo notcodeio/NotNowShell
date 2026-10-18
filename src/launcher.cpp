@@ -694,8 +694,7 @@ static void execute() {
                     if (i > 1) args += L" ";
                     args += quoteArgument(argv[i]);
                 }
-                if ((INT_PTR)ShellExecuteW(window, L"open", file.c_str(), args.c_str(), nullptr, SW_SHOWNORMAL) <= 32)
-                    MessageBoxW(window, L"Application could not be started.", L"AetherUI", MB_ICONERROR);
+                run(window, file, args.empty() ? nullptr : args.c_str()); // worker thread; a failure comes back as EV_LAUNCH_FAILED
             }
             if (argv) LocalFree(argv);
         }

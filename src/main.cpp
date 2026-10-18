@@ -276,7 +276,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == Quit || a == RestoreExplorer) {
-                if (!hotSwapMode && (a == RestoreExplorer || shellMode)) run(w, L"explorer.exe");
+                if (!hotSwapMode && (a == RestoreExplorer || shellMode)) launchNow(w, L"explorer.exe"); // the core exits right after: a worker would be cut off
                 DestroyWindow(w);
                 return 0;
             }
@@ -289,6 +289,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             for (auto& x : modules)
                 if (x.event) x.event(m, a, b);
             if (m == EV_MINIMIZE) PostMessageW(w, EV_REFRESH, 0, 0);
+            return 0;
+        case EV_LAUNCH_FAILED: // the launch worker already showed the box; only the error code arrives here
+            trace(L"Launch failed (" + std::to_wstring((unsigned long)a) + L")");
             return 0;
         case EV_TILING_FRAME:
         case EV_GROUPS:
@@ -568,7 +571,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
     }
     if (taskbarHidden) {
-        taskbar::set(taskbarOriginal);
+        taskbar::set(taskbarOriginal, true); // last call before exit
         taskbar::reveal();
         KillTimer(controller, 3);
         taskbarHidden = false;
@@ -586,7 +589,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (explorer)
             CloseHandle(explorer);
         else
-            run(nullptr, L"explorer.exe");
+            launchNow(nullptr, L"explorer.exe");
     }
     if (recovery::hotSwapSignal) CloseHandle(recovery::hotSwapSignal);
     CloseHandle(mutex);
