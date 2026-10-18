@@ -276,7 +276,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (GetPrivateProfileIntW(L"launcher", L"fileIndex", 1, config.c_str()) == 0) return 0;
         wantedDrives = split(ini(config.c_str(), L"fileIndexDrives", L""), L';');
         for (auto& d : wantedDrives) d = d.substr(0, 2);
-        excluded = split(ini(config.c_str(), L"fileIndexExclude", L""), L'|');
+        excluded = split(ini(config.c_str(), L"fileIndexExclude", L""), L';');
     }
     for (auto name : {L"$recycle.bin", L"system volume information", L"winsxs", L"$winreagent", L"$windows.~bt", L"windowsapps", L"node_modules", L".git"})
         if (std::find(excluded.begin(), excluded.end(), name) == excluded.end()) excluded.push_back(name);

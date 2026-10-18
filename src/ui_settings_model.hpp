@@ -85,6 +85,11 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"width", L"560", Kind::Number, 420, 900},
         {5, L"launcher", L"maxResults", L"9", Kind::Number, 3, 15},
         {5, L"launcher", L"refreshSeconds", L"60", Kind::Number, 5, 3600},
+        {5, L"launcher", L"fileIndex", L"1", Kind::Toggle},
+        {5, L"launcher", L"fileIndexDrives", L"", Kind::Text},
+        {5, L"launcher", L"fileIndexExclude", L"", Kind::Text},
+        {5, L"launcher", L"calculator", L"1", Kind::Toggle},
+        {5, L"launcher", L"webSearch", L"https://www.google.com/search?q=%s", Kind::Text},
         {5, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"AetherUIFiles.exe"}},
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}, // in Appearance: a page of one setting helped nobody
         {1, L"windows", L"layoutMemory", L"0", Kind::Toggle},
@@ -96,7 +101,7 @@ inline const std::vector<Field>& fields() {
 inline wchar_t listSeparator(const Field& field) {
     if (field.section == L"tray" && field.key == L"pinned") return L',';
     if ((field.section == L"windows" && (field.key == L"includeProcesses" || field.key == L"excludeProcesses")) ||
-        (field.section == L"launcher" && (field.key == L"ai" || field.key == L"games")))
+        (field.section == L"launcher" && (field.key == L"ai" || field.key == L"games" || field.key == L"fileIndexDrives" || field.key == L"fileIndexExclude")))
         return L';';
     return 0;
 }
@@ -137,6 +142,8 @@ inline bool valid(const Field& field, const std::wstring& value) {
         return std::find(field.options.begin(), field.options.end(), value) != field.options.end();
     if (field.kind == Kind::Hotkey && value.empty()) return field.fallback.empty();
     if (field.key == L"font" && value.empty()) return false;
+    if (field.section == L"launcher" && field.key == L"webSearch")
+        return value.rfind(L"https://", 0) == 0 && value.find(L"%s") != std::wstring::npos;
     return true;
 }
 struct TilingPreset {

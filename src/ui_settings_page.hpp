@@ -57,7 +57,10 @@ inline tr::Id fieldLabel(const Field& field) {
         {L"launcher/ai", tr::PrefAi}, {L"launcher/games", tr::PrefGames},
         {L"launcher/history", tr::SettingsHistory}, {L"launcher/storeApps", tr::PrefStoreApps},
         {L"launcher/width", tr::PrefWidth}, {L"launcher/maxResults", tr::PrefMaxResults},
-        {L"launcher/refreshSeconds", tr::PrefRefreshSeconds}, {L"applications/File Manager", tr::SettingsFileManager},
+        {L"launcher/refreshSeconds", tr::PrefRefreshSeconds},
+        {L"launcher/fileIndex", tr::PrefFileSearch}, {L"launcher/fileIndexDrives", tr::PrefFileDrives},
+        {L"launcher/fileIndexExclude", tr::PrefFileExclude}, {L"launcher/calculator", tr::PrefCalculator},
+        {L"launcher/webSearch", tr::PrefWebSearch}, {L"applications/File Manager", tr::SettingsFileManager},
         {L"ui/language", tr::PrefLanguage}
     };
     auto found = labels.find(field.section + L"/" + field.key);

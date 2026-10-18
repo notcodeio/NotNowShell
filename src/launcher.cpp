@@ -13,6 +13,7 @@
 #include "ui_tiling_groups.hpp"
 #include "tiling_memory_options.hpp"
 #include "file_index_client.hpp"
+#include "launcher_query.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -32,6 +33,7 @@ struct App {
     bool pinned = false; // [launcher] pinned: listed first while nothing is typed
     bool hidden = false; // [launcher] hidden: left out of the list, still found by search (to show it again)
     bool file = false, dir = false; // a hit from the file index (target = full path)
+    int special = 0; // 1: calculator / unit result (target = text to copy), 2: web search (target = URL)
     std::wstring detail; // second line instead of the kind (file hits: the folder)
 };
 enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatFiles, CatCount };
@@ -42,6 +44,9 @@ static Theme theme;
 static std::vector<App> apps;
 static std::vector<size_t> results; // index into apps, then (>= apps.size()) into hits
 static std::vector<App> hits; // file index results for hitsQuery
+static std::vector<App> specials; // calculator, unit conversion and web search rows (listed first)
+static bool calculatorOn = true;
+static std::wstring webPattern = L"https://www.google.com/search?q=%s";
 static std::wstring hitsQuery;
 static int maxResults = 9, dpi = 96;
 static render::Device device;
@@ -94,7 +99,11 @@ static RECT powerRect(const RECT& client) {
     return RECT{right - side, top, right, top + side};
 }
 static int tab = CatAll;
-static const App& entry(size_t i) { return i < apps.size() ? apps[i] : hits[i - apps.size()]; }
+static const App& entry(size_t i) {
+    if (i < apps.size()) return apps[i];
+    i -= apps.size();
+    return i < hits.size() ? hits[i] : specials[i - hits.size()];
+}
 static const wchar_t* tabLabel(int i) {
     if (i == CatFiles) return tr::pick(L"Files", L"Р¤Р°Р№Р»С‹");
     return tr::get((tr::Id)(tr::TabAll + i));
@@ -742,13 +751,42 @@ static void filter(bool keepSelection) {
     // "f text" searches files only, "d text" folders only; the Files tab is files and folders without apps.
     int only = tab == CatFiles ? 1 : 0;
     std::wstring fileText = raw;
-    if (raw.size() > 2 && raw[1] == L' ' && (raw[0] == L'f' || raw[0] == L'F' || raw[0] == L'd' || raw[0] == L'D')) {
+    specials.clear();
+    if (raw.size() > 2 && raw[0] == L'?' && raw[1] == L' ') { // "? text": web search only
+        only = 4;
+        fileText.clear();
+        App web;
+        web.special = 2;
+        web.target = lq::webUrl(webPattern, raw.substr(2));
+        web.name = std::wstring(tr::pick(L"Search the web for ", L"Искать в сети: ")) + raw.substr(2);
+        web.folded = searchFold(web.name);
+        web.detail = tr::pick(L"Web search · Enter opens the browser", L"Веб-поиск · Enter открывает браузер");
+        if (!web.target.empty()) specials.push_back(std::move(web));
+    } else if (calculatorOn && tab == CatAll) {
+        double value = 0;
+        std::wstring converted;
+        App row;
+        row.special = 1;
+        if (lq::convert(raw, converted)) {
+            row.name = L"= " + converted;
+            row.target = converted;
+        } else if (lq::Calculator::evaluate(raw, value)) {
+            row.target = lq::formatNumber(value);
+            row.name = L"= " + row.target;
+        }
+        if (row.special && !row.target.empty()) {
+            row.folded = searchFold(row.name);
+            row.detail = tr::pick(L"Calculator · Enter copies the result", L"Калькулятор · Enter копирует результат");
+            specials.push_back(std::move(row));
+        }
+    }
+    if (only != 4 && raw.size() > 2 && raw[1] == L' ' && (raw[0] == L'f' || raw[0] == L'F' || raw[0] == L'd' || raw[0] == L'D')) {
         only = (raw[0] == L'd' || raw[0] == L'D') ? 3 : 2;
         fileText = raw.substr(2);
     }
     while (!fileText.empty() && iswspace(fileText.back())) fileText.pop_back();
     auto query = searchFold(only ? std::wstring() : raw);
-    bool wantFiles = fileSearch && !settingsPage.active && fileText.size() >= 2 && (tab == CatAll || tab == CatFiles);
+    bool wantFiles = fileSearch && !settingsPage.active && only != 4 && fileText.size() >= 2 && (tab == CatAll || tab == CatFiles);
     if (wantFiles) {
         if (hitsQuery != fileText) requestFiles(fileText);
     } else {
@@ -776,12 +814,13 @@ static void filter(bool keepSelection) {
         return apps[a.second].uses > apps[b.second].uses;
     });
     results.clear();
+    for (size_t i = 0; i < specials.size(); ++i) results.push_back(apps.size() + hits.size() + i);
     // With files on the way the apps keep the first rows (at most a handful) and the files follow.
     size_t appLimit = wantFiles && !only ? 5 : 300;
     for (auto p : scored) {
         results.push_back(p.second);
         if (results.size() <= (size_t)maxResults) requestIcon(apps[p.second].target);
-        if (results.size() >= appLimit) break;
+        if (results.size() >= appLimit + specials.size()) break;
     }
     if (wantFiles)
         for (size_t i = 0; i < hits.size() && results.size() < 300; ++i) {
@@ -817,6 +856,13 @@ static void copyText(const std::wstring& text) {
     CloseClipboard();
 }
 static void execute() {
+    if (!results.empty() && entry(results[selected]).special) {
+        auto row = entry(results[selected]); // a copy
+        if (row.special == 1) copyText(row.target);
+        else run(window, row.target);
+        hideWindow();
+        return;
+    }
     if (!results.empty() && entry(results[selected]).file) {
         auto hit = entry(results[selected]); // a copy: filter() may replace the hits
         bool ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
@@ -947,6 +993,19 @@ static void finishSettings() {
     SetFocus(edit);
     animKick();
 }
+// Footer: the keys that matter for the selected row.
+static std::wstring hintText() {
+    if (!results.empty() && selected >= 0 && selected < (int)results.size()) {
+        auto& row = entry(results[selected]);
+        if (row.file)
+            return tr::pick(L"Enter open · Ctrl+Enter show in folder · Alt+Enter copy path · Esc",
+                            L"Enter открыть · Ctrl+Enter в папке · Alt+Enter путь · Esc");
+        if (row.special == 1) return tr::pick(L"Enter copies the result · Esc close", L"Enter копирует результат · Esc закрыть");
+    }
+    if (tab == CatFiles || (results.empty() && fileSearch))
+        return tr::pick(L"f files · d folders · ? web search · Tab category", L"f файлы · d папки · ? поиск в сети · Tab категория");
+    return tr::get(tr::Hints);
+}
 static const wchar_t* kindOf(const std::wstring& target) {
     if (target.rfind(L"action:", 0) == 0) return tr::get(tr::KindAction);
     if (target.rfind(L"ms-settings:", 0) == 0) return tr::get(tr::KindWinSettings);
@@ -1062,15 +1121,16 @@ static bool drawDirect() {
         auto& app = entry(results[i]);
         auto line = row_((int)i);
         if (line.bottom < top || line.top > listBottom) continue;
-        requestIcon(app.target);
-        bool action = app.target.rfind(L"action:", 0) == 0;
-        icon(line, app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action, app.target);
+        if (!app.special) requestIcon(app.target);
+        bool action = app.special || app.target.rfind(L"action:", 0) == 0;
+        icon(line, app.special == 1 ? L"=" : app.special == 2 ? L"↗" : app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action,
+             app.special ? std::wstring() : app.target);
         int textLeft = line.left + (LONG)(62 * s), textRight = line.right - (LONG)(16 * s);
         int middle = (line.top + line.bottom) / 2;
         RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
         RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
         drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
-        render::text(rt, write, app.file ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : app.hidden ? tr::pick(L"Hidden · ", L"Скрыто · ") : L"") + (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
+        render::text(rt, write, (app.file || app.special) ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : app.hidden ? tr::pick(L"Hidden · ", L"Скрыто · ") : L"") + (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
                      render::color(theme.fg, .7f));
     }
     rt->PopAxisAlignedClip();
@@ -1098,7 +1158,7 @@ static bool drawDirect() {
                       render::color(theme.fg, .08f));
     auto power = powerRect(r);
     footer.right = power.left - (LONG)(8 * s);
-    render::text(rt, write, tr::get(tr::Hints), footer, face,
+    render::text(rt, write, hintText(), footer, face,
                  12 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .7f));
     // Power button: soft square that lights up under the pointer (and while its menu is open).
     auto pbox = render::rect(power);
@@ -1593,7 +1653,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 RECT name{line.left, line.top + row / 8, line.right, line.top + row / 2 + 2};
                 RECT kind{line.left, line.top + row / 2, line.right, line.bottom - row / 8};
                 label(dc, name, app.name, (int)i == selected ? theme.accent : theme.fg);
-                label(dc, kind, app.file ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : L"") +
+                label(dc, kind, (app.file || app.special) ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : L"") +
                                     (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)),
                       theme.muted);
             }
@@ -1610,7 +1670,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             RECT footer{24, r.bottom - footerHeight(), r.right - 24, r.bottom};
             solid(RECT{0, footer.top, r.right, footer.top + 1}, ui::blend(theme.bg, theme.fg, 8));
-            label(dc, footer, tr::get(tr::Hints), theme.muted);
+            label(dc, footer, hintText(), theme.muted);
             SelectObject(dc, font);
             EndPaint(w, &ps);
             return 0;
@@ -1747,6 +1807,8 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         recent.clear();
         indexed = false;
         fileSearch = GetPrivateProfileIntW(L"launcher", L"fileIndex", 1, host.config) != 0;
+        calculatorOn = GetPrivateProfileIntW(L"launcher", L"calculator", 1, host.config) != 0;
+        webPattern = ini(host.config, L"launcher", L"webSearch", L"https://www.google.com/search?q=%s");
         maxResults = number(host.config, L"launcher", L"maxResults", 9, 3, 15);
         if (wantShown && IsWindowVisible(window)) {
             if (!settingsPage.active) { indexApps(); filter(); }
