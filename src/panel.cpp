@@ -12,6 +12,7 @@
 #include <map>
 #include <shellapi.h>
 #include "taskbar.hpp"
+#include "desktop_icons_shell.hpp"
 MODULE_ABI_EXPORT
 struct Panel {
     HWND w;
@@ -238,6 +239,8 @@ static void place(Panel* p) {
         r = panel::band(r, p->height, edge);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
     keepWorkArea(p); // restored in releaseWorkArea
+    // Icons the user left in the strip the panel now covers move out of it once (the work area alone does not move them).
+    if (!host.shell && (MONITORINFOF_PRIMARY & mi.dwFlags)) desktopicons::nudgeOnce(mi.rcMonitor, p->height, edge);
 }
 static void releaseWorkArea(const Panel* p) {
     if (!p->workReserved && (!host.shell || !reserveWorkArea)) return;
