@@ -747,7 +747,7 @@ static void requestFiles(const std::wstring& query) {
 static void filter(bool keepSelection) {
     if (settingsPage.active) { fitHeight(); return; }
     auto raw = title(edit);
-    // "f text" searches files only, "d text" folders only.
+    // "? text" searches the web (the only prefix).
     int only = 0;
     std::wstring fileText = raw;
     specials.clear();
@@ -778,10 +778,6 @@ static void filter(bool keepSelection) {
             row.detail = tr::pick(L"Calculator · Enter copies the result", L"Калькулятор · Enter копирует результат");
             specials.push_back(std::move(row));
         }
-    }
-    if (only != 4 && raw.size() > 2 && raw[1] == L' ' && (raw[0] == L'f' || raw[0] == L'F' || raw[0] == L'd' || raw[0] == L'D')) {
-        only = (raw[0] == L'd' || raw[0] == L'D') ? 3 : 2;
-        fileText = raw.substr(2);
     }
     while (!fileText.empty() && iswspace(fileText.back())) fileText.pop_back();
     auto query = searchFold(only ? std::wstring() : raw);
@@ -823,7 +819,6 @@ static void filter(bool keepSelection) {
     }
     if (wantFiles)
         for (size_t i = 0; i < hits.size() && results.size() < 300; ++i) {
-            if ((only == 2 && hits[i].dir) || (only == 3 && !hits[i].dir)) continue;
             results.push_back(apps.size() + i);
             if (results.size() <= (size_t)maxResults) requestIcon(hits[i].target);
         }
@@ -1001,8 +996,8 @@ static std::wstring hintText() {
                             L"Enter открыть · Ctrl+Enter в папке · Alt+Enter путь · Esc");
         if (row.special == 1) return tr::pick(L"Enter copies the result · Esc close", L"Enter копирует результат · Esc закрыть");
     }
-    if (results.empty() && fileSearch)
-        return tr::pick(L"f files · d folders · ? web search · Tab category", L"f файлы · d папки · ? поиск в сети · Tab категория");
+    if (GetWindowTextLengthW(edit) == 0)
+        return tr::pick(L"? text — search the web · Tab category · Esc", L"? запрос — поиск в интернете · Tab категория · Esc");
     return tr::get(tr::Hints);
 }
 static const wchar_t* kindOf(const std::wstring& target) {
