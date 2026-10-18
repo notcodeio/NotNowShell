@@ -49,6 +49,10 @@ struct Menu {
     bool anchorBottom = false, anchorRight = false; // corner of the card the animation grows from
     double last = 0;
     vsync::Pump frames; // animation ticks at the display refresh rate (a 15 ms timer is capped at 64 Hz)
+    // Submenus open on hover. A nested menu knows its parent and the row it came from: pointing at another row of
+    // the parent closes it and hands that row back (`returnRow`), as in the Windows menus.
+    Menu* parent = nullptr;
+    int parentRow = -1, returnRow = -1, hoverRow = -1;
     a11y::Bridge accessible;
 };
 inline bool selectable(const MenuItem& item) { return !item.separator && !item.disabled; }
@@ -150,7 +154,17 @@ inline int rowAt(const Menu& m, int x, int y) {
     return -1;
 }
 inline int run(render::Device& device, const Style& st, HWND owner, const std::vector<MenuItem>& items,
-               const MenuPlacement& where, bool* closeAll);
+               const MenuPlacement& where, bool* closeAll, Menu* parent = nullptr, int parentRow = -1);
+constexpr UINT_PTR HoverTimer = 2;
+constexpr UINT HoverDelayMs = 100; // short enough to feel immediate, long enough not to flash while passing over a row
+// Selects `index` and, when it has a submenu, opens that after the hover delay.
+inline void hoverRow(Menu& m, int index) {
+    m.sel = index;
+    m.hoverRow = index >= 0 && !(*m.items)[index].sub.empty() ? index : -1;
+    if (m.hoverRow >= 0) SetTimer(m.window, HoverTimer, HoverDelayMs, nullptr);
+    else KillTimer(m.window, HoverTimer);
+    wake(m);
+}
 inline void activate(Menu& m, int index) {
     if (index < 0 || index >= (int)m.items->size()) return;
     const auto& item = (*m.items)[index];
@@ -168,10 +182,13 @@ inline void activate(Menu& m, int index) {
     where.beside = {window.left + m.rows[index].left, window.top + m.rows[index].top, window.left + m.rows[index].right,
                     window.top + m.rows[index].bottom};
     where.parent = {window.left + m.card.left, window.top + m.card.top, window.left + m.card.right, window.top + m.card.bottom};
+    KillTimer(m.window, HoverTimer);
+    m.hoverRow = -1;
     m.childOpen = true;
+    m.returnRow = -1;
     accessibilitySync(m);
     bool all = false;
-    int id = run(*m.device, m.st, m.window, item.sub, where, &all);
+    int id = run(*m.device, m.st, m.window, item.sub, where, &all, &m, index);
     m.childOpen = false;
     if (id < 0) id = 0;
     if (id || all) {
@@ -182,7 +199,8 @@ inline void activate(Menu& m, int index) {
     }
     SetCapture(m.window);
     SetForegroundWindow(m.window);
-    wake(m);
+    if (m.returnRow >= 0) hoverRow(m, m.returnRow); // the pointer moved to another row of this menu
+    else wake(m);
 }
 inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     auto* m = (Menu*)GetWindowLongPtrW(w, GWLP_USERDATA);
@@ -207,6 +225,11 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         }
         case WM_ERASEBKGND: return 1;
         case WM_TIMER: {
+            if (a == HoverTimer) {
+                KillTimer(w, HoverTimer);
+                if (m->hoverRow >= 0 && m->hoverRow == m->sel && !m->childOpen && !m->done) activate(*m, m->hoverRow);
+                return 0;
+            }
             if (a != Tick) break;
             m->frames.ack();
             double now = vsync::nowMs();
@@ -220,10 +243,18 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         }
         case WM_MOUSEMOVE: {
             int index = rowAt(*m, GET_X_LPARAM(b), GET_Y_LPARAM(b));
-            if (index != m->sel && (index >= 0 || m->sel >= 0)) {
-                m->sel = index;
-                wake(*m);
+            if (index < 0 && m->parent) {
+                // Outside this submenu: over another row of the parent, close and let the parent take that row.
+                POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+                MapWindowPoints(w, m->parent->window, &p, 1);
+                int row = rowAt(*m->parent, p.x, p.y);
+                if (row >= 0 && row != m->parentRow) {
+                    m->parent->returnRow = row;
+                    m->done = true;
+                    return 0;
+                }
             }
+            if (index != m->sel && (index >= 0 || m->sel >= 0)) hoverRow(*m, index);
             return 0;
         }
         case WM_LBUTTONDOWN:
@@ -295,7 +326,7 @@ inline bool registerClass(HINSTANCE instance) {
     return GetClassInfoW(instance,wc.lpszClassName,&existing)&&existing.lpfnWndProc==proc;
 }
 inline int run(render::Device& device, const Style& st, HWND owner, const std::vector<MenuItem>& items,
-               const MenuPlacement& where, bool* closeAll) {
+               const MenuPlacement& where, bool* closeAll, Menu* parent, int parentRow) {
     if (items.empty() || !device.ready()) return -1;
     auto instance=menuInstance();
     if(!instance||!registerClass(instance))return -1;
@@ -308,6 +339,8 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     m.st = st;
     m.device = &device;
     m.nested = where.hasBeside;
+    m.parent = parent;
+    m.parentRow = parentRow;
     float s = st.s;
     m.margin = (int)(10 * s + .5f);
     int rowHeight = (int)(30 * s + .5f), sepHeight = (int)(9 * s + .5f), padY = (int)(6 * s + .5f);
