@@ -4,6 +4,7 @@
 //   1. ShellExecute on the UI thread (a dead UNC target blocks it for over a minute).
 //   2. SHAppBarMessage to a Shell_TrayWnd whose thread stopped pumping (panel place()).
 //   3. Classic layout: a maximized window that ignores SW_RESTORE made the windows module spin on EV_REFRESH.
+//   4. WinEvent storm: the hooks were set on the UI thread, which received every event of the session.
 // Usage: ui-freeze-tests.exe <AetherUI.exe>
 #include <windows.h>
 #include <shellapi.h>
@@ -342,6 +343,56 @@ static void refreshScenario(const std::wstring& exe) {
     stop(core);
 }
 
+// ---- 4. WinEvent storm -------------------------------------------------------------------------------------------------
+// Every EVENT_OBJECT_NAMECHANGE in the session reaches the thread that set the hook, even the ones the core drops
+// (child objects). The hooks must not live on the shared UI thread.
+static double threadCpuMs(HANDLE thread) {
+    FILETIME c, e, k, u;
+    if (!GetThreadTimes(thread, &c, &e, &k, &u)) return -1;
+    auto v = [](FILETIME f) { return ((ULONGLONG)f.dwHighDateTime << 32 | f.dwLowDateTime) / 10000.0; };
+    return v(k) + v(u);
+}
+static void stormScenario(const std::wstring& exe) {
+    auto core = start(exe, L"storm", true, false, true);
+    check(core.controller != nullptr, "storm: core started");
+    for (int i = 0; i < 100 && !FindWindowW(L"AetherUI.Windows", nullptr); ++i) Sleep(50);
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"AetherUI.StormFixture";
+    RegisterClassW(&wc);
+    auto source = CreateWindowExW(0, wc.lpszClassName, L"Storm source", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 400, 300,
+                                  nullptr, nullptr, wc.hInstance, nullptr);
+    pump(1500);
+    auto ui = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, GetWindowThreadProcessId(core.controller, nullptr));
+    check(ui != nullptr, "storm: UI thread of the core can be measured");
+    double before = threadCpuMs(ui);
+    long sent = 0;
+    for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end;) {
+        for (int i = 0; i < 200; ++i, ++sent) NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, source, OBJID_CLIENT, 1 + (sent % 100));
+        pump(0);
+    }
+    pump(500); // let queued events drain
+    double used = threadCpuMs(ui) - before;
+    printf("  storm: %ld child-object NAMECHANGE events in 3 s, core UI thread CPU %.1f ms\n", sent, used);
+    check(sent > 50000, "storm: the storm is large enough to matter");
+    check(used >= 0 && used < 150, "storm: events the core filters out cost the UI thread nothing");
+    // The hooks still work from their own thread: a new window is adopted by the tiler.
+    auto late = CreateWindowExW(0, wc.lpszClassName, L"Storm late window", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 150, 150, 400, 300,
+                                nullptr, nullptr, wc.hInstance, nullptr);
+    bool adopted = false;
+    for (int i = 0; i < 60 && !adopted; ++i) {
+        pump(50);
+        adopted = GetPropW(late, L"AetherUI.Managed") != nullptr;
+    }
+    check(adopted, "storm: a window created afterwards is still discovered through the hooks");
+    if (ui) CloseHandle(ui);
+    DestroyWindow(late);
+    DestroyWindow(source);
+    pump(300);
+    stop(core);
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) {
         printf("usage: ui-freeze-tests.exe <AetherUI.exe>\n");
@@ -356,6 +407,14 @@ int wmain(int argc, wchar_t** argv) {
     appBarScenario(exe, true);
     appBarScenario(exe, false);
     refreshScenario(exe);
+    // A fresh thread: the main thread already owned fixture windows, and SetThreadDesktop refuses a thread with windows.
+    static std::wstring stormExe;
+    stormExe = exe;
+    if (auto thread = CreateThread(nullptr, 0, [](void*) -> DWORD { stormScenario(stormExe); return 0; }, nullptr, 0, nullptr)) {
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
+    } else
+        check(false, "storm: test thread started");
     printf("%d checks, %d failed, %d skipped\n", checks, failures, skipped);
     fflush(stdout);
     return failures ? 1 : 0;

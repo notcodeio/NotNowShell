@@ -458,7 +458,13 @@ struct Icon {
 static constexpr UINT IconReady = WM_APP + 73;
 static std::mutex iconLock;
 static std::unordered_map<std::wstring, Icon> icons;
-static std::atomic<int> iconJobs{0};
+// Bumped by Stop() under iconLock: a worker that finishes after an unload (or after the reload that reused this pinned
+// DLL) sees another generation and drops its result instead of writing into the cleared or newer map.
+static unsigned iconGeneration = 0;
+struct IconRequest {
+    std::wstring key;
+    unsigned generation;
+};
 static ID2D1RenderTarget* iconOwner = nullptr;
 static void releaseIconBitmaps() {
     for (auto& entry : icons) render::release(entry.second.bitmap);
@@ -512,23 +518,26 @@ static bool loadIconPixels(const std::wstring& source, Icon& icon) {
     return true;
 }
 static void CALLBACK iconWork(PTP_CALLBACK_INSTANCE, void* context) {
-    std::unique_ptr<std::wstring> key((std::wstring*)context);
+    std::unique_ptr<IconRequest> request((IconRequest*)context);
     Icon loaded;
     auto co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    bool ok = loadIconPixels(iconSource(*key), loaded);
+    bool ok = loadIconPixels(iconSource(request->key), loaded);
     if (SUCCEEDED(co)) CoUninitialize();
+    HWND notify = nullptr;
     {
         std::lock_guard<std::mutex> lock(iconLock);
-        auto& slot = icons[*key];
+        if (request->generation != iconGeneration) return; // the module was stopped meanwhile
+        auto& slot = icons[request->key];
         slot.pixels = std::move(loaded.pixels);
         slot.width = loaded.width;
         slot.height = loaded.height;
         slot.state = ok ? 2 : 3;
+        notify = window;
     }
-    PostMessageW(window, IconReady, 0, 0);
-    --iconJobs;
+    PostMessageW(notify, IconReady, 0, 0);
 }
 static void requestIcon(const std::wstring& target) {
+    unsigned generation = 0;
     {
         std::lock_guard<std::mutex> lock(iconLock);
         if (icons.size() > 300) {
@@ -542,8 +551,8 @@ static void requestIcon(const std::wstring& target) {
         auto& slot = icons[target];
         if (slot.state) return;
         slot.state = 1;
+        generation = iconGeneration;
     }
-    ++iconJobs;
     // The environment pins this DLL in memory until the callback has really returned, so Stop() can unload safely.
     static TP_CALLBACK_ENVIRON environment = [] {
         TP_CALLBACK_ENVIRON value;
@@ -554,10 +563,11 @@ static void requestIcon(const std::wstring& target) {
             SetThreadpoolCallbackLibrary(&value, module);
         return value;
     }();
-    if (!TrySubmitThreadpoolCallback(iconWork, new std::wstring(target), &environment)) {
-        --iconJobs;
+    auto request = new IconRequest{target, generation};
+    if (!TrySubmitThreadpoolCallback(iconWork, request, &environment)) {
+        delete request;
         std::lock_guard<std::mutex> lock(iconLock);
-        icons[target].state = 3;
+        if (generation == iconGeneration) icons[target].state = 3;
     }
 }
 // Direct2D bitmap for a ready icon, or nullptr while it loads or when the app has none.
@@ -1347,10 +1357,14 @@ extern "C" __declspec(dllexport) void Stop() {
     stopStore();
     unbind(window, 1);
     unbind(window, 2);
-    // Workers post to the window; give them a moment, but a stuck shell icon handler must not freeze the shell.
-    for (int waited = 0; iconJobs.load() > 0 && waited < 1500; waited += 5) Sleep(5);
-    releaseIconBitmaps();
-    icons.clear();
+    // Icon workers are not waited for (a stuck shell icon handler must not freeze the shell): the DLL stays pinned until
+    // they return, and the new generation makes them drop their result.
+    {
+        std::lock_guard<std::mutex> lock(iconLock);
+        ++iconGeneration;
+        releaseIconBitmaps();
+        icons.clear();
+    }
     render::release(target.target);
     pump.stop();
     DestroyWindow(window);
