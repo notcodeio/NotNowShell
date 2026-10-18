@@ -1,14 +1,59 @@
 #include "files_model.hpp"
+#include "ui_files.hpp"
+#include "ui_menu.hpp"
+#include "ui_tooltip.hpp"
+#include "files_preview.hpp"
 #include <commctrl.h>
+#include <uxtheme.h>
 #include <cstring>
-static HWND window, address, list, status;
+#include <map>
+static HWND window, address, list, search;
 static Theme theme;
+static ui::Style style;
+static render::Device device;
+static render::HwndTarget target, listTarget;
+static ui::Tooltip tooltip;
+static filepreview::Worker previewWorker;
+static filepreview::Result preview;
+static std::wstring previewPath;
+static ID2D1Bitmap* previewBitmap = nullptr;
+static ID2D1RenderTarget* previewTarget = nullptr;
+static IDWriteTextLayout* previewText = nullptr;
+static float previewTextWidth = 0, previewScroll = 0, previewScrollLimit = 0;
+static RECT previewBounds{};
+static bool previewStarted = false;
+static HIMAGELIST gridImages = nullptr;
+static bool gridView = false;
+constexpr UINT PreviewReady = WM_APP + 84;
+static fileui::Layout layout;
 static std::wstring directory, configPath;
-static std::vector<files::Entry> entries;
-static std::vector<std::wstring> history;
-static bool hidden = false;
+static std::vector<files::Entry> entries, contents;
+struct Tab {
+    std::wstring path, query;
+    std::vector<std::wstring> back, forward;
+    std::vector<std::wstring> selection;
+    int top = 0;
+};
+struct Place {
+    std::wstring label, path;
+    fileui::Icon icon;
+    bool drive = false;
+    ULONGLONG free = 0, total = 0;
+};
+struct Hit { RECT box; int command; };
+static std::vector<Tab> tabs(1);
+static std::vector<Place> places;
+static std::vector<Hit> hits;
+static std::vector<std::wstring> breadcrumbPaths;
+static size_t activeTab = 0;
+static bool hidden = false, details = true, addressEditing = false, refreshing = false;
+static int sortColumn = 0;
+static bool descending = false;
 static int dpi = 96;
-static std::vector<HWND> toolbar;
+static int hoverCommand = 0, pressedCommand = 0, hoveredRow = -1;
+static std::map<int, float> hoverAmounts;
+static ULONGLONG lastFrame = 0;
+static WNDPROC originalListProc;
 enum {
     Address = 10,
     List = 11,
@@ -23,8 +68,58 @@ enum {
     Delete,
     ShowHidden,
     Open,
-    SelectAll
+    SelectAll,
+    Forward, NewTab, CloseTab, FocusPath, FocusSearch, ToggleDetails, Sort, More,
+    Minimize, Maximize, ExitFiles, RecycleView, ToggleGrid, ViewList, ViewGrid,
+    PlaceBase = 200, TabBase = 500, TabCloseBase = 600, CrumbBase = 700,
+    SortBase = 800
 };
+static void arrange();
+static void paint();
+static void paintList();
+static void updateDetails();
+static bool navigate(std::wstring path, bool remember);
+static void showMenu(POINT point, bool sorting = false);
+static void startRename(int index);
+static void setView(bool grid);
+static void saveTab() {
+    auto& tab = tabs[activeTab];
+    tab.selection.clear();
+    for (int index = -1; (index = ListView_GetNextItem(list, index, LVNI_SELECTED)) != -1;)
+        if (index < (int)entries.size()) tab.selection.push_back(entries[index].name);
+    tab.top = ListView_GetTopIndex(list);
+}
+static bool switchTab(size_t index) {
+    if (index == activeTab) return true;
+    saveTab();
+    size_t previous = activeTab;
+    activeTab = index;
+    auto path = tabs[index].path;
+    if (!navigate(path, false)) { activeTab = previous; return false; }
+    SetWindowTextW(search, tabs[index].query.c_str());
+    const auto& tab = tabs[index];
+    for (size_t entry = 0; entry < entries.size(); ++entry)
+        if (std::find(tab.selection.begin(), tab.selection.end(), entries[entry].name) != tab.selection.end())
+            ListView_SetItemState(list, (int)entry, LVIS_SELECTED, LVIS_SELECTED);
+    if (!entries.empty()) {
+        ListView_EnsureVisible(list, std::min(tab.top, (int)entries.size() - 1), FALSE);
+        int selectedIndex = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+        if (selectedIndex >= 0) ListView_SetItemState(list, selectedIndex, LVIS_FOCUSED, LVIS_FOCUSED);
+    }
+    return true;
+}
+static std::wstring lower(std::wstring value) {
+    if (!value.empty()) CharLowerBuffW(value.data(), (DWORD)value.size());
+    return value;
+}
+static float hoverAmount(int command) {
+    auto found = hoverAmounts.find(command);
+    return found == hoverAmounts.end() ? 0.f : found->second;
+}
+constexpr int BannerYes = 190, BannerNo = 191;
+// Status-bar message instead of native message boxes: an error line, or the delete confirmation (paths pending).
+static std::wstring banner;
+static std::vector<std::wstring> bannerPaths;
 static int px(int n) {
     return MulDiv(n, dpi, 96);
 }
@@ -32,9 +127,14 @@ static void error(const wchar_t* action, DWORD code = GetLastError()) {
     wchar_t* description = nullptr;
     FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr,
                    code, 0, (wchar_t*)&description, 0, nullptr);
-    auto message = std::wstring(action) + L"\n" + (description ? description : L"Операция не выполнена");
+    auto message = std::wstring(action) + L"\n" + (description ? description : tr::get(tr::FilesUnavailable));
     if (description) LocalFree(description);
-    MessageBoxW(window, message.c_str(), L"AetherUI Files", MB_ICONERROR);
+    banner = message;
+    for (auto& letter : banner)
+        if (letter == 10 || letter == 13) letter = L' ';
+    while (!banner.empty() && banner.back() == L' ') banner.pop_back();
+    bannerPaths.clear();
+    InvalidateRect(window, nullptr, FALSE);
 }
 static std::vector<std::wstring> selected() {
     std::vector<std::wstring> paths;
@@ -43,42 +143,60 @@ static std::vector<std::wstring> selected() {
         if (index < (int)entries.size()) paths.push_back(directory + L"\\" + entries[index].name);
     return paths;
 }
+static void populate() {
+    auto query = lower(tabs[activeTab].query);
+    entries.clear();
+    for (const auto& entry : contents)
+        if (query.empty() || lower(entry.name).find(query) != std::wstring::npos) entries.push_back(entry);
+    std::stable_sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
+        if (left.directory() != right.directory()) return left.directory();
+        int order = 0;
+        if (sortColumn == 1) order = left.size < right.size ? -1 : left.size > right.size ? 1 : 0;
+        else if (sortColumn == 2) order = CompareFileTime(&left.modified, &right.modified);
+        if (!order) order = _wcsicmp(left.name.c_str(), right.name.c_str());
+        return descending ? order > 0 : order < 0;
+    });
+    refreshing = true;
+    SendMessageW(list, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(list);
+    for (size_t index = 0; index < entries.size(); ++index) {
+        LVITEMW item{};
+        item.mask = LVIF_TEXT | LVIF_IMAGE;
+        item.iImage = 0;
+        item.iItem = (int)index;
+        item.pszText = entries[index].name.data();
+        ListView_InsertItem(list, &item);
+    }
+    SendMessageW(list, WM_SETREDRAW, TRUE, 0);
+    refreshing = false;
+    if (gridView) ListView_Arrange(list, LVA_DEFAULT);
+    hoveredRow = -1;
+    InvalidateRect(list, nullptr, FALSE);
+    updateDetails();
+}
 static bool navigate(std::wstring path, bool remember = true) {
     path = files::fullPath(path);
     DWORD code = 0;
     std::vector<files::Entry> next;
     if (path.empty() || !files::list(path, hidden, next, code)) {
-        error(L"Не удалось открыть папку", code);
+        error(tr::get(tr::FilesOpenError), code);
         return false;
     }
-    if (remember && !directory.empty() && directory != path) history.push_back(directory);
+    auto& tab = tabs[activeTab];
+    bool changed = remember && !directory.empty() && directory != path;
+    if (remember && !directory.empty() && directory != path) {
+        tab.back.push_back(directory);
+        tab.forward.clear();
+    }
     directory = path;
-    entries = std::move(next);
+    tab.path = directory;
+    contents = std::move(next);
+    if (changed) SetWindowTextW(search, L"");
     SetWindowTextW(address, directory.c_str());
     SetWindowTextW(window, (L"AetherUI Files — " + directory).c_str());
-    SendMessageW(list, WM_SETREDRAW, FALSE, 0);
-    ListView_DeleteAllItems(list);
-    for (size_t i = 0; i < entries.size(); ++i) {
-        auto& e = entries[i];
-        LVITEMW item{};
-        item.mask = LVIF_TEXT;
-        item.iItem = (int)i;
-        item.pszText = (LPWSTR)e.name.c_str();
-        ListView_InsertItem(list, &item);
-        ListView_SetItemText(list, (int)i, 1, (LPWSTR)(e.directory() ? L"Папка" : L"Файл"));
-        auto size = e.directory() ? L"" : std::to_wstring(e.size);
-        ListView_SetItemText(list, (int)i, 2, (LPWSTR)size.c_str());
-        FILETIME local;
-        FileTimeToLocalFileTime(&e.modified, &local);
-        SYSTEMTIME time;
-        FileTimeToSystemTime(&local, &time);
-        wchar_t date[64];
-        swprintf(date, 64, L"%02d.%02d.%04d %02d:%02d", time.wDay, time.wMonth, time.wYear, time.wHour, time.wMinute);
-        ListView_SetItemText(list, (int)i, 3, date);
-    }
-    SendMessageW(list, WM_SETREDRAW, TRUE, 0);
-    InvalidateRect(list, nullptr, TRUE);
-    SetWindowTextW(status, (std::to_wstring(entries.size()) + L" элементов").c_str());
+    populate();
+    SetFocus(list);
+    InvalidateRect(window, nullptr, FALSE);
     return true;
 }
 static void openSelected() {
@@ -123,7 +241,7 @@ static void copy(bool cut) {
     if (!OpenClipboard(window)) {
         GlobalFree(drop);
         GlobalFree(effect);
-        error(L"Буфер обмена занят");
+        error(tr::get(tr::FilesClipboardError));
         return;
     }
     EmptyClipboard();
@@ -133,7 +251,7 @@ static void copy(bool cut) {
 }
 static void paste() {
     if (!OpenClipboard(window)) {
-        error(L"Буфер обмена занят");
+        error(tr::get(tr::FilesClipboardError));
         return;
     }
     std::vector<std::wstring> paths;
@@ -160,7 +278,7 @@ static void paste() {
     CloseClipboard();
     if (paths.empty()) return;
     auto result = files::transfer(window, paths, directory, move);
-    if (result.code && !result.cancelled) error(L"Не удалось вставить файлы", result.code);
+    if (result.code && !result.cancelled) error(tr::get(tr::FilesPasteError), result.code);
     navigate(directory, false);
     if (move && result.success() && clipboardSequence == GetClipboardSequenceNumber() && OpenClipboard(window)) {
         if (clipboardSequence == GetClipboardSequenceNumber()) EmptyClipboard();
@@ -170,10 +288,14 @@ static void paste() {
 static void removeSelected() {
     auto paths = selected();
     if (paths.empty()) return;
-    if (MessageBoxW(window,
-                    (L"Переместить в корзину выбранные элементы: " + std::to_wstring(paths.size()) + L"?").c_str(),
-                    L"AetherUI Files", MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) != IDYES)
-        return;
+    banner = tr::format(tr::get(tr::FilesDeleteAsk), std::to_wstring(paths.size()));
+    bannerPaths = std::move(paths);
+    InvalidateRect(window, nullptr, FALSE);
+}
+static void deleteConfirmed() {
+    auto paths = std::move(bannerPaths);
+    bannerPaths.clear();
+    banner.clear();
     auto from = files::doubleNull(paths);
     SHFILEOPSTRUCTW op{};
     op.hwnd = window;
@@ -181,14 +303,21 @@ static void removeSelected() {
     op.pFrom = from.data();
     op.fFlags = FOF_ALLOWUNDO;
     int result = SHFileOperationW(&op);
-    if (result && !op.fAnyOperationsAborted) error(L"Не удалось удалить файлы", result);
+    if (result && !op.fAnyOperationsAborted) error(tr::get(tr::FilesDeleteError), result);
     navigate(directory, false);
 }
 static void action(int command) {
-    if (command == Back && !history.empty()) {
-        auto path = history.back();
-        history.pop_back();
-        navigate(path, false);
+    if (command != BannerYes && command != BannerNo) { banner.clear(); bannerPaths.clear(); }
+    if (command == BannerYes) { deleteConfirmed(); return; }
+    if (command == BannerNo) { banner.clear(); bannerPaths.clear(); InvalidateRect(window, nullptr, FALSE); return; }
+    auto& tab = tabs[activeTab];
+    if (command == Back && !tab.back.empty()) {
+        auto path = tab.back.back(), previous = directory;
+        if (navigate(path, false)) { tab.back.pop_back(); tab.forward.push_back(previous); }
+    }
+    if (command == Forward && !tab.forward.empty()) {
+        auto path = tab.forward.back(), previous = directory;
+        if (navigate(path, false)) { tab.forward.pop_back(); tab.back.push_back(previous); }
     }
     if (command == Up) {
         auto path = directory;
@@ -213,238 +342,984 @@ static void action(int command) {
         int i = ListView_GetNextItem(list, -1, LVNI_SELECTED);
         if (i >= 0) {
             SetFocus(list);
-            ListView_EditLabel(list, i);
+            startRename(i);
         }
     }
     if (command == SelectAll) ListView_SetItemState(list, -1, LVIS_SELECTED, LVIS_SELECTED);
     if (command == NewFolder) {
+        SetWindowTextW(search, L"");
         for (int i = 1; i <= 100; ++i) {
-            auto name = L"Новая папка" + std::wstring(i == 1 ? L"" : L" (" + std::to_wstring(i) + L")");
+            auto name = std::wstring(tr::get(tr::FilesNewFolder)) + (i == 1 ? L"" : L" (" + std::to_wstring(i) + L")");
             DWORD code = 0;
             if (files::createFolder(directory, name, code)) {
                 navigate(directory, false);
                 for (size_t j = 0; j < entries.size(); ++j)
                     if (entries[j].name == name) {
                         ListView_SetItemState(list, (int)j, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-                        ListView_EditLabel(list, (int)j);
+                        SetFocus(list);
+                        startRename((int)j);
                     }
                 break;
             }
             if (code != ERROR_ALREADY_EXISTS) {
-                error(L"Не удалось создать папку", code);
+                error(tr::get(tr::FilesCreateError), code);
                 break;
             }
-            if (i == 100) error(L"Не удалось выбрать свободное имя папки", ERROR_ALREADY_EXISTS);
+            if (i == 100) error(tr::get(tr::FilesCreateError), ERROR_ALREADY_EXISTS);
         }
     }
+    if (command == NewTab && tabs.size() < 8) {
+        saveTab();
+        Tab next;
+        next.path = directory;
+        tabs.push_back(std::move(next));
+        activeTab = tabs.size() - 1;
+        SetWindowTextW(search, L"");
+        navigate(directory, false);
+    }
+    if (command == CloseTab) {
+        if (tabs.size() == 1) { PostMessageW(window, WM_CLOSE, 0, 0); return; }
+        size_t closing = activeTab, next = activeTab ? activeTab - 1 : 1;
+        if (switchTab(next)) {
+            tabs.erase(tabs.begin() + closing);
+            if (activeTab > closing) --activeTab;
+        }
+    }
+    if (command >= TabBase && command < TabBase + (int)tabs.size()) {
+        switchTab(command - TabBase);
+    }
+    if (command >= TabCloseBase && command < TabCloseBase + (int)tabs.size()) {
+        size_t closing = command - TabCloseBase;
+        if (closing == activeTab) action(CloseTab);
+        else {
+            tabs.erase(tabs.begin() + closing);
+            if (activeTab > closing) --activeTab;
+            SetPropW(window, L"AetherUI.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
+            SetPropW(window, L"AetherUI.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
+            InvalidateRect(window, nullptr, FALSE);
+        }
+        return;
+    }
+    if (command >= PlaceBase && command < PlaceBase + (int)places.size()) navigate(places[command - PlaceBase].path);
+    if (command >= CrumbBase && command < CrumbBase + (int)breadcrumbPaths.size()) navigate(breadcrumbPaths[command - CrumbBase]);
+    if (command >= SortBase && command < SortBase + 3) {
+        int column = command - SortBase;
+        descending = sortColumn == column ? !descending : false;
+        sortColumn = column;
+        populate();
+    }
+    if (command == FocusPath) {
+        addressEditing = true;
+        ShowWindow(address, SW_SHOW);
+        SetFocus(address);
+        SendMessageW(address, EM_SETSEL, 0, -1);
+    }
+    if (command == FocusSearch) { ShowWindow(search, SW_SHOW); SetFocus(search); }
+    if (command == ToggleDetails) { details = !details; arrange(); }
+    if (command == ToggleGrid || command == ViewList || command == ViewGrid)
+        setView(command == ViewGrid || (command == ToggleGrid && !gridView));
+    if (command == Minimize) ShowWindow(window, SW_MINIMIZE);
+    if (command == Maximize) ShowWindow(window, IsZoomed(window) ? SW_RESTORE : SW_MAXIMIZE);
+    if (command == ExitFiles) PostMessageW(window, WM_CLOSE, 0, 0);
+    if (command == RecycleView) run(window, L"shell:RecycleBinFolder");
+    if (command == Sort || command == More) {
+        POINT point{};
+        GetCursorPos(&point);
+        showMenu(point, command == Sort);
+    }
+    InvalidateRect(window, nullptr, FALSE);
+    SetPropW(window, L"AetherUI.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
+    SetPropW(window, L"AetherUI.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
+    SetPropW(window, L"AetherUI.Files.Details", (HANDLE)(UINT_PTR)details);
 }
-static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
-    switch (m) {
-        case WM_SIZE: {
-            int width = LOWORD(b), height = HIWORD(b);
-            int columns = std::max(1, (width - px(24)) / px(86));
-            int rows = ((int)toolbar.size() + columns - 1) / columns;
-            for (size_t i = 0; i < toolbar.size(); ++i)
-                MoveWindow(toolbar[i], px(12) + (int)(i % columns) * px(86), px(10) + (int)(i / columns) * px(36),
-                           px(82), px(28), TRUE);
-            int addressTop = px(12) + rows * px(36), listTop = addressTop + px(38);
-            MoveWindow(address, px(12), addressTop, std::max(1, width - px(24)), px(28), TRUE);
-            MoveWindow(list, px(12), listTop, std::max(1, width - px(24)), std::max(1, height - listTop - px(36)),
-                       TRUE);
-            MoveWindow(status, px(12), height - px(29), std::max(1, width - px(24)), px(22), TRUE);
+static void updateDetails() {
+    if (refreshing) return;
+    int index = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+    std::wstring path;
+    if (details && layout.right < layout.width && ListView_GetSelectedCount(list) == 1 && index >= 0 &&
+        index < (int)entries.size() && !entries[index].directory()) path = directory + L"\\" + entries[index].name;
+    if (path != previewPath) {
+        previewPath = path;
+        preview = {};
+        if (!path.empty()) preview.kind = previewStarted ? filepreview::Kind::Loading : filepreview::Kind::Unavailable;
+        render::release(previewBitmap);
+        render::release(previewText);
+        previewScroll = previewScrollLimit = 0;
+        previewWorker.request(path);
+        SetPropW(window, L"AetherUI.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+static void startRename(int index) {
+    ListView_EnsureVisible(list, index, FALSE);
+    auto edit = ListView_EditLabel(list, index);
+    RECT row{};
+    if (!gridView && edit && ListView_GetItemRect(list, index, &row, LVIR_BOUNDS))
+        SetWindowPos(edit, nullptr, px(44), row.top + px(6),
+                     std::max(px(100), ListView_GetColumnWidth(list, 0) - px(50)), px(26), SWP_NOZORDER);
+}
+static void setView(bool grid) {
+    gridView = grid;
+    if (GetCapture() == list) ReleaseCapture();
+    auto flags = GetWindowLongPtrW(list, GWL_STYLE);
+    flags &= ~(LVS_TYPEMASK | LVS_OWNERDRAWFIXED);
+    flags |= grid ? LVS_ICON | LVS_AUTOARRANGE : LVS_REPORT | LVS_OWNERDRAWFIXED;
+    SetWindowLongPtrW(list, GWL_STYLE, flags);
+    if (gridImages) {
+        ListView_SetImageList(list, nullptr, LVSIL_NORMAL);
+        ImageList_Destroy(gridImages);
+    }
+    gridImages = ImageList_Create(px(64), px(64), ILC_COLOR32, 1, 1);
+    if (gridImages) ImageList_SetImageCount(gridImages, 1);
+    ListView_SetImageList(list, gridImages, LVSIL_NORMAL);
+    ListView_SetIconSpacing(list, px(146), px(126));
+    SendMessageW(list, WM_SETFONT, (WPARAM)theme.font, TRUE);
+    SetWindowPos(list, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+    if (grid) ListView_Arrange(list, LVA_DEFAULT);
+    SetPropW(window, L"AetherUI.Files.Grid", (HANDLE)(UINT_PTR)grid);
+    arrange();
+}
+static std::wstring leaf(const std::wstring& path) {
+    auto clean = path;
+    while (clean.size() > 3 && clean.back() == L'\\') clean.pop_back();
+    auto offset = clean.find_last_of(L"\\/");
+    return offset == std::wstring::npos || offset + 1 == clean.size() ? clean : clean.substr(offset + 1);
+}
+static void loadPlaces() {
+    places.clear();
+    const struct { tr::Id label; const KNOWNFOLDERID* folder; fileui::Icon icon; } folders[] = {
+        {tr::FilesHome, &FOLDERID_Profile, fileui::Icon::Home},
+        {tr::FilesDesktop, &FOLDERID_Desktop, fileui::Icon::Desktop},
+        {tr::FilesDownloads, &FOLDERID_Downloads, fileui::Icon::Download},
+        {tr::FilesDocuments, &FOLDERID_Documents, fileui::Icon::File},
+        {tr::FilesPictures, &FOLDERID_Pictures, fileui::Icon::Picture},
+        {tr::FilesMusic, &FOLDERID_Music, fileui::Icon::Music}};
+    for (const auto& folder : folders) {
+        PWSTR path = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(*folder.folder, KF_FLAG_DONT_VERIFY, nullptr, &path)))
+            places.push_back({tr::get(folder.label), path, folder.icon});
+        CoTaskMemFree(path);
+    }
+    wchar_t drives[256]{};
+    GetLogicalDriveStringsW(256, drives);
+    for (auto drive = drives; *drive; drive += wcslen(drive) + 1) {
+        if (GetDriveTypeW(drive) != DRIVE_FIXED) continue;
+        wchar_t label[256]{};
+        GetVolumeInformationW(drive, label, 256, nullptr, nullptr, nullptr, nullptr, 0);
+        Place place{std::wstring(label) + (label[0] ? L" (" : L"(") + std::wstring(drive, 2) + L")",
+                    drive, fileui::Icon::Drive, true};
+        ULARGE_INTEGER available{}, total{};
+        if (GetDiskFreeSpaceExW(drive, &available, &total, nullptr)) {
+            place.free = available.QuadPart;
+            place.total = total.QuadPart;
+        }
+        places.push_back(std::move(place));
+    }
+}
+static void arrange() {
+    if (!list) return;
+    RECT client{};
+    GetClientRect(window, &client);
+    layout.set(client.right, client.bottom, dpi, details, gridView);
+    MoveWindow(list, layout.list.left, layout.list.top, layout.list.right - layout.list.left,
+               std::max(1L, layout.list.bottom - layout.list.top), TRUE);
+    MoveWindow(address, layout.address.left, layout.address.top, layout.address.right - layout.address.left,
+               layout.address.bottom - layout.address.top, TRUE);
+    MoveWindow(search, layout.search.left, layout.search.top, layout.search.right - layout.search.left,
+               layout.search.bottom - layout.search.top, TRUE);
+    RECT body{};
+    GetClientRect(list, &body);
+    ListView_SetColumnWidth(list, 0, std::max(px(140), (int)body.right - px(254)));
+    ListView_SetColumnWidth(list, 1, px(84));
+    ListView_SetColumnWidth(list, 2, px(162));
+    if (gridView) { // spread the cards over the full width so the grid is centred instead of leaving a gap on the right
+        int columns = std::max(1L, body.right / px(146));
+        ListView_SetIconSpacing(list, (int)body.right / columns, px(126));
+        ListView_Arrange(list, LVA_DEFAULT);
+    }
+    updateDetails();
+    InvalidateRect(window, nullptr, FALSE);
+    InvalidateRect(list, nullptr, FALSE);
+}
+static int hitCommand(POINT point) {
+    for (auto hit = hits.rbegin(); hit != hits.rend(); ++hit)
+        if (PtInRect(&hit->box, point)) return hit->command;
+    return 0;
+}
+static void wake() {
+    lastFrame = GetTickCount64();
+    SetTimer(window, 1, 15, nullptr);
+}
+static void paintList() {
+    PAINTSTRUCT paintState{};
+    BeginPaint(list, &paintState);
+    auto context = listTarget.begin(device, list);
+    if (context) {
+        context->Clear(render::color(style.bg));
+        ui::Canvas canvas{context, device.write, style};
+        RECT client{};
+        GetClientRect(list, &client);
+        int first = ListView_GetTopIndex(list), count = ListView_GetCountPerPage(list) + 2;
+        if (gridView) {
+            POINT origin{};
+            ListView_GetOrigin(list, &origin);
+            int columns = std::max(1L, client.right / px(146));
+            first = columns * std::max(0L, origin.y / px(126) - 1);
+            count = columns * (client.bottom / px(126) + 4);
+        }
+        for (int index = first; index < std::min((int)entries.size(), first + count); ++index) {
+            RECT row{};
+            if (!ListView_GetItemRect(list, index, &row, LVIR_BOUNDS)) continue;
+            if (gridView) {
+                RECT iconBox{};
+                ListView_GetItemRect(list, index, &iconBox, LVIR_ICON);
+                int center = (iconBox.left + iconBox.right) / 2;
+                row = {center - px(69), iconBox.top - px(3), center + px(69), iconBox.top + px(115)};
+            } else { row.left = 0; row.right = client.right - px(3); }
+            const auto& entry = entries[index];
+            bool selected = (ListView_GetItemState(list, index, LVIS_SELECTED) & LVIS_SELECTED) != 0;
+            ui::State state;
+            state.hot = hoverAmount(900 + index);
+            auto box = render::rect(row);
+            box.top += px(2); box.bottom -= px(2);
+            ui::row(canvas, box, L"", L"", nullptr, selected, state);
+            if (selected) {
+                canvas.fill(D2D1::RectF(box.left, box.top + px(5), box.left + px(3), box.bottom - px(5)), 2, canvas.accent());
+            }
+            if (gridView) {
+                RECT iconBox{row.left + px(38), row.top + px(10), row.right - px(38), row.top + px(66)};
+                auto iconStyle = style;
+                iconStyle.s *= 2;
+                ui::Canvas iconCanvas{context, device.write, iconStyle};
+                fileui::icon(iconCanvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File,
+                             iconBox, entry.directory() ? canvas.accent() : canvas.fg(.85f));
+                canvas.text(entry.name, {row.left + px(8), row.top + px(70), row.right - px(8), row.top + px(94)},
+                            12, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
+                canvas.text(entry.directory() ? tr::get(tr::FilesFolder) : fileui::size(entry.size),
+                            {row.left + px(8), row.top + px(94), row.right - px(8), row.bottom},
+                            10, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
+                    canvas.stroke(box, 8, canvas.accent(.45f));
+                continue;
+            }
+            RECT iconBox{px(10), row.top, px(36), row.bottom};
+            fileui::icon(canvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File,
+                         iconBox, entry.directory() ? canvas.accent() : canvas.fg(.8f));
+            int nameWidth = ListView_GetColumnWidth(list, 0), sizeWidth = ListView_GetColumnWidth(list, 1);
+            canvas.text(entry.name, {px(46), row.top, nameWidth - px(12), row.bottom}, 13,
+                        DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(entry.attributes & FILE_ATTRIBUTE_HIDDEN ? .5f : 1.f));
+            canvas.text(entry.directory() ? L"—" : fileui::size(entry.size),
+                        {nameWidth, row.top, nameWidth + sizeWidth, row.bottom}, 12,
+                        DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.65f));
+            canvas.text(fileui::date(entry.modified),
+                        {nameWidth + sizeWidth, row.top, client.right - px(8), row.bottom},
+                        12, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.65f));
+            if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
+                canvas.stroke(box, 8, canvas.accent(.45f));
+        }
+        if (entries.empty())
+            canvas.text(tr::get(tabs[activeTab].query.empty() ? tr::FilesEmpty : tr::FilesNoMatches), client,
+                        14, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.6f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        listTarget.end();
+    }
+    EndPaint(list, &paintState);
+}
+static LRESULT CALLBACK listProc(HWND control, UINT message, WPARAM first, LPARAM second) {
+    if (message == WM_MOUSEWHEEL) {
+        POINT point{GET_X_LPARAM(second), GET_Y_LPARAM(second)};
+        ScreenToClient(window, &point);
+        if (PtInRect(&previewBounds, point)) return SendMessageW(window, message, first, second);
+    }
+    if (message == WM_PAINT) { paintList(); return 0; }
+    if (message == WM_ERASEBKGND) return 1;
+    if (message == WM_CTLCOLOREDIT) {
+        SetTextColor((HDC)first, style.fg); SetBkColor((HDC)first, style.field);
+        SetDCBrushColor((HDC)first, style.field);
+        return (LRESULT)GetStockObject(DC_BRUSH);
+    }
+    if (message == WM_MOUSEMOVE) {
+        tooltip.leave();
+        LVHITTESTINFO hit{};
+        hit.pt = {GET_X_LPARAM(second), GET_Y_LPARAM(second)};
+        int row = ListView_HitTest(control, &hit);
+        if (hoveredRow != row) { hoveredRow = row; wake(); }
+        TRACKMOUSEEVENT tracking{sizeof(tracking), TME_LEAVE, control, 0};
+        TrackMouseEvent(&tracking);
+    }
+    if (message == WM_MOUSELEAVE) { hoveredRow = -1; wake(); }
+    auto result = CallWindowProcW(originalListProc, control, message, first, second);
+    if (message == WM_VSCROLL || message == WM_MOUSEWHEEL || message == WM_KEYDOWN ||
+        message == LVM_SETITEMSTATE || message == WM_SETFOCUS || message == WM_KILLFOCUS)
+        InvalidateRect(control, nullptr, FALSE);
+    return result;
+}
+static void showMenu(POINT point, bool sorting) {
+    std::vector<ui::MenuItem> items;
+    if (sorting) {
+        for (int column = 0; column < 3; ++column)
+            items.push_back({SortBase + column, tr::get(column == 0 ? tr::FilesName : column == 1 ? tr::FilesSize : tr::FilesModified),
+                             sortColumn == column ? (descending ? L"↓" : L"↑") : L""});
+    } else {
+        bool empty = ListView_GetSelectedCount(list) == 0;
+        items = {{Open, tr::get(tr::FilesOpen), L"Enter", glyphs::Kind::Files, false, empty},
+                 {Copy, tr::get(tr::FilesCopy), L"Ctrl+C", glyphs::Kind::None, false, empty},
+                 {Cut, tr::get(tr::FilesCut), L"Ctrl+X", glyphs::Kind::None, false, empty},
+                 {Paste, tr::get(tr::FilesPaste), L"Ctrl+V"},
+                 {Rename, tr::get(tr::FilesRename), L"F2", glyphs::Kind::None, false, empty},
+                 {Delete, tr::get(tr::FilesRecycle), L"Del", glyphs::Kind::None, false, empty, true},
+                 ui::MenuItem::line(),
+                 {NewFolder, tr::get(tr::FilesNewFolder), L"Ctrl+Shift+N"},
+                 {ShowHidden, tr::get(tr::FilesHidden), hidden ? L"✓" : L""},
+                 {ToggleDetails, tr::get(tr::FilesPreview), details ? L"✓" : L""},
+                 {ViewList, tr::get(tr::FilesListView), gridView ? L"" : L"✓"},
+                 {ViewGrid, tr::get(tr::FilesGridView), gridView ? L"✓" : L""},
+                 {NewTab, tr::get(tr::FilesNewTab), L"Ctrl+T", glyphs::Kind::None, false, tabs.size() >= 8}};
+    }
+    ui::MenuPlacement placement;
+    placement.at = point;
+    int result = ui::popup(device, style, window, items, placement);
+    if (result) action(result);
+}
+static void paint() {
+    PAINTSTRUCT paintState{};
+    BeginPaint(window, &paintState);
+    auto context = target.begin(device, window);
+    if (!context) { EndPaint(window, &paintState); return; }
+    context->Clear(render::color(style.bg));
+    ui::Canvas canvas{context, device.write, style};
+    hits.clear();
+    previewBounds = {};
+    auto box = [&](int left, int top, int right, int bottom) { return RECT{px(left), px(top), px(right), px(bottom)}; };
+    auto text = [&](const std::wstring& value, RECT bounds, float size = 13, bool muted = false, bool bold = false) {
+        canvas.text(value, bounds, size, bold ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+                    canvas.fg(muted ? .6f : 1.f));
+    };
+    auto button = [&](RECT bounds, int command, fileui::Icon icon, const std::wstring& label = L"", bool enabled = true) {
+        hits.push_back({bounds, enabled ? command : 0});
+        ui::State state;
+        state.hot = hoverAmount(command);
+        state.down = pressedCommand == command;
+        state.disabled = !enabled;
+        if (!label.empty()) {
+            ui::button(canvas, render::rect(bounds), L"", ui::Kind::Normal, state);
+            RECT labelBox = bounds;
+            labelBox.left += px(35); labelBox.right -= px(10);
+            text(label, labelBox, 12);
+        } else if (state.hot || state.down)
+            canvas.fill(render::rect(bounds), 7, command == ExitFiles
+                        ? render::color(style.danger, .3f) : canvas.fg(state.down ? .16f : .08f * state.hot));
+        RECT iconBox = bounds;
+        if (!label.empty()) iconBox.right = iconBox.left + px(34);
+        fileui::icon(canvas, device, icon, iconBox, canvas.fg(enabled ? .9f : .25f));
+    };
+    int width = layout.width, height = layout.height;
+    canvas.fill(D2D1::RectF(0, 0, (float)width, (float)px(44)), 0, render::color(style.chrome));
+    fileui::icon(canvas, device, fileui::Icon::Folder, box(14, 0, 40, 44), canvas.accent());
+    text(L"Files", box(48, 0, 110, 44), 13, false, true);
+    int tabWidth = std::min(px(192), (width - px(300)) / std::max(1, (int)tabs.size()));
+    for (size_t index = 0; index < tabs.size(); ++index) {
+        RECT tabBox{px(126) + (int)index * tabWidth, px(6), px(126) + ((int)index + 1) * tabWidth - px(4), px(43)};
+        if (index == activeTab) canvas.fill(render::rect(tabBox), 8, render::color(style.field));
+        hits.push_back({tabBox, TabBase + (int)index});
+        RECT nameBox = tabBox;
+        nameBox.left += px(12); nameBox.right -= px(27);
+        text(leaf(tabs[index].path), nameBox, 12);
+        RECT closeBox = tabBox; closeBox.left = closeBox.right - px(26);
+        button(closeBox, TabCloseBase + (int)index, fileui::Icon::Close);
+    }
+    int plusX = px(126) + (int)tabs.size() * tabWidth;
+    button({plusX, px(8), plusX + px(30), px(39)}, NewTab, fileui::Icon::Plus, L"", tabs.size() < 8);
+    button({width - px(126), 0, width - px(84), px(44)}, Minimize, fileui::Icon::Minimize);
+    button({width - px(84), 0, width - px(42), px(44)}, Maximize, fileui::Icon::Maximize);
+    button({width - px(42), 0, width, px(44)}, ExitFiles, fileui::Icon::Close);
+    ui::divider(canvas, 0, (float)width, (float)px(44));
+    button(box(16, 54, 48, 88), Back, fileui::Icon::Back, L"", !tabs[activeTab].back.empty());
+    button(box(52, 54, 84, 88), Forward, fileui::Icon::Forward, L"", !tabs[activeTab].forward.empty());
+    button(box(88, 54, 120, 88), Up, fileui::Icon::Up);
+    RECT pathBox{px(132), px(50), layout.search.left - px(44), px(92)};
+    ui::field(canvas, render::rect(pathBox), addressEditing);
+    if (!addressEditing) {
+        hits.push_back({pathBox, FocusPath});
+        breadcrumbPaths.clear();
+        std::vector<std::pair<std::wstring, std::wstring>> crumbs;
+        size_t cursor = directory.rfind(L"\\\\", 0) == 0 ? directory.find(L'\\', 2) : directory.find(L'\\');
+        if (cursor != std::wstring::npos) {
+            size_t rootEnd = cursor + 1;
+            if (directory.rfind(L"\\\\", 0) == 0) {
+                auto shareEnd = directory.find(L'\\', rootEnd);
+                rootEnd = shareEnd == std::wstring::npos ? directory.size() : shareEnd + 1;
+            }
+            crumbs.push_back({directory.substr(0, rootEnd), directory.substr(0, rootEnd)});
+            cursor = rootEnd;
+            while (cursor < directory.size()) {
+                auto end = directory.find(L'\\', cursor);
+                if (end == std::wstring::npos) end = directory.size();
+                crumbs.push_back({directory.substr(cursor, end - cursor), directory.substr(0, end)});
+                cursor = end + 1;
+            }
+        } else crumbs.push_back({directory, directory});
+        int pathX = pathBox.left + px(12);
+        size_t first = 0;
+        auto crumbWidth = [&](const std::wstring& label) {
+            return std::min(px(150), (int)ui::measure(device.write, label, style.face, px(12))) + px(28);
+        };
+        int needed = 0;
+        for (const auto& crumb : crumbs) needed += crumbWidth(crumb.first);
+        while (needed > pathBox.right - pathX && first + 1 < crumbs.size()) {
+            needed -= crumbWidth(crumbs[first].first); ++first;
+        }
+        for (size_t index = first; index < crumbs.size(); ++index) {
+            int partWidth = std::min<int>(crumbWidth(crumbs[index].first), pathBox.right - pathX - px(4));
+            RECT crumbBox{pathX, pathBox.top, pathX + partWidth, pathBox.bottom};
+            breadcrumbPaths.push_back(crumbs[index].second);
+            hits.push_back({crumbBox, CrumbBase + (int)breadcrumbPaths.size() - 1});
+            RECT labelBox = crumbBox; labelBox.right -= px(20);
+            text(crumbs[index].first, labelBox, 12, index + 1 < crumbs.size());
+            if (index + 1 < crumbs.size())
+                ui::chevron(canvas, (float)(crumbBox.right - px(12)), (float)(px(71)), true, canvas.fg(.5f));
+            pathX += partWidth;
+        }
+    }
+    RECT searchBox{layout.search.left - px(30), px(50), layout.search.right + px(8), px(92)};
+    ui::field(canvas, render::rect(searchBox), GetFocus() == search);
+    fileui::icon(canvas, device, fileui::Icon::Search,
+                 {searchBox.left + px(4), px(50), searchBox.left + px(28), px(92)}, canvas.fg(.55f));
+    if (!IsWindowVisible(search)) text(tr::get(tr::FilesSearch), layout.search, 12, true);
+    hits.push_back({searchBox, FocusSearch});
+    ui::divider(canvas, 0, (float)width, (float)px(102));
+    canvas.fill(D2D1::RectF(0, (float)px(103), (float)layout.sidebar, (float)layout.bottom), 0, render::color(style.chrome));
+    text(tr::get(tr::FilesFavorites), {px(22), px(116), layout.sidebar, px(148)}, 10, true);
+    int placeY = 155;
+    bool driveHeading = false;
+    for (size_t index = 0; index < places.size(); ++index) {
+        const auto& place = places[index];
+        if (place.drive && !driveHeading) {
+            placeY += 14;
+            ui::divider(canvas, (float)px(20), (float)(layout.sidebar - px(20)), (float)px(placeY));
+            text(tr::get(tr::FilesDevices), {px(22), px(placeY + 8), layout.sidebar, px(placeY + 40)}, 10, true);
+            placeY += 48; driveHeading = true;
+        }
+        int rowHeight = place.drive ? 66 : 38;
+        if (px(placeY + rowHeight) > layout.bottom - px(48)) break;
+        RECT row{px(10), px(placeY), layout.sidebar - px(10), px(placeY + rowHeight)};
+        bool selected = !_wcsicmp(place.path.c_str(), directory.c_str());
+        ui::State state; state.hot = hoverAmount(PlaceBase + (int)index);
+        ui::row(canvas, render::rect(row), L"", L"", nullptr, selected, state);
+        hits.push_back({row, PlaceBase + (int)index});
+        fileui::icon(canvas, device, place.icon, {px(20), row.top, px(44), row.top + px(36)}, canvas.fg(.85f));
+        text(place.label, {px(54), row.top, row.right - px(4), row.top + px(36)}, 12);
+        if (place.drive && place.total) {
+            float left = (float)px(55), right = (float)(row.right - px(10)), top = (float)(row.top + px(38));
+            canvas.fill(D2D1::RectF(left, top, right, top + px(3)), 2, canvas.fg(.12f));
+            canvas.fill(D2D1::RectF(left, top, left + (right - left) * (1.f - (float)place.free / place.total), top + px(3)), 2, canvas.accent(.7f));
+            text(tr::format(tr::get(tr::FilesOf), fileui::size(place.free)),
+                 {px(55), row.top + px(44), row.right, row.bottom}, 9, true);
+        }
+        placeY += rowHeight;
+    }
+    button({px(16), layout.bottom - px(46), layout.sidebar - px(16), layout.bottom - px(10)},
+           RecycleView, fileui::Icon::Trash, tr::get(tr::FilesRecycle));
+    canvas.fill(D2D1::RectF((float)layout.sidebar, (float)px(103), (float)layout.sidebar + 1, (float)layout.bottom), 0, canvas.fg(.08f));
+    int contentX = layout.sidebar + px(20);
+    button({contentX, px(112), contentX + px(132), px(144)}, NewFolder, fileui::Icon::Plus, tr::get(tr::FilesNewFolder));
+    button({contentX + px(146), px(112), contentX + px(180), px(144)}, Copy, fileui::Icon::Copy, L"", ListView_GetSelectedCount(list) != 0);
+    button({contentX + px(182), px(112), contentX + px(216), px(144)}, Cut, fileui::Icon::Cut, L"", ListView_GetSelectedCount(list) != 0);
+    button({contentX + px(218), px(112), contentX + px(252), px(144)}, Paste, fileui::Icon::Paste);
+    button({layout.right - px(186), px(112), layout.right - px(152), px(144)}, ToggleGrid,
+           gridView ? fileui::Icon::List : fileui::Icon::Grid);
+    button({layout.right - px(142), px(112), layout.right - px(108), px(144)}, Sort, fileui::Icon::Up);
+    button({layout.right - px(98), px(112), layout.right - px(64), px(144)}, ToggleDetails, fileui::Icon::Details);
+    button({layout.right - px(54), px(112), layout.right - px(20), px(144)}, More, fileui::Icon::More);
+    ui::divider(canvas, (float)layout.sidebar, (float)layout.right, (float)px(154));
+    text(leaf(directory), {contentX, px(163), layout.right - px(20), px(195)}, 20, false, true);
+    int nameWidth = ListView_GetColumnWidth(list, 0), sizeWidth = ListView_GetColumnWidth(list, 1);
+    int columnLeft[] = {layout.list.left + px(10), layout.list.left + nameWidth, layout.list.left + nameWidth + sizeWidth};
+    int columnRight[] = {layout.list.left + nameWidth, layout.list.left + nameWidth + sizeWidth, layout.list.right};
+    for (int column = 0; !gridView && column < 3; ++column) {
+        RECT header{columnLeft[column], px(210), columnRight[column], px(232)};
+        hits.push_back({header, SortBase + column});
+        std::wstring label = tr::get(column == 0 ? tr::FilesName : column == 1 ? tr::FilesSize : tr::FilesModified);
+        if (sortColumn == column) label += descending ? L"  ↓" : L"  ↑";
+        text(label, header, 11, true);
+    }
+    ui::divider(canvas, (float)layout.list.left, (float)layout.list.right, (float)layout.top - 1);
+    if (layout.right < width) {
+        canvas.fill(D2D1::RectF((float)layout.right, (float)px(103), (float)width, (float)layout.bottom), 0, render::color(style.chrome));
+        canvas.fill(D2D1::RectF((float)layout.right, (float)px(103), (float)layout.right + 1, (float)layout.bottom), 0, canvas.fg(.08f));
+        int left = layout.right + px(22), right = width - px(22), currentY = px(180);
+        text(tr::get(tr::FilesDetails), {left, px(119), right, px(151)}, 14, false, true);
+        int index = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+        if (index >= 0 && index < (int)entries.size()) {
+            const auto& entry = entries[index];
+            RECT iconBox{left, px(168), left + px(36), px(212)};
+            fileui::icon(canvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File, iconBox, canvas.accent());
+            canvas.paragraph(entry.name, {left + px(46), px(170), right, px(212)}, 13, canvas.fg());
+            text(entry.directory() ? tr::get(tr::FilesFolder) : fileui::size(entry.size),
+                 {left, px(218), right, px(240)}, 11, true);
+            int previewBottom = std::max(px(306), std::min(px(496), layout.bottom - px(180)));
+            previewBounds = {left, px(246), right, previewBottom};
+            ui::card(canvas, render::rect(previewBounds));
+            using PreviewKind = filepreview::Kind;
+            if (preview.kind == PreviewKind::Image) {
+                if (previewTarget != context) {
+                    render::release(previewBitmap);
+                    previewTarget = context;
+                }
+                if (!previewBitmap && !preview.pixels.empty())
+                    context->CreateBitmap(D2D1::SizeU(preview.width, preview.height), preview.pixels.data(), preview.width * 4,
+                                          D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                                                                  D2D1_ALPHA_MODE_PREMULTIPLIED)),
+                                          &previewBitmap);
+                if (previewBitmap) {
+                    float availableWidth = (float)(right - left - px(20));
+                    float availableHeight = (float)(previewBottom - px(246) - px(20));
+                    float scale = std::min(availableWidth / preview.width, availableHeight / preview.height);
+                    float imageWidth = preview.width * scale, imageHeight = preview.height * scale;
+                    float imageLeft = left + (right - left - imageWidth) * .5f;
+                    float imageTop = px(246) + (previewBottom - px(246) - imageHeight) * .5f;
+                    context->DrawBitmap(previewBitmap, D2D1::RectF(imageLeft, imageTop, imageLeft + imageWidth, imageTop + imageHeight));
+                }
+            } else if (preview.kind == PreviewKind::Text && !preview.text.empty()) {
+                float textWidth = (float)(right - left - px(24));
+                if (previewText && previewTextWidth != textWidth) render::release(previewText);
+                if (!previewText) {
+                    IDWriteTextFormat* format = nullptr;
+                    if (SUCCEEDED(device.write->CreateTextFormat(style.face.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                                      DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, (float)px(12), L"", &format)))
+                        device.write->CreateTextLayout(preview.text.c_str(), (UINT32)preview.text.size(), format,
+                                                        textWidth, 100000.f, &previewText);
+                    render::release(format);
+                    previewTextWidth = textWidth;
+                }
+                if (previewText) {
+                    DWRITE_TEXT_METRICS metrics{};
+                    previewText->GetMetrics(&metrics);
+                    previewScrollLimit = std::max(0.f, metrics.height - (previewBottom - px(246) - px(24)));
+                    previewScroll = std::clamp(previewScroll, 0.f, previewScrollLimit);
+                    ID2D1SolidColorBrush* brush = nullptr;
+                    context->CreateSolidColorBrush(canvas.fg(.9f), &brush);
+                    context->PushAxisAlignedClip(D2D1::RectF((float)left + px(12), (float)px(258),
+                                                            (float)right - px(12), (float)previewBottom - px(12)),
+                                                  D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                    if (brush) context->DrawTextLayout(D2D1::Point2F((float)left + px(12), px(258) - previewScroll),
+                                                        previewText, brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                    context->PopAxisAlignedClip();
+                    render::release(brush);
+                }
+            } else {
+                tr::Id label = preview.kind == PreviewKind::Loading ? tr::FilesPreviewLoading :
+                               preview.kind == PreviewKind::Unsupported ? tr::FilesPreviewUnsupported :
+                               preview.kind == PreviewKind::Text ? tr::FilesPreviewEmpty :
+                               preview.kind == PreviewKind::None ? tr::FilesChoose : tr::FilesPreviewUnavailable;
+                canvas.paragraph(tr::get(label), {left + px(12), px(260), right - px(12), previewBottom - px(12)}, 12, canvas.fg(.6f));
+            }
+            currentY = previewBottom + px(10);
+            if (preview.truncated) {
+                text(tr::get(tr::FilesPreviewTruncated), {left, currentY, right, currentY + px(20)}, 9, true);
+                currentY += px(22);
+            }
+            text(tr::get(tr::FilesModified), {left, currentY, right, currentY + px(20)}, 10, true);
+            text(fileui::date(entry.modified), {left, currentY + px(22), right, currentY + px(44)}, 11);
+            if (currentY + px(112) < layout.bottom - px(58)) {
+                text(tr::get(tr::FilesLocation), {left, currentY + px(56), right, currentY + px(76)}, 10, true);
+                canvas.paragraph(directory, {left, currentY + px(78), right, currentY + px(112)}, 11, canvas.fg(.8f));
+            }
+            button({left, layout.bottom - px(48), right, layout.bottom - px(12)},
+                   Open, fileui::Icon::Forward, tr::get(tr::FilesOpen));
+        } else { // nothing selected: summarise the folder instead of asking the user to select something
+            text(tr::get(tr::FilesLocation), {left, currentY, right, currentY + px(20)}, 10, true);
+            canvas.paragraph(directory, {left, currentY + px(22), right, currentY + px(80)}, 11, canvas.fg(.8f));
+        }
+    }
+    ui::divider(canvas, 0, (float)width, (float)layout.bottom);
+    auto statusText = tr::format(tr::get(tr::FilesItems), std::to_wstring(entries.size()));
+    int selectedCount = ListView_GetSelectedCount(list);
+    if (selectedCount) statusText += L"   ·   " + tr::format(tr::get(tr::FilesSelected), std::to_wstring(selectedCount));
+    if (banner.empty()) text(statusText, {px(18), layout.bottom, width / 2, height}, 10, true);
+    else {
+        int barHeight = height - layout.bottom, buttonHeight = px(26), top = layout.bottom + (barHeight - buttonHeight) / 2;
+        int textRight = width - px(18);
+        if (!bannerPaths.empty()) {
+            RECT no{width - px(18) - px(96), top, width - px(18), top + buttonHeight};
+            RECT yes{no.left - px(8) - px(110), top, no.left - px(8), top + buttonHeight};
+            hits.push_back({yes, BannerYes});
+            hits.push_back({no, BannerNo});
+            ui::State yesState, noState;
+            yesState.hot = hoverAmount(BannerYes); noState.hot = hoverAmount(BannerNo);
+            yesState.down = pressedCommand == BannerYes; noState.down = pressedCommand == BannerNo;
+            ui::button(canvas, render::rect(yes), tr::get(tr::Confirm), ui::Kind::Destructive, yesState);
+            ui::button(canvas, render::rect(no), tr::get(tr::Cancel), ui::Kind::Normal, noState);
+            textRight = yes.left - px(12);
+        }
+        canvas.text(banner, {px(18), layout.bottom, textRight, height}, 11, DWRITE_FONT_WEIGHT_NORMAL,
+                    bannerPaths.empty() ? render::color(style.danger) : canvas.fg(.9f));
+    }
+    target.end();
+    EndPaint(window, &paintState);
+}
+// DWM can bring the system caption back after an activation, a restore or a monitor change; say it again each time.
+static void frameless(HWND target) {
+    int noFrame = 1; // DWMNCRP_DISABLED
+    DwmSetWindowAttribute(target, 2 /* DWMWA_NCRENDERING_POLICY */, &noFrame, sizeof(noFrame));
+}
+static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM second) {
+    switch (message) {
+        case PreviewReady: {
+            auto result = previewWorker.take();
+            if (result.kind != filepreview::Kind::None) {
+                preview = std::move(result);
+                render::release(previewBitmap);
+                render::release(previewText);
+                previewScroll = 0;
+                SetPropW(control, L"AetherUI.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
+                InvalidateRect(control, nullptr, FALSE);
+            }
             return 0;
+        }
+        case WM_NCCALCSIZE: if (first) return 0; break;
+        // The window draws its own title row: stop DWM from painting the system caption on top of it on activation.
+        case WM_NCACTIVATE: return DefWindowProcW(control, message, first, -1);
+        case WM_NCPAINT: return 0;
+        case WM_NCHITTEST: {
+            POINT point{GET_X_LPARAM(second), GET_Y_LPARAM(second)};
+            ScreenToClient(control, &point);
+            RECT client{}; GetClientRect(control, &client);
+            if (!IsZoomed(control)) {
+                bool left = point.x < px(6), right = point.x >= client.right - px(6);
+                bool top = point.y < px(6), bottom = point.y >= client.bottom - px(6);
+                if (top) return left ? HTTOPLEFT : right ? HTTOPRIGHT : HTTOP;
+                if (bottom) return left ? HTBOTTOMLEFT : right ? HTBOTTOMRIGHT : HTBOTTOM;
+                if (left) return HTLEFT;
+                if (right) return HTRIGHT;
+            }
+            if (point.y < px(44) && !hitCommand(point)) return HTCAPTION;
+            return HTCLIENT;
         }
         case WM_GETMINMAXINFO: {
-            auto limits = (MINMAXINFO*)b;
-            limits->ptMinTrackSize = {px(430), px(320)};
+            auto limits = (MINMAXINFO*)second;
+            limits->ptMinTrackSize = {px(860), px(520)};
+            MONITORINFO monitor{sizeof(monitor)};
+            if (GetMonitorInfoW(MonitorFromWindow(control, MONITOR_DEFAULTTONEAREST), &monitor)) {
+                limits->ptMaxPosition = {monitor.rcWork.left - monitor.rcMonitor.left, monitor.rcWork.top - monitor.rcMonitor.top};
+                limits->ptMaxSize = {monitor.rcWork.right - monitor.rcWork.left, monitor.rcWork.bottom - monitor.rcWork.top};
+            }
             return 0;
         }
+        case WM_SIZE: frameless(control); arrange(); return 0;
         case WM_DPICHANGED: {
-            dpi = HIWORD(a);
-            theme.free();
-            theme.init(configPath.c_str(), dpi);
-            EnumChildWindows(
-                w,
-                [](HWND c, LPARAM) -> BOOL {
-                    SendMessageW(c, WM_SETFONT, (WPARAM)theme.font, TRUE);
-                    return TRUE;
-                },
-                0);
-            auto r = (RECT*)b;
-            SetWindowPos(w, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top,
+            tooltip.leave();
+            render::release(previewText);
+            dpi = HIWORD(first);
+            theme.free(); theme.init(configPath.c_str(), dpi);
+            style.init(configPath.c_str(), dpi);
+            for (auto child : {address, search, list}) SendMessageW(child, WM_SETFONT, (WPARAM)theme.font, TRUE);
+            auto bounds = (RECT*)second;
+            SetWindowPos(control, nullptr, bounds->left, bounds->top, bounds->right - bounds->left, bounds->bottom - bounds->top,
                          SWP_NOZORDER | SWP_NOACTIVATE);
+            arrange();
+            setView(gridView);
+            SetPropW(control, L"AetherUI.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
             return 0;
         }
-        case WM_COMMAND: action(LOWORD(a)); return 0;
-        case WM_NOTIFY: {
-            auto info = (NMHDR*)b;
-            if (info->hwndFrom != list) break;
-            if (info->code == NM_DBLCLK) {
-                openSelected();
+        case WM_MEASUREITEM: ((MEASUREITEMSTRUCT*)second)->itemHeight = px(38); return TRUE;
+        case WM_DRAWITEM: return TRUE;
+        case WM_COMMAND:
+            if ((HWND)second == search && HIWORD(first) == EN_CHANGE) {
+                tabs[activeTab].query = title(search);
+                ShowWindow(search, GetFocus() == search || !tabs[activeTab].query.empty() ? SW_SHOW : SW_HIDE);
+                populate();
                 return 0;
             }
+            if ((HWND)second == search && (HIWORD(first) == EN_KILLFOCUS || HIWORD(first) == EN_SETFOCUS)) {
+                if (HIWORD(first) == EN_KILLFOCUS && title(search).empty()) ShowWindow(search, SW_HIDE);
+                InvalidateRect(control, nullptr, FALSE);
+                return 0;
+            }
+            if ((HWND)second == address) {
+                if (HIWORD(first) == EN_KILLFOCUS) {
+                    addressEditing = false; ShowWindow(address, SW_HIDE);
+                    InvalidateRect(control, nullptr, FALSE);
+                }
+                return 0;
+            }
+            action(LOWORD(first));
+            return 0;
+        case WM_NOTIFY: {
+            auto info = (NMHDR*)second;
+            if (info->hwndFrom != list) break;
+            if (info->code == LVN_ITEMCHANGED) { updateDetails(); return 0; }
+            if (info->code == NM_DBLCLK) { openSelected(); return 0; }
+            if (info->code == LVN_BEGINLABELEDITW) {
+                auto edit = ListView_GetEditControl(list);
+                SetWindowTheme(edit, L"DarkMode_CFD", nullptr);
+                SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
+                return FALSE;
+            }
             if (info->code == LVN_ENDLABELEDITW) {
-                auto change = (NMLVDISPINFOW*)b;
-                if (!change->item.pszText || change->item.iItem < 0 || change->item.iItem >= (int)entries.size())
-                    return FALSE;
-                std::wstring name = change->item.pszText;
-                if (!files::validLeaf(name)) {
-                    error(L"Недопустимое имя", ERROR_INVALID_NAME);
-                    return FALSE;
-                }
+                auto change = (NMLVDISPINFOW*)second;
+                if (!change->item.pszText || change->item.iItem < 0 || change->item.iItem >= (int)entries.size()) return FALSE;
                 DWORD code = 0;
-                if (!files::rename(directory, entries[change->item.iItem].name, name, code)) {
-                    error(L"Не удалось переименовать", code);
-                    return FALSE;
+                if (!files::validLeaf(change->item.pszText)) { error(tr::get(tr::FilesInvalidName), ERROR_INVALID_NAME); return FALSE; }
+                if (!files::rename(directory, entries[change->item.iItem].name, change->item.pszText, code)) {
+                    error(tr::get(tr::FilesRenameError), code); return FALSE;
                 }
-                PostMessageW(w, WM_COMMAND, Refresh, 0);
+                PostMessageW(control, WM_COMMAND, Refresh, 0);
                 return TRUE;
             }
             if (info->code == LVN_KEYDOWN) {
-                auto key = (NMLVKEYDOWN*)b;
+                auto key = (NMLVKEYDOWN*)second;
                 if (key->wVKey == VK_RETURN) openSelected();
                 if (key->wVKey == VK_DELETE) removeSelected();
+                if (key->wVKey == VK_SPACE) action(ToggleDetails);
+                if (key->wVKey == VK_BACK) action(Up);
                 return 0;
             }
             break;
         }
-        case WM_CONTEXTMENU:
-            if ((HWND)a == list) {
-                auto menu = CreatePopupMenu();
-                for (auto item : {std::pair<int, const wchar_t*>{Open, L"Открыть"},
-                                  {Copy, L"Копировать"},
-                                  {Cut, L"Вырезать"},
-                                  {Paste, L"Вставить"},
-                                  {Rename, L"Переименовать"},
-                                  {Delete, L"В корзину"},
-                                  {NewFolder, L"Новая папка"},
-                                  {ShowHidden, L"Скрытые файлы"}})
-                    AppendMenuW(menu, MF_STRING, item.first, item.second);
-                POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
-                if (p.x == -1) GetCursorPos(&p);
-                int result = TrackPopupMenu(menu, TPM_RETURNCMD, p.x, p.y, 0, w, nullptr);
-                DestroyMenu(menu);
-                if (result) action(result);
-                return 0;
+        case WM_CONTEXTMENU: {
+            if ((HWND)first != list) break;
+            POINT point{GET_X_LPARAM(second), GET_Y_LPARAM(second)};
+            if (point.x == -1 && point.y == -1) {
+                RECT row{};
+                int selectedIndex = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+                if (selectedIndex >= 0) ListView_GetItemRect(list, selectedIndex, &row, LVIR_BOUNDS);
+                point = {px(20), row.bottom};
+                ClientToScreen(list, &point);
             }
-            break;
-        case WM_CTLCOLORSTATIC:
+            showMenu(point);
+            return 0;
+        }
+        case WM_MOUSEMOVE: {
+            POINT point{GET_X_LPARAM(second), GET_Y_LPARAM(second)};
+            int command = hitCommand(point);
+            if (command != hoverCommand) { hoverCommand = command; wake(); }
+            tr::Id caption = tr::Count;
+            switch (command) {
+                case Back: caption = tr::FilesBack; break;
+                case Forward: caption = tr::FilesForward; break;
+                case Up: caption = tr::FilesUp; break;
+                case Copy: caption = tr::FilesCopy; break;
+                case Cut: caption = tr::FilesCut; break;
+                case Paste: caption = tr::FilesPaste; break;
+                case Sort: caption = tr::FilesSort; break;
+                case ToggleDetails: caption = tr::FilesPreview; break;
+                case ToggleGrid: caption = gridView ? tr::FilesListView : tr::FilesGridView; break;
+                case NewTab: caption = tr::FilesNewTab; break;
+            }
+            if (caption != tr::Count) {
+                for (const auto& hit : hits) if (hit.command == command) {
+                    RECT anchor = hit.box;
+                    MapWindowPoints(control, nullptr, (POINT*)&anchor, 2);
+                    tooltip.hover(device, style, tr::get(caption), anchor, ui::TipSide::Below);
+                    break;
+                }
+            } else tooltip.leave();
+            TRACKMOUSEEVENT tracking{sizeof(tracking), TME_LEAVE, control, 0}; TrackMouseEvent(&tracking);
+            return 0;
+        }
+        case WM_MOUSELEAVE: tooltip.leave(); hoverCommand = 0; wake(); return 0;
+        case WM_LBUTTONDOWN: {
+            tooltip.leave();
+            pressedCommand = hitCommand({GET_X_LPARAM(second), GET_Y_LPARAM(second)});
+            if (pressedCommand) SetCapture(control);
+            InvalidateRect(control, nullptr, FALSE);
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            int command = hitCommand({GET_X_LPARAM(second), GET_Y_LPARAM(second)});
+            int pressed = pressedCommand;
+            pressedCommand = 0;
+            if (GetCapture() == control) ReleaseCapture();
+            if (command && command == pressed) action(command);
+            InvalidateRect(control, nullptr, FALSE);
+            return 0;
+        }
+        case WM_CAPTURECHANGED: pressedCommand = 0; InvalidateRect(control, nullptr, FALSE); return 0;
+        case WM_MOUSEWHEEL: {
+            POINT point{GET_X_LPARAM(second), GET_Y_LPARAM(second)};
+            ScreenToClient(control, &point);
+            if (PtInRect(&previewBounds, point) && preview.kind == filepreview::Kind::Text) {
+                previewScroll = std::clamp(previewScroll - GET_WHEEL_DELTA_WPARAM(first) * px(48) / 120.f, 0.f, previewScrollLimit);
+                InvalidateRect(control, &previewBounds, FALSE);
+            }
+            return 0;
+        }
+        case WM_TIMER: {
+            ULONGLONG now = GetTickCount64();
+            float elapsed = std::min(.05f, (now - lastFrame) / 1000.f);
+            lastFrame = now;
+            bool moving = false;
+            if (hoverCommand) hoverAmounts.try_emplace(hoverCommand, 0);
+            if (hoveredRow >= 0) hoverAmounts.try_emplace(900 + hoveredRow, 0);
+            for (auto iterator = hoverAmounts.begin(); iterator != hoverAmounts.end();) {
+                bool on = iterator->first == hoverCommand || iterator->first == 900 + hoveredRow;
+                moving |= ui::approach(iterator->second, on ? 1.f : 0.f, elapsed, ui::time::Hover);
+                if (!on && !iterator->second) iterator = hoverAmounts.erase(iterator);
+                else ++iterator;
+            }
+            InvalidateRect(control, nullptr, FALSE);
+            InvalidateRect(list, nullptr, FALSE);
+            if (!moving) KillTimer(control, 1);
+            return 0;
+        }
         case WM_CTLCOLOREDIT:
-            SetTextColor((HDC)a, theme.fg);
-            SetBkColor((HDC)a, theme.bg);
-            return (LRESULT)theme.brush;
-        case WM_ERASEBKGND: {
-            RECT r;
-            GetClientRect(w, &r);
-            FillRect((HDC)a, &r, theme.brush);
-            return 1;
-        }
-        case WM_DESTROY: PostQuitMessage(0); return 0;
+            SetTextColor((HDC)first, style.fg);
+            SetBkColor((HDC)first, style.field);
+            SetDCBrushColor((HDC)first, style.field);
+            return (LRESULT)GetStockObject(DC_BRUSH);
+        case WM_ERASEBKGND: return 1;
+        case WM_PAINT: paint(); return 0;
+        case WM_ACTIVATE: frameless(control); if (LOWORD(first) == WA_INACTIVE) tooltip.leave(); break;
+        case WM_SHOWWINDOW: case WM_DISPLAYCHANGE: case WM_DWMCOMPOSITIONCHANGED: frameless(control); break;
+        case WM_DESTROY: previewWorker.stop(); tooltip.destroy(); KillTimer(control, 1); PostQuitMessage(0); return 0;
     }
-    return DefWindowProcW(w, m, a, b);
+    return DefWindowProcW(control, message, first, second);
 }
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"") {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    wchar_t executable[32768];
+    wchar_t executable[32768]{}, profile[32768]{};
     GetModuleFileNameW(nullptr, executable, 32768);
     configPath = executable;
     configPath.resize(configPath.find_last_of(L"\\/"));
     configPath += L"\\aetherui.ini";
-    wchar_t profile[32768]{};
     GetEnvironmentVariableW(L"USERPROFILE", profile, 32768);
     std::wstring initial = profile;
-    int argc = 0;
-    auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (args) {
-        for (int i = 1; i < argc; ++i) {
-            if (!wcscmp(args[i], L"--config") && i + 1 < argc)
-                configPath = args[++i];
-            else
-                initial = args[i];
-        }
-        LocalFree(args);
+    int count = 0;
+    auto arguments = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (arguments) {
+        for (int index = 1; index < count; ++index)
+            if (!wcscmp(arguments[index], L"--config") && index + 1 < count) configPath = arguments[++index];
+            else initial = arguments[index];
+        LocalFree(arguments);
     }
+    if (!initialFolder.empty()) initial = initialFolder;
+    tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    if (!device.factories()) { CoUninitialize(); return 2; }
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&controls);
-    theme.init(configPath.c_str());
-    WNDCLASSW wc{};
-    wc.hInstance = instance;
-    wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"AetherUI.Files";
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    RegisterClassW(&wc);
     dpi = GetDpiForSystem();
-    MONITORINFO mi{sizeof(mi)};
-    POINT mouse;
-    GetCursorPos(&mouse);
-    GetMonitorInfoW(MonitorFromPoint(mouse, MONITOR_DEFAULTTONEAREST), &mi);
-    window = CreateWindowExW(0, wc.lpszClassName, L"AetherUI Files", WS_OVERLAPPEDWINDOW, mi.rcWork.left + 12,
-                             mi.rcWork.top + 12, std::min<int>(px(1100), mi.rcWork.right - mi.rcWork.left - 24),
-                             std::min<int>(px(740), mi.rcWork.bottom - mi.rcWork.top - 24), nullptr, nullptr, instance,
-                             nullptr);
-    if (!window) return 1;
-    dpi = GetDpiForWindow(window);
-    theme.free();
+    style.init(configPath.c_str(), dpi);
     theme.init(configPath.c_str(), dpi);
-    const std::pair<int, const wchar_t*> buttons[] = {{Back, L"Назад"},      {Up, L"Вверх"},     {Refresh, L"Обновить"},
-                                                      {Copy, L"Копия"},      {Cut, L"Вырезать"}, {Paste, L"Вставить"},
-                                                      {NewFolder, L"Папка"}, {Rename, L"Имя"},   {Delete, L"Корзина"}};
-    int x = 12;
-    for (auto button : buttons) {
-        auto b = CreateWindowExW(0, L"BUTTON", button.second, WS_CHILD | WS_VISIBLE | WS_TABSTOP, px(x), px(10), px(82),
-                                 px(28), window, (HMENU)(INT_PTR)button.first, instance, nullptr);
-        toolbar.push_back(b);
-        SendMessageW(b, WM_SETFONT, (WPARAM)theme.font, TRUE);
-        x += 86;
-    }
-    address = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0,
-                              0, 0, window, (HMENU)Address, instance, nullptr);
-    SendMessageW(address, WM_SETFONT, (WPARAM)theme.font, TRUE);
-    list = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
-                           WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_EDITLABELS | LVS_SHOWSELALWAYS, 0, 0,
-                           0, 0, window, (HMENU)List, instance, nullptr);
+    WNDCLASSW windowClass{};
+    windowClass.hInstance = instance;
+    windowClass.lpfnWndProc = proc;
+    windowClass.lpszClassName = L"AetherUI.Files";
+    windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    windowClass.style = CS_DBLCLKS;
+    windowClass.hbrBackground = CreateSolidBrush(RGB(0x18, 0x1B, 0x24)); // never a white flash behind unpainted areas
+    RegisterClassW(&windowClass);
+    MONITORINFO monitor{sizeof(monitor)};
+    POINT pointer{}; GetCursorPos(&pointer);
+    GetMonitorInfoW(MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST), &monitor);
+    window = CreateWindowExW(0, windowClass.lpszClassName, L"AetherUI Files", WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN, // WS_POPUP: an overlapped window always gets WS_CAPTION from the system, and DWM then paints a title row over the custom one
+                             monitor.rcWork.left + px(24), monitor.rcWork.top + px(24),
+                             std::min<int>(px(1320), monitor.rcWork.right - monitor.rcWork.left - px(48)),
+                             std::min<int>(px(820), monitor.rcWork.bottom - monitor.rcWork.top - px(48)),
+                             nullptr, nullptr, instance, nullptr);
+    if (!window) { device.reset(); theme.free(); CoUninitialize(); return 1; }
+    dpi = GetDpiForWindow(window);
+    style.init(configPath.c_str(), dpi);
+    theme.free(); theme.init(configPath.c_str(), dpi);
+    BOOL dark = TRUE;
+    DwmSetWindowAttribute(window, 20, &dark, sizeof(dark));
+    DWORD rounding = 2;
+    DwmSetWindowAttribute(window, 33, &rounding, sizeof(rounding));
+    // One fixed hairline colour: the default border flips between the accent (active) and grey (inactive) every time a
+    // menu takes the focus, which showed as a flash around the whole window.
+    COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+    frameless(window); // DWM draws no system caption or frame; the window paints its own
+    // Stay cloaked until the first frame is painted: the first Direct2D paint loads the GPU driver (~190 ms) and the
+    // window used to show as a white rectangle meanwhile.
+    BOOL cloak = TRUE;
+    DwmSetWindowAttribute(window, 13 /* DWMWA_CLOAK */, &cloak, sizeof(cloak));
+    auto createEdit = [&](int identifier) {
+        auto edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 0, 0,
+                                    window, (HMENU)(INT_PTR)identifier, instance, nullptr);
+        SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
+        SendMessageW(edit, EM_SETLIMITTEXT, identifier == Address ? 32767 : 256, 0);
+        SetWindowTheme(edit, L"DarkMode_CFD", nullptr);
+        return edit;
+    };
+    address = createEdit(Address);
+    search = createEdit(12);
+    SendMessageW(search, EM_SETCUEBANNER, TRUE, (LPARAM)tr::get(tr::FilesSearch));
+    list = CreateWindowExW(0, WC_LISTVIEWW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_CLIPCHILDREN | LVS_REPORT | LVS_EDITLABELS |
+                            LVS_SHOWSELALWAYS | LVS_NOCOLUMNHEADER | LVS_OWNERDRAWFIXED,
+                            0, 0, 0, 0, window, (HMENU)List, instance, nullptr);
     SendMessageW(list, WM_SETFONT, (WPARAM)theme.font, TRUE);
-    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
-    ListView_SetBkColor(list, theme.bg);
-    ListView_SetTextBkColor(list, theme.bg);
-    ListView_SetTextColor(list, theme.fg);
-    const wchar_t* columns[] = {L"Имя", L"Тип", L"Размер, байт", L"Изменён"};
-    int widths[] = {370, 90, 150, 180};
-    for (int i = 0; i < 4; ++i) {
-        LVCOLUMNW c{};
-        c.mask = LVCF_TEXT | LVCF_WIDTH;
-        c.pszText = (LPWSTR)columns[i];
-        c.cx = px(widths[i]);
-        ListView_InsertColumn(list, i, &c);
+    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
+    ListView_SetBkColor(list, style.bg);
+    ListView_SetTextColor(list, style.fg);
+    SetWindowTheme(list, L"DarkMode_Explorer", nullptr);
+    for (int column = 0; column < 3; ++column) {
+        LVCOLUMNW descriptor{};
+        descriptor.mask = LVCF_TEXT | LVCF_WIDTH;
+        descriptor.pszText = (LPWSTR)tr::get(column == 0 ? tr::FilesName : column == 1 ? tr::FilesSize : tr::FilesModified);
+        descriptor.cx = px(column == 0 ? 320 : column == 1 ? 84 : 162);
+        ListView_InsertColumn(list, column, &descriptor);
     }
-    status = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, window, nullptr, instance, nullptr);
-    SendMessageW(status, WM_SETFONT, (WPARAM)theme.font, TRUE);
-    RECT r;
-    GetClientRect(window, &r);
-    SendMessageW(window, WM_SIZE, 0, MAKELPARAM(r.right, r.bottom));
-    navigate(initial);
+    originalListProc = (WNDPROC)SetWindowLongPtrW(list, GWLP_WNDPROC, (LONG_PTR)listProc);
+    previewStarted = previewWorker.start(window, PreviewReady);
+    setView(false);
+    SetPropW(window, L"AetherUI.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
+    loadPlaces();
+    arrange();
+    if (!navigate(initial)) navigate(profile, false);
+    SetPropW(window, L"AetherUI.Files.Tabs", (HANDLE)1);
+    SetPropW(window, L"AetherUI.Files.ActiveTab", (HANDLE)1);
+    SetPropW(window, L"AetherUI.Files.Details", (HANDLE)1);
     ShowWindow(window, SW_SHOWNORMAL);
-    ShowWindowAsync(window, SW_SHOW);
-    ACCEL keys[] = {{FVIRTKEY | FCONTROL, 'C', Copy},  {FVIRTKEY | FCONTROL, 'X', Cut},
+    RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    cloak = FALSE;
+    DwmSetWindowAttribute(window, 13, &cloak, sizeof(cloak));
+    SetFocus(list);
+    ACCEL keys[] = {{FVIRTKEY | FCONTROL, 'C', Copy}, {FVIRTKEY | FCONTROL, 'X', Cut},
                     {FVIRTKEY | FCONTROL, 'V', Paste}, {FVIRTKEY | FCONTROL, 'A', SelectAll},
-                    {FVIRTKEY, VK_F2, Rename},         {FVIRTKEY, VK_F5, Refresh},
-                    {FVIRTKEY | FALT, VK_UP, Up},      {FVIRTKEY | FALT, VK_LEFT, Back}};
-    auto accelerators = CreateAcceleratorTableW(keys, sizeof(keys) / sizeof(keys[0]));
-    MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == WM_KEYDOWN && msg.hwnd == address && msg.wParam == VK_RETURN) {
-            navigate(title(address));
-            SetFocus(list);
+                    {FVIRTKEY, VK_F2, Rename}, {FVIRTKEY, VK_F5, Refresh},
+                    {FVIRTKEY | FALT, VK_UP, Up}, {FVIRTKEY | FALT, VK_LEFT, Back},
+                    {FVIRTKEY | FALT, VK_RIGHT, Forward}, {FVIRTKEY | FCONTROL, 'T', NewTab},
+                    {FVIRTKEY | FCONTROL, 'W', CloseTab}, {FVIRTKEY | FCONTROL, 'L', FocusPath},
+                    {FVIRTKEY | FCONTROL, 'F', FocusSearch}, {FVIRTKEY | FCONTROL | FSHIFT, 'N', NewFolder}};
+    auto accelerators = CreateAcceleratorTableW(keys, (int)(sizeof(keys) / sizeof(keys[0])));
+    MSG message{};
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if (message.message == WM_KEYDOWN && (GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000)) {
+            if ((GetKeyState(VK_SHIFT) & 0x8000) && (message.wParam == '1' || message.wParam == '2')) {
+                action(message.wParam == '1' ? ViewList : ViewGrid); continue;
+            }
+            int command = message.wParam == 'L' ? FocusPath : message.wParam == 'F' ? FocusSearch :
+                          message.wParam == 'T' ? NewTab : message.wParam == 'W' ? CloseTab : 0;
+            if (command) { action(command); continue; }
+        }
+        if (message.message == WM_KEYDOWN && message.hwnd == address && message.wParam == VK_RETURN) {
+            if (navigate(title(address))) SetFocus(list);
             continue;
         }
-        bool editing = GetFocus() == address || GetFocus() == ListView_GetEditControl(list);
-        if (!editing && TranslateAcceleratorW(window, accelerators, &msg)) continue;
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+        if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE && (message.hwnd == address || message.hwnd == search)) {
+            if (message.hwnd == search) SetWindowTextW(search, L"");
+            else SetWindowTextW(address, directory.c_str());
+            SetFocus(list); continue;
+        }
+        bool editing = GetFocus() == address || GetFocus() == search || GetFocus() == ListView_GetEditControl(list);
+        if (!editing && TranslateAcceleratorW(window, accelerators, &message)) continue;
+        if (message.message == WM_KEYDOWN && message.wParam == VK_TAB) {
+            if (GetKeyState(VK_CONTROL) & 0x8000)
+                action(TabBase + (int)((activeTab + tabs.size() + ((GetKeyState(VK_SHIFT) & 0x8000) ? -1 : 1)) % tabs.size()));
+            else if (GetFocus() == search) SetFocus(list);
+            else action(FocusSearch);
+            continue;
+        }
+        TranslateMessage(&message); DispatchMessageW(&message);
     }
     DestroyAcceleratorTable(accelerators);
-    theme.free();
+    if (gridImages) ImageList_Destroy(gridImages);
+    render::release(previewBitmap); render::release(previewText);
+    render::release(listTarget.target); render::release(target.target); device.reset(); theme.free();
     CoUninitialize();
     return 0;
+}
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    return runFiles(instance);
 }
