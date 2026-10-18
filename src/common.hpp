@@ -11,6 +11,7 @@
 #include <shlobj.h>
 #include <dwmapi.h>
 #include <string>
+#include <atomic>
 #include <memory>
 #include <vector>
 #include <algorithm>
@@ -332,6 +333,11 @@ inline HHOOK& handle() {
     static HHOOK hook = nullptr;
     return hook;
 }
+// True once the hook thread installed its first hook (handle() is null while a game is in front).
+inline std::atomic<bool>& alive() {
+    static std::atomic<bool> flag{false};
+    return flag;
+}
 // The table is read by the hook thread and edited by the UI thread.
 struct Lock {
     CRITICAL_SECTION section;
@@ -401,15 +407,38 @@ inline LRESULT CALLBACK proc(int code, WPARAM w, LPARAM l) {
 }
 // The low-level hook runs on its own thread with its own message loop: a stalled UI thread must never delay
 // the keyboard of the whole session (Windows waits for the hook thread on every key press).
+// While a fullscreen game is in front the hook is removed altogether: no key is swallowed or delayed, no dummy
+// key is injected and anti-cheat never sees a keyboard hook. It comes back when the foreground changes again.
+inline void syncWithForeground() {
+    bool game = gameInFront();
+    if (game && handle()) {
+        UnhookWindowsHookEx(handle());
+        handle() = nullptr;
+        held().clear();
+    } else if (!game && !handle())
+        handle() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
+}
+inline void CALLBACK foregroundChanged(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
+    syncWithForeground();
+}
+// A game often goes fullscreen a moment after it became the foreground window, so the state is also polled.
+inline void CALLBACK pollForeground(HWND, UINT, UINT_PTR, DWORD) {
+    syncWithForeground();
+}
 inline DWORD WINAPI threadMain(void*) {
     MSG message;
     PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // creates the thread's queue
     handle() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
+    alive() = handle() != nullptr;
     SetEvent(worker().ready);
     if (handle()) {
-        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-        }
-        UnhookWindowsHookEx(handle());
+        SetTimer(nullptr, 0, 1000, pollForeground);
+        auto watch = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, foregroundChanged, 0, 0,
+                                     WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        syncWithForeground();
+        while (GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
+        if (watch) UnhookWinEvent(watch);
+        if (handle()) UnhookWindowsHookEx(handle());
     }
     return 0;
 }
@@ -422,6 +451,7 @@ inline void stopThread() {
     CloseHandle(t.ready);
     t = Thread{};
     handle() = nullptr;
+    alive() = false;
     held().clear();
 }
 inline bool add(HWND window, int id, UINT mods, UINT vk) {
@@ -442,9 +472,9 @@ inline bool add(HWND window, int id, UINT mods, UINT vk) {
             t = Thread{};
         } else
             WaitForSingleObject(t.ready, 3000);
-        if (t.thread && !handle()) stopThread(); // hook refused: do not keep a dead thread
+        if (t.thread && !alive()) stopThread(); // hook refused: do not keep a dead thread
     }
-    if (handle()) return true;
+    if (alive()) return true;
     // No hook: the entry must not linger and fire later when another chord creates a hook.
     Guard guard;
     auto& entries = table();

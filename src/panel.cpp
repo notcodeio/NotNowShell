@@ -19,6 +19,7 @@ struct Panel {
     Theme theme;
     int dpi, height; // `height` is the band thickness: height of a top/bottom panel, width of a left/right one
     bool appbar = false;
+    bool workReserved = false; // overlay mode with our own taskbar: the band was cut out of the work area
     UINT appbarEdge = 0; // edge the appbar is registered for; a change needs ABM_REMOVE + ABM_NEW
     std::vector<HWND> tasks;
     std::vector<RECT> taskRects;
@@ -177,8 +178,13 @@ static void place(Panel* p) {
         taskbar::appBarMessage(ABM_REMOVE, &a);
         p->appbar = false;
     }
-    if (ownTaskbar && !EqualRect(&mi.rcWork, &mi.rcMonitor)) // drop reservations left behind by an earlier appbar
-        SystemParametersInfoW(SPI_SETWORKAREA, 0, &mi.rcMonitor, SPIF_SENDCHANGE);
+    // Nobody else reserves the band then: the work area is cut here so desktop icons, maximised windows and
+    // dialogs never end up behind the panel (this also replaces any reservation an earlier appbar left behind).
+    if (ownTaskbar) {
+        RECT work = panel::without(mi.rcMonitor, p->height, edge);
+        if (!EqualRect(&mi.rcWork, &work)) SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
+        p->workReserved = true;
+    }
     if (!host.shell && !ownTaskbar && !p->appbar) {
         a.uCallbackMessage = appbarMsg;
         UINT_PTR added = 0; // Explorer not answering in time: no appbar this round, place() retries on the next call
@@ -200,7 +206,7 @@ static void place(Panel* p) {
     }
 }
 static void releaseWorkArea(const Panel* p) {
-    if (!host.shell || !reserveWorkArea) return;
+    if (!p->workReserved && (!host.shell || !reserveWorkArea)) return;
     MONITORINFO mi{sizeof(mi)};
     if (GetMonitorInfoW(p->monitor, &mi)) SystemParametersInfoW(SPI_SETWORKAREA, 0, &mi.rcMonitor, SPIF_SENDCHANGE);
 }

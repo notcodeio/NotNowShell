@@ -29,7 +29,7 @@ try {
     Copy-Item config/aetherui.ini "$out\aetherui.example.ini" -Force
     if (!(Test-Path "$out\aetherui.ini")) { Copy-Item config/aetherui.ini "$out\aetherui.ini" }
     if ($Tests) {
-        & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe"
+        & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -ldwmapi
         if ($LASTEXITCODE) { throw 'Test build failed' }
         & "$out\unit-tests.exe"
         if ($LASTEXITCODE) { throw 'Tests failed' }

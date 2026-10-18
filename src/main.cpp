@@ -64,6 +64,10 @@ constexpr ULONG_PTR Marker = 0x41455448; // dwExtraInfo of our own replayed keys
 inline HANDLE thread = nullptr;
 inline DWORD threadId = 0;
 inline bool escapeSwallowed = false;
+inline HHOOK& hook() {
+    static HHOOK handle = nullptr; // only touched by the hook thread
+    return handle;
+}
 inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
     if (code != HC_ACTION) return CallNextHookEx(nullptr, code, message, data);
     auto key = (KBDLLHOOKSTRUCT*)data;
@@ -98,12 +102,21 @@ inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
 inline DWORD WINAPI loop(void* ready) {
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-    auto hook = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
+    hook() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
     SetEvent((HANDLE)ready);
-    if (hook) {
-        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        }
-        UnhookWindowsHookEx(hook);
+    if (hook()) {
+        // No hook at all while a fullscreen game is in front: the game gets every key untouched.
+        SetTimer(nullptr, 0, 1000, [](HWND, UINT, UINT_PTR, DWORD) {
+            bool game = gameInFront();
+            if (game && hook()) {
+                UnhookWindowsHookEx(hook());
+                hook() = nullptr;
+                escapeSwallowed = false;
+            } else if (!game && !hook())
+                hook() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
+        });
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
+        if (hook()) UnhookWindowsHookEx(hook());
     }
     return 0;
 }
