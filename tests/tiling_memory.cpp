@@ -78,7 +78,8 @@ static void memoryNativeTests() {
     check(GetFileAttributesW(runtime.config.c_str()) == INVALID_FILE_ATTRIBUTES, "unique profile in selected build directory");
     runtime.owned = true;
     for (auto setting : {std::make_pair(L"layout", L"smart"), std::make_pair(L"smartMinWidth", L"0"),
-                         std::make_pair(L"smartMinHeight", L"0"), std::make_pair(L"floatClasses", L"")})
+                         std::make_pair(L"smartMinHeight", L"0"), std::make_pair(L"floatClasses", L""),
+                         std::make_pair(L"unfocusedGraceMs", L"0")})
         check(WritePrivateProfileStringW(L"windows", setting.first, setting.second, runtime.config.c_str()), "write test profile");
     WritePrivateProfileStringW(L"modules", L"panel", L"0", runtime.config.c_str());
     WritePrivateProfileStringW(L"keys", L"modifier", L"ctrlalt", runtime.config.c_str());

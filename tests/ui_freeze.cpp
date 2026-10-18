@@ -88,6 +88,7 @@ static Core start(const std::wstring& exe, const wchar_t* tag, bool windowsModul
     write(core.config, L"keys", L"emergency", L"Ctrl+Alt+Shift+F11");
     write(core.config, L"windows", L"floatClasses", L"");
     write(core.config, L"windows", L"gameFloat", L"0");
+    write(core.config, L"windows", L"unfocusedGraceMs", L"0");
     write(core.config, L"windows", L"layout", L"master");
     write(core.config, L"windows", L"tiling", L"1");
     if (extra) extra(core.config);

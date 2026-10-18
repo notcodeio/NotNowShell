@@ -12,6 +12,15 @@ class TilingFrame {
     int width_ = 2;
     int placedWidth_ = 0;
     bool enabled_ = true, motion_ = true;
+    Host host_{};
+    // Diagnostics for screen flashes: timestamped frame show/hide in the startup log.
+    void trace(const wchar_t* what) const {
+        if (!host_.config) return;
+        wchar_t cls[64]{};
+        if (target_) GetClassNameW(target_, cls, 64);
+        auto line = std::wstring(what) + L" target=" + cls + L" t=" + stamp();
+        startupLog(host_, line.c_str());
+    }
     double started_ = 0;
     vsync::Pump frames_; // fade-in ticks at the display refresh rate
     bool validTarget() const {
@@ -61,6 +70,7 @@ class TilingFrame {
 public:
     explicit TilingFrame(std::wstring className = L"AetherUI.TilingFrame") : className_(std::move(className)) {}
     void configure(const Host& host) {
+        host_ = host;
         enabled_ = GetPrivateProfileIntW(L"windows", L"activeBorder", 1, host.config) != 0;
         width_ = number(host.config, L"windows", L"borderWidth", 2, 1, 4);
         motion_ = ini(host.config, L"windows", L"motion", L"system") != L"off";
@@ -127,7 +137,10 @@ public:
         }
         if (changed || !visible || moved || previousInk != ink_)
             InvalidateRect(window_, nullptr, FALSE);
-        if (!visible) ShowWindow(window_, SW_SHOWNOACTIVATE);
+        if (!visible) {
+            trace(L"frame show");
+            ShowWindow(window_, SW_SHOWNOACTIVATE);
+        }
     }
     void tick(double now) {
         if (!validTarget()) { hide(); return; }
@@ -140,6 +153,7 @@ public:
     }
     void hide() {
         if (window_) {
+            if (IsWindowVisible(window_)) trace(L"frame hide");
             frames_.enable(false);
             ShowWindow(window_, SW_HIDE);
             RemovePropW(window_, L"AetherUI.Frame.Animating");

@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "config_transaction.hpp"
 #include <atomic>
+#include <unordered_map>
 #include "layout.hpp"
 #include "rules.hpp"
 #include "game.hpp"
@@ -291,8 +292,21 @@ static Client* find(HWND w) {
         if (c.w == w && valid(c)) return &c;
     return nullptr;
 }
+// A window that appears without taking focus (a tray tool's popup, a background updater) is not tiled at once: it is
+// often gone in seconds, and tiling it and then untiling it would resize and repaint every other window twice.
+static std::unordered_map<HWND, ULONGLONG> firstSeen;
+static bool scanStarted = false, graceWaiting = false;
+static ULONGLONG UnfocusedGraceMs = 4000; // [windows] unfocusedGraceMs; 0 tiles new windows at once
 static BOOL CALLBACK discover(HWND w, LPARAM) {
     if (!appWindow(w) || find(w)) return TRUE;
+    if (scanStarted && w != GetForegroundWindow()) {
+        auto now = GetTickCount64();
+        auto seen = firstSeen.emplace(w, now).first->second;
+        if (now - seen < UnfocusedGraceMs) {
+            graceWaiting = true;
+            return TRUE;
+        }
+    }
     DWORD pid;
     GetWindowThreadProcessId(w, &pid);
     WINDOWPLACEMENT p{sizeof(p)};
@@ -568,7 +582,12 @@ static void refresh() {
             client.minimumChecked = 0;
         }
     processesFresh = false;
+    graceWaiting = false;
     EnumWindows(discover, 0);
+    scanStarted = true;
+    for (auto it = firstSeen.begin(); it != firstSeen.end();)
+        it = IsWindow(it->first) && IsWindowVisible(it->first) && !find(it->first) ? std::next(it) : firstSeen.erase(it);
+    if (graceWaiting && tiling) SetTimer(sink, 2, (UINT)(UnfocusedGraceMs / 4 + 1), nullptr);
     processes.clear();
     for (auto& client : clients) assignGeneration(client);
     minimumInitialOnly = (smartTiling || ribbonTiling || groupTiling) && std::any_of(clients.begin(), clients.end(), [](const auto& client) {
@@ -903,6 +922,7 @@ static void configure() {
     loadRules();
     floatClasses = ini(h->config, L"windows", L"floatClasses", L"ConsoleWindowClass;TaskManagerWindow");
     gameFloat = GetPrivateProfileIntW(L"windows", L"gameFloat", 1, h->config) != 0;
+    UnfocusedGraceMs = (ULONGLONG)number(h->config, L"windows", L"unfocusedGraceMs", 4000, 0, 60000);
     gameLaunchers = ini(h->config, L"windows", L"gameLaunchers", game::defaultLaunchers);
     gameHelpers = ini(h->config, L"windows", L"gameHelpers", game::defaultHelpers);
     panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, h->config) != 0;
@@ -994,6 +1014,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_MINIMIZE) ribbon::nativeState((HWND)b, (DWORD)a);
     if (m == EV_MINIMIZE) grouped::nativeState((HWND)b, (DWORD)a);
     if (m == EV_FOREGROUND) {
+        if (IsWindow((HWND)b)) trace(L"win foreground", (HWND)b);
         ribbon::foreground((HWND)b);
         grouped::foreground((HWND)b);
         PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, b);
