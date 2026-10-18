@@ -1068,6 +1068,8 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             int index = drawerHit(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             if (index != drawerHover) {
                 drawerHover = index;
+                auto hovered = drawerIcons(); // programs expect a mouse move before the buttons, as on the panel
+                if (index >= 0 && index < (int)hovered.size()) callback(*hovered[index], WM_MOUSEMOVE);
                 kick();
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
@@ -1080,6 +1082,15 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 kick();
             }
             return 0;
+        case WM_LBUTTONDOWN:
+        case WM_RBUTTONDOWN: {
+            // Many programs only show their menu after the button went down and up on their icon.
+            if (!drawerOpen) return 0;
+            int index = drawerHit(GET_X_LPARAM(b), GET_Y_LPARAM(b));
+            auto list = drawerIcons();
+            if (index >= 0 && index < (int)list.size() && !modifierClick(*list[index], m)) forward(*list[index], m);
+            return 0;
+        }
         case WM_LBUTTONUP:
         case WM_RBUTTONUP:
         case WM_MBUTTONUP: {
