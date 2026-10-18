@@ -1,7 +1,8 @@
-﻿$ErrorActionPreference='Stop'
+﻿param([string]$BuildDirectory='build')
+$ErrorActionPreference='Stop'
 $script=Join-Path $PSScriptRoot '..\optimize-windows.ps1'
 $scope='Software\AetherUI.Tests\Optimizer'+$PID
-$state=Join-Path $PSScriptRoot "..\build\optimizer-test-$PID"
+$state=[IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot,'..',$BuildDirectory,"optimizer-test-$PID"))
 $root=[Microsoft.Win32.Registry]::CurrentUser
 $checks=0
 function Check($ok,$message){if(!$ok){throw "FAIL: $message"};$script:checks++;Write-Host "PASS $message"}

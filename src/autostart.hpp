@@ -3,7 +3,7 @@
 // The registry key is a parameter so tests and `--autostart-key` can use a throw-away key.
 #include "common.hpp"
 namespace autostart {
-inline const wchar_t* defaultKey = L"Software\Microsoft\Windows\CurrentVersion\Run";
+inline const wchar_t* defaultKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 inline const wchar_t* valueName = L"AetherUI";
 // "C:\path\AetherUI.exe" --user-config --config "C:\custom.ini" (the options of the current launch that matter at sign-in).
 inline std::wstring command(const std::wstring& executable, bool userConfig, const std::wstring& configOverride) {

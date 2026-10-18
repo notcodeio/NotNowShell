@@ -5,6 +5,8 @@
 #include "config_transaction.hpp"
 #include "strings.hpp"
 #include "ui_settings_capture.hpp"
+#include "ui_tiling_preview.hpp"
+#include "accessibility_types.hpp"
 #include <cmath>
 #include <map>
 
@@ -24,11 +26,22 @@ inline tr::Id fieldLabel(const Field& field) {
         {L"windows/gap", tr::SettingsGap}, {L"windows/masterPercent", tr::SettingsMasterRatio},
         {L"windows/workspaces", tr::SettingsWorkspaces}, {L"windows/layout", tr::MenuLayout},
         {L"windows/gameFloat", tr::PrefGameFloat}, {L"keys/modifier", tr::PrefModifier},
+        {L"windows/smartMinWidth", tr::SmartMinWidth}, {L"windows/smartMinHeight", tr::SmartMinHeight},
+        {L"windows/preset", tr::SmartPreset}, {L"windows/smartInsertion", tr::SmartInsertion},
+        {L"windows/includeProcesses", tr::SmartInclude}, {L"windows/excludeProcesses", tr::SmartExclude},
+        {L"windows/activeBorder", tr::SmartActiveBorder}, {L"windows/borderWidth", tr::SmartBorderWidth},
+        {L"windows/motion", tr::SmartMotion},
+        {L"windows/layoutMemory", tr::LayoutMemory},
+        {L"windows/ribbonPercent", tr::RibbonWidth},
         {L"keys/launcher", tr::SettingsOpenLauncher}, {L"keys/settings", tr::ActSettings},
         {L"keys/tile", tr::SettingsToggleTiling}, {L"keys/float", tr::SettingsFloating},
         {L"keys/layout", tr::SettingsNextLayout}, {L"keys/next", tr::PrefNext},
         {L"keys/previous", tr::PrefPrevious}, {L"keys/growMaster", tr::PrefGrow},
         {L"keys/shrinkMaster", tr::PrefShrink}, {L"keys/emergency", tr::PrefEmergency},
+        {L"keys/focusLeft", tr::SmartFocusLeft}, {L"keys/focusRight", tr::SmartFocusRight},
+        {L"keys/focusUp", tr::SmartFocusUp}, {L"keys/focusDown", tr::SmartFocusDown},
+        {L"keys/swapLeft", tr::SmartSwapLeft}, {L"keys/swapRight", tr::SmartSwapRight},
+        {L"keys/swapUp", tr::SmartSwapUp}, {L"keys/swapDown", tr::SmartSwapDown}, {L"keys/undoTiling", tr::SmartUndo},
         {L"appearance/panelPosition", tr::SettingsPanelPosition}, {L"appearance/panelHeight", tr::SettingsPanelHeight},
         {L"appearance/panelMargin", tr::PrefMargin}, {L"appearance/panelRadius", tr::PrefRadius},
         {L"modules/windows", tr::SettingsWindowsModule}, {L"modules/panel", tr::SettingsPanelModule},
@@ -50,9 +63,15 @@ inline tr::Id fieldLabel(const Field& field) {
 inline std::wstring choiceLabel(const std::wstring& value) {
     static const std::map<std::wstring, tr::Id> labels = {
         {L"custom", tr::SettingsKeepTheme}, {L"master", tr::MenuLayoutMaster}, {L"grid", tr::MenuLayoutGrid},
+        {L"smart", tr::MenuLayoutSmart},
+        {L"ribbon", tr::RibbonLayout},
+        {L"groups",tr::GroupsLayout},
+        {L"manual", tr::SmartManual}, {L"comfortable", tr::SmartComfortable}, {L"compact", tr::SmartCompact},
+        {L"spacious", tr::SmartSpacious}, {L"horizontal", tr::SmartHorizontal}, {L"vertical", tr::SmartVertical},
         {L"columns", tr::MenuLayoutColumns}, {L"monocle", tr::MenuLayoutMonocle}, {L"top", tr::SettingsTop},
         {L"bottom", tr::SettingsBottom}, {L"left", tr::SettingsLeft}, {L"right", tr::SettingsRight},
-        {L"auto", tr::PrefAuto}, {L"en", tr::PrefEnglish}, {L"ru", tr::PrefRussian}
+        {L"auto", tr::PrefAuto}, {L"en", tr::PrefEnglish}, {L"ru", tr::PrefRussian},
+        {L"AetherUIFiles.exe", tr::FilesManagerAether}, {L"explorer.exe", tr::FilesManagerExplorer}
     };
     auto found = labels.find(value);
     if (found != labels.end()) return tr::get(found->second);
@@ -63,6 +82,12 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     if (value == L"ctrlalt") return L"Ctrl+Alt";
     if (value == L"win") return L"Win";
     return value;
+}
+inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
+    if (field.section == L"windows" && field.key == L"motion")
+        return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
+    return field.section == L"windows" && field.key == L"smartInsertion" && value == L"auto"
+               ? tr::get(tr::SmartAdaptive) : choiceLabel(value);
 }
 class Page {
     struct Change { std::wstring section, key, value, origin; };
@@ -80,14 +105,22 @@ class Page {
     KeyCapture captureHook;
     int hover = -1, scroll = 0;
     float selection = 0, scrollShown = 0;
+    float resetHot = 0;
+    a11y::Bridge accessible;
+    bool accessPaused = false;
     static constexpr UINT_PTR WriteTimer = 77;
+public:
+    // Header and bottom padding in DIP; status messages float above the list instead of owning a footer strip.
+    static constexpr int TopDp = 72, FooterDp = 12;
+private:
     static std::wstring path(const std::wstring& section, const std::wstring& key) { return section + L"/" + key; }
-    void changed() {
+    void changed(bool publish = true) {
         SetPropW(window, L"AetherUI.SettingsMode", (HANDLE)(UINT_PTR)(active ? 1 : 0));
         SetPropW(window, L"AetherUI.SettingsPage", (HANDLE)(UINT_PTR)(group + 2));
         SetPropW(window, L"AetherUI.SettingsSelected", (HANDLE)(UINT_PTR)(selected + 1));
         SetPropW(window, L"AetherUI.SettingsInvalid", (HANDLE)(UINT_PTR)(!invalid.empty() || failed));
         SetPropW(window, L"AetherUI.SettingsPending", (HANDLE)(UINT_PTR)pending.size());
+        if (publish) accessibilitySync();
         if (wake) wake();
         InvalidateRect(window, nullptr, FALSE);
     }
@@ -99,16 +132,18 @@ class Page {
         std::vector<std::pair<UINT, UINT>> used;
         UINT modifier = read(L"keys", L"modifier", host.shell ? L"win" : L"ctrlalt") == L"win"
                             ? MOD_WIN : MOD_CONTROL | MOD_ALT;
-        auto reserve = [&](const std::wstring& value) {
+        auto reserve = [&](const std::wstring& value, bool optional = false) {
+            if (optional && value.empty()) return true;
             UINT modifiers = 0, key = 0;
             if (!parseHotkey(value, modifiers, key, modifier)) return false;
+            if (optional && !safeOptionalHotkey(modifiers, key)) return false;
             auto chord = std::make_pair(modifiers, key);
             if (std::find(used.begin(), used.end(), chord) != used.end()) return false;
             used.push_back(chord);
             return true;
         };
         for (auto& field : fields())
-            if (field.kind == Kind::Hotkey && !reserve(read(field.section, field.key, field.fallback))) return false;
+            if (field.kind == Kind::Hotkey && !reserve(read(field.section, field.key, field.fallback), field.fallback.empty())) return false;
         int count = number(host.config, L"windows", L"workspaces", 5, 1, 9);
         auto candidate = read(L"windows", L"workspaces", L"5");
         if (integer(candidate, 1, 9)) count = std::stoi(candidate);
@@ -143,7 +178,7 @@ class Page {
             invalid[name] = true;
         } else {
             queue(field.section, field.key, value);
-            if (field.kind == Kind::Preset && value != L"custom") {
+            if (field.kind == Kind::Preset && field.section == L"appearance" && value != L"custom") {
                 const wchar_t* palettes[][4] = {{L"181B24", L"C6D0F5", L"8CAAEE", L"737994"},
                     {L"1A1B26", L"C0CAF5", L"7AA2F7", L"565F89"}, {L"282828", L"EBDBB2", L"D79921", L"928374"},
                     {L"2E3440", L"D8DEE9", L"88C0D0", L"81A1C1"}};
@@ -151,11 +186,43 @@ class Page {
                 const wchar_t* keys[] = {L"background", L"foreground", L"accent", L"muted"};
                 for (int color = 0; color < 4; ++color) queue(L"appearance", keys[color], palettes[index][color], name);
             }
+            if (field.kind == Kind::Preset && field.section == L"windows" && value != L"manual") {
+                auto preset = tilingPreset(value);
+                queue(L"windows", L"layout", L"smart", name);
+                queue(L"windows", L"gap", std::to_wstring(preset.gap), name);
+                queue(L"windows", L"smartMinWidth", std::to_wstring(preset.width), name);
+                queue(L"windows", L"smartMinHeight", std::to_wstring(preset.height), name);
+                queue(L"windows", L"smartInsertion", L"auto", name);
+            }
+            if (field.section == L"windows" && (field.key == L"gap" || field.key == L"layout" ||
+                field.key == L"smartMinWidth" || field.key == L"smartMinHeight" || field.key == L"smartInsertion"))
+                queue(L"windows", L"preset", L"manual", name);
             if (field.kind == Kind::Color) queue(L"appearance", L"palette", L"custom", name);
         }
         changed();
     }
     void cancelEdit() { captureHook.stop(); editing = capturing = replace = false; buffer.clear(); }
+    void requestReset() {
+        if (group < 0) return;
+        std::vector<ui::MenuItem> items(2);
+        items[0].id = 1; items[0].label = tr::get(tr::SmartReset); items[0].danger = true;
+        items[0].detail = tr::get(tr::SmartResetHint);
+        items[1].id = 2; items[1].label = tr::get(tr::Cancel);
+        RECT client{};
+        GetClientRect(window, &client);
+        POINT anchor{client.right - (LONG)style.px(12), (LONG)style.px(52)};
+        ClientToScreen(window, &anchor);
+        ui::MenuPlacement placement;
+        placement.at = anchor;
+        popupOpen = true;
+        accessibilitySync();
+        int result = ui::popup(*device, style, window, items, placement);
+        popupOpen = false;
+        if (result == 1) resetSection();
+        SetForegroundWindow(window);
+        SetFocus(window);
+        changed();
+    }
     void selectGroup(int next) {
         cancelEdit();
         group = next;
@@ -194,8 +261,10 @@ class Page {
         for (size_t index = 0; index < field.options.size(); ++index) {
             ui::MenuItem item;
             item.id = (int)index + 1;
-            item.label = choiceLabel(field.options[index]);
+            item.label = choiceLabel(field, field.options[index]);
             if (field.options[index] == current) item.detail = L"✓";
+            if (field.section == L"windows" && field.key == L"layout" && field.options[index] == L"ribbon") item.description = tr::get(tr::RibbonHint);
+            if (field.section == L"windows" && field.key == L"layout" && field.options[index] == L"groups") item.description = tr::get(tr::GroupsHint);
             items.push_back(item);
         }
         auto row = rowBox(selected, client);
@@ -204,6 +273,7 @@ class Page {
         ui::MenuPlacement placement;
         placement.at = position;
         popupOpen = true;
+        accessibilitySync();
         int result = ui::popup(*device, style, window, items, placement);
         popupOpen = false;
         if (result > 0 && result <= (int)field.options.size()) propose(field, field.options[result - 1]);
@@ -219,6 +289,7 @@ public:
     ui::Style style;
     void init(const Host& owner, HWND target, render::Device& renderer, void (*animate)()) {
         host = owner; window = target; device = &renderer; wake = animate;
+        accessible.attach(window);
         refresh();
     }
     void refresh() { style.init(host.config, GetDpiForWindow(window)); changed(); }
@@ -243,13 +314,16 @@ public:
         }
         return read(field.section, field.key, field.fallback);
     }
-    void enter() { active = true; returning = false; failed = false; selectGroup(-1); }
+    void enter() { active = true; accessPaused = false; returning = false; failed = false; selectGroup(-1); }
     void pause() {
+        accessPaused = true;
         cancelEdit();
         dragging = false;
         if (GetCapture() == window) ReleaseCapture();
+        accessibilitySync();
     }
-    void stop() { flush(); cancelEdit(); KillTimer(window, WriteTimer); }
+    void resume() { accessPaused = false; accessibilitySync(); }
+    void stop() { accessible.detach(); flush(); cancelEdit(); KillTimer(window, WriteTimer); }
     void leave() {
         flush();
         cancelEdit();
@@ -273,9 +347,32 @@ public:
         changed();
         return success;
     }
+    bool resetSection() {
+        if (group < 0 || group > 6) return false;
+        cancelEdit();
+        auto previous = drafts;
+        for (const auto& field : fields())
+            if (field.group == group && field.kind != Kind::Indicator)
+                drafts[path(field.section, field.key)] = field.fallback;
+        if ((group == 1 || group == 2) && !bindingsValid()) {
+            drafts = std::move(previous);
+            invalid[L"reset"] = true;
+            changed();
+            return false;
+        }
+        auto origin = L"reset/" + std::to_wstring(group);
+        invalid.erase(L"reset");
+        for (const auto& field : fields())
+            if (field.group == group && field.kind != Kind::Indicator)
+                queue(field.section, field.key, field.fallback, origin);
+        if (group == 4) queue(L"tray", L"indicators", L"layout,network,sound,battery,files", origin);
+        changed();
+        return true;
+    }
     bool timer(WPARAM id) { if (id != WriteTimer) return false; flush(); return true; }
     bool step(float dt) {
         bool busy = ui::approach(transition, 1.f, dt, ui::time::Open);
+        busy |= ui::approach(resetHot, hover == -2 ? 1.f : 0.f, dt, ui::time::Hover);
         if (!active) return busy;
         hovered.resize(count(), 0.f);
         sliders.resize(count());
@@ -321,13 +418,23 @@ public:
     }
     bool key(UINT key, UINT modifiers = UINT_MAX) {
         if (!active) return false;
+        if (key == VK_LEFT && !capturing && !editing &&
+            ((modifiers == UINT_MAX ? winkeys::currentMods() : modifiers) & MOD_ALT)) {
+            if (group >= 0) selectGroup(-1); else leave();
+            return true;
+        }
         bool ctrl = GetKeyState(VK_CONTROL) < 0;
+        if (ctrl && key == 'R' && !capturing && !editing && group >= 0) { requestReset(); return true; }
         if (ctrl && key >= '1' && key <= '7' && !capturing) { selectGroup((int)key - '1'); return true; }
         if (capturing) {
             if (key == VK_ESCAPE) { cancelEdit(); changed(); return true; }
             if (key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU || key == VK_LWIN || key == VK_RWIN) return true;
             std::wstring chord;
             if (modifiers == UINT_MAX) modifiers = winkeys::currentMods();
+            auto field = entries()[selected];
+            if ((key == VK_DELETE || key == VK_BACK) && !modifiers && field->fallback.empty()) {
+                propose(*field, L""); cancelEdit(); changed(); return true;
+            }
             if (modifiers & MOD_CONTROL) chord += L"Ctrl+";
             if (modifiers & MOD_ALT) chord += L"Alt+";
             if (modifiers & MOD_SHIFT) chord += L"Shift+";
@@ -337,6 +444,10 @@ public:
             else if (key == VK_SPACE) chord += L"Space";
             else if (key == VK_TAB) chord += L"Tab";
             else if (key == VK_RETURN) chord += L"Enter";
+            else if (key == VK_LEFT) chord += L"Left";
+            else if (key == VK_RIGHT) chord += L"Right";
+            else if (key == VK_UP) chord += L"Up";
+            else if (key == VK_DOWN) chord += L"Down";
             else return true;
             auto rows = entries();
             propose(*rows[selected], chord);
@@ -389,7 +500,14 @@ public:
             selectGroup(group < 0 ? (direction > 0 ? 0 : 6) : (group + direction + 7) % 7); return true;
         }
         if (key == VK_UP || key == VK_DOWN) {
-            selected = (selected + (key == VK_DOWN ? 1 : count() - 1)) % count();
+            hover = -1; selected = (selected + (key == VK_DOWN ? 1 : count() - 1)) % count();
+            ensureVisible(); changed(); return true;
+        }
+        if (key == VK_HOME || key == VK_END || key == VK_PRIOR || key == VK_NEXT) {
+            hover = -1;
+            if (key == VK_HOME) selected = 0;
+            else if (key == VK_END) selected = count() - 1;
+            else selected = std::clamp(selected + (key == VK_NEXT ? visibleRows : -visibleRows), 0, count() - 1);
             ensureVisible(); changed(); return true;
         }
         if (key == VK_LEFT || key == VK_RIGHT) { adjust(key == VK_RIGHT ? 1 : -1); return true; }
@@ -414,7 +532,7 @@ public:
     }
     bool beginDrag(int x, int y, const RECT& client) {
         int index = at(y);
-        if (group < 0 || index < 0 || y >= client.bottom - style.px(40)) return false;
+        if (group < 0 || index < 0 || y >= client.bottom - style.px(FooterDp)) return false;
         auto field = entries()[index];
         auto box = rowBox(index, client);
         if (field->kind != Kind::Number || x < client.right * .55f || y < box.top + rowHeight / 2) return false;
@@ -424,8 +542,13 @@ public:
     }
     void mouse(int x, int y, const RECT& client, bool click) {
         hover = at(y);
-        if (y >= client.bottom - (int)style.px(40)) hover = -1;
-        if (!click) { changed(); return; }
+        if (group >= 0 && y < (int)style.px(64) && x > client.right - (int)style.px(132)) hover = -2;
+        if (y >= client.bottom - (int)style.px(FooterDp)) hover = -1;
+        if (!click) { if (hover >= 0 && hover != selected && !editing && !capturing) selected = hover; // one highlight: the pointer moves the selection
+            changed(false); return; }
+        if (group >= 0 && y < (int)style.px(64) && x > client.right - (int)style.px(132)) {
+            requestReset(); return;
+        }
         if (y < (int)style.px(64) && x < (int)style.px(56)) {
             if (group < 0) leave(); else selectGroup(-1);
             return;
@@ -442,11 +565,158 @@ public:
         adjust(1, true);
     }
     void wheel(int direction) {
-        cancelEdit();
+        cancelEdit(); hover = -1;
         selected = std::clamp(selected + direction, 0, count() - 1);
         ensureVisible(); changed();
     }
-    void pointerLeave() { hover = -1; changed(); }
+    void pointerLeave() { hover = -1; changed(false); }
+    static LONG fieldIdentity(const Field& field) {
+        for (size_t index = 0; index < fields().size(); ++index)
+            if (fields()[index].section == field.section && fields()[index].key == field.key) return 100 + (LONG)index;
+        return 0;
+    }
+    tr::Id statusLabel() const {
+        return failed ? tr::PrefSaveFailed : !invalid.empty() ? tr::PrefInvalid : capturing ? tr::PrefCapture :
+               editing ? tr::PrefEditing : !pending.empty() ? tr::PrefSaving : group >= 0 ? tr::SmartPageHints : tr::PrefHints;
+    }
+    void accessibilitySync() {
+        if (!window) return;
+        std::vector<a11y::Item> items;
+        struct Text { std::wstring name, value, description, action, shortcut; };
+        std::vector<Text> strings;
+        strings.reserve(fields().size() + 12); items.reserve(fields().size() + 12);
+        auto add = [&](LONG id, LONG role, LONG state, UINT actions, RECT bounds, Text text) {
+            strings.push_back(std::move(text));
+            auto& labels = strings.back();
+            items.push_back({id, role, state, actions, bounds, labels.name.c_str(), labels.value.c_str(),
+                             labels.description.c_str(), labels.action.c_str(), labels.shortcut.c_str()});
+        };
+        RECT client{}; GetClientRect(window, &client);
+        if (active) {
+            add(1, ROLE_SYSTEM_PUSHBUTTON, 0, a11y::Activate,
+                {0, 0, (LONG)style.px(56), (LONG)style.px(64)}, {tr::get(tr::FilesBack), L"", L"", tr::get(tr::FilesBack), L"Alt+Left"});
+            if (group >= 0)
+                add(2, ROLE_SYSTEM_PUSHBUTTON, 0, a11y::Activate,
+                    {client.right - (LONG)style.px(132), 0, client.right, (LONG)style.px(64)},
+                    {tr::get(tr::SmartReset), L"", tr::get(tr::SmartResetHint), tr::get(tr::SmartReset), L"Ctrl+R"});
+            auto rows = entries();
+            for (int index = 0; index < count(); ++index) {
+                RECT bounds{(LONG)style.px(8), top + (index - scroll) * rowHeight, client.right - (LONG)style.px(8),
+                            top + (index - scroll + 1) * rowHeight};
+                LONG state = STATE_SYSTEM_FOCUSABLE;
+                if (bounds.top < top || bounds.bottom > client.bottom - (LONG)style.px(FooterDp)) state |= STATE_SYSTEM_OFFSCREEN;
+                if (group < 0) {
+                    add(1000 + index, ROLE_SYSTEM_PUSHBUTTON, state, a11y::Focus | a11y::Activate, bounds,
+                        {tr::get(groupLabel(index)), L"", tr::get(tr::PrefRootHint), tr::get(tr::FilesOpen),
+                         L"Ctrl+" + std::to_wstring(index + 1)});
+                    continue;
+                }
+                const auto& field = *rows[index];
+                auto name = path(field.section, field.key);
+                auto current = value(field);
+                LONG role = ROLE_SYSTEM_TEXT;
+                UINT actions = a11y::Focus | a11y::Activate | a11y::SetValue;
+                auto detail = std::wstring(tr::get(tr::SmartPageHints));
+                if (field.section == L"windows" && field.key == L"layoutMemory") detail = tr::get(tr::LayoutMemoryHint);
+                if (field.kind == Kind::Toggle || field.kind == Kind::Indicator) {
+                    role = ROLE_SYSTEM_CHECKBUTTON;
+                    if (current == L"1") state |= STATE_SYSTEM_CHECKED;
+                    current = tr::get(current == L"1" ? tr::PrefEnabled : tr::PrefDisabled);
+                } else if (field.kind == Kind::Choice || field.kind == Kind::Preset) {
+                    role = ROLE_SYSTEM_COMBOBOX; state |= STATE_SYSTEM_HASPOPUP;
+                    current = choiceLabel(field, current);
+                    detail.clear();
+                    for (const auto& option : field.options) {
+                        if (!detail.empty()) detail += L", ";
+                        detail += choiceLabel(field, option);
+                    }
+                } else if (field.kind == Kind::Number) {
+                    role = ROLE_SYSTEM_SLIDER;
+                    detail = std::to_wstring(field.low) + L"…" + std::to_wstring(field.high) + L". " + detail;
+                }
+                if (invalid.count(name)) { state |= STATE_SYSTEM_ALERT_HIGH; detail = tr::get(tr::PrefInvalid); }
+                if (failed) detail = tr::get(tr::PrefSaveFailed);
+                add(fieldIdentity(field), role, state, actions, bounds,
+                    {tr::get(fieldLabel(field)), current, detail,
+                     tr::get(field.kind == Kind::Choice || field.kind == Kind::Preset ? tr::FilesOpen : tr::PrefAccessChange), L""});
+            }
+            add(3, ROLE_SYSTEM_STATICTEXT, STATE_SYSTEM_READONLY, 0,
+                {0, client.bottom - (LONG)style.px(FooterDp), client.right, client.bottom}, {tr::get(statusLabel()), L"", L"", L"", L""});
+        }
+        a11y::View view;
+        view.active = active && !accessPaused && !popupOpen;
+        view.name = tr::get(groupLabel(group)); view.description = tr::get(statusLabel());
+        view.items = items.data(); view.count = (UINT)items.size();
+        if (active && selected >= 0 && selected < count()) view.focus = group < 0 ? 1000 + selected : fieldIdentity(*entries()[selected]);
+        accessible.update(view);
+    }
+    LRESULT accessibilityObject(WPARAM first, LPARAM second) {
+        return active && !accessPaused ? accessible.object(first, second) : 0;
+    }
+    void accessibilityDetach() { accessible.detach(); }
+    LRESULT accessibilityAction(WPARAM cookie, LPARAM token) {
+        a11y::Request request;
+        if (!active || accessPaused || popupOpen || dragging || !accessible.request(cookie, token, request)) return FALSE;
+        if (request.child == 1 && request.action == a11y::Activate) {
+            if (group >= 0) selectGroup(-1); else leave(); return TRUE;
+        }
+        if (request.child == 2 && group >= 0 && request.action == a11y::Activate) { requestReset(); return TRUE; }
+        int index = -1;
+        auto rows = entries();
+        if (group < 0 && request.child >= 1000 && request.child < 1007) index = request.child - 1000;
+        if (group >= 0)
+            for (size_t current = 0; current < rows.size(); ++current)
+                if (fieldIdentity(*rows[current]) == request.child) index = (int)current;
+        if (index < 0 || index >= count()) return FALSE;
+        cancelEdit(); selected = index; ensureVisible(); selection = (float)selected; scrollShown = (float)scroll;
+        SetFocus(window);
+        if (request.action == a11y::Focus) { changed(); return TRUE; }
+        if (request.action == a11y::Activate) {
+            if (group < 0) selectGroup(index);
+            else if (rows[index]->kind == Kind::Choice || rows[index]->kind == Kind::Preset) {
+                RECT client{}; GetClientRect(window, &client); choose(*rows[index], client);
+            } else adjust(1, true);
+            return TRUE;
+        }
+        if (request.action != a11y::SetValue || group < 0 || request.length > 4095) return FALSE;
+        const auto& field = *rows[index];
+        auto value = std::wstring(request.value ? request.value : L"", request.length);
+        if (field.kind == Kind::Indicator) {
+            if (value == tr::get(tr::PrefEnabled)) value = L"1";
+            if (value == tr::get(tr::PrefDisabled)) value = L"0";
+            if (value != L"0" && value != L"1") return FALSE;
+            if (this->value(field) != value) adjust(1, true);
+            changed(); return TRUE;
+        }
+        if (field.kind == Kind::Toggle) {
+            if (value == tr::get(tr::PrefEnabled)) value = L"1";
+            if (value == tr::get(tr::PrefDisabled)) value = L"0";
+        }
+        if (field.kind == Kind::Choice || field.kind == Kind::Preset)
+            for (const auto& option : field.options) if (value == choiceLabel(field, option)) { value = option; break; }
+        propose(field, value);
+        return !invalid.count(path(field.section, field.key));
+    }
+    // "Mod+Space" shown the way the user types it: the real modifier name, spaced.
+    std::wstring readable(std::wstring text) const {
+        auto modifier = read(L"keys", L"modifier", host.shell ? L"win" : L"ctrlalt") == L"win" ? std::wstring(L"Win") : std::wstring(L"Ctrl+Alt");
+        for (size_t at = text.find(L"Mod"); at != std::wstring::npos; at = text.find(L"Mod", at + modifier.size())) text.replace(at, 3, modifier);
+        std::wstring spaced;
+        for (wchar_t letter : text) { if (letter == L'+') spaced += L" + "; else spaced += letter; }
+        return spaced;
+    }
+    // Current value of the most important setting of each section, shown on the root list.
+    std::wstring summaryFor(int index) const {
+        static const wchar_t* keys[7][2] = {{L"appearance", L"palette"}, {L"windows", L"layout"}, {L"keys", L"modifier"},
+                                            {L"appearance", L"panelPosition"}, {nullptr, nullptr}, {nullptr, nullptr}, {L"ui", L"language"}};
+        if (index < 0 || index > 6 || !keys[index][0]) return L"";
+        for (const auto& field : fields())
+            if (field.section == keys[index][0] && field.key == keys[index][1]) {
+                auto current = value(field);
+                return index == 2 ? std::wstring(current == L"win" ? L"Win" : L"Ctrl+Alt") : choiceLabel(field, current);
+            }
+        return L"";
+    }
     void draw(ID2D1RenderTarget* rt, const RECT& client) {
         ui::Canvas canvas{rt, device->write, style};
         rt->Clear(render::color(style.bg));
@@ -456,25 +726,34 @@ public:
                                            D2D1::IdentityMatrix(), shown), nullptr);
         RECT back{(LONG)style.px(ui::space::Small), 0, (LONG)style.px(52), (LONG)style.px(64)};
         canvas.text(L"‹", back, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
-        RECT heading{back.right, 0, client.right - (LONG)style.px(ui::space::Large), back.bottom};
+        RECT heading{back.right, 0, client.right - (LONG)style.px(group >= 0 ? 136 : ui::space::Large), back.bottom};
         canvas.text(tr::get(groupLabel(group)), heading, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
-        RECT tip{(LONG)style.px(ui::space::Large), back.bottom, client.right - (LONG)style.px(ui::space::Large), top};
-        ui::hint(canvas, tr::get(group == 4 ? tr::PrefOrderHint : tr::PrefRootHint), tip);
-        ui::divider(canvas, 0, (float)client.right, (float)top);
+        if (group >= 0) {
+            auto reset = D2D1::RectF(client.right - style.px(128), style.px(16), client.right - style.px(12), style.px(48));
+            ui::State resetState;
+            resetState.hot = resetHot;
+            ui::button(canvas, reset, tr::get(tr::SmartReset), ui::Kind::Normal, resetState);
+        }
+        ui::divider(canvas, 0, (float)client.right, top - style.px(6));
         auto rows = entries();
-        rt->PushAxisAlignedClip(D2D1::RectF(0, (float)top, (float)client.right,
-                                          client.bottom - style.px(40)), D2D1_ANTIALIAS_MODE_ALIASED);
+        rt->PushAxisAlignedClip(D2D1::RectF(0, top - style.px(5), (float)client.right,
+                                          client.bottom - style.px(FooterDp)), D2D1_ANTIALIAS_MODE_ALIASED);
         auto highlight = rowBox(0, client);
         float highlightTop = top + (selection - scrollShown) * rowHeight;
-        canvas.fill(D2D1::RectF((float)highlight.left, highlightTop, (float)highlight.right, highlightTop + rowHeight),
+        canvas.fill(D2D1::RectF((float)highlight.left, highlightTop + style.px(2), (float)highlight.right, highlightTop + rowHeight - style.px(2)),
                     ui::radius::Row, canvas.accent(ui::alpha::Selection));
         for (int index = 0; index < count(); ++index) {
             auto box = rowBox(index, client);
-            if (box.bottom <= top || box.top >= client.bottom - style.px(40)) continue;
+            if (box.bottom <= top || box.top >= client.bottom - style.px(FooterDp)) continue;
             ui::State state;
             state.hot = index < (int)hovered.size() ? hovered[index] : 0;
             if (group < 0) {
-                ui::row(canvas, render::rect(box), tr::get(groupLabel(index)), L"", nullptr, false, state);
+                ui::row(canvas, render::rect(box), tr::get(groupLabel(index)), L"", nullptr, false, ui::State{});
+                auto summary = summaryFor(index);
+                if (!summary.empty()) {
+                    RECT label{box.left, box.top, box.right - (LONG)style.px(44), box.bottom};
+                    canvas.text(summary, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+                }
                 ui::chevron(canvas, box.right - style.px(ui::space::Large), (box.top + box.bottom) / 2.f, true, canvas.fg());
                 continue;
             }
@@ -482,13 +761,19 @@ public:
             auto text = value(field);
             auto name = path(field.section, field.key);
             bool error = invalid.count(name) != 0;
-            ui::row(canvas, render::rect(box), L"", L"", nullptr, false, state, error);
+            ui::row(canvas, render::rect(box), L"", L"", nullptr, false, ui::State{}, error);
             if (error) canvas.stroke(render::rect(box), ui::radius::Row, render::color(style.danger));
             RECT label{box.left + (LONG)style.px(ui::space::Medium), box.top,
                        box.right - (LONG)style.px(field.kind == Kind::Indicator ? 144 : 64),
                        box.top + rowHeight / 2};
             canvas.text(tr::get(fieldLabel(field)), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, canvas.fg());
             RECT detail{label.left, label.bottom, box.right - (LONG)style.px(ui::space::Large), box.bottom};
+            if (field.section == L"windows" && field.key == L"layout") {
+                RECT miniature{box.right - (LONG)style.px(92), box.top + (LONG)style.px(8),
+                                box.right - (LONG)style.px(12), box.bottom - (LONG)style.px(8)};
+                ui::drawTilingThumbnail(canvas, miniature, text);
+                label.right = detail.right = miniature.left - (LONG)style.px(8);
+            }
             bool input = editing && selected == index;
             if (field.kind == Kind::Toggle || field.kind == Kind::Indicator) {
                 int inset = field.kind == Kind::Indicator ? 92 : 14;
@@ -502,7 +787,7 @@ public:
                     canvas.text(L"↑", up, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
                     canvas.text(L"↓", down, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
-            } else if (field.kind == Kind::Choice || field.kind == Kind::Preset) text = choiceLabel(text);
+            } else if (field.kind == Kind::Choice || field.kind == Kind::Preset) text = choiceLabel(field, text);
             else if (field.kind == Kind::Number && !input) {
                 float left = client.right * .55f, right = client.right - style.px(ui::space::Large * 2);
                 float y = (float)detail.top + (detail.bottom - detail.top) / 2.f;
@@ -511,7 +796,13 @@ public:
                 ui::slider(canvas, D2D1::RectF(left, y, right, y + style.px(ui::space::Tiny)),
                            (value - field.low) / (field.high - field.low), slider);
                 detail.right = (LONG)left - (LONG)style.px(ui::space::Medium);
-                text += L" · " + std::to_wstring(field.low) + L"…" + std::to_wstring(field.high);
+            } else if (field.kind == Kind::Color && text.size() == 6 && text.find_first_not_of(L"0123456789abcdefABCDEF") == std::wstring::npos) {
+                unsigned long rgb = std::wcstoul(text.c_str(), nullptr, 16);
+                float side = style.px(14), cy = (detail.top + detail.bottom) / 2.f;
+                auto swatch = D2D1::RectF((float)detail.left, cy - side / 2, detail.left + side, cy + side / 2);
+                canvas.fill(swatch, ui::radius::Check, render::color(RGB((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255)));
+                canvas.stroke(swatch, ui::radius::Check, canvas.fg(ui::alpha::FieldBorder));
+                detail.left += (LONG)(side + style.px(ui::space::Small));
             }
             if (input) {
                 ui::field(canvas, render::rect(detail), true);
@@ -529,20 +820,34 @@ public:
                     text = text.substr(first);
                 }
             }
+            if (field.kind == Kind::Hotkey && !input) text = readable(text);
             if (text.empty()) text = tr::get(tr::PrefEmpty);
             canvas.text(text, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
                         error ? render::color(style.danger) : canvas.fg(ui::alpha::TextDim));
         }
         rt->PopAxisAlignedClip();
-        RECT footer{(LONG)style.px(ui::space::Large), client.bottom - (LONG)style.px(40),
-                    client.right - (LONG)style.px(ui::space::Large), client.bottom};
-        ui::divider(canvas, 0, (float)client.right, (float)footer.top);
-        auto message = failed ? tr::PrefSaveFailed : invalid.count(L"modules/launcher") ? tr::PrefLauncherRequired
-                       : !invalid.empty() ? tr::PrefInvalid
-                       : capturing ? tr::PrefCapture : editing ? tr::PrefEditing
-                       : !pending.empty() ? tr::PrefSaving : tr::PrefHints;
-        canvas.text(tr::get(message), footer, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL,
-                    failed || !invalid.empty() ? render::color(style.danger) : canvas.fg(ui::alpha::Hint));
+        if (count() > visibleRows) { // thin scroll thumb, only when the page is longer than the window
+            float track = client.bottom - style.px(FooterDp) - top, size = std::max(style.px(24), track * visibleRows / count());
+            float offset = (track - size) * std::clamp(scrollShown / std::max(1, count() - visibleRows), 0.f, 1.f);
+            float x = client.right - style.px(5);
+            canvas.fill(D2D1::RectF(x, top + offset + style.px(4), x + style.px(2), top + offset + size - style.px(4)),
+                        1, canvas.fg(.28f));
+        }
+        const wchar_t* message = failed ? tr::get(tr::PrefSaveFailed) : invalid.count(L"modules/launcher") ? tr::get(tr::PrefLauncherRequired)
+                       : !invalid.empty() ? tr::get(tr::PrefInvalid)
+                       : capturing ? tr::get(entries()[selected]->fallback.empty() ? tr::SmartOptionalCapture : tr::PrefCapture)
+                       : nullptr;
+        if (message) { // status floats above the list: no permanent footer strip
+            bool bad = failed || !invalid.empty();
+            float width = std::min<float>(client.right - style.px(32),
+                                          ui::measure(canvas.write, message, style.face, style.px(ui::font::Small)) + style.px(28));
+            float height = style.px(30), cx = client.right / 2.f, y = client.bottom - style.px(FooterDp) - height - style.px(6);
+            auto pill = D2D1::RectF(cx - width / 2, y, cx + width / 2, y + height);
+            canvas.fill(pill, 15, render::color(style.field));
+            canvas.stroke(pill, 15, bad ? render::color(style.danger) : canvas.fg(ui::alpha::FieldBorder));
+            canvas.text(message, RECT{(LONG)pill.left, (LONG)pill.top, (LONG)pill.right, (LONG)pill.bottom}, ui::font::Small,
+                        DWRITE_FONT_WEIGHT_NORMAL, bad ? render::color(style.danger) : canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
         rt->PopLayer();
         rt->SetTransform(D2D1::Matrix3x2F::Identity());
     }

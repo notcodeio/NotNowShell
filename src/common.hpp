@@ -16,11 +16,23 @@
 #include <cwctype>
 #include <cstdint>
 #include <cstdio>
+#include "tiling_types.hpp"
+
+struct TilingPreview {
+    UINT size = sizeof(TilingPreview);
+    tiletree::DropZone zone = tiletree::DropZone::None;
+    RECT bounds{};
+    RECT targetBounds{};
+    HWND target = nullptr;
+    BOOL allowed = FALSE;
+};
+using TilingPreviewFn = BOOL (*)(HWND, POINT, TilingPreview*);
 
 constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = WM_APP + 12, EV_DISPLAY = WM_APP + 13,
                EV_DRAG = WM_APP + 14, EV_HEALTH = WM_APP + 15, EV_CONFIG = WM_APP + 16, EV_RELOAD = WM_APP + 17,
                // wParam: bit i set when workspace i holds at least one managed window.
-               EV_SPACES = WM_APP + 18;
+               EV_SPACES = WM_APP + 18, EV_TILING_NOTICE = WM_APP + 19, EV_FOREGROUND = WM_APP + 20,
+               EV_TILING_FRAME = WM_APP + 21, EV_MINIMIZE = WM_APP + 22, EV_GROUPS = WM_APP + 23;
 enum Command {
     Launch = 1,
     ToggleTile,
@@ -41,6 +53,17 @@ enum Command {
     LayoutGrid = 21,
     LayoutColumns = 22,
     LayoutMonocle = 23,
+    LayoutSmart = 24,
+    LayoutRibbon = 25,
+    LayoutGroups = 26,
+    FocusLeft = 30, FocusRight, FocusUp, FocusDown,
+    SwapLeft, SwapRight, SwapUp, SwapDown,
+    UndoTiling = 38,
+    RetryTiling = 39,
+    SaveTilingLayout = 40, RestoreTilingLayout = 41,
+    MinimizeManaged = 42,
+    GroupBegin = 43, GroupJoin = 44, GroupLeave = 45, GroupDissolve = 46,
+    GroupPrevious = 47, GroupNext = 48, GroupSelect = 49,
     Workspace = 100,
     MoveWorkspace = 200,
     Quit = 300,
@@ -181,6 +204,23 @@ inline void activate(HWND w) {
     if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
     SetForegroundWindow(w);
 }
+inline bool borderlessFullscreen(HWND window, bool includeHidden = false) {
+    if ((!includeHidden && !IsWindowVisible(window)) || IsIconic(window) || IsZoomed(window) ||
+        (GetWindowLongPtrW(window, GWL_STYLE) & WS_CAPTION)) return false;
+    RECT bounds{};
+    MONITORINFO monitor{sizeof(monitor)};
+    if (!GetWindowRect(window, &bounds) ||
+        !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor)) return false;
+    return bounds.left <= monitor.rcMonitor.left && bounds.top <= monitor.rcMonitor.top &&
+           bounds.right >= monitor.rcMonitor.right && bounds.bottom >= monitor.rcMonitor.bottom;
+}
+inline void restorePlacement(HWND window, WINDOWPLACEMENT placement) {
+    if (borderlessFullscreen(window, true)) return;
+    auto parked = GetPropW(window, L"AetherUI.RibbonParked");
+    if (IsIconic(window) && (!parked || parked != GetPropW(window, L"AetherUI.Managed"))) placement.showCmd = SW_SHOWMINIMIZED;
+    placement.flags |= WPF_ASYNCWINDOWPLACEMENT;
+    SetWindowPlacement(window, &placement);
+}
 // "Mod" is the main shell modifier: Win when AetherUI replaces Explorer (shell or hot-swap mode, where Explorer
 // no longer owns Win shortcuts), or when `[keys] modifier=win` asks for Win next to Explorer (the shortcuts are
 // then caught by a low-level hook, see winkeys). Ctrl+Alt otherwise.
@@ -245,6 +285,9 @@ inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk, UINT modifi
         p = e + 1;
     }
     return vk != 0 && !s.empty() && s.back() != L'+';
+}
+inline bool safeOptionalHotkey(UINT modifiers, UINT key) {
+    return (modifiers & (MOD_CONTROL | MOD_ALT | MOD_WIN)) || (key >= VK_F13 && key <= VK_F24);
 }
 // Win shortcuts that RegisterHotKey cannot get (Explorer owns them, or Windows reserves them) are caught with a
 // low-level keyboard hook instead: the matching key is swallowed and WM_HOTKEY is posted to the registered
@@ -391,5 +434,8 @@ inline void remember(HWND w, const WINDOWPLACEMENT& p) {
 inline void forget(HWND w) {
     for (auto key : recoveryKeys) RemovePropW(w, key);
     RemovePropW(w, L"AetherUI.Managed");
+    RemovePropW(w, L"AetherUI.Generation");
+    RemovePropW(w, L"AetherUI.Floating");
     RemovePropW(w, L"AetherUI.Hidden");
+    RemovePropW(w, L"AetherUI.RibbonParked");
 }

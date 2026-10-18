@@ -2,95 +2,83 @@
 #include "common.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
-#include <commctrl.h>
 #include <iphlpapi.h>
 #include <powrprof.h>
-// Network and power windows. Drawn with the UI kit (Direct2D cards, owner-drawn buttons); the native children stay
-// as the input layer: the hidden STATIC with id 10 carries the state text, buttons keep their ids.
-static HWND window, description, hot;
-static Theme theme;
+// Network and power flyouts. Like the mixer: a borderless Direct2D popup that slides in from the panel edge, closes when
+// it loses focus or on Esc, with one gliding highlight shared by mouse and keyboard. No native child controls.
+static HWND window;
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
-static WNDPROC baseButton = nullptr;
-static std::wstring configPath, status, notice;
+static std::wstring configPath, notice;
 static int dpi = 96, mode = 1; // 1 network, 2 power; --sound hands over to the mixer
 static int pending = 0;        // power action waiting for confirmation
 static int headlessAction = 0; // --power-action: perform it without showing the window (the launcher's power menu)
 static int batteryPercent = -1;
-enum { Refresh = 102, WindowsSettings = 103, Lock = 110, SleepAction, Restart, Shutdown, SignOut, Confirm = 120, Cancel };
+enum { WindowsSettings = 103, Lock = 110, SleepAction, Restart, Shutdown, SignOut, Confirm = 120, Cancel, AdapterRow = 200 };
+enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
+struct Adapter {
+    std::wstring name;
+    bool up = false;
+};
+struct Item {
+    RECT box;
+    int id;
+};
+static std::vector<Adapter> adapters;
+static std::wstring netError, powerHeadline, powerDetail;
+static std::vector<Item> items;
+static std::vector<float> hot;
+static int selected = -1, contentHeight = 0;
+static bool closing = false, activated = false, anchored = false, anchoredTop = true;
+static double openedAt = 0, closingAt = 0, lastTick = 0;
+static int baseX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownH = -1, shownAlpha = -1;
+static int anchorX = 0, anchorY = 0;
+constexpr double OpenMs = 190, CloseMs = 120;
+static float lerp(float a, float b, float t) {
+    return a + (b - a) * t;
+}
 static int px(int n) {
     return MulDiv(n, dpi, 96);
 }
-static RECT scaled(RECT r) {
-    return {px(r.left), px(r.top), px(r.right), px(r.bottom)};
+static double nowMs() {
+    return (double)GetTickCount64();
 }
-static LRESULT CALLBACK buttonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
-    if (m == WM_MOUSEMOVE && hot != w) {
-        auto old = hot;
-        hot = w;
-        if (old) InvalidateRect(old, nullptr, FALSE);
-        InvalidateRect(w, nullptr, FALSE);
-        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
-        TrackMouseEvent(&track);
-    }
-    if (m == WM_MOUSELEAVE && hot == w) {
-        hot = nullptr;
-        InvalidateRect(w, nullptr, FALSE);
-    }
-    return CallWindowProcW(baseButton, w, m, a, b);
-}
-static HWND widget(const wchar_t* cls, const wchar_t* text, int id, int x, int y, int width, int height, DWORD styles = 0) {
-    auto w = CreateWindowExW(0, cls, text, WS_CHILD | styles, px(x), px(y), px(width), px(height), window,
-                             (HMENU)(INT_PTR)id, GetModuleHandleW(nullptr), nullptr);
-    SendMessageW(w, WM_SETFONT, (WPARAM)theme.font, TRUE);
-    if (!wcscmp(cls, L"BUTTON")) {
-        auto previous = (WNDPROC)SetWindowLongPtrW(w, GWLP_WNDPROC, (LONG_PTR)buttonProc);
-        if (!baseButton) baseButton = previous;
-    }
-    return w;
-}
-static HWND button(const wchar_t* text, int id, int x, int y, int width, bool visible = true) {
-    return widget(L"BUTTON", text, id, x, y, width, 32, BS_OWNERDRAW | WS_TABSTOP | (visible ? WS_VISIBLE : 0));
-}
-static std::wstring networkState() {
+static void readNetwork() {
+    adapters.clear();
+    netError.clear();
     ULONG size = 16384;
     std::vector<BYTE> data(size);
     ULONG result = ERROR_BUFFER_OVERFLOW;
     for (int attempt = 0; attempt < 3 && result == ERROR_BUFFER_OVERFLOW; ++attempt) {
         data.resize(size);
-        result =
-            GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
-                                 nullptr, (IP_ADAPTER_ADDRESSES*)data.data(), &size);
+        result = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
+                                      nullptr, (IP_ADAPTER_ADDRESSES*)data.data(), &size);
     }
-    if (result != NO_ERROR) return tr::get(tr::NetUnreadable);
-    std::wstring text;
+    if (result != NO_ERROR) {
+        netError = tr::get(tr::NetUnreadable);
+        return;
+    }
     for (auto a = (IP_ADAPTER_ADDRESSES*)data.data(); a; a = a->Next) {
         if (a->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
-        text += a->FriendlyName ? a->FriendlyName : tr::get(tr::NetAdapter);
-        text += L" — ";
-        text += tr::get(a->OperStatus == IfOperStatusUp ? tr::NetUp : tr::NetDown);
-        text += L"\r\n";
+        adapters.push_back({a->FriendlyName ? a->FriendlyName : tr::get(tr::NetAdapter), a->OperStatus == IfOperStatusUp});
     }
-    return text.empty() ? tr::get(tr::NetNone) : text;
+    std::stable_sort(adapters.begin(), adapters.end(), [](const Adapter& x, const Adapter& y) { return x.up && !y.up; });
+    if (adapters.empty()) netError = tr::get(tr::NetNone);
 }
-static std::wstring powerState() {
+static void readPower() {
     batteryPercent = -1;
+    powerDetail.clear();
     SYSTEM_POWER_STATUS power{};
-    if (!GetSystemPowerStatus(&power)) return tr::get(tr::PowerUnavailable);
-    std::wstring text = tr::get(power.ACLineStatus == 1   ? tr::PowerAc
-                                : power.ACLineStatus == 0 ? tr::PowerBattery
-                                                          : tr::PowerUnknown);
+    if (!GetSystemPowerStatus(&power)) {
+        powerHeadline = tr::get(tr::PowerUnavailable);
+        return;
+    }
+    powerHeadline = tr::get(power.ACLineStatus == 1 ? tr::PowerAc : power.ACLineStatus == 0 ? tr::PowerBattery : tr::PowerUnknown);
     if (!(power.BatteryFlag & 128) && power.BatteryLifePercent <= 100) {
         batteryPercent = power.BatteryLifePercent;
-        text += L"\r\n" + tr::format(tr::get(tr::PowerCharge), std::to_wstring(power.BatteryLifePercent));
+        powerDetail = tr::format(tr::get(tr::PowerCharge), std::to_wstring(power.BatteryLifePercent));
     }
-    return text;
-}
-static void refresh() {
-    status = mode == 1 ? networkState() : powerState();
-    SetWindowTextW(description, status.c_str());
-    InvalidateRect(window, nullptr, FALSE);
 }
 static bool shutdownOperation(int command) {
     HANDLE token = nullptr;
@@ -124,13 +112,6 @@ static const wchar_t* question(int command) {
 static bool dangerous(int command) {
     return command == Restart || command == Shutdown || command == SignOut;
 }
-// Shows either the five actions or the confirmation of the chosen one.
-static void showActions() {
-    for (int id = Lock; id <= SignOut; ++id) ShowWindow(GetDlgItem(window, id), pending ? SW_HIDE : SW_SHOW);
-    ShowWindow(GetDlgItem(window, Confirm), pending ? SW_SHOW : SW_HIDE);
-    ShowWindow(GetDlgItem(window, Cancel), pending ? SW_SHOW : SW_HIDE);
-    InvalidateRect(window, nullptr, FALSE);
-}
 static void performAction(int command) {
     // Signing out needs no shutdown privilege; without Explorer this is the only sign-out entry point.
     bool success = command == Lock      ? LockWorkStation() != 0
@@ -138,98 +119,280 @@ static void performAction(int command) {
                                         : shutdownOperation(command);
     notice = success ? L"" : tr::get(tr::PowerDenied);
 }
-static void powerChosen(int command) {
-    pending = command;
-    notice.clear();
-    showActions();
+static void refreshData() {
+    if (mode == 1) readNetwork();
+    else readPower();
 }
-static void drawWindow() {
-    auto rt = target.begin(device, window);
-    if (!rt) {
-        ShowWindow(description, SW_SHOW); // no Direct2D: the plain state text is all there is
-        return;
-    }
-    ui::Canvas c{rt, device.write, style};
-    rt->Clear(render::color(style.chrome));
-    float s = style.s;
-    auto box = [&](int l, int t, int r, int b) { return render::rect(scaled({l, t, r, b})); };
-    auto area = [&](int l, int t, int r, int b) { return scaled({l, t, r, b}); };
+// Rebuilds the clickable items and the content height for the current mode and state.
+static void layout(int width) {
+    items.clear();
+    int y = px(52); // header
+    auto row = [&](int id, int height = 44) {
+        items.push_back({RECT{px(8), y, width - px(8), y + px(height)}, id});
+        y += px(height);
+    };
     if (mode == 1) {
-        ui::card(c, box(16, 16, 524, 262), tr::get(tr::CtlNetworkCard));
-        c.paragraph(status, area(32, 46, 508, 250), ui::font::Text, c.fg(.9f));
+        if (adapters.empty()) y += px(56);
+        for (size_t i = 0; i < adapters.size() && i < 8; ++i) row(AdapterRow + (int)i);
     } else {
-        ui::card(c, box(16, 16, 524, 128), tr::get(tr::CtlPowerCard));
-        auto lineEnd = status.find(L"\r\n");
-        c.text(status.substr(0, lineEnd), area(32, 44, 508, 72), 16, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-        if (lineEnd != std::wstring::npos)
-            c.text(status.substr(lineEnd + 2), area(32, 74, 508, 98), ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL,
-                   c.fg(ui::alpha::TextDim));
+        y += px(batteryPercent >= 0 ? 84 : 52); // state block
+        y += px(8);
+        if (pending) {
+            y += px(56); // question
+            int half = (width - px(16) - px(8)) / 2;
+            items.push_back({RECT{px(16), y, px(16) + half, y + px(36)}, Cancel});
+            items.push_back({RECT{px(16) + half + px(8), y, width - px(16), y + px(36)}, Confirm});
+            y += px(44);
+        } else {
+            for (int id : {Lock, SleepAction, SignOut, Restart, Shutdown}) row(id);
+        }
+        if (!notice.empty()) y += px(24);
+    }
+    y += px(8);
+    contentHeight = y + px(40); // footer link
+    items.push_back({RECT{0, y, width, y + px(40)}, WindowsSettings});
+    hot.resize(items.size(), 0.f);
+    if (selected >= (int)items.size()) selected = -1;
+    // Test hooks: the flyout has no native children, so its state is exposed as window properties.
+    SetPropW(window, L"AetherUI.Control.Mode", (HANDLE)(INT_PTR)mode);
+    SetPropW(window, L"AetherUI.Control.Items", (HANDLE)(INT_PTR)items.size());
+    SetPropW(window, L"AetherUI.Control.Status", (HANDLE)(INT_PTR)(mode == 1 ? adapters.size() + (netError.empty() ? 0 : 1) : 1));
+}
+static float openVisibility() {
+    double now = nowMs();
+    if (closing) {
+        float p = (float)std::clamp((now - closingAt) / CloseMs, 0.0, 1.0);
+        return 1.f - p * p;
+    }
+    float p = (float)std::clamp((now - openedAt) / OpenMs, 0.0, 1.0);
+    return 1.f - (1.f - p) * (1.f - p) * (1.f - p);
+}
+static void applyGeometry() {
+    float visible = openVisibility();
+    int width = px(340), height = contentHeight;
+    int slide = (int)lroundf((1.f - visible) * px(10)) * (anchoredTop ? -1 : 1);
+    int y = (anchoredTop ? baseY : baseY - height) + slide;
+    int alpha = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
+    if (baseX != shownX || y != shownY || height != shownH) {
+        SetWindowPos(window, nullptr, baseX, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        shownX = baseX;
+        shownY = y;
+        shownH = height;
+    }
+    if (alpha != shownAlpha) {
+        SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
+        shownAlpha = alpha;
+    }
+}
+// Same placement rules as the mixer: under the panel button, or beside a left/right panel.
+static void place() {
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
+    int width = px(340), margin = px(12);
+    auto edge = ini(configPath.c_str(), L"appearance", L"panelPosition", L"top");
+    bool leftPanel = !_wcsicmp(edge.c_str(), L"left"), rightPanel = !_wcsicmp(edge.c_str(), L"right");
+    anchoredTop = !_wcsicmp(edge.c_str(), L"top");
+    baseX = mi.rcWork.right - width - margin;
+    baseY = anchoredTop ? mi.rcWork.top + margin : mi.rcWork.bottom - margin;
+    if (!anchored) return;
+    POINT anchor{anchorX, anchorY};
+    GetMonitorInfoW(MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST), &mi);
+    baseX = std::clamp(anchorX - width / 2, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - width - margin);
+    baseY = anchoredTop ? anchorY + px(6) : anchorY - px(6);
+    if (leftPanel || rightPanel) {
+        baseX = leftPanel ? anchorX + px(6) : anchorX - width - px(6);
+        baseX = std::clamp(baseX, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - width - margin);
+        baseY = mi.rcMonitor.bottom - margin;
+    }
+}
+static void wake() {
+    SetTimer(window, AnimTimer, 16, nullptr);
+}
+static void startClose() {
+    if (closing) return;
+    closing = true;
+    closingAt = nowMs();
+    wake();
+}
+static void relayout() {
+    RECT r{};
+    GetClientRect(window, &r);
+    layout(px(340));
+    applyGeometry();
+    InvalidateRect(window, nullptr, FALSE);
+}
+static int itemAt(int x, int y) {
+    for (size_t i = 0; i < items.size(); ++i)
+        if (x >= items[i].box.left && x < items[i].box.right && y >= items[i].box.top && y < items[i].box.bottom) return (int)i;
+    return -1;
+}
+static void activate(int id) {
+    if (id == WindowsSettings || id >= AdapterRow) {
+        run(window, mode == 1 ? L"ms-settings:network-status" : L"ms-settings:powersleep");
+        startClose();
+    } else if (id == Lock || id == SleepAction) {
+        performAction(id);
+        if (notice.empty()) startClose();
+        else relayout();
+    } else if (dangerous(id)) {
+        pending = id;
+        notice.clear();
+        selected = -1;
+        relayout();
+    } else if (id == Cancel) {
+        pending = 0;
+        selected = -1;
+        relayout();
+    } else if (id == Confirm) {
+        int command = pending;
+        pending = 0;
+        performAction(command);
+        if (notice.empty()) startClose();
+        else relayout();
+    }
+}
+static void draw() {
+    auto rt = target.begin(device, window);
+    if (!rt) return;
+    RECT r;
+    GetClientRect(window, &r);
+    ui::Canvas c{rt, device.write, style};
+    rt->Clear(render::color(style.bg));
+    ui::card(c, render::rect(r));
+    float s = style.s;
+    RECT title{px(16), 0, r.right - px(16), px(52)};
+    c.text(tr::get(mode == 1 ? tr::CtlNetworkCard : tr::CtlPowerCard), title, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    ui::divider(c, 0, (float)r.right, (float)px(52));
+    int y = px(52);
+    if (mode == 1) {
+        if (adapters.empty()) {
+            RECT line{px(16), y, r.right - px(16), y + px(56)};
+            c.text(netError, line, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+        }
+    } else {
+        RECT head{px(16), y + px(10), r.right - px(16), y + px(34)};
+        c.text(powerHeadline, head, 16, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
         if (batteryPercent >= 0) {
-            auto track = box(32, 104, 508, 110);
+            RECT detail{px(16), y + px(34), r.right - px(16), y + px(56)};
+            c.text(powerDetail, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+            auto track = D2D1::RectF((float)px(16), (float)(y + px(64)), (float)(r.right - px(16)), (float)(y + px(70)));
             c.fill(track, 3, render::color(style.field));
             auto fill = track;
             fill.right = track.left + (track.right - track.left) * batteryPercent / 100.f;
             c.fill(fill, 3, batteryPercent <= 15 ? render::color(style.danger) : c.accent());
         }
-        ui::card(c, box(16, 140, 524, 262), tr::get(tr::CtlActionsCard));
         if (pending) {
-            c.paragraph(question(pending), area(32, 172, 508, 206), ui::font::Text, c.fg(.9f));
+            int top = px(batteryPercent >= 0 ? 84 : 52) + px(8) + y;
+            RECT ask{px(16), top, r.right - px(16), top + px(56)};
+            c.paragraph(question(pending), ask, ui::font::Text, c.fg(.9f));
         }
-        if (!notice.empty()) c.text(notice, area(32, 240, 508, 258), ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, render::color(style.danger));
     }
-    (void)s;
+    for (size_t i = 0; i < items.size(); ++i) {
+        const auto& item = items[i];
+        auto box = render::rect(item.box);
+        ui::State state;
+        state.hot = hot[i];
+        if (item.id == WindowsSettings) {
+            ui::divider(c, 0, (float)r.right, (float)item.box.top);
+            c.text(tr::get(tr::OpenWindowsSettings), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
+                   c.accent(lerp(ui::alpha::TextDim, 1.f, hot[i])), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else if (item.id == Confirm || item.id == Cancel) {
+            ui::button(c, box, tr::get(item.id == Confirm ? tr::Confirm : tr::Cancel),
+                       item.id == Confirm ? (dangerous(pending) ? ui::Kind::Destructive : ui::Kind::Primary) : ui::Kind::Normal, state);
+        } else if (item.id >= AdapterRow) {
+            const auto& adapter = adapters[item.id - AdapterRow];
+            ui::row(c, box, adapter.name, tr::get(adapter.up ? tr::NetUp : tr::NetDown), nullptr, false, state, false, 16.f * s);
+            float cy = (box.top + box.bottom) / 2, cx = box.left + px(12) + 4 * s;
+            c.fill(D2D1::RectF(cx - 4 * s, cy - 4 * s, cx + 4 * s, cy + 4 * s), 4, adapter.up ? c.accent() : c.fg(.3f));
+        } else {
+            const wchar_t* label = item.id == Lock ? tr::get(tr::PowerLock) : item.id == SleepAction ? tr::get(tr::PowerSleep)
+                                   : item.id == SignOut ? tr::get(tr::PowerSignOut) : item.id == Restart ? tr::get(tr::PowerRestart)
+                                                                                    : tr::get(tr::PowerShutdown);
+            ui::row(c, box, label, L"", nullptr, false, state, dangerous(item.id));
+        }
+    }
+    if (!notice.empty()) {
+        int top = items.empty() ? 0 : items.back().box.top - px(28);
+        RECT line{px(16), top, r.right - px(16), top + px(20)};
+        c.text(notice, line, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, render::color(style.danger));
+    }
     target.end();
+}
+// Eases the highlight and the open/close slide; the timer stops once everything has settled.
+static void step() {
+    double now = nowMs();
+    float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
+    lastTick = now;
+    bool busy = closing || now - openedAt < OpenMs;
+    for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
+    applyGeometry();
+    InvalidateRect(window, nullptr, FALSE);
+    if (closing && now - closingAt >= CloseMs) {
+        DestroyWindow(window);
+        return;
+    }
+    if (!busy) {
+        KillTimer(window, AnimTimer);
+        lastTick = 0;
+    }
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
             BeginPaint(w, &ps);
-            drawWindow();
+            draw();
             EndPaint(w, &ps);
             return 0;
         }
-        case WM_DRAWITEM: {
-            auto d = (const DRAWITEMSTRUCT*)b;
-            auto kind = ui::Kind::Normal;
-            if (d->CtlID == Confirm) kind = dangerous(pending) ? ui::Kind::Destructive : ui::Kind::Primary;
-            if (d->CtlID == Restart || d->CtlID == Shutdown) kind = ui::Kind::Danger;
-            if (!ui::drawOwnerButton(device, style, d, kind, d->hwndItem == hot, style.chrome)) {
-                wchar_t caption[128];
-                GetWindowTextW(d->hwndItem, caption, 128);
-                DrawFrameControl(d->hDC, (RECT*)&d->rcItem, DFC_BUTTON, DFCS_BUTTONPUSH);
-                label(d->hDC, d->rcItem, caption, theme.fg, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
-            }
-            return TRUE;
-        }
-        case WM_COMMAND: {
-            int id = LOWORD(a);
-            if (id == Refresh) {
-                pending = 0;
-                notice.clear();
-                refresh();
-                if (mode == 2) showActions();
-            }
-            if (id == WindowsSettings) run(w, mode == 1 ? L"ms-settings:network-status" : L"ms-settings:powersleep");
-            if (id >= Lock && id <= SignOut) powerChosen(id);
-            if (id == Cancel) {
-                pending = 0;
-                showActions();
-            }
-            if (id == Confirm) {
-                int command = pending;
-                pending = 0;
-                showActions();
-                performAction(command);
+        case WM_ERASEBKGND: return 1;
+        case WM_TIMER:
+            if (a == AnimTimer) step();
+            else if (a == DataTimer && !pending) {
+                refreshData();
+                relayout();
             }
             return 0;
+        case WM_MOUSEMOVE: {
+            int index = itemAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
+            if (index != selected) {
+                selected = index;
+                wake();
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            return 0;
         }
-        case WM_CTLCOLORSTATIC:
-            SetTextColor((HDC)a, theme.fg);
-            SetBkColor((HDC)a, style.chrome);
-            return (LRESULT)theme.brush;
-        case WM_ERASEBKGND: return 1;
+        case WM_MOUSELEAVE:
+            selected = -1;
+            wake();
+            return 0;
+        case WM_LBUTTONDOWN: {
+            int index = itemAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
+            if (index >= 0) activate(items[index].id);
+            return 0;
+        }
+        case WM_KEYDOWN:
+            if (a == VK_ESCAPE) startClose();
+            else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
+                int count = (int)items.size(), step = a == VK_UP || (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? count - 1 : 1;
+                selected = selected < 0 ? (step == 1 ? 0 : count - 1) : (selected + step) % count;
+                wake();
+            } else if ((a == VK_RETURN || a == VK_SPACE) && selected >= 0) activate(items[selected].id);
+            return 0;
+        case WM_ACTIVATE:
+            if (LOWORD(a) == WA_INACTIVE) {
+                if (activated) startClose();
+            } else
+                activated = true;
+            return 0;
+        case WM_MOUSEACTIVATE: return MA_ACTIVATE;
+        case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
+            KillTimer(w, AnimTimer);
+            KillTimer(w, DataTimer);
             render::release(target.target);
             PostQuitMessage(0);
             return 0;
@@ -250,7 +413,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         for (int i = 1; i < argc; ++i) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc)
                 configPath = args[++i];
-            else if (!wcscmp(args[i], L"--sound"))
+            else if (!wcscmp(args[i], L"--anchor") && i + 2 < argc) {
+                anchorX = _wtoi(args[++i]);
+                anchorY = _wtoi(args[++i]);
+                anchored = true;
+            } else if (!wcscmp(args[i], L"--sound"))
                 mode = 0;
             else if (!wcscmp(args[i], L"--network"))
                 mode = 1;
@@ -277,56 +444,40 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             return 0;
         }
     }
-    INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_BAR_CLASSES};
-    InitCommonControlsEx(&controls);
-    dpi = GetDpiForSystem();
-    theme.init(configPath.c_str(), dpi);
-    style.init(configPath.c_str(), dpi);
+    target.software = true; // small flyout: skip the ~190 ms GPU driver load of a fresh process
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = proc;
     wc.lpszClassName = L"AetherUI.Control";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    RECT r{0, 0, px(540), px(330)};
-    AdjustWindowRectExForDpi(&r, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE, 0, dpi);
-    window = CreateWindowExW(0, wc.lpszClassName, tr::get(mode == 1 ? tr::CtlNetworkTitle : tr::CtlPowerTitle),
-                             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
-                             r.right - r.left, r.bottom - r.top, nullptr, nullptr, instance, nullptr);
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, wc.lpszClassName,
+                             tr::get(mode == 1 ? tr::CtlNetworkTitle : tr::CtlPowerTitle), WS_POPUP, 0, 0, 100, 100, nullptr,
+                             nullptr, instance, nullptr);
     if (!window) {
-        theme.free();
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
     }
-    BOOL dark = TRUE;
-    DwmSetWindowAttribute(window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
-    description = widget(L"STATIC", L"", 10, 32, 44, 476, 200); // hidden unless Direct2D is unavailable
-    refresh();
-    if (mode == 2) {
-        button(tr::get(tr::PowerLock), Lock, 32, 176, 148);
-        button(tr::get(tr::PowerSleep), SleepAction, 196, 176, 148);
-        button(tr::get(tr::PowerSignOut), SignOut, 360, 176, 148);
-        button(tr::get(tr::PowerRestart), Restart, 32, 216, 148);
-        button(tr::get(tr::PowerShutdown), Shutdown, 196, 216, 148);
-        button(tr::get(tr::Confirm), Confirm, 32, 216, 148, false);
-        button(tr::get(tr::Cancel), Cancel, 196, 216, 148, false);
-    }
-    button(tr::get(tr::Refresh), Refresh, 16, 282, 120);
-    button(tr::get(tr::OpenWindowsSettings), WindowsSettings, 294, 282, 230);
-    ShowWindow(window, SW_SHOWNORMAL);
-    ShowWindowAsync(window, SW_SHOW);
+    dpi = GetDpiForWindow(window);
+    style.init(configPath.c_str(), dpi);
+    DWORD corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+    COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+    refreshData();
+    layout(px(340));
+    place();
+    openedAt = nowMs();
+    applyGeometry();
+    ShowWindow(window, SW_SHOWNA);
+    SetForegroundWindow(window);
+    SetTimer(window, DataTimer, 2000, nullptr);
+    wake();
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-        if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE) {
-            DestroyWindow(window);
-            continue;
-        }
-        if (!IsDialogMessageW(window, &message)) {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
     }
-    theme.free();
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
 }

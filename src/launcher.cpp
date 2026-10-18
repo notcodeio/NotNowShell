@@ -8,6 +8,10 @@
 #include "ui_menu.hpp"
 #include "vsync.hpp"
 #include "ui_settings_page.hpp"
+#include "ui_tiling_feedback.hpp"
+#include "ui_tiling_frame.hpp"
+#include "ui_tiling_groups.hpp"
+#include "tiling_memory_options.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -33,6 +37,9 @@ static std::vector<App> apps;
 static std::vector<size_t> results;
 static int maxResults = 9, dpi = 96;
 static render::Device device;
+static ui::TilingNotice fallbackNotice{L"AetherUI.LauncherTilingNotice"};
+static ui::TilingFrame fallbackFrame{L"AetherUI.LauncherTilingFrame"};
+static ui::TilingGroups fallbackGroups{L"AetherUI.LauncherGroupTabs"};
 static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
 static preferences::Page settingsPage;
@@ -92,7 +99,8 @@ static void ensureVisible() {
 }
 static void applyWindowAnim() {
     float e = wantShown ? 1 - powf(1 - shown, 3) : shown * shown;
-    SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e * launcherOpacity / 100.f + .5f), LWA_ALPHA);
+    int opacity = settingsPage.active || settingsPage.returning ? 100 : launcherOpacity; // translucent text pages bleed the windows behind
+    SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e * opacity / 100.f + .5f), LWA_ALPHA);
     SetWindowPos(window, nullptr, baseX, baseY + (int)((1 - e) * MulDiv(12, dpi, 96)), 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
@@ -156,6 +164,12 @@ static void hideNow() {
     ShowWindow(window, SW_HIDE);
 }
 static bool indexed = false;
+static bool memoryActionsIncluded = false;
+static bool ribbonActionsIncluded = false;
+static bool groupActionsIncluded = false;
+static bool ribbonActionsEnabled() {
+    return ini(host.config, L"windows", L"layout") == L"ribbon" && GetPrivateProfileIntW(L"modules", L"windows", 1, host.config);
+}
 static ULONGLONG builtAt = 0;
 static std::vector<history::Record> recent;
 static HANDLE storeProcess = nullptr, storeWait = nullptr, storeJob = nullptr;
@@ -348,7 +362,8 @@ static void compose() {
         auto pos = s.find(L'=');
         if (pos != std::wstring::npos) {
             auto target = s.substr(pos + 1);
-            if (target.empty() && s.substr(0, pos) == L"File Manager") target = L"AetherUIFiles.exe";
+            if (s.substr(0, pos) == L"File Manager") // Explorer cannot be started as a plain app when it is not the shell
+                if (target.empty() || (host.shell && !_wcsicmp(target.c_str(), L"explorer.exe"))) target = L"AetherUIFiles.exe";
             if (!target.empty()) apps.push_back({s.substr(0, pos), target});
         }
     }
@@ -369,6 +384,21 @@ static void compose() {
         apps.push_back({tr::get(action.id), action.target});
         apps.back().alias = tr::get(action.id, !tr::russian());
     }
+    memoryActionsIncluded = tilememory::enabled(host.config);
+    ribbonActionsIncluded = ribbonActionsEnabled();
+    groupActionsIncluded = ini(host.config,L"windows",L"layout")==L"groups" && GetPrivateProfileIntW(L"modules",L"windows",1,host.config);
+    if(groupActionsIncluded){apps.push_back({tr::get(tr::GroupJoinWith),L"action:group-windows"});apps.back().alias=tr::get(tr::GroupJoinWith,!tr::russian());}
+    if (ribbonActionsIncluded)
+        for (auto action : {std::make_pair(L"action:ribbon-previous", tr::RibbonPrevious), std::make_pair(L"action:ribbon-next", tr::RibbonNext)}) {
+            apps.push_back({tr::get(action.second), action.first});
+            apps.back().alias = tr::get(action.second, !tr::russian());
+        }
+    if (memoryActionsIncluded)
+        for (auto action : {std::make_pair(L"action:save-layout", tr::LayoutSave),
+                             std::make_pair(L"action:restore-layout", tr::LayoutRestore)}) {
+            apps.push_back({tr::get(action.second), action.first});
+            apps.back().alias = tr::get(action.second, !tr::russian());
+        }
     for (auto& app : storeApps)
         if (std::none_of(apps.begin(), apps.end(), [&](auto& existing) { return existing.target == app.target; }))
             apps.push_back(app);
@@ -549,12 +579,15 @@ static void fitHeight() {
     GetWindowRect(window, &r);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi);
-    int rows = std::max<int>(1, std::min<int>(settingsPage.active ? settingsPage.count() : (int)results.size(), maxResults));
-    int height = listTop() + rows * row + MulDiv(8, dpi, 96) + footerHeight();
+    bool page = settingsPage.active;
+    int pageTop = MulDiv(preferences::Page::TopDp, dpi, 96), pageFooter = MulDiv(preferences::Page::FooterDp, dpi, 96);
+    int rows = std::max<int>(1, std::min<int>(page ? settingsPage.count() : (int)results.size(), page ? std::max(maxResults, 11) : maxResults));
+    int top = page ? pageTop : listTop(), footer = page ? pageFooter : footerHeight();
+    int height = top + rows * row + MulDiv(8, dpi, 96) + footer;
     height = std::min<int>(height, mi.rcWork.bottom - r.top - 12);
-    settingsPage.top = listTop();
+    settingsPage.top = pageTop;
     settingsPage.rowHeight = row;
-    settingsPage.visibleRows = std::max(1, (height - listTop() - footerHeight()) / row);
+    settingsPage.visibleRows = std::max(1, (height - pageTop - pageFooter) / row);
     int width = r.right - r.left;
     if (settingsPage.active) {
         int requested = std::min<int>(MulDiv(number(host.config, L"launcher", L"width", 560, 420, 900), dpi, 96),
@@ -600,10 +633,20 @@ static void execute() {
     if (!results.empty()) {
         auto target = apps[results[selected]].target;
         if (target == L"action:settings") { openSettings(); return; }
+        if (target == L"action:group-windows") {
+            if(menuOpen)return;
+            menuOpen=true;animKick();
+            fallbackGroups.manage(device,host,window);
+            menuOpen=false;hideWindow();return;
+        }
         auto arguments = L"--config \"" + std::wstring(host.config) + L"\"";
         bool launched = false;
         if (target.rfind(L"action:", 0) == 0) {
-            int action = target == L"action:files"      ? OpenFiles
+            int action = target == L"action:ribbon-previous" ? FocusPrevious
+                         : target == L"action:ribbon-next" ? FocusNext
+                         : target == L"action:save-layout" ? SaveTilingLayout
+                         : target == L"action:restore-layout" ? RestoreTilingLayout
+                         : target == L"action:files"      ? OpenFiles
                          : target == L"action:sound"    ? OpenSound
                          : target == L"action:network"  ? OpenNetwork
                          : target == L"action:power"    ? OpenPower
@@ -660,6 +703,8 @@ static void open(bool force = false) {
     }
     if (GetTickCount64() - builtAt > (ULONGLONG)number(host.config, L"launcher", L"refreshSeconds", 60, 5, 3600) * 1000)
         indexed = false;
+    if (indexed && (memoryActionsIncluded != tilememory::enabled(host.config) || ribbonActionsIncluded != ribbonActionsEnabled() ||
+        groupActionsIncluded != (ini(host.config,L"windows",L"layout")==L"groups" && GetPrivateProfileIntW(L"modules",L"windows",1,host.config)))) compose();
     indexApps();
     POINT pt;
     GetCursorPos(&pt);
@@ -952,6 +997,25 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     switch (m) {
+        case WM_GETOBJECT:
+            if (auto object = settingsPage.accessibilityObject(a, b)) return object;
+            break;
+        case WM_NCDESTROY:
+            settingsPage.accessibilityDetach();
+            break;
+        case a11y::ActionMessage: {
+            bool wasActive = settingsPage.active;
+            auto accepted = settingsPage.accessibilityAction(a, b);
+            if (accepted && wasActive) {
+                if (!settingsPage.active) finishSettings();
+                fitHeight(); animKick();
+            }
+            return accepted;
+        }
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS:
+            settingsPage.accessibilitySync();
+            break;
         case WM_HOTKEY:
             if (a == 2) openSettings(); else open();
             return 0;
@@ -971,7 +1035,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (settingsPage.active) { settingsPage.character((wchar_t)a); return 0; }
             break;
         case WM_ACTIVATE:
-            if (LOWORD(a) == WA_INACTIVE && !menuOpen && !settingsPage.popupOpen) hideWindow();
+            if (LOWORD(a) != WA_INACTIVE) {
+                if (IsWindowVisible(w) && !wantShown) { wantShown = true; animKick(); }
+                if (settingsPage.active) settingsPage.resume();
+            } else if (!menuOpen && !settingsPage.popupOpen) hideWindow();
             return 0;
         case WM_MOUSEMOVE: {
             RECT client;
@@ -1004,6 +1071,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (edit)
                 MoveWindow(edit, MulDiv(52, dpi, 96), (headerHeight() - MulDiv(30, dpi, 96)) / 2,
                            LOWORD(b) - MulDiv(52 + 124, dpi, 96), MulDiv(30, dpi, 96), TRUE);
+            settingsPage.accessibilitySync();
             InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_DPICHANGED:
@@ -1142,6 +1210,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
+    fallbackFrame.configure(host);
     maxResults = number(h->config, L"launcher", L"maxResults", 9, 3, 15);
     updateHotkeyLabel();
     startupLog(host, L"Launcher: registering class");
@@ -1182,16 +1251,26 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     bind(window, 2, h->config, L"settings", L"Mod+S", h->shell);
     return TRUE;
 }
-extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
+extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == EV_TILING_NOTICE) fallbackNotice.show(device, host, a, (HWND)b);
+    if (m == EV_TILING_FRAME) fallbackFrame.update(a != 0, (HWND)b);
+    if (m == EV_GROUPS)fallbackGroups.update(device,host);
+    if (m == EV_DRAG && a == EVENT_SYSTEM_MOVESIZESTART)fallbackGroups.destroy();
+    if (m == EV_DISPLAY || (m == EV_STATUS && !b)) fallbackNotice.destroy();
+    if (m == EV_DISPLAY || (m == EV_STATUS && !b)) fallbackFrame.hide();
     if (m == EV_COMMAND && a == Launch)
         open();
     else if (m == EV_COMMAND && a == ShowSettings)
         openSettings();
     else if (m == EV_CONFIG) {
+        fallbackGroups.destroy();
+        fallbackFrame.configure(host);
         stopStore();
         fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
         tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
+        if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config, L"windows", L"layout") == L"ribbon") fallbackNotice.refresh(device, host);
+        else fallbackNotice.destroy();
         theme.free();
         theme.init(host.config, dpi, 18);
         launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 96, 60, 100);
@@ -1215,8 +1294,15 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         } else hideNow();
     }
 }
+extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
+    Activity active(host);
+    return fallbackNotice.filter(message);
+}
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    fallbackGroups.destroy();
+    fallbackNotice.destroy();
+    fallbackFrame.destroy();
     settingsPage.stop();
     stopScan();
     stopStore();

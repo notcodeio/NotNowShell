@@ -22,8 +22,7 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
         if (v[2] > 0 && v[3] > 0) {
             p.rcNormalPosition = {v[0], v[1], v[0] + v[2], v[1] + v[3]};
             p.showCmd = v[4];
-            p.flags |= WPF_ASYNCWINDOWPLACEMENT;
-            SetWindowPlacement(w, &p);
+            restorePlacement(w, p);
         }
     }
     if (GetPropW(w, L"AetherUI.Hidden")) ShowWindowAsync(w, SW_SHOWNA);

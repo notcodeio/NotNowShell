@@ -3,6 +3,10 @@
 #include "rules.hpp"
 #include "game.hpp"
 #include "panel_layout.hpp"
+#include "tiling_tree.hpp"
+#include "monitor_identity.hpp"
+#include "tiling_routing.hpp"
+#include "tiling_group_ui_types.hpp"
 MODULE_ABI_EXPORT
 struct Client {
     HWND w;
@@ -16,12 +20,37 @@ struct Client {
     UINT minimumDpi = 0;
     ULONGLONG minimumChecked = 0;
     bool overlapping = false;
+    tiletree::WindowId generation = 0;
+    bool smartFloating = false;
+    RECT expectedBounds{};
+    ULONGLONG positionedAt = 0;
+    unsigned positionAttempts = 0;
+    std::wstring preferredMonitor;
+    bool monitorMovePending = false;
+    tiletree::WindowId insertionAnchor = 0;
+    bool ribbonParked = false, ribbonFailed = false;
+    int ribbonGoal = 0, ribbonWidthDip = 0;
+    unsigned ribbonAttempts = 0;
+    ULONGLONG ribbonAt = 0;
+    layout::Size ribbonMinimumDip{0, 0};
+    bool ribbonRestorePending = false, ribbonRestoreReveal = false;
 };
 static Host host;
 static HWND sink;
 static std::vector<Client> clients;
 static int current = 0, spaces = 5, gap = 10, ratio = 58;
 static bool tiling = true, arranging = false;
+static bool smartTiling = false;
+static bool ribbonTiling = false;
+static bool groupTiling = false;
+static bool groupsPublished = false;
+static int ribbonPercent = 45;
+static tiletree::WindowId nextGeneration = 0;
+static int smartMinimumWidth = 320, smartMinimumHeight = 200;
+static std::wstring smartInsertion = L"auto";
+static int minimumQueries = 0;
+static bool minimumPending = false;
+static bool minimumInitialOnly = false;
 static std::wstring floatClasses;
 // Cached panel geometry; read from the INI only in configure().
 static bool panelEnabled = true;
@@ -39,16 +68,24 @@ struct Rule {
 };
 static std::vector<Rule> rules;
 static std::vector<HMONITOR> monitors;
+static monitorid::Registry monitorRegistry;
 static layout::Mode mode = layout::Mode::Master;
 static HWND dragging = nullptr;
 static RECT dragBefore{};
 static RECT visibleDragBefore{};
 static HMONITOR dragMonitor = nullptr;
 static bool dragSplit = false;
+static HMONITOR dragOverride = nullptr;
+static std::wstring dragPreference;
+static tiletree::WindowId dragGeneration = 0;
 static HWND focused[9]{};
 static HWND pendingFocus = nullptr;
 static int focusAttempts = 0;
+namespace ribbon { inline void select(HWND window); }
+namespace grouped { inline void select(HWND window, bool restoreMinimized = false); }
 static void focusWindow(HWND window) {
+    if (ribbonTiling) ribbon::select(window);
+    if (groupTiling) grouped::select(window);
     focused[current] = window;
     if (IsWindowVisible(window)) {
         activate(window);
@@ -99,7 +136,7 @@ static RECT workArea(HMONITOR monitor, UINT dpi) {
 }
 static void persistMode() {
     const wchar_t* names[] = {L"master", L"grid", L"columns", L"monocle"};
-    if (!WritePrivateProfileStringW(L"windows", L"layout", names[(int)mode], host.config))
+    if (!WritePrivateProfileStringW(L"windows", L"layout", groupTiling ? L"groups" : ribbonTiling ? L"ribbon" : smartTiling ? L"smart" : names[(int)mode], host.config))
         startupLog(host, L"Failed to save layout.");
 }
 static void setRatio(int value) {
@@ -157,7 +194,16 @@ static bool excluded(HWND w) {
 static bool valid(const Client& c) {
     DWORD pid = 0;
     GetWindowThreadProcessId(c.w, &pid);
-    return IsWindow(c.w) && pid == c.pid;
+    return IsWindow(c.w) && pid == c.pid &&
+           (!c.generation || (tiletree::WindowId)(UINT_PTR)GetPropW(c.w, L"AetherUI.Generation") == c.generation);
+}
+static bool assignGeneration(Client& client) {
+    if (client.generation) return valid(client);
+    auto generation = ++nextGeneration;
+    if (!generation) generation = ++nextGeneration;
+    if (!SetPropW(client.w, L"AetherUI.Generation", (HANDLE)(UINT_PTR)generation)) return false;
+    client.generation = generation;
+    return true;
 }
 static Client* find(HWND w) {
     for (auto& c : clients)
@@ -178,6 +224,10 @@ static BOOL CALLBACK discover(HWND w, LPARAM) {
     if (!SetPropW(w, L"AetherUI.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId())) return TRUE;
     remember(w, p);
     Client client{w, pid, current, excluded(w) || !(style & WS_THICKFRAME), false, p};
+    if (!assignGeneration(client)) {
+        forget(w);
+        return TRUE;
+    }
     if (gameFloat && !client.floating) {
         if (!processesFresh) {
             processes = game::snapshot();
@@ -190,12 +240,15 @@ static BOOL CALLBACK discover(HWND w, LPARAM) {
         if (rule->space >= 0) client.space = rule->space;
         if (rule->monitor >= 0 && rule->monitor < (int)monitors.size()) {
             client.monitorOverride = monitors[rule->monitor];
+            client.preferredMonitor = monitorRegistry.key(client.monitorOverride);
+            client.monitorMovePending = true;
             MONITORINFO mi{sizeof(mi)};
             GetMonitorInfoW(client.monitorOverride, &mi);
             SetWindowPos(w, nullptr, mi.rcWork.left + gap, mi.rcWork.top + gap, 0, 0,
                          SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         }
     }
+    if (auto anchor = find(focused[client.space])) client.insertionAnchor = anchor->generation;
     clients.push_back(client);
     return TRUE;
 }
@@ -203,10 +256,9 @@ static BOOL CALLBACK discover(HWND w, LPARAM) {
 // to another workspace (notifications, "restore from tray").
 // Diagnostics for screen flashes: timestamped window actions in the startup log.
 static void trace(const wchar_t* what, HWND w) {
-    wchar_t cls[64]{}, text[64]{};
+    wchar_t cls[64]{};
     GetClassNameW(w, cls, 64);
-    GetWindowTextW(w, text, 64);
-    auto line = std::wstring(what) + L" " + cls + L" '" + text + L"' t=" + stamp();
+    auto line = std::wstring(what) + L" " + cls + L" t=" + stamp();
     startupLog(host, line.c_str());
 }
 static void hide(Client& c) {
@@ -239,6 +291,11 @@ static void show(Client& c) {
     }
 }
 static HMONITOR monitorFor(Client& c) {
+    if (smartTiling && !c.preferredMonitor.empty()) {
+        auto preferred = monitorRegistry.resolve(c.preferredMonitor);
+        c.monitorOverride = preferred;
+        if (preferred) return preferred;
+    }
     MONITORINFO info{sizeof(info)};
     if (c.monitorOverride && !GetMonitorInfoW(c.monitorOverride, &info)) c.monitorOverride = nullptr;
     return c.monitorOverride ? c.monitorOverride : MonitorFromWindow(c.w, MONITOR_DEFAULTTONEAREST);
@@ -247,12 +304,17 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
     UINT dpi = GetDpiForWindow(client.w);
     auto now = GetTickCount64();
     if (!client.minimumChecked || client.minimumDpi != targetDpi || now - client.minimumChecked >= 2000) {
+        bool adaptive = smartTiling || ribbonTiling || groupTiling;
+        bool query = tiletree::queryMinimum(adaptive, minimumQueries, minimumInitialOnly,
+                                            !client.minimumChecked, client.minimumDpi != targetDpi);
+        if (adaptive && query) --minimumQueries;
+        if (!query && (!client.minimumChecked || client.minimumDpi != targetDpi)) minimumPending = true;
         MINMAXINFO limits{};
         limits.ptMinTrackSize = {GetSystemMetricsForDpi(SM_CXMINTRACK, dpi),
                                 GetSystemMetricsForDpi(SM_CYMINTRACK, dpi)};
         DWORD_PTR reply = 0;
-        if (SendMessageTimeoutW(client.w, WM_GETMINMAXINFO, 0, (LPARAM)&limits,
-                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 20, &reply)) {
+        if (query && SendMessageTimeoutW(client.w, WM_GETMINMAXINFO, 0, (LPARAM)&limits,
+                                SMTO_ABORTIFHUNG | SMTO_BLOCK, adaptive ? 8 : 20, &reply)) {
             client.minimumTrack = limits.ptMinTrackSize;
             if (dpi) {
                 client.minimumTrack.x = MulDiv(client.minimumTrack.x, targetDpi, dpi);
@@ -266,7 +328,7 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
             client.minimumTrack.y = MulDiv(client.minimumTrack.y, targetDpi, client.minimumDpi);
         }
         client.minimumDpi = targetDpi;
-        client.minimumChecked = now;
+        if (query) client.minimumChecked = now;
     }
     RECT outer{}, visible{};
     GetWindowRect(client.w, &outer);
@@ -275,10 +337,14 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
     return {std::max(1L, client.minimumTrack.x - ((outer.right - outer.left) - (visible.right - visible.left))),
             std::max(1L, client.minimumTrack.y - ((outer.bottom - outer.top) - (visible.bottom - visible.top)))};
 }
+#include "smart_tiling.hpp"
+static void refresh();
+#include "ribbon_tiling.hpp"
+#include "group_tiling.hpp"
 static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(monitor, &mi);
-    if (dragging && MonitorFromWindow(dragging, MONITOR_DEFAULTTONEAREST) == monitor) return TRUE;
+    if (dragging && (monitor == dragMonitor || MonitorFromWindow(dragging, MONITOR_DEFAULTTONEAREST) == monitor)) return TRUE;
     // Leave the monitor alone while a fullscreen game or video is in front.
     if (fullscreenForeground(monitor)) return TRUE;
     std::vector<Client*> group;
@@ -293,6 +359,12 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
                 return TRUE;
             group.push_back(&c);
         }
+    if (smartTiling) {
+        smart::arrange(monitor);
+        return TRUE;
+    }
+    if (ribbonTiling) { ribbon::arrange(monitor); return TRUE; }
+    if (groupTiling) { grouped::arrange(monitor); return TRUE; }
     UINT dpi = monitorDpi(monitor);
     auto r = workArea(monitor, dpi);
     layout::Rect area{r.left, r.top, r.right - r.left, r.bottom - r.top};
@@ -349,10 +421,21 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
 static void refresh() {
     if (arranging) return;
     arranging = true;
-    if (dragging && !IsWindow(dragging)) dragging = nullptr;
+    minimumQueries = 2;
+    minimumPending = false;
+    if (dragging) {
+        auto client = find(dragging);
+        if (!client || client->generation != dragGeneration) { dragging = nullptr; dragGeneration = 0; }
+    }
     clients.erase(std::remove_if(clients.begin(), clients.end(), [](auto& c) { return !valid(c); }), clients.end());
     monitors.clear();
     EnumDisplayMonitors(nullptr, nullptr, listMonitor, 0);
+    auto previousMonitors = monitorRegistry.entries();
+    monitorRegistry.refresh(monitors);
+    ribbon::cleanup();
+    grouped::cleanup();
+    smart::upgradedIdentities(previousMonitors);
+    if (smartTiling) smart::externalMoves(previousMonitors);
     dpiProbes.erase(std::remove_if(dpiProbes.begin(), dpiProbes.end(), [](auto& probe) {
                         if (std::find(monitors.begin(), monitors.end(), probe.monitor) != monitors.end()) return false;
                         DestroyWindow(probe.window);
@@ -361,6 +444,11 @@ static void refresh() {
     processesFresh = false;
     EnumWindows(discover, 0);
     processes.clear();
+    for (auto& client : clients) assignGeneration(client);
+    minimumInitialOnly = (smartTiling || ribbonTiling || groupTiling) && std::any_of(clients.begin(), clients.end(), [](const auto& client) {
+        return client.space == current && !client.floating && !client.smartFloating && !client.hidden &&
+               !IsIconic(client.w) && IsWindowVisible(client.w) && !smart::fullscreen(client) && !client.minimumChecked;
+    });
     if (auto active = find(GetForegroundWindow()))
         if (active->space == current && !active->hidden) focused[current] = active->w;
     for (auto& c : clients) {
@@ -369,21 +457,32 @@ static void refresh() {
         else if (!reclaimed(c))
             hide(c);
     }
+    ribbon::releaseInactive();
     if (tiling) EnumDisplayMonitors(nullptr, nullptr, tileMonitor, 0);
+    for (auto& client : clients)
+        if (valid(client)) {
+            if (client.floating || ((smartTiling || ribbonTiling || groupTiling) && client.smartFloating)) SetPropW(client.w, L"AetherUI.Floating", (HANDLE)1);
+            else RemovePropW(client.w, L"AetherUI.Floating");
+        }
+    if ((smartTiling || ribbonTiling || groupTiling) && tiling && minimumPending) SetTimer(sink, 2, 16, nullptr);
     WPARAM occupied = 0;
     for (auto& c : clients)
         if (c.space >= 0 && c.space < 32) occupied |= (WPARAM)1 << c.space;
     PostMessageW(host.window, EV_STATUS, current, tiling);
     PostMessageW(host.window, EV_SPACES, occupied, 0);
+    PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, (LPARAM)GetForegroundWindow());
+    if (groupTiling || groupsPublished) PostMessageW(host.window,EV_GROUPS,0,0);
+    groupsPublished = groupTiling;
     arranging = false;
 }
+#include "smart_tiling_memory.hpp"
 static void switchSpace(int space) {
     if (space < 0 || space >= spaces) return;
     std::vector<HWND> restored;
     for (auto& client : clients)
         if (client.space == space && client.hidden) restored.push_back(client.w);
     auto available = [&](const Client& client) {
-        return client.space == current && !client.hidden && !IsIconic(client.w) &&
+        return client.space == current && !client.hidden && (!IsIconic(client.w) || ((ribbonTiling || groupTiling) && client.ribbonParked)) &&
                (IsWindowVisible(client.w) || std::find(restored.begin(), restored.end(), client.w) != restored.end());
     };
     if (auto active = find(GetForegroundWindow()))
@@ -401,35 +500,99 @@ static void switchSpace(int space) {
             break;
         }
 }
+static void bindKeys();
 static void action(int c, HWND target = nullptr) {
-    if (c >= Workspace && c < Workspace + spaces)
+    if (groupTiling && c >= GroupBegin && c <= GroupSelect) {
+        grouped::command(c, target ? target : GetForegroundWindow());
+        refresh();
+    } else if (c == MinimizeManaged) {
+        if (auto client = find(target)) { ribbon::clearParking(*client); ShowWindowAsync(client->w, SW_MINIMIZE); refresh(); }
+    } else if (c == SaveTilingLayout || c == RestoreTilingLayout)
+        smart::memoryCommand(c);
+    else if (c >= Workspace && c < Workspace + spaces)
         switchSpace(c - Workspace);
     else if (c >= MoveWorkspace && c < MoveWorkspace + spaces) {
         if (auto cl = find(target ? target : GetForegroundWindow())) {
-            cl->space = c - MoveWorkspace;
+            if (smartTiling) smart::moveSpace(*cl, c - MoveWorkspace);
+            else {
+                if (groupTiling) grouped::clearHistory(cl->space, c - MoveWorkspace);
+                if (ribbonTiling) { ribbon::histories[cl->space].clear(); ribbon::histories[c - MoveWorkspace].clear(); }
+                cl->space = c - MoveWorkspace;
+            }
             refresh();
         }
     } else if (c == ToggleTile) {
+        grouped::pendingJoin = 0;
+        ribbon::resetTransitions();
         tiling = !tiling;
         if (!WritePrivateProfileStringW(L"windows", L"tiling", tiling ? L"1" : L"0", host.config))
             startupLog(host, L"Failed to save tiling state.");
         refresh();
     } else if (c == NextLayout) {
-        mode = (layout::Mode)(((int)mode + 1) % 4);
+        grouped::pendingJoin = 0;
+        ribbon::resetTransitions();
+        if (groupTiling) { groupTiling = false; ribbonTiling = false; smartTiling = false; mode = layout::Mode::Master; }
+        else if (ribbonTiling) { ribbonTiling = false; smartTiling = false; mode = layout::Mode::Master; }
+        else if (smartTiling) { smartTiling = false; mode = layout::Mode::Master; }
+        else if (mode == layout::Mode::Monocle) smartTiling = true;
+        else mode = (layout::Mode)((int)mode + 1);
         persistMode();
+        unbindAll(sink);
+        bindKeys();
         refresh();
-    } else if (c >= LayoutMaster && c <= LayoutMonocle) {
-        mode = (layout::Mode)(c - LayoutMaster);
+    } else if (c >= LayoutMaster && c <= LayoutGroups) {
+        grouped::pendingJoin = 0;
+        ribbon::resetTransitions();
+        groupTiling = c == LayoutGroups;
+        ribbonTiling = c == LayoutRibbon;
+        smartTiling = c == LayoutSmart;
+        if (!smartTiling && !ribbonTiling && !groupTiling) mode = (layout::Mode)(c - LayoutMaster);
         persistMode();
+        unbindAll(sink);
+        bindKeys();
         refresh();
     } else if (c == GrowMaster || c == ShrinkMaster) {
-        setRatio(ratio + (c == GrowMaster ? 5 : -5));
+        if (groupTiling) grouped::command(c,target ? target : GetForegroundWindow());
+        else if (ribbonTiling) {
+            ribbonPercent = std::clamp(ribbonPercent + (c == GrowMaster ? 5 : -5), 25, 100);
+            WritePrivateProfileStringW(L"windows", L"ribbonPercent", std::to_wstring(ribbonPercent).c_str(), host.config);
+        } else if (smartTiling) smart::adjust(target ? target : GetForegroundWindow(), c == GrowMaster ? 500 : -500);
+        else setRatio(ratio + (c == GrowMaster ? 5 : -5));
         refresh();
     } else if (c == ToggleFloat) {
         if (auto cl = find(target ? target : GetForegroundWindow())) {
-            cl->floating = !cl->floating;
+            if ((smartTiling || ribbonTiling || groupTiling) && cl->smartFloating && !cl->floating) cl->floating = false;
+            else cl->floating = !cl->floating;
+            cl->smartFloating = false;
+            cl->positionAttempts = 0;
+            cl->positionedAt = 0;
+            cl->ribbonFailed = false;
+            if (!cl->ribbonParked) cl->ribbonGoal = 0;
+            cl->ribbonAt = 0;
+            cl->monitorMovePending = smartTiling && !cl->floating;
+            cl->minimumChecked = 0;
             refresh();
         }
+    } else if (c == RetryTiling && (smartTiling || ribbonTiling || groupTiling)) {
+        if (auto client = find(target))
+            if (client->smartFloating && !client->floating) {
+                client->smartFloating = false;
+                client->positionAttempts = 0;
+                client->positionedAt = 0;
+                client->minimumChecked = 0;
+                client->monitorMovePending = true;
+                client->ribbonFailed = false; if (!client->ribbonParked) client->ribbonGoal = 0; client->ribbonAt = 0;
+                refresh();
+            }
+    } else if (groupTiling && ((c >= FocusLeft && c <= UndoTiling) || c == FocusNext || c == FocusPrevious)) {
+        grouped::command(c, target ? target : GetForegroundWindow());
+        refresh();
+    } else if (ribbonTiling && ((c >= FocusLeft && c <= UndoTiling) || c == FocusNext || c == FocusPrevious)) {
+        ribbon::command(c, target ? target : GetForegroundWindow());
+        refresh();
+    } else if (c >= FocusLeft && c <= UndoTiling && smartTiling) {
+        smart::command(c, target ? target : GetForegroundWindow());
+        refresh();
     } else if (c == FocusNext || c == FocusPrevious) {
         std::vector<HWND> list;
         for (auto& cl : clients)
@@ -447,10 +610,18 @@ static void dragEvent(DWORD event, HWND w) {
     if (event == EVENT_SYSTEM_MOVESIZEEND && dragging != w) return;
     if (event == EVENT_SYSTEM_MOVESIZEEND) dragging = nullptr;
     auto client = find(w);
-    if (!client || client->floating || !tiling) return;
+    if (!client || client->floating || !tiling) {
+        if (event == EVENT_SYSTEM_MOVESIZEEND) dragGeneration = 0;
+        return;
+    }
+    if (event == EVENT_SYSTEM_MOVESIZEEND && client->generation != dragGeneration) { dragGeneration = 0; return; }
     if (event == EVENT_SYSTEM_MOVESIZESTART) {
+        dragOverride = client->monitorOverride;
+        dragPreference = client->preferredMonitor;
         client->monitorOverride = nullptr;
+        client->preferredMonitor.clear();
         dragging = w;
+        dragGeneration = client->generation;
         GetWindowRect(w, &dragBefore);
         visibleDragBefore = dragBefore;
         DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &visibleDragBefore, sizeof(visibleDragBefore));
@@ -468,9 +639,30 @@ static void dragEvent(DWORD event, HWND w) {
     dragging = nullptr;
     bool resized = after.right - after.left != dragBefore.right - dragBefore.left ||
                    after.bottom - after.top != dragBefore.bottom - dragBefore.top;
+    if (EqualRect(&after, &dragBefore)) {
+        client->monitorOverride = dragOverride;
+        client->preferredMonitor = dragPreference;
+        dragGeneration = 0;
+        refresh();
+        return;
+    }
     auto mon = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
     bool widthChanged = visibleAfter.right - visibleAfter.left != visibleDragBefore.right - visibleDragBefore.left;
     client->minimumChecked = 0;
+    if (groupTiling) {
+        grouped::finishDrag(*client, visibleDragBefore, visibleAfter, resized, mon);
+        dragGeneration = 0; refresh(); return;
+    }
+    if (ribbonTiling) {
+        ribbon::finishDrag(*client, visibleDragBefore, visibleAfter, resized, mon);
+        dragGeneration = 0; refresh(); return;
+    }
+    if (smartTiling) {
+        smart::finishDrag(*client, visibleDragBefore, visibleAfter, resized, mon);
+        dragGeneration = 0;
+        refresh();
+        return;
+    }
     if (widthChanged && mode == layout::Mode::Master && mon == dragMonitor && dragSplit) {
         HWND master = nullptr;
         int count = 0;
@@ -508,10 +700,16 @@ static void dragEvent(DWORD event, HWND w) {
             std::iter_swap(first, second);
         }
     }
+    dragGeneration = 0;
     refresh();
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == WM_TIMER && a == 2) {
+        KillTimer(w, 2);
+        if (((smartTiling || ribbonTiling || groupTiling) && tiling) || ribbon::pending()) refresh();
+        return 0;
+    }
     if (m == WM_TIMER && a == 1) {
         auto client = find(pendingFocus);
         if (!client || client->space != current || client->hidden || IsIconic(client->w) || --focusAttempts <= 0) {
@@ -533,6 +731,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     return DefWindowProcW(w, m, a, b);
 }
 static void configure() {
+    bool wasRibbon = (ribbonTiling || groupTiling) && tiling;
     auto h = &host;
     includeProcesses = ini(h->config, L"windows", L"includeProcesses");
     excludeProcesses = ini(h->config, L"windows", L"excludeProcesses");
@@ -543,8 +742,7 @@ static void configure() {
                                          if (valid(c)) {
                                              show(c);
                                              auto p = c.original;
-                                             p.flags |= WPF_ASYNCWINDOWPLACEMENT;
-                                             SetWindowPlacement(c.w, &p);
+                                             restorePlacement(c.w, p);
                                              forget(c.w);
                                          }
                                          return true;
@@ -555,6 +753,15 @@ static void configure() {
     ratio = number(h->config, L"windows", L"masterPercent", 58, 20, 80);
     tiling = GetPrivateProfileIntW(L"windows", L"tiling", 1, h->config) != 0;
     auto configured = ini(h->config, L"windows", L"layout", L"master");
+    smartTiling = configured == L"smart";
+    ribbonTiling = configured == L"ribbon";
+    groupTiling = configured == L"groups";
+    ribbonPercent = number(h->config, L"windows", L"ribbonPercent", 45, 25, 100);
+    if (wasRibbon && ((!ribbonTiling && !groupTiling) || !tiling)) ribbon::resetTransitions();
+    smartMinimumWidth = number(h->config, L"windows", L"smartMinWidth", 320, 0, 1600);
+    smartMinimumHeight = number(h->config, L"windows", L"smartMinHeight", 200, 0, 1200);
+    smartInsertion = ini(h->config, L"windows", L"smartInsertion", L"auto");
+    if (smartInsertion != L"horizontal" && smartInsertion != L"vertical") smartInsertion = L"auto";
     mode = configured == L"grid"      ? layout::Mode::Grid
            : configured == L"columns" ? layout::Mode::Columns
            : configured == L"monocle" ? layout::Mode::Monocle
@@ -572,6 +779,33 @@ static void configure() {
     current = std::min(current, spaces - 1);
     for (auto& c : clients) c.space = std::min(c.space, spaces - 1);
 }
+static std::vector<std::pair<UINT, UINT>> reservedTilingChords() {
+    std::vector<std::pair<UINT, UINT>> result;
+    auto reserve = [&](const wchar_t* key, const wchar_t* fallback) {
+        UINT modifiers = 0, virtualKey = 0;
+        if (parseHotkey(ini(host.config, L"keys", key, fallback), modifiers, virtualKey, modifierFor(host.config, host.shell)))
+            result.push_back({modifiers & ~(UINT)MOD_NOREPEAT, virtualKey});
+    };
+    const std::pair<const wchar_t*, const wchar_t*> defaults[] = {
+        {L"tile", L"Mod+T"}, {L"float", L"Mod+F"}, {L"next", L"Mod+J"}, {L"previous", L"Mod+K"},
+        {L"layout", L"Mod+L"}, {L"growMaster", L"Mod+O"}, {L"shrinkMaster", L"Mod+I"},
+        {L"launcher", L"Mod+Space"}, {L"settings", L"Mod+S"}, {L"emergency", L"Ctrl+Alt+Shift+Escape"}};
+    for (const auto& entry : defaults) reserve(entry.first, entry.second);
+    for (int index = 1; index <= spaces; ++index) {
+        auto suffix = std::to_wstring(index);
+        reserve((L"workspace" + suffix).c_str(), (L"Mod+" + suffix).c_str());
+        reserve((L"move" + suffix).c_str(), (L"Mod+Shift+" + suffix).c_str());
+    }
+    return result;
+}
+static bool optionalChord(const std::wstring& value, const std::vector<std::pair<UINT, UINT>>& reserved,
+                          std::pair<UINT, UINT>& chord) {
+    UINT modifiers = 0, virtualKey = 0;
+    if (!parseHotkey(value, modifiers, virtualKey, modifierFor(host.config, host.shell)) ||
+        !safeOptionalHotkey(modifiers, virtualKey)) return false;
+    chord = {modifiers & ~(UINT)MOD_NOREPEAT, virtualKey};
+    return std::find(reserved.begin(), reserved.end(), chord) == reserved.end();
+}
 static void bindKeys() {
     auto h = &host;
     // Every shortcut is registered even when an earlier one fails.
@@ -582,6 +816,23 @@ static void bindKeys() {
     ok = bind(sink, NextLayout, h->config, L"layout", L"Mod+L", host.shell) && ok;
     ok = bind(sink, GrowMaster, h->config, L"growMaster", L"Mod+O", host.shell) && ok;
     ok = bind(sink, ShrinkMaster, h->config, L"shrinkMaster", L"Mod+I", host.shell) && ok;
+    bool optionalOk = true;
+    auto reserved = reservedTilingChords();
+    const wchar_t* optionalKeys[] = {L"focusLeft", L"focusRight", L"focusUp", L"focusDown",
+                                    L"swapLeft", L"swapRight", L"swapUp", L"swapDown", L"undoTiling"};
+    for (int index = 0; index < 9; ++index) {
+        if (!smartTiling && !ribbonTiling && !groupTiling) break;
+        auto value = ini(h->config, L"keys", optionalKeys[index]);
+        if (value.empty()) continue;
+        std::pair<UINT, UINT> chord;
+        bool safe = optionalChord(value, reserved, chord);
+        if (safe) reserved.push_back(chord);
+        optionalOk = (safe && bind(sink, FocusLeft + index, h->config, optionalKeys[index], L"", host.shell)) && optionalOk;
+    }
+    if (!optionalOk) {
+        startupLog(host, L"Some optional tiling shortcuts are unsafe or unavailable.");
+        PostMessageW(host.window, EV_TILING_NOTICE, 4, 0);
+    }
     for (int i = 0; i < spaces; ++i) {
         auto n = std::to_wstring(i + 1);
         ok = bind(sink, Workspace + i, h->config, (L"workspace" + n).c_str(), (L"Mod+" + n).c_str(), host.shell) && ok;
@@ -607,8 +858,20 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
-    if (m == EV_DISPLAY)
+    if (m == EV_MINIMIZE) ribbon::nativeState((HWND)b, (DWORD)a);
+    if (m == EV_MINIMIZE) grouped::nativeState((HWND)b, (DWORD)a);
+    if (m == EV_FOREGROUND) {
+        ribbon::foreground((HWND)b);
+        grouped::foreground((HWND)b);
+        PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, b);
+    }
+    if (m == EV_FOREGROUND)
+        if (auto client = find((HWND)b))
+            if (client->space == current && !client->hidden) focused[current] = client->w;
+    if (m == EV_DISPLAY) {
+        monitorRegistry.invalidate();
         for (auto& client : clients) client.minimumChecked = 0;
+    }
     if (m == EV_REFRESH || m == EV_DISPLAY)
         refresh();
     else if (m == EV_COMMAND)
@@ -623,15 +886,85 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         refresh();
     }
 }
+extern "C" __declspec(dllexport) BOOL QueryTilingPreview(HWND window, POINT point, TilingPreview* preview) {
+    Activity active(host);
+    if (!preview || preview->size != sizeof(TilingPreview)) return FALSE;
+    return smart::preview(window, point, *preview);
+}
+extern "C" __declspec(dllexport) BOOL QueryTilingGroups(groupui::Snapshot* snapshot) {
+    Activity active(host);
+    if (!snapshot || snapshot->size != sizeof(groupui::Snapshot) || snapshot->version != 1) return FALSE;
+    snapshot->count = snapshot->members = snapshot->candidates = 0;
+    if (!groupTiling || !tiling || !IsWindow(sink) || dragging) return TRUE;
+    for (auto& client : clients) if (valid(client) && client.space == current && !client.floating && !client.smartFloating && !client.hidden && IsWindowVisible(client.w)) {
+        if (snapshot->candidates == 256) return FALSE;
+        auto& member = snapshot->choices[snapshot->candidates++];
+        member = {}; member.window = client.w; member.monitor = monitorFor(client); member.generation = client.generation;
+        member.available = !IsIconic(client.w) || client.ribbonParked;
+        GetWindowTextW(client.w,member.title,160);
+    }
+    for (const auto& state : grouped::states) if (state.space == current) {
+        auto monitor = monitorRegistry.resolve(state.monitor);
+        if (!monitor || fullscreenForeground(monitor)) continue;
+        for (const auto& placement : state.last.visible) if (placement.slot.group) {
+            auto selected = smart::clientFor(placement.slot.window);
+            if (!selected || selected->hidden || (IsIconic(selected->w) && !selected->ribbonParked) || selected->floating || selected->smartFloating) continue;
+            if (snapshot->count == 128 || snapshot->members + placement.slot.members.size() > 256) return FALSE;
+            auto& card = snapshot->cards[snapshot->count++];
+            auto header = placement.geometry.header;
+            card = {current,monitor,placement.slot.group,{header.x,header.y,header.x+header.w,header.y+header.h},
+                    selected->w,snapshot->members,0};
+            for (auto generation : placement.slot.members) if (auto client = smart::clientFor(generation)) {
+                if (client->space != current || client->floating || client->smartFloating || monitorFor(*client) != monitor) continue;
+                auto& member = snapshot->windows[snapshot->members++];
+                member = {};
+                member.window = client->w; member.monitor = monitor; member.generation = client->generation;
+                member.available = !client->hidden && IsWindowVisible(client->w);
+                GetWindowTextW(client->w,member.title,160);
+                ++card.count;
+            }
+            if (card.count < 2) {snapshot->members=card.first;--snapshot->count;}
+        }
+    }
+    return TRUE;
+}
+extern "C" __declspec(dllexport) BOOL ExecuteGroupCommand(const groupui::Request* request) {
+    Activity active(host);
+    if (!request || request->size != sizeof(groupui::Request) || request->version != 1 || !groupTiling || !tiling) return FALSE;
+    auto source = find(request->source);
+    if (!source || !valid(*source) || source->generation != request->generation || source->space != current) return FALSE;
+    if (request->operation == GroupJoin) {
+        auto target = find(request->target);
+        if (!target || !valid(*target) || target->generation != request->targetGeneration || target->space != current) return FALSE;
+        grouped::command(GroupBegin,source->w);
+        grouped::command(GroupJoin,target->w);
+    } else if (request->operation == GroupLeave || request->operation == GroupDissolve || request->operation == GroupPrevious ||
+               request->operation == GroupNext || request->operation == GroupSelect || request->operation == UndoTiling)
+        grouped::command(request->operation,source->w);
+    else return FALSE;
+    refresh();
+    return TRUE;
+}
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    PostMessageW(host.window, EV_TILING_FRAME, 0, 0);
+    PostMessageW(host.window, EV_GROUPS, 0, 0);
+    groupsPublished = false;
     unbindAll(sink);
+    KillTimer(sink, 2);
+    smart::states.clear();
+    smart::histories.clear();
+    ribbon::states.clear();
+    ribbon::histories.clear();
+    grouped::states.clear();
+    grouped::pendingJoin = 0;
+    monitorRegistry.clear();
     for (auto& c : clients)
         if (valid(c)) {
             show(c);
             auto p = c.original;
-            p.flags |= WPF_ASYNCWINDOWPLACEMENT;
-            SetWindowPlacement(c.w, &p);
+            restorePlacement(c.w, p);
+            RemovePropW(c.w, L"AetherUI.Generation");
             forget(c.w);
         }
     clients.clear();

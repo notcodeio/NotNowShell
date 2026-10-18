@@ -29,8 +29,17 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"gap", L"10", Kind::Number, 0, 100},
         {1, L"windows", L"masterPercent", L"58", Kind::Number, 20, 80},
         {1, L"windows", L"workspaces", L"5", Kind::Number, 1, 9},
-        {1, L"windows", L"layout", L"master", Kind::Choice, 0, 0, {L"master", L"grid", L"columns", L"monocle"}},
+        {1, L"windows", L"layout", L"master", Kind::Choice, 0, 0, {L"master", L"grid", L"columns", L"monocle", L"smart", L"ribbon",L"groups"}},
         {1, L"windows", L"gameFloat", L"1", Kind::Toggle},
+        {1, L"windows", L"smartMinWidth", L"320", Kind::Number, 0, 1600},
+        {1, L"windows", L"smartMinHeight", L"200", Kind::Number, 0, 1200},
+        {1, L"windows", L"preset", L"manual", Kind::Preset, 0, 0, {L"manual", L"comfortable", L"compact", L"spacious"}},
+        {1, L"windows", L"smartInsertion", L"auto", Kind::Choice, 0, 0, {L"auto", L"horizontal", L"vertical"}},
+        {1, L"windows", L"includeProcesses", L"", Kind::Text},
+        {1, L"windows", L"excludeProcesses", L"", Kind::Text},
+        {1, L"windows", L"activeBorder", L"1", Kind::Toggle},
+        {1, L"windows", L"borderWidth", L"2", Kind::Number, 1, 4},
+        {1, L"windows", L"motion", L"system", Kind::Choice, 0, 0, {L"system", L"off"}},
         {2, L"keys", L"modifier", L"win", Kind::Choice, 0, 0, {L"ctrlalt", L"win"}},
         {2, L"keys", L"launcher", L"Mod+Space", Kind::Hotkey},
         {2, L"keys", L"settings", L"Mod+S", Kind::Hotkey},
@@ -42,6 +51,15 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"growMaster", L"Mod+O", Kind::Hotkey},
         {2, L"keys", L"shrinkMaster", L"Mod+I", Kind::Hotkey},
         {2, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape", Kind::Hotkey},
+        {2, L"keys", L"focusLeft", L"", Kind::Hotkey},
+        {2, L"keys", L"focusRight", L"", Kind::Hotkey},
+        {2, L"keys", L"focusUp", L"", Kind::Hotkey},
+        {2, L"keys", L"focusDown", L"", Kind::Hotkey},
+        {2, L"keys", L"swapLeft", L"", Kind::Hotkey},
+        {2, L"keys", L"swapRight", L"", Kind::Hotkey},
+        {2, L"keys", L"swapUp", L"", Kind::Hotkey},
+        {2, L"keys", L"swapDown", L"", Kind::Hotkey},
+        {2, L"keys", L"undoTiling", L"", Kind::Hotkey},
         {3, L"appearance", L"panelPosition", L"top", Kind::Choice, 0, 0, {L"top", L"bottom", L"left", L"right"}},
         {3, L"appearance", L"panelHeight", L"42", Kind::Number, 28, 90},
         {3, L"appearance", L"panelMargin", L"8", Kind::Number, 0, 24},
@@ -67,8 +85,10 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"width", L"560", Kind::Number, 420, 900},
         {5, L"launcher", L"maxResults", L"9", Kind::Number, 3, 15},
         {5, L"launcher", L"refreshSeconds", L"60", Kind::Number, 5, 3600},
-        {5, L"applications", L"File Manager", L"", Kind::Text},
-        {6, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}
+        {5, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"AetherUIFiles.exe"}},
+        {6, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}},
+        {1, L"windows", L"layoutMemory", L"0", Kind::Toggle},
+        {1, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100}
     };
     return values;
 }
@@ -94,8 +114,17 @@ inline bool valid(const Field& field, const std::wstring& value) {
         });
     if (field.kind == Kind::Choice || field.kind == Kind::Preset)
         return std::find(field.options.begin(), field.options.end(), value) != field.options.end();
-    if ((field.kind == Kind::Hotkey || field.key == L"font") && value.empty()) return false;
+    if (field.kind == Kind::Hotkey && value.empty()) return field.fallback.empty();
+    if (field.key == L"font" && value.empty()) return false;
     return true;
+}
+struct TilingPreset {
+    int gap, width, height;
+};
+inline TilingPreset tilingPreset(const std::wstring& value) {
+    if (value == L"compact") return {6, 240, 160};
+    if (value == L"spacious") return {16, 480, 300};
+    return {10, 320, 200};
 }
 inline std::vector<std::wstring> indicators(const std::wstring& text) {
     std::vector<std::wstring> values;
