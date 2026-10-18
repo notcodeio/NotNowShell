@@ -43,6 +43,7 @@ static Host host;
 static std::vector<Panel*> panels;
 static int current = 0, spaces = 5;
 static bool tiled = true;
+static bool ribbonMode = false; // EV_STATUS bit 1: the ribbon layout is active
 static UINT appbarMsg;
 static HWND desktop = nullptr;
 static bool windowModule = true;
@@ -769,7 +770,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSEWHEEL: {
-            if (wheelSwitch)
+            if (ribbonMode && tiled) // up: the window to the left, down: the one to the right
+                command(host, GET_WHEEL_DELTA_WPARAM(a) > 0 ? FocusPrevious : FocusNext);
+            else if (wheelSwitch)
                 command(host, Workspace + (current + spaces + (GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1)) % spaces);
             return 0;
         }
@@ -901,7 +904,8 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     if (m == EV_STATUS) {
         current = (int)a;
-        tiled = b != 0;
+        tiled = (b & 1) != 0;
+        ribbonMode = (b & 2) != 0; // the wheel then scrolls the ribbon instead of switching workspaces
         if (!tiled) { tilingOverlay.end(); tilingNotice.hide(); }
         if (!tiled) tilingFrame.hide();
     }
