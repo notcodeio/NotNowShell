@@ -14,7 +14,7 @@ target_link_libraries(AetherUIFiles PRIVATE user32 gdi32 shell32 ole32 dwmapi co
 add_executable(AetherUIControl WIN32 src/control.cpp)
 target_link_libraries(AetherUIControl PRIVATE user32 gdi32 shell32 ole32 dwmapi advapi32 comctl32 uuid iphlpapi powrprof)
 add_executable(AetherUIMixer WIN32 src/mixer.cpp)
-target_link_libraries(AetherUIMixer PRIVATE user32 gdi32 shell32 ole32 dwmapi uuid version uxtheme windowscodecs d2d1 dwrite d3d11 dxgi dcomp)
+target_link_libraries(AetherUIMixer PRIVATE user32 gdi32 shell32 ole32 dwmapi uuid version oleacc oleaut32 uxtheme windowscodecs d2d1 dwrite d3d11 dxgi dcomp)
 add_executable(AetherUIApps WIN32 src/apps.cpp)
 add_executable(AetherUISession WIN32 src/session.cpp)
 target_link_libraries(AetherUISession PRIVATE user32 shell32)

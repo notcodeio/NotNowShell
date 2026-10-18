@@ -618,6 +618,11 @@ inline void setLanguage(const std::wstring& value) {
 inline const wchar_t* get(Id id) {
     return get(id, russian());
 }
+// Text used in one place only: both languages stay side by side at the call site and follow `[ui] language` like the
+// table above (the table is positional, so growing it for single strings risks shifting every later translation).
+inline const wchar_t* pick(const wchar_t* english, const wchar_t* russianText) {
+    return russian() ? russianText : english;
+}
 // Replaces the first %s of a template with `text`.
 inline std::wstring format(const wchar_t* pattern, const std::wstring& text) {
     std::wstring out = pattern;

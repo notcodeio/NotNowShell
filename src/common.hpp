@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cstdio>
 #include "tiling_types.hpp"
+#include "strings.hpp"
 
 struct TilingPreview {
     UINT size = sizeof(TilingPreview);
@@ -577,7 +578,7 @@ inline DWORD WINAPI launchWorker(void* value) {
         auto controller = FindWindowW(L"AetherUI.Controller", nullptr);
         if (controller && GetWindowThreadProcessId(controller, &controllerProcess) && controllerProcess == GetCurrentProcessId())
             PostMessageW(controller, EV_LAUNCH_FAILED, error ? error : ERROR_GEN_FAILURE, 0);
-        MessageBoxW(nullptr, (L"Could not launch: " + job->target).c_str(), L"AetherUI", MB_OK | MB_ICONERROR | MB_TOPMOST);
+        MessageBoxW(nullptr, (tr::pick(L"Could not launch: ", L"Не удалось запустить: ") + job->target).c_str(), L"AetherUI", MB_OK | MB_ICONERROR | MB_TOPMOST);
     }
     HMODULE self = job->self;
     job.reset();

@@ -49,8 +49,11 @@ class TilingGroups {
         HFONT font = nullptr;
         bool direct = false, busy = false, motion = false;
         float hover = 1;
+        double hoverAt = 0;
+        vsync::Pump frames; // hover fade at the display refresh rate
         static constexpr LONG Previous = INT_MAX-3, Next = INT_MAX-2, More = INT_MAX-1;
         ~Strip() {
+            frames.stop();
             accessible.detach();
             surface.detach();
             if (window) DestroyWindow(window);
@@ -189,7 +192,8 @@ class TilingGroups {
         }
         void wake() {
             hover=motion?0.f:1.f;
-            if(motion)SetTimer(window,1,16,nullptr);
+            hoverAt=vsync::nowMs();
+            if(motion){if(!frames.running())frames.start(window,WM_TIMER,1);frames.enable(true);}
             InvalidateRect(window,nullptr,FALSE);
         }
         void paint(HDC fallback) {
@@ -243,7 +247,7 @@ class TilingGroups {
         if(message==WM_MOUSEACTIVATE)return MA_NOACTIVATE;
         if(message==WM_CLOSE){if(auto tab=strip->selected())strip->activateTab(*tab);return 0;}
         if(message==WM_PAINT){PAINTSTRUCT paint;auto dc=BeginPaint(window,&paint);strip->paint(dc);EndPaint(window,&paint);return 0;}
-        if(message==WM_TIMER&&first==1){strip->hover=std::min(1.f,strip->hover+.16f);if(strip->hover>=1)KillTimer(window,1);InvalidateRect(window,nullptr,FALSE);return 0;}
+        if(message==WM_TIMER&&first==1){strip->frames.ack();double now=vsync::nowMs();strip->hover=std::min(1.f,strip->hover+(float)std::min(now-strip->hoverAt,50.0)/100.f);strip->hoverAt=now;if(strip->hover>=1)strip->frames.enable(false);InvalidateRect(window,nullptr,FALSE);return 0;}
         if(message==WM_MOUSEMOVE){LONG id=strip->hit({GET_X_LPARAM(second),GET_Y_LPARAM(second)});if(id!=strip->hot){strip->hot=id;strip->wake();}TRACKMOUSEEVENT track{sizeof(track),TME_LEAVE,window,0};TrackMouseEvent(&track);return 0;}
         if(message==WM_MOUSELEAVE){strip->hot=0;strip->wake();return 0;}
         if(message==WM_LBUTTONUP){strip->invoke(strip->hit({GET_X_LPARAM(second),GET_Y_LPARAM(second)}));strip->publish();strip->wake();return 0;}
@@ -269,7 +273,7 @@ class TilingGroups {
             if(first==VK_APPS||(first==VK_F10&&(GetKeyState(VK_SHIFT)&0x8000))){strip->menu(false);return 0;}
         }
         if(message==WM_DPICHANGED){strip->configure();PostMessageW(strip->owner->host_.window,EV_REFRESH,0,0);return 0;}
-        if(message==WM_DESTROY){KillTimer(window,1);strip->accessible.detach();return 0;}
+        if(message==WM_DESTROY){strip->frames.enable(false);strip->accessible.detach();return 0;}
         return DefWindowProcW(window,message,first,second);
     }
 public:

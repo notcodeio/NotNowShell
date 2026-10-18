@@ -52,7 +52,8 @@ static bool descending = false;
 static int dpi = 96;
 static int hoverCommand = 0, pressedCommand = 0, hoveredRow = -1;
 static std::map<int, float> hoverAmounts;
-static ULONGLONG lastFrame = 0;
+static double lastFrame = 0;
+static vsync::Pump frames; // hover fades at the display refresh rate (a 15 ms timer is capped at 64 Hz)
 static WNDPROC originalListProc;
 enum {
     Address = 10,
@@ -547,8 +548,9 @@ static int hitCommand(POINT point) {
     return 0;
 }
 static void wake() {
-    lastFrame = GetTickCount64();
-    SetTimer(window, 1, 15, nullptr);
+    lastFrame = vsync::nowMs();
+    if (!frames.running()) frames.start(window, WM_TIMER, 1);
+    frames.enable(true);
 }
 static void paintList() {
     PAINTSTRUCT paintState{};
@@ -1156,8 +1158,9 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             return 0;
         }
         case WM_TIMER: {
-            ULONGLONG now = GetTickCount64();
-            float elapsed = std::min(.05f, (now - lastFrame) / 1000.f);
+            frames.ack();
+            double now = vsync::nowMs();
+            float elapsed = (float)std::min(.05, (now - lastFrame) / 1000.0);
             lastFrame = now;
             bool moving = false;
             if (hoverCommand) hoverAmounts.try_emplace(hoverCommand, 0);
@@ -1170,7 +1173,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             }
             InvalidateRect(control, nullptr, FALSE);
             InvalidateRect(list, nullptr, FALSE);
-            if (!moving) KillTimer(control, 1);
+            if (!moving) frames.enable(false);
             return 0;
         }
         case WM_CTLCOLOREDIT:
@@ -1182,7 +1185,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
         case WM_PAINT: paint(); return 0;
         case WM_ACTIVATE: frameless(control); if (LOWORD(first) == WA_INACTIVE) tooltip.leave(); break;
         case WM_SHOWWINDOW: case WM_DISPLAYCHANGE: case WM_DWMCOMPOSITIONCHANGED: frameless(control); break;
-        case WM_DESTROY: previewWorker.stop(); tooltip.destroy(); KillTimer(control, 1); PostQuitMessage(0); return 0;
+        case WM_DESTROY: previewWorker.stop(); tooltip.destroy(); frames.stop(); PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(control, message, first, second);
 }

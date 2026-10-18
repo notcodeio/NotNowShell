@@ -3,6 +3,7 @@
 // control. One instance per owner window. `hover()` is called on every mouse move with the same target and is cheap;
 // `leave()` hides the card (fade-out). Mouse input passes through it.
 #include "ui_kit.hpp"
+#include "vsync.hpp"
 
 namespace ui {
 enum class TipSide { Below, Above, Right, Left };
@@ -57,7 +58,7 @@ class Tooltip {
         }
         fold();
         if (window_ && visible_) {
-            KillTimer(window_, AnimTimer);
+            frames_.enable(false);
             KillTimer(window_, PollTimer);
             ShowWindow(window_, SW_HIDE);
             visible_ = false;
@@ -65,6 +66,7 @@ class Tooltip {
         }
     }
     void destroy() {
+        frames_.stop();
         if (window_) {
             surface_.detach();
             SetWindowLongPtrW(window_, GWLP_USERDATA, 0);
@@ -89,11 +91,13 @@ class Tooltip {
     TipSide side_ = TipSide::Below;
     bool want_ = false, pending_ = false, visible_ = false;
     float shown_ = 0.f;
-    ULONGLONG last_ = 0;
+    double last_ = 0;
+    vsync::Pump frames_; // fade ticks at the display refresh rate
     int delayMs_ = 300, margin_ = 0, textWidth_ = 0;
     void wake() {
-        last_ = GetTickCount64();
-        SetTimer(window_, AnimTimer, 15, nullptr);
+        last_ = vsync::nowMs();
+        if (!frames_.running()) frames_.start(window_, WM_TIMER, AnimTimer);
+        frames_.enable(true);
     }
     static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         auto* self = (Tooltip*)GetWindowLongPtrW(w, GWLP_USERDATA);
@@ -128,13 +132,14 @@ class Tooltip {
                     else if (pressed)
                         self->hideNow();
                 } else if (a == AnimTimer) {
-                    ULONGLONG now = GetTickCount64();
-                    float dt = (float)(now - self->last_) / 1000.f;
+                    self->frames_.ack();
+                    double now = vsync::nowMs();
+                    float dt = (float)std::min((now - self->last_) / 1000.0, .05);
                     self->last_ = now;
                     bool moving = approach(self->shown_, self->want_ ? 1.f : 0.f, dt, self->want_ ? time::Open : time::Hover);
                     InvalidateRect(w, nullptr, FALSE);
                     if (!moving) {
-                        KillTimer(w, AnimTimer);
+                        self->frames_.enable(false);
                         if (!self->want_) {
                             ShowWindow(w, SW_HIDE);
                             self->visible_ = false;

@@ -22,7 +22,7 @@ constexpr float Border = .10f, FieldBorder = .14f, CheckBorder = .30f, CheckBord
 }
 namespace time { // seconds; the three speeds every window shares (fast = hover, base = open, slow = large moves)
 constexpr float Fast = .12f, Base = .18f, Slow = .24f;
-constexpr float Hover = Fast, Open = Base, Press = .06f;
+constexpr float Hover = Fast, Open = Base, Close = Fast, Press = .06f; // every window opens in Open and closes in Close
 }
 // System settings the whole kit follows: "Show animations in Windows" off (reduced motion) and high contrast themes.
 inline bool reducedMotion() {

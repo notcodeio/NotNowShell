@@ -27,6 +27,9 @@ struct App {
     int category = 0;
     bool game = false; // Steam/Epic shortcut, set by the scanner
     std::wstring alias, aliasFolded; // the same name in the other UI language (launcher actions only)
+    bool custom = false; // an [applications] entry: the user may remove it from the launcher
+    bool pinned = false; // [launcher] pinned: listed first while nothing is typed
+    bool hidden = false; // [launcher] hidden: left out of the list, still found by search (to show it again)
 };
 enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatCount };
 static Host host;
@@ -45,6 +48,33 @@ static std::wstring fontFace = L"Segoe UI";
 static preferences::Page settingsPage;
 static int launcherOpacity = 100;
 static void openSettings();
+static void appMenu(size_t index, POINT at);
+// "Uninstall X" / "Удалить X" shortcuts that installers drop into the Start menu.
+static bool uninstaller(const std::wstring& name) {
+    auto lower = name;
+    std::transform(lower.begin(), lower.end(), lower.begin(), towlower);
+    for (auto prefix : {L"uninstall", L"удалить", L"удаление", L"деинсталл"})
+        if (lower.rfind(prefix, 0) == 0) return true;
+    return lower.find(L" uninstall") != std::wstring::npos || lower.find(L"uninstaller") != std::wstring::npos;
+}
+// `[launcher] pinned=` and `hidden=` hold launch targets separated by '|' (a character no path or command contains).
+static std::vector<std::wstring> targetList(const wchar_t* key) {
+    std::vector<std::wstring> list;
+    auto text = ini(host.config, L"launcher", key, L"");
+    for (size_t p = 0; p < text.size();) {
+        auto e = text.find(L'|', p);
+        auto item = text.substr(p, e == std::wstring::npos ? e : e - p);
+        if (!item.empty()) list.push_back(item);
+        if (e == std::wstring::npos) break;
+        p = e + 1;
+    }
+    return list;
+}
+static bool storeTargetList(const wchar_t* key, const std::vector<std::wstring>& list) {
+    std::wstring text;
+    for (auto& item : list) text += (text.empty() ? L"" : L"|") + item;
+    return writeConfigValue(host.config, L"launcher", key, text.empty() ? nullptr : text.c_str());
+}
 // Launcher geometry (physical pixels): search header, result rows, key hints footer.
 static int headerHeight() { return MulDiv(64, dpi, 96); }
 static int tabsHeight() { return MulDiv(44, dpi, 96); }
@@ -99,7 +129,9 @@ static void ensureVisible() {
 }
 static void applyWindowAnim() {
     float e = wantShown ? 1 - powf(1 - shown, 3) : shown * shown;
-    int opacity = settingsPage.active || settingsPage.returning ? 100 : launcherOpacity; // translucent text pages bleed the windows behind
+    // The same opacity everywhere, settings included: the slider lives on that page and must show its effect there
+    // (the range stops at 85 %, so text stays readable over the windows behind).
+    int opacity = launcherOpacity;
     SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e * opacity / 100.f + .5f), LWA_ALPHA);
     SetWindowPos(window, nullptr, baseX, baseY + (int)((1 - e) * MulDiv(12, dpi, 96)), 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -112,7 +144,7 @@ static void animStep() {
     busy |= settingsPage.step(dt);
     float goal = wantShown ? 1.f : 0.f;
     if (shown != goal) {
-        shown = wantShown ? std::min(1.f, shown + dt / .16f) : std::max(0.f, shown - dt / .11f);
+        shown = wantShown ? std::min(1.f, shown + dt / ui::time::Open) : std::max(0.f, shown - dt / ui::time::Close); // shared with every popup
         applyWindowAnim();
         busy = shown != goal;
     }
@@ -300,6 +332,7 @@ static void scan(std::vector<App>& found, const std::wstring& dir, int depth = 0
             std::transform(ext.begin(), ext.end(), ext.begin(), towlower);
             if (ext == L".lnk" || ext == L".url" || ext == L".exe") {
                 name.resize(dot);
+                if (uninstaller(name)) continue; // "Uninstall X" shortcuts are not apps anyone looks for
                 found.push_back({name, path});
                 if (ext == L".url") {
                     wchar_t url[1024];
@@ -364,7 +397,10 @@ static void compose() {
             auto target = s.substr(pos + 1);
             if (s.substr(0, pos) == L"File Manager") // Explorer cannot be started as a plain app when it is not the shell
                 if (target.empty() || (host.shell && !_wcsicmp(target.c_str(), L"explorer.exe"))) target = L"AetherUIFiles.exe";
-            if (!target.empty()) apps.push_back({s.substr(0, pos), target});
+            if (!target.empty()) {
+                apps.push_back({s.substr(0, pos), target});
+                apps.back().custom = s.substr(0, pos) != L"File Manager"; // that key is also the file manager setting
+            }
         }
     }
     // The configured "Settings=ms-settings:" entry is Windows' own settings app: localize it like the actions.
@@ -407,6 +443,25 @@ static void compose() {
     apps.erase(std::unique(apps.begin(), apps.end(),
                            [](auto& a, auto& b) { return a.name == b.name && a.target == b.target; }),
                apps.end());
+    // The same app reached twice (user and common Start menu, or a shortcut and its Store entry) is listed once:
+    // the first of a name wins, a Store entry gives way to a shortcut. Different programs rarely share a name exactly.
+    {
+        auto plain = [](const App& app) { return !app.custom && app.target.rfind(L"action:", 0) != 0; };
+        std::vector<App> unique;
+        for (auto& app : apps) {
+            auto same = std::find_if(unique.begin(), unique.end(), [&](const App& other) {
+                return plain(app) && plain(other) && !_wcsicmp(other.name.c_str(), app.name.c_str());
+            });
+            if (same == unique.end()) unique.push_back(app);
+            else if (same->target.rfind(L"store:", 0) == 0 && app.target.rfind(L"store:", 0) != 0) *same = app;
+        }
+        apps = std::move(unique);
+    }
+    auto pinnedList = targetList(L"pinned"), hiddenList = targetList(L"hidden");
+    for (auto& app : apps) {
+        app.pinned = std::find(pinnedList.begin(), pinnedList.end(), app.target) != pinnedList.end();
+        app.hidden = std::find(hiddenList.begin(), hiddenList.end(), app.target) != hiddenList.end();
+    }
     auto listed = [&](const wchar_t* key, const wchar_t* fallback, const std::wstring& folded) {
         auto list = ini(host.config, L"launcher", key, fallback);
         for (size_t p = 0; p < list.size();) {
@@ -623,14 +678,17 @@ static void filter() {
     if (settingsPage.active) { fitHeight(); return; }
     auto query = searchFold(title(edit));
     std::vector<std::pair<int, size_t>> scored;
+    bool browsing = query.empty();
     for (size_t i = 0; i < apps.size(); ++i) {
         if (tab != CatAll && apps[i].category != tab) continue;
+        if (browsing && apps[i].hidden) continue; // hidden apps only come back through search
         auto s = matchFolded(apps[i].folded, query);
         if (!apps[i].aliasFolded.empty()) s = std::max(s, matchFolded(apps[i].aliasFolded, query));
         if (s >= 0) scored.push_back({s, i});
     }
-    std::stable_sort(scored.begin(), scored.end(), [](auto a, auto b) {
+    std::stable_sort(scored.begin(), scored.end(), [browsing](auto a, auto b) {
         if (a.first != b.first) return a.first > b.first;
+        if (browsing && apps[a.second].pinned != apps[b.second].pinned) return apps[a.second].pinned;
         if (tab == CatSystem) {
             bool actionA = apps[a.second].target.rfind(L"action:", 0) == 0, actionB = apps[b.second].target.rfind(L"action:", 0) == 0;
             if (actionA != actionB) return actionA;
@@ -675,7 +733,7 @@ static void execute() {
                                                         : 0;
             if (action) launched = PostMessageW(host.window, EV_COMMAND, action, 0) != 0;
         } else if (target.rfind(L"store:", 0) == 0) {
-            auto activation = L"--activate \"" + target.substr(6) + L"\"";
+            auto activation = L"--activate \"" + target.substr(6) + L"\" --language " + (tr::russian() ? L"ru" : L"en");
             launched = run(window, L"AetherUIApps.exe", activation.c_str());
         } else
             launched = run(window, target, target == L"AetherUIFiles.exe" ? arguments.c_str() : nullptr);
@@ -891,7 +949,7 @@ static bool drawDirect() {
         RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
         RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
         drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
-        render::text(rt, write, app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
+        render::text(rt, write, std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : app.hidden ? tr::pick(L"Hidden · ", L"Скрыто · ") : L"") + (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
                      render::color(theme.fg, .7f));
     }
     rt->PopAxisAlignedClip();
@@ -974,6 +1032,13 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             execute();
             return 0;
         }
+        if (a == VK_APPS || (a == VK_F10 && GetKeyState(VK_SHIFT) < 0)) { // the keyboard way to the result's menu
+            RECT box{};
+            GetWindowRect(window, &box);
+            POINT at{box.left + MulDiv(60, dpi, 96), box.top + listTop() + (selected - scroll + 1) * row};
+            appMenu(results.empty() ? SIZE_MAX : (size_t)selected, at);
+            return 0;
+        }
         if (a == VK_F5) {
             indexed = false;
             indexApps();
@@ -1036,8 +1101,179 @@ static void powerMenu(const RECT& button) {
     run(nullptr, L"AetherUIControl.exe", arguments.c_str());
     hideWindow();
 }
+// ---- Own entries: add, pin, hide, remove -------------------------------------------------------------------------------
+// Picks a program, shortcut or script and stores it as `[applications] Name=path`.
+static void addApplication() {
+    IFileOpenDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return;
+    COMDLG_FILTERSPEC filters[] = {{tr::pick(L"Programs and shortcuts", L"Программы и ярлыки"), L"*.exe;*.lnk;*.url;*.bat;*.cmd"},
+                                   {tr::pick(L"All files", L"Все файлы"), L"*.*"}};
+    dialog->SetFileTypes(2, filters);
+    dialog->SetTitle(tr::pick(L"Add application", L"Добавить приложение"));
+    FILEOPENDIALOGOPTIONS options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS);
+    menuOpen = true; // the dialog takes the focus: the launcher stays open
+    HRESULT shown = dialog->Show(window);
+    menuOpen = false;
+    std::wstring path;
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(shown) && SUCCEEDED(dialog->GetResult(&item))) {
+        PWSTR text = nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &text))) {
+            path = text;
+            CoTaskMemFree(text);
+        }
+        item->Release();
+    }
+    dialog->Release();
+    SetForegroundWindow(window);
+    SetFocus(edit);
+    if (path.empty()) return;
+    auto name = path.substr(path.find_last_of(L"\\/") + 1);
+    auto dot = name.find_last_of(L'.');
+    if (dot != std::wstring::npos && dot > 0) name.resize(dot);
+    for (auto& c : name)
+        if (c == L'=' || c == L'[' || c == L']') c = L' '; // would break the INI line
+    auto unique = name;
+    for (int n = 2; !ini(host.config, L"applications", unique.c_str()).empty(); ++n) unique = name + L" (" + std::to_wstring(n) + L")";
+    if (!writeConfigValue(host.config, L"applications", unique.c_str(), path.c_str())) return;
+    compose();
+    SetWindowTextW(edit, unique.c_str()); // shows the new entry at once
+    SendMessageW(edit, EM_SETSEL, 0, -1);
+    filter();
+}
+// Context menu of a result (index past the end: only "Add application…").
+static void appMenu(size_t index, POINT at) {
+    if (menuOpen) return;
+    bool onApp = index < results.size();
+    App app = onApp ? apps[results[index]] : App{}; // a copy: compose() rebuilds the list
+    bool file = onApp && app.target.find(L'\\') != std::wstring::npos && app.target.rfind(L"store:", 0) != 0 &&
+                app.target.rfind(L"action:", 0) != 0 && GetFileAttributesW(app.target.c_str()) != INVALID_FILE_ATTRIBUTES;
+    enum { Open = 1, Pin, Hide, Locate, Remove, Add };
+    auto item = [](int id, const wchar_t* label, bool danger = false) {
+        ui::MenuItem entry;
+        entry.id = id;
+        entry.label = label;
+        entry.danger = danger;
+        return entry;
+    };
+    std::vector<ui::MenuItem> items;
+    if (onApp) {
+        items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
+        items.push_back(item(Pin, app.pinned ? tr::pick(L"Unpin from the top", L"Открепить") : tr::pick(L"Pin to the top", L"Закрепить вверху")));
+        items.push_back(item(Hide, app.hidden ? tr::pick(L"Show in the list", L"Показывать в списке") : tr::pick(L"Hide from the list", L"Скрыть из списка")));
+        if (file) items.push_back(item(Locate, tr::pick(L"Open file location", L"Открыть расположение файла")));
+        if (app.custom) items.push_back(item(Remove, tr::pick(L"Remove from the launcher", L"Удалить из лаунчера"), true));
+        items.push_back(ui::MenuItem::line());
+    }
+    items.push_back(item(Add, tr::pick(L"Add application…", L"Добавить приложение…")));
+    ui::Style menuStyle;
+    menuStyle.init(host.config, dpi);
+    ui::MenuPlacement where;
+    where.at = at;
+    menuOpen = true;
+    animKick();
+    int id = ui::popup(device, menuStyle, window, items, where);
+    menuOpen = false;
+    animKick();
+    SetForegroundWindow(window);
+    SetFocus(edit);
+    if (id == Open) {
+        selected = (int)index;
+        execute();
+    } else if (id == Pin || id == Hide) {
+        auto key = id == Pin ? L"pinned" : L"hidden";
+        bool on = id == Pin ? app.pinned : app.hidden;
+        auto list = targetList(key);
+        list.erase(std::remove(list.begin(), list.end(), app.target), list.end());
+        if (!on) list.push_back(app.target);
+        storeTargetList(key, list);
+        compose();
+    } else if (id == Locate) {
+        auto folder = app.target.substr(0, app.target.find_last_of(L'\\'));
+        // Without Explorer as the shell explorer.exe would start a new desktop: AetherUI Files opens the folder then.
+        if (host.shell) run(window, L"AetherUIFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + folder + L"\"").c_str());
+        else run(window, L"explorer.exe", (L"/select,\"" + app.target + L"\"").c_str());
+        hideWindow();
+    } else if (id == Remove) {
+        writeConfigValue(host.config, L"applications", app.name.c_str(), nullptr);
+        for (auto key : {L"pinned", L"hidden"}) {
+            auto list = targetList(key);
+            auto before = list.size();
+            list.erase(std::remove(list.begin(), list.end(), app.target), list.end());
+            if (list.size() != before) storeTargetList(key, list);
+        }
+        compose();
+    } else if (id == Add)
+        addApplication();
+}
+// ---- Start menu watcher: an installed or removed program shows up without waiting for refreshSeconds ------------------
+static constexpr UINT StartMenuChanged = WM_APP + 76; // 71..74 are taken above (74 = FrameMsg), 79 by shortcut capture
+static constexpr UINT_PTR RescanTimer = 7;
+static HANDLE startMenuChange[2]{}, startMenuWait[2]{};
+static void CALLBACK startMenuSignalled(void* index, BOOLEAN) {
+    PostMessageW(window, StartMenuChanged, (WPARAM)(UINT_PTR)index, 0);
+}
+static void armWatch(int index) {
+    if (startMenuChange[index] &&
+        !RegisterWaitForSingleObject(&startMenuWait[index], startMenuChange[index], startMenuSignalled, (void*)(UINT_PTR)index, INFINITE,
+                                     WT_EXECUTEONLYONCE))
+        startMenuWait[index] = nullptr;
+}
+static void startWatch() {
+    const int folders[] = {CSIDL_PROGRAMS, CSIDL_COMMON_PROGRAMS};
+    for (int index = 0; index < 2; ++index) {
+        wchar_t path[MAX_PATH];
+        if (FAILED(SHGetFolderPathW(nullptr, folders[index], nullptr, SHGFP_TYPE_CURRENT, path))) continue;
+        auto change = FindFirstChangeNotificationW(path, TRUE, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE);
+        if (change == INVALID_HANDLE_VALUE) continue;
+        startMenuChange[index] = change;
+        armWatch(index);
+    }
+}
+static void stopWatch() {
+    for (int index = 0; index < 2; ++index) {
+        if (startMenuWait[index]) UnregisterWaitEx(startMenuWait[index], INVALID_HANDLE_VALUE); // waits for a running callback
+        startMenuWait[index] = nullptr;
+        if (startMenuChange[index]) FindCloseChangeNotification(startMenuChange[index]);
+        startMenuChange[index] = nullptr;
+    }
+}
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == StartMenuChanged) {
+        int index = (int)a;
+        if (index >= 0 && index < 2 && startMenuChange[index]) {
+            if (startMenuWait[index]) UnregisterWaitEx(startMenuWait[index], nullptr); // the one-shot wait has fired
+            startMenuWait[index] = nullptr;
+            FindNextChangeNotification(startMenuChange[index]);
+            armWatch(index);
+        }
+        SetTimer(w, RescanTimer, 1500, nullptr); // installers write many files: one rescan once they have settled
+        return 0;
+    }
+    if (m == WM_TIMER && a == RescanTimer) {
+        KillTimer(w, RescanTimer);
+        indexed = false;
+        if (IsWindowVisible(w)) {
+            indexApps();
+            filter();
+        }
+        return 0;
+    }
+    if (m == WM_RBUTTONUP && !settingsPage.active) {
+        int y = GET_Y_LPARAM(b), i = (y - listTop()) / row + scroll;
+        POINT at{GET_X_LPARAM(b), y};
+        ClientToScreen(w, &at);
+        bool onRow = y >= listTop() && i - scroll < maxResults && i >= 0 && i < (int)results.size();
+        if (onRow) {
+            selected = i;
+            InvalidateRect(w, nullptr, FALSE);
+        }
+        appMenu(onRow ? (size_t)i : SIZE_MAX, at);
+        return 0;
+    }
     if (m == StoreReady) {
         if ((UINT_PTR)b == storeGeneration) acceptStore(a != 0);
         return 0;
@@ -1180,29 +1416,55 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 EndPaint(w, &ps);
                 return 0;
             }
+            // GDI fallback (no Direct2D): the same tabs, rows and gliding selection, drawn flat. The animation values
+            // (tabX, selY, scrollPos) are advanced by animStep for both renderers.
             RECT r;
             GetClientRect(w, &r);
             FillRect(dc, &r, theme.brush);
             auto font = SelectObject(dc, theme.font);
-            int top = listTop();
-            for (size_t i = 0; i < results.size(); ++i) {
-                RECT line{16, top + (int)i * row, r.right - 16, top + ((int)i + 1) * row};
-                if ((int)i == selected) {
-                    auto br = CreateSolidBrush(RGB((GetRValue(theme.bg) * 3 + GetRValue(theme.accent)) / 4,
-                                                   (GetGValue(theme.bg) * 3 + GetGValue(theme.accent)) / 4,
-                                                   (GetBValue(theme.bg) * 3 + GetBValue(theme.accent)) / 4));
-                    FillRect(dc, &line, br);
-                    DeleteObject(br);
-                }
-                line.left += 12;
-                label(dc, line, apps[results[i]].name, (int)i == selected ? theme.accent : theme.fg);
+            auto solid = [&](RECT box, COLORREF colour) {
+                auto brush = CreateSolidBrush(colour);
+                FillRect(dc, &box, brush);
+                DeleteObject(brush);
+            };
+            RECT rule{0, headerHeight(), r.right, headerHeight() + 1};
+            solid(rule, ui::blend(theme.bg, theme.fg, 8));
+            if (tabW > 0) {
+                auto first = tabRect(0);
+                solid(RECT{(LONG)tabX, first.top, (LONG)(tabX + tabW), first.bottom}, ui::blend(theme.bg, theme.accent, 18));
             }
+            for (int t = 0; t < CatCount; ++t)
+                label(dc, tabRect(t), tabLabel(t), t == tab ? theme.accent : theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            int top = listTop(), scrolled = (int)lroundf(scrollPos * row);
+            int bottom = std::min<int>(top + maxResults * row, r.bottom - footerHeight());
+            IntersectClipRect(dc, 0, top, r.right, bottom);
+            if (!results.empty())
+                solid(RECT{8, top + (LONG)selY - scrolled, r.right - 8, top + (LONG)selY - scrolled + row}, ui::blend(theme.bg, theme.accent, 16));
+            for (size_t i = 0; i < results.size(); ++i) {
+                RECT line{24, top + (int)i * row - scrolled, r.right - 24, top + ((int)i + 1) * row - scrolled};
+                if (line.bottom < top || line.top > bottom) continue;
+                auto& app = apps[results[i]];
+                RECT name{line.left, line.top + row / 8, line.right, line.top + row / 2 + 2};
+                RECT kind{line.left, line.top + row / 2, line.right, line.bottom - row / 8};
+                label(dc, name, app.name, (int)i == selected ? theme.accent : theme.fg);
+                label(dc, kind, std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : L"") +
+                                    (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)),
+                      theme.muted);
+            }
+            SelectClipRgn(dc, nullptr);
             if (results.empty()) {
                 RECT line{24, top, r.right - 24, top + row};
-                label(dc, line, scanning ? L"Indexing Start menu…" : L"Enter — run command / URL", theme.muted);
+                auto typed = title(edit);
+                label(dc, line,
+                      tab == CatAll && !typed.empty() ? tr::format(tr::get(tr::RunQuoted), typed)
+                      : tab != CatAll                 ? std::wstring(tr::get(tr::NothingHere))
+                      : scanning                      ? std::wstring(tr::get(tr::Indexing))
+                                                      : std::wstring(tr::get(tr::TypeToSearch)),
+                      theme.muted);
             }
-            RECT footer{24, r.bottom - 22, r.right - 24, r.bottom};
-            label(dc, footer, L"F5 — обновить список · Esc — закрыть", theme.muted);
+            RECT footer{24, r.bottom - footerHeight(), r.right - 24, r.bottom};
+            solid(RECT{0, footer.top, r.right, footer.top + 1}, ui::blend(theme.bg, theme.fg, 8));
+            label(dc, footer, tr::get(tr::Hints), theme.muted);
             SelectObject(dc, font);
             EndPaint(w, &ps);
             return 0;
@@ -1275,6 +1537,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                              WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, wc.hInstance, nullptr);
     if (!window) return FALSE;
     pump.start(window, FrameMsg);
+    startWatch(); // installs and uninstalls refresh the list
     SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
     // Windows 11 rounds the corners and draws a soft shadow; earlier versions ignore these attributes.
     DWORD corner = 2; // DWMWCP_ROUND
@@ -1324,6 +1587,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         theme.init(host.config, dpi, 18);
         launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
         settingsPage.refresh();
+        if (IsWindowVisible(window) && wantShown) applyWindowAnim(); // a new opacity applies at once, not on the next open
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         unbind(window, 1);
         unbind(window, 2);
@@ -1349,6 +1613,7 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    stopWatch();
     fallbackGroups.destroy();
     fallbackNotice.destroy();
     fallbackFrame.destroy();

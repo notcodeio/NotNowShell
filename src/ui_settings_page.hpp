@@ -7,14 +7,17 @@
 #include "ui_settings_capture.hpp"
 #include "ui_tiling_preview.hpp"
 #include "accessibility_types.hpp"
+#include <commdlg.h>
 #include <cmath>
 #include <map>
 
 namespace preferences {
+// Sections of the settings page. Language (a single choice) lives in Appearance.
+inline constexpr int GroupCount = 6;
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,
-                            tr::PrefTray, tr::PrefLauncher, tr::PrefLanguage};
-    return group >= 0 && group < 7 ? labels[group] : tr::ActSettings;
+                            tr::PrefTray, tr::PrefLauncher};
+    return group >= 0 && group < GroupCount ? labels[group] : tr::ActSettings;
 }
 inline tr::Id fieldLabel(const Field& field) {
     static const std::map<std::wstring, tr::Id> labels = {
@@ -244,6 +247,35 @@ private:
         int y = top + (int)((index - scrollShown) * rowHeight);
         return {inset, y, client.right - inset, y + rowHeight};
     }
+    // Windows' colour dialog for colour fields (typing a hex value still works); comdlg32 is loaded only when needed.
+    bool pickColor(const Field& field) {
+        using Choose = BOOL(WINAPI*)(LPCHOOSECOLORW);
+        static auto choose = (Choose)GetProcAddress(LoadLibraryExW(L"comdlg32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "ChooseColorW");
+        if (!choose) return false;
+        auto hex = [](const std::wstring& text, COLORREF fallback) {
+            if (text.size() != 6 || text.find_first_not_of(L"0123456789abcdefABCDEF") != std::wstring::npos) return fallback;
+            unsigned long rgb = std::wcstoul(text.c_str(), nullptr, 16);
+            return RGB((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+        };
+        static COLORREF custom[16]{};
+        const wchar_t* palette[] = {L"background", L"foreground", L"accent", L"muted"};
+        for (int index = 0; index < 4; ++index) custom[index] = hex(read(L"appearance", palette[index], L""), RGB(0, 0, 0));
+        CHOOSECOLORW dialog{};
+        dialog.lStructSize = sizeof(dialog);
+        dialog.hwndOwner = window;
+        dialog.rgbResult = hex(value(field), RGB(128, 128, 128));
+        dialog.lpCustColors = custom;
+        dialog.Flags = CC_RGBINIT | CC_FULLOPEN | CC_ANYCOLOR;
+        popupOpen = true; // the dialog takes the focus: the launcher stays open
+        BOOL chosen = choose(&dialog);
+        popupOpen = false;
+        if (chosen) {
+            wchar_t text[8];
+            swprintf(text, 8, L"%02X%02X%02X", GetRValue(dialog.rgbResult), GetGValue(dialog.rgbResult), GetBValue(dialog.rgbResult));
+            propose(field, text);
+        }
+        return true;
+    }
     void editSelected() {
         auto rows = entries();
         if (selected < 0 || selected >= (int)rows.size()) return;
@@ -308,7 +340,7 @@ public:
         }
         return rows;
     }
-    int count() const { return group < 0 ? 7 : (int)entries().size(); }
+    int count() const { return group < 0 ? GroupCount : (int)entries().size(); }
     std::wstring value(const Field& field) const {
         if (field.kind == Kind::Indicator) {
             auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
@@ -350,7 +382,7 @@ public:
         return success;
     }
     bool resetSection() {
-        if (group < 0 || group > 6) return false;
+        if (group < 0 || group >= GroupCount) return false;
         cancelEdit();
         auto previous = drafts;
         for (const auto& field : fields())
@@ -407,6 +439,8 @@ public:
             for (size_t index = 0; index < reordered.size(); ++index)
                 if (reordered[index]->key == field.key) selected = (int)index;
         } else if (field.kind == Kind::Toggle) propose(field, current == L"1" ? L"0" : L"1");
+        else if (field.kind == Kind::Color && activate && pickColor(field)) {
+        }
         else if (field.kind == Kind::Choice || field.kind == Kind::Preset) {
             auto found = std::find(field.options.begin(), field.options.end(), current);
             int index = found == field.options.end() ? 0 : (int)(found - field.options.begin());
@@ -427,7 +461,7 @@ public:
         }
         bool ctrl = GetKeyState(VK_CONTROL) < 0;
         if (ctrl && key == 'R' && !capturing && !editing && group >= 0) { requestReset(); return true; }
-        if (ctrl && key >= '1' && key <= '7' && !capturing) { selectGroup((int)key - '1'); return true; }
+        if (ctrl && key >= '1' && key < (UINT)('1' + GroupCount) && !capturing) { selectGroup((int)key - '1'); return true; }
         if (capturing) {
             if (key == VK_ESCAPE) { cancelEdit(); changed(); return true; }
             if (key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU || key == VK_LWIN || key == VK_RWIN) return true;
@@ -499,7 +533,7 @@ public:
         if (key == VK_ESCAPE || key == VK_BACK) { leave(); return true; }
         if (key == VK_TAB) {
             int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
-            selectGroup(group < 0 ? (direction > 0 ? 0 : 6) : (group + direction + 7) % 7); return true;
+            selectGroup(group < 0 ? (direction > 0 ? 0 : GroupCount - 1) : (group + direction + GroupCount) % GroupCount); return true;
         }
         if (key == VK_UP || key == VK_DOWN) {
             hover = -1; selected = (selected + (key == VK_DOWN ? 1 : count() - 1)) % count();
@@ -712,9 +746,9 @@ public:
     }
     // Current value of the most important setting of each section, shown on the root list.
     std::wstring summaryFor(int index) const {
-        static const wchar_t* keys[7][2] = {{L"appearance", L"palette"}, {L"windows", L"layout"}, {L"keys", L"modifier"},
-                                            {L"appearance", L"panelPosition"}, {nullptr, nullptr}, {nullptr, nullptr}, {L"ui", L"language"}};
-        if (index < 0 || index > 6 || !keys[index][0]) return L"";
+        static const wchar_t* keys[GroupCount][2] = {{L"appearance", L"palette"}, {L"windows", L"layout"}, {L"keys", L"modifier"},
+                                                     {L"appearance", L"panelPosition"}, {nullptr, nullptr}, {nullptr, nullptr}};
+        if (index < 0 || index >= GroupCount || !keys[index][0]) return L"";
         for (const auto& field : fields())
             if (field.section == keys[index][0] && field.key == keys[index][1]) {
                 auto current = value(field);
@@ -828,6 +862,32 @@ public:
                     }
                     text = text.substr(first);
                 }
+            }
+            if (auto separator = listSeparator(field); separator && !input && !text.empty()) {
+                // Chips: one rounded label per entry, "+N" when the row is full.
+                auto items = listItems(text, separator);
+                float x = (float)detail.left, top = detail.top + style.px(3), bottom = detail.bottom - style.px(3);
+                float pad = style.px(8), gap = style.px(4), limit = detail.right - style.px(44);
+                for (size_t k = 0; k < items.size(); ++k) {
+                    float width = ui::measure(canvas.write, items[k], style.face, style.px(ui::font::Caption)) + 2 * pad;
+                    bool last = k + 1 == items.size();
+                    if (x + width > (last ? (float)detail.right : limit)) {
+                        auto more = L"+" + std::to_wstring(items.size() - k);
+                        float moreWidth = ui::measure(canvas.write, more, style.face, style.px(ui::font::Caption)) + 2 * pad;
+                        auto chip = D2D1::RectF(x, top, x + moreWidth, bottom);
+                        canvas.fill(chip, ui::radius::Chip, canvas.accent(.14f));
+                        canvas.text(more, RECT{(LONG)chip.left, (LONG)chip.top, (LONG)chip.right, (LONG)chip.bottom}, ui::font::Caption,
+                                    DWRITE_FONT_WEIGHT_MEDIUM, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
+                        break;
+                    }
+                    auto chip = D2D1::RectF(x, top, x + width, bottom);
+                    canvas.fill(chip, ui::radius::Chip, render::color(style.field));
+                    canvas.stroke(chip, ui::radius::Chip, canvas.fg(ui::alpha::FieldBorder));
+                    canvas.text(items[k], RECT{(LONG)chip.left, (LONG)chip.top, (LONG)chip.right, (LONG)chip.bottom}, ui::font::Caption,
+                                DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.9f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                    x += width + gap;
+                }
+                continue;
             }
             if (field.kind == Kind::Hotkey && !input) text = readable(text);
             if (quiet) continue;

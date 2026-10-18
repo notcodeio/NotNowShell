@@ -8,6 +8,7 @@
 #include "glyphs.hpp"
 #include "audio.hpp"
 #include "ui_tooltip.hpp"
+#include "ui_menu.hpp"
 #include "strings.hpp"
 #include <winsock2.h>
 #include <iphlpapi.h>
@@ -70,6 +71,7 @@ static bool trayDirect = false, balloonDirect = false;
 static ID2D1DeviceContext* bitmapOwner = nullptr;
 static std::wstring fontFace = L"Segoe UI";
 static int hover = -1;
+static int pressedSlot = -1; // slot under a held mouse button: drawn pressed
 static bool closeHover = false;
 static bool takeover = false;
 // Tray drawer: icons that are not pinned live in a popup opened by a chevron on the panel (like a Linux tray).
@@ -515,14 +517,13 @@ static int networkLink() {
 }
 // Rebuilds the indicator list from the system; returns true when anything visible changed.
 static bool refreshIndicators() {
-    bool russian = tr::russian();
     std::vector<Indicator> now;
     for (auto kind : wantedIndicators) {
         Indicator i{kind};
         if (kind == Indicator::Layout) {
             std::wstring name;
             i.text = layoutCode(&name);
-            i.tip = (russian ? L"Раскладка: " : L"Keyboard layout: ") + name;
+            i.tip = std::wstring(tr::pick(L"Keyboard layout: ", L"Раскладка: ")) + name;
         } else if (kind == Indicator::Network) {
             {
                 // The adapter table is comparatively costly (about a millisecond): look at it every 5 s, not every tick.
@@ -535,9 +536,9 @@ static bool refreshIndicators() {
                 }
                 i.link = cachedLink;
             }
-            i.tip = i.link == 2 ? (russian ? L"Сеть: Wi-Fi" : L"Network: Wi-Fi")
-                    : i.link == 1 ? (russian ? L"Сеть: Ethernet" : L"Network: Ethernet")
-                                  : (russian ? L"Нет подключения к сети" : L"No network connection");
+            i.tip = i.link == 2 ? tr::pick(L"Network: Wi-Fi", L"Сеть: Wi-Fi")
+                    : i.link == 1 ? tr::pick(L"Network: Ethernet", L"Сеть: Ethernet")
+                                  : tr::pick(L"No network connection", L"Нет подключения к сети");
         } else if (kind == Indicator::Files) {
             i.tip = tr::get(tr::MenuFiles);
         } else if (kind == Indicator::Sound) {
@@ -554,8 +555,8 @@ static bool refreshIndicators() {
             if (!GetSystemPowerStatus(&power) || (power.BatteryFlag & 128) || power.BatteryLifePercent > 100) continue; // no battery
             i.level = power.BatteryLifePercent;
             i.charging = power.ACLineStatus == 1;
-            i.tip = (russian ? L"Батарея " : L"Battery ") + std::to_wstring(i.level) + L"%" +
-                    (i.charging ? (russian ? L", питание от сети" : L", on mains power") : L"");
+            i.tip = tr::pick(L"Battery ", L"Батарея ") + std::to_wstring(i.level) + L"%" +
+                    (i.charging ? tr::pick(L", on mains power", L", питание от сети") : L"");
         }
         now.push_back(i);
     }
@@ -822,6 +823,8 @@ static void moveIcon(const Icon& icon, int delta) {
 }
 // Alt+middle click renames an icon: a small box with one edit field; Enter saves (empty restores the tooltip), Esc cancels.
 static HWND renameBox = nullptr, renameEdit = nullptr;
+static HWND editor = nullptr; // the icon editor (below); renaming from it returns the focus to it
+static bool editorClass = false;
 static std::wstring renameKey;
 static WNDPROC renameBase = nullptr;
 static void closeRename(bool commit) {
@@ -841,6 +844,10 @@ static void closeRename(bool commit) {
     auto box = renameBox;
     renameBox = renameEdit = nullptr;
     DestroyWindow(box);
+    if (editor) {
+        SetForegroundWindow(editor);
+        InvalidateRect(editor, nullptr, FALSE);
+    }
 }
 static LRESULT CALLBACK renameEditProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
@@ -1133,18 +1140,12 @@ static void stepAnimations() {
     float dt = (float)std::min(100.0, now - lastTick) / 1000.f;
     lastTick = now;
     bool active = false;
-    auto approach = [&](float& value, float target, float tau) {
-        value = ui::reducedMotion() ? target : value + (target - value) * (1.f - expf(-dt / tau));
-        if (fabsf(target - value) < .01f)
-            value = target;
-        else
-            active = true;
-    };
-    for (int j = 0; j < 260; ++j) approach(slotAmt[j], j == hover ? 1.f : 0.f, .07f);
-    for (int k = 0; k < 256; ++k) approach(drawerAmt[k], k == drawerHover ? 1.f : 0.f, .07f);
+    // Hover glows use the kit's shared curve and speed, like every other window (ui::approach; reduced motion is instant).
+    for (int j = 0; j < 260; ++j) active |= ui::approach(slotAmt[j], j == hover ? 1.f : 0.f, dt, ui::time::Hover);
+    for (int k = 0; k < 256; ++k) active |= ui::approach(drawerAmt[k], k == drawerHover ? 1.f : 0.f, dt, ui::time::Hover);
     float target = drawerOpen ? 1.f : 0.f;
     if (drawerT != target) {
-        drawerT = std::clamp(drawerT + (target > drawerT ? 1.f : -1.f) * (ui::reducedMotion() ? 1.f : dt / (drawerOpen ? .22f : .14f)), 0.f, 1.f);
+        drawerT = std::clamp(drawerT + (target > drawerT ? 1.f : -1.f) * (ui::reducedMotion() ? 1.f : dt / (drawerOpen ? ui::time::Open : ui::time::Close)), 0.f, 1.f);
         if ((target > 0.f && drawerT >= 1.f) || (target == 0.f && drawerT <= 0.f)) drawerT = target;
         active = true;
     }
@@ -1300,6 +1301,358 @@ static void activateIndicator(int slot, bool middle) {
                 MAKELPARAM((short)x, (short)y));
     }
 }
+// ---- Icon editor: order, panel/drawer and names of the application icons in one place -------------------------------
+// Opened by a right click on the chevron (or on the free part of the tray). Rows follow the icon order; buttons move an
+// icon within its strip, the switch moves it between the panel and the drawer, the pencil renames it.
+// Keyboard: Up/Down select, Ctrl+Up/Down move, Space panel/drawer, F2 rename, Esc close.
+static render::Surface editorSurface;
+static int editorSel = 0, editorHover = -1, editorHoverPart = -1;
+static std::vector<std::wstring> editorKeys; // icon keys in row order, rebuilt on every paint
+enum EditorPart { PartRow = 0, PartUp, PartDown, PartPin, PartRename };
+struct EditorMetrics {
+    float s, header, row, footer, width;
+};
+static EditorMetrics editorMetrics() {
+    float s = GetDpiForWindow(editor ? editor : tray) / 96.f;
+    return {s, 56 * s, 44 * s, 36 * s, 400 * s};
+}
+static std::vector<Icon*> editorIcons() {
+    std::vector<Icon*> list;
+    for (auto& i : icons)
+        if (!i.hidden) list.push_back(&i);
+    return list;
+}
+// Button boxes of one row, right to left: switch, pencil, down, up.
+static D2D1_RECT_F editorPart(int row, int part) {
+    auto m = editorMetrics();
+    float top = m.header + row * m.row, cy = top + m.row / 2, right = m.width - 12 * m.s, size = 28 * m.s;
+    float switchWidth = collapse ? 38 * m.s : 0;
+    if (part == PartPin) return D2D1::RectF(right - switchWidth, cy - 10 * m.s, right, cy + 10 * m.s);
+    float x = right - switchWidth - (collapse ? 10 * m.s : 0);
+    int slot = part == PartRename ? 0 : part == PartDown ? 1 : 2;
+    x -= (slot + 1) * size + slot * 2 * m.s;
+    return D2D1::RectF(x, cy - size / 2, x + size, cy + size / 2);
+}
+static void editorHit(int x, int y, int& row, int& part) {
+    auto m = editorMetrics();
+    row = part = -1;
+    auto list = editorIcons();
+    if (y < m.header) return;
+    int index = (int)((y - m.header) / m.row);
+    if (index < 0 || index >= (int)list.size()) return;
+    row = index;
+    part = PartRow;
+    for (int p : {PartUp, PartDown, PartPin, PartRename}) {
+        if (p == PartPin && !collapse) continue;
+        auto box = editorPart(index, p);
+        if (x >= box.left && x < box.right && y >= box.top && y < box.bottom) part = p;
+    }
+}
+static void editorResize() {
+    if (!editor) return;
+    auto m = editorMetrics();
+    int rows = std::max<int>(1, (int)editorIcons().size());
+    RECT bar{};
+    GetWindowRect(tray, &bar);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST), &mi);
+    int width = (int)m.width, height = std::min((int)(m.header + rows * m.row + m.footer), (int)(mi.rcWork.bottom - mi.rcWork.top - 24));
+    int x = std::clamp((int)bar.right - width, (int)mi.rcWork.left + 12, (int)mi.rcWork.right - width - 12);
+    int y = panelEdge == panel::Edge::Bottom ? bar.top - height - (int)(8 * m.s) : bar.bottom + (int)(8 * m.s);
+    if (vertical()) {
+        x = panelEdge == panel::Edge::Left ? bar.right + (int)(8 * m.s) : bar.left - width - (int)(8 * m.s);
+        y = std::clamp((int)bar.top, (int)mi.rcWork.top + 12, (int)mi.rcWork.bottom - height - 12);
+    }
+    y = std::clamp(y, (int)mi.rcWork.top + 12, std::max((int)mi.rcWork.top + 12, (int)mi.rcWork.bottom - height - 12));
+    SetWindowPos(editor, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
+}
+static void drawEditor() {
+    auto dc = acquire(editorSurface, editor);
+    if (!dc) return;
+    auto m = editorMetrics();
+    float s = m.s;
+    RECT r;
+    GetClientRect(editor, &r);
+    ui::Style st;
+    st.init(host.config, GetDpiForWindow(editor));
+    ui::Canvas c{dc, device.write, st};
+    dc->Clear(render::color(theme.bg, popupOpacity / 100.f));
+    auto list = editorIcons();
+    editorKeys.clear();
+    RECT title{(LONG)(16 * s), (LONG)(8 * s), r.right - (LONG)(16 * s), (LONG)(32 * s)};
+    c.text(tr::pick(L"Tray icons", L"Значки трея"), title, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    RECT sub{(LONG)(16 * s), (LONG)(30 * s), r.right - (LONG)(16 * s), (LONG)(50 * s)};
+    c.text(collapse ? tr::pick(L"Order, names, and which icons stay on the panel", L"Порядок, имена и какие значки остаются на панели")
+                    : tr::pick(L"Order and names of the icons", L"Порядок и имена значков"),
+           sub, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+    ui::divider(c, 0, (float)r.right, m.header - 2 * s);
+    if (list.empty()) {
+        RECT none{(LONG)(16 * s), (LONG)m.header, r.right - (LONG)(16 * s), (LONG)(m.header + m.row)};
+        c.text(tr::pick(L"No application icons yet", L"Значков приложений пока нет"), none, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL,
+               c.fg(ui::alpha::TextDim));
+    }
+    int size = std::max(16, (int)(20 * s + .5f));
+    for (size_t k = 0; k < list.size(); ++k) {
+        auto& icon = *list[k];
+        editorKeys.push_back(icon.key);
+        float top = m.header + k * m.row;
+        if (top > r.bottom - m.footer) break;
+        auto box = D2D1::RectF(6 * s, top + 2 * s, r.right - 6 * s, top + m.row - 2 * s);
+        bool selected = (int)k == editorSel, hot = (int)k == editorHover;
+        if (selected || hot) c.fill(box, ui::radius::Row - 2, c.fg(selected ? .10f : .06f));
+        if (auto bitmap = iconBitmap(dc, icon, size)) {
+            float cy = top + m.row / 2;
+            dc->DrawBitmap(bitmap, D2D1::RectF(16 * s, cy - size / 2.f, 16 * s + size, cy + size / 2.f), 1.f,
+                           D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        }
+        float textRight = editorPart((int)k, PartUp).left - 8 * s;
+        RECT name{(LONG)(48 * s), (LONG)(top + 4 * s), (LONG)textRight, (LONG)(top + m.row / 2 + 2 * s)};
+        RECT exe{(LONG)(48 * s), (LONG)(top + m.row / 2), (LONG)textRight, (LONG)(top + m.row - 4 * s)};
+        auto shown = displayName(icon);
+        c.text(shown.empty() ? icon.exe : shown, name, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+        c.text(icon.exe, exe, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+        auto button = [&](int part, const wchar_t* glyph) {
+            auto b = editorPart((int)k, part);
+            bool over = hot && editorHoverPart == part;
+            if (over) c.fill(b, ui::radius::Button, c.fg(.12f));
+            RECT g{(LONG)b.left, (LONG)b.top, (LONG)b.right, (LONG)b.bottom};
+            c.text(glyph, g, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(over ? 1.f : .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        };
+        button(PartUp, L"↑");
+        button(PartDown, L"↓");
+        button(PartRename, L"✎");
+        if (collapse) {
+            ui::State state;
+            state.hot = hot && editorHoverPart == PartPin ? 1.f : 0.f;
+            ui::toggle(c, editorPart((int)k, PartPin), !inDrawerIcon(icon), state);
+        }
+    }
+    ui::divider(c, 0, (float)r.right, r.bottom - m.footer);
+    RECT foot{(LONG)(16 * s), (LONG)(r.bottom - m.footer), r.right - (LONG)(16 * s), r.bottom};
+    c.text(collapse ? tr::pick(L"Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close", L"Ctrl+↑↓ порядок · Пробел панель/ящик · F2 имя · Esc закрыть")
+                    : tr::pick(L"Ctrl+↑↓ order · F2 rename · Esc close", L"Ctrl+↑↓ порядок · F2 имя · Esc закрыть"),
+           foot, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+    editorSurface.end();
+    if (!editorSurface.ok()) dropBitmaps();
+}
+static Icon* editorIcon(int row) {
+    auto list = editorIcons();
+    return row >= 0 && row < (int)list.size() ? list[row] : nullptr;
+}
+static void editorApply(int row, int part) {
+    auto icon = editorIcon(row);
+    if (!icon) return;
+    auto key = icon->key;
+    if (part == PartUp || part == PartDown) moveIcon(*icon, part == PartUp ? -1 : 1);
+    else if (part == PartPin && collapse) togglePin(*icon);
+    else if (part == PartRename) {
+        openRename(*icon);
+        return;
+    }
+    auto list = editorIcons(); // the selection follows the moved icon
+    for (size_t k = 0; k < list.size(); ++k)
+        if (list[k]->key == key) editorSel = (int)k;
+    editorResize();
+    InvalidateRect(editor, nullptr, FALSE);
+}
+static void closeEditor() {
+    if (!editor) return;
+    auto window = editor;
+    editor = nullptr;
+    editorSurface.detach();
+    DestroyWindow(window);
+}
+static LRESULT CALLBACK editorProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    Activity active(host);
+    switch (m) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            drawEditor();
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_MOUSEMOVE: {
+            int row, part;
+            editorHit(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);
+            if (row != editorHover || part != editorHoverPart) {
+                editorHover = row;
+                editorHoverPart = part;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            editorHover = editorHoverPart = -1;
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case WM_LBUTTONUP: {
+            int row, part;
+            editorHit(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);
+            if (row < 0) return 0;
+            editorSel = row;
+            if (part > PartRow) editorApply(row, part);
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        }
+        case WM_LBUTTONDBLCLK: {
+            int row, part;
+            editorHit(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);
+            if (row >= 0 && part == PartRow) editorApply(row, PartRename);
+            return 0;
+        }
+        case WM_KEYDOWN: {
+            int count = (int)editorIcons().size();
+            bool ctrl = GetKeyState(VK_CONTROL) < 0;
+            if (a == VK_ESCAPE) closeEditor();
+            else if ((a == VK_UP || a == VK_DOWN) && ctrl) editorApply(editorSel, a == VK_UP ? PartUp : PartDown);
+            else if ((a == VK_UP || a == VK_DOWN) && count) {
+                editorSel = (editorSel + (a == VK_UP ? count - 1 : 1)) % count;
+                InvalidateRect(w, nullptr, FALSE);
+            } else if (a == VK_SPACE) editorApply(editorSel, PartPin);
+            else if (a == VK_F2 || a == VK_RETURN) editorApply(editorSel, PartRename);
+            return 0;
+        }
+        case WM_ACTIVATE:
+            // Losing the focus closes the editor, except to its own rename box.
+            if (LOWORD(a) == WA_INACTIVE && !renameBox && (HWND)b != renameBox) PostMessageW(w, WM_CLOSE, 0, 0);
+            return 0;
+        case WM_CLOSE: closeEditor(); return 0;
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+static void openEditor() {
+    if (!trayDirect) return; // the editor draws with the tray's Direct2D device
+    if (editor) {
+        SetForegroundWindow(editor);
+        return;
+    }
+    closeDrawer();
+    tip.hideNow();
+    if (!editorClass) {
+        WNDCLASSW wc{};
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpfnWndProc = editorProc;
+        wc.lpszClassName = L"AetherUI.TrayEditor";
+        wc.style = CS_DBLCLKS;
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        editorClass = RegisterClassW(&wc) != 0;
+    }
+    editor = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.TrayEditor",
+                             tr::pick(L"Tray icons", L"Значки трея"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
+                             GetModuleHandleW(nullptr), nullptr);
+    if (!editor) return;
+    DWORD corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(editor, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+    editorSel = 0;
+    editorHover = editorHoverPart = -1;
+    editorResize();
+    ShowWindow(editor, SW_SHOW);
+    AllowSetForegroundWindow(ASFW_ANY);
+    SetForegroundWindow(editor);
+    SetFocus(editor);
+}
+// Right click on a module: what each one can do besides its click (device and layout choice, Windows settings).
+static void indicatorMenu(int slot) {
+    if (slot < 0 || slot >= lead()) return;
+    auto kind = indicators[slot].kind;
+    tip.hideNow();
+    tipMuted = slot;
+    closeDrawer();
+    HWND previous = GetForegroundWindow(); // a layout is switched for the window that had the focus
+    enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, OpenManager,
+           ChooseManager, Device = 100, Layout = 200 };
+    auto item = [](int id, const wchar_t* label, const std::wstring& detail = L"") {
+        ui::MenuItem entry;
+        entry.id = id;
+        entry.label = label;
+        entry.detail = detail;
+        return entry;
+    };
+    std::vector<ui::MenuItem> items;
+    std::vector<audio::Device> devices;
+    std::vector<HKL> layouts;
+    if (kind == Indicator::Sound) {
+        devices = audio::outputs();
+        if (devices.size() > 1) {
+            for (size_t k = 0; k < devices.size() && k < 32; ++k)
+                items.push_back(item(Device + (int)k, devices[k].name.c_str(), devices[k].current ? L"✓" : L""));
+            items.push_back(ui::MenuItem::line());
+        }
+        items.push_back(item(Mute, volumeMuted ? tr::pick(L"Unmute", L"Включить звук") : tr::pick(L"Mute", L"Выключить звук")));
+        items.push_back(item(OpenCard, tr::pick(L"Volume mixer", L"Микшер громкости")));
+        items.push_back(item(SoundSettings, tr::pick(L"Sound settings", L"Параметры звука")));
+    } else if (kind == Indicator::Network) {
+        items.push_back(item(OpenCard, tr::pick(L"Networks and Wi-Fi", L"Сети и Wi-Fi")));
+        items.push_back(item(NetworkSettings, tr::pick(L"Network settings", L"Параметры сети")));
+        items.push_back(item(WifiSettings, tr::pick(L"Wi-Fi settings", L"Параметры Wi-Fi")));
+    } else if (kind == Indicator::Battery) {
+        items.push_back(item(OpenCard, tr::pick(L"Power", L"Питание")));
+        items.push_back(item(PowerSettings, tr::pick(L"Power and battery settings", L"Параметры питания и батареи")));
+    } else if (kind == Indicator::Layout) {
+        HKL list[32];
+        int count = GetKeyboardLayoutList(32, list);
+        HKL current = previous ? GetKeyboardLayout(GetWindowThreadProcessId(previous, nullptr)) : nullptr;
+        std::vector<std::wstring> names;
+        for (int k = 0; k < count; ++k) {
+            wchar_t locale[LOCALE_NAME_MAX_LENGTH]{}, name[128]{};
+            if (LCIDToLocaleName(MAKELCID(LOWORD((UINT_PTR)list[k]), SORT_DEFAULT), locale, LOCALE_NAME_MAX_LENGTH, 0))
+                GetLocaleInfoEx(locale, LOCALE_SLOCALIZEDDISPLAYNAME, name, 128);
+            std::wstring label = name[0] ? name : locale;
+            int same = (int)std::count(names.begin(), names.end(), label);
+            names.push_back(label);
+            if (same) label += L" (" + std::to_wstring(same + 1) + L")"; // two layouts of one language
+            layouts.push_back(list[k]);
+            items.push_back(item(Layout + k, label.c_str(), (UINT_PTR)list[k] == (UINT_PTR)current ? L"✓" : L""));
+        }
+        if (!items.empty()) items.push_back(ui::MenuItem::line());
+        items.push_back(item(LanguageSettings, tr::pick(L"Language and keyboard settings", L"Параметры языка и клавиатуры")));
+    } else {
+        items.push_back(item(OpenManager, tr::pick(L"Open file manager", L"Открыть файловый менеджер")));
+        items.push_back(item(ChooseManager, tr::pick(L"Choose file manager…", L"Выбрать файловый менеджер…")));
+    }
+    ui::Style menuStyle;
+    menuStyle.init(host.config, GetDpiForWindow(tray));
+    ui::MenuPlacement where;
+    RECT bar{};
+    GetWindowRect(tray, &bar);
+    int along = slotStart(slot) + slotLength(slot) / 2;
+    where.at = vertical() ? POINT{bar.left, bar.top + along} : POINT{bar.left + along, bar.top};
+    where.avoid = bar; // opens on the side of the bar that faces the middle of the screen
+    where.hasAvoid = true;
+    pressedSlot = -1;
+    int id = ui::popup(device, menuStyle, tray, items, where);
+    InvalidateRect(tray, nullptr, FALSE);
+    if (id >= Layout && id - Layout < (int)layouts.size()) {
+        if (previous) {
+            SetForegroundWindow(previous);
+            PostMessageW(previous, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)layouts[id - Layout]);
+        }
+        SetTimer(tray, IndicatorTimer, 150, nullptr);
+    } else if (id >= Device && id - Device < (int)devices.size()) {
+        audio::setDefaultOutput(devices[id - Device].id);
+        SetTimer(tray, IndicatorTimer, 150, nullptr); // the module follows the new device
+    } else if (id == Mute) {
+        toggleVolumeMute();
+        SetTimer(tray, IndicatorTimer, 30, nullptr);
+    } else if (id == OpenCard)
+        activateIndicator(slot, false);
+    else if (id == OpenManager)
+        command(host, OpenFiles);
+    else if (id == ChooseManager)
+        command(host, ShowSettings);
+    else if (id) {
+        const wchar_t* page = id == SoundSettings     ? L"ms-settings:sound"
+                              : id == NetworkSettings ? L"ms-settings:network-status"
+                              : id == WifiSettings    ? L"ms-settings:network-wifi"
+                              : id == PowerSettings   ? L"ms-settings:powersleep"
+                                                      : L"ms-settings:regionlanguage";
+        run(nullptr, page);
+    }
+}
 // Icons float inside the panel bar: hover pills fade in, icons swell and pop in, the chevron turns as the drawer opens.
 static bool drawTray() {
     if (!trayDirect) return false;
@@ -1322,6 +1675,7 @@ static bool drawTray() {
         auto pill = vertical() ? D2D1::RectF(c.x - slotHalf, start + 2 * s, c.x + slotHalf, start + length - 2 * s)
                                : D2D1::RectF(start + 2 * s, c.y - slotHalf, start + length - 2 * s, c.y + slotHalf);
         drawIndicator(dc, indicators[k], c, t, pill, s, slotAmt[k]);
+        if (k == pressedSlot) render::fillRound(dc, pill, 8 * s, render::color(theme.fg, .10f));
     }
     j = lead();
     if (hasChevron()) {
@@ -1331,6 +1685,7 @@ static bool drawTray() {
         auto slotRect = squareAt(lead());
         if (amount > .01f) render::fillRound(dc, slotRect, 8 * s, render::color(theme.fg, .10f * amount * (1 - open)));
         if (open > .01f) render::fillRound(dc, slotRect, 8 * s, render::color(theme.accent, .20f * open));
+        if (lead() == pressedSlot) render::fillRound(dc, slotRect, 8 * s, render::color(theme.fg, .10f));
         auto base = render::color(theme.fg, .65f + .25f * amount), lit = render::color(theme.accent);
         auto mix = [&](float a, float b) { return a + (b - a) * open; };
         auto fill = D2D1::ColorF(mix(base.r, lit.r), mix(base.g, lit.g), mix(base.b, lit.b), mix(base.a, 1.f));
@@ -1353,6 +1708,7 @@ static bool drawTray() {
         float amount = j < 260 ? slotAmt[j] : 0.f, entrance = ease(i.appear);
         auto center = slotCenter(j, r);
         if (amount > .01f) render::fillRound(dc, squareAt(j), 8 * s, render::color(theme.fg, .12f * amount));
+        if (j == pressedSlot) render::fillRound(dc, squareAt(j), 8 * s, render::color(theme.fg, .10f));
         if (auto bitmap = iconBitmap(dc, i, size)) {
             float scale = (.55f + .45f * entrance) * (1.f + .12f * amount), half = size * scale / 2;
             float x = center.x, y = center.y - (1 - entrance) * 4 * s;
@@ -1428,6 +1784,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSELEAVE:
             tip.leave();
             tipMuted = -1;
+            if (pressedSlot >= 0) {
+                pressedSlot = -1;
+                InvalidateRect(w, nullptr, FALSE);
+            }
             if (hover >= 0) {
                 hover = -1;
                 kick();
@@ -1454,7 +1814,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (onChevron(along(b)) && drawerOpen)
                 tip.leave();
             else if (onChevron(along(b)))
-                showTip(tr::get(tr::TipHiddenIcons), index);
+                showTip(std::wstring(tr::get(tr::TipHiddenIcons)) + tr::pick(L" · right click: arrange", L" · правая кнопка: настроить"), index);
             else if (icon)
                 showTip(displayName(*icon), index);
             else
@@ -1472,13 +1832,21 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 tip.hideNow();
                 tipMuted = slotAt(along(b));
             }
+            // Pressed look while a button is held on a slot (module, chevron or icon).
+            int pressedNow = m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN ? slotAt(along(b)) : -1;
+            if (pressedNow != pressedSlot) {
+                pressedSlot = pressedNow;
+                InvalidateRect(w, nullptr, FALSE);
+            }
             int x = along(b);
             if (x >= 0 && x < leadCells() * cell) {
                 if (m == WM_LBUTTONUP || m == WM_MBUTTONUP) activateIndicator(slotAt(x), m == WM_MBUTTONUP);
+                if (m == WM_RBUTTONUP) indicatorMenu(slotAt(x));
                 return 0;
             }
             if (onChevron(x)) {
                 if (m == WM_LBUTTONUP) toggleDrawer();
+                if (m == WM_RBUTTONUP) openEditor();
                 return 0;
             }
             if (auto i = at(x)) {
@@ -1489,7 +1857,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     return 0;
                 }
                 forward(*i, m);
-            }
+            } else if (m == WM_RBUTTONUP)
+                openEditor(); // the free part of the tray: arrange the icons
             return 0;
         }
         case WM_MOUSEWHEEL: {
@@ -1631,6 +2000,9 @@ extern "C" __declspec(dllexport) void Stop() {
     if (tray) {
         hideDrawerNow();
         closeRename(false);
+        closeEditor();
+        if (editorClass) UnregisterClassW(L"AetherUI.TrayEditor", GetModuleHandleW(nullptr));
+        editorClass = false;
         animRunning = false;
         pump.stop();
         if (drawer) DestroyWindow(drawer);

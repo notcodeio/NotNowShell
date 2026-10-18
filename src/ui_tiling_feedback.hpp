@@ -1,6 +1,7 @@
 #pragma once
 #include "ui_kit.hpp"
 #include "strings.hpp"
+#include "vsync.hpp"
 
 namespace ui {
 inline tr::Id dropLabel(tiletree::DropZone zone) {
@@ -23,7 +24,8 @@ class TilingOverlay {
     Style style_;
     TilingPreview preview_;
     float open_ = 0;
-    ULONGLONG animationAt_ = 0;
+    double animationAt_ = 0;
+    vsync::Pump frames_; // follows the pointer and animates once per display refresh while dragging
     bool direct_ = false;
 
     bool ensure() {
@@ -128,14 +130,14 @@ class TilingOverlay {
         if (message == WM_NCHITTEST) return HTTRANSPARENT;
         if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
         if (message == WM_ERASEBKGND) return 1;
-        if (message == WM_TIMER) {
-            if (first == 1) self->tick();
-            if (first == 2) {
-                auto now = GetTickCount64();
-                bool moving = approach(self->open_, 1, (now - self->animationAt_) / 1000.f, time::Open);
+        if (message == WM_TIMER && first == 1) {
+            self->frames_.ack();
+            self->tick();
+            if (self->open_ < 1) {
+                double now = vsync::nowMs();
+                approach(self->open_, 1, (float)std::min((now - self->animationAt_) / 1000.0, .05), time::Open);
                 self->animationAt_ = now;
-                InvalidateRect(window, nullptr, FALSE);
-                if (!moving) KillTimer(window, 2);
+                if (self->window_) InvalidateRect(self->window_, nullptr, FALSE);
             }
             return 0;
         }
@@ -162,7 +164,10 @@ public:
         source_ = source;
         generation_ = (std::uint64_t)(UINT_PTR)GetPropW(source, L"AetherUI.Generation");
         style_.init(host.config, GetDpiForWindow(source));
-        if (ensure()) SetTimer(window_, 1, 30, nullptr);
+        if (ensure()) {
+            if (!frames_.running()) frames_.start(window_, WM_TIMER, 1);
+            frames_.enable(true);
+        }
     }
 
     void tick() {
@@ -204,23 +209,22 @@ public:
         if (ini(host_.config, L"windows", L"motion", L"system") == L"off") animations = FALSE;
         if (opening && animations) {
             open_ = 0;
-            animationAt_ = GetTickCount64();
-            SetTimer(window_, 2, 15, nullptr);
+            animationAt_ = vsync::nowMs();
         } else open_ = 1;
         InvalidateRect(window_, nullptr, FALSE);
     }
 
     void end() {
         source_ = nullptr;
+        frames_.enable(false);
         if (window_) {
-            KillTimer(window_, 1);
-            KillTimer(window_, 2);
             ShowWindow(window_, SW_HIDE);
         }
     }
 
     void destroy() {
         end();
+        frames_.stop();
         surface_.detach();
         if (window_) DestroyWindow(window_);
         window_ = nullptr;

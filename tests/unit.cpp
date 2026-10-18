@@ -31,6 +31,30 @@ int main() {
     for (int id = 0; id < tr::Count; ++id)
         for (bool russian : {false, true})
             check(tr::get((tr::Id)id, russian) && tr::get((tr::Id)id, russian)[0], "every UI string exists in EN and RU");
+    {
+        // List fields are shown as chips: entries split on the field's own separator, blanks and spaces dropped.
+        int lists = 0;
+        for (auto& field : preferences::fields())
+            if (auto separator = preferences::listSeparator(field)) {
+                ++lists;
+                check(field.kind == preferences::Kind::Text, "only text fields are shown as chips");
+                auto sample = std::wstring(L" a ") + separator + separator + L"b" + separator;
+                auto items = preferences::listItems(sample, separator);
+                check(items.size() == 2 && items[0] == L"a" && items[1] == L"b", "chip list drops blanks and trims entries");
+            }
+        check(lists == 5, "process filters, AI and game words and tray pins are lists");
+        check(preferences::listItems(L"", L';').empty(), "an empty list has no chips");
+        auto forced = tr::forced();
+        tr::setLanguage(L"en");
+        check(std::wstring(tr::pick(L"Open", L"Открыть")) == L"Open", "pick follows English");
+        tr::setLanguage(L"ru");
+        check(std::wstring(tr::pick(L"Open", L"Открыть")) == L"Открыть", "pick follows Russian");
+        tr::forced() = forced;
+        int languageGroup = -1;
+        for (auto& field : preferences::fields())
+            if (field.section == L"ui" && field.key == L"language") languageGroup = field.group;
+        check(languageGroup == 0, "the language choice lives in Appearance");
+    }
     for (auto& field : preferences::fields()) {
         check(preferences::valid(field, field.fallback), "preference defaults validate");
         check(!preferences::valid(field, L"x\ny"), "preference values cannot inject INI lines");

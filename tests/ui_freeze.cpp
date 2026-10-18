@@ -367,15 +367,17 @@ static void stormScenario(const std::wstring& exe) {
     auto ui = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, GetWindowThreadProcessId(core.controller, nullptr));
     check(ui != nullptr, "storm: UI thread of the core can be measured");
     double before = threadCpuMs(ui);
+    // A fixed number of events, not a fixed time: a busy machine sends fewer per second (the old core spent ~1 s of its
+    // UI thread on 94000 of them).
     long sent = 0;
-    for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end;) {
+    for (ULONGLONG limit = GetTickCount64() + 30000; sent < 100000 && GetTickCount64() < limit;) {
         for (int i = 0; i < 200; ++i, ++sent) NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, source, OBJID_CLIENT, 1 + (sent % 100));
         pump(0);
     }
     pump(500); // let queued events drain
     double used = threadCpuMs(ui) - before;
-    printf("  storm: %ld child-object NAMECHANGE events in 3 s, core UI thread CPU %.1f ms\n", sent, used);
-    check(sent > 50000, "storm: the storm is large enough to matter");
+    printf("  storm: %ld child-object NAMECHANGE events, core UI thread CPU %.1f ms\n", sent, used);
+    check(sent >= 100000, "storm: the storm is large enough to matter");
     check(used >= 0 && used < 150, "storm: events the core filters out cost the UI thread nothing");
     // The hooks still work from their own thread: a new window is adopted by the tiler.
     auto late = CreateWindowExW(0, wc.lpszClassName, L"Storm late window", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 150, 150, 400, 300,
