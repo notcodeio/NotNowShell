@@ -1583,10 +1583,10 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                                  WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, wc.hInstance, nullptr);
     ChangeWindowMessageFilterEx(tray, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
     if (takeover) {
-        // Applications address the first window of class Shell_TrayWnd in z-order: keep ours ahead of Explorer's.
+        // Applications address the first window of class Shell_TrayWnd in z-order: keep ours ahead of Explorer's. The move is asynchronous: a synchronous one blocks the UI thread while Explorer does not pump.
         for (auto window : taskbar::windows())
-            if (!IsHungAppWindow(window)) SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        startupLog(host, FindWindowW(L"Shell_TrayWnd", nullptr) == tray ? L"Tray: takeover active" : L"Tray: takeover failed, Explorer's taskbar is still first");
+            if (!IsHungAppWindow(window)) SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        startupLog(host, FindWindowW(L"Shell_TrayWnd", nullptr) == tray ? L"Tray: takeover active" : L"Tray: takeover requested, Explorer's taskbar sinks asynchronously");
     }
     syncIndicators();
     PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0); // posted: a hung window cannot stall the shell

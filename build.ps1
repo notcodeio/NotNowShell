@@ -65,6 +65,10 @@ try {
         if ($LASTEXITCODE) { throw 'Integration test build failed' }
         & "$out\integration-tests.exe" "$out\AetherUI.exe"
         if ($LASTEXITCODE) { throw 'Integration tests failed' }
+        & $Compiler c++ @common tests/ui_freeze.cpp -o "$out\ui-freeze-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'UI freeze test build failed' }
+        & "$out\ui-freeze-tests.exe" "$out\AetherUI.exe"
+        if ($LASTEXITCODE) { throw 'UI freeze tests failed' }
         & $Compiler c++ @common tests/audio.cpp -o "$out\audio-tests.exe" @libs -luuid -lversion
         if ($LASTEXITCODE) { throw 'Audio test build failed' }
         & "$out\audio-tests.exe"

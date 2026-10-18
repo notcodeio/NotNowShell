@@ -5,7 +5,79 @@
 #include "common.hpp"
 #include "hot_swap.hpp"
 #include <vector>
+#include <atomic>
 namespace taskbar {
+// SHAppBarMessage is a plain blocking SendMessage to Explorer's taskbar thread: when that thread stalls, the caller
+// (here the shared UI thread, whose heartbeat the watchdog checks) stalls with it. Every call therefore runs on a short-lived
+// worker thread and the caller waits at most `waitMs`. While an earlier call is still stuck, new ones are skipped
+// instead of piling up behind it. Returns true when the call finished in time; `data` (QUERYPOS/SETPOS write the
+// rectangle back) and `result` are only updated then.
+struct AppBarCall {
+    APPBARDATA data;
+    DWORD message;
+    UINT_PTR result = 0;
+    HANDLE done;
+    HMODULE self;
+    std::atomic<int> references{2};
+    void release() {
+        if (--references == 0) {
+            CloseHandle(done);
+            delete this;
+        }
+    }
+};
+inline std::atomic<int>& appBarBusy() {
+    static std::atomic<int> busy{0};
+    return busy;
+}
+inline DWORD WINAPI appBarWorker(void* value) {
+    auto call = (AppBarCall*)value;
+    call->result = SHAppBarMessage(call->message, &call->data);
+    appBarBusy() = 0;
+    SetEvent(call->done);
+    HMODULE self = call->self;
+    call->release();
+    if (self) FreeLibraryAndExitThread(self, 0);
+    return 0;
+}
+inline bool appBarMessage(DWORD message, APPBARDATA* data, UINT_PTR* result = nullptr, DWORD waitMs = 250) {
+    // Shell32 sends to the first Shell_TrayWnd. When that is our own tray (takeover) on this thread, the call is a direct
+    // one: a worker would wait for this very thread, which is blocked waiting for the worker.
+    auto first = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (first && GetWindowThreadProcessId(first, nullptr) == GetCurrentThreadId()) {
+        auto value = SHAppBarMessage(message, data);
+        if (result) *result = value;
+        return true;
+    }
+    int expected = 0;
+    if (!appBarBusy().compare_exchange_strong(expected, 1)) return false;
+    auto call = new AppBarCall;
+    call->data = *data;
+    call->message = message;
+    call->done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    call->self = nullptr; // keeps this module's code mapped if it is unloaded while the call is stuck
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&appBarWorker, &call->self);
+    auto thread = CreateThread(nullptr, 0, appBarWorker, call, 0, nullptr);
+    if (!thread) {
+        if (call->self) FreeLibrary(call->self);
+        CloseHandle(call->done);
+        delete call;
+        appBarBusy() = 0;
+        return false;
+    }
+    CloseHandle(thread);
+    bool finished = waitMs && WaitForSingleObject(call->done, waitMs) == WAIT_OBJECT_0;
+    if (finished) {
+        *data = call->data;
+        if (result) *result = call->result;
+    }
+    call->release();
+    return finished;
+}
+// Waits (bounded) for a stuck call to leave before the next one: used where a dropped message would matter (exit).
+inline void appBarSettle(DWORD waitMs) {
+    for (DWORD waited = 0; appBarBusy() && waited < waitMs; waited += 10) Sleep(10);
+}
 inline HWND explorerWindow() {
     HWND window = nullptr;
     if (auto process = hotSwap::explorerShell(&window)) CloseHandle(process);
@@ -17,15 +89,18 @@ inline int state() {
     if (!window) return -1;
     APPBARDATA data{sizeof(data)};
     data.hWnd = window;
-    return (int)SHAppBarMessage(ABM_GETSTATE, &data);
+    UINT_PTR flags = 0;
+    return appBarMessage(ABM_GETSTATE, &data, &flags, 1000) ? (int)flags : -1; // -1: Explorer does not answer, leave its taskbar alone
 }
-inline bool set(int flags) {
+// `wait` is for the last call before the process ends: it lets a stuck earlier call finish and waits for this one (both bounded).
+inline bool set(int flags, bool wait = false) {
     auto window = explorerWindow();
     if (!window || flags < 0) return false;
     APPBARDATA data{sizeof(data)};
     data.hWnd = window;
     data.lParam = flags;
-    SHAppBarMessage(ABM_SETSTATE, &data);
+    if (wait) appBarSettle(1000);
+    appBarMessage(ABM_SETSTATE, &data, nullptr, wait ? 1000 : 0);
     return true;
 }
 // Explorer's taskbar windows (the primary and one per extra monitor); AetherUI's own tray window has the same

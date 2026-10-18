@@ -11,6 +11,7 @@
 #include "tiling_memory_options.hpp"
 #include <map>
 #include <shellapi.h>
+#include "taskbar.hpp"
 MODULE_ABI_EXPORT
 struct Panel {
     HWND w;
@@ -163,7 +164,7 @@ static void place(Panel* p) {
     a.uEdge = abEdge;
     a.rc = r;
     if (p->appbar && p->appbarEdge != abEdge) {
-        SHAppBarMessage(ABM_REMOVE, &a);
+        taskbar::appBarMessage(ABM_REMOVE, &a);
         p->appbar = false;
     }
     // With our own Shell_TrayWnd on top (tray takeover) appbar messages go to nobody: registering would only leave
@@ -171,20 +172,20 @@ static void place(Panel* p) {
     bool ownTaskbar = !host.shell && GetPrivateProfileIntW(L"tray", L"takeover", 0, host.config) != 0 &&
                       GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, host.config) != 0;
     if (p->appbar && ownTaskbar) {
-        SHAppBarMessage(ABM_REMOVE, &a);
+        taskbar::appBarMessage(ABM_REMOVE, &a);
         p->appbar = false;
     }
     if (ownTaskbar && !EqualRect(&mi.rcWork, &mi.rcMonitor)) // drop reservations left behind by an earlier appbar
         SystemParametersInfoW(SPI_SETWORKAREA, 0, &mi.rcMonitor, SPIF_SENDCHANGE);
     if (!host.shell && !ownTaskbar && !p->appbar) {
         a.uCallbackMessage = appbarMsg;
-        p->appbar = SHAppBarMessage(ABM_NEW, &a) != 0;
+        UINT_PTR added = 0; // Explorer not answering in time: no appbar this round, place() retries on the next call
+        p->appbar = taskbar::appBarMessage(ABM_NEW, &a, &added) && added != 0;
         p->appbarEdge = abEdge;
     }
-    if (p->appbar) {
-        SHAppBarMessage(ABM_QUERYPOS, &a);
+    if (p->appbar && taskbar::appBarMessage(ABM_QUERYPOS, &a)) {
         a.rc = panel::band(a.rc, p->height, edge);
-        SHAppBarMessage(ABM_SETPOS, &a);
+        taskbar::appBarMessage(ABM_SETPOS, &a);
         r = a.rc;
     } else
         r = panel::band(r, p->height, edge);
@@ -667,7 +668,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};
                 d.hWnd = w;
-                SHAppBarMessage(ABM_WINDOWPOSCHANGED, &d);
+                taskbar::appBarMessage(ABM_WINDOWPOSCHANGED, &d, nullptr, 100);
             }
             return 0;
         case WM_ACTIVATE:
@@ -675,7 +676,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 APPBARDATA d{sizeof(d)};
                 d.hWnd = w;
                 d.lParam = a;
-                SHAppBarMessage(ABM_ACTIVATE, &d);
+                taskbar::appBarMessage(ABM_ACTIVATE, &d, nullptr, 100);
             }
             return 0;
         case WM_ERASEBKGND: return 1;
@@ -727,10 +728,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             KillTimer(w, 4);
             p->surface.detach();
             freeIcons(p);
-            if (p->appbar) {
+            if (p->appbar || !host.shell) { // also covers an ABM_NEW that finished after place() gave up waiting
                 APPBARDATA d{sizeof(d)};
                 d.hWnd = w;
-                SHAppBarMessage(ABM_REMOVE, &d);
+                taskbar::appBarSettle(300);
+                taskbar::appBarMessage(ABM_REMOVE, &d, nullptr, 300);
                 p->appbar = false;
             }
             return 0;

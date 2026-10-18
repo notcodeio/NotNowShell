@@ -129,7 +129,7 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     if (running) CloseHandle(running);
     EnumWindows(restore, (LPARAM)pid);
     if (taskbarState >= 0) {
-        taskbar::set(taskbarState);
+        taskbar::set(taskbarState, true);
         taskbar::reveal();
     }
     UnregisterHotKey(window, 1);
@@ -142,9 +142,9 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
         if (existing)
             CloseHandle(existing);
         else
-            run(nullptr, L"explorer.exe");
+            launchNow(nullptr, L"explorer.exe");
     } else if (explorer && (emergency || killed || code != 0))
-        run(nullptr, L"explorer.exe");
+        launchNow(nullptr, L"explorer.exe");
     return 0;
 }
 inline bool start(const wchar_t* executable, bool explorer, int timeoutSeconds,

@@ -361,7 +361,13 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     if (fullscreenForeground(monitor)) return TRUE;
     std::vector<Client*> group;
     for (auto& c : clients)
-        if (c.space == current && !c.floating && !c.hidden && !IsIconic(c.w) && c.w != dragging &&
+        if (c.smartFloating && c.deferReason == 2 && !smartTiling && !ribbonTiling && !groupTiling && !IsZoomed(c.w)) {
+            c.smartFloating = false; // a classic-layout window that gave up restoring comes back once it is restorable
+            c.deferReason = 0;
+            c.positionAttempts = 0;
+        }
+    for (auto& c : clients)
+        if (c.space == current && !c.floating && !c.smartFloating && !c.hidden && !IsIconic(c.w) && c.w != dragging &&
             IsWindowVisible(c.w) && monitorFor(c) == monitor) {
             // Fullscreen windows retain their geometry and suspend tiling on their monitor.
             RECT r;
@@ -403,12 +409,26 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         auto w = group[i]->w;
         auto a = rects[i];
         if (IsZoomed(w)) {
-            ShowWindowAsync(w, SW_RESTORE);
-            if (IsZoomed(w)) {
-                PostMessageW(host.window, EV_REFRESH, 0, 0);
-                continue;
+            // Same bounded retry as smart::position(): three restores, 250 ms apart, then the window floats. Posting
+            // EV_REFRESH here instead spins the UI thread for as long as the window ignores SW_RESTORE.
+            auto now = GetTickCount64();
+            if (!group[i]->positionedAt || now - group[i]->positionedAt >= 250) {
+                if (++group[i]->positionAttempts > 3) {
+                    group[i]->smartFloating = true;
+                    group[i]->deferReason = 2;
+                    group[i]->positionedAt = 0;
+                    startupLog(host, L"Tiling: window ignored restore; it stays floating.");
+                    SetTimer(sink, 2, 16, nullptr);
+                    continue;
+                }
+                group[i]->positionedAt = now;
+                ShowWindowAsync(w, SW_RESTORE);
             }
+            SetTimer(sink, 2, 100, nullptr);
+            continue;
         }
+        group[i]->positionAttempts = 0;
+        group[i]->positionedAt = 0;
         RECT outer{}, visible{};
         GetWindowRect(w, &outer);
         visible = outer;
