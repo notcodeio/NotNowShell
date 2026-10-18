@@ -153,9 +153,8 @@ static void memoryNativeTests() {
     auto duplicate = runtime.create(L"Memory.A"); refresh();
     auto ambiguous = smart::scene();
     action(RestoreTilingLayout); pump();
-    check(lastNotice == 9 && same(smart::scene(), ambiguous), "ambiguous windows never receive guessed slots");
-    action(SaveTilingLayout); pump();
-    check(lastNotice == 9 && fileBytes(path) == originalBytes, "ambiguous capture preserves good template");
+    check(lastNotice == 9 && same(smart::scene(), ambiguous), "an extra identical window never makes restore guess");
+    check(tilememory::capture(smart::scene(), smart::memoryBindings()).has_value(), "identical windows capture as separate slots");
     DestroyWindow(duplicate); refresh();
     action(ToggleFloat, second);
     auto floated = smart::scene();

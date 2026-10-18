@@ -33,7 +33,34 @@ static void memoryModelTests() {
         check(!tilememory::restore(*decoded, source, missing), "missing app rejects atomically");
         auto duplicate = bindings;
         duplicate.push_back({90000, bindings.front().selector});
-        check(!tilememory::capture(source, duplicate) && !tilememory::restore(*decoded, source, duplicate), "ambiguous app refuses capture and restore");
+        check(tilememory::capture(source, duplicate) && tilememory::restore(*decoded, source, duplicate), "bindings of windows outside the layout never block a template");
+        if (count == 4) { // several windows of one app: slots are filled in current layout order, counts must agree
+            tiletree::Scene twins;
+            twins.boards.push_back({L"device:test", {}, {-5000, 0, 5000, 4000}, 4});
+            std::vector<tilememory::Binding> twinBindings;
+            for (unsigned index = 0; index < 3; ++index) {
+                auto window = 20000 + index;
+                check(twins.boards.front().tree.insert(window, index ? window - 1 : 0, index % 2 ? tiletree::Axis::Vertical : tiletree::Axis::Horizontal, false, 3700), "build identical-app topology");
+                twinBindings.push_back({window, {L"c:\\apps\\browser.exe", index == 2 ? L"other" : L"same"}});
+            }
+            auto twinDocument = tilememory::capture(twins, twinBindings);
+            check(twinDocument && tilememory::valid(*twinDocument) && std::count(twinDocument->selectors.begin(), twinDocument->selectors.end(), twinBindings[0].selector) == 2, "identical windows capture as separate slots");
+            auto twinBytes = twinDocument ? tilememory::encode(*twinDocument) : std::nullopt;
+            auto twinBack = twinBytes ? tilememory::decode(*twinBytes) : std::nullopt;
+            check(twinBack && tilememory::encode(*twinBack) == twinBytes, "identical selectors survive the binary roundtrip");
+            auto fresh = twins;
+            auto freshBindings = twinBindings;
+            for (auto& binding : freshBindings) binding.window += 1000;
+            auto structure = fresh.boards.front().tree.structure();
+            for (auto& branch : structure) if (branch.window) branch.window += 1000;
+            fresh.boards.front().tree = *tiletree::Tree::fromStructure(structure);
+            auto restoredTwins = twinBack ? tilememory::restore(*twinBack, fresh, freshBindings) : std::nullopt;
+            check(restoredTwins && same(*restoredTwins, fresh), "identical windows receive slots in current layout order");
+            auto extra = freshBindings;
+            fresh.boards.front().tree.insert(30000, 21000, tiletree::Axis::Vertical, false, 5000);
+            extra.push_back({30000, {L"c:\\apps\\browser.exe", L"same"}});
+            check(twinBack && !tilememory::restore(*twinBack, fresh, extra), "an extra identical window makes the restore refuse instead of guess");
+        }
         auto unavailable = source;
         unavailable.boards.front().monitor = L"different-port";
         check(!tilememory::restore(*decoded, unavailable, bindings), "monitor identity never guesses another port");
@@ -114,7 +141,7 @@ static void memoryModelTests() {
     invalid.selectors[0].image = std::wstring(1, wchar_t(0xd800));
     check(!tilememory::encode(invalid), "unpaired UTF-16 surrogate rejected");
     invalid = document; invalid.selectors.push_back(invalid.selectors.front());
-    check(!tilememory::encode(invalid), "duplicate selector rejected");
+    check(!tilememory::encode(invalid), "selector without a slot rejected");
     check(!tiletree::Tree::fromStructure({{0, tiletree::Axis::Horizontal, 5000}, {1}}), "unfinished prefix tree rejected");
     check(!tiletree::Tree::fromStructure({{0}, {1}, {1}}), "duplicate tree window rejected");
     check(!tiletree::Tree::fromStructure(std::vector<tiletree::Branch>(512)), "oversized structure rejected");
