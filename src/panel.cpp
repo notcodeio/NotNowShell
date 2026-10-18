@@ -37,6 +37,7 @@ struct Panel {
     bool direct = false;
     ULONGLONG uncoveredSince = 0;
     panel::Layout layout;
+    bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
 };
 static Host host;
 static std::vector<Panel*> panels;
@@ -365,9 +366,26 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         }
     }
     if (windowModule) {
-        render::fillRound(dc, render::rect(l.mode), 6 * s, render::color(t.fg, .06f));
-        render::text(dc, write, tiled ? L"TILE" : L"FLOAT", l.mode, L"Cascadia Mono", (vertical ? 9.f : 11.f) * s, DWRITE_FONT_WEIGHT_MEDIUM,
-                     render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        // Tiling state as a glyph (no word to translate or to squeeze into a vertical panel): three tiles while the
+        // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
+        render::fillRound(dc, render::rect(l.mode), 6 * s, render::color(t.fg, (p->modeHot ? .12f : .06f) + (p->modePressed ? .08f : 0.f)));
+        ID2D1SolidColorBrush* ink = nullptr;
+        dc->CreateSolidColorBrush(render::color(tiled ? t.accent : t.fg, tiled ? .95f : .7f), &ink);
+        if (ink) {
+            float cx = (l.mode.left + l.mode.right) / 2.f, cy = (l.mode.top + l.mode.bottom) / 2.f;
+            float w = 15 * s, h = 11 * s, g = 1.6f * s, r = 1.6f * s, stroke = 1.3f * s;
+            float left = cx - w / 2, top = cy - h / 2;
+            if (tiled) {
+                float master = w * .55f;
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left, top, left + master - g / 2, top + h), r, r), ink);
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left + master + g / 2, top, left + w, cy - g / 2), r, r), ink);
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left + master + g / 2, cy + g / 2, left + w, top + h), r, r), ink);
+            } else {
+                dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left, top, left + w * .7f, top + h * .7f), r, r), ink, stroke);
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left + w * .3f, top + h * .3f, left + w, top + h), r, r), ink);
+            }
+            render::release(ink);
+        }
     }
     SYSTEMTIME now;
     GetLocalTime(&now);
@@ -417,7 +435,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
         }
     }
     if (windowModule)
-        label(dc, l.mode, tiled ? L"TILE" : L"FLOAT", p->theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        label(dc, l.mode, tiled ? tr::pick(L"TILE", L"ТАЙЛ") : tr::pick(L"FREE", L"СВОБ"), p->theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SYSTEMTIME now;
     GetLocalTime(&now);
     if (vertical)
@@ -627,22 +645,45 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             int target = -1;
             for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
                 if (PtInRect(&p->taskRects[i], pt)) target = (int)i;
-            if (target >= 0) {
-                RECT window{}, anchor = p->taskRects[target];
+            bool overMode = windowModule && PtInRect(&p->layout.mode, pt);
+            if (overMode != p->modeHot) {
+                p->modeHot = overMode;
+                if (!overMode) p->modePressed = false;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            if (target >= 0 || overMode) {
+                RECT window{}, anchor = target >= 0 ? p->taskRects[target] : p->layout.mode;
                 GetWindowRect(w, &window);
                 OffsetRect(&anchor, window.left, window.top);
                 ui::Style style;
                 style.init(host.config, p->dpi);
                 auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
                                                     : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
-                p->tip.hover(device, style, title(p->tasks[target]), anchor, side);
+                std::wstring text = target >= 0 ? title(p->tasks[target])
+                                    : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Тайлинг включён. Нажмите, чтобы приостановить")
+                                            : tr::pick(L"Windows are free. Click to tile them", L"Окна свободны. Нажмите, чтобы разложить");
+                p->tip.hover(device, style, text, anchor, side);
             } else
                 p->tip.leave();
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
             TrackMouseEvent(&track);
             return 0;
         }
-        case WM_MOUSELEAVE: p->tip.leave(); return 0;
+        case WM_MOUSELEAVE:
+            p->tip.leave();
+            if (p->modeHot || p->modePressed) {
+                p->modeHot = p->modePressed = false;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        case WM_LBUTTONDOWN: {
+            POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (windowModule && PtInRect(&p->layout.mode, pt)) {
+                p->modePressed = true; // pressed look until the button comes up
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        }
         case WM_TIMER:
             if (a == 2) {
                 KillTimer(w, 2);
@@ -713,6 +754,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (m != WM_LBUTTONUP) return 0;
             if (p->layout.spaces.empty()) p->layout = layoutFor(p);
+            if (p->modePressed) {
+                p->modePressed = false;
+                InvalidateRect(w, nullptr, FALSE);
+                if (windowModule && PtInRect(&p->layout.mode, pt)) {
+                    p->tip.hideNow();
+                    command(host, ToggleTile);
+                    return 0;
+                }
+            }
             if (PtInRect(&p->layout.logo, pt)) command(host, Launch);
             for (size_t i = 0; i < p->layout.spaces.size(); ++i)
                 if (PtInRect(&p->layout.spaces[i], pt)) command(host, Workspace + (int)i);

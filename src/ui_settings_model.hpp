@@ -86,11 +86,32 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"maxResults", L"9", Kind::Number, 3, 15},
         {5, L"launcher", L"refreshSeconds", L"60", Kind::Number, 5, 3600},
         {5, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"AetherUIFiles.exe"}},
-        {6, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}},
+        {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}, // in Appearance: a page of one setting helped nobody
         {1, L"windows", L"layoutMemory", L"0", Kind::Toggle},
         {1, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100}
     };
     return values;
+}
+// Text fields that hold a list: the settings page shows them as chips (the INI keeps the separator).
+inline wchar_t listSeparator(const Field& field) {
+    if (field.section == L"tray" && field.key == L"pinned") return L',';
+    if ((field.section == L"windows" && (field.key == L"includeProcesses" || field.key == L"excludeProcesses")) ||
+        (field.section == L"launcher" && (field.key == L"ai" || field.key == L"games")))
+        return L';';
+    return 0;
+}
+inline std::vector<std::wstring> listItems(const std::wstring& text, wchar_t separator) {
+    std::vector<std::wstring> items;
+    for (size_t p = 0; p <= text.size();) {
+        auto e = text.find(separator, p);
+        auto item = text.substr(p, e == std::wstring::npos ? e : e - p);
+        while (!item.empty() && iswspace(item.front())) item.erase(item.begin());
+        while (!item.empty() && iswspace(item.back())) item.pop_back();
+        if (!item.empty()) items.push_back(item);
+        if (e == std::wstring::npos) break;
+        p = e + 1;
+    }
+    return items;
 }
 inline bool integer(const std::wstring& value, int low, int high) {
     if (value.empty()) return false;

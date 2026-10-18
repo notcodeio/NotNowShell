@@ -5,6 +5,7 @@
 // bar on any edge. `popup()` runs its own message loop and returns the chosen id (0 = nothing chosen), like
 // TrackPopupMenu with TPM_RETURNCMD. When Direct2D is unavailable it falls back to a native menu of the same items.
 #include "ui_kit.hpp"
+#include "vsync.hpp"
 #include "glyphs.hpp"
 #include "accessibility_types.hpp"
 
@@ -46,7 +47,8 @@ struct Menu {
     float open = 0.f;
     bool done = false, closeAll = false, childOpen = false, indent = false, nested = false;
     bool anchorBottom = false, anchorRight = false; // corner of the card the animation grows from
-    ULONGLONG last = 0;
+    double last = 0;
+    vsync::Pump frames; // animation ticks at the display refresh rate (a 15 ms timer is capped at 64 Hz)
     a11y::Bridge accessible;
 };
 inline bool selectable(const MenuItem& item) { return !item.separator && !item.disabled; }
@@ -79,8 +81,9 @@ inline void step(Menu& m, int direction) {
 }
 inline void wake(Menu& m) {
     accessibilitySync(m);
-    m.last = GetTickCount64();
-    SetTimer(m.window, Tick, 15, nullptr);
+    m.last = vsync::nowMs();
+    if (!m.frames.running()) m.frames.start(m.window, WM_TIMER, Tick);
+    m.frames.enable(true);
 }
 inline void paint(Menu& m) {
     auto dc = m.surface.begin();
@@ -205,13 +208,14 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         case WM_ERASEBKGND: return 1;
         case WM_TIMER: {
             if (a != Tick) break;
-            ULONGLONG now = GetTickCount64();
-            float dt = (float)(now - m->last) / 1000.f;
+            m->frames.ack();
+            double now = vsync::nowMs();
+            float dt = (float)std::min((now - m->last) / 1000.0, .05);
             m->last = now;
             bool moving = approach(m->open, 1.f, dt, time::Open);
             for (size_t i = 0; i < m->hot.size(); ++i) moving |= approach(m->hot[i], (int)i == m->sel ? 1.f : 0.f, dt, time::Hover);
             InvalidateRect(w, nullptr, FALSE);
-            if (!moving) KillTimer(w, Tick);
+            if (!moving) m->frames.enable(false);
             return 0;
         }
         case WM_MOUSEMOVE: {
@@ -386,6 +390,7 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
         DispatchMessageW(&msg);
     }
     ReleaseCapture();
+    m.frames.stop();
     m.accessible.detach();
     m.surface.detach();
     SetWindowLongPtrW(m.window, GWLP_USERDATA, 0);

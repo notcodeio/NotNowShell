@@ -24,7 +24,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     check(SUCCEEDED(AccessibleObjectFromWindow(window, OBJID_CLIENT, IID_IAccessible, (void**)&root)) && root,
           "real WM_GETOBJECT exposes settings through MSAA");
     LONG count = 0;
-    check(root->get_accChildCount(&count) == S_OK && count == 9, "root exposes seven sections, back and status");
+    check(root->get_accChildCount(&count) == S_OK && count == preferences::GroupCount + 2, "root exposes every section, back and status");
     std::vector<VARIANT> children(count);
     LONG received = 0;
     check(AccessibleChildren(root, 0, count, children.data(), &received) == S_OK && received == count &&
@@ -33,9 +33,9 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     auto originalLanguage = tr::forced();
     for (int language : {1, 2}) {
         tr::forced() = language; page.refresh();
-        for (int group = 0; group < 7; ++group) {
+        for (int group = 0; group < preferences::GroupCount; ++group) {
             check(root->accDoDefaultAction(accessibleChild(1000 + group)) == S_OK &&
-                      accessibleText(root, 0) == tr::get(preferences::groupLabel(group)), "all seven section names follow active UI language");
+                      accessibleText(root, 0) == tr::get(preferences::groupLabel(group)), "all section names follow active UI language");
             for (auto entry : page.entries())
                 check(accessibleText(root, preferences::Page::fieldIdentity(*entry)) == tr::get(preferences::fieldLabel(*entry)),
                       "every preference exposes its localized visible label");

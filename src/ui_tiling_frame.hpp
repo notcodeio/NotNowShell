@@ -1,6 +1,7 @@
 #pragma once
 #include "common.hpp"
 #include "strings.hpp"
+#include "vsync.hpp"
 
 namespace ui {
 class TilingFrame {
@@ -11,7 +12,8 @@ class TilingFrame {
     int width_ = 2;
     int placedWidth_ = 0;
     bool enabled_ = true, motion_ = true;
-    ULONGLONG started_ = 0;
+    double started_ = 0;
+    vsync::Pump frames_; // fade-in ticks at the display refresh rate
     bool validTarget() const {
         if (!target_ || !IsWindow(target_) || !IsWindowVisible(target_) || IsIconic(target_) || IsZoomed(target_) ||
             borderlessFullscreen(target_) || GetPropW(target_, L"AetherUI.Floating") || GetPropW(target_, L"AetherUI.Hidden")) return false;
@@ -41,7 +43,7 @@ class TilingFrame {
         if (!self) return DefWindowProcW(window, message, first, second);
         if (message == WM_NCHITTEST) return HTTRANSPARENT;
         if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
-        if (message == WM_TIMER && first == 1) { self->tick(GetTickCount64()); return 0; }
+        if (message == WM_TIMER && first == 1) { self->frames_.ack(); self->tick(vsync::nowMs()); return 0; }
         if (message == WM_ERASEBKGND) return 1;
         if (message == WM_PAINT) {
             PAINTSTRUCT painting{};
@@ -99,15 +101,18 @@ public:
         ink_ = contrast.dwFlags & HCF_HIGHCONTRASTON ? GetSysColor(COLOR_HIGHLIGHT) : accent_;
         bool visible = IsWindowVisible(window_);
         if (changed || !visible) {
-            started_ = GetTickCount64();
+            started_ = vsync::nowMs();
             SetLayeredWindowAttributes(window_, 0, animate ? 0 : 255, LWA_ALPHA);
-            if (animate) SetTimer(window_, 1, 16, nullptr);
+            if (animate) {
+                if (!frames_.running()) frames_.start(window_, WM_TIMER, 1);
+                frames_.enable(true);
+            }
         }
         if (!animate) {
-            KillTimer(window_, 1);
+            frames_.enable(false);
             SetLayeredWindowAttributes(window_, 0, 255, LWA_ALPHA);
         }
-        SetPropW(window_, L"AetherUI.Frame.Animating", (HANDLE)(UINT_PTR)(animate && GetTickCount64() - started_ < 100));
+        SetPropW(window_, L"AetherUI.Frame.Animating", (HANDLE)(UINT_PTR)(animate && vsync::nowMs() - started_ < 100));
         SetPropW(window_, L"AetherUI.Frame.Target", target_);
         RECT current{};
         GetWindowRect(window_, &current);
@@ -124,18 +129,18 @@ public:
             InvalidateRect(window_, nullptr, FALSE);
         if (!visible) ShowWindow(window_, SW_SHOWNOACTIVATE);
     }
-    void tick(ULONGLONG now) {
+    void tick(double now) {
         if (!validTarget()) { hide(); return; }
-        auto elapsed = now >= started_ ? now - started_ : 0;
-        SetLayeredWindowAttributes(window_, 0, (BYTE)(std::min<ULONGLONG>(100, elapsed) * 255 / 100), LWA_ALPHA);
+        double elapsed = now >= started_ ? now - started_ : 0;
+        SetLayeredWindowAttributes(window_, 0, (BYTE)(std::min(100.0, elapsed) * 255 / 100), LWA_ALPHA);
         if (elapsed >= 100) {
-            KillTimer(window_, 1);
+            frames_.enable(false);
             RemovePropW(window_, L"AetherUI.Frame.Animating");
         }
     }
     void hide() {
         if (window_) {
-            KillTimer(window_, 1);
+            frames_.enable(false);
             ShowWindow(window_, SW_HIDE);
             RemovePropW(window_, L"AetherUI.Frame.Animating");
             RemovePropW(window_, L"AetherUI.Frame.Target");
@@ -145,6 +150,7 @@ public:
     }
     void destroy() {
         hide();
+        frames_.stop();
         if (window_) DestroyWindow(window_);
         window_ = nullptr;
         UnregisterClassW(className_.c_str(), GetModuleHandleW(nullptr));

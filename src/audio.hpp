@@ -60,7 +60,7 @@ struct Endpoint {
             if (volume) volume->Release();
             volume = nullptr;
             id = next;
-            name = L"Устройство вывода";
+            name = tr::pick(L"Output device", L"Устройство вывода");
             lastError =
                 device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr, (void**)&volume);
             IPropertyStore* properties = nullptr;
@@ -256,4 +256,86 @@ class Sessions {
         return ok;
     }
 };
+// ---- Output devices ---------------------------------------------------------------------------------------------------
+struct Device {
+    std::wstring id, name;
+    bool current = false;
+};
+// Active playback devices with their friendly names; `current` marks the default multimedia output.
+inline std::vector<Device> outputs() {
+    std::vector<Device> result;
+    IMMDeviceEnumerator* enumerator = nullptr;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IMMDeviceEnumerator),
+                                (void**)&enumerator)))
+        return result;
+    std::wstring current;
+    IMMDevice* fallback = nullptr;
+    if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &fallback))) {
+        wchar_t* key = nullptr;
+        if (SUCCEEDED(fallback->GetId(&key))) {
+            current = key;
+            CoTaskMemFree(key);
+        }
+        fallback->Release();
+    }
+    IMMDeviceCollection* collection = nullptr;
+    UINT count = 0;
+    if (SUCCEEDED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &collection)) && SUCCEEDED(collection->GetCount(&count)))
+        for (UINT i = 0; i < count; ++i) {
+            IMMDevice* device = nullptr;
+            if (FAILED(collection->Item(i, &device))) continue;
+            Device entry;
+            wchar_t* key = nullptr;
+            if (SUCCEEDED(device->GetId(&key))) {
+                entry.id = key;
+                CoTaskMemFree(key);
+            }
+            IPropertyStore* properties = nullptr;
+            if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &properties))) {
+                PROPVARIANT text;
+                PropVariantInit(&text);
+                if (SUCCEEDED(properties->GetValue(PKEY_Device_FriendlyName, &text)) && text.vt == VT_LPWSTR && text.pwszVal)
+                    entry.name = text.pwszVal;
+                PropVariantClear(&text);
+                properties->Release();
+            }
+            device->Release();
+            if (entry.id.empty()) continue;
+            if (entry.name.empty()) entry.name = tr::pick(L"Output device", L"Устройство вывода");
+            entry.current = entry.id == current;
+            result.push_back(entry);
+        }
+    if (collection) collection->Release();
+    enumerator->Release();
+    return result;
+}
+// Windows has no public call to change the default device; its own sound flyout and settings use the PolicyConfig
+// client (CLSID 870AF99C-171D-4F9E-AF0D-E63DF40C2BC9, IID F8679F50-850A-41CF-9C72-430F290290C8, Windows 7 and later).
+// Only SetDefaultEndpoint is called; the slots before it keep the vtable layout.
+struct IPolicyConfig : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetMixFormat(PCWSTR, void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetDeviceFormat(PCWSTR, INT, void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE ResetDeviceFormat(PCWSTR) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetDeviceFormat(PCWSTR, void*, void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetProcessingPeriod(PCWSTR, INT, PINT64, PINT64) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetProcessingPeriod(PCWSTR, PINT64) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetShareMode(PCWSTR, void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetShareMode(PCWSTR, void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetPropertyValue(PCWSTR, const PROPERTYKEY&, PROPVARIANT*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetPropertyValue(PCWSTR, const PROPERTYKEY&, PROPVARIANT*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetDefaultEndpoint(PCWSTR id, ERole role) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetEndpointVisibility(PCWSTR, INT) = 0;
+};
+inline const GUID clsidPolicyConfig = {0x870AF99C, 0x171D, 0x4F9E, {0xAF, 0x0D, 0xE6, 0x3D, 0xF4, 0x0C, 0x2B, 0xC9}};
+inline const GUID iidPolicyConfig = {0xF8679F50, 0x850A, 0x41CF, {0x9C, 0x72, 0x43, 0x0F, 0x29, 0x02, 0x90, 0xC8}};
+// Makes `id` the default output for every role (console, multimedia, communications), like Windows' own switch.
+inline bool setDefaultOutput(const std::wstring& id) {
+    IPolicyConfig* policy = nullptr;
+    if (id.empty() || FAILED(CoCreateInstance(clsidPolicyConfig, nullptr, CLSCTX_ALL, iidPolicyConfig, (void**)&policy)) || !policy)
+        return false;
+    bool ok = true;
+    for (auto role : {eConsole, eMultimedia, eCommunications}) ok = SUCCEEDED(policy->SetDefaultEndpoint(id.c_str(), role)) && ok;
+    policy->Release();
+    return ok;
+}
 } // namespace audio

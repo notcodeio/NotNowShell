@@ -69,6 +69,25 @@ int main() {
             }
         }
     }
+    {
+        // Read-only: the device list never switches the user's default output here.
+        auto devices = audio::outputs();
+        if (devices.empty())
+            std::cout << "SKIP output device list: no active playback device\n";
+        else {
+            int current = 0;
+            bool named = true;
+            for (auto& device : devices) {
+                current += device.current ? 1 : 0;
+                named &= !device.id.empty() && !device.name.empty();
+            }
+            if (current != 1 || !named) {
+                std::cerr << "Output device list: " << current << " current devices, names complete=" << named << "\n";
+                result = 1;
+            } else
+                std::cout << "PASS " << devices.size() << " output devices listed, exactly one is the default\n";
+        }
+    }
     CoUninitialize();
     return result;
 }

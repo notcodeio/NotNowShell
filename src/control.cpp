@@ -2,39 +2,64 @@
 #include "common.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
+#include "vsync.hpp"
+#include "ui_tooltip.hpp"
 #include <iphlpapi.h>
 #include <powrprof.h>
+#include <wlanapi.h>
 // Network and power flyouts. Like the mixer: a borderless Direct2D popup that slides in from the panel edge, closes when
 // it loses focus or on Esc, with one gliding highlight shared by mouse and keyboard. No native child controls.
+// The network card shows wired connections, a Wi-Fi switch and the visible Wi-Fi networks (Native Wifi, loaded at run
+// time so machines without the WLAN service still start the flyout).
 static HWND window;
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
 static std::wstring configPath, notice;
 static int dpi = 96, mode = 1; // 1 network, 2 power; --sound hands over to the mixer
-static int pending = 0;        // power action waiting for confirmation
+static int pending = 0;        // action waiting for confirmation (power commands, Wi-Fi disconnect)
 static int headlessAction = 0; // --power-action: perform it without showing the window (the launcher's power menu)
 static int batteryPercent = -1;
-enum { WindowsSettings = 103, Lock = 110, SleepAction, Restart, Shutdown, SignOut, Confirm = 120, Cancel, AdapterRow = 200 };
+enum {
+    WindowsSettings = 103, Lock = 110, SleepAction, Restart, Shutdown, SignOut, Confirm = 120, Cancel,
+    WifiToggle = 130, WifiDisconnect, WiredRow = 200, NetworkRow = 300
+};
 enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
-struct Adapter {
+struct Wired {
     std::wstring name;
-    bool up = false;
+};
+struct Network {
+    std::wstring ssid, profile;
+    DOT11_SSID raw{};
+    DOT11_BSS_TYPE type = dot11_BSS_type_infrastructure;
+    int signal = 0;
+    bool secured = false, connected = false, saved = false;
 };
 struct Item {
     RECT box;
     int id;
 };
-static std::vector<Adapter> adapters;
+static std::vector<Wired> wired;
+static std::vector<Network> networks;
+static bool wifiPresent = false, wifiOn = false;
+static GUID wifiInterface{};
+static std::wstring connectingTo; // SSID of a connection we started, shown until it is up or gives up
+static double connectingSince = 0, lastScan = 0;
 static std::wstring netError, powerHeadline, powerDetail;
 static std::vector<Item> items;
 static std::vector<float> hot;
+// Opening like the mixer: the card grows from its first row while rows rise and fade in one after another.
+static std::vector<float> appear;
+static float heightShown = 0;
 static int selected = -1, contentHeight = 0;
 static bool closing = false, activated = false, anchored = false, anchoredTop = true;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static int baseX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownH = -1, shownAlpha = -1;
 static int anchorX = 0, anchorY = 0;
-constexpr double OpenMs = 190, CloseMs = 120;
+static vsync::Pump frames; // open/close and hover at the display refresh rate (a 16 ms timer is capped at 64 Hz)
+static ui::Tooltip tip; // full name of a network or adapter that does not fit its row
+constexpr double OpenMs = ui::time::Open * 1000, CloseMs = ui::time::Close * 1000, ConnectTimeoutMs = 20000; // shared with every popup
+constexpr size_t MaxNetworks = 8, MaxWired = 3;
 static float lerp(float a, float b, float t) {
     return a + (b - a) * t;
 }
@@ -42,10 +67,157 @@ static int px(int n) {
     return MulDiv(n, dpi, 96);
 }
 static double nowMs() {
-    return (double)GetTickCount64();
+    return vsync::nowMs();
+}
+// ---- Native Wifi ------------------------------------------------------------------------------------------------------
+namespace wlan {
+struct Api {
+    HMODULE dll = nullptr;
+    decltype(&WlanOpenHandle) open = nullptr;
+    decltype(&WlanCloseHandle) close = nullptr;
+    decltype(&WlanEnumInterfaces) interfaces = nullptr;
+    decltype(&WlanScan) scan = nullptr;
+    decltype(&WlanGetAvailableNetworkList) list = nullptr;
+    decltype(&WlanFreeMemory) free = nullptr;
+    decltype(&WlanConnect) connect = nullptr;
+    decltype(&WlanDisconnect) disconnect = nullptr;
+    decltype(&WlanQueryInterface) query = nullptr;
+    decltype(&WlanSetInterface) set = nullptr;
+    decltype(&WlanSetProfile) setProfile = nullptr;
+    bool ready() const {
+        return open && close && interfaces && scan && list && free && connect && disconnect && query && set && setProfile;
+    }
+};
+inline Api& api() {
+    static Api value = [] {
+        Api a;
+        a.dll = LoadLibraryExW(L"wlanapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!a.dll) return a;
+        auto get = [&](auto& slot, const char* name) { slot = (std::remove_reference_t<decltype(slot)>)GetProcAddress(a.dll, name); };
+        get(a.open, "WlanOpenHandle");
+        get(a.close, "WlanCloseHandle");
+        get(a.interfaces, "WlanEnumInterfaces");
+        get(a.scan, "WlanScan");
+        get(a.list, "WlanGetAvailableNetworkList");
+        get(a.free, "WlanFreeMemory");
+        get(a.connect, "WlanConnect");
+        get(a.disconnect, "WlanDisconnect");
+        get(a.query, "WlanQueryInterface");
+        get(a.set, "WlanSetInterface");
+        get(a.setProfile, "WlanSetProfile");
+        return a;
+    }();
+    return value;
+}
+static HANDLE handle = nullptr;
+inline bool openClient() {
+    auto& a = api();
+    if (handle) return true;
+    if (!a.ready()) return false;
+    DWORD negotiated = 0;
+    return a.open(2, nullptr, &negotiated, &handle) == ERROR_SUCCESS;
+}
+inline void closeClient() {
+    if (handle) api().close(handle, nullptr);
+    handle = nullptr;
+}
+inline std::wstring ssidText(const DOT11_SSID& ssid) {
+    std::string bytes((const char*)ssid.ucSSID, std::min<ULONG>(ssid.uSSIDLength, DOT11_SSID_MAX_LENGTH));
+    int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), (int)bytes.size(), nullptr, 0);
+    UINT page = count ? CP_UTF8 : CP_ACP;
+    if (!count) count = MultiByteToWideChar(page, 0, bytes.data(), (int)bytes.size(), nullptr, 0);
+    std::wstring text(count, L'\0');
+    if (count) MultiByteToWideChar(page, 0, bytes.data(), (int)bytes.size(), text.data(), count);
+    return text;
+}
+inline std::wstring escapeXml(const std::wstring& value) {
+    std::wstring out;
+    for (auto c : value) {
+        if (c == L'&') out += L"&amp;";
+        else if (c == L'<') out += L"&lt;";
+        else if (c == L'>') out += L"&gt;";
+        else if (c == L'"') out += L"&quot;";
+        else if (c == L'\'') out += L"&apos;";
+        else out.push_back(c);
+    }
+    return out;
+}
+// A per-user profile for an open network (no key). The SSID goes in as hex so any byte sequence survives.
+inline std::wstring openProfile(const Network& network) {
+    wchar_t hex[2 * DOT11_SSID_MAX_LENGTH + 1]{};
+    for (ULONG i = 0; i < network.raw.uSSIDLength && i < DOT11_SSID_MAX_LENGTH; ++i)
+        swprintf(hex + 2 * i, 3, L"%02X", network.raw.ucSSID[i]);
+    auto name = escapeXml(network.ssid);
+    return L"<?xml version=\"1.0\"?><WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\"><name>" + name +
+           L"</name><SSIDConfig><SSID><hex>" + hex + L"</hex><name>" + name +
+           L"</name></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>manual</connectionMode><MSM><security>"
+           L"<authEncryption><authentication>open</authentication><encryption>none</encryption><useOneX>false</useOneX>"
+           L"</authEncryption></security></MSM></WLANProfile>";
+}
+} // namespace wlan
+static void readWifi() {
+    wifiPresent = wifiOn = false;
+    networks.clear();
+    if (!wlan::openClient()) return;
+    auto& a = wlan::api();
+    WLAN_INTERFACE_INFO_LIST* list = nullptr;
+    if (a.interfaces(wlan::handle, nullptr, &list) != ERROR_SUCCESS || !list) return;
+    if (list->dwNumberOfItems) {
+        wifiPresent = true;
+        wifiInterface = list->InterfaceInfo[0].InterfaceGuid;
+    }
+    a.free(list);
+    if (!wifiPresent) return;
+    DWORD size = 0;
+    WLAN_RADIO_STATE* radio = nullptr;
+    if (a.query(wlan::handle, &wifiInterface, wlan_intf_opcode_radio_state, nullptr, &size, (void**)&radio, nullptr) == ERROR_SUCCESS && radio) {
+        for (DWORD i = 0; i < radio->dwNumberOfPhys && i < WLAN_MAX_PHY_INDEX; ++i)
+            wifiOn |= radio->PhyRadioState[i].dot11SoftwareRadioState == dot11_radio_state_on &&
+                      radio->PhyRadioState[i].dot11HardwareRadioState == dot11_radio_state_on;
+        a.free(radio);
+    } else
+        wifiOn = true; // radio state unknown: show the networks
+    if (!wifiOn) return;
+    WLAN_AVAILABLE_NETWORK_LIST* found = nullptr;
+    if (a.list(wlan::handle, &wifiInterface, 0, nullptr, &found) != ERROR_SUCCESS || !found) return;
+    for (DWORD i = 0; i < found->dwNumberOfItems; ++i) {
+        const auto& entry = found->Network[i];
+        if (!entry.dot11Ssid.uSSIDLength) continue; // hidden network
+        Network network;
+        network.raw = entry.dot11Ssid;
+        network.ssid = wlan::ssidText(entry.dot11Ssid);
+        network.profile = entry.strProfileName;
+        network.type = entry.dot11BssType;
+        network.signal = (int)entry.wlanSignalQuality;
+        network.secured = entry.bSecurityEnabled != FALSE;
+        network.connected = (entry.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED) != 0;
+        network.saved = (entry.dwFlags & WLAN_AVAILABLE_NETWORK_HAS_PROFILE) != 0;
+        // One row per SSID: the list repeats a network once per profile. Keep the connected or saved entry.
+        auto same = std::find_if(networks.begin(), networks.end(), [&](const Network& n) { return n.ssid == network.ssid; });
+        if (same == networks.end()) networks.push_back(network);
+        else if ((network.connected && !same->connected) || (network.saved && !same->saved && !same->connected)) *same = network;
+        else same->signal = std::max(same->signal, network.signal);
+    }
+    a.free(found);
+    std::stable_sort(networks.begin(), networks.end(), [](const Network& x, const Network& y) {
+        if (x.connected != y.connected) return x.connected;
+        if (x.saved != y.saved) return x.saved;
+        return x.signal > y.signal;
+    });
+    if (networks.size() > MaxNetworks) networks.resize(MaxNetworks);
+    if (!connectingTo.empty() &&
+        (std::any_of(networks.begin(), networks.end(), [](const Network& n) { return n.connected && n.ssid == connectingTo; }) ||
+         nowMs() - connectingSince > ConnectTimeoutMs))
+        connectingTo.clear();
+}
+static void scanWifi() {
+    if (wifiPresent && wifiOn && wlan::handle && nowMs() - lastScan > 10000) {
+        wlan::api().scan(wlan::handle, &wifiInterface, nullptr, nullptr, nullptr);
+        lastScan = nowMs();
+    }
 }
 static void readNetwork() {
-    adapters.clear();
+    wired.clear();
     netError.clear();
     ULONG size = 16384;
     std::vector<BYTE> data(size);
@@ -55,16 +227,15 @@ static void readNetwork() {
         result = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
                                       nullptr, (IP_ADAPTER_ADDRESSES*)data.data(), &size);
     }
-    if (result != NO_ERROR) {
-        netError = tr::get(tr::NetUnreadable);
-        return;
-    }
-    for (auto a = (IP_ADAPTER_ADDRESSES*)data.data(); a; a = a->Next) {
-        if (a->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
-        adapters.push_back({a->FriendlyName ? a->FriendlyName : tr::get(tr::NetAdapter), a->OperStatus == IfOperStatusUp});
-    }
-    std::stable_sort(adapters.begin(), adapters.end(), [](const Adapter& x, const Adapter& y) { return x.up && !y.up; });
-    if (adapters.empty()) netError = tr::get(tr::NetNone);
+    if (result == NO_ERROR)
+        for (auto a = (IP_ADAPTER_ADDRESSES*)data.data(); a && wired.size() < MaxWired; a = a->Next) {
+            // Wired links that are up; Wi-Fi has its own section, loopback and tunnels are not connections a user picks.
+            if (a->IfType != IF_TYPE_ETHERNET_CSMACD || a->OperStatus != IfOperStatusUp) continue;
+            wired.push_back({a->FriendlyName ? a->FriendlyName : tr::get(tr::NetAdapter)});
+        }
+    readWifi();
+    if (result != NO_ERROR && !wifiPresent) netError = tr::get(tr::NetUnreadable);
+    else if (wired.empty() && !wifiPresent) netError = tr::get(tr::NetNone);
 }
 static void readPower() {
     batteryPercent = -1;
@@ -102,7 +273,12 @@ static bool shutdownOperation(int command) {
     CloseHandle(token);
     return success;
 }
-static const wchar_t* question(int command) {
+static std::wstring question(int command) {
+    if (command == WifiDisconnect) {
+        auto connected = std::find_if(networks.begin(), networks.end(), [](const Network& n) { return n.connected; });
+        return tr::format(tr::pick(L"Disconnect from %s?", L"Отключиться от сети %s?"),
+                          connected != networks.end() ? connected->ssid : std::wstring(L"Wi-Fi"));
+    }
     return tr::get(command == SleepAction ? tr::AskSleep
                    : command == Restart   ? tr::AskRestart
                    : command == Shutdown  ? tr::AskShutdown
@@ -113,6 +289,11 @@ static bool dangerous(int command) {
     return command == Restart || command == Shutdown || command == SignOut;
 }
 static void performAction(int command) {
+    if (command == WifiDisconnect) {
+        bool ok = wlan::handle && wlan::api().disconnect(wlan::handle, &wifiInterface, nullptr) == ERROR_SUCCESS;
+        notice = ok ? L"" : tr::pick(L"Could not disconnect.", L"Не удалось отключиться.");
+        return;
+    }
     // Signing out needs no shutdown privilege; without Explorer this is the only sign-out entry point.
     bool success = command == Lock      ? LockWorkStation() != 0
                    : command == SignOut ? ExitWindowsEx(EWX_LOGOFF, SHTDN_REASON_MAJOR_APPLICATION) != 0
@@ -131,19 +312,32 @@ static void layout(int width) {
         items.push_back({RECT{px(8), y, width - px(8), y + px(height)}, id});
         y += px(height);
     };
+    auto confirmation = [&](int above) {
+        y += px(above);
+        y += px(56); // question
+        int half = (width - px(16) - px(8)) / 2;
+        items.push_back({RECT{px(16), y, px(16) + half, y + px(36)}, Cancel});
+        items.push_back({RECT{px(16) + half + px(8), y, width - px(16), y + px(36)}, Confirm});
+        y += px(44);
+    };
     if (mode == 1) {
-        if (adapters.empty()) y += px(56);
-        for (size_t i = 0; i < adapters.size() && i < 8; ++i) row(AdapterRow + (int)i);
+        if (pending) confirmation(8);
+        else {
+            if (wired.empty() && !wifiPresent) y += px(56);
+            for (size_t i = 0; i < wired.size(); ++i) row(WiredRow + (int)i);
+            if (wifiPresent) {
+                if (!wired.empty()) y += px(6);
+                row(WifiToggle);
+                for (size_t i = 0; i < networks.size(); ++i) row(NetworkRow + (int)i);
+                if (wifiOn && networks.empty()) y += px(40); // "searching" line
+            }
+        }
+        if (!notice.empty()) y += px(24);
     } else {
         y += px(batteryPercent >= 0 ? 84 : 40); // state block
-        y += px(8);
-        if (pending) {
-            y += px(56); // question
-            int half = (width - px(16) - px(8)) / 2;
-            items.push_back({RECT{px(16), y, px(16) + half, y + px(36)}, Cancel});
-            items.push_back({RECT{px(16) + half + px(8), y, width - px(16), y + px(36)}, Confirm});
-            y += px(44);
-        } else {
+        if (pending) confirmation(8);
+        else {
+            y += px(8);
             for (int id : {Lock, SleepAction, SignOut, Restart, Shutdown}) row(id);
         }
         if (!notice.empty()) y += px(24);
@@ -152,11 +346,13 @@ static void layout(int width) {
     contentHeight = y + px(40); // footer link
     items.push_back({RECT{0, y, width, y + px(40)}, WindowsSettings});
     hot.resize(items.size(), 0.f);
+    appear.resize(items.size(), 0.f); // rows added later (a new network) come in the same way
     if (selected >= (int)items.size()) selected = -1;
     // Test hooks: the flyout has no native children, so its state is exposed as window properties.
     SetPropW(window, L"AetherUI.Control.Mode", (HANDLE)(INT_PTR)mode);
     SetPropW(window, L"AetherUI.Control.Items", (HANDLE)(INT_PTR)items.size());
-    SetPropW(window, L"AetherUI.Control.Status", (HANDLE)(INT_PTR)(mode == 1 ? adapters.size() + (netError.empty() ? 0 : 1) : 1));
+    SetPropW(window, L"AetherUI.Control.Status",
+             (HANDLE)(INT_PTR)(mode == 1 ? wired.size() + networks.size() + (wifiPresent ? 1 : 0) + (netError.empty() ? 0 : 1) : 1));
 }
 static float openVisibility() {
     double now = nowMs();
@@ -168,8 +364,8 @@ static float openVisibility() {
     return 1.f - (1.f - p) * (1.f - p) * (1.f - p);
 }
 static void applyGeometry() {
-    float visible = openVisibility();
-    int width = px(340), height = contentHeight;
+    float visible = ui::reducedMotion() && !closing ? 1.f : openVisibility();
+    int width = px(340), height = heightShown > 0 ? (int)lroundf(heightShown) : contentHeight;
     int slide = (int)lroundf((1.f - visible) * px(10)) * (anchoredTop ? -1 : 1);
     int y = (anchoredTop ? baseY : baseY - height) + slide;
     int alpha = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
@@ -208,7 +404,8 @@ static void place() {
     }
 }
 static void wake() {
-    SetTimer(window, AnimTimer, 16, nullptr);
+    if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
+    frames.enable(true);
 }
 static void startClose() {
     if (closing) return;
@@ -217,8 +414,6 @@ static void startClose() {
     wake();
 }
 static void relayout() {
-    RECT r{};
-    GetClientRect(window, &r);
     layout(px(340));
     applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
@@ -228,10 +423,63 @@ static int itemAt(int x, int y) {
         if (x >= items[i].box.left && x < items[i].box.right && y >= items[i].box.top && y < items[i].box.bottom) return (int)i;
     return -1;
 }
+static void connectTo(const Network& network) {
+    auto& a = wlan::api();
+    if (!wlan::handle) return;
+    std::wstring profile = network.profile;
+    if (!network.saved) {
+        if (network.secured) { // a key is needed: Windows' own network flyout asks for it
+            launchNow(window, L"ms-availablenetworks:");
+            startClose();
+            return;
+        }
+        DWORD reason = 0;
+        auto xml = wlan::openProfile(network);
+        if (a.setProfile(wlan::handle, &wifiInterface, WLAN_PROFILE_USER, xml.c_str(), nullptr, TRUE, nullptr, &reason) != ERROR_SUCCESS) {
+            notice = tr::pick(L"This network could not be added.", L"Не удалось добавить эту сеть.");
+            relayout();
+            return;
+        }
+        profile = network.ssid;
+    }
+    WLAN_CONNECTION_PARAMETERS parameters{};
+    parameters.wlanConnectionMode = wlan_connection_mode_profile;
+    parameters.strProfile = profile.c_str();
+    parameters.dot11BssType = network.type;
+    bool ok = a.connect(wlan::handle, &wifiInterface, &parameters, nullptr) == ERROR_SUCCESS;
+    notice = ok ? L"" : tr::pick(L"Could not connect.", L"Не удалось подключиться.");
+    if (ok) {
+        connectingTo = network.ssid;
+        connectingSince = nowMs();
+    }
+    relayout();
+}
 static void activate(int id) {
-    if (id == WindowsSettings || id >= AdapterRow) {
-        launchNow(window, mode == 1 ? L"ms-settings:network-status" : L"ms-settings:powersleep");
+    if (id == WindowsSettings || (id >= WiredRow && id < NetworkRow)) {
+        launchNow(window, mode == 2 ? L"ms-settings:powersleep" : id >= WiredRow ? L"ms-settings:network-ethernet"
+                                                         : wifiPresent    ? L"ms-settings:network-wifi"
+                                                                          : L"ms-settings:network-status");
         startClose();
+    } else if (id == WifiToggle) {
+        WLAN_PHY_RADIO_STATE state{};
+        state.dwPhyIndex = 0;
+        state.dot11SoftwareRadioState = wifiOn ? dot11_radio_state_off : dot11_radio_state_on;
+        bool ok = wlan::handle && wlan::api().set(wlan::handle, &wifiInterface, wlan_intf_opcode_radio_state, sizeof(state), &state, nullptr) == ERROR_SUCCESS;
+        notice = ok ? L"" : tr::pick(L"Wi-Fi could not be switched. Use Windows settings.", L"Не удалось переключить Wi-Fi. Используйте параметры Windows.");
+        refreshData();
+        lastScan = 0;
+        scanWifi();
+        relayout();
+    } else if (id >= NetworkRow) {
+        size_t index = id - NetworkRow;
+        if (index >= networks.size()) return;
+        if (networks[index].connected) {
+            pending = WifiDisconnect;
+            notice.clear();
+            selected = -1;
+            relayout();
+        } else
+            connectTo(networks[index]);
     } else if (id == Lock || id == SleepAction) {
         performAction(id);
         if (notice.empty()) startClose();
@@ -249,8 +497,33 @@ static void activate(int id) {
         int command = pending;
         pending = 0;
         performAction(command);
-        if (notice.empty()) startClose();
+        if (command == WifiDisconnect) {
+            refreshData();
+            relayout();
+        } else if (notice.empty()) startClose();
         else relayout();
+    }
+}
+// Signal strength as four bars (0..100 quality); `box` is the glyph area.
+static void signalBars(const ui::Canvas& c, D2D1_RECT_F box, int quality, D2D1_COLOR_F on) {
+    int lit = quality >= 75 ? 4 : quality >= 50 ? 3 : quality >= 25 ? 2 : 1;
+    float w = (box.right - box.left) / 4.f, gap = w * .28f;
+    for (int i = 0; i < 4; ++i) {
+        float height = (box.bottom - box.top) * (i + 1) / 4.f;
+        auto bar = D2D1::RectF(box.left + i * w, box.bottom - height, box.left + (i + 1) * w - gap, box.bottom);
+        c.fill(bar, 1, i < lit ? on : c.fg(.18f));
+    }
+}
+// Small padlock for secured networks; centred on (cx, cy).
+static void padlock(const ui::Canvas& c, float cx, float cy, D2D1_COLOR_F ink) {
+    float s = style.s;
+    c.fill(D2D1::RectF(cx - 4 * s, cy - 1 * s, cx + 4 * s, cy + 5 * s), 1.2f, ink);
+    ID2D1SolidColorBrush* brush = nullptr;
+    c.rt->CreateSolidColorBrush(ink, &brush);
+    if (brush) {
+        c.rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 2.6f * s, cy - 5 * s, cx + 2.6f * s, cy + 1 * s), 2.6f * s, 2.6f * s),
+                                   brush, 1.3f * s);
+        brush->Release();
     }
 }
 static void draw() {
@@ -267,9 +540,19 @@ static void draw() {
     ui::divider(c, 0, (float)r.right, (float)px(52));
     int y = px(52);
     if (mode == 1) {
-        if (adapters.empty()) {
+        if (!pending && wired.empty() && !wifiPresent) {
             RECT line{px(16), y, r.right - px(16), y + px(56)};
             c.text(netError, line, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+        }
+        if (!pending && wifiPresent && wifiOn && networks.empty() && !items.empty()) {
+            int top = items.back().box.top - px(40) - (notice.empty() ? 0 : px(24));
+            RECT line{px(16), top, r.right - px(16), top + px(40)};
+            c.text(tr::pick(L"Looking for networks…", L"Поиск сетей…"), line, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
+                   c.fg(ui::alpha::TextDim));
+        }
+        if (pending) {
+            RECT ask{px(16), y + px(8), r.right - px(16), y + px(64)};
+            c.paragraph(question(pending), ask, ui::font::Text, c.fg(.9f));
         }
     } else {
         RECT head{px(16), y + px(10), r.right - px(16), y + px(34)};
@@ -292,6 +575,10 @@ static void draw() {
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
         auto box = render::rect(item.box);
+        float shownRow = ui::ease(i < appear.size() ? appear[i] : 1.f);
+        rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - shownRow) * 8 * s));
+        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                            D2D1::IdentityMatrix(), shownRow), nullptr);
         ui::State state;
         state.hot = hot[i];
         if (item.id == WindowsSettings) {
@@ -301,17 +588,36 @@ static void draw() {
         } else if (item.id == Confirm || item.id == Cancel) {
             ui::button(c, box, tr::get(item.id == Confirm ? tr::Confirm : tr::Cancel),
                        item.id == Confirm ? (dangerous(pending) ? ui::Kind::Destructive : ui::Kind::Primary) : ui::Kind::Normal, state);
-        } else if (item.id >= AdapterRow) {
-            const auto& adapter = adapters[item.id - AdapterRow];
-            ui::row(c, box, adapter.name, tr::get(adapter.up ? tr::NetUp : tr::NetDown), nullptr, false, state, false, 16.f * s);
+        } else if (item.id >= NetworkRow) {
+            const auto& network = networks[item.id - NetworkRow];
+            bool connecting = !network.connected && network.ssid == connectingTo;
+            std::wstring detail = network.connected ? tr::get(tr::NetUp)
+                                  : connecting      ? tr::pick(L"Connecting…", L"Подключение…")
+                                  : network.saved   ? tr::pick(L"Saved", L"Сохранена")
+                                  : network.secured ? tr::pick(L"Secured", L"Защищённая")
+                                                    : tr::pick(L"Open", L"Открытая");
+            ui::row(c, box, network.ssid, detail, nullptr, false, state, false, 26.f * s);
+            float cy = (box.top + box.bottom) / 2, left = box.left + px(12);
+            signalBars(c, D2D1::RectF(left, cy - 6 * s, left + 16 * s, cy + 6 * s), network.signal,
+                       network.connected ? c.accent() : c.fg(.75f));
+            if (network.secured) padlock(c, left + 18 * s, cy + 3 * s, c.fg(.6f));
+        } else if (item.id == WifiToggle) {
+            ui::row(c, box, L"Wi-Fi", L"", nullptr, false, state);
+            float th = 20 * s, tw = 36 * s, cy = (box.top + box.bottom) / 2;
+            ui::toggle(c, D2D1::RectF(box.right - px(12) - tw, cy - th / 2, box.right - px(12), cy + th / 2), wifiOn, state);
+        } else if (item.id >= WiredRow) {
+            const auto& link = wired[item.id - WiredRow];
+            ui::row(c, box, link.name, tr::get(tr::NetUp), nullptr, false, state, false, 16.f * s);
             float cy = (box.top + box.bottom) / 2, cx = box.left + px(12) + 4 * s;
-            c.fill(D2D1::RectF(cx - 4 * s, cy - 4 * s, cx + 4 * s, cy + 4 * s), 4, adapter.up ? c.accent() : c.fg(.3f));
+            c.fill(D2D1::RectF(cx - 4 * s, cy - 4 * s, cx + 4 * s, cy + 4 * s), 4, c.accent());
         } else {
             const wchar_t* label = item.id == Lock ? tr::get(tr::PowerLock) : item.id == SleepAction ? tr::get(tr::PowerSleep)
                                    : item.id == SignOut ? tr::get(tr::PowerSignOut) : item.id == Restart ? tr::get(tr::PowerRestart)
                                                                                     : tr::get(tr::PowerShutdown);
             ui::row(c, box, label, L"", nullptr, false, state, item.id == Restart || item.id == Shutdown); // sign out is calm: red only where data can be lost
         }
+        rt->PopLayer();
+        rt->SetTransform(D2D1::Matrix3x2F::Identity());
     }
     if (!notice.empty()) {
         int top = items.empty() ? 0 : items.back().box.top - px(28);
@@ -320,13 +626,21 @@ static void draw() {
     }
     target.end();
 }
-// Eases the highlight and the open/close slide; the timer stops once everything has settled.
+// Eases the highlight and the open/close slide; the pump stops once everything has settled.
 static void step() {
     double now = nowMs();
     float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
     lastTick = now;
     bool busy = closing || now - openedAt < OpenMs;
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
+    for (size_t i = 0; i < appear.size(); ++i) { // the same stagger and speed as the mixer rows
+        bool turn = i == 0 || appear[i - 1] > .35f;
+        busy |= ui::approach(appear[i], turn ? 1.f : 0.f, dt, ui::time::Open);
+    }
+    float goal = (float)contentHeight; // the mixer's height curve
+    heightShown = ui::reducedMotion() ? goal : heightShown + (goal - heightShown) * (1.f - expf(-16.f * dt));
+    if (fabsf(heightShown - goal) < .6f) heightShown = goal;
+    busy |= heightShown != goal;
     applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
     if (closing && now - closingAt >= CloseMs) {
@@ -334,9 +648,26 @@ static void step() {
         return;
     }
     if (!busy) {
-        KillTimer(window, AnimTimer);
+        frames.enable(false);
         lastTick = 0;
     }
+}
+static void showNameTip(int index) {
+    std::wstring name;
+    if (index >= 0 && index < (int)items.size()) {
+        int id = items[index].id;
+        if (id >= NetworkRow && id - NetworkRow < (int)networks.size()) name = networks[id - NetworkRow].ssid;
+        else if (id >= WiredRow && id < NetworkRow && id - WiredRow < (int)wired.size()) name = wired[id - WiredRow].name;
+    }
+    // Room for the name: the row minus the glyph in front and the status text behind it.
+    float room = index >= 0 ? (items[index].box.right - items[index].box.left) - 140 * style.s : 0;
+    if (name.empty() || !device.factories() || ui::measure(device.write, name, style.face, ui::font::Text * style.s) <= room) {
+        tip.leave();
+        return;
+    }
+    RECT anchor = items[index].box;
+    MapWindowPoints(window, nullptr, (POINT*)&anchor, 2);
+    tip.hover(device, style, name, anchor, anchoredTop ? ui::TipSide::Below : ui::TipSide::Above);
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
@@ -349,9 +680,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_ERASEBKGND: return 1;
         case WM_TIMER:
-            if (a == AnimTimer) step();
-            else if (a == DataTimer && !pending) {
+            if (a == AnimTimer) {
+                frames.ack();
+                step();
+            } else if (a == DataTimer && !pending) {
                 refreshData();
+                if (mode == 1) scanWifi();
                 relayout();
             }
             return 0;
@@ -360,12 +694,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (index != selected) {
                 selected = index;
                 wake();
+                showNameTip(index);
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
             TrackMouseEvent(&track);
             return 0;
         }
         case WM_MOUSELEAVE:
+            tip.leave();
             selected = -1;
             wake();
             return 0;
@@ -391,9 +727,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
-            KillTimer(w, AnimTimer);
+            tip.destroy();
+            frames.stop();
             KillTimer(w, DataTimer);
             render::release(target.target);
+            wlan::closeClient();
             PostQuitMessage(0);
             return 0;
     }
@@ -465,8 +803,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
     DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     refreshData();
+    if (mode == 1) scanWifi(); // fresh results arrive within a few seconds; the data timer picks them up
     layout(px(340));
     place();
+    heightShown = (float)std::min(contentHeight, px(52 + 44)); // header and first row, then it grows like the mixer
     openedAt = nowMs();
     applyGeometry();
     ShowWindow(window, SW_SHOWNA);

@@ -11,6 +11,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 output = args[++i];
             else if (!wcscmp(args[i], L"--activate"))
                 id = args[++i];
+            else if (!wcscmp(args[i], L"--language")) // the launcher passes [ui] language for the error message
+                tr::setLanguage(args[++i]);
         }
         LocalFree(args);
     }
@@ -22,7 +24,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         auto result = store::activate(id);
         if (FAILED(result)) {
             wchar_t message[160];
-            swprintf(message, 160, L"Windows не смогла запустить приложение Store.\nКод ошибки: 0x%08lX",
+            swprintf(message, 160,
+                     tr::pick(L"Windows could not start the Store app.\nError code: 0x%08lX",
+                              L"Windows не смогла запустить приложение Store.\nКод ошибки: 0x%08lX"),
                      (unsigned long)result);
             MessageBoxW(nullptr, message, L"AetherUI", MB_ICONERROR);
             code = 3;

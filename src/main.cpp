@@ -444,6 +444,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
     configPath = option(L"--config", configPath.c_str());
     iniunicode::ensure(configPath); // lossless storage of non-ASCII values (names, fonts)
+    tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto")); // the core's own messages follow [ui] language too
     hotSwapMode = flag(L"--hot-swap");
     shellMode = flag(L"--shell") || hotSwapMode;
     // [general] autostart=1|0 keeps the sign-in entry in line with the config (absent: leave the entry alone).
@@ -457,8 +458,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // Standalone mode never kills or hides Explorer implicitly.
     if (shellMode && !hotSwapMode && FindWindowW(L"Shell_TrayWnd", nullptr)) {
         MessageBoxW(nullptr,
-                    L"Explorer is still running. Use preview mode, or start --shell after signing in with AetherUI as "
-                    L"your shell.",
+                    tr::pick(L"Explorer is still running. Use preview mode, or start --shell after signing in with AetherUI as "
+                             L"your shell.",
+                             L"Проводник ещё работает. Используйте режим рядом с Проводником или запустите --shell после входа "
+                             L"с AetherUI в качестве оболочки."),
                     L"AetherUI", MB_ICONINFORMATION);
         CloseHandle(mutex);
         return 2;
@@ -516,8 +519,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (!GetPrivateProfileIntW(L"modules", name, 1, configPath.c_str())) continue;
         if (!loadModule(name)) {
             MessageBoxW(controller,
-                        (L"Module failed to start: " + std::wstring(name) +
-                         L". Check that the matching DLL is beside AetherUI.exe.")
+                        (tr::pick(L"Module failed to start: ", L"Модуль не запустился: ") + std::wstring(name) +
+                         tr::pick(L". Check that the matching DLL is beside AetherUI.exe.",
+                                  L". Проверьте, что нужная DLL лежит рядом с AetherUI.exe."))
                             .c_str(),
                         L"AetherUI", MB_ICONERROR);
             for (auto it = modules.rbegin(); it != modules.rend(); ++it) {

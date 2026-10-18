@@ -6,6 +6,8 @@
 #include "strings.hpp"
 #include "vsync.hpp"
 #include "ui_slider.hpp"
+#include "ui_menu.hpp"
+#include "accessibility_provider.hpp"
 #include <shobjidl.h>
 #include <atomic>
 #include <cmath>
@@ -25,6 +27,7 @@ static int anchorX = 0, anchorY = 0;
 static float outputLevel = 0;
 static BOOL outputMuted = FALSE;
 static std::vector<audio::AppVolume> apps;
+static int deviceCount = 0; // active outputs; the master row offers a device list when there is more than one
 constexpr int maxRows = 8, iconSize = 64;
 enum Part { PartNone, PartIcon, PartSlider, PartSettings };
 constexpr UINT Tick = 1, Populate = WM_APP + 1, IconReady = WM_APP + 2, FrameMsg = WM_APP + 3;
@@ -125,7 +128,7 @@ static float linkHover = 0, heightShown = 0;
 static double openedAt = 0, closingAt = 0, lastFrame = 0;
 static int posX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownH = -1, shownAlpha = -1;
 static bool anchoredTop = true;
-constexpr double openMs = 190, closeMs = 120;
+constexpr double openMs = ui::time::Open * 1000, closeMs = ui::time::Close * 1000; // shared with every popup
 static float lerp(float a, float b, float t) {
     return a + (b - a) * t;
 }
@@ -275,12 +278,13 @@ static bool stepAnimations(float dt) {
             a.level = rowLevel(i);
             a.mute = rowMuted(i) ? 1.f : 0.f;
         }
-        // Rows come in one after another.
+        // Rows come in one after another. Transitions use the kit's shared curve and speeds (ui::approach + ui::ease
+        // when drawn); level and peak below track live values and keep their smoothing.
         bool turn = i <= 1 || anims[rowKey(i - 1)].appear > .35f;
-        approach(a.appear, turn ? 1.f : 0.f, 12.f);
-        approach(a.hover, hover == i ? 1.f : 0.f, 18.f);
+        busy |= ui::approach(a.appear, turn ? 1.f : 0.f, dt, ui::time::Open);
+        busy |= ui::approach(a.hover, hover == i ? 1.f : 0.f, dt, ui::time::Hover);
         busy |= a.slider.animate(dt, hover == i && hoverPart == PartSlider, dragging == i);
-        approach(a.mute, rowMuted(i) ? 1.f : 0.f, 16.f);
+        busy |= ui::approach(a.mute, rowMuted(i) ? 1.f : 0.f, dt, ui::time::Fast);
         if (dragging == i)
             a.level = rowLevel(i); // follows the mouse without lag
         else
@@ -288,7 +292,7 @@ static bool stepAnimations(float dt) {
         float peakGoal = rowPeak(i) * rowLevel(i);
         approach(a.peak, peakGoal, peakGoal > a.peak ? 45.f : 7.f);
     }
-    approach(linkHover, hoverPart == PartSettings ? 1.f : 0.f, 18.f);
+    busy |= ui::approach(linkHover, hoverPart == PartSettings ? 1.f : 0.f, dt, ui::time::Hover);
     float goalHeight = (float)px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxRows));
     approach(heightShown, goalHeight, 16.f);
     if (fabsf(heightShown - goalHeight) < .6f) heightShown = goalHeight;
@@ -303,15 +307,15 @@ static void startClose() {
     closingAt = vsync::nowMs();
     kick();
 }
-static void draw();
+static bool draw();
 static void frame() {
     double now = vsync::nowMs();
     float dt = lastFrame ? (float)std::min((now - lastFrame) / 1000.0, .05) : .016f;
     lastFrame = now;
     bool busy = stepAnimations(dt);
     applyGeometry();
-    draw(); // drawn right here so the frame lands on this vblank
-    ValidateRect(window, nullptr);
+    if (draw()) ValidateRect(window, nullptr); // drawn right here so the frame lands on this vblank
+    else InvalidateRect(window, nullptr, FALSE); // no Direct2D: WM_PAINT draws with GDI
     bool openRunning = closing || now - openedAt < openMs;
     if (closing && now - closingAt >= closeMs) {
         DestroyWindow(window);
@@ -323,6 +327,7 @@ static void frame() {
     }
 }
 
+static void accessibilitySync();
 // Re-reads devices and sessions; the row being dragged keeps the value under the mouse.
 static void refresh() {
     std::wstring dragged = dragging > 0 && dragging <= (int)apps.size() ? apps[dragging - 1].key : L"";
@@ -347,6 +352,7 @@ static void refresh() {
             if (apps[i].key == dragged) index = i + 1;
         dragging = index;
     }
+    accessibilitySync();
     kick();
 }
 static std::wstring rowName(int row) {
@@ -358,10 +364,10 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     auto line = rowRect(row, width);
     auto& a = anims[rowKey(row)];
     bool enabled = row > 0 || outputOk;
-    float level = rowLevel(row), fade = a.appear;
+    float level = rowLevel(row), fade = ui::ease(a.appear);
     ui::Canvas canvas{rt, device.write, style};
     // Rows rise a few pixels into place while they fade in.
-    rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - a.appear) * 8 * s));
+    rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - fade) * 8 * s));
     rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                        D2D1::IdentityMatrix(), fade), nullptr);
     ui::State rowState;
@@ -397,7 +403,7 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     }
     // Name above the slider.
     RECT name{px(16 + 36 + 14), line.top + px(8), width - px(16 + 46), line.top + px(30)};
-    canvas.text(rowName(row), name, ui::font::Text,
+    canvas.text(rowName(row) + (row == 0 && deviceCount > 1 ? L"  ▾" : L""), name, ui::font::Text,
                 row == 0 ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
                 canvas.fg(enabled ? lerp(1.f, ui::alpha::TextDim, a.mute) : ui::alpha::TextDim));
     if (!enabled) {
@@ -422,9 +428,9 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     rt->PopLayer();
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
 }
-static void draw() {
+static bool draw() {
     auto rt = target.begin(device, window);
-    if (!rt) return;
+    if (!rt) return false;
     RECT r;
     GetClientRect(window, &r);
     float s = scale();
@@ -449,6 +455,7 @@ static void draw() {
     canvas.text(tr::get(tr::MixerSettings), link, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
                 canvas.accent(lerp(ui::alpha::TextDim, 1.f, linkHover)), DWRITE_TEXT_ALIGNMENT_CENTER);
     target.end();
+    return true;
 }
 static void place() {
     POINT cursor{};
@@ -491,17 +498,160 @@ static void mouseOver(int x, int y) {
     }
     kick();
 }
+// ---- Output device ----------------------------------------------------------------------------------------------------
+
+static RECT deviceNameRect(int width) {
+    auto line = rowRect(0, width);
+    return RECT{px(16 + 36 + 14), line.top + px(6), width - px(16 + 46), line.top + px(32)};
+}
+static void deviceMenu() {
+    auto devices = audio::outputs();
+    deviceCount = (int)devices.size();
+    if (devices.size() < 2) return;
+    std::vector<ui::MenuItem> items;
+    for (size_t k = 0; k < devices.size() && k < 32; ++k) {
+        ui::MenuItem entry;
+        entry.id = (int)k + 1;
+        entry.label = devices[k].name;
+        entry.detail = devices[k].current ? L"✓" : L"";
+        items.push_back(entry);
+    }
+    RECT client{};
+    GetClientRect(window, &client);
+    auto name = deviceNameRect(client.right);
+    ui::MenuPlacement where;
+    where.at = POINT{name.left, name.bottom};
+    ClientToScreen(window, &where.at);
+    int id = ui::popup(device, style, window, items, where);
+    SetForegroundWindow(window);
+    if (id > 0 && id <= (int)devices.size() && !devices[id - 1].current && audio::setDefaultOutput(devices[id - 1].id)) {
+        anims.clear(); // a new device: sessions and levels are read again from scratch
+        refresh();
+    }
+}
+// ---- Keyboard and accessibility -----------------------------------------------------------------------------------
+// The row with the keyboard focus is shown like the hovered one; the arrows move it, change the level and mute.
+static int focusRow = -1;
+static a11y::Bridge accessible;
+static std::vector<std::wstring> accessNames, accessValues;
+static std::vector<a11y::Item> accessItems;
+static void accessibilitySync() {
+    RECT client{};
+    GetClientRect(window, &client);
+    accessNames.clear();
+    accessValues.clear();
+    accessItems.clear();
+    for (int row = 0; row < rowCount(); ++row) {
+        accessNames.push_back(rowName(row));
+        accessValues.push_back(std::to_wstring(mixer::percent(rowLevel(row))) + L"%" +
+                               (rowMuted(row) ? tr::pick(L", muted", L", без звука") : L""));
+    }
+    for (int row = 0; row < rowCount(); ++row) {
+        bool enabled = row > 0 || outputOk;
+        LONG state = enabled ? STATE_SYSTEM_FOCUSABLE : STATE_SYSTEM_UNAVAILABLE;
+        if (row == focusRow) state |= STATE_SYSTEM_FOCUSED;
+        accessItems.push_back({row + 1, ROLE_SYSTEM_SLIDER, state, enabled ? (UINT)(a11y::Focus | a11y::Activate | a11y::SetValue) : 0u,
+                               rowRect(row, client.right), accessNames[row].c_str(), accessValues[row].c_str(),
+                               tr::pick(L"Arrow keys change the volume, M mutes", L"Стрелки меняют громкость, M выключает звук"),
+                               tr::pick(L"Mute or unmute", L"Выключить или включить звук"), L""});
+    }
+    a11y::View view;
+    view.active = TRUE;
+    view.focus = focusRow >= 0 ? focusRow + 1 : 0;
+    view.role = ROLE_SYSTEM_DIALOG;
+    view.name = tr::get(tr::MixerTitle);
+    view.items = accessItems.data();
+    view.count = (UINT)accessItems.size();
+    accessible.update(view);
+}
+static void focusOn(int row) {
+    if (rowCount() == 0) return;
+    focusRow = std::clamp(row, 0, rowCount() - 1);
+    hover = focusRow;
+    hoverPart = PartSlider;
+    accessibilitySync();
+    kick();
+}
+static bool keyboard(WPARAM key) {
+    int count = rowCount();
+    bool shift = GetKeyState(VK_SHIFT) < 0;
+    if (key == VK_DOWN || (key == VK_TAB && !shift)) focusOn(focusRow < 0 ? 0 : (focusRow + 1) % count);
+    else if (key == VK_UP || (key == VK_TAB && shift)) focusOn(focusRow < 0 ? count - 1 : (focusRow + count - 1) % count);
+    else if (focusRow < 0 || focusRow >= count || (focusRow == 0 && !outputOk)) return false;
+    else if (key == VK_LEFT || key == VK_RIGHT) setRowLevel(focusRow, mixer::stepped(rowLevel(focusRow), key == VK_RIGHT ? 1 : -1, shift ? 10 : 2));
+    else if (key == VK_PRIOR || key == VK_NEXT) setRowLevel(focusRow, mixer::stepped(rowLevel(focusRow), key == VK_PRIOR ? 1 : -1, 10));
+    else if (key == VK_HOME || key == VK_END) setRowLevel(focusRow, key == VK_END ? 1.f : 0.f);
+    else if (key == 'M' || key == VK_SPACE) toggleMute(focusRow);
+    else if (key == VK_RETURN && focusRow == 0) deviceMenu();
+    else return false;
+    accessibilitySync();
+    kick();
+    return true;
+}
+// ---- GDI fallback (no Direct2D): names, levels and bars, no animation --------------------------------------------
+static void drawGdi(HDC dc) {
+    RECT r;
+    GetClientRect(window, &r);
+    auto background = CreateSolidBrush(style.bg);
+    FillRect(dc, &r, background);
+    DeleteObject(background);
+    auto font = CreateFontW(-px(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                            CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
+    auto old = SelectObject(dc, font);
+    SetBkMode(dc, TRANSPARENT);
+    auto track = CreateSolidBrush(style.field), fill = CreateSolidBrush(style.accent), dim = CreateSolidBrush(style.muted);
+    for (int row = 0; row < rowCount(); ++row) {
+        auto line = rowRect(row, r.right);
+        if (row == focusRow || row == hover) {
+            auto selection = CreateSolidBrush(ui::blend(style.bg, style.fg, 8));
+            FillRect(dc, &line, selection);
+            DeleteObject(selection);
+        }
+        RECT name{px(16), line.top + px(6), r.right - px(64), line.top + px(28)};
+        SetTextColor(dc, rowMuted(row) ? style.muted : style.fg);
+        DrawTextW(dc, rowName(row).c_str(), -1, &name, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+        RECT value{r.right - px(60), line.top + px(6), r.right - px(16), line.top + px(28)};
+        DrawTextW(dc, (std::to_wstring(mixer::percent(rowLevel(row))) + L"%").c_str(), -1, &value, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+        RECT bar{px(16), line.top + px(34), r.right - px(16), line.top + px(38)};
+        FillRect(dc, &bar, track);
+        bar.right = bar.left + (LONG)((bar.right - bar.left) * std::clamp(rowLevel(row), 0.f, 1.f));
+        FillRect(dc, &bar, rowMuted(row) ? dim : fill);
+    }
+    auto footer = footerRect(r.right);
+    SetTextColor(dc, style.accent);
+    DrawTextW(dc, tr::get(tr::MixerSettings), -1, &footer, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+    for (auto brush : {track, fill, dim}) DeleteObject(brush);
+    SelectObject(dc, old);
+    DeleteObject(font);
+}
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    if (message == WM_GETOBJECT)
+        if (auto object = accessible.object(a, b)) return object;
+    if (message == a11y::ActionMessage) {
+        a11y::Request request;
+        if (!accessible.request(a, b, request) || request.child < 1 || request.child > rowCount()) return FALSE;
+        int row = request.child - 1;
+        if (request.action == a11y::Focus) focusOn(row);
+        else if (request.action == a11y::Activate) {
+            toggleMute(row);
+            focusOn(row);
+        } else if (request.action == a11y::SetValue && request.value) {
+            setRowLevel(row, std::clamp((float)_wtoi(request.value), 0.f, 100.f) / 100.f);
+            focusOn(row);
+        }
+        return TRUE;
+    }
     switch (message) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            BeginPaint(w, &ps);
-            draw();
+            auto dc = BeginPaint(w, &ps);
+            if (!draw()) drawGdi(dc);
             EndPaint(w, &ps);
             return 0;
         }
         case WM_ERASEBKGND: return 1;
         case Populate:
+            deviceCount = (int)audio::outputs().size();
             refresh();
             return 0;
         case IconReady:
@@ -537,6 +687,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 dragging = row;
                 SetCapture(w);
                 mouseOver(GET_X_LPARAM(b), GET_Y_LPARAM(b));
+            } else if (row == 0 && deviceCount > 1 && inside(deviceNameRect(r.right), GET_X_LPARAM(b), GET_Y_LPARAM(b))) {
+                deviceMenu();
             } else if (part == PartIcon && (row == 0 ? outputOk : true)) {
                 toggleMute(row);
                 kick();
@@ -579,9 +731,19 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
         case WM_KEYDOWN:
             if (a == VK_ESCAPE) startClose();
+            else keyboard(a);
             return 0;
+        case WM_RBUTTONUP: {
+            RECT r;
+            GetClientRect(w, &r);
+            int row, part;
+            hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), r.right, row, part);
+            if (row == 0) deviceMenu();
+            return 0;
+        }
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
+            accessible.detach();
             KillTimer(w, Tick);
             PostQuitMessage(0);
             return 0;
@@ -634,6 +796,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     place();
     openedAt = vsync::nowMs();
     applyGeometry();
+    accessible.attach(window);
     ShowWindow(window, SW_SHOWNA);
     SetForegroundWindow(window);
     PostMessageW(window, Populate, 0, 0);
