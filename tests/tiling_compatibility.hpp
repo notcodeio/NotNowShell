@@ -1,0 +1,103 @@
+#pragma once
+#include "../src/recovery.hpp"
+
+static void checkTilingCompatibility(HWND first, HWND second, HMONITOR monitor) {
+    auto reserved = reservedTilingChords();
+    std::pair<UINT, UINT> chord;
+    auto configuredModifier = modifierFor(host.config, host.shell);
+    auto launcherChord = ini(host.config, L"keys", L"launcher", L"Mod+Space");
+    check(!optionalChord(launcherChord, reserved, chord) && !optionalChord(L"Mod+1", reserved, chord),
+          "direct INI optional bindings cannot steal launcher or workspace chords");
+    check(!optionalChord(L"A", reserved, chord) && !optionalChord(L"Shift+A", reserved, chord),
+          "backend rejects unmodified and Shift-only typing keys");
+    check(optionalChord(L"F24", reserved, chord), "unused extended function key is allowed without modifiers");
+    reserved.push_back(chord);
+    check(!optionalChord(L"F24", reserved, chord), "duplicate optional chords rejected independently of OS registration");
+    check(optionalChord(L"Mod+Left", reserved, chord) && chord.first == configuredModifier,
+          "optional direction resolves configured modifier without repeat flag");
+    using tiletree::Route;
+    for (unsigned mask = 0; mask < 64; ++mask) {
+        bool connected = mask & 1, matches = mask & 2, moving = mask & 4;
+        bool full = mask & 8, pending = mask & 16, reconnecting = mask & 32;
+        auto result = tiletree::route(connected, matches, moving, full, pending, reconnecting);
+        if (!connected || matches || moving || full) check(result == Route::Keep, "routing protects missing devices, gestures and fullscreen");
+        else if (pending || reconnecting) check(result == Route::ReturnPreferred, "routing preserves a pending scene transaction or restored monitor");
+        else check(result == Route::AdoptActual, "external system move adopts actual monitor instead of undoing it");
+    }
+    std::vector<bool> initialized(768, true);
+    for (std::size_t index = 256; index < initialized.size(); ++index) initialized[index] = false;
+    int rounds = 0;
+    while (std::find(initialized.begin(), initialized.end(), false) != initialized.end()) {
+        int budget = 2;
+        for (std::size_t index = 0; index < initialized.size(); ++index)
+            if (tiletree::queryMinimum(true, budget, true, !initialized[index], false)) {
+                initialized[index] = true;
+                --budget;
+            }
+        check(++rounds <= 256, "cold minimum requests cannot starve behind stale cached clients");
+    }
+    check(rounds == 256 && tiletree::queryMinimum(false, 0, true, false, false),
+          "minimum queue drains at bounded throughput without changing legacy query semantics");
+    auto dpi = monitorDpi(monitor);
+    auto now = GetTickCount64();
+    auto& cached = *find(first);
+    cached.minimumChecked = now - 3000;
+    cached.minimumDpi = dpi;
+    auto& cold = *find(second);
+    cold.minimumChecked = 0;
+    minimumInitialOnly = true;
+    minimumQueries = 2;
+    auto cachedAt = cached.minimumChecked;
+    minimumSize(cached, dpi);
+    check(minimumQueries == 2 && cached.minimumChecked == cachedAt, "stale real client does not consume initial-query budget");
+    minimumSize(cold, dpi);
+    check(minimumQueries == 1 && cold.minimumChecked, "cold real client receives queued query before stale clients");
+    minimumInitialOnly = false;
+    auto secondStyle = GetWindowLongPtrW(second, GWL_STYLE);
+    WINDOWPLACEMENT secondPlacement{sizeof(secondPlacement)};
+    GetWindowPlacement(second, &secondPlacement);
+    MONITORINFO fullscreenMonitor{sizeof(fullscreenMonitor)};
+    GetMonitorInfoW(monitor, &fullscreenMonitor);
+    SetWindowLongPtrW(second, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+    SetWindowPos(second, nullptr, fullscreenMonitor.rcMonitor.left, fullscreenMonitor.rcMonitor.top,
+                 fullscreenMonitor.rcMonitor.right - fullscreenMonitor.rcMonitor.left,
+                 fullscreenMonitor.rcMonitor.bottom - fullscreenMonitor.rcMonitor.top,
+                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED);
+    find(second)->minimumChecked = 0;
+    refresh();
+    check(!minimumInitialOnly, "cold fullscreen client cannot indefinitely suppress stale-cache refresh");
+    SetWindowLongPtrW(second, GWL_STYLE, secondStyle);
+    SetWindowPlacement(second, &secondPlacement);
+    refresh();
+    pump();
+    auto probe = CreateWindowExW(WS_EX_TOOLWINDOW, L"AetherUI.TilingFixture", L"Recovery compatibility",
+                                  WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 500, 400, nullptr, nullptr,
+                                  GetModuleHandleW(nullptr), nullptr);
+    check(probe != nullptr, "recovery compatibility fixture created");
+    WINDOWPLACEMENT original{sizeof(original)};
+    GetWindowPlacement(probe, &original);
+    MONITORINFO screen{sizeof(screen)};
+    GetMonitorInfoW(monitor, &screen);
+    SetWindowLongPtrW(probe, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+    SetWindowPos(probe, nullptr, screen.rcMonitor.left, screen.rcMonitor.top,
+                 screen.rcMonitor.right - screen.rcMonitor.left, screen.rcMonitor.bottom - screen.rcMonitor.top,
+                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED);
+    auto fullscreenBounds = bounds(probe);
+    restorePlacement(probe, original);
+    auto preserved = bounds(probe);
+    check(EqualRect(&fullscreenBounds, &preserved), "normal release preserves application-owned fullscreen geometry");
+    remember(probe, original);
+    recovery::restore(probe, GetCurrentProcessId());
+    preserved = bounds(probe);
+    check(EqualRect(&fullscreenBounds, &preserved) && !GetPropW(probe, L"AetherUI.Managed"),
+          "watchdog restoration releases fullscreen ownership without forcing normal geometry");
+    SetWindowLongPtrW(probe, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
+    SetWindowPlacement(probe, &original);
+    ShowWindow(probe, SW_MINIMIZE);
+    restorePlacement(probe, original);
+    pump();
+    check(IsIconic(probe), "release does not unminimize a user's minimized window");
+    DestroyWindow(probe);
+    refresh();
+    pump();
+}

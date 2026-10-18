@@ -1,0 +1,425 @@
+#pragma once
+#include "ui_kit.hpp"
+#include "strings.hpp"
+
+namespace ui {
+inline tr::Id dropLabel(tiletree::DropZone zone) {
+    switch (zone) {
+        case tiletree::DropZone::Left: return tr::SettingsLeft;
+        case tiletree::DropZone::Right: return tr::SettingsRight;
+        case tiletree::DropZone::Top: return tr::SettingsTop;
+        case tiletree::DropZone::Bottom: return tr::SettingsBottom;
+        case tiletree::DropZone::Fill: return tr::SmartFill;
+        default: return tr::SmartSwap;
+    }
+}
+
+class TilingOverlay {
+    HWND window_ = nullptr, source_ = nullptr;
+    std::uint64_t generation_ = 0;
+    Host host_{};
+    render::Device* device_ = nullptr;
+    render::Surface surface_;
+    Style style_;
+    TilingPreview preview_;
+    float open_ = 0;
+    ULONGLONG animationAt_ = 0;
+    bool direct_ = false;
+
+    bool ensure() {
+        if (window_) return true;
+        WNDCLASSW definition{};
+        definition.hInstance = GetModuleHandleW(nullptr);
+        definition.lpfnWndProc = proc;
+        definition.lpszClassName = L"AetherUI.TilingDrop";
+        RegisterClassW(&definition);
+        window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT |
+                                     WS_EX_NOREDIRECTIONBITMAP,
+                                  definition.lpszClassName, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+                                  definition.hInstance, this);
+        if (!window_) return false;
+        direct_ = surface_.attach(*device_, window_);
+        if (!direct_) {
+            auto extended = GetWindowLongPtrW(window_, GWL_EXSTYLE);
+            SetWindowLongPtrW(window_, GWL_EXSTYLE, (extended & ~WS_EX_NOREDIRECTIONBITMAP) | WS_EX_LAYERED);
+            SetLayeredWindowAttributes(window_, RGB(1, 2, 3), 100, LWA_ALPHA | LWA_COLORKEY);
+        }
+        return true;
+    }
+
+    void paint(HDC fallback) {
+        RECT client{};
+        GetClientRect(window_, &client);
+        RECT windowBounds{};
+        GetWindowRect(window_, &windowBounds);
+        auto highlight = preview_.bounds;
+        OffsetRect(&highlight, -windowBounds.left, -windowBounds.top);
+        auto target = preview_.targetBounds;
+        OffsetRect(&target, -windowBounds.left, -windowBounds.top);
+        auto context = direct_ ? surface_.begin() : nullptr;
+        auto ink = preview_.allowed ? style_.accent : style_.danger;
+        auto text = tr::get(preview_.allowed ? dropLabel(preview_.zone) : tr::SmartCannotFit);
+        if (context) {
+            Canvas canvas{context, device_->write, style_};
+            float shown = ease(open_);
+            auto box = D2D1::RectF((float)highlight.left + 2, (float)highlight.top + 2,
+                                  (float)highlight.right - 2, (float)highlight.bottom - 2);
+            canvas.fill(box, radius::Card, render::color(ink, .14f * shown));
+            canvas.stroke(box, radius::Card, render::color(ink, .85f * shown), style_.px(2));
+            if (preview_.zone != tiletree::DropZone::Fill && target.right > target.left && target.bottom > target.top) {
+                canvas.stroke(render::rect(target), radius::Card, canvas.fg(.2f * shown));
+                float middleX = (target.left + target.right) / 2.f, middleY = (target.top + target.bottom) / 2.f;
+                float inset = style_.px(26), half = style_.px(14);
+                D2D1_POINT_2F positions[] = {{target.left + inset, middleY}, {target.right - inset, middleY},
+                                            {middleX, target.top + inset}, {middleX, target.bottom - inset}, {middleX, middleY}};
+                const wchar_t* labels[] = {L"←", L"→", L"↑", L"↓", L"⇄"};
+                for (int index = 0; index < 5; ++index) {
+                    auto position = positions[index];
+                    bool selected = (int)preview_.zone == index + 1;
+                    auto marker = D2D1::RectF(position.x - half, position.y - half, position.x + half, position.y + half);
+                    canvas.fill(marker, radius::Chip, render::color(selected ? ink : style_.bg, .94f * shown));
+                    RECT caption{(LONG)marker.left, (LONG)marker.top, (LONG)marker.right, (LONG)marker.bottom};
+                    canvas.text(labels[index], caption, font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                                render::color(selected ? style_.bg : style_.fg, shown), DWRITE_TEXT_ALIGNMENT_CENTER);
+                }
+            }
+            float width = std::min((float)(highlight.right - highlight.left) - style_.px(12),
+                                   measure(device_->write, text, style_.face, font::Caption * style_.s) + style_.px(32));
+            float centerX = (highlight.left + highlight.right) / 2.f, centerY = (highlight.top + highlight.bottom) / 2.f;
+            auto pill = D2D1::RectF(centerX - width / 2, centerY - style_.px(16),
+                                   centerX + width / 2, centerY + style_.px(16));
+            canvas.fill(pill, radius::Chip, render::color(style_.bg, .95f * shown));
+            RECT caption{(LONG)pill.left, (LONG)pill.top, (LONG)pill.right, (LONG)pill.bottom};
+            canvas.text(text, caption, font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                        render::color(ink, shown), DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (preview_.zone != tiletree::DropZone::Fill && client.right >= style_.px(300) && client.bottom >= style_.px(180)) {
+                auto hintWidth = std::min((float)client.right - style_.px(20),
+                                          measure(device_->write, tr::get(tr::SmartDropHint), style_.face,
+                                                   font::Small * style_.s) + style_.px(24));
+                auto hintBox = D2D1::RectF((client.right - hintWidth) / 2, client.bottom - style_.px(66),
+                                          (client.right + hintWidth) / 2, client.bottom - style_.px(42));
+                canvas.fill(hintBox, radius::Chip, render::color(style_.bg, .9f * shown));
+                RECT hint{(LONG)hintBox.left, (LONG)hintBox.top, (LONG)hintBox.right, (LONG)hintBox.bottom};
+                canvas.text(tr::get(tr::SmartDropHint), hint, font::Small, DWRITE_FONT_WEIGHT_NORMAL,
+                            canvas.fg(.85f * shown), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            surface_.end();
+        } else {
+            auto clear = CreateSolidBrush(RGB(1, 2, 3));
+            FillRect(fallback, &client, clear);
+            DeleteObject(clear);
+            auto brush = CreateSolidBrush(ink);
+            FillRect(fallback, &highlight, brush);
+            DeleteObject(brush);
+            SetBkMode(fallback, TRANSPARENT);
+            SetTextColor(fallback, style_.fg);
+            DrawTextW(fallback, text, -1, &highlight, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
+    }
+
+    static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM first, LPARAM second) {
+        auto self = (TilingOverlay*)GetWindowLongPtrW(window, GWLP_USERDATA);
+        if (message == WM_NCCREATE) {
+            self = (TilingOverlay*)((CREATESTRUCTW*)second)->lpCreateParams;
+            SetWindowLongPtrW(window, GWLP_USERDATA, (LONG_PTR)self);
+        }
+        if (!self) return DefWindowProcW(window, message, first, second);
+        Activity active(self->host_);
+        if (message == WM_NCHITTEST) return HTTRANSPARENT;
+        if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+        if (message == WM_ERASEBKGND) return 1;
+        if (message == WM_TIMER) {
+            if (first == 1) self->tick();
+            if (first == 2) {
+                auto now = GetTickCount64();
+                bool moving = approach(self->open_, 1, (now - self->animationAt_) / 1000.f, time::Open);
+                self->animationAt_ = now;
+                InvalidateRect(window, nullptr, FALSE);
+                if (!moving) KillTimer(window, 2);
+            }
+            return 0;
+        }
+        if (message == WM_PAINT) {
+            PAINTSTRUCT painting{};
+            auto target = BeginPaint(window, &painting);
+            self->paint(target);
+            EndPaint(window, &painting);
+            return 0;
+        }
+        if (message == WM_DPICHANGED) {
+            self->style_.init(self->host_.config, HIWORD(first));
+            return 0;
+        }
+        return DefWindowProcW(window, message, first, second);
+    }
+
+public:
+    void start(render::Device& device, const Host& host, HWND source) {
+        end();
+        if (!source || !GetPropW(source, L"AetherUI.Generation")) return;
+        host_ = host;
+        device_ = &device;
+        source_ = source;
+        generation_ = (std::uint64_t)(UINT_PTR)GetPropW(source, L"AetherUI.Generation");
+        style_.init(host.config, GetDpiForWindow(source));
+        if (ensure()) SetTimer(window_, 1, 30, nullptr);
+    }
+
+    void tick() {
+        if (!source_ || !IsWindow(source_) ||
+            (std::uint64_t)(UINT_PTR)GetPropW(source_, L"AetherUI.Generation") != generation_) {
+            end();
+            return;
+        }
+        POINT point{};
+        GetCursorPos(&point);
+        auto module = GetModuleHandleW(L"windows.dll");
+        auto query = module ? (TilingPreviewFn)GetProcAddress(module, "QueryTilingPreview") : nullptr;
+        TilingPreview next;
+        if (!query || !query(source_, point, &next)) {
+            if (window_) ShowWindow(window_, SW_HIDE);
+            return;
+        }
+        present(next);
+    }
+
+    void present(const TilingPreview& next) {
+        if (!window_) return;
+        bool opening = !IsWindowVisible(window_);
+        bool changed = opening || !EqualRect(&next.bounds, &preview_.bounds) ||
+                       !EqualRect(&next.targetBounds, &preview_.targetBounds) ||
+                       next.zone != preview_.zone || next.allowed != preview_.allowed;
+        if (!changed) return;
+        preview_ = next;
+        auto bounds = next.bounds;
+        if (!IsRectEmpty(&next.targetBounds)) UnionRect(&bounds, &next.bounds, &next.targetBounds);
+        SetWindowPos(window_, HWND_TOPMOST, bounds.left, bounds.top, bounds.right - bounds.left,
+                     bounds.bottom - bounds.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        style_.init(host_.config, GetDpiForWindow(window_));
+        SetWindowTextW(window_, tr::get(next.allowed ? dropLabel(next.zone) : tr::SmartCannotFit));
+        SetPropW(window_, L"AetherUI.Drop.Allowed", (HANDLE)(UINT_PTR)(next.allowed ? 1 : 2));
+        SetPropW(window_, L"AetherUI.Drop.Zone", (HANDLE)(UINT_PTR)(int)next.zone);
+        BOOL animations = TRUE;
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+        if (ini(host_.config, L"windows", L"motion", L"system") == L"off") animations = FALSE;
+        if (opening && animations) {
+            open_ = 0;
+            animationAt_ = GetTickCount64();
+            SetTimer(window_, 2, 15, nullptr);
+        } else open_ = 1;
+        InvalidateRect(window_, nullptr, FALSE);
+    }
+
+    void end() {
+        source_ = nullptr;
+        if (window_) {
+            KillTimer(window_, 1);
+            KillTimer(window_, 2);
+            ShowWindow(window_, SW_HIDE);
+        }
+    }
+
+    void destroy() {
+        end();
+        surface_.detach();
+        if (window_) DestroyWindow(window_);
+        window_ = nullptr;
+        UnregisterClassW(L"AetherUI.TilingDrop", GetModuleHandleW(nullptr));
+    }
+};
+
+class TilingNotice {
+    std::wstring className_;
+    HWND window_ = nullptr, target_ = nullptr;
+    std::uint64_t generation_ = 0;
+    int reason_ = 0;
+    Host host_{};
+    Style style_;
+    render::Device* device_ = nullptr;
+    render::Surface surface_;
+    HFONT font_ = nullptr, titleFont_ = nullptr;
+    HBRUSH background_ = nullptr;
+    bool direct_ = false;
+
+    bool validTarget() const {
+        if (reason_ >= 3 && reason_ <= 14 && !target_ && !generation_) return true;
+        return IsWindow(target_) && generation_ &&
+               (std::uint64_t)(UINT_PTR)GetPropW(target_, L"AetherUI.Generation") == generation_;
+    }
+
+    static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM first, LPARAM second) {
+        auto self = (TilingNotice*)GetWindowLongPtrW(window, GWLP_USERDATA);
+        if (message == WM_NCCREATE) {
+            self = (TilingNotice*)((CREATESTRUCTW*)second)->lpCreateParams;
+            SetWindowLongPtrW(window, GWLP_USERDATA, (LONG_PTR)self);
+        }
+        if (!self) return DefWindowProcW(window, message, first, second);
+        Activity active(self->host_);
+        if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+        if (message == WM_ERASEBKGND) return 1;
+        if (message == WM_CTLCOLORSTATIC) {
+            SetTextColor((HDC)first, self->style_.fg);
+            SetBkColor((HDC)first, self->style_.bg);
+            return (LRESULT)self->background_;
+        }
+        if (message == WM_COMMAND && HIWORD(first) == BN_CLICKED) {
+            int action = LOWORD(first);
+            if (action == 1 && self->reason_ <= 2 && self->validTarget())
+                command(self->host_, RetryTiling, (LPARAM)self->target_);
+            if (action == 2) command(self->host_, ShowSettings);
+            self->hide();
+            return 0;
+        }
+        if (message == WM_CLOSE) { self->hide(); return 0; }
+        if (message == WM_TIMER && first == 1) {
+            POINT point{};
+            RECT bounds{};
+            GetCursorPos(&point);
+            GetWindowRect(window, &bounds);
+            if (PtInRect(&bounds, point) || IsChild(window, GetFocus())) SetTimer(window, 1, 5000, nullptr);
+            else self->hide();
+            return 0;
+        }
+        if (message == WM_DRAWITEM) {
+            auto item = (DRAWITEMSTRUCT*)second;
+            if (item->CtlType != ODT_BUTTON) return FALSE;
+            bool primary = item->CtlID == 1;
+            FillRect(item->hDC, &item->rcItem, self->background_);
+            auto ink = primary ? self->style_.accent : blend(self->style_.bg, self->style_.fg, 10);
+            if (item->itemState & ODS_SELECTED) ink = shade(ink, 80);
+            auto brush = CreateSolidBrush(ink);
+            auto pen = CreatePen(PS_SOLID, 1, ink);
+            auto oldBrush = SelectObject(item->hDC, brush);
+            auto oldPen = SelectObject(item->hDC, pen);
+            RoundRect(item->hDC, item->rcItem.left, item->rcItem.top, item->rcItem.right, item->rcItem.bottom,
+                      (int)self->style_.px(12), (int)self->style_.px(12));
+            SelectObject(item->hDC, oldBrush);
+            SelectObject(item->hDC, oldPen);
+            DeleteObject(brush);
+            DeleteObject(pen);
+            auto oldFont = SelectObject(item->hDC, self->font_);
+            SetBkMode(item->hDC, TRANSPARENT);
+            SetTextColor(item->hDC, primary ? self->style_.bg : self->style_.fg);
+            wchar_t text[128]{};
+            GetWindowTextW(item->hwndItem, text, 128);
+            DrawTextW(item->hDC, text, -1, &item->rcItem, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            if (item->itemState & ODS_FOCUS) {
+                auto focus = item->rcItem;
+                InflateRect(&focus, -3, -3);
+                DrawFocusRect(item->hDC, &focus);
+            }
+            SelectObject(item->hDC, oldFont);
+            return TRUE;
+        }
+        if (message == WM_PAINT) {
+            PAINTSTRUCT painting{};
+            auto fallback = BeginPaint(window, &painting);
+            RECT client{};
+            GetClientRect(window, &client);
+            auto context = self->direct_ ? self->surface_.begin() : nullptr;
+            if (context) {
+                Canvas canvas{context, self->device_->write, self->style_};
+                canvas.fill(render::rect(client), radius::Card, render::color(self->style_.bg));
+                canvas.stroke(render::rect(client), radius::Card, canvas.fg(alpha::Border));
+                self->surface_.end();
+            } else FillRect(fallback, &client, self->background_);
+            EndPaint(window, &painting);
+            return 0;
+        }
+        return DefWindowProcW(window, message, first, second);
+    }
+
+public:
+    explicit TilingNotice(std::wstring className = L"AetherUI.TilingNotice") : className_(std::move(className)) {}
+    void show(render::Device& device, const Host& host, WPARAM packet, HWND target) {
+        destroy();
+        generation_ = (std::uint64_t)(packet >> 8);
+        reason_ = (int)(packet & 255);
+        target_ = target;
+        if (!validTarget() || reason_ < 1 || reason_ > 14) return;
+        host_ = host;
+        device_ = &device;
+        WNDCLASSW definition{};
+        definition.hInstance = GetModuleHandleW(nullptr);
+        definition.lpfnWndProc = proc;
+        definition.lpszClassName = className_.c_str();
+        definition.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        RegisterClassW(&definition);
+        const tr::Id messages[] = {tr::SmartNoSpace, tr::SmartRefused, tr::SmartMoveRejected, tr::SmartKeysUnavailable,
+            tr::SmartUndoConflict, tr::LayoutSaved, tr::LayoutRestored, tr::LayoutWriteFailed, tr::LayoutMatchFailed,
+            tr::LayoutFitFailed, tr::LayoutUnavailable, tr::RibbonUnavailable, tr::GroupUnavailable, tr::GroupRejected};
+        auto text = tr::get(messages[reason_ - 1]);
+        window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+                                     WS_EX_CONTROLPARENT,
+                                  definition.lpszClassName, text, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1, 1,
+                                  nullptr, nullptr, definition.hInstance, this);
+        if (!window_) return;
+        MONITORINFO monitor{sizeof(monitor)};
+        GetMonitorInfoW(MonitorFromWindow(target, MONITOR_DEFAULTTONEAREST), &monitor);
+        SetWindowPos(window_, nullptr, monitor.rcWork.left, monitor.rcWork.top, 1, 1, SWP_NOACTIVATE | SWP_NOZORDER);
+        auto dpi = GetDpiForWindow(window_);
+        style_.init(host.config, dpi);
+        background_ = CreateSolidBrush(style_.bg);
+        font_ = CreateFontW(-MulDiv(13, dpi, 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style_.face.c_str());
+        titleFont_ = CreateFontW(-MulDiv(14, dpi, 96), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                 OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style_.face.c_str());
+        int width = std::min(MulDiv(440, dpi, 96), (int)(monitor.rcWork.right - monitor.rcWork.left) - MulDiv(24, dpi, 96));
+        int height = MulDiv(206, dpi, 96);
+        int padding = MulDiv(18, dpi, 96);
+        auto control = [&](const wchar_t* type, const wchar_t* caption, DWORD style, int id, int left, int top, int extent, int band) {
+            auto child = CreateWindowExW(0, type, caption, WS_CHILD | WS_VISIBLE | style, left, top, extent, band,
+                                          window_, (HMENU)(INT_PTR)id, definition.hInstance, nullptr);
+            SendMessageW(child, WM_SETFONT, (WPARAM)(id == 10 ? titleFont_ : font_), TRUE);
+        };
+        control(L"STATIC", tr::get(reason_ == 4 ? tr::PrefKeys : reason_ >= 13 || ini(host.config, L"windows", L"layout") == L"groups" ? tr::GroupsLayout : reason_ == 12 || ini(host.config, L"windows", L"layout") == L"ribbon" ?
+            tr::RibbonLayout : tr::MenuLayoutSmart), SS_LEFT, 10, padding, padding, width - 2 * padding, MulDiv(24, dpi, 96));
+        control(L"STATIC", text, SS_LEFT, 11, padding, MulDiv(49, dpi, 96), width - 2 * padding, MulDiv(88, dpi, 96));
+        int spacing = MulDiv(8, dpi, 96), buttonWidth = (width - 2 * padding - 2 * spacing) / 3;
+        for (int index = 0; index < 3; ++index) {
+            auto caption = index == 0 ? tr::get(reason_ >= 3 ? tr::SmartAcknowledge : tr::SmartRetry) :
+                           index == 1 ? tr::get(tr::ActSettings) : tr::get(tr::TaskClose);
+            control(L"BUTTON", caption, BS_OWNERDRAW | WS_TABSTOP, index + 1,
+                     padding + index * (buttonWidth + spacing), MulDiv(152, dpi, 96), buttonWidth, MulDiv(34, dpi, 96));
+        }
+        direct_ = surface_.attach(device, window_, FALSE);
+        if (!direct_) {
+            SetWindowLongPtrW(window_, GWL_EXSTYLE, GetWindowLongPtrW(window_, GWL_EXSTYLE) & ~WS_EX_NOREDIRECTIONBITMAP);
+            SetWindowRgn(window_, CreateRoundRectRgn(0, 0, width + 1, height + 1, MulDiv(24, dpi, 96), MulDiv(24, dpi, 96)), FALSE);
+        }
+        SetPropW(window_, L"AetherUI.TilingNoticeReason", (HANDLE)(UINT_PTR)reason_);
+        SetPropW(window_, L"AetherUI.TilingNoticeTarget", target_);
+        SetWindowPos(window_, HWND_TOPMOST, monitor.rcWork.right - width - padding,
+                     monitor.rcWork.bottom - height - padding, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetTimer(window_, 1, 12000, nullptr);
+        NotifyWinEvent(EVENT_SYSTEM_ALERT, window_, OBJID_CLIENT, CHILDID_SELF);
+    }
+
+    BOOL filter(MSG* message) {
+        if (!window_ || !IsWindowVisible(window_) || (message->hwnd != window_ && !IsChild(window_, message->hwnd))) return FALSE;
+        if (message->message == WM_KEYDOWN && message->wParam == VK_ESCAPE) { hide(); return TRUE; }
+        return IsDialogMessageW(window_, message);
+    }
+
+    void refresh(render::Device& device, const Host& host) {
+        if (window_ && IsWindowVisible(window_)) show(device, host, ((WPARAM)generation_ << 8) | reason_, target_);
+    }
+
+    void hide() {
+        if (window_) { KillTimer(window_, 1); ShowWindow(window_, SW_HIDE); }
+    }
+
+    void destroy() {
+        hide();
+        surface_.detach();
+        if (window_) DestroyWindow(window_);
+        window_ = nullptr;
+        if (font_) DeleteObject(font_);
+        if (titleFont_) DeleteObject(titleFont_);
+        if (background_) DeleteObject(background_);
+        font_ = titleFont_ = nullptr;
+        background_ = nullptr;
+        UnregisterClassW(className_.c_str(), GetModuleHandleW(nullptr));
+    }
+};
+}

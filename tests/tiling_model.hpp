@@ -1,0 +1,315 @@
+#pragma once
+#include "../src/tiling_tree.hpp"
+#include "../src/tiling_interaction.hpp"
+#include <chrono>
+#include <climits>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <random>
+#include <set>
+
+namespace tiling_test {
+namespace tiling = tiletree;
+inline int checks = 0;
+inline volatile std::uint64_t benchmarkSink = 0;
+
+inline void expect(bool condition, const char* message) {
+    ++checks;
+    if (!condition) {
+        std::cerr << "FAIL: tiling model: " << message << std::endl;
+        std::exit(1);
+    }
+}
+
+inline layout::Rect bounds(const tiling::Solution& solution, tiling::WindowId window) {
+    for (const auto& placement : solution.placements)
+        if (placement.window == window) return placement.bounds;
+    return {};
+}
+
+inline bool equal(layout::Rect first, layout::Rect second) {
+    return first.x == second.x && first.y == second.y && first.w == second.w && first.h == second.h;
+}
+
+inline bool equal(const tiling::Solution& first, const tiling::Solution& second) {
+    if (first.status != second.status || first.placements.size() != second.placements.size()) return false;
+    for (std::size_t index = 0; index < first.placements.size(); ++index)
+        if (first.placements[index].window != second.placements[index].window ||
+            !equal(first.placements[index].bounds, second.placements[index].bounds)) return false;
+    return true;
+}
+
+inline void validate(const tiling::Solution& solution, layout::Rect area, int gap,
+                     const std::map<tiling::WindowId, layout::Size>& active) {
+    if (solution.status != tiling::Status::Ready) {
+        expect(solution.placements.empty(), "failed solve exposes no partial placement");
+        return;
+    }
+    expect(solution.placements.size() == active.size(), "each active window is placed exactly once");
+    std::set<tiling::WindowId> seen;
+    for (const auto& placement : solution.placements) {
+        expect(seen.insert(placement.window).second, "window identity is unique");
+        auto entry = active.find(placement.window);
+        expect(entry != active.end(), "placement belongs to active window");
+        expect(placement.bounds.w >= entry->second.w && placement.bounds.h >= entry->second.h,
+               "technical minimum is respected");
+        expect(placement.bounds.x >= area.x + gap && placement.bounds.y >= area.y + gap &&
+                   static_cast<std::int64_t>(placement.bounds.x) + placement.bounds.w <=
+                       static_cast<std::int64_t>(area.x) + area.w - gap &&
+                   static_cast<std::int64_t>(placement.bounds.y) + placement.bounds.h <=
+                       static_cast<std::int64_t>(area.y) + area.h - gap,
+               "placement stays within work area and outer gap");
+    }
+    for (std::size_t first = 0; first < solution.placements.size(); ++first)
+        for (std::size_t second = first + 1; second < solution.placements.size(); ++second) {
+            auto left = solution.placements[first].bounds;
+            auto right = solution.placements[second].bounds;
+            expect(static_cast<std::int64_t>(left.x) + left.w + gap <= right.x ||
+                       static_cast<std::int64_t>(right.x) + right.w + gap <= left.x ||
+                       static_cast<std::int64_t>(left.y) + left.h + gap <= right.y ||
+                       static_cast<std::int64_t>(right.y) + right.h + gap <= left.y,
+                   "tiles neither overlap nor lose their separating gap");
+        }
+}
+
+inline tiling::Tree balanced(int count, layout::Rect area, int gap) {
+    tiling::Tree tree;
+    expect(tree.insert(1, 0, tiling::Axis::Horizontal, false, 5000, {64, 48}), "insert root");
+    for (int index = 2; index <= count; ++index) {
+        auto solution = tree.solve(area, gap);
+        expect(solution.status == tiling::Status::Ready, "fixture can be split");
+        auto target = std::max_element(solution.placements.begin(), solution.placements.end(),
+                                       [](const auto& first, const auto& second) {
+                                           return first.bounds.w * first.bounds.h < second.bounds.w * second.bounds.h;
+                                       });
+        auto axis = target->bounds.w >= target->bounds.h ? tiling::Axis::Horizontal : tiling::Axis::Vertical;
+        expect(tree.insert(index, target->window, axis, false, 5000, {64, 48}), "insert local split");
+    }
+    return tree;
+}
+
+template <typename Operation>
+inline void benchmark(const char* label, Operation operation) {
+    using Clock = std::chrono::steady_clock;
+    std::vector<double> samples;
+    for (int warmup = 0; warmup < 100; ++warmup) benchmarkSink += operation();
+    for (int sample = 0; sample < 101; ++sample) {
+        auto start = Clock::now();
+        std::uint64_t checksum = 0;
+        for (int iteration = 0; iteration < 64; ++iteration) checksum += operation();
+        auto end = Clock::now();
+        benchmarkSink += checksum;
+        samples.push_back(std::chrono::duration<double, std::micro>(end - start).count() / 64);
+    }
+    std::sort(samples.begin(), samples.end());
+    std::cout << "Pure compute benchmark (20 windows), " << label << ": p50=" << samples[50]
+              << " us, p95=" << samples[95] << " us; excludes Win32\n";
+}
+
+inline void run() {
+    using tiling::Axis;
+    using tiling::Direction;
+    using tiling::Status;
+    expect(tiling::dropZone({-400, -200, 400, 200}, -399, -100) == tiling::DropZone::Left &&
+               tiling::dropZone({-400, -200, 400, 200}, -1, -100) == tiling::DropZone::Right &&
+               tiling::dropZone({-400, -200, 400, 200}, -200, -199) == tiling::DropZone::Top &&
+               tiling::dropZone({-400, -200, 400, 200}, -200, -1) == tiling::DropZone::Bottom &&
+               tiling::dropZone({-400, -200, 400, 200}, -200, -100) == tiling::DropZone::Swap,
+           "drop zones distinguish all edges and center at negative coordinates");
+    expect(tiling::dropZone({0, 0, 400, 200}, 400, 100) == tiling::DropZone::None &&
+               tiling::dropZone({0, 0, 0, 200}, 0, 100) == tiling::DropZone::None &&
+               tiling::dropZone({INT_MIN, INT_MIN, INT_MAX, INT_MAX}, -2, -1000) != tiling::DropZone::None,
+           "drop hit testing rejects outside and safely handles extreme coordinates");
+    tiling::Tree tree;
+    layout::Rect area{-1600, -900, 1600, 900};
+    expect(tree.solve(area, 10).placements.empty(), "empty model produces no windows");
+    expect(!tree.insert(0) && !tree.insert(1, 9) && !tree.remove(9), "invalid identities rejected");
+    expect(tree.insert(1) && !tree.insert(1), "duplicate identity rejected");
+    expect(!tree.insert(2, 9) && !tree.insert(2, 1, Axis::Horizontal, false, 99), "invalid split rejected");
+    expect(!tree.setParentRatio(1, 6000), "single window has no resize boundary");
+    expect(tree.insert(2, 1, Axis::Horizontal, false, 6000), "split focused root");
+    auto original = tree.solve(area, 10);
+    auto untouched = bounds(original, 2);
+    expect(tree.insert(3, 1, Axis::Vertical), "split focused leaf");
+    expect(equal(bounds(tree.solve(area, 10), 2), untouched), "insertion leaves unrelated branch untouched");
+    auto three = tree.solve(area, 10);
+    expect(tree.setParentRatio(1, 7000), "resize local boundary");
+    expect(equal(bounds(tree.solve(area, 10), 2), untouched), "resize leaves unrelated branch untouched");
+    expect(tree.setParentRatio(1, 5000), "restore ratio");
+    expect(equal(tree.solve(area, 10), three), "ratios are deterministic");
+    expect(tree.setActive(3, false), "minimize keeps identity");
+    expect(tree.size() == 3 && tree.contains(3) && equal(tree.solve(area, 10), original),
+           "inactive leaf collapses geometrically without deleting its path");
+    expect(tree.setActive(3, true) && equal(tree.solve(area, 10), three), "restore recovers original split");
+    expect(tree.remove(3) && equal(tree.solve(area, 10), original), "close collapses only local split");
+    auto saved = tree;
+    expect(tree.swap(1, 2), "swap leaves");
+    expect(equal(bounds(tree.solve(area, 10), 1), untouched), "swap preserves geometry and moves identity");
+    tree = saved;
+    expect(equal(tree.solve(area, 10), original), "snapshot restore is independent of later edits");
+    expect(tree.setMinimum(1, {1400, 100}), "update technical minimum");
+    expect(bounds(tree.solve(area, 10), 1).w >= 1400, "solver redistributes space to satisfy minimum");
+    expect(tree.setMinimum(2, {1400, 100}), "update second minimum");
+    auto failure = tree.solve(area, 10);
+    expect(failure.status == Status::InsufficientSpace && failure.placements.empty(),
+           "overflow is explicit rather than silently overlapping windows");
+    tree = saved;
+    auto proposed = tree;
+    expect(proposed.insert(3, 2, Axis::Horizontal, false, 5000, {2000, 100}), "prepare candidate insertion");
+    expect(proposed.solve(area, 10).status == Status::InsufficientSpace &&
+               equal(tree.solve(area, 10), original), "rejected transaction preserves live tree");
+    expect(tree.remove(1) && tree.remove(2) && tree.size() == 0, "remove root and sibling");
+    expect(tree.insert(999) && tree.contains(999) && !tree.contains(1), "new lifetime never inherits old identity");
+    expect(!tree.setMinimum(999, {0, 1}) && !tree.setActive(42, false) && !tree.swap(999, 42),
+           "invalid commands do not mutate state");
+    expect(tree.solve({0, 0, 0, 100}, 0).status == Status::InvalidArea &&
+               tree.solve({0, 0, 100, 100}, -1).status == Status::InvalidArea &&
+               tree.solve({INT_MAX, 0, 2, 2}, 0).status == Status::InvalidArea,
+           "invalid geometry and integer overflow rejected");
+    expect(tree.solve({INT_MIN, INT_MIN, INT_MAX, INT_MAX}, INT_MAX).status == Status::InsufficientSpace,
+           "extreme gaps cannot overflow arithmetic");
+    expect(tree.solve({INT_MIN, INT_MIN, 1, 1}, 0).status == Status::Ready &&
+               tree.solve({INT_MAX - 1, INT_MAX - 1, 1, 1}, 0).status == Status::Ready,
+           "single pixel tiles work at coordinate limits");
+    expect(tree.setActive(999, false) && tree.solve(area, INT_MAX).placements.empty() &&
+               tree.solve(area, INT_MAX).status == Status::Ready, "all minimized windows require no area");
+    expect(tree.setActive(999, true), "restore last active leaf");
+    expect(!tree.setActive(1, false) && tree.contains(999), "stale lifetime command cannot affect replacement");
+    auto unmodified = tree.solve(area, 10);
+    expect(!tree.insert(999) && !tree.setParentRatio(999, 10000) && !tree.remove(42) &&
+               equal(tree.solve(area, 10), unmodified), "invalid commands leave geometry unchanged");
+
+    tiling::Tree clamped;
+    expect(clamped.insert(1) && clamped.insert(2, 1, Axis::Horizontal, false, 3000), "ratio fixture");
+    auto requested = clamped.solve(area, 10);
+    clamped.setMinimum(1, {1200, 1});
+    expect(bounds(clamped.solve(area, 10), 1).w == 1200, "minimum temporarily clamps ratio");
+    clamped.setMinimum(1, {1, 1});
+    expect(equal(clamped.solve(area, 10), requested), "minimum adjustment does not overwrite user ratio");
+    auto moved = clamped;
+    expect(moved.insert(3, 2, tiling::Axis::Vertical) && moved.move(3, 1, tiling::Axis::Horizontal, true),
+           "move leaf into explicit drop edge");
+    auto movedSolution = moved.solve(area, 10);
+    expect(bounds(movedSolution, 3).x < bounds(movedSolution, 1).x && !moved.move(3, 3, tiling::Axis::Vertical, false),
+           "edge insertion honors ordering and rejects self insertion");
+    auto resized = saved;
+    auto resizeSolution = resized.solve(area, 10);
+    auto requestedEdge = bounds(resizeSolution, 1).x + 1100;
+    expect(resized.resizeBoundary(1, tiling::Axis::Horizontal, true, requestedEdge, resizeSolution, 10),
+           "resize shared boundary from first child");
+    auto resizedSolution = resized.solve(area, 10);
+    expect(std::abs(bounds(resizedSolution, 1).w - 1100) <= 1 &&
+               bounds(resizedSolution, 2).x == bounds(resizedSolution, 1).x + bounds(resizedSolution, 1).w + 10,
+           "shared boundary resizes neighbors without gaps or overlap");
+    expect(resized.resizeBoundary(2, tiling::Axis::Horizontal, false, requestedEdge + 10,
+                                   resizeSolution, 10), "resize same shared boundary from second child");
+    expect(equal(resized.solve(area, 10), resizedSolution), "shared-boundary operation is symmetric");
+    expect(clamped.solve({0, 0, 1, 1}, 0).status == Status::InsufficientSpace,
+           "two windows cannot overlap inside a single pixel");
+    expect(clamped.setActive(1, false) && clamped.insert(3, 1, Axis::Vertical), "insert beside dormant leaf");
+    clamped.setActive(1, true);
+    expect(clamped.solve(area, 10).placements.size() == 3, "dormant branch retains its insertion point");
+
+    tiling::Tree independentMonitor;
+    independentMonitor.insert(1);
+    auto independentGeometry = independentMonitor.solve({1920, 0, 2560, 1440}, 12);
+    clamped.setParentRatio(1, 8000);
+    expect(equal(independentMonitor.solve({1920, 0, 2560, 1440}, 12), independentGeometry),
+           "workspace/monitor models do not share mutable state");
+
+    for (int count : {1, 2, 3, 5, 7, 10, 20})
+        for (int dpi : {96, 120, 144, 192}) {
+            layout::Rect monitor{-1920 * dpi / 96, -1080 * dpi / 96, 1920 * dpi / 96, 1080 * dpi / 96};
+            int gap = 10 * dpi / 96;
+            auto model = balanced(count, monitor, gap);
+            std::map<tiling::WindowId, layout::Size> active;
+            for (int index = 1; index <= count; ++index) {
+                active[index] = {64 * dpi / 96, 48 * dpi / 96};
+                expect(model.setMinimum(index, active[index]), "scale physical minimum");
+            }
+            auto solution = model.solve(monitor, gap);
+            expect(solution.status == Status::Ready, "representative window count fits");
+            validate(solution, monitor, gap, active);
+            auto gapless = model.solve(monitor, 0);
+            std::int64_t total = 0;
+            for (auto placement : gapless.placements) total += 1LL * placement.bounds.w * placement.bounds.h;
+            expect(total == 1LL * monitor.w * monitor.h, "incomplete grid rows leave no unused area");
+        }
+
+    tiling::Tree focus;
+    expect(focus.insert(1) && focus.insert(2, 1) && focus.insert(3, 2, Axis::Vertical), "focus fixture");
+    auto geometry = focus.solve(area, 10);
+    expect(tiling::neighbor(geometry, 1, Direction::Right) == 2 &&
+               tiling::neighbor(geometry, 2, Direction::Down) == 3 &&
+               tiling::neighbor(geometry, 3, Direction::Up) == 2 &&
+               tiling::neighbor(geometry, 3, Direction::Left) == 1, "directional focus uses spatial neighbors");
+    expect(!tiling::neighbor(geometry, 1, Direction::Left) &&
+               !tiling::neighbor(geometry, 42, Direction::Right) &&
+               !tiling::neighbor(failure, 1, Direction::Right), "focus never wraps or uses invalid solutions");
+    focus.setActive(2, false);
+    expect(tiling::neighbor(focus.solve(area, 10), 1, Direction::Right) == 3, "focus skips inactive leaves");
+
+    tiling::Tree stress;
+    for (std::size_t index = 1; index <= tiling::Tree::capacity; ++index)
+        expect(stress.insert(index, index == 1 ? 0 : index - 1), "bounded deep tree accepts supported capacity");
+    expect(!stress.insert(1000, 1), "capacity exhaustion is explicit");
+    auto deepest = stress.solve({0, 0, 256, 1}, 0);
+    expect(deepest.status == Status::Ready && deepest.placements.size() == 256, "deep tree can be solved");
+    for (std::size_t index = 1; index <= tiling::Tree::capacity; ++index)
+        expect(stress.remove(index), "deep tree collapses safely");
+
+    std::mt19937 random(0xA37E);
+    std::map<tiling::WindowId, layout::Size> active;
+    std::map<tiling::WindowId, layout::Size> known;
+    tiling::WindowId next = 1;
+    for (int iteration = 0; iteration < 3000; ++iteration) {
+        auto selected = known.begin();
+        if (!known.empty()) std::advance(selected, random() % known.size());
+        auto command = random() % 6;
+        if (known.empty() || (command == 0 && known.size() < 20)) {
+            auto target = known.empty() ? 0 : selected->first;
+            layout::Size minimum{static_cast<int>(random() % 120 + 1), static_cast<int>(random() % 80 + 1)};
+            expect(stress.insert(next, target, random() % 2 ? Axis::Horizontal : Axis::Vertical,
+                                 random() % 2 != 0, 100 + random() % 9801, minimum), "random insert");
+            known[next] = active[next] = minimum;
+            ++next;
+        } else if (command == 1) {
+            expect(stress.remove(selected->first), "random close");
+            active.erase(selected->first);
+            known.erase(selected);
+        } else if (command == 2) {
+            bool enabled = !active.count(selected->first);
+            expect(stress.setActive(selected->first, enabled), "random minimize/restore");
+            if (enabled) active[selected->first] = selected->second;
+            else active.erase(selected->first);
+        } else if (command == 3) {
+            stress.setParentRatio(selected->first, 100 + random() % 9801);
+        } else if (command == 4) {
+            expect(stress.swap(selected->first, known.begin()->first), "random swap");
+        } else {
+            selected->second = {static_cast<int>(random() % 500 + 1), static_cast<int>(random() % 300 + 1)};
+            expect(stress.setMinimum(selected->first, selected->second), "random minimum change");
+            if (active.count(selected->first)) active[selected->first] = selected->second;
+        }
+        expect(stress.size() == known.size(), "random lifecycle preserves window count");
+        auto solution = stress.solve(area, iteration % 21);
+        validate(solution, area, iteration % 21, active);
+        expect(equal(solution, stress.solve(area, iteration % 21)), "repeated solve is pure and stable");
+    }
+
+    auto measured = balanced(20, {0, 0, 1920, 1080}, 10);
+    benchmark("persistent tree", [&] {
+        auto solution = measured.solve({0, 0, 1920, 1080}, 10);
+        return solution.placements.size() + solution.placements.front().bounds.w;
+    });
+    std::vector<layout::Size> minimums(20, {64, 48});
+    for (auto mode : {layout::Mode::Master, layout::Mode::Grid, layout::Mode::Columns, layout::Mode::Monocle})
+        benchmark(mode == layout::Mode::Master ? "legacy master" : mode == layout::Mode::Grid ? "legacy grid" :
+                  mode == layout::Mode::Columns ? "legacy columns" : "legacy monocle", [&] {
+            auto result = layout::constrained({0, 0, 1920, 1080}, 10, 58, mode, minimums);
+            return result.size() + result.front().w;
+        });
+    std::cout << checks << " tiling model checks passed\n";
+}
+}
