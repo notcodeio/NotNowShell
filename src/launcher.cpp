@@ -12,6 +12,7 @@
 #include "ui_tiling_frame.hpp"
 #include "ui_tiling_groups.hpp"
 #include "tiling_memory_options.hpp"
+#include "file_index_client.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -30,14 +31,18 @@ struct App {
     bool custom = false; // an [applications] entry: the user may remove it from the launcher
     bool pinned = false; // [launcher] pinned: listed first while nothing is typed
     bool hidden = false; // [launcher] hidden: left out of the list, still found by search (to show it again)
+    bool file = false, dir = false; // a hit from the file index (target = full path)
+    std::wstring detail; // second line instead of the kind (file hits: the folder)
 };
-enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatCount };
+enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatFiles, CatCount };
 static Host host;
 static HWND window, edit;
 static WNDPROC oldEdit;
 static Theme theme;
 static std::vector<App> apps;
-static std::vector<size_t> results;
+static std::vector<size_t> results; // index into apps, then (>= apps.size()) into hits
+static std::vector<App> hits; // file index results for hitsQuery
+static std::wstring hitsQuery;
 static int maxResults = 9, dpi = 96;
 static render::Device device;
 static ui::TilingNotice fallbackNotice{L"AetherUI.LauncherTilingNotice"};
@@ -89,7 +94,9 @@ static RECT powerRect(const RECT& client) {
     return RECT{right - side, top, right, top + side};
 }
 static int tab = CatAll;
+static const App& entry(size_t i) { return i < apps.size() ? apps[i] : hits[i - apps.size()]; }
 static const wchar_t* tabLabel(int i) {
+    if (i == CatFiles) return tr::pick(L"Files", L"Р¤Р°Р№Р»С‹");
     return tr::get((tr::Id)(tr::TabAll + i));
 }
 // Chip row under the search header; one geometry for drawing and hit testing.
@@ -219,7 +226,7 @@ static std::vector<App> scanFound, shortcuts, storeApps;
 static UINT_PTR scanGeneration = 0;
 static bool scanning = false;
 static void compose();
-static void filter();
+static void filter(bool keepSelection = false);
 static void CALLBACK storeFinished(void* generation, BOOLEAN timeout) {
     PostMessageW(window, StoreReady, timeout, (LPARAM)(UINT_PTR)generation);
 }
@@ -674,12 +681,84 @@ static void fitHeight() {
     SetWindowPos(window, nullptr, settingsPage.active ? baseX : r.left, r.top, width, height,
                  SWP_NOZORDER | SWP_NOACTIVATE);
 }
-static void filter() {
+// ---- File search: AetherUIIndex.exe answers over a pipe; replies arrive asynchronously ---------------------------------
+static constexpr UINT FilesReady = WM_APP + 77;
+static bool fileSearch = true;
+static std::atomic<unsigned> fileGeneration{0};
+static ULONGLONG helperStarted = 0;
+struct FileReply {
+    HWND target = nullptr;
+    std::wstring query;
+    unsigned generation = 0;
+    fileindex::Reply reply;
+    bool answered = false;
+};
+static int fileState = 0; // last state the helper reported: 0 unknown / off, 1 building, 2 ready
+// Work for the thread pool; the environment pins this DLL until the callback has returned, so Stop() can unload safely.
+static bool submitPinned(PTP_SIMPLE_CALLBACK callback, void* context) {
+    static TP_CALLBACK_ENVIRON environment = [] {
+        TP_CALLBACK_ENVIRON value;
+        InitializeThreadpoolEnvironment(&value);
+        HMODULE module = nullptr;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&submitPinned), &module))
+            SetThreadpoolCallbackLibrary(&value, module);
+        return value;
+    }();
+    return TrySubmitThreadpoolCallback(callback, context, &environment) != 0;
+}
+static void ensureIndexHelper() {
+    if (!fileSearch || GetTickCount64() - helperStarted < 30000) return;
+    helperStarted = GetTickCount64();
+    auto config = new std::wstring(host.config);
+    if (!submitPinned([](PTP_CALLBACK_INSTANCE, void* context) {
+            std::unique_ptr<std::wstring> config((std::wstring*)context);
+            fileindex::Reply status;
+            if (!fileindex::status(status)) {
+                wchar_t path[MAX_PATH];
+                GetModuleFileNameW(nullptr, path, MAX_PATH);
+                std::wstring directory = path;
+                directory.resize(directory.find_last_of(L"\\/"));
+                fileindex::start(directory, *config);
+            }
+        }, config))
+        delete config;
+}
+static void requestFiles(const std::wstring& query) {
+    auto work = new FileReply;
+    work->target = window;
+    work->query = query;
+    work->generation = ++fileGeneration;
+    if (!submitPinned([](PTP_CALLBACK_INSTANCE, void* context) {
+            std::unique_ptr<FileReply> work((FileReply*)context);
+            work->answered = fileindex::query(work->query, 60, work->reply);
+            if (PostMessageW(work->target, FilesReady, 0, (LPARAM)work.get())) work.release();
+        }, work))
+        delete work;
+}
+static void filter(bool keepSelection) {
     if (settingsPage.active) { fitHeight(); return; }
-    auto query = searchFold(title(edit));
+    auto raw = title(edit);
+    // "f text" searches files only, "d text" folders only; the Files tab is files and folders without apps.
+    int only = tab == CatFiles ? 1 : 0;
+    std::wstring fileText = raw;
+    if (raw.size() > 2 && raw[1] == L' ' && (raw[0] == L'f' || raw[0] == L'F' || raw[0] == L'd' || raw[0] == L'D')) {
+        only = (raw[0] == L'd' || raw[0] == L'D') ? 3 : 2;
+        fileText = raw.substr(2);
+    }
+    while (!fileText.empty() && iswspace(fileText.back())) fileText.pop_back();
+    auto query = searchFold(only ? std::wstring() : raw);
+    bool wantFiles = fileSearch && !settingsPage.active && fileText.size() >= 2 && (tab == CatAll || tab == CatFiles);
+    if (wantFiles) {
+        if (hitsQuery != fileText) requestFiles(fileText);
+    } else {
+        ++fileGeneration; // an answer still on its way is stale now
+        hits.clear();
+        hitsQuery.clear();
+    }
     std::vector<std::pair<int, size_t>> scored;
     bool browsing = query.empty();
-    for (size_t i = 0; i < apps.size(); ++i) {
+    for (size_t i = 0; i < apps.size() && !only; ++i) {
         if (tab != CatAll && apps[i].category != tab) continue;
         if (browsing && apps[i].hidden) continue; // hidden apps only come back through search
         auto s = matchFolded(apps[i].folded, query);
@@ -697,18 +776,59 @@ static void filter() {
         return apps[a.second].uses > apps[b.second].uses;
     });
     results.clear();
+    // With files on the way the apps keep the first rows (at most a handful) and the files follow.
+    size_t appLimit = wantFiles && !only ? 5 : 300;
     for (auto p : scored) {
         results.push_back(p.second);
         if (results.size() <= (size_t)maxResults) requestIcon(apps[p.second].target);
-        if (results.size() >= 300) break;
+        if (results.size() >= appLimit) break;
     }
-    selected = 0;
-    scroll = 0;
+    if (wantFiles)
+        for (size_t i = 0; i < hits.size() && results.size() < 300; ++i) {
+            if ((only == 2 && hits[i].dir) || (only == 3 && !hits[i].dir)) continue;
+            results.push_back(apps.size() + i);
+            if (results.size() <= (size_t)maxResults) requestIcon(hits[i].target);
+        }
+    if (!keepSelection || selected >= (int)results.size()) {
+        selected = 0;
+        scroll = 0;
+    }
     fitHeight();
     animKick();
     InvalidateRect(window, nullptr, FALSE);
 }
+static void revealFile(const std::wstring& path) {
+    auto folder = path.substr(0, path.find_last_of(L'\\'));
+    // Without Explorer as the shell explorer.exe would start a new desktop: AetherUI Files opens the folder then.
+    if (host.shell) run(window, L"AetherUIFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + folder + L"\"").c_str());
+    else run(window, L"explorer.exe", (L"/select,\"" + path + L"\"").c_str());
+}
+static void copyText(const std::wstring& text) {
+    if (!OpenClipboard(window)) return;
+    EmptyClipboard();
+    if (auto memory = GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t))) {
+        if (auto data = (wchar_t*)GlobalLock(memory)) {
+            memcpy(data, text.c_str(), (text.size() + 1) * sizeof(wchar_t));
+            GlobalUnlock(memory);
+            if (!SetClipboardData(CF_UNICODETEXT, memory)) GlobalFree(memory);
+        } else
+            GlobalFree(memory);
+    }
+    CloseClipboard();
+}
 static void execute() {
+    if (!results.empty() && entry(results[selected]).file) {
+        auto hit = entry(results[selected]); // a copy: filter() may replace the hits
+        bool ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
+        if (alt) copyText(hit.target);
+        else if (ctrl) revealFile(hit.target);
+        else if (hit.dir && host.shell)
+            run(window, L"AetherUIFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + hit.target + L"\"").c_str());
+        else
+            run(window, hit.target); // worker thread; a failure comes back as EV_LAUNCH_FAILED
+        hideWindow();
+        return;
+    }
     if (!results.empty()) {
         auto target = apps[results[selected]].target;
         if (target == L"action:settings") { openSettings(); return; }
@@ -784,6 +904,7 @@ static void open(bool force = false) {
     if (indexed && (memoryActionsIncluded != tilememory::enabled(host.config) || ribbonActionsIncluded != ribbonActionsEnabled() ||
         groupActionsIncluded != (ini(host.config,L"windows",L"layout")==L"groups" && GetPrivateProfileIntW(L"modules",L"windows",1,host.config)))) compose();
     indexApps();
+    ensureIndexHelper();
     POINT pt;
     GetCursorPos(&pt);
     MONITORINFO mi{sizeof(mi)};
@@ -938,7 +1059,7 @@ static bool drawDirect() {
         render::fillRound(rt, D2D1::RectF(8 * s, top + selY - scrolled, r.right - 8 * s, top + selY - scrolled + row), 10 * s,
                           render::color(theme.accent, .14f));
     for (size_t i = 0; i < results.size(); ++i) {
-        auto& app = apps[results[i]];
+        auto& app = entry(results[i]);
         auto line = row_((int)i);
         if (line.bottom < top || line.top > listBottom) continue;
         requestIcon(app.target);
@@ -949,7 +1070,7 @@ static bool drawDirect() {
         RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
         RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
         drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
-        render::text(rt, write, std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : app.hidden ? tr::pick(L"Hidden · ", L"Скрыто · ") : L"") + (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
+        render::text(rt, write, app.file ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : app.hidden ? tr::pick(L"Hidden · ", L"Скрыто · ") : L"") + (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
                      render::color(theme.fg, .7f));
     }
     rt->PopAxisAlignedClip();
@@ -1147,10 +1268,10 @@ static void addApplication() {
 static void appMenu(size_t index, POINT at) {
     if (menuOpen) return;
     bool onApp = index < results.size();
-    App app = onApp ? apps[results[index]] : App{}; // a copy: compose() rebuilds the list
+    App app = onApp ? entry(results[index]) : App{}; // a copy: compose() rebuilds the list
     bool file = onApp && app.target.find(L'\\') != std::wstring::npos && app.target.rfind(L"store:", 0) != 0 &&
                 app.target.rfind(L"action:", 0) != 0 && GetFileAttributesW(app.target.c_str()) != INVALID_FILE_ATTRIBUTES;
-    enum { Open = 1, Pin, Hide, Locate, Remove, Add };
+    enum { Open = 1, Pin, Hide, Locate, Remove, Add, CopyPath };
     auto item = [](int id, const wchar_t* label, bool danger = false) {
         ui::MenuItem entry;
         entry.id = id;
@@ -1159,7 +1280,11 @@ static void appMenu(size_t index, POINT at) {
         return entry;
     };
     std::vector<ui::MenuItem> items;
-    if (onApp) {
+    if (onApp && app.file) {
+        items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
+        items.push_back(item(Locate, tr::pick(L"Show in folder", L"Показать в папке")));
+        items.push_back(item(CopyPath, tr::pick(L"Copy path", L"Копировать путь")));
+    } else if (onApp) {
         items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
         items.push_back(item(Pin, app.pinned ? tr::pick(L"Unpin from the top", L"Открепить") : tr::pick(L"Pin to the top", L"Закрепить вверху")));
         items.push_back(item(Hide, app.hidden ? tr::pick(L"Show in the list", L"Показывать в списке") : tr::pick(L"Hide from the list", L"Скрыть из списка")));
@@ -1167,7 +1292,7 @@ static void appMenu(size_t index, POINT at) {
         if (app.custom) items.push_back(item(Remove, tr::pick(L"Remove from the launcher", L"Удалить из лаунчера"), true));
         items.push_back(ui::MenuItem::line());
     }
-    items.push_back(item(Add, tr::pick(L"Add application…", L"Добавить приложение…")));
+    if (!(onApp && app.file)) items.push_back(item(Add, tr::pick(L"Add application…", L"Добавить приложение…")));
     ui::Style menuStyle;
     menuStyle.init(host.config, dpi);
     ui::MenuPlacement where;
@@ -1190,11 +1315,11 @@ static void appMenu(size_t index, POINT at) {
         if (!on) list.push_back(app.target);
         storeTargetList(key, list);
         compose();
+    } else if (id == CopyPath) {
+        copyText(app.target);
+        hideWindow();
     } else if (id == Locate) {
-        auto folder = app.target.substr(0, app.target.find_last_of(L'\\'));
-        // Without Explorer as the shell explorer.exe would start a new desktop: AetherUI Files opens the folder then.
-        if (host.shell) run(window, L"AetherUIFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + folder + L"\"").c_str());
-        else run(window, L"explorer.exe", (L"/select,\"" + app.target + L"\"").c_str());
+        revealFile(app.target);
         hideWindow();
     } else if (id == Remove) {
         writeConfigValue(host.config, L"applications", app.name.c_str(), nullptr);
@@ -1280,6 +1405,27 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     if (m == ScanReady) {
         acceptScan((UINT_PTR)b);
+        return 0;
+    }
+    if (m == FilesReady) {
+        std::unique_ptr<FileReply> work((FileReply*)b);
+        if (work->generation != fileGeneration.load()) return 0; // typed on since
+        fileState = work->answered ? work->reply.state : 0;
+        hits.clear();
+        for (auto& h : work->reply.hits) {
+            App hit;
+            auto cut = h.second.find_last_of(L'\\');
+            hit.name = h.second.substr(cut == std::wstring::npos ? 0 : cut + 1);
+            hit.detail = cut == std::wstring::npos ? L"" : h.second.substr(0, cut == 2 ? 3 : cut);
+            hit.target = h.second;
+            hit.folded = searchFold(hit.name);
+            hit.file = true;
+            hit.dir = h.first;
+            hits.push_back(std::move(hit));
+        }
+        hitsQuery = work->query;
+        if (!work->answered) ensureIndexHelper();
+        filter(true);
         return 0;
     }
     switch (m) {
@@ -1443,11 +1589,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             for (size_t i = 0; i < results.size(); ++i) {
                 RECT line{24, top + (int)i * row - scrolled, r.right - 24, top + ((int)i + 1) * row - scrolled};
                 if (line.bottom < top || line.top > bottom) continue;
-                auto& app = apps[results[i]];
+                auto& app = entry(results[i]);
                 RECT name{line.left, line.top + row / 8, line.right, line.top + row / 2 + 2};
                 RECT kind{line.left, line.top + row / 2, line.right, line.bottom - row / 8};
                 label(dc, name, app.name, (int)i == selected ? theme.accent : theme.fg);
-                label(dc, kind, std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : L"") +
+                label(dc, kind, app.file ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : L"") +
                                     (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)),
                       theme.muted);
             }
@@ -1595,9 +1741,12 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         bind(window, 2, host.config, L"settings", L"Mod+S", host.shell);
         updateHotkeyLabel();
         apps.clear();
+        hits.clear();
+        hitsQuery.clear();
         results.clear();
         recent.clear();
         indexed = false;
+        fileSearch = GetPrivateProfileIntW(L"launcher", L"fileIndex", 1, host.config) != 0;
         maxResults = number(host.config, L"launcher", L"maxResults", 9, 3, 15);
         if (wantShown && IsWindowVisible(window)) {
             if (!settingsPage.active) { indexApps(); filter(); }
@@ -1637,6 +1786,7 @@ extern "C" __declspec(dllexport) void Stop() {
     device.failed = false;
     theme.free();
     apps.clear();
+    hits.clear();
     results.clear();
     recent.clear();
     shortcuts.clear();

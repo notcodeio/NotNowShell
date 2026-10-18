@@ -26,6 +26,8 @@ try {
     if ($LASTEXITCODE) { throw 'Volume mixer build failed' }
     & $Compiler c++ @common src/apps.cpp -o "$out\AetherUIApps.exe" -municode '-Wl,--subsystem,windows' @libs -luuid
     if ($LASTEXITCODE) { throw 'Store helper build failed' }
+    & $Compiler c++ @common src/index.cpp -o "$out\AetherUIIndex.exe" -municode '-Wl,--subsystem,windows' @libs
+    if ($LASTEXITCODE) { throw 'File index helper build failed' }
     Copy-Item config/aetherui.ini "$out\aetherui.example.ini" -Force
     if (!(Test-Path "$out\aetherui.ini")) { Copy-Item config/aetherui.ini "$out\aetherui.ini" }
     if ($Tests) {

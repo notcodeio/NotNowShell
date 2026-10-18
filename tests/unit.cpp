@@ -17,6 +17,7 @@
 #include "../src/autostart.hpp"
 #include "../src/glyphs.hpp"
 #include "../src/mixer_model.hpp"
+#include "../src/file_index.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -611,6 +612,42 @@ int main() {
         cleanup();
         check(safeOptionalHotkey(MOD_CONTROL | MOD_ALT | MOD_SHIFT, VK_ESCAPE) && !safeOptionalHotkey(0, 'A'),
               "emergency chord needs Ctrl, Alt or Win");
+    }
+    {
+        fileindex::Index index;
+        auto c = index.add(fileindex::None, L"C:\\", true, true);
+        auto users = index.add(c, L"Users", true);
+        auto docs = index.add(users, L"Документы", true);
+        auto report = index.add(docs, L"Отчёт 2026.docx", false);
+        auto notes = index.add(users, L"notes.txt", false);
+        auto notebook = index.add(users, L"My Notebook.md", false);
+        auto note = index.add(users, L"note", true);
+        check(index.path(report) == L"C:\\Users\\Документы\\Отчёт 2026.docx", "path is rebuilt from the parent chain");
+        auto hits = index.search(L"NOTE", 10);
+        check(hits.size() == 3 && (hits[0].id == note || hits[0].id == notes), "substring search is case-insensitive");
+        check(hits[0].id == note, "exact name beats prefix and substring");
+        check(hits[2].id == notebook, "a mid-word substring ranks last");
+        check(index.search(L"отчет", 10).size() == 1, "ё matches е");
+        check(index.search(L"my zzz", 10).empty() && index.search(L"my note", 10).size() == 1, "all words must match");
+        check(index.search(L"документы\\отчёт", 10).size() == 1, "a word with a backslash is tested against the path");
+        {
+            bool rootFound = false;
+            for (auto& hit : index.search(L"c:\\", 100)) rootFound |= hit.id == c;
+            check(!rootFound, "roots are not results");
+        }
+        check(index.search(L"note", 1).size() == 1, "limit is honoured");
+        index.remove(notes);
+        check(index.search(L"notes", 10).empty() && index.path(notes).empty(), "removed entries disappear");
+        index.rename(report, users, L"final.docx");
+        check(index.path(report) == L"C:\\Users\\final.docx" && index.search(L"final", 5).size() == 1, "rename moves an entry");
+        fileindex::Reply reply;
+        check(fileindex::decodeReply(fileindex::encodeReply(2, 7, {{true, L"C:\\a"}, {false, L"C:\\b c.txt"}}), reply) &&
+                  reply.state == 2 && reply.count == 7 && reply.hits.size() == 2 && reply.hits[0].first && reply.hits[1].second == L"C:\\b c.txt",
+              "reply round trip");
+        std::wstring q;
+        int limit = 0;
+        check(fileindex::decodeRequest(fileindex::encodeRequest(L"a\tb", 30), q, limit) && q == L"a b" && limit == 30, "request round trip");
+        check(!fileindex::decodeRequest(L"X", q, limit), "garbage request is refused");
     }
     std::cout << checks << " checks passed\n";
 }
