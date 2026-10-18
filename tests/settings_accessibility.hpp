@@ -1,0 +1,182 @@
+#pragma once
+
+static VARIANT accessibleChild(LONG id) { VARIANT child{}; child.vt = VT_I4; child.lVal = id; return child; }
+static std::wstring accessibleText(IAccessible* object, LONG id, bool value = false) {
+    BSTR text = nullptr;
+    auto status = value ? object->get_accValue(accessibleChild(id), &text) : object->get_accName(accessibleChild(id), &text);
+    std::wstring result = SUCCEEDED(status) && text ? std::wstring(text, SysStringLen(text)) : L"";
+    SysFreeString(text); return result;
+}
+static HRESULT accessibleSet(IAccessible* object, LONG id, const std::wstring& value) {
+    auto text = SysAllocStringLen(value.data(), (UINT)value.size());
+    auto status = object->put_accValue(accessibleChild(id), text);
+    SysFreeString(text); return status;
+}
+static void settingsAccessibilityChecks(const Host& host, HWND window, render::Device& device) {
+    preferences::Page page;
+    accessibilityPage = &page;
+    page.init(host, window, device, nullptr);
+    page.top = 80; page.rowHeight = 40;
+    RECT client{}; GetClientRect(window, &client);
+    page.visibleRows = std::max(1, (int)(client.bottom - page.top - page.style.px(40)) / page.rowHeight);
+    page.enter();
+    IAccessible* root = nullptr;
+    check(SUCCEEDED(AccessibleObjectFromWindow(window, OBJID_CLIENT, IID_IAccessible, (void**)&root)) && root,
+          "real WM_GETOBJECT exposes settings through MSAA");
+    LONG count = 0;
+    check(root->get_accChildCount(&count) == S_OK && count == 9, "root exposes seven sections, back and status");
+    std::vector<VARIANT> children(count);
+    LONG received = 0;
+    check(AccessibleChildren(root, 0, count, children.data(), &received) == S_OK && received == count &&
+              children[1].vt == VT_I4 && children[1].lVal == 1000, "enumeration preserves stable non-positional section ids");
+    for (auto& child : children) VariantClear(&child);
+    auto originalLanguage = tr::forced();
+    for (int language : {1, 2}) {
+        tr::forced() = language; page.refresh();
+        for (int group = 0; group < 7; ++group) {
+            check(root->accDoDefaultAction(accessibleChild(1000 + group)) == S_OK &&
+                      accessibleText(root, 0) == tr::get(preferences::groupLabel(group)), "all seven section names follow active UI language");
+            for (auto entry : page.entries())
+                check(accessibleText(root, preferences::Page::fieldIdentity(*entry)) == tr::get(preferences::fieldLabel(*entry)),
+                      "every preference exposes its localized visible label");
+            check(root->accDoDefaultAction(accessibleChild(1)) == S_OK, "accessible section navigation returns to root");
+        }
+    }
+    tr::forced() = originalLanguage; page.refresh();
+    UINT information = 0;
+    check(root->GetTypeInfoCount(&information) == S_OK && information == 1, "standard accessibility automation type information is available");
+    LPOLESTR property = const_cast<LPOLESTR>(L"accName"); DISPID propertyId = 0;
+    check(root->GetIDsOfNames(IID_NULL, &property, 1, 0, &propertyId) == S_OK && propertyId == DISPID_ACC_NAME,
+          "IDispatch exposes standard MSAA property names");
+    auto self = accessibleChild(0); DISPPARAMS parameters{&self, nullptr, 1, 0}; VARIANT dispatched{};
+    check(root->Invoke(DISPID_ACC_NAME, IID_NULL, 0, DISPATCH_PROPERTYGET, &parameters, &dispatched, nullptr, nullptr) == S_OK &&
+              dispatched.vt == VT_BSTR && std::wstring(dispatched.bstrVal) == tr::get(tr::ActSettings),
+          "automation dispatch returns actual settings name");
+    VariantClear(&dispatched);
+    check(root->accDoDefaultAction(accessibleChild(1001)) == S_OK && page.group == 1,
+          "accessible section action enters Windows settings");
+    auto field = [&](const wchar_t* section, const wchar_t* key) {
+        for (const auto& entry : preferences::fields()) if (entry.section == section && entry.key == key) return preferences::Page::fieldIdentity(entry);
+        check(false, "accessible test field exists"); return (LONG)0;
+    };
+    auto gap = field(L"windows", L"gap"), layout = field(L"windows", L"layout");
+    VARIANT role{}, state{}, focus{};
+    check(root->get_accRole(accessibleChild(gap), &role) == S_OK && role.lVal == ROLE_SYSTEM_SLIDER,
+          "numeric preference exposes slider role");
+    check(root->accSelect(SELFLAG_TAKEFOCUS, accessibleChild(gap)) == S_OK &&
+              root->get_accFocus(&focus) == S_OK && focus.lVal == gap, "accessible focus selects and reveals actual row");
+    LONG left = 0, top = 0, width = 0, height = 0;
+    check(root->accLocation(&left, &top, &width, &height, accessibleChild(gap)) == S_OK && width > 0 && height == page.rowHeight,
+          "accessible row geometry uses actual screen coordinates");
+    VARIANT hit{};
+    check(root->accHitTest(left + width / 2, top + height / 2, &hit) == S_OK && hit.lVal == gap,
+          "MSAA hit test resolves visible preference");
+    auto originalDpiContext = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
+    LONG unawareLeft = 0, unawareTop = 0, unawareWidth = 0, unawareHeight = 0;
+    auto unawareLocation = root->accLocation(&unawareLeft, &unawareTop, &unawareWidth, &unawareHeight, accessibleChild(gap));
+    VARIANT unawareHit{};
+    auto unawareHitStatus = root->accHitTest(left + width / 2, top + height / 2, &unawareHit);
+    bool callerDpiRestored = AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(), DPI_AWARENESS_CONTEXT_UNAWARE);
+    SetThreadDpiAwarenessContext(originalDpiContext);
+    check(unawareLocation == S_OK && unawareLeft == left && unawareTop == top && unawareWidth == width && unawareHeight == height &&
+              unawareHitStatus == S_OK && unawareHit.lVal == gap, "accessibility geometry stays physical under DPI-unaware COM caller context");
+    check(callerDpiRestored, "accessibility geometry restores caller DPI context after physical query");
+    check(accessibleSet(root, gap, L"12") == S_OK && page.flush() && ini(host.config, L"windows", L"gap") == L"12",
+          "accessible value edit follows validated INI transaction");
+    check(accessibleSet(root, gap, L"bad") == E_INVALIDARG && page.flush() && ini(host.config, L"windows", L"gap") == L"12",
+          "invalid accessible input never reaches live INI");
+    BSTR description = nullptr;
+    check(root->get_accState(accessibleChild(gap), &state) == S_OK && (state.lVal & STATE_SYSTEM_ALERT_HIGH) &&
+              root->get_accDescription(accessibleChild(gap), &description) == S_OK &&
+              std::wstring(description) == tr::get(tr::PrefInvalid), "validation failure is exposed by state and description, not color alone");
+    SysFreeString(description);
+    check(accessibleSet(root, gap, L"9999") == E_INVALIDARG, "accessible numeric editing enforces field range");
+    check(accessibleSet(root, gap, std::wstring(4096, L'1')) == E_INVALIDARG, "provider bounds oversized external BSTR before copying it");
+    check(accessibleSet(root, gap, std::wstring(L"13\0x", 4)) == E_INVALIDARG, "embedded NUL is rejected rather than silently truncated");
+    check(accessibleSet(root, gap, L"13") == S_OK && page.flush(), "accessible edit recovers after invalid draft");
+    auto locked = CreateFileW(host.config, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    check(locked != INVALID_HANDLE_VALUE, "accessible rollback fixture locks private INI");
+    check(accessibleSet(root, gap, L"14") == S_OK && !page.flush() && ini(host.config, L"windows", L"gap") == L"13",
+          "accessible write failure rolls back through production transaction");
+    description = nullptr;
+    check(root->get_accDescription(accessibleChild(gap), &description) == S_OK && std::wstring(description) == tr::get(tr::PrefSaveFailed),
+          "save failure is announced to accessibility clients");
+    SysFreeString(description); CloseHandle(locked);
+    check(accessibleSet(root, gap, L"15") == S_OK && page.flush(), "accessible settings recover once file lock is released");
+    check(accessibleSet(root, layout, preferences::choiceLabel(L"smart")) == S_OK && page.flush() &&
+              ini(host.config, L"windows", L"layout") == L"smart", "localized combo value maps to validated INI option");
+    auto border = field(L"windows", L"activeBorder");
+    check(accessibleSet(root, border, tr::get(tr::PrefDisabled)) == S_OK && page.flush() &&
+              root->get_accState(accessibleChild(border), &state) == S_OK && !(state.lVal & STATE_SYSTEM_CHECKED),
+          "checkbox exposes checked state and accepts localized setting");
+    check(root->accDoDefaultAction(accessibleChild(border)) == S_OK && page.flush() &&
+              ini(host.config, L"windows", L"activeBorder") == L"1", "checkbox default action uses actual toggle behavior");
+    check(root->accSelect(SELFLAG_TAKEFOCUS, accessibleChild(border)) == S_OK &&
+              root->get_accState(accessibleChild(border), &state) == S_OK && !(state.lVal & STATE_SYSTEM_OFFSCREEN),
+          "offscreen accessible focus scrolls actual page into view");
+
+    auto chooseMenu = [&](LONG target, bool expectedReset) {
+        accessibilityMenuCheck = [&, target, expectedReset] {
+            auto menu = FindWindowW(L"AetherUI.Menu", nullptr);
+            IAccessible* options = nullptr;
+            check(menu && SUCCEEDED(AccessibleObjectFromWindow(menu, OBJID_CLIENT, IID_IAccessible, (void**)&options)) && options,
+                  "real kit popup exposes accessible options");
+            check(options->get_accRole(accessibleChild(0), &role) == S_OK && role.lVal == ROLE_SYSTEM_MENUPOPUP,
+                  "kit popup identifies menu semantics");
+            check(!accessibleText(options, target).empty(), "popup action has localized accessible name");
+            if (expectedReset) check(accessibleText(options, 1) == tr::get(tr::SmartReset), "reset action is inside actual confirmation menu");
+            if (!expectedReset) {
+                BSTR explanation = nullptr;
+                check(options->get_accDescription(accessibleChild(6), &explanation) == S_OK && explanation &&
+                          std::wstring(explanation) == tr::get(tr::RibbonHint), "experimental ribbon explains native minimization before selection");
+                SysFreeString(explanation);
+                explanation=nullptr;
+                check(options->get_accDescription(accessibleChild(7), &explanation) == S_OK && explanation &&
+                          std::wstring(explanation) == tr::get(tr::GroupsHint), "experimental groups explain explicit grouping before selection");
+                SysFreeString(explanation);
+            }
+            check(options->accDoDefaultAction(accessibleChild(target)) == S_OK, "accessible menu action selects actual popup option");
+            options->Release();
+        };
+        PostMessageW(window, WM_APP + 81, 0, 0);
+    };
+    chooseMenu(1, false);
+    check(root->accDoDefaultAction(accessibleChild(layout)) == S_OK && page.flush() &&
+              ini(host.config, L"windows", L"layout") == L"master", "combo default action and popup selection apply real option");
+    chooseMenu(6, false);
+    check(root->accDoDefaultAction(accessibleChild(layout)) == S_OK && page.flush() &&
+              ini(host.config,L"windows",L"layout") == L"ribbon", "accessible popup explicitly applies experimental ribbon mode");
+    chooseMenu(7, false);
+    check(root->accDoDefaultAction(accessibleChild(layout)) == S_OK && page.flush() &&
+              ini(host.config,L"windows",L"layout") == L"groups", "accessible popup explicitly applies experimental groups mode");
+    chooseMenu(2, true);
+    check(root->accDoDefaultAction(accessibleChild(2)) == S_OK && page.flush() && ini(host.config, L"windows", L"gap") == L"15",
+          "accessible reset cancellation preserves section values");
+    chooseMenu(1, true);
+    check(root->accDoDefaultAction(accessibleChild(2)) == S_OK && page.flush() && ini(host.config, L"windows", L"gap") == L"10",
+          "accessible reset requires confirmation before applying defaults");
+    accessibilityMenuCheck = {};
+
+    check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "accessible back returns to section list");
+    check(root->accDoDefaultAction(accessibleChild(1002)) == S_OK && page.group == 2, "accessible Keys section is reachable");
+    auto shortcut = field(L"keys", L"focusLeft");
+    check(accessibleSet(root, shortcut, L"Ctrl+Alt+Left") == S_OK && page.flush(), "accessible hotkey edit uses safe binding validation");
+    check(accessibleSet(root, shortcut, L"A") == E_INVALIDARG && page.flush() &&
+              ini(host.config, L"keys", L"focusLeft") == L"Ctrl+Alt+Left", "accessible shortcut cannot steal normal typing key");
+    check(accessibleSet(root, shortcut, L"") == S_OK && page.flush(), "accessible optional shortcut can be disabled");
+    BSTR staleName = nullptr;
+    check(root->get_accName(accessibleChild(gap), &staleName) == E_INVALIDARG, "retained child id cannot accidentally address a different section field");
+    check(SendMessageW(window, a11y::ActionMessage, 999999, 0x1234) == FALSE, "forged action token is rejected without dereferencing message payload");
+    page.stop();
+    check(root->get_accName(accessibleChild(0), &staleName) == CO_E_OBJNOTCONNECTED &&
+              root->accDoDefaultAction(accessibleChild(shortcut)) == CO_E_OBJNOTCONNECTED,
+          "retained interface disconnects safely when Page stops");
+    page.init(host, window, device, nullptr); page.enter();
+    check(root->accDoDefaultAction(accessibleChild(1001)) == CO_E_OBJNOTCONNECTED && page.group == -1,
+          "old interface cannot act on new Page lifetime reusing same HWND");
+    root->Release();
+    page.stop(); accessibilityPage = nullptr;
+    check(a11y::providers.empty() && a11y::actions.empty(), "accessibility providers and action records are released after page lifecycle");
+    check(DeleteFileW((std::wstring(host.config) + L".before-settings.bak").c_str()) != 0, "accessible private backup removed");
+    pump();
+}
