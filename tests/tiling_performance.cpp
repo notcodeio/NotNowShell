@@ -221,6 +221,7 @@ static void run(const std::wstring& executable, bool fullUi) {
     write(L"windows", L"smartMinHeight", L"0");
     write(L"windows", L"floatClasses", L"");
     write(L"windows", L"gameFloat", L"0");
+    write(L"windows", L"unfocusedGraceMs", L"0");
     write(L"keys", L"modifier", L"ctrlalt");
     write(L"keys", L"emergency", L"Ctrl+Alt+Shift+F12");
     write(L"recovery", L"explorerOnCrash", L"0");

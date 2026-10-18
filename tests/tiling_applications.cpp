@@ -213,7 +213,7 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
     auto write=[&](const wchar_t* section,const wchar_t* key,const wchar_t* value){require(WritePrivateProfileStringW(section,key,value,environment.profile.c_str())!=0,"write isolated application test configuration");};
     write(L"modules",L"windows",L"1");write(L"modules",L"panel",L"0");write(L"modules",L"launcher",L"1");write(L"modules",L"tray",L"0");
     write(L"windows",L"layout",L"smart");write(L"windows",L"tiling",L"1");write(L"windows",L"smartMinWidth",L"0");write(L"windows",L"smartMinHeight",L"0");
-    write(L"windows",L"floatClasses",L"");write(L"windows",L"gameFloat",L"0");write(L"keys",L"modifier",L"ctrlalt");
+    write(L"windows",L"floatClasses",L"");write(L"windows",L"gameFloat",L"0");write(L"windows",L"unfocusedGraceMs",L"0");write(L"keys",L"modifier",L"ctrlalt");
     write(L"keys",L"emergency",L"Ctrl+Alt+Shift+F12");write(L"recovery",L"explorerOnCrash",L"0");write(L"launcher",L"storeApps",L"0");
     environment.original=GetThreadDesktop(GetCurrentThreadId());environment.desktopName=L"AetherUI.Applications."+std::to_wstring(GetCurrentProcessId());
     environment.desktop=CreateDesktopW(environment.desktopName.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
