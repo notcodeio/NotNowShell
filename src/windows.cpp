@@ -1,5 +1,6 @@
 #include "common.hpp"
 #include "config_transaction.hpp"
+#include <atomic>
 #include "layout.hpp"
 #include "rules.hpp"
 #include "game.hpp"
@@ -87,6 +88,80 @@ static tiletree::WindowId dragGeneration = 0;
 static HWND focused[9]{};
 static HWND pendingFocus = nullptr;
 static int focusAttempts = 0;
+// Mod+wheel anywhere scrolls the ribbon (up: the window to the left, down: to the right). A low-level mouse hook on its
+// own thread, installed only while the ribbon layout is active, so no other layout (and no game) pays for it. The
+// thread only posts to the sink; it keeps this DLL mapped until it has left.
+namespace ribbonwheel {
+constexpr UINT Message = WM_APP + 40; // to the sink: wParam 1 = previous, 0 = next
+constexpr UINT MaskMessage = WM_APP + 41; // to the hook thread itself: send the dummy key
+inline std::atomic<UINT> modifiers{0};
+inline std::atomic<HWND> target{nullptr};
+inline HANDLE thread = nullptr;
+inline DWORD threadId = 0;
+inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
+    if (code == HC_ACTION && message == WM_MOUSEWHEEL) {
+        auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
+        UINT mods = modifiers.load();
+        bool held = mods == MOD_WIN ? down(VK_LWIN) || down(VK_RWIN) : down(VK_CONTROL) && down(VK_MENU);
+        if (held) {
+            short delta = (short)HIWORD(((MSLLHOOKSTRUCT*)data)->mouseData);
+            PostMessageW(target.load(), Message, delta > 0 ? 1 : 0, 0);
+            // Like the Win shortcuts, a dummy key keeps Win's release from opening Start. It is sent by this thread's
+            // loop after the hook has returned: injecting input from inside a low-level hook can make the hook run
+            // late, and Windows silently removes a late hook (Win+wheel then reaches Explorer and opens Start).
+            if (mods == MOD_WIN) PostThreadMessageW(GetCurrentThreadId(), MaskMessage, 0, 0);
+            return 1; // the window under the pointer does not scroll as well
+        }
+    }
+    return CallNextHookEx(nullptr, code, message, data);
+}
+inline DWORD WINAPI loop(void* ready) {
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&proc, &self);
+    MSG msg;
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    auto hook = SetWindowsHookExW(WH_MOUSE_LL, proc, GetModuleHandleW(nullptr), 0);
+    SetEvent((HANDLE)ready);
+    if (hook) {
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            if (msg.message != MaskMessage) continue;
+            MSG more; // several notches in one go need one dummy key
+            while (PeekMessageW(&more, nullptr, MaskMessage, MaskMessage, PM_REMOVE)) {
+            }
+            INPUT dummy[2]{};
+            dummy[0].type = dummy[1].type = INPUT_KEYBOARD;
+            dummy[0].ki.wVk = dummy[1].ki.wVk = 0xE8;
+            dummy[1].ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(2, dummy, sizeof(INPUT));
+        }
+        UnhookWindowsHookEx(hook);
+    }
+    if (self) FreeLibraryAndExitThread(self, 0);
+    return 0;
+}
+inline void stop() {
+    if (!thread) return;
+    PostThreadMessageW(threadId, WM_QUIT, 0, 0);
+    WaitForSingleObject(thread, 2000); // it only waits in GetMessage; the pinned DLL makes a late exit safe
+    CloseHandle(thread);
+    thread = nullptr;
+    threadId = 0;
+}
+inline void sync(HWND sink, bool wanted, UINT modifier) {
+    target = sink;
+    modifiers = (modifier & MOD_WIN) ? MOD_WIN : (MOD_CONTROL | MOD_ALT);
+    if (!wanted) {
+        stop();
+        return;
+    }
+    if (thread) return;
+    auto ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) return;
+    thread = CreateThread(nullptr, 0, loop, ready, 0, &threadId);
+    if (thread) WaitForSingleObject(ready, 2000);
+    CloseHandle(ready);
+}
+} // namespace ribbonwheel
 namespace ribbon { inline void select(HWND window); }
 namespace grouped { inline void select(HWND window, bool restoreMinimized = false); }
 static void focusWindow(HWND window) {
@@ -519,7 +594,8 @@ static void refresh() {
     WPARAM occupied = 0;
     for (auto& c : clients)
         if (c.space >= 0 && c.space < 32) occupied |= (WPARAM)1 << c.space;
-    PostMessageW(host.window, EV_STATUS, current, tiling);
+    PostMessageW(host.window, EV_STATUS, current, tiling ? 1 | (ribbonTiling ? 2 : 0) : 0); // bit 0 tiling, bit 1 ribbon
+    ribbonwheel::sync(sink, tiling && ribbonTiling, modifierFor(host.config, host.shell));
     PostMessageW(host.window, EV_SPACES, occupied, 0);
     PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, (LPARAM)GetForegroundWindow());
     if (groupTiling || groupsPublished) PostMessageW(host.window,EV_GROUPS,0,0);
@@ -758,6 +834,10 @@ static void dragEvent(DWORD event, HWND w) {
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == ribbonwheel::Message) {
+        if (ribbonTiling && tiling) action(a ? FocusPrevious : FocusNext);
+        return 0;
+    }
     if (m == WM_TIMER && a == 2) {
         KillTimer(w, 2);
         if (tiling || ribbon::pending()) refresh();
@@ -1002,6 +1082,7 @@ extern "C" __declspec(dllexport) BOOL ExecuteGroupCommand(const groupui::Request
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    ribbonwheel::stop();
     PostMessageW(host.window, EV_TILING_FRAME, 0, 0);
     PostMessageW(host.window, EV_GROUPS, 0, 0);
     groupsPublished = false;

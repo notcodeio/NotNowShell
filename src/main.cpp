@@ -54,8 +54,78 @@ static UINT_PTR configRevision = 0;
 // Explorer's taskbar when AetherUI runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
 static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
+// Next to Explorer with its taskbar hidden, the Start menu has no place either (`[explorer] startMenu=0`, the default).
+// Windows opens Start when Win goes up without another key in between, so the real Win release is swallowed and
+// replayed after a dummy key (0xE8, as the Win shortcuts do). Ctrl+Esc, the other way to Start, is dropped. The hook
+// lives on its own thread: a stalled UI thread must never delay the keyboard. Should the replay fail, the real
+// release passes through instead: Start may open, but Win can never stay stuck down.
+namespace startmenu {
+constexpr ULONG_PTR Marker = 0x41455448; // dwExtraInfo of our own replayed keys ("AETH")
+inline HANDLE thread = nullptr;
+inline DWORD threadId = 0;
+inline bool escapeSwallowed = false;
+inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
+    if (code != HC_ACTION) return CallNextHookEx(nullptr, code, message, data);
+    auto key = (KBDLLHOOKSTRUCT*)data;
+    if (key->dwExtraInfo == Marker) return CallNextHookEx(nullptr, code, message, data);
+    bool up = message == WM_KEYUP || message == WM_SYSKEYUP;
+    if (key->vkCode == VK_ESCAPE) {
+        bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0, other = (GetAsyncKeyState(VK_MENU) & 0x8000) ||
+                    (GetAsyncKeyState(VK_SHIFT) & 0x8000) || (GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000);
+        if (!up && ctrl && !other) {
+            escapeSwallowed = true;
+            return 1;
+        }
+        if (up && escapeSwallowed) {
+            escapeSwallowed = false;
+            return 1;
+        }
+    }
+    if (up && (key->vkCode == VK_LWIN || key->vkCode == VK_RWIN)) {
+        INPUT replay[3]{};
+        for (auto& input : replay) {
+            input.type = INPUT_KEYBOARD;
+            input.ki.dwExtraInfo = Marker;
+        }
+        replay[0].ki.wVk = replay[1].ki.wVk = 0xE8;
+        replay[1].ki.dwFlags = KEYEVENTF_KEYUP;
+        replay[2].ki.wVk = (WORD)key->vkCode;
+        replay[2].ki.dwFlags = KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY;
+        if (SendInput(3, replay, sizeof(INPUT)) == 3) return 1; // the replay carries the release
+    }
+    return CallNextHookEx(nullptr, code, message, data);
+}
+inline DWORD WINAPI loop(void* ready) {
+    MSG msg;
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    auto hook = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
+    SetEvent((HANDLE)ready);
+    if (hook) {
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        }
+        UnhookWindowsHookEx(hook);
+    }
+    return 0;
+}
+inline void sync(bool wanted) {
+    if (!wanted && thread) {
+        PostThreadMessageW(threadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(thread, 2000); // it only waits in GetMessage; core code is never unloaded
+        CloseHandle(thread);
+        thread = nullptr;
+        threadId = 0;
+    } else if (wanted && !thread) {
+        auto ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!ready) return;
+        thread = CreateThread(nullptr, 0, loop, ready, 0, &threadId);
+        if (thread) WaitForSingleObject(ready, 2000);
+        CloseHandle(ready);
+    }
+}
+} // namespace startmenu
 static void applyTaskbar() {
     bool wanted = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
+    startmenu::sync(wanted && GetPrivateProfileIntW(L"explorer", L"startMenu", 0, configPath.c_str()) == 0);
     if (wanted && !taskbarHidden && taskbarOriginal >= 0) {
         // Auto-hide first (no reserved area, no hover pop-up), then take the window off the screen and keep it off.
         if (!taskbar::hidden(taskbarOriginal)) taskbar::set(taskbarOriginal | ABS_AUTOHIDE);
@@ -613,6 +683,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         KillTimer(controller, 3);
         taskbarHidden = false;
     }
+    startmenu::sync(false); // the Start menu belongs to Explorer again
     stopEvents();
     DeregisterShellHookWindow(controller);
     for (auto it = modules.rbegin(); it != modules.rend(); ++it) {

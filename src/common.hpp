@@ -30,6 +30,7 @@ struct TilingPreview {
 };
 using TilingPreviewFn = BOOL (*)(HWND, POINT, TilingPreview*);
 
+// EV_STATUS: wParam = current workspace, lParam bit 0 = tiling on, bit 1 = ribbon layout (0 when tiling is paused).
 constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = WM_APP + 12, EV_DISPLAY = WM_APP + 13,
                EV_DRAG = WM_APP + 14, EV_HEALTH = WM_APP + 15, EV_CONFIG = WM_APP + 16, EV_RELOAD = WM_APP + 17,
                // wParam: bit i set when workspace i holds at least one managed window.
