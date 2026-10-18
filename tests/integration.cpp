@@ -135,6 +135,7 @@ int wmain(int argc, wchar_t** argv) {
     auto config = root + L"\\integration.ini";
     for (auto name : {L"windows", L"panel", L"launcher", L"tray"})
         WritePrivateProfileStringW(L"modules", name, L"1", config.c_str());
+    WritePrivateProfileStringW(L"launcher", L"fileIndex", L"0", config.c_str()); // tests must not scan the user's drives
     WritePrivateProfileStringW(L"recovery", L"explorerOnCrash", L"0", config.c_str());
     WritePrivateProfileStringW(L"keys", L"emergency", L"Ctrl+Alt+Shift+F12", config.c_str());
     WritePrivateProfileStringW(L"windows", L"floatClasses", L"", config.c_str());
