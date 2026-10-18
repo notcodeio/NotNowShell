@@ -192,6 +192,25 @@ inline bool appWindow(HWND w) {
     return wcscmp(cls, L"Progman") && wcscmp(cls, L"WorkerW") && wcscmp(cls, L"Shell_TrayWnd") &&
            wcscmp(cls, L"Shell_SecondaryTrayWnd");
 }
+// Windows' own flyouts (clipboard history, quick settings, Start, search, emoji panel) are transparent host windows as
+// big as the monitor; they must never count as a fullscreen game, or the panel and tray hide and the Win-chord hook
+// is dropped every time one opens.
+inline bool shellSurfaceProcess(DWORD pid) {
+    bool shell = false;
+    if (auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        wchar_t path[MAX_PATH * 2];
+        DWORD length = MAX_PATH * 2;
+        if (QueryFullProcessImageNameW(process, 0, path, &length)) {
+            auto name = wcsrchr(path, L'\\');
+            name = name ? name + 1 : path;
+            for (auto known : {L"explorer.exe", L"ShellExperienceHost.exe", L"StartMenuExperienceHost.exe", L"SearchHost.exe",
+                               L"TextInputHost.exe", L"ShellHost.exe"})
+                shell = shell || !_wcsicmp(name, known);
+        }
+        CloseHandle(process);
+    }
+    return shell;
+}
 // The foreground window when it covers `monitor` like a fullscreen game or
 // video: borderless or exclusive, not maximized. Shell surfaces are ignored.
 inline HWND fullscreenForeground(HMONITOR monitor) {
@@ -208,10 +227,9 @@ inline HWND fullscreenForeground(HMONITOR monitor) {
     if (!GetMonitorInfoW(monitor, &mi)) return nullptr;
     RECT r{};
     if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r)))) GetWindowRect(w, &r);
-    return r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right &&
-                   r.bottom >= mi.rcMonitor.bottom
-               ? w
-               : nullptr;
+    bool covers = r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right &&
+                  r.bottom >= mi.rcMonitor.bottom;
+    return covers && !shellSurfaceProcess(pid) ? w : nullptr;
 }
 // True while a fullscreen game or video is in front: shell hotkeys must not touch windows then.
 inline bool gameInFront() {
