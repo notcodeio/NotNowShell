@@ -18,6 +18,7 @@
 #include "../src/glyphs.hpp"
 #include "../src/mixer_model.hpp"
 #include "../src/file_index.hpp"
+#include "../src/launcher_query.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -43,7 +44,7 @@ int main() {
                 auto items = preferences::listItems(sample, separator);
                 check(items.size() == 2 && items[0] == L"a" && items[1] == L"b", "chip list drops blanks and trims entries");
             }
-        check(lists == 5, "process filters, AI and game words and tray pins are lists");
+        check(lists == 7, "process filters, AI and game words, tray pins and file index drives and exclusions are lists");
         check(preferences::listItems(L"", L';').empty(), "an empty list has no chips");
         auto forced = tr::forced();
         tr::setLanguage(L"en");
@@ -649,5 +650,23 @@ int main() {
         check(fileindex::decodeRequest(fileindex::encodeRequest(L"a\tb", 30), q, limit) && q == L"a b" && limit == 30, "request round trip");
         check(!fileindex::decodeRequest(L"X", q, limit), "garbage request is refused");
     }
-    std::cout << checks << " checks passed\n";
+    {
+        double v = 0;
+        auto calc = [&](const wchar_t* text) { return lq::Calculator::evaluate(text, v); };
+        check(calc(L"2+2*3") && v == 8, "calculator precedence");
+        check(calc(L"(1+2)^2") && v == 9 && calc(L"2^3^2") && v == 512, "calculator powers, right associative");
+        check(calc(L"sqrt(16)+abs(-1)") && v == 5, "calculator functions");
+        check(calc(L"= 5*5") && v == 25 && calc(L"-3+5") && v == 2 && calc(L"1,5*2") && v == 3, "calculator equals sign, unary minus, decimal comma");
+        check(calc(L"pi*2") && std::fabs(v - 6.283185307) < 1e-6, "calculator constants");
+        check(!calc(L"2024") && !calc(L"7zip") && !calc(L"1/0") && !calc(L"(1+2") && !calc(L"dota 2") && !calc(L"") && !calc(L"2+"),
+              "plain numbers, names, division by zero and broken input are not calculations");
+        check(lq::formatNumber(2.5) == L"2.5" && lq::formatNumber(8) == L"8" && lq::formatNumber(1.0 / 3) == L"0.3333333333", "number formatting");
+        std::wstring out;
+        check(lq::convert(L"5 km to mi", out) && out.rfind(L"3.10685", 0) == 0 && out.find(L" mi") != std::wstring::npos, "km to miles");
+        check(lq::convert(L"100 f в c", out) && out.rfind(L"37.77", 0) == 0, "Fahrenheit to Celsius, Russian link word");
+        check(lq::convert(L"2gb=mb", out) && out == L"2048 mb" && lq::convert(L"1 h -> min", out) && out == L"60 min", "glued units and arrow");
+        check(!lq::convert(L"5 kg to m", out) && !lq::convert(L"5 km", out) && !lq::convert(L"abc to d", out), "mixed or incomplete conversions are refused");
+        check(lq::urlEncode(L"a \x0431&c") == L"a+%D0%B1%26c", "URL encoding is UTF-8 percent encoding");
+        check(lq::webUrl(L"https://x/?q=%s&l=1", L"a b") == L"https://x/?q=a+b&l=1" && lq::webUrl(L"https://x", L"a").empty(), "web search URL");
+    }    std::cout << checks << " checks passed\n";
 }
