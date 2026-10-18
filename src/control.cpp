@@ -53,6 +53,10 @@ static std::vector<float> appear;
 static float heightShown = 0;
 static int selected = -1, contentHeight = 0;
 static bool closing = false, activated = false, anchored = false, anchoredTop = true;
+// Beside a left/right panel the flyout hangs level with the module that opened it, grows downwards and stays inside the
+// work area for its final height; it slides in sideways from the panel.
+static bool sideAnchored = false, sideLeft = false;
+static int sideTop = 0, workTop = 0, workBottom = 0;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static int baseX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownH = -1, shownAlpha = -1;
 static int anchorX = 0, anchorY = 0;
@@ -368,10 +372,15 @@ static void applyGeometry() {
     int width = px(340), height = heightShown > 0 ? (int)lroundf(heightShown) : contentHeight;
     int slide = (int)lroundf((1.f - visible) * px(10)) * (anchoredTop ? -1 : 1);
     int y = (anchoredTop ? baseY : baseY - height) + slide;
+    int x = baseX;
+    if (sideAnchored) {
+        y = std::clamp(sideTop, workTop + px(12), std::max(workTop + px(12), workBottom - px(12) - std::max(contentHeight, height)));
+        x = baseX + (sideLeft ? -slide : slide);
+    }
     int alpha = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
-    if (baseX != shownX || y != shownY || height != shownH) {
-        SetWindowPos(window, nullptr, baseX, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-        shownX = baseX;
+    if (x != shownX || y != shownY || height != shownH) {
+        SetWindowPos(window, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        shownX = x;
         shownY = y;
         shownH = height;
     }
@@ -401,6 +410,11 @@ static void place() {
         baseX = leftPanel ? anchorX + px(6) : anchorX - width - px(6);
         baseX = std::clamp(baseX, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - width - margin);
         baseY = mi.rcMonitor.bottom - margin;
+        sideAnchored = true;
+        sideLeft = leftPanel;
+        sideTop = anchorY - px(28);
+        workTop = mi.rcWork.top;
+        workBottom = mi.rcWork.bottom;
     }
 }
 static void wake() {
