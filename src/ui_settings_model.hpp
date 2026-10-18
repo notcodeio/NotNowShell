@@ -20,11 +20,11 @@ inline const std::vector<Field>& fields() {
         {0, L"appearance", L"background", L"181B24", Kind::Color},
         {0, L"appearance", L"foreground", L"C6D0F5", Kind::Color},
         {0, L"appearance", L"accent", L"8CAAEE", Kind::Color},
-        {0, L"appearance", L"muted", L"737994", Kind::Color},
+        {0, L"appearance", L"muted", L"8B91AD", Kind::Color},
         {0, L"appearance", L"font", L"Segoe UI", Kind::Text},
         {0, L"appearance", L"panelOpacity", L"88", Kind::Number, 40, 100},
-        {0, L"appearance", L"popupOpacity", L"92", Kind::Number, 40, 100},
-        {0, L"appearance", L"settingsOpacity", L"96", Kind::Number, 60, 100},
+        {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},
+        {0, L"appearance", L"settingsOpacity", L"100", Kind::Number, 85, 100},
         {1, L"windows", L"tiling", L"1", Kind::Toggle},
         {1, L"windows", L"gap", L"10", Kind::Number, 0, 100},
         {1, L"windows", L"masterPercent", L"58", Kind::Number, 20, 80},
@@ -104,7 +104,7 @@ inline bool integer(const std::wstring& value, int low, int high) {
 inline bool valid(const Field& field, const std::wstring& value) {
     if (value.size() > 4095 || value.find_first_of(L"\r\n") != std::wstring::npos ||
         value.find(L'\0') != std::wstring::npos) return false;
-    if (field.section == L"modules" && field.key == L"launcher" && value != L"1") return false;
+    if (field.section == L"modules" && (field.key == L"launcher" || field.key == L"panel") && value != L"1") return false;
     if (field.kind == Kind::Number) return integer(value, field.low, field.high);
     if (field.kind == Kind::Toggle) return value == L"0" || value == L"1";
     if (field.kind == Kind::Color)

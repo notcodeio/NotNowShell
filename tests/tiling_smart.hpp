@@ -229,6 +229,26 @@ static void runSmartTilingTests(HWND first, HWND second) {
     action(RetryTiling, third);
     check(!find(third)->smartFloating && !find(third)->floating,
           "repeated notification retry cannot turn an already tiled window into floating");
+    {
+        // A window pushed out for lack of space returns by itself after a display/configuration change, not before.
+        SetPropW(third, L"Audit.MinimumWidth", (HANDLE)(INT_PTR)((work.right - work.left) * 2));
+        find(third)->minimumChecked = 0;
+        refresh();
+        pump();
+        check(find(third)->smartFloating && find(third)->deferReason == 1, "overflow defers a window with the insufficient-space reason");
+        RemovePropW(third, L"Audit.MinimumWidth");
+        find(third)->minimumChecked = 0;
+        refresh();
+        pump();
+        check(find(third)->smartFloating, "without a display change the deferred window stays out of the layout");
+        ++displayEpoch;
+        find(third)->minimumChecked = 0;
+        refresh();
+        pump();
+        refresh();
+        check(!find(third)->smartFloating && smart::stateFor(monitor).tree.contains(thirdId),
+              "a display change gives the deferred window another chance");
+    }
 
     auto oldGeneration = find(first)->generation;
     auto savedPlacement = find(first)->original;

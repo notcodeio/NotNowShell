@@ -1,5 +1,6 @@
 #pragma once
 #include "common.hpp"
+#include "ini_unicode.hpp"
 // All edits target a sibling temporary file. The live configuration changes once.
 class ConfigTransaction {
     std::wstring destination, temporary;
@@ -11,9 +12,15 @@ public:
     ~ConfigTransaction() { DeleteFileW(temporary.c_str()); }
     ConfigTransaction(const ConfigTransaction&) = delete;
     ConfigTransaction& operator=(const ConfigTransaction&) = delete;
-    bool begin() { return CopyFileW(destination.c_str(), temporary.c_str(), FALSE) != FALSE; }
+    bool begin() {
+        iniunicode::ensure(destination); // keeps non-ASCII values intact (see ini_unicode.hpp)
+        return CopyFileW(destination.c_str(), temporary.c_str(), FALSE) != FALSE;
+    }
     bool write(const wchar_t* section, const wchar_t* key, const std::wstring& value) {
         return WritePrivateProfileStringW(section, key, value.c_str(), temporary.c_str()) != FALSE;
+    }
+    bool remove(const wchar_t* section, const wchar_t* key) {
+        return WritePrivateProfileStringW(section, key, nullptr, temporary.c_str()) != FALSE;
     }
     bool commit() {
         // The profile API also returns zero for a successful cache flush.
@@ -28,3 +35,15 @@ public:
                            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
     }
 };
+// One key, atomically: copy, edit, replace. A value of nullptr deletes the key. When the replacement is impossible
+// (file locked by an editor, read-only) the profile API is used directly so the setting is not lost.
+inline bool writeConfigValue(const wchar_t* path, const wchar_t* section, const wchar_t* key, const wchar_t* value) {
+    {
+        ConfigTransaction transaction(path);
+        if (transaction.begin()) {
+            bool ok = value ? transaction.write(section, key, value) : transaction.remove(section, key);
+            if (ok && transaction.commit()) return true;
+        }
+    }
+    return WritePrivateProfileStringW(section, key, value, path) != FALSE;
+}

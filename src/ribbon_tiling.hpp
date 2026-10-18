@@ -6,7 +6,7 @@ namespace ribbon {
 struct State { int space; std::wstring monitor; tileribbon::Model model; tileribbon::View last; };
 struct Route { tiletree::WindowId window; std::wstring monitor; int width; };
 struct Snapshot { std::vector<State> states; std::vector<Route> routes; };
-inline std::vector<State> states;
+inline std::deque<State> states; // a deque: references handed out by stateFor() survive later push_back calls
 inline std::map<int, std::vector<Snapshot>> histories;
 inline decltype(&ShowWindowAsync) showWindow = ShowWindowAsync;
 inline void failed(Client& client) { smart::defer(client, groupTiling ? 13 : 12); SetTimer(sink, 2, 16, nullptr); }
@@ -50,10 +50,17 @@ inline bool transition(Client& client, bool park) {
         return true;
     }
     if (client.ribbonFailed) return false;
-    if (park && (!(GetWindowLongPtrW(client.w, GWL_STYLE) & WS_MINIMIZEBOX) ||
-                 GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) == client.w)) {
+    if (park && !(GetWindowLongPtrW(client.w, GWL_STYLE) & WS_MINIMIZEBOX)) { failed(client); return false; }
+    if (park && GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) == client.w) {
+        // The window that has just lost its tab may still be in the foreground for a moment (focus follows
+        // asynchronously, or the system delayed it): wait a bounded time before declaring the parking unsafe.
+        auto waiting = GetTickCount64();
+        if (!client.ribbonForegroundAt) client.ribbonForegroundAt = waiting;
+        if (waiting - client.ribbonForegroundAt < 1000) { SetTimer(sink, 2, 100, nullptr); return false; }
+        client.ribbonForegroundAt = 0;
         failed(client); return false;
     }
+    client.ribbonForegroundAt = 0;
     if (client.ribbonGoal != goal) { client.ribbonGoal = goal; client.ribbonAttempts = 0; client.ribbonAt = 0; }
     auto now = GetTickCount64();
     if (client.ribbonAt && now - client.ribbonAt < 250) { SetTimer(sink, 2, 100, nullptr); return false; }

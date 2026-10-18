@@ -216,6 +216,7 @@ enum Id {
     GroupPreviousTab, GroupNextTab, GroupAllTabs, GroupDetach, GroupUngroup, GroupTabHint, GroupJoinWith, GroupsHint, GroupUntitled,
     GroupPickSource, GroupPickTarget,
     FilesManagerAether, FilesManagerExplorer,
+    DrawerHint, SearchPlaceholder, NoMatchTitle, NoMatchRun, FilesNothingSelected, FilesToRecycle,
     Count
 };
 inline const wchar_t* get(Id id, bool russian) {
@@ -240,7 +241,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Indexing Start menu…",
                                        L"Type to search",
                                        L"Run “%s”  —  Enter",
-                                       L"↑ ↓ select    Enter open    Tab category    F5 refresh    Esc close",
+                              L"↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close",
                                        L"No app is playing sound",
                                        L"System sounds",
                                        L"Sound settings",
@@ -359,7 +360,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Saving…", L"Could not save. Changes were rolled back; check file access.",
                                        L"Changes save automatically · Esc returns to apps", L"↑ ↓ select · Enter open · Tab section · Ctrl+1…7",
                                        L"Enter toggles a module · ← → changes its order · right-side arrows move it",
-                                       L"The launcher must stay enabled: it contains all settings.",
+                                       L"The panel and the launcher must stay enabled: they hold the settings and every control.",
                                        L"FAVORITES", L"Home", L"Desktop", L"Downloads", L"Documents", L"Pictures", L"Music",
                                        L"DEVICES", L"Recycle bin", L"New folder", L"Name", L"Size", L"Modified", L"Details",
                                        L"Search in folder", L"Copy", L"Cut", L"Paste", L"Rename", L"Hidden files", L"Sort",
@@ -372,7 +373,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Up", L"Path", L"This folder is empty", L"No matching files", L"%s free", L"Open",
                                        L"List view", L"Grid view", L"Loading preview…", L"No preview for this file type",
                                        L"Preview unavailable", L"Preview limited to the first 32 KB", L"Empty text file",
-                                       L"Smart tiling", L"Comfortable width, DIP", L"Comfortable height, DIP", L"Undo layout change",
+                                       L"Smart tiling", L"Comfortable width, px", L"Comfortable height, px", L"Undo layout change",
                                        L"Return to tiling", L"Focus window", L"Swap window",
                                        L"There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.",
                                        L"This application did not accept its tiled size. The window remains floating and usable.",
@@ -385,7 +386,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Press a shortcut · Delete disables · Esc cancels",
                                        L"Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.",
                                        L"Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back", L"Adapt to window shape",
-                                       L"Active window border", L"Border width, DIP", L"Motion", L"Follow system", L"Off",
+                                       L"Active window border", L"Border width, px", L"Motion", L"Follow system", L"Off",
                                        L"This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.", L"Got it", L"Change",
                                        L"Smart layout templates (experimental)", L"Save this workspace layout", L"Restore this workspace layout",
                                        L"Panel menu / launcher · apps only, no documents",
@@ -405,7 +406,9 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.",
                                        L"Group windows…", L"Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.", L"Untitled window",
                                        L"Choose a window to group", L"Choose its destination",
-                                       L"AetherUI Files", L"Windows Explorer"};
+                                       L"AetherUI Files", L"Windows Explorer",
+                                       L"Middle click pins to the panel", L"Search apps, files and commands", L"Nothing found",
+                                       L"Enter runs the text as a command", L"Nothing selected", L"Move to Recycle bin"};
     static const wchar_t* ru[Count] = {L"Все",
                                        L"Программы",
                                        L"Игры",
@@ -427,7 +430,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Индексирую меню «Пуск»…",
                                        L"Начните вводить",
                                        L"Запустить «%s»  —  Enter",
-                                       L"↑ ↓ выбор    Enter открыть    Tab категория    F5 обновить    Esc закрыть",
+                              L"↑ ↓ выбор   Enter открыть   Tab категория   F5 обновить   Esc закрыть",
                                        L"Сейчас ничего не играет",
                                        L"Системные звуки",
                                        L"Параметры звука",
@@ -546,7 +549,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Сохранение…", L"Не удалось сохранить. Изменения отменены; проверьте доступ к файлу.",
                                        L"Изменения сохраняются сразу · Esc возвращает к программам", L"↑ ↓ выбор · Enter открыть · Tab раздел · Ctrl+1…7",
                                        L"Enter включает модуль · ← → меняют порядок · стрелки справа перемещают",
-                                       L"Лаунчер должен оставаться включённым: в нём находятся все настройки.",
+                                       L"Панель и лаунчер должны оставаться включёнными: в них находятся настройки и все элементы управления.",
                                        L"ИЗБРАННОЕ", L"Главная", L"Рабочий стол", L"Загрузки", L"Документы", L"Изображения", L"Музыка",
                                        L"УСТРОЙСТВА", L"Корзина", L"Новая папка", L"Имя", L"Размер", L"Изменён", L"Сведения",
                                        L"Поиск в папке", L"Копировать", L"Вырезать", L"Вставить", L"Переименовать", L"Скрытые файлы", L"Сортировка",
@@ -559,7 +562,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Вверх", L"Путь", L"Папка пуста", L"Совпадений нет", L"Свободно: %s", L"Открыть",
                                        L"Список", L"Сетка", L"Загрузка предпросмотра…", L"Нет предпросмотра для этого типа",
                                        L"Предпросмотр недоступен", L"Показаны первые 32 КБ", L"Пустой текстовый файл",
-                                       L"Умная раскладка", L"Комфортная ширина, DIP", L"Комфортная высота, DIP", L"Отменить изменение раскладки",
+                                       L"Умная раскладка", L"Комфортная ширина, px", L"Комфортная высота, px", L"Отменить изменение раскладки",
                                        L"Вернуть в раскладку", L"Перейти к окну", L"Переставить окно",
                                        L"Для этого окна не хватает места. Оно осталось плавающим. Закройте другое окно или измените комфортный минимум в настройках.",
                                        L"Приложение не приняло размер плитки. Окно осталось плавающим и доступным для работы.",
@@ -572,7 +575,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Нажмите сочетание · Delete отключает · Esc отменяет",
                                        L"Некоторые дополнительные сочетания заняты или небезопасны. Выберите другие в настройках. Обычные клавиши ввода без модификаторов не перехватываются.",
                                        L"Стрелки — изменить · Enter — открыть · Ctrl+R — сброс · Esc — назад", L"По форме окна",
-                                       L"Рамка активного окна", L"Толщина рамки, DIP", L"Анимации", L"Как в системе", L"Выключены",
+                                       L"Рамка активного окна", L"Толщина рамки, px", L"Анимации", L"Как в системе", L"Выключены",
                                        L"Отмена затрагивает другое рабочее пространство. Сначала отмените более поздние изменения в нём. Если его история уже очищена, этот перенос отменить нельзя.", L"Понятно", L"Изменить",
                                        L"Шаблоны умной раскладки (эксперимент)", L"Сохранить раскладку пространства", L"Восстановить раскладку пространства",
                                        L"Меню панели / лаунчер · приложения, без документов",
@@ -592,7 +595,9 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Стрелки выбирают вкладки. Правая кнопка — отделение и отмена. Свёрнутые вручную окна открываются через панель задач.",
                                        L"Объединить окна…", L"Объединяйте окна одного экрана во вкладки. Неактивные вкладки свёрнуты и остаются на панели задач. Группы создаются только явно.", L"Окно без заголовка",
                                        L"Выберите окно для объединения", L"Выберите, с каким окном объединить",
-                                       L"Файлы AetherUI", L"Проводник Windows"};
+                                       L"Файлы AetherUI", L"Проводник Windows",
+                                       L"Средняя кнопка — на панель", L"Найти программу, файл или команду", L"Ничего не найдено",
+                                       L"Enter — запустить текст как команду", L"Ничего не выбрано", L"Переместить в корзину"};
     return id >= 0 && id < Count ? (russian ? ru : en)[id] : L"";
 }
 inline int& forced() { // 0 = follow Windows, 1 = English, 2 = Russian

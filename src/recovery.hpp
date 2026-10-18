@@ -58,6 +58,16 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
                  UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false, int taskbarState = -1) {
     auto parent = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, FALSE, pid);
     if (!parent) return 7;
+    // The watcher may only supervise (and, on a hang, terminate) a process running this very executable.
+    {
+        wchar_t other[32768]{}, own[32768]{};
+        DWORD otherLength = 32768;
+        if (!QueryFullProcessImageNameW(parent, 0, other, &otherLength) || !GetModuleFileNameW(nullptr, own, 32768) ||
+            _wcsicmp(other, own)) {
+            CloseHandle(parent);
+            return 7;
+        }
+    }
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = DefWindowProcW;
@@ -169,6 +179,8 @@ inline bool start(const wchar_t* executable, bool explorer, int timeoutSeconds,
         CloseHandle(ready);
         CloseHandle(runningSignal);
         runningSignal = nullptr;
+        if (hotSwapSignal) CloseHandle(hotSwapSignal);
+        hotSwapSignal = nullptr;
         return false;
     }
     HANDLE handles[] = {ready, pi.hProcess};
@@ -183,6 +195,8 @@ inline bool start(const wchar_t* executable, bool explorer, int timeoutSeconds,
     if (!ok) {
         CloseHandle(runningSignal);
         runningSignal = nullptr;
+        if (hotSwapSignal) CloseHandle(hotSwapSignal);
+        hotSwapSignal = nullptr;
     }
     return ok;
 }

@@ -461,13 +461,22 @@ int main() {
         check(window && winkeys::add(window, 7, MOD_WIN | MOD_NOREPEAT, VK_SPACE) && winkeys::table().size() == 1 &&
                   winkeys::table()[0].mods == MOD_WIN && winkeys::handle() != nullptr,
               "Win shortcut is registered with the keyboard hook");
+        check(winkeys::worker().thread && winkeys::worker().id != GetCurrentThreadId(),
+              "the keyboard hook runs on its own thread, not on the UI thread");
+        {
+            // A stalled UI thread must not matter to the hook: it keeps running while this thread sleeps.
+            DWORD before = winkeys::worker().id;
+            Sleep(50);
+            check(winkeys::worker().id == before && winkeys::handle() != nullptr, "hook survives a stalled caller");
+        }
         winkeys::add(window, 7, MOD_WIN, 'T');
         check(winkeys::table().size() == 1 && winkeys::table()[0].vk == 'T', "re-adding the same id replaces the entry");
         winkeys::add(window, 8, MOD_WIN | MOD_SHIFT, 'S');
         winkeys::remove(window, 7);
         check(winkeys::table().size() == 1 && winkeys::handle() != nullptr, "removing one entry keeps the hook for the others");
         unbindAll(window);
-        check(winkeys::table().empty() && winkeys::handle() == nullptr, "removing the last entry unhooks the keyboard");
+        check(winkeys::table().empty() && winkeys::handle() == nullptr && !winkeys::worker().thread,
+              "removing the last entry unhooks the keyboard and ends the hook thread");
         if (window) DestroyWindow(window);
         check(taskbar::hidden(ABS_AUTOHIDE | ABS_ALWAYSONTOP) && !taskbar::hidden(ABS_ALWAYSONTOP) && !taskbar::hidden(-1),
               "taskbar auto-hide flag is read from the Explorer state");
@@ -510,6 +519,52 @@ int main() {
               "autostart command line quotes the executable and keeps --user-config");
         check(autostart::command(L"C:\\A\\a.exe", false, L"D:\\my.ini") == L"\"C:\\A\\a.exe\" --config \"D:\\my.ini\"",
               "autostart command line carries an explicit config");
+    }
+    {
+        for (const wchar_t* sample : {L"plain", L"with space", L"quote\"inside", L"trailing\\", L"C:\\dir with space\\", L"two\\\\\"q", L"", L"\\\"\\"}) {
+            int count = 0;
+            auto line = std::wstring(L"program ") + quoteArgument(sample);
+            auto parsed = CommandLineToArgvW(line.c_str(), &count);
+            check(parsed && count == 2 && std::wstring(parsed[1]) == sample, "quoteArgument survives CommandLineToArgvW");
+            if (parsed) LocalFree(parsed);
+        }
+        wchar_t folder[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, folder);
+        auto path = std::wstring(folder) + L"aetherui-unit-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+        auto cleanup = [&] { for (auto suffix : {L"", L".ansi.bak", L".unicode.tmp", L".log", L".log.1"}) DeleteFileW((path + suffix).c_str()); };
+        cleanup();
+        auto file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD written = 0;
+        const char ansi[] = "[general]\n; comment\nname=old\n";
+        WriteFile(file, ansi, sizeof(ansi) - 1, &written, nullptr);
+        CloseHandle(file);
+        check(iniunicode::ensure(path), "ANSI configuration converts to UTF-16");
+        file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        unsigned char head[2]{};
+        ReadFile(file, head, 2, &written, nullptr);
+        CloseHandle(file);
+        check(head[0] == 0xFF && head[1] == 0xFE, "converted configuration starts with the UTF-16LE BOM");
+        check(GetFileAttributesW((path + L".ansi.bak").c_str()) == INVALID_FILE_ATTRIBUTES, "pure ASCII needs no backup copy");
+        check(ini(path.c_str(), L"general", L"name") == L"old", "values survive the conversion");
+        const std::wstring unicode = L"\x4e2d\x6587 \x0424\x0430\x0439\x043b";
+        check(writeConfigValue(path.c_str(), L"trayNames", L"app#1", unicode.c_str()), "atomic single-key write succeeds");
+        check(ini(path.c_str(), L"trayNames", L"app#1") == unicode, "CJK and Cyrillic values round-trip without '?'");
+        check(writeConfigValue(path.c_str(), L"trayNames", L"quoted", L"\"x\"") && ini(path.c_str(), L"trayNames", L"quoted") == L"x",
+              "profile API still strips one pair of quotes (documented behaviour)");
+        check(writeConfigValue(path.c_str(), L"trayNames", L"app#1", nullptr) && ini(path.c_str(), L"trayNames", L"app#1", L"gone") == L"gone",
+              "a null value deletes the key");
+        check(iniunicode::ensure(path), "converting a Unicode file is a no-op");
+        check(iniunicode::ensure(path + L".missing"), "a missing file is not an error");
+        auto big = path + L".log";
+        file = CreateFileW(big.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        std::vector<char> filler((1 << 20) + 16, 'x');
+        WriteFile(file, filler.data(), (DWORD)filler.size(), &written, nullptr);
+        CloseHandle(file);
+        if (auto log = openLog(big)) fclose(log);
+        check(GetFileAttributesW((big + L".1").c_str()) != INVALID_FILE_ATTRIBUTES, "log rolls over after 1 MiB");
+        cleanup();
+        check(safeOptionalHotkey(MOD_CONTROL | MOD_ALT | MOD_SHIFT, VK_ESCAPE) && !safeOptionalHotkey(0, 'A'),
+              "emergency chord needs Ctrl, Alt or Win");
     }
     std::cout << checks << " checks passed\n";
 }

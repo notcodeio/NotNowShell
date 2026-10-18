@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "config_transaction.hpp"
 #include "layout.hpp"
 #include "rules.hpp"
 #include "game.hpp"
@@ -22,6 +23,8 @@ struct Client {
     bool overlapping = false;
     tiletree::WindowId generation = 0;
     bool smartFloating = false;
+    int deferReason = 0;
+    unsigned deferEpoch = 0;
     RECT expectedBounds{};
     ULONGLONG positionedAt = 0;
     unsigned positionAttempts = 0;
@@ -34,6 +37,7 @@ struct Client {
     ULONGLONG ribbonAt = 0;
     layout::Size ribbonMinimumDip{0, 0};
     bool ribbonRestorePending = false, ribbonRestoreReveal = false;
+    ULONGLONG ribbonForegroundAt = 0; // since when the window to park has been in the foreground
 };
 static Host host;
 static HWND sink;
@@ -41,6 +45,7 @@ static std::vector<Client> clients;
 static int current = 0, spaces = 5, gap = 10, ratio = 58;
 static bool tiling = true, arranging = false;
 static bool smartTiling = false;
+static unsigned displayEpoch = 1; // bumped when monitors or the work area change; deferred windows get another chance
 static bool ribbonTiling = false;
 static bool groupTiling = false;
 static bool groupsPublished = false;
@@ -48,7 +53,7 @@ static int ribbonPercent = 45;
 static tiletree::WindowId nextGeneration = 0;
 static int smartMinimumWidth = 320, smartMinimumHeight = 200;
 static std::wstring smartInsertion = L"auto";
-static int minimumQueries = 0;
+static int minimumQueries = 0, legacyQueries = 0;
 static bool minimumPending = false;
 static bool minimumInitialOnly = false;
 static std::wstring floatClasses;
@@ -71,6 +76,7 @@ static std::vector<HMONITOR> monitors;
 static monitorid::Registry monitorRegistry;
 static layout::Mode mode = layout::Mode::Master;
 static HWND dragging = nullptr;
+static ULONGLONG dragStartedAt = 0;
 static RECT dragBefore{};
 static RECT visibleDragBefore{};
 static HMONITOR dragMonitor = nullptr;
@@ -136,13 +142,13 @@ static RECT workArea(HMONITOR monitor, UINT dpi) {
 }
 static void persistMode() {
     const wchar_t* names[] = {L"master", L"grid", L"columns", L"monocle"};
-    if (!WritePrivateProfileStringW(L"windows", L"layout", groupTiling ? L"groups" : ribbonTiling ? L"ribbon" : smartTiling ? L"smart" : names[(int)mode], host.config))
+    if (!writeConfigValue(host.config, L"windows", L"layout", groupTiling ? L"groups" : ribbonTiling ? L"ribbon" : smartTiling ? L"smart" : names[(int)mode]))
         startupLog(host, L"Failed to save layout.");
 }
 static void setRatio(int value) {
     ratio = std::clamp(value, 20, 80);
     auto text = std::to_wstring(ratio);
-    if (!WritePrivateProfileStringW(L"windows", L"masterPercent", text.c_str(), host.config))
+    if (!writeConfigValue(host.config, L"windows", L"masterPercent", text.c_str()))
         startupLog(host, L"Failed to save masterPercent; current ratio remains active until reload.");
 }
 static BOOL CALLBACK listMonitor(HMONITOR m, HDC, LPRECT, LPARAM) {
@@ -263,6 +269,7 @@ static void trace(const wchar_t* what, HWND w) {
 }
 static void hide(Client& c) {
     if (!IsWindowVisible(c.w)) return;
+    if (borderlessFullscreen(c.w)) return; // a game or video keeps its screen whatever workspace is shown
     if (!c.hidden) {
         SetPropW(c.w, L"AetherUI.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
         c.hiddenAt = GetTickCount64();
@@ -308,6 +315,11 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
         bool query = tiletree::queryMinimum(adaptive, minimumQueries, minimumInitialOnly,
                                             !client.minimumChecked, client.minimumDpi != targetDpi);
         if (adaptive && query) --minimumQueries;
+        // The classic layouts used to ask every window every 2 s without a limit; a few slow windows could stall the UI.
+        if (!adaptive && query) {
+            if (legacyQueries >= 4) query = false;
+            else ++legacyQueries;
+        }
         if (!query && (!client.minimumChecked || client.minimumDpi != targetDpi)) minimumPending = true;
         MINMAXINFO limits{};
         limits.ptMinTrackSize = {GetSystemMetricsForDpi(SM_CXMINTRACK, dpi),
@@ -422,10 +434,19 @@ static void refresh() {
     if (arranging) return;
     arranging = true;
     minimumQueries = 2;
+    legacyQueries = 0;
     minimumPending = false;
     if (dragging) {
         auto client = find(dragging);
         if (!client || client->generation != dragGeneration) { dragging = nullptr; dragGeneration = 0; }
+        else if (GetTickCount64() - dragStartedAt > 2000) {
+            // A MOVESIZEEND that never arrives (hung or killed move loop) must not freeze tiling on the monitor.
+            GUITHREADINFO info{sizeof(info)};
+            if (!GetGUIThreadInfo(GetWindowThreadProcessId(dragging, nullptr), &info) || !(info.flags & GUI_INMOVESIZE)) {
+                dragging = nullptr;
+                dragGeneration = 0;
+            }
+        }
     }
     clients.erase(std::remove_if(clients.begin(), clients.end(), [](auto& c) { return !valid(c); }), clients.end());
     monitors.clear();
@@ -441,6 +462,16 @@ static void refresh() {
                         DestroyWindow(probe.window);
                         return true;
                     }), dpiProbes.end());
+    // A window pushed out for lack of space is not lost for good: after a display or configuration change it is
+    // offered to the layout again (when it still does not fit, defer() puts it back with the new epoch).
+    for (auto& client : clients)
+        if (client.smartFloating && !client.floating && client.deferReason == 1 && client.deferEpoch != displayEpoch) {
+            client.smartFloating = false;
+            client.deferReason = 0;
+            client.positionAttempts = 0;
+            client.positionedAt = 0;
+            client.minimumChecked = 0;
+        }
     processesFresh = false;
     EnumWindows(discover, 0);
     processes.clear();
@@ -464,7 +495,7 @@ static void refresh() {
             if (client.floating || ((smartTiling || ribbonTiling || groupTiling) && client.smartFloating)) SetPropW(client.w, L"AetherUI.Floating", (HANDLE)1);
             else RemovePropW(client.w, L"AetherUI.Floating");
         }
-    if ((smartTiling || ribbonTiling || groupTiling) && tiling && minimumPending) SetTimer(sink, 2, 16, nullptr);
+    if (tiling && minimumPending) SetTimer(sink, 2, 16, nullptr);
     WPARAM occupied = 0;
     for (auto& c : clients)
         if (c.space >= 0 && c.space < 32) occupied |= (WPARAM)1 << c.space;
@@ -502,6 +533,7 @@ static void switchSpace(int space) {
 }
 static void bindKeys();
 static void action(int c, HWND target = nullptr) {
+    if (!target && gameInFront()) return; // keyboard shortcuts never reach into a fullscreen game
     if (groupTiling && c >= GroupBegin && c <= GroupSelect) {
         grouped::command(c, target ? target : GetForegroundWindow());
         refresh();
@@ -525,7 +557,7 @@ static void action(int c, HWND target = nullptr) {
         grouped::pendingJoin = 0;
         ribbon::resetTransitions();
         tiling = !tiling;
-        if (!WritePrivateProfileStringW(L"windows", L"tiling", tiling ? L"1" : L"0", host.config))
+        if (!writeConfigValue(host.config, L"windows", L"tiling", tiling ? L"1" : L"0"))
             startupLog(host, L"Failed to save tiling state.");
         refresh();
     } else if (c == NextLayout) {
@@ -555,7 +587,7 @@ static void action(int c, HWND target = nullptr) {
         if (groupTiling) grouped::command(c,target ? target : GetForegroundWindow());
         else if (ribbonTiling) {
             ribbonPercent = std::clamp(ribbonPercent + (c == GrowMaster ? 5 : -5), 25, 100);
-            WritePrivateProfileStringW(L"windows", L"ribbonPercent", std::to_wstring(ribbonPercent).c_str(), host.config);
+            writeConfigValue(host.config, L"windows", L"ribbonPercent", std::to_wstring(ribbonPercent).c_str());
         } else if (smartTiling) smart::adjust(target ? target : GetForegroundWindow(), c == GrowMaster ? 500 : -500);
         else setRatio(ratio + (c == GrowMaster ? 5 : -5));
         refresh();
@@ -621,6 +653,7 @@ static void dragEvent(DWORD event, HWND w) {
         client->monitorOverride = nullptr;
         client->preferredMonitor.clear();
         dragging = w;
+        dragStartedAt = GetTickCount64();
         dragGeneration = client->generation;
         GetWindowRect(w, &dragBefore);
         visibleDragBefore = dragBefore;
@@ -707,7 +740,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == WM_TIMER && a == 2) {
         KillTimer(w, 2);
-        if (((smartTiling || ribbonTiling || groupTiling) && tiling) || ribbon::pending()) refresh();
+        if (tiling || ribbon::pending()) refresh();
         return 0;
     }
     if (m == WM_TIMER && a == 1) {
@@ -869,6 +902,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (auto client = find((HWND)b))
             if (client->space == current && !client->hidden) focused[current] = client->w;
     if (m == EV_DISPLAY) {
+        ++displayEpoch;
         monitorRegistry.invalidate();
         for (auto& client : clients) client.minimumChecked = 0;
     }
@@ -879,6 +913,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     else if (m == EV_DRAG)
         dragEvent((DWORD)a, (HWND)b);
     else if (m == EV_CONFIG) {
+        ++displayEpoch;
         unbindAll(sink);
         for (auto& client : clients) client.minimumChecked = 0;
         configure();

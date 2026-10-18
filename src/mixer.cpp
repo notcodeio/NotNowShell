@@ -262,7 +262,7 @@ static void applyGeometry() {
 static bool stepAnimations(float dt) {
     bool busy = false;
     auto approach = [&](float& value, float goal, float rate) {
-        value += (goal - value) * (1.f - expf(-rate * dt));
+        value = ui::reducedMotion() ? goal : value + (goal - value) * (1.f - expf(-rate * dt));
         if (fabsf(value - goal) < .003f) value = goal;
         busy |= value != goal;
     };

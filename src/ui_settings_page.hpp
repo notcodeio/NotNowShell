@@ -179,7 +179,7 @@ private:
         } else {
             queue(field.section, field.key, value);
             if (field.kind == Kind::Preset && field.section == L"appearance" && value != L"custom") {
-                const wchar_t* palettes[][4] = {{L"181B24", L"C6D0F5", L"8CAAEE", L"737994"},
+                const wchar_t* palettes[][4] = {{L"181B24", L"C6D0F5", L"8CAAEE", L"8B91AD"},
                     {L"1A1B26", L"C0CAF5", L"7AA2F7", L"565F89"}, {L"282828", L"EBDBB2", L"D79921", L"928374"},
                     {L"2E3440", L"D8DEE9", L"88C0D0", L"81A1C1"}};
                 auto index = std::find(field.options.begin(), field.options.end(), value) - field.options.begin() - 1;
@@ -284,7 +284,7 @@ private:
 
 public:
     bool active = false, returning = false, popupOpen = false, dragging = false;
-    int group = -1, selected = 0, visibleRows = 9, top = 108, rowHeight = 56;
+    int group = -1, selected = 0, visibleRows = 9, top = 108, rowHeight = 50;
     float transition = 1;
     ui::Style style;
     void init(const Host& owner, HWND target, render::Device& renderer, void (*animate)()) {
@@ -295,7 +295,9 @@ public:
     void refresh() { style.init(host.config, GetDpiForWindow(window)); changed(); }
     std::vector<const Field*> entries() const {
         std::vector<const Field*> rows;
-        for (auto& field : fields()) if (field.group == group) rows.push_back(&field);
+        // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
+        for (auto& field : fields())
+            if (field.group == group && !(field.section == L"tray" && field.key == L"pinned")) rows.push_back(&field);
         if (group == 4) {
             auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
             auto rank = [&](const Field* field) {
@@ -521,12 +523,15 @@ public:
         if (buffer.size() < 4095) buffer += character;
         propose(*entries()[selected], buffer);
     }
+    // A slider spans the width under its label; its value sits at the right end of the same line.
+    float trackLeft() const { return style.px(20); }
+    float trackRight(const RECT& client) const { return client.right - style.px(76); }
     void drag(int x, const RECT& client) {
         auto rows = entries();
         if (group < 0 || selected >= (int)rows.size()) return;
         auto field = rows[selected];
         if (field->kind != Kind::Number) return;
-        float left = client.right * .55f, right = client.right - style.px(ui::space::Large * 2);
+        float left = trackLeft(), right = trackRight(client);
         float amount = std::clamp((x - left) / (right - left), 0.f, 1.f);
         propose(*field, std::to_wstring(field->low + (int)std::lround(amount * (field->high - field->low))));
     }
@@ -535,7 +540,7 @@ public:
         if (group < 0 || index < 0 || y >= client.bottom - style.px(FooterDp)) return false;
         auto field = entries()[index];
         auto box = rowBox(index, client);
-        if (field->kind != Kind::Number || x < client.right * .55f || y < box.top + rowHeight / 2) return false;
+        if (field->kind != Kind::Number || x < trackLeft() || y < box.top + rowHeight / 2) return false;
         cancelEdit(); selected = index; dragging = true;
         drag(x, client);
         return true;
@@ -763,9 +768,11 @@ public:
             bool error = invalid.count(name) != 0;
             ui::row(canvas, render::rect(box), L"", L"", nullptr, false, ui::State{}, error);
             if (error) canvas.stroke(render::rect(box), ui::radius::Row, render::color(style.danger));
+            bool quiet = false; // toggles and sliders show their state in the control, no second line of text
+            bool plainRow = field.kind == Kind::Toggle || field.kind == Kind::Indicator;
             RECT label{box.left + (LONG)style.px(ui::space::Medium), box.top,
                        box.right - (LONG)style.px(field.kind == Kind::Indicator ? 144 : 64),
-                       box.top + rowHeight / 2};
+                       plainRow ? box.bottom : box.top + rowHeight / 2};
             canvas.text(tr::get(fieldLabel(field)), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, canvas.fg());
             RECT detail{label.left, label.bottom, box.right - (LONG)style.px(ui::space::Large), box.bottom};
             if (field.section == L"windows" && field.key == L"layout") {
@@ -780,7 +787,7 @@ public:
                 RECT toggle{box.right - (LONG)style.px(inset + 40), box.top + rowHeight / 2 - (LONG)style.px(10),
                             box.right - (LONG)style.px(inset), box.top + rowHeight / 2 + (LONG)style.px(10)};
                 ui::toggle(canvas, render::rect(toggle), text == L"1", state);
-                text = tr::get(text == L"1" ? tr::PrefEnabled : tr::PrefDisabled);
+                quiet = true;
                 if (field.kind == Kind::Indicator) {
                     RECT up{box.right - (LONG)style.px(88), box.top, box.right - (LONG)style.px(48), box.bottom};
                     RECT down{up.right, box.top, box.right - (LONG)style.px(8), box.bottom};
@@ -789,13 +796,15 @@ public:
                 }
             } else if (field.kind == Kind::Choice || field.kind == Kind::Preset) text = choiceLabel(field, text);
             else if (field.kind == Kind::Number && !input) {
-                float left = client.right * .55f, right = client.right - style.px(ui::space::Large * 2);
+                float left = trackLeft(), right = trackRight(client);
                 float y = (float)detail.top + (detail.bottom - detail.top) / 2.f;
                 ui::SliderState slider = index < (int)sliders.size() ? sliders[index] : ui::SliderState{};
                 float value = integer(text, field.low, field.high) ? (float)std::stoi(text) : (float)field.low;
                 ui::slider(canvas, D2D1::RectF(left, y, right, y + style.px(ui::space::Tiny)),
                            (value - field.low) / (field.high - field.low), slider);
-                detail.right = (LONG)left - (LONG)style.px(ui::space::Medium);
+                RECT number{(LONG)right + (LONG)style.px(ui::space::Small), box.top + rowHeight / 2, box.right - (LONG)style.px(ui::space::Large), box.bottom};
+                canvas.text(text, number, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, canvas.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+                quiet = true;
             } else if (field.kind == Kind::Color && text.size() == 6 && text.find_first_not_of(L"0123456789abcdefABCDEF") == std::wstring::npos) {
                 unsigned long rgb = std::wcstoul(text.c_str(), nullptr, 16);
                 float side = style.px(14), cy = (detail.top + detail.bottom) / 2.f;
@@ -821,6 +830,7 @@ public:
                 }
             }
             if (field.kind == Kind::Hotkey && !input) text = readable(text);
+            if (quiet) continue;
             if (text.empty()) text = tr::get(tr::PrefEmpty);
             canvas.text(text, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
                         error ? render::color(style.danger) : canvas.fg(ui::alpha::TextDim));
@@ -833,7 +843,7 @@ public:
             canvas.fill(D2D1::RectF(x, top + offset + style.px(4), x + style.px(2), top + offset + size - style.px(4)),
                         1, canvas.fg(.28f));
         }
-        const wchar_t* message = failed ? tr::get(tr::PrefSaveFailed) : invalid.count(L"modules/launcher") ? tr::get(tr::PrefLauncherRequired)
+        const wchar_t* message = failed ? tr::get(tr::PrefSaveFailed) : (invalid.count(L"modules/launcher") || invalid.count(L"modules/panel")) ? tr::get(tr::PrefLauncherRequired)
                        : !invalid.empty() ? tr::get(tr::PrefInvalid)
                        : capturing ? tr::get(entries()[selected]->fallback.empty() ? tr::SmartOptionalCapture : tr::PrefCapture)
                        : nullptr;

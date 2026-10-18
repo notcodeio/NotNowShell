@@ -16,6 +16,10 @@ class Tooltip {
         }
         device_ = &device;
         style_ = style;
+        if (muted_) { // a click hid the card: it stays hidden while the pointer rests on the same target
+            if (text == mutedText_ && EqualRect(&anchor, &mutedAnchor_)) return;
+            muted_ = false;
+        }
         bool same = text == text_ && EqualRect(&anchor, &anchor_) && side == side_;
         if (same && (want_ || pending_)) return;
         text_ = text;
@@ -31,6 +35,10 @@ class Tooltip {
         SetTimer(ensure(), DelayTimer, delayMs_, nullptr);
     }
     void leave() {
+        muted_ = false;
+        fold();
+    }
+    void fold() {
         pending_ = false;
         want_ = false;
         if (window_) {
@@ -39,6 +47,22 @@ class Tooltip {
         }
         text_.clear();
         anchor_ = {};
+    }
+    // Hides the card at once, without the fade (a click opened something that must not sit under it).
+    void hideNow() {
+        if (!text_.empty()) {
+            mutedText_ = text_;
+            mutedAnchor_ = anchor_;
+            muted_ = true;
+        }
+        fold();
+        if (window_ && visible_) {
+            KillTimer(window_, AnimTimer);
+            KillTimer(window_, PollTimer);
+            ShowWindow(window_, SW_HIDE);
+            visible_ = false;
+            shown_ = 0.f;
+        }
     }
     void destroy() {
         if (window_) {
@@ -52,7 +76,10 @@ class Tooltip {
     ~Tooltip() { destroy(); }
 
   private:
-    static constexpr UINT_PTR DelayTimer = 1, AnimTimer = 2;
+    static constexpr UINT_PTR DelayTimer = 1, AnimTimer = 2, PollTimer = 3;
+    bool muted_ = false;
+    std::wstring mutedText_;
+    RECT mutedAnchor_{};
     render::Device* device_ = nullptr;
     Style style_;
     render::Surface surface_;
@@ -63,7 +90,7 @@ class Tooltip {
     bool want_ = false, pending_ = false, visible_ = false;
     float shown_ = 0.f;
     ULONGLONG last_ = 0;
-    int delayMs_ = 450, margin_ = 0, textWidth_ = 0;
+    int delayMs_ = 300, margin_ = 0, textWidth_ = 0;
     void wake() {
         last_ = GetTickCount64();
         SetTimer(window_, AnimTimer, 15, nullptr);
@@ -91,8 +118,15 @@ class Tooltip {
                         self->visible_ = true;
                         self->place();
                         ShowWindow(w, SW_SHOWNOACTIVATE);
+                        SetTimer(w, PollTimer, 40, nullptr);
                         self->wake();
                     }
+                } else if (a == PollTimer) { // a pressed mouse button means the user is acting: the card gets out of the way
+                    bool pressed = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
+                    if (!self->visible_)
+                        KillTimer(w, PollTimer);
+                    else if (pressed)
+                        self->hideNow();
                 } else if (a == AnimTimer) {
                     ULONGLONG now = GetTickCount64();
                     float dt = (float)(now - self->last_) / 1000.f;

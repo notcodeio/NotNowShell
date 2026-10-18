@@ -54,13 +54,19 @@ inline void icon(const ui::Canvas& canvas, render::Device& device, Icon kind, RE
     }
 }
 inline std::wstring size(ULONGLONG bytes) {
-    const wchar_t* units[] = {L"B", L"KB", L"MB", L"GB", L"TB"};
+    bool ru = tr::russian();
+    const wchar_t* units[] = {ru ? L"Б" : L"B", ru ? L"КБ" : L"KB", ru ? L"МБ" : L"MB", ru ? L"ГБ" : L"GB", ru ? L"ТБ" : L"TB"};
     double amount = (double)bytes;
     int unit = 0;
     while (amount >= 1024 && unit < 4) { amount /= 1024; ++unit; }
     wchar_t text[64];
-    if (unit) swprintf(text, 64, L"%.1f %s", amount, units[unit]);
-    else swprintf(text, 64, L"%llu B", bytes);
+    if (unit) {
+        swprintf(text, 64, L"%.1f %s", amount, units[unit]);
+        if (ru)
+            for (auto& ch : text)
+                if (ch == L'.') ch = L',';
+    }
+    else swprintf(text, 64, L"%llu %s", bytes, units[0]);
     return text;
 }
 inline std::wstring date(FILETIME modified) {

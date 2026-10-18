@@ -50,16 +50,24 @@ inline std::vector<HWND> windows() {
 }
 // Removes the taskbar from the screen: hidden and sunk below everything, so a window of AetherUI with the same
 // class is the one applications find. Explorer shows it again now and then; callers repeat this on a timer.
+// Explorer owns these windows: every call here is asynchronous and skipped while Explorer does not answer, because a
+// synchronous ShowWindow/SetWindowPos would block the shared UI thread (and the keyboard hook) until Explorer pumps again.
+inline bool atBottom(HWND window) {
+    return GetWindow(window, GW_HWNDNEXT) == nullptr;
+}
 inline void conceal() {
     for (auto window : windows()) {
-        if (IsWindowVisible(window)) ShowWindow(window, SW_HIDE);
-        SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (IsHungAppWindow(window)) continue;
+        if (IsWindowVisible(window)) ShowWindowAsync(window, SW_HIDE);
+        if (!atBottom(window))
+            SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
 }
 inline void reveal() {
     for (auto window : windows()) {
-        SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        ShowWindow(window, SW_SHOWNA);
+        if (IsHungAppWindow(window)) continue;
+        SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        ShowWindowAsync(window, SW_SHOWNA);
     }
 }
 inline bool hidden(int flags) {

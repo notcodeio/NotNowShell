@@ -16,8 +16,13 @@ inline std::wstring userConfig(const std::wstring& installRoot, const std::wstri
     auto folder = userRoot + L"\\AetherUI";
     CreateDirectoryW(folder.c_str(), nullptr);
     auto config = folder + L"\\aetherui.ini";
-    if (GetFileAttributesW(config.c_str()) == INVALID_FILE_ATTRIBUTES)
-        CopyFileW((installRoot + L"\\aetherui.ini").c_str(), config.c_str(), TRUE);
+    if (GetFileAttributesW(config.c_str()) == INVALID_FILE_ATTRIBUTES &&
+        CopyFileW((installRoot + L"\\aetherui.ini").c_str(), config.c_str(), TRUE)) {
+        // A read-only seed (depot files) must not make the user copy read-only: every later write would fail.
+        auto attributes = GetFileAttributesW(config.c_str());
+        if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY))
+            SetFileAttributesW(config.c_str(), attributes & ~FILE_ATTRIBUTE_READONLY);
+    }
     return config;
 }
 inline std::wstring roamingAppData() {

@@ -3,6 +3,7 @@
 #include "boot_log.hpp"
 #include "paths.hpp"
 #include "autostart.hpp"
+#include "ini_unicode.hpp"
 #include "accessibility_provider.hpp"
 #include "tiling_group_ui_types.hpp"
 #include <fstream>
@@ -37,7 +38,7 @@ extern "C" __declspec(dllexport) BOOL AetherUIGroupCommand(const groupui::Reques
 }
 static HWINEVENTHOOK hooks[5]{};
 static UINT shellMessage;
-static bool pending = false, shellMode = false;
+static bool pending = false, pendingLazy = false, shellMode = false;
 static bool hotSwapMode = false, sessionEnding = false;
 static std::wstring configPath;
 static std::wstring root;
@@ -78,7 +79,7 @@ static void leaveModule() {
 }
 static void trace(const std::wstring& text) {
     auto path = configPath + L".log";
-    auto f = _wfopen(path.c_str(), L"a");
+    auto f = openLog(path);
     if (f) {
         fwprintf(f, L"%lu %ls\n", GetCurrentProcessId(), text.c_str());
         fclose(f);
@@ -166,7 +167,9 @@ static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LO
         PostMessageW(controller, EV_DRAG, event, (LPARAM)w);
         return;
     }
-    if (w && object == OBJID_WINDOW) PostMessageW(controller, EV_REFRESH, 0, 0);
+    // Only top-level windows matter to the shell; a title change is batched longer (terminals and players retitle at 10+ Hz).
+    if (w && object == OBJID_WINDOW && GetAncestor(w, GA_PARENT) == GetDesktopWindow())
+        PostMessageW(controller, EV_REFRESH, event == EVENT_OBJECT_NAMECHANGE ? 1 : 0, 0);
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == shellMessage && shellMessage) {
@@ -195,6 +198,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case EV_REFRESH:
             if (!pending) {
                 pending = true;
+                pendingLazy = a != 0;
+                SetTimer(w, 1, pendingLazy ? 150 : 16, nullptr);
+            } else if (pendingLazy && !a) { // an urgent request shortens a waiting title-change batch
+                pendingLazy = false;
                 SetTimer(w, 1, 16, nullptr);
             }
             return 0;
@@ -400,6 +407,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // --user-config: settings live in %APPDATA%\AetherUI (Steam installs); --config still wins.
     if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
     configPath = option(L"--config", configPath.c_str());
+    iniunicode::ensure(configPath); // lossless storage of non-ASCII values (names, fonts)
     hotSwapMode = flag(L"--hot-swap");
     shellMode = flag(L"--shell") || hotSwapMode;
     // [general] autostart=1|0 keeps the sign-in entry in line with the config (absent: leave the entry alone).
@@ -443,7 +451,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     host = {controller, configPath.c_str(), shellMode, enterModule, leaveModule};
     UINT emergencyModifiers = 0, emergencyKey = 0;
     auto emergency = ini(configPath.c_str(), L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
-    if (!parseHotkey(emergency, emergencyModifiers, emergencyKey)) {
+    // A chord without Ctrl/Alt/Win (or an F13-F24 key) would swallow an ordinary key system-wide.
+    if (!parseHotkey(emergency, emergencyModifiers, emergencyKey) || !safeOptionalHotkey(emergencyModifiers, emergencyKey)) {
         trace(L"Invalid emergency shortcut");
         DestroyWindow(controller);
         CloseHandle(mutex);

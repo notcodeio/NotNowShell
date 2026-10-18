@@ -4,6 +4,7 @@
 #include "tiling_scene.hpp"
 #include "tiling_workspace.hpp"
 #include <memory>
+#include <deque>
 
 namespace smart {
 struct State {
@@ -13,7 +14,7 @@ struct State {
     tiletree::Solution last;
     std::vector<tiletree::WindowId> members;
 };
-inline std::vector<State> states;
+inline std::deque<State> states; // a deque: references handed out by stateFor() survive later push_back calls
 struct SpaceTransfer {
     int source, destination;
     tiletree::WindowId window;
@@ -96,6 +97,8 @@ inline layout::Size cachedMinimum(const Client& client, UINT dpi);
 inline void defer(Client& client, int reason) {
     if (client.smartFloating) return;
     client.smartFloating = true;
+    client.deferReason = reason;
+    client.deferEpoch = displayEpoch;
     client.monitorMovePending = false;
     client.positionedAt = 0;
     ++rejectedCount;
