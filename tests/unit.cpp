@@ -554,6 +554,28 @@ int main() {
         check(writeConfigValue(path.c_str(), L"trayNames", L"app#1", nullptr) && ini(path.c_str(), L"trayNames", L"app#1", L"gone") == L"gone",
               "a null value deletes the key");
         check(iniunicode::ensure(path), "converting a Unicode file is a no-op");
+        for (int bom = 0; bom < 2; ++bom) {
+            auto utf8 = path + (bom ? L".bom.ini" : L".utf8.ini");
+            file = CreateFileW(utf8.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            const char text[] = "\xEF\xBB\xBF[trayNames]\nt#1=\xD0\xA2\xD0\xB5\xD0\xBB\xD0\xB5\xD0\xB3\xD1\x80\xD0\xB0\xD0\xBC \xE4\xB8\xAD\n";
+            WriteFile(file, text + (bom ? 0 : 3), (DWORD)(sizeof(text) - 1 - (bom ? 0 : 3)), &written, nullptr);
+            CloseHandle(file);
+            check(iniunicode::ensure(utf8) && ini(utf8.c_str(), L"trayNames", L"t#1") == L"\x0422\x0435\x043B\x0435\x0433\x0440\x0430\x043C \x4E2D",
+                  bom ? "UTF-8 with BOM converts without loss" : "UTF-8 without BOM (default of current editors) converts without loss");
+            for (auto suffix : {L"", L".ansi.bak", L".unicode.tmp"}) DeleteFileW((utf8 + suffix).c_str());
+        }
+        {
+            // Legacy code page text that is not valid UTF-8 still converts through the code page (byte 0xC0 alone).
+            auto legacy = path + L".acp.ini";
+            file = CreateFileW(legacy.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            const char text[] = "[general]\nname=a\xC0z\n";
+            WriteFile(file, text, sizeof(text) - 1, &written, nullptr);
+            CloseHandle(file);
+            wchar_t expected[4]{};
+            MultiByteToWideChar(CP_ACP, 0, "a\xC0z", 3, expected, 3);
+            check(iniunicode::ensure(legacy) && ini(legacy.c_str(), L"general", L"name") == expected, "invalid UTF-8 falls back to the ANSI code page");
+            for (auto suffix : {L"", L".ansi.bak", L".unicode.tmp"}) DeleteFileW((legacy + suffix).c_str());
+        }
         check(iniunicode::ensure(path + L".missing"), "a missing file is not an error");
         auto big = path + L".log";
         file = CreateFileW(big.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);

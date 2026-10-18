@@ -7,6 +7,7 @@
 #include "accessibility_provider.hpp"
 #include "tiling_group_ui_types.hpp"
 #include <fstream>
+#include <atomic>
 
 struct Module {
     HMODULE library;
@@ -36,7 +37,12 @@ extern "C" __declspec(dllexport) BOOL AetherUIGroupCommand(const groupui::Reques
     }
     return FALSE;
 }
-static HWINEVENTHOOK hooks[5]{};
+// WinEvent hooks run on their own thread: every event in the session is delivered to the hooking thread, including
+// the ones filtered out below, so a storm of accessibility events must not cost the shared UI thread anything.
+static HANDLE eventThread = nullptr;
+static DWORD eventThreadId = 0;
+// At most one refresh request of each kind waits in the UI queue; the controller clears the flag when it takes it.
+static std::atomic<bool> urgentRefreshPosted{false}, lazyRefreshPosted{false};
 static UINT shellMessage;
 static bool pending = false, pendingLazy = false, shellMode = false;
 static bool hotSwapMode = false, sessionEnding = false;
@@ -168,8 +174,46 @@ static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LO
         return;
     }
     // Only top-level windows matter to the shell; a title change is batched longer (terminals and players retitle at 10+ Hz).
-    if (w && object == OBJID_WINDOW && GetAncestor(w, GA_PARENT) == GetDesktopWindow())
-        PostMessageW(controller, EV_REFRESH, event == EVENT_OBJECT_NAMECHANGE ? 1 : 0, 0);
+    if (w && object == OBJID_WINDOW && GetAncestor(w, GA_PARENT) == GetDesktopWindow()) {
+        bool lazy = event == EVENT_OBJECT_NAMECHANGE;
+        auto& posted = lazy ? lazyRefreshPosted : urgentRefreshPosted;
+        if (!posted.exchange(true) && !PostMessageW(controller, EV_REFRESH, lazy ? 1 : 0, 0)) posted = false;
+    }
+}
+static DWORD WINAPI eventLoop(void* ready) {
+    MSG message;
+    PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // creates the queue before the hooks exist
+    HWINEVENTHOOK hooks[] = {
+        SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS),
+        SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT),
+        SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, 0, 0,
+                        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS),
+        SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, changed, 0, 0,
+                        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS),
+        SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, changed, 0, 0,
+                        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS)};
+    SetEvent((HANDLE)ready);
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
+    for (auto hook : hooks)
+        if (hook) UnhookWinEvent(hook);
+    return 0;
+}
+// The event thread only posts to the controller and never waits for the UI thread, so joining it cannot deadlock.
+static void stopEvents() {
+    if (!eventThread) return;
+    PostThreadMessageW(eventThreadId, WM_QUIT, 0, 0);
+    WaitForSingleObject(eventThread, 5000);
+    CloseHandle(eventThread);
+    eventThread = nullptr;
+    eventThreadId = 0;
+}
+static void startEvents() {
+    auto ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) return;
+    eventThread = CreateThread(nullptr, 0, eventLoop, ready, 0, &eventThreadId);
+    if (eventThread) WaitForSingleObject(ready, 5000);
+    else trace(L"WinEvent thread could not be created");
+    CloseHandle(ready);
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == shellMessage && shellMessage) {
@@ -196,6 +240,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             PostMessageW(w, EV_REFRESH, 0, 0);
             return 0;
         case EV_REFRESH:
+            (a ? lazyRefreshPosted : urgentRefreshPosted) = false; // the event thread may post the next one
             if (!pending) {
                 pending = true;
                 pendingLazy = a != 0;
@@ -321,24 +366,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     return DefWindowProcW(w, m, a, b);
 }
 static void syncHooks() {
-    for (auto& hook : hooks) {
-        if (hook) UnhookWinEvent(hook);
-        hook = nullptr;
-    }
+    stopEvents();
     DeregisterShellHookWindow(controller);
     bool events =
         std::any_of(modules.begin(), modules.end(), [](auto& m) { return m.name == L"windows" || m.name == L"panel"; });
     if (!events) return;
-    hooks[0] = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, nullptr, changed, 0, 0,
-                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    hooks[1] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed, 0, 0,
-                               WINEVENT_OUTOFCONTEXT);
-    hooks[2] = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, 0, 0,
-                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    hooks[3] = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, changed, 0, 0,
-                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    hooks[4] = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, changed, 0, 0,
-                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    startEvents();
     shellMessage = RegisterWindowMessageW(L"SHELLHOOK");
     RegisterShellHookWindow(controller);
 }
@@ -576,8 +609,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         KillTimer(controller, 3);
         taskbarHidden = false;
     }
-    for (auto hook : hooks)
-        if (hook) UnhookWinEvent(hook);
+    stopEvents();
     DeregisterShellHookWindow(controller);
     for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
         it->stop();

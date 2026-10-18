@@ -1,7 +1,7 @@
 #pragma once
 // WritePrivateProfileString keeps the encoding of an existing file: into an ANSI file every character outside the
 // system code page becomes '?' and a value in quotes loses them. Configuration files are therefore kept as UTF-16LE
-// with a BOM, the only form the profile API stores without loss. An ANSI (or UTF-8) file is converted once, in place,
+// with a BOM, the only form the profile API stores without loss. An ANSI or UTF-8 file (with or without a BOM) is converted once, in place,
 // through a temporary file; the original is kept next to it as `<name>.ansi.bak`.
 #include "common.hpp"
 
@@ -17,7 +17,10 @@ inline std::wstring decode(const std::vector<char>& bytes, bool& alreadyUnicode)
     if (bytes.size() >= 3 && (unsigned char)bytes[0] == 0xEF && (unsigned char)bytes[1] == 0xBB && (unsigned char)bytes[2] == 0xBF) {
         offset = 3;
         page = CP_UTF8;
-    }
+    } else if (std::any_of(bytes.begin(), bytes.end(), [](char c) { return (unsigned char)c >= 0x80; }))
+        // Most editors (Windows 11 Notepad, VS Code) save UTF-8 without a BOM. Text in a legacy code page is almost never
+        // valid UTF-8, so strict UTF-8 is tried first and the code page is the fallback below.
+        page = CP_UTF8;
     int length = (int)(bytes.size() - offset);
     if (!length) return {};
     int count = MultiByteToWideChar(page, page == CP_UTF8 ? MB_ERR_INVALID_CHARS : 0, bytes.data() + offset, length, nullptr, 0);
