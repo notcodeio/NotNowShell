@@ -36,7 +36,7 @@ struct App {
     int special = 0; // 1: calculator / unit result (target = text to copy), 2: web search (target = URL)
     std::wstring detail; // second line instead of the kind (file hits: the folder)
 };
-enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatFiles, CatCount };
+enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatCount };
 static Host host;
 static HWND window, edit;
 static WNDPROC oldEdit;
@@ -105,7 +105,6 @@ static const App& entry(size_t i) {
     return i < hits.size() ? hits[i] : specials[i - hits.size()];
 }
 static const wchar_t* tabLabel(int i) {
-    if (i == CatFiles) return tr::pick(L"Files", L"Файлы");
     return tr::get((tr::Id)(tr::TabAll + i));
 }
 // Chip row under the search header; one geometry for drawing and hit testing.
@@ -748,8 +747,8 @@ static void requestFiles(const std::wstring& query) {
 static void filter(bool keepSelection) {
     if (settingsPage.active) { fitHeight(); return; }
     auto raw = title(edit);
-    // "f text" searches files only, "d text" folders only; the Files tab is files and folders without apps.
-    int only = tab == CatFiles ? 1 : 0;
+    // "f text" searches files only, "d text" folders only.
+    int only = 0;
     std::wstring fileText = raw;
     specials.clear();
     if (raw.size() > 2 && raw[0] == L'?' && raw[1] == L' ') { // "? text": web search only
@@ -786,7 +785,7 @@ static void filter(bool keepSelection) {
     }
     while (!fileText.empty() && iswspace(fileText.back())) fileText.pop_back();
     auto query = searchFold(only ? std::wstring() : raw);
-    bool wantFiles = fileSearch && !settingsPage.active && only != 4 && fileText.size() >= 2 && (tab == CatAll || tab == CatFiles);
+    bool wantFiles = fileSearch && !settingsPage.active && only != 4 && fileText.size() >= 2 && tab == CatAll;
     if (wantFiles) {
         if (hitsQuery != fileText) requestFiles(fileText);
     } else {
@@ -1002,7 +1001,7 @@ static std::wstring hintText() {
                             L"Enter открыть · Ctrl+Enter в папке · Alt+Enter путь · Esc");
         if (row.special == 1) return tr::pick(L"Enter copies the result · Esc close", L"Enter копирует результат · Esc закрыть");
     }
-    if (tab == CatFiles || (results.empty() && fileSearch))
+    if (results.empty() && fileSearch)
         return tr::pick(L"f files · d folders · ? web search · Tab category", L"f файлы · d папки · ? поиск в сети · Tab категория");
     return tr::get(tr::Hints);
 }
