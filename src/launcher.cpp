@@ -105,7 +105,7 @@ static const App& entry(size_t i) {
     return i < hits.size() ? hits[i] : specials[i - hits.size()];
 }
 static const wchar_t* tabLabel(int i) {
-    if (i == CatFiles) return tr::pick(L"Files", L"Р¤Р°Р№Р»С‹");
+    if (i == CatFiles) return tr::pick(L"Files", L"Файлы");
     return tr::get((tr::Id)(tr::TabAll + i));
 }
 // Chip row under the search header; one geometry for drawing and hit testing.
