@@ -17,6 +17,9 @@
 //          mouse; the layout code would pick a native move up by itself. Win+D hides this window like any other
 //          window (a desktop layer must survive it). The wallpaper is painted by us, so live wallpapers (Wallpaper
 //          Engine) would be covered: they need the Progman/WorkerW route.
+//  trace   --debug writes %TEMP%\desktop-proto.log (interfaces DefView asks for, list view messages). A drag shows
+//          WM_LBUTTONDOWN, then WM_CAPTURECHANGED and NM_RELEASEDCAPTURE, and no WM_MOUSEMOVE/WM_LBUTTONUP reach the
+//          list view afterwards: the drag loop starts and ends without a move. Cause not found; prototype frozen.
 //  failed  --layer (child of Progman with a transparent background): renders as an empty dark surface on this build
 //          (Progman is a composition window); kept only to document the attempt.
 #include <windows.h>
@@ -30,9 +33,26 @@
 #include <string>
 #include <vector>
 #include <wincodec.h>
+#include <commctrl.h>
 
 static const wchar_t* ClassName = L"AetherUI.DesktopProto";
 static bool noFilter = false, hideExplorerIcons = false, solid = false, front = false, layer = false, toggledExplorer = false;
+static bool debugLog = false;
+static void logLine(const std::wstring& text) {
+    if (!debugLog) return;
+    wchar_t path[MAX_PATH]{};
+    GetTempPathW(MAX_PATH, path);
+    std::wstring file = std::wstring(path) + L"desktop-proto.log";
+    if (FILE* f = _wfopen(file.c_str(), L"a, ccs=UTF-8")) {
+        fwprintf(f, L"%lu %ls\n", GetTickCount(), text.c_str());
+        fclose(f);
+    }
+}
+static std::wstring guidText(REFGUID id) {
+    wchar_t text[64]{};
+    StringFromGUID2(id, text, 64);
+    return text;
+}
 static HWND host = nullptr, viewWindow = nullptr;
 static IShellView* view = nullptr;
 
@@ -67,6 +87,7 @@ static bool systemIconShown(const std::wstring& clsid) {
 struct Browser : IShellBrowser, IServiceProvider, ICommDlgBrowser {
     LONG refs = 1;
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        logLine(L"QI " + guidText(id));
         if (id == IID_IUnknown || id == IID_IOleWindow || id == IID_IShellBrowser)
             *out = static_cast<IShellBrowser*>(this);
         else if (id == IID_IServiceProvider)
@@ -82,7 +103,10 @@ struct Browser : IShellBrowser, IServiceProvider, ICommDlgBrowser {
     }
     ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs); }
     ULONG STDMETHODCALLTYPE Release() override { return InterlockedDecrement(&refs); } // lives for the whole process
-    HRESULT STDMETHODCALLTYPE QueryService(REFGUID, REFIID id, void** out) override { return QueryInterface(id, out); }
+    HRESULT STDMETHODCALLTYPE QueryService(REFGUID service, REFIID id, void** out) override {
+        logLine(L"QueryService " + guidText(service) + L" " + guidText(id));
+        return QueryInterface(id, out);
+    }
     HRESULT STDMETHODCALLTYPE OnDefaultCommand(IShellView*) override { return S_FALSE; } // the view opens the item itself
     HRESULT STDMETHODCALLTYPE OnStateChange(IShellView*, ULONG) override { return S_OK; }
     HRESULT STDMETHODCALLTYPE IncludeObject(IShellView*, PCUITEMID_CHILD pidl) override {
@@ -389,6 +413,26 @@ static void layout() {
                  SWP_NOACTIVATE);
     if (viewWindow) MoveWindow(viewWindow, 0, 0, work.right - work.left, work.bottom - work.top, TRUE);
 }
+static LRESULT CALLBACK spy(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR id, DWORD_PTR) {
+    static int moves = 0;
+    if (debugLog) {
+        wchar_t cls[32]{};
+        GetClassNameW(w, cls, 32);
+        if (m == WM_LBUTTONDOWN) moves = 0;
+        if (m == WM_MOUSEMOVE) {
+            if (!(a & MK_LBUTTON) || ++moves % 15) goto done;
+        }
+        if (m == WM_LBUTTONDOWN || m == WM_LBUTTONUP || m == WM_MOUSEMOVE || m == WM_CAPTURECHANGED || m == WM_CANCELMODE ||
+            m == WM_NOTIFY || m == false) {
+            std::wstring extra;
+            if (m == WM_NOTIFY) extra = L" code=" + std::to_wstring((int)((NMHDR*)b)->code);
+            if (m == WM_MOUSEMOVE) extra = L" keys=" + std::to_wstring((unsigned)a);
+            logLine(std::wstring(cls) + L" msg=0x" + std::to_wstring(m) + extra);
+        }
+    }
+done:
+    return DefSubclassProc(w, m, a, b);
+}
 static bool createView() {
     IShellFolder* desktop = nullptr;
     if (FAILED(SHGetDesktopFolder(&desktop))) return false;
@@ -403,6 +447,10 @@ static bool createView() {
     if (FAILED(view->CreateViewWindow(nullptr, &settings, &browser, &client, &viewWindow))) return false;
     view->UIActivate(SVUIA_ACTIVATE_NOFOCUS);
     ShowWindow(viewWindow, SW_SHOW);
+    if (debugLog) {
+        SetWindowSubclass(viewWindow, spy, 1, 0);
+        if (auto list = FindWindowExW(viewWindow, nullptr, L"SysListView32", nullptr)) SetWindowSubclass(list, spy, 2, 0);
+    }
     return true;
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
@@ -464,6 +512,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     hideExplorerIcons = args.find(L"--hide-explorer-icons") != std::wstring::npos;
     solid = args.find(L"--solid") != std::wstring::npos;
     front = args.find(L"--front") != std::wstring::npos; // inspection only: on top of other windows
+    debugLog = args.find(L"--debug") != std::wstring::npos;
     noFilter = args.find(L"--nofilter") != std::wstring::npos; // experiment: no ICommDlgBrowser (shows every namespace item)
     layer = args.find(L"--layer") != std::wstring::npos;   // child of Progman: sits where the desktop icons sit, above the wallpaper
     if (args.find(L"--quit") != std::wstring::npos) {
