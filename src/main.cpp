@@ -55,6 +55,13 @@ static UINT_PTR configRevision = 0;
 // Explorer's taskbar when AetherUI runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
 static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
+// Safe mode (safe_mode.hpp): next to Explorer with no hooks, no taskbar changes, no tray takeover, no work-area cut, no tiling.
+static bool safeActive = false;
+static std::vector<std::wstring> launchArguments;
+// The windows module (tiling, rules, scratchpad, the mouse-wheel hook) is the one that touches other programs' windows.
+static bool moduleWanted(const wchar_t* name) {
+    return GetPrivateProfileIntW(L"modules", name, 1, configPath.c_str()) != 0 && !(safeActive && !wcscmp(name, L"windows"));
+}
 // Next to Explorer with its taskbar hidden, the Start menu has no place either (`[explorer] startMenu=0`, the default).
 // Windows opens Start when Win goes up without another key in between, so the real Win release is swallowed and
 // replayed after a dummy key (0xE8, as the Win shortcuts do). Ctrl+Esc, the other way to Start, is dropped. The hook
@@ -154,7 +161,7 @@ static bool cuttingConfig(const wchar_t* config, bool shell) {
            GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, config) != 0;
 }
 static void applyTaskbar() {
-    bool wanted = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
+    bool wanted = !safeActive && !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
     startmenu::sync(wanted && GetPrivateProfileIntW(L"explorer", L"startMenu", 0, configPath.c_str()) == 0);
     if (wanted && !taskbarHidden && taskbarOriginal >= 0) {
         // Auto-hide first (no reserved area, no hover pop-up), then take the window off the screen and keep it off.
@@ -261,7 +268,7 @@ static void reload() {
     WritePrivateProfileStringW(nullptr, nullptr, nullptr, configPath.c_str());
     refreshThemeSeed(); // before the modules read their colours
     for (size_t i = modules.size(); i > 0; --i)
-        if (!GetPrivateProfileIntW(L"modules", modules[i - 1].name.c_str(), 1, configPath.c_str())) {
+        if (!moduleWanted(modules[i - 1].name.c_str())) {
             auto m = modules[i - 1];
             m.stop();
             FreeLibrary(m.library);
@@ -271,7 +278,7 @@ static void reload() {
         if (m.event) m.event(EV_CONFIG, 0, 0);
     for (auto name : {L"windows", L"panel", L"launcher", L"tray"}) {
         bool loaded = std::any_of(modules.begin(), modules.end(), [&](auto& m) { return m.name == name; });
-        if (!loaded && GetPrivateProfileIntW(L"modules", name, 1, configPath.c_str())) loadModule(name);
+        if (!loaded && moduleWanted(name)) loadModule(name);
     }
     syncHooks();
     applyTaskbar();
@@ -330,6 +337,71 @@ static void startEvents() {
     if (eventThread) WaitForSingleObject(ready, 5000);
     else trace(L"WinEvent thread could not be created");
     CloseHandle(ready);
+}
+// Starts a fresh core (same arguments, safe mode on or off) that waits for this one to end, then closes this one.
+static void restartSelf(bool safe) {
+    wchar_t exe[32768];
+    GetModuleFileNameW(nullptr, exe, 32768);
+    std::wstring line = L"\"" + std::wstring(exe) + L"\"";
+    for (size_t i = 0; i < launchArguments.size(); ++i) {
+        if (launchArguments[i] == L"--safe" || launchArguments[i] == L"--no-safe") continue;
+        if (launchArguments[i] == L"--wait-for") {
+            ++i;
+            continue;
+        }
+        line += L" \"" + launchArguments[i] + L"\"";
+    }
+    line += safe ? L" --safe" : L" --no-safe"; // --no-safe: the restart is the user's answer, no Shift/crash offer overrides it
+    line += L" --wait-for " + std::to_wstring(GetCurrentProcessId());
+    SetEnvironmentVariableW(L"AETHERUI_SAFE", nullptr); // the new core decides for itself and must not inherit this one's mode
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (CreateProcessW(exe, line.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        trace(safe ? L"Restarting in safe mode" : L"Restarting normally");
+        DestroyWindow(controller);
+    } else {
+        if (safeActive) SetEnvironmentVariableW(L"AETHERUI_SAFE", L"1");
+        trace(L"Restart failed error=" + std::to_wstring(GetLastError()));
+    }
+}
+// The offer after repeated crashes: Yes starts safe mode, and so does doing nothing for PromptSeconds.
+static bool askSafeMode() {
+    static std::atomic<bool> answered;
+    answered = false;
+    auto countdown = CreateThread(
+        nullptr, 0,
+        [](void*) -> DWORD {
+            for (int i = 0; i < safemode::PromptSeconds * 10 && !answered; ++i) Sleep(100);
+            if (answered) return 0;
+            EnumWindows(
+                [](HWND w, LPARAM) -> BOOL {
+                    DWORD pid = 0;
+                    wchar_t cls[16]{}, title[16]{};
+                    GetWindowThreadProcessId(w, &pid);
+                    GetClassNameW(w, cls, 16);
+                    GetWindowTextW(w, title, 16);
+                    if (pid == GetCurrentProcessId() && !wcscmp(cls, L"#32770") && !wcscmp(title, L"AetherUI")) PostMessageW(w, WM_COMMAND, IDYES, 0);
+                    return TRUE;
+                },
+                0);
+            return 0;
+        },
+        nullptr, 0, nullptr);
+    auto answer = MessageBoxW(nullptr,
+                              tr::pick(L"AetherUI ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, "
+                                       L"Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.",
+                                       L"AetherUI несколько раз подряд завершился аварийно. Запустить в безопасном режиме (без перехвата "
+                                       L"клавиатуры и мыши, панель задач Проводника не трогается, без тайлинга)? Через 10 секунд безопасный "
+                                       L"режим запустится сам."),
+                              L"AetherUI", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON1 | MB_TOPMOST | MB_SETFOREGROUND);
+    answered = true;
+    if (countdown) {
+        WaitForSingleObject(countdown, 2000);
+        CloseHandle(countdown);
+    }
+    return answer != IDNO;
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == shellMessage && shellMessage) {
@@ -448,6 +520,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 run(w, L"AetherUIControl.exe", args.c_str());
                 return 0;
             }
+            if (a == RestartSafe || a == RestartNormal) {
+                restartSelf(a == RestartSafe);
+                return 0;
+            }
             if (a == Quit || a == RestoreExplorer) {
                 if (!hotSwapMode && (a == RestoreExplorer || shellMode)) launchNow(w, L"explorer.exe"); // the core exits right after: a worker would be cut off
                 DestroyWindow(w);
@@ -513,6 +589,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         for (int i = 1; i < argc; ++i) arguments.emplace_back(argv[i]);
         LocalFree(argv);
     }
+    launchArguments = arguments;
+    bool shiftAtStart = safemode::shiftHeld(); // Shift is sampled again just before the decision
     auto flag = [&](const wchar_t* name) {
         return std::find(arguments.begin(), arguments.end(), name) != arguments.end();
     };
@@ -564,6 +642,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             (UINT)_wtoi(option(L"--modifiers", L"7").c_str()) & (MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_WIN),
             (UINT)std::clamp(_wtoi(option(L"--key", L"27").c_str()), 1, 255), flag(L"--hot-swap-watch"),
             std::clamp(_wtoi(option(L"--taskbar-state", L"-1").c_str()), -1, 255), option(L"--journal", L""));
+    if (auto waitFor = (DWORD)_wtoi(option(L"--wait-for", L"0").c_str())) { // a restart: the old core must be gone first (single instance)
+        if (auto old = OpenProcess(SYNCHRONIZE, FALSE, waitFor)) {
+            WaitForSingleObject(old, 20000);
+            CloseHandle(old);
+        }
+    }
     wchar_t desktopName[256]{};
     DWORD desktopBytes = 0;
     GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopName, sizeof(desktopName),
@@ -638,6 +722,52 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         CloseHandle(mutex);
         return 6;
     }
+    // Which mode is this start? Safe mode (safe_mode.hpp): the flag, Shift held during the start, or an offer after repeated crashes.
+    // Only a normal start (no explicit --config) is tracked for crashes: developers and tests run with --config and never see the offer.
+    struct SessionMark { // clears the "running" entry on every ordinary return; a crash never gets here, which is how it is told apart
+        std::wstring path;
+        ~SessionMark() {
+            if (path.empty()) return;
+            auto session = safemode::load(path);
+            session.pid = 0;
+            session.created = 0;
+            safemode::store(path, session);
+        }
+    } sessionMark;
+    {
+        safemode::Request request;
+        request.flag = flag(L"--safe");
+        request.forceNormal = flag(L"--no-safe");
+        request.shift = shiftAtStart || safemode::shiftHeld();
+        request.overlay = !shellMode;
+        bool tracked = !flag(L"--config") && !shellMode;
+        request.offerAllowed = tracked;
+        safemode::Session session;
+        auto now = safemode::nowSeconds();
+        std::wstring sessionPath = configPath + L".session";
+        if (tracked) {
+            session = safemode::load(sessionPath);
+            if (session.pid && session.pid != GetCurrentProcessId() && !safemode::alive(session.pid, session.created)) {
+                safemode::addCrash(session.history, now); // the previous run left its "running" entry: it did not end cleanly
+                trace(L"The previous run ended without a clean exit");
+            }
+        }
+        auto mode = safemode::decide(request, session.history, now);
+        bool asked = mode == safemode::Mode::Ask;
+        if (asked) mode = askSafeMode() ? safemode::Mode::Safe : safemode::Mode::Normal;
+        if (asked || mode == safemode::Mode::Safe) session.history.crashes.clear(); // the user has answered: start counting afresh
+        safeActive = mode == safemode::Mode::Safe;
+        if (safeActive) {
+            SetEnvironmentVariableW(L"AETHERUI_SAFE", L"1"); // the modules (DLLs in this process) read it
+            SetPropW(controller, L"AetherUI.SafeMode", (HANDLE)1);
+            trace(L"SAFE MODE: no hooks, Explorer's taskbar and the work area untouched, no tray takeover, no tiling");
+        }
+        if (tracked) {
+            session.pid = GetCurrentProcessId();
+            session.created = safemode::createdOfSelf();
+            if (safemode::store(sessionPath, session)) sessionMark.path = sessionPath;
+        }
+    }
     // A journal whose owner died (power cut, the watcher killed with it) is undone before this run changes anything.
     auto journalFile = journal::path(configPath);
     {
@@ -649,7 +779,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // Explorer's taskbar state is read before anything changes it; the watcher restores it if the core dies.
     taskbarOriginal = shellMode ? -1 : taskbar::state();
     journal::begin(journalFile, taskbarOriginal);
-    int watcherTaskbar = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) && taskbarOriginal >= 0
+    int watcherTaskbar = !safeActive && !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) && taskbarOriginal >= 0
                              ? taskbarOriginal
                              : -1;
     if (!recovery::start(path,
@@ -666,7 +796,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
     const wchar_t* names[] = {L"windows", L"panel", L"launcher", L"tray"};
     for (auto name : names) {
-        if (!GetPrivateProfileIntW(L"modules", name, 1, configPath.c_str())) continue;
+        if (!moduleWanted(name)) continue;
         if (!loadModule(name)) {
             MessageBoxW(controller,
                         (tr::pick(L"Module failed to start: ", L"Модуль не запустился: ") + std::wstring(name) +
