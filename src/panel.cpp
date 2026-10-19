@@ -12,6 +12,7 @@
 #include <map>
 #include <shellapi.h>
 #include "taskbar.hpp"
+#include "workarea.hpp"
 #include "desktop_icons_shell.hpp"
 MODULE_ABI_EXPORT
 struct Panel {
@@ -21,6 +22,7 @@ struct Panel {
     int dpi, height; // `height` is the band thickness: height of a top/bottom panel, width of a left/right one
     bool appbar = false;
     bool workReserved = false; // overlay mode with our own taskbar: the band was cut out of the work area
+    RECT journaledWork{}; // the cut last written to the recovery journal
     UINT appbarEdge = 0; // edge the appbar is registered for; a change needs ABM_REMOVE + ABM_NEW
     std::vector<HWND> tasks;
     std::vector<RECT> taskRects;
@@ -40,6 +42,8 @@ struct Panel {
     ULONGLONG uncoveredSince = 0;
     panel::Layout layout;
     bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
+    bool clockOver = false, clockPressed = false; // the clock opens the notification centre
+    float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
 };
 static Host host;
 static std::vector<Panel*> panels;
@@ -179,11 +183,11 @@ static void tellDesktop() {
 }
 static void keepWorkArea(Panel* p) {
     if (!ownTaskbarMode() && !(host.shell && reserveWorkArea)) return;
-    MONITORINFO mi{sizeof(mi)};
-    if (!GetMonitorInfoW(p->monitor, &mi)) return;
-    RECT work = panel::without(mi.rcMonitor, p->height, edge);
+    workarea::Monitor mi;
+    if (!workarea::info(p->monitor, mi)) return;
+    RECT work = panel::without(mi.bounds, p->height, edge);
     p->workReserved = true;
-    if (EqualRect(&mi.rcWork, &work)) return;
+    if (EqualRect(&mi.work, &work)) return;
     // Something keeps resetting it: Explorer settles for a few seconds after start (taskbar auto-hide): pause between bursts instead of writing every tick.
     static ULONGLONG windowStart = 0, quietUntil = 0;
     static int rounds = 0;
@@ -196,10 +200,17 @@ static void keepWorkArea(Panel* p) {
         return;
     }
     wchar_t line[160];
-    swprintf(line, 160, L"work area reasserted was=%ld,%ld,%ld,%ld want=%ld,%ld,%ld,%ld t=%ls", mi.rcWork.left, mi.rcWork.top,
-             mi.rcWork.right, mi.rcWork.bottom, work.left, work.top, work.right, work.bottom, stamp().c_str());
+    swprintf(line, 160, L"work area reasserted was=%ld,%ld,%ld,%ld want=%ld,%ld,%ld,%ld t=%ls", mi.work.left, mi.work.top,
+             mi.work.right, mi.work.bottom, work.left, work.top, work.right, work.bottom, stamp().c_str());
     startupLog(host, line);
-    SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, 0);
+    // The journal first (what the area was, what we make it), so a crash after the write below can be undone.
+    if (!EqualRect(&p->journaledWork, &work)) {
+        if (journal::markCutFile(journal::path(host.config), mi.device, journal::box(mi.bounds), journal::box(mi.work), journal::box(work)))
+            p->journaledWork = work;
+        else
+            startupLog(host, L"recovery journal not writable; the work area cut cannot be undone after a crash");
+    }
+    workarea::set(mi, work, false);
     tellDesktop();
 }
 static void place(Panel* p) {
@@ -244,8 +255,15 @@ static void place(Panel* p) {
 }
 static void releaseWorkArea(const Panel* p) {
     if (!p->workReserved && (!host.shell || !reserveWorkArea)) return;
-    MONITORINFO mi{sizeof(mi)};
-    if (GetMonitorInfoW(p->monitor, &mi)) SystemParametersInfoW(SPI_SETWORKAREA, 0, &mi.rcMonitor, SPIF_SENDCHANGE);
+    workarea::Monitor mi;
+    if (!workarea::info(p->monitor, mi)) return;
+    // Back to what the area was before our first cut (a visible Explorer taskbar keeps its strip); the whole monitor
+    // when the journal does not say.
+    RECT target = mi.bounds;
+    auto file = journal::path(host.config);
+    journal::Box bounds, original;
+    if (journal::originalOf(file, mi.device, bounds, original) && bounds == journal::box(mi.bounds)) target = journal::rect(original);
+    if (workarea::set(mi, target, true)) journal::clearCutFile(file, mi.device);
 }
 static BOOL CALLBACK collect(HWND w, LPARAM arg) {
     auto p = (Panel*)arg;
@@ -406,13 +424,17 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 render::text(dc, write, name.empty() ? L"?" : name.substr(0, 1), tile, face, 14 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                              focused ? render::color(t.fg) : render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
+            if (GetPropW(p->tasks[i], L"AetherUI.Pinned")) { // a pinned window: small accent dot on the corner of its tile
+                float r = 2.6f * s, px = tile.right - 4 * s, py = tile.top + 4 * s;
+                render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r, render::color(t.accent));
+            }
             continue;
         }
     }
     if (windowModule) {
         // Tiling state as a glyph (no word to translate or to squeeze into a vertical panel): three tiles while the
         // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
-        render::fillRound(dc, render::rect(l.mode), 6 * s, render::color(t.fg, (p->modeHot ? .12f : .06f) + (p->modePressed ? .08f : 0.f)));
+        render::fillRound(dc, render::rect(l.mode), 6 * s, render::color(t.fg, .06f + .06f * p->modeAmount + (p->modePressed ? .08f : 0.f)));
         ID2D1SolidColorBrush* ink = nullptr;
         dc->CreateSolidColorBrush(render::color(tiled ? t.accent : t.fg, tiled ? .95f : .7f), &ink);
         if (ink) {
@@ -433,6 +455,11 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     SYSTEMTIME now;
     GetLocalTime(&now);
+    if (p->clockAmount > .01f || p->clockPressed) { // hover pill behind the clock: it is a button
+        RECT pill = l.clock;
+        InflateRect(&pill, -(LONG)((vertical ? 4 : 2) * s), -(LONG)((vertical ? 4 : 6) * s));
+        render::fillRound(dc, render::rect(pill), 8 * s, render::color(t.fg, .10f * p->clockAmount + (p->clockPressed ? .08f : 0.f)));
+    }
     int middle = (l.clock.top + l.clock.bottom) / 2;
     RECT upper{l.clock.left, l.clock.top + (LONG)(3 * s), l.clock.right, middle + (LONG)(2 * s)};
     RECT lower{l.clock.left, middle, l.clock.right, l.clock.bottom - (LONG)(4 * s)};
@@ -441,7 +468,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     render::text(dc, write, clockTime(now), upper, face, (vertical ? 12.f : 13.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                  render::color(t.fg), align);
     render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, (vertical ? 10.f : 11.f) * s,
-                 DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f), align);
+                 DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), align);
     p->surface.end();
     return true;
 }
@@ -468,6 +495,12 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
             else
                 label(dc, row, title(p->tasks[i]).substr(0, 1), p->tasks[i] == foreground ? p->theme.accent : p->theme.fg,
                       DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+            if (GetPropW(p->tasks[i], L"AetherUI.Pinned")) {
+                RECT dot{row.right - 9, row.top + 4, row.right - 4, row.top + 9};
+                auto accent = CreateSolidBrush(p->theme.accent);
+                FillRect(dc, &dot, accent);
+                DeleteObject(accent);
+            }
             if (p->tasks[i] == foreground) {
                 RECT mark = vertical ? RECT{row.left + 2, row.top + 6, row.left + 5, row.bottom - 6}
                                      : RECT{row.left + 6, row.bottom - 4, row.right - 6, row.bottom - 2};
@@ -549,8 +582,20 @@ static void menu(HWND w) {
         items.insert(items.begin() + 4, std::move(saved));
         items.insert(items.begin() + 5, item(RestoreTilingLayout, tr::LayoutRestore));
     }
+    {   // The new flyouts are one click away from the panel menu too (their hotkeys are Mod+A and Mod+N).
+        MenuItem quickSettings, center;
+        quickSettings.id = 7001;
+        quickSettings.label = tr::pick(L"Quick settings", L"Быстрые настройки");
+        center.id = 7002;
+        center.label = tr::pick(L"Notifications and calendar", L"Уведомления и календарь");
+        items.insert(items.end() - 3, std::move(quickSettings)); // before the separator and the two exits
+        items.insert(items.end() - 3, std::move(center));
+    }
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
-    if (c==6001)tilingGroups.manage(device,host,w);
+    if (c == 7001 || c == 7002) {
+        auto arguments = std::wstring(c == 7001 ? L"--quick" : L"--center") + L" --config \"" + host.config + L"\"";
+        run(w, L"AetherUIQuick.exe", arguments.c_str());
+    } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
 }
 static void taskMenu(HWND w, HWND task) {
@@ -574,6 +619,10 @@ static void taskMenu(HWND w, HWND task) {
     std::vector<MenuItem> items = {item(1, tr::TaskActivate), item(2, tr::TaskMinimize),
                                   item(4, GetPropW(task, L"AetherUI.Floating") ? tr::SmartReturn : tr::SettingsFloating),
                                   MenuItem::line(), move};
+    MenuItem pin;
+    pin.id = 7;
+    pin.label = GetPropW(task, L"AetherUI.Pinned") ? tr::pick(L"Unpin", L"Открепить") : tr::pick(L"Pin on top", L"Закрепить поверх всех");
+    items.insert(items.begin() + 3, pin);
     if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config, L"windows", L"layout") == L"ribbon" || ini(host.config,L"windows",L"layout")==L"groups") {
         auto focus = item(0, tr::SmartFocus);
         auto swap = item(0, tr::SmartSwap);
@@ -597,6 +646,7 @@ static void taskMenu(HWND w, HWND task) {
     }
     if (c == 3) PostMessageW(task, WM_CLOSE, 0, 0);
     if (c == 4) command(host, ToggleFloat, (LPARAM)task);
+    if (c == 7) command(host, TogglePin, (LPARAM)task);
     if (c == 5) command(host, UndoTiling, (LPARAM)task);
     if (c == 6)tilingGroups.manage(device,host,w,task,groupSourceGeneration);
     if (c >= 100 && c < 100 + spaces) command(host, MoveWorkspace + c - 100, (LPARAM)task);
@@ -694,13 +744,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
                 if (PtInRect(&p->taskRects[i], pt)) target = (int)i;
             bool overMode = windowModule && PtInRect(&p->layout.mode, pt);
+            bool overClock = PtInRect(&p->layout.clock, pt) != 0;
             if (overMode != p->modeHot) {
                 p->modeHot = overMode;
                 if (!overMode) p->modePressed = false;
-                InvalidateRect(w, nullptr, FALSE);
+                SetTimer(w, 6, 15, nullptr);
             }
-            if (target >= 0 || overMode) {
-                RECT window{}, anchor = target >= 0 ? p->taskRects[target] : p->layout.mode;
+            if (overClock != p->clockOver) {
+                p->clockOver = overClock;
+                if (!overClock) p->clockPressed = false;
+                SetTimer(w, 6, 15, nullptr);
+            }
+            if (target >= 0 || overMode || overClock) {
+                RECT window{}, anchor = target >= 0 ? p->taskRects[target] : overClock ? p->layout.clock : p->layout.mode;
                 GetWindowRect(w, &window);
                 OffsetRect(&anchor, window.left, window.top);
                 ui::Style style;
@@ -708,6 +764,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
                                                     : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
                 std::wstring text = target >= 0 ? title(p->tasks[target])
+                                    : overClock ? tr::pick(L"Calendar and notifications", L"Календарь и уведомления")
                                     : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Тайлинг включён. Нажмите, чтобы приостановить")
                                             : tr::pick(L"Windows are free. Click to tile them", L"Окна свободны. Нажмите, чтобы разложить");
                 p->tip.hover(device, style, text, anchor, side);
@@ -719,9 +776,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             p->tip.leave();
-            if (p->modeHot || p->modePressed) {
-                p->modeHot = p->modePressed = false;
-                InvalidateRect(w, nullptr, FALSE);
+            if (p->modeHot || p->modePressed || p->clockOver || p->clockPressed) {
+                p->modeHot = p->modePressed = p->clockOver = p->clockPressed = false;
+                SetTimer(w, 6, 15, nullptr);
             }
             return 0;
         case WM_LBUTTONDOWN: {
@@ -730,9 +787,27 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->modePressed = true; // pressed look until the button comes up
                 InvalidateRect(w, nullptr, FALSE);
             }
+            if (PtInRect(&p->layout.clock, pt)) {
+                p->clockPressed = true;
+                InvalidateRect(w, nullptr, FALSE);
+            }
             return 0;
         }
         case WM_TIMER:
+            if (a == 6) { // eased hover of the clock and the tiling badge
+                bool busy = false;
+                auto ease = [&](float& value, bool on) {
+                    float goal = on ? 1.f : 0.f;
+                    value += (goal - value) * .3f;
+                    if (fabsf(goal - value) < .02f) value = goal;
+                    else busy = true;
+                };
+                ease(p->clockAmount, p->clockOver);
+                ease(p->modeAmount, p->modeHot);
+                if (!busy) KillTimer(w, 6);
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
             if (a == 2) {
                 KillTimer(w, 2);
                 refresh(p);
@@ -817,6 +892,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }
             }
             if (PtInRect(&p->layout.clock, pt)) {
+                p->clockPressed = false;
+                InvalidateRect(w, nullptr, FALSE);
                 // The clock opens the notification centre and calendar under it (a second click closes it).
                 RECT band{};
                 GetWindowRect(w, &band);
@@ -849,6 +926,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             KillTimer(w, 1);
             KillTimer(w, 4);
             KillTimer(w, 5);
+            KillTimer(w, 6);
             p->surface.detach();
             freeIcons(p);
             if (p->appbar || !host.shell) { // also covers an ABM_NEW that finished after place() gave up waiting

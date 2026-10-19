@@ -46,7 +46,11 @@ struct Item {
 };
 static std::vector<Item> items;
 static std::vector<float> hot;
-static int selected = -1, contentHeight = 0;
+static int selected = -1, contentHeight = 0, shownH = -1;
+// Opening like the other flyouts: the card grows from its first row while the rows come in group by group.
+static float heightShown = 0;
+static std::vector<float> appear;
+constexpr int MaxGroups = 8;
 static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
 static std::wstring settingString(const wchar_t* section, const wchar_t* key, const wchar_t* fallback) {
@@ -353,17 +357,19 @@ static float openVisibility() {
 static void applyGeometry() {
     float visible = ui::reducedMotion() && !closing ? 1.f : openVisibility();
     int slide = (int)lroundf((1.f - visible) * px(10)) * (anchoredTop ? -1 : 1);
-    int y = (anchoredTop ? baseY : baseY - contentHeight) + slide;
+    int height = std::max(1, heightShown > 0 ? (int)lroundf(heightShown) : contentHeight);
+    int y = (anchoredTop ? baseY : baseY - height) + slide;
     int x = baseX;
     if (sideAnchored) {
         y = std::clamp(sideTop, workTop + px(12), std::max(workTop + px(12), workBottom - px(12) - contentHeight));
         x = baseX + (sideLeft ? -slide : slide);
     }
     int alpha = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
-    if (x != shownX || y != shownY) {
-        SetWindowPos(window, nullptr, x, y, panelWidth, contentHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+    if (x != shownX || y != shownY || height != shownH) {
+        SetWindowPos(window, nullptr, x, y, panelWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
         shownX = x;
         shownY = y;
+        shownH = height;
     }
     if (alpha != shownAlpha) {
         SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
@@ -475,11 +481,45 @@ static void layoutCenter() {
     SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
     SetPropW(window, L"AetherUI.Quick.Notices", (HANDLE)(INT_PTR)notices.size());
 }
+// Rows that belong together come in together (the calendar is one group, not 42 steps).
+static int groupOf(const Item& item) {
+    int id = item.id;
+    if (mode == 1) {
+        if (id == VolumeMute || id == VolumeSlider) return 0;
+        if (id == BrightnessSlider) return 1;
+        if (id >= TileWifi && id <= TilePower) return 2 + (id - TileWifi) / 2;
+        return 5;
+    }
+    if (id >= NoticeClose) return std::min(MaxGroups - 1, 2 + id - NoticeClose);
+    if (id >= NoticeBase) return std::min(MaxGroups - 1, 2 + id - NoticeBase);
+    if (id == ClearAll || id == DndToggle) return 1;
+    return 0;
+}
+// Fades and lifts one row of the list; the destructor undoes it, so `continue` in the draw loops is safe.
+struct RowFade {
+    ID2D1RenderTarget* rt;
+    RowFade(ID2D1RenderTarget* target, float amount, float lift) : rt(target) {
+        float shown = ui::ease(std::clamp(amount, 0.f, 1.f));
+        rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - shown) * lift));
+        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), shown, nullptr,
+                                            D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
+    }
+    ~RowFade() {
+        rt->PopLayer();
+        rt->SetTransform(D2D1::Matrix3x2F::Identity());
+    }
+};
+static float groupAmount(const Item& item) {
+    int g = groupOf(item);
+    return g >= 0 && g < (int)appear.size() ? appear[g] : 1.f;
+}
 static void relayout() {
+    appear.resize(MaxGroups, ui::reducedMotion() ? 1.f : 0.f);
     if (mode == 1) layoutQuick();
     else layoutCenter();
     applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
+    wake(); // a new row or a grown list eases in
 }
 static int itemAt(int x, int y) {
     for (size_t i = 0; i < items.size(); ++i)
@@ -621,6 +661,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     ui::divider(c, 0, (float)r.right, (float)px(52));
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
+        RowFade fade(rt, groupAmount(item), 8 * s);
         auto box = render::rect(item.box);
         float amount = i < hot.size() ? hot[i] : 0.f;
         float cy = (box.top + box.bottom) / 2;
@@ -686,6 +727,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     auto cells = quick::cal::grid(calendarYear, calendarMonth, first);
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
+        RowFade fade(rt, groupAmount(item), 8 * s);
         auto box = render::rect(item.box);
         float amount = i < hot.size() ? hot[i] : 0.f;
         float cy = (box.top + box.bottom) / 2;
@@ -786,6 +828,14 @@ static void step() {
     lastTick = now;
     bool busy = closing || now - openedAt < OpenMs;
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
+    for (size_t g = 0; g < appear.size(); ++g) { // groups come in one after another, like the rows of the mixer
+        bool turn = g == 0 || appear[g - 1] > .35f;
+        busy |= ui::approach(appear[g], turn ? 1.f : 0.f, dt, ui::time::Open);
+    }
+    float goal = (float)contentHeight; // the card grows to its content
+    heightShown = ui::reducedMotion() ? goal : heightShown + (goal - heightShown) * (1.f - expf(-16.f * dt));
+    if (fabsf(heightShown - goal) < .6f) heightShown = goal;
+    busy |= heightShown != goal;
     applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
     if (closing && now - closingAt >= CloseMs) {
@@ -1125,6 +1175,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     readSettings();
     if (mode == 2) readNotices();
     relayout();
+    heightShown = ui::reducedMotion() ? (float)contentHeight : (float)std::min(contentHeight, mode == 1 ? px(52 + 52) : px(72 + 34));
     place();
     openedAt = nowMs();
     applyGeometry();

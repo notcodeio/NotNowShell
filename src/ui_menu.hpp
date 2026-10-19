@@ -45,6 +45,7 @@ struct Menu {
     RECT card{};
     int sel = -1, margin = 0, result = 0;
     float open = 0.f;
+    bool closing = false; // dismissed without a choice: the card fades out before the window goes
     bool done = false, closeAll = false, childOpen = false, indent = false, nested = false;
     bool anchorBottom = false, anchorRight = false; // corner of the card the animation grows from
     double last = 0;
@@ -235,13 +236,14 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             double now = vsync::nowMs();
             float dt = (float)std::min((now - m->last) / 1000.0, .05);
             m->last = now;
-            bool moving = approach(m->open, 1.f, dt, time::Open);
+            bool moving = approach(m->open, m->closing ? 0.f : 1.f, dt, m->closing ? time::Close : time::Open);
             for (size_t i = 0; i < m->hot.size(); ++i) moving |= approach(m->hot[i], (int)i == m->sel ? 1.f : 0.f, dt, time::Hover);
             InvalidateRect(w, nullptr, FALSE);
             if (!moving) m->frames.enable(false);
             return 0;
         }
         case WM_MOUSEMOVE: {
+            if (m->closing) return 0;
             int index = rowAt(*m, GET_X_LPARAM(b), GET_Y_LPARAM(b));
             if (index < 0 && m->parent) {
                 // Outside this submenu: over another row of the parent, close and let the parent take that row.
@@ -423,6 +425,25 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
         DispatchMessageW(&msg);
     }
     ReleaseCapture();
+    // Nothing chosen: fade out instead of vanishing (a chosen item acts at once).
+    if (m.result == 0 && !reducedMotion()) {
+        m.closing = true;
+        wake(m);
+        ULONGLONG until = GetTickCount64() + 260;
+        bool quit = false;
+        while (!quit && m.open > .01f && GetTickCount64() < until) {
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                if (msg.message == WM_QUIT) {
+                    PostQuitMessage((int)msg.wParam);
+                    quit = true;
+                    break;
+                }
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            if (!quit) MsgWaitForMultipleObjects(0, nullptr, FALSE, 8, QS_ALLINPUT);
+        }
+    }
     m.frames.stop();
     m.accessible.detach();
     m.surface.detach();
