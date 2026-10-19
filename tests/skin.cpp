@@ -1,4 +1,5 @@
 #include "../src/skin.hpp"
+#include "../src/icon_pixels.hpp"
 #include <iostream>
 #include <stdexcept>
 
@@ -40,6 +41,32 @@ int main() {
                     readable(p, lightScheme ? "material light contrast" : "material dark contrast");
                     check(skin::isLight(p.bg) == lightScheme, "scheme decides background lightness");
                 }
+        // the derived colours every window uses stay readable too: text on cards (chrome), on fields, the accent on both,
+        // dimmed text (fg at the kit's 72% over the background) and the label on a primary button (bg on accent)
+        auto mixc = [](COLORREF a, COLORREF b, int percent) {
+            auto m = [&](int x, int y) { return (x * (100 - percent) + y * percent) / 100; };
+            return RGB(m(GetRValue(a), GetRValue(b)), m(GetGValue(a), GetGValue(b)), m(GetBValue(a), GetBValue(b)));
+        };
+        auto surfaces = [&](const skin::Palette& p, const char* name) {
+            auto chrome = skin::isLight(p.bg) ? RGB(GetRValue(p.bg) * 93 / 100, GetGValue(p.bg) * 93 / 100, GetBValue(p.bg) * 93 / 100)
+                                              : RGB(GetRValue(p.bg) * 78 / 100, GetGValue(p.bg) * 78 / 100, GetBValue(p.bg) * 78 / 100);
+            auto field = mixc(p.bg, p.fg, 8);
+            check(skin::contrast(p.fg, chrome) >= 7.f && skin::contrast(p.fg, field) >= 7.f, name);
+            check(skin::contrast(p.accent, chrome) >= 4.f && skin::contrast(p.accent, field) >= 4.f, name);
+            check(skin::contrast(p.muted, chrome) >= 3.f && skin::contrast(p.muted, field) >= 3.f, name);
+            check(skin::contrast(mixc(p.bg, p.fg, 72), p.bg) >= 4.5f, name);   // dimmed text and hints
+            check(skin::contrast(p.bg, p.accent) >= 4.5f, name);               // label on a primary button
+        };
+        surfaces(skin::light(), "light surfaces readable");
+        for (int hue = 0; hue < 360; hue += 10)
+            for (float chroma : {0.04f, 0.10f, 0.20f})
+                for (bool lightScheme : {false, true}) {
+                    skin::Seed seed;
+                    seed.valid = true;
+                    seed.hue = (float)hue;
+                    seed.chroma = chroma;
+                    surfaces(skin::material(seed, lightScheme), lightScheme ? "material light surfaces" : "material dark surfaces");
+                }
         // the accent really follows the hue of the seed
         for (int hue : {30, 120, 200, 300}) {
             skin::Seed seed;
@@ -73,6 +100,35 @@ int main() {
                 for (int x = 0; x < 20; ++x) two[y * 100 + x] = 0xFFC03030u;
             auto fromTwo = skin::seedFromPixels(two.data(), 100, 100);
             check(fromTwo.valid && fromTwo.hue > 230.f && fromTwo.hue < 280.f, "the larger area wins");
+        }
+        // monochrome tray icons that would vanish on the bar are recoloured; others stay as they are
+        {
+            auto make = [](uint8_t r, uint8_t g, uint8_t b, uint8_t a) { // premultiplied BGRA pixels of a 16x16 glyph
+                std::vector<uint8_t> px(16 * 16 * 4);
+                for (int i = 0; i < 16 * 16; ++i) {
+                    px[i * 4 + 0] = (uint8_t)(b * a / 255);
+                    px[i * 4 + 1] = (uint8_t)(g * a / 255);
+                    px[i * 4 + 2] = (uint8_t)(r * a / 255);
+                    px[i * 4 + 3] = a;
+                }
+                return px;
+            };
+            const uint32_t darkBar = 0x2A1010, lightBar = 0xEEF0F6, ink = 0xF2D8D8;
+            auto blackGlyph = make(10, 10, 10, 255);
+            check(iconpixels::adaptToBackground(blackGlyph.data(), 256, darkBar, ink) && blackGlyph[2] > 200,
+                  "black glyph on a dark bar becomes light");
+            auto whiteGlyph = make(250, 250, 250, 255);
+            check(iconpixels::adaptToBackground(whiteGlyph.data(), 256, lightBar, 0x1F2330) && whiteGlyph[2] < 60,
+                  "white glyph on a light bar becomes dark");
+            auto readable = make(240, 240, 240, 255);
+            check(!iconpixels::adaptToBackground(readable.data(), 256, darkBar, ink) && readable[2] == 240, "readable glyph untouched");
+            auto coloured = make(200, 40, 40, 255);
+            check(!iconpixels::adaptToBackground(coloured.data(), 256, 0x301010, ink) && coloured[2] == 200, "coloured icon untouched");
+            auto faint = make(0, 0, 0, 10);
+            check(!iconpixels::adaptToBackground(faint.data(), 256, darkBar, ink), "nearly empty icon untouched");
+            auto halfAlpha = make(0, 0, 0, 128);
+            iconpixels::adaptToBackground(halfAlpha.data(), 256, darkBar, ink);
+            check(halfAlpha[3] == 128 && halfAlpha[2] > 100 && halfAlpha[2] <= 128, "alpha is kept, colour stays premultiplied");
         }
         check(!skin::seedFromPixels(nullptr, 10, 10).valid && !skin::seedFromPixels(nullptr, 0, 0).valid, "empty input");
         std::cout << checks << " skin checks passed\n";

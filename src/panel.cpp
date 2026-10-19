@@ -392,7 +392,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 auto& entry = found->second;
                 if (!entry.bitmap || entry.size != size) {
                     render::release(entry.bitmap);
-                    entry.bitmap = render::iconBitmap(dc, entry.icon, size);
+                    entry.bitmap = render::iconBitmap(dc, entry.icon, size, render::rgbOf(p->theme.bg), render::rgbOf(p->theme.fg));
                     entry.size = entry.bitmap ? size : 0;
                 }
                 bitmap = entry.bitmap;
@@ -928,6 +928,10 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         for (auto p : panels) {
             p->theme.free();
             p->theme.init(host.config, p->dpi);
+            for (auto& entry : p->icons) { // recoloured against the bar: new palette, new bitmaps
+                render::release(entry.second.bitmap);
+                entry.second.size = 0;
+            }
             place(p);
             refresh(p);
         }
