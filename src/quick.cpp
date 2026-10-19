@@ -37,7 +37,6 @@ static int sideTop = 0, workTop = 0, workBottom = 0;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static int baseX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownAlpha = -1, anchorX = 0, anchorY = 0, panelWidth = 0;
 static vsync::Pump frames;
-constexpr double OpenMs = ui::time::Open * 1000, CloseMs = ui::time::Close * 1000;
 constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
 enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
 struct Item {
@@ -345,18 +344,10 @@ static unsigned long long fileTimeNow() {
 }
 // ---- Geometry, animation ----------------------------------------------------------------------------------------------------
 static float lerp(float a, float b, float t) { return a + (b - a) * t; }
-static float openVisibility() {
-    double now = nowMs();
-    if (closing) {
-        float p = (float)std::clamp((now - closingAt) / CloseMs, 0.0, 1.0);
-        return 1.f - p * p;
-    }
-    float p = (float)std::clamp((now - openedAt) / OpenMs, 0.0, 1.0);
-    return 1.f - (1.f - p) * (1.f - p) * (1.f - p);
-}
+static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void applyGeometry() {
-    float visible = ui::reducedMotion() && !closing ? 1.f : openVisibility();
-    int slide = (int)lroundf((1.f - visible) * px(10)) * (anchoredTop ? -1 : 1);
+    float visible = openVisibility();
+    int slide = (int)lroundf(ui::popupOffset(visible, px(100) / 100.f)) * (anchoredTop ? -1 : 1);
     int height = std::max(1, heightShown > 0 ? (int)lroundf(heightShown) : contentHeight);
     int y = (anchoredTop ? baseY : baseY - height) + slide;
     int x = baseX;
@@ -826,7 +817,7 @@ static void step() {
     double now = nowMs();
     float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
     lastTick = now;
-    bool busy = closing || now - openedAt < OpenMs;
+    bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
     for (size_t g = 0; g < appear.size(); ++g) { // groups come in one after another, like the rows of the mixer
         bool turn = g == 0 || appear[g - 1] > .35f;
@@ -838,7 +829,7 @@ static void step() {
     busy |= heightShown != goal;
     applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
-    if (closing && now - closingAt >= CloseMs) {
+    if (ui::popupGone(openedAt, closingAt, closing, now)) {
         DestroyWindow(window);
         return;
     }

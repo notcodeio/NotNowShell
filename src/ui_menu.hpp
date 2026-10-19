@@ -96,9 +96,8 @@ inline void paint(Menu& m) {
     Canvas c{dc, m.device->write, m.st};
     float s = m.st.s, shown = ease(m.open);
     auto card = render::rect(m.card);
-    // The card grows a little from the corner it is anchored to and fades in.
-    auto pivot = D2D1::Point2F(m.anchorRight ? card.right : card.left, m.anchorBottom ? card.bottom : card.top);
-    dc->SetTransform(D2D1::Matrix3x2F::Scale(.96f + .04f * shown, .96f + .04f * shown, pivot));
+    // The card fades in while sliding the shared distance from the edge it hangs from (below the anchor: from above).
+    dc->SetTransform(D2D1::Matrix3x2F::Translation(0, (m.anchorBottom ? 1.f : -1.f) * popupOffset(shown, s)));
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                          D2D1::IdentityMatrix(), shown),
                   nullptr);

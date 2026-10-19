@@ -132,7 +132,6 @@ static bool anchoredTop = true;
 // downwards and is kept inside the work area for its final height; it slides in sideways from the panel.
 static bool sideAnchored = false, sideLeft = false;
 static int sideTop = 0, workTop = 0, workBottom = 0;
-constexpr double openMs = ui::time::Open * 1000, closeMs = ui::time::Close * 1000; // shared with every popup
 static float lerp(float a, float b, float t) {
     return a + (b - a) * t;
 }
@@ -238,20 +237,12 @@ static void toggleMute(int row) {
 }
 
 // ---- window geometry and animation ----
-static float openVisibility() {
-    double now = vsync::nowMs();
-    if (closing) {
-        float p = (float)std::clamp((now - closingAt) / closeMs, 0.0, 1.0);
-        return 1.f - p * p;
-    }
-    float p = (float)std::clamp((now - openedAt) / openMs, 0.0, 1.0);
-    return 1.f - (1.f - p) * (1.f - p) * (1.f - p);
-}
+static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, vsync::nowMs()); }
 static void applyGeometry() {
     float visible = openVisibility();
     int width = px(360), height = (int)lroundf(heightShown);
     // The window slides in from the panel edge it hangs from.
-    int slide = (int)lroundf((1.f - visible) * px(10)) * (anchoredTop ? -1 : 1);
+    int slide = (int)lroundf(ui::popupOffset(visible, px(100) / 100.f)) * (anchoredTop ? -1 : 1);
     int y = (anchoredTop ? baseY : baseY - height) + slide;
     int x = posX;
     if (sideAnchored) {
@@ -326,8 +317,8 @@ static void frame() {
     applyGeometry();
     if (draw()) ValidateRect(window, nullptr); // drawn right here so the frame lands on this vblank
     else InvalidateRect(window, nullptr, FALSE); // no Direct2D: WM_PAINT draws with GDI
-    bool openRunning = closing || now - openedAt < openMs;
-    if (closing && now - closingAt >= closeMs) {
+    bool openRunning = ui::popupMoving(openedAt, closingAt, closing, now);
+    if (ui::popupGone(openedAt, closingAt, closing, now)) {
         DestroyWindow(window);
         return;
     }

@@ -1,0 +1,177 @@
+#pragma once
+// Motion rules shared by every AetherUI window, as pure arithmetic (no Win32, unit-tested in tests/unit.cpp).
+//  * Popups: one curve (ease-out cubic) in both directions; opening takes Open, closing takes Close. Closing a popup
+//    that is still opening starts from the amount already reached, so a quick open/close never jumps.
+//  * Tiling: windows glide to a new layout in 120..180 ms along the same curve; a new target given mid-flight continues
+//    from the position reached; only a few windows move at once.
+// ui_kit.hpp re-exports the constants as ui::time / ui::popup, tile_motion glue lives in windows.cpp.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+#include <windows.h>
+
+namespace motion {
+// "Show animations in Windows" off: every window drops its animations (checked at most every 2 s).
+inline bool reducedMotion() {
+    static ULONGLONG checked = 0;
+    static bool reduced = false;
+    ULONGLONG now = GetTickCount64();
+    if (!checked || now - checked > 2000) {
+        BOOL animations = TRUE;
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+        reduced = !animations;
+        checked = now ? now : 1;
+    }
+    return reduced;
+}
+// ---- Speeds (seconds) -----------------------------------------------------------------------------------------
+constexpr float Fast = .12f, Base = .18f, Slow = .24f; // hover, open, large moves
+constexpr float Open = Base, Close = Fast;
+constexpr float WallpaperFade = .14f; // crossfade when the workspace changes
+// ---- Curve ----------------------------------------------------------------------------------------------------
+inline float ease(float t) {
+    t = std::clamp(t, 0.f, 1.f);
+    return 1.f - (1.f - t) * (1.f - t) * (1.f - t);
+}
+inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
+// ---- Popups ---------------------------------------------------------------------------------------------------
+constexpr float Slide = 8.f; // px at 96 dpi, within the 6..10 px rule; the popup starts this far towards its edge
+// Progress 0..1 of the open/close curve at `now` (all times in milliseconds). Opening runs 0 -> 1 over Open; a close
+// that starts at progress p0 runs p0 -> 0 over p0 * Close, i.e. at the speed of a full close.
+inline float popupProgress(double openedAt, double closingAt, bool closing, double now) {
+    double open = Open * 1000.0, close = Close * 1000.0;
+    if (!closing) return (float)std::clamp((now - openedAt) / open, 0.0, 1.0);
+    double p0 = std::clamp((closingAt - openedAt) / open, 0.0, 1.0);
+    return (float)std::clamp(p0 - (now - closingAt) / close, 0.0, 1.0);
+}
+// Visible amount (opacity and slide) for that progress.
+inline float popupVisible(double openedAt, double closingAt, bool closing, double now) {
+    return ease(popupProgress(openedAt, closingAt, closing, now));
+}
+// True once a closing popup has fully faded out and its window can go.
+inline bool popupGone(double openedAt, double closingAt, bool closing, double now) {
+    return closing && popupProgress(openedAt, closingAt, closing, now) <= 0.f;
+}
+// Whether the popup still needs frames.
+inline bool popupMoving(double openedAt, double, bool closing, double now) {
+    return closing || now - openedAt < Open * 1000.0;
+}
+// Distance in px the popup is still offset from its resting place, for the given scale.
+inline float popupOffset(float visible, float scale) { return (1.f - std::clamp(visible, 0.f, 1.f)) * Slide * scale; }
+// Step form for windows that keep a progress value instead of timestamps: moves `progress` towards `open ? 1 : 0` by `dt`
+// seconds, taking Open to rise and Close to fall. Returns true while still moving.
+inline bool popupStep(float& progress, bool open, float dt, bool reduced = false) {
+    float goal = open ? 1.f : 0.f;
+    if (progress == goal) return false;
+    if (reduced) {
+        progress = goal;
+        return false;
+    }
+    float step = dt / (open ? Open : Close);
+    progress = open ? std::min(goal, progress + step) : std::max(goal, progress - step);
+    return progress != goal;
+}
+
+// ---- Tiling ---------------------------------------------------------------------------------------------------
+constexpr double TileMinMs = 120, TileMaxMs = 180;
+constexpr int DefaultLimit = 4;     // windows that may glide at once; more windows jump
+constexpr int NoticeablePx = 3;     // a move shorter than this on every edge is not worth animating
+struct Edges {
+    int left = 0, top = 0, right = 0, bottom = 0;
+    bool operator==(const Edges& o) const { return left == o.left && top == o.top && right == o.right && bottom == o.bottom; }
+    bool operator!=(const Edges& o) const { return !(*this == o); }
+};
+inline int distance(const Edges& a, const Edges& b) {
+    return std::max({std::abs(a.left - b.left), std::abs(a.top - b.top), std::abs(a.right - b.right), std::abs(a.bottom - b.bottom)});
+}
+// Longer moves take a little longer: 120 ms up to 180 ms for 600 px and more.
+inline double tileDuration(int distancePx) {
+    return TileMinMs + (TileMaxMs - TileMinMs) * std::min(1.0, std::max(0, distancePx) / 600.0);
+}
+inline Edges blendEdges(const Edges& a, const Edges& b, float t) {
+    auto mix = [&](int x, int y) { return (int)std::lround(lerp((float)x, (float)y, t)); };
+    return {mix(a.left, b.left), mix(a.top, b.top), mix(a.right, b.right), mix(a.bottom, b.bottom)};
+}
+struct TilePolicy {
+    bool enabled = true; // false for [windows] motion=off, reduced motion and high contrast
+    int limit = DefaultLimit;
+};
+struct TileTrack {
+    uintptr_t id = 0;
+    Edges from, to;
+    double start = 0, ms = 0;
+};
+struct TileFrame {
+    uintptr_t id;
+    Edges at;
+    bool done;
+};
+class TileMotion {
+  public:
+    // Starts (or redirects) the glide of `id` from where it is now (`current`) to `target`. False = the caller moves the
+    // window at once (animation off, tiny move, or too many windows already gliding); any older glide of `id` is dropped.
+    bool begin(uintptr_t id, const Edges& current, const Edges& target, double now, const TilePolicy& policy) {
+        auto it = find(id);
+        if (!policy.enabled || distance(current, target) < NoticeablePx) {
+            if (it != tracks_.end()) tracks_.erase(it);
+            return false;
+        }
+        if (it == tracks_.end() && (int)tracks_.size() >= std::max(0, policy.limit)) return false;
+        TileTrack track{id, current, target, now, tileDuration(distance(current, target))};
+        if (it == tracks_.end())
+            tracks_.push_back(track);
+        else
+            *it = track;
+        return true;
+    }
+    bool active(uintptr_t id) const { return find(id) != tracks_.end(); }
+    bool headingTo(uintptr_t id, const Edges& target) const {
+        auto it = find(id);
+        return it != tracks_.end() && it->to == target;
+    }
+    size_t count() const { return tracks_.size(); }
+    bool empty() const { return tracks_.empty(); }
+    void cancel(uintptr_t id) {
+        auto it = find(id);
+        if (it != tracks_.end()) tracks_.erase(it);
+    }
+    void clear() { tracks_.clear(); }
+    // Positions of every gliding window at `now`; finished glides are reported once (done = true, at = target) and dropped.
+    std::vector<TileFrame> sample(double now) {
+        std::vector<TileFrame> frames;
+        for (auto it = tracks_.begin(); it != tracks_.end();) {
+            float t = it->ms > 0 ? (float)std::clamp((now - it->start) / it->ms, 0.0, 1.0) : 1.f;
+            if (t >= 1.f) {
+                frames.push_back({it->id, it->to, true});
+                it = tracks_.erase(it);
+            } else {
+                frames.push_back({it->id, blendEdges(it->from, it->to, ease(t)), false});
+                ++it;
+            }
+        }
+        return frames;
+    }
+
+  private:
+    std::vector<TileTrack>::iterator find(uintptr_t id) {
+        return std::find_if(tracks_.begin(), tracks_.end(), [&](const TileTrack& t) { return t.id == id; });
+    }
+    std::vector<TileTrack>::const_iterator find(uintptr_t id) const {
+        return std::find_if(tracks_.begin(), tracks_.end(), [&](const TileTrack& t) { return t.id == id; });
+    }
+    std::vector<TileTrack> tracks_;
+};
+// Running cost of the glides, logged when they end (milliseconds spent in the move calls, frames, windows moved).
+struct TileCost {
+    int frames = 0, moves = 0, runs = 0;
+    double totalMs = 0, worstMs = 0;
+    void add(double ms, int windows) {
+        ++frames;
+        moves += windows;
+        totalMs += ms;
+        worstMs = std::max(worstMs, ms);
+    }
+    double averageMs() const { return frames ? totalMs / frames : 0.0; }
+};
+} // namespace motion

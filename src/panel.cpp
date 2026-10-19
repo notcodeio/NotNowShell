@@ -14,6 +14,7 @@
 #include "taskbar.hpp"
 #include "workarea.hpp"
 #include "desktop_icons_shell.hpp"
+#include "wallpaper_host.hpp"
 MODULE_ABI_EXPORT
 struct Panel {
     HWND w;
@@ -44,10 +45,12 @@ struct Panel {
     bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
     bool clockOver = false, clockPressed = false; // the clock opens the notification centre
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
+    ULONGLONG easeAt = 0; // tick of the last timer-6 step
 };
 static Host host;
 static std::vector<Panel*> panels;
 static int current = 0, spaces = 5;
+static wallpaper::Service wallpapers; // per-workspace wallpapers under the desktop icons (wallpaper_host.hpp)
 static bool tiled = true;
 static bool ribbonMode = false; // EV_STATUS bit 1: the ribbon layout is active
 static UINT appbarMsg;
@@ -368,13 +371,13 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (!vertical) {
         RECT word = l.logo;
         word.left += (LONG)(30 * s);
-        render::text(dc, write, L"AETHER", word, face, 13 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+        render::text(dc, write, L"AETHER", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
     }
     for (size_t i = 0; i < l.spaces.size(); ++i) {
         auto cell = render::rect(l.spaces[i]);
         bool active = (int)i == current;
         if (active) {
-            render::fillRound(dc, cell, 8 * s, render::color(t.accent, .18f));
+            render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .18f));
             float cx = (cell.left + cell.right) / 2;
             render::fillRound(dc, D2D1::RectF(cx - 3 * s, cell.bottom - 5 * s, cx + 3 * s, cell.bottom - 3 * s), 1 * s,
                               render::color(t.accent));
@@ -383,7 +386,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::fillRound(dc, D2D1::RectF(cx - 2 * s, cell.bottom - 6 * s, cx + 2 * s, cell.bottom - 2 * s), 2 * s,
                               render::color(t.fg, .55f));
         }
-        render::text(dc, write, std::to_wstring(i + 1), l.spaces[i], face, 13 * s,
+        render::text(dc, write, std::to_wstring(i + 1), l.spaces[i], face, ui::font::Paragraph * s,
                      active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
                      active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
@@ -397,7 +400,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2;
             RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
             if (focused) {
-                render::fillRound(dc, render::rect(tile), 8 * s, render::color(t.accent, .16f));
+                render::fillRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.accent, .16f));
                 // Focus mark on the edge of the tile that faces the bar's inner side.
                 auto mark = vertical ? D2D1::RectF((float)l.bar.left + 2 * s, (float)tile.top + side * .25f, (float)l.bar.left + 4.5f * s, (float)tile.bottom - side * .25f)
                                      : D2D1::RectF((float)tile.left + side * .25f, (float)tile.bottom + 0.f, (float)tile.right - side * .25f, (float)tile.bottom + 2.5f * s);
@@ -421,7 +424,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
             } else {
                 auto name = title(p->tasks[i]);
-                render::text(dc, write, name.empty() ? L"?" : name.substr(0, 1), tile, face, 14 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                render::text(dc, write, name.empty() ? L"?" : name.substr(0, 1), tile, face, ui::font::Title * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                              focused ? render::color(t.fg) : render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
             if (GetPropW(p->tasks[i], L"AetherUI.Pinned")) { // a pinned window: small accent dot on the corner of its tile
@@ -434,7 +437,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (windowModule) {
         // Tiling state as a glyph (no word to translate or to squeeze into a vertical panel): three tiles while the
         // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
-        render::fillRound(dc, render::rect(l.mode), 6 * s, render::color(t.fg, .06f + .06f * p->modeAmount + (p->modePressed ? .08f : 0.f)));
+        render::fillRound(dc, render::rect(l.mode), ui::radius::Chip * s, render::color(t.fg, .06f + .06f * p->modeAmount + (p->modePressed ? .08f : 0.f)));
         ID2D1SolidColorBrush* ink = nullptr;
         dc->CreateSolidColorBrush(render::color(tiled ? t.accent : t.fg, tiled ? .95f : .7f), &ink);
         if (ink) {
@@ -458,7 +461,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (p->clockAmount > .01f || p->clockPressed) { // hover pill behind the clock: it is a button
         RECT pill = l.clock;
         InflateRect(&pill, -(LONG)((vertical ? 4 : 2) * s), -(LONG)((vertical ? 4 : 6) * s));
-        render::fillRound(dc, render::rect(pill), 8 * s, render::color(t.fg, .10f * p->clockAmount + (p->clockPressed ? .08f : 0.f)));
+        render::fillRound(dc, render::rect(pill), ui::radius::Button * s, render::color(t.fg, .10f * p->clockAmount + (p->clockPressed ? .08f : 0.f)));
     }
     int middle = (l.clock.top + l.clock.bottom) / 2;
     RECT upper{l.clock.left, l.clock.top + (LONG)(3 * s), l.clock.right, middle + (LONG)(2 * s)};
@@ -796,15 +799,17 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_TIMER:
             if (a == 6) { // eased hover of the clock and the tiling badge
                 bool busy = false;
-                auto ease = [&](float& value, bool on) {
-                    float goal = on ? 1.f : 0.f;
-                    value += (goal - value) * .3f;
-                    if (fabsf(goal - value) < .02f) value = goal;
-                    else busy = true;
-                };
+                // The kit's shared hover speed, independent of the timer rate; instant with reduced motion.
+                ULONGLONG tick = GetTickCount64();
+                float dt = p->easeAt ? std::min(.05f, (tick - p->easeAt) / 1000.f) : .016f;
+                p->easeAt = tick;
+                auto ease = [&](float& value, bool on) { busy |= ui::approach(value, on ? 1.f : 0.f, dt, ui::time::Hover); };
                 ease(p->clockAmount, p->clockOver);
                 ease(p->modeAmount, p->modeHot);
-                if (!busy) KillTimer(w, 6);
+                if (!busy) {
+                    KillTimer(w, 6);
+                    p->easeAt = 0;
+                }
                 InvalidateRect(w, nullptr, FALSE);
                 return 0;
             }
@@ -832,7 +837,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->theme.init(host.config, p->dpi);
             place(p);
             return 0;
-        case WM_DISPLAYCHANGE: place(p); return 0;
+        case WM_DISPLAYCHANGE: wallpapers.displayChanged(); place(p); return 0;
         case WM_WINDOWPOSCHANGED:
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};
@@ -999,6 +1004,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                                   nullptr, wc.hInstance, nullptr);
         SetWindowPos(desktop, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
+    wallpapers.configure(host, std::max(0, (int)(UINT_PTR)GetPropW(host.window, L"AetherUI.CurrentSpace") - 1));
     EnumDisplayMonitors(nullptr, nullptr, createPanel, 0);
     return !panels.empty();
 }
@@ -1014,6 +1020,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         else if (a == EVENT_SYSTEM_MOVESIZEEND) tilingOverlay.end();
     }
     if (m == EV_CONFIG) {
+        wallpapers.configure(host, current);
         tilingGroups.update(device,host,true);
         tilingFrame.configure(host);
         tilingOverlay.end();
@@ -1065,6 +1072,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         occupiedSpaces = a;
         for (auto p : panels) InvalidateRect(p->w, nullptr, FALSE);
     }
+    if (m == EV_STATUS) wallpapers.setSpace((int)a);
     if (m == EV_REFRESH || m == EV_STATUS)
         for (auto p : panels) refresh(p);
 }
@@ -1074,6 +1082,7 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    wallpapers.stop();
     tilingGroups.destroy();
     tilingOverlay.destroy();
     tilingNotice.destroy();

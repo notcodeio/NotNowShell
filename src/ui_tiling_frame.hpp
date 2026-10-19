@@ -1,6 +1,7 @@
 #pragma once
 #include "common.hpp"
 #include "strings.hpp"
+#include "ui_kit.hpp"
 #include "vsync.hpp"
 
 namespace ui {
@@ -32,7 +33,7 @@ class TilingFrame {
         RECT bounds{};
         GetClientRect(window_, &bounds);
         int width = std::max(1, MulDiv(width_, GetDpiForWindow(window_), 96));
-        int radius = MulDiv(12, GetDpiForWindow(window_), 96);
+        int radius = MulDiv((int)ui::radius::Card, GetDpiForWindow(window_), 96);
         auto outer = CreateRoundRectRgn(0, 0, bounds.right + 1, bounds.bottom + 1, radius, radius);
         auto inner = CreateRoundRectRgn(width, width, bounds.right - width + 1, bounds.bottom - width + 1,
                                         std::max(0, radius - 2 * width), std::max(0, radius - 2 * width));
@@ -102,11 +103,9 @@ public:
                                       nullptr, nullptr, definition.hInstance, this);
             if (!window_) return;
         }
-        BOOL animations = FALSE;
-        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
         HIGHCONTRASTW contrast{sizeof(contrast)};
         SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0);
-        bool animate = motion_ && animations && !(contrast.dwFlags & HCF_HIGHCONTRASTON);
+        bool animate = motion_ && !motion::reducedMotion() && !(contrast.dwFlags & HCF_HIGHCONTRASTON);
         auto previousInk = ink_;
         ink_ = contrast.dwFlags & HCF_HIGHCONTRASTON ? GetSysColor(COLOR_HIGHLIGHT) : accent_;
         bool visible = IsWindowVisible(window_);

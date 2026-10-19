@@ -2,6 +2,7 @@
 // AetherUI interface kit: design tokens and Direct2D elements shared by every window of the shell
 // (settings, system controls, mixer, popup menu). The values are the ones the first windows used,
 // so moving a window onto the kit does not change how it looks. Colours come from `[appearance]`.
+#include "motion.hpp"
 #include "render.hpp"
 
 namespace ui {
@@ -21,22 +22,28 @@ constexpr float Border = .10f, FieldBorder = .14f, CheckBorder = .30f, CheckBord
                 Hover = .10f, Selection = .12f;
 }
 namespace time { // seconds; the three speeds every window shares (fast = hover, base = open, slow = large moves)
-constexpr float Fast = .12f, Base = .18f, Slow = .24f;
-constexpr float Hover = Fast, Open = Base, Close = Fast, Press = .06f; // every window opens in Open and closes in Close
+constexpr float Fast = motion::Fast, Base = motion::Base, Slow = motion::Slow;
+constexpr float Hover = Fast, Open = motion::Open, Close = motion::Close, Press = .06f; // every window opens in Open and closes in Close
+constexpr float Notice = .26f; // notification card slide-in
+}
+namespace popuprule { // one rule for every popup (menu, tooltip, flyouts, launcher, tray drawer): fade plus a slide towards its edge
+constexpr float Slide = motion::Slide; // px at 96 dpi
 }
 // System settings the whole kit follows: "Show animations in Windows" off (reduced motion) and high contrast themes.
-inline bool reducedMotion() {
-    static ULONGLONG checked = 0;
-    static bool reduced = false;
-    ULONGLONG now = GetTickCount64();
-    if (!checked || now - checked > 2000) {
-        BOOL animations = TRUE;
-        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
-        reduced = !animations;
-        checked = now ? now : 1;
-    }
-    return reduced;
+inline bool reducedMotion() { return motion::reducedMotion(); }
+// Time-stamped popups (flyout processes): visible amount 0..1, whether the window can go, and the slide in pixels. With
+// reduced motion a popup is simply there or gone.
+inline float popupVisible(double openedAt, double closingAt, bool closing, double now) {
+    if (reducedMotion()) return closing ? 0.f : 1.f;
+    return motion::popupVisible(openedAt, closingAt, closing, now);
 }
+inline bool popupGone(double openedAt, double closingAt, bool closing, double now) {
+    return closing && popupVisible(openedAt, closingAt, closing, now) <= 0.f;
+}
+inline bool popupMoving(double openedAt, double closingAt, bool closing, double now) {
+    return !reducedMotion() && motion::popupMoving(openedAt, closingAt, closing, now);
+}
+inline float popupOffset(float visible, float scale) { return motion::popupOffset(visible, scale); }
 inline bool highContrast() {
     HIGHCONTRASTW hc{sizeof(hc)};
     return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON);
@@ -48,10 +55,7 @@ inline COLORREF blend(COLORREF a, COLORREF b, int percent) {
     auto mix = [&](int x, int y) { return (x * (100 - percent) + y * percent) / 100; };
     return RGB(mix(GetRValue(a), GetRValue(b)), mix(GetGValue(a), GetGValue(b)), mix(GetBValue(a), GetBValue(b)));
 }
-inline float ease(float t) {
-    t = std::clamp(t, 0.f, 1.f);
-    return 1.f - (1.f - t) * (1.f - t) * (1.f - t);
-}
+inline float ease(float t) { return motion::ease(t); }
 // Moves `value` towards `target` so that a full 0..1 swing takes `seconds`; true while it is still moving.
 inline bool approach(float& value, float target, float dt, float seconds) {
     if (value == target) return false;

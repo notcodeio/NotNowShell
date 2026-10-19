@@ -190,9 +190,7 @@ inline void position(Client& client, layout::Rect target) {
     ++client.positionAttempts;
     ++repositionCount;
     client.positionedAt = now;
-    if (!SetWindowPos(client.w, nullptr, expected.left, expected.top, expected.right - expected.left,
-                      expected.bottom - expected.top,
-                      SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS)) {
+    if (!placeTile(client.w, expected)) { // glides when motion allows it, else an asynchronous SetWindowPos
         defer(client, 2);
     }
     SetTimer(sink, 2, 16, nullptr);

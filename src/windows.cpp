@@ -3,6 +3,7 @@
 #include <atomic>
 #include <unordered_map>
 #include "layout.hpp"
+#include "motion.hpp"
 #include "rules_store.hpp"
 #include "scratchpad.hpp"
 #include "game.hpp"
@@ -521,6 +522,154 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
     return {std::max(1L, client.minimumTrack.x - ((outer.right - outer.left) - (visible.right - visible.left))),
             std::max(1L, client.minimumTrack.y - ((outer.bottom - outer.top) - (visible.bottom - visible.top)))};
 }
+// ---- Tiling motion --------------------------------------------------------------------------------------------------
+// Windows glide to their new tile in 120..180 ms instead of jumping (rules and curve: motion.hpp). Only the look of the move
+// changes: every layout still decides the final rectangle, the glide ends with an exact SetWindowPos to it, and a window that
+// is being dragged or has the pressed mouse under it is never animated. `[windows] motion=off`, the Windows "Show animations"
+// switch and `motionLimit=N` (windows gliding at once; more jump) turn it off or bound it.
+static motion::TileMotion tileGlide;
+static motion::TileCost tileCost, tileLastRun; // the run in progress and the one that ended last
+static int tileFramesTotal = 0, tileRunsTotal = 0; // since start, published for the tests
+static bool tileMotionOn = true;
+static bool tileOverlaysHidden = false; // the active-window frame waits while windows glide, then fades in on the settled window
+static int tileMotionLimit = motion::DefaultLimit;
+constexpr UINT_PTR TileTimer = 4;
+static double tileNowMs() {
+    static LARGE_INTEGER frequency{};
+    if (!frequency.QuadPart) QueryPerformanceFrequency(&frequency);
+    LARGE_INTEGER counter;
+    QueryPerformanceCounter(&counter);
+    return counter.QuadPart * 1000.0 / frequency.QuadPart;
+}
+static motion::Edges edgesOf(const RECT& r) { return {r.left, r.top, r.right, r.bottom}; }
+static void publishTileMotion() {
+    if (!host.window) return;
+    SetPropW(host.window, L"AetherUI.TileGliding", (HANDLE)(UINT_PTR)tileGlide.count());
+    SetPropW(host.window, L"AetherUI.TileFrames", (HANDLE)(UINT_PTR)tileFramesTotal);
+    SetPropW(host.window, L"AetherUI.TileRuns", (HANDLE)(UINT_PTR)tileRunsTotal);
+}
+static bool tileInputBusy(HWND w) {
+    if (w == dragging) return true;
+    if (!(GetAsyncKeyState(VK_LBUTTON) & 0x8000)) return false;
+    POINT p;
+    HWND under = GetCursorPos(&p) ? GetAncestor(WindowFromPoint(p), GA_ROOT) : nullptr;
+    return under == w; // the pointer is pressed on this window: it may be being resized from its edge
+}
+// Moves `w` to `expected` (outer rectangle). Returns false only when SetWindowPos itself failed.
+static bool placeTile(HWND w, const RECT& expected) {
+    RECT now{};
+    GetWindowRect(w, &now);
+    auto target = edgesOf(expected);
+    if (tileGlide.headingTo((uintptr_t)w, target)) return true; // already on its way
+    motion::TilePolicy policy;
+    policy.enabled = tileMotionOn && !motion::reducedMotion() && !tileInputBusy(w) && !IsHungAppWindow(w) && IsWindowVisible(w) && !IsZoomed(w);
+    policy.limit = tileMotionLimit;
+    if (tileGlide.begin((uintptr_t)w, edgesOf(now), target, tileNowMs(), policy)) {
+        SetTimer(sink, TileTimer, 15, nullptr);
+        if (!tileOverlaysHidden && host.window) {
+            tileOverlaysHidden = true;
+            PostMessageW(host.window, EV_TILING_FRAME, 0, 0);
+        }
+        publishTileMotion();
+        return true;
+    }
+    return SetWindowPos(w, nullptr, expected.left, expected.top, expected.right - expected.left, expected.bottom - expected.top,
+                        SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS) != FALSE;
+}
+// True when the window's thread answered a ping in the last 300 ms (checked at most that often per window). A window that does
+// not answer within 15 ms is left to the asynchronous path for the next 2 s.
+static std::unordered_map<HWND, ULONGLONG> tileAnswered, tileSlowUntil;
+static bool tileResponsive(HWND w) {
+    ULONGLONG now = GetTickCount64();
+    auto slow = tileSlowUntil.find(w);
+    if (slow != tileSlowUntil.end()) {
+        if (now < slow->second) return false;
+        tileSlowUntil.erase(slow);
+    }
+    auto answered = tileAnswered.find(w);
+    if (answered != tileAnswered.end() && now - answered->second < 300) return true;
+    DWORD_PTR ignored = 0;
+    if (!SendMessageTimeoutW(w, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_NORMAL, 15, &ignored)) {
+        tileSlowUntil[w] = now + 2000;
+        tileAnswered.erase(w);
+        return false;
+    }
+    tileAnswered[w] = now;
+    return true;
+}
+// One frame of every glide, as a single DeferWindowPos batch (one pass of the window manager instead of one per window).
+static void tileMotionTick() {
+    double begun = tileNowMs();
+    auto frames = tileGlide.sample(begun);
+    frames.erase(std::remove_if(frames.begin(), frames.end(), [&](const motion::TileFrame& f) {
+                     HWND w = (HWND)f.id;
+                     // A window that became floating, pinned, hidden or left this workspace while gliding is not ours to move any more.
+                     auto client = IsWindow(w) ? find(w) : nullptr;
+                     bool gone = !client || client->floating || client->smartFloating || client->pinned || client->hidden || client->space != current ||
+                                 !IsWindowVisible(w) || IsIconic(w) || tileInputBusy(w) || motion::reducedMotion() || !tileMotionOn;
+                     if (gone) tileGlide.cancel(f.id);
+                     return gone;
+                 }), frames.end());
+    int moved = 0;
+    // DeferWindowPos refuses SWP_ASYNCWINDOWPOS (error 87) and EndDeferWindowPos waits for every window's thread, so only windows
+    // that answered a ping a moment ago go into the batch (neighbours then move in the same pass, with no gap or overlap between
+    // frames); the others are moved with an asynchronous SetWindowPos, which can never stall this thread.
+    std::vector<const motion::TileFrame*> batched, alone;
+    for (const auto& f : frames) (tileResponsive((HWND)f.id) ? batched : alone).push_back(&f);
+    auto place = [](const motion::TileFrame& f, HDWP batch, UINT extra) -> HDWP {
+        HWND w = (HWND)f.id;
+        UINT flags = SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | extra;
+        if (batch) return DeferWindowPos(batch, w, nullptr, f.at.left, f.at.top, f.at.right - f.at.left, f.at.bottom - f.at.top, flags);
+        SetWindowPos(w, nullptr, f.at.left, f.at.top, f.at.right - f.at.left, f.at.bottom - f.at.top, flags);
+        return nullptr;
+    };
+    if (!batched.empty()) {
+        HDWP batch = BeginDeferWindowPos((int)batched.size());
+        bool intact = batch != nullptr;
+        for (auto f : batched) {
+            if (intact) {
+                batch = place(*f, batch, 0);
+                intact = batch != nullptr; // a failed defer invalidates the whole batch
+            }
+            ++moved;
+        }
+        if (intact) {
+            EndDeferWindowPos(batch);
+        } else { // the batch was lost: move all of them one by one instead
+            for (auto f : batched) place(*f, nullptr, SWP_ASYNCWINDOWPOS);
+        }
+    }
+    for (auto f : alone) {
+        place(*f, nullptr, SWP_ASYNCWINDOWPOS);
+        ++moved;
+    }
+    double spent = tileNowMs() - begun;
+    if (moved) {
+        tileCost.add(spent, moved);
+        ++tileFramesTotal;
+    }
+    if (tileGlide.empty()) {
+        KillTimer(sink, TileTimer);
+        tileAnswered.clear();
+        tileSlowUntil.clear();
+        if (tileOverlaysHidden && host.window) { // overlays that follow windows are placed again on the settled layout
+            tileOverlaysHidden = false;
+            PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, (LPARAM)GetForegroundWindow());
+            if (groupTiling) PostMessageW(host.window, EV_GROUPS, 0, 0);
+        }
+        if (tileCost.frames) {
+            ++tileRunsTotal;
+            tileLastRun = tileCost;
+            wchar_t line[200];
+            swprintf(line, 200, L"tile motion: %d frames, %d window moves, %.2f ms per frame (worst %.2f ms)", tileCost.frames, tileCost.moves,
+                     tileCost.averageMs(), tileCost.worstMs);
+            startupLog(host, line);
+            tileCost.frames = tileCost.moves = 0;
+            tileCost.totalMs = tileCost.worstMs = 0;
+        }
+    }
+    publishTileMotion();
+}
 #include "smart_tiling.hpp"
 static void refresh();
 #include "ribbon_tiling.hpp"
@@ -617,7 +766,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
                      outer.bottom - outer.top, x, y, width, height, (int)IsZoomed(w));
             trace(detail, w);
         }
-        SetWindowPos(w, nullptr, x, y, width, height, SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+        placeTile(w, RECT{x, y, x + width, y + height});
     }
     return TRUE;
 }
@@ -1117,6 +1266,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         padTick();
         return 0;
     }
+    if (m == WM_TIMER && a == TileTimer) {
+        tileMotionTick();
+        return 0;
+    }
     if (m == WM_TIMER && a == 1) {
         auto client = find(pendingFocus);
         if (!client || client->space != current || client->hidden || IsIconic(client->w) || --focusAttempts <= 0) {
@@ -1157,6 +1310,9 @@ static void configure() {
                       clients.end());
     spaces = number(h->config, L"windows", L"workspaces", 5, 1, 9);
     gap = number(h->config, L"windows", L"gap", 10, 0, 100);
+    tileMotionOn = ini(h->config, L"windows", L"motion", L"system") != L"off";
+    tileMotionLimit = number(h->config, L"windows", L"motionLimit", motion::DefaultLimit, 0, 16);
+    if (!tileMotionOn) tileGlide.clear();
     ratio = number(h->config, L"windows", L"masterPercent", 58, 20, 80);
     tiling = GetPrivateProfileIntW(L"windows", L"tiling", 1, h->config) != 0;
     auto configured = ini(h->config, L"windows", L"layout", L"master");

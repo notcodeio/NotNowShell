@@ -332,8 +332,8 @@ static bool drawBalloon() {
                       render::color(theme.accent));
     RECT title{(LONG)(card.left + 26 * s), (LONG)(card.top + 12 * s), (LONG)(card.right - 44 * s), (LONG)(card.top + 40 * s)};
     RECT body{(LONG)(card.left + 16 * s), (LONG)(card.top + 46 * s), (LONG)(card.right - 16 * s), (LONG)(card.bottom - 12 * s)};
-    render::text(dc, write, notices.front().title, title, face, 14 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(theme.fg));
-    render::paragraph(dc, write, notices.front().text, body, face, 13 * s, DWRITE_FONT_WEIGHT_NORMAL,
+    render::text(dc, write, notices.front().title, title, face, ui::font::Title * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(theme.fg));
+    render::paragraph(dc, write, notices.front().text, body, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
                       render::color(theme.fg, .8f));
     // Close glyph, highlighted under the cursor.
     float cx = card.right - 24 * s, cy = card.top + 24 * s, arm = 5 * s;
@@ -1045,7 +1045,7 @@ static bool drawDrawer() {
     // The pivot is the middle of the edge facing the panel; the card starts shifted towards it.
     bool sideways = drawerSide == Side::RightOf || drawerSide == Side::LeftOf;
     D2D1_POINT_2F pivot = D2D1::Point2F((card.left + card.right) / 2, (card.top + card.bottom) / 2);
-    float slide = (1 - shown) * 10 * s;
+    float slide = ui::popupOffset(shown, s);
     if (drawerSide == Side::Above) pivot.y = card.bottom;
     if (drawerSide == Side::Below) pivot.y = card.top, slide = -slide;
     if (drawerSide == Side::RightOf) pivot.x = card.left, slide = -slide;
@@ -1082,7 +1082,7 @@ static bool drawDrawer() {
                             : tr::get(tr::DrawerHint);
     RECT box{(LONG)(card.left + pad + 2 * s), (LONG)(card.bottom - d.caption - pad / 2), (LONG)(card.right - pad),
              (LONG)(card.bottom - pad / 2)};
-    render::text(dc, device.write, hint, box, fontFace.c_str(), 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
+    render::text(dc, device.write, hint, box, fontFace.c_str(), ui::font::Caption * s, DWRITE_FONT_WEIGHT_NORMAL,
                  render::color(theme.fg, .75f));
     dc->PopLayer();
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -1183,7 +1183,7 @@ static void stepAnimations() {
     }
     if (!drawerOpen && drawerT <= 0.f && drawer && IsWindowVisible(drawer)) hideDrawerNow();
     if (noticeT < 1.f) {
-        noticeT = std::min(1.f, noticeT + dt / .26f);
+        noticeT = std::min(1.f, noticeT + dt / ui::time::Notice);
         active = true;
     }
     for (auto& i : icons)
@@ -1722,7 +1722,7 @@ static bool drawTray() {
         auto pill = vertical() ? D2D1::RectF(c.x - slotHalf, start + 2 * s, c.x + slotHalf, start + length - 2 * s)
                                : D2D1::RectF(start + 2 * s, c.y - slotHalf, start + length - 2 * s, c.y + slotHalf);
         drawIndicator(dc, indicators[k], c, t, pill, s, slotAmt[k]);
-        if (k == pressedSlot) render::fillRound(dc, pill, 8 * s, render::color(theme.fg, .10f));
+        if (k == pressedSlot) render::fillRound(dc, pill, ui::radius::Button * s, render::color(theme.fg, .10f));
     }
     j = lead();
     if (hasChevron()) {
@@ -1730,9 +1730,9 @@ static bool drawTray() {
         auto center = slotCenter(lead(), r);
         float cx = center.x, cy = center.y, open = ease(drawerT), amount = slotAmt[lead()], emphasis = std::max(amount, open);
         auto slotRect = squareAt(lead());
-        if (amount > .01f) render::fillRound(dc, slotRect, 8 * s, render::color(theme.fg, .10f * amount * (1 - open)));
-        if (open > .01f) render::fillRound(dc, slotRect, 8 * s, render::color(theme.accent, .20f * open));
-        if (lead() == pressedSlot) render::fillRound(dc, slotRect, 8 * s, render::color(theme.fg, .10f));
+        if (amount > .01f) render::fillRound(dc, slotRect, ui::radius::Button * s, render::color(theme.fg, .10f * amount * (1 - open)));
+        if (open > .01f) render::fillRound(dc, slotRect, ui::radius::Button * s, render::color(theme.accent, .20f * open));
+        if (lead() == pressedSlot) render::fillRound(dc, slotRect, ui::radius::Button * s, render::color(theme.fg, .10f));
         auto base = render::color(theme.fg, .65f + .25f * amount), lit = render::color(theme.accent);
         auto mix = [&](float a, float b) { return a + (b - a) * open; };
         auto fill = D2D1::ColorF(mix(base.r, lit.r), mix(base.g, lit.g), mix(base.b, lit.b), mix(base.a, 1.f));
@@ -1754,8 +1754,8 @@ static bool drawTray() {
         if (i.hidden || inDrawerIcon(i)) continue;
         float amount = j < 260 ? slotAmt[j] : 0.f, entrance = ease(i.appear);
         auto center = slotCenter(j, r);
-        if (amount > .01f) render::fillRound(dc, squareAt(j), 8 * s, render::color(theme.fg, .12f * amount));
-        if (j == pressedSlot) render::fillRound(dc, squareAt(j), 8 * s, render::color(theme.fg, .10f));
+        if (amount > .01f) render::fillRound(dc, squareAt(j), ui::radius::Button * s, render::color(theme.fg, .12f * amount));
+        if (j == pressedSlot) render::fillRound(dc, squareAt(j), ui::radius::Button * s, render::color(theme.fg, .10f));
         if (auto bitmap = iconBitmap(dc, i, size)) {
             float scale = (.55f + .45f * entrance) * (1.f + .12f * amount), half = size * scale / 2;
             float x = center.x, y = center.y - (1 - entrance) * 4 * s;

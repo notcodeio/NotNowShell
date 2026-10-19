@@ -53,6 +53,7 @@ static void resizeClient(HWND window, int widthDelta, int heightDelta) {
 }
 #include "tiling_compatibility.hpp"
 #include "tiling_smart.hpp"
+#include "tiling_motion.hpp"
 int main() {
     tiling_test::run();
     scene_test::run();
@@ -98,6 +99,8 @@ int main() {
     GetTempPathW(MAX_PATH, temporaryPath);
     check(GetTempFileNameW(temporaryPath, L"aui", 0, config) != 0, "temporary configuration created");
     host = {nullptr, config, FALSE};
+    WritePrivateProfileStringW(L"windows", L"motion", L"off", config); // geometry checks below expect moves at once; tiling_motion.hpp tests glides
+    tileMotionOn = false;
     sink = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
                            GetModuleHandleW(nullptr), nullptr);
     auto first = createClient();
@@ -206,6 +209,7 @@ int main() {
     switchSpace(current);
     check(focused[current] == legacy && !pendingFocus, "workspace skips a remembered window hidden by its application");
     runSmartTilingTests(first, legacy);
+    runTilingMotionTests();
     clients.clear();
     for (auto& probe : dpiProbes) DestroyWindow(probe.window);
     dpiProbes.clear();

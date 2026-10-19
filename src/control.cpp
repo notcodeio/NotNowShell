@@ -62,7 +62,7 @@ static int baseX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownH = -1
 static int anchorX = 0, anchorY = 0;
 static vsync::Pump frames; // open/close and hover at the display refresh rate (a 16 ms timer is capped at 64 Hz)
 static ui::Tooltip tip; // full name of a network or adapter that does not fit its row
-constexpr double OpenMs = ui::time::Open * 1000, CloseMs = ui::time::Close * 1000, ConnectTimeoutMs = 20000; // shared with every popup
+constexpr double ConnectTimeoutMs = 20000;
 constexpr size_t MaxNetworks = 8, MaxWired = 3;
 static float lerp(float a, float b, float t) {
     return a + (b - a) * t;
@@ -358,19 +358,11 @@ static void layout(int width) {
     SetPropW(window, L"AetherUI.Control.Status",
              (HANDLE)(INT_PTR)(mode == 1 ? wired.size() + networks.size() + (wifiPresent ? 1 : 0) + (netError.empty() ? 0 : 1) : 1));
 }
-static float openVisibility() {
-    double now = nowMs();
-    if (closing) {
-        float p = (float)std::clamp((now - closingAt) / CloseMs, 0.0, 1.0);
-        return 1.f - p * p;
-    }
-    float p = (float)std::clamp((now - openedAt) / OpenMs, 0.0, 1.0);
-    return 1.f - (1.f - p) * (1.f - p) * (1.f - p);
-}
+static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void applyGeometry() {
-    float visible = ui::reducedMotion() && !closing ? 1.f : openVisibility();
+    float visible = openVisibility();
     int width = px(340), height = heightShown > 0 ? (int)lroundf(heightShown) : contentHeight;
-    int slide = (int)lroundf((1.f - visible) * px(10)) * (anchoredTop ? -1 : 1);
+    int slide = (int)lroundf(ui::popupOffset(visible, px(100) / 100.f)) * (anchoredTop ? -1 : 1);
     int y = (anchoredTop ? baseY : baseY - height) + slide;
     int x = baseX;
     if (sideAnchored) {
@@ -645,7 +637,7 @@ static void step() {
     double now = nowMs();
     float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
     lastTick = now;
-    bool busy = closing || now - openedAt < OpenMs;
+    bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
     for (size_t i = 0; i < appear.size(); ++i) { // the same stagger and speed as the mixer rows
         bool turn = i == 0 || appear[i - 1] > .35f;
@@ -657,7 +649,7 @@ static void step() {
     busy |= heightShown != goal;
     applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
-    if (closing && now - closingAt >= CloseMs) {
+    if (ui::popupGone(openedAt, closingAt, closing, now)) {
         DestroyWindow(window);
         return;
     }
