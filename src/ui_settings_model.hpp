@@ -16,7 +16,7 @@ struct Field {
 };
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
-        {0, L"appearance", L"palette", L"custom", Kind::Preset, 0, 0, {L"custom", L"aether", L"tokyo", L"gruvbox", L"nord"}},
+        {0, L"appearance", L"palette", L"custom", Kind::Preset, 0, 0, {L"custom", L"aether", L"tokyo", L"gruvbox", L"nord", L"light", L"material"}},
         {0, L"appearance", L"background", L"181B24", Kind::Color},
         {0, L"appearance", L"foreground", L"C6D0F5", Kind::Color},
         {0, L"appearance", L"accent", L"8CAAEE", Kind::Color},
@@ -90,6 +90,8 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"fileIndexExclude", L"", Kind::Text},
         {5, L"launcher", L"calculator", L"1", Kind::Toggle},
         {5, L"launcher", L"webSearch", L"https://www.google.com/search?q=%s", Kind::Text},
+        {5, L"launcher", L"fileIndexMft", L"0", Kind::Toggle},
+        {5, L"launcher", L"fileContentFolders", L"", Kind::Text},
         {5, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"AetherUIFiles.exe"}},
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}, // in Appearance: a page of one setting helped nobody
         {1, L"windows", L"layoutMemory", L"0", Kind::Toggle},
@@ -101,7 +103,7 @@ inline const std::vector<Field>& fields() {
 inline wchar_t listSeparator(const Field& field) {
     if (field.section == L"tray" && field.key == L"pinned") return L',';
     if ((field.section == L"windows" && (field.key == L"includeProcesses" || field.key == L"excludeProcesses")) ||
-        (field.section == L"launcher" && (field.key == L"ai" || field.key == L"games" || field.key == L"fileIndexDrives" || field.key == L"fileIndexExclude")))
+        (field.section == L"launcher" && (field.key == L"ai" || field.key == L"games" || field.key == L"fileIndexDrives" || field.key == L"fileIndexExclude" || field.key == L"fileContentFolders")))
         return L';';
     return 0;
 }

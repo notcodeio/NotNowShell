@@ -699,8 +699,19 @@ struct FileReply {
     std::wstring query;
     unsigned generation = 0;
     fileindex::Reply reply;
-    bool answered = false;
+    bool answered = false, content = false;
 };
+static constexpr UINT_PTR ContentTimer = 8; // content search starts a moment after the last key
+static std::wstring pendingContent;
+static bool contentPending = false;
+static std::vector<history::Record> recentFiles; // files opened from the launcher (own list: apps keep their history)
+static bool recentFilesLoaded = false;
+static std::wstring recentFilesPath() { return std::wstring(host.config) + L".files.history.ini"; }
+static void loadRecentFiles() {
+    if (recentFilesLoaded) return;
+    recentFilesLoaded = true;
+    recentFiles = history::load(recentFilesPath());
+}
 static int fileState = 0; // last state the helper reported: 0 unknown / off, 1 building, 2 ready
 // Work for the thread pool; the environment pins this DLL until the callback has returned, so Stop() can unload safely.
 static bool submitPinned(PTP_SIMPLE_CALLBACK callback, void* context) {
@@ -719,27 +730,32 @@ static void ensureIndexHelper() {
     if (!fileSearch || GetTickCount64() - helperStarted < 30000) return;
     helperStarted = GetTickCount64();
     auto config = new std::wstring(host.config);
+    if (GetPrivateProfileIntW(L"launcher", L"fileIndexMft", 0, host.config)) config->insert(0, L"\x01"); // elevated start asked for
     if (!submitPinned([](PTP_CALLBACK_INSTANCE, void* context) {
             std::unique_ptr<std::wstring> config((std::wstring*)context);
+            bool elevated = !config->empty() && (*config)[0] == L'\x01';
+            if (elevated) config->erase(0, 1);
             fileindex::Reply status;
             if (!fileindex::status(status)) {
                 wchar_t path[MAX_PATH];
                 GetModuleFileNameW(nullptr, path, MAX_PATH);
                 std::wstring directory = path;
                 directory.resize(directory.find_last_of(L"\\/"));
-                fileindex::start(directory, *config);
+                // Administrator rights read the master file table; declined at the prompt, a normal start follows.
+                if (!(elevated && fileindex::start(directory, *config, true))) fileindex::start(directory, *config);
             }
         }, config))
         delete config;
 }
-static void requestFiles(const std::wstring& query) {
+static void requestFiles(const std::wstring& query, bool content = false) {
     auto work = new FileReply;
     work->target = window;
     work->query = query;
+    work->content = content;
     work->generation = ++fileGeneration;
     if (!submitPinned([](PTP_CALLBACK_INSTANCE, void* context) {
             std::unique_ptr<FileReply> work((FileReply*)context);
-            work->answered = fileindex::query(work->query, 60, work->reply);
+            work->answered = fileindex::query(work->query, work->content ? 40 : 60, work->reply, work->content, 1500);
             if (PostMessageW(work->target, FilesReady, 0, (LPARAM)work.get())) work.release();
         }, work))
         delete work;
@@ -747,11 +763,14 @@ static void requestFiles(const std::wstring& query) {
 static void filter(bool keepSelection) {
     if (settingsPage.active) { fitHeight(); return; }
     auto raw = title(edit);
-    // "? text" searches the web (the only prefix).
+    // "? text" searches the web, "c text" the contents of text files.
     int only = 0;
     std::wstring fileText = raw;
     specials.clear();
-    if (raw.size() > 2 && raw[0] == L'?' && raw[1] == L' ') { // "? text": web search only
+    if (raw.size() >= 2 && (raw[0] == L'c' || raw[0] == L'C') && raw[1] == L' ') { // "c text": file contents
+        only = 5;
+        fileText = raw.substr(2);
+    } else if (raw.size() > 2 && raw[0] == L'?' && raw[1] == L' ') { // "? text": web search only
         only = 4;
         fileText.clear();
         App web;
@@ -781,10 +800,38 @@ static void filter(bool keepSelection) {
     }
     while (!fileText.empty() && iswspace(fileText.back())) fileText.pop_back();
     auto query = searchFold(only ? std::wstring() : raw);
-    bool wantFiles = fileSearch && !settingsPage.active && only != 4 && fileText.size() >= 2 && tab == CatAll;
-    if (wantFiles) {
+    bool wantFiles = fileSearch && !settingsPage.active && only != 4 && only != 5 && fileText.size() >= 2 && tab == CatAll;
+    bool wantContent = fileSearch && only == 5 && fileText.size() >= 2 && tab == CatAll;
+    if (wantContent) {
+        auto marker = L"\x01" + fileText;
+        contentPending = hitsQuery != marker;
+        if (contentPending) {
+            pendingContent = fileText;
+            SetTimer(window, ContentTimer, 350, nullptr);
+        }
+        if (hits.size() && !hits[0].file) hits.clear();
+        App row;
+        row.special = 3;
+        row.name = contentPending ? std::wstring(tr::pick(L"Searching file contents…", L"Ищу в содержимом файлов…"))
+                   : std::wstring(tr::pick(L"Nothing found in file contents", L"В содержимом файлов ничего не найдено"));
+        row.detail = tr::pick(L"Text files in your folders · c text", L"Текстовые файлы в ваших папках · c текст");
+        row.folded = searchFold(row.name);
+        if (hits.empty()) specials.push_back(std::move(row));
+    } else if (wantFiles) {
+        contentPending = false;
+        KillTimer(window, ContentTimer);
         if (hitsQuery != fileText) requestFiles(fileText);
     } else {
+        contentPending = false;
+        KillTimer(window, ContentTimer);
+        if (only == 5) { // "c " alone: say what the prefix does
+            App row;
+            row.special = 3;
+            row.name = tr::pick(L"Type text to look for inside files", L"Введите текст для поиска внутри файлов");
+            row.detail = tr::pick(L"c text · text files in your folders", L"c текст · текстовые файлы в ваших папках");
+            row.folded = searchFold(row.name);
+            specials.push_back(std::move(row));
+        }
         ++fileGeneration; // an answer still on its way is stale now
         hits.clear();
         hitsQuery.clear();
@@ -817,7 +864,7 @@ static void filter(bool keepSelection) {
         if (results.size() <= (size_t)maxResults) requestIcon(apps[p.second].target);
         if (results.size() >= appLimit + specials.size()) break;
     }
-    if (wantFiles)
+    if (wantFiles || wantContent)
         for (size_t i = 0; i < hits.size() && results.size() < 300; ++i) {
             results.push_back(apps.size() + i);
             if (results.size() <= (size_t)maxResults) requestIcon(hits[i].target);
@@ -852,6 +899,7 @@ static void copyText(const std::wstring& text) {
 static void execute() {
     if (!results.empty() && entry(results[selected]).special) {
         auto row = entry(results[selected]); // a copy
+        if (row.special == 3) return; // a status row
         if (row.special == 1) copyText(row.target);
         else run(window, row.target);
         hideWindow();
@@ -860,6 +908,9 @@ static void execute() {
     if (!results.empty() && entry(results[selected]).file) {
         auto hit = entry(results[selected]); // a copy: filter() may replace the hits
         bool ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
+        loadRecentFiles();
+        history::record(recentFiles, hit.target);
+        history::save(recentFilesPath(), recentFiles);
         if (alt) copyText(hit.target);
         else if (ctrl) revealFile(hit.target);
         else if (hit.dir && host.shell)
@@ -995,9 +1046,11 @@ static std::wstring hintText() {
             return tr::pick(L"Enter open · Ctrl+Enter show in folder · Alt+Enter copy path · Esc",
                             L"Enter открыть · Ctrl+Enter в папке · Alt+Enter путь · Esc");
         if (row.special == 1) return tr::pick(L"Enter copies the result · Esc close", L"Enter копирует результат · Esc закрыть");
+        if (row.file && !row.detail.empty() && !row.dir && hitsQuery.size() && hitsQuery[0] == L'\x01')
+            return tr::pick(L"Enter open · Ctrl+Enter show in folder · Alt+Enter copy path · Esc", L"Enter открыть · Ctrl+Enter в папке · Alt+Enter путь · Esc");
     }
     if (GetWindowTextLengthW(edit) == 0)
-        return tr::pick(L"? text — search the web · Tab category · Esc", L"? запрос — поиск в интернете · Tab категория · Esc");
+        return tr::pick(L"? web search · c text in files · Tab category · Esc", L"? поиск в сети · c текст в файлах · Tab категория · Esc");
     return tr::get(tr::Hints);
 }
 static const wchar_t* kindOf(const std::wstring& target) {
@@ -1117,7 +1170,7 @@ static bool drawDirect() {
         if (line.bottom < top || line.top > listBottom) continue;
         if (!app.special) requestIcon(app.target);
         bool action = app.special || app.target.rfind(L"action:", 0) == 0;
-        icon(line, app.special == 1 ? L"=" : app.special == 2 ? L"↗" : app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action,
+        icon(line, app.special == 1 ? L"=" : app.special == 2 ? L"↗" : app.special == 3 ? L"…" : app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action,
              app.special ? std::wstring() : app.target);
         int textLeft = line.left + (LONG)(62 * s), textRight = line.right - (LONG)(16 * s);
         int middle = (line.top + line.bottom) / 2;
@@ -1466,18 +1519,27 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if (work->generation != fileGeneration.load()) return 0; // typed on since
         fileState = work->answered ? work->reply.state : 0;
         hits.clear();
+        loadRecentFiles();
         for (auto& h : work->reply.hits) {
             App hit;
-            auto cut = h.second.find_last_of(L'\\');
-            hit.name = h.second.substr(cut == std::wstring::npos ? 0 : cut + 1);
-            hit.detail = cut == std::wstring::npos ? L"" : h.second.substr(0, cut == 2 ? 3 : cut);
-            hit.target = h.second;
+            auto cut = h.path.find_last_of(L'\\');
+            hit.name = h.path.substr(cut == std::wstring::npos ? 0 : cut + 1);
+            hit.detail = !h.detail.empty() ? h.detail : cut == std::wstring::npos ? L"" : h.path.substr(0, cut == 2 ? 3 : cut);
+            hit.target = h.path;
             hit.folded = searchFold(hit.name);
             hit.file = true;
-            hit.dir = h.first;
+            hit.dir = h.directory;
+            for (auto& r : recentFiles)
+                if (r.target == h.path) {
+                    hit.last = r.last; // files opened from here come first, newest first
+                    hit.uses = r.uses;
+                }
             hits.push_back(std::move(hit));
         }
-        hitsQuery = work->query;
+        if (!work->content)
+            std::stable_sort(hits.begin(), hits.end(), [](const App& a, const App& b) { return a.last != b.last ? a.last > b.last : false; });
+        hitsQuery = (work->content ? L"\x01" : L"") + work->query;
+        contentPending = false;
         if (!work->answered) ensureIndexHelper();
         filter(true);
         return 0;
@@ -1590,6 +1652,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (animRunning) animStep();
             return 0;
         case WM_TIMER:
+            if (a == ContentTimer) {
+                KillTimer(w, ContentTimer);
+                if (contentPending && !pendingContent.empty()) requestFiles(pendingContent, true);
+                return 0;
+            }
             if (settingsPage.timer(a)) return 0;
             if (a == AnimTimer) animStep();
             return 0;
@@ -1802,6 +1869,17 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         indexed = false;
         fileSearch = GetPrivateProfileIntW(L"launcher", L"fileIndex", 1, host.config) != 0;
         calculatorOn = GetPrivateProfileIntW(L"launcher", L"calculator", 1, host.config) != 0;
+        recentFilesLoaded = false;
+        {
+            // The helper reads these only at start: a change ends it, the next search starts a fresh one.
+            static std::wstring indexSignature;
+            auto signature = std::to_wstring(fileSearch) + L"|" + ini(host.config, L"launcher", L"fileIndexDrives", L"") + L"|" +
+                             ini(host.config, L"launcher", L"fileIndexExclude", L"") + L"|" + ini(host.config, L"launcher", L"fileContentFolders", L"") +
+                             L"|" + ini(host.config, L"launcher", L"fileIndexMft", L"0");
+            if (!indexSignature.empty() && signature != indexSignature && submitPinned([](PTP_CALLBACK_INSTANCE, void*) { fileindex::quit(); }, nullptr))
+                helperStarted = GetTickCount64() - 28000;
+            indexSignature = signature;
+        }
         webPattern = ini(host.config, L"launcher", L"webSearch", L"https://www.google.com/search?q=%s");
         maxResults = number(host.config, L"launcher", L"maxResults", 9, 3, 15);
         if (wantShown && IsWindowVisible(window)) {
