@@ -114,6 +114,10 @@ try {
         if ($LASTEXITCODE) { throw 'Crash recovery test build failed' }
         & "$out\recovery-tests.exe" "$out\AetherUI.exe"
         if ($LASTEXITCODE) { throw 'Crash recovery tests failed' }
+        & $Compiler c++ @common tests/glass.cpp -o "$out\glass-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Glass test build failed' }
+        & "$out\glass-tests.exe" "$out\AetherUI.exe"
+        if ($LASTEXITCODE) { throw 'Glass tests failed' }
         & (Join-Path $PSScriptRoot 'tests\optimizer.ps1') -BuildDirectory $OutputDirectory
         & (Join-Path $PSScriptRoot 'tests\shell.ps1') -BuildDirectory $OutputDirectory
     }
