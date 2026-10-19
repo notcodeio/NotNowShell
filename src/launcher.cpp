@@ -1106,7 +1106,7 @@ static bool drawDirect() {
         auto amount = ui::ease(settingsPage.transition);
         rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - amount) * ui::space::Large * dpi / 96.f, 0));
         rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                           D2D1::IdentityMatrix(), amount), nullptr);
+                                           D2D1::IdentityMatrix(), amount, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
     }
     float s = dpi / 96.f;
     auto face = fontFace.c_str();
