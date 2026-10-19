@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <cwchar>
 #include <queue>
+#include <unordered_map>
 #include <string>
 #include <vector>
 namespace fileindex {
@@ -74,6 +76,15 @@ class Index {
     void reserve(size_t entries, size_t characters) {
         entries_.reserve(entries);
         pool_.reserve(characters);
+    }
+    // The characters of a name without copying (valid until the next add); length 0 for an unknown id.
+    const wchar_t* nameData(uint32_t id, size_t& length) const {
+        if (id >= entries_.size()) {
+            length = 0;
+            return L"";
+        }
+        length = entries_[id].length;
+        return pool_.data() + entries_[id].name;
     }
     bool valid(uint32_t id) const { return id < entries_.size() && !(entries_[id].flags & Deleted); }
     bool directory(uint32_t id) const { return id < entries_.size() && (entries_[id].flags & Dir); }
@@ -184,38 +195,139 @@ class Index {
     std::wstring pool_;
     size_t removed_ = 0;
 };
+// How much a path deserves to be listed before another one with the same name match: the user's own folders and
+// recently changed files first, system and tool folders last. `profile` is the folded user profile with a trailing
+// backslash; `ageDays` the time since the last write (negative: unknown).
+inline int pathBoost(const std::wstring& path, const std::wstring& profile, double ageDays) {
+    auto folded = foldText(path);
+    int boost = 0;
+    if (!profile.empty() && folded.compare(0, profile.size(), profile) == 0) {
+        boost += 300;
+        auto rest = folded.substr(profile.size());
+        if (rest.compare(0, 8, L"appdata\\") == 0) boost -= 700;
+        else
+            for (auto known : {L"desktop\\", L"documents\\", L"downloads\\", L"pictures\\", L"music\\", L"videos\\", L"onedrive\\"})
+                if (rest.compare(0, wcslen(known), known) == 0) {
+                    boost += 120;
+                    break;
+                }
+    }
+    for (auto noisy : {L"\\windows\\", L"\\program files\\", L"\\program files (x86)\\", L"\\programdata\\", L"\\$recycle.bin\\",
+                       L"\\node_modules\\", L"\\.git\\", L"\\site-packages\\", L"\\winsxs\\"})
+        if (folded.find(noisy) != std::wstring::npos) {
+            boost -= 500;
+            break;
+        }
+    if (folded.find(L"\\.") != std::wstring::npos) boost -= 300; // dot folders are tool caches and settings
+    int depth = (int)std::count(folded.begin(), folded.end(), L'\\');
+    boost -= std::max(0, depth - 4) * 20;
+    if (ageDays >= 0) boost += ageDays < 1 ? 300 : ageDays < 7 ? 220 : ageDays < 30 ? 140 : ageDays < 180 ? 60 : 0;
+    return boost;
+}
+// ---- Raw NTFS master file table records (FSCTL_ENUM_USN_DATA) turned into index entries --------------------------------
+struct MftRecord {
+    uint64_t frn = 0, parent = 0; // file reference numbers; only the low 48 bits identify a file (the rest is a sequence)
+    std::wstring name;
+    bool directory = false;
+};
+constexpr uint64_t FrnMask = 0x0000FFFFFFFFFFFFull;
+// Adds a volume. A record joins the index when its whole chain of parents is known and none of them is excluded (by
+// name, or a `$` entry in the root such as $Extend); children listed before their parents are fine. Returns the count.
+template <class Excluded>
+size_t addMftVolume(Index& index, const std::wstring& root, uint64_t rootFrn, const std::vector<MftRecord>& records, Excluded excluded) {
+    const size_t none = (size_t)-1;
+    auto rootId = index.add(None, root, true, true);
+    std::unordered_map<uint64_t, size_t> byFrn;
+    byFrn.reserve(records.size());
+    for (size_t i = 0; i < records.size(); ++i) byFrn[records[i].frn & FrnMask] = i;
+    std::vector<size_t> parentOf(records.size(), none);
+    std::vector<char> orphan(records.size(), 0), bad(records.size(), 0), state(records.size(), 0);
+    for (size_t i = 0; i < records.size(); ++i) {
+        auto key = records[i].parent & FrnMask;
+        bool atRoot = key == (rootFrn & FrnMask);
+        if (!atRoot) {
+            auto found = byFrn.find(key);
+            if (found == byFrn.end()) orphan[i] = 1;
+            else parentOf[i] = found->second;
+        }
+        bad[i] = records[i].directory && (excluded(records[i].name) || (atRoot && !records[i].name.empty() && records[i].name[0] == L'$'));
+        if (!records[i].directory && atRoot && !records[i].name.empty() && records[i].name[0] == L'$') bad[i] = 1;
+    }
+    for (size_t i = 0; i < records.size(); ++i) {
+        if (state[i]) continue;
+        std::vector<size_t> chain;
+        char result = 1;
+        for (size_t j = i;;) {
+            if (state[j]) {
+                result = state[j];
+                break;
+            }
+            chain.push_back(j);
+            if (orphan[j] || bad[j] || chain.size() > 1024) {
+                result = 2;
+                break;
+            }
+            if (parentOf[j] == none) break;
+            j = parentOf[j];
+        }
+        for (auto c : chain) state[c] = result;
+    }
+    std::vector<uint32_t> idOf(records.size(), None);
+    size_t added = 0;
+    // Parents may come later in the list: ids are assigned in list order first, so every parent id is known.
+    uint32_t next = (uint32_t)index.slots();
+    for (size_t i = 0; i < records.size(); ++i)
+        if (state[i] == 1) idOf[i] = next++;
+    for (size_t i = 0; i < records.size(); ++i) {
+        if (state[i] != 1) continue;
+        index.add(parentOf[i] == none ? rootId : idOf[parentOf[i]], records[i].name, records[i].directory);
+        ++added;
+    }
+    return added;
+}
 // Wire format between AetherUIIndex.exe and the launcher (one pipe message each way, UTF-16):
-//   request : "Q\t<limit>\t<query>"  (also "S" for the status only)
-//   response: "R\t<state>\t<count>\n" then one "D\t<path>" or "F\t<path>" line per hit; state: 0 off, 1 building, 2 ready
+//   request : "Q\t<limit>\t<query>" names, "C\t<limit>\t<query>" file contents, "S" status only, "X" end the helper
+//   response: "R\t<state>\t<count>\n" then one "D\t<path>[\t<detail>]" or "F\t<path>[\t<detail>]" line per hit
+//   state: 0 off, 1 building, 2 ready
+struct Found {
+    bool directory = false;
+    std::wstring path, detail; // detail: the matching line of a content search
+};
 struct Reply {
     int state = 0;
     unsigned long count = 0;
-    std::vector<std::pair<bool, std::wstring>> hits; // directory?, path
+    std::vector<Found> hits;
 };
-inline std::wstring encodeRequest(const std::wstring& query, int limit) {
+inline std::wstring encodeRequest(const std::wstring& query, int limit, bool content = false) {
     std::wstring clean = query;
     for (auto& c : clean)
         if (c == L'\t' || c == L'\n' || c == L'\r') c = L' ';
-    return L"Q\t" + std::to_wstring(limit) + L"\t" + clean;
+    return std::wstring(content ? L"C\t" : L"Q\t") + std::to_wstring(limit) + L"\t" + clean;
 }
-inline bool decodeRequest(const std::wstring& text, std::wstring& query, int& limit) {
+inline bool decodeRequest(const std::wstring& text, std::wstring& query, int& limit, bool* content = nullptr) {
+    if (content) *content = false;
     if (text == L"S") {
         query.clear();
         limit = 0;
         return true;
     }
-    if (text.size() < 4 || text[0] != L'Q' || text[1] != L'\t') return false;
+    if (text.size() < 4 || (text[0] != L'Q' && text[0] != L'C') || text[1] != L'\t') return false;
+    if (content) *content = text[0] == L'C';
     auto tab = text.find(L'\t', 2);
     if (tab == std::wstring::npos) return false;
     limit = std::clamp(_wtoi(text.substr(2, tab - 2).c_str()), 0, 500);
     query = text.substr(tab + 1);
     return true;
 }
-inline std::wstring encodeReply(int state, size_t count, const std::vector<std::pair<bool, std::wstring>>& hits) {
+inline std::wstring encodeReply(int state, size_t count, const std::vector<Found>& hits) {
     std::wstring text = L"R\t" + std::to_wstring(state) + L"\t" + std::to_wstring(count) + L"\n";
     for (auto& h : hits) {
-        text += h.first ? L"D\t" : L"F\t";
-        text += h.second;
+        text += h.directory ? L"D\t" : L"F\t";
+        text += h.path;
+        if (!h.detail.empty()) {
+            text += L'\t';
+            for (auto c : h.detail) text += (c == L'\t' || c == L'\n' || c == L'\r') ? L' ' : c;
+        }
         text += L'\n';
     }
     return text;
@@ -233,8 +345,15 @@ inline bool decodeReply(const std::wstring& text, Reply& reply) {
     for (++at; at < text.size();) {
         auto end = text.find(L'\n', at);
         if (end == std::wstring::npos) end = text.size();
-        if (end - at > 2 && text[at + 1] == L'\t' && (text[at] == L'D' || text[at] == L'F'))
-            reply.hits.push_back({text[at] == L'D', text.substr(at + 2, end - at - 2)});
+        if (end - at > 2 && text[at + 1] == L'\t' && (text[at] == L'D' || text[at] == L'F')) {
+            auto body = text.substr(at + 2, end - at - 2);
+            Found found;
+            found.directory = text[at] == L'D';
+            auto split = body.find(L'\t');
+            found.path = body.substr(0, split);
+            if (split != std::wstring::npos) found.detail = body.substr(split + 1);
+            reply.hits.push_back(std::move(found));
+        }
         at = end + 1;
     }
     return true;

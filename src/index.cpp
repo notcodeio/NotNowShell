@@ -2,7 +2,11 @@
 // Runs as the normal user (no UAC): the first pass walks the drives on a background-priority thread, then one
 // ReadDirectoryChangesW watcher per drive keeps the index current. Deleted or renamed files are dropped when a search
 // finds them gone, so a missed notification never shows a dead result. The helper ends with the process in --parent.
+// With --mft (the launcher starts it elevated when [launcher] fileIndexMft=1) NTFS volumes are read from the master file
+// table instead: seconds instead of a walk. Name searches are ranked by match, folder and age (pathBoost); a content
+// search ("C" request) reads the text files of the chosen folders and answers with the matching line.
 #include "file_index_client.hpp"
+#include <winioctl.h>
 #include <atomic>
 #include <cwctype>
 #include <cwchar>
@@ -19,6 +23,10 @@ static std::atomic<int> state{1};
 static std::atomic<bool> rescanWanted{false};
 static std::vector<std::wstring> excluded; // folded directory names that are not indexed
 static std::vector<std::wstring> wantedDrives; // folded "c:" prefixes, empty = every fixed drive
+static bool mftMode = false;
+static std::wstring profileFolded; // "c:\users\me\" for pathBoost
+static std::vector<std::wstring> contentFolders; // folded prefixes with a trailing backslash; content search stays inside
+static std::atomic<unsigned> contentGeneration{0}; // a newer content request cancels the older one
 static std::wstring ini(const wchar_t* file, const wchar_t* key, const wchar_t* fallback) {
     wchar_t text[2048]{};
     GetPrivateProfileStringW(L"launcher", key, fallback, text, 2048, file);
@@ -102,12 +110,67 @@ static std::vector<std::wstring> fixedDrives() {
     }
     return drives;
 }
+// Reads every file record of an NTFS volume (needs an elevated process to open the volume). False: not NTFS, no access
+// or nothing came back; the caller walks the drive instead.
+static bool readMft(const std::wstring& root, std::vector<fileindex::MftRecord>& records) {
+    wchar_t system[32]{};
+    if (!GetVolumeInformationW(root.c_str(), nullptr, 0, nullptr, nullptr, nullptr, system, 32) || wcscmp(system, L"NTFS")) return false;
+    auto path = L"\\\\.\\" + root.substr(0, 2);
+    HANDLE volume = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (volume == INVALID_HANDLE_VALUE) return false;
+    struct EnumData { // MFT_ENUM_DATA_V0
+        DWORDLONG start;
+        LONGLONG low, high;
+    } request{0, 0, MAXLONGLONG};
+    std::vector<char> buffer(1 << 20);
+    for (;;) {
+        DWORD bytes = 0;
+        if (!DeviceIoControl(volume, FSCTL_ENUM_USN_DATA, &request, sizeof(request), buffer.data(), (DWORD)buffer.size(), &bytes, nullptr))
+            break; // ERROR_HANDLE_EOF at the end of the table
+        if (bytes <= sizeof(DWORDLONG)) break;
+        request.start = *(DWORDLONG*)buffer.data();
+        for (char* at = buffer.data() + sizeof(DWORDLONG); at < buffer.data() + bytes;) {
+            auto record = (USN_RECORD*)at;
+            if (!record->RecordLength) break;
+            if (record->MajorVersion == 2)
+                records.push_back({record->FileReferenceNumber, record->ParentFileReferenceNumber,
+                                   std::wstring((wchar_t*)(at + record->FileNameOffset), record->FileNameLength / sizeof(wchar_t)),
+                                   (record->FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0});
+            at += record->RecordLength;
+        }
+    }
+    CloseHandle(volume);
+    return !records.empty();
+}
+static bool scanMft(Index& target, std::unordered_map<std::wstring, uint32_t>& dirs, bool live, const std::wstring& root) {
+    std::vector<fileindex::MftRecord> records;
+    if (!readMft(root, records)) return false;
+    if (live) AcquireSRWLockExclusive(&lockIndex);
+    uint32_t first = (uint32_t)target.slots();
+    fileindex::addMftVolume(target, root, 5, records, [](const std::wstring& name) { return isExcluded(name.c_str()); });
+    uint32_t last = (uint32_t)target.slots();
+    if (live) ReleaseSRWLockExclusive(&lockIndex);
+    // Directory paths for the change watchers (each path is built from the parent chain).
+    std::vector<std::pair<std::wstring, uint32_t>> found;
+    if (live) AcquireSRWLockShared(&lockIndex);
+    for (uint32_t id = first; id < last; ++id)
+        if (id == first || target.directory(id)) found.push_back({fileindex::foldText(target.path(id)), id});
+    if (live) ReleaseSRWLockShared(&lockIndex);
+    if (live) AcquireSRWLockExclusive(&lockIndex);
+    for (auto& f : found) {
+        dirs[f.first] = f.second;
+        if (f.second == first && f.first.size() > 1) dirs[f.first.substr(0, f.first.size() - 1)] = f.second; // "c:\" and "c:"
+    }
+    if (live) ReleaseSRWLockExclusive(&lockIndex);
+    return true;
+}
 static void scanAll(bool live) {
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // lowers the I/O priority too
     Index fresh;
     std::unordered_map<std::wstring, uint32_t> freshDirs;
     Sink sink{live ? &index_ : &fresh, live ? &directories : &freshDirs, live};
     for (auto& root : fixedDrives()) {
+        if (mftMode && scanMft(*sink.index, *sink.dirs, sink.live, root)) continue;
         if (sink.live) AcquireSRWLockExclusive(&lockIndex);
         auto id = sink.index->add(None, root, true, true);
         (*sink.dirs)[fileindex::foldText(root.substr(0, root.size() - 1))] = id;
@@ -191,35 +254,170 @@ static void indexThread() {
         }
     }
 }
+static double ageDays(const FILETIME& written) {
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    auto value = [](const FILETIME& t) { return ((ULONGLONG)t.dwHighDateTime << 32) | t.dwLowDateTime; };
+    return value(now) > value(written) ? (double)(value(now) - value(written)) / (10000000.0 * 86400.0) : 0;
+}
+// Names: the best matches by name, then reordered by where they live and how recently they changed.
+static std::vector<fileindex::Found> searchNames(const std::wstring& text, int limit, size_t& count) {
+    struct Candidate {
+        uint32_t id;
+        int score;
+        fileindex::Found found;
+    };
+    std::vector<Candidate> found;
+    AcquireSRWLockShared(&lockIndex);
+    count = index_.size();
+    for (auto& h : index_.search(text, std::min<size_t>((size_t)limit * 8 + 8, 400))) {
+        auto path = index_.path(h.id);
+        if (!path.empty()) found.push_back({h.id, h.score, {index_.directory(h.id) != 0, path, {}}});
+    }
+    ReleaseSRWLockShared(&lockIndex);
+    std::vector<uint32_t> dead;
+    std::vector<Candidate> alive;
+    for (auto& c : found) {
+        WIN32_FILE_ATTRIBUTE_DATA data{};
+        if (!GetFileAttributesExW(c.found.path.c_str(), GetFileExInfoStandard, &data)) {
+            dead.push_back(c.id);
+            continue;
+        }
+        c.score += fileindex::pathBoost(c.found.path, profileFolded, ageDays(data.ftLastWriteTime));
+        alive.push_back(std::move(c));
+    }
+    std::stable_sort(alive.begin(), alive.end(), [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
+    std::vector<fileindex::Found> hits;
+    std::set<std::wstring> seen;
+    for (auto& c : alive)
+        if (hits.size() < (size_t)limit && seen.insert(fileindex::foldText(c.found.path)).second) hits.push_back(std::move(c.found));
+    if (!dead.empty()) {
+        AcquireSRWLockExclusive(&lockIndex);
+        for (auto id : dead) index_.remove(id);
+        ReleaseSRWLockExclusive(&lockIndex);
+    }
+    return hits;
+}
+static bool textExtension(const wchar_t* name, size_t length) {
+    static const wchar_t* extensions[] = {L"txt", L"md", L"markdown", L"log", L"ini", L"cfg", L"conf", L"json", L"xml", L"yml", L"yaml", L"toml",
+                                          L"csv", L"tsv", L"html", L"htm", L"css", L"js", L"mjs", L"ts", L"tsx", L"jsx", L"c", L"cpp", L"cc",
+                                          L"h", L"hpp", L"cs", L"py", L"rs", L"go", L"java", L"kt", L"kts", L"rb", L"php", L"sh", L"bat",
+                                          L"cmd", L"ps1", L"psm1", L"sql", L"tex", L"rst", L"srt", L"lua", L"swift", L"gradle", L"properties",
+                                          L"cmake", L"vb", L"vbs", L"reg", L"inf", L"url", L"rtf"};
+    size_t dot = length;
+    while (dot > 0 && name[dot - 1] != L'.') --dot;
+    if (dot == 0) return false;
+    size_t n = length - dot;
+    if (n == 0 || n > 10) return false;
+    wchar_t lower[12]{};
+    for (size_t i = 0; i < n; ++i) lower[i] = fileindex::fold(name[dot + i]);
+    for (auto e : extensions)
+        if (!wcscmp(e, lower)) return true;
+    return false;
+}
+// The text of a file as wide characters (UTF-16 or UTF-8 with or without a BOM, else the ANSI page); false for binary data.
+static bool readText(const std::wstring& path, std::wstring& out) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                              FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER size{};
+    std::string bytes;
+    bool ok = GetFileSizeEx(file, &size) && size.QuadPart > 0 && size.QuadPart <= (2 << 20);
+    if (ok) {
+        bytes.resize((size_t)size.QuadPart);
+        DWORD got = 0;
+        ok = ReadFile(file, bytes.data(), (DWORD)bytes.size(), &got, nullptr) && got > 0;
+        bytes.resize(got);
+    }
+    CloseHandle(file);
+    if (!ok) return false;
+    if (bytes.size() >= 2 && (unsigned char)bytes[0] == 0xFF && (unsigned char)bytes[1] == 0xFE) {
+        out.assign((const wchar_t*)bytes.data() + 1, (bytes.size() - 2) / sizeof(wchar_t));
+        return true;
+    }
+    if (memchr(bytes.data(), 0, std::min<size_t>(bytes.size(), 4096))) return false; // binary
+    size_t skip = bytes.size() >= 3 && (unsigned char)bytes[0] == 0xEF && (unsigned char)bytes[1] == 0xBB && (unsigned char)bytes[2] == 0xBF ? 3 : 0;
+    int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data() + skip, (int)(bytes.size() - skip), nullptr, 0);
+    UINT page = CP_UTF8;
+    DWORD flags = MB_ERR_INVALID_CHARS;
+    if (n <= 0) {
+        page = CP_ACP;
+        flags = 0;
+        n = MultiByteToWideChar(page, flags, bytes.data() + skip, (int)(bytes.size() - skip), nullptr, 0);
+    }
+    if (n <= 0) return false;
+    out.resize(n);
+    MultiByteToWideChar(page, flags, bytes.data() + skip, (int)(bytes.size() - skip), out.data(), n);
+    return true;
+}
+// Content: text files of the chosen folders, user folders first; stops at `limit` hits, after 8 s, or when a newer
+// content request has taken over.
+static std::vector<fileindex::Found> searchContent(const std::wstring& text, int limit, size_t& count) {
+    unsigned mine = ++contentGeneration;
+    auto needle = fileindex::foldText(text);
+    std::vector<fileindex::Found> hits;
+    std::vector<std::pair<int, std::wstring>> files;
+    AcquireSRWLockShared(&lockIndex);
+    count = index_.size();
+    for (uint32_t id = 0; id < index_.slots(); ++id) {
+        if (!index_.valid(id) || index_.directory(id)) continue;
+        size_t length;
+        auto name = index_.nameData(id, length);
+        if (!textExtension(name, length)) continue;
+        auto path = index_.path(id);
+        if (path.empty()) continue;
+        auto folded = fileindex::foldText(path);
+        bool inside = false;
+        for (auto& folder : contentFolders)
+            if (folded.compare(0, folder.size(), folder) == 0) {
+                inside = true;
+                break;
+            }
+        // Tool caches live in AppData and in dot folders (.cache, .vscode, ...).
+        if (!inside || folded.find(L"\\appdata\\") != std::wstring::npos || folded.find(L"\\.") != std::wstring::npos) continue;
+        files.push_back({fileindex::pathBoost(path, profileFolded, -1), std::move(path)});
+    }
+    ReleaseSRWLockShared(&lockIndex);
+    std::stable_sort(files.begin(), files.end(), [](auto& a, auto& b) { return a.first > b.first; });
+    ULONGLONG started = GetTickCount64();
+    std::wstring body;
+    for (auto& file : files) {
+        if (contentGeneration.load() != mine || GetTickCount64() - started > 8000 || hits.size() >= (size_t)limit) break;
+        // Cloud placeholders (OneDrive and the like) would be downloaded by reading them: never touch those.
+        auto attributes = GetFileAttributesW(file.second.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES ||
+            (attributes & (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS)))
+            continue;
+        if (!readText(file.second, body)) continue;
+        for (auto& c : body) c = fileindex::fold(c);
+        auto at = body.find(needle);
+        if (at == std::wstring::npos) continue;
+        // The matching line, trimmed around the match (the text was folded for the search, so it is read again unfolded).
+        std::wstring original;
+        readText(file.second, original);
+        if (original.size() != body.size()) original = body;
+        size_t from = original.rfind(L'\n', at), to = original.find(L'\n', at);
+        from = from == std::wstring::npos ? 0 : from + 1;
+        if (to == std::wstring::npos) to = original.size();
+        size_t start = at > from + 60 ? at - 60 : from, stop = std::min(to, at + needle.size() + 100);
+        auto line = original.substr(start, stop - start);
+        while (!line.empty() && (iswspace(line.front()) || line.front() == L'\r')) line.erase(line.begin());
+        while (!line.empty() && (iswspace(line.back()) || line.back() == L'\r')) line.pop_back();
+        hits.push_back({false, file.second, line});
+    }
+    return hits;
+}
 static std::wstring handle(const std::wstring& request) {
     std::wstring text;
     int limit = 0;
-    if (!fileindex::decodeRequest(request, text, limit)) return L"R\t0\t0\n";
-    std::vector<std::pair<bool, std::wstring>> hits;
-    size_t count;
-    if (limit > 0) {
-        std::vector<std::pair<uint32_t, std::pair<bool, std::wstring>>> found;
-        AcquireSRWLockShared(&lockIndex);
-        count = index_.size();
-        for (auto& h : index_.search(text, (size_t)limit * 2 + 4)) {
-            auto path = index_.path(h.id);
-            if (!path.empty()) found.push_back({h.id, {index_.directory(h.id), path}});
-        }
-        ReleaseSRWLockShared(&lockIndex);
-        std::vector<uint32_t> dead;
-        std::set<std::wstring> seen;
-        for (auto& f : found) {
-            if (GetFileAttributesW(f.second.second.c_str()) == INVALID_FILE_ATTRIBUTES) {
-                dead.push_back(f.first);
-                continue;
-            }
-            if (seen.insert(fileindex::foldText(f.second.second)).second && hits.size() < (size_t)limit) hits.push_back(f.second);
-        }
-        if (!dead.empty()) {
-            AcquireSRWLockExclusive(&lockIndex);
-            for (auto id : dead) index_.remove(id);
-            ReleaseSRWLockExclusive(&lockIndex);
-        }
+    bool content = false;
+    if (!fileindex::decodeRequest(request, text, limit, &content)) return L"R\t0\t0\n";
+    std::vector<fileindex::Found> hits;
+    size_t count = 0;
+    if (limit > 0 && content) {
+        if (text.size() >= 2) hits = searchContent(text, limit, count);
+    } else if (limit > 0) {
+        hits = searchNames(text, limit, count);
     } else {
         AcquireSRWLockShared(&lockIndex);
         count = index_.size();
@@ -247,10 +445,12 @@ static void serve() {
                 wchar_t request[1024];
                 DWORD got = 0;
                 if (ReadFile(pipe, request, sizeof(request) - sizeof(wchar_t), &got, nullptr)) {
-                    auto reply = handle(std::wstring(request, got / sizeof(wchar_t)));
+                    std::wstring text(request, got / sizeof(wchar_t));
+                    auto reply = handle(text);
                     DWORD written = 0;
                     WriteFile(pipe, reply.data(), (DWORD)(reply.size() * sizeof(wchar_t)), &written, nullptr);
                     FlushFileBuffers(pipe);
+                    if (text == L"X") ExitProcess(0); // the launcher asks for a restart with new settings
                 }
                 DisconnectNamedPipe(pipe);
                 CloseHandle(pipe);
@@ -268,6 +468,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (!wcscmp(args[i], L"--config")) config = args[++i];
         else if (!wcscmp(args[i], L"--parent")) parent = (DWORD)_wtoi(args[++i]);
     }
+    for (int i = 1; args && i < argc; ++i)
+        if (!wcscmp(args[i], L"--mft")) mftMode = true;
     if (args) LocalFree(args);
     auto sid = fileindex::userSid();
     HANDLE once = CreateMutexW(nullptr, TRUE, (L"Local\\AetherUI.Index." + sid).c_str());
@@ -277,6 +479,17 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         wantedDrives = split(ini(config.c_str(), L"fileIndexDrives", L""), L';');
         for (auto& d : wantedDrives) d = d.substr(0, 2);
         excluded = split(ini(config.c_str(), L"fileIndexExclude", L""), L';');
+        contentFolders = split(ini(config.c_str(), L"fileContentFolders", L""), L';');
+    }
+    {
+        wchar_t profile[MAX_PATH]{};
+        if (GetEnvironmentVariableW(L"USERPROFILE", profile, MAX_PATH)) {
+            profileFolded = fileindex::foldText(profile);
+            if (!profileFolded.empty() && profileFolded.back() != L'\\') profileFolded += L'\\';
+        }
+        for (auto& folder : contentFolders)
+            if (!folder.empty() && folder.back() != L'\\') folder += L'\\';
+        if (contentFolders.empty() && !profileFolded.empty()) contentFolders.push_back(profileFolded);
     }
     for (auto name : {L"$recycle.bin", L"system volume information", L"winsxs", L"$winreagent", L"$windows.~bt", L"windowsapps", L"node_modules", L".git"})
         if (std::find(excluded.begin(), excluded.end(), name) == excluded.end()) excluded.push_back(name);

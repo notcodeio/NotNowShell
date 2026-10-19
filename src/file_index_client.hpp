@@ -9,6 +9,7 @@
 #endif
 #include <windows.h>
 #include <sddl.h>
+#include <shellapi.h>
 namespace fileindex {
 inline std::wstring userSid() {
     std::wstring result;
@@ -29,8 +30,8 @@ inline std::wstring userSid() {
 }
 inline std::wstring pipeName() { return L"\\\\.\\pipe\\AetherUI.Index." + userSid(); }
 // One request/reply over the message pipe. False: the helper is not running (or did not answer in `timeout` ms).
-inline bool query(const std::wstring& text, int limit, Reply& reply, DWORD timeout = 1500) {
-    auto request = encodeRequest(text, limit);
+inline bool query(const std::wstring& text, int limit, Reply& reply, bool content = false, DWORD timeout = 1500) {
+    auto request = encodeRequest(text, limit, content);
     std::vector<wchar_t> buffer(1 << 17);
     DWORD got = 0;
     if (!CallNamedPipeW(pipeName().c_str(), (void*)request.c_str(), (DWORD)(request.size() * sizeof(wchar_t)), buffer.data(),
@@ -47,9 +48,31 @@ inline bool status(Reply& reply) {
         return false;
     return decodeReply(std::wstring(buffer.data(), got / sizeof(wchar_t)), reply);
 }
+// Asks a running helper to end (settings changed; the launcher starts a fresh one).
+inline void quit() {
+    auto request = std::wstring(L"X");
+    std::vector<wchar_t> buffer(64);
+    DWORD got = 0;
+    CallNamedPipeW(pipeName().c_str(), (void*)request.c_str(), (DWORD)(request.size() * sizeof(wchar_t)), buffer.data(),
+                   (DWORD)(buffer.size() * sizeof(wchar_t)), &got, 300);
+}
 // Starts AetherUIIndex.exe from `directory` (the helper exits by itself when `parent` ends or another copy runs).
-inline bool start(const std::wstring& directory, const std::wstring& config) {
+// `elevated` asks Windows for administrator rights (a UAC prompt) so the helper can read the NTFS master file table.
+inline bool start(const std::wstring& directory, const std::wstring& config, bool elevated = false) {
     auto exe = directory + L"\\AetherUIIndex.exe";
+    if (elevated) {
+        auto parameters = L"--mft --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + config + L"\"";
+        SHELLEXECUTEINFOW info{sizeof(info)};
+        info.fMask = SEE_MASK_NOCLOSEPROCESS;
+        info.lpVerb = L"runas";
+        info.lpFile = exe.c_str();
+        info.lpParameters = parameters.c_str();
+        info.lpDirectory = directory.c_str();
+        info.nShow = SW_HIDE;
+        if (!ShellExecuteExW(&info)) return false; // declined at the prompt: the caller falls back to a normal start
+        if (info.hProcess) CloseHandle(info.hProcess);
+        return true;
+    }
     auto line = L"\"" + exe + L"\" --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + config + L"\"";
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};

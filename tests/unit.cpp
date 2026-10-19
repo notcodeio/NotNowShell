@@ -44,7 +44,7 @@ int main() {
                 auto items = preferences::listItems(sample, separator);
                 check(items.size() == 2 && items[0] == L"a" && items[1] == L"b", "chip list drops blanks and trims entries");
             }
-        check(lists == 7, "process filters, AI and game words, tray pins and file index drives and exclusions are lists");
+        check(lists == 8, "process filters, AI and game words, tray pins and file index drives and exclusions are lists");
         check(preferences::listItems(L"", L';').empty(), "an empty list has no chips");
         auto forced = tr::forced();
         tr::setLanguage(L"en");
@@ -643,12 +643,54 @@ int main() {
         check(index.path(report) == L"C:\\Users\\final.docx" && index.search(L"final", 5).size() == 1, "rename moves an entry");
         fileindex::Reply reply;
         check(fileindex::decodeReply(fileindex::encodeReply(2, 7, {{true, L"C:\\a"}, {false, L"C:\\b c.txt"}}), reply) &&
-                  reply.state == 2 && reply.count == 7 && reply.hits.size() == 2 && reply.hits[0].first && reply.hits[1].second == L"C:\\b c.txt",
+                  reply.state == 2 && reply.count == 7 && reply.hits.size() == 2 && reply.hits[0].directory && reply.hits[1].path == L"C:\\b c.txt" && reply.hits[1].detail.empty(),
               "reply round trip");
+        check(fileindex::decodeReply(fileindex::encodeReply(2, 1, {{false, L"C:\\n.txt", L"a\tline\nwith breaks"}}), reply) &&
+                  reply.hits.size() == 1 && reply.hits[0].path == L"C:\\n.txt" && reply.hits[0].detail == L"a line with breaks",
+              "a content hit carries its line, tabs and breaks flattened");
         std::wstring q;
         int limit = 0;
         check(fileindex::decodeRequest(fileindex::encodeRequest(L"a\tb", 30), q, limit) && q == L"a b" && limit == 30, "request round trip");
+        bool content = false;
+        check(fileindex::decodeRequest(fileindex::encodeRequest(L"needle", 20, true), q, limit, &content) && content && q == L"needle" && limit == 20,
+              "content request round trip");
         check(!fileindex::decodeRequest(L"X", q, limit), "garbage request is refused");
+        {
+            auto profile = L"c:\\users\\me\\";
+            check(fileindex::pathBoost(L"C:\\Users\\Me\\Documents\\a.txt", profile, -1) > fileindex::pathBoost(L"D:\\Games\\a.txt", profile, -1),
+                  "own folders rank before other drives");
+            check(fileindex::pathBoost(L"C:\\Users\\Me\\AppData\\Local\\a.txt", profile, -1) < fileindex::pathBoost(L"D:\\Games\\a.txt", profile, -1),
+                  "AppData ranks below ordinary folders");
+            check(fileindex::pathBoost(L"C:\\Program Files\\X\\a.txt", profile, -1) < fileindex::pathBoost(L"D:\\a.txt", profile, -1),
+                  "Program Files ranks low");
+            check(fileindex::pathBoost(L"D:\\a.txt", profile, 0.5) > fileindex::pathBoost(L"D:\\a.txt", profile, 400) &&
+                      fileindex::pathBoost(L"D:\\a\\b\\c\\d\\e\\f\\g\\a.txt", profile, -1) < fileindex::pathBoost(L"D:\\a.txt", profile, -1),
+                  "recent files and shallow paths rank higher");
+        }
+        {
+            using fileindex::MftRecord;
+            // Parents may follow their children; node_modules, $Extend and orphans stay out.
+            std::vector<MftRecord> records = {
+                {0x0001000000000010ull, 0x0005000000000005ull, L"Users", true},
+                {0x000100000000000Bull, 0x0001000000000010ull, L"node_modules", true},
+                {0x000100000000000Cull, 0x000100000000000Bull, L"x.js", false},
+                {0x000100000000000Dull, 0x0001000000000010ull, L"a.txt", false},
+                {0x000100000000000Eull, 0x0005000000000005ull, L"$Extend", true},
+                {0x000100000000000Full, 0x0000000000000063ull, L"orphan.txt", false},
+                {0x0001000000000020ull, 0x0001000000000021ull, L"b.txt", false},
+                {0x0001000000000021ull, 0x0001000000000010ull, L"Docs", true},
+                {0x0001000000000022ull, 0x0005000000000005ull, L"top.log", false}};
+            fileindex::Index volume;
+            auto added = fileindex::addMftVolume(volume, L"C:\\", 0x0005000000000005ull, records,
+                                                 [](const std::wstring& name) { return name == L"node_modules"; });
+            check(added == 5, "MFT volume keeps Users, a.txt, Docs, b.txt and top.log");
+            check(volume.search(L"x.js", 5).empty() && volume.search(L"orphan", 5).empty() && volume.search(L"extend", 5).empty(),
+                  "excluded folders, their children and orphans are dropped");
+            auto b = volume.search(L"b.txt", 5);
+            check(b.size() == 1 && volume.path(b[0].id) == L"C:\\Users\\Docs\\b.txt", "a child listed before its parent still gets the right path");
+            auto top = volume.search(L"top.log", 5);
+            check(top.size() == 1 && volume.path(top[0].id) == L"C:\\top.log", "root entries hang directly under the volume");
+        }
     }
     {
         double v = 0;
