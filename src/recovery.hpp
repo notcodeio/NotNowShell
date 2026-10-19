@@ -2,6 +2,7 @@
 #include "common.hpp"
 #include "hot_swap.hpp"
 #include "taskbar.hpp"
+#include "recovery_restore.hpp"
 
 namespace recovery {
 inline HANDLE runningSignal = nullptr;
@@ -55,7 +56,8 @@ inline ULONGLONG awakeMilliseconds() {
     return QueryUnbiasedInterruptTime(&ticks) ? ticks / 10000 : GetTickCount64();
 }
 inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int timeoutSeconds,
-                 UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false, int taskbarState = -1) {
+                 UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false, int taskbarState = -1,
+                 const std::wstring& journalFile = L"") {
     auto parent = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, FALSE, pid);
     if (!parent) return 7;
     // The watcher may only supervise (and, on a hang, terminate) a process running this very executable.
@@ -128,7 +130,9 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     CloseHandle(parent);
     if (running) CloseHandle(running);
     EnumWindows(restore, (LPARAM)pid);
-    if (taskbarState >= 0) {
+    // The journal lists everything the core changed (taskbar, work areas, tray takeover); the plain --taskbar-state is
+    // the fallback for a core started without one.
+    if (!journalFile.empty() ? !restoreJournal(journalFile, pid, true).found && taskbarState >= 0 : taskbarState >= 0) {
         taskbar::set(taskbarState, true);
         taskbar::reveal();
     }
@@ -148,7 +152,8 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     return 0;
 }
 inline bool start(const wchar_t* executable, bool explorer, int timeoutSeconds,
-                  UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false, int taskbarState = -1) {
+                  UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false, int taskbarState = -1,
+                  const std::wstring& journalFile = L"") {
     auto readyName = L"Local\\AetherUI.Recovery.Ready." + std::to_wstring(GetCurrentProcessId());
     auto ready = CreateEventW(nullptr, TRUE, FALSE, readyName.c_str());
     if (!ready) return false;
@@ -171,7 +176,8 @@ inline bool start(const wchar_t* executable, bool explorer, int timeoutSeconds,
                 L" --ready " + readyName + L" --timeout " + std::to_wstring(timeoutSeconds) + L" --modifiers " +
                 std::to_wstring(modifiers) + L" --key " + std::to_wstring(key) +
                 (explorer ? L" --recover-explorer" : L"") + (hotSwapMode ? L" --hot-swap-watch" : L"") +
-                (taskbarState >= 0 ? L" --taskbar-state " + std::to_wstring(taskbarState) : L"");
+                (taskbarState >= 0 ? L" --taskbar-state " + std::to_wstring(taskbarState) : L"") +
+                (journalFile.empty() ? L"" : L" --journal \"" + journalFile + L"\"");
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(executable, args.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,

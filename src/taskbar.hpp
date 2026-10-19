@@ -84,7 +84,16 @@ inline HWND explorerWindow() {
     return window;
 }
 // ABS_AUTOHIDE / ABS_ALWAYSONTOP flags of Explorer's taskbar, or -1 when Explorer has none.
+// Tests never touch the taskbar of the machine they run on: AETHERUI_FAKE_TASKBAR=<ini file> keeps the flags in
+// [taskbar] flags= of that file instead (absent key: no Explorer taskbar).
+inline std::wstring fakeStore() {
+    wchar_t value[1024]{};
+    auto length = GetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", value, 1024);
+    return length && length < 1024 ? std::wstring(value) : std::wstring();
+}
 inline int state() {
+    auto fake = fakeStore();
+    if (!fake.empty()) return (int)GetPrivateProfileIntW(L"taskbar", L"flags", -1, fake.c_str());
     auto window = explorerWindow();
     if (!window) return -1;
     APPBARDATA data{sizeof(data)};
@@ -94,6 +103,12 @@ inline int state() {
 }
 // `wait` is for the last call before the process ends: it lets a stuck earlier call finish and waits for this one (both bounded).
 inline bool set(int flags, bool wait = false) {
+    auto fake = fakeStore();
+    if (!fake.empty()) {
+        if (flags < 0) return false;
+        WritePrivateProfileStringW(L"taskbar", L"flags", std::to_wstring(flags).c_str(), fake.c_str());
+        return true;
+    }
     auto window = explorerWindow();
     if (!window || flags < 0) return false;
     APPBARDATA data{sizeof(data)};

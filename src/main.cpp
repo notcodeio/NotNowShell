@@ -147,11 +147,18 @@ inline void sync(bool wanted) {
     }
 }
 } // namespace startmenu
+// This configuration cuts the monitor's work area itself (panel.cpp: own taskbar mode, or shell mode with reserveWorkArea).
+static bool cuttingConfig(const wchar_t* config, bool shell) {
+    if (shell) return GetPrivateProfileIntW(L"appearance", L"reserveWorkArea", 0, config) != 0;
+    return GetPrivateProfileIntW(L"tray", L"takeover", 0, config) != 0 &&
+           GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, config) != 0;
+}
 static void applyTaskbar() {
     bool wanted = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
     startmenu::sync(wanted && GetPrivateProfileIntW(L"explorer", L"startMenu", 0, configPath.c_str()) == 0);
     if (wanted && !taskbarHidden && taskbarOriginal >= 0) {
         // Auto-hide first (no reserved area, no hover pop-up), then take the window off the screen and keep it off.
+        journal::setTaskbarChanged(journal::path(configPath), true); // written before the change; the watcher clears it
         if (!taskbar::hidden(taskbarOriginal)) taskbar::set(taskbarOriginal | ABS_AUTOHIDE);
         taskbar::conceal();
         SetTimer(controller, 3, 1000, nullptr);
@@ -539,13 +546,24 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (action == L"off") return autostart::apply(false, line, key) ? 0 : 12;
         return autostart::enabled(key) ? 0 : 1;
     }
+    // --recover [--config <ini>]: give back whatever a dead AetherUI left changed (journal next to the ini), then exit.
+    if (flag(L"--recover")) {
+        wchar_t self[32768];
+        GetModuleFileNameW(nullptr, self, 32768);
+        std::wstring base = self;
+        base.resize(base.find_last_of(L"\\/"));
+        auto config = option(L"--config", flag(L"--user-config") ? paths::userConfig(base, paths::roamingAppData()).c_str()
+                                                                 : (base + L"\\aetherui.ini").c_str());
+        auto done = recovery::healStale(journal::path(config), cuttingConfig(config.c_str(), flag(L"--shell") || flag(L"--hot-swap")));
+        return done.found || done.workAreas ? 0 : 1; // 1: nothing needed doing
+    }
     if (flag(L"--watch"))
         return recovery::watch(
             wcstoul(option(L"--watch", L"0").c_str(), nullptr, 10), option(L"--ready", L""),
             flag(L"--recover-explorer"), std::clamp(_wtoi(option(L"--timeout", L"15").c_str()), 5, 120),
             (UINT)_wtoi(option(L"--modifiers", L"7").c_str()) & (MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_WIN),
             (UINT)std::clamp(_wtoi(option(L"--key", L"27").c_str()), 1, 255), flag(L"--hot-swap-watch"),
-            std::clamp(_wtoi(option(L"--taskbar-state", L"-1").c_str()), -1, 255));
+            std::clamp(_wtoi(option(L"--taskbar-state", L"-1").c_str()), -1, 255), option(L"--journal", L""));
     wchar_t desktopName[256]{};
     DWORD desktopBytes = 0;
     GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopName, sizeof(desktopName),
@@ -620,8 +638,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         CloseHandle(mutex);
         return 6;
     }
+    // A journal whose owner died (power cut, the watcher killed with it) is undone before this run changes anything.
+    auto journalFile = journal::path(configPath);
+    {
+        auto healed = recovery::healBounded(journalFile, cuttingConfig(configPath.c_str(), shellMode));
+        if (healed.found || healed.workAreas)
+            trace(L"Recovered state left by an earlier run: taskbar=" + std::to_wstring(healed.taskbar) + L" workAreas=" +
+                  std::to_wstring(healed.workAreas) + L" trayAnnounced=" + std::to_wstring(healed.rebroadcast));
+    }
     // Explorer's taskbar state is read before anything changes it; the watcher restores it if the core dies.
     taskbarOriginal = shellMode ? -1 : taskbar::state();
+    journal::begin(journalFile, taskbarOriginal);
     int watcherTaskbar = !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) && taskbarOriginal >= 0
                              ? taskbarOriginal
                              : -1;
@@ -629,7 +656,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                          !hotSwapMode && shellMode &&
                              GetPrivateProfileIntW(L"recovery", L"explorerOnCrash", 1, configPath.c_str()),
                          number(configPath.c_str(), L"recovery", L"hangTimeoutSeconds", 15, 5, 120), emergencyModifiers,
-                         emergencyKey, hotSwapMode, watcherTaskbar)) {
+                         emergencyKey, hotSwapMode, watcherTaskbar, journalFile)) {
         trace(L"Recovery process failed; emergency shortcut may be in use");
         DestroyWindow(controller);
         CloseHandle(mutex);
