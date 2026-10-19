@@ -4,6 +4,7 @@
 #include "icon_pixels.hpp"
 #include "tray_layout.hpp"
 #include "taskbar.hpp"
+#include "recovery_journal.hpp"
 #include "config_transaction.hpp"
 #include "notify_history.hpp"
 #include "glyphs.hpp"
@@ -450,6 +451,17 @@ static std::vector<Indicator> indicators;
 static std::vector<Indicator::Kind> wantedIndicators;
 static void loadIndicators() {
     wantedIndicators.clear();
+    // One-time migration: a panel set up before the quick settings existed gets the new module once (the marker keeps it
+    // from coming back when the user removes it).
+    if (GetPrivateProfileIntW(L"tray", L"quickMigrated", 0, host.config) == 0) {
+        auto text = ini(host.config, L"tray", L"indicators", L"");
+        if (!text.empty()) {
+            auto names = traylayout::parse(text);
+            if (std::find(names.begin(), names.end(), L"quick") == names.end() && writeConfigValue(host.config, L"tray", L"indicators", (text + L",quick").c_str()))
+                writeConfigValue(host.config, L"tray", L"quickMigrated", L"1");
+        } else
+            writeConfigValue(host.config, L"tray", L"quickMigrated", L"1");
+    }
     for (auto& name : traylayout::parse(ini(host.config, L"tray", L"indicators", L"")))
         if (name == L"layout")
             wantedIndicators.push_back(Indicator::Layout);
@@ -1987,6 +1999,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                                  WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, wc.hInstance, nullptr);
     ChangeWindowMessageFilterEx(tray, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
     if (takeover) {
+        journal::setTrayTaken(journal::path(host.config), true); // before the takeover: a crash owes applications a TaskbarCreated
         // Applications address the first window of class Shell_TrayWnd in z-order: keep ours ahead of Explorer's. The move is asynchronous: a synchronous one blocks the UI thread while Explorer does not pump.
         for (auto window : taskbar::windows())
             if (!IsHungAppWindow(window)) SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
@@ -2057,6 +2070,7 @@ extern "C" __declspec(dllexport) void Stop() {
         if (takeover) {
             // Our tray window is gone: applications register with Explorer's taskbar again.
             PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
+            journal::setTrayTaken(journal::path(host.config), false);
         }
     }
     indicators.clear();
