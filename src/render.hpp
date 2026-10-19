@@ -207,6 +207,7 @@ struct HwndTarget {
 inline D2D1_COLOR_F color(COLORREF c, float alpha = 1.f) {
     return D2D1::ColorF(GetRValue(c) / 255.f, GetGValue(c) / 255.f, GetBValue(c) / 255.f, alpha);
 }
+inline uint32_t rgbOf(COLORREF c) { return ((uint32_t)GetRValue(c) << 16) | ((uint32_t)GetGValue(c) << 8) | GetBValue(c); }
 inline D2D1_RECT_F rect(const RECT& r) { return D2D1::RectF((float)r.left, (float)r.top, (float)r.right, (float)r.bottom); }
 // Draws one line of text vertically centred in `box`; returns false when DirectWrite refused.
 inline bool text(ID2D1RenderTarget* dc, IDWriteFactory* write, const std::wstring& value, const RECT& box,
@@ -263,7 +264,9 @@ inline void strokeRound(ID2D1RenderTarget* dc, const D2D1_RECT_F& r, float radiu
 }
 // Premultiplied D2D bitmap of an icon: it is drawn over black and over white to recover per-pixel alpha, whatever
 // kind of icon it is. Null when GDI or Direct2D refuse. The bitmap belongs to `dc`'s device.
-inline ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, HICON icon, int size) {
+// With `background` (0xRRGGBB of the bar the icon sits on) a colourless icon that would vanish there is recoloured
+// (iconpixels::adaptToBackground) with `foreground`.
+inline ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, HICON icon, int size, uint32_t background = 0xFFFFFFFFu, uint32_t foreground = 0) {
     if (!dc || !icon || size <= 0) return nullptr;
     BITMAPINFO info{};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
@@ -290,6 +293,7 @@ inline ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, HICON icon, int size) {
     if (!ok) return nullptr;
     std::vector<uint8_t> pixels(count * 4);
     iconpixels::resolve(pass[0].data(), pass[1].data(), pixels.data(), count);
+    if (background != 0xFFFFFFFFu) iconpixels::adaptToBackground(pixels.data(), count, background, foreground);
     ID2D1Bitmap1* bitmap = nullptr;
     auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
                                          D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));

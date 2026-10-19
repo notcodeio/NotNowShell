@@ -182,7 +182,7 @@ static ID2D1DeviceContext* acquire(render::Surface& surface, HWND window) {
 static ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, Icon& i, int size) {
     if (i.bitmap && i.bitmapSize == size) return i.bitmap;
     releaseBitmap(i);
-    i.bitmap = render::iconBitmap(dc, i.image, size);
+    i.bitmap = render::iconBitmap(dc, i.image, size, render::rgbOf(theme.bg), render::rgbOf(theme.fg));
     i.bitmapSize = i.bitmap ? size : 0;
     return i.bitmap;
 }
@@ -1968,6 +1968,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
         sortIcons();
         theme.free();
         theme.init(host.config);
+        dropBitmaps(); // icons are recoloured against the bar: a new palette needs new bitmaps
         closeDrawer();
         syncIndicators();
         if (balloon) InvalidateRect(balloon, nullptr, TRUE);
