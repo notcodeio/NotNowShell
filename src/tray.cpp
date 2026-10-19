@@ -5,6 +5,7 @@
 #include "tray_layout.hpp"
 #include "taskbar.hpp"
 #include "config_transaction.hpp"
+#include "notify_history.hpp"
 #include "glyphs.hpp"
 #include "audio.hpp"
 #include "ui_tooltip.hpp"
@@ -263,9 +264,24 @@ static void cancelNotices(const Icon& icon) {
     }
     showNotice();
 }
+// History for the notification centre: every balloon is written to `<ini>.notifications.log` (quick_model.hpp), also
+// while "do not disturb" keeps its card off the screen.
+static void recordNotice(const Icon& icon, const WireIcon& n) {
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    auto line = quick::formatLine(((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime, icon.exe,
+                                  std::wstring(n.infoTitle, wcsnlen(n.infoTitle, 64)), std::wstring(n.info, wcsnlen(n.info, 256)));
+    quick::appendHistory(std::wstring(host.config) + L".notifications.log", line);
+}
 static void receiveNotice(const Icon& icon, const WireIcon& n) {
     if (!n.info[0]) {
         cancelNotices(icon);
+        return;
+    }
+    recordNotice(icon, n);
+    if (GetPrivateProfileIntW(L"notifications", L"dnd", 0, host.config)) { // do not disturb: kept in the centre only
+        auto copy = icon;
+        callback(copy, NIN_BALLOONHIDE);
         return;
     }
     if (n.infoFlags & NIIF_RESPECT_QUIET_TIME) {
@@ -417,7 +433,7 @@ static bool hasChevron() {
 // shows them itself. They are slots before the drawer button; `[tray] indicators=` picks them and their order.
 // Sound and battery are two cells wide (icon, then the percentage).
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Files } kind;
+    enum Kind { Layout, Network, Battery, Sound, Files, Quick } kind;
     std::wstring text, tip;
     int level = 0;         // battery or sound percent
     bool charging = false; // battery: on mains power
@@ -445,6 +461,8 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::Sound);
         else if (name == L"files")
             wantedIndicators.push_back(Indicator::Files);
+        else if (name == L"quick")
+            wantedIndicators.push_back(Indicator::Quick);
 }
 // Master volume behind the sound module. COM is initialised lazily on the tray (UI) thread.
 static audio::Endpoint endpoint;
@@ -541,6 +559,8 @@ static bool refreshIndicators() {
                                   : tr::pick(L"No network connection", L"Нет подключения к сети");
         } else if (kind == Indicator::Files) {
             i.tip = tr::get(tr::MenuFiles);
+        } else if (kind == Indicator::Quick) {
+            i.tip = tr::pick(L"Quick settings", L"Быстрые настройки");
         } else if (kind == Indicator::Sound) {
             readVolume();
             i.known = volumeKnown;
@@ -1206,7 +1226,15 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     dc->CreateSolidColorBrush(ink, &brush);
     auto* factory = device.d2dFactory;
     if (brush && factory) {
-        if (i.kind == Indicator::Network) {
+        if (i.kind == Indicator::Quick) {
+            // Two sliders: a track with a knob each.
+            float w = 1.6f * s;
+            for (int row = 0; row < 2; ++row) {
+                float y = cy + (row ? 3.6f : -3.6f) * s, knob = cx + (row ? -2.5f : 2.5f) * s;
+                glyphs::line(dc, factory, brush, D2D1::Point2F(cx - 7 * s, y), D2D1::Point2F(cx + 7 * s, y), w);
+                dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(knob, y), 2.4f * s, 2.4f * s), brush);
+            }
+        } else if (i.kind == Indicator::Network) {
             float w = 1.6f * s;
             if (i.link == 1) {
                 // Ethernet: a plug (body with three contacts).
@@ -1296,6 +1324,11 @@ static void activateIndicator(int slot, bool middle) {
         } else {
             x = window.left + along;
             y = panelEdge == panel::Edge::Bottom ? window.top : window.bottom;
+        }
+        if (i.kind == Indicator::Quick) { // its own flyout: toggles tiles and sliders, not a card of the core
+            auto arguments = L"--quick --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
+            run(tray, L"AetherUIQuick.exe", arguments.c_str());
+            return;
         }
         command(host, i.kind == Indicator::Sound ? OpenSound : i.kind == Indicator::Network ? OpenNetwork : OpenPower,
                 MAKELPARAM((short)x, (short)y));
@@ -1610,6 +1643,8 @@ static void indicatorMenu(int slot) {
         }
         if (!items.empty()) items.push_back(ui::MenuItem::line());
         items.push_back(item(LanguageSettings, tr::pick(L"Language and keyboard settings", L"Параметры языка и клавиатуры")));
+    } else if (kind == Indicator::Quick) {
+        items.push_back(item(OpenCard, tr::pick(L"Quick settings", L"Быстрые настройки")));
     } else {
         items.push_back(item(OpenManager, tr::pick(L"Open file manager", L"Открыть файловый менеджер")));
         items.push_back(item(ChooseManager, tr::pick(L"Choose file manager…", L"Выбрать файловый менеджер…")));

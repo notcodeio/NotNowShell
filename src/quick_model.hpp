@@ -1,0 +1,152 @@
+#pragma once
+// Pure logic of the quick settings panel and the notification centre (AetherUIQuick.exe): calendar grid, the notification
+// history file, night light colour maths. No Win32 calls except the UTF-8 conversion, so the unit tests cover it.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <cwctype>
+#include <string>
+#include <vector>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+namespace quick {
+// ---- Calendar ----------------------------------------------------------------------------------------------------------
+namespace cal {
+inline bool leap(int y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; }
+inline int daysIn(int y, int m) {
+    static const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    return m == 2 && leap(y) ? 29 : days[std::clamp(m, 1, 12) - 1];
+}
+// 0 = Monday ... 6 = Sunday (Sakamoto).
+inline int weekday(int y, int m, int d) {
+    static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+    if (m < 3) --y;
+    int sunday0 = (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7; // 0 = Sunday
+    return (sunday0 + 6) % 7;
+}
+inline void shift(int& y, int& m, int delta) {
+    int index = y * 12 + (m - 1) + delta;
+    y = std::clamp(index / 12, 1601, 9999);
+    m = index % 12 + 1;
+    if (m < 1) m += 12;
+}
+struct Cell {
+    int year = 0, month = 0, day = 0;
+    bool inMonth = false;
+};
+// Six weeks of seven days starting on `firstDay` (0 = Monday ... 6 = Sunday); the days around the month are filled in.
+inline std::vector<Cell> grid(int y, int m, int firstDay) {
+    std::vector<Cell> cells;
+    int lead = (weekday(y, m, 1) - firstDay + 7) % 7;
+    int py = y, pm = m;
+    shift(py, pm, -1);
+    int previous = daysIn(py, pm);
+    for (int i = 0; i < lead; ++i) cells.push_back({py, pm, previous - lead + 1 + i, false});
+    for (int d = 1; d <= daysIn(y, m); ++d) cells.push_back({y, m, d, true});
+    int ny = y, nm = m;
+    shift(ny, nm, 1);
+    for (int d = 1; cells.size() < 42; ++d) cells.push_back({ny, nm, d, false});
+    return cells;
+}
+} // namespace cal
+// ---- Notification history ------------------------------------------------------------------------------------------------
+// One line per notification in `<ini>.notifications.log`, UTF-8: "<FILETIME>\t<exe>\t<title>\t<text>". The tray appends,
+// the centre reads, clears and deletes. Tabs and line breaks inside the fields become spaces.
+struct Entry {
+    unsigned long long time = 0; // FILETIME (100 ns since 1601)
+    std::wstring app, title, text;
+    std::string raw; // the exact line, to delete one entry
+};
+inline std::string utf8(const std::wstring& text) {
+    if (text.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0, nullptr, nullptr);
+    std::string out(n > 0 ? n : 0, '\0');
+    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), out.data(), n, nullptr, nullptr);
+    return out;
+}
+inline std::wstring wide(const std::string& text) {
+    if (text.empty()) return {};
+    int n = MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
+    std::wstring out(n > 0 ? n : 0, L'\0');
+    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), out.data(), n);
+    return out;
+}
+inline std::wstring flat(const std::wstring& text, size_t limit) {
+    std::wstring out;
+    for (auto c : text) out += (c == L'\t' || c == L'\r' || c == L'\n') ? L' ' : c;
+    if (out.size() > limit) out.resize(limit);
+    return out;
+}
+inline std::string formatLine(unsigned long long time, const std::wstring& app, const std::wstring& title, const std::wstring& text) {
+    return std::to_string(time) + "\t" + utf8(flat(app, 64)) + "\t" + utf8(flat(title, 120)) + "\t" + utf8(flat(text, 400));
+}
+inline bool parseLine(const std::string& line, Entry& entry) {
+    size_t a = line.find('\t');
+    if (a == std::string::npos || a == 0) return false;
+    size_t b = line.find('\t', a + 1), c = b == std::string::npos ? b : line.find('\t', b + 1);
+    if (b == std::string::npos || c == std::string::npos) return false;
+    for (size_t i = 0; i < a; ++i)
+        if (line[i] < '0' || line[i] > '9') return false;
+    entry.time = std::strtoull(line.substr(0, a).c_str(), nullptr, 10);
+    entry.app = wide(line.substr(a + 1, b - a - 1));
+    entry.title = wide(line.substr(b + 1, c - b - 1));
+    entry.text = wide(line.substr(c + 1));
+    entry.raw = line;
+    return true;
+}
+// Newest first, at most `limit` entries; damaged lines are skipped.
+inline std::vector<Entry> parseAll(const std::string& bytes, size_t limit) {
+    std::vector<Entry> entries;
+    size_t at = 0;
+    while (at < bytes.size()) {
+        size_t end = bytes.find('\n', at);
+        if (end == std::string::npos) end = bytes.size();
+        auto line = bytes.substr(at, end - at);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        Entry entry;
+        if (parseLine(line, entry)) entries.push_back(std::move(entry));
+        at = end + 1;
+    }
+    std::stable_sort(entries.begin(), entries.end(), [](const Entry& x, const Entry& y) { return x.time > y.time; });
+    if (entries.size() > limit) entries.resize(limit);
+    return entries;
+}
+// "discord.exe" -> "Discord".
+inline std::wstring prettyApp(std::wstring exe) {
+    if (exe.size() > 4 && !_wcsicmp(exe.c_str() + exe.size() - 4, L".exe")) exe.resize(exe.size() - 4);
+    if (!exe.empty()) exe[0] = (wchar_t)towupper(exe[0]);
+    return exe;
+}
+inline std::wstring ageText(unsigned long long now, unsigned long long then, bool russian) {
+    if (then == 0 || now < then) return L"";
+    unsigned long long seconds = (now - then) / 10000000ull;
+    auto number = [](unsigned long long n) { return std::to_wstring(n); };
+    if (seconds < 60) return russian ? L"сейчас" : L"now";
+    if (seconds < 3600) return number(seconds / 60) + (russian ? L" мин" : L" min");
+    if (seconds < 86400) return number(seconds / 3600) + (russian ? L" ч" : L" h");
+    return number(seconds / 86400) + (russian ? L" дн" : L" d");
+}
+// ---- Night light ---------------------------------------------------------------------------------------------------------
+// Colour temperature (Kelvin) to channel multipliers 0..1 (Tanner Helland's fit), never darker than half so that the
+// driver accepts the gamma ramp.
+inline void nightMultipliers(int kelvin, float& r, float& g, float& b) {
+    double t = std::clamp(kelvin, 1900, 6500) / 100.0;
+    double red = 255, green, blue;
+    if (t > 66) {
+        red = 329.698727446 * std::pow(t - 60, -0.1332047592);
+        green = 288.1221695283 * std::pow(t - 60, -0.0755148492);
+    } else
+        green = 99.4708025861 * std::log(t) - 161.1195681661;
+    blue = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * std::log(t - 10) - 305.0447927307;
+    auto unit = [](double v) { return (float)std::clamp(v, 0.0, 255.0) / 255.f; };
+    r = std::max(unit(red), .5f);
+    g = std::max(unit(green), .5f);
+    b = std::max(unit(blue), .5f);
+}
+} // namespace quick

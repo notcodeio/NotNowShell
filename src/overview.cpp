@@ -1,0 +1,542 @@
+#include "common.hpp"
+#include "strings.hpp"
+#include "ui_kit.hpp"
+#include "vsync.hpp"
+#include <dwmapi.h>
+// Window overview (Mod+Tab): every workspace as a panel with live thumbnails of its windows, on a full-screen overlay of the
+// monitor under the pointer. Click a window to go to it (its workspace is shown first), click a panel to switch to that
+// workspace, drag a window onto another panel to move it, middle click (or the cross) closes a window, 1-9 jump to a
+// workspace, arrows and Enter work as well, Esc closes. Windows of other workspaces are hidden by the tiling module: they
+// show their icon instead of a thumbnail. Reads `AetherUI.Workspace` of each window and `AetherUI.CurrentSpace` of the
+// controller window; sends the workspace commands to the controller.
+static HWND window, controller;
+static ui::Style style;
+static render::Device device;
+static render::HwndTarget target;
+static std::wstring configPath;
+static int dpi = 96, spaces = 5, current = 0;
+static RECT screen{};
+static bool closing = false, activated = false;
+static double openedAt = 0, lastTick = 0;
+static vsync::Pump frames;
+enum : UINT_PTR { AnimTimer = 1, GoTimer = 2 };
+constexpr UINT GoDelay = 220;
+struct Card {
+    HWND w = nullptr;
+    int space = 0;
+    std::wstring title;
+    HICON icon = nullptr;
+    ID2D1Bitmap* bitmap = nullptr;
+    HTHUMBNAIL thumb = nullptr;
+    bool live = false; // a thumbnail is registered and shown
+    RECT box{}, image{}; // card and the area the thumbnail or icon fills
+    RECT close{};
+    float hot = 0.f;
+};
+struct Panel {
+    RECT box{}, header{};
+    float hot = 0.f;
+};
+static std::vector<Card> cards;
+static std::vector<Panel> panels;
+static ID2D1RenderTarget* bitmapOwner = nullptr;
+static int hoverCard = -1, hoverPanel = -1, pressedCard = -1, dragCard = -1, dragPanel = -1, focusCard = -1;
+static POINT pressAt{}, dragAt{};
+static bool dragging = false;
+static HWND goWindow = nullptr;
+static int goSpace = -1;
+static int px(int n) { return MulDiv(n, dpi, 96); }
+static double nowMs() { return vsync::nowMs(); }
+static HICON iconOf(HWND w) {
+    DWORD_PTR result = 0;
+    if (SendMessageTimeoutW(w, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG, 40, &result) && result) return (HICON)result;
+    if (SendMessageTimeoutW(w, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG, 40, &result) && result) return (HICON)result;
+    if (auto big = (HICON)GetClassLongPtrW(w, GCLP_HICON)) return big;
+    return (HICON)GetClassLongPtrW(w, GCLP_HICONSM);
+}
+// Direct2D copy of a window icon (32-bit colour with alpha, or colour plus mask for old icons).
+static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, HICON icon) {
+    ICONINFO info{};
+    if (!icon || !GetIconInfo(icon, &info)) return nullptr;
+    ID2D1Bitmap* bitmap = nullptr;
+    BITMAP color{};
+    if (info.hbmColor && GetObjectW(info.hbmColor, sizeof(color), &color) && color.bmWidth > 0 && color.bmHeight > 0) {
+        int w = color.bmWidth, h = color.bmHeight;
+        std::vector<uint8_t> pixels((size_t)w * h * 4), mask;
+        BITMAPINFO header{};
+        header.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+        HDC dc = GetDC(nullptr);
+        bool ok = GetDIBits(dc, info.hbmColor, 0, h, pixels.data(), &header, DIB_RGB_COLORS) != 0;
+        bool alpha = false;
+        for (size_t i = 3; i < pixels.size(); i += 4) alpha |= pixels[i] != 0;
+        if (ok && !alpha && info.hbmMask) { // old icon: the transparency lives in the mask
+            mask.assign((size_t)w * h * 4, 0);
+            BITMAPINFO maskHeader = header;
+            if (GetDIBits(dc, info.hbmMask, 0, h, mask.data(), &maskHeader, DIB_RGB_COLORS))
+                for (size_t i = 0; i < (size_t)w * h; ++i) pixels[i * 4 + 3] = mask[i * 4] ? 0 : 255;
+            else
+                for (size_t i = 3; i < pixels.size(); i += 4) pixels[i] = 255;
+        }
+        ReleaseDC(nullptr, dc);
+        if (ok) { // premultiply
+            for (size_t i = 0; i < (size_t)w * h; ++i) {
+                uint8_t a = pixels[i * 4 + 3];
+                pixels[i * 4] = (uint8_t)(pixels[i * 4] * a / 255);
+                pixels[i * 4 + 1] = (uint8_t)(pixels[i * 4 + 1] * a / 255);
+                pixels[i * 4 + 2] = (uint8_t)(pixels[i * 4 + 2] * a / 255);
+            }
+            rt->CreateBitmap(D2D1::SizeU(w, h), pixels.data(), w * 4,
+                             D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &bitmap);
+        }
+    }
+    if (info.hbmColor) DeleteObject(info.hbmColor);
+    if (info.hbmMask) DeleteObject(info.hbmMask);
+    return bitmap;
+}
+static void releaseBitmaps() {
+    for (auto& c : cards) render::release(c.bitmap);
+    bitmapOwner = nullptr;
+}
+static void dropThumbnail(Card& c) {
+    if (c.thumb) DwmUnregisterThumbnail(c.thumb);
+    c.thumb = nullptr;
+    c.live = false;
+}
+static BOOL CALLBACK collect(HWND w, LPARAM) {
+    if (w == window || GetAncestor(w, GA_ROOT) != w || !GetWindowTextLengthW(w)) return TRUE;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid == GetCurrentProcessId()) return TRUE;
+    UINT_PTR managed = (UINT_PTR)GetPropW(w, L"AetherUI.Managed");
+    if (!managed && !appWindow(w)) return TRUE;
+    if (managed) { // the tiling module owns it: hidden windows of other workspaces are still its windows
+        auto ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+        if (ex & WS_EX_TOOLWINDOW) return TRUE;
+    }
+    Card c;
+    c.w = w;
+    UINT_PTR space = (UINT_PTR)GetPropW(w, L"AetherUI.Workspace");
+    c.space = space ? (int)space - 1 : current;
+    if (c.space < 0 || c.space >= spaces) c.space = std::clamp(c.space, 0, spaces - 1);
+    wchar_t text[256]{};
+    GetWindowTextW(w, text, 256);
+    c.title = text;
+    c.icon = iconOf(w);
+    cards.push_back(std::move(c));
+    return TRUE;
+}
+// Panels side by side, the windows of each as a grid of cards; also places the live thumbnails.
+static void layout() {
+    panels.assign(spaces, Panel{});
+    int margin = px(48), gap = px(16), top = px(96), bottom = px(56);
+    int width = screen.right - screen.left, height = screen.bottom - screen.top;
+    // One row of panels; on a narrow screen two rows. A panel is a small desktop: its height follows the screen shape.
+    int perRow = spaces, lines = 1;
+    if ((width - 2 * margin - (spaces - 1) * gap) / spaces < px(380) && spaces > 1) {
+        perRow = (spaces + 1) / 2;
+        lines = 2;
+    }
+    int pw = (width - 2 * margin - (perRow - 1) * gap) / perRow;
+    int available = height - top - bottom - (lines - 1) * gap;
+    int ph = std::min<int>(available / lines, pw * (int)(screen.bottom - screen.top) / std::max<int>(1, (int)(screen.right - screen.left)) + px(44));
+    int usedHeight = lines * ph + (lines - 1) * gap, startY = top + std::max(0, (height - top - bottom - usedHeight) / 3);
+    for (int i = 0; i < spaces; ++i) {
+        int row = i / perRow, col = i % perRow;
+        int inRow = row == lines - 1 ? spaces - row * perRow : perRow; // the last row is centred
+        int rowLeft = margin + (perRow - inRow) * (pw + gap) / 2;
+        int left = rowLeft + col * (pw + gap), y = startY + row * (ph + gap);
+        panels[i].box = RECT{left, y, left + pw, y + ph};
+        panels[i].header = RECT{panels[i].box.left, panels[i].box.top, panels[i].box.right, panels[i].box.top + px(44)};
+    }
+    for (int s = 0; s < spaces; ++s) {
+        std::vector<int> members;
+        for (size_t i = 0; i < cards.size(); ++i)
+            if (cards[i].space == s) members.push_back((int)i);
+        int shown = std::min<int>((int)members.size(), 9);
+        int cols = shown <= 1 ? 1 : shown <= 4 ? 2 : 3, rows = shown ? (shown + cols - 1) / cols : 0;
+        int pad = px(10);
+        RECT area{panels[s].box.left + pad, panels[s].header.bottom + pad / 2, panels[s].box.right - pad, panels[s].box.bottom - pad};
+        int cw = cols ? (area.right - area.left - (cols - 1) * pad) / cols : 0;
+        int ch = rows ? std::min<int>(cw * 3 / 4 + px(30), ((int)(area.bottom - area.top) - (rows - 1) * pad) / rows) : 0;
+        for (int k = 0; k < (int)members.size(); ++k) {
+            auto& c = cards[members[k]];
+            if (k >= shown) {
+                c.box = RECT{};
+                dropThumbnail(c);
+                continue;
+            }
+            int col = k % cols, row = k / cols;
+            c.box = RECT{area.left + col * (cw + pad), area.top + row * (ch + pad), area.left + col * (cw + pad) + cw, area.top + row * (ch + pad) + ch};
+            c.image = RECT{c.box.left + px(6), c.box.top + px(6), c.box.right - px(6), c.box.bottom - px(28)};
+            c.close = RECT{c.box.right - px(30), c.box.top + px(4), c.box.right - px(6), c.box.top + px(28)};
+        }
+    }
+}
+static void placeThumbnails() {
+    for (size_t i = 0; i < cards.size(); ++i) {
+        auto& c = cards[i];
+        bool wanted = c.box.right > c.box.left && IsWindowVisible(c.w) && !IsIconic(c.w) && (int)i != dragCard;
+        if (!wanted) {
+            dropThumbnail(c);
+            continue;
+        }
+        if (!c.thumb && FAILED(DwmRegisterThumbnail(window, c.w, &c.thumb))) {
+            c.thumb = nullptr;
+            continue;
+        }
+        SIZE source{};
+        DwmQueryThumbnailSourceSize(c.thumb, &source);
+        RECT fit = c.image;
+        int aw = fit.right - fit.left, ah = fit.bottom - fit.top;
+        if (source.cx > 0 && source.cy > 0) { // keep the window's proportions, centred
+            double scale = std::min((double)aw / source.cx, (double)ah / source.cy);
+            int w = (int)(source.cx * scale), h = (int)(source.cy * scale);
+            fit = RECT{fit.left + (aw - w) / 2, fit.top + (ah - h) / 2, fit.left + (aw - w) / 2 + w, fit.top + (ah - h) / 2 + h};
+        }
+        DWM_THUMBNAIL_PROPERTIES p{};
+        p.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
+        p.rcDestination = fit;
+        p.fVisible = TRUE;
+        p.opacity = 255;
+        DwmUpdateThumbnailProperties(c.thumb, &p);
+        c.live = true;
+    }
+}
+static void snapshot() {
+    for (auto& c : cards) dropThumbnail(c);
+    releaseBitmaps();
+    cards.clear();
+    EnumWindows(collect, 0);
+    // Order inside a workspace: the foreground window first, the rest as Windows lists them (front to back).
+    HWND front = GetForegroundWindow();
+    std::stable_sort(cards.begin(), cards.end(), [&](const Card& a, const Card& b) {
+        if (a.space != b.space) return a.space < b.space;
+        return false;
+    });
+    (void)front;
+    layout();
+    placeThumbnails();
+}
+static int cardAt(int x, int y) {
+    for (size_t i = 0; i < cards.size(); ++i)
+        if (cards[i].box.right > cards[i].box.left && x >= cards[i].box.left && x < cards[i].box.right && y >= cards[i].box.top && y < cards[i].box.bottom)
+            return (int)i;
+    return -1;
+}
+static int panelAt(int x, int y) {
+    for (size_t i = 0; i < panels.size(); ++i)
+        if (x >= panels[i].box.left && x < panels[i].box.right && y >= panels[i].box.top && y < panels[i].box.bottom) return (int)i;
+    return -1;
+}
+static void wake() {
+    if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
+    frames.enable(true);
+}
+static void finish() {
+    if (closing) return;
+    closing = true;
+    for (auto& c : cards) dropThumbnail(c);
+    ShowWindow(window, SW_HIDE);
+    if (goWindow || goSpace >= 0) SetTimer(window, GoTimer, GoDelay, nullptr);
+    else DestroyWindow(window);
+}
+// Goes to a workspace (and a window in it): the tiling module shows the workspace first, then the window is raised.
+static void go(int space, HWND w) {
+    if (controller && space != current) PostMessageW(controller, EV_COMMAND, Workspace + space, 0);
+    goSpace = space;
+    goWindow = w;
+    finish();
+}
+static void moveTo(int index, int space) {
+    if (index < 0 || index >= (int)cards.size() || cards[index].space == space) return;
+    if (controller) PostMessageW(controller, EV_COMMAND, MoveWorkspace + space, (LPARAM)cards[index].w);
+    cards[index].space = space; // the module answers within a frame or two; show it at once
+    layout();
+    placeThumbnails();
+}
+static void closeCard(int index) {
+    if (index < 0 || index >= (int)cards.size()) return;
+    PostMessageW(cards[index].w, WM_CLOSE, 0, 0);
+    dropThumbnail(cards[index]);
+    cards.erase(cards.begin() + index);
+    hoverCard = pressedCard = dragCard = focusCard = -1;
+    layout();
+    placeThumbnails();
+}
+// ---- Drawing ----------------------------------------------------------------------------------------------------------------
+static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, bool ghost) {
+    float s = style.s;
+    auto box = render::rect(card.box);
+    float hot = card.hot;
+    c.fill(box, 10, c.fg(ghost ? .16f : .06f + .08f * hot));
+    if (hot > .01f && !ghost) c.stroke(box, 10, c.accent(.35f + .5f * hot), 1.5f * s);
+    if (!card.live || ghost) { // no thumbnail (hidden or minimized window): a large icon
+        if (!card.bitmap && rt) {
+            if (bitmapOwner && bitmapOwner != rt) releaseBitmaps();
+            bitmapOwner = rt;
+            card.bitmap = iconBitmap(rt, card.icon);
+        }
+        float side = std::min<float>((float)(card.image.right - card.image.left), (float)(card.image.bottom - card.image.top)) * .5f;
+        side = std::min(side, 64.f * s);
+        float cx = (card.image.left + card.image.right) / 2.f, cy = (card.image.top + card.image.bottom) / 2.f;
+        if (card.bitmap)
+            rt->DrawBitmap(card.bitmap, D2D1::RectF(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2), ghost ? .9f : .85f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+    }
+    RECT label{card.box.left + px(10), card.box.bottom - px(28), card.box.right - px(10), card.box.bottom - px(4)};
+    c.text(card.title, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
+    if (hot > .05f && !ghost) { // close cross
+        auto cross = render::rect(card.close);
+        float cx = (cross.left + cross.right) / 2, cy = (cross.top + cross.bottom) / 2, h = 4.5f * s;
+        c.fill(cross, 6, c.fg(.12f * hot));
+        c.line(D2D1::Point2F(cx - h, cy - h), D2D1::Point2F(cx + h, cy + h), c.fg(.85f * hot), 1.5f * s);
+        c.line(D2D1::Point2F(cx + h, cy - h), D2D1::Point2F(cx - h, cy + h), c.fg(.85f * hot), 1.5f * s);
+    }
+}
+static void draw() {
+    auto rt = target.begin(device, window);
+    if (!rt) return;
+    RECT r;
+    GetClientRect(window, &r);
+    ui::Canvas c{rt, device.write, style};
+    float s = style.s;
+    rt->Clear(render::color(ui::shade(style.bg, 55)));
+    RECT title{px(48), px(28), r.right - px(48), px(76)};
+    c.text(tr::pick(L"Windows and workspaces", L"Окна и рабочие пространства"), title, 22.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    for (int i = 0; i < (int)panels.size(); ++i) {
+        auto& p = panels[i];
+        auto box = render::rect(p.box);
+        bool isCurrent = i == current, target_ = dragging && i == dragPanel;
+        c.fill(box, 14, render::color(style.bg, .92f));
+        c.stroke(box, 14, isCurrent ? c.accent(.8f) : c.fg(ui::alpha::Border + .06f * p.hot), isCurrent ? 2.f * s : 1.f);
+        if (target_) c.fill(box, 14, c.accent(.12f));
+        int count = 0;
+        for (auto& card : cards) count += card.space == i;
+        RECT name{p.header.left + px(14), p.header.top, p.header.right - px(14), p.header.bottom};
+        c.text(std::to_wstring(i + 1), name, 18.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, isCurrent ? c.accent() : c.fg(.85f));
+        RECT sub{p.header.left + px(40), p.header.top, p.header.right - px(14), p.header.bottom};
+        c.text(count ? std::to_wstring(count) + (tr::russian() ? (count % 10 == 1 && count % 100 != 11 ? L" окно" : (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 >= 20)) ? L" окна" : L" окон")
+                                                    : (count == 1 ? L" window" : L" windows"))
+                : std::wstring(tr::pick(L"Empty", L"Пусто")), sub,
+               ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
+        ui::divider(c, box.left + px(10), box.right - px(10), (float)p.header.bottom);
+        int extra = 0;
+        for (auto& card : cards)
+            if (card.space == i && card.box.right == card.box.left) ++extra;
+        if (extra) {
+            RECT more{p.box.left, p.box.bottom - px(26), p.box.right, p.box.bottom - px(6)};
+            c.text(L"+" + std::to_wstring(extra), more, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+    }
+    for (size_t i = 0; i < cards.size(); ++i)
+        if (cards[i].box.right > cards[i].box.left) drawCard(c, rt, cards[i], false);
+    if (dragging && dragCard >= 0 && dragCard < (int)cards.size()) {
+        Card ghost = cards[dragCard];
+        int w = ghost.box.right - ghost.box.left, h = ghost.box.bottom - ghost.box.top;
+        RECT moved{dragAt.x - w / 2, dragAt.y - h / 2, dragAt.x + w / 2, dragAt.y + h / 2};
+        int dx = moved.left - ghost.box.left, dy = moved.top - ghost.box.top;
+        ghost.box = moved;
+        OffsetRect(&ghost.image, dx, dy);
+        ghost.bitmap = cards[dragCard].bitmap;
+        drawCard(c, rt, ghost, true);
+    }
+    RECT hint{px(48), r.bottom - px(40), r.right - px(48), r.bottom - px(12)};
+    c.text(tr::pick(L"Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close",
+                    L"Клик: перейти · перетащить: на другое пространство · средняя кнопка: закрыть · 1–9: пространство · Esc: закрыть"),
+           hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    target.end();
+}
+static void step() {
+    double now = nowMs();
+    float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
+    lastTick = now;
+    bool busy = false;
+    for (int i = 0; i < (int)cards.size(); ++i) busy |= ui::approach(cards[i].hot, i == hoverCard && !dragging ? 1.f : (i == focusCard ? .6f : 0.f), dt, ui::time::Hover);
+    for (int i = 0; i < (int)panels.size(); ++i) busy |= ui::approach(panels[i].hot, i == hoverPanel ? 1.f : 0.f, dt, ui::time::Hover);
+    InvalidateRect(window, nullptr, FALSE);
+    if (!busy && !dragging) {
+        frames.enable(false);
+        lastTick = 0;
+    }
+}
+static void moveFocus(int dx, int dy) {
+    std::vector<int> order;
+    for (int s = 0; s < spaces; ++s)
+        for (size_t i = 0; i < cards.size(); ++i)
+            if (cards[i].space == s && cards[i].box.right > cards[i].box.left) order.push_back((int)i);
+    if (order.empty()) return;
+    auto at = std::find(order.begin(), order.end(), focusCard);
+    int index = at == order.end() ? 0 : (int)(at - order.begin());
+    int step = dx ? dx : dy * 2; // rows have two or three cards: a vertical step jumps a couple of cards
+    index = ((index + step) % (int)order.size() + (int)order.size()) % (int)order.size();
+    focusCard = order[index];
+    wake();
+}
+static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    switch (message) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            draw();
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_TIMER:
+            if (a == AnimTimer) {
+                frames.ack();
+                step();
+            } else if (a == GoTimer) {
+                KillTimer(w, GoTimer);
+                if (goWindow && IsWindow(goWindow)) activate(goWindow);
+                DestroyWindow(w);
+            }
+            return 0;
+        case WM_MOUSEMOVE: {
+            int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
+            if (pressedCard >= 0 && !dragging && (abs(x - pressAt.x) > px(6) || abs(y - pressAt.y) > px(6))) {
+                dragging = true;
+                dragCard = pressedCard;
+                dropThumbnail(cards[dragCard]);
+                SetCapture(w);
+            }
+            if (dragging) {
+                dragAt = POINT{x, y};
+                dragPanel = panelAt(x, y);
+            }
+            int card = dragging ? -1 : cardAt(x, y);
+            hoverCard = card;
+            hoverPanel = panelAt(x, y);
+            wake();
+            InvalidateRect(w, nullptr, FALSE);
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            hoverCard = hoverPanel = -1;
+            wake();
+            return 0;
+        case WM_LBUTTONDOWN: {
+            int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b), card = cardAt(x, y);
+            if (card >= 0 && PtInRect(&cards[card].close, POINT{x, y}) && cards[card].hot > .3f) {
+                closeCard(card);
+                return 0;
+            }
+            pressedCard = card;
+            pressAt = POINT{x, y};
+            if (card < 0) {
+                int panel = panelAt(x, y);
+                if (panel >= 0) go(panel, nullptr);
+                else finish(); // a click outside every panel closes the overview
+            }
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
+            if (dragging) {
+                ReleaseCapture();
+                int target_ = panelAt(x, y), source = dragCard;
+                dragging = false;
+                dragCard = -1;
+                dragPanel = -1;
+                if (target_ >= 0 && source >= 0 && source < (int)cards.size() && cards[source].space != target_) moveTo(source, target_);
+                else {
+                    layout();
+                    placeThumbnails();
+                }
+                wake();
+            } else if (pressedCard >= 0 && pressedCard == cardAt(x, y))
+                go(cards[pressedCard].space, cards[pressedCard].w);
+            pressedCard = -1;
+            return 0;
+        }
+        case WM_MBUTTONUP: {
+            int card = cardAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
+            if (card >= 0) closeCard(card);
+            return 0;
+        }
+        case WM_KEYDOWN:
+            if (a == VK_ESCAPE) finish();
+            else if (a >= '1' && a <= '9' && (int)(a - '1') < spaces) go((int)(a - '1'), nullptr);
+            else if (a == VK_RIGHT || a == VK_TAB) moveFocus(1, 0);
+            else if (a == VK_LEFT) moveFocus(-1, 0);
+            else if (a == VK_DOWN) moveFocus(0, 1);
+            else if (a == VK_UP) moveFocus(0, -1);
+            else if (a == VK_RETURN && focusCard >= 0 && focusCard < (int)cards.size()) go(cards[focusCard].space, cards[focusCard].w);
+            else if (a == VK_DELETE && focusCard >= 0) closeCard(focusCard);
+            return 0;
+        case WM_ACTIVATE:
+            if (LOWORD(a) == WA_INACTIVE) {
+                if (activated && !closing && !dragging) finish();
+            } else
+                activated = true;
+            return 0;
+        case WM_MOUSEACTIVATE: return MA_ACTIVATE;
+        case WM_CLOSE: finish(); return 0;
+        case WM_DESTROY:
+            frames.stop();
+            for (auto& c : cards) dropThumbnail(c);
+            releaseBitmaps();
+            render::release(target.target);
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(w, message, a, b);
+}
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    wchar_t path[32768];
+    GetModuleFileNameW(nullptr, path, 32768);
+    configPath = path;
+    configPath.resize(configPath.find_last_of(L"\\/"));
+    configPath += L"\\aetherui.ini";
+    int argc = 0;
+    auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (args) {
+        for (int i = 1; i < argc; ++i)
+            if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
+        LocalFree(args);
+    }
+    if (auto open = FindWindowW(L"AetherUI.Overview", nullptr)) { // a second launch closes it
+        PostMessageW(open, WM_CLOSE, 0, 0);
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 0;
+    }
+    tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    spaces = number(configPath.c_str(), L"windows", L"workspaces", 5, 1, 9);
+    controller = FindWindowW(L"AetherUI.Controller", nullptr);
+    if (controller) current = std::clamp((int)(UINT_PTR)GetPropW(controller, L"AetherUI.CurrentSpace") - 1, 0, spaces - 1);
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
+    screen = mi.rcMonitor;
+    WNDCLASSW wc{};
+    wc.hInstance = instance;
+    wc.lpfnWndProc = proc;
+    wc.lpszClassName = L"AetherUI.Overview";
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    RegisterClassW(&wc);
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, tr::pick(L"AetherUI — overview", L"AetherUI — обзор окон"), WS_POPUP,
+                             screen.left, screen.top, screen.right - screen.left, screen.bottom - screen.top, nullptr, nullptr, instance, nullptr);
+    if (!window) {
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 1;
+    }
+    dpi = GetDpiForWindow(window);
+    style.init(configPath.c_str(), dpi);
+    snapshot();
+    openedAt = nowMs();
+    ShowWindow(window, SW_SHOW);
+    SetForegroundWindow(window);
+    SetFocus(window);
+    wake();
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}

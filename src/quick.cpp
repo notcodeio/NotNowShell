@@ -1,0 +1,1142 @@
+#include <winsock2.h>
+#include "common.hpp"
+#include "config_transaction.hpp"
+#include "strings.hpp"
+#include "ui_kit.hpp"
+#include "ui_slider.hpp"
+#include "vsync.hpp"
+#include "audio.hpp"
+#include "quick_model.hpp"
+#include "notify_history.hpp"
+#include "night_light.hpp"
+#include "radios.hpp"
+#include <highlevelmonitorconfigurationapi.h>
+#include <physicalmonitorenumerationapi.h>
+#include <powrprof.h>
+#include <wlanapi.h>
+#include <winioctl.h>
+#include <atomic>
+#include <mutex>
+#include <thread>
+// Quick settings (--quick) and the notification centre with a calendar (--center): two borderless Direct2D flyouts that open
+// under the panel button (or beside a left/right panel), slide in, close on Esc or when they lose focus, and share one
+// gliding highlight for mouse and keyboard. A second launch of the same flyout closes it (the panel button and the hotkey
+// both toggle). No native child controls.
+//   quick  : volume and brightness sliders, tiles for Wi-Fi, Bluetooth, airplane mode, night light, do not disturb and the
+//            Windows power mode.
+//   centre : month calendar and the history of balloon notifications the tray received (`<ini>.notifications.log`).
+static HWND window;
+static ui::Style style;
+static render::Device device;
+static render::HwndTarget target;
+static std::wstring configPath;
+static int dpi = 96, mode = 1; // 1 quick settings, 2 notification centre
+static bool closing = false, activated = false, anchored = false, anchoredTop = true;
+static bool sideAnchored = false, sideLeft = false;
+static int sideTop = 0, workTop = 0, workBottom = 0;
+static double openedAt = 0, closingAt = 0, lastTick = 0;
+static int baseX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownAlpha = -1, anchorX = 0, anchorY = 0, panelWidth = 0;
+static vsync::Pump frames;
+constexpr double OpenMs = ui::time::Open * 1000, CloseMs = ui::time::Close * 1000;
+constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
+enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
+struct Item {
+    RECT box;
+    int id;
+};
+static std::vector<Item> items;
+static std::vector<float> hot;
+static int selected = -1, contentHeight = 0;
+static int px(int n) { return MulDiv(n, dpi, 96); }
+static double nowMs() { return vsync::nowMs(); }
+static std::wstring settingString(const wchar_t* section, const wchar_t* key, const wchar_t* fallback) {
+    return ini(configPath.c_str(), section, key, fallback);
+}
+// ---- Data of the quick settings ---------------------------------------------------------------------------------------------
+enum {
+    VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower,
+    OpenSettings = 30
+};
+static audio::Endpoint endpoint;
+static float volume = 0;
+static BOOL muted = FALSE;
+static bool volumeOk = false;
+static std::mutex lockData; // radios and brightness are read by worker threads
+static bool bluetoothPresent = false, bluetoothOn = false, airplaneKnown = false, airplaneOn = false, radiosLoaded = false;
+static std::atomic<int> brightness{-1}; // percent; -1: no panel or monitor answers
+static std::atomic<int> brightnessWanted{-1};
+static std::atomic<bool> brightnessLoaded{false};
+static bool wifiPresent = false, wifiOn = false, nightOn = false, dndOn = false;
+static int nightTemp = 3400, powerMode = -1, batteryPercent = -1;
+static std::wstring wifiName;
+static int dragging = 0;
+// Windows power overlays (the "power mode" of Settings): efficiency, balanced, better performance, best performance.
+static const GUID overlays[4] = {{0x961CC777, 0x2547, 0x4F9D, {0x81, 0x74, 0x7D, 0x86, 0x18, 0x1B, 0x8A, 0x7A}},
+                                 {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0}},
+                                 {0x3AF9B8D9, 0x7C97, 0x431D, {0xAD, 0x78, 0x34, 0xA8, 0xBF, 0xEA, 0x43, 0x9F}},
+                                 {0xDED574B5, 0x45A0, 0x4F42, {0x87, 0x37, 0x46, 0x34, 0x5C, 0x09, 0xC2, 0x38}}};
+static std::wstring powerModeName(int index) {
+    static const wchar_t* en[] = {L"Power saver", L"Balanced", L"Better performance", L"Best performance"};
+    static const wchar_t* ru[] = {L"Экономия", L"Баланс", L"Производительность", L"Максимум"};
+    return index >= 0 && index < 4 ? (tr::russian() ? ru[index] : en[index]) : L"";
+}
+namespace wlan {
+struct Api {
+    HMODULE dll = nullptr;
+    decltype(&WlanOpenHandle) open = nullptr;
+    decltype(&WlanCloseHandle) close = nullptr;
+    decltype(&WlanEnumInterfaces) interfaces = nullptr;
+    decltype(&WlanQueryInterface) query = nullptr;
+    decltype(&WlanSetInterface) set = nullptr;
+    decltype(&WlanFreeMemory) free = nullptr;
+    bool ready() const { return open && close && interfaces && query && set && free; }
+};
+inline Api& api() {
+    static Api value = [] {
+        Api a;
+        a.dll = LoadLibraryExW(L"wlanapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!a.dll) return a;
+        auto get = [&](auto& slot, const char* name) { slot = (std::remove_reference_t<decltype(slot)>)GetProcAddress(a.dll, name); };
+        get(a.open, "WlanOpenHandle");
+        get(a.close, "WlanCloseHandle");
+        get(a.interfaces, "WlanEnumInterfaces");
+        get(a.query, "WlanQueryInterface");
+        get(a.set, "WlanSetInterface");
+        get(a.free, "WlanFreeMemory");
+        return a;
+    }();
+    return value;
+}
+static HANDLE handle = nullptr;
+static GUID interfaceGuid{};
+} // namespace wlan
+static void readWifi() {
+    wifiPresent = wifiOn = false;
+    auto& a = wlan::api();
+    if (!a.ready()) return;
+    if (!wlan::handle) {
+        DWORD negotiated = 0;
+        if (a.open(2, nullptr, &negotiated, &wlan::handle) != ERROR_SUCCESS) return;
+    }
+    WLAN_INTERFACE_INFO_LIST* list = nullptr;
+    if (a.interfaces(wlan::handle, nullptr, &list) != ERROR_SUCCESS || !list) return;
+    if (list->dwNumberOfItems) {
+        wifiPresent = true;
+        wlan::interfaceGuid = list->InterfaceInfo[0].InterfaceGuid;
+    }
+    a.free(list);
+    if (!wifiPresent) return;
+    DWORD size = 0;
+    WLAN_RADIO_STATE* radio = nullptr;
+    if (a.query(wlan::handle, &wlan::interfaceGuid, wlan_intf_opcode_radio_state, nullptr, &size, (void**)&radio, nullptr) == ERROR_SUCCESS && radio) {
+        for (DWORD i = 0; i < radio->dwNumberOfPhys && i < WLAN_MAX_PHY_INDEX; ++i)
+            wifiOn |= radio->PhyRadioState[i].dot11SoftwareRadioState == dot11_radio_state_on &&
+                      radio->PhyRadioState[i].dot11HardwareRadioState == dot11_radio_state_on;
+        a.free(radio);
+    } else
+        wifiOn = true;
+}
+static void toggleWifi() {
+    auto& a = wlan::api();
+    if (!wifiPresent || !wlan::handle || !a.ready()) {
+        launchNow(window, L"ms-settings:network-wifi");
+        return;
+    }
+    WLAN_PHY_RADIO_STATE state{};
+    state.dwPhyIndex = 0;
+    state.dot11SoftwareRadioState = wifiOn ? dot11_radio_state_off : dot11_radio_state_on;
+    if (a.set(wlan::handle, &wlan::interfaceGuid, wlan_intf_opcode_radio_state, sizeof(state), &state, nullptr) != ERROR_SUCCESS)
+        launchNow(window, L"ms-settings:network-wifi");
+    readWifi();
+}
+static void readPowerMode() {
+    powerMode = -1;
+    static auto get = (DWORD(WINAPI*)(GUID*))[] {
+        auto dll = LoadLibraryExW(L"powrprof.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return dll ? GetProcAddress(dll, "PowerGetActualOverlayScheme") : nullptr;
+    }();
+    if (!get) return;
+    GUID now{};
+    if (get(&now) != ERROR_SUCCESS) return;
+    for (int i = 0; i < 4; ++i)
+        if (IsEqualGUID(now, overlays[i])) powerMode = i;
+}
+static void cyclePowerMode() {
+    static auto set = (DWORD(WINAPI*)(GUID))[] {
+        auto dll = LoadLibraryExW(L"powrprof.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return dll ? GetProcAddress(dll, "PowerSetActiveOverlayScheme") : nullptr;
+    }();
+    if (!set || powerMode < 0) {
+        launchNow(window, L"ms-settings:powersleep");
+        return;
+    }
+    int next = (powerMode + 1) % 4;
+    // Some PCs hide an overlay (no battery: no "power saver"): try the next ones until Windows accepts.
+    for (int attempt = 0; attempt < 4; ++attempt, next = (next + 1) % 4)
+        if (set(overlays[next]) == ERROR_SUCCESS) break;
+    readPowerMode();
+}
+static void readVolume() {
+    float level = 0;
+    BOOL mute = FALSE;
+    volumeOk = endpoint.read(level, mute);
+    if (volumeOk) {
+        volume = level;
+        muted = mute;
+    }
+}
+static void readSettings() {
+    nightOn = GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str()) != 0;
+    nightTemp = number(configPath.c_str(), L"quick", L"nightTemperature", 3400, 2000, 6000);
+    dndOn = GetPrivateProfileIntW(L"notifications", L"dnd", 0, configPath.c_str()) != 0;
+    SYSTEM_POWER_STATUS power{};
+    batteryPercent = GetSystemPowerStatus(&power) && !(power.BatteryFlag & 128) && power.BatteryLifePercent <= 100 ? power.BatteryLifePercent : -1;
+}
+// ---- Brightness: DDC/CI on the monitor under the panel, or the laptop panel driver ------------------------------------------
+#ifndef IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS
+#define IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS CTL_CODE(FILE_DEVICE_VIDEO, 0x125, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS CTL_CODE(FILE_DEVICE_VIDEO, 0x127, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#endif
+struct DisplayBrightness {
+    UCHAR policy, ac, dc;
+};
+static int readLaptopBrightness() {
+    HANDLE lcd = CreateFileW(L"\\\\.\\LCD", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (lcd == INVALID_HANDLE_VALUE) return -1;
+    DisplayBrightness value{};
+    DWORD bytes = 0;
+    bool ok = DeviceIoControl(lcd, IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS, nullptr, 0, &value, sizeof(value), &bytes, nullptr) != 0;
+    CloseHandle(lcd);
+    SYSTEM_POWER_STATUS power{};
+    GetSystemPowerStatus(&power);
+    return ok ? (power.ACLineStatus == 0 ? value.dc : value.ac) : -1;
+}
+static bool writeLaptopBrightness(int percent) {
+    HANDLE lcd = CreateFileW(L"\\\\.\\LCD", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (lcd == INVALID_HANDLE_VALUE) return false;
+    DisplayBrightness value{3, (UCHAR)percent, (UCHAR)percent}; // 3: both AC and battery
+    DWORD bytes = 0;
+    bool ok = DeviceIoControl(lcd, IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS, &value, sizeof(value), nullptr, 0, &bytes, nullptr) != 0;
+    CloseHandle(lcd);
+    return ok;
+}
+struct Physical {
+    std::vector<PHYSICAL_MONITOR> monitors;
+    ~Physical() {
+        if (!monitors.empty()) DestroyPhysicalMonitors((DWORD)monitors.size(), monitors.data());
+    }
+    bool open() {
+        HMONITOR m = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+        DWORD count = 0;
+        if (!GetNumberOfPhysicalMonitorsFromHMONITOR(m, &count) || !count) return false;
+        monitors.resize(count);
+        if (!GetPhysicalMonitorsFromHMONITOR(m, count, monitors.data())) {
+            monitors.clear();
+            return false;
+        }
+        return true;
+    }
+};
+static int readDdcBrightness() {
+    Physical physical;
+    if (!physical.open()) return -1;
+    DWORD low = 0, current = 0, high = 0;
+    if (!GetMonitorBrightness(physical.monitors[0].hPhysicalMonitor, &low, &current, &high) || high <= low) return -1;
+    return (int)((current - low) * 100 / (high - low));
+}
+static bool writeDdcBrightness(int percent) {
+    Physical physical;
+    if (!physical.open()) return false;
+    DWORD low = 0, current = 0, high = 0;
+    if (!GetMonitorBrightness(physical.monitors[0].hPhysicalMonitor, &low, &current, &high) || high <= low) return false;
+    return SetMonitorBrightness(physical.monitors[0].hPhysicalMonitor, low + (DWORD)percent * (high - low) / 100) != 0;
+}
+static HANDLE brightnessSignal = nullptr;
+// One thread reads the brightness once, then applies the latest wanted value (DDC/CI answers in 50-300 ms: never on the UI thread).
+static void brightnessWorker(HWND notify) {
+    bool laptop = false;
+    int value = readLaptopBrightness();
+    if (value >= 0) laptop = true;
+    else value = readDdcBrightness();
+    brightness = value;
+    brightnessLoaded = true;
+    PostMessageW(notify, BrightnessReady, 0, 0);
+    if (value < 0) return;
+    for (;;) {
+        WaitForSingleObject(brightnessSignal, INFINITE);
+        int wanted = brightnessWanted.exchange(-1);
+        if (wanted < 0) continue;
+        if (laptop) writeLaptopBrightness(wanted);
+        else writeDdcBrightness(wanted);
+    }
+}
+static void setBrightness(int percent) {
+    percent = std::clamp(percent, 0, 100);
+    brightness = percent;
+    brightnessWanted = percent;
+    if (brightnessSignal) SetEvent(brightnessSignal);
+}
+// ---- Radios (Bluetooth, airplane mode): worker thread ------------------------------------------------------------------------
+static void radiosWorker(HWND notify, int action) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    {
+        std::vector<radios::Radio> list;
+        bool listed = radios::list(list);
+        radios::Airplane airplane;
+        if (action == 1 && listed) // toggle Bluetooth
+            for (auto& r : list)
+                if (r.kind == radios::Bluetooth) {
+                    radios::setState(r, r.state != radios::On);
+                    break;
+                }
+        if (action == 2) { // toggle airplane mode
+            bool radiosOn = true;
+            if (airplane.read(radiosOn)) airplane.set(!radiosOn);
+        }
+        if (action) {
+            radios::release(list);
+            listed = radios::list(list);
+        }
+        bool present = false, on = false;
+        for (auto& r : list)
+            if (r.kind == radios::Bluetooth) {
+                present = true;
+                on |= r.state == radios::On;
+            }
+        bool radiosOn = true, known = airplane.read(radiosOn);
+        radios::release(list);
+        {
+            std::lock_guard<std::mutex> lock(lockData);
+            bluetoothPresent = present;
+            bluetoothOn = on;
+            airplaneKnown = known;
+            airplaneOn = known && !radiosOn;
+            radiosLoaded = listed || known;
+        }
+    }
+    CoUninitialize();
+    if (IsWindow(notify)) PostMessageW(notify, RadiosReady, 0, 0);
+}
+static void startRadios(int action) {
+    HWND notify = window;
+    std::thread(radiosWorker, notify, action).detach();
+}
+// ---- Notification centre data -------------------------------------------------------------------------------------------------
+static std::vector<quick::Entry> notices;
+static int calendarYear = 0, calendarMonth = 0, scrollFirst = 0, visibleNotices = 4;
+static int dayIndex = -1; // selected calendar cell
+static std::string logBytes;
+static std::wstring logPath() { return configPath + L".notifications.log"; }
+static bool readNotices() {
+    auto bytes = quick::readHistory(logPath());
+    if (bytes == logBytes && !notices.empty()) return false;
+    logBytes = bytes;
+    notices = quick::parseAll(bytes, 100);
+    return true;
+}
+static unsigned long long fileTimeNow() {
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    return ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
+}
+// ---- Geometry, animation ----------------------------------------------------------------------------------------------------
+static float lerp(float a, float b, float t) { return a + (b - a) * t; }
+static float openVisibility() {
+    double now = nowMs();
+    if (closing) {
+        float p = (float)std::clamp((now - closingAt) / CloseMs, 0.0, 1.0);
+        return 1.f - p * p;
+    }
+    float p = (float)std::clamp((now - openedAt) / OpenMs, 0.0, 1.0);
+    return 1.f - (1.f - p) * (1.f - p) * (1.f - p);
+}
+static void applyGeometry() {
+    float visible = ui::reducedMotion() && !closing ? 1.f : openVisibility();
+    int slide = (int)lroundf((1.f - visible) * px(10)) * (anchoredTop ? -1 : 1);
+    int y = (anchoredTop ? baseY : baseY - contentHeight) + slide;
+    int x = baseX;
+    if (sideAnchored) {
+        y = std::clamp(sideTop, workTop + px(12), std::max(workTop + px(12), workBottom - px(12) - contentHeight));
+        x = baseX + (sideLeft ? -slide : slide);
+    }
+    int alpha = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
+    if (x != shownX || y != shownY) {
+        SetWindowPos(window, nullptr, x, y, panelWidth, contentHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        shownX = x;
+        shownY = y;
+    }
+    if (alpha != shownAlpha) {
+        SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
+        shownAlpha = alpha;
+    }
+}
+static void place() {
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
+    int margin = px(12);
+    auto edge = settingString(L"appearance", L"panelPosition", L"top");
+    bool leftPanel = !_wcsicmp(edge.c_str(), L"left"), rightPanel = !_wcsicmp(edge.c_str(), L"right");
+    anchoredTop = !_wcsicmp(edge.c_str(), L"top");
+    baseX = mi.rcWork.right - panelWidth - margin;
+    baseY = anchoredTop ? mi.rcWork.top + margin : mi.rcWork.bottom - margin;
+    if (!anchored) return;
+    GetMonitorInfoW(MonitorFromPoint(POINT{anchorX, anchorY}, MONITOR_DEFAULTTONEAREST), &mi);
+    baseX = std::clamp(anchorX - panelWidth / 2, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - panelWidth - margin);
+    baseY = anchoredTop ? anchorY + px(6) : anchorY - px(6);
+    if (leftPanel || rightPanel) {
+        baseX = leftPanel ? anchorX + px(6) : anchorX - panelWidth - px(6);
+        baseX = std::clamp(baseX, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - panelWidth - margin);
+        baseY = mi.rcMonitor.bottom - margin;
+        sideAnchored = true;
+        sideLeft = leftPanel;
+        sideTop = anchorY - px(28);
+        workTop = mi.rcWork.top;
+        workBottom = mi.rcWork.bottom;
+    }
+}
+static void wake() {
+    if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
+    frames.enable(true);
+}
+static void startClose() {
+    if (closing) return;
+    closing = true;
+    closingAt = nowMs();
+    wake();
+}
+// ---- Layout ---------------------------------------------------------------------------------------------------------------------
+static RECT sliderTrack(const RECT& row) {
+    int cy = (row.top + row.bottom) / 2;
+    return RECT{row.left + px(48), cy - px(3), row.right - px(52), cy + px(3)};
+}
+static void layoutQuick() {
+    items.clear();
+    int w = panelWidth, y = px(52);
+    auto slider = [&](int muteId, int sliderId) {
+        items.push_back({RECT{px(12), y + px(8), px(12) + px(36), y + px(44)}, muteId});
+        items.push_back({RECT{px(8) + px(40), y, w - px(8), y + px(52)}, sliderId});
+        y += px(52);
+    };
+    slider(VolumeMute, VolumeSlider);
+    if (brightness.load() >= 0) {
+        items.push_back({RECT{px(8) + px(40), y, w - px(8), y + px(52)}, BrightnessSlider});
+        y += px(52);
+    }
+    y += px(6);
+    int tileW = (w - px(16) - px(8)) / 2, tileH = px(60);
+    int ids[] = {TileWifi, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower};
+    for (int i = 0; i < 6; ++i) {
+        int col = i % 2, row = i / 2;
+        int left = px(8) + col * (tileW + px(8)), top = y + row * (tileH + px(8));
+        items.push_back({RECT{left, top, left + tileW, top + tileH}, ids[i]});
+    }
+    y += 3 * tileH + 2 * px(8) + px(10);
+    items.push_back({RECT{0, y, w, y + px(40)}, OpenSettings});
+    contentHeight = y + px(40);
+    hot.resize(items.size(), 0.f);
+    SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
+}
+enum { Prev = 1, Next, MonthTitle, ClearAll = 50, DndToggle, DayBase = 100, NoticeBase = 200, NoticeClose = 400 };
+static int noticeRowHeight() { return px(80); }
+static void layoutCenter() {
+    items.clear();
+    int w = panelWidth, y = 0;
+    items.push_back({RECT{px(8), px(6), px(8) + px(40), px(46)}, Prev});
+    items.push_back({RECT{w - px(8) - px(40), px(6), w - px(8), px(46)}, Next});
+    items.push_back({RECT{px(52), px(6), w - px(52), px(46)}, MonthTitle});
+    y = px(48) + px(24);
+    int cellW = (w - px(16)) / 7, cellH = px(34);
+    for (int i = 0; i < 42; ++i) {
+        int col = i % 7, row = i / 7;
+        int left = px(8) + col * cellW, top = y + row * cellH;
+        items.push_back({RECT{left, top, left + cellW, top + cellH}, DayBase + i});
+    }
+    y += 6 * cellH + px(8);
+    y += px(2);
+    items.push_back({RECT{w - px(16) - px(96), y + px(6), w - px(16), y + px(38)}, ClearAll});
+    items.push_back({RECT{px(8), y + px(4), px(8) + px(190), y + px(40)}, DndToggle});
+    y += px(44);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(POINT{anchored ? anchorX : 0, anchored ? anchorY : 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
+    int room = (mi.rcWork.bottom - mi.rcWork.top) - px(40) - y - px(16);
+    visibleNotices = std::clamp(room / noticeRowHeight(), 2, 5);
+    int shown = notices.empty() ? 1 : std::min<int>(visibleNotices, (int)notices.size() - scrollFirst);
+    if (notices.empty()) shown = 1;
+    for (int i = 0; i < (notices.empty() ? 0 : shown); ++i) {
+        RECT row{px(8), y + i * noticeRowHeight(), w - px(8), y + (i + 1) * noticeRowHeight()};
+        items.push_back({row, NoticeBase + i});
+        items.push_back({RECT{row.right - px(30), row.top + px(6), row.right - px(6), row.top + px(30)}, NoticeClose + i});
+    }
+    y += (notices.empty() ? px(64) : shown * noticeRowHeight()) + px(8);
+    contentHeight = y;
+    hot.resize(items.size(), 0.f);
+    SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
+    SetPropW(window, L"AetherUI.Quick.Notices", (HANDLE)(INT_PTR)notices.size());
+}
+static void relayout() {
+    if (mode == 1) layoutQuick();
+    else layoutCenter();
+    applyGeometry();
+    InvalidateRect(window, nullptr, FALSE);
+}
+static int itemAt(int x, int y) {
+    for (size_t i = 0; i < items.size(); ++i)
+        if (x >= items[i].box.left && x < items[i].box.right && y >= items[i].box.top && y < items[i].box.bottom) return (int)i;
+    return -1;
+}
+static int indexOfId(int id) {
+    for (size_t i = 0; i < items.size(); ++i)
+        if (items[i].id == id) return (int)i;
+    return -1;
+}
+// ---- Glyphs (strokes only, drawn at (cx, cy) with `r` as half size) ------------------------------------------------------------
+using Pt = D2D1_POINT_2F;
+static void poly(const ui::Canvas& c, std::initializer_list<Pt> points, D2D1_COLOR_F ink, float width) {
+    const Pt* previous = nullptr;
+    for (auto& p : points) {
+        if (previous) c.line(*previous, p, ink, width);
+        previous = &p;
+    }
+}
+static void arc(const ui::Canvas& c, Pt center, float radius, float from, float to, D2D1_COLOR_F ink, float width) {
+    const int steps = 16;
+    Pt last{};
+    for (int i = 0; i <= steps; ++i) {
+        float a = (from + (to - from) * i / steps) * 3.14159265f / 180.f;
+        Pt p{center.x + radius * cosf(a), center.y + radius * sinf(a)};
+        if (i) c.line(last, p, ink, width);
+        last = p;
+    }
+}
+static void ring(const ui::Canvas& c, Pt center, float radius, D2D1_COLOR_F ink, float width) {
+    arc(c, center, radius, 0, 360, ink, width);
+}
+static void glyph(const ui::Canvas& c, int kind, float cx, float cy, float r, D2D1_COLOR_F ink) {
+    float s = style.s, w = 1.7f * s;
+    switch (kind) {
+        case TileWifi:
+            for (int i = 1; i <= 3; ++i) arc(c, Pt{cx, cy + r * .55f}, r * .42f * i, 225, 315, ink, w);
+            c.fill(D2D1::RectF(cx - 1.6f * s, cy + r * .55f - 1.6f * s, cx + 1.6f * s, cy + r * .55f + 1.6f * s), 2, ink);
+            break;
+        case TileBluetooth:
+            poly(c, {Pt{cx - r * .55f, cy - r * .5f}, Pt{cx + r * .5f, cy + r * .45f}, Pt{cx, cy + r * .95f}, Pt{cx, cy - r * .95f},
+                     Pt{cx + r * .5f, cy - r * .45f}, Pt{cx - r * .55f, cy + r * .5f}}, ink, w);
+            break;
+        case TileAirplane:
+            poly(c, {Pt{cx - r * .9f, cy + r * .15f}, Pt{cx + r * .9f, cy - r * .15f}}, ink, w * 1.2f);
+            poly(c, {Pt{cx - r * .1f, cy - r * .08f}, Pt{cx - r * .45f, cy - r * .85f}, Pt{cx - r * .15f, cy - r * .9f}, Pt{cx + r * .45f, cy - r * .12f}}, ink, w);
+            poly(c, {Pt{cx - r * .1f, cy + r * .02f}, Pt{cx - r * .45f, cy + r * .8f}, Pt{cx - r * .15f, cy + r * .85f}, Pt{cx + r * .4f, cy + r * .08f}}, ink, w);
+            poly(c, {Pt{cx - r * .9f, cy + r * .15f}, Pt{cx - r * .95f, cy - r * .3f}, Pt{cx - r * .7f, cy + r * .1f}}, ink, w);
+            break;
+        case TileNight: // crescent
+            arc(c, Pt{cx, cy}, r * .8f, 60, 300, ink, w);
+            arc(c, Pt{cx + r * .45f, cy - r * .1f}, r * .62f, 285, 75 + 360, ink, w);
+            break;
+        case TileDnd:
+            ring(c, Pt{cx, cy}, r * .85f, ink, w);
+            c.line(Pt{cx - r * .45f, cy}, Pt{cx + r * .45f, cy}, ink, w * 1.3f);
+            break;
+        case TilePower: // lightning bolt
+            poly(c, {Pt{cx + r * .25f, cy - r * .95f}, Pt{cx - r * .5f, cy + r * .1f}, Pt{cx + r * .05f, cy + r * .1f}, Pt{cx - r * .25f, cy + r * .95f},
+                     Pt{cx + r * .5f, cy - r * .15f}, Pt{cx - r * .05f, cy - r * .15f}, Pt{cx + r * .25f, cy - r * .95f}}, ink, w);
+            break;
+        case VolumeSlider:
+            poly(c, {Pt{cx - r * .75f, cy - r * .3f}, Pt{cx - r * .35f, cy - r * .3f}, Pt{cx + r * .1f, cy - r * .75f}, Pt{cx + r * .1f, cy + r * .75f},
+                     Pt{cx - r * .35f, cy + r * .3f}, Pt{cx - r * .75f, cy + r * .3f}, Pt{cx - r * .75f, cy - r * .3f}}, ink, w);
+            arc(c, Pt{cx + r * .1f, cy}, r * .55f, -40, 40, ink, w);
+            arc(c, Pt{cx + r * .1f, cy}, r * .95f, -40, 40, ink, w);
+            break;
+        case VolumeMute:
+            poly(c, {Pt{cx - r * .75f, cy - r * .3f}, Pt{cx - r * .35f, cy - r * .3f}, Pt{cx + r * .1f, cy - r * .75f}, Pt{cx + r * .1f, cy + r * .75f},
+                     Pt{cx - r * .35f, cy + r * .3f}, Pt{cx - r * .75f, cy + r * .3f}, Pt{cx - r * .75f, cy - r * .3f}}, ink, w);
+            c.line(Pt{cx + r * .35f, cy - r * .35f}, Pt{cx + r * .95f, cy + r * .35f}, ink, w);
+            c.line(Pt{cx + r * .95f, cy - r * .35f}, Pt{cx + r * .35f, cy + r * .35f}, ink, w);
+            break;
+        case BrightnessSlider:
+            ring(c, Pt{cx, cy}, r * .38f, ink, w);
+            for (int i = 0; i < 8; ++i) {
+                float a = i * 45 * 3.14159265f / 180.f;
+                c.line(Pt{cx + r * .6f * cosf(a), cy + r * .6f * sinf(a)}, Pt{cx + r * .9f * cosf(a), cy + r * .9f * sinf(a)}, ink, w);
+            }
+            break;
+    }
+}
+// ---- Drawing ---------------------------------------------------------------------------------------------------------------------
+struct TileInfo {
+    std::wstring label, state;
+    bool on = false, available = true;
+};
+static TileInfo tileInfo(int id) {
+    TileInfo t;
+    std::lock_guard<std::mutex> lock(lockData);
+    switch (id) {
+        case TileWifi:
+            t.label = L"Wi-Fi";
+            t.available = wifiPresent;
+            t.on = wifiPresent && wifiOn;
+            t.state = !wifiPresent ? tr::pick(L"No adapter", L"Нет адаптера") : wifiOn ? tr::pick(L"On", L"Включён") : tr::pick(L"Off", L"Выключен");
+            break;
+        case TileBluetooth:
+            t.label = L"Bluetooth";
+            t.available = bluetoothPresent || !radiosLoaded;
+            t.on = bluetoothPresent && bluetoothOn;
+            t.state = !radiosLoaded ? L"…" : !bluetoothPresent ? tr::pick(L"No adapter", L"Нет адаптера") : bluetoothOn ? tr::pick(L"On", L"Включён") : tr::pick(L"Off", L"Выключен");
+            break;
+        case TileAirplane:
+            t.label = tr::pick(L"Airplane mode", L"В самолёте");
+            t.available = airplaneKnown || !radiosLoaded;
+            t.on = airplaneKnown && airplaneOn;
+            t.state = !radiosLoaded ? L"…" : !airplaneKnown ? tr::pick(L"Unavailable", L"Недоступно") : airplaneOn ? tr::pick(L"On", L"Включён") : tr::pick(L"Off", L"Выключен");
+            break;
+        case TileNight:
+            t.label = tr::pick(L"Night light", L"Ночной свет");
+            t.on = nightOn;
+            t.state = nightOn ? std::to_wstring(nightTemp) + L" K" : tr::pick(L"Off", L"Выключен");
+            break;
+        case TileDnd:
+            t.label = tr::pick(L"Do not disturb", L"Не беспокоить");
+            t.on = dndOn;
+            t.state = dndOn ? tr::pick(L"On", L"Включён") : tr::pick(L"Off", L"Выключен");
+            break;
+        case TilePower:
+            t.label = tr::pick(L"Power mode", L"Режим питания");
+            t.available = powerMode >= 0;
+            t.on = powerMode >= 2;
+            t.state = powerMode >= 0 ? powerModeName(powerMode) : tr::pick(L"Unavailable", L"Недоступно");
+            break;
+    }
+    return t;
+}
+static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
+    ui::Canvas c{rt, device.write, style};
+    float s = style.s;
+    RECT title{px(16), 0, r.right - px(16) - px(70), px(52)};
+    c.text(tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    if (batteryPercent >= 0) {
+        RECT battery{r.right - px(16) - px(70), 0, r.right - px(16), px(52)};
+        c.text(std::to_wstring(batteryPercent) + L" %", battery, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
+    ui::divider(c, 0, (float)r.right, (float)px(52));
+    for (size_t i = 0; i < items.size(); ++i) {
+        const auto& item = items[i];
+        auto box = render::rect(item.box);
+        float amount = i < hot.size() ? hot[i] : 0.f;
+        float cy = (box.top + box.bottom) / 2;
+        if (item.id == VolumeMute) {
+            if (amount > .01f) c.fill(box, 8, c.fg(ui::alpha::Selection * amount));
+            glyph(c, muted ? VolumeMute : VolumeSlider, (box.left + box.right) / 2, cy, 9 * s, muted ? c.fg(.5f) : c.fg(.9f));
+        } else if (item.id == VolumeSlider || item.id == BrightnessSlider) {
+            bool isVolume = item.id == VolumeSlider;
+            float value = isVolume ? volume : brightness.load() / 100.f;
+            RECT row = item.box;
+            auto track = sliderTrack(row);
+            ui::SliderState state;
+            state.hot = amount;
+            state.pressed = dragging == item.id ? 1.f : 0.f;
+            state.muted = isVolume && muted ? 1.f : 0.f;
+            if (!isVolume) { // the brightness row has no mute button: its glyph sits where the button is
+                glyph(c, BrightnessSlider, (float)px(12) + px(18), cy, 9 * s, c.fg(.9f));
+            }
+            ui::slider(c, render::rect(track), value, state);
+            RECT percent{row.right - px(46), row.top, row.right - px(8), row.bottom};
+            c.text(std::to_wstring((int)lroundf(value * 100)), percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+        } else if (item.id >= TileWifi && item.id <= TilePower) {
+            auto t = tileInfo(item.id);
+            float on = t.on ? 1.f : 0.f;
+            c.fill(box, 10, t.on ? c.accent(.20f + .10f * amount) : c.fg((t.available ? .06f : .03f) + .06f * amount));
+            if (t.on) c.stroke(box, 10, c.accent(.55f), 1.f);
+            float gx = box.left + px(26), gy = cy;
+            glyph(c, item.id, gx, gy, 10 * s, t.available ? (t.on ? c.accent() : c.fg(.9f)) : c.fg(.35f));
+            RECT label{(LONG)box.left + px(48), (LONG)box.top + px(10), (LONG)box.right - px(8), (LONG)cy + px(2)};
+            RECT state{(LONG)box.left + px(48), (LONG)cy, (LONG)box.right - px(8), (LONG)box.bottom - px(8)};
+            c.text(t.label, label, 13.f, DWRITE_FONT_WEIGHT_MEDIUM, t.available ? c.fg(.95f) : c.fg(.4f));
+            c.text(t.state, state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, t.on ? c.accent(.9f) : c.fg(t.available ? ui::alpha::TextDim : .3f));
+            (void)on;
+        } else if (item.id == OpenSettings) {
+            ui::divider(c, 0, (float)r.right, box.top);
+            c.text(tr::get(tr::OpenWindowsSettings), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(lerp(ui::alpha::TextDim, 1.f, amount)),
+                   DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+    }
+}
+static std::wstring monthName(int month, bool abbreviated = false) {
+    wchar_t text[64]{};
+    GetLocaleInfoEx(tr::russian() ? L"ru-RU" : L"en-US", (abbreviated ? LOCALE_SABBREVMONTHNAME1 : LOCALE_SMONTHNAME1) + month - 1, text, 64);
+    return text;
+}
+static std::wstring weekdayName(int mondayBased) { // 0 = Monday
+    wchar_t text[64]{};
+    GetLocaleInfoEx(tr::russian() ? L"ru-RU" : L"en-US", LOCALE_SABBREVDAYNAME1 + mondayBased, text, 64);
+    return text;
+}
+static int firstDayOfWeek() {
+    DWORD value = 0;
+    if (!GetLocaleInfoEx(tr::russian() ? L"ru-RU" : L"en-US", LOCALE_IFIRSTDAYOFWEEK | LOCALE_RETURN_NUMBER, (LPWSTR)&value, sizeof(value) / sizeof(wchar_t)))
+        return 0;
+    return (int)value; // 0 = Monday
+}
+static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
+    ui::Canvas c{rt, device.write, style};
+    float s = style.s;
+    SYSTEMTIME today;
+    GetLocalTime(&today);
+    int first = firstDayOfWeek();
+    auto cells = quick::cal::grid(calendarYear, calendarMonth, first);
+    for (size_t i = 0; i < items.size(); ++i) {
+        const auto& item = items[i];
+        auto box = render::rect(item.box);
+        float amount = i < hot.size() ? hot[i] : 0.f;
+        float cy = (box.top + box.bottom) / 2;
+        if (item.id == Prev || item.id == Next) {
+            if (amount > .01f) c.fill(box, 8, c.fg(ui::alpha::Selection * amount));
+            ui::chevron(c, (box.left + box.right) / 2, cy, item.id == Next, c.fg(.85f));
+        } else if (item.id == MonthTitle) {
+            std::wstring title = monthName(calendarMonth) + L" " + std::to_wstring(calendarYear);
+            if (!title.empty()) title[0] = (wchar_t)towupper(title[0]);
+            c.text(title, item.box, 15.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.7f + .3f * amount), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else if (item.id >= DayBase && item.id < DayBase + 42) {
+            int index = item.id - DayBase;
+            const auto& cell = cells[index];
+            if (index < 7) { // weekday names above the first row
+                RECT head{item.box.left, item.box.top - px(24), item.box.right, item.box.top};
+                c.text(weekdayName((first + index) % 7), head, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.5f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            bool isToday = cell.year == today.wYear && cell.month == today.wMonth && cell.day == today.wDay;
+            float d = std::min(box.right - box.left, box.bottom - box.top) - 4 * s, cx = (box.left + box.right) / 2;
+            auto dot = D2D1::RectF(cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2);
+            int weekday = (first + index) % 7; // 0 = Monday
+            if (isToday) c.fill(dot, d / 2 / s, c.accent(.95f));
+            else if (index == dayIndex) c.fill(dot, d / 2 / s, c.fg(.14f));
+            else if (amount > .01f) c.fill(dot, d / 2 / s, c.fg(ui::alpha::Selection * amount));
+            auto ink = isToday ? render::color(style.bg) : cell.inMonth ? c.fg(weekday >= 5 ? .75f : .95f) : c.fg(.3f);
+            c.text(std::to_wstring(cell.day), item.box, ui::font::Text, isToday ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else if (item.id == ClearAll) {
+            ui::State state;
+            state.hot = amount;
+            state.disabled = notices.empty();
+            ui::button(c, box, tr::pick(L"Clear all", L"Очистить"), ui::Kind::Normal, state);
+        } else if (item.id == DndToggle) {
+            if (amount > .01f) c.fill(box, 8, c.fg(ui::alpha::Selection * amount));
+            RECT label{item.box.left + px(10), item.box.top, item.box.right - px(50), item.box.bottom};
+            c.text(tr::pick(L"Do not disturb", L"Не беспокоить"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
+            float th = 18 * s, tw = 32 * s;
+            ui::State state;
+            state.hot = amount;
+            ui::toggle(c, D2D1::RectF(box.right - px(8) - tw, cy - th / 2, box.right - px(8), cy + th / 2), dndOn, state);
+        } else if (item.id >= NoticeBase && item.id < NoticeClose) {
+            int index = scrollFirst + item.id - NoticeBase;
+            if (index >= (int)notices.size()) continue;
+            const auto& n = notices[index];
+            auto card = D2D1::RectF(box.left, box.top + px(3), box.right, box.bottom - px(3));
+            c.fill(card, 10, c.fg(.05f + .04f * amount));
+            RECT appLine{(LONG)card.left + px(12), (LONG)card.top + px(8), (LONG)card.right - px(90), (LONG)card.top + px(26)};
+            c.text(quick::prettyApp(n.app), appLine, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.9f));
+            RECT age{(LONG)card.right - px(100), (LONG)card.top + px(8), (LONG)card.right - px(36), (LONG)card.top + px(26)};
+            c.text(quick::ageText(fileTimeNow(), n.time, tr::russian()), age, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            RECT titleLine{(LONG)card.left + px(12), (LONG)card.top + px(25), (LONG)card.right - px(12), (LONG)card.top + px(44)};
+            c.text(n.title, titleLine, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+            RECT body{(LONG)card.left + px(12), (LONG)card.top + px(44), (LONG)card.right - px(12), (LONG)card.bottom - px(4)};
+            rt->PushAxisAlignedClip(render::rect(body), D2D1_ANTIALIAS_MODE_ALIASED);
+            c.paragraph(n.text, body, ui::font::Caption, c.fg(.7f));
+            rt->PopAxisAlignedClip();
+        } else if (item.id >= NoticeClose) {
+            int index = item.id - NoticeClose;
+            int row = indexOfId(NoticeBase + index);
+            float rowHot = row >= 0 && row < (int)hot.size() ? hot[row] : 0.f;
+            float visible = std::max(rowHot, amount);
+            if (visible > .02f) {
+                if (amount > .01f) c.fill(box, 6, c.fg(.12f * amount));
+                float h = 4 * s, cx = (box.left + box.right) / 2;
+                c.line(Pt{cx - h, cy - h}, Pt{cx + h, cy + h}, c.fg(.8f * visible), 1.5f * s);
+                c.line(Pt{cx + h, cy - h}, Pt{cx - h, cy + h}, c.fg(.8f * visible), 1.5f * s);
+            }
+        }
+    }
+    if (notices.empty() && !items.empty()) {
+        int top = items.back().box.bottom + px(4);
+        RECT line{px(16), top, r.right - px(16), top + px(56)};
+        c.text(tr::pick(L"No notifications", L"Нет уведомлений"), line, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    int listTop = 0;
+    for (auto& item : items)
+        if (item.id == DndToggle) listTop = item.box.top - px(4);
+    ui::divider(c, 0, (float)r.right, (float)listTop);
+    if (!notices.empty() && scrollFirst + visibleNotices < (int)notices.size()) { // more below
+        RECT more{px(16), r.bottom - px(22), r.right - px(16), r.bottom - px(4)};
+        c.text(L"▾ " + std::to_wstring((int)notices.size() - scrollFirst - visibleNotices), more, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+}
+static void draw() {
+    auto rt = target.begin(device, window);
+    if (!rt) return;
+    RECT r;
+    GetClientRect(window, &r);
+    ui::Canvas c{rt, device.write, style};
+    rt->Clear(render::color(style.bg));
+    ui::card(c, render::rect(r));
+    if (mode == 1) drawQuick(rt, r);
+    else drawCenter(rt, r);
+    target.end();
+}
+static void step() {
+    double now = nowMs();
+    float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
+    lastTick = now;
+    bool busy = closing || now - openedAt < OpenMs;
+    for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
+    applyGeometry();
+    InvalidateRect(window, nullptr, FALSE);
+    if (closing && now - closingAt >= CloseMs) {
+        DestroyWindow(window);
+        return;
+    }
+    if (!busy) {
+        frames.enable(false);
+        lastTick = 0;
+    }
+}
+// ---- Actions -----------------------------------------------------------------------------------------------------------------------
+static void setVolumeFromX(int x) {
+    int index = indexOfId(VolumeSlider);
+    if (index < 0) return;
+    auto track = sliderTrack(items[index].box);
+    float value = std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f);
+    volume = value;
+    endpoint.setLevel(value);
+    if (muted && value > 0) {
+        endpoint.setMute(FALSE);
+        muted = FALSE;
+    }
+}
+static void setBrightnessFromX(int x) {
+    int index = indexOfId(BrightnessSlider);
+    if (index < 0) return;
+    auto track = sliderTrack(items[index].box);
+    setBrightness((int)lroundf(std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f) * 100.f));
+}
+static void adjust(int id, int delta) {
+    if (id == VolumeSlider) {
+        volume = std::clamp(volume + delta / 100.f, 0.f, 1.f);
+        endpoint.setLevel(volume);
+        if (muted && delta > 0) {
+            endpoint.setMute(FALSE);
+            muted = FALSE;
+        }
+    } else if (id == BrightnessSlider && brightness.load() >= 0)
+        setBrightness(brightness.load() + delta);
+}
+static void writeSetting(const wchar_t* section, const wchar_t* key, const wchar_t* value) {
+    writeConfigValue(configPath.c_str(), section, key, value);
+}
+static void applyNight() {
+    nightlight::apply(nightOn, nightTemp);
+}
+static void activate(int id) {
+    switch (id) {
+        case VolumeMute:
+            muted = !muted;
+            endpoint.setMute(muted);
+            break;
+        case TileWifi:
+            toggleWifi();
+            break;
+        case TileBluetooth: {
+            bool known;
+            {
+                std::lock_guard<std::mutex> lock(lockData);
+                known = bluetoothPresent;
+            }
+            if (known) startRadios(1);
+            else launchNow(window, L"ms-settings:bluetooth");
+            break;
+        }
+        case TileAirplane: {
+            bool known;
+            {
+                std::lock_guard<std::mutex> lock(lockData);
+                known = airplaneKnown;
+            }
+            if (known) startRadios(2);
+            else launchNow(window, L"ms-settings:network-airplanemode");
+            break;
+        }
+        case TileNight:
+            nightOn = !nightOn;
+            writeSetting(L"quick", L"nightLight", nightOn ? L"1" : L"0");
+            applyNight();
+            break;
+        case TileDnd:
+            dndOn = !dndOn;
+            writeSetting(L"notifications", L"dnd", dndOn ? L"1" : L"0");
+            break;
+        case TilePower:
+            cyclePowerMode();
+            break;
+        case OpenSettings:
+            launchNow(window, L"ms-settings:");
+            startClose();
+            return;
+    }
+    relayout();
+}
+static void activateCenter(int id) {
+    if (id == Prev || id == Next) {
+        quick::cal::shift(calendarYear, calendarMonth, id == Next ? 1 : -1);
+        dayIndex = -1;
+    } else if (id == MonthTitle) {
+        SYSTEMTIME now;
+        GetLocalTime(&now);
+        calendarYear = now.wYear;
+        calendarMonth = now.wMonth;
+        dayIndex = -1;
+    } else if (id >= DayBase && id < DayBase + 42)
+        dayIndex = id - DayBase;
+    else if (id == ClearAll) {
+        quick::writeHistory(logPath(), {});
+        notices.clear();
+        logBytes.clear();
+        scrollFirst = 0;
+    } else if (id == DndToggle) {
+        dndOn = !dndOn;
+        writeSetting(L"notifications", L"dnd", dndOn ? L"1" : L"0");
+    } else if (id >= NoticeClose) {
+        int index = scrollFirst + id - NoticeClose;
+        if (index >= 0 && index < (int)notices.size()) {
+            notices.erase(notices.begin() + index);
+            quick::writeHistory(logPath(), notices);
+            logBytes.clear();
+            scrollFirst = std::clamp(scrollFirst, 0, std::max(0, (int)notices.size() - visibleNotices));
+        }
+    }
+    relayout();
+}
+static void onActivate(int id) {
+    if (mode == 1) activate(id);
+    else activateCenter(id);
+}
+static void onData() {
+    if (mode == 1) {
+        readVolume();
+        readWifi();
+        readSettings();
+        readPowerMode();
+        relayout();
+    } else {
+        readSettings();
+        if (readNotices()) {
+            scrollFirst = std::clamp(scrollFirst, 0, std::max(0, (int)notices.size() - visibleNotices));
+            relayout();
+        } else
+            InvalidateRect(window, nullptr, FALSE); // the relative times move on
+    }
+}
+static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    switch (message) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            draw();
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_APP + 9: // automation: activate an item by id (the tests and scripts drive the flyouts without a pointer)
+            onActivate((int)a);
+            return 0;
+        case RadiosReady:
+        case BrightnessReady:
+            if (mode == 1) relayout();
+            return 0;
+        case WM_TIMER:
+            if (a == AnimTimer) {
+                frames.ack();
+                step();
+            } else if (a == DataTimer && !closing && dragging == 0) {
+                onData();
+            }
+            return 0;
+        case WM_MOUSEMOVE: {
+            int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
+            if (dragging == VolumeSlider) {
+                setVolumeFromX(x);
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
+            if (dragging == BrightnessSlider) {
+                setBrightnessFromX(x);
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
+            int index = itemAt(x, y);
+            if (index != selected) {
+                selected = index;
+                wake();
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            if (!dragging) {
+                selected = -1;
+                wake();
+            }
+            return 0;
+        case WM_LBUTTONDOWN: {
+            int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b), index = itemAt(x, y);
+            if (index < 0) return 0;
+            int id = items[index].id;
+            if (mode == 1 && (id == VolumeSlider || id == BrightnessSlider)) {
+                dragging = id;
+                SetCapture(w);
+                if (id == VolumeSlider) setVolumeFromX(x);
+                else setBrightnessFromX(x);
+                InvalidateRect(w, nullptr, FALSE);
+            } else
+                onActivate(id);
+            return 0;
+        }
+        case WM_LBUTTONUP:
+            if (dragging) {
+                dragging = 0;
+                ReleaseCapture();
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        case WM_MOUSEWHEEL: {
+            int delta = GET_WHEEL_DELTA_WPARAM(a) > 0 ? 1 : -1;
+            if (mode == 2) {
+                int most = std::max(0, (int)notices.size() - visibleNotices);
+                int next = std::clamp(scrollFirst - delta, 0, most);
+                if (next != scrollFirst) {
+                    scrollFirst = next;
+                    relayout();
+                }
+            } else if (selected >= 0 && selected < (int)items.size())
+                adjust(items[selected].id, delta * 5), InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        }
+        case WM_KEYDOWN:
+            if (a == VK_ESCAPE) startClose();
+            else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
+                int count = (int)items.size(), step = a == VK_UP || (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? count - 1 : 1;
+                selected = selected < 0 ? (step == 1 ? 0 : count - 1) : (selected + step) % count;
+                wake();
+            } else if ((a == VK_LEFT || a == VK_RIGHT) && mode == 1 && selected >= 0)
+                adjust(items[selected].id, a == VK_RIGHT ? 5 : -5), InvalidateRect(w, nullptr, FALSE);
+            else if ((a == VK_LEFT || a == VK_RIGHT) && mode == 2)
+                activateCenter(a == VK_RIGHT ? Next : Prev);
+            else if ((a == VK_RETURN || a == VK_SPACE) && selected >= 0 && selected < (int)items.size())
+                onActivate(items[selected].id);
+            return 0;
+        case WM_ACTIVATE:
+            if (LOWORD(a) == WA_INACTIVE) {
+                if (activated) startClose();
+            } else
+                activated = true;
+            return 0;
+        case WM_MOUSEACTIVATE: return MA_ACTIVATE;
+        case WM_CLOSE: startClose(); return 0;
+        case WM_DESTROY:
+            frames.stop();
+            KillTimer(w, DataTimer);
+            render::release(target.target);
+            if (wlan::handle) wlan::api().close(wlan::handle, nullptr);
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(w, message, a, b);
+}
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    wchar_t path[32768];
+    GetModuleFileNameW(nullptr, path, 32768);
+    configPath = path;
+    configPath.resize(configPath.find_last_of(L"\\/"));
+    configPath += L"\\aetherui.ini";
+    int argc = 0;
+    auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
+    bool nightOnly = false;
+    if (args) {
+        for (int i = 1; i < argc; ++i) {
+            if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
+            else if (!wcscmp(args[i], L"--anchor") && i + 2 < argc) {
+                anchorX = _wtoi(args[++i]);
+                anchorY = _wtoi(args[++i]);
+                anchored = true;
+            } else if (!wcscmp(args[i], L"--quick")) mode = 1;
+            else if (!wcscmp(args[i], L"--center")) mode = 2;
+            else if (!wcscmp(args[i], L"--apply-night")) nightOnly = true; // headless: used by the launcher module and tests
+        }
+        LocalFree(args);
+    }
+    if (nightOnly) {
+        bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str()) != 0;
+        nightlight::apply(on, number(configPath.c_str(), L"quick", L"nightTemperature", 3400, 2000, 6000));
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 0;
+    }
+    const wchar_t* className = mode == 1 ? L"AetherUI.Quick" : L"AetherUI.Center";
+    // A second launch of the same flyout closes it; the other flyout is replaced.
+    if (auto open = FindWindowW(className, nullptr)) {
+        PostMessageW(open, WM_CLOSE, 0, 0);
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 0;
+    }
+    if (auto other = FindWindowW(mode == 1 ? L"AetherUI.Center" : L"AetherUI.Quick", nullptr)) PostMessageW(other, WM_CLOSE, 0, 0);
+    tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    target.software = true;
+    WNDCLASSW wc{};
+    wc.hInstance = instance;
+    wc.lpfnWndProc = proc;
+    wc.lpszClassName = className;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    RegisterClassW(&wc);
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, className,
+                             mode == 1 ? tr::pick(L"AetherUI — quick settings", L"AetherUI — быстрые настройки")
+                                       : tr::pick(L"AetherUI — notifications", L"AetherUI — уведомления"),
+                             WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+    if (!window) {
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 1;
+    }
+    dpi = GetDpiForWindow(window);
+    style.init(configPath.c_str(), dpi);
+    panelWidth = mode == 1 ? px(360) : px(380);
+    DWORD corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
+    COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
+    DwmSetWindowAttribute(window, 34, &border, sizeof(border));
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    calendarYear = now.wYear;
+    calendarMonth = now.wMonth;
+    if (mode == 1) {
+        brightnessSignal = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        std::thread(brightnessWorker, window).detach();
+        startRadios(0);
+        readVolume();
+        readWifi();
+        readPowerMode();
+    }
+    readSettings();
+    if (mode == 2) readNotices();
+    relayout();
+    place();
+    openedAt = nowMs();
+    applyGeometry();
+    ShowWindow(window, SW_SHOWNA);
+    SetForegroundWindow(window);
+    SetTimer(window, DataTimer, mode == 1 ? 2000 : 1000, nullptr);
+    wake();
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}
