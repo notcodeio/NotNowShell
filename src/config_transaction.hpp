@@ -12,6 +12,7 @@ public:
     ~ConfigTransaction() { DeleteFileW(temporary.c_str()); }
     ConfigTransaction(const ConfigTransaction&) = delete;
     ConfigTransaction& operator=(const ConfigTransaction&) = delete;
+    const std::wstring& workingPath() const { return temporary; } // the sibling file all edits go to until commit()
     bool begin() {
         iniunicode::ensure(destination); // keeps non-ASCII values intact (see ini_unicode.hpp)
         return CopyFileW(destination.c_str(), temporary.c_str(), FALSE) != FALSE;
@@ -21,6 +22,10 @@ public:
     }
     bool remove(const wchar_t* section, const wchar_t* key) {
         return WritePrivateProfileStringW(section, key, nullptr, temporary.c_str()) != FALSE;
+    }
+    // A whole section (every key and the header); a section that does not exist is not an error.
+    bool removeSection(const wchar_t* section) {
+        return WritePrivateProfileStringW(section, nullptr, nullptr, temporary.c_str()) != FALSE;
     }
     bool commit() {
         // The profile API also returns zero for a successful cache flush.

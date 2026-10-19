@@ -3,6 +3,7 @@
 #include "ui_slider.hpp"
 #include "ui_menu.hpp"
 #include "config_transaction.hpp"
+#include "rules_store.hpp"
 #include "strings.hpp"
 #include "ui_settings_capture.hpp"
 #include "ui_tiling_preview.hpp"
@@ -13,12 +14,18 @@
 
 namespace preferences {
 // Sections of the settings page. Language (a single choice) lives in Appearance.
-inline constexpr int GroupCount = 6;
+inline constexpr int GroupCount = 7;
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,
                             tr::PrefTray, tr::PrefLauncher};
-    return group >= 0 && group < GroupCount ? labels[group] : tr::ActSettings;
+    return group >= 0 && group < RulesGroup ? labels[group] : tr::ActSettings;
 }
+inline std::wstring groupName(int group) {
+    return group == RulesGroup ? std::wstring(tr::pick(L"Window rules", L"Правила программ")) : std::wstring(tr::get(groupLabel(group)));
+}
+// Labels that exist in one place only (shortcuts of pin/scratchpad and the rule editor) are written with both languages
+// side by side, like the rest of the one-off texts; everything else comes from the string table.
+inline std::wstring fieldName(const Field& field);
 inline tr::Id fieldLabel(const Field& field) {
     static const std::map<std::wstring, tr::Id> labels = {
         {L"appearance/palette", tr::SettingsTheme}, {L"appearance/background", tr::PrefBackground},
@@ -68,7 +75,38 @@ inline tr::Id fieldLabel(const Field& field) {
     auto found = labels.find(field.section + L"/" + field.key);
     return found == labels.end() ? tr::ActSettings : found->second;
 }
+inline std::wstring fieldName(const Field& field) {
+    using Pair = std::pair<const wchar_t*, const wchar_t*>;
+    static const std::map<std::wstring, Pair> names = {
+        {L"keys/pin", {L"Pin window on top", L"Закрепить окно поверх всех"}},
+        {L"keys/scratchpad", {L"Scratchpad", L"Плавающая консоль (scratchpad)"}},
+        {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},
+        {L"keys/scratchpad3", {L"Scratchpad 3", L"Плавающая консоль 3"}},
+        {L"@rule/name", {L"Rule name", L"Название правила"}},
+        {L"@rule/process", {L"Program (process name, * and ? allowed)", L"Программа (имя процесса, можно * и ?)"}},
+        {L"@rule/class", {L"Window class", L"Класс окна"}},
+        {L"@rule/title", {L"Window title", L"Заголовок окна"}},
+        {L"@rule/capture", {L"Capture window: hold here and drag onto it", L"Захватить окно: зажмите здесь и перетащите на него"}},
+        {L"@rule/floating", {L"Window mode", L"Режим окна"}},
+        {L"@rule/workspace", {L"Workspace (0 = leave as is)", L"Пространство (0 — не менять)"}},
+        {L"@rule/monitor", {L"Monitor (0 = leave as is)", L"Монитор (0 — не менять)"}},
+        {L"@rule/width", {L"Width, % of the screen (0 = leave as is)", L"Ширина, % экрана (0 — не менять)"}},
+        {L"@rule/height", {L"Height, % of the screen (0 = leave as is)", L"Высота, % экрана (0 — не менять)"}},
+        {L"@rule/pin", {L"Pin on top of all windows", L"Закрепить поверх всех окон"}},
+        {L"@rule/ignore", {L"Ignore: never manage this window", L"Пропускать: не управлять окном"}},
+        {L"@rule/save", {L"Save rule", L"Сохранить правило"}},
+        {L"@rule/cancel", {L"Cancel", L"Отмена"}},
+        {L"@rule/delete", {L"Delete rule", L"Удалить правило"}},
+        {L"@rulesaction/add", {L"Add rule", L"Добавить правило"}},
+        {L"@rulesaction/test", {L"Check rules: hold here and drag onto a window", L"Проверка правил: зажмите здесь и перетащите на окно"}}};
+    if (field.section == L"@rules") return field.key; // a rule row is named after the rule
+    auto found = names.find(field.section + L"/" + field.key);
+    return found != names.end() ? std::wstring(tr::pick(found->second.first, found->second.second)) : std::wstring(tr::get(fieldLabel(field)));
+}
 inline std::wstring choiceLabel(const std::wstring& value) {
+    if (value == L"keep") return tr::pick(L"Leave as is", L"Не менять");
+    if (value == L"tile") return tr::pick(L"Tiled", L"В тайлинге");
+    if (value == L"float") return tr::pick(L"Floating", L"Плавающее");
     static const std::map<std::wstring, tr::Id> labels = {
         {L"custom", tr::SettingsKeepTheme}, {L"master", tr::MenuLayoutMaster}, {L"grid", tr::MenuLayoutGrid},
         {L"smart", tr::MenuLayoutSmart},
@@ -136,7 +174,395 @@ private:
     }
     std::wstring read(const std::wstring& section, const std::wstring& key, const std::wstring& fallback) const {
         auto found = drafts.find(path(section, key));
-        return found == drafts.end() ? ini(host.config, section.c_str(), key.c_str(), fallback.c_str()) : found->second;
+        if (found != drafts.end()) return found->second;
+        if (section == L"@rules") return ruleSummary(key);
+        if (section == L"@rule") return ruleValue(key);
+        return ini(host.config, section.c_str(), key.c_str(), fallback.c_str());
+    }
+    // ---- Window rules page (group RulesGroup): a list of rules, and an editor for one of them. Rows are Field objects the
+    // page builds itself (sections starting with '@'), so selection, scrolling, drawing and accessibility are shared.
+    std::vector<rules::Rule> ruleList;   // what the INI holds (also after a failed write: reloaded)
+    rules::Rule ruleDraft;               // the rule being edited; written only by "Save rule"
+    std::vector<Field> ruleRows;
+    bool editor = false;
+    int editIndex = -1;                  // index in ruleList, -1 for a new rule
+    std::wstring notice;                 // a message that floats above the list (validation, hints, results)
+    bool noticeBad = false;              // drawn as an error
+    int workspaceCount() const { return number(host.config, L"windows", L"workspaces", 5, 1, 9); }
+    int ruleIndex(const std::wstring& name) const {
+        for (size_t index = 0; index < ruleList.size(); ++index)
+            if (rules::sameName(ruleList[index].name, name)) return (int)index;
+        return -1;
+    }
+    static std::wstring floatingWord(int floating) { return floating < 0 ? L"keep" : floating ? L"float" : L"tile"; }
+    std::wstring ruleValue(const std::wstring& key) const {
+        const auto& rule = ruleDraft;
+        if (key == L"name") return rule.name;
+        if (key == L"process") return rule.process;
+        if (key == L"class") return rule.cls;
+        if (key == L"title") return rule.title;
+        if (key == L"floating") return floatingWord(rule.floating);
+        if (key == L"workspace") return std::to_wstring(rule.workspace);
+        if (key == L"monitor") return std::to_wstring(rule.monitor);
+        if (key == L"width") return std::to_wstring(rule.width);
+        if (key == L"height") return std::to_wstring(rule.height);
+        if (key == L"pin") return rule.pin ? L"1" : L"0";
+        if (key == L"ignore") return rule.ignore ? L"1" : L"0";
+        return L"";
+    }
+    void setRuleValue(const std::wstring& key, const std::wstring& value) {
+        auto& rule = ruleDraft;
+        if (key == L"name") rule.name = value;
+        else if (key == L"process") rule.process = value;
+        else if (key == L"class") rule.cls = value;
+        else if (key == L"title") rule.title = value;
+        else if (key == L"floating") rule.floating = value == L"float" ? 1 : value == L"tile" ? 0 : -1;
+        else if (key == L"workspace") rule.workspace = std::stoi(value);
+        else if (key == L"monitor") rule.monitor = std::stoi(value);
+        else if (key == L"width") rule.width = std::stoi(value);
+        else if (key == L"height") rule.height = std::stoi(value);
+        else if (key == L"pin") rule.pin = value == L"1";
+        else if (key == L"ignore") rule.ignore = value == L"1";
+    }
+    // "notepad.exe · Notepad*  →  Floating · workspace 2 · 60×40 %"
+    static std::wstring describeRule(const rules::Rule& rule) {
+        std::wstring match;
+        auto part = [&](const std::wstring& text) {
+            if (text.empty() || text == L"*") return;
+            if (!match.empty()) match += L" · ";
+            match += text;
+        };
+        part(rule.process);
+        part(rule.cls);
+        part(rule.title.empty() || rule.title == L"*" ? L"" : L"“" + rule.title + L"”");
+        std::wstring action;
+        auto add = [&](const std::wstring& text) {
+            if (!action.empty()) action += L" · ";
+            action += text;
+        };
+        if (rule.ignore) add(tr::pick(L"ignored", L"пропускается"));
+        else {
+            if (rule.floating == 1) add(tr::pick(L"floating", L"плавающее"));
+            if (rule.floating == 0) add(tr::pick(L"tiled", L"в тайлинге"));
+            if (rule.workspace) add(tr::pick(L"workspace ", L"пространство ") + std::to_wstring(rule.workspace));
+            if (rule.monitor) add(tr::pick(L"monitor ", L"монитор ") + std::to_wstring(rule.monitor));
+            if (rule.width || rule.height)
+                add((rule.width ? std::to_wstring(rule.width) : std::wstring(L"–")) + L"×" +
+                    (rule.height ? std::to_wstring(rule.height) : std::wstring(L"–")) + L" %");
+            if (rule.pin) add(tr::pick(L"pinned", L"закреплено"));
+        }
+        if (match.empty()) match = L"*";
+        return action.empty() ? match : match + L"  →  " + action;
+    }
+    std::wstring ruleSummary(const std::wstring& name) const {
+        int index = ruleIndex(name);
+        return index < 0 ? L"" : describeRule(ruleList[index]);
+    }
+    void rebuildRuleRows() {
+        ruleRows.clear();
+        auto row = [&](const wchar_t* section, const wchar_t* key, Kind kind, int low = 0, int high = 0,
+                       std::vector<std::wstring> options = {}) {
+            ruleRows.push_back({RulesGroup, section, key, L"", kind, low, high, std::move(options)});
+        };
+        if (!editor) {
+            for (const auto& rule : ruleList) ruleRows.push_back({RulesGroup, L"@rules", rule.name, L"", Kind::Text});
+            row(L"@rulesaction", L"add", Kind::Action);
+            row(L"@rulesaction", L"test", Kind::Action);
+            return;
+        }
+        row(L"@rule", L"name", Kind::Text);
+        row(L"@rule", L"process", Kind::Text);
+        row(L"@rule", L"class", Kind::Text);
+        row(L"@rule", L"title", Kind::Text);
+        row(L"@rule", L"capture", Kind::Action);
+        row(L"@rule", L"floating", Kind::Choice, 0, 0, {L"keep", L"tile", L"float"});
+        row(L"@rule", L"workspace", Kind::Number, 0, 9);
+        row(L"@rule", L"monitor", Kind::Number, 0, 8);
+        row(L"@rule", L"width", Kind::Number, 0, 100);
+        row(L"@rule", L"height", Kind::Number, 0, 100);
+        row(L"@rule", L"pin", Kind::Toggle);
+        row(L"@rule", L"ignore", Kind::Toggle);
+        row(L"@rule", L"save", Kind::Action);
+        if (editIndex >= 0) row(L"@rule", L"delete", Kind::Action);
+        row(L"@rule", L"cancel", Kind::Action);
+    }
+    void clearRuleDrafts() {
+        for (auto item = drafts.begin(); item != drafts.end();) item = item->first.rfind(L"@rule/", 0) == 0 ? drafts.erase(item) : std::next(item);
+        for (auto item = invalid.begin(); item != invalid.end();) item = item->first.rfind(L"@rule/", 0) == 0 ? invalid.erase(item) : std::next(item);
+    }
+    void reloadRules() {
+        editor = false;
+        editIndex = -1;
+        ruleList = rules::load(host.config, workspaceCount());
+        rebuildRuleRows();
+    }
+    void proposeRule(const Field& field, const std::wstring& value) {
+        auto name = path(field.section, field.key);
+        bool accepted = valid(field, value);
+        if (accepted && field.key == L"name") accepted = value.empty() || rules::validName(value);
+        if (accepted && (field.key == L"process" || field.key == L"class" || field.key == L"title")) accepted = rules::validPattern(value);
+        notice.clear(); noticeBad = false;
+        if (!accepted) {
+            drafts[name] = value; // what was typed stays on screen, marked as wrong, until it is fixed or the editor closes
+            invalid[name] = true;
+        } else {
+            drafts.erase(name);
+            invalid.erase(name);
+            setRuleValue(field.key, value);
+        }
+        changed();
+    }
+    void openEditor(int index) {
+        cancelEdit();
+        clearRuleDrafts();
+        editor = true;
+        editIndex = index;
+        ruleDraft = index >= 0 && index < (int)ruleList.size() ? ruleList[index] : rules::Rule{};
+        failed = false;
+        notice.clear(); noticeBad = false;
+        selected = scroll = 0;
+        selection = scrollShown = 0;
+        transition = 0;
+        rebuildRuleRows();
+        changed();
+    }
+    void closeEditor() {
+        cancelEdit();
+        clearRuleDrafts();
+        editor = false;
+        notice.clear(); noticeBad = false;
+        rebuildRuleRows();
+        selected = std::clamp(editIndex >= 0 ? editIndex : (int)ruleList.size(), 0, std::max(0, (int)ruleRows.size() - 1));
+        editIndex = -1;
+        selection = (float)selected;
+        scroll = std::min(scroll, selected);
+        ensureVisible();
+        scrollShown = (float)scroll;
+        transition = 0;
+        changed();
+    }
+    // One atomic write of the whole list (rules_store.hpp); on failure the file is unchanged and the list is read back.
+    bool commitRules(const std::vector<rules::Rule>& updated) {
+        auto backup = std::wstring(host.config) + L".before-settings.bak";
+        CopyFileW(host.config, backup.c_str(), FALSE);
+        bool saved = rules::save(host.config, updated, workspaceCount());
+        failed = !saved;
+        ruleList = saved ? updated : rules::load(host.config, workspaceCount());
+        if (saved) PostMessageW(host.window, EV_COMMAND, ReloadConfig, 0); // the windows module reloads the rules at once
+        rebuildRuleRows();
+        return saved;
+    }
+    void moveRule(int index, int direction) {
+        auto updated = ruleList;
+        if (!rules::move(updated, (size_t)index, direction)) return;
+        if (commitRules(updated)) selected = index + direction;
+        ensureVisible();
+        changed();
+    }
+    void deleteRule(int index) {
+        if (index < 0 || index >= (int)ruleList.size()) return;
+        auto updated = ruleList;
+        updated.erase(updated.begin() + index);
+        bool wasEditing = editor;
+        if (commitRules(updated)) {
+            if (wasEditing) {
+                editor = false;
+                clearRuleDrafts();
+                editIndex = -1;
+                rebuildRuleRows();
+            }
+            selected = std::clamp(index, 0, std::max(0, (int)ruleRows.size() - 1));
+        }
+        ensureVisible();
+        changed();
+    }
+    void confirmDelete(int index) {
+        if (index < 0 || index >= (int)ruleList.size()) return;
+        std::vector<ui::MenuItem> items(2);
+        items[0].id = 1;
+        items[0].label = tr::pick(L"Delete rule", L"Удалить правило");
+        items[0].detail = ruleList[index].name;
+        items[0].danger = true;
+        items[1].id = 2;
+        items[1].label = tr::get(tr::Cancel);
+        RECT client{};
+        GetClientRect(window, &client);
+        auto row = rowBox(std::clamp(selected, 0, std::max(0, count() - 1)), client);
+        POINT anchor{row.right, row.bottom};
+        ClientToScreen(window, &anchor);
+        ui::MenuPlacement placement;
+        placement.at = anchor;
+        popupOpen = true;
+        accessibilitySync();
+        int result = ui::popup(*device, style, window, items, placement);
+        popupOpen = false;
+        SetForegroundWindow(window);
+        SetFocus(window);
+        if (result == 1) deleteRule(index);
+        changed();
+    }
+    static const wchar_t* problemText(rules::Problem problem) {
+        using rules::Problem;
+        switch (problem) {
+        case Problem::Name: return tr::pick(L"The name must be 1–64 characters, without [ ]", L"Название: 1–64 символа, без [ ]");
+        case Problem::Duplicate: return tr::pick(L"A rule with this name already exists", L"Правило с таким названием уже есть");
+        case Problem::Pattern: return tr::pick(L"A pattern has unusable characters", L"В шаблоне недопустимые символы");
+        case Problem::Everything:
+            return tr::pick(L"Name a program, a class or a title: a rule for everything is not allowed",
+                            L"Укажите программу, класс или заголовок: правило для всего не допускается");
+        case Problem::Number: return tr::pick(L"A number is out of range", L"Число вне допустимого диапазона");
+        default: return L"";
+        }
+    }
+    void saveEditor() {
+        for (const auto& item : invalid)
+            if (item.first.rfind(L"@rule/", 0) == 0) {
+                notice = tr::pick(L"Fix the highlighted fields first", L"Сначала исправьте выделенные поля"); noticeBad = true;
+                changed();
+                return;
+            }
+        auto draft = ruleDraft;
+        auto others = ruleList;
+        if (editIndex >= 0 && editIndex < (int)others.size()) others.erase(others.begin() + editIndex);
+        if (draft.name.empty())
+            draft.name = rules::uniqueName(others, draft.process != L"*" && !draft.process.empty() ? draft.process
+                                                   : draft.cls != L"*" && !draft.cls.empty() ? draft.cls : draft.title);
+        auto problem = rules::check(draft, others, workspaceCount());
+        if (problem != rules::Problem::None) {
+            notice = problemText(problem); noticeBad = true;
+            changed();
+            return;
+        }
+        auto updated = ruleList;
+        int where = editIndex;
+        if (where >= 0 && where < (int)updated.size()) updated[where] = draft;
+        else {
+            where = (int)updated.size();
+            updated.push_back(draft);
+        }
+        if (!commitRules(updated)) {
+            changed(); // the failure pill says so; the editor stays open with the draft
+            return;
+        }
+        editIndex = where;
+        closeEditor();
+    }
+    // ---- Picking a window: press on "capture"/"check" and release over any window (the pointer is captured, so the press never
+    // reaches the other program). Hooked up through beginDrag / endDrag.
+    static std::wstring exeNameOf(DWORD pid) {
+        std::wstring name;
+        if (auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+            wchar_t file[MAX_PATH * 4];
+            DWORD length = MAX_PATH * 4;
+            if (QueryFullProcessImageNameW(process, 0, file, &length)) {
+                name = file;
+                auto slash = name.find_last_of(L"\\/");
+                if (slash != std::wstring::npos) name.erase(0, slash + 1);
+            }
+            CloseHandle(process);
+        }
+        return name;
+    }
+    static bool pickRow(const Field& field) {
+        return (field.section == L"@rule" && field.key == L"capture") || (field.section == L"@rulesaction" && field.key == L"test");
+    }
+    void finishPick() {
+        POINT point{};
+        GetCursorPos(&point);
+        HWND target = GetAncestor(WindowFromPoint(point), GA_ROOT);
+        DWORD pid = 0;
+        if (target) GetWindowThreadProcessId(target, &pid);
+        if (!target || !pid || pid == GetCurrentProcessId()) {
+            notice = tr::pick(L"Release the button over another program's window", L"Отпустите кнопку над окном другой программы");
+            changed();
+            return;
+        }
+        auto process = exeNameOf(pid);
+        wchar_t classText[256]{};
+        GetClassNameW(target, classText, 256);
+        auto text = title(target);
+        if (editor) {
+            if (!process.empty()) ruleDraft.process = process;
+            ruleDraft.cls = classText;
+            auto others = ruleList;
+            if (editIndex >= 0 && editIndex < (int)others.size()) others.erase(others.begin() + editIndex);
+            if (ruleDraft.name.empty()) ruleDraft.name = rules::uniqueName(others, process.empty() ? std::wstring(classText) : process);
+            clearRuleDrafts();
+            notice = tr::pick(L"Program and class filled in", L"Программа и класс заполнены"); noticeBad = false;
+            changed();
+            return;
+        }
+        // Check mode: every rule that matches this window, and which one acts.
+        auto hits = rules::allMatches(ruleList, process, classText, text);
+        std::vector<ui::MenuItem> items;
+        ui::MenuItem head;
+        head.id = 0;
+        head.disabled = true;
+        head.label = process.empty() ? std::wstring(classText) : process;
+        head.detail = classText;
+        head.description = text;
+        items.push_back(head);
+        items.push_back(ui::MenuItem::line());
+        if (hits.empty()) {
+            ui::MenuItem none;
+            none.disabled = true;
+            none.label = tr::pick(L"No rule matches this window", L"Ни одно правило не подходит к этому окну");
+            items.push_back(none);
+        }
+        for (size_t n = 0; n < hits.size(); ++n) {
+            ui::MenuItem hit;
+            hit.disabled = true;
+            hit.label = ruleList[hits[n]].name;
+            hit.detail = n == 0 ? std::wstring(tr::pick(L"✓ applied", L"✓ применяется")) : std::wstring(tr::pick(L"covered by an earlier rule", L"перекрыто выше"));
+            hit.description = describeRule(ruleList[hits[n]]);
+            items.push_back(hit);
+        }
+        RECT client{};
+        GetClientRect(window, &client);
+        auto row = rowBox(std::clamp(selected, 0, std::max(0, count() - 1)), client);
+        POINT anchor{row.right, row.bottom};
+        ClientToScreen(window, &anchor);
+        ui::MenuPlacement placement;
+        placement.at = anchor;
+        popupOpen = true;
+        accessibilitySync();
+        ui::popup(*device, style, window, items, placement);
+        popupOpen = false;
+        SetForegroundWindow(window);
+        SetFocus(window);
+        changed();
+    }
+    // Enter / click on a row of the rules page.
+    void ruleActivate(const Field& field) {
+        notice.clear(); noticeBad = false;
+        if (field.section == L"@rules") openEditor(ruleIndex(field.key));
+        else if (field.section == L"@rulesaction" && field.key == L"add") openEditor(-1);
+        else if (pickRow(field)) notice = tr::pick(L"Hold the mouse button on this row and release it over a window", L"Зажмите кнопку мыши на этой строке и отпустите над окном");
+        else if (field.key == L"save") saveEditor();
+        else if (field.key == L"cancel") closeEditor();
+        else if (field.key == L"delete") confirmDelete(editIndex);
+    }
+    // A click on the arrows or the cross at the right end of a rule row; false when it was not on one.
+    bool ruleRowClick(const Field& field, int x, const RECT& client) {
+        if (field.section != L"@rules") return false;
+        int index = ruleIndex(field.key);
+        if (index < 0) return false;
+        if (x > client.right - (int)style.px(52)) confirmDelete(index);
+        else if (x > client.right - (int)style.px(92)) moveRule(index, 1);
+        else if (x > client.right - (int)style.px(132)) moveRule(index, -1);
+        else return false;
+        return true;
+    }
+    bool ruleListKey(UINT key, bool ctrl) {
+        if (editor || selected < 0 || selected >= (int)ruleList.size()) return false;
+        if (key == VK_DELETE) { confirmDelete(selected); return true; }
+        if (ctrl && (key == VK_UP || key == VK_DOWN)) { moveRule(selected, key == VK_UP ? -1 : 1); return true; }
+        return false;
+    }
+    void back() {
+        if (group == RulesGroup && editor) closeEditor();
+        else if (group >= 0) selectGroup(-1);
+        else leave();
     }
     bool bindingsValid() const {
         std::vector<std::pair<UINT, UINT>> used;
@@ -174,6 +600,7 @@ private:
         SetTimer(window, WriteTimer, 300, nullptr);
     }
     void propose(const Field& field, const std::wstring& value) {
+        if (field.section == L"@rule") { proposeRule(field, value); return; }
         auto name = path(field.section, field.key);
         drafts[name] = value;
         bool accepted = valid(field, value);
@@ -215,7 +642,7 @@ private:
     }
     void cancelEdit() { captureHook.stop(); editing = capturing = replace = false; buffer.clear(); }
     void requestReset() {
-        if (group < 0) return;
+        if (group < 0 || group == RulesGroup) return;
         std::vector<ui::MenuItem> items(2);
         items[0].id = 1; items[0].label = tr::get(tr::SmartReset); items[0].danger = true;
         items[0].detail = tr::get(tr::SmartResetHint);
@@ -237,7 +664,12 @@ private:
     }
     void selectGroup(int next) {
         cancelEdit();
+        clearRuleDrafts();
+        editor = false;
+        notice.clear(); noticeBad = false;
         group = next;
+        if (next == RulesGroup) reloadRules();
+        else ruleRows.clear();
         selected = scroll = 0;
         selection = scrollShown = 0;
         transition = 0;
@@ -324,7 +756,7 @@ private:
     }
 
 public:
-    bool active = false, returning = false, popupOpen = false, dragging = false;
+    bool active = false, returning = false, popupOpen = false, dragging = false, picking = false;
     int group = -1, selected = 0, visibleRows = 9, top = 108, rowHeight = 50;
     float transition = 1;
     ui::Style style;
@@ -336,6 +768,10 @@ public:
     void refresh() { style.init(host.config, GetDpiForWindow(window)); changed(); }
     std::vector<const Field*> entries() const {
         std::vector<const Field*> rows;
+        if (group == RulesGroup) {
+            for (auto& field : ruleRows) rows.push_back(&field);
+            return rows;
+        }
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields())
             if (field.group == group && !(field.section == L"tray" && field.key == L"pinned")) rows.push_back(&field);
@@ -439,6 +875,12 @@ public:
         auto rows = entries();
         if (selected >= (int)rows.size()) return;
         const auto field = *rows[selected];
+        if (field.section == L"@rules" || field.section == L"@rulesaction" || (field.section == L"@rule" && field.kind == Kind::Action)) {
+            if (activate) ruleActivate(field);
+            ensureVisible();
+            changed();
+            return;
+        }
         auto current = value(field);
         if (field.kind == Kind::Indicator) {
             auto order = read(L"tray", L"indicators", L"layout,network,sound,battery,files");
@@ -465,7 +907,7 @@ public:
         if (!active) return false;
         if (key == VK_LEFT && !capturing && !editing &&
             ((modifiers == UINT_MAX ? winkeys::currentMods() : modifiers) & MOD_ALT)) {
-            if (group >= 0) selectGroup(-1); else leave();
+            back();
             return true;
         }
         bool ctrl = GetKeyState(VK_CONTROL) < 0;
@@ -493,12 +935,14 @@ public:
             else if (key == VK_RIGHT) chord += L"Right";
             else if (key == VK_UP) chord += L"Up";
             else if (key == VK_DOWN) chord += L"Down";
+            else if (key == VK_OEM_3) chord += L"Grave";
             else return true;
             auto rows = entries();
             propose(*rows[selected], chord);
             cancelEdit(); changed(); return true;
         }
         if (editing) {
+            if (key == VK_ESCAPE && group == RulesGroup) { cancelEdit(); changed(); return true; } // the draft stays; "Cancel" drops it
             if (key == VK_ESCAPE) {
                 auto field = entries()[selected];
                 auto name = path(field->section, field->key);
@@ -530,7 +974,7 @@ public:
                 return true;
             }
             if (key == VK_BACK) {
-                if (buffer.empty()) { leave(); return true; }
+                if (buffer.empty() && group != RulesGroup) { leave(); return true; }
                 if (replace) buffer.clear();
                 else if (!buffer.empty()) buffer.pop_back();
                 replace = false;
@@ -539,7 +983,12 @@ public:
             if (key == VK_TAB) cancelEdit();
             else return true;
         }
-        if (key == VK_ESCAPE || key == VK_BACK) { leave(); return true; }
+        if (group == RulesGroup && ruleListKey(key, ctrl)) return true;
+        if (key == VK_ESCAPE || key == VK_BACK) {
+            if (group == RulesGroup && editor) closeEditor();
+            else leave();
+            return true;
+        }
         if (key == VK_TAB) {
             int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
             selectGroup(group < 0 ? (direction > 0 ? 0 : GroupCount - 1) : (group + direction + GroupCount) % GroupCount); return true;
@@ -569,9 +1018,15 @@ public:
     // A slider spans the width under its label; its value sits at the right end of the same line.
     float trackLeft() const { return style.px(20); }
     float trackRight(const RECT& client) const { return client.right - style.px(76); }
+    // Called when the button is released after a window pick started by beginDrag (the launcher forwards WM_LBUTTONUP).
+    void endDrag() {
+        if (!picking) return;
+        picking = false;
+        finishPick();
+    }
     void drag(int x, const RECT& client) {
         auto rows = entries();
-        if (group < 0 || selected >= (int)rows.size()) return;
+        if (picking || group < 0 || selected >= (int)rows.size()) return;
         auto field = rows[selected];
         if (field->kind != Kind::Number) return;
         float left = trackLeft(), right = trackRight(client);
@@ -583,6 +1038,14 @@ public:
         if (group < 0 || index < 0 || y >= client.bottom - style.px(FooterDp)) return false;
         auto field = entries()[index];
         auto box = rowBox(index, client);
+        if (pickRow(*field)) {
+            cancelEdit();
+            selected = index;
+            picking = dragging = true;
+            notice = tr::pick(L"Release the button over the window", L"Отпустите кнопку над нужным окном"); noticeBad = false;
+            changed();
+            return true;
+        }
         if (field->kind != Kind::Number || x < trackLeft() || y < box.top + rowHeight / 2) return false;
         cancelEdit(); selected = index; dragging = true;
         drag(x, client);
@@ -590,21 +1053,25 @@ public:
     }
     void mouse(int x, int y, const RECT& client, bool click) {
         hover = at(y);
-        if (group >= 0 && y < (int)style.px(64) && x > client.right - (int)style.px(132)) hover = -2;
+        if (group >= 0 && group != RulesGroup && y < (int)style.px(64) && x > client.right - (int)style.px(132)) hover = -2;
         if (y >= client.bottom - (int)style.px(FooterDp)) hover = -1;
         if (!click) { if (hover >= 0 && hover != selected && !editing && !capturing) selected = hover; // one highlight: the pointer moves the selection
             changed(false); return; }
-        if (group >= 0 && y < (int)style.px(64) && x > client.right - (int)style.px(132)) {
+        if (group >= 0 && group != RulesGroup && y < (int)style.px(64) && x > client.right - (int)style.px(132)) {
             requestReset(); return;
         }
         if (y < (int)style.px(64) && x < (int)style.px(56)) {
-            if (group < 0) leave(); else selectGroup(-1);
+            back();
             return;
         }
         if (hover < 0) return;
         cancelEdit(); selected = hover;
         if (group >= 0) {
             auto field = entries()[selected];
+            if (group == RulesGroup) {
+                notice.clear(); noticeBad = false;
+                if (ruleRowClick(*field, x, client)) return;
+            }
             if (field->kind == Kind::Choice || field->kind == Kind::Preset) { choose(*field, client); return; }
             if (field->kind == Kind::Indicator && x > client.right - (int)style.px(88)) {
                 adjust(x > client.right - (int)style.px(48) ? 1 : -1); return;
@@ -618,7 +1085,12 @@ public:
         ensureVisible(); changed();
     }
     void pointerLeave() { hover = -1; changed(false); }
-    static LONG fieldIdentity(const Field& field) {
+    LONG fieldIdentity(const Field& field) const {
+        if (field.group == RulesGroup) {
+            for (size_t index = 0; index < ruleRows.size(); ++index)
+                if (ruleRows[index].section == field.section && ruleRows[index].key == field.key) return 5000 + (LONG)index;
+            return 0;
+        }
         for (size_t index = 0; index < fields().size(); ++index)
             if (fields()[index].section == field.section && fields()[index].key == field.key) return 100 + (LONG)index;
         return 0;
@@ -643,7 +1115,7 @@ public:
         if (active) {
             add(1, ROLE_SYSTEM_PUSHBUTTON, 0, a11y::Activate,
                 {0, 0, (LONG)style.px(56), (LONG)style.px(64)}, {tr::get(tr::FilesBack), L"", L"", tr::get(tr::FilesBack), L"Alt+Left"});
-            if (group >= 0)
+            if (group >= 0 && group != RulesGroup)
                 add(2, ROLE_SYSTEM_PUSHBUTTON, 0, a11y::Activate,
                     {client.right - (LONG)style.px(132), 0, client.right, (LONG)style.px(64)},
                     {tr::get(tr::SmartReset), L"", tr::get(tr::SmartResetHint), tr::get(tr::SmartReset), L"Ctrl+R"});
@@ -655,7 +1127,7 @@ public:
                 if (bounds.top < top || bounds.bottom > client.bottom - (LONG)style.px(FooterDp)) state |= STATE_SYSTEM_OFFSCREEN;
                 if (group < 0) {
                     add(1000 + index, ROLE_SYSTEM_PUSHBUTTON, state, a11y::Focus | a11y::Activate, bounds,
-                        {tr::get(groupLabel(index)), L"", tr::get(tr::PrefRootHint), tr::get(tr::FilesOpen),
+                        {groupName(index), L"", tr::get(tr::PrefRootHint), tr::get(tr::FilesOpen),
                          L"Ctrl+" + std::to_wstring(index + 1)});
                     continue;
                 }
@@ -682,10 +1154,11 @@ public:
                     role = ROLE_SYSTEM_SLIDER;
                     detail = std::to_wstring(field.low) + L"…" + std::to_wstring(field.high) + L". " + detail;
                 }
+                if (field.kind == Kind::Action) role = ROLE_SYSTEM_PUSHBUTTON;
                 if (invalid.count(name)) { state |= STATE_SYSTEM_ALERT_HIGH; detail = tr::get(tr::PrefInvalid); }
                 if (failed) detail = tr::get(tr::PrefSaveFailed);
                 add(fieldIdentity(field), role, state, actions, bounds,
-                    {tr::get(fieldLabel(field)), current, detail,
+                    {fieldName(field), current, detail,
                      tr::get(field.kind == Kind::Choice || field.kind == Kind::Preset ? tr::FilesOpen : tr::PrefAccessChange), L""});
             }
             add(3, ROLE_SYSTEM_STATICTEXT, STATE_SYSTEM_READONLY, 0,
@@ -693,7 +1166,8 @@ public:
         }
         a11y::View view;
         view.active = active && !accessPaused && !popupOpen;
-        view.name = tr::get(groupLabel(group)); view.description = tr::get(statusLabel());
+        auto viewName = groupName(group);
+        view.name = viewName.c_str(); view.description = tr::get(statusLabel());
         view.items = items.data(); view.count = (UINT)items.size();
         if (active && selected >= 0 && selected < count()) view.focus = group < 0 ? 1000 + selected : fieldIdentity(*entries()[selected]);
         accessible.update(view);
@@ -706,12 +1180,12 @@ public:
         a11y::Request request;
         if (!active || accessPaused || popupOpen || dragging || !accessible.request(cookie, token, request)) return FALSE;
         if (request.child == 1 && request.action == a11y::Activate) {
-            if (group >= 0) selectGroup(-1); else leave(); return TRUE;
+            back(); return TRUE;
         }
-        if (request.child == 2 && group >= 0 && request.action == a11y::Activate) { requestReset(); return TRUE; }
+        if (request.child == 2 && group >= 0 && group != RulesGroup && request.action == a11y::Activate) { requestReset(); return TRUE; }
         int index = -1;
         auto rows = entries();
-        if (group < 0 && request.child >= 1000 && request.child < 1007) index = request.child - 1000;
+        if (group < 0 && request.child >= 1000 && request.child < 1000 + GroupCount) index = request.child - 1000;
         if (group >= 0)
             for (size_t current = 0; current < rows.size(); ++current)
                 if (fieldIdentity(*rows[current]) == request.child) index = (int)current;
@@ -726,7 +1200,7 @@ public:
             } else adjust(1, true);
             return TRUE;
         }
-        if (request.action != a11y::SetValue || group < 0 || request.length > 4095) return FALSE;
+        if (request.action != a11y::SetValue || group < 0 || request.length > 4095 || rows[index]->kind == Kind::Action || rows[index]->section == L"@rules") return FALSE;
         const auto& field = *rows[index];
         auto value = std::wstring(request.value ? request.value : L"", request.length);
         if (field.kind == Kind::Indicator) {
@@ -774,9 +1248,11 @@ public:
                                            D2D1::IdentityMatrix(), shown, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
         RECT back{(LONG)style.px(ui::space::Small), 0, (LONG)style.px(52), (LONG)style.px(64)};
         canvas.text(L"‹", back, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
-        RECT heading{back.right, 0, client.right - (LONG)style.px(group >= 0 ? 136 : ui::space::Large), back.bottom};
-        canvas.text(tr::get(groupLabel(group)), heading, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
-        if (group >= 0) {
+        bool hasReset = group >= 0 && group != RulesGroup;
+        RECT heading{back.right, 0, client.right - (LONG)style.px(hasReset ? 136 : ui::space::Large), back.bottom};
+        canvas.text(group == RulesGroup && editor ? (editIndex >= 0 ? ruleDraft.name : std::wstring(tr::pick(L"New rule", L"Новое правило"))) : groupName(group),
+                    heading, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
+        if (hasReset) {
             auto reset = D2D1::RectF(client.right - style.px(128), style.px(16), client.right - style.px(12), style.px(48));
             ui::State resetState;
             resetState.hot = resetHot;
@@ -796,7 +1272,7 @@ public:
             ui::State state;
             state.hot = index < (int)hovered.size() ? hovered[index] : 0;
             if (group < 0) {
-                ui::row(canvas, render::rect(box), tr::get(groupLabel(index)), L"", nullptr, false, ui::State{});
+                ui::row(canvas, render::rect(box), groupName(index), L"", nullptr, false, ui::State{});
                 auto summary = summaryFor(index);
                 if (!summary.empty()) {
                     RECT label{box.left, box.top, box.right - (LONG)style.px(44), box.bottom};
@@ -812,12 +1288,24 @@ public:
             ui::row(canvas, render::rect(box), L"", L"", nullptr, false, ui::State{}, error);
             if (error) canvas.stroke(render::rect(box), ui::radius::Row, render::color(style.danger));
             bool quiet = false; // toggles and sliders show their state in the control, no second line of text
-            bool plainRow = field.kind == Kind::Toggle || field.kind == Kind::Indicator;
+            bool plainRow = field.kind == Kind::Toggle || field.kind == Kind::Indicator || field.kind == Kind::Action;
+            bool ruleRow = field.section == L"@rules"; // a rule of the list: name, summary, and ↑ ↓ ✕ at the right end
             RECT label{box.left + (LONG)style.px(ui::space::Medium), box.top,
-                       box.right - (LONG)style.px(field.kind == Kind::Indicator ? 144 : 64),
+                       box.right - (LONG)style.px(field.kind == Kind::Indicator || ruleRow ? 144 : 64),
                        plainRow ? box.bottom : box.top + rowHeight / 2};
-            canvas.text(tr::get(fieldLabel(field)), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, canvas.fg());
-            RECT detail{label.left, label.bottom, box.right - (LONG)style.px(ui::space::Large), box.bottom};
+            auto labelInk = field.kind != Kind::Action ? canvas.fg()
+                            : field.key == L"delete" ? render::color(style.danger) : canvas.accent();
+            canvas.text(fieldName(field), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, labelInk);
+            RECT detail{label.left, label.bottom, box.right - (LONG)style.px(ruleRow ? 144 : ui::space::Large), box.bottom};
+            if (ruleRow) {
+                RECT up{box.right - (LONG)style.px(132), box.top, box.right - (LONG)style.px(92), box.bottom};
+                RECT down{up.right, box.top, box.right - (LONG)style.px(52), box.bottom};
+                RECT remove{down.right, box.top, box.right - (LONG)style.px(12), box.bottom};
+                canvas.text(L"↑", up, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
+                canvas.text(L"↓", down, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
+                canvas.text(L"✕", remove, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, render::color(style.danger), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            if (field.kind == Kind::Action) continue;
             if (field.section == L"windows" && field.key == L"layout") {
                 RECT miniature{box.right - (LONG)style.px(92), box.top + (LONG)style.px(8),
                                 box.right - (LONG)style.px(12), box.bottom - (LONG)style.px(8)};
@@ -913,11 +1401,12 @@ public:
                         1, canvas.fg(.28f));
         }
         const wchar_t* message = failed ? tr::get(tr::PrefSaveFailed) : (invalid.count(L"modules/launcher") || invalid.count(L"modules/panel")) ? tr::get(tr::PrefLauncherRequired)
+                       : !notice.empty() ? notice.c_str()
                        : !invalid.empty() ? tr::get(tr::PrefInvalid)
                        : capturing ? tr::get(entries()[selected]->fallback.empty() ? tr::SmartOptionalCapture : tr::PrefCapture)
                        : nullptr;
         if (message) { // status floats above the list: no permanent footer strip
-            bool bad = failed || !invalid.empty();
+            bool bad = failed || !invalid.empty() || (!notice.empty() && noticeBad);
             float width = std::min<float>(client.right - style.px(32),
                                           ui::measure(canvas.write, message, style.face, style.px(ui::font::Small)) + style.px(28));
             float height = style.px(30), cx = client.right / 2.f, y = client.bottom - style.px(FooterDp) - height - style.px(6);

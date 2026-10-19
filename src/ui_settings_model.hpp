@@ -6,7 +6,7 @@
 #include <vector>
 
 namespace preferences {
-enum class Kind { Toggle, Number, Choice, Text, Hotkey, Color, Indicator, Preset };
+enum class Kind { Toggle, Number, Choice, Text, Hotkey, Color, Indicator, Preset, Action };
 struct Field {
     int group;
     std::wstring section, key, fallback;
@@ -99,7 +99,11 @@ inline const std::vector<Field>& fields() {
         {5, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"AetherUIFiles.exe"}},
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}, // in Appearance: a page of one setting helped nobody
         {1, L"windows", L"layoutMemory", L"0", Kind::Toggle},
-        {1, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100}
+        {1, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100},
+        {2, L"keys", L"pin", L"Mod+P", Kind::Hotkey},
+        {2, L"keys", L"scratchpad", L"Mod+Grave", Kind::Hotkey},
+        {2, L"keys", L"scratchpad2", L"", Kind::Hotkey},
+        {2, L"keys", L"scratchpad3", L"", Kind::Hotkey}
     };
     return values;
 }
@@ -111,6 +115,7 @@ inline wchar_t listSeparator(const Field& field) {
         return L';';
     return 0;
 }
+inline constexpr int RulesGroup = 6; // the window rules page: rows are built by the page, not listed in fields()
 inline std::vector<std::wstring> listItems(const std::wstring& text, wchar_t separator) {
     std::vector<std::wstring> items;
     for (size_t p = 0; p <= text.size();) {
@@ -137,6 +142,7 @@ inline bool valid(const Field& field, const std::wstring& value) {
     if (value.size() > 4095 || value.find_first_of(L"\r\n") != std::wstring::npos ||
         value.find(L'\0') != std::wstring::npos) return false;
     if (field.section == L"modules" && (field.key == L"launcher" || field.key == L"panel") && value != L"1") return false;
+    if (field.kind == Kind::Action) return false;
     if (field.kind == Kind::Number) return integer(value, field.low, field.high);
     if (field.kind == Kind::Toggle) return value == L"0" || value == L"1";
     if (field.kind == Kind::Color)

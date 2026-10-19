@@ -35,9 +35,9 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         tr::forced() = language; page.refresh();
         for (int group = 0; group < preferences::GroupCount; ++group) {
             check(root->accDoDefaultAction(accessibleChild(1000 + group)) == S_OK &&
-                      accessibleText(root, 0) == tr::get(preferences::groupLabel(group)), "all section names follow active UI language");
+                      accessibleText(root, 0) == preferences::groupName(group), "all section names follow active UI language");
             for (auto entry : page.entries())
-                check(accessibleText(root, preferences::Page::fieldIdentity(*entry)) == tr::get(preferences::fieldLabel(*entry)),
+                check(accessibleText(root, page.fieldIdentity(*entry)) == preferences::fieldName(*entry),
                       "every preference exposes its localized visible label");
             check(root->accDoDefaultAction(accessibleChild(1)) == S_OK, "accessible section navigation returns to root");
         }
@@ -56,7 +56,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     check(root->accDoDefaultAction(accessibleChild(1001)) == S_OK && page.group == 1,
           "accessible section action enters Windows settings");
     auto field = [&](const wchar_t* section, const wchar_t* key) {
-        for (const auto& entry : preferences::fields()) if (entry.section == section && entry.key == key) return preferences::Page::fieldIdentity(entry);
+        for (const auto& entry : preferences::fields()) if (entry.section == section && entry.key == key) return page.fieldIdentity(entry);
         check(false, "accessible test field exists"); return (LONG)0;
     };
     auto gap = field(L"windows", L"gap"), layout = field(L"windows", L"layout");
@@ -164,6 +164,59 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     check(accessibleSet(root, shortcut, L"A") == E_INVALIDARG && page.flush() &&
               ini(host.config, L"keys", L"focusLeft") == L"Ctrl+Alt+Left", "accessible shortcut cannot steal normal typing key");
     check(accessibleSet(root, shortcut, L"") == S_OK && page.flush(), "accessible optional shortcut can be disabled");
+    {   // window rules page: add, validate, save, reorder and delete through the accessibility interface and the keyboard
+        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && root->accDoDefaultAction(accessibleChild(1000 + preferences::RulesGroup)) == S_OK &&
+                  page.group == preferences::RulesGroup, "the window rules page is reachable");
+        auto rows = page.entries();
+        check(rows.size() == 2 && rows[0]->key == L"add" && rows[1]->key == L"test", "an empty rule list offers adding and checking");
+        check(root->accDoDefaultAction(accessibleChild(page.fieldIdentity(*rows[0]))) == S_OK && page.entries().size() > 10,
+              "adding a rule opens the editor");
+        auto editorField = [&](const wchar_t* key) {
+            for (auto entry : page.entries()) if (entry->key == key) return page.fieldIdentity(*entry);
+            check(false, "rule editor field exists");
+            return (LONG)0;
+        };
+        auto saved = [&](size_t count) { return rules::load(host.config, 5).size() == count; };
+        check(root->accDoDefaultAction(accessibleChild(editorField(L"save"))) == S_OK && page.entries().size() > 10 && saved(0),
+              "a rule that names nothing is refused and nothing is written");
+        check(accessibleSet(root, editorField(L"process"), L"notepad.exe") == S_OK &&
+                  accessibleSet(root, editorField(L"workspace"), L"99") == E_INVALIDARG, "a workspace beyond the range is not accepted");
+        check(accessibleSet(root, editorField(L"workspace"), L"2") == S_OK &&
+                  accessibleSet(root, editorField(L"floating"), preferences::choiceLabel(L"float")) == S_OK &&
+                  accessibleSet(root, editorField(L"title"), L"*todo*") == S_OK, "rule fields take validated values");
+        check(root->accDoDefaultAction(accessibleChild(editorField(L"save"))) == S_OK && saved(1) && page.entries().size() == 3,
+              "saving writes the rule and returns to the list");
+        auto stored = rules::load(host.config, 5);
+        check(stored[0].name == L"notepad" && stored[0].process == L"notepad.exe" && stored[0].workspace == 2 && stored[0].floating == 1 &&
+                  stored[0].title == L"*todo*", "the saved rule is named after its program and keeps every field");
+        check(root->accDoDefaultAction(accessibleChild(page.fieldIdentity(*page.entries()[1]))) == S_OK && page.entries().size() > 10,
+              "adding a second rule opens the editor again");
+        check(accessibleSet(root, editorField(L"name"), L"notepad") == S_OK && accessibleSet(root, editorField(L"class"), L"Notepad*") == S_OK &&
+                  root->accDoDefaultAction(accessibleChild(editorField(L"save"))) == S_OK && saved(1),
+              "a duplicate rule name is refused");
+        check(accessibleSet(root, editorField(L"name"), L"[x]") == E_INVALIDARG, "brackets are not accepted in a rule name");
+        check(accessibleSet(root, editorField(L"name"), L"second") == S_OK &&
+                  root->accDoDefaultAction(accessibleChild(editorField(L"save"))) == S_OK && saved(2),
+              "a second rule is saved after the name is fixed");
+        stored = rules::load(host.config, 5);
+        check(stored[0].name == L"notepad" && stored[1].name == L"second" && stored[1].cls == L"Notepad*", "new rules go to the end of the list");
+        auto confirmDelete = [&] {
+            accessibilityMenuCheck = [&] {
+                auto menu = FindWindowW(L"AetherUI.Menu", nullptr);
+                IAccessible* options = nullptr;
+                check(menu && SUCCEEDED(AccessibleObjectFromWindow(menu, OBJID_CLIENT, IID_IAccessible, (void**)&options)) && options,
+                      "the delete confirmation is a real popup");
+                check(options->accDoDefaultAction(accessibleChild(1)) == S_OK, "the confirmation can be accepted");
+                options->Release();
+            };
+            PostMessageW(window, WM_APP + 81, 0, 0);
+        };
+        page.selected = 0;
+        confirmDelete();
+        check(page.key(VK_DELETE, 0) && saved(1) && rules::load(host.config, 5)[0].name == L"second", "Delete removes the selected rule after confirmation");
+        accessibilityMenuCheck = {};
+        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the rules page");
+    }
     BSTR staleName = nullptr;
     check(root->get_accName(accessibleChild(gap), &staleName) == E_INVALIDARG, "retained child id cannot accidentally address a different section field");
     check(SendMessageW(window, a11y::ActionMessage, 999999, 0x1234) == FALSE, "forged action token is rejected without dereferencing message payload");

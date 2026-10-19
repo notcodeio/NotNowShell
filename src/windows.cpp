@@ -3,7 +3,8 @@
 #include <atomic>
 #include <unordered_map>
 #include "layout.hpp"
-#include "rules.hpp"
+#include "rules_store.hpp"
+#include "scratchpad.hpp"
 #include "game.hpp"
 #include "panel_layout.hpp"
 #include "tiling_tree.hpp"
@@ -40,6 +41,9 @@ struct Client {
     layout::Size ribbonMinimumDip{0, 0};
     bool ribbonRestorePending = false, ribbonRestoreReveal = false;
     ULONGLONG ribbonForegroundAt = 0; // since when the window to park has been in the foreground
+    // Pinned: floating and topmost on every workspace (TogglePin, `pin=1` in a rule). The flags remember what to restore.
+    bool pinned = false, wasFloating = false, wasTopmost = false;
+    int scratchpad = 0; // 1-based index of the scratchpad this window is, else 0
 };
 static Host host;
 static HWND sink;
@@ -69,13 +73,23 @@ static bool gameFloat = true;
 static std::wstring gameLaunchers, gameHelpers;
 static game::Table processes;
 static bool processesFresh = false;
-struct Rule {
-    std::wstring process, cls;
-    int floating, space, monitor;
-};
-static std::vector<Rule> rules;
+static std::vector<rules::Rule> windowRules;
 static std::vector<HMONITOR> monitors;
 static monitorid::Registry monitorRegistry;
+// One scratchpad: a command that opens a window which one key shows (centred, floating, topmost) and hides again.
+struct Pad {
+    std::wstring command, process = L"*", cls = L"*"; // [scratchpad] command=, process=, class= (which new window is ours)
+    int widthPercent = 70, heightPercent = 60;
+    HWND window = nullptr;
+    DWORD pid = 0;
+    bool shown = false;
+    bool launching = false;
+    ULONGLONG deadline = 0;
+    std::vector<HWND> before; // windows that existed when the command started: the new one is not among them
+    bool placed = false;      // the user moved or resized it: that geometry wins over width/height
+    scratchpad::Fraction part;
+};
+static Pad pads[scratchpad::Count];
 static layout::Mode mode = layout::Mode::Master;
 static HWND dragging = nullptr;
 static ULONGLONG dragStartedAt = 0;
@@ -231,16 +245,7 @@ static BOOL CALLBACK listMonitor(HMONITOR m, HDC, LPRECT, LPARAM) {
     monitors.push_back(m);
     return TRUE;
 }
-static void loadRules() {
-    wchar_t sections[32768];
-    GetPrivateProfileSectionNamesW(sections, 32768, host.config);
-    for (auto s = sections; *s; s += wcslen(s) + 1)
-        if (!wcsncmp(s, L"rule:", 5))
-            rules.push_back({ini(host.config, s, L"process", L"*"), ini(host.config, s, L"class", L"*"),
-                             number(host.config, s, L"floating", -1, -1, 1),
-                             number(host.config, s, L"workspace", 0, 0, spaces) - 1,
-                             number(host.config, s, L"monitor", 0, 0, 32) - 1});
-}
+static void loadRules() { windowRules = rules::load(host.config, spaces); }
 static std::wstring processName(DWORD pid) {
     std::wstring process;
     auto handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
@@ -260,12 +265,15 @@ static bool inScope(const std::wstring& process) {
     return (includeProcesses.empty() || matchesProcessList(includeProcesses, process)) &&
            (excludeProcesses.empty() || !matchesProcessList(excludeProcesses, process));
 }
-static const Rule* ruleFor(HWND w, const std::wstring& process) {
-    wchar_t cls[256];
+static const rules::Rule* ruleFor(HWND w, const std::wstring& process) {
+    wchar_t cls[256]{};
     GetClassNameW(w, cls, 256);
-    for (auto& rule : rules)
-        if (wildcard(rule.process, process) && wildcard(rule.cls, cls)) return &rule;
-    return nullptr;
+    // The title is only read when some rule asks for it: a hung window answers WM_GETTEXT slowly.
+    std::wstring text;
+    bool wantTitle = std::any_of(windowRules.begin(), windowRules.end(), [](const auto& rule) { return rule.title != L"*"; });
+    if (wantTitle) text = title(w);
+    auto index = rules::firstMatch(windowRules, process, cls, text);
+    return index < 0 ? nullptr : &windowRules[index];
 }
 static bool excluded(HWND w) {
     wchar_t cls[128];
@@ -297,6 +305,118 @@ static Client* find(HWND w) {
 static std::unordered_map<HWND, ULONGLONG> firstSeen;
 static bool scanStarted = false, graceWaiting = false;
 static ULONGLONG UnfocusedGraceMs = 4000; // [windows] unfocusedGraceMs; 0 tiles new windows at once
+// Moves a window so that its visible frame (without the invisible DWM resize borders) is `box`. Asynchronous: the target
+// may belong to a hung thread. `after` = HWND_TOPMOST etc. changes the z-order in the same call.
+static void moveVisible(HWND w, const scratchpad::Box& box, HWND after = nullptr, UINT flags = 0) {
+    RECT outer{}, visible{};
+    GetWindowRect(w, &outer);
+    visible = outer;
+    DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible));
+    int x = box.x - (visible.left - outer.left), y = box.y - (visible.top - outer.top);
+    int width = box.w + (outer.right - outer.left) - (visible.right - visible.left),
+        height = box.h + (outer.bottom - outer.top) - (visible.bottom - visible.top);
+    SetWindowPos(w, after, x, y, width, height, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS | (after ? 0 : SWP_NOZORDER) | flags);
+}
+static scratchpad::Box boxOf(const RECT& r) { return {r.left, r.top, r.right - r.left, r.bottom - r.top}; }
+// Size a floating window to a share of its monitor's work area and centre it (rule `width=` / `height=`); a share of 0
+// keeps that dimension.
+static void sizeFloating(Client& client, int widthPercent, int heightPercent) {
+    if (!widthPercent && !heightPercent) return;
+    auto monitor = client.monitorOverride ? client.monitorOverride : MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST);
+    auto area = boxOf(workArea(monitor, monitorDpi(monitor)));
+    RECT visible{};
+    if (FAILED(DwmGetWindowAttribute(client.w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible)))) GetWindowRect(client.w, &visible);
+    auto box = boxOf(visible);
+    if (widthPercent) box.w = std::min(area.w, area.w * std::max(10, widthPercent) / 100);
+    if (heightPercent) box.h = std::min(area.h, area.h * std::max(10, heightPercent) / 100);
+    box.x = area.x + (area.w - box.w) / 2;
+    box.y = area.y + (area.h - box.h) / 2;
+    moveVisible(client.w, box);
+}
+static void resetPlacement(Client& cl) {
+    cl.smartFloating = false;
+    cl.positionAttempts = 0;
+    cl.positionedAt = 0;
+    cl.ribbonFailed = false;
+    if (!cl.ribbonParked) cl.ribbonGoal = 0;
+    cl.ribbonAt = 0;
+    cl.monitorMovePending = smartTiling && !cl.floating;
+    cl.minimumChecked = 0;
+}
+// Windows that must never be pinned or turned into a scratchpad: the desktop, the taskbars and our own windows.
+static bool pinnable(HWND w) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (!IsWindow(w) || pid == GetCurrentProcessId()) return false;
+    wchar_t cls[128]{};
+    GetClassNameW(w, cls, 128);
+    return wcscmp(cls, L"Progman") && wcscmp(cls, L"WorkerW") && wcscmp(cls, L"Shell_TrayWnd") &&
+           wcscmp(cls, L"Shell_SecondaryTrayWnd") && wcsncmp(cls, L"AetherUI.", 9);
+}
+static void setPinned(Client& cl, bool on) {
+    if (cl.pinned == on || cl.scratchpad || (on && !pinnable(cl.w))) return;
+    cl.pinned = on;
+    if (on) {
+        cl.wasTopmost = (GetWindowLongPtrW(cl.w, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+        cl.wasFloating = cl.floating;
+        cl.floating = true;
+        SetPropW(cl.w, L"AetherUI.Pinned", (HANDLE)(UINT_PTR)GetCurrentProcessId());
+        SetWindowPos(cl.w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    } else {
+        cl.floating = cl.wasFloating;
+        cl.space = current; // the window stays where the user is
+        RemovePropW(cl.w, L"AetherUI.Pinned");
+        if (!cl.wasTopmost)
+            SetWindowPos(cl.w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    }
+    resetPlacement(cl);
+}
+// Starts managing a window. `forced` (a scratchpad claiming its window) ignores the process scope and the rules.
+static Client* adopt(HWND w, bool forced = false) {
+    DWORD pid;
+    GetWindowThreadProcessId(w, &pid);
+    WINDOWPLACEMENT p{sizeof(p)};
+    GetWindowPlacement(w, &p);
+    std::wstring process;
+    if (!windowRules.empty() || !includeProcesses.empty() || !excludeProcesses.empty()) process = processName(pid);
+    if (!forced && !inScope(process)) return nullptr;
+    auto rule = forced ? nullptr : ruleFor(w, process);
+    if (rule && rule->ignore) return nullptr; // not managed at all: no property, no tiling, nothing is moved
+    auto style = GetWindowLongPtrW(w, GWL_STYLE);
+    // A non-elevated shell cannot safely manage elevated windows.
+    if (!SetPropW(w, L"AetherUI.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId())) return nullptr;
+    remember(w, p);
+    Client client{w, pid, current, excluded(w) || !(style & WS_THICKFRAME), false, p};
+    if (!assignGeneration(client)) {
+        forget(w);
+        return nullptr;
+    }
+    if (gameFloat && !client.floating) {
+        if (!processesFresh) {
+            processes = game::snapshot();
+            processesFresh = true;
+        }
+        if (game::launchedBy(pid, processes, gameLaunchers, gameHelpers, GetCurrentProcessId())) client.floating = true;
+    }
+    if (rule) {
+        if (rule->floating >= 0) client.floating = rule->floating != 0;
+        if (rule->workspace > 0) client.space = rule->workspace - 1;
+        if (rule->monitor > 0 && rule->monitor <= (int)monitors.size()) {
+            client.monitorOverride = monitors[rule->monitor - 1];
+            client.preferredMonitor = monitorRegistry.key(client.monitorOverride);
+            client.monitorMovePending = true;
+            MONITORINFO mi{sizeof(mi)};
+            GetMonitorInfoW(client.monitorOverride, &mi);
+            SetWindowPos(w, nullptr, mi.rcWork.left + gap, mi.rcWork.top + gap, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        }
+        if (rule->pin) setPinned(client, true);
+        if (client.floating) sizeFloating(client, rule->width, rule->height);
+    }
+    if (auto anchor = find(focused[client.space])) client.insertionAnchor = anchor->generation;
+    clients.push_back(client);
+    return &clients.back();
+}
 static BOOL CALLBACK discover(HWND w, LPARAM) {
     if (!appWindow(w) || find(w)) return TRUE;
     if (scanStarted && w != GetForegroundWindow()) {
@@ -307,44 +427,7 @@ static BOOL CALLBACK discover(HWND w, LPARAM) {
             return TRUE;
         }
     }
-    DWORD pid;
-    GetWindowThreadProcessId(w, &pid);
-    WINDOWPLACEMENT p{sizeof(p)};
-    GetWindowPlacement(w, &p);
-    std::wstring process;
-    if (!rules.empty() || !includeProcesses.empty() || !excludeProcesses.empty()) process = processName(pid);
-    if (!inScope(process)) return TRUE;
-    auto style = GetWindowLongPtrW(w, GWL_STYLE);
-    // A non-elevated shell cannot safely manage elevated windows.
-    if (!SetPropW(w, L"AetherUI.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId())) return TRUE;
-    remember(w, p);
-    Client client{w, pid, current, excluded(w) || !(style & WS_THICKFRAME), false, p};
-    if (!assignGeneration(client)) {
-        forget(w);
-        return TRUE;
-    }
-    if (gameFloat && !client.floating) {
-        if (!processesFresh) {
-            processes = game::snapshot();
-            processesFresh = true;
-        }
-        if (game::launchedBy(pid, processes, gameLaunchers, gameHelpers, GetCurrentProcessId())) client.floating = true;
-    }
-    if (auto rule = ruleFor(w, process)) {
-        if (rule->floating >= 0) client.floating = rule->floating != 0;
-        if (rule->space >= 0) client.space = rule->space;
-        if (rule->monitor >= 0 && rule->monitor < (int)monitors.size()) {
-            client.monitorOverride = monitors[rule->monitor];
-            client.preferredMonitor = monitorRegistry.key(client.monitorOverride);
-            client.monitorMovePending = true;
-            MONITORINFO mi{sizeof(mi)};
-            GetMonitorInfoW(client.monitorOverride, &mi);
-            SetWindowPos(w, nullptr, mi.rcWork.left + gap, mi.rcWork.top + gap, 0, 0,
-                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-        }
-    }
-    if (auto anchor = find(focused[client.space])) client.insertionAnchor = anchor->generation;
-    clients.push_back(client);
+    adopt(w);
     return TRUE;
 }
 // Also re-hides windows that their application showed again while they belong
@@ -534,8 +617,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
                      outer.bottom - outer.top, x, y, width, height, (int)IsZoomed(w));
             trace(detail, w);
         }
-        SetWindowPos(w, nullptr, x, y, width, height,
-                     SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+        SetWindowPos(w, nullptr, x, y, width, height, SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
     }
     return TRUE;
 }
@@ -595,9 +677,18 @@ static void refresh() {
                !IsIconic(client.w) && IsWindowVisible(client.w) && !smart::fullscreen(client) && !client.minimumChecked;
     });
     if (auto active = find(GetForegroundWindow()))
-        if (active->space == current && !active->hidden) focused[current] = active->w;
+        if (active->space == current && !active->hidden && !active->pinned && !active->scratchpad) focused[current] = active->w;
     for (auto& c : clients) {
-        if (c.space == current)
+        if (c.scratchpad) {
+            if (pads[c.scratchpad - 1].shown) {
+                c.space = current;
+                show(c);
+            } else
+                hide(c);
+        } else if (c.pinned) {
+            c.space = current; // visible on every workspace
+            show(c);
+        } else if (c.space == current)
             show(c);
         else if (!reclaimed(c))
             hide(c);
@@ -626,6 +717,148 @@ static void refresh() {
     arranging = false;
 }
 #include "smart_tiling_memory.hpp"
+// ---- Scratchpad ----
+// First press: run `[scratchpad] command=`, wait for the window it opens (a window that did not exist before, optionally
+// narrowed by process=/class=), take it over as a floating topmost window centred on the monitor under the pointer. Next
+// press: hide it (not close). Next: show it on the current workspace and monitor, where the user left it. A window the
+// user closed starts the command again.
+static Client* padClient(Pad& pad) {
+    if (!pad.window) return nullptr;
+    auto client = find(pad.window);
+    if (!client || !client->scratchpad) {
+        pad.window = nullptr;
+        pad.shown = false;
+        return nullptr;
+    }
+    return client;
+}
+static BOOL CALLBACK collectWindow(HWND w, LPARAM list) {
+    ((std::vector<HWND>*)list)->push_back(w);
+    return TRUE;
+}
+struct PadSearch {
+    const Pad* pad;
+    HWND found;
+};
+static BOOL CALLBACK padCandidate(HWND w, LPARAM data) {
+    auto search = (PadSearch*)data;
+    if (search->found || !appWindow(w) || !pinnable(w) ||
+        std::find(search->pad->before.begin(), search->pad->before.end(), w) != search->pad->before.end())
+        return TRUE;
+    if (auto known = find(w); known && known->scratchpad) return TRUE; // another scratchpad's window
+    wchar_t cls[256]{};
+    GetClassNameW(w, cls, 256);
+    if (!wildcard(search->pad->cls, cls)) return TRUE;
+    if (search->pad->process != L"*") {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (!wildcard(search->pad->process, processName(pid))) return TRUE;
+    }
+    search->found = w;
+    return TRUE;
+}
+static void placePad(Pad& pad, Client& client) {
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    auto monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+    auto area = boxOf(workArea(monitor, monitorDpi(monitor)));
+    auto box = pad.placed && scratchpad::usable(pad.part) ? scratchpad::fromFraction(area, pad.part)
+                                                          : scratchpad::centered(area, pad.widthPercent, pad.heightPercent);
+    if (IsIconic(client.w) || IsZoomed(client.w)) ShowWindowAsync(client.w, SW_RESTORE);
+    moveVisible(client.w, box, HWND_TOPMOST);
+}
+static void claimPad(int index, HWND window) {
+    auto& pad = pads[index];
+    auto client = find(window);
+    if (!client) client = adopt(window, true);
+    if (!client) {
+        pad.launching = false;
+        startupLog(host, L"Scratchpad: could not take over the new window.");
+        return;
+    }
+    if (client->pinned) setPinned(*client, false);
+    client->scratchpad = index + 1;
+    client->floating = true;
+    resetPlacement(*client);
+    SetPropW(window, L"AetherUI.Scratchpad", (HANDLE)(UINT_PTR)(index + 1));
+    pad.window = window;
+    pad.pid = client->pid;
+    pad.launching = false;
+    pad.shown = true;
+    client->space = current;
+    placePad(pad, *client);
+    refresh();
+    focusWindow(window);
+}
+static void padTick() {
+    bool waiting = false;
+    for (int index = 0; index < scratchpad::Count; ++index) {
+        auto& pad = pads[index];
+        if (!pad.launching) continue;
+        PadSearch search{&pad, nullptr};
+        EnumWindows(padCandidate, (LPARAM)&search);
+        if (search.found) claimPad(index, search.found);
+        else if (GetTickCount64() > pad.deadline) {
+            pad.launching = false;
+            startupLog(host, L"Scratchpad: the command did not open a window in time.");
+        }
+        waiting = waiting || pad.launching;
+    }
+    if (!waiting) KillTimer(sink, 3);
+}
+static void startPad(int index) {
+    auto& pad = pads[index];
+    std::wstring file, arguments;
+    if (!scratchpad::split(pad.command, file, arguments,
+                           [](const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; })) {
+        startupLog(host, L"Scratchpad: no command is configured ([scratchpad] command=).");
+        return;
+    }
+    pad.before.clear();
+    EnumWindows(collectWindow, (LPARAM)&pad.before);
+    // run() starts it on a worker thread; a program that cannot be started is reported there (a box, never a freeze here).
+    if (!run(sink, file, arguments.empty() ? nullptr : arguments.c_str())) {
+        startupLog(host, L"Scratchpad: could not start the command.");
+        return;
+    }
+    pad.launching = true;
+    pad.deadline = GetTickCount64() + 15000;
+    SetTimer(sink, 3, 100, nullptr);
+}
+static void hidePad(Pad& pad, Client& client) {
+    // Remember where the user left it (a drag or resize during the session), as a share of the monitor's work area.
+    if (IsWindowVisible(client.w) && !IsIconic(client.w) && !IsZoomed(client.w)) {
+        RECT visible{};
+        if (FAILED(DwmGetWindowAttribute(client.w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible)))) GetWindowRect(client.w, &visible);
+        auto monitor = MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST);
+        auto part = scratchpad::toFraction(boxOf(workArea(monitor, monitorDpi(monitor))), boxOf(visible));
+        if (scratchpad::usable(part)) {
+            pad.part = part;
+            pad.placed = true;
+        }
+    }
+    pad.shown = false;
+    refresh();
+}
+static void togglePad(int index) {
+    auto& pad = pads[index];
+    if (pad.launching) return;
+    auto client = padClient(pad);
+    if (!client) {
+        if (pad.command.empty()) startupLog(host, L"Scratchpad: no command is configured ([scratchpad] command=).");
+        else startPad(index);
+        return;
+    }
+    if (!pad.shown) {
+        pad.shown = true;
+        client->space = current;
+        placePad(pad, *client);
+        auto window = client->w;
+        refresh();
+        focusWindow(window);
+    } else
+        hidePad(pad, *client);
+}
 static void switchSpace(int space) {
     if (space < 0 || space >= spaces) return;
     std::vector<HWND> restored;
@@ -636,7 +869,7 @@ static void switchSpace(int space) {
                (IsWindowVisible(client.w) || std::find(restored.begin(), restored.end(), client.w) != restored.end());
     };
     if (auto active = find(GetForegroundWindow()))
-        if (active->space == current && !active->hidden) focused[current] = active->w;
+        if (active->space == current && !active->hidden && !active->pinned && !active->scratchpad) focused[current] = active->w;
     current = space;
     refresh();
     if (auto previous = find(focused[current]))
@@ -658,6 +891,19 @@ static void action(int c, HWND target = nullptr) {
         refresh();
     } else if (c == MinimizeManaged) {
         if (auto client = find(target)) { ribbon::clearParking(*client); ShowWindowAsync(client->w, SW_MINIMIZE); refresh(); }
+    } else if (c >= Scratchpad && c < Scratchpad + scratchpad::Count)
+        togglePad(c - Scratchpad);
+    else if (c == TogglePin) {
+        auto window = target ? target : GetForegroundWindow();
+        auto client = find(window);
+        if (!client && window && appWindow(window)) { // focused a moment ago and not scanned yet
+            refresh();
+            client = find(window);
+        }
+        if (client && !client->scratchpad) {
+            setPinned(*client, !client->pinned);
+            refresh();
+        }
     } else if (c == SaveTilingLayout || c == RestoreTilingLayout)
         smart::memoryCommand(c);
     else if (c >= Workspace && c < Workspace + spaces)
@@ -712,6 +958,7 @@ static void action(int c, HWND target = nullptr) {
         refresh();
     } else if (c == ToggleFloat) {
         if (auto cl = find(target ? target : GetForegroundWindow())) {
+            if (cl->pinned || cl->scratchpad) return; // pinned and scratchpad windows always float: unpin first
             if ((smartTiling || ribbonTiling || groupTiling) && cl->smartFloating && !cl->floating) cl->floating = false;
             else cl->floating = !cl->floating;
             cl->smartFloating = false;
@@ -866,6 +1113,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if (tiling || ribbon::pending()) refresh();
         return 0;
     }
+    if (m == WM_TIMER && a == 3) {
+        padTick();
+        return 0;
+    }
     if (m == WM_TIMER && a == 1) {
         auto client = find(pendingFocus);
         if (!client || client->space != current || client->hidden || IsIconic(client->w) || --focusAttempts <= 0) {
@@ -922,8 +1173,20 @@ static void configure() {
            : configured == L"columns" ? layout::Mode::Columns
            : configured == L"monocle" ? layout::Mode::Monocle
                                       : layout::Mode::Master;
-    rules.clear();
+    windowRules.clear();
     loadRules();
+    for (int index = 0; index < scratchpad::Count; ++index) {
+        auto section = index ? L"scratchpad" + std::to_wstring(index + 1) : std::wstring(L"scratchpad");
+        auto& pad = pads[index];
+        pad.command = ini(h->config, section.c_str(), L"command", index ? L"" : L"wt.exe");
+        pad.process = ini(h->config, section.c_str(), L"process", L"*");
+        pad.cls = ini(h->config, section.c_str(), L"class", L"*");
+        int width = number(h->config, section.c_str(), L"width", 70, 10, 100);
+        int height = number(h->config, section.c_str(), L"height", 60, 10, 100);
+        if (width != pad.widthPercent || height != pad.heightPercent) pad.placed = false; // a new size beats the old drag
+        pad.widthPercent = width;
+        pad.heightPercent = height;
+    }
     floatClasses = ini(h->config, L"windows", L"floatClasses", L"ConsoleWindowClass;TaskManagerWindow");
     gameFloat = GetPrivateProfileIntW(L"windows", L"gameFloat", 1, h->config) != 0;
     UnfocusedGraceMs = (ULONGLONG)number(h->config, L"windows", L"unfocusedGraceMs", 4000, 0, 60000);
@@ -946,7 +1209,8 @@ static std::vector<std::pair<UINT, UINT>> reservedTilingChords() {
     const std::pair<const wchar_t*, const wchar_t*> defaults[] = {
         {L"tile", L"Mod+T"}, {L"float", L"Mod+F"}, {L"next", L"Mod+J"}, {L"previous", L"Mod+K"},
         {L"layout", L"Mod+L"}, {L"growMaster", L"Mod+O"}, {L"shrinkMaster", L"Mod+I"},
-        {L"launcher", L"Mod+Space"}, {L"settings", L"Mod+S"}, {L"emergency", L"Ctrl+Alt+Shift+Escape"}};
+        {L"launcher", L"Mod+Space"}, {L"settings", L"Mod+S"}, {L"emergency", L"Ctrl+Alt+Shift+Escape"},
+        {L"pin", L"Mod+P"}, {L"scratchpad", L"Mod+Grave"}, {L"scratchpad2", L""}, {L"scratchpad3", L""}};
     for (const auto& entry : defaults) reserve(entry.first, entry.second);
     for (int index = 1; index <= spaces; ++index) {
         auto suffix = std::to_wstring(index);
@@ -973,6 +1237,15 @@ static void bindKeys() {
     ok = bind(sink, NextLayout, h->config, L"layout", L"Mod+L", host.shell) && ok;
     ok = bind(sink, GrowMaster, h->config, L"growMaster", L"Mod+O", host.shell) && ok;
     ok = bind(sink, ShrinkMaster, h->config, L"shrinkMaster", L"Mod+I", host.shell) && ok;
+    // Pin and the scratchpads can be switched off by emptying their key; scratchpads 2 and 3 are off until a key is set.
+    auto optionalKey = [&](int id, const wchar_t* key, const wchar_t* fallback) {
+        if (ini(h->config, L"keys", key, fallback).empty()) return true;
+        return bind(sink, id, h->config, key, fallback, host.shell);
+    };
+    ok = optionalKey(TogglePin, L"pin", L"Mod+P") && ok;
+    ok = optionalKey(Scratchpad, L"scratchpad", L"Mod+Grave") && ok;
+    ok = optionalKey(Scratchpad2, L"scratchpad2", L"") && ok;
+    ok = optionalKey(Scratchpad3, L"scratchpad3", L"") && ok;
     bool optionalOk = true;
     auto reserved = reservedTilingChords();
     const wchar_t* optionalKeys[] = {L"focusLeft", L"focusRight", L"focusUp", L"focusDown",
@@ -1025,7 +1298,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     if (m == EV_FOREGROUND)
         if (auto client = find((HWND)b))
-            if (client->space == current && !client->hidden) focused[current] = client->w;
+            if (client->space == current && !client->hidden && !client->pinned && !client->scratchpad) focused[current] = client->w;
     if (m == EV_DISPLAY) {
         ++displayEpoch;
         monitorRegistry.invalidate();
@@ -1120,15 +1393,25 @@ extern "C" __declspec(dllexport) void Stop() {
     grouped::states.clear();
     grouped::pendingJoin = 0;
     monitorRegistry.clear();
+    KillTimer(sink, 3);
     for (auto& c : clients)
         if (valid(c)) {
             show(c);
+            if ((c.pinned && !c.wasTopmost) || c.scratchpad)
+                SetWindowPos(c.w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+            RemovePropW(c.w, L"AetherUI.Pinned");
+            RemovePropW(c.w, L"AetherUI.Scratchpad");
             auto p = c.original;
             restorePlacement(c.w, p);
             RemovePropW(c.w, L"AetherUI.Generation");
             forget(c.w);
         }
     clients.clear();
+    for (auto& pad : pads) {
+        pad.window = nullptr;
+        pad.shown = pad.launching = pad.placed = false;
+        pad.before.clear();
+    }
     for (auto& probe : dpiProbes) DestroyWindow(probe.window);
     dpiProbes.clear();
     std::fill(std::begin(focused), std::end(focused), nullptr);

@@ -2,6 +2,8 @@
 #include "../src/ui_settings_model.hpp"
 #include "../src/search.hpp"
 #include "../src/rules.hpp"
+#include "../src/rules_store.hpp"
+#include "../src/scratchpad.hpp"
 #include "../src/common.hpp"
 #include "../src/files_model.hpp"
 #include "../src/history.hpp"
@@ -854,6 +856,119 @@ int main() {
         check(!ownerAlive(dead), "a reused pid with another start time is not the owner");
         journal::remove(file);
         check(read(file, loaded) == Load::Missing, "removed");
+    }
+    {   // window rules: matching, order, validation, and the INI round trip
+        using namespace rules;
+        std::vector<Rule> list(3);
+        list[0].name = L"term";
+        list[0].process = L"WindowsTerminal.exe";
+        list[0].floating = 1;
+        list[1].name = L"notes";
+        list[1].process = L"notepad*";
+        list[1].title = L"*todo*";
+        list[1].workspace = 2;
+        list[2].name = L"any notepad";
+        list[2].process = L"notepad.exe";
+        list[2].ignore = true;
+        check(firstMatch(list, L"windowsterminal.exe", L"CASCADIA_HOSTING_WINDOW_CLASS", L"pwsh") == 0, "rule matches the process, case-insensitively");
+        check(firstMatch(list, L"notepad.exe", L"Notepad", L"My TODO list") == 1, "title pattern narrows a rule");
+        check(firstMatch(list, L"notepad.exe", L"Notepad", L"notes.txt") == 2, "a rule that does not match its title is skipped");
+        check(firstMatch(list, L"calc.exe", L"CalcFrame", L"Calculator") == -1, "no rule matches an unrelated window");
+        auto hits = allMatches(list, L"notepad.exe", L"Notepad", L"todo");
+        check(hits.size() == 2 && hits[0] == 1 && hits[1] == 2, "the check view lists every matching rule in order, the first one acts");
+        Rule everything;
+        everything.name = L"all";
+        check(matchesEverything(everything) && rules::check(everything, {}, 5) == Problem::Everything, "a rule that names nothing is refused");
+        Rule fine = list[0];
+        check(rules::check(fine, {}, 5) == Problem::None, "a normal rule is accepted");
+        check(rules::check(fine, list, 5) == Problem::Duplicate, "a rule name is unique");
+        fine.name = L"TERM";
+        check(rules::check(fine, list, 5) == Problem::Duplicate, "duplicate names ignore case");
+        fine.name = L"bad[name]";
+        check(rules::check(fine, {}, 5) == Problem::Name, "brackets cannot be part of a section name");
+        fine.name = L"ok";
+        fine.workspace = 6;
+        check(rules::check(fine, {}, 5) == Problem::Number, "a workspace beyond the configured count is refused");
+        fine.workspace = 2;
+        fine.width = 101;
+        check(rules::check(fine, {}, 5) == Problem::Number, "a size above 100 % is refused");
+        fine.width = 60;
+        check(rules::check(fine, {}, 5) == Problem::None, "a size share is accepted");
+        auto moved = list;
+        check(rules::move(moved, 1, -1) && moved[0].name == L"notes" && moved[1].name == L"term", "a rule moves up");
+        check(!rules::move(moved, 0, -1) && !rules::move(moved, 2, 1), "the ends of the list do not move further");
+        check(uniqueName(list, L"notepad.exe") == L"notepad", "the suggested name is the program without .exe");
+        check(uniqueName(list, L"term") == L"term 2", "a taken suggestion gets a number");
+        check(uniqueName(list, L"*") == L"rule", "a name with only wildcards falls back to 'rule'");
+        wchar_t temp[MAX_PATH];
+        GetTempPathW(MAX_PATH, temp);
+        auto file = std::wstring(temp) + L"aui-rules-unit-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+        DeleteFileW(file.c_str());
+        WritePrivateProfileStringW(L"windows", L"gap", L"10", file.c_str());
+        WritePrivateProfileStringW(L"keys", L"pin", L"Mod+P", file.c_str());
+        check(save(file.c_str(), list, 5), "rules are written in one transaction");
+        auto back = load(file.c_str(), 5);
+        check(back.size() == 3 && back[0].name == L"term" && back[1].name == L"notes" && back[2].name == L"any notepad", "rules come back in the saved order");
+        check(back[0].floating == 1 && back[0].workspace == 0 && back[1].workspace == 2 && back[1].title == L"*todo*" && back[2].ignore &&
+                  back[0].process == L"WindowsTerminal.exe" && back[2].floating == -1 && !back[2].pin,
+              "rule fields survive the round trip");
+        check(GetPrivateProfileIntW(L"windows", L"gap", 0, file.c_str()) == 10 && ini(file.c_str(), L"keys", L"pin") == L"Mod+P",
+              "other sections are left alone");
+        wchar_t keyBuffer[256]{};
+        GetPrivateProfileStringW(L"rule:term", L"workspace", L"absent", keyBuffer, 256, file.c_str());
+        check(!wcscmp(keyBuffer, L"absent"), "a key at its default is not written");
+        auto reordered = back;
+        rules::move(reordered, 2, -1);
+        reordered[0].pin = true;
+        reordered.erase(reordered.begin() + 2);
+        check(save(file.c_str(), reordered, 5), "reordered rules replace the old sections");
+        auto again = load(file.c_str(), 5);
+        check(again.size() == 2 && again[0].name == L"term" && again[1].name == L"any notepad" && again[0].pin &&
+                  GetPrivateProfileIntW(L"rule:notes", L"workspace", 0, file.c_str()) == 0,
+              "a deleted rule leaves no section behind");
+        auto broken = again;
+        broken[1].name = L"";
+        check(!save(file.c_str(), broken, 5) && load(file.c_str(), 5).size() == 2, "an invalid rule is refused and the file keeps the old rules");
+        DeleteFileW(file.c_str());
+        DeleteFileW((file + L".bak").c_str());
+    }
+    {   // scratchpad geometry and command line, pin and scratchpad shortcuts
+        using namespace scratchpad;
+        Box area{100, 50, 1000, 800};
+        auto box = centered(area, 70, 60);
+        check(box.w == 700 && box.h == 480 && box.x == 250 && box.y == 210, "the scratchpad is centred at its share of the work area");
+        check(centered(area, 5, 500) == centered(area, 70, 60), "a share outside 10-100 falls back to the default");
+        auto part = toFraction(area, Box{300, 100, 500, 400});
+        check(fromFraction(area, part) == Box{300, 100, 500, 400}, "a moved window keeps its place as a fraction");
+        Box other{0, 0, 2000, 1000};
+        check(fromFraction(other, part) == Box{400, 63, 1000, 500}, "the same fraction on another monitor scales with it");
+        auto out = fromFraction(area, Fraction{.9, .9, .5, .5});
+        check(out.x + out.w <= area.x + area.w && out.y + out.h <= area.y + area.h, "a remembered place never leaves the work area");
+        check(!usable(Fraction{0, 0, .02, .5}) && usable(part), "a window squeezed to nothing is not remembered");
+        std::wstring program, arguments;
+        check(split(L"wt.exe", program, arguments) && program == L"wt.exe" && arguments.empty(), "a bare command has no arguments");
+        check(split(L"  wt.exe -w _quake  ", program, arguments) && program == L"wt.exe" && arguments == L"-w _quake", "arguments follow the first word");
+        check(split(L"\"C:\\Program Files\\App\\a.exe\" --x \"y z\"", program, arguments) && program == L"C:\\Program Files\\App\\a.exe" &&
+                  arguments == L"--x \"y z\"", "a quoted program path may contain spaces");
+        auto exists = [](const std::wstring& path) { return path == L"C:\\Program Files\\App\\a.exe"; };
+        check(split(L"C:\\Program Files\\App\\a.exe --x", program, arguments, exists) && program == L"C:\\Program Files\\App\\a.exe" && arguments == L"--x",
+              "an unquoted path with spaces is found by trying prefixes");
+        check(!split(L"   ", program, arguments) && !split(L"\"unterminated", program, arguments), "an empty or broken command is refused");
+        UINT mods = 0, vk = 0;
+        check(parseHotkey(L"Mod+Grave", mods, vk, MOD_WIN) && vk == VK_OEM_3 && (mods & MOD_WIN), "the backtick key is a hotkey name");
+        const preferences::Field* pin = nullptr;
+        const preferences::Field* pad = nullptr;
+        const preferences::Field* second = nullptr;
+        for (const auto& field : preferences::fields()) {
+            if (field.section == L"keys" && field.key == L"pin") pin = &field;
+            if (field.section == L"keys" && field.key == L"scratchpad") pad = &field;
+            if (field.section == L"keys" && field.key == L"scratchpad2") second = &field;
+        }
+        check(pin && pad && second && pin->fallback == L"Mod+P" && pad->fallback == L"Mod+Grave" && second->fallback.empty() &&
+                  pin->kind == preferences::Kind::Hotkey && preferences::valid(*pin, L"Mod+P") && preferences::valid(*second, L""),
+              "pin and scratchpad shortcuts are settings; scratchpad 2 may be empty");
+        check(::Scratchpad == 50 && ::Scratchpad2 == 51 && ::Scratchpad3 == 52 && ::TogglePin == 53 && ::Scratchpad3 - ::Scratchpad + 1 == Count,
+              "the scratchpad and pin commands are plain core commands");
     }
     std::cout << checks << " checks passed\n";
 }
