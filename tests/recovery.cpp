@@ -1,0 +1,282 @@
+// Crash recovery, end to end, on a private desktop. Nothing here touches the machine's real state: the work area and
+// Explorer's taskbar flags live in files (AETHERUI_FAKE_WORKAREA / AETHERUI_FAKE_TASKBAR), the desktop-icon state in a
+// private LOCALAPPDATA. The test also checks that the real work area of the primary monitor never changed.
+//   recovery-tests.exe <AetherUI.exe> [cycles]
+#include "../src/recovery_journal.hpp"
+#include "../src/workarea.hpp"
+#include <iostream>
+#include <functional>
+#include <tlhelp32.h>
+static int count = 0;
+static void check(bool ok, const char* name) {
+    ++count;
+    if (!ok) {
+        std::cout << "FAIL " << name << std::endl;
+        ExitProcess(1);
+    }
+}
+static std::wstring exe, directory, config, workStore, taskbarStore, journalFile, deskName;
+static HDESK desk = nullptr;
+static volatile LONG taskbarCreated = 0;
+static UINT taskbarMessage = 0;
+static LRESULT CALLBACK listener(HWND w, UINT m, WPARAM a, LPARAM b) {
+    if (m == taskbarMessage) InterlockedIncrement(&taskbarCreated);
+    return DefWindowProcW(w, m, a, b);
+}
+static void pump() {
+    MSG msg;
+    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+}
+static bool until(const std::function<bool()>& condition, int ms = 20000) {
+    for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        pump();
+        if (condition()) return true;
+        Sleep(25);
+    }
+    pump();
+    return condition();
+}
+static workarea::Monitor primary() {
+    for (auto& m : workarea::all())
+        if (m.primary) return m;
+    return {};
+}
+static RECT realWork() {
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
+    return mi.rcWork;
+}
+static bool sameRect(const RECT& a, const RECT& b) {
+    return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
+}
+static int flags() {
+    return (int)GetPrivateProfileIntW(L"taskbar", L"flags", -1, taskbarStore.c_str());
+}
+static void setFlags(int value) {
+    WritePrivateProfileStringW(L"taskbar", L"flags", std::to_wstring(value).c_str(), taskbarStore.c_str());
+}
+static PROCESS_INFORMATION spawn(const std::wstring& arguments) {
+    STARTUPINFOW si{sizeof(si)};
+    si.lpDesktop = deskName.data();
+    PROCESS_INFORMATION pi{};
+    auto command = L"\"" + exe + L"\" " + arguments;
+    auto folder = exe.substr(0, exe.find_last_of(L"\\/"));
+    if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, folder.c_str(), &si, &pi)) {
+        std::cout << "FAIL cannot start " << std::string(arguments.begin(), arguments.end()) << std::endl;
+        ExitProcess(1);
+    }
+    return pi;
+}
+static journal::Load loadOf() {
+    journal::State x;
+    return journal::read(journalFile, x);
+}
+static int runToEnd(const std::wstring& arguments) {
+    auto pi = spawn(arguments);
+    DWORD code = 999;
+    if (WaitForSingleObject(pi.hProcess, 30000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 998);
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return (int)code;
+}
+static int processesOf(const std::wstring& image) {
+    int found = 0;
+    auto snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W entry{sizeof(entry)};
+    if (snap != INVALID_HANDLE_VALUE && Process32FirstW(snap, &entry)) do {
+            auto h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID);
+            if (!h) continue;
+            wchar_t path[MAX_PATH * 4]{};
+            DWORD size = MAX_PATH * 4;
+            if (QueryFullProcessImageNameW(h, 0, path, &size) && !_wcsicmp(path, image.c_str())) ++found;
+            CloseHandle(h);
+        } while (Process32NextW(snap, &entry));
+    if (snap != INVALID_HANDLE_VALUE) CloseHandle(snap);
+    return found;
+}
+static RECT beside(const workarea::Monitor& m, int bottomTaken) { // a visible Explorer taskbar at the bottom
+    return {m.bounds.left, m.bounds.top, m.bounds.right, m.bounds.bottom - bottomTaken};
+}
+static void writeConfig(bool cutting) {
+    DeleteFileW(config.c_str());
+    auto put = [&](const wchar_t* section, const wchar_t* key, const wchar_t* value) {
+        WritePrivateProfileStringW(section, key, value, config.c_str());
+    };
+    for (auto name : {L"windows", L"panel", L"tray"}) put(L"modules", name, L"1");
+    put(L"modules", L"launcher", L"0");
+    put(L"keys", L"modifier", L"ctrlalt");
+    put(L"keys", L"emergency", L"Ctrl+Alt+Shift+F11");
+    put(L"recovery", L"explorerOnCrash", L"0");
+    put(L"launcher", L"fileIndex", L"0");
+    put(L"explorer", L"hideTaskbar", cutting ? L"1" : L"0");
+    put(L"tray", L"takeover", cutting ? L"1" : L"0");
+    put(L"appearance", L"panelPosition", L"top");
+}
+static void seed(const workarea::Monitor& m, int taskbarFlags) {
+    DeleteFileW(workStore.c_str());
+    DeleteFileW(taskbarStore.c_str());
+    DeleteFileW(journalFile.c_str());
+    DeleteFileW((journalFile + L".tmp").c_str());
+    workarea::set(m, beside(m, 48), false);
+    setFlags(taskbarFlags);
+}
+static journal::State dirty(const workarea::Monitor& m, DWORD pid, ULONGLONG started) {
+    journal::State s;
+    s.pid = pid;
+    s.started = started;
+    s.taskbar = 2;
+    s.taskbarChanged = true;
+    s.trayTaken = true;
+    journal::markCut(s, m.device, journal::box(m.bounds), journal::box(beside(m, 48)), journal::box({m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}));
+    return s;
+}
+static DWORD deadProcess(ULONGLONG* started) {
+    wchar_t system[MAX_PATH]{};
+    GetSystemDirectoryW(system, MAX_PATH);
+    auto cmd = std::wstring(system) + L"\\cmd.exe";
+    auto command = L"\"" + cmd + L"\" /c exit";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    CreateProcessW(cmd.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+    WaitForSingleObject(pi.hProcess, 10000);
+    *started = journal::startTime(pi.hProcess);
+    DWORD pid = pi.dwProcessId;
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return pid;
+}
+int wmain(int argc, wchar_t** argv) {
+    if (argc < 2) return 2;
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // the same coordinates as AetherUI.exe sees
+    exe = argv[1];
+    int cycles = argc > 2 ? _wtoi(argv[2]) : 20;
+    wchar_t temp[MAX_PATH]{};
+    GetTempPathW(MAX_PATH, temp);
+    directory = std::wstring(temp) + L"aui-recovery-" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(directory.c_str(), nullptr);
+    config = directory + L"\\aetherui.ini";
+    workStore = directory + L"\\fake-work.ini";
+    taskbarStore = directory + L"\\fake-taskbar.ini";
+    journalFile = journal::path(config);
+    SetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", workStore.c_str());
+    SetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", taskbarStore.c_str());
+    SetEnvironmentVariableW(L"LOCALAPPDATA", directory.c_str()); // desktop-icon state: never the user's
+    auto original = GetThreadDesktop(GetCurrentThreadId());
+    deskName = L"AetherUI.Recovery." + std::to_wstring(GetCurrentProcessId());
+    desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
+    check(desk && SetThreadDesktop(desk), "private desktop");
+    taskbarMessage = RegisterWindowMessageW(L"TaskbarCreated");
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = listener;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"AetherUI.RecoveryListener";
+    RegisterClassW(&wc);
+    auto window = CreateWindowExW(0, wc.lpszClassName, L"listener", WS_OVERLAPPEDWINDOW, 0, 0, 10, 10, nullptr, nullptr, wc.hInstance, nullptr);
+    check(window != nullptr, "TaskbarCreated listener window");
+    auto m = primary();
+    check(!m.device.empty() && m.bounds.right > m.bounds.left, "primary monitor found");
+    RECT real = realWork();
+    int baseline = processesOf(exe);
+    RECT full = m.bounds;
+
+    // --- 1. crash cycles: core killed with TerminateProcess, the watcher gives everything back ---
+    writeConfig(true);
+    for (int cycle = 1; cycle <= cycles; ++cycle) {
+        seed(m, 2);
+        auto pi = spawn(L"--config \"" + config + L"\"");
+        bool up = until([&] {
+            journal::State s;
+            if (journal::read(journalFile, s) != journal::Load::Ok || s.monitors.empty() || !s.monitors[0].cut || !s.taskbarChanged || !s.trayTaken) return false;
+            auto now = primary();
+            return now.work.top > m.bounds.top && flags() == 3;
+        });
+        check(up, "core cut the work area, hid the taskbar and journaled it first");
+        journal::State s;
+        check(journal::read(journalFile, s) == journal::Load::Ok && s.pid == pi.dwProcessId && s.taskbar == 2 && s.monitors.size() == 1 &&
+                  s.monitors[0].original == journal::box(beside(m, 48)) && journal::box(primary().work) == s.monitors[0].ours,
+              "journal names the owner, the original taskbar and the original work area");
+        Sleep(300);
+        InterlockedExchange(&taskbarCreated, 0);
+        TerminateProcess(pi.hProcess, 99);
+        bool back = until([&] {
+            journal::State x;
+            return journal::read(journalFile, x) == journal::Load::Missing && flags() == 2 && sameRect(primary().work, beside(m, 48));
+        });
+        check(back, "after TerminateProcess the watcher restored work area and taskbar and removed the journal");
+        check(until([&] { return taskbarCreated > 0; }, 5000), "the watcher announced TaskbarCreated");
+        check(sameRect(realWork(), real), "the machine's real work area never changed");
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        check(until([&] { return processesOf(exe) == baseline; }, 10000), "no AetherUI process is left behind");
+    }
+
+    // --- 2. nobody watched: a dirty journal is healed by --recover and by the next start, twice is harmless ---
+    ULONGLONG started = 0;
+    DWORD gone = deadProcess(&started);
+    seed(m, 3);
+    workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
+    check(journal::write(journalFile, dirty(m, gone, started)), "dirty journal written");
+    InterlockedExchange(&taskbarCreated, 0);
+    check(runToEnd(L"--recover --config \"" + config + L"\"") == 0, "--recover reports that it restored something");
+    check(sameRect(primary().work, beside(m, 48)) && flags() == 2 && loadOf() == journal::Load::Missing, "--recover restored everything and removed the journal");
+    check(until([&] { return taskbarCreated > 0; }, 5000), "--recover announced TaskbarCreated");
+    check(runToEnd(L"--recover --config \"" + config + L"\"") == 1 && sameRect(primary().work, beside(m, 48)) && flags() == 2, "a second --recover finds nothing to do");
+
+    writeConfig(false); // a start that cuts nothing itself: whatever the dead run left must come from the heal
+    seed(m, 3);
+    workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
+    check(journal::write(journalFile, dirty(m, gone, started)), "dirty journal written for the start-up heal");
+    auto pi = spawn(L"--config \"" + config + L"\"");
+    check(until([&] {
+              journal::State x;
+              return journal::read(journalFile, x) == journal::Load::Ok && x.pid == pi.dwProcessId && sameRect(primary().work, beside(m, 48)) && flags() == 2 &&
+                     FindWindowW(L"AetherUI.Panel", nullptr); // modules load after the watcher is up
+          }),
+          "the next start healed the dirty journal before doing anything of its own");
+    TerminateProcess(pi.hProcess, 99);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    check(until([&] { journal::State x; return journal::read(journalFile, x) == journal::Load::Missing; }), "the new run's journal is cleared by its watcher");
+    check(sameRect(primary().work, beside(m, 48)) && flags() == 2, "state still the original after the second run was killed");
+
+    // --- 3. a live owner's journal is not touched ---
+    writeConfig(true);
+    seed(m, 3);
+    workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
+    check(journal::write(journalFile, dirty(m, GetCurrentProcessId(), journal::startTime(GetCurrentProcess()))), "journal of a live owner written");
+    check(runToEnd(L"--recover --config \"" + config + L"\"") == 1 && primary().work.top == m.bounds.top + 58 && flags() == 3, "a journal whose owner lives is left alone");
+
+    // --- 4. no usable journal: a thin missing strip is given back only when nobody else can own it ---
+    DeleteFileW(journalFile.c_str());
+    seed(m, 3);
+    workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
+    HANDLE torn = CreateFileW(journalFile.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DWORD wrote = 0;
+    WriteFile(torn, "AetherUI-journal 1\npid=12\nmoni", 30, &wrote, nullptr);
+    CloseHandle(torn);
+    check(runToEnd(L"--recover --config \"" + config + L"\"") == 0 && sameRect(primary().work, full) && loadOf() == journal::Load::Missing,
+          "a torn journal is dropped and the cut strip (auto-hidden taskbar, no appbar) becomes the whole monitor");
+    seed(m, 2);
+    workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
+    check(runToEnd(L"--recover --config \"" + config + L"\"") == 1 && primary().work.top == m.bounds.top + 58, "with a visible Windows taskbar the strip is not guessed away");
+    seed(m, 3);
+    workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
+    HWND bar = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"AetherUI.RecoveryListener", L"foreign appbar", WS_POPUP | WS_VISIBLE, m.bounds.left, m.bounds.top,
+                               m.bounds.right - m.bounds.left, 58, nullptr, nullptr, wc.hInstance, nullptr);
+    // The test process is another process than the one that heals: its window in the strip is a foreign appbar.
+    check(bar && runToEnd(L"--recover --config \"" + config + L"\"") == 1 && primary().work.top == m.bounds.top + 58, "another program's appbar window keeps its strip");
+    DestroyWindow(bar);
+    check(sameRect(realWork(), real), "the machine's real work area never changed (end)");
+
+    DestroyWindow(window);
+    SetThreadDesktop(original);
+    CloseDesktop(desk);
+    DeleteFileW(workStore.c_str());
+    DeleteFileW(taskbarStore.c_str());
+    DeleteFileW(config.c_str());
+    DeleteFileW(journalFile.c_str());
+    RemoveDirectoryW(directory.c_str());
+    std::cout << count << " crash recovery checks passed (" << cycles << " kill cycles)" << std::endl;
+    return 0;
+}

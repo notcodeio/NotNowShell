@@ -110,6 +110,10 @@ try {
         if ($LASTEXITCODE) { throw 'Hot swap test build failed' }
         & "$out\hot-swap-tests.exe" "$out\AetherUI.exe"
         if ($LASTEXITCODE) { throw 'Hot swap precondition tests failed' }
+        & $Compiler c++ @common tests/recovery.cpp -o "$out\recovery-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Crash recovery test build failed' }
+        & "$out\recovery-tests.exe" "$out\AetherUI.exe"
+        if ($LASTEXITCODE) { throw 'Crash recovery tests failed' }
         & (Join-Path $PSScriptRoot 'tests\optimizer.ps1') -BuildDirectory $OutputDirectory
         & (Join-Path $PSScriptRoot 'tests\shell.ps1') -BuildDirectory $OutputDirectory
     }

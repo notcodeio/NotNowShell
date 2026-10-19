@@ -20,6 +20,7 @@
 #include "../src/file_index.hpp"
 #include "../src/launcher_query.hpp"
 #include "../src/quick_model.hpp"
+#include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -748,5 +749,111 @@ int main() {
         check(r > .99f && b < g && g < r && b >= .5f, "3400 K cuts blue most");
         nightMultipliers(1000, r, g, b);
         check(r >= .5f && g >= .5f && b >= .5f, "the ramp never goes darker than half");
-    }    std::cout << checks << " checks passed\n";
+    }
+    {   // recovery journal: format, torn files, planning, idempotence
+        using namespace journal;
+        State s;
+        s.pid = 4242;
+        s.started = 133000000000000000ull;
+        s.taskbar = 2;
+        s.taskbarChanged = true;
+        s.trayTaken = true;
+        markCut(s, "\\\\.\\DISPLAY1", {0, 0, 3840, 2160}, {0, 0, 3840, 2112}, {0, 58, 3840, 2160});
+        auto text = serialize(s);
+        State back;
+        check(parse(text, back) && back.pid == 4242 && back.started == s.started && back.taskbar == 2 && back.taskbarChanged &&
+                  back.trayTaken && back.monitors.size() == 1 && back.monitors[0].cut && back.monitors[0].device == "\\\\.\\DISPLAY1" &&
+                  back.monitors[0].original == Box{0, 0, 3840, 2112} && back.monitors[0].ours == Box{0, 58, 3840, 2160},
+              "journal round trip");
+        check(serialize(back) == text, "journal serialisation is stable");
+        bool allTornRejected = true;
+        for (size_t cut = 0; cut < text.size(); ++cut) {
+            State x;
+            if (parse(text.substr(0, cut), x)) allTornRejected = false; // a power cut at any byte
+        }
+        check(allTornRejected, "a journal cut short at any byte is rejected");
+        auto edited = text;
+        edited[edited.find("3840")] = '9';
+        State x;
+        check(!parse(edited, x) && !parse("", x) && !parse("garbage\ncheck=0000000000000000\n", x), "edited, empty and foreign files are rejected");
+        auto body = std::string("AetherUI-journal 1\npid=7\nfuture=thing\n");
+        check(parse(body + "check=" + hex(hash(body)) + "\n", x) && x.pid == 7 && !needsRestore(x), "unknown keys of a newer version are ignored");
+        check(needsRestore(s) && !needsRestore(State{}), "a journal with nothing changed needs no restore");
+        State only;
+        only.pid = 1;
+        only.taskbar = 3;
+        check(!needsRestore(only), "an original taskbar state alone is not a change");
+        only.taskbarChanged = true;
+        check(needsRestore(only), "a changed taskbar needs a restore");
+        // the original survives a re-assert and a new panel while the area is cut; a free area is measured again
+        markCut(s, "\\\\.\\DISPLAY1", {0, 0, 3840, 2160}, {0, 0, 3840, 2160}, {0, 58, 3840, 2160});
+        check(s.monitors.size() == 1 && s.monitors[0].original == Box{0, 0, 3840, 2112}, "re-cutting keeps the first original");
+        s.monitors[0].cut = false;
+        markCut(s, "\\\\.\\DISPLAY1", {0, 0, 3840, 2160}, {0, 0, 3840, 2160}, {0, 58, 3840, 2160});
+        check(s.monitors[0].original == Box{0, 0, 3840, 2160}, "a released monitor is measured again");
+        markCut(s, "\\\\.\\DISPLAY1", {0, 0, 3840, 2160}, {0, 0, 3840, 2112}, {0, 58, 3840, 2160});
+        // planning
+        std::vector<std::string> handled;
+        std::vector<Current> now{{"\\\\.\\DISPLAY1", {0, 0, 3840, 2160}, {0, 58, 3840, 2160}}};
+        auto steps = planWork(s, now, &handled);
+        check(steps.size() == 1 && steps[0].target == Box{0, 0, 3840, 2160} && !steps[0].unknown && handled.empty(), "a cut monitor is planned back to its original");
+        now[0].work = {0, 0, 3840, 2160};
+        steps = planWork(s, now, &handled);
+        check(steps.empty() && handled.size() == 1, "an area that already is the original needs nothing (idempotent)");
+        now.clear();
+        handled.clear();
+        check(planWork(s, now, &handled).empty() && handled.size() == 1, "an unplugged monitor needs nothing");
+        now = {{"\\\\.\\DISPLAY1", {0, 0, 1920, 1080}, {0, 40, 1920, 1080}}};
+        steps = planWork(s, now);
+        check(steps.size() == 1 && steps[0].unknown && steps[0].target == Box{0, 0, 1920, 1080}, "a changed resolution falls back to the whole monitor");
+        s.monitors[0].cut = false;
+        check(planWork(s, now).empty(), "a monitor that is not cut is never touched");
+        // unknown cuts: only a thin band on one side
+        Box band;
+        Box screen{0, 0, 3840, 2160};
+        check(bandOf(screen, {0, 58, 3840, 2160}, band) && band == Box{0, 0, 3840, 58}, "top band");
+        check(bandOf(screen, {0, 0, 3840, 2102}, band) && band == Box{0, 2102, 3840, 2160}, "bottom band");
+        check(bandOf(screen, {87, 0, 3840, 2160}, band) && band == Box{0, 0, 87, 2160}, "left band");
+        check(bandOf(screen, {0, 0, 3753, 2160}, band) && band == Box{3753, 0, 3840, 2160}, "right band");
+        check(!bandOf(screen, screen, band) && !bandOf(screen, {10, 10, 3840, 2160}, band) && !bandOf(screen, {0, 1000, 3840, 2160}, band) &&
+                  !bandOf(screen, {0, 0, 4000, 2160}, band),
+              "no band: whole monitor, two sides, too thick, outside");
+        check(fillsBand({0, 0, 3840, 58}, {0, 0, 3840, 58}) && fillsBand({0, 1, 3839, 57}, {0, 0, 3840, 58}) &&
+                  !fillsBand({0, 0, 3840, 500}, {0, 0, 3840, 58}) && !fillsBand({0, 0, 0, 0}, {0, 0, 3840, 58}),
+              "an appbar window fills the band, an ordinary window does not");
+        check(narrow(L"\\\\.\\DISPLAY1") == "\\\\.\\DISPLAY1" && narrow(L"a|b=c d") == "a_b_c_d", "device names are made safe for the file");
+        check(journal::path(L"C:\\x\\aetherui.ini") == L"C:\\x\\aetherui.ini.recovery", "journal sits next to the ini");
+        // files: atomic replace, torn temporary file ignored, owner detection
+        wchar_t temp[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, temp);
+        auto file = std::wstring(temp) + L"aui-journal-unit-" + std::to_wstring(GetCurrentProcessId()) + L".recovery";
+        journal::remove(file);
+        State loaded;
+        check(read(file, loaded) == Load::Missing, "no file: missing");
+        check(begin(file, 2) && read(file, loaded) == Load::Ok && loaded.pid == GetCurrentProcessId() && loaded.taskbar == 2 && ownerAlive(loaded) && !needsRestore(loaded),
+              "begin writes a journal owned by this process");
+        check(markCutFile(file, "D1", {0, 0, 100, 100}, {0, 0, 100, 90}, {0, 10, 100, 100}) && read(file, loaded) == Load::Ok && loaded.monitors.size() == 1 && needsRestore(loaded),
+              "marking a cut is persisted");
+        Box bb, oo;
+        check(originalOf(file, "D1", bb, oo) && oo == Box{0, 0, 100, 90} && !originalOf(file, "D2", bb, oo), "the original is read back per device");
+        clearCutFile(file, "D1");
+        check(read(file, loaded) == Load::Ok && !needsRestore(loaded) && !originalOf(file, "D1", bb, oo), "clearing a cut");
+        setTaskbarChanged(file, true);
+        setTrayTaken(file, true);
+        check(read(file, loaded) == Load::Ok && loaded.taskbarChanged && loaded.trayTaken, "flags are persisted");
+        HANDLE torn = CreateFileW((file + L".tmp").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD wrote = 0;
+        WriteFile(torn, "AetherUI-journal 1\npid=9\ntask", 29, &wrote, nullptr);
+        CloseHandle(torn);
+        check(read(file, loaded) == Load::Ok && loaded.pid == GetCurrentProcessId(), "a torn temporary file does not disturb the journal");
+        State dead = loaded;
+        dead.pid = 0;
+        check(!ownerAlive(dead), "no owner is a dead owner");
+        dead.pid = GetCurrentProcessId();
+        dead.started += 12345;
+        check(!ownerAlive(dead), "a reused pid with another start time is not the owner");
+        journal::remove(file);
+        check(read(file, loaded) == Load::Missing, "removed");
+    }
+    std::cout << checks << " checks passed\n";
 }
