@@ -2,7 +2,9 @@
 // Per-workspace wallpapers drawn by AetherUI itself (rules and pure parts: wallpaper_model.hpp, docs/UI-SYSTEM.md).
 //  * Our own windows sit in Explorer's desktop host, below the icon layer: a child of the WorkerW that Progman spawns after
 //    0x052C (Windows 11 24H2+: a child of Progman; older builds: the WorkerW after the one holding SHELLDLL_DefView), at the
-//    bottom of its z-order, so Wallpaper Engine's window (same parent) always covers ours. Windows' wallpaper is never changed
+//    bottom of its z-order, so Wallpaper Engine's window (same parent) always covers ours. They draw through a flip-model
+//    DXGI swap chain: Progman has no redirection bitmap on Windows 11 24H2+, so GDI and Direct2D HWND-target windows below it
+//    are never composed (checked on a real desktop, build 26300), a swap chain is. Windows' wallpaper is never changed
 //    (SystemParametersInfo is slow and flashes); a workspace without a picture hides our windows and Windows' own shows.
 //  * Everything that touches those windows lives on one private thread: a window attached to Explorer's input queue must
 //    never share a thread with the shell core. Pictures are decoded with WIC on a second, low-priority thread, shrunk to the
@@ -144,7 +146,7 @@ class Service {
         HWND hwnd = nullptr;
         RECT monitor{};
         Size size;
-        ID2D1HwndRenderTarget* target = nullptr;
+        IDXGISwapChain1* chain = nullptr;
         std::map<int, ID2D1Bitmap*> bitmaps;
         float alpha = -1.f;
     };
@@ -182,13 +184,14 @@ class Service {
     Config cfg_;
     std::vector<Win> wins_;
     HWND parent_ = nullptr;
+    render::Device device_;
     ID2D1Factory* factory_ = nullptr;
     std::map<std::wstring, std::shared_ptr<Image>> images_;
     std::vector<std::wstring> ids_;
     Lru lru_;
     Fade fade_;
     std::wstring wanted_, shownPath_, signature_;
-    bool layeredOk_ = true, liveRunning_ = false, timerOn_ = false, failureLogged_ = false;
+    bool layeredOk_ = false, liveRunning_ = false, timerOn_ = false, failureLogged_ = false;
     double lastFrame_ = 0;
 
     static LRESULT CALLBACK controlProc(HWND w, UINT m, WPARAM a, LPARAM b) {
@@ -257,6 +260,7 @@ class Service {
         }
         destroyWindows();
         images_.clear();
+        device_.reset();
         render::release(factory_);
         UnregisterClassW(L"AetherUI.Wallpaper", wc.hInstance);
         UnregisterClassW(L"AetherUI.WallpaperControl", wc.hInstance);
@@ -278,7 +282,7 @@ class Service {
     void destroyWindows() {
         for (auto& w : wins_) {
             for (auto& b : w.bitmaps) render::release(b.second);
-            render::release(w.target);
+            render::release(w.chain);
             if (w.hwnd && IsWindow(w.hwnd)) DestroyWindow(w.hwnd);
         }
         wins_.clear();
@@ -302,7 +306,7 @@ class Service {
             win.size = {r.right - r.left, r.bottom - r.top};
             for (int attempt = 0; attempt < 2 && !win.hwnd; ++attempt) {
                 // A child window may be layered only when the process declares Windows 8 support; without it creation fails.
-                win.hwnd = CreateWindowExW((layeredOk_ ? WS_EX_LAYERED : 0) | WS_EX_NOACTIVATE | WS_EX_NOPARENTNOTIFY, L"AetherUI.Wallpaper", L"AetherUI wallpaper",
+                win.hwnd = CreateWindowExW((layeredOk_ ? WS_EX_LAYERED : 0) | WS_EX_NOACTIVATE | WS_EX_NOPARENTNOTIFY | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.Wallpaper", L"AetherUI wallpaper",
                                            WS_CHILD | WS_CLIPSIBLINGS, origin.x, origin.y, win.size.w, win.size.h, parent_, nullptr,
                                            GetModuleHandleW(nullptr), nullptr);
                 if (!win.hwnd && layeredOk_) {
@@ -577,18 +581,51 @@ class Service {
             return;
         }
         if (!IsWindowVisible(win.hwnd)) ShowWindow(win.hwnd, SW_SHOWNA);
-        if (!win.target) {
-            D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties();
-            props.dpiX = props.dpiY = 96.f;
-            if (FAILED(factory_->CreateHwndRenderTarget(props, D2D1::HwndRenderTargetProperties(win.hwnd, D2D1::SizeU(win.size.w, win.size.h)), &win.target))) return;
+        if (!device_.ready()) return;
+        if (!win.chain) {
+            DXGI_SWAP_CHAIN_DESC1 desc{};
+            desc.Width = (UINT)win.size.w;
+            desc.Height = (UINT)win.size.h;
+            desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            desc.SampleDesc.Count = 1;
+            desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+            desc.BufferCount = 2;
+            desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+            desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+            HRESULT created = device_.factory->CreateSwapChainForHwnd(device_.d3d, win.hwnd, &desc, nullptr, nullptr, &win.chain);
+            if (FAILED(created)) {
+                if (!failureLogged_) log(L"cannot create the swap chain (0x" + std::to_wstring((unsigned)created) + L")");
+                failureLogged_ = true;
+                return;
+            }
         }
-        win.target->BeginDraw();
-        drawLayers(win.target, win, win.bitmaps);
-        if (win.target->EndDraw() == D2DERR_RECREATE_TARGET) {
-            for (auto& b : win.bitmaps) render::release(b.second);
-            win.bitmaps.clear();
-            render::release(win.target);
+        IDXGISurface* buffer = nullptr;
+        ID2D1Bitmap1* target = nullptr;
+        auto props = D2D1::BitmapProperties1((D2D1_BITMAP_OPTIONS)(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW),
+                                             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE));
+        HRESULT hr = win.chain->GetBuffer(0, __uuidof(IDXGISurface), (void**)&buffer);
+        if (SUCCEEDED(hr)) hr = device_.dc->CreateBitmapFromDxgiSurface(buffer, &props, &target);
+        render::release(buffer);
+        if (FAILED(hr)) {
+            render::release(target);
+            return;
         }
+        device_.dc->SetTarget(target);
+        render::release(target);
+        device_.dc->BeginDraw();
+        drawLayers(device_.dc, win, win.bitmaps);
+        hr = device_.dc->EndDraw();
+        device_.dc->SetTarget(nullptr);
+        if (hr == (HRESULT)D2DERR_RECREATE_TARGET) { // the GPU device went away: everything built on it is rebuilt at the next frame
+            for (auto& w : wins_) {
+                for (auto& b : w.bitmaps) render::release(b.second);
+                w.bitmaps.clear();
+                render::release(w.chain);
+            }
+            device_.reset();
+            return;
+        }
+        win.chain->Present(0, 0);
     }
     // Every two seconds: the desktop host or a monitor changed (Explorer restarted, display plugged), Wallpaper Engine started.
     void keep() {
