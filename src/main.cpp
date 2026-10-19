@@ -364,8 +364,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_TIMER:
-            if (a == 4) {
-                KillTimer(w, 4);
+            if (a == 4 || a == 5) {
+                if (a == 4) KillTimer(w, 4);
                 if (refreshThemeSeed()) {
                     reloadPending = true;
                     PostMessageW(w, EV_RELOAD, 0, 0);
@@ -609,6 +609,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         CloseHandle(mutex);
         return 3;
     }
+    SetTimer(controller, 5, 3000, nullptr); // palette=material: notices a wallpaper change that sends no message (Wallpaper Engine)
     host = {controller, configPath.c_str(), shellMode, enterModule, leaveModule};
     UINT emergencyModifiers = 0, emergencyKey = 0;
     auto emergency = ini(configPath.c_str(), L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
