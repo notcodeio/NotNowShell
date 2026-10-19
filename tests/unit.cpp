@@ -22,6 +22,7 @@
 #include "../src/file_index.hpp"
 #include "../src/launcher_query.hpp"
 #include "../src/quick_model.hpp"
+#include "motion_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -970,5 +971,6 @@ int main() {
         check(::Scratchpad == 50 && ::Scratchpad2 == 51 && ::Scratchpad3 == 52 && ::TogglePin == 53 && ::Scratchpad3 - ::Scratchpad + 1 == Count,
               "the scratchpad and pin commands are plain core commands");
     }
+    runMotionTests(check);
     std::cout << checks << " checks passed\n";
 }

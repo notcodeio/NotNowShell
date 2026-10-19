@@ -268,7 +268,7 @@ static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, boo
     float s = style.s;
     auto box = render::rect(card.box);
     float hot = card.hot;
-    c.fill(box, 10, c.fg(ghost ? .16f : .06f + .08f * hot));
+    c.fill(box, ui::radius::Row, c.fg(ghost ? .16f : .06f + .08f * hot));
     if (hot > .01f && !ghost) c.stroke(box, 10, c.accent(.35f + .5f * hot), 1.5f * s);
     if (!card.live || ghost) { // no thumbnail (hidden or minimized window): a large icon
         if (!card.bitmap && rt) {
@@ -287,7 +287,7 @@ static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, boo
     if (hot > .05f && !ghost) { // close cross
         auto cross = render::rect(card.close);
         float cx = (cross.left + cross.right) / 2, cy = (cross.top + cross.bottom) / 2, h = 4.5f * s;
-        c.fill(cross, 6, c.fg(.12f * hot));
+        c.fill(cross, ui::radius::Chip, c.fg(.12f * hot));
         c.line(D2D1::Point2F(cx - h, cy - h), D2D1::Point2F(cx + h, cy + h), c.fg(.85f * hot), 1.5f * s);
         c.line(D2D1::Point2F(cx + h, cy - h), D2D1::Point2F(cx - h, cy + h), c.fg(.85f * hot), 1.5f * s);
     }
@@ -306,9 +306,9 @@ static void draw() {
         auto& p = panels[i];
         auto box = render::rect(p.box);
         bool isCurrent = i == current, target_ = dragging && i == dragPanel;
-        c.fill(box, 14, render::color(style.bg, .92f));
+        c.fill(box, ui::radius::Card, render::color(style.bg, .92f));
         c.stroke(box, 14, isCurrent ? c.accent(.8f) : c.fg(ui::alpha::Border + .06f * p.hot), isCurrent ? 2.f * s : 1.f);
-        if (target_) c.fill(box, 14, c.accent(.12f));
+        if (target_) c.fill(box, ui::radius::Card, c.accent(.12f));
         int count = 0;
         for (auto& card : cards) count += card.space == i;
         RECT name{p.header.left + px(14), p.header.top, p.header.right - px(14), p.header.bottom};

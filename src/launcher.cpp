@@ -157,12 +157,12 @@ static void ensureVisible() {
     scroll = std::max(0, scroll);
 }
 static void applyWindowAnim() {
-    float e = wantShown ? 1 - powf(1 - shown, 3) : shown * shown;
+    float e = ui::ease(shown); // one curve both ways
     // The same opacity everywhere, settings included: the slider lives on that page and must show its effect there
     // (the range stops at 85 %, so text stays readable over the windows behind).
     int opacity = launcherOpacity;
     SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e * opacity / 100.f + .5f), LWA_ALPHA);
-    SetWindowPos(window, nullptr, baseX, baseY + (int)((1 - e) * MulDiv(12, dpi, 96)), 0, 0,
+    SetWindowPos(window, nullptr, baseX, baseY + (int)lroundf(ui::popupOffset(e, dpi / 96.f)), 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 static void animStep() {
@@ -173,7 +173,7 @@ static void animStep() {
     busy |= settingsPage.step(dt);
     float goal = wantShown ? 1.f : 0.f;
     if (shown != goal) {
-        shown = wantShown ? std::min(1.f, shown + dt / ui::time::Open) : std::max(0.f, shown - dt / ui::time::Close); // shared with every popup
+        motion::popupStep(shown, wantShown, dt, ui::reducedMotion()); // shared with every popup
         applyWindowAnim();
         busy = shown != goal;
     }
@@ -1136,7 +1136,7 @@ static bool drawDirect() {
     }
     render::release(muted);
     RECT badge{r.right - (LONG)(110 * s), (LONG)(20 * s), r.right - (LONG)(20 * s), headerHeight() - (LONG)(20 * s)};
-    render::fillRound(rt, render::rect(badge), 6 * s, render::color(theme.fg, .06f));
+    render::fillRound(rt, render::rect(badge), ui::radius::Chip * s, render::color(theme.fg, .06f));
     render::text(rt, write, hotkeyLabel, badge, L"Cascadia Mono", 11 * s,
                  DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
@@ -1164,8 +1164,8 @@ static bool drawDirect() {
                 return;
             }
         bool system = appTarget.rfind(L"ms-settings:", 0) == 0;
-        render::fillRound(rt, box, 9 * s, action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f));
-        render::strokeRound(rt, box, 9 * s, render::color(theme.fg, .10f), 1.f);
+        render::fillRound(rt, box, ui::radius::Button * s, action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f));
+        render::strokeRound(rt, box, ui::radius::Button * s, render::color(theme.fg, .10f), 1.f);
         // AetherUI's own actions get a vector glyph instead of a letter.
         if ((action || system) && glyphs::draw(rt, device.d2dFactory, glyphs::kindOf(appTarget), box, s,
                                                  action ? render::color(theme.accent) : render::color(theme.fg, .85f)))
@@ -1176,7 +1176,7 @@ static bool drawDirect() {
     };
     rt->PushAxisAlignedClip(D2D1::RectF(0, (float)top, (float)r.right, (float)listBottom), D2D1_ANTIALIAS_MODE_ALIASED);
     if (!results.empty()) // the selection bar glides between rows
-        render::fillRound(rt, D2D1::RectF(8 * s, top + selY - scrolled, r.right - 8 * s, top + selY - scrolled + row), 10 * s,
+        render::fillRound(rt, D2D1::RectF(8 * s, top + selY - scrolled, r.right - 8 * s, top + selY - scrolled + row), ui::radius::Row * s,
                           render::color(theme.accent, .14f));
     for (size_t i = 0; i < results.size(); ++i) {
         auto& app = entry(results[i]);
