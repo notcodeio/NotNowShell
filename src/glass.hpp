@@ -1,0 +1,134 @@
+#pragma once
+// Experimental "glass" look (`[appearance] glass=1`): translucent surfaces that blur what lies behind them, a faint
+// diagonal sheen, and a lit rim. Two parts:
+//   * backdrop: DWM acrylic (SetWindowCompositionAttribute, undocumented but stable since Windows 10 1803) in a small
+//     companion window exactly under the card (window regions are ignored by acrylic, the system backdrop needs an active window);
+//   * decorate: the Direct2D layers drawn on top of it (tint, sheen, rim, top highlight).
+// Nothing here is required: when the setting is off, Windows' "Transparency effects" is off, a high contrast theme is
+// on, or the call fails, `active()` is false and every window keeps its flat look.
+#include "render.hpp"
+#include "skin.hpp"
+#include <dwmapi.h>
+namespace glass {
+inline bool setting(const wchar_t* config) {
+    return GetPrivateProfileIntW(L"appearance", L"glass", 0, config) != 0;
+}
+// Windows' own switch (Settings > Personalization > Colors > Transparency effects).
+inline bool systemTransparency() {
+    DWORD value = 1, size = sizeof(value);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"EnableTransparency",
+                 RRF_RT_REG_DWORD, nullptr, &value, &size);
+    return value != 0;
+}
+inline bool highContrast() {
+    HIGHCONTRASTW hc{sizeof(hc)};
+    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON);
+}
+inline bool active(const wchar_t* config) {
+    return setting(config) && systemTransparency() && !highContrast();
+}
+// ---- backdrop -------------------------------------------------------------------------------------------------
+struct AccentPolicy {
+    int state;
+    int flags;
+    unsigned tint; // 0xAABBGGRR
+    int animation;
+};
+struct AttributeData {
+    int attribute;
+    void* data;
+    ULONG size;
+};
+inline bool accent(HWND window, int state, unsigned tint) {
+    using Fn = BOOL(WINAPI*)(HWND, AttributeData*);
+    static auto set = (Fn)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute");
+    if (!set) return false;
+    AccentPolicy policy{state, 0, tint, 0};
+    AttributeData data{19, &policy, sizeof(policy)}; // WCA_ACCENT_POLICY
+    return set(window, &data) != FALSE;
+}
+// ---- decoration -----------------------------------------------------------------------------------------------
+inline ID2D1LinearGradientBrush* gradient(ID2D1RenderTarget* dc, D2D1_POINT_2F from, D2D1_POINT_2F to, D2D1_COLOR_F a, D2D1_COLOR_F b) {
+    D2D1_GRADIENT_STOP stops[2]{{0.f, a}, {1.f, b}};
+    ID2D1GradientStopCollection* collection = nullptr;
+    ID2D1LinearGradientBrush* brush = nullptr;
+    if (SUCCEEDED(dc->CreateGradientStopCollection(stops, 2, &collection)))
+        dc->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(from, to), collection, &brush);
+    render::release(collection);
+    return brush;
+}
+// Tint, sheen and lit rim of a glass card. `base` is the palette's background; the window behind it (acrylic) shows
+// through the tint. `s` is the DPI scale.
+inline void decorate(ID2D1RenderTarget* dc, const D2D1_RECT_F& card, float radius, COLORREF base, float s, float tint = .30f) {
+    bool dark = !skin::isLight(base);
+    auto round = D2D1::RoundedRect(card, radius, radius);
+    render::fillRound(dc, card, radius, render::color(base, tint));
+    if (auto sheen = gradient(dc, D2D1::Point2F(card.left, card.top), D2D1::Point2F(card.right, card.bottom),
+                              D2D1::ColorF(1, 1, 1, dark ? .13f : .34f), D2D1::ColorF(1, 1, 1, dark ? .02f : .08f))) {
+        dc->FillRoundedRectangle(round, sheen);
+        sheen->Release();
+    }
+    auto rect = D2D1::RoundedRect(D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius, radius);
+    if (auto rim = gradient(dc, D2D1::Point2F(0, card.top), D2D1::Point2F(0, card.bottom), D2D1::ColorF(1, 1, 1, dark ? .42f : .75f),
+                            D2D1::ColorF(1, 1, 1, dark ? .08f : .20f))) {
+        dc->DrawRoundedRectangle(rect, rim, 1.f);
+        rim->Release();
+    }
+    // Specular line just inside the top edge, fading towards both corners.
+    float y = card.top + 1.5f * s, inset = radius + 2 * s;
+    if (card.right - card.left > 2 * inset)
+        if (auto line = gradient(dc, D2D1::Point2F(card.left + inset, y), D2D1::Point2F(card.right - inset, y), D2D1::ColorF(1, 1, 1, dark ? .30f : .60f),
+                                 D2D1::ColorF(1, 1, 1, 0.f))) {
+            dc->DrawLine(D2D1::Point2F(card.left + inset, y), D2D1::Point2F(card.right - inset, y), line, 1.f);
+            line->Release();
+        }
+}
+// ---- companion window -----------------------------------------------------------------------------------------
+// Corner radius of the backdrop (Windows 11 rounds a top-level window by 8 px with DWMWCP_ROUND); glass cards use it too,
+// so the card's own outline and the blur behind it meet exactly.
+constexpr float Radius = 8.f;
+// A window that shows nothing but the blurred desktop, exactly under the card of another window. DWM ignores window
+// regions for acrylic and the system backdrop only lives while its window is active, so the blur is its own small
+// window: acrylic accent, Windows' rounded corners, never active, never hit. The owner draws its card on top.
+struct Backdrop {
+    HWND window = nullptr;
+    RECT at{};
+    bool dark = true, shown = false;
+    static void registerClass() {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = DefWindowProcW;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = L"AetherUI.Glass";
+        RegisterClassW(&wc); // fails when another module of the process registered it first: that is fine
+    }
+    static unsigned tint(bool dark) { return dark ? 0x7014100Eu : 0x78F6F2EEu; } // 0xAABBGGRR
+    // `above`: the window this one sits directly under in z-order. `screen`: the card in screen coordinates.
+    void place(HWND above, const RECT& screen, bool isDark) {
+        if (!window) {
+            registerClass();
+            window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.Glass",
+                                     L"", WS_POPUP, screen.left, screen.top, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+            if (!window) return;
+            int round = 2; // DWMWCP_ROUND
+            DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
+            shown = false;
+        }
+        if (shown && EqualRect(&at, &screen) && dark == isDark) return;
+        if (!shown || dark != isDark) accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, tint(isDark));
+        dark = isDark;
+        at = screen;
+        SetWindowPos(window, above, screen.left, screen.top, screen.right - screen.left, screen.bottom - screen.top,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        shown = true;
+    }
+    void hide() {
+        if (window && shown) ShowWindow(window, SW_HIDE);
+        shown = false;
+    }
+    void destroy() {
+        if (window) DestroyWindow(window);
+        window = nullptr;
+        shown = false;
+    }
+};
+} // namespace glass

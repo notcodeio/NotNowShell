@@ -13,6 +13,7 @@
 #include <shellapi.h>
 #include "taskbar.hpp"
 #include "workarea.hpp"
+#include "glass.hpp"
 #include "desktop_icons_shell.hpp"
 #include "wallpaper_host.hpp"
 MODULE_ABI_EXPORT
@@ -24,6 +25,7 @@ struct Panel {
     bool appbar = false;
     bool workReserved = false; // overlay mode with our own taskbar: the band was cut out of the work area
     RECT journaledWork{}; // the cut last written to the recovery journal
+    glass::Backdrop backdrop; // blur under the bar while [appearance] glass is on
     UINT appbarEdge = 0; // edge the appbar is registered for; a change needs ABM_REMOVE + ABM_NEW
     std::vector<HWND> tasks;
     std::vector<RECT> taskRects;
@@ -58,6 +60,7 @@ static HWND desktop = nullptr;
 static bool windowModule = true;
 // Settings cached from the INI at Start and on EV_CONFIG, never in input or paint handlers.
 static int panelHeight = 42, panelMargin = 8, panelRadius = 12, panelOpacity = 88;
+static bool glassOn = false; // [appearance] glass=1 (experimental): the bar blurs what lies behind it
 static WPARAM occupiedSpaces = 0;
 static panel::Edge edge = panel::Edge::Top;
 static bool middleClose = false, wheelSwitch = true;
@@ -150,6 +153,7 @@ static void loadSettings() {
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
     panelRadius = number(host.config, L"appearance", L"panelRadius", 12, 0, 20);
+    glassOn = glass::active(host.config);
     panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
     tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
@@ -284,6 +288,7 @@ static void refresh(Panel* p) {
         if (visible) {
             startupLog(host, (L"panel hide (covered) at " + stamp()).c_str());
             ShowWindow(p->w, SW_HIDE);
+            p->backdrop.hide();
         }
         return;
     }
@@ -351,11 +356,21 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     auto face = fontFace.c_str();
     bool vertical = panel::isVertical(edge);
     auto bar = render::rect(l.bar);
-    float radius = panelRadius * s;
+    float radius = (glassOn ? glass::Radius : (float)panelRadius) * s;
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
-    render::fillRound(dc, bar, radius, render::color(t.bg, panelOpacity / 100.f));
-    render::strokeRound(dc, D2D1::RectF(bar.left + .5f, bar.top + .5f, bar.right - .5f, bar.bottom - .5f), radius,
-                        render::color(t.fg, .08f), 1.f);
+    if (glassOn) {
+        // Blur lives in a companion window under the bar; this window only adds tint, sheen and the lit rim.
+        RECT window{};
+        GetWindowRect(p->w, &window);
+        RECT shape{window.left + (LONG)l.bar.left, window.top + (LONG)l.bar.top, window.left + (LONG)l.bar.right, window.top + (LONG)l.bar.bottom};
+        p->backdrop.place(p->w, shape, !skin::isLight(t.bg));
+        glass::decorate(dc, bar, radius, t.bg, s, .18f * panelOpacity / 88.f);
+    } else {
+        p->backdrop.hide();
+        render::fillRound(dc, bar, radius, render::color(t.bg, panelOpacity / 100.f));
+        render::strokeRound(dc, D2D1::RectF(bar.left + .5f, bar.top + .5f, bar.right - .5f, bar.bottom - .5f), radius,
+                            render::color(t.fg, .08f), 1.f);
+    }
     // Logo: a diamond outline with a filled core, then the wordmark.
     ID2D1SolidColorBrush* accent = nullptr;
     dc->CreateSolidColorBrush(render::color(t.accent), &accent);
@@ -933,6 +948,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             KillTimer(w, 5);
             KillTimer(w, 6);
             p->surface.detach();
+            p->backdrop.destroy();
             freeIcons(p);
             if (p->appbar || !host.shell) { // also covers an ABM_NEW that finished after place() gave up waiting
                 APPBARDATA d{sizeof(d)};

@@ -78,6 +78,7 @@ inline tr::Id fieldLabel(const Field& field) {
 inline std::wstring fieldName(const Field& field) {
     using Pair = std::pair<const wchar_t*, const wchar_t*>;
     static const std::map<std::wstring, Pair> names = {
+        {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
         {L"keys/pin", {L"Pin window on top", L"Закрепить окно поверх всех"}},
         {L"keys/scratchpad", {L"Scratchpad", L"Плавающая консоль (scratchpad)"}},
         {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},

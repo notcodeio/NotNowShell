@@ -4,6 +4,7 @@
 // so moving a window onto the kit does not change how it looks. Colours come from `[appearance]`.
 #include "motion.hpp"
 #include "render.hpp"
+#include "glass.hpp"
 
 namespace ui {
 // ---- Tokens ---------------------------------------------------------------------------------------------------
@@ -92,6 +93,7 @@ struct Style {
     float s = 1.f;        // DPI scale
     int popupOpacity = 98; // percent, menus and drawers
     bool contrast = false; // Windows high contrast theme: system colours, near-opaque tints
+    bool glass = false;    // [appearance] glass=1 (experimental): translucent cards over a blurred backdrop (glass.hpp)
     void init(const wchar_t* config, int dpi) {
         bg = color(config, L"background", L"181B24");
         fg = color(config, L"foreground", L"C6D0F5");
@@ -112,6 +114,7 @@ struct Style {
             field = bg;
             popupOpacity = 100;
         }
+        glass = glass::active(config);
     }
     float px(float v) const { return v * s; }
 };

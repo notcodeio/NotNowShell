@@ -17,6 +17,7 @@ struct Field {
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
         {0, L"appearance", L"palette", L"custom", Kind::Preset, 0, 0, {L"custom", L"aether", L"tokyo", L"gruvbox", L"nord", L"light", L"material"}},
+        {0, L"appearance", L"glass", L"0", Kind::Toggle},
         {0, L"appearance", L"background", L"181B24", Kind::Color},
         {0, L"appearance", L"foreground", L"C6D0F5", Kind::Color},
         {0, L"appearance", L"accent", L"8CAAEE", Kind::Color},
