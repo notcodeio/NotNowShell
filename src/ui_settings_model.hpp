@@ -103,7 +103,20 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"pin", L"Mod+P", Kind::Hotkey},
         {2, L"keys", L"scratchpad", L"Mod+Grave", Kind::Hotkey},
         {2, L"keys", L"scratchpad2", L"", Kind::Hotkey},
-        {2, L"keys", L"scratchpad3", L"", Kind::Hotkey}
+        {2, L"keys", L"scratchpad3", L"", Kind::Hotkey},
+        {1, L"windows", L"motionLimit", L"4", Kind::Number, 0, 16},
+        {0, L"wallpapers", L"default", L"", Kind::Text},
+        {0, L"wallpapers", L"fit", L"fill", Kind::Choice, 0, 0, {L"fill", L"fit", L"stretch", L"center"}},
+        {0, L"wallpapers", L"liveWallpaper", L"below", Kind::Choice, 0, 0, {L"below", L"off"}},
+        {0, L"wallpapers", L"1", L"", Kind::Text},
+        {0, L"wallpapers", L"2", L"", Kind::Text},
+        {0, L"wallpapers", L"3", L"", Kind::Text},
+        {0, L"wallpapers", L"4", L"", Kind::Text},
+        {0, L"wallpapers", L"5", L"", Kind::Text},
+        {0, L"wallpapers", L"6", L"", Kind::Text},
+        {0, L"wallpapers", L"7", L"", Kind::Text},
+        {0, L"wallpapers", L"8", L"", Kind::Text},
+        {0, L"wallpapers", L"9", L"", Kind::Text}
     };
     return values;
 }
