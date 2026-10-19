@@ -23,6 +23,7 @@
 #include "../src/launcher_query.hpp"
 #include "../src/quick_model.hpp"
 #include "motion_tests.hpp"
+#include "safe_mode_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -972,5 +973,6 @@ int main() {
               "the scratchpad and pin commands are plain core commands");
     }
     runMotionTests(check);
+    runSafeModeTests(check);
     std::cout << checks << " checks passed\n";
 }

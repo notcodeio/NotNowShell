@@ -18,6 +18,7 @@
 #include <cwctype>
 #include <cstdint>
 #include <cstdio>
+#include "safe_mode.hpp"
 #include "skin.hpp"
 #include "tiling_types.hpp"
 #include "strings.hpp"
@@ -76,7 +77,9 @@ enum Command {
     Workspace = 100,
     MoveWorkspace = 200,
     Quit = 300,
-    RestoreExplorer = 301
+    RestoreExplorer = 301,
+    RestartSafe = 302,   // restart this core in safe mode (safe_mode.hpp)
+    RestartNormal = 303  // restart it normally
 };
 struct Host {
     HWND window;
@@ -277,6 +280,7 @@ inline UINT shellModifier(BOOL shell) {
 }
 inline UINT modifierFor(const wchar_t* config, BOOL shell) {
     if (shell) return MOD_WIN;
+    if (safemode::active()) return MOD_CONTROL | MOD_ALT; // safe mode never needs the Win-chord keyboard hook
     wchar_t value[16]{};
     GetPrivateProfileStringW(L"keys", L"modifier", L"ctrlalt", value, 16, config);
     return !_wcsicmp(value, L"win") ? MOD_WIN : (MOD_CONTROL | MOD_ALT);
@@ -541,10 +545,11 @@ inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const 
     // Win+L locks the workstation before any hook sees it, so it never goes through the hook path.
     bool lockChord = win && vk == 'L' && (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;
     // Next to Explorer a Win chord belongs to Explorer: take it with the hook rather than RegisterHotKey.
-    if (vk && win && !shell && !lockChord && winkeys::add(w, id, mods, vk)) return true;
+    bool hooks = !safemode::active(); // safe mode installs no low-level hook at all
+    if (vk && win && !shell && !lockChord && hooks && winkeys::add(w, id, mods, vk)) return true;
     if (vk && RegisterHotKey(w, id, mods, vk)) return true;
     // Win chords that stay reserved by Windows or another app are taken with the hook too.
-    if (vk && win && !lockChord && winkeys::add(w, id, mods, vk)) {
+    if (vk && win && !lockChord && hooks && winkeys::add(w, id, mods, vk)) {
         Host logHost{w, file, FALSE};
         startupLog(logHost, (L"AetherUI: hotkey " + s + L" is caught with a keyboard hook").c_str());
         return true;

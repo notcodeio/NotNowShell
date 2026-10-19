@@ -1952,7 +1952,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     host = *h;
     // Next to Explorer the notification area is only taken over on request: our Shell_TrayWnd then sits above
     // Explorer's, applications find it first and re-add their icons when TaskbarCreated is broadcast.
-    takeover = GetPrivateProfileIntW(L"tray", L"takeover", 0, h->config) != 0;
+    takeover = GetPrivateProfileIntW(L"tray", L"takeover", 0, h->config) != 0 && !safemode::active(); // safe mode leaves the notification area to Explorer
     if (!h->shell && !takeover) return TRUE;
     if (!takeover && FindWindowW(L"Shell_TrayWnd", nullptr)) return TRUE;
     theme.init(h->config);
