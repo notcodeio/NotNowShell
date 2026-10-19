@@ -105,6 +105,9 @@ inline std::wstring fieldName(const Field& field) {
         {L"@rulesaction/add", {L"Add rule", L"Добавить правило"}},
         {L"@rulesaction/test", {L"Check rules: hold here and drag onto a window", L"Проверка правил: зажмите здесь и перетащите на окно"}}};
     if (field.section == L"@rules") return field.key; // a rule row is named after the rule
+    if (field.section == L"@safe")
+        return std::wstring(safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
+                                               : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме"));
     if (field.section == L"wallpapers" && field.key.size() == 1 && iswdigit(field.key[0]))
         return std::wstring(tr::pick(L"Wallpaper, workspace ", L"Обои, пространство ")) + field.key;
     auto found = names.find(field.section + L"/" + field.key);
@@ -197,6 +200,7 @@ private:
     std::vector<rules::Rule> ruleList;   // what the INI holds (also after a failed write: reloaded)
     rules::Rule ruleDraft;               // the rule being edited; written only by "Save rule"
     std::vector<Field> ruleRows;
+    Field safeRow{3, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Panel and modules
     bool editor = false;
     int editIndex = -1;                  // index in ruleList, -1 for a new rule
     std::wstring notice;                 // a message that floats above the list (validation, hints, results)
@@ -788,6 +792,7 @@ public:
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields())
             if (field.group == group && !(field.section == L"tray" && field.key == L"pinned")) rows.push_back(&field);
+        if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
         if (group == 4) {
             auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
             auto rank = [&](const Field* field) {
@@ -888,6 +893,10 @@ public:
         auto rows = entries();
         if (selected >= (int)rows.size()) return;
         const auto field = *rows[selected];
+        if (field.section == L"@safe") {
+            if (activate) command(host, safemode::active() ? RestartNormal : RestartSafe);
+            return;
+        }
         if (field.section == L"@rules" || field.section == L"@rulesaction" || (field.section == L"@rule" && field.kind == Kind::Action)) {
             if (activate) ruleActivate(field);
             ensureVisible();
@@ -1099,6 +1108,7 @@ public:
     }
     void pointerLeave() { hover = -1; changed(false); }
     LONG fieldIdentity(const Field& field) const {
+        if (field.section == L"@safe") return 6000;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
                 if (ruleRows[index].section == field.section && ruleRows[index].key == field.key) return 5000 + (LONG)index;
