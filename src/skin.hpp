@@ -1,0 +1,183 @@
+#pragma once
+// Colour themes: the `palette` key of `[appearance]` picks the four base colours (background, foreground, accent, muted)
+// that every window derives the rest from.
+//   light     fixed light palette
+//   material  hue taken from the wallpaper (Material You style): tones are fixed in OKLCH, the hue and a little of the
+//             chroma come from the wallpaper's dominant colour, dark or light scheme follows the Windows app mode
+//   anything else (custom, aether, tokyo, gruvbox, nord): the four colour keys as written in the ini
+// Pure maths with no Windows calls except the registry read in `appsUseLight()`; the wallpaper itself is read by the
+// core (wallpaper_seed.hpp) and handed over through a small cache file.
+#include <windows.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
+namespace skin {
+struct Palette {
+    COLORREF bg = 0, fg = 0, accent = 0, muted = 0;
+};
+struct Seed {
+    bool valid = false;
+    float hue = 265.f;    // degrees, OKLCH
+    float chroma = 0.f;
+};
+// ---- OKLab ----------------------------------------------------------------------------------------------------
+struct Lch {
+    float l, c, h;
+};
+inline float toLinear(float v) { return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); }
+inline float fromLinear(float v) { return v <= 0.0031308f ? v * 12.92f : 1.055f * std::pow(v, 1.f / 2.4f) - 0.055f; }
+inline Lch toLch(COLORREF c) {
+    float r = toLinear(GetRValue(c) / 255.f), g = toLinear(GetGValue(c) / 255.f), b = toLinear(GetBValue(c) / 255.f);
+    float l = std::cbrt(0.4122214708f * r + 0.5363325363f * g + 0.0514459929f * b);
+    float m = std::cbrt(0.2119034982f * r + 0.6806995451f * g + 0.1073969566f * b);
+    float s = std::cbrt(0.0883024619f * r + 0.2817188376f * g + 0.6299787005f * b);
+    float L = 0.2104542553f * l + 0.7936177850f * m - 0.0040720468f * s;
+    float A = 1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s;
+    float B = 0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s;
+    float h = std::atan2(B, A) * 180.f / 3.14159265f;
+    return {L, std::sqrt(A * A + B * B), h < 0 ? h + 360.f : h};
+}
+// False when the colour is outside sRGB (the caller then lowers the chroma).
+inline bool fromLch(float L, float C, float h, COLORREF& out) {
+    float a = C * std::cos(h * 3.14159265f / 180.f), b = C * std::sin(h * 3.14159265f / 180.f);
+    float l = L + 0.3963377774f * a + 0.2158037573f * b, m = L - 0.1055613458f * a - 0.0638541728f * b,
+          s = L - 0.0894841775f * a - 1.2914855480f * b;
+    l = l * l * l;
+    m = m * m * m;
+    s = s * s * s;
+    float r = 4.0767416621f * l - 3.3077115913f * m + 0.2309699292f * s;
+    float g = -1.2684380046f * l + 2.6097574011f * m - 0.3413193965f * s;
+    float bl = -0.0041960863f * l - 0.7034186147f * m + 1.7076147010f * s;
+    bool inside = r >= -0.0005f && r <= 1.0005f && g >= -0.0005f && g <= 1.0005f && bl >= -0.0005f && bl <= 1.0005f;
+    auto byte = [](float v) { return (int)std::lround(std::clamp(fromLinear(std::clamp(v, 0.f, 1.f)), 0.f, 1.f) * 255.f); };
+    out = RGB(byte(r), byte(g), byte(bl));
+    return inside;
+}
+inline COLORREF fromLchClamped(float L, float C, float h) {
+    COLORREF out = 0;
+    while (C > 0.f && !fromLch(L, C, h, out)) C -= 0.004f; // keep lightness and hue, give up chroma
+    if (C <= 0.f) fromLch(L, 0.f, h, out);
+    return out;
+}
+inline float luminance(COLORREF c) {
+    return 0.2126f * toLinear(GetRValue(c) / 255.f) + 0.7152f * toLinear(GetGValue(c) / 255.f) +
+           0.0722f * toLinear(GetBValue(c) / 255.f);
+}
+inline float contrast(COLORREF a, COLORREF b) {
+    float x = luminance(a), y = luminance(b);
+    if (x < y) std::swap(x, y);
+    return (x + 0.05f) / (y + 0.05f);
+}
+inline bool isLight(COLORREF background) { return luminance(background) > 0.35f; }
+// ---- Palettes -------------------------------------------------------------------------------------------------
+inline Palette light() { return {RGB(0xEE, 0xF0, 0xF6), RGB(0x1F, 0x23, 0x30), RGB(0x2F, 0x62, 0xD0), RGB(0x5C, 0x63, 0x78)}; }
+// Moves the lightness of `colour` away from `against` until the contrast ratio is reached (or lightness runs out).
+inline COLORREF withContrast(COLORREF colour, COLORREF against, float ratio) {
+    auto lch = toLch(colour);
+    bool lighter = luminance(against) < 0.4f; // text on a dark background gets lighter, on a light one darker
+    for (int step = 0; step < 60 && contrast(colour, against) < ratio; ++step) {
+        lch.l = std::clamp(lch.l + (lighter ? 0.01f : -0.01f), 0.f, 1.f);
+        colour = fromLchClamped(lch.l, lch.c, lch.h);
+    }
+    return colour;
+}
+// Dark or light scheme tinted by the wallpaper: surfaces take a whisper of the hue, the accent a clear share of it.
+inline Palette material(const Seed& seed, bool lightScheme) {
+    float hue = seed.valid ? seed.hue : 265.f;
+    float chroma = seed.valid ? std::clamp(seed.chroma, 0.07f, 0.16f) : 0.11f;
+    Palette p;
+    if (lightScheme) {
+        p.bg = fromLchClamped(0.965f, 0.016f + chroma * 0.10f, hue);
+        p.fg = fromLchClamped(0.24f, 0.02f + chroma * 0.10f, hue);
+        p.accent = fromLchClamped(0.50f, chroma * 1.15f, hue);
+        p.muted = fromLchClamped(0.50f, 0.03f + chroma * 0.12f, hue);
+    } else {
+        p.bg = fromLchClamped(0.205f, 0.022f + chroma * 0.16f, hue);
+        p.fg = fromLchClamped(0.92f, 0.018f + chroma * 0.08f, hue);
+        p.accent = fromLchClamped(0.80f, chroma * 1.05f, hue);
+        p.muted = fromLchClamped(0.70f, 0.03f + chroma * 0.12f, hue);
+    }
+    p.fg = withContrast(p.fg, p.bg, 9.f);
+    p.accent = withContrast(p.accent, p.bg, 4.8f);
+    p.muted = withContrast(p.muted, p.bg, 3.6f);
+    return p;
+}
+// ---- Dominant hue of an image ---------------------------------------------------------------------------------
+// `bgra` is a w*h image (any size; it is sampled on a coarse grid). Pixels that are nearly grey, black or white say
+// nothing about the colour of the wallpaper and are skipped; the rest vote for their hue weighted by chroma.
+inline Seed seedFromPixels(const uint32_t* bgra, int w, int h) {
+    Seed seed;
+    if (!bgra || w <= 0 || h <= 0) return seed;
+    const int bins = 24;
+    double weight[bins]{}, chromaSum[bins]{}, sx[bins]{}, sy[bins]{};
+    int stepX = std::max(1, w / 64), stepY = std::max(1, h / 64);
+    for (int y = 0; y < h; y += stepY)
+        for (int x = 0; x < w; x += stepX) {
+            uint32_t p = bgra[(size_t)y * w + x];
+            auto lch = toLch(RGB((p >> 16) & 255, (p >> 8) & 255, p & 255));
+            if (lch.c < 0.04f || lch.l < 0.22f || lch.l > 0.94f) continue;
+            int bin = std::min(bins - 1, (int)(lch.h / (360.f / bins)));
+            double wgt = lch.c;
+            weight[bin] += wgt;
+            chromaSum[bin] += lch.c * wgt;
+            sx[bin] += std::cos(lch.h * 3.14159265 / 180.0) * wgt;
+            sy[bin] += std::sin(lch.h * 3.14159265 / 180.0) * wgt;
+        }
+    int best = -1;
+    double bestScore = 0;
+    for (int i = 0; i < bins; ++i) { // a hue spread over two neighbouring bins still wins as one
+        double score = weight[i] + 0.5 * (weight[(i + 1) % bins] + weight[(i + bins - 1) % bins]);
+        if (score > bestScore) { bestScore = score; best = i; }
+    }
+    if (best < 0 || bestScore < 1.0) return seed;
+    double x = 0, y = 0, total = 0, chroma = 0;
+    for (int d = -1; d <= 1; ++d) {
+        int i = (best + d + bins) % bins;
+        x += sx[i];
+        y += sy[i];
+        total += weight[i];
+        chroma += chromaSum[i];
+    }
+    float hue = (float)(std::atan2(y, x) * 180.0 / 3.14159265);
+    seed.hue = hue < 0 ? hue + 360.f : hue;
+    seed.chroma = total > 0 ? (float)(chroma / total) : 0.f;
+    seed.valid = true;
+    return seed;
+}
+// ---- Settings -------------------------------------------------------------------------------------------------
+inline std::wstring cachePath() {
+    wchar_t base[MAX_PATH]{};
+    GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
+    return std::wstring(base) + L"\\AetherUI\\wallpaper-seed.ini";
+}
+inline Seed readSeed() {
+    Seed seed;
+    auto path = cachePath();
+    if (GetPrivateProfileIntW(L"seed", L"valid", 0, path.c_str()) != 1) return seed;
+    seed.valid = true;
+    seed.hue = GetPrivateProfileIntW(L"seed", L"hue", 2650, path.c_str()) / 10.f;
+    seed.chroma = GetPrivateProfileIntW(L"seed", L"chroma", 110, path.c_str()) / 1000.f;
+    return seed;
+}
+// Windows "Choose your default app mode"; light when the value is missing, like Windows itself.
+inline bool appsUseLight() {
+    DWORD value = 1, size = sizeof(value);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
+                 RRF_RT_REG_DWORD, nullptr, &value, &size);
+    return value != 0;
+}
+// The palette a theme name stands for; `fixed` is false for names that leave the colours to the four ini keys.
+inline bool resolve(const std::wstring& name, Palette& out) {
+    if (name == L"light") {
+        out = light();
+        return true;
+    }
+    if (name == L"material") {
+        out = material(readSeed(), appsUseLight());
+        return true;
+    }
+    return false;
+}
+} // namespace skin
