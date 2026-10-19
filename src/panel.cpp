@@ -149,7 +149,7 @@ static void syncIcons(Panel* p) {
 }
 static void loadSettings() {
     spaces = number(host.config, L"windows", L"workspaces", 5, 1, 9);
-    windowModule = GetPrivateProfileIntW(L"modules", L"windows", 1, host.config) != 0;
+    windowModule = GetPrivateProfileIntW(L"modules", L"windows", 1, host.config) != 0 && !safemode::active(); // safe mode: no tiling
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
     panelRadius = number(host.config, L"appearance", L"panelRadius", 12, 0, 20);
@@ -167,7 +167,7 @@ static void loadSettings() {
 // With our own Shell_TrayWnd on top (tray takeover) appbar messages go to nobody: registering would only leave
 // a reservation Explorer never releases. The windows module cuts the band out of the tiling area instead.
 static bool ownTaskbarMode() {
-    return !host.shell && GetPrivateProfileIntW(L"tray", L"takeover", 0, host.config) != 0 &&
+    return !host.shell && !safemode::active() && GetPrivateProfileIntW(L"tray", L"takeover", 0, host.config) != 0 &&
            GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, host.config) != 0;
 }
 // Nobody else reserves the band then (our own taskbar, or no Explorer): the work area is cut here so desktop icons,
@@ -243,7 +243,7 @@ static void place(Panel* p) {
         taskbar::appBarMessage(ABM_REMOVE, &a);
         p->appbar = false;
     }
-    if (!host.shell && !ownTaskbar && !p->appbar) {
+    if (!host.shell && !ownTaskbar && !p->appbar && !safemode::active()) { // safe mode sends nothing to Explorer's taskbar: the panel floats
         a.uCallbackMessage = appbarMsg;
         UINT_PTR added = 0; // Explorer not answering in time: no appbar this round, place() retries on the next call
         p->appbar = taskbar::appBarMessage(ABM_NEW, &a, &added) && added != 0;
@@ -258,7 +258,7 @@ static void place(Panel* p) {
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
     keepWorkArea(p); // restored in releaseWorkArea
     // Icons the user left in the strip the panel now covers move out of it once (the work area alone does not move them).
-    if (!host.shell && (MONITORINFOF_PRIMARY & mi.dwFlags)) desktopicons::nudgeOnce(mi.rcMonitor, p->height, edge);
+    if (!host.shell && !safemode::active() && (MONITORINFOF_PRIMARY & mi.dwFlags)) desktopicons::nudgeOnce(mi.rcMonitor, p->height, edge);
 }
 static void releaseWorkArea(const Panel* p) {
     if (!p->workReserved && (!host.shell || !reserveWorkArea)) return;
@@ -373,7 +373,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     // Logo: a diamond outline with a filled core, then the wordmark.
     ID2D1SolidColorBrush* accent = nullptr;
-    dc->CreateSolidColorBrush(render::color(t.accent), &accent);
+    dc->CreateSolidColorBrush(safemode::active() ? D2D1::ColorF(.98f, .76f, .30f) : render::color(t.accent), &accent);
     if (accent) {
         float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
         dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)));
@@ -386,7 +386,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (!vertical) {
         RECT word = l.logo;
         word.left += (LONG)(30 * s);
-        render::text(dc, write, L"AETHER", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+        if (safemode::active()) { // safe mode is always visible: an amber label in place of the wordmark (click: leave safe mode)
+            RECT pill = l.logo;
+            InflateRect(&pill, -(LONG)(2 * s), -(LONG)(6 * s));
+            pill.left += (LONG)(26 * s);
+            render::fillRound(dc, render::rect(pill), 6 * s, D2D1::ColorF(.95f, .68f, .18f, .22f));
+            render::text(dc, write, L"SAFE MODE", pill, face, 10.f * s, DWRITE_FONT_WEIGHT_BOLD, D2D1::ColorF(.98f, .76f, .30f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else
+            render::text(dc, write, L"AETHER", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
     }
     for (size_t i = 0; i < l.spaces.size(); ++i) {
         auto cell = render::rect(l.spaces[i]);
@@ -563,6 +570,16 @@ static ui::Style menuStyle(HWND w) {
     style.init(host.config, (int)GetDpiForWindow(w));
     return style;
 }
+// Safe mode: a click on the amber label offers the way out (a restart, so a stray click does nothing by itself).
+static void safeMenu(HWND w) {
+    ui::MenuItem leave;
+    leave.id = RestartNormal;
+    leave.label = tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)");
+    leave.description = tr::pick(L"Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling",
+                                 L"Безопасный режим работает без перехвата клавиатуры, правок панели задач, трея и тайлинга");
+    auto c = ui::popup(device, menuStyle(w), w, {leave}, menuPlacement(w));
+    if (c) command(host, c);
+}
 static void menu(HWND w) {
     using ui::MenuItem;
     auto item = [](int id, tr::Id label, glyphs::Kind glyph = glyphs::Kind::None) {
@@ -608,6 +625,13 @@ static void menu(HWND w) {
         center.label = tr::pick(L"Notifications and calendar", L"Уведомления и календарь");
         items.insert(items.end() - 3, std::move(quickSettings)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(center));
+        if (!host.shell) { // safe mode is for running next to Explorer
+            MenuItem safe;
+            safe.id = safemode::active() ? RestartNormal : RestartSafe;
+            safe.label = safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
+                                            : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме");
+            items.insert(items.end() - 3, std::move(safe));
+        }
     }
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 7001 || c == 7002) {
@@ -902,6 +926,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (m != WM_LBUTTONUP) return 0;
             if (p->layout.spaces.empty()) p->layout = layoutFor(p);
+            if (safemode::active() && !host.shell && PtInRect(&p->layout.logo, pt)) {
+                safeMenu(w);
+                return 0;
+            }
             if (p->modePressed) {
                 p->modePressed = false;
                 InvalidateRect(w, nullptr, FALSE);
@@ -950,7 +978,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->surface.detach();
             p->backdrop.destroy();
             freeIcons(p);
-            if (p->appbar || !host.shell) { // also covers an ABM_NEW that finished after place() gave up waiting
+            if (p->appbar || (!host.shell && !safemode::active())) { // also covers an ABM_NEW that finished after place() gave up waiting
                 APPBARDATA d{sizeof(d)};
                 d.hWnd = w;
                 taskbar::appBarSettle(300);
