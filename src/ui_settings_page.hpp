@@ -82,6 +82,10 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/scratchpad", {L"Scratchpad", L"Плавающая консоль (scratchpad)"}},
         {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},
         {L"keys/scratchpad3", {L"Scratchpad 3", L"Плавающая консоль 3"}},
+        {L"windows/motionLimit", {L"Windows gliding at once (0 = off, more jump)", L"Окон скользит одновременно (0 — выкл., больше — прыжок)"}},
+        {L"wallpapers/default", {L"Wallpaper for every workspace (picture file)", L"Обои для всех пространств (файл картинки)"}},
+        {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
+        {L"wallpapers/liveWallpaper", {L"With Wallpaper Engine", L"Рядом с Wallpaper Engine"}},
         {L"@rule/name", {L"Rule name", L"Название правила"}},
         {L"@rule/process", {L"Program (process name, * and ? allowed)", L"Программа (имя процесса, можно * и ?)"}},
         {L"@rule/class", {L"Window class", L"Класс окна"}},
@@ -100,6 +104,8 @@ inline std::wstring fieldName(const Field& field) {
         {L"@rulesaction/add", {L"Add rule", L"Добавить правило"}},
         {L"@rulesaction/test", {L"Check rules: hold here and drag onto a window", L"Проверка правил: зажмите здесь и перетащите на окно"}}};
     if (field.section == L"@rules") return field.key; // a rule row is named after the rule
+    if (field.section == L"wallpapers" && field.key.size() == 1 && iswdigit(field.key[0]))
+        return std::wstring(tr::pick(L"Wallpaper, workspace ", L"Обои, пространство ")) + field.key;
     auto found = names.find(field.section + L"/" + field.key);
     return found != names.end() ? std::wstring(tr::pick(found->second.first, found->second.second)) : std::wstring(tr::get(fieldLabel(field)));
 }
@@ -134,6 +140,12 @@ inline std::wstring choiceLabel(const std::wstring& value) {
 inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
+    if (field.section == L"wallpapers" && field.key == L"fit")
+        return value == L"fit" ? tr::pick(L"Whole picture", L"Картинка целиком")
+               : value == L"stretch" ? tr::pick(L"Stretch", L"Растянуть")
+               : value == L"center" ? tr::pick(L"Centre", L"По центру") : tr::pick(L"Fill (cropped)", L"Заполнить (с обрезкой)");
+    if (field.section == L"wallpapers" && field.key == L"liveWallpaper")
+        return value == L"off" ? tr::pick(L"Hide mine while it runs", L"Скрыть мои, пока он работает") : tr::pick(L"Below its picture", L"Под его картинкой");
     return field.section == L"windows" && field.key == L"smartInsertion" && value == L"auto"
                ? tr::get(tr::SmartAdaptive) : choiceLabel(value);
 }
