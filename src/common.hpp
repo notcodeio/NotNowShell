@@ -71,6 +71,8 @@ enum Command {
     MinimizeManaged = 42,
     GroupBegin = 43, GroupJoin = 44, GroupLeave = 45, GroupDissolve = 46,
     GroupPrevious = 47, GroupNext = 48, GroupSelect = 49,
+    Scratchpad = 50, Scratchpad2 = 51, Scratchpad3 = 52, // named scratchpads (windows.cpp)
+    TogglePin = 53, // keep the target window above all others on every workspace
     Workspace = 100,
     MoveWorkspace = 200,
     Quit = 300,
@@ -317,6 +319,8 @@ inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk, UINT modifi
                 vk = VK_UP;
             else if (t == L"down")
                 vk = VK_DOWN;
+            else if (t == L"grave")
+                vk = VK_OEM_3; // the backtick / tilde key
             else if (t.size() == 1 && ((t[0] >= L'a' && t[0] <= L'z') || (t[0] >= L'0' && t[0] <= L'9')))
                 vk = (UINT)towupper(t[0]);
             else if (t.size() >= 2 && t[0] == L'f') {

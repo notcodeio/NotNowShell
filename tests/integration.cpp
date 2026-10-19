@@ -123,7 +123,33 @@ static DWORD WINAPI foreignWindow(void* value) {
 #include "tiling_memory_integration.hpp"
 #include "tiling_ribbon_integration.hpp"
 #include "tiling_groups_integration.hpp"
+// The program a scratchpad starts in the tests: one window, like a terminal, that ends with its window (or after 90 s).
+static LRESULT CALLBACK scratchFixtureProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    if (m == WM_DESTROY || (m == WM_TIMER && a == 1)) {
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+static int scratchFixtureMain() {
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = scratchFixtureProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"AuiTest.ScratchFixture";
+    RegisterClassW(&wc);
+    auto window = CreateWindowExW(0, wc.lpszClassName, L"Scratch fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 50, 50, 500, 300,
+                                  nullptr, nullptr, wc.hInstance, nullptr);
+    if (!window) return 3;
+    SetTimer(window, 1, 90000, nullptr);
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return 0;
+}
 int wmain(int argc, wchar_t** argv) {
+    if (argc >= 2 && !wcscmp(argv[1], L"--scratch-fixture")) return scratchFixtureMain();
     // Copied under the helper filename by the lifecycle test. It deliberately
     // never finishes indexing so cancellation and job cleanup are observable.
     if (argc >= 3 && !wcscmp(argv[1], L"--index")) {
@@ -875,6 +901,115 @@ int wmain(int argc, wchar_t** argv) {
     check(ruleRect.right - ruleRect.left == 420 && ruleRect.bottom - ruleRect.top == 320,
           "floating rule preserves window size");
     DestroyWindow(ruleWindow);
+    {   // rule actions beyond workspace/floating (title, pin, size, ignore), the pin command and the scratchpad
+        SendMessageW(host, EV_COMMAND, Workspace, 0);
+        auto put = [&](const wchar_t* section, const wchar_t* key, const std::wstring& value) {
+            WritePrivateProfileStringW(section, key, value.c_str(), config.c_str());
+        };
+        put(L"rule:pinned", L"class", L"AuiTest.PinFixture");
+        put(L"rule:pinned", L"title", L"*pin me*");
+        put(L"rule:pinned", L"pin", L"1");
+        put(L"rule:pinned", L"width", L"50");
+        put(L"rule:pinned", L"height", L"40");
+        put(L"rule:ignored", L"class", L"AuiTest.IgnoreFixture");
+        put(L"rule:ignored", L"ignore", L"1");
+        put(L"windows", L"unfocusedGraceMs", L"0");
+        wchar_t selfPath[MAX_PATH * 2]{};
+        GetModuleFileNameW(nullptr, selfPath, MAX_PATH * 2); // this test program is the "terminal": it opens one window
+        put(L"scratchpad", L"command", L"\"" + std::wstring(selfPath) + L"\" --scratch-fixture");
+        put(L"scratchpad", L"class", L"AuiTest.ScratchFixture");
+        SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+        wc.lpszClassName = L"AuiTest.PinFixture";
+        RegisterClassW(&wc);
+        wc.lpszClassName = L"AuiTest.IgnoreFixture";
+        RegisterClassW(&wc);
+        auto ignoredWindow = CreateWindowExW(0, L"AuiTest.IgnoreFixture", L"Ignored by rule", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 120, 120,
+                                             420, 320, nullptr, nullptr, wc.hInstance, nullptr);
+        auto pinWindow = CreateWindowExW(0, L"AuiTest.PinFixture", L"Please pin me now", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100,
+                                         420, 320, nullptr, nullptr, wc.hInstance, nullptr);
+        auto topmost = [](HWND w) { return (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0; };
+        check(until([&] { return GetPropW(pinWindow, L"AetherUI.Pinned") && topmost(pinWindow); }), "rule pin=1 pins the window on top");
+        check(GetPropW(pinWindow, L"AetherUI.Managed") && until([&] { return GetPropW(pinWindow, L"AetherUI.Floating") != nullptr; }),
+              "a pinned window leaves the tiling");
+        MONITORINFO monitorInfo{sizeof(monitorInfo)};
+        GetMonitorInfoW(MonitorFromWindow(pinWindow, MONITOR_DEFAULTTONEAREST), &monitorInfo);
+        long screenWidth = monitorInfo.rcMonitor.right - monitorInfo.rcMonitor.left, screenHeight = monitorInfo.rcMonitor.bottom - monitorInfo.rcMonitor.top;
+        RECT pinRect{};
+        check(until([&] {
+                  GetWindowRect(pinWindow, &pinRect);
+                  return std::labs((pinRect.right - pinRect.left) - screenWidth / 2) <= screenWidth / 20;
+              }),
+              "rule width= sizes a floating window to a share of the screen");
+        check(pinRect.bottom - pinRect.top >= screenHeight * 30 / 100 && pinRect.bottom - pinRect.top <= screenHeight * 45 / 100,
+              "rule height= sizes a floating window to a share of the screen");
+        auto sentinel = CreateWindowExW(0, L"AetherUI.Fixture", L"Sentinel", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 140, 140, 400, 300, nullptr,
+                                        nullptr, wc.hInstance, nullptr);
+        PostMessageW(host, EV_REFRESH, 0, 0);
+        check(until([&] { return GetPropW(sentinel, L"AetherUI.Managed") != nullptr; }) && !GetPropW(ignoredWindow, L"AetherUI.Managed"),
+              "rule ignore=1 leaves the window alone");
+        DestroyWindow(ignoredWindow);
+        DestroyWindow(sentinel);
+        PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
+        check(until([&] { return GetPropW(host, L"AetherUI.CurrentSpace") == (HANDLE)2; }) && until([&] { return IsWindowVisible(pinWindow) != 0; }),
+              "a pinned window stays visible on every workspace");
+        PostMessageW(host, EV_COMMAND, Workspace, 0);
+        check(until([&] { return GetPropW(host, L"AetherUI.CurrentSpace") == (HANDLE)1; }), "back on the first workspace");
+        PostMessageW(host, EV_COMMAND, TogglePin, (LPARAM)pinWindow);
+        check(until([&] { return !topmost(pinWindow) && !GetPropW(pinWindow, L"AetherUI.Pinned"); }), "the pin command unpins a pinned window");
+        PostMessageW(host, EV_COMMAND, TogglePin, (LPARAM)pinWindow);
+        check(until([&] { return topmost(pinWindow) && GetPropW(pinWindow, L"AetherUI.Pinned"); }), "the pin command pins it again");
+        DestroyWindow(pinWindow);
+        // Scratchpad: first press starts the command and takes over its window, then it hides and shows without closing.
+        PostMessageW(host, EV_COMMAND, Scratchpad, 0);
+        HWND scratch = nullptr;
+        check(until([&] {
+                  scratch = FindWindowW(L"AuiTest.ScratchFixture", nullptr);
+                  return scratch && GetPropW(scratch, L"AetherUI.Managed") && topmost(scratch) && IsWindowVisible(scratch);
+              }, 30000),
+              "scratchpad starts its command and takes the new window over as a topmost window");
+        check(until([&] { return GetPropW(scratch, L"AetherUI.Floating") != nullptr; }), "a scratchpad window is not tiled");
+        GetMonitorInfoW(MonitorFromWindow(scratch, MONITOR_DEFAULTTONEAREST), &monitorInfo);
+        RECT padRect{};
+        check(until([&] {
+                  GetWindowRect(scratch, &padRect);
+                  return std::labs((padRect.right - padRect.left) - (monitorInfo.rcMonitor.right - monitorInfo.rcMonitor.left) * 70 / 100) <=
+                         (monitorInfo.rcMonitor.right - monitorInfo.rcMonitor.left) / 20;
+              }),
+              "the scratchpad opens at its configured share of the screen");
+        check(std::labs((padRect.left + padRect.right) / 2 - (monitorInfo.rcMonitor.left + monitorInfo.rcMonitor.right) / 2) <= 40,
+              "the scratchpad opens centred");
+        SetWindowPos(scratch, HWND_TOPMOST, 140, 130, 640, 360, SWP_NOACTIVATE); // the user moves and resizes it
+        RECT moved{};
+        GetWindowRect(scratch, &moved);
+        PostMessageW(host, EV_COMMAND, Scratchpad, 0);
+        check(until([&] { return !IsWindowVisible(scratch); }) && IsWindow(scratch), "the second press hides the scratchpad without closing it");
+        PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
+        check(until([&] { return GetPropW(host, L"AetherUI.CurrentSpace") == (HANDLE)2; }), "switched to the second workspace while it is hidden");
+        PostMessageW(host, EV_COMMAND, Scratchpad, 0);
+        check(until([&] { return IsWindowVisible(scratch) != 0; }), "the third press shows it on the current workspace");
+        RECT shownAgain{};
+        check(until([&] {
+                  GetWindowRect(scratch, &shownAgain);
+                  return std::labs(shownAgain.left - moved.left) <= 3 && std::labs(shownAgain.top - moved.top) <= 3 &&
+                         std::labs((shownAgain.right - shownAgain.left) - (moved.right - moved.left)) <= 3;
+              }),
+              "it returns where the user left it");
+        PostMessageW(host, EV_COMMAND, Workspace, 0);
+        check(until([&] { return GetPropW(host, L"AetherUI.CurrentSpace") == (HANDLE)1; }) && IsWindowVisible(scratch), "the scratchpad follows to every workspace");
+        auto firstScratch = scratch;
+        PostMessageW(scratch, WM_CLOSE, 0, 0);
+        check(until([&] { return !IsWindow(firstScratch); }), "the user closes the scratchpad window");
+        PostMessageW(host, EV_COMMAND, Scratchpad, 0);
+        check(until([&] {
+                  scratch = FindWindowW(L"AuiTest.ScratchFixture", nullptr);
+                  return scratch && scratch != firstScratch && GetPropW(scratch, L"AetherUI.Managed") && IsWindowVisible(scratch);
+              }, 30000),
+              "after closing, the next press starts the command again");
+        PostMessageW(scratch, WM_CLOSE, 0, 0);
+        put(L"windows", L"unfocusedGraceMs", L"4000");
+        SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+        SendMessageW(host, EV_COMMAND, Workspace, 0);
+    }
     wc.lpszClassName = L"AetherUI.Fixture";
     SendMessageW(host, EV_COMMAND, Workspace, 0);
     WritePrivateProfileStringW(L"applications", L"AetherUIRefreshFixture", L"action:sound", config.c_str());

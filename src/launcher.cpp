@@ -1695,6 +1695,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             break;
         case WM_CAPTURECHANGED:
             settingsPage.dragging = false;
+            settingsPage.picking = false;
             animKick();
             return 0;
         case WM_PAINT: {
@@ -1764,6 +1765,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (settingsPage.active) {
                 if (settingsPage.dragging) {
                     settingsPage.drag(click.x, client);
+                    settingsPage.endDrag(); // a window pick (rules page) ends where the button is released
                     settingsPage.dragging = false;
                     ReleaseCapture();
                     animKick();
