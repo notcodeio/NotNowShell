@@ -3,14 +3,89 @@
 // where skin.hpp picks it up (`palette=material`). Called by the core: it is the only place that links WIC for this,
 // and every window of the shell reads the same small file instead of decoding the picture itself.
 #include "skin.hpp"
+#include <tlhelp32.h>
 #include <wincodec.h>
 namespace wallpaperseed {
 // Path of the current wallpaper, or empty for a plain colour. For a slideshow Windows keeps the current frame in
 // TranscodedWallpaper, so the file's time changes with every slide.
-inline std::wstring currentPath() {
+inline std::wstring windowsPath() {
     wchar_t path[MAX_PATH]{};
     SystemParametersInfoW(SPI_GETDESKWALLPAPER, MAX_PATH, path, 0);
     return path;
+}
+// Wallpaper Engine draws the picture itself and leaves Windows' own wallpaper untouched, so while it runs the colour
+// has to come from what it shows. Its config.json names the selected project; the project folder holds a preview
+// image (project.json "preview", else preview.jpg/png/gif). Returns empty when it is not running or not readable.
+inline std::wstring runningProcessPath(const wchar_t* name) {
+    std::wstring found;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return found;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    for (BOOL more = Process32FirstW(snapshot, &entry); more && found.empty(); more = Process32NextW(snapshot, &entry))
+        if (!_wcsicmp(entry.szExeFile, name))
+            if (auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID)) {
+                wchar_t path[MAX_PATH * 2]{};
+                DWORD length = MAX_PATH * 2;
+                if (QueryFullProcessImageNameW(process, 0, path, &length)) found = path;
+                CloseHandle(process);
+            }
+    CloseHandle(snapshot);
+    return found;
+}
+inline std::string readSmallFile(const std::wstring& path) {
+    std::string data;
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return data;
+    DWORD size = GetFileSize(file, nullptr);
+    if (size != INVALID_FILE_SIZE && size < (4u << 20)) {
+        data.resize(size);
+        DWORD read = 0;
+        if (!ReadFile(file, data.data(), size, &read, nullptr)) data.clear();
+        else data.resize(read);
+    }
+    CloseHandle(file);
+    return data;
+}
+// The string value of the first `"name" : "..."` after `from`; JSON escapes other than \\ and \/ and \" are not needed here.
+inline std::string jsonString(const std::string& text, const char* name, size_t from = 0) {
+    auto at = text.find(std::string("\"") + name + "\"", from);
+    if (at == std::string::npos) return "";
+    at = text.find('"', text.find(':', at) + 1);
+    if (at == std::string::npos) return "";
+    std::string value;
+    for (size_t i = at + 1; i < text.size() && text[i] != '"'; ++i) {
+        if (text[i] == '\\' && i + 1 < text.size()) ++i;
+        value += text[i];
+    }
+    return value;
+}
+inline std::wstring widen(const std::string& text) {
+    int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0);
+    std::wstring wide(length > 0 ? length : 0, L'\0');
+    if (length > 0) MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), wide.data(), length);
+    return wide;
+}
+inline std::wstring engineImage() {
+    auto exe = runningProcessPath(L"wallpaper64.exe");
+    if (exe.empty()) exe = runningProcessPath(L"wallpaper32.exe");
+    if (exe.empty()) return L"";
+    auto config = readSmallFile(exe.substr(0, exe.find_last_of(L"\\/")) + L"\\config.json");
+    auto selected = config.find("\"selectedwallpapers\"");
+    if (selected == std::string::npos) return L"";
+    auto file = widen(jsonString(config, "file", selected));
+    std::replace(file.begin(), file.end(), L'/', L'\\');
+    auto slash = file.find_last_of(L'\\');
+    if (file.empty() || slash == std::wstring::npos) return L"";
+    auto folder = file.substr(0, slash + 1);
+    auto preview = widen(jsonString(readSmallFile(folder + L"project.json"), "preview"));
+    for (auto candidate : {preview, std::wstring(L"preview.jpg"), std::wstring(L"preview.png"), std::wstring(L"preview.gif")})
+        if (!candidate.empty() && GetFileAttributesW((folder + candidate).c_str()) != INVALID_FILE_ATTRIBUTES) return folder + candidate;
+    return L"";
+}
+// What the desktop really shows: Wallpaper Engine's picture while it runs, else the Windows wallpaper.
+inline std::wstring currentPath() {
+    auto engine = engineImage();
+    return engine.empty() ? windowsPath() : engine;
 }
 inline std::wstring keyFor(const std::wstring& path) {
     if (path.empty()) return L"none";
