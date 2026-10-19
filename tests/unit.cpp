@@ -19,6 +19,7 @@
 #include "../src/mixer_model.hpp"
 #include "../src/file_index.hpp"
 #include "../src/launcher_query.hpp"
+#include "../src/quick_model.hpp"
 #include <iostream>
 #include <cstdlib>
 static int checks = 0;
@@ -710,5 +711,42 @@ int main() {
         check(!lq::convert(L"5 kg to m", out) && !lq::convert(L"5 km", out) && !lq::convert(L"abc to d", out), "mixed or incomplete conversions are refused");
         check(lq::urlEncode(L"a \x0431&c") == L"a+%D0%B1%26c", "URL encoding is UTF-8 percent encoding");
         check(lq::webUrl(L"https://x/?q=%s&l=1", L"a b") == L"https://x/?q=a+b&l=1" && lq::webUrl(L"https://x", L"a").empty(), "web search URL");
+    }    {
+        using namespace quick;
+        check(cal::weekday(2026, 10, 19) == 0 && cal::weekday(2026, 10, 18) == 6 && cal::weekday(2000, 1, 1) == 5, "weekday: Monday is 0");
+        check(cal::daysIn(2024, 2) == 29 && cal::daysIn(2026, 2) == 28 && cal::daysIn(1900, 2) == 28 && cal::daysIn(2000, 2) == 29 && cal::daysIn(2026, 12) == 31,
+              "days in a month, leap years");
+        auto grid = cal::grid(2026, 10, 0);
+        check(grid.size() == 42 && !grid[0].inMonth && grid[0].month == 9 && grid[0].day == 28 && grid[3].inMonth && grid[3].day == 1 &&
+                  grid[33].day == 31 && grid[33].inMonth && !grid[34].inMonth && grid[34].month == 11 && grid[34].day == 1,
+              "calendar grid starts on Monday and fills the neighbouring months");
+        auto sunday = cal::grid(2026, 10, 6);
+        check(sunday[4].day == 1 && sunday[4].inMonth && sunday[0].month == 9, "calendar grid with Sunday first");
+        int year = 2026, month = 1;
+        cal::shift(year, month, -1);
+        check(year == 2025 && month == 12, "previous month crosses the year");
+        cal::shift(year, month, 13);
+        check(year == 2027 && month == 1, "next months cross the year");
+        auto line = formatLine(132000000000000000ull, L"discord.exe", L"New\tmessage", L"two\nlines " + std::wstring(L"\x043F\x0440\x0438\x0432\x0435\x0442"));
+        Entry entry;
+        check(parseLine(line, entry) && entry.time == 132000000000000000ull && entry.app == L"discord.exe" && entry.title == L"New message" &&
+                  entry.text == L"two lines \x043F\x0440\x0438\x0432\x0435\x0442" && entry.raw == line,
+              "notification line round trip flattens tabs and breaks");
+        check(!parseLine("not a line", entry) && !parseLine("12\tonly\ttwo", entry) && !parseLine("x1\ta\tb\tc", entry), "damaged notification lines are refused");
+        std::string file = formatLine(100, L"a.exe", L"old", L"1") + "\n" + formatLine(300, L"b.exe", L"newest", L"3") + "\r\ngarbage\n" + formatLine(200, L"c.exe", L"middle", L"2") + "\n";
+        auto all = parseAll(file, 10);
+        check(all.size() == 3 && all[0].title == L"newest" && all[1].title == L"middle" && all[2].title == L"old", "history is listed newest first, garbage skipped");
+        check(parseAll(file, 2).size() == 2 && parseAll("", 5).empty(), "history limit and empty file");
+        check(prettyApp(L"discord.exe") == L"Discord" && prettyApp(L"Steam") == L"Steam", "application names are prettified");
+        check(ageText(10000000ull * 100, 10000000ull * 70, true) == L"\x0441\x0435\x0439\x0447\x0430\x0441" && ageText(10000000ull * 3700, 10000000ull * 100, false) == L"1 h" &&
+                  ageText(10000000ull * 86400 * 3, 0, false).empty() && ageText(10000000ull * (86400 * 3 + 10), 10000000ull * 10, false) == L"3 d",
+              "relative ages");
+        float r, g, b;
+        nightMultipliers(6500, r, g, b);
+        check(r > .99f && g > .95f && b > .95f, "6500 K leaves the screen neutral");
+        nightMultipliers(3400, r, g, b);
+        check(r > .99f && b < g && g < r && b >= .5f, "3400 K cuts blue most");
+        nightMultipliers(1000, r, g, b);
+        check(r >= .5f && g >= .5f && b >= .5f, "the ramp never goes darker than half");
     }    std::cout << checks << " checks passed\n";
 }

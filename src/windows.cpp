@@ -608,11 +608,15 @@ static void refresh() {
         if (valid(client)) {
             if (client.floating || ((smartTiling || ribbonTiling || groupTiling) && client.smartFloating)) SetPropW(client.w, L"AetherUI.Floating", (HANDLE)1);
             else RemovePropW(client.w, L"AetherUI.Floating");
+            // The window overview (AetherUIOverview.exe) reads where every window lives, also the hidden ones.
+            if ((UINT_PTR)GetPropW(client.w, L"AetherUI.Workspace") != (UINT_PTR)(client.space + 1))
+                SetPropW(client.w, L"AetherUI.Workspace", (HANDLE)(UINT_PTR)(client.space + 1));
         }
     if (tiling && minimumPending) SetTimer(sink, 2, 16, nullptr);
     WPARAM occupied = 0;
     for (auto& c : clients)
         if (c.space >= 0 && c.space < 32) occupied |= (WPARAM)1 << c.space;
+    SetPropW(host.window, L"AetherUI.CurrentSpace", (HANDLE)(UINT_PTR)(current + 1));
     PostMessageW(host.window, EV_STATUS, current, tiling ? 1 | (ribbonTiling ? 2 : 0) : 0); // bit 0 tiling, bit 1 ribbon
     ribbonwheel::sync(sink, tiling && ribbonTiling, modifierFor(host.config, host.shell));
     PostMessageW(host.window, EV_SPACES, occupied, 0);

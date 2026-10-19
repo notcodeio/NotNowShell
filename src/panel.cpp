@@ -816,6 +816,23 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     return 0;
                 }
             }
+            if (PtInRect(&p->layout.clock, pt)) {
+                // The clock opens the notification centre and calendar under it (a second click closes it).
+                RECT band{};
+                GetWindowRect(w, &band);
+                POINT middle{(p->layout.clock.left + p->layout.clock.right) / 2, (p->layout.clock.top + p->layout.clock.bottom) / 2};
+                int x, y;
+                if (panel::isVertical(edge)) {
+                    x = edge == panel::Edge::Left ? band.right : band.left;
+                    y = band.top + middle.y;
+                } else {
+                    x = band.left + middle.x;
+                    y = edge == panel::Edge::Bottom ? band.top : band.bottom;
+                }
+                auto arguments = L"--center --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
+                run(w, L"AetherUIQuick.exe", arguments.c_str());
+                return 0;
+            }
             if (PtInRect(&p->layout.logo, pt)) command(host, Launch);
             for (size_t i = 0; i < p->layout.spaces.size(); ++i)
                 if (PtInRect(&p->layout.spaces[i], pt)) command(host, Workspace + (int)i);

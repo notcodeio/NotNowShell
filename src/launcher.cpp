@@ -14,6 +14,7 @@
 #include "tiling_memory_options.hpp"
 #include "file_index_client.hpp"
 #include "launcher_query.hpp"
+#include "night_light.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -58,6 +59,19 @@ static std::wstring fontFace = L"Segoe UI";
 static preferences::Page settingsPage;
 static int launcherOpacity = 100;
 static void openSettings();
+// Quick settings, notification centre and the window overview are their own processes; a second launch closes the flyout.
+static void openFlyout(const wchar_t* exe, const wchar_t* option) {
+    auto arguments = std::wstring(option) + (*option ? L" " : L"") + L"--config \"" + host.config + L"\"";
+    run(window, exe, arguments.c_str());
+}
+// [quick] nightLight / nightTemperature: the warm gamma ramp is applied again at start, after a reload and a display change.
+static void applyNightLight() {
+    bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, host.config) != 0;
+    static bool applied = false;
+    if (!on && !applied) return; // never touch the ramp of a screen that was not warmed by us
+    applied = on;
+    nightlight::apply(on, number(host.config, L"quick", L"nightTemperature", 3400, 2000, 6000));
+}
 static void appMenu(size_t index, POINT at);
 // "Uninstall X" / "Удалить X" shortcuts that installers drop into the Start menu.
 static bool uninstaller(const std::wstring& name) {
@@ -1565,7 +1579,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             settingsPage.accessibilitySync();
             break;
         case WM_HOTKEY:
-            if (a == 2) openSettings(); else open();
+            if (a == 2) openSettings();
+            else if (a == 3) openFlyout(L"AetherUIQuick.exe", L"--quick");
+            else if (a == 4) openFlyout(L"AetherUIQuick.exe", L"--center");
+            else if (a == 5) openFlyout(L"AetherUIOverview.exe", L"");
+            else open();
+            return 0;
+        case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back
+            applyNightLight();
             return 0;
         case preferences::CaptureMessage:
             if (settingsPage.active) settingsPage.key((UINT)a, (UINT)b);
@@ -1828,6 +1849,10 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!bind(window, 1, h->config, L"launcher", L"Mod+Space", h->shell))
         OutputDebugStringW(L"AetherUI: launcher hotkey unavailable; open it from the panel.\n");
     bind(window, 2, h->config, L"settings", L"Mod+S", h->shell);
+    bind(window, 3, h->config, L"quick", L"Mod+A", h->shell);
+    bind(window, 4, h->config, L"center", L"Mod+N", h->shell);
+    bind(window, 5, h->config, L"overview", L"Mod+Tab", h->shell);
+    applyNightLight();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
@@ -1856,10 +1881,13 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         settingsPage.refresh();
         if (IsWindowVisible(window) && wantShown) applyWindowAnim(); // a new opacity applies at once, not on the next open
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
-        unbind(window, 1);
-        unbind(window, 2);
+        for (int id = 1; id <= 5; ++id) unbind(window, id);
         bind(window, 1, host.config, L"launcher", L"Mod+Space", host.shell);
         bind(window, 2, host.config, L"settings", L"Mod+S", host.shell);
+        bind(window, 3, host.config, L"quick", L"Mod+A", host.shell);
+        bind(window, 4, host.config, L"center", L"Mod+N", host.shell);
+        bind(window, 5, host.config, L"overview", L"Mod+Tab", host.shell);
+        applyNightLight();
         updateHotkeyLabel();
         apps.clear();
         hits.clear();
@@ -1903,8 +1931,7 @@ extern "C" __declspec(dllexport) void Stop() {
     settingsPage.stop();
     stopScan();
     stopStore();
-    unbind(window, 1);
-    unbind(window, 2);
+    for (int id = 1; id <= 5; ++id) unbind(window, id);
     // Icon workers are not waited for (a stuck shell icon handler must not freeze the shell): the DLL stays pinned until
     // they return, and the new generation makes them drop their result.
     {

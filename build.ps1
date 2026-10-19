@@ -28,6 +28,10 @@ try {
     if ($LASTEXITCODE) { throw 'Store helper build failed' }
     & $Compiler c++ @common src/index.cpp -o "$out\AetherUIIndex.exe" -municode '-Wl,--subsystem,windows' @libs
     if ($LASTEXITCODE) { throw 'File index helper build failed' }
+    & $Compiler c++ @common src/quick.cpp -o "$out\AetherUIQuick.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lpowrprof -ldxva2 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    if ($LASTEXITCODE) { throw 'Quick settings build failed' }
+    & $Compiler c++ @common src/overview.cpp -o "$out\AetherUIOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    if ($LASTEXITCODE) { throw 'Window overview build failed' }
     Copy-Item config/aetherui.ini "$out\aetherui.example.ini" -Force
     if (!(Test-Path "$out\aetherui.ini")) { Copy-Item config/aetherui.ini "$out\aetherui.ini" }
     if ($Tests) {

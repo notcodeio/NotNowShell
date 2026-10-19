@@ -1,3 +1,4 @@
+#include "../src/notify_history.hpp"
 #include "../src/common.hpp"
 #include "../src/files_model.hpp"
 #include "../src/store_apps.hpp"
@@ -613,6 +614,7 @@ int wmain(int argc, wchar_t** argv) {
     wcscpy(nid.szTip, L"Changed");
     nid.uFlags = NIF_TIP;
     check(Shell_NotifyIconW(NIM_MODIFY, &nid) != 0, "tray icon modified");
+    DeleteFileW((config + L".notifications.log").c_str());
     nid.uFlags = NIF_INFO;
     wcscpy(nid.szInfoTitle, L"Notification fixture");
     wcscpy(nid.szInfo, L"Native Unicode notification: Пример");
@@ -633,6 +635,27 @@ int wmain(int argc, wchar_t** argv) {
     check(Shell_NotifyIconW(NIM_MODIFY, &nid) != 0, "empty notification text cancels popup");
     check(until([&] { return callbackEvent == NIN_BALLOONHIDE && !IsWindowVisible(balloon); }),
           "application cancellation delivers BALLOONHIDE");
+    {
+        auto history = quick::parseAll(quick::readHistory(config + L".notifications.log"), 50);
+        bool found = false;
+        for (auto& entry : history) found |= entry.title == L"Notification fixture" && entry.text.rfind(L"Native Unicode", 0) == 0 && !entry.app.empty();
+        check(found, "a balloon is recorded in the history of the notification centre");
+    }
+    WritePrivateProfileStringW(L"notifications", L"dnd", L"1", config.c_str());
+    wcscpy(nid.szInfoTitle, L"Quiet fixture");
+    wcscpy(nid.szInfo, L"Kept in the centre only");
+    callbackEvent = 0;
+    check(Shell_NotifyIconW(NIM_MODIFY, &nid) != 0, "do-not-disturb notification accepted");
+    check(until([] { return callbackEvent == NIN_BALLOONHIDE; }), "do not disturb answers the application without a popup");
+    check(!IsWindowVisible(balloon), "do not disturb shows no popup");
+    {
+        auto history = quick::parseAll(quick::readHistory(config + L".notifications.log"), 50);
+        bool kept = false;
+        for (auto& entry : history) kept |= entry.title == L"Quiet fixture";
+        check(kept, "do not disturb still records the notification");
+    }
+    WritePrivateProfileStringW(L"notifications", L"dnd", nullptr, config.c_str());
+    wcscpy(nid.szInfoTitle, L"Notification fixture");
     wcscpy(nid.szInfo, L"Timeout fixture");
     callbackEvent = 0;
     check(Shell_NotifyIconW(NIM_MODIFY, &nid) != 0, "timeout fixture accepted");
@@ -665,6 +688,8 @@ int wmain(int argc, wchar_t** argv) {
     check(!IsWindowVisible(balloon), "deleting tray icon removes its pending notifications");
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] { return !IsWindowVisible(windows[0]); }), "workspace prepared for live settings test");
+    check(until([&] { return (UINT_PTR)GetPropW(windows[0], L"AetherUI.Workspace") == 1 && (UINT_PTR)GetPropW(host, L"AetherUI.CurrentSpace") == 2; }),
+          "the windows module publishes the workspace of every window and the current one for the overview");
     ShowWindow(windows[0], SW_SHOWNOACTIVATE);
     check(until([&] { return !IsWindowVisible(windows[0]); }),
           "window re-shown by its application on another workspace is hidden again");
