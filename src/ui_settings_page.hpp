@@ -770,7 +770,7 @@ public:
         float shown = ui::ease(transition);
         rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - shown) * style.px(ui::space::Large), 0));
         rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                           D2D1::IdentityMatrix(), shown), nullptr);
+                                           D2D1::IdentityMatrix(), shown, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
         RECT back{(LONG)style.px(ui::space::Small), 0, (LONG)style.px(52), (LONG)style.px(64)};
         canvas.text(L"‹", back, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
         RECT heading{back.right, 0, client.right - (LONG)style.px(group >= 0 ? 136 : ui::space::Large), back.bottom};

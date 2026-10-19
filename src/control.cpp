@@ -592,7 +592,7 @@ static void draw() {
         float shownRow = ui::ease(i < appear.size() ? appear[i] : 1.f);
         rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - shownRow) * 8 * s));
         rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                            D2D1::IdentityMatrix(), shownRow), nullptr);
+                                            D2D1::IdentityMatrix(), shownRow, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
         ui::State state;
         state.hot = hot[i];
         if (item.id == WindowsSettings) {

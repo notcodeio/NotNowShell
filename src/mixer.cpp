@@ -379,7 +379,7 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     // Rows rise a few pixels into place while they fade in.
     rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - fade) * 8 * s));
     rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                       D2D1::IdentityMatrix(), fade), nullptr);
+                                       D2D1::IdentityMatrix(), fade, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
     ui::State rowState;
     rowState.hot = a.hover;
     rowState.disabled = !enabled;
