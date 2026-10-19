@@ -8,7 +8,7 @@ $common = @('-std=c++17', '-O2', '-Wall', '-Wextra', '-Wno-missing-field-initial
 $libs = @('-luser32', '-lgdi32', '-lshell32', '-lole32', '-ldwmapi', '-ladvapi32', '-lcomctl32')
 Push-Location $PSScriptRoot
 try {
-    & $Compiler c++ @common src/main.cpp -o "$out\AetherUI.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32
+    & $Compiler c++ @common src/main.cpp -o "$out\AetherUI.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32 -lwindowscodecs
     if ($LASTEXITCODE) { throw 'Core build failed' }
     & $Compiler c++ @common src/session.cpp -o "$out\AetherUISession.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
     if ($LASTEXITCODE) { throw 'Session entrypoint build failed' }
@@ -43,6 +43,10 @@ try {
         if ($LASTEXITCODE) { throw 'Layout memory test build failed' }
         & "$out\tiling-memory-tests.exe"
         if ($LASTEXITCODE) { throw 'Layout memory tests failed' }
+        & $Compiler c++ @common tests/skin.cpp -o "$out\skin-tests.exe" @libs
+        if ($LASTEXITCODE) { throw 'Skin test build failed' }
+        & "$out\skin-tests.exe"
+        if ($LASTEXITCODE) { throw 'Skin tests failed' }
         & $Compiler c++ @common tests/desktop_icons.cpp -o "$out\desktop-icons-tests.exe" @libs
         if ($LASTEXITCODE) { throw 'Desktop icon test build failed' }
         & "$out\desktop-icons-tests.exe"

@@ -93,7 +93,7 @@ struct Style {
         fg = color(config, L"foreground", L"C6D0F5");
         accent = color(config, L"accent", L"8CAAEE");
         muted = color(config, L"muted", L"8B91AD");
-        chrome = shade(bg, 78);
+        chrome = skin::isLight(bg) ? shade(bg, 93) : shade(bg, 78);
         field = blend(bg, fg, 8);
         face = ::ini(config, L"appearance", L"font", L"Segoe UI");
         popupOpacity = number(config, L"appearance", L"popupOpacity", 98, 80, 100);

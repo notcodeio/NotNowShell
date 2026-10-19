@@ -1221,7 +1221,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     windowClass.lpszClassName = L"AetherUI.Files";
     windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     windowClass.style = CS_DBLCLKS;
-    windowClass.hbrBackground = CreateSolidBrush(RGB(0x18, 0x1B, 0x24)); // never a white flash behind unpainted areas
+    windowClass.hbrBackground = CreateSolidBrush(color(configPath.c_str(), L"background", L"181B24")); // never a flash of the wrong colour behind unpainted areas
     RegisterClassW(&windowClass);
     MONITORINFO monitor{sizeof(monitor)};
     POINT pointer{}; GetCursorPos(&pointer);

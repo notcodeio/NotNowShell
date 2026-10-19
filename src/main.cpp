@@ -4,6 +4,7 @@
 #include "paths.hpp"
 #include "autostart.hpp"
 #include "ini_unicode.hpp"
+#include "wallpaper_seed.hpp"
 #include "accessibility_provider.hpp"
 #include "tiling_group_ui_types.hpp"
 #include <fstream>
@@ -229,6 +230,20 @@ static void signalShellReady() {
     } else
         trace(L"ShellReadyEvent unavailable error=" + std::to_wstring(GetLastError()));
 }
+// `palette=material` takes its hue from the wallpaper: keep the cached seed current. True when the colours the windows
+// would pick changed (new wallpaper, or the Windows light/dark app mode flipped).
+static bool refreshThemeSeed() {
+    static int lastLight = -1;
+    if (ini(configPath.c_str(), L"appearance", L"palette", L"custom") != L"material") {
+        lastLight = -1;
+        return false;
+    }
+    bool changed = wallpaperseed::refresh();
+    int light = skin::appsUseLight() ? 1 : 0;
+    if (lastLight >= 0 && lastLight != light) changed = true;
+    lastLight = light;
+    return changed;
+}
 static void reload() {
     if (moduleActivity || reloading) {
         reloadPending = true;
@@ -237,6 +252,7 @@ static void reload() {
     reloading = true;
     reloadPending = false;
     WritePrivateProfileStringW(nullptr, nullptr, nullptr, configPath.c_str());
+    refreshThemeSeed(); // before the modules read their colours
     for (size_t i = modules.size(); i > 0; --i)
         if (!GetPrivateProfileIntW(L"modules", modules[i - 1].name.c_str(), 1, configPath.c_str())) {
             auto m = modules[i - 1];
@@ -326,7 +342,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return TRUE;
         case WM_SYSCOLORCHANGE:
-        case WM_SETTINGCHANGE: PostMessageW(w, EV_REFRESH, 0, 0); return 0;
+        case WM_SETTINGCHANGE:
+            // A new wallpaper or the app light/dark switch: look again once the burst of notifications is over.
+            if (a == SPI_SETDESKWALLPAPER || (b && !wcscmp((const wchar_t*)b, L"ImmersiveColorSet"))) SetTimer(w, 4, 800, nullptr);
+            PostMessageW(w, EV_REFRESH, 0, 0);
+            return 0;
         case WM_DISPLAYCHANGE:
             for (auto& x : modules)
                 if (x.event) x.event(EV_DISPLAY, 0, 0);
@@ -344,6 +364,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_TIMER:
+            if (a == 4) {
+                KillTimer(w, 4);
+                if (refreshThemeSeed()) {
+                    reloadPending = true;
+                    PostMessageW(w, EV_RELOAD, 0, 0);
+                }
+                return 0;
+            }
             if (a == 3) {
                 if (taskbarHidden) taskbar::conceal();
                 return 0;
@@ -537,6 +565,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
     configPath = option(L"--config", configPath.c_str());
     iniunicode::ensure(configPath); // lossless storage of non-ASCII values (names, fonts)
+    refreshThemeSeed();             // palette=material: the wallpaper hue is ready before any window reads its colours
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto")); // the core's own messages follow [ui] language too
     hotSwapMode = flag(L"--hot-swap");
     shellMode = flag(L"--shell") || hotSwapMode;

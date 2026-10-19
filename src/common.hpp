@@ -18,6 +18,7 @@
 #include <cwctype>
 #include <cstdint>
 #include <cstdio>
+#include "skin.hpp"
 #include "tiling_types.hpp"
 #include "strings.hpp"
 
@@ -138,6 +139,13 @@ inline int number(const wchar_t* f, const wchar_t* s, const wchar_t* k, int d, i
     return std::clamp((int)GetPrivateProfileIntW(s, k, d, f), low, high);
 }
 inline COLORREF color(const wchar_t* f, const wchar_t* key, const wchar_t* def) {
+    skin::Palette palette; // `palette=light` and `palette=material` supply the four base colours themselves
+    if (skin::resolve(ini(f, L"appearance", L"palette", L"custom"), palette)) {
+        if (!wcscmp(key, L"background")) return palette.bg;
+        if (!wcscmp(key, L"foreground")) return palette.fg;
+        if (!wcscmp(key, L"accent")) return palette.accent;
+        if (!wcscmp(key, L"muted")) return palette.muted;
+    }
     auto v = ini(f, L"appearance", key, def);
     wchar_t* end = nullptr;
     auto x = wcstoul(v.c_str(), &end, 16);
