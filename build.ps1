@@ -114,6 +114,10 @@ try {
         if ($LASTEXITCODE) { throw 'Crash recovery test build failed' }
         & "$out\recovery-tests.exe" "$out\AetherUI.exe"
         if ($LASTEXITCODE) { throw 'Crash recovery tests failed' }
+        & $Compiler c++ @common tests/resilience.cpp -o "$out\resilience-tests.exe" -municode @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+        if ($LASTEXITCODE) { throw 'Resilience test build failed' }
+        & "$out\resilience-tests.exe"
+        if ($LASTEXITCODE) { throw 'Resilience tests failed' }
         & $Compiler c++ @common tests/safe_mode.cpp -o "$out\safe-mode-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'Safe mode test build failed' }
         & "$out\safe-mode-tests.exe" "$out\AetherUI.exe"

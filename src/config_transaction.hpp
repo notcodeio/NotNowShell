@@ -1,20 +1,61 @@
 #pragma once
 #include "common.hpp"
 #include "ini_unicode.hpp"
-// All edits target a sibling temporary file. The live configuration changes once.
+// One writer of a configuration file at a time, across processes: the core and its modules, quick settings, the settings
+// page. A transaction copies the whole file, edits the copy and replaces the file; two of them at once would both copy
+// the same version and the later replace would drop the keys the earlier one wrote. Writers hold it for milliseconds.
+class ConfigLock {
+    HANDLE mutex = nullptr;
+    bool owned = false;
+
+public:
+    ConfigLock() = default;
+    ConfigLock(const ConfigLock&) = delete;
+    ConfigLock& operator=(const ConfigLock&) = delete;
+    ~ConfigLock() { release(); }
+    // False when another writer did not let go within `wait` ms (a hung process): the caller then writes nothing.
+    bool acquire(const std::wstring& path, DWORD wait = 2000) {
+        if (owned) return true;
+        wchar_t full[MAX_PATH * 2];
+        DWORD length = GetFullPathNameW(path.c_str(), MAX_PATH * 2, full, nullptr);
+        std::wstring name = length && length < MAX_PATH * 2 ? std::wstring(full, length) : path;
+        unsigned long long h = 1469598103934665603ull; // FNV-1a of the lower-case full path
+        for (auto c : name) h = (h ^ (unsigned)towlower(c)) * 1099511628211ull;
+        wchar_t id[64];
+        swprintf(id, 64, L"Local\\AetherUI.Config.%016llx", h);
+        if (!mutex) mutex = CreateMutexW(nullptr, FALSE, id);
+        if (!mutex) return false;
+        auto r = WaitForSingleObject(mutex, wait);
+        owned = r == WAIT_OBJECT_0 || r == WAIT_ABANDONED; // abandoned: a writer died; its temporary file never replaced ours
+        return owned;
+    }
+    bool held() const { return owned; }
+    void release() {
+        if (owned) ReleaseMutex(mutex);
+        owned = false;
+        if (mutex) CloseHandle(mutex);
+        mutex = nullptr;
+    }
+};
+// All edits target a sibling temporary file. The live configuration changes once. The lock is held from begin() until
+// the transaction ends.
 class ConfigTransaction {
     std::wstring destination, temporary;
+    ConfigLock lock;
 
 public:
     explicit ConfigTransaction(const wchar_t* path)
-        : destination(path), temporary(destination + L".settings-" + std::to_wstring(GetCurrentProcessId()) + L".tmp") {
+        : destination(path), temporary(destination + L".settings-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
+                                       std::to_wstring(GetCurrentThreadId()) + L".tmp") {
     }
     ~ConfigTransaction() { DeleteFileW(temporary.c_str()); }
     ConfigTransaction(const ConfigTransaction&) = delete;
     ConfigTransaction& operator=(const ConfigTransaction&) = delete;
     const std::wstring& workingPath() const { return temporary; } // the sibling file all edits go to until commit()
+    bool locked() const { return lock.held(); }
     bool begin() {
-        iniunicode::ensure(destination); // keeps non-ASCII values intact (see ini_unicode.hpp)
+        if (!lock.acquire(destination)) return false;
+        iniunicode::ensure(destination); // keeps non-ASCII values intact (see ini_unicode.hpp); inside the lock, it rewrites the file
         return CopyFileW(destination.c_str(), temporary.c_str(), FALSE) != FALSE;
     }
     bool write(const wchar_t* section, const wchar_t* key, const std::wstring& value) {
@@ -28,6 +69,7 @@ public:
         return WritePrivateProfileStringW(section, nullptr, nullptr, temporary.c_str()) != FALSE;
     }
     bool commit() {
+        if (!lock.held()) return false;
         // The profile API also returns zero for a successful cache flush.
         WritePrivateProfileStringW(nullptr, nullptr, nullptr, temporary.c_str());
         auto file = CreateFileW(temporary.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
@@ -41,14 +83,13 @@ public:
     }
 };
 // One key, atomically: copy, edit, replace. A value of nullptr deletes the key. When the replacement is impossible
-// (file locked by an editor, read-only) the profile API is used directly so the setting is not lost.
+// (file locked by an editor, read-only) the profile API is used directly so the setting is not lost, still under the
+// lock. Without the lock nothing is written and the result is false.
 inline bool writeConfigValue(const wchar_t* path, const wchar_t* section, const wchar_t* key, const wchar_t* value) {
-    {
-        ConfigTransaction transaction(path);
-        if (transaction.begin()) {
-            bool ok = value ? transaction.write(section, key, value) : transaction.remove(section, key);
-            if (ok && transaction.commit()) return true;
-        }
+    ConfigTransaction transaction(path);
+    if (transaction.begin()) {
+        bool ok = value ? transaction.write(section, key, value) : transaction.remove(section, key);
+        if (ok && transaction.commit()) return true;
     }
-    return WritePrivateProfileStringW(section, key, value, path) != FALSE;
+    return transaction.locked() && WritePrivateProfileStringW(section, key, value, path) != FALSE;
 }

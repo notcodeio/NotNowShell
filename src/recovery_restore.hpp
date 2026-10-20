@@ -12,6 +12,8 @@ struct Outcome {
     bool taskbar = false;     // Explorer's taskbar state was written back
     int workAreas = 0;        // monitors whose work area was written back
     bool rebroadcast = false; // TaskbarCreated was sent
+    bool leftover = false;    // something could not be given back: it stays in the journal
+    bool timedOut = false;    // healBounded stopped waiting; the restore goes on in the background
 };
 inline void announceTaskbar() {
     PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0); // posted: a hung window cannot stall the caller
@@ -52,11 +54,15 @@ inline bool ensureTaskbar(int flags) {
     return false;
 }
 // `expectPid` (non-zero): only a journal of that owner, so a watcher cannot undo what a newer core has set up.
+// The lock is held only to read and to settle the file, not across the calls to Explorer (they can take seconds):
+// a new core that stopped waiting for this restore must be able to begin its own journal meanwhile (see settle()).
 inline Outcome restoreJournal(const std::wstring& file, DWORD expectPid, bool notify) {
     Outcome outcome;
-    journal::Lock lock(file);
     journal::State s;
-    if (journal::read(file, s) != journal::Load::Ok) return outcome;
+    {
+        journal::Lock lock(file);
+        if (journal::read(file, s) != journal::Load::Ok) return outcome;
+    }
     if (expectPid && s.pid != expectPid) return outcome;
     outcome.found = true;
     if (s.taskbarChanged && s.taskbar >= 0 && ensureTaskbar(s.taskbar)) {
@@ -96,10 +102,9 @@ inline Outcome restoreJournal(const std::wstring& file, DWORD expectPid, bool no
         s.trayTaken = false;
         outcome.rebroadcast = true;
     }
-    if (journal::needsRestore(s))
-        journal::write(file, s); // something did not go back (Explorer not running): the next start tries again
-    else
-        journal::remove(file);
+    // Something that did not go back (Explorer not running) stays in the file: the next start takes it over.
+    outcome.leftover = journal::needsRestore(s);
+    journal::settle(file, s);
     return outcome;
 }
 // No journal, but a thin strip is missing from the work area of a monitor: a run of an older version or a lost file.
@@ -122,9 +127,7 @@ inline Outcome healStale(const std::wstring& file, bool cutting) {
     auto load = journal::read(file, s);
     if (load == journal::Load::Ok) {
         if (journal::ownerAlive(s)) return outcome;
-        outcome = restoreJournal(file, 0, true);
-        journal::remove(file); // begin() writes a new one; a leftover that could not be restored is not retried again
-        return outcome;
+        return restoreJournal(file, 0, true); // a leftover stays in the file; begin() takes it over
     }
     if (load == journal::Load::Corrupt) journal::remove(file);
     if (cutting) outcome.workAreas += healUnknown();
@@ -164,6 +167,7 @@ inline Outcome healBounded(const std::wstring& file, bool cutting, DWORD limit =
     }
     CloseHandle(thread);
     if (WaitForSingleObject(job->done, limit) == WAIT_OBJECT_0) outcome = job->outcome;
+    else outcome.timedOut = true;
     releaseJob(job);
     return outcome;
 }

@@ -15,12 +15,27 @@
 #include <d2d1_1helper.h>
 #include <dwrite.h>
 #include <dcomp.h>
+#include <atomic>
 
 namespace render {
 template <class T> inline void release(T*& p) {
     if (p) p->Release();
     p = nullptr;
 }
+// Grows whenever a device context or an HWND render target is created in this module.
+inline std::atomic<unsigned> targetEpoch{0};
+// Bitmaps belong to the render target that made them. The address alone does not say "same target": a target created
+// after a device loss can come back at the address of the one that was released.
+struct BitmapOwner {
+    const void* target = nullptr;
+    unsigned epoch = 0;
+    bool is(const void* rt) const { return rt && rt == target && epoch == targetEpoch; }
+    void take(const void* rt) {
+        target = rt;
+        epoch = targetEpoch;
+    }
+    explicit operator bool() const { return target != nullptr; }
+};
 struct Device {
     ID3D11Device* d3d = nullptr;
     IDXGIDevice* dxgi = nullptr;
@@ -31,6 +46,7 @@ struct Device {
     IDWriteFactory* write = nullptr;
     IDCompositionDevice* composition = nullptr;
     bool failed = false;
+    unsigned epoch = 0; // grows with every device created (see lost())
     // Factories only: enough for HWND render targets (no Direct3D device).
     bool factories() {
         if (d2dFactory && write) return true;
@@ -70,19 +86,32 @@ struct Device {
         }
         dc->SetUnitMode(D2D1_UNIT_MODE_PIXELS);
         dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        ++epoch;
+        ++targetEpoch;
         return true;
     }
-    void reset() {
+    // The GPU device went away (driver update, TDR, adapter change): drop everything built on it. The factories stay, so
+    // geometries and text formats made from them remain valid. Every Surface and every cached bitmap compares `epoch`
+    // and rebuilds itself on the next paint; a counter, not the `dc` address, which the next device may reuse.
+    void lost() {
         release(composition);
-        release(write);
         release(dc);
         release(d2d);
-        release(d2dFactory);
         release(factory);
         release(dxgi);
         release(d3d);
     }
+    // True when Direct3D reports the device removed (a failed call is then a device loss, not a bad argument).
+    bool removed() const { return d3d && FAILED(d3d->GetDeviceRemovedReason()); }
+    void reset() {
+        lost();
+        release(write);
+        release(d2dFactory);
+    }
 };
+inline bool deviceGone(HRESULT hr) {
+    return hr == (HRESULT)D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET;
+}
 struct Surface {
     Device* device = nullptr;
     HWND window = nullptr;
@@ -91,7 +120,8 @@ struct Surface {
     IDCompositionVisual* visual = nullptr;
     UINT width = 0, height = 0;
     BOOL composeAboveChildren = TRUE;
-    bool ok() const { return swap != nullptr; }
+    unsigned epoch = 0; // the device generation the swap chain was made on
+    bool ok() const { return swap && device && device->dc && epoch == device->epoch; }
     bool attach(Device& d, HWND w, BOOL aboveChildren = TRUE) {
         device = &d;
         window = w;
@@ -99,7 +129,8 @@ struct Surface {
         return ensure();
     }
     bool ensure() {
-        if (swap) return true;
+        if (ok()) return true;
+        if (swap) detach(); // made on a device that is gone (another surface of the module saw the loss first)
         if (!device || !device->ready()) return false;
         RECT r;
         GetClientRect(window, &r);
@@ -122,8 +153,10 @@ struct Surface {
         if (SUCCEEDED(hr)) hr = device->composition->Commit();
         if (FAILED(hr)) {
             detach();
+            if (deviceGone(hr) || device->removed()) device->lost();
             return false;
         }
+        epoch = device->epoch;
         return true;
     }
     void detach() {
@@ -139,8 +172,10 @@ struct Surface {
         UINT w = (UINT)std::max(1L, r.right), h = (UINT)std::max(1L, r.bottom);
         if (w != width || h != height) {
             device->dc->SetTarget(nullptr);
-            if (FAILED(swap->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, 0))) {
+            HRESULT resized = swap->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, 0);
+            if (FAILED(resized)) {
                 detach();
+                if (deviceGone(resized) || device->removed()) device->lost();
                 return nullptr;
             }
             width = w;
@@ -155,6 +190,10 @@ struct Surface {
         release(buffer);
         if (FAILED(hr)) {
             release(bitmap);
+            if (deviceGone(hr) || device->removed()) {
+                detach();
+                device->lost();
+            }
             return nullptr;
         }
         device->dc->SetTarget(bitmap);
@@ -163,16 +202,17 @@ struct Surface {
         device->dc->Clear(D2D1::ColorF(0, 0, 0, 0));
         return device->dc;
     }
-    void end() {
-        HRESULT hr = device->dc->EndDraw();
+    void end() { finish(device->dc->EndDraw()); }
+    // `drawn` is what EndDraw returned (tests pass a device loss here). A loss seen by one surface is a loss for every
+    // surface of the device: the others notice it through the epoch.
+    void finish(HRESULT drawn) {
         device->dc->SetTarget(nullptr);
-        if (hr == (HRESULT)D2DERR_RECREATE_TARGET) {
+        HRESULT hr = deviceGone(drawn) ? drawn : swap->Present(0, 0);
+        if (deviceGone(hr)) {
             detach();
-            device->reset();
+            device->lost();
             InvalidateRect(window, nullptr, FALSE);
-            return;
         }
-        swap->Present(0, 0);
     }
 };
 // Plain HWND render target for windows that keep GDI child controls (an EDIT box
@@ -194,6 +234,7 @@ struct HwndTarget {
             if (FAILED(device.d2dFactory->CreateHwndRenderTarget(props, D2D1::HwndRenderTargetProperties(window, size),
                                                                  &target)))
                 return nullptr;
+            ++targetEpoch;
             target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
         } else if (target->GetPixelSize().width != size.width || target->GetPixelSize().height != size.height)
             target->Resize(size);

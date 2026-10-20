@@ -591,10 +591,10 @@ struct IconRequest {
     std::wstring key;
     unsigned generation;
 };
-static ID2D1RenderTarget* iconOwner = nullptr;
+static render::BitmapOwner iconOwner;
 static void releaseIconBitmaps() {
     for (auto& entry : icons) render::release(entry.second.bitmap);
-    iconOwner = nullptr;
+    iconOwner = {};
 }
 static std::wstring iconSource(const std::wstring& target) {
     if (target.rfind(L"store:", 0) == 0) return L"shell:AppsFolder\\" + target.substr(6);
@@ -699,9 +699,9 @@ static void requestIcon(const std::wstring& target) {
 // Direct2D bitmap for a ready icon, or nullptr while it loads or when the app has none.
 static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, const std::wstring& target) {
     std::lock_guard<std::mutex> lock(iconLock);
-    if (iconOwner != rt) {
+    if (!iconOwner.is(rt)) {
         releaseIconBitmaps();
-        iconOwner = rt;
+        iconOwner.take(rt);
     }
     auto found = icons.find(target);
     if (found == icons.end() || found->second.state != 2) return nullptr;

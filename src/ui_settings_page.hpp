@@ -849,7 +849,7 @@ public:
         if (pending.empty()) return true;
         auto backup = std::wstring(host.config) + L".before-settings.bak";
         ConfigTransaction transaction(host.config);
-        bool success = CopyFileW(host.config, backup.c_str(), FALSE) && transaction.begin();
+        bool success = transaction.begin() && CopyFileW(host.config, backup.c_str(), FALSE); // the backup inside the lock
         for (auto& item : pending)
             if (success) success = transaction.write(item.second.section.c_str(), item.second.key.c_str(), item.second.value);
         if (success) success = transaction.commit();

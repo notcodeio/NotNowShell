@@ -154,6 +154,7 @@ inline void conceal() {
     }
 }
 inline void reveal() {
+    if (!fakeStore().empty()) return; // a test with a fake taskbar must not raise the real one
     for (auto window : windows()) {
         if (IsHungAppWindow(window)) continue;
         SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);

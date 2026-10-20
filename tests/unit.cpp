@@ -283,7 +283,8 @@ int main() {
         check(transaction.begin() && transaction.write(L"windows", L"gap", L"31"), "cancelled edit fixture staged");
     }
     check(ini(configTemp, L"windows", L"gap") == L"27", "abandoned transaction leaves live configuration unchanged");
-    auto stagePath = std::wstring(configTemp) + L".settings-" + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    auto stagePath = std::wstring(configTemp) + L".settings-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
+                     std::to_wstring(GetCurrentThreadId()) + L".tmp";
     check(GetFileAttributesW(stagePath.c_str()) == INVALID_FILE_ATTRIBUTES,
           "transaction cleans temporary file after failure or cancellation");
     check(DeleteFileW(configTemp) != 0, "configuration transaction fixture removed");
