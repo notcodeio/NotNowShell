@@ -79,6 +79,8 @@ inline std::wstring fieldName(const Field& field) {
     using Pair = std::pair<const wchar_t*, const wchar_t*>;
     static const std::map<std::wstring, Pair> names = {
         {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
+        {L"launcher/iconShape", {L"Application icon shape", L"Форма значков приложений"}},
+        {L"launcher/iconRadius", {L"Corner radius for custom icons, % of the size (0 square, 50 circle)", L"Скругление «настраиваемых» значков, % размера (0 — квадрат, 50 — круг)"}},
         {L"keys/pin", {L"Pin window on top", L"Закрепить окно поверх всех"}},
         {L"keys/scratchpad", {L"Scratchpad", L"Плавающая консоль (scratchpad)"}},
         {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},
@@ -148,6 +150,9 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
         return value == L"fit" ? tr::pick(L"Whole picture", L"Картинка целиком")
                : value == L"stretch" ? tr::pick(L"Stretch", L"Растянуть")
                : value == L"center" ? tr::pick(L"Centre", L"По центру") : tr::pick(L"Fill (cropped)", L"Заполнить (с обрезкой)");
+    if (field.section == L"launcher" && field.key == L"iconShape")
+        return value == L"round" ? tr::pick(L"Round", L"Круглые") : value == L"square" ? tr::pick(L"Square", L"Квадратные")
+               : value == L"custom" ? tr::pick(L"Custom", L"Настраиваемые") : tr::pick(L"As they are", L"Как есть");
     if (field.section == L"wallpapers" && field.key == L"liveWallpaper")
         return value == L"off" ? tr::pick(L"Hide mine while it runs", L"Скрыть мои, пока он работает") : tr::pick(L"Below its picture", L"Под его картинкой");
     return field.section == L"windows" && field.key == L"smartInsertion" && value == L"auto"
@@ -1434,8 +1439,8 @@ public:
                                           ui::measure(canvas.write, message, style.face, style.px(ui::font::Small)) + style.px(28));
             float height = style.px(30), cx = client.right / 2.f, y = client.bottom - style.px(FooterDp) - height - style.px(6);
             auto pill = D2D1::RectF(cx - width / 2, y, cx + width / 2, y + height);
-            canvas.fill(pill, 15, render::color(style.field));
-            canvas.stroke(pill, 15, bad ? render::color(style.danger) : canvas.fg(ui::alpha::FieldBorder));
+            canvas.fill(pill, ui::radius::Base, render::color(style.field));
+            canvas.stroke(pill, ui::radius::Base, bad ? render::color(style.danger) : canvas.fg(ui::alpha::FieldBorder));
             canvas.text(message, RECT{(LONG)pill.left, (LONG)pill.top, (LONG)pill.right, (LONG)pill.bottom}, ui::font::Small,
                         DWRITE_FONT_WEIGHT_NORMAL, bad ? render::color(style.danger) : canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
         }

@@ -63,24 +63,41 @@ inline void decorate(ID2D1RenderTarget* dc, const D2D1_RECT_F& card, float radiu
     bool dark = !skin::isLight(base);
     auto round = D2D1::RoundedRect(card, radius, radius);
     render::fillRound(dc, card, radius, render::color(base, tint));
+    // Diagonal sheen: bright in the upper left, nearly clear in the lower right.
     if (auto sheen = gradient(dc, D2D1::Point2F(card.left, card.top), D2D1::Point2F(card.right, card.bottom),
-                              D2D1::ColorF(1, 1, 1, dark ? .13f : .34f), D2D1::ColorF(1, 1, 1, dark ? .02f : .08f))) {
+                              D2D1::ColorF(1, 1, 1, dark ? .17f : .42f), D2D1::ColorF(1, 1, 1, dark ? .03f : .09f))) {
         dc->FillRoundedRectangle(round, sheen);
         sheen->Release();
     }
-    auto rect = D2D1::RoundedRect(D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius, radius);
-    if (auto rim = gradient(dc, D2D1::Point2F(0, card.top), D2D1::Point2F(0, card.bottom), D2D1::ColorF(1, 1, 1, dark ? .42f : .75f),
-                            D2D1::ColorF(1, 1, 1, dark ? .08f : .20f))) {
-        dc->DrawRoundedRectangle(rect, rim, 1.f);
+    // A soft glow where the light hits the upper left corner.
+    float width = card.right - card.left, height = card.bottom - card.top;
+    {
+        D2D1_GRADIENT_STOP stops[2]{{0.f, D2D1::ColorF(1, 1, 1, dark ? .20f : .46f)}, {1.f, D2D1::ColorF(1, 1, 1, 0.f)}};
+        ID2D1GradientStopCollection* collection = nullptr;
+        ID2D1RadialGradientBrush* glow = nullptr;
+        if (SUCCEEDED(dc->CreateGradientStopCollection(stops, 2, &collection)) &&
+            SUCCEEDED(dc->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties(D2D1::Point2F(card.left + width * .14f, card.top), D2D1::Point2F(0, 0),
+                                                                                       std::max(width * .5f, 90 * s), std::max(height * .6f, 70 * s)),
+                                                    collection, &glow))) {
+            dc->FillRoundedRectangle(round, glow);
+        }
+        render::release(glow);
+        render::release(collection);
+    }
+    float line = std::max(1.f, s);
+    auto rect = D2D1::RoundedRect(D2D1::RectF(card.left + line / 2, card.top + line / 2, card.right - line / 2, card.bottom - line / 2), radius, radius);
+    if (auto rim = gradient(dc, D2D1::Point2F(0, card.top), D2D1::Point2F(0, card.bottom), D2D1::ColorF(1, 1, 1, dark ? .62f : .90f),
+                            D2D1::ColorF(1, 1, 1, dark ? .16f : .30f))) {
+        dc->DrawRoundedRectangle(rect, rim, line);
         rim->Release();
     }
     // Specular line just inside the top edge, fading towards both corners.
-    float y = card.top + 1.5f * s, inset = radius + 2 * s;
-    if (card.right - card.left > 2 * inset)
-        if (auto line = gradient(dc, D2D1::Point2F(card.left + inset, y), D2D1::Point2F(card.right - inset, y), D2D1::ColorF(1, 1, 1, dark ? .30f : .60f),
+    float y = card.top + 1.5f * s + line, inset = radius + 2 * s;
+    if (width > 2 * inset)
+        if (auto spec = gradient(dc, D2D1::Point2F(card.left + inset, y), D2D1::Point2F(card.right - inset, y), D2D1::ColorF(1, 1, 1, dark ? .55f : .90f),
                                  D2D1::ColorF(1, 1, 1, 0.f))) {
-            dc->DrawLine(D2D1::Point2F(card.left + inset, y), D2D1::Point2F(card.right - inset, y), line, 1.f);
-            line->Release();
+            dc->DrawLine(D2D1::Point2F(card.left + inset, y), D2D1::Point2F(card.right - inset, y), spec, line);
+            spec->Release();
         }
 }
 // ---- companion window -----------------------------------------------------------------------------------------

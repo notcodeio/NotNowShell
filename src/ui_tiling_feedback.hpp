@@ -296,7 +296,7 @@ class TilingNotice {
             auto oldBrush = SelectObject(item->hDC, brush);
             auto oldPen = SelectObject(item->hDC, pen);
             RoundRect(item->hDC, item->rcItem.left, item->rcItem.top, item->rcItem.right, item->rcItem.bottom,
-                      (int)self->style_.px(12), (int)self->style_.px(12));
+                      (int)self->style_.px(2 * ui::radius::Base), (int)self->style_.px(2 * ui::radius::Base));
             SelectObject(item->hDC, oldBrush);
             SelectObject(item->hDC, oldPen);
             DeleteObject(brush);
@@ -389,7 +389,7 @@ public:
         direct_ = surface_.attach(device, window_, FALSE);
         if (!direct_) {
             SetWindowLongPtrW(window_, GWL_EXSTYLE, GetWindowLongPtrW(window_, GWL_EXSTYLE) & ~WS_EX_NOREDIRECTIONBITMAP);
-            SetWindowRgn(window_, CreateRoundRectRgn(0, 0, width + 1, height + 1, MulDiv(24, dpi, 96), MulDiv(24, dpi, 96)), FALSE);
+            SetWindowRgn(window_, CreateRoundRectRgn(0, 0, width + 1, height + 1, MulDiv((int)(2 * ui::radius::Base), dpi, 96), MulDiv((int)(2 * ui::radius::Base), dpi, 96)), FALSE);
         }
         SetPropW(window_, L"AetherUI.TilingNoticeReason", (HANDLE)(UINT_PTR)reason_);
         SetPropW(window_, L"AetherUI.TilingNoticeTarget", target_);
