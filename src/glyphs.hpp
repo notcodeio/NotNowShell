@@ -4,7 +4,7 @@
 #include "render.hpp"
 #include <cmath>
 namespace glyphs {
-enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, None };
+enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, None };
 inline Kind kindOf(const std::wstring& target) {
     if (target == L"action:files") return Kind::Files;
     if (target == L"action:sound") return Kind::Sound;
@@ -106,11 +106,37 @@ inline bool draw(ID2D1RenderTarget* rt, ID2D1Factory* factory, Kind kind, const 
             break;
         }
         case Kind::Settings: {
-            // Gear: ring, eight teeth and a hub.
-            rt->DrawEllipse(D2D1::Ellipse(c, 4.6f * u, 4.6f * u), brush, w);
-            for (int k = 0; k < 8; ++k)
-                line(rt, factory, brush, onCircle(c, 6.7f * u, k * 45.f), onCircle(c, 8.8f * u, k * 45.f), 2.0f * s);
-            rt->FillEllipse(D2D1::Ellipse(c, 1.6f * u, 1.6f * u), brush);
+            // Gear: one closed outline with eight flat-topped teeth, and a round hole.
+            ID2D1PathGeometry* path = nullptr;
+            ID2D1GeometrySink* sink = nullptr;
+            if (SUCCEEDED(factory->CreatePathGeometry(&path)) && SUCCEEDED(path->Open(&sink))) {
+                const float root = 6.4f * u, tip = 9.2f * u;
+                bool first = true;
+                for (int k = 0; k < 8; ++k) {
+                    float mid = k * 45.f;
+                    D2D1_POINT_2F points[4] = {onCircle(c, root, mid - 15.f), onCircle(c, tip, mid - 9.f), onCircle(c, tip, mid + 9.f),
+                                               onCircle(c, root, mid + 15.f)};
+                    for (auto& point : points) {
+                        if (first) sink->BeginFigure(point, D2D1_FIGURE_BEGIN_HOLLOW);
+                        else sink->AddLine(point);
+                        first = false;
+                    }
+                }
+                sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                sink->Close();
+                ID2D1StrokeStyle* join = nullptr;
+                factory->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND), nullptr, 0, &join);
+                rt->DrawGeometry(path, brush, w, join);
+                render::release(join);
+            }
+            render::release(sink);
+            render::release(path);
+            rt->DrawEllipse(D2D1::Ellipse(c, 2.8f * u, 2.8f * u), brush, w);
+            break;
+        }
+        case Kind::Plus: {
+            line(rt, factory, brush, D2D1::Point2F(c.x - 7 * u, c.y), D2D1::Point2F(c.x + 7 * u, c.y), 2.0f * s);
+            line(rt, factory, brush, D2D1::Point2F(c.x, c.y - 7 * u), D2D1::Point2F(c.x, c.y + 7 * u), 2.0f * s);
             break;
         }
         case Kind::WinSettings: {
