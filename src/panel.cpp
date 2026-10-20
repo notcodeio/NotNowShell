@@ -422,11 +422,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2;
             RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
             if (focused) {
+                // Focus is the tinted tile alone: the accent dot under an element means "current desktop".
                 render::fillRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.accent, .16f));
-                // Focus mark on the edge of the tile that faces the bar's inner side.
-                auto mark = vertical ? D2D1::RectF((float)l.bar.left + 2 * s, (float)tile.top + side * .25f, (float)l.bar.left + 4.5f * s, (float)tile.bottom - side * .25f)
-                                     : D2D1::RectF((float)tile.left + side * .25f, (float)tile.bottom + 0.f, (float)tile.right - side * .25f, (float)tile.bottom + 2.5f * s);
-                render::fillRound(dc, mark, 1.2f * s, render::color(t.accent));
             }
             int size = std::max(16, (int)(20 * s + .5f));
             auto found = p->icons.find(p->tasks[i]);
@@ -524,6 +521,13 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
         {
             auto found = p->icons.find(p->tasks[i]);
             const RECT& row = l.tasks[i];
+            if (p->tasks[i] == foreground) { // focus = a tinted tile behind the icon (no underline: that marks the desktop)
+                int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2, half = std::min<int>(row.bottom - row.top, row.right - row.left) / 2;
+                RECT tile{cx - half, cy - half, cx + half, cy + half};
+                auto tint = CreateSolidBrush(ui::blend(p->theme.bg, p->theme.accent, 16));
+                FillRect(dc, &tile, tint);
+                DeleteObject(tint);
+            }
             if (found != p->icons.end() && found->second.icon)
                 DrawIconEx(dc, (row.left + row.right) / 2 - 10, (row.top + row.bottom) / 2 - 10, found->second.icon, 20, 20, 0,
                            nullptr, DI_NORMAL);
@@ -534,13 +538,6 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
                 RECT dot{row.right - 9, row.top + 4, row.right - 4, row.top + 9};
                 auto accent = CreateSolidBrush(p->theme.accent);
                 FillRect(dc, &dot, accent);
-                DeleteObject(accent);
-            }
-            if (p->tasks[i] == foreground) {
-                RECT mark = vertical ? RECT{row.left + 2, row.top + 6, row.left + 5, row.bottom - 6}
-                                     : RECT{row.left + 6, row.bottom - 4, row.right - 6, row.bottom - 2};
-                auto accent = CreateSolidBrush(p->theme.accent);
-                FillRect(dc, &mark, accent);
                 DeleteObject(accent);
             }
             continue;
