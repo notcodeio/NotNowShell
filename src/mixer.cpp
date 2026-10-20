@@ -44,7 +44,7 @@ struct IconSlot {
 static std::map<std::wstring, IconSlot> icons;
 static std::mutex iconLock;
 static std::atomic<int> iconJobs{0};
-static ID2D1RenderTarget* bitmapOwner = nullptr;
+static render::BitmapOwner bitmapOwner;
 static bool loadIconPixels(const std::wstring& path, std::vector<uint8_t>& out) {
     IShellItemImageFactory* factory = nullptr;
     if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&factory)))) return false;
@@ -91,9 +91,9 @@ static void CALLBACK iconWork(PTP_CALLBACK_INSTANCE, void* context) {
 static ID2D1Bitmap* iconFor(ID2D1RenderTarget* rt, const audio::AppVolume& app) {
     if (app.imagePath.empty()) return nullptr;
     std::lock_guard<std::mutex> lock(iconLock);
-    if (bitmapOwner != rt) {
+    if (!bitmapOwner.is(rt)) {
         for (auto& entry : icons) render::release(entry.second.bitmap);
-        bitmapOwner = rt;
+        bitmapOwner.take(rt);
     }
     auto found = icons.find(app.imagePath);
     if (found == icons.end()) {

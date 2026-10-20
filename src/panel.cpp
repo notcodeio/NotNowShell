@@ -38,7 +38,7 @@ struct Panel {
         ULONGLONG fetched = 0;
     };
     std::map<HWND, TaskIcon> icons;
-    ID2D1DeviceContext* iconOwner = nullptr;
+    render::BitmapOwner iconOwner;
     ui::Tooltip tip;
     render::Surface surface;
     bool direct = false;
@@ -116,7 +116,7 @@ static void dropIcon(Panel::TaskIcon& i) {
 static void freeIcons(Panel* p) {
     for (auto& entry : p->icons) dropIcon(entry.second);
     p->icons.clear();
-    p->iconOwner = nullptr;
+    p->iconOwner = {};
 }
 // Keeps one icon per listed window (refetched every few seconds: browsers and players change theirs) and forgets the rest.
 static void syncIcons(Panel* p) {
@@ -345,9 +345,9 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (!p->direct) return false;
     if (!p->surface.ok() && !p->surface.attach(device, p->w)) return false;
     auto dc = p->surface.begin();
-    if (dc && dc != p->iconOwner) { // bitmaps belong to the device context that made them
+    if (dc && !p->iconOwner.is(dc)) { // bitmaps belong to the device context that made them
         for (auto& entry : p->icons) render::release(entry.second.bitmap);
-        p->iconOwner = dc;
+        p->iconOwner.take(dc);
     }
     if (!dc) return false;
     auto& t = p->theme;

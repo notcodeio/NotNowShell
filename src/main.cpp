@@ -55,6 +55,7 @@ static UINT_PTR configRevision = 0;
 // Explorer's taskbar when AetherUI runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
 static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
+static bool taskbarOwed = false; // an earlier run left the taskbar changed (journal leftover) and this one does not hide it
 // Safe mode (safe_mode.hpp): next to Explorer with no hooks, no taskbar changes, no tray takeover, no work-area cut, no tiling.
 static bool safeActive = false;
 static std::vector<std::wstring> launchArguments;
@@ -175,7 +176,11 @@ static void applyTaskbar() {
         taskbar::set(taskbarOriginal);
         taskbar::reveal();
         taskbarHidden = false;
+    } else if (!wanted && !safeActive && taskbarOwed && taskbarOriginal >= 0) {
+        taskbar::set(taskbarOriginal); // the journal entry stays: the watcher writes the same flags again at the end
+        taskbar::reveal();
     }
+    taskbarOwed = false;
 }
 extern "C" __declspec(dllexport) UINT HostAbiVersion() {
     return ModuleAbi;
@@ -774,11 +779,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         auto healed = recovery::healBounded(journalFile, cuttingConfig(configPath.c_str(), shellMode));
         if (healed.found || healed.workAreas)
             trace(L"Recovered state left by an earlier run: taskbar=" + std::to_wstring(healed.taskbar) + L" workAreas=" +
-                  std::to_wstring(healed.workAreas) + L" trayAnnounced=" + std::to_wstring(healed.rebroadcast));
+                  std::to_wstring(healed.workAreas) + L" trayAnnounced=" + std::to_wstring(healed.rebroadcast) +
+                  L" leftover=" + std::to_wstring(healed.leftover));
+        if (healed.timedOut) trace(L"Recovery of an earlier run is still running; this run takes its journal over");
     }
-    // Explorer's taskbar state is read before anything changes it; the watcher restores it if the core dies.
-    taskbarOriginal = shellMode ? -1 : taskbar::state();
-    journal::begin(journalFile, taskbarOriginal);
+    // Explorer's taskbar state is read before anything changes it; the watcher restores it if the core dies. A taskbar an
+    // earlier run left changed keeps that run's original (begin() takes the leftover entries over).
+    int taskbarKept = journal::begin(journalFile, shellMode ? -1 : taskbar::state());
+    taskbarOriginal = shellMode ? -1 : taskbarKept;
+    {
+        journal::State kept;
+        taskbarOwed = journal::read(journalFile, kept) == journal::Load::Ok && kept.taskbarChanged;
+    }
     int watcherTaskbar = !safeActive && !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) && taskbarOriginal >= 0
                              ? taskbarOriginal
                              : -1;

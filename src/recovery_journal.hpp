@@ -302,13 +302,33 @@ inline bool update(const std::wstring& file, const std::function<void(State&)>& 
     change(s);
     return write(file, s);
 }
-inline bool begin(const std::wstring& file, int taskbarOriginal) {
+// A new run. What a dead owner left that could not be given back (Explorer was not answering, a work-area write failed,
+// or the start stopped waiting for the restore) is not forgotten: this run takes those entries over, so they are
+// restored when it ends. Returns the taskbar flags to give back at the end: the inherited original while the earlier
+// run still has the taskbar changed (the flags read now are then the changed ones), otherwise `taskbarNow`.
+inline int begin(const std::wstring& file, int taskbarNow) {
     Lock lock(file);
-    State s;
+    State old, s;
+    if (read(file, old) == Load::Ok && !ownerAlive(old) && needsRestore(old)) s = old;
     s.pid = GetCurrentProcessId();
     s.started = startTime(GetCurrentProcess());
-    s.taskbar = taskbarOriginal;
-    return write(file, s);
+    if (!s.taskbarChanged || s.taskbar < 0) {
+        s.taskbar = taskbarNow;
+        s.taskbarChanged = false;
+    }
+    write(file, s);
+    return s.taskbar;
+}
+// The end of a restore of `restored` (read earlier, then given back without holding the lock): keep what did not go
+// back, drop the file when everything did. Only while the file still is that journal: a new core may have begun its
+// own meanwhile (it took the leftovers over in begin()), and that one must not be overwritten or removed.
+inline bool settle(const std::wstring& file, const State& restored) {
+    Lock lock(file);
+    State now;
+    if (read(file, now) != Load::Ok || now.pid != restored.pid || now.started != restored.started) return false;
+    if (needsRestore(restored)) return write(file, restored);
+    remove(file);
+    return true;
 }
 inline bool markCutFile(const std::wstring& file, const std::string& device, const Box& bounds, const Box& before, const Box& ours) {
     return update(file, [&](State& s) { markCut(s, device, bounds, before, ours); });

@@ -608,6 +608,7 @@ class Service {
         render::release(buffer);
         if (FAILED(hr)) {
             render::release(target);
+            if (render::deviceGone(hr) || device_.removed()) dropDevice();
             return;
         }
         device_.dc->SetTarget(target);
@@ -616,16 +617,17 @@ class Service {
         drawLayers(device_.dc, win, win.bitmaps);
         hr = device_.dc->EndDraw();
         device_.dc->SetTarget(nullptr);
-        if (hr == (HRESULT)D2DERR_RECREATE_TARGET) { // the GPU device went away: everything built on it is rebuilt at the next frame
-            for (auto& w : wins_) {
-                for (auto& b : w.bitmaps) render::release(b.second);
-                w.bitmaps.clear();
-                render::release(w.chain);
-            }
-            device_.reset();
-            return;
+        if (!render::deviceGone(hr)) hr = win.chain->Present(0, 0);
+        if (render::deviceGone(hr)) dropDevice();
+    }
+    // The GPU device went away: everything built on it is rebuilt at the next frame.
+    void dropDevice() {
+        for (auto& w : wins_) {
+            for (auto& b : w.bitmaps) render::release(b.second);
+            w.bitmaps.clear();
+            render::release(w.chain);
         }
-        win.chain->Present(0, 0);
+        device_.lost();
     }
     // Every two seconds: the desktop host or a monitor changed (Explorer restarted, display plugged), Wallpaper Engine started.
     void keep() {

@@ -71,7 +71,7 @@ static int cell = 30;
 static render::Device device;
 static render::Surface traySurface, balloonSurface;
 static bool trayDirect = false, balloonDirect = false;
-static ID2D1DeviceContext* bitmapOwner = nullptr;
+static render::BitmapOwner bitmapOwner;
 static std::wstring fontFace = L"Segoe UI";
 static int hover = -1;
 static int pressedSlot = -1; // slot under a held mouse button: drawn pressed
@@ -172,16 +172,16 @@ static void releaseBitmap(Icon& i) {
 }
 static void dropBitmaps() {
     for (auto& i : icons) releaseBitmap(i);
-    bitmapOwner = nullptr;
+    bitmapOwner = {};
 }
 // Back buffer of `surface` ready for drawing, or nullptr (the surface is then rebuilt on the next paint).
 static ID2D1DeviceContext* acquire(render::Surface& surface, HWND window) {
     if (!surface.ok() && !surface.attach(device, window)) return nullptr;
     auto dc = surface.begin();
     if (!dc && surface.ok()) surface.detach();
-    if (dc && dc != bitmapOwner) {
+    if (dc && !bitmapOwner.is(dc)) {
         dropBitmaps();
-        bitmapOwner = dc;
+        bitmapOwner.take(dc);
     }
     return dc;
 }
@@ -2116,7 +2116,7 @@ extern "C" __declspec(dllexport) void Stop() {
     traySurface.detach();
     drawerSurface.detach();
     balloonSurface.detach();
-    bitmapOwner = nullptr;
+    bitmapOwner = {};
     hover = -1;
     device.reset();
     device.failed = false;

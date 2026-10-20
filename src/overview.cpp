@@ -39,7 +39,7 @@ struct Panel {
 };
 static std::vector<Card> cards;
 static std::vector<Panel> panels;
-static ID2D1RenderTarget* bitmapOwner = nullptr;
+static render::BitmapOwner bitmapOwner;
 static int hoverCard = -1, hoverPanel = -1, pressedCard = -1, dragCard = -1, dragPanel = -1, focusCard = -1;
 static POINT pressAt{}, dragAt{};
 static bool dragging = false;
@@ -95,7 +95,7 @@ static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, HICON icon) {
 }
 static void releaseBitmaps() {
     for (auto& c : cards) render::release(c.bitmap);
-    bitmapOwner = nullptr;
+    bitmapOwner = {};
 }
 static void dropThumbnail(Card& c) {
     if (c.thumb) DwmUnregisterThumbnail(c.thumb);
@@ -272,8 +272,8 @@ static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, boo
     if (hot > .01f && !ghost) c.stroke(box, ui::radius::Base, c.accent(.35f + .5f * hot), 1.5f * s);
     if (!card.live || ghost) { // no thumbnail (hidden or minimized window): a large icon
         if (!card.bitmap && rt) {
-            if (bitmapOwner && bitmapOwner != rt) releaseBitmaps();
-            bitmapOwner = rt;
+            if (bitmapOwner && !bitmapOwner.is(rt)) releaseBitmaps();
+            bitmapOwner.take(rt);
             card.bitmap = iconBitmap(rt, card.icon);
         }
         float side = std::min<float>((float)(card.image.right - card.image.left), (float)(card.image.bottom - card.image.top)) * .5f;
