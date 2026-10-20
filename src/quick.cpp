@@ -17,6 +17,7 @@
 #include <wlanapi.h>
 #include <winioctl.h>
 #include <atomic>
+#include <map>
 #include <mutex>
 #include <thread>
 // Quick settings (--quick) and the notification centre with a calendar (--center): two borderless Direct2D flyouts that open
@@ -59,15 +60,20 @@ static std::wstring settingString(const wchar_t* section, const wchar_t* key, co
 }
 // ---- Data of the quick settings ---------------------------------------------------------------------------------------------
 enum {
-    VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower,
-    OpenSettings = 30, Customize = 31
+    VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys,
+    OpenSettings = 30, Customize = 31, VolumeDevice = 32
 };
 // What the user keeps in the panel: sliders (volume, brightness) and tiles, in the order of the TileWifi.. ids.
 static const wchar_t* const sliderNames[] = {L"volume", L"brightness"};
-static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power"};
-static unsigned shownSliders = 3, shownTiles = 63;
+static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power", L"project", L"focus", L"keyboard"};
+constexpr int TileCount = 9; // TileWifi .. TileKeys
+static unsigned shownSliders = 3;
+static std::vector<int> tileOrder; // tile ids in the order the user keeps them; a tile that is not here is hidden
+static int tileDragging = 0, pressId = 0; // tile being dragged to a new place; item pressed (a tile acts on release)
+static POINT pressAt{}, dragAt{};
 static bool menuOpen = false; // an own popup menu is up: the flyout must not close when it takes the focus
-static bool tileShown(int id) { return (shownTiles >> (id - TileWifi)) & 1u; }
+static bool tileShown(int id) { return std::find(tileOrder.begin(), tileOrder.end(), id) != tileOrder.end(); }
+static void writeTileOrder();
 static audio::Endpoint endpoint;
 static float volume = 0;
 static BOOL muted = FALSE;
@@ -205,7 +211,16 @@ static void readShown() {
         return quick::shown::mask(present ? text : L"", present, names, count);
     };
     shownSliders = read(L"sliders", sliderNames, 2);
-    shownTiles = read(L"tiles", tileNames, 6);
+    {
+        wchar_t text[256]{};
+        const wchar_t* missing = L"\x1";
+        GetPrivateProfileStringW(L"quick", L"tiles", missing, text, 256, configPath.c_str());
+        bool present = wcscmp(text, missing) != 0;
+        if (!tileDragging) { // a drag in progress owns the order
+            tileOrder.clear();
+            for (int i : quick::shown::order(present ? text : L"", present, tileNames, TileCount)) tileOrder.push_back(TileWifi + i);
+        }
+    }
 }
 static void readSettings() {
     readShown();
@@ -426,13 +441,16 @@ static void startClose() {
 // ---- Layout ---------------------------------------------------------------------------------------------------------------------
 static RECT sliderTrack(const RECT& row) {
     int cy = (row.top + row.bottom) / 2;
-    return RECT{row.left + px(48), cy - px(3), row.right - px(52), cy + px(3)};
+    return RECT{row.left + px(48), cy - px(3), row.right - px(88), cy + px(3)};
 }
+static std::map<int, RECT> lastBox;
+static std::map<int, D2D1_POINT_2F> slide; // pixels a tile is still away from its slot
 static void layoutQuick() {
     items.clear();
     int w = panelWidth, y = px(52);
     auto slider = [&](int muteId, int sliderId) {
         items.push_back({RECT{px(12), y + px(8), px(12) + px(36), y + px(44)}, muteId});
+        items.push_back({RECT{w - px(8) - px(34), y + px(9), w - px(8), y + px(43)}, VolumeDevice}); // before the slider: it lies over the slider row
         items.push_back({RECT{px(8) + px(40), y, w - px(8), y + px(52)}, sliderId});
         y += px(52);
     };
@@ -443,8 +461,7 @@ static void layoutQuick() {
     }
     if (y > px(52)) y += px(6);
     int tileW = (w - px(16) - px(8)) / 2, tileH = px(60), placed = 0;
-    for (int id = TileWifi; id <= TilePower; ++id) {
-        if (!tileShown(id)) continue;
+    for (int id : tileOrder) {
         int col = placed % 2, row = placed / 2;
         int left = px(8) + col * (tileW + px(8)), top = y + row * (tileH + px(8));
         items.push_back({RECT{left, top, left + tileW, top + tileH}, id});
@@ -457,6 +474,17 @@ static void layoutQuick() {
     contentHeight = y + px(40);
     hot.resize(items.size(), 0.f);
     SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
+    // A tile that lands in another slot (drag, hide, show) glides there from where it was.
+    for (auto& item : items) {
+        if (item.id < TileWifi || item.id >= TileWifi + TileCount) continue;
+        auto old = lastBox.find(item.id);
+        if (old != lastBox.end() && !ui::reducedMotion() && (old->second.left != item.box.left || old->second.top != item.box.top)) {
+            auto& s = slide[item.id];
+            s.x += (float)(old->second.left - item.box.left);
+            s.y += (float)(old->second.top - item.box.top);
+        }
+        lastBox[item.id] = item.box;
+    }
 }
 enum { Prev = 1, Next, MonthTitle, ClearAll = 50, DndToggle, DayBase = 100, NoticeBase = 200, NoticeClose = 400 };
 static int noticeRowHeight() { return px(80); }
@@ -499,9 +527,12 @@ static void layoutCenter() {
 static int groupOf(const Item& item) {
     int id = item.id;
     if (mode == 1) {
-        if (id == VolumeMute || id == VolumeSlider) return 0;
+        if (id == VolumeMute || id == VolumeSlider || id == VolumeDevice) return 0;
         if (id == BrightnessSlider) return 1;
-        if (id >= TileWifi && id <= TilePower) return 2 + (id - TileWifi) / 2;
+        if (id >= TileWifi && id < TileWifi + TileCount) {
+            auto at = std::find(tileOrder.begin(), tileOrder.end(), id);
+            return std::min(MaxGroups - 2, 2 + (int)(at - tileOrder.begin()) / 2);
+        }
         return 5;
     }
     if (id >= NoticeClose) return std::min(MaxGroups - 1, 2 + id - NoticeClose);
@@ -577,6 +608,9 @@ static wchar_t iconCode(int kind) {
         case TileNight: return 0xF08C;
         case TileDnd: return 0xE7ED;
         case TilePower: return 0xE945;
+        case TileProject: return 0xEBC6;
+        case TileFocus: return 0xF182;
+        case TileKeys: return 0xE765;
         case VolumeSlider: return 0xE767;
         case VolumeMute: return 0xE74F;
         case BrightnessSlider: return 0xE706;
@@ -659,6 +693,8 @@ struct TileInfo {
     std::wstring label, state;
     bool on = false, available = true;
 };
+constexpr int FocusMinutes = 25;
+static long long focusEnd() { return (long long)(unsigned)GetPrivateProfileIntW(L"quick", L"focusUntil", 0, configPath.c_str()); }
 static TileInfo tileInfo(int id) {
     TileInfo t;
     std::lock_guard<std::mutex> lock(lockData);
@@ -697,8 +733,37 @@ static TileInfo tileInfo(int id) {
             t.on = powerMode >= 2;
             t.state = powerMode >= 0 ? powerModeName(powerMode) : tr::pick(L"Unavailable", L"Недоступно");
             break;
+        case TileProject: {
+            t.label = tr::pick(L"Project", L"Проецировать");
+            int screens = GetSystemMetrics(SM_CMONITORS);
+            t.state = tr::russian() ? std::to_wstring(screens) + (screens == 1 ? L" экран" : screens < 5 ? L" экрана" : L" экранов")
+                                    : std::to_wstring(screens) + (screens == 1 ? L" display" : L" displays");
+            break;
+        }
+        case TileFocus: {
+            t.label = tr::pick(L"Focus", L"Фокус");
+            long long left = focusEnd() - (long long)time(nullptr);
+            t.on = left > 0;
+            t.state = t.on ? std::to_wstring((left + 59) / 60) + tr::pick(L" min left", L" мин осталось") : std::to_wstring(FocusMinutes) + tr::pick(L" min", L" мин");
+            break;
+        }
+        case TileKeys:
+            t.label = tr::pick(L"Keyboard", L"Клавиатура");
+            t.state = tr::pick(L"Open", L"Открыть");
+            break;
     }
     return t;
+}
+static void drawTile(const ui::Canvas& c, int id, const D2D1_RECT_F& box, float amount) {
+    auto t = tileInfo(id);
+    float s = style.s, cy = (box.top + box.bottom) / 2;
+    c.fill(box, ui::radius::Base, t.on ? c.accent(.20f + .10f * amount) : c.fg((t.available ? .06f : .03f) + .06f * amount));
+    if (t.on) c.stroke(box, ui::radius::Base, c.accent(.55f), 1.f);
+    glyph(c, id, box.left + px(26), cy, 10 * s, t.available ? (t.on ? c.accent() : c.fg(.9f)) : c.fg(.35f));
+    RECT label{(LONG)box.left + px(48), (LONG)box.top + px(10), (LONG)box.right - px(8), (LONG)cy + px(2)};
+    RECT state{(LONG)box.left + px(48), (LONG)cy, (LONG)box.right - px(8), (LONG)box.bottom - px(8)};
+    c.text(t.label, label, 13.f, DWRITE_FONT_WEIGHT_MEDIUM, t.available ? c.fg(.95f) : c.fg(.4f));
+    c.text(t.state, state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, t.on ? c.accent(.9f) : c.fg(t.available ? ui::alpha::TextDim : .3f));
 }
 static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     ui::Canvas c{rt, device.write, style};
@@ -732,20 +797,17 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
                 glyph(c, BrightnessSlider, (float)px(12) + px(18), cy, 9 * s, c.fg(.9f));
             }
             ui::slider(c, render::rect(track), value, state);
-            RECT percent{row.right - px(46), row.top, row.right - px(8), row.bottom};
+            RECT percent{row.right - px(84), row.top, row.right - px(42), row.bottom};
             c.text(std::to_wstring((int)lroundf(value * 100)), percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
-        } else if (item.id >= TileWifi && item.id <= TilePower) {
-            auto t = tileInfo(item.id);
-            float on = t.on ? 1.f : 0.f;
-            c.fill(box, ui::radius::Base, t.on ? c.accent(.20f + .10f * amount) : c.fg((t.available ? .06f : .03f) + .06f * amount));
-            if (t.on) c.stroke(box, ui::radius::Base, c.accent(.55f), 1.f);
-            float gx = box.left + px(26), gy = cy;
-            glyph(c, item.id, gx, gy, 10 * s, t.available ? (t.on ? c.accent() : c.fg(.9f)) : c.fg(.35f));
-            RECT label{(LONG)box.left + px(48), (LONG)box.top + px(10), (LONG)box.right - px(8), (LONG)cy + px(2)};
-            RECT state{(LONG)box.left + px(48), (LONG)cy, (LONG)box.right - px(8), (LONG)box.bottom - px(8)};
-            c.text(t.label, label, 13.f, DWRITE_FONT_WEIGHT_MEDIUM, t.available ? c.fg(.95f) : c.fg(.4f));
-            c.text(t.state, state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, t.on ? c.accent(.9f) : c.fg(t.available ? ui::alpha::TextDim : .3f));
-            (void)on;
+        } else if (item.id >= TileWifi && item.id < TileWifi + TileCount) {
+            if (item.id != tileDragging) {
+                auto glide = slide.find(item.id);
+                auto shifted = glide == slide.end() ? box : D2D1::RectF(box.left + glide->second.x, box.top + glide->second.y, box.right + glide->second.x, box.bottom + glide->second.y);
+                drawTile(c, item.id, shifted, amount);
+            } // the dragged one is drawn last, over the others
+        } else if (item.id == VolumeDevice) {
+            if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::chevron(c, (box.left + box.right) / 2, cy, true, c.fg(.55f + .4f * amount));
         } else if (item.id == Customize) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             glyph(c, Customize, (box.left + box.right) / 2, cy, 9 * s, c.fg(.55f + .4f * amount));
@@ -754,6 +816,16 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             c.text(tr::get(tr::OpenWindowsSettings), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(lerp(ui::alpha::TextDim, 1.f, amount)),
                    DWRITE_TEXT_ALIGNMENT_CENTER);
         }
+    }
+    if (int at = tileDragging ? indexOfId(tileDragging) : -1; at >= 0) { // the tile follows the pointer, a little lifted
+        auto slot = render::rect(items[at].box);
+        float dx = dragAt.x - pressAt.x - slot.left, dy = dragAt.y - pressAt.y - slot.top; // pressAt: where the tile was grabbed, relative to it
+        rt->SetTransform(D2D1::Matrix3x2F::Translation(dx, dy));
+        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), .92f, nullptr,
+                                            D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
+        drawTile(c, tileDragging, slot, 1.f);
+        rt->PopLayer();
+        rt->SetTransform(D2D1::Matrix3x2F::Identity());
     }
 }
 static std::wstring monthName(int month, bool abbreviated = false) {
@@ -900,6 +972,15 @@ static void step() {
     heightShown = ui::reducedMotion() ? goal : heightShown + (goal - heightShown) * (1.f - expf(-16.f * dt));
     if (fabsf(heightShown - goal) < .6f) heightShown = goal;
     busy |= heightShown != goal;
+    for (auto at = slide.begin(); at != slide.end();) {
+        at->second.x *= expf(-18.f * dt);
+        at->second.y *= expf(-18.f * dt);
+        if (fabsf(at->second.x) < .5f && fabsf(at->second.y) < .5f) at = slide.erase(at);
+        else {
+            busy = true;
+            ++at;
+        }
+    }
     applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
     if (ui::popupGone(openedAt, closingAt, closing, now)) {
@@ -944,6 +1025,36 @@ static void adjust(int id, int delta) {
 static void writeSetting(const wchar_t* section, const wchar_t* key, const wchar_t* value) {
     writeConfigValue(configPath.c_str(), section, key, value);
 }
+static void moveDraggedTile(int x, int y) {
+    // The tile slot nearest to the pointer; the dragged tile takes that place in the order and the others close up.
+    int best = -1;
+    long long bestDistance = LLONG_MAX;
+    int slot = 0, target = -1;
+    for (int id : tileOrder) {
+        int at = indexOfId(id);
+        if (at >= 0) {
+            long long dx = x - (items[at].box.left + items[at].box.right) / 2, dy = y - (items[at].box.top + items[at].box.bottom) / 2;
+            if (dx * dx + dy * dy < bestDistance) {
+                bestDistance = dx * dx + dy * dy;
+                best = slot;
+            }
+        }
+        ++slot;
+    }
+    auto from = std::find(tileOrder.begin(), tileOrder.end(), tileDragging);
+    if (from == tileOrder.end() || best < 0) return;
+    target = best;
+    int current = (int)(from - tileOrder.begin());
+    if (target == current) return;
+    tileOrder.erase(from);
+    tileOrder.insert(tileOrder.begin() + std::min<int>(target, (int)tileOrder.size()), tileDragging);
+    relayout();
+}
+static void writeTileOrder() {
+    std::vector<int> indices;
+    for (int id : tileOrder) indices.push_back(id - TileWifi);
+    writeSetting(L"quick", L"tiles", quick::shown::joinOrder(indices, tileNames, TileCount).c_str());
+}
 static void applyNight() {
     nightlight::apply(nightOn, nightTemp);
 }
@@ -966,16 +1077,19 @@ static void showCustomize(POINT at) {
     add(100, tr::pick(L"Volume", L"Громкость"), shownSliders & 1u);
     add(101, tr::pick(L"Brightness", L"Яркость"), shownSliders & 2u);
     list.push_back(ui::MenuItem::line());
-    for (int id = TileWifi; id <= TilePower; ++id) add(200 + id - TileWifi, tileInfo(id).label, tileShown(id));
+    for (int id = TileWifi; id < TileWifi + TileCount; ++id) add(200 + id - TileWifi, tileInfo(id).label, tileShown(id));
     ui::MenuPlacement where;
     where.at = at;
     menuOpen = true;
     int chosen = ui::popup(device, style, window, list, where);
     menuOpen = false;
     SetForegroundWindow(window);
-    if (chosen >= 200 && chosen < 200 + 6) {
-        shownTiles ^= 1u << (chosen - 200);
-        writeSetting(L"quick", L"tiles", quick::shown::join(shownTiles, tileNames, 6).c_str());
+    if (chosen >= 200 && chosen < 200 + TileCount) {
+        int id = TileWifi + chosen - 200;
+        auto at = std::find(tileOrder.begin(), tileOrder.end(), id);
+        if (at != tileOrder.end()) tileOrder.erase(at);
+        else tileOrder.push_back(id);
+        writeTileOrder();
     } else if (chosen == 100 || chosen == 101) {
         shownSliders ^= 1u << (chosen - 100);
         writeSetting(L"quick", L"sliders", quick::shown::join(shownSliders, sliderNames, 2).c_str());
@@ -983,6 +1097,56 @@ static void showCustomize(POINT at) {
         return;
     selected = -1;
     relayout();
+}
+// Display modes through DisplaySwitch.exe (what Win+P does): PC screen only, duplicate, extend, second screen only.
+static void chooseProjection(POINT at) {
+    std::vector<ui::MenuItem> list;
+    const wchar_t* flags[] = {L"/internal", L"/clone", L"/extend", L"/external"};
+    const std::wstring names[] = {tr::pick(L"PC screen only", L"Только экран ПК"), tr::pick(L"Duplicate", L"Повторяющийся"),
+                                  tr::pick(L"Extend", L"Расширить"), tr::pick(L"Second screen only", L"Только второй экран")};
+    for (int i = 0; i < 4; ++i) {
+        ui::MenuItem m;
+        m.id = i + 1;
+        m.label = names[i];
+        list.push_back(m);
+    }
+    ui::MenuPlacement where;
+    where.at = at;
+    menuOpen = true;
+    int chosen = ui::popup(device, style, window, list, where);
+    menuOpen = false;
+    SetForegroundWindow(window);
+    if (chosen >= 1 && chosen <= 4) {
+        wchar_t system[MAX_PATH]{};
+        GetSystemDirectoryW(system, MAX_PATH);
+        std::wstring exe = std::wstring(system) + L"\\DisplaySwitch.exe";
+        ShellExecuteW(nullptr, L"open", exe.c_str(), flags[chosen - 1], nullptr, SW_HIDE);
+        startClose();
+    }
+}
+// The sound output: the playback devices, the current one ticked (like the mixer).
+static void chooseOutput(POINT at) {
+    auto devices = audio::outputs();
+    if (devices.size() < 2) return;
+    std::vector<ui::MenuItem> list;
+    for (size_t k = 0; k < devices.size() && k < 32; ++k) {
+        ui::MenuItem m;
+        m.id = (int)k + 1;
+        m.label = devices[k].name;
+        m.detail = devices[k].current ? L"✓" : L"";
+        list.push_back(m);
+    }
+    ui::MenuPlacement where;
+    where.at = at;
+    menuOpen = true;
+    int chosen = ui::popup(device, style, window, list, where);
+    menuOpen = false;
+    SetForegroundWindow(window);
+    if (chosen > 0 && chosen <= (int)devices.size() && !devices[chosen - 1].current && audio::setDefaultOutput(devices[chosen - 1].id)) {
+        endpoint.close(); // the new default device: connect and read its level again
+        readVolume();
+        relayout();
+    }
 }
 static void activate(int id) {
     switch (id) {
@@ -1025,6 +1189,32 @@ static void activate(int id) {
         case TilePower:
             cyclePowerMode();
             break;
+        case TileProject: {
+            int index = indexOfId(TileProject);
+            POINT at{};
+            if (index >= 0) at = POINT{items[index].box.left, items[index].box.bottom};
+            ClientToScreen(window, &at);
+            chooseProjection(at);
+            return;
+        }
+        case TileFocus:
+            writeSetting(L"quick", L"focusUntil", focusEnd() > (long long)time(nullptr) ? L"0" : std::to_wstring((long long)time(nullptr) + FocusMinutes * 60).c_str());
+            break;
+        case TileKeys: {
+            // The touch keyboard host; the on-screen keyboard of the classic desktop when it is not installed.
+            const wchar_t* tab = L"C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe";
+            launchNow(window, GetFileAttributesW(tab) != INVALID_FILE_ATTRIBUTES ? tab : L"osk.exe");
+            startClose();
+            return;
+        }
+        case VolumeDevice: {
+            int index = indexOfId(VolumeDevice);
+            POINT at{};
+            if (index >= 0) at = POINT{items[index].box.right, items[index].box.bottom};
+            ClientToScreen(window, &at);
+            chooseOutput(at);
+            return;
+        }
         case Customize: {
             int index = indexOfId(Customize);
             POINT at{};
@@ -1128,6 +1318,22 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 InvalidateRect(w, nullptr, FALSE);
                 return 0;
             }
+            if (pressId >= TileWifi && pressId < TileWifi + TileCount) {
+                if (!tileDragging && (abs(x - pressAt.x) > px(6) || abs(y - pressAt.y) > px(6))) {
+                    int at = indexOfId(pressId);
+                    if (at >= 0) {
+                        tileDragging = pressId;
+                        pressAt = POINT{pressAt.x - items[at].box.left, pressAt.y - items[at].box.top};
+                    }
+                }
+                if (tileDragging) {
+                    dragAt = POINT{x, y};
+                    moveDraggedTile(x, y);
+                    wake();
+                    InvalidateRect(w, nullptr, FALSE);
+                    return 0;
+                }
+            }
             int index = itemAt(x, y);
             if (index != selected) {
                 selected = index;
@@ -1153,6 +1359,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 if (id == VolumeSlider) setVolumeFromX(x);
                 else setBrightnessFromX(x);
                 InvalidateRect(w, nullptr, FALSE);
+            } else if (mode == 1 && id >= TileWifi && id < TileWifi + TileCount) { // a tile acts on release, unless it was dragged
+                pressId = id;
+                pressAt = POINT{x, y};
+                SetCapture(w);
             } else
                 onActivate(id);
             return 0;
@@ -1165,6 +1375,18 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_LBUTTONUP:
+            if (pressId) {
+                int id = pressId;
+                bool moved = tileDragging != 0;
+                pressId = tileDragging = 0;
+                ReleaseCapture();
+                if (moved) {
+                    writeTileOrder();
+                    relayout();
+                } else if (itemAt(GET_X_LPARAM(b), GET_Y_LPARAM(b)) == indexOfId(id)) onActivate(id);
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
             if (dragging) {
                 dragging = 0;
                 ReleaseCapture();

@@ -287,7 +287,10 @@ static void receiveNotice(const Icon& icon, const WireIcon& n) {
         return;
     }
     recordNotice(icon, n);
-    if (GetPrivateProfileIntW(L"notifications", L"dnd", 0, host.config)) { // do not disturb: kept in the centre only
+    // Do not disturb, or a focus session started from quick settings (`[quick] focusUntil` = end time, seconds since 1970): kept in the centre only.
+    bool quiet = GetPrivateProfileIntW(L"notifications", L"dnd", 0, host.config) != 0 ||
+                 (unsigned long long)GetPrivateProfileIntW(L"quick", L"focusUntil", 0, host.config) > (unsigned long long)time(nullptr);
+    if (quiet) {
         auto copy = icon;
         callback(copy, NIN_BALLOONHIDE);
         return;

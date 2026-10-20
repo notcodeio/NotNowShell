@@ -168,6 +168,32 @@ inline unsigned mask(const std::wstring& text, bool present, const wchar_t* cons
     }
     return bits;
 }
+// The listed names in the listed order (a name twice counts once); a missing key means every name in its canonical order.
+inline std::vector<int> order(const std::wstring& text, bool present, const wchar_t* const* names, int count) {
+    std::vector<int> out;
+    if (!present) {
+        for (int i = 0; i < count; ++i) out.push_back(i);
+        return out;
+    }
+    size_t from = 0;
+    while (from <= text.size()) {
+        size_t to = text.find(L',', from);
+        if (to == std::wstring::npos) to = text.size();
+        std::wstring word = text.substr(from, to - from);
+        while (!word.empty() && iswspace(word.front())) word.erase(word.begin());
+        while (!word.empty() && iswspace(word.back())) word.pop_back();
+        for (int i = 0; i < count; ++i)
+            if (_wcsicmp(word.c_str(), names[i]) == 0 && std::find(out.begin(), out.end(), i) == out.end()) out.push_back(i);
+        from = to + 1;
+    }
+    return out;
+}
+inline std::wstring joinOrder(const std::vector<int>& indices, const wchar_t* const* names, int count) {
+    std::wstring out;
+    for (int i : indices)
+        if (i >= 0 && i < count) out += (out.empty() ? L"" : L",") + std::wstring(names[i]);
+    return out;
+}
 inline std::wstring join(unsigned bits, const wchar_t* const* names, int count) {
     std::wstring out;
     for (int i = 0; i < count; ++i)

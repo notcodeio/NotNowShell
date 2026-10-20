@@ -89,6 +89,15 @@ inline std::wstring fieldName(const Field& field) {
         {L"wallpapers/default", {L"Wallpaper for every workspace (picture file)", L"Обои для всех пространств (файл картинки)"}},
         {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
         {L"wallpapers/liveWallpaper", {L"With Wallpaper Engine", L"Рядом с Wallpaper Engine"}},
+        {L"quick/wifi", {L"Quick settings tile: Wi-Fi", L"Плитка быстрых настроек: Wi-Fi"}},
+        {L"quick/bluetooth", {L"Quick settings tile: Bluetooth", L"Плитка быстрых настроек: Bluetooth"}},
+        {L"quick/airplane", {L"Quick settings tile: Airplane mode", L"Плитка быстрых настроек: В самолёте"}},
+        {L"quick/night", {L"Quick settings tile: Night light", L"Плитка быстрых настроек: Ночной свет"}},
+        {L"quick/dnd", {L"Quick settings tile: Do not disturb", L"Плитка быстрых настроек: Не беспокоить"}},
+        {L"quick/power", {L"Quick settings tile: Power mode", L"Плитка быстрых настроек: Режим питания"}},
+        {L"quick/project", {L"Quick settings tile: Project", L"Плитка быстрых настроек: Проецировать"}},
+        {L"quick/focus", {L"Quick settings tile: Focus", L"Плитка быстрых настроек: Фокус"}},
+        {L"quick/keyboard", {L"Quick settings tile: Keyboard", L"Плитка быстрых настроек: Клавиатура"}},
         {L"@rule/name", {L"Rule name", L"Название правила"}},
         {L"@rule/process", {L"Program (process name, * and ? allowed)", L"Программа (имя процесса, можно * и ?)"}},
         {L"@rule/class", {L"Window class", L"Класс окна"}},
@@ -800,7 +809,9 @@ public:
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
         if (group == 4) {
             auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
+            auto tiles = indicators(read(L"quick", L"tiles", QuickTilesAll));
             auto rank = [&](const Field* field) {
+                if (quickTile(*field)) return 1000 + (int)(std::find(tiles.begin(), tiles.end(), field->key) - tiles.begin());
                 auto found = std::find(order.begin(), order.end(), field->key);
                 return field->kind != Kind::Indicator ? -1 : (int)(found - order.begin());
             };
@@ -811,7 +822,7 @@ public:
     int count() const { return group < 0 ? GroupCount : (int)entries().size(); }
     std::wstring value(const Field& field) const {
         if (field.kind == Kind::Indicator) {
-            auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
+            auto order = quickTile(field) ? indicators(read(L"quick", L"tiles", QuickTilesAll)) : indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
             return std::find(order.begin(), order.end(), field.key) == order.end() ? L"0" : L"1";
         }
         return read(field.section, field.key, field.fallback);
@@ -910,9 +921,10 @@ public:
         }
         auto current = value(field);
         if (field.kind == Kind::Indicator) {
-            auto order = read(L"tray", L"indicators", L"layout,network,sound,battery,files");
+            bool tile = quickTile(field);
+            auto order = tile ? read(L"quick", L"tiles", QuickTilesAll) : read(L"tray", L"indicators", L"layout,network,sound,battery,files");
             order = activate ? toggleIndicator(order, field.key) : moveIndicator(order, field.key, direction);
-            queue(L"tray", L"indicators", order);
+            queue(tile ? L"quick" : L"tray", tile ? L"tiles" : L"indicators", order);
             auto reordered = entries();
             for (size_t index = 0; index < reordered.size(); ++index)
                 if (reordered[index]->key == field.key) selected = (int)index;
