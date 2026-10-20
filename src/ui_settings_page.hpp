@@ -79,6 +79,11 @@ inline std::wstring fieldName(const Field& field) {
     using Pair = std::pair<const wchar_t*, const wchar_t*>;
     static const std::map<std::wstring, Pair> names = {
         {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
+        {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
+        {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
+        {L"clipboard/limit", {L"Clipboard entries kept", L"Записей в истории буфера"}},
+        {L"clipboard/days", {L"Clipboard history age, days (0 = no limit)", L"Хранить историю буфера, дней (0 — без ограничения)"}},
+        {L"clipboard/persist", {L"Keep the clipboard history after a restart", L"Сохранять историю буфера после перезапуска"}},
         {L"launcher/iconShape", {L"Application icon shape", L"Форма значков приложений"}},
         {L"launcher/iconRadius", {L"Corner radius for custom icons, % of the size (0 square, 50 circle)", L"Скругление «настраиваемых» значков, % размера (0 — квадрат, 50 — круг)"}},
         {L"keys/pin", {L"Pin window on top", L"Закрепить окно поверх всех"}},

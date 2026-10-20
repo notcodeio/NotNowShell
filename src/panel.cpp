@@ -636,17 +636,21 @@ static void menu(HWND w) {
         items.insert(items.begin() + 5, item(RestoreTilingLayout, tr::LayoutRestore));
     }
     {   // The new flyouts are one click away from the panel menu too (their hotkeys are Mod+A and Mod+N).
-        MenuItem quickSettings, center;
+        MenuItem quickSettings, center, clipboard;
         quickSettings.id = 7001;
         quickSettings.label = tr::pick(L"Quick settings", L"Быстрые настройки");
         quickSettings.detail = hotkeyText(host.config, L"quick", L"Mod+A", host.shell);
         center.id = 7002;
         center.label = tr::pick(L"Notifications and calendar", L"Уведомления и календарь");
         center.detail = hotkeyText(host.config, L"center", L"Mod+N", host.shell);
+        clipboard.id = 7003;
+        clipboard.label = tr::pick(L"Clipboard", L"Буфер обмена");
+        clipboard.detail = hotkeyText(host.config, L"clipboard", L"Mod+V", host.shell);
         MenuItem settings = item(ShowSettings, tr::MenuSettings);
         settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
         items.insert(items.end() - 3, std::move(quickSettings)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(center));
+        items.insert(items.end() - 3, std::move(clipboard));
         items.insert(items.end() - 3, std::move(settings));
         if (!host.shell) { // safe mode is for running next to Explorer
             MenuItem safe;
@@ -660,6 +664,9 @@ static void menu(HWND w) {
     if (c == 7001 || c == 7002) {
         auto arguments = std::wstring(c == 7001 ? L"--quick" : L"--center") + L" --config \"" + host.config + L"\"";
         run(w, L"AetherUIQuick.exe", arguments.c_str());
+    } else if (c == 7003) {
+        auto arguments = std::wstring(L"--show --config \"") + host.config + L"\"";
+        run(w, L"AetherUIClip.exe", arguments.c_str());
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
 }
