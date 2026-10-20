@@ -10,7 +10,9 @@ namespace ui {
 // ---- Tokens ---------------------------------------------------------------------------------------------------
 // Sizes are in device-independent pixels at 96 dpi; multiply by Style::s (done once per window).
 namespace radius {
-constexpr float Card = 12, Button = 8, Field = 7, Check = 5, Row = 10, Chip = 6;
+constexpr float Base = glass::Radius; // ONE corner radius for every card, button, field, row, chip and popup (Windows 11 rounds windows by 8 px too)
+constexpr float Card = Base, Button = Base, Field = Base, Row = Base, Chip = Base;
+constexpr float Check = 5; // a check box is 16 px: Base would make it a circle
 }
 namespace space {
 constexpr float Tiny = 4, Small = 8, Medium = 12, Large = 16;
@@ -124,7 +126,8 @@ struct Canvas {
     IDWriteFactory* write;
     const Style& st;
     // In high contrast every translucent tint (borders, hover, dim text) becomes nearly opaque.
-    D2D1_COLOR_F fg(float a = 1.f) const { return render::color(st.fg, st.contrast ? std::max(a, .85f) : a); }
+    // High contrast keeps text solid; glass lifts the mid alphas (secondary text) a little: its backdrop is lighter and busier than a flat card.
+    D2D1_COLOR_F fg(float a = 1.f) const { return render::color(st.fg, st.contrast ? std::max(a, .85f) : st.glass && a >= .3f && a < .95f ? std::min(1.f, a + .15f) : a); }
     D2D1_COLOR_F accent(float a = 1.f) const { return render::color(st.accent, a); }
     void text(const std::wstring& value, const RECT& box, float size, DWRITE_FONT_WEIGHT weight, D2D1_COLOR_F fill,
               DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT_LEADING) const {
@@ -231,7 +234,7 @@ inline void row(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& lab
     const auto& st = c.st;
     float amount = std::max(state.hot, selected ? 1.f : 0.f);
     if (amount > .01f && !state.disabled)
-        c.fill(box, radius::Row - 2, danger ? render::color(st.danger, .16f * amount) : c.fg(alpha::Selection * amount));
+        c.fill(box, radius::Row, danger ? render::color(st.danger, .16f * amount) : c.fg(alpha::Selection * amount));
     float pad = st.px(space::Medium), iconSize = 18 * st.s, x = box.left + pad;
     if (icon) {
         float cy = (box.top + box.bottom) / 2;

@@ -89,6 +89,13 @@ static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
 static preferences::Page settingsPage;
 static int launcherOpacity = 100;
+// [launcher] iconShape=original|round|square|custom, iconRadius=0..50 (% of the icon size, custom only): corner radius as a fraction of the
+// icon edge, -1 = the icon as it is.
+static float iconCorner = -1.f;
+static void loadIconShape() {
+    auto shape = ini(host.config, L"launcher", L"iconShape", L"original");
+    iconCorner = shape == L"round" ? .5f : shape == L"square" ? 0.f : shape == L"custom" ? number(host.config, L"launcher", L"iconRadius", 25, 0, 50) / 100.f : -1.f;
+}
 static void openSettings();
 // Quick settings, notification centre and the window overview are their own processes; a second launch closes the flyout.
 static void openFlyout(const wchar_t* exe, const wchar_t* option) {
@@ -1092,14 +1099,14 @@ static std::wstring hintText() {
     if (!results.empty() && selected >= 0 && selected < (int)results.size()) {
         auto& row = entry(results[selected]);
         if (row.file)
-            return tr::pick(L"Enter open · Ctrl+Enter show in folder · Alt+Enter copy path · Esc",
-                            L"Enter открыть · Ctrl+Enter в папке · Alt+Enter путь · Esc");
+            return tr::pick(L"Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close",
+                            L"Enter открыть · Ctrl+Enter папка · Alt+Enter путь · Esc закрыть");
         if (row.special == 1) return tr::pick(L"Enter copies the result · Esc close", L"Enter копирует результат · Esc закрыть");
         if (row.file && !row.detail.empty() && !row.dir && hitsQuery.size() && hitsQuery[0] == L'\x01')
-            return tr::pick(L"Enter open · Ctrl+Enter show in folder · Alt+Enter copy path · Esc", L"Enter открыть · Ctrl+Enter в папке · Alt+Enter путь · Esc");
+            return tr::pick(L"Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close", L"Enter открыть · Ctrl+Enter папка · Alt+Enter путь · Esc закрыть");
     }
     if (queryEmpty())
-        return tr::pick(L"? web search · c text in files · Tab category · Esc", L"? поиск в сети · c текст в файлах · Tab категория · Esc");
+        return tr::pick(L"? web search · c text in files · Tab category · Esc close", L"? поиск в сети · c текст в файлах · Tab категория · Esc закрыть");
     return tr::get(tr::Hints);
 }
 static const wchar_t* kindOf(const std::wstring& target) {
@@ -1140,6 +1147,8 @@ static void drawName(ID2D1RenderTarget* rt, const std::wstring& name, const std:
     render::release(layout);
     render::release(format);
 }
+// Secondary text gets a little more ink on glass: the backdrop behind it is lighter and busier than a flat card.
+static float soft(float alpha) { return flyout.on ? std::min(1.f, alpha + .2f) : alpha; }
 static void endTarget() {
     if (flyout.on) flyout.end();
     else target.end();
@@ -1207,7 +1216,7 @@ static void drawField(ID2D1RenderTarget* rt, float s) {
                                   render::color(theme.accent, .38f));
     }
     if (field.text.empty())
-        render::text(rt, device.write, tr::get(tr::SearchPlaceholder), fr, fontFace.c_str(), 18 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .45f));
+        render::text(rt, device.write, tr::get(tr::SearchPlaceholder), fr, fontFace.c_str(), 18 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.45f)));
     else {
         ID2D1SolidColorBrush* ink = nullptr;
         rt->CreateSolidColorBrush(render::color(theme.fg), &ink);
@@ -1256,7 +1265,7 @@ static bool drawDirect() {
     RECT badge{r.right - (LONG)(110 * s), (LONG)(20 * s), r.right - (LONG)(20 * s), headerHeight() - (LONG)(20 * s)};
     render::fillRound(rt, render::rect(badge), ui::radius::Chip * s, render::color(theme.fg, .06f));
     render::text(rt, write, hotkeyLabel, badge, L"Cascadia Mono", 11 * s,
-                 DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                 DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, soft(.7f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
                       render::color(theme.fg, .08f));
     for (int i = 0; i < CatCount; ++i) {
@@ -1264,9 +1273,9 @@ static bool drawDirect() {
         bool on = i == tab;
         if (i == 0) // the pill glides between tabs
             render::fillRound(rt, D2D1::RectF(tabX, (float)chip.top, tabX + tabW, (float)chip.bottom),
-                              (chip.bottom - chip.top) / 2.f, render::color(theme.accent, .18f));
+                              ui::radius::Chip * s, render::color(theme.accent, .18f));
         render::text(rt, write, tabLabel(i), chip, face, 12.5f * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
-                     on ? render::color(theme.accent) : render::color(theme.fg, .72f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                     on ? render::color(theme.accent) : render::color(theme.fg, soft(.72f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     auto query = searchFold(queryText());
     int top = listTop();
@@ -1278,12 +1287,24 @@ static bool drawDirect() {
         auto box = D2D1::RectF(x, y, x + size, y + size);
         if (!appTarget.empty())
             if (auto bitmap = iconBitmap(rt, appTarget)) {
-                rt->DrawBitmap(bitmap, box, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                // [launcher] iconShape: as they are, or clipped to a corner radius (round / square / custom). An icon with a solid
+                // white or black square background is the usual reason to ask for it.
+                ID2D1BitmapBrush* brush = nullptr;
+                auto bitmapSize = bitmap->GetSize();
+                if (iconCorner >= 0 && bitmapSize.width > 0 && bitmapSize.height > 0 &&
+                    SUCCEEDED(rt->CreateBitmapBrush(bitmap, D2D1::BitmapBrushProperties(D2D1_EXTEND_MODE_CLAMP, D2D1_EXTEND_MODE_CLAMP, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR), &brush)) && brush) {
+                    brush->SetTransform(D2D1::Matrix3x2F::Scale((box.right - box.left) / bitmapSize.width, (box.bottom - box.top) / bitmapSize.height) *
+                                        D2D1::Matrix3x2F::Translation(box.left, box.top));
+                    rt->FillRoundedRectangle(D2D1::RoundedRect(box, iconCorner * size, iconCorner * size), brush);
+                    brush->Release();
+                } else
+                    rt->DrawBitmap(bitmap, box, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
                 return;
             }
         bool system = appTarget.rfind(L"ms-settings:", 0) == 0;
-        render::fillRound(rt, box, ui::radius::Button * s, action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f));
-        render::strokeRound(rt, box, ui::radius::Button * s, render::color(theme.fg, .10f), 1.f);
+        float tile = iconCorner >= 0 ? iconCorner * size : ui::radius::Button * s; // the tiles without an icon follow the same shape
+        render::fillRound(rt, box, tile, action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f));
+        render::strokeRound(rt, box, tile, render::color(theme.fg, .10f), 1.f);
         // AetherUI's own actions get a vector glyph instead of a letter.
         if ((action || system) && glyphs::draw(rt, device.d2dFactory, glyphs::kindOf(appTarget), box, s,
                                                  action ? render::color(theme.accent) : render::color(theme.fg, .85f)))
@@ -1310,7 +1331,7 @@ static bool drawDirect() {
         RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
         drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
         render::text(rt, write, (app.file || app.special) ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : app.hidden ? tr::pick(L"Hidden · ", L"Скрыто · ") : L"") + (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
-                     render::color(theme.fg, .7f));
+                     render::color(theme.fg, soft(.7f)));
     }
     rt->PopAxisAlignedClip();
     if (results.empty()) {
@@ -1325,7 +1346,7 @@ static bool drawDirect() {
             RECT kind{label.left, middle + (LONG)(1 * s), label.right, line.bottom - (LONG)(7 * s)};
             render::text(rt, write, tr::get(tr::NoMatchTitle), name, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .9f));
             render::text(rt, write, tr::format(tr::get(tr::RunQuoted), typed), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
-                         render::color(theme.fg, .65f));
+                         render::color(theme.fg, soft(.65f)));
         } else
             render::text(rt, write,
                          tab != CatAll ? std::wstring(tr::get(tr::NothingHere))
@@ -1338,12 +1359,12 @@ static bool drawDirect() {
     auto power = powerRect(r);
     footer.right = power.left - (LONG)(8 * s);
     render::text(rt, write, hintText(), footer, face,
-                 12 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .7f));
+                 12 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.7f)));
     // Power button: soft square that lights up under the pointer (and while its menu is open).
     auto pbox = render::rect(power);
     render::fillRound(rt, pbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * powerHot));
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Power, pbox, s * .8f,
-                 powerHot > .01f ? render::color(theme.accent, .7f + .3f * powerHot) : render::color(theme.fg, .72f));
+                 powerHot > .01f ? render::color(theme.accent, .7f + .3f * powerHot) : render::color(theme.fg, soft(.72f)));
     if (returning) { rt->PopLayer(); rt->SetTransform(D2D1::Matrix3x2F::Identity()); }
     endTarget();
     return true;
@@ -2084,6 +2105,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     row = MulDiv(56, dpi, 96);
     theme.init(h->config, dpi, 18);
     launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
+    loadIconShape();
     settingsPage.init(host, window, device, animKick);
     if (glassOn) {
         flyout.enable(window, !skin::isLight(theme.bg));
@@ -2132,6 +2154,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         theme.free();
         theme.init(host.config, dpi, 18);
         launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
+        loadIconShape();
         settingsPage.refresh();
         if (IsWindowVisible(window) && wantShown) applyWindowAnim(); // a new opacity applies at once, not on the next open
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);

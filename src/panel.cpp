@@ -59,7 +59,7 @@ static UINT appbarMsg;
 static HWND desktop = nullptr;
 static bool windowModule = true;
 // Settings cached from the INI at Start and on EV_CONFIG, never in input or paint handlers.
-static int panelHeight = 42, panelMargin = 8, panelRadius = 12, panelOpacity = 88;
+static int panelHeight = 42, panelMargin = 8, panelRadius = 8, panelOpacity = 88;
 static bool glassOn = false; // [appearance] glass=1 (experimental): the bar blurs what lies behind it
 static WPARAM occupiedSpaces = 0;
 static panel::Edge edge = panel::Edge::Top;
@@ -152,7 +152,7 @@ static void loadSettings() {
     windowModule = GetPrivateProfileIntW(L"modules", L"windows", 1, host.config) != 0 && !safemode::active(); // safe mode: no tiling
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
-    panelRadius = number(host.config, L"appearance", L"panelRadius", 12, 0, 20);
+    panelRadius = number(host.config, L"appearance", L"panelRadius", 8, 0, 20);
     glassOn = glass::active(host.config);
     panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
@@ -390,7 +390,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             RECT pill = l.logo;
             InflateRect(&pill, -(LONG)(2 * s), -(LONG)(6 * s));
             pill.left += (LONG)(26 * s);
-            render::fillRound(dc, render::rect(pill), 6 * s, D2D1::ColorF(.95f, .68f, .18f, .22f));
+            render::fillRound(dc, render::rect(pill), ui::radius::Base * s, D2D1::ColorF(.95f, .68f, .18f, .22f));
             render::text(dc, write, L"SAFE MODE", pill, face, 10.f * s, DWRITE_FONT_WEIGHT_BOLD, D2D1::ColorF(.98f, .76f, .30f), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else
             render::text(dc, write, L"AETHER", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
@@ -480,20 +480,30 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     SYSTEMTIME now;
     GetLocalTime(&now);
-    if (p->clockAmount > .01f || p->clockPressed) { // hover pill behind the clock: it is a button
-        RECT pill = l.clock;
-        InflateRect(&pill, -(LONG)((vertical ? 4 : 2) * s), -(LONG)((vertical ? 4 : 6) * s));
-        render::fillRound(dc, render::rect(pill), ui::radius::Button * s, render::color(t.fg, .10f * p->clockAmount + (p->clockPressed ? .08f : 0.f)));
+    // The clock is a button: one pill (the same height as the other pills of the bar) holds both lines, centred in it
+    // on every edge, so the time and the date line up and the hover highlight has equal padding all round.
+    RECT clockPill = l.clock;
+    if (vertical)
+        InflateRect(&clockPill, -(LONG)(4 * s), -(LONG)(3 * s));
+    else {
+        long barH = l.bar.bottom - l.bar.top, h = std::min<long>((long)(34 * s), std::max<long>(1, barH - (long)(8 * s)));
+        long mid = (l.bar.top + l.bar.bottom) / 2;
+        clockPill = {l.clock.left, mid - h / 2, l.clock.right, mid - h / 2 + h};
     }
-    int middle = (l.clock.top + l.clock.bottom) / 2;
-    RECT upper{l.clock.left, l.clock.top + (LONG)(3 * s), l.clock.right, middle + (LONG)(2 * s)};
-    RECT lower{l.clock.left, middle, l.clock.right, l.clock.bottom - (LONG)(4 * s)};
-    // In a column the two lines are centred and the date is short (day.month).
-    auto align = vertical ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_TRAILING;
+    if (p->clockAmount > .01f || p->clockPressed) { // hover / press feedback
+        float strength = .10f * p->clockAmount + (p->clockPressed ? .08f : 0.f);
+        render::fillRound(dc, render::rect(clockPill), ui::radius::Button * s, render::color(t.fg, strength));
+        auto edge = render::rect(clockPill);
+        render::strokeRound(dc, D2D1::RectF(edge.left + .5f, edge.top + .5f, edge.right - .5f, edge.bottom - .5f), ui::radius::Button * s,
+                            render::color(t.fg, .10f * p->clockAmount), 1.f);
+    }
+    float clockH = (float)(clockPill.bottom - clockPill.top);
+    RECT upper{clockPill.left, clockPill.top, clockPill.right, clockPill.top + (LONG)(clockH * .54f)};
+    RECT lower{clockPill.left, clockPill.top + (LONG)(clockH * .46f), clockPill.right, clockPill.bottom};
     render::text(dc, write, clockTime(now), upper, face, (vertical ? 12.f : 13.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                 render::color(t.fg), align);
+                 render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, (vertical ? 10.f : 11.f) * s,
-                 DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), align);
+                 DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
     p->surface.end();
     return true;
 }

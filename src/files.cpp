@@ -597,13 +597,13 @@ static void paintList() {
                              iconBox, entry.directory() ? canvas.accent() : canvas.fg(.85f));
                 canvas.text(entry.name, {row.left + px(8), row.top + px(70), row.right - px(8), row.top + px(94)},
                             12, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
-                if (selected) canvas.stroke(box, 8, canvas.accent(.8f), 1.5f);
+                if (selected) canvas.stroke(box, ui::radius::Base, canvas.accent(.8f), 1.5f);
                 if (!entry.directory()) // a folder needs no caption: the icon says it
                     canvas.text(fileui::size(entry.size),
                             {row.left + px(8), row.top + px(94), row.right - px(8), row.bottom},
                             11, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
                 if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
-                    canvas.stroke(box, 8, canvas.accent(.45f));
+                    canvas.stroke(box, ui::radius::Base, canvas.accent(.45f));
                 continue;
             }
             RECT iconBox{px(10), row.top, px(36), row.bottom};
@@ -619,7 +619,7 @@ static void paintList() {
                         {nameWidth + sizeWidth, row.top, client.right - px(8), row.bottom},
                         12, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.65f));
             if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
-                canvas.stroke(box, 8, canvas.accent(.45f));
+                canvas.stroke(box, ui::radius::Base, canvas.accent(.45f));
         }
         if (entries.empty())
             canvas.text(tr::get(tabs[activeTab].query.empty() ? tr::FilesEmpty : tr::FilesNoMatches), client,
@@ -717,7 +717,7 @@ static void paint() {
             labelBox.left += px(35); labelBox.right -= px(10);
             text(label, labelBox, 12);
         } else if (state.hot || state.down)
-            canvas.fill(render::rect(bounds), 7, command == ExitFiles
+            canvas.fill(render::rect(bounds), ui::radius::Base, command == ExitFiles
                         ? render::color(style.danger, .3f) : canvas.fg(state.down ? .16f : .08f * state.hot));
         RECT iconBox = bounds;
         if (!label.empty()) iconBox.right = iconBox.left + px(34);
@@ -730,7 +730,7 @@ static void paint() {
     int tabWidth = std::min(px(192), (width - px(300)) / std::max(1, (int)tabs.size()));
     for (size_t index = 0; index < tabs.size(); ++index) {
         RECT tabBox{px(126) + (int)index * tabWidth, px(6), px(126) + ((int)index + 1) * tabWidth - px(4), px(43)};
-        if (index == activeTab) canvas.fill(render::rect(tabBox), 8, render::color(style.field));
+        if (index == activeTab) canvas.fill(render::rect(tabBox), ui::radius::Base, render::color(style.field));
         hits.push_back({tabBox, TabBase + (int)index});
         RECT nameBox = tabBox;
         nameBox.left += px(12); nameBox.right -= px(27);

@@ -658,7 +658,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
         float amount = i < hot.size() ? hot[i] : 0.f;
         float cy = (box.top + box.bottom) / 2;
         if (item.id == VolumeMute) {
-            if (amount > .01f) c.fill(box, 8, c.fg(ui::alpha::Selection * amount));
+            if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             glyph(c, muted ? VolumeMute : VolumeSlider, (box.left + box.right) / 2, cy, 9 * s, muted ? c.fg(.5f) : c.fg(.9f));
         } else if (item.id == VolumeSlider || item.id == BrightnessSlider) {
             bool isVolume = item.id == VolumeSlider;
@@ -678,8 +678,8 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
         } else if (item.id >= TileWifi && item.id <= TilePower) {
             auto t = tileInfo(item.id);
             float on = t.on ? 1.f : 0.f;
-            c.fill(box, 10, t.on ? c.accent(.20f + .10f * amount) : c.fg((t.available ? .06f : .03f) + .06f * amount));
-            if (t.on) c.stroke(box, 10, c.accent(.55f), 1.f);
+            c.fill(box, ui::radius::Base, t.on ? c.accent(.20f + .10f * amount) : c.fg((t.available ? .06f : .03f) + .06f * amount));
+            if (t.on) c.stroke(box, ui::radius::Base, c.accent(.55f), 1.f);
             float gx = box.left + px(26), gy = cy;
             glyph(c, item.id, gx, gy, 10 * s, t.available ? (t.on ? c.accent() : c.fg(.9f)) : c.fg(.35f));
             RECT label{(LONG)box.left + px(48), (LONG)box.top + px(10), (LONG)box.right - px(8), (LONG)cy + px(2)};
@@ -724,7 +724,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
         float amount = i < hot.size() ? hot[i] : 0.f;
         float cy = (box.top + box.bottom) / 2;
         if (item.id == Prev || item.id == Next) {
-            if (amount > .01f) c.fill(box, 8, c.fg(ui::alpha::Selection * amount));
+            if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             ui::chevron(c, (box.left + box.right) / 2, cy, item.id == Next, c.fg(.85f));
         } else if (item.id == MonthTitle) {
             std::wstring title = monthName(calendarMonth) + L" " + std::to_wstring(calendarYear);
@@ -752,7 +752,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             state.disabled = notices.empty();
             ui::button(c, box, tr::pick(L"Clear all", L"Очистить"), ui::Kind::Normal, state);
         } else if (item.id == DndToggle) {
-            if (amount > .01f) c.fill(box, 8, c.fg(ui::alpha::Selection * amount));
+            if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             RECT label{item.box.left + px(10), item.box.top, item.box.right - px(50), item.box.bottom};
             c.text(tr::pick(L"Do not disturb", L"Не беспокоить"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
             float th = 18 * s, tw = 32 * s;
@@ -764,7 +764,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             if (index >= (int)notices.size()) continue;
             const auto& n = notices[index];
             auto card = D2D1::RectF(box.left, box.top + px(3), box.right, box.bottom - px(3));
-            c.fill(card, 10, c.fg(.05f + .04f * amount));
+            c.fill(card, ui::radius::Base, c.fg(.05f + .04f * amount));
             RECT appLine{(LONG)card.left + px(12), (LONG)card.top + px(8), (LONG)card.right - px(90), (LONG)card.top + px(26)};
             c.text(quick::prettyApp(n.app), appLine, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.9f));
             RECT age{(LONG)card.right - px(100), (LONG)card.top + px(8), (LONG)card.right - px(36), (LONG)card.top + px(26)};
@@ -781,7 +781,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             float rowHot = row >= 0 && row < (int)hot.size() ? hot[row] : 0.f;
             float visible = std::max(rowHot, amount);
             if (visible > .02f) {
-                if (amount > .01f) c.fill(box, 6, c.fg(.12f * amount));
+                if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(.12f * amount));
                 float h = 4 * s, cx = (box.left + box.right) / 2;
                 c.line(Pt{cx - h, cy - h}, Pt{cx + h, cy + h}, c.fg(.8f * visible), 1.5f * s);
                 c.line(Pt{cx + h, cy - h}, Pt{cx - h, cy + h}, c.fg(.8f * visible), 1.5f * s);

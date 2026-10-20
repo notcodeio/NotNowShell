@@ -356,7 +356,7 @@ static bool drawBalloon() {
                       render::color(theme.fg, .8f));
     // Close glyph, highlighted under the cursor.
     float cx = card.right - 24 * s, cy = card.top + 24 * s, arm = 5 * s;
-    if (closeHover) render::fillRound(dc, D2D1::RectF(cx - 13 * s, cy - 13 * s, cx + 13 * s, cy + 13 * s), 7 * s,
+    if (closeHover) render::fillRound(dc, D2D1::RectF(cx - 13 * s, cy - 13 * s, cx + 13 * s, cy + 13 * s), ui::radius::Base * s,
                                       render::color(theme.fg, .10f));
     ID2D1SolidColorBrush* brush = nullptr;
     dc->CreateSolidColorBrush(render::color(theme.fg, closeHover ? .95f : .6f), &brush);
@@ -1099,7 +1099,7 @@ static bool drawDrawer() {
         // Icons pop in one after another; the hovered one swells a little.
         float entrance = ease((drawerT - .08f * (float)k) / .55f), amount = k < 256 ? drawerAmt[k] : 0.f;
         if (amount > .01f)
-            render::fillRound(dc, D2D1::RectF(x + 2 * s, y + 2 * s, x + cell - 2 * s, y + cell - 2 * s), 8 * s,
+            render::fillRound(dc, D2D1::RectF(x + 2 * s, y + 2 * s, x + cell - 2 * s, y + cell - 2 * s), ui::radius::Base * s,
                               render::color(theme.fg, .12f * amount));
         if (auto bitmap = iconBitmap(dc, *list[k], size)) {
             float scale = (.55f + .45f * entrance) * (1.f + .12f * amount), half = size * scale / 2;
@@ -1476,7 +1476,7 @@ static void drawEditor() {
         if (top > r.bottom - m.footer) break;
         auto box = D2D1::RectF(6 * s, top + 2 * s, r.right - 6 * s, top + m.row - 2 * s);
         bool selected = (int)k == editorSel, hot = (int)k == editorHover;
-        if (selected || hot) c.fill(box, ui::radius::Row - 2, c.fg(selected ? .10f : .06f));
+        if (selected || hot) c.fill(box, ui::radius::Row, c.fg(selected ? .10f : .06f));
         if (auto bitmap = iconBitmap(dc, icon, size)) {
             float cy = top + m.row / 2;
             dc->DrawBitmap(bitmap, D2D1::RectF(16 * s, cy - size / 2.f, 16 * s + size, cy + size / 2.f), 1.f,
