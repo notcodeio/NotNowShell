@@ -98,9 +98,6 @@ static double lastTick = 0;
 static vsync::Pump pump; // one frame per display refresh while animating
 constexpr UINT FrameMsg = WM_APP + 30;
 constexpr UINT_PTR AnimTimer = 100;
-static float ease(float t) {
-    return ui::ease(t);
-}
 static void kick() {
     if (animRunning || !tray) return;
     animRunning = true;
@@ -326,7 +323,7 @@ static bool drawBalloon() {
     auto face = fontFace.c_str();
     auto card = D2D1::RectF(margin, margin, r.right - margin, r.bottom - margin);
     // Entrance: the card fades in while sliding a little from the screen edge.
-    float shown = ease(noticeT);
+    float shown = ui::ease(noticeT);
     dc->SetTransform(D2D1::Matrix3x2F::Translation(noticeDirection * 28 * s * (1 - shown), 0));
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                          D2D1::IdentityMatrix(), shown),
@@ -1064,7 +1061,7 @@ static bool drawDrawer() {
     float radius = ui::radius::Card * s;
     auto card = D2D1::RectF(margin, margin, r.right - margin, r.bottom - margin);
     // The card fades in, grows slightly from the panel edge and slides away from it.
-    float shown = ease(drawerT);
+    float shown = ui::ease(drawerT);
     // The pivot is the middle of the edge facing the panel; the card starts shifted towards it.
     bool sideways = drawerSide == Side::RightOf || drawerSide == Side::LeftOf;
     D2D1_POINT_2F pivot = D2D1::Point2F((card.left + card.right) / 2, (card.top + card.bottom) / 2);
@@ -1100,7 +1097,7 @@ static bool drawDrawer() {
     for (size_t k = 0; k < list.size(); ++k) {
         float x = margin + pad + (k % d.columns) * (float)cell, y = margin + pad + (k / d.columns) * (float)cell;
         // Icons pop in one after another; the hovered one swells a little.
-        float entrance = ease((drawerT - .08f * (float)k) / .55f), amount = k < 256 ? drawerAmt[k] : 0.f;
+        float entrance = ui::ease((drawerT - .08f * (float)k) / .55f), amount = k < 256 ? drawerAmt[k] : 0.f;
         if (amount > .01f)
             render::fillRound(dc, D2D1::RectF(x + 2 * s, y + 2 * s, x + cell - 2 * s, y + cell - 2 * s), ui::radius::Base * s,
                               render::color(theme.fg, .12f * amount));
@@ -1763,7 +1760,7 @@ static bool drawTray() {
     if (hasChevron()) {
         // Slot 0 opens the drawer: four rounded tiles that spread, turn into a diamond and take the accent colour while it is open.
         auto center = slotCenter(lead(), r);
-        float cx = center.x, cy = center.y, open = ease(drawerT), amount = slotAmt[lead()], emphasis = std::max(amount, open);
+        float cx = center.x, cy = center.y, open = ui::ease(drawerT), amount = slotAmt[lead()], emphasis = std::max(amount, open);
         auto slotRect = squareAt(lead());
         if (amount > .01f) render::fillRound(dc, slotRect, ui::radius::Button * s, render::color(theme.fg, .10f * amount * (1 - open)));
         if (open > .01f) render::fillRound(dc, slotRect, ui::radius::Button * s, render::color(theme.accent, .20f * open));
@@ -1787,7 +1784,7 @@ static bool drawTray() {
     }
     for (auto& i : icons) {
         if (i.hidden || inDrawerIcon(i)) continue;
-        float amount = j < 260 ? slotAmt[j] : 0.f, entrance = ease(i.appear);
+        float amount = j < 260 ? slotAmt[j] : 0.f, entrance = ui::ease(i.appear);
         auto center = slotCenter(j, r);
         if (amount > .01f) render::fillRound(dc, squareAt(j), ui::radius::Button * s, render::color(theme.fg, .12f * amount));
         if (j == pressedSlot) render::fillRound(dc, squareAt(j), ui::radius::Button * s, render::color(theme.fg, .10f));

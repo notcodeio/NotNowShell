@@ -8,6 +8,7 @@
 #include "ui_slider.hpp"
 #include "ui_menu.hpp"
 #include "accessibility_provider.hpp"
+#include "flyout_frame.hpp"
 #include <shobjidl.h>
 #include <atomic>
 #include <cmath>
@@ -127,15 +128,9 @@ struct RowAnim {
 static std::map<std::wstring, RowAnim> anims; // by program key, "" is the master volume
 static float linkHover = 0, heightShown = 0;
 static double openedAt = 0, closingAt = 0, lastFrame = 0;
-static int posX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownH = -1, shownAlpha = -1;
-static bool anchoredTop = true;
-// Beside a left/right panel the window hangs level with the module that opened it (its top near the icon), grows
-// downwards and is kept inside the work area for its final height; it slides in sideways from the panel.
-static bool sideAnchored = false, sideLeft = false;
-static int sideTop = 0, workTop = 0, workBottom = 0;
-static float lerp(float a, float b, float t) {
-    return a + (b - a) * t;
-}
+static flyouts::Placement placement; // under the panel button, or beside a left/right panel (flyout_frame.hpp)
+static flyouts::Shown frameShown;
+using motion::lerp;
 static float scale() {
     return style.s;
 }
@@ -241,27 +236,9 @@ static void toggleMute(int row) {
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, vsync::nowMs()); }
 static void applyGeometry() {
     float visible = openVisibility();
-    int width = px(360), height = (int)lroundf(heightShown);
-    // The window slides in from the panel edge it hangs from.
-    int slide = (int)lroundf(ui::popupOffset(visible, px(100) / 100.f)) * (anchoredTop ? -1 : 1);
-    int y = (anchoredTop ? baseY : baseY - height) + slide;
-    int x = posX;
-    if (sideAnchored) {
-        int goal = px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxRows));
-        y = std::clamp(sideTop, workTop + px(12), std::max(workTop + px(12), workBottom - px(12) - std::max(goal, height)));
-        x = posX + (sideLeft ? -slide : slide);
-    }
-    int alpha = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
-    if (x != shownX || y != shownY || height != shownH) {
-        SetWindowPos(window, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-        shownX = x;
-        shownY = y;
-        shownH = height;
-    }
-    if (alpha != shownAlpha) {
-        if (!flyout.on) SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
-        shownAlpha = alpha;
-    }
+    int height = (int)lroundf(heightShown);
+    int goal = px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxRows));
+    frameShown.apply(window, flyouts::frame(placement, visible, px(360), height, std::max(goal, height), dpi), visible, !flyout.on);
 }
 // Eases every animated value toward its target; returns true while something is still moving.
 static bool stepAnimations(float dt) {
@@ -460,35 +437,7 @@ static bool draw() {
     else target.end();
     return true;
 }
-static void place() {
-    POINT cursor{};
-    GetCursorPos(&cursor);
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
-    int width = px(360), margin = px(12);
-    auto edge = ini(configPath.c_str(), L"appearance", L"panelPosition", L"top");
-    bool leftPanel = !_wcsicmp(edge.c_str(), L"left"), rightPanel = !_wcsicmp(edge.c_str(), L"right");
-    anchoredTop = !_wcsicmp(edge.c_str(), L"top");
-    posX = mi.rcWork.right - width - margin;
-    baseY = anchoredTop ? mi.rcWork.top + margin : mi.rcWork.bottom - margin;
-    if (hasAnchor) { // centred under (or above) the panel button, kept on the screen
-        POINT anchor{anchorX, anchorY};
-        GetMonitorInfoW(MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST), &mi);
-        posX = std::clamp(anchorX - width / 2, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - width - margin);
-        baseY = anchoredTop ? anchorY + px(6) : anchorY - px(6);
-        // Beside a left/right panel the anchor is the bar's inner edge: open next to it, level with the screen bottom.
-        if (leftPanel || rightPanel) {
-            posX = leftPanel ? anchorX + px(6) : anchorX - width - px(6);
-            posX = std::clamp(posX, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - width - margin);
-            baseY = mi.rcMonitor.bottom - margin;
-            sideAnchored = true;
-            sideLeft = leftPanel;
-            sideTop = anchorY - px(28);
-            workTop = mi.rcWork.top;
-            workBottom = mi.rcWork.bottom;
-        }
-    }
-}
+static void place() { placement = flyouts::placeNow(configPath.c_str(), hasAnchor, POINT{anchorX, anchorY}, px(360), dpi); }
 static void mouseOver(int x, int y) {
     RECT r;
     GetClientRect(window, &r);

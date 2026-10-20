@@ -605,9 +605,17 @@ static void menu(HWND w) {
                   item(LayoutSmart, tr::MenuLayoutSmart), item(LayoutRibbon, tr::RibbonLayout),item(LayoutGroups,tr::GroupsLayout)};
     layout.sub[5].description = tr::get(tr::RibbonHint);
     layout.sub[6].description = tr::get(tr::GroupsHint);
+    { // the layout in force carries a tick
+        static const wchar_t* names[] = {L"master", L"grid", L"columns", L"monocle", L"smart", L"ribbon", L"groups"};
+        auto current = ini(host.config, L"windows", L"layout", L"master");
+        for (size_t i = 0; i < layout.sub.size() && i < 7; ++i)
+            if (!_wcsicmp(current.c_str(), names[i])) layout.sub[i].detail = L"✓";
+    }
     MenuItem quit = item(Quit, tr::MenuQuit);
     quit.danger = true;
-    std::vector<MenuItem> items = {item(Launch, tr::MenuLaunch),
+    MenuItem launch = item(Launch, tr::MenuLaunch);
+    launch.detail = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell);
+    std::vector<MenuItem> items = {launch,
                                    item(ToggleTile, tiled ? tr::MenuTilingPause : tr::MenuTilingEnable),
                                    layout,
                                    MenuItem::line(),
@@ -631,10 +639,15 @@ static void menu(HWND w) {
         MenuItem quickSettings, center;
         quickSettings.id = 7001;
         quickSettings.label = tr::pick(L"Quick settings", L"Быстрые настройки");
+        quickSettings.detail = hotkeyText(host.config, L"quick", L"Mod+A", host.shell);
         center.id = 7002;
         center.label = tr::pick(L"Notifications and calendar", L"Уведомления и календарь");
+        center.detail = hotkeyText(host.config, L"center", L"Mod+N", host.shell);
+        MenuItem settings = item(ShowSettings, tr::MenuSettings);
+        settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
         items.insert(items.end() - 3, std::move(quickSettings)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(center));
+        items.insert(items.end() - 3, std::move(settings));
         if (!host.shell) { // safe mode is for running next to Explorer
             MenuItem safe;
             safe.id = safemode::active() ? RestartNormal : RestartSafe;
