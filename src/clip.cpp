@@ -557,7 +557,7 @@ static void drawList(const ui::Canvas& c, ID2D1RenderTarget* rt, const RECT& cli
         c.text(none ? tr::pick(L"Nothing copied yet", L"Пока ничего не скопировано") : tr::pick(L"Nothing found", L"Ничего не найдено"), headline, 14.f,
                DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
         if (none)
-            c.text(tr::pick(L"Text, files and images you copy appear here.", L"Здесь появится текст, файлы и картинки, которые вы скопируете."), hint, ui::font::Caption,
+            c.text(tr::pick(L"Text, files and images you copy appear here.", L"Текст, файлы и картинки появятся здесь."), hint, ui::font::Caption,
                    DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
@@ -908,6 +908,21 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, message, a, b);
 }
+// The window is called up from the keyboard, not from a panel button, so it stands in the middle of the screen under the
+// cursor (a little above the centre, where the eye rests) and grows downwards from a fixed top edge.
+static flyouts::Placement centred() {
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
+    int workW = mi.rcWork.right - mi.rcWork.left, workH = mi.rcWork.bottom - mi.rcWork.top;
+    int tallest = px(TitleH + SearchH + 12) + px(RowH) * MaxRows + px(6 + FooterH);
+    flyouts::Placement p;
+    p.anchoredTop = true;
+    p.x = mi.rcWork.left + (workW - panelWidth) / 2;
+    p.y = std::max<int>(mi.rcWork.top + px(12), std::min<int>(mi.rcWork.top + workH * 22 / 100 - px(40), mi.rcWork.bottom - tallest - px(24)));
+    return p;
+}
 static void startWatcher() {
     if (FindWindowExW(HWND_MESSAGE, nullptr, WatchClass, nullptr) || !enabledSetting()) return;
     wchar_t path[MAX_PATH];
@@ -982,7 +997,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     load();
     relayout(false);
     heightShown = ui::reducedMotion() ? (float)contentHeight : (float)std::min(contentHeight, px(TitleH + SearchH + 60));
-    placement = flyouts::placeNow(configPath.c_str(), anchored, POINT{anchorX, anchorY}, panelWidth, dpi);
+    placement = centred();
     openedAt = nowMs();
     applyGeometry();
     ShowWindow(window, SW_SHOWNA);
