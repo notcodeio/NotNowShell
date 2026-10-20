@@ -759,6 +759,9 @@ int main() {
         check(shown::mask(L"", true, names, 3) == 0u, "empty key hides all");
         check(shown::mask(L" Night , wifi,bogus", true, names, 3) == 5u, "names are trimmed, case-blind, unknown ignored");
         check(shown::join(5u, names, 3) == L"wifi,night", "join keeps the canonical order");
+        check(shown::order(L"night,wifi,night,x", true, names, 3) == std::vector<int>({2, 0}), "order keeps the listed order, once each");
+        check(shown::order(L"", false, names, 3) == std::vector<int>({0, 1, 2}) && shown::order(L"", true, names, 3).empty(), "order: missing key all, empty key none");
+        check(shown::joinOrder({2, 0}, names, 3) == L"night,wifi", "joinOrder writes the order back");
     }
     {   // recovery journal: format, torn files, planning, idempotence
         using namespace journal;
