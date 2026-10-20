@@ -149,4 +149,30 @@ inline void nightMultipliers(int kelvin, float& r, float& g, float& b) {
     g = std::max(unit(green), .5f);
     b = std::max(unit(blue), .5f);
 }
+// ---- Which sliders and tiles the user keeps in quick settings ([quick] sliders= / tiles=, comma-separated names) --------------
+namespace shown {
+// A missing key shows everything; a present key shows exactly the listed names (unknown names are ignored, an empty value hides all).
+inline unsigned mask(const std::wstring& text, bool present, const wchar_t* const* names, int count) {
+    if (!present) return (1u << count) - 1;
+    unsigned bits = 0;
+    size_t from = 0;
+    while (from <= text.size()) {
+        size_t to = text.find(L',', from);
+        if (to == std::wstring::npos) to = text.size();
+        std::wstring word = text.substr(from, to - from);
+        while (!word.empty() && iswspace(word.front())) word.erase(word.begin());
+        while (!word.empty() && iswspace(word.back())) word.pop_back();
+        for (int i = 0; i < count; ++i)
+            if (_wcsicmp(word.c_str(), names[i]) == 0) bits |= 1u << i;
+        from = to + 1;
+    }
+    return bits;
+}
+inline std::wstring join(unsigned bits, const wchar_t* const* names, int count) {
+    std::wstring out;
+    for (int i = 0; i < count; ++i)
+        if (bits & (1u << i)) out += (out.empty() ? L"" : L",") + std::wstring(names[i]);
+    return out;
+}
+} // namespace shown
 } // namespace quick

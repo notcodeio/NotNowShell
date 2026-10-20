@@ -754,6 +754,11 @@ int main() {
         check(r > .99f && b < g && g < r && b >= .5f, "3400 K cuts blue most");
         nightMultipliers(1000, r, g, b);
         check(r >= .5f && g >= .5f && b >= .5f, "the ramp never goes darker than half");
+        const wchar_t* names[] = {L"wifi", L"bluetooth", L"night"};
+        check(shown::mask(L"", false, names, 3) == 7u, "missing key shows all quick items");
+        check(shown::mask(L"", true, names, 3) == 0u, "empty key hides all");
+        check(shown::mask(L" Night , wifi,bogus", true, names, 3) == 5u, "names are trimmed, case-blind, unknown ignored");
+        check(shown::join(5u, names, 3) == L"wifi,night", "join keeps the canonical order");
     }
     {   // recovery journal: format, torn files, planning, idempotence
         using namespace journal;

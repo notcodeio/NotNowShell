@@ -4,6 +4,7 @@
 #include "strings.hpp"
 #include "ui_kit.hpp"
 #include "ui_slider.hpp"
+#include "ui_menu.hpp"
 #include "vsync.hpp"
 #include "audio.hpp"
 #include "quick_model.hpp"
@@ -59,8 +60,14 @@ static std::wstring settingString(const wchar_t* section, const wchar_t* key, co
 // ---- Data of the quick settings ---------------------------------------------------------------------------------------------
 enum {
     VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower,
-    OpenSettings = 30
+    OpenSettings = 30, Customize = 31
 };
+// What the user keeps in the panel: sliders (volume, brightness) and tiles, in the order of the TileWifi.. ids.
+static const wchar_t* const sliderNames[] = {L"volume", L"brightness"};
+static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power"};
+static unsigned shownSliders = 3, shownTiles = 63;
+static bool menuOpen = false; // an own popup menu is up: the flyout must not close when it takes the focus
+static bool tileShown(int id) { return (shownTiles >> (id - TileWifi)) & 1u; }
 static audio::Endpoint endpoint;
 static float volume = 0;
 static BOOL muted = FALSE;
@@ -189,7 +196,19 @@ static void readVolume() {
         muted = mute;
     }
 }
+static void readShown() {
+    auto read = [](const wchar_t* key, const wchar_t* const* names, int count) {
+        wchar_t text[256]{};
+        const wchar_t* missing = L"\x1";
+        GetPrivateProfileStringW(L"quick", key, missing, text, 256, configPath.c_str());
+        bool present = wcscmp(text, missing) != 0;
+        return quick::shown::mask(present ? text : L"", present, names, count);
+    };
+    shownSliders = read(L"sliders", sliderNames, 2);
+    shownTiles = read(L"tiles", tileNames, 6);
+}
 static void readSettings() {
+    readShown();
     nightOn = GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str()) != 0;
     nightTemp = number(configPath.c_str(), L"quick", L"nightTemperature", 3400, 2000, 6000);
     dndOn = GetPrivateProfileIntW(L"notifications", L"dnd", 0, configPath.c_str()) != 0;
@@ -417,20 +436,23 @@ static void layoutQuick() {
         items.push_back({RECT{px(8) + px(40), y, w - px(8), y + px(52)}, sliderId});
         y += px(52);
     };
-    slider(VolumeMute, VolumeSlider);
-    if (brightness.load() >= 0) {
+    if (shownSliders & 1u) slider(VolumeMute, VolumeSlider);
+    if ((shownSliders & 2u) && brightness.load() >= 0) {
         items.push_back({RECT{px(8) + px(40), y, w - px(8), y + px(52)}, BrightnessSlider});
         y += px(52);
     }
-    y += px(6);
-    int tileW = (w - px(16) - px(8)) / 2, tileH = px(60);
-    int ids[] = {TileWifi, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower};
-    for (int i = 0; i < 6; ++i) {
-        int col = i % 2, row = i / 2;
+    if (y > px(52)) y += px(6);
+    int tileW = (w - px(16) - px(8)) / 2, tileH = px(60), placed = 0;
+    for (int id = TileWifi; id <= TilePower; ++id) {
+        if (!tileShown(id)) continue;
+        int col = placed % 2, row = placed / 2;
         int left = px(8) + col * (tileW + px(8)), top = y + row * (tileH + px(8));
-        items.push_back({RECT{left, top, left + tileW, top + tileH}, ids[i]});
+        items.push_back({RECT{left, top, left + tileW, top + tileH}, id});
+        ++placed;
     }
-    y += 3 * tileH + 2 * px(8) + px(10);
+    if (placed) y += ((placed + 1) / 2) * tileH + ((placed + 1) / 2 - 1) * px(8) + px(10);
+    else if (y == px(52)) y += px(12);
+    items.push_back({RECT{w - px(8) - px(40), y + px(4), w - px(8), y + px(36)}, Customize});
     items.push_back({RECT{0, y, w, y + px(40)}, OpenSettings});
     contentHeight = y + px(40);
     hot.resize(items.size(), 0.f);
@@ -545,7 +567,44 @@ static void arc(const ui::Canvas& c, Pt center, float radius, float from, float 
 static void ring(const ui::Canvas& c, Pt center, float radius, D2D1_COLOR_F ink, float width) {
     arc(c, center, radius, 0, 360, ink, width);
 }
+// Windows 11 ships "Segoe Fluent Icons": the same drawn icons as the system's own quick settings, all on one grid. The hand-drawn
+// strokes below are the fallback for a system without that font.
+static wchar_t iconCode(int kind) {
+    switch (kind) {
+        case TileWifi: return 0xE701;
+        case TileBluetooth: return 0xE702;
+        case TileAirplane: return 0xE709;
+        case TileNight: return 0xF08C;
+        case TileDnd: return 0xE7ED;
+        case TilePower: return 0xE945;
+        case VolumeSlider: return 0xE767;
+        case VolumeMute: return 0xE74F;
+        case BrightnessSlider: return 0xE706;
+        case Customize: return 0xE712;
+    }
+    return 0;
+}
+static bool iconFontPresent(IDWriteFactory* write) {
+    static int state = -1;
+    if (state < 0) {
+        state = 0;
+        IDWriteFontCollection* fonts = nullptr;
+        BOOL found = FALSE;
+        UINT32 index = 0;
+        if (SUCCEEDED(write->GetSystemFontCollection(&fonts, FALSE))) {
+            if (SUCCEEDED(fonts->FindFamilyName(L"Segoe Fluent Icons", &index, &found)) && found) state = 1;
+            fonts->Release();
+        }
+    }
+    return state == 1;
+}
 static void glyph(const ui::Canvas& c, int kind, float cx, float cy, float r, D2D1_COLOR_F ink) {
+    if (wchar_t code = iconCode(kind); code && iconFontPresent(c.write)) {
+        float half = r * 1.6f;
+        RECT box{(LONG)lroundf(cx - half), (LONG)lroundf(cy - half), (LONG)lroundf(cx + half), (LONG)lroundf(cy + half)};
+        render::text(c.rt, c.write, std::wstring(1, code), box, L"Segoe Fluent Icons", r * 1.9f, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+        return;
+    }
     float s = style.s, w = 1.7f * s;
     switch (kind) {
         case TileWifi:
@@ -687,6 +746,9 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             c.text(t.label, label, 13.f, DWRITE_FONT_WEIGHT_MEDIUM, t.available ? c.fg(.95f) : c.fg(.4f));
             c.text(t.state, state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, t.on ? c.accent(.9f) : c.fg(t.available ? ui::alpha::TextDim : .3f));
             (void)on;
+        } else if (item.id == Customize) {
+            if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            glyph(c, Customize, (box.left + box.right) / 2, cy, 9 * s, c.fg(.55f + .4f * amount));
         } else if (item.id == OpenSettings) {
             ui::divider(c, 0, (float)r.right, box.top);
             c.text(tr::get(tr::OpenWindowsSettings), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(lerp(ui::alpha::TextDim, 1.f, amount)),
@@ -885,6 +947,43 @@ static void writeSetting(const wchar_t* section, const wchar_t* key, const wchar
 static void applyNight() {
     nightlight::apply(nightOn, nightTemp);
 }
+// Which sliders and tiles stay in the panel: a ticked list at the pointer (the "..." button or a right click).
+static void showCustomize(POINT at) {
+    std::vector<ui::MenuItem> list;
+    auto add = [&](int id, const std::wstring& label, bool on) {
+        ui::MenuItem m;
+        m.id = id;
+        m.label = label;
+        m.detail = on ? L"✓" : L"";
+        list.push_back(m);
+    };
+    ui::MenuItem head;
+    head.id = 1;
+    head.label = tr::pick(L"Show", L"Показывать");
+    head.disabled = true;
+    list.push_back(head);
+    list.push_back(ui::MenuItem::line());
+    add(100, tr::pick(L"Volume", L"Громкость"), shownSliders & 1u);
+    add(101, tr::pick(L"Brightness", L"Яркость"), shownSliders & 2u);
+    list.push_back(ui::MenuItem::line());
+    for (int id = TileWifi; id <= TilePower; ++id) add(200 + id - TileWifi, tileInfo(id).label, tileShown(id));
+    ui::MenuPlacement where;
+    where.at = at;
+    menuOpen = true;
+    int chosen = ui::popup(device, style, window, list, where);
+    menuOpen = false;
+    SetForegroundWindow(window);
+    if (chosen >= 200 && chosen < 200 + 6) {
+        shownTiles ^= 1u << (chosen - 200);
+        writeSetting(L"quick", L"tiles", quick::shown::join(shownTiles, tileNames, 6).c_str());
+    } else if (chosen == 100 || chosen == 101) {
+        shownSliders ^= 1u << (chosen - 100);
+        writeSetting(L"quick", L"sliders", quick::shown::join(shownSliders, sliderNames, 2).c_str());
+    } else
+        return;
+    selected = -1;
+    relayout();
+}
 static void activate(int id) {
     switch (id) {
         case VolumeMute:
@@ -926,6 +1025,14 @@ static void activate(int id) {
         case TilePower:
             cyclePowerMode();
             break;
+        case Customize: {
+            int index = indexOfId(Customize);
+            POINT at{};
+            if (index >= 0) at = POINT{items[index].box.right, items[index].box.bottom};
+            ClientToScreen(window, &at);
+            showCustomize(at);
+            return;
+        }
         case OpenSettings:
             launchNow(window, L"ms-settings:");
             startClose();
@@ -1050,6 +1157,13 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 onActivate(id);
             return 0;
         }
+        case WM_RBUTTONUP:
+            if (mode == 1 && !dragging) {
+                POINT at{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+                ClientToScreen(w, &at);
+                showCustomize(at);
+            }
+            return 0;
         case WM_LBUTTONUP:
             if (dragging) {
                 dragging = 0;
@@ -1085,7 +1199,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_ACTIVATE:
             if (LOWORD(a) == WA_INACTIVE) {
-                if (activated) startClose();
+                if (activated && !menuOpen) startClose();
             } else
                 activated = true;
             return 0;
