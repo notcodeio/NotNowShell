@@ -39,7 +39,8 @@ struct App {
     int special = 0; // 1: calculator / unit result (target = text to copy), 2: web search (target = URL)
     std::wstring detail; // second line instead of the kind (file hits: the folder)
 };
-enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatCount };
+// Built-in tabs and the user's own (`[launcher] tabs=`, members in `[launcherTabs]`).
+enum Category { CatAll, CatApps, CatGames, CatFiles, CatCustom };
 static Host host;
 static HWND window, edit;
 static WNDPROC oldEdit;
@@ -150,21 +151,115 @@ static RECT powerRect(const RECT& client) {
     int top = client.bottom - footerHeight() + (footerHeight() - side) / 2;
     return RECT{right - side, top, right, top + side};
 }
-static int tab = CatAll;
+// Gear button left of the power button: AetherUI settings and Windows settings in one place.
+static float gearHot = 0;
+static bool gearOver = false;
+static RECT gearRect(const RECT& client) {
+    auto power = powerRect(client);
+    int gap = MulDiv(6, dpi, 96);
+    return RECT{power.left - gap - (power.right - power.left), power.top, power.left - gap, power.bottom};
+}
+static int tab = 0; // index into tabs
+struct TabDef {
+    int kind = CatAll;        // Category; CatCustom: the user's own tab
+    std::wstring label;       // shown name (custom: also its key in [launcherTabs])
+    std::vector<std::wstring> members; // custom tab: launch targets
+};
+static std::vector<TabDef> tabs;
+static int tabKind() { return tabs.empty() ? (int)CatAll : tabs[std::min<size_t>(tab, tabs.size() - 1)].kind; }
+static const wchar_t* builtinTabId(int kind) {
+    return kind == CatAll ? L"all" : kind == CatApps ? L"apps" : kind == CatGames ? L"games" : L"files";
+}
+static std::wstring builtinTabName(int kind) {
+    return kind == CatAll    ? std::wstring(tr::pick(L"All", L"Все"))
+           : kind == CatApps ? std::wstring(tr::pick(L"Programs", L"Программы"))
+           : kind == CatGames ? std::wstring(tr::pick(L"Games", L"Игры"))
+                              : std::wstring(tr::pick(L"Files", L"Файлы"));
+}
+static bool containsTarget(const std::vector<std::wstring>& list, const std::wstring& target) {
+    return std::find(list.begin(), list.end(), target) != list.end();
+}
+static std::vector<std::wstring> splitBar(const std::wstring& text) {
+    std::vector<std::wstring> list;
+    for (size_t p = 0; p < text.size();) {
+        auto e = text.find(L'|', p);
+        auto item = text.substr(p, e == std::wstring::npos ? e : e - p);
+        if (!item.empty()) list.push_back(item);
+        if (e == std::wstring::npos) break;
+        p = e + 1;
+    }
+    return list;
+}
+static std::wstring joinBar(const std::vector<std::wstring>& list) {
+    std::wstring text;
+    for (auto& item : list) text += (text.empty() ? L"" : L"|") + item;
+    return text;
+}
+// `[launcher] tabs=all|apps|games|files|My tab`: order and content of the chips ("all" is always first). Members of a
+// custom tab live in `[launcherTabs] My tab=target|target`.
+static void loadTabs() {
+    auto selectedLabel = tab < (int)tabs.size() ? tabs[tab].label : std::wstring();
+    tabs.clear();
+    tabs.push_back({CatAll, builtinTabName(CatAll), {}});
+    for (auto& token : splitBar(ini(host.config, L"launcher", L"tabs", L"all|apps|games|files"))) {
+        int kind = CatCustom;
+        for (int k : {(int)CatApps, (int)CatGames, (int)CatFiles})
+            if (token == builtinTabId(k)) kind = k;
+        if (token == L"all" || token == L"-") continue; // "-" = every optional tab hidden
+        TabDef def;
+        def.kind = kind;
+        def.label = kind == CatCustom ? token : builtinTabName(kind);
+        if (kind == CatCustom) def.members = splitBar(ini(host.config, L"launcherTabs", token.c_str(), L""));
+        tabs.push_back(std::move(def));
+    }
+    tab = 0;
+    for (size_t i = 0; i < tabs.size(); ++i)
+        if (tabs[i].label == selectedLabel) tab = (int)i;
+}
+static bool systemRow(const App& app) { // AetherUI's own actions and Windows settings
+    return app.target.rfind(L"action:", 0) == 0 || app.target.rfind(L"ms-settings:", 0) == 0;
+}
+static std::wstring emptyTabText() {
+    int kind = tabKind();
+    if (kind == CatFiles) return tr::pick(L"Type a file or folder name", L"Введите имя файла или папки");
+    if (kind == CatCustom) return tr::pick(L"Empty tab: right-click a program and add it here", L"Вкладка пуста: правый клик по программе, «Добавить во вкладку»");
+    return tr::get(tr::NothingHere);
+}
+static bool inTab(const App& app) {
+    if (tabs.empty()) return true;
+    auto& def = tabs[std::min<size_t>(tab, tabs.size() - 1)];
+    switch (def.kind) {
+        case CatAll: return true;
+        case CatApps: return !systemRow(app) && app.category == CatApps;
+        case CatGames: return app.category == CatGames;
+        case CatCustom: return containsTarget(def.members, app.target);
+    }
+    return false;
+}
 static const App& entry(size_t i) {
     if (i < apps.size()) return apps[i];
     i -= apps.size();
     return i < hits.size() ? hits[i] : specials[i - hits.size()];
 }
 static const wchar_t* tabLabel(int i) {
-    return tr::get((tr::Id)(tr::TabAll + i));
+    return tabs[i].label.c_str();
+}
+static int tabWidth(int i) {
+    return MulDiv((int)tabs[i].label.size() * 8 + 28, dpi, 96);
 }
 // Chip row under the search header; one geometry for drawing and hit testing.
 static RECT tabRect(int i) {
     int x = MulDiv(16, dpi, 96);
-    for (int k = 0; k < i; ++k) x += MulDiv((int)wcslen(tabLabel(k)) * 8 + 28, dpi, 96) + MulDiv(6, dpi, 96);
+    for (int k = 0; k < i; ++k) x += tabWidth(k) + MulDiv(6, dpi, 96);
     int y = headerHeight() + MulDiv(8, dpi, 96);
-    return RECT{x, y, x + MulDiv((int)wcslen(tabLabel(i)) * 8 + 28, dpi, 96), y + MulDiv(28, dpi, 96)};
+    return RECT{x, y, x + tabWidth(i), y + MulDiv(28, dpi, 96)};
+}
+static int tabAt(POINT p) {
+    for (int t = 0; t < (int)tabs.size(); ++t) {
+        auto chip = tabRect(t);
+        if (PtInRect(&chip, p)) return t;
+    }
+    return -1;
 }
 // Animation: the window fades/slides, the tab pill and the selection bar chase their targets. One 15 ms timer runs
 // only while something is still moving, so an idle launcher costs nothing.
@@ -233,6 +328,7 @@ static void animStep() {
     chase(selY, gy);
     chase(scrollPos, (float)scroll);
     if (ui::approach(powerHot, powerOver || menuOpen ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
+    if (ui::approach(gearHot, gearOver ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
     if (!wantShown && shown <= 0) {
         ShowWindow(window, SW_HIDE);
         busy = false;
@@ -484,8 +580,9 @@ static void compose() {
     const struct {
         const wchar_t* target;
         tr::Id id;
-    } actions[] = {{L"action:files", tr::ActFiles},       {L"action:sound", tr::ActSound}, {L"action:network", tr::ActNetwork},
-                   {L"action:power", tr::ActPower},       {L"action:settings", tr::ActSettings}};
+        // Sound, network and power are on the panel and in the quick settings: not repeated here. Settings and Windows settings
+        // come from the gear in the footer; typing "settings" still finds both.
+    } actions[] = {{L"action:files", tr::ActFiles}, {L"action:settings", tr::ActSettings}};
     for (auto& action : actions) {
         if (!wcscmp(action.target, L"action:settings") && !GetPrivateProfileIntW(L"modules", L"settings", 1, host.config)) continue;
         apps.push_back({tr::get(action.id), action.target});
@@ -547,10 +644,7 @@ static void compose() {
     for (auto& app : apps) {
         app.folded = searchFold(app.name);
         app.aliasFolded = searchFold(app.alias);
-        app.category = app.target.rfind(L"action:", 0) == 0 || app.target.rfind(L"ms-settings:", 0) == 0 ? CatSystem
-                       : listed(L"ai", L"chatgpt;claude;copilot;gemini;perplexity;ollama;lm studio", app.folded) ? CatAi
-                       : app.game || listed(L"games", L"", app.folded)                                          ? CatGames
-                                                                                                                : CatApps;
+        app.category = app.game || listed(L"games", L"", app.folded) ? CatGames : CatApps;
         for (auto& entry : recent)
             if (app.target == entry.target) {
                 app.uses = entry.uses;
@@ -845,7 +939,7 @@ static void filter(bool keepSelection) {
         web.folded = searchFold(web.name);
         web.detail = tr::pick(L"Web search · Enter opens the browser", L"Веб-поиск · Enter открывает браузер");
         if (!web.target.empty()) specials.push_back(std::move(web));
-    } else if (calculatorOn && tab == CatAll) {
+    } else if (calculatorOn && tabKind() == CatAll) {
         double value = 0;
         std::wstring converted;
         App row;
@@ -865,8 +959,11 @@ static void filter(bool keepSelection) {
     }
     while (!fileText.empty() && iswspace(fileText.back())) fileText.pop_back();
     auto query = searchFold(only ? std::wstring() : raw);
-    bool wantFiles = fileSearch && !settingsPage.active && only != 4 && only != 5 && fileText.size() >= 2 && tab == CatAll;
-    bool wantContent = fileSearch && only == 5 && fileText.size() >= 2 && tab == CatAll;
+    int tabNow = tabKind();
+    bool filesAllowed = tabNow == CatAll || tabNow == CatFiles;
+    bool wantFiles = fileSearch && !settingsPage.active && only != 4 && only != 5 && fileText.size() >= 2 && filesAllowed;
+    bool wantContent = fileSearch && only == 5 && fileText.size() >= 2 && filesAllowed;
+    bool recentView = false; // the Files tab with an empty box: files opened from here lately
     if (wantContent) {
         auto marker = L"\x01" + fileText;
         contentPending = hitsQuery != marker;
@@ -900,12 +997,44 @@ static void filter(bool keepSelection) {
         ++fileGeneration; // an answer still on its way is stale now
         hits.clear();
         hitsQuery.clear();
+        if (tabNow == CatFiles && !only && raw.empty()) {
+            recentView = true;
+            loadRecentFiles();
+            auto newest = recentFiles;
+            std::stable_sort(newest.begin(), newest.end(), [](auto& a, auto& b) { return a.last > b.last; });
+            for (auto& r : newest) {
+                if (hits.size() >= 30) break;
+                auto attributes = GetFileAttributesW(r.target.c_str());
+                if (attributes == INVALID_FILE_ATTRIBUTES) continue;
+                App hit;
+                auto cut = r.target.find_last_of(L'\\');
+                hit.name = r.target.substr(cut == std::wstring::npos ? 0 : cut + 1);
+                hit.detail = cut == std::wstring::npos ? L"" : r.target.substr(0, cut == 2 ? 3 : cut);
+                hit.target = r.target;
+                hit.folded = searchFold(hit.name);
+                hit.file = true;
+                hit.dir = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                hit.last = r.last;
+                hit.uses = r.uses;
+                hits.push_back(std::move(hit));
+            }
+        }
     }
     std::vector<std::pair<int, size_t>> scored;
     bool browsing = query.empty();
-    for (size_t i = 0; i < apps.size() && !only; ++i) {
-        if (tab != CatAll && apps[i].category != tab) continue;
+    int kind = tabKind();
+    // The empty "All" tab is a start page: what is pinned and what was used lately. The full list is the Programs tab.
+    bool startPage = browsing && kind == CatAll;
+    if (startPage) {
+        startPage = false;
+        for (auto& app : apps)
+            if (!systemRow(app) && !app.hidden && (app.pinned || app.last)) startPage = true;
+    }
+    for (size_t i = 0; i < apps.size() && !only && kind != CatFiles; ++i) {
+        if (!inTab(apps[i])) continue;
         if (browsing && apps[i].hidden) continue; // hidden apps only come back through search
+        if (browsing && kind != CatCustom && systemRow(apps[i])) continue; // settings rows are for search and the gear
+        if (startPage && !apps[i].pinned && !apps[i].last) continue;
         auto s = appMatch(apps[i].folded, query);
         if (!apps[i].aliasFolded.empty()) s = std::max(s, appMatch(apps[i].aliasFolded, query));
         // Programs and games come before AetherUI's own actions that match equally well.
@@ -915,23 +1044,19 @@ static void filter(bool keepSelection) {
     std::stable_sort(scored.begin(), scored.end(), [browsing](auto a, auto b) {
         if (a.first != b.first) return a.first > b.first;
         if (browsing && apps[a.second].pinned != apps[b.second].pinned) return apps[a.second].pinned;
-        if (tab == CatSystem) {
-            bool actionA = apps[a.second].target.rfind(L"action:", 0) == 0, actionB = apps[b.second].target.rfind(L"action:", 0) == 0;
-            if (actionA != actionB) return actionA;
-        }
         if (apps[a.second].last != apps[b.second].last) return apps[a.second].last > apps[b.second].last;
         return apps[a.second].uses > apps[b.second].uses;
     });
     results.clear();
     for (size_t i = 0; i < specials.size(); ++i) results.push_back(apps.size() + hits.size() + i);
     // With files on the way the apps keep the first rows (at most a handful) and the files follow.
-    size_t appLimit = wantFiles && !only ? 8 : 300;
+    size_t appLimit = wantFiles && !only ? 8 : startPage ? 12 : 300;
     for (auto p : scored) {
         results.push_back(p.second);
         if (results.size() <= (size_t)maxResults) requestIcon(apps[p.second].target);
         if (results.size() >= appLimit + specials.size()) break;
     }
-    if (wantFiles || wantContent)
+    if (wantFiles || wantContent || recentView)
         for (size_t i = 0; i < hits.size() && results.size() < 300; ++i) {
             results.push_back(apps.size() + i);
             if (results.size() <= (size_t)maxResults) requestIcon(hits[i].target);
@@ -1067,7 +1192,8 @@ static void open(bool force = false) {
     GetCursorPos(&pt);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi);
-    tab = CatAll;
+    loadTabs();
+    tab = 0;
     int width = MulDiv(number(host.config, L"launcher", L"width", 560, 420, 900), dpi, 96), height = listTop() + maxResults * row + MulDiv(8, dpi, 96) + footerHeight();
     width = std::min<int>(width, mi.rcWork.right - mi.rcWork.left - 24);
     height = std::min<int>(height, mi.rcWork.bottom - mi.rcWork.top - 24);
@@ -1280,7 +1406,7 @@ static bool drawDirect() {
                  DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, soft(.7f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
                       render::color(theme.fg, .08f));
-    for (int i = 0; i < CatCount; ++i) {
+    for (int i = 0; i < (int)tabs.size(); ++i) {
         auto chip = tabRect(i);
         bool on = i == tab;
         if (i == 0) // the pill glides between tabs
@@ -1352,8 +1478,8 @@ static bool drawDirect() {
     if (results.empty()) {
         auto line = row_(0);
         auto typed = queryText();
-        bool noMatch = tab == CatAll && !typed.empty(); // the typed text can still be run as a command
-        icon(line, noMatch ? L"∅" : tab == CatAll ? L"›" : L"∅", false);
+        bool noMatch = tabKind() == CatAll && !typed.empty(); // the typed text can still be run as a command
+        icon(line, noMatch ? L"∅" : tabKind() == CatAll ? L"›" : L"∅", false);
         RECT label{line.left + (LONG)(62 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
         if (noMatch) {
             int middle = (line.top + line.bottom) / 2;
@@ -1364,15 +1490,19 @@ static bool drawDirect() {
                          render::color(theme.fg, soft(.65f)));
         } else
             render::text(rt, write,
-                         tab != CatAll ? std::wstring(tr::get(tr::NothingHere))
+                         tabKind() != CatAll ? emptyTabText()
                                        : std::wstring(scanning ? tr::get(tr::Indexing) : tr::get(tr::TypeToSearch)),
                          label, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .8f));
     }
     RECT footer{(LONG)(20 * s), r.bottom - footerHeight(), r.right - (LONG)(20 * s), r.bottom};
     render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0,
                       render::color(theme.fg, .08f));
-    auto power = powerRect(r);
-    footer.right = power.left - (LONG)(8 * s);
+    auto power = powerRect(r), gear = gearRect(r);
+    footer.right = gear.left - (LONG)(8 * s);
+    auto gbox = render::rect(gear);
+    render::fillRound(rt, gbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * gearHot));
+    glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Settings, gbox, s * .8f,
+                 gearHot > .01f ? render::color(theme.accent, .7f + .3f * gearHot) : render::color(theme.fg, soft(.72f)));
     render::text(rt, write, hintText(), footer, face,
                  12 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.7f)));
     // Power button: soft square that lights up under the pointer (and while its menu is open).
@@ -1387,8 +1517,9 @@ static bool drawDirect() {
 // The launcher's own keys (category, close, run, result menu, refresh, selection): shared by the native EDIT and the glass search box.
 static bool launcherKey(UINT a) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0;
-    if (a == VK_TAB || (ctrl && a >= '1' && a <= '0' + CatCount)) {
-        tab = a == VK_TAB ? (tab + (GetKeyState(VK_SHIFT) < 0 ? CatCount - 1 : 1)) % CatCount : (int)(a - '1');
+    int tabCount = (int)tabs.size();
+    if (a == VK_TAB || (ctrl && a >= '1' && a < (UINT)('1' + tabCount))) {
+        tab = a == VK_TAB ? (tab + (GetKeyState(VK_SHIFT) < 0 ? tabCount - 1 : 1)) % tabCount : (int)(a - '1');
         filter();
         return true;
     }
@@ -1540,6 +1671,40 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         InvalidateRect(w, nullptr, TRUE); // emptied: bring the placeholder back
     return result;
 }
+// Footer gear: the two settings places, named by what they configure.
+static void settingsMenu(const RECT& button) {
+    if (menuOpen) return;
+    auto item = [](int id, const std::wstring& label) {
+        ui::MenuItem entry;
+        entry.id = id;
+        entry.label = label;
+        return entry;
+    };
+    ui::Style style;
+    style.init(host.config, dpi);
+    ui::MenuPlacement where;
+    where.at = POINT{button.right, button.top};
+    ClientToScreen(window, &where.at);
+    where.aboveRight = true;
+    bool own = GetPrivateProfileIntW(L"modules", L"settings", 1, host.config) != 0;
+    std::vector<ui::MenuItem> items;
+    if (own) items.push_back(item(1, tr::pick(L"AetherUI settings (panel, windows, keys)", L"Настройки оболочки (панель, окна, клавиши)")));
+    items.push_back(item(2, tr::pick(L"Windows settings (network, display, accounts)", L"Параметры Windows (сеть, экран, учётные записи)")));
+    menuOpen = true;
+    animKick();
+    int id = ui::popup(device, style, window, items, where);
+    menuOpen = false;
+    animKick();
+    if (id == 1) {
+        openSettings();
+    } else if (id == 2) {
+        run(window, L"ms-settings:");
+        hideWindow();
+    } else {
+        SetForegroundWindow(window);
+        focusQuery();
+    }
+}
 // Footer power button: lock, sleep, sign out, restart, shut down. The last three ask once more in a second menu.
 static void powerMenu(const RECT& button) {
     if (menuOpen) return;
@@ -1623,6 +1788,111 @@ static void addApplication() {
     setQuery(unique, true); // shows the new entry at once, selected
     filter();
 }
+// ---- tabs the user shapes: new, rename, move, hide, delete; programs are added from their own menu --------------------
+static void storeTabs() {
+    std::wstring list;
+    for (size_t i = 1; i < tabs.size(); ++i) {
+        list += list.empty() ? L"" : L"|";
+        list += tabs[i].kind == CatCustom ? tabs[i].label : std::wstring(builtinTabId(tabs[i].kind));
+        if (tabs[i].kind == CatCustom) {
+            auto members = joinBar(tabs[i].members);
+            writeConfigValue(host.config, L"launcherTabs", tabs[i].label.c_str(), members.empty() ? nullptr : members.c_str());
+        }
+    }
+    writeConfigValue(host.config, L"launcher", L"tabs", list.empty() ? L"-" : list.c_str());
+}
+static std::wstring tabNameFrom(std::wstring text) {
+    for (auto& c : text)
+        if (c == L'=' || c == L'[' || c == L']' || c == L'|' || c == L';') c = L' ';
+    while (!text.empty() && iswspace(text.back())) text.pop_back();
+    while (!text.empty() && iswspace(text.front())) text.erase(0, 1);
+    if (text.size() > 24) text.resize(24);
+    if (text.empty()) text = tr::pick(L"New tab", L"Вкладка");
+    auto taken = [&](const std::wstring& name) {
+        if (name == L"-" || name == L"all" || name == L"apps" || name == L"games" || name == L"files") return true;
+        for (auto& def : tabs)
+            if (!_wcsicmp(def.label.c_str(), name.c_str())) return true;
+        return false;
+    };
+    auto unique = text;
+    for (int n = 2; taken(unique); ++n) unique = text + L" " + std::to_wstring(n);
+    return unique;
+}
+static int addTab(const std::wstring& wanted, const std::wstring& firstMember = {}) {
+    TabDef def;
+    def.kind = CatCustom;
+    def.label = tabNameFrom(wanted);
+    if (!firstMember.empty()) def.members.push_back(firstMember);
+    tabs.push_back(std::move(def));
+    storeTabs();
+    return (int)tabs.size() - 1;
+}
+static void tabMenu(int index, POINT at) {
+    if (menuOpen) return;
+    auto typed = queryText();
+    auto name = tabNameFrom(typed);
+    bool onTab = index > 0 && index < (int)tabs.size();
+    bool custom = onTab && tabs[index].kind == CatCustom;
+    bool hiddenBuiltin = false;
+    for (int k : {(int)CatApps, (int)CatGames, (int)CatFiles})
+        if (std::none_of(tabs.begin(), tabs.end(), [&](const TabDef& def) { return def.kind == k; })) hiddenBuiltin = true;
+    enum { NewTab = 1, Rename, Remove, Hide, Restore, Left, Right };
+    auto item = [](int id, const std::wstring& label, bool danger = false) {
+        ui::MenuItem entry;
+        entry.id = id;
+        entry.label = label;
+        entry.danger = danger;
+        return entry;
+    };
+    std::vector<ui::MenuItem> items;
+    items.push_back(item(NewTab, typed.empty() ? std::wstring(tr::pick(L"New tab", L"Новая вкладка"))
+                                               : std::wstring(tr::pick(L"New tab «", L"Новая вкладка «")) + name + L"»"));
+    if (custom && !typed.empty()) items.push_back(item(Rename, std::wstring(tr::pick(L"Rename to «", L"Переименовать в «")) + name + L"»"));
+    if (onTab && index > 1) items.push_back(item(Left, tr::pick(L"Move left", L"Сдвинуть влево")));
+    if (onTab && index + 1 < (int)tabs.size()) items.push_back(item(Right, tr::pick(L"Move right", L"Сдвинуть вправо")));
+    if (custom) items.push_back(item(Remove, tr::pick(L"Delete tab", L"Удалить вкладку"), true));
+    else if (onTab) items.push_back(item(Hide, tr::pick(L"Hide tab", L"Скрыть вкладку")));
+    if (hiddenBuiltin) items.push_back(item(Restore, tr::pick(L"Bring back standard tabs", L"Вернуть стандартные вкладки")));
+    ui::Style style;
+    style.init(host.config, dpi);
+    ui::MenuPlacement where;
+    where.at = at;
+    menuOpen = true;
+    animKick();
+    int id = ui::popup(device, style, window, items, where);
+    menuOpen = false;
+    animKick();
+    SetForegroundWindow(window);
+    focusQuery();
+    if (!id) return;
+    if (id == NewTab) {
+        tab = addTab(typed);
+        setQuery(L"");
+    } else if (id == Rename) {
+        auto old = tabs[index].label;
+        tabs[index].label = name;
+        writeConfigValue(host.config, L"launcherTabs", old.c_str(), nullptr);
+        storeTabs();
+        setQuery(L"");
+    } else if (id == Left || id == Right) {
+        int to = id == Left ? index - 1 : index + 1;
+        std::swap(tabs[index], tabs[to]);
+        if (tab == index) tab = to;
+        storeTabs();
+    } else if (id == Remove || id == Hide) {
+        if (id == Remove) writeConfigValue(host.config, L"launcherTabs", tabs[index].label.c_str(), nullptr);
+        tabs.erase(tabs.begin() + index);
+        tab = 0;
+        storeTabs();
+    } else if (id == Restore) {
+        for (int k : {(int)CatApps, (int)CatGames, (int)CatFiles})
+            if (std::none_of(tabs.begin(), tabs.end(), [&](const TabDef& def) { return def.kind == k; })) tabs.push_back({k, builtinTabName(k), {}});
+        storeTabs();
+    }
+    selected = 0;
+    filter();
+    animKick();
+}
 // Context menu of a result (index past the end: only "Add application…").
 static void appMenu(size_t index, POINT at) {
     if (menuOpen) return;
@@ -1648,6 +1918,14 @@ static void appMenu(size_t index, POINT at) {
         items.push_back(item(Pin, app.pinned ? tr::pick(L"Unpin from the top", L"Открепить") : tr::pick(L"Pin to the top", L"Закрепить вверху")));
         items.push_back(item(Hide, app.hidden ? tr::pick(L"Show in the list", L"Показывать в списке") : tr::pick(L"Hide from the list", L"Скрыть из списка")));
         if (file) items.push_back(item(Locate, tr::pick(L"Open file location", L"Открыть расположение файла")));
+        for (size_t t = 1; t < tabs.size(); ++t)
+            if (tabs[t].kind == CatCustom) {
+                auto label = (containsTarget(tabs[t].members, app.target) ? std::wstring(tr::pick(L"Remove from tab «", L"Убрать из вкладки «"))
+                                                                          : std::wstring(tr::pick(L"Add to tab «", L"Добавить во вкладку «"))) +
+                             tabs[t].label + L"»";
+                items.push_back(item(100 + (int)t, label.c_str()));
+            }
+        items.push_back(item(99, tr::pick(L"Add to a new tab", L"Добавить в новую вкладку")));
         if (app.custom) items.push_back(item(Remove, tr::pick(L"Remove from the launcher", L"Удалить из лаунчера"), true));
         items.push_back(ui::MenuItem::line());
     }
@@ -1674,6 +1952,15 @@ static void appMenu(size_t index, POINT at) {
         if (!on) list.push_back(app.target);
         storeTargetList(key, list);
         compose();
+    } else if (id == 99) {
+        tab = addTab(tr::pick(L"New tab", L"Вкладка"), app.target);
+        filter();
+    } else if (id > 100 && id - 100 < (int)tabs.size() && tabs[id - 100].kind == CatCustom) {
+        auto& members = tabs[id - 100].members;
+        if (containsTarget(members, app.target)) members.erase(std::remove(members.begin(), members.end(), app.target), members.end());
+        else members.push_back(app.target);
+        storeTabs();
+        filter(true);
     } else if (id == CopyPath) {
         copyText(app.target);
         hideWindow();
@@ -1749,6 +2036,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_RBUTTONUP && !settingsPage.active) {
         int y = GET_Y_LPARAM(b), i = (y - listTop()) / row + scroll;
         POINT at{GET_X_LPARAM(b), y};
+        if (y >= headerHeight() && y < listTop()) { // the tab strip
+            int t = tabAt(at);
+            ClientToScreen(w, &at);
+            tabMenu(t, at);
+            return 0;
+        }
         ClientToScreen(w, &at);
         bool onRow = y >= listTop() && i - scroll < maxResults && i >= 0 && i < (int)results.size();
         if (onRow) {
@@ -1872,10 +2165,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 RECT fr = fieldRect();
                 if (PtInRect(&fr, p)) SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
             }
-            bool over = PtInRect(&power, p) != 0;
-            if (over != powerOver) {
+            bool over = PtInRect(&power, p) != 0, gear = false;
+            {
+                auto g = gearRect(client);
+                gear = PtInRect(&g, p) != 0;
+            }
+            if (over != powerOver || gear != gearOver) {
                 powerOver = over;
-                SetCursor(LoadCursorW(nullptr, over ? IDC_HAND : IDC_ARROW));
+                gearOver = gear;
+                SetCursor(LoadCursorW(nullptr, over || gear ? IDC_HAND : IDC_ARROW));
                 animKick();
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
@@ -1884,8 +2182,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             if (settingsPage.active) settingsPage.pointerLeave();
-            if (powerOver) {
-                powerOver = false;
+            if (powerOver || gearOver) {
+                powerOver = gearOver = false;
                 animKick();
             }
             return 0;
@@ -1996,7 +2294,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 auto first = tabRect(0);
                 solid(RECT{(LONG)tabX, first.top, (LONG)(tabX + tabW), first.bottom}, ui::blend(theme.bg, theme.accent, 18));
             }
-            for (int t = 0; t < CatCount; ++t)
+            for (int t = 0; t < (int)tabs.size(); ++t)
                 label(dc, tabRect(t), tabLabel(t), t == tab ? theme.accent : theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             int top = listTop(), scrolled = (int)lroundf(scrollPos * row);
             int bottom = std::min<int>(top + maxResults * row, r.bottom - footerHeight());
@@ -2019,8 +2317,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 RECT line{24, top, r.right - 24, top + row};
                 auto typed = queryText();
                 label(dc, line,
-                      tab == CatAll && !typed.empty() ? tr::format(tr::get(tr::RunQuoted), typed)
-                      : tab != CatAll                 ? std::wstring(tr::get(tr::NothingHere))
+                      tabKind() == CatAll && !typed.empty() ? tr::format(tr::get(tr::RunQuoted), typed)
+                      : tabKind() != CatAll                 ? emptyTabText()
                       : scanning                      ? std::wstring(tr::get(tr::Indexing))
                                                       : std::wstring(tr::get(tr::TypeToSearch)),
                       theme.muted);
@@ -2061,13 +2359,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 powerMenu(power);
                 return 0;
             }
-            for (int t = 0; t < CatCount; ++t) {
-                auto chip = tabRect(t);
-                if (PtInRect(&chip, click)) {
-                    tab = t;
-                    filter();
-                    return 0;
-                }
+            if (auto gear = gearRect(client); PtInRect(&gear, click)) {
+                settingsMenu(gear);
+                return 0;
+            }
+            if (int t = tabAt(click); t >= 0) {
+                tab = t;
+                filter();
+                return 0;
             }
             int i = (GET_Y_LPARAM(b) - listTop()) / row + scroll;
             if (GET_Y_LPARAM(b) >= listTop() && i - scroll < maxResults && i >= 0 && i < (int)results.size()) {
@@ -2089,6 +2388,94 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, m, a, b);
 }
+// The launcher window and everything bound to it. Glass or not is a property of the window itself (a composition window
+// cannot become a layered one), so a change of [appearance] glass tears this down and builds it again (rebuildWindow).
+static bool createWindow(const wchar_t* config) {
+    auto instance = GetModuleHandleW(nullptr);
+    glassOn = glass::Flyout::want(config) && device.ready(); // glass: composition window with its own search box
+    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), L"AetherUI.Launcher", L"AetherUI Launcher",
+                             WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, instance, nullptr);
+    if (!window) return false;
+    loadTabs();
+    pump.start(window, FrameMsg);
+    if (!glassOn) SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+    // Windows 11 rounds the corners and draws a soft shadow; earlier versions ignore these attributes.
+    DWORD corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+    fontFace = ini(config, L"appearance", L"font", L"Segoe UI");
+    tr::setLanguage(ini(config, L"ui", L"language", L"auto"));
+    startupLog(host, L"Launcher: creating font");
+    dpi = GetDpiForWindow(window);
+    row = MulDiv(56, dpi, 96);
+    theme.free();
+    theme.init(config, dpi, 18);
+    launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
+    loadIconShape();
+    settingsPage.init(host, window, device, animKick);
+    if (glassOn) {
+        flyout.enable(window, theme.bg);
+        glassOpacity = 0.f;
+        SetTimer(window, CaretTimer, 265, nullptr);
+    }
+    COLORREF border = RGB((GetRValue(theme.bg) * 4 + GetRValue(theme.fg)) / 5, (GetGValue(theme.bg) * 4 + GetGValue(theme.fg)) / 5,
+                          (GetBValue(theme.bg) * 4 + GetBValue(theme.fg)) / 5);
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+    startupLog(host, L"Launcher: creating edit");
+    edit = nullptr;
+    if (!glassOn) {
+        edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 22, 24, 596, 30, window, (HMENU)1, instance, nullptr);
+        SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
+        oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
+    }
+    return true;
+}
+static void destroyWindow() {
+    settingsPage.stop();
+    for (int id = 1; id <= 5; ++id) unbind(window, id);
+    if (glassOn) KillTimer(window, CaretTimer);
+    flyout.detach();
+    flyout.on = false;
+    glassOn = false;
+    render::release(target.target);
+    pump.stop();
+    animRunning = false;
+    DestroyWindow(window);
+    window = nullptr;
+    edit = nullptr;
+}
+// [appearance] glass changed while the launcher lives: same state, new window. The query, the open settings page and the
+// visible/hidden state carry over.
+static void rebuildWindow() {
+    bool visible = IsWindowVisible(window) && wantShown, page = settingsPage.active;
+    auto query = queryText();
+    RECT where;
+    GetWindowRect(window, &where);
+    settingsPage.pause();
+    destroyWindow();
+    field.clear();
+    if (!createWindow(host.config)) return;
+    bindKeys(window, host.config, host.shell);
+    shown = 0;
+    if (visible) {
+        SetWindowPos(window, HWND_TOPMOST, where.left, where.top, where.right - where.left, where.bottom - where.top, SWP_NOACTIVATE);
+        baseX = where.left;
+        baseY = where.top;
+        wantShown = true;
+        shown = 1; // no fade-in again: the user is looking at it
+        showQuery(!page);
+        setQuery(query);
+        applyWindowAnim();
+        ShowWindow(window, SW_SHOWNA);
+        settingsPage.resume();
+        if (page) fitHeight();
+        SetForegroundWindow(window);
+        page ? (void)SetFocus(window) : focusQuery();
+        animKick();
+    } else {
+        wantShown = false;
+        showQuery(true);
+    }
+}
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
@@ -2103,40 +2490,8 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     startupLog(host, L"Launcher: creating window");
-    glassOn = glass::Flyout::want(h->config) && device.ready(); // glass: composition window with its own search box (applies at start)
-    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), wc.lpszClassName, L"AetherUI Launcher",
-                             WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, wc.hInstance, nullptr);
-    if (!window) return FALSE;
-    pump.start(window, FrameMsg);
+    if (!createWindow(h->config)) return FALSE;
     startWatch(); // installs and uninstalls refresh the list
-    if (!glassOn) SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
-    // Windows 11 rounds the corners and draws a soft shadow; earlier versions ignore these attributes.
-    DWORD corner = 2; // DWMWCP_ROUND
-    DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
-    fontFace = ini(h->config, L"appearance", L"font", L"Segoe UI");
-    tr::setLanguage(ini(h->config, L"ui", L"language", L"auto"));
-    startupLog(host, L"Launcher: creating font");
-    dpi = GetDpiForWindow(window);
-    row = MulDiv(56, dpi, 96);
-    theme.init(h->config, dpi, 18);
-    launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
-    loadIconShape();
-    settingsPage.init(host, window, device, animKick);
-    if (glassOn) {
-        flyout.enable(window, theme.bg);
-        glassOpacity = 0.f;
-        SetTimer(window, CaretTimer, 265, nullptr);
-    }
-    COLORREF border = RGB((GetRValue(theme.bg) * 4 + GetRValue(theme.fg)) / 5, (GetGValue(theme.bg) * 4 + GetGValue(theme.fg)) / 5,
-                          (GetBValue(theme.bg) * 4 + GetBValue(theme.fg)) / 5);
-    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
-    startupLog(host, L"Launcher: creating edit");
-    if (!glassOn) {
-        edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 22, 24, 596, 30, window, (HMENU)1,
-                               wc.hInstance, nullptr);
-        SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
-        oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
-    }
     if (!bindKeys(window, h->config, h->shell))
         OutputDebugStringW(L"AetherUI: launcher hotkey unavailable; open it from the panel.\n");
     applyNightLight();
@@ -2155,6 +2510,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     else if (m == EV_COMMAND && a == ShowSettings)
         openSettings();
     else if (m == EV_CONFIG) {
+        if ((glass::Flyout::want(host.config) && device.ready()) != glassOn) rebuildWindow(); // glass toggled in the preferences: the window kind changes
         fallbackGroups.destroy();
         fallbackFrame.configure(host);
         stopStore();

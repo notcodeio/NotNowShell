@@ -52,7 +52,7 @@ int main() {
                 auto items = preferences::listItems(sample, separator);
                 check(items.size() == 2 && items[0] == L"a" && items[1] == L"b", "chip list drops blanks and trims entries");
             }
-        check(lists == 8, "process filters, AI and game words, tray pins and file index drives and exclusions are lists");
+        check(lists == 7, "process filters, game words, tray pins and file index drives and exclusions are lists");
         check(preferences::listItems(L"", L';').empty(), "an empty list has no chips");
         auto forced = tr::forced();
         tr::setLanguage(L"en");
