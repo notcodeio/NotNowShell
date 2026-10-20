@@ -789,6 +789,7 @@ private:
 public:
     bool active = false, returning = false, popupOpen = false, dragging = false, picking = false;
     int group = -1, selected = 0, visibleRows = 9, top = 108, rowHeight = 50;
+    bool cardDrawn = false; // set by the host: its target is a glass flyout with the card already drawn (style.glass can change live, the launcher target cannot)
     float transition = 1;
     ui::Style style;
     void init(const Host& owner, HWND target, render::Device& renderer, void (*animate)()) {
@@ -1281,7 +1282,7 @@ public:
     }
     void draw(ID2D1RenderTarget* rt, const RECT& client) {
         ui::Canvas canvas{rt, device->write, style};
-        if (!style.glass) rt->Clear(render::color(style.bg)); // glass: the launcher already drew the card
+        if (!cardDrawn) rt->Clear(render::color(style.bg)); // glass launcher: it already drew the card
         float shown = ui::ease(transition);
         rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - shown) * style.px(ui::space::Large), 0));
         rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
