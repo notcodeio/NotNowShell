@@ -176,6 +176,14 @@ static RECT gearRect(const RECT& client) {
     int gap = MulDiv(6, dpi, 96);
     return RECT{power.left - gap - (power.right - power.left), power.top, power.left - gap, power.bottom};
 }
+// Plus button left of the gear: a new tab, named in place.
+static float plusHot = 0;
+static bool plusOver = false;
+static RECT plusRect(const RECT& client) {
+    auto gear = gearRect(client);
+    int gap = MulDiv(6, dpi, 96);
+    return RECT{gear.left - gap - (gear.right - gear.left), gear.top, gear.left - gap, gear.bottom};
+}
 static int tab = 0; // index into tabs
 struct TabDef {
     int kind = CatAll;        // Category; CatCustom: the user's own tab
@@ -226,6 +234,8 @@ static void loadTabs() {
         TabDef def;
         def.kind = kind;
         def.label = kind == CatCustom ? token : builtinTabName(kind);
+        if (kind != CatCustom) // a renamed standard tab: [launcherTabNames] apps=My programs
+            if (auto renamed = ini(host.config, L"launcherTabNames", token.c_str(), L""); !renamed.empty()) def.label = renamed;
         if (kind == CatCustom) def.members = splitBar(ini(host.config, L"launcherTabs", token.c_str(), L""));
         tabs.push_back(std::move(def));
     }
@@ -278,6 +288,7 @@ static int tabCapacity() {
     int gap = MulDiv(6, dpi, 96);
     return std::max(4, (tabStripWidth() + gap) / (tabMinWidth() + gap));
 }
+static bool tabsFull() { return (int)tabs.size() >= tabCapacity(); }
 // The strip is elastic: chips share the whole row. Short labels grow evenly to fill it; when the row is too full the longest
 // chips shrink first (never below tabMinWidth), and the label is cut with an ellipsis.
 static std::vector<int> tabWidths() {
@@ -392,6 +403,7 @@ static void animStep() {
     chase(scrollPos, (float)scroll);
     if (ui::approach(powerHot, powerOver || menuOpen ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
     if (ui::approach(gearHot, gearOver ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
+    if (ui::approach(plusHot, plusOver ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
     if (!wantShown && shown <= 0) {
         ShowWindow(window, SW_HIDE);
         busy = false;
@@ -1307,6 +1319,8 @@ static void finishSettings() {
 // Footer: the keys that matter for the selected row.
 static std::wstring hintText() {
     if (renameTab >= 0) return tr::pick(L"Type a name · Enter save · Esc cancel", L"Введите имя · Enter сохранить · Esc отмена");
+    if (plusOver) return tabsFull() ? tr::pick(L"No room for more tabs", L"Для новых вкладок нет места") : tr::pick(L"New tab", L"Новая вкладка");
+    if (gearOver) return tr::pick(L"Settings", L"Настройки");
     if (!results.empty() && selected >= 0 && selected < (int)results.size()) {
         auto& row = entry(results[selected]);
         if (row.file)
@@ -1573,8 +1587,14 @@ static bool drawDirect() {
     RECT footer{(LONG)(20 * s), r.bottom - footerHeight(), r.right - (LONG)(20 * s), r.bottom};
     render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0,
                       render::color(theme.fg, .08f));
-    auto power = powerRect(r), gear = gearRect(r);
-    footer.right = gear.left - (LONG)(8 * s);
+    auto power = powerRect(r), gear = gearRect(r), plus = plusRect(r);
+    footer.right = plus.left - (LONG)(8 * s);
+    auto plusBox = render::rect(plus);
+    bool plusFull = tabsFull();
+    render::fillRound(rt, plusBox, ui::radius::Button * s, render::color(theme.fg, plusFull ? .02f : .04f + .10f * plusHot));
+    glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Plus, plusBox, s * .8f,
+                 plusFull ? render::color(theme.fg, .3f)
+                 : plusHot > .01f ? render::color(theme.accent, .7f + .3f * plusHot) : render::color(theme.fg, soft(.72f)));
     auto gbox = render::rect(gear);
     render::fillRound(rt, gbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * gearHot));
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Settings, gbox, s * .8f,
@@ -1899,13 +1919,12 @@ static std::wstring tabNameFrom(std::wstring text) {
     for (int n = 2; taken(unique); ++n) unique = text + L" " + std::to_wstring(n);
     return unique;
 }
-static bool tabsFull() { return (int)tabs.size() >= tabCapacity(); }
 static std::wstring tabsFullNote() {
     return std::wstring(tr::pick(L" (at most ", L" (помещается не больше ")) + std::to_wstring(tabCapacity()) +
            tr::pick(L" tabs fit)", L" вкладок)");
 }
 static void beginRename(int index) {
-    if (index <= 0 || index >= (int)tabs.size() || tabs[index].kind != CatCustom) return;
+    if (index <= 0 || index >= (int)tabs.size()) return; // "All" keeps its name
     renameTab = index;
     tab = index;
     setQuery(tabs[index].label, true);
@@ -1929,8 +1948,13 @@ static void commitRename() {
     auto name = tabNameFrom(typed);
     if (typed.find_first_not_of(L" \t") == std::wstring::npos) name = old; // nothing typed: keep the name
     tabs[index].label = name;
-    if (name != old) writeConfigValue(host.config, L"launcherTabs", old.c_str(), nullptr);
-    storeTabs();
+    if (tabs[index].kind == CatCustom) {
+        if (name != old) writeConfigValue(host.config, L"launcherTabs", old.c_str(), nullptr);
+        storeTabs();
+    } else { // a standard tab keeps its id; only the shown name is stored (the default name removes the override)
+        auto id = builtinTabId(tabs[index].kind);
+        writeConfigValue(host.config, L"launcherTabNames", id, name == builtinTabName(tabs[index].kind) ? nullptr : name.c_str());
+    }
     renameTab = -1;
     setQuery(L"");
     filter();
@@ -1970,7 +1994,7 @@ static void tabMenu(int index, POINT at) {
     if (full) newLabel = std::wstring(tr::pick(L"New tab", L"Новая вкладка")) + tabsFullNote();
     items.push_back(item(NewTab, newLabel));
     items.back().disabled = full;
-    if (custom) items.push_back(item(Rename, tr::pick(L"Rename (or double-click)", L"Переименовать (или двойной клик)")));
+    if (onTab) items.push_back(item(Rename, tr::pick(L"Rename (or double-click)", L"Переименовать (или двойной клик)")));
     if (onTab && index > 1) items.push_back(item(Left, tr::pick(L"Move left", L"Сдвинуть влево")));
     if (onTab && index + 1 < (int)tabs.size()) items.push_back(item(Right, tr::pick(L"Move right", L"Сдвинуть вправо")));
     if (custom) items.push_back(item(Remove, tr::pick(L"Delete tab", L"Удалить вкладку"), true));
@@ -2288,15 +2312,17 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 RECT fr = fieldRect();
                 if (PtInRect(&fr, p)) SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
             }
-            bool over = PtInRect(&power, p) != 0, gear = false;
+            bool over = PtInRect(&power, p) != 0, gear = false, plus = false;
             {
-                auto g = gearRect(client);
+                auto g = gearRect(client), pl = plusRect(client);
                 gear = PtInRect(&g, p) != 0;
+                plus = PtInRect(&pl, p) != 0;
             }
-            if (over != powerOver || gear != gearOver) {
+            if (over != powerOver || gear != gearOver || plus != plusOver) {
                 powerOver = over;
                 gearOver = gear;
-                SetCursor(LoadCursorW(nullptr, over || gear ? IDC_HAND : IDC_ARROW));
+                plusOver = plus;
+                SetCursor(LoadCursorW(nullptr, over || gear || plus ? IDC_HAND : IDC_ARROW));
                 animKick();
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
@@ -2305,8 +2331,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             if (settingsPage.active) settingsPage.pointerLeave();
-            if (powerOver || gearOver) {
-                powerOver = gearOver = false;
+            if (powerOver || gearOver || plusOver) {
+                powerOver = gearOver = plusOver = false;
                 animKick();
             }
             return 0;
@@ -2482,6 +2508,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 powerMenu(power);
                 return 0;
             }
+            if (auto plus = plusRect(client); PtInRect(&plus, click)) {
+                if (renameTab >= 0) commitRename();
+                if (!tabsFull()) {
+                    tab = addTab(L"");
+                    beginRename(tab); // the new tab takes its name from the search box, right away
+                }
+                return 0;
+            }
             if (auto gear = gearRect(client); PtInRect(&gear, click)) {
                 settingsMenu(gear);
                 return 0;
@@ -2494,7 +2528,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (renameTab >= 0 && t == renameTab) return 0;
                 if (renameTab >= 0) cancelRename();
                 tab = t;
-                if (twice && tabs[t].kind == CatCustom) beginRename(t); // double click: rename in place
+                if (twice && t > 0) beginRename(t); // double click: rename in place
                 else filter();
                 return 0;
             }
