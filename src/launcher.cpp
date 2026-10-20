@@ -713,10 +713,19 @@ static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, const std::wstring& target
     return icon.bitmap;
 }
 static std::wstring hotkeyLabel;
-static void updateHotkeyLabel() {
-    hotkeyLabel = ini(host.config, L"keys", L"launcher", L"Mod+Space");
-    auto mod = hotkeyLabel.find(L"Mod");
-    if (mod != std::wstring::npos) hotkeyLabel.replace(mod, 3, modifierFor(host.config, host.shell) == MOD_WIN ? L"Win" : L"Ctrl+Alt");
+static void updateHotkeyLabel() { hotkeyLabel = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell); }
+// The launcher module's own hotkeys (WM_HOTKEY ids 1..5). False when the launcher chord itself could not be had.
+static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
+    static const struct {
+        const wchar_t *key, *fallback;
+    } keys[] = {{L"launcher", L"Mod+Space"}, {L"settings", L"Mod+S"}, {L"quick", L"Mod+A"}, {L"center", L"Mod+N"}, {L"overview", L"Mod+Tab"}};
+    bool launcherKey = true;
+    for (int id = 1; id <= 5; ++id) {
+        unbind(w, id);
+        bool ok = bind(w, id, config, keys[id - 1].key, keys[id - 1].fallback, shell);
+        if (id == 1) launcherKey = ok;
+    }
+    return launcherKey;
 }
 // Keep the top edge fixed and shrink the list to the rows actually shown.
 static void fitHeight() {
@@ -1329,9 +1338,12 @@ static bool drawDirect() {
         int middle = (line.top + line.bottom) / 2;
         RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
         RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
+        auto subtitle = (app.file || app.special) ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : app.hidden ? tr::pick(L"Hidden · ", L"Скрыто · ") : L"") + (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target));
+        // A plain "Application" under nearly every row says nothing: such a row shows its name alone, centred.
+        bool plain = subtitle.empty() || subtitle == tr::get(tr::KindApp);
+        if (plain) name = RECT{textLeft, line.top, textRight, line.bottom};
         drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
-        render::text(rt, write, (app.file || app.special) ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : app.hidden ? tr::pick(L"Hidden · ", L"Скрыто · ") : L"") + (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target)), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
-                     render::color(theme.fg, soft(.7f)));
+        if (!plain) render::text(rt, write, subtitle, kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.7f)));
     }
     rt->PopAxisAlignedClip();
     if (results.empty()) {
@@ -2122,12 +2134,8 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
     }
-    if (!bind(window, 1, h->config, L"launcher", L"Mod+Space", h->shell))
+    if (!bindKeys(window, h->config, h->shell))
         OutputDebugStringW(L"AetherUI: launcher hotkey unavailable; open it from the panel.\n");
-    bind(window, 2, h->config, L"settings", L"Mod+S", h->shell);
-    bind(window, 3, h->config, L"quick", L"Mod+A", h->shell);
-    bind(window, 4, h->config, L"center", L"Mod+N", h->shell);
-    bind(window, 5, h->config, L"overview", L"Mod+Tab", h->shell);
     applyNightLight();
     return TRUE;
 }
@@ -2158,12 +2166,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         settingsPage.refresh();
         if (IsWindowVisible(window) && wantShown) applyWindowAnim(); // a new opacity applies at once, not on the next open
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
-        for (int id = 1; id <= 5; ++id) unbind(window, id);
-        bind(window, 1, host.config, L"launcher", L"Mod+Space", host.shell);
-        bind(window, 2, host.config, L"settings", L"Mod+S", host.shell);
-        bind(window, 3, host.config, L"quick", L"Mod+A", host.shell);
-        bind(window, 4, host.config, L"center", L"Mod+N", host.shell);
-        bind(window, 5, host.config, L"overview", L"Mod+Tab", host.shell);
+        bindKeys(window, host.config, host.shell);
         applyNightLight();
         updateHotkeyLabel();
         apps.clear();

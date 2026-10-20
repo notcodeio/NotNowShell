@@ -537,6 +537,13 @@ inline void unbindAll(HWND w) {
     for (int i = 1; i < 256; ++i) UnregisterHotKey(w, i);
     winkeys::remove(w, -1);
 }
+// A [keys] chord as the user reads it, "Mod" spelled out as the modifier in force ("Win+S", "Ctrl+Alt+S"); empty when off.
+inline std::wstring hotkeyText(const wchar_t* file, const wchar_t* key, const wchar_t* def, BOOL shell = FALSE) {
+    auto text = ini(file, L"keys", key, def);
+    auto mod = text.find(L"Mod");
+    if (mod != std::wstring::npos) text.replace(mod, 3, modifierFor(file, shell) == MOD_WIN ? L"Win" : L"Ctrl+Alt");
+    return text;
+}
 inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const wchar_t* def, BOOL shell = FALSE) {
     auto s = ini(file, L"keys", key, def);
     UINT mods = 0, vk = 0;

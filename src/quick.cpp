@@ -11,6 +11,7 @@
 #include "notify_history.hpp"
 #include "night_light.hpp"
 #include "radios.hpp"
+#include "flyout_frame.hpp"
 #include <highlevelmonitorconfigurationapi.h>
 #include <physicalmonitorenumerationapi.h>
 #include <powrprof.h>
@@ -34,11 +35,11 @@ static render::HwndTarget target;
 static glass::Flyout flyout; // [appearance] glass=1 (experimental): translucent card over a blurred backdrop
 static std::wstring configPath;
 static int dpi = 96, mode = 1; // 1 quick settings, 2 notification centre
-static bool closing = false, activated = false, anchored = false, anchoredTop = true;
-static bool sideAnchored = false, sideLeft = false;
-static int sideTop = 0, workTop = 0, workBottom = 0;
+static bool closing = false, activated = false, anchored = false;
+static flyouts::Placement placement; // under the panel button, or beside a left/right panel (flyout_frame.hpp)
+static flyouts::Shown frameShown;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
-static int baseX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownAlpha = -1, anchorX = 0, anchorY = 0, panelWidth = 0;
+static int anchorX = 0, anchorY = 0, panelWidth = 0;
 static vsync::Pump frames;
 constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
 enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
@@ -48,16 +49,13 @@ struct Item {
 };
 static std::vector<Item> items;
 static std::vector<float> hot;
-static int selected = -1, contentHeight = 0, shownH = -1;
+static int selected = -1, contentHeight = 0;
 // Opening like the other flyouts: the card grows from its first row while the rows come in group by group.
 static float heightShown = 0;
 static std::vector<float> appear;
 constexpr int MaxGroups = 8;
 static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
-static std::wstring settingString(const wchar_t* section, const wchar_t* key, const wchar_t* fallback) {
-    return ini(configPath.c_str(), section, key, fallback);
-}
 // ---- Data of the quick settings ---------------------------------------------------------------------------------------------
 enum {
     VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys,
@@ -378,56 +376,14 @@ static unsigned long long fileTimeNow() {
     return ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
 }
 // ---- Geometry, animation ----------------------------------------------------------------------------------------------------
-static float lerp(float a, float b, float t) { return a + (b - a) * t; }
+using motion::lerp;
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void applyGeometry() {
     float visible = openVisibility();
-    int slide = (int)lroundf(ui::popupOffset(visible, px(100) / 100.f)) * (anchoredTop ? -1 : 1);
     int height = std::max(1, heightShown > 0 ? (int)lroundf(heightShown) : contentHeight);
-    int y = (anchoredTop ? baseY : baseY - height) + slide;
-    int x = baseX;
-    if (sideAnchored) {
-        y = std::clamp(sideTop, workTop + px(12), std::max(workTop + px(12), workBottom - px(12) - contentHeight));
-        x = baseX + (sideLeft ? -slide : slide);
-    }
-    int alpha = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
-    if (x != shownX || y != shownY || height != shownH) {
-        SetWindowPos(window, nullptr, x, y, panelWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
-        shownX = x;
-        shownY = y;
-        shownH = height;
-    }
-    if (alpha != shownAlpha) {
-        if (!flyout.on) SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
-        shownAlpha = alpha;
-    }
+    frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, height, contentHeight, dpi), visible, !flyout.on);
 }
-static void place() {
-    POINT cursor{};
-    GetCursorPos(&cursor);
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
-    int margin = px(12);
-    auto edge = settingString(L"appearance", L"panelPosition", L"top");
-    bool leftPanel = !_wcsicmp(edge.c_str(), L"left"), rightPanel = !_wcsicmp(edge.c_str(), L"right");
-    anchoredTop = !_wcsicmp(edge.c_str(), L"top");
-    baseX = mi.rcWork.right - panelWidth - margin;
-    baseY = anchoredTop ? mi.rcWork.top + margin : mi.rcWork.bottom - margin;
-    if (!anchored) return;
-    GetMonitorInfoW(MonitorFromPoint(POINT{anchorX, anchorY}, MONITOR_DEFAULTTONEAREST), &mi);
-    baseX = std::clamp(anchorX - panelWidth / 2, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - panelWidth - margin);
-    baseY = anchoredTop ? anchorY + px(6) : anchorY - px(6);
-    if (leftPanel || rightPanel) {
-        baseX = leftPanel ? anchorX + px(6) : anchorX - panelWidth - px(6);
-        baseX = std::clamp(baseX, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - panelWidth - margin);
-        baseY = mi.rcMonitor.bottom - margin;
-        sideAnchored = true;
-        sideLeft = leftPanel;
-        sideTop = anchorY - px(28);
-        workTop = mi.rcWork.top;
-        workBottom = mi.rcWork.bottom;
-    }
-}
+static void place() { placement = flyouts::placeNow(configPath.c_str(), anchored, POINT{anchorX, anchorY}, panelWidth, dpi); }
 static void wake() {
     if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
     frames.enable(true);

@@ -4,6 +4,7 @@
 #include "ui_kit.hpp"
 #include "vsync.hpp"
 #include "ui_tooltip.hpp"
+#include "flyout_frame.hpp"
 #include <iphlpapi.h>
 #include <powrprof.h>
 #include <wlanapi.h>
@@ -53,21 +54,15 @@ static std::vector<float> hot;
 static std::vector<float> appear;
 static float heightShown = 0;
 static int selected = -1, contentHeight = 0;
-static bool closing = false, activated = false, anchored = false, anchoredTop = true;
-// Beside a left/right panel the flyout hangs level with the module that opened it, grows downwards and stays inside the
-// work area for its final height; it slides in sideways from the panel.
-static bool sideAnchored = false, sideLeft = false;
-static int sideTop = 0, workTop = 0, workBottom = 0;
+static bool closing = false, activated = false, anchored = false;
+static flyouts::Placement placement; // under the panel button, or beside a left/right panel (flyout_frame.hpp)
+static flyouts::Shown frameShown;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
-static int baseX = 0, baseY = 0, shownX = INT_MIN, shownY = INT_MIN, shownH = -1, shownAlpha = -1;
 static int anchorX = 0, anchorY = 0;
 static vsync::Pump frames; // open/close and hover at the display refresh rate (a 16 ms timer is capped at 64 Hz)
 static ui::Tooltip tip; // full name of a network or adapter that does not fit its row
 constexpr double ConnectTimeoutMs = 20000;
 constexpr size_t MaxNetworks = 8, MaxWired = 3;
-static float lerp(float a, float b, float t) {
-    return a + (b - a) * t;
-}
 static int px(int n) {
     return MulDiv(n, dpi, 96);
 }
@@ -362,54 +357,10 @@ static void layout(int width) {
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void applyGeometry() {
     float visible = openVisibility();
-    int width = px(340), height = heightShown > 0 ? (int)lroundf(heightShown) : contentHeight;
-    int slide = (int)lroundf(ui::popupOffset(visible, px(100) / 100.f)) * (anchoredTop ? -1 : 1);
-    int y = (anchoredTop ? baseY : baseY - height) + slide;
-    int x = baseX;
-    if (sideAnchored) {
-        y = std::clamp(sideTop, workTop + px(12), std::max(workTop + px(12), workBottom - px(12) - std::max(contentHeight, height)));
-        x = baseX + (sideLeft ? -slide : slide);
-    }
-    int alpha = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
-    if (x != shownX || y != shownY || height != shownH) {
-        SetWindowPos(window, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-        shownX = x;
-        shownY = y;
-        shownH = height;
-    }
-    if (alpha != shownAlpha) {
-        if (!flyout.on) SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
-        shownAlpha = alpha;
-    }
+    int height = heightShown > 0 ? (int)lroundf(heightShown) : contentHeight;
+    frameShown.apply(window, flyouts::frame(placement, visible, px(340), height, std::max(contentHeight, height), dpi), visible, !flyout.on);
 }
-// Same placement rules as the mixer: under the panel button, or beside a left/right panel.
-static void place() {
-    POINT cursor{};
-    GetCursorPos(&cursor);
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
-    int width = px(340), margin = px(12);
-    auto edge = ini(configPath.c_str(), L"appearance", L"panelPosition", L"top");
-    bool leftPanel = !_wcsicmp(edge.c_str(), L"left"), rightPanel = !_wcsicmp(edge.c_str(), L"right");
-    anchoredTop = !_wcsicmp(edge.c_str(), L"top");
-    baseX = mi.rcWork.right - width - margin;
-    baseY = anchoredTop ? mi.rcWork.top + margin : mi.rcWork.bottom - margin;
-    if (!anchored) return;
-    POINT anchor{anchorX, anchorY};
-    GetMonitorInfoW(MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST), &mi);
-    baseX = std::clamp(anchorX - width / 2, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - width - margin);
-    baseY = anchoredTop ? anchorY + px(6) : anchorY - px(6);
-    if (leftPanel || rightPanel) {
-        baseX = leftPanel ? anchorX + px(6) : anchorX - width - px(6);
-        baseX = std::clamp(baseX, (int)mi.rcMonitor.left + margin, (int)mi.rcMonitor.right - width - margin);
-        baseY = mi.rcMonitor.bottom - margin;
-        sideAnchored = true;
-        sideLeft = leftPanel;
-        sideTop = anchorY - px(28);
-        workTop = mi.rcWork.top;
-        workBottom = mi.rcWork.bottom;
-    }
-}
+static void place() { placement = flyouts::placeNow(configPath.c_str(), anchored, POINT{anchorX, anchorY}, px(340), dpi); }
 static void wake() {
     if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
     frames.enable(true);
@@ -591,7 +542,7 @@ static void draw() {
         if (item.id == WindowsSettings) {
             ui::divider(c, 0, (float)r.right, (float)item.box.top);
             c.text(tr::get(tr::OpenWindowsSettings), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
-                   c.accent(lerp(ui::alpha::TextDim, 1.f, hot[i])), DWRITE_TEXT_ALIGNMENT_CENTER);
+                   c.accent(motion::lerp(ui::alpha::TextDim, 1.f, hot[i])), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id == Confirm || item.id == Cancel) {
             ui::button(c, box, tr::get(item.id == Confirm ? tr::Confirm : tr::Cancel),
                        item.id == Confirm ? (dangerous(pending) ? ui::Kind::Destructive : ui::Kind::Primary) : ui::Kind::Normal, state);
@@ -675,7 +626,7 @@ static void showNameTip(int index) {
     }
     RECT anchor = items[index].box;
     MapWindowPoints(window, nullptr, (POINT*)&anchor, 2);
-    tip.hover(device, style, name, anchor, anchoredTop ? ui::TipSide::Below : ui::TipSide::Above);
+    tip.hover(device, style, name, anchor, placement.anchoredTop ? ui::TipSide::Below : ui::TipSide::Above);
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {

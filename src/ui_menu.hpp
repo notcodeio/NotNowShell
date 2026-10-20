@@ -369,7 +369,8 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
         widest = std::max(widest, w);
     }
     m.indent = anyGlyph;
-    int cardW = (int)(std::max(190 * s, widest + 2 * space::Medium * s + (anyGlyph ? 18 * s + 6 * s : 0) + 12 * s) + .5f);
+    // + 6 px: the label boxes are whole pixels and DirectWrite trims a line that is a fraction too wide ("…").
+    int cardW = (int)(std::max(190 * s, std::ceil(widest) + 6 * s + 2 * space::Medium * s + (anyGlyph ? 18 * s + 6 * s : 0) + 12 * s) + .5f);
     int y = m.margin + padY, side = (int)(6 * s + .5f);
     for (auto& item : items) {
         int h = item.separator ? sepHeight : rowHeight + (item.description.empty() ? 0 : (int)(36*s+.5f));
