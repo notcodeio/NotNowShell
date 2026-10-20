@@ -78,6 +78,47 @@ inline std::vector<size_t> matchPositions(const std::wstring& text, const std::w
     matchWalk(text, query, &positions);
     return positions;
 }
+// The query as typed on the other keyboard layout (RU <-> EN, ЙЦУКЕН <-> QWERTY): "ыеуфь" finds Steam. Empty if nothing changes.
+inline std::wstring swapLayout(const std::wstring& query) {
+    static const wchar_t en[] = L"qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+    static const wchar_t ru[] = L"йцукенгшщзхъфывапролджэячсмитьбюё";
+    std::wstring out = query;
+    bool changed = false;
+    for (auto& c : out) {
+        if (auto p = wcschr(en, c); p && c) { c = ru[p - en]; changed = true; }
+        else if (auto q = wcschr(ru, c); q && c) { c = en[q - ru]; changed = true; }
+    }
+    return changed ? out : std::wstring();
+}
+inline std::wstring searchCompact(const std::wstring& text) {
+    std::wstring out;
+    for (auto c : text)
+        if (c != L' ' && c != L'-' && c != L'_' && c != L'.' && c != L':' && c != L'\'') out += c;
+    return out;
+}
+// Ranking of a launcher program/game name: an exact name beats a prefix, a prefix beats a word start, and so on
+// (matchWalk); spacing ("dota2" for "Dota 2") and a wrong keyboard layout are forgiven but score a little lower.
+inline int appMatch(const std::wstring& folded, const std::wstring& query) {
+    if (query.empty()) return 1;
+    int best = matchWalk(folded, query, nullptr);
+    if (folded == query) return 2000;
+    auto compactQuery = searchCompact(query);
+    if (!compactQuery.empty()) {
+        auto compactText = searchCompact(folded);
+        if (compactText == compactQuery) best = std::max(best, 1900);
+        else if (compactText.compare(0, compactQuery.size(), compactQuery) == 0) best = std::max(best, 1150 - (int)compactText.size() / 4);
+        else if (best < 0 && compactText.find(compactQuery) != std::wstring::npos) best = 1000 - (int)compactText.size() / 4;
+    }
+    if (best < 1000) {
+        auto swapped = swapLayout(query);
+        if (!swapped.empty()) {
+            int s = matchWalk(folded, swapped, nullptr);
+            if (s >= 1000) s -= 60;
+            best = std::max(best, s);
+        }
+    }
+    return best;
+}
 inline int matchScore(const std::wstring& text, const std::wstring& query) {
     return matchFolded(searchFold(text), searchFold(query));
 }

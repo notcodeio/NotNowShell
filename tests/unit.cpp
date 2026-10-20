@@ -212,6 +212,10 @@ int main() {
           "unrelated names stay out");
     check(matchScore(L"Dota 2", L"dota") > matchScore(L"Wallpaper Engine for Dota", L"dota"), "name start ranks first");
     check(matchScore(L"Task Manager", L"tm") >= 0, "word initials still match");
+    check(appMatch(searchFold(L"Steam"), L"steam") > appMatch(searchFold(L"Steam Client Bootstrapper"), L"steam"), "exact app name first");
+    check(appMatch(searchFold(L"Dota 2"), L"dota2") >= 1000 && appMatch(searchFold(L"Dota 2"), L"dota 2") >= 1000, "spacing forgiven");
+    check(appMatch(searchFold(L"Steam"), L"ыеуфь") >= 1000 && appMatch(searchFold(L"Телеграм"), L"ntktuhfv") >= 1000, "wrong layout found");
+    check(appMatch(searchFold(L"Notepad"), L"xyz") == -1, "app non-match");
     check(matchPositions(searchFold(L"Windows Terminal"), L"wtr") == std::vector<size_t>({0, 8, 10}), "fuzzy positions");
     check(matchPositions(searchFold(L"Dota 2"), L"ota") == std::vector<size_t>({1, 2, 3}), "substring positions");
     std::vector<history::Record> recent;

@@ -906,8 +906,10 @@ static void filter(bool keepSelection) {
     for (size_t i = 0; i < apps.size() && !only; ++i) {
         if (tab != CatAll && apps[i].category != tab) continue;
         if (browsing && apps[i].hidden) continue; // hidden apps only come back through search
-        auto s = matchFolded(apps[i].folded, query);
-        if (!apps[i].aliasFolded.empty()) s = std::max(s, matchFolded(apps[i].aliasFolded, query));
+        auto s = appMatch(apps[i].folded, query);
+        if (!apps[i].aliasFolded.empty()) s = std::max(s, appMatch(apps[i].aliasFolded, query));
+        // Programs and games come before AetherUI's own actions that match equally well.
+        if (s >= 0 && !browsing && apps[i].target.rfind(L"action:", 0) == 0) s = std::max(0, s - 150);
         if (s >= 0) scored.push_back({s, i});
     }
     std::stable_sort(scored.begin(), scored.end(), [browsing](auto a, auto b) {
@@ -923,7 +925,7 @@ static void filter(bool keepSelection) {
     results.clear();
     for (size_t i = 0; i < specials.size(); ++i) results.push_back(apps.size() + hits.size() + i);
     // With files on the way the apps keep the first rows (at most a handful) and the files follow.
-    size_t appLimit = wantFiles && !only ? 5 : 300;
+    size_t appLimit = wantFiles && !only ? 8 : 300;
     for (auto p : scored) {
         results.push_back(p.second);
         if (results.size() <= (size_t)maxResults) requestIcon(apps[p.second].target);
@@ -1246,6 +1248,7 @@ static bool drawDirect() {
     RECT r;
     GetClientRect(window, &r);
     if (settingsPage.active) {
+        settingsPage.cardDrawn = flyout.on;
         settingsPage.draw(rt, r);
         endTarget();
         return true;
@@ -2120,7 +2123,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     loadIconShape();
     settingsPage.init(host, window, device, animKick);
     if (glassOn) {
-        flyout.enable(window, !skin::isLight(theme.bg));
+        flyout.enable(window, theme.bg);
         glassOpacity = 0.f;
         SetTimer(window, CaretTimer, 265, nullptr);
     }
