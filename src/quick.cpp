@@ -29,6 +29,7 @@ static HWND window;
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
+static glass::Flyout flyout; // [appearance] glass=1 (experimental): translucent card over a blurred backdrop
 static std::wstring configPath;
 static int dpi = 96, mode = 1; // 1 quick settings, 2 notification centre
 static bool closing = false, activated = false, anchored = false, anchoredTop = true;
@@ -363,7 +364,7 @@ static void applyGeometry() {
         shownH = height;
     }
     if (alpha != shownAlpha) {
-        SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
+        if (!flyout.on) SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
         shownAlpha = alpha;
     }
 }
@@ -802,6 +803,16 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     }
 }
 static void draw() {
+    if (flyout.on) { // glass: the card (tint, sheen, rim) is drawn by the flyout helper over the blurred backdrop
+        auto rt = flyout.begin(device, window, std::clamp(openVisibility(), 0.f, 1.f), style.bg, style.s);
+        if (!rt) return;
+        RECT r;
+        GetClientRect(window, &r);
+        if (mode == 1) drawQuick(rt, r);
+        else drawCenter(rt, r);
+        flyout.end();
+        return;
+    }
     auto rt = target.begin(device, window);
     if (!rt) return;
     RECT r;
@@ -1083,6 +1094,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_DESTROY:
             frames.stop();
             KillTimer(w, DataTimer);
+            flyout.detach();
             render::release(target.target);
             if (wlan::handle) wlan::api().close(wlan::handle, nullptr);
             PostQuitMessage(0);
@@ -1136,7 +1148,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = className;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, className,
+    bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), className,
                              mode == 1 ? tr::pick(L"AetherUI — quick settings", L"AetherUI — быстрые настройки")
                                        : tr::pick(L"AetherUI — notifications", L"AetherUI — уведомления"),
                              WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
@@ -1146,6 +1159,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
+    if (glassOn) flyout.enable(window, !skin::isLight(style.bg));
     panelWidth = mode == 1 ? px(360) : px(380);
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));

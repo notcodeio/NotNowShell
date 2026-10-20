@@ -61,6 +61,7 @@ class Tooltip {
             frames_.enable(false);
             KillTimer(window_, PollTimer);
             ShowWindow(window_, SW_HIDE);
+            backdrop_.hide();
             visible_ = false;
             shown_ = 0.f;
         }
@@ -69,6 +70,7 @@ class Tooltip {
         frames_.stop();
         if (window_) {
             surface_.detach();
+            backdrop_.destroy();
             SetWindowLongPtrW(window_, GWLP_USERDATA, 0);
             DestroyWindow(window_);
         }
@@ -93,6 +95,7 @@ class Tooltip {
     float shown_ = 0.f;
     double last_ = 0;
     vsync::Pump frames_; // fade ticks at the display refresh rate
+    glass::Backdrop backdrop_; // blur behind the card while Style::glass is on
     int delayMs_ = 300, margin_ = 0, textWidth_ = 0;
     void wake() {
         last_ = vsync::nowMs();
@@ -142,6 +145,7 @@ class Tooltip {
                         self->frames_.enable(false);
                         if (!self->want_) {
                             ShowWindow(w, SW_HIDE);
+                            self->backdrop_.hide();
                             self->visible_ = false;
                         }
                     }
@@ -201,9 +205,20 @@ class Tooltip {
         dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                              D2D1::IdentityMatrix(), shown),
                       nullptr);
-        shadow(c, card, radius::Button);
-        c.fill(card, radius::Button, render::color(style_.bg, style_.popupOpacity / 100.f));
-        c.stroke(card, radius::Button, c.fg(alpha::Border));
+        if (style_.glass) {
+            if (shown > .5f && want_) {
+                RECT frame{};
+                GetWindowRect(window_, &frame);
+                backdrop_.place(window_, RECT{frame.left + (LONG)card.left, frame.top + (LONG)card.top, frame.left + (LONG)card.right, frame.top + (LONG)card.bottom},
+                                !skin::isLight(style_.bg));
+            } else
+                backdrop_.hide();
+            glass::decorate(dc, card, glass::Radius * s, style_.bg, s, .22f);
+        } else {
+            shadow(c, card, radius::Button);
+            c.fill(card, radius::Button, render::color(style_.bg, style_.popupOpacity / 100.f));
+            c.stroke(card, radius::Button, c.fg(alpha::Border));
+        }
         RECT text{(LONG)card.left, (LONG)card.top, (LONG)card.right, (LONG)card.bottom};
         c.text(text_, text, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f), DWRITE_TEXT_ALIGNMENT_CENTER);
         (void)s;

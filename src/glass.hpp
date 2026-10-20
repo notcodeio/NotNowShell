@@ -131,4 +131,39 @@ struct Backdrop {
         shown = false;
     }
 };
+// ---- flyout windows -------------------------------------------------------------------------------------------
+// The flyout processes (quick settings, mixer, network/power) are windows that ARE the card: DWM rounds them (8 px) and
+// the acrylic goes on the window itself, no companion needed. Glass mode swaps their opaque layered window and
+// HwndRenderTarget for a composition swap chain with per-pixel alpha, so the card can be translucent; the fade a
+// layered window gets from SetLayeredWindowAttributes is done with a layer opacity instead (the blur itself shows
+// at once). Usage: `if (flyout.want(config)) styles |= WS_EX_NOREDIRECTIONBITMAP, else WS_EX_LAYERED`; after the
+// window exists `flyout.enable(window, dark)`; then draw between `begin` and `end` and skip the opaque clear/card.
+struct Flyout {
+    bool on = false;
+    render::Device* device = nullptr;
+    render::Surface surface;
+    static bool want(const wchar_t* config) { return active(config); }
+    void enable(HWND window, bool dark) {
+        on = accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, Backdrop::tint(dark));
+    }
+    // The device context with the back buffer bound and the card (tint, sheen, rim) already drawn, or null.
+    ID2D1DeviceContext* begin(render::Device& d, HWND window, float opacity, COLORREF base, float s) {
+        if (!on) return nullptr;
+        device = &d;
+        if (!surface.ok() && !surface.attach(d, window)) return nullptr;
+        auto dc = surface.begin();
+        if (!dc) return nullptr;
+        RECT r;
+        GetClientRect(window, &r);
+        dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), opacity), nullptr);
+        decorate(dc, D2D1::RectF(0, 0, (float)r.right, (float)r.bottom), Radius * s, base, s, .22f);
+        return dc;
+    }
+    void end() {
+        if (!device) return;
+        device->dc->PopLayer();
+        surface.end();
+    }
+    void detach() { surface.detach(); }
+};
 } // namespace glass

@@ -18,6 +18,7 @@ static HWND window;
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
+static glass::Flyout flyout; // [appearance] glass=1 (experimental): translucent card over a blurred backdrop
 static audio::Endpoint output;
 static audio::Sessions sessions;
 static std::wstring configPath;
@@ -258,7 +259,7 @@ static void applyGeometry() {
         shownH = height;
     }
     if (alpha != shownAlpha) {
-        SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
+        if (!flyout.on) SetLayeredWindowAttributes(window, 0, (BYTE)alpha, LWA_ALPHA);
         shownAlpha = alpha;
     }
 }
@@ -430,14 +431,14 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
 }
 static bool draw() {
-    auto rt = target.begin(device, window);
+    ID2D1RenderTarget* rt = flyout.on ? (ID2D1RenderTarget*)flyout.begin(device, window, std::clamp(openVisibility(), 0.f, 1.f), style.bg, style.s) : target.begin(device, window);
     if (!rt) return false;
     RECT r;
     GetClientRect(window, &r);
     float s = scale();
     ui::Canvas canvas{rt, device.write, style};
-    rt->Clear(render::color(style.bg));
-    ui::card(canvas, render::rect(r));
+    if (!flyout.on) rt->Clear(render::color(style.bg));
+    if (!flyout.on) ui::card(canvas, render::rect(r));
     auto footer = footerRect(r.right);
     // Rows are clipped to the area above the footer while the window is still growing.
     rt->PushAxisAlignedClip(D2D1::RectF(0, 0, (float)r.right, (float)footer.top), D2D1_ANTIALIAS_MODE_ALIASED);
@@ -455,7 +456,8 @@ static bool draw() {
     auto link = settingsRect(r.right);
     canvas.text(tr::get(tr::MixerSettings), link, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
                 canvas.accent(lerp(ui::alpha::TextDim, 1.f, linkHover)), DWRITE_TEXT_ALIGNMENT_CENTER);
-    target.end();
+    if (flyout.on) flyout.end();
+    else target.end();
     return true;
 }
 static void place() {
@@ -785,7 +787,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = L"AetherUI.Mixer";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, wc.lpszClassName, tr::get(tr::MixerTitle),
+    bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), wc.lpszClassName, tr::get(tr::MixerTitle),
                              WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
@@ -793,6 +796,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
+    if (glassOn) flyout.enable(window, !skin::isLight(style.bg));
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
@@ -817,6 +821,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     pump.stop();
     while (iconJobs.load() > 0) Sleep(5); // pool jobs post to the window
     for (auto& entry : icons) render::release(entry.second.bitmap);
+    flyout.detach();
     render::release(target.target);
     device.reset();
     if (SUCCEEDED(com)) CoUninitialize();

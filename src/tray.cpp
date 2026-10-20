@@ -5,6 +5,7 @@
 #include "tray_layout.hpp"
 #include "taskbar.hpp"
 #include "recovery_journal.hpp"
+#include "glass.hpp"
 #include "config_transaction.hpp"
 #include "notify_history.hpp"
 #include "glyphs.hpp"
@@ -81,6 +82,8 @@ static bool collapse = false;
 static std::vector<std::wstring> pinned, order;
 static std::map<std::wstring, std::wstring> names; // icon key -> user chosen name
 static int popupOpacity = 98;                     // notification and drawer card, percent
+static bool glassOn = false;                      // [appearance] glass=1 (experimental): drawer and notification blur what lies behind them
+static glass::Backdrop drawerGlass, balloonGlass;
 static HWND drawer = nullptr;
 static render::Surface drawerSurface;
 static bool drawerOpen = false;
@@ -125,6 +128,8 @@ static void loadLayout() {
     pinned = traylayout::parse(ini(host.config, L"tray", L"pinned", L""));
     order = traylayout::parse(ini(host.config, L"tray", L"order", L""));
     popupOpacity = number(host.config, L"appearance", L"popupOpacity", 98, 80, 100);
+    glassOn = glass::active(host.config);
+    if (!glassOn) drawerGlass.hide(), balloonGlass.hide();
     // [trayNames] holds "exe#id=Custom name" lines.
     names.clear();
     std::vector<wchar_t> section(32768);
@@ -204,6 +209,7 @@ static void dismissNotice(UINT reason) {
     noticeVisible = false;
     KillTimer(balloon, 1);
     ShowWindow(balloon, SW_HIDE);
+    balloonGlass.hide();
     notices.erase(notices.begin());
     if (shown) callback(source, reason);
     showNotice();
@@ -261,6 +267,7 @@ static void cancelNotices(const Icon& icon) {
         noticeVisible = false;
         KillTimer(balloon, 1);
         ShowWindow(balloon, SW_HIDE);
+        balloonGlass.hide();
         callback(source, NIN_BALLOONHIDE);
     }
     showNotice();
@@ -321,6 +328,17 @@ static bool drawBalloon() {
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                          D2D1::IdentityMatrix(), shown),
                   nullptr);
+    if (glassOn) {
+        // The blur is a window of its own under this one (glass.hpp); it appears once the card has mostly slid in.
+        if (shown > .6f) {
+            RECT frame{};
+            GetWindowRect(balloon, &frame);
+            balloonGlass.place(balloon, RECT{frame.left + (LONG)card.left, frame.top + (LONG)card.top, frame.left + (LONG)card.right, frame.top + (LONG)card.bottom},
+                               !skin::isLight(theme.bg));
+        } else
+            balloonGlass.hide();
+        glass::decorate(dc, card, glass::Radius * s, theme.bg, s, .22f);
+    } else {
     // Soft shadow: a few widening translucent outlines under the card.
     for (int k = 4; k >= 1; --k)
         render::fillRound(dc, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
@@ -328,6 +346,7 @@ static bool drawBalloon() {
     render::fillRound(dc, card, radius, render::color(theme.bg, popupOpacity / 100.f));
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);
+    }
     render::fillRound(dc, D2D1::RectF(card.left + 14 * s, card.top + 16 * s, card.left + 17 * s, card.top + 36 * s), 1.5f * s,
                       render::color(theme.accent));
     RECT title{(LONG)(card.left + 26 * s), (LONG)(card.top + 12 * s), (LONG)(card.right - 44 * s), (LONG)(card.top + 40 * s)};
@@ -830,6 +849,7 @@ static void hideDrawerNow() {
     if (drawer) {
         KillTimer(drawer, 1);
         ShowWindow(drawer, SW_HIDE);
+        drawerGlass.hide();
     }
 }
 static void togglePin(Icon& icon) {
@@ -1055,12 +1075,24 @@ static bool drawDrawer() {
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                          D2D1::IdentityMatrix(), shown),
                   nullptr);
+    if (glassOn) {
+        // Blur window under the drawer: it takes the final card rectangle once the card is mostly open and goes at once on close.
+        if (shown > .6f && drawerOpen) {
+            RECT frame{};
+            GetWindowRect(drawer, &frame);
+            drawerGlass.place(drawer, RECT{frame.left + (LONG)card.left, frame.top + (LONG)card.top, frame.left + (LONG)card.right, frame.top + (LONG)card.bottom},
+                              !skin::isLight(theme.bg));
+        } else
+            drawerGlass.hide();
+        glass::decorate(dc, card, glass::Radius * s, theme.bg, s, .22f);
+    } else {
     for (int k = 4; k >= 1; --k)
         render::fillRound(dc, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
                           radius + k * 2 * s, render::color(RGB(0, 0, 0), .05f));
     render::fillRound(dc, card, radius, render::color(theme.bg, popupOpacity / 100.f));
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);
+    }
     int size = std::max(16, (int)(20 * s + .5f));
     for (size_t k = 0; k < list.size(); ++k) {
         float x = margin + pad + (k % d.columns) * (float)cell, y = margin + pad + (k / d.columns) * (float)cell;
@@ -2054,6 +2086,8 @@ extern "C" __declspec(dllexport) void Stop() {
         editorClass = false;
         animRunning = false;
         pump.stop();
+        drawerGlass.destroy();
+        balloonGlass.destroy();
         if (drawer) DestroyWindow(drawer);
         drawer = nullptr;
         if (balloon) DestroyWindow(balloon);
