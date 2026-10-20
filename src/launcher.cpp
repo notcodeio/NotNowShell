@@ -261,15 +261,61 @@ static const App& entry(size_t i) {
 static const wchar_t* tabLabel(int i) {
     return tabs[i].label.c_str();
 }
-static int tabWidth(int i) {
-    return MulDiv((int)tabs[i].label.size() * 8 + 28, dpi, 96);
+static int renameTab = -1; // a custom tab whose name is being typed into the search box
+static int tabClickIndex = -1;
+static ULONGLONG tabClickAt = 0;
+static void beginRename(int index);
+static void commitRename();
+static void cancelRename();
+static int tabMinWidth() { return MulDiv(56, dpi, 96); }
+static int tabStripWidth() {
+    RECT client{};
+    if (window) GetClientRect(window, &client);
+    return std::max<int>(0, client.right - 2 * MulDiv(16, dpi, 96));
+}
+// How many tabs fit when every chip is at its narrowest.
+static int tabCapacity() {
+    int gap = MulDiv(6, dpi, 96);
+    return std::max(4, (tabStripWidth() + gap) / (tabMinWidth() + gap));
+}
+// The strip is elastic: chips share the whole row. Short labels grow evenly to fill it; when the row is too full the longest
+// chips shrink first (never below tabMinWidth), and the label is cut with an ellipsis.
+static std::vector<int> tabWidths() {
+    int n = (int)tabs.size(), gap = MulDiv(6, dpi, 96), room = tabStripWidth() - gap * (n - 1);
+    std::vector<int> width(n);
+    int natural = 0;
+    for (int i = 0; i < n; ++i) natural += width[i] = MulDiv((int)tabs[i].label.size() * 8 + 28, dpi, 96);
+    if (natural <= room) { // stretch: the extra is split equally
+        int extra = room - natural;
+        for (int i = 0; i < n; ++i) width[i] += extra / n + (i < extra % n ? 1 : 0);
+        return width;
+    }
+    int minimum = tabMinWidth();
+    for (int excess = natural - room; excess > 0;) { // trim the widest chip, one pixel step at a time
+        int widest = 0;
+        for (int i = 1; i < n; ++i)
+            if (width[i] > width[widest]) widest = i;
+        if (width[widest] <= minimum) break;
+        int cut = std::min(excess, std::max(1, width[widest] - std::max(minimum, width[widest] - 4)));
+        width[widest] -= cut;
+        excess -= cut;
+    }
+    return width;
 }
 // Chip row under the search header; one geometry for drawing and hit testing.
 static RECT tabRect(int i) {
+    auto width = tabWidths();
     int x = MulDiv(16, dpi, 96);
-    for (int k = 0; k < i; ++k) x += tabWidth(k) + MulDiv(6, dpi, 96);
+    for (int k = 0; k < i; ++k) x += width[k] + MulDiv(6, dpi, 96);
     int y = headerHeight() + MulDiv(8, dpi, 96);
-    return RECT{x, y, x + tabWidth(i), y + MulDiv(28, dpi, 96)};
+    return RECT{x, y, x + width[i], y + MulDiv(28, dpi, 96)};
+}
+// The label that fits a chip of this width (about 8 px per character at 96 dpi).
+static std::wstring tabShownLabel(int i, int width) {
+    auto text = i == renameTab ? queryText() : tabs[i].label;
+    size_t fit = (size_t)std::max(1, (width * 96 / dpi - 16) / 8);
+    if (text.size() > fit) text = text.substr(0, fit > 1 ? fit - 1 : 1) + L"…";
+    return text;
 }
 static int tabAt(POINT p) {
     for (int t = 0; t < (int)tabs.size(); ++t) {
@@ -938,6 +984,15 @@ static void requestFiles(const std::wstring& query, bool content = false) {
 }
 static void filter(bool keepSelection) {
     if (settingsPage.active) { fitHeight(); return; }
+    if (renameTab >= 0) { // the box holds a tab name, not a search
+        ++fileGeneration;
+        results.clear();
+        hits.clear();
+        specials.clear();
+        selected = scroll = 0;
+        InvalidateRect(window, nullptr, FALSE);
+        return;
+    }
     auto raw = queryText();
     // "? text" searches the web, "c text" the contents of text files.
     int only = 0;
@@ -1209,6 +1264,7 @@ static void open(bool force = false) {
     GetCursorPos(&pt);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi);
+    renameTab = -1;
     loadTabs();
     tab = 0;
     int width = MulDiv(number(host.config, L"launcher", L"width", 560, 420, 900), dpi, 96), height = listTop() + maxResults * row + MulDiv(8, dpi, 96) + footerHeight();
@@ -1250,6 +1306,7 @@ static void finishSettings() {
 }
 // Footer: the keys that matter for the selected row.
 static std::wstring hintText() {
+    if (renameTab >= 0) return tr::pick(L"Type a name · Enter save · Esc cancel", L"Введите имя · Enter сохранить · Esc отмена");
     if (!results.empty() && selected >= 0 && selected < (int)results.size()) {
         auto& row = entry(results[selected]);
         if (row.file)
@@ -1429,7 +1486,9 @@ static bool drawDirect() {
         if (i == 0) // the pill glides between tabs
             render::fillRound(rt, D2D1::RectF(tabX, (float)chip.top, tabX + tabW, (float)chip.bottom),
                               ui::radius::Chip * s, render::color(theme.accent, .18f));
-        render::text(rt, write, tabLabel(i), chip, face, 12.5f * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
+        if (i == renameTab) // the name is being typed: the chip becomes an input
+            render::strokeRound(rt, render::rect(chip), ui::radius::Chip * s, render::color(theme.accent, .8f), 1.5f * s);
+        render::text(rt, write, tabShownLabel(i, chip.right - chip.left), chip, face, 12.5f * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
                      on ? render::color(theme.accent) : render::color(theme.fg, soft(.72f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     auto query = searchFold(queryText());
@@ -1534,6 +1593,11 @@ static bool drawDirect() {
 // The launcher's own keys (category, close, run, result menu, refresh, selection): shared by the native EDIT and the glass search box.
 static bool launcherKey(UINT a) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0;
+    if (renameTab >= 0) {
+        if (a == VK_RETURN) { commitRename(); return true; }
+        if (a == VK_ESCAPE) { cancelRename(); return true; }
+        if (a == VK_TAB || a == VK_UP || a == VK_DOWN) return true;
+    }
     int tabCount = (int)tabs.size();
     if (a == VK_TAB || (ctrl && a >= '1' && a < (UINT)('1' + tabCount))) {
         tab = a == VK_TAB ? (tab + (GetKeyState(VK_SHIFT) < 0 ? tabCount - 1 : 1)) % tabCount : (int)(a - '1');
@@ -1835,7 +1899,45 @@ static std::wstring tabNameFrom(std::wstring text) {
     for (int n = 2; taken(unique); ++n) unique = text + L" " + std::to_wstring(n);
     return unique;
 }
+static bool tabsFull() { return (int)tabs.size() >= tabCapacity(); }
+static std::wstring tabsFullNote() {
+    return std::wstring(tr::pick(L" (at most ", L" (помещается не больше ")) + std::to_wstring(tabCapacity()) +
+           tr::pick(L" tabs fit)", L" вкладок)");
+}
+static void beginRename(int index) {
+    if (index <= 0 || index >= (int)tabs.size() || tabs[index].kind != CatCustom) return;
+    renameTab = index;
+    tab = index;
+    setQuery(tabs[index].label, true);
+    focusQuery();
+    filter();
+    animKick();
+}
+static void cancelRename() {
+    if (renameTab < 0) return;
+    renameTab = -1;
+    setQuery(L"");
+    filter();
+    animKick();
+}
+static void commitRename() {
+    int index = renameTab;
+    if (index <= 0 || index >= (int)tabs.size()) { cancelRename(); return; }
+    auto typed = queryText();
+    auto old = tabs[index].label;
+    tabs[index].label.clear(); // its own name must not count as taken
+    auto name = tabNameFrom(typed);
+    if (typed.find_first_not_of(L" \t") == std::wstring::npos) name = old; // nothing typed: keep the name
+    tabs[index].label = name;
+    if (name != old) writeConfigValue(host.config, L"launcherTabs", old.c_str(), nullptr);
+    storeTabs();
+    renameTab = -1;
+    setQuery(L"");
+    filter();
+    animKick();
+}
 static int addTab(const std::wstring& wanted, const std::wstring& firstMember = {}) {
+    if (tabsFull()) return tab; // the menus disable "new tab" when there is no room; this is only a guard
     TabDef def;
     def.kind = CatCustom;
     def.label = tabNameFrom(wanted);
@@ -1862,9 +1964,13 @@ static void tabMenu(int index, POINT at) {
         return entry;
     };
     std::vector<ui::MenuItem> items;
-    items.push_back(item(NewTab, typed.empty() ? std::wstring(tr::pick(L"New tab", L"Новая вкладка"))
-                                               : std::wstring(tr::pick(L"New tab «", L"Новая вкладка «")) + name + L"»"));
-    if (custom && !typed.empty()) items.push_back(item(Rename, std::wstring(tr::pick(L"Rename to «", L"Переименовать в «")) + name + L"»"));
+    auto newLabel = typed.empty() ? std::wstring(tr::pick(L"New tab", L"Новая вкладка"))
+                                  : std::wstring(tr::pick(L"New tab «", L"Новая вкладка «")) + name + L"»";
+    bool full = tabsFull();
+    if (full) newLabel = std::wstring(tr::pick(L"New tab", L"Новая вкладка")) + tabsFullNote();
+    items.push_back(item(NewTab, newLabel));
+    items.back().disabled = full;
+    if (custom) items.push_back(item(Rename, tr::pick(L"Rename (or double-click)", L"Переименовать (или двойной клик)")));
     if (onTab && index > 1) items.push_back(item(Left, tr::pick(L"Move left", L"Сдвинуть влево")));
     if (onTab && index + 1 < (int)tabs.size()) items.push_back(item(Right, tr::pick(L"Move right", L"Сдвинуть вправо")));
     if (custom) items.push_back(item(Remove, tr::pick(L"Delete tab", L"Удалить вкладку"), true));
@@ -1886,11 +1992,8 @@ static void tabMenu(int index, POINT at) {
         tab = addTab(typed);
         setQuery(L"");
     } else if (id == Rename) {
-        auto old = tabs[index].label;
-        tabs[index].label = name;
-        writeConfigValue(host.config, L"launcherTabs", old.c_str(), nullptr);
-        storeTabs();
-        setQuery(L"");
+        beginRename(index);
+        return;
     } else if (id == Left || id == Right) {
         int to = id == Left ? index - 1 : index + 1;
         std::swap(tabs[index], tabs[to]);
@@ -1942,7 +2045,9 @@ static void appMenu(size_t index, POINT at) {
                              tabs[t].label + L"»";
                 items.push_back(item(100 + (int)t, label.c_str()));
             }
-        items.push_back(item(99, tr::pick(L"Add to a new tab", L"Добавить в новую вкладку")));
+        items.push_back(item(99, tabsFull() ? std::wstring(std::wstring(tr::pick(L"Add to a new tab", L"Добавить в новую вкладку")) + tabsFullNote()).c_str()
+                                            : tr::pick(L"Add to a new tab", L"Добавить в новую вкладку")));
+        items.back().disabled = tabsFull();
         if (app.custom) items.push_back(item(Remove, tr::pick(L"Remove from the launcher", L"Удалить из лаунчера"), true));
         items.push_back(ui::MenuItem::line());
     }
@@ -2313,7 +2418,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 solid(RECT{(LONG)tabX, first.top, (LONG)(tabX + tabW), first.bottom}, ui::blend(theme.bg, theme.accent, 18));
             }
             for (int t = 0; t < (int)tabs.size(); ++t)
-                label(dc, tabRect(t), tabLabel(t), t == tab ? theme.accent : theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                label(dc, tabRect(t), tabShownLabel(t, tabRect(t).right - tabRect(t).left), t == tab ? theme.accent : theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             int top = listTop(), scrolled = (int)lroundf(scrollPos * row);
             int bottom = std::min<int>(top + maxResults * row, r.bottom - footerHeight());
             IntersectClipRect(dc, 0, top, r.right, bottom);
@@ -2382,8 +2487,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (int t = tabAt(click); t >= 0) {
+                auto now = GetTickCount64();
+                bool twice = t == tabClickIndex && now - tabClickAt <= GetDoubleClickTime();
+                tabClickIndex = t;
+                tabClickAt = now;
+                if (renameTab >= 0 && t == renameTab) return 0;
+                if (renameTab >= 0) cancelRename();
                 tab = t;
-                filter();
+                if (twice && tabs[t].kind == CatCustom) beginRename(t); // double click: rename in place
+                else filter();
                 return 0;
             }
             int i = (GET_Y_LPARAM(b) - listTop()) / row + scroll;
