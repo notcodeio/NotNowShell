@@ -103,6 +103,23 @@ static void openFlyout(const wchar_t* exe, const wchar_t* option) {
     auto arguments = std::wstring(option) + (*option ? L" " : L"") + L"--config \"" + host.config + L"\"";
     run(window, exe, arguments.c_str());
 }
+// The clipboard history watcher (AetherUIClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
+static void startClipboardWatcher() {
+    if (!GetPrivateProfileIntW(L"clipboard", L"enabled", 1, host.config)) return;
+    if (FindWindowExW(HWND_MESSAGE, nullptr, L"AetherUI.ClipWatch", nullptr)) return;
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring directory = path;
+    directory.resize(directory.find_last_of(L"\\/"));
+    auto exe = directory + L"\\AetherUIClip.exe";
+    auto line = L"\"" + exe + L"\" --watch --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + host.config + L"\"";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, directory.c_str(), &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
 // [quick] nightLight / nightTemperature: the warm gamma ramp is applied again at start, after a reload and a display change.
 static void applyNightLight() {
     bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, host.config) != 0;
@@ -808,13 +825,13 @@ static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, const std::wstring& target
 }
 static std::wstring hotkeyLabel;
 static void updateHotkeyLabel() { hotkeyLabel = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell); }
-// The launcher module's own hotkeys (WM_HOTKEY ids 1..5). False when the launcher chord itself could not be had.
+// The launcher module's own hotkeys (WM_HOTKEY ids 1..6). False when the launcher chord itself could not be had.
 static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     static const struct {
         const wchar_t *key, *fallback;
-    } keys[] = {{L"launcher", L"Mod+Space"}, {L"settings", L"Mod+S"}, {L"quick", L"Mod+A"}, {L"center", L"Mod+N"}, {L"overview", L"Mod+Tab"}};
+    } keys[] = {{L"launcher", L"Mod+Space"}, {L"settings", L"Mod+S"}, {L"quick", L"Mod+A"}, {L"center", L"Mod+N"}, {L"overview", L"Mod+Tab"}, {L"clipboard", L"Mod+V"}};
     bool launcherKey = true;
-    for (int id = 1; id <= 5; ++id) {
+    for (int id = 1; id <= 6; ++id) {
         unbind(w, id);
         bool ok = bind(w, id, config, keys[id - 1].key, keys[id - 1].fallback, shell);
         if (id == 1) launcherKey = ok;
@@ -2110,6 +2127,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (a == 3) openFlyout(L"AetherUIQuick.exe", L"--quick");
             else if (a == 4) openFlyout(L"AetherUIQuick.exe", L"--center");
             else if (a == 5) openFlyout(L"AetherUIOverview.exe", L"");
+            else if (a == 6) openFlyout(L"AetherUIClip.exe", L"--show");
             else open();
             return 0;
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back
@@ -2431,7 +2449,7 @@ static bool createWindow(const wchar_t* config) {
 }
 static void destroyWindow() {
     settingsPage.stop();
-    for (int id = 1; id <= 5; ++id) unbind(window, id);
+    for (int id = 1; id <= 6; ++id) unbind(window, id);
     if (glassOn) KillTimer(window, CaretTimer);
     flyout.detach();
     flyout.on = false;
@@ -2495,6 +2513,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!bindKeys(window, h->config, h->shell))
         OutputDebugStringW(L"AetherUI: launcher hotkey unavailable; open it from the panel.\n");
     applyNightLight();
+    startClipboardWatcher();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
@@ -2570,7 +2589,7 @@ extern "C" __declspec(dllexport) void Stop() {
     settingsPage.stop();
     stopScan();
     stopStore();
-    for (int id = 1; id <= 5; ++id) unbind(window, id);
+    for (int id = 1; id <= 6; ++id) unbind(window, id);
     // Icon workers are not waited for (a stuck shell icon handler must not freeze the shell): the DLL stays pinned until
     // they return, and the new generation makes them drop their result.
     {

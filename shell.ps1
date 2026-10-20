@@ -37,7 +37,7 @@ if ($Action -eq 'Status') {
     return
 }
 if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
-    foreach ($name in @('AetherUISession.exe','AetherUI.exe','AetherUIFiles.exe','AetherUIControl.exe','AetherUIApps.exe','AetherUIIndex.exe','AetherUIQuick.exe','AetherUIOverview.exe','windows.dll','panel.dll','launcher.dll','tray.dll','aetherui.ini')) {
+    foreach ($name in @('AetherUISession.exe','AetherUI.exe','AetherUIFiles.exe','AetherUIControl.exe','AetherUIApps.exe','AetherUIIndex.exe','AetherUIQuick.exe','AetherUIOverview.exe','AetherUIClip.exe','windows.dll','panel.dll','launcher.dll','tray.dll','aetherui.ini')) {
         if (!(Test-Path -LiteralPath (Join-Path $buildRoot $name) -PathType Leaf)) { throw "Runtime file missing: $name. Build the selected directory first." }
     }
     if ($Action -eq 'Plan') {

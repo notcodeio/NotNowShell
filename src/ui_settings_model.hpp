@@ -47,6 +47,7 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"quick", L"Mod+A", Kind::Hotkey},
         {2, L"keys", L"center", L"Mod+N", Kind::Hotkey},
         {2, L"keys", L"overview", L"Mod+Tab", Kind::Hotkey},
+        {2, L"keys", L"clipboard", L"Mod+V", Kind::Hotkey},
         {2, L"keys", L"tile", L"Mod+T", Kind::Hotkey},
         {2, L"keys", L"float", L"Mod+F", Kind::Hotkey},
         {2, L"keys", L"layout", L"Mod+L", Kind::Hotkey},
@@ -107,6 +108,10 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"webSearch", L"https://www.google.com/search?q=%s", Kind::Text},
         {5, L"launcher", L"fileIndexMft", L"0", Kind::Toggle},
         {5, L"launcher", L"fileContentFolders", L"", Kind::Text},
+        {5, L"clipboard", L"enabled", L"1", Kind::Toggle},
+        {5, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
+        {5, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
+        {5, L"clipboard", L"persist", L"1", Kind::Toggle},
         {5, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"AetherUIFiles.exe"}},
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}, // in Appearance: a page of one setting helped nobody
         {1, L"windows", L"layoutMemory", L"0", Kind::Toggle},

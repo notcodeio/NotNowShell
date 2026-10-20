@@ -22,6 +22,7 @@
 #include "../src/file_index.hpp"
 #include "../src/launcher_query.hpp"
 #include "../src/quick_model.hpp"
+#include "../src/clip_model.hpp"
 #include "motion_tests.hpp"
 #include "safe_mode_tests.hpp"
 #include "text_field_tests.hpp"
@@ -768,6 +769,62 @@ int main() {
         check(shown::order(L"night,wifi,night,x", true, names, 3) == std::vector<int>({2, 0}), "order keeps the listed order, once each");
         check(shown::order(L"", false, names, 3) == std::vector<int>({0, 1, 2}) && shown::order(L"", true, names, 3).empty(), "order: missing key all, empty key none");
         check(shown::joinOrder({2, 0}, names, 3) == L"night,wifi", "joinOrder writes the order back");
+    }
+    {   // clipboard history: dedupe, pin, limits, search, kinds, file format
+        using namespace clip;
+        std::vector<Entry> list;
+        auto text = [](unsigned long long id, const wchar_t* t, unsigned long long time) {
+            Entry e;
+            e.id = id;
+            e.text = t;
+            e.time = time;
+            return e;
+        };
+        push(list, text(1, L"alpha", 10));
+        push(list, text(2, L"beta", 20));
+        check(list.size() == 2 && list[0].text == L"beta", "a new copy goes to the front");
+        togglePin(list, 1);
+        push(list, text(3, L"alpha", 30));
+        check(list.size() == 2 && list[0].text == L"alpha" && list[0].pinned && list[0].id == 1, "the same text moves up and keeps its pin and id");
+        Entry img;
+        img.id = 9;
+        img.type = Type::Image;
+        img.text = L"10x10";
+        push(list, img);
+        push(list, img);
+        check(list.size() == 4, "images are never merged");
+        std::vector<Entry> many;
+        for (int i = 0; i < 10; ++i) push(many, text(10 + i, (std::wstring(L"t") + std::to_wstring(i)).c_str(), 100 + i));
+        togglePin(many, 10); // the oldest, pinned
+        auto dropped = prune(many, 3, 0, 1000);
+        check(many.size() == 4 && dropped.size() == 6 && std::any_of(many.begin(), many.end(), [](const Entry& e) { return e.pinned; }), "limit drops the oldest unpinned, never a pinned one");
+        std::vector<Entry> aged;
+        push(aged, text(1, L"old", 1));
+        push(aged, text(2, L"new", 10000000ull * 86400 * 40));
+        check(prune(aged, 50, 30, 10000000ull * 86400 * 41).size() == 1 && aged.size() == 1 && aged[0].text == L"new", "entries older than the day limit go");
+        std::vector<Entry> found;
+        push(found, text(1, L"Hello World", 1));
+        push(found, text(2, L"hello there", 2));
+        push(found, text(3, L"other", 3));
+        togglePin(found, 1);
+        auto shownList = view(found, L"HELLO");
+        check(shownList.size() == 2 && found[shownList[0]].id == 1, "search is case-blind and lists pinned first");
+        check(view(found, L"hello wor").size() == 1 && view(found, L"").size() == 3 && view(found, L"zzz").empty(), "search needs every word");
+        auto kind = [&](const wchar_t* t) { return kindOf(text(1, t, 1)); };
+        check(kind(L"https://example.com/a") == Kind::Link && kind(L"me@example.com") == Kind::Mail && kind(L"C:/dev/x.exe") == Kind::Path &&
+                  kind(L"just words") == Kind::Text && kind(L"if (a) {\n  b = c;\n}") == Kind::Code,
+              "kinds of text");
+        auto round = parse(serialize(list));
+        check(round.size() == list.size() && round[0].text == list[0].text && round[0].pinned == list[0].pinned && round[1].type == Type::Image, "history file round trip");
+        Entry multi = text(5, L"line one\nline two \xD83D\xDE00", 7);
+        auto both = parse(serialize({multi, text(6, L"x", 8)}));
+        check(both.size() == 2 && both[0].text == multi.text, "payload may hold line breaks and emoji");
+        auto bytes = serialize({multi, text(6, L"second", 8)});
+        check(parse(bytes.substr(0, bytes.size() - 4)).size() == 1 && parse("garbage").empty(), "a torn last record is dropped");
+        check(preview(multi) == L"line one line two \xD83D\xDE00" && nextId(both) == 7, "preview is one line, ids grow");
+        auto cleared = both;
+        togglePin(cleared, 6);
+        check(clearUnpinned(cleared).size() == 1 && cleared.size() == 1 && cleared[0].id == 6, "clear keeps pinned entries");
     }
     {   // recovery journal: format, torn files, planning, idempotence
         using namespace journal;
