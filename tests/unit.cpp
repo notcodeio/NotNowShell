@@ -24,6 +24,7 @@
 #include "../src/quick_model.hpp"
 #include "motion_tests.hpp"
 #include "safe_mode_tests.hpp"
+#include "text_field_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -974,5 +975,6 @@ int main() {
     }
     runMotionTests(check);
     runSafeModeTests(check);
+    runTextFieldTests(check);
     std::cout << checks << " checks passed\n";
 }

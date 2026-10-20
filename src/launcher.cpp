@@ -14,6 +14,8 @@
 #include "tiling_memory_options.hpp"
 #include "file_index_client.hpp"
 #include "launcher_query.hpp"
+#include "glass.hpp"
+#include "text_field.hpp"
 #include "night_light.hpp"
 #include <atomic>
 #include <cmath>
@@ -41,6 +43,35 @@ enum Category { CatAll, CatApps, CatGames, CatAi, CatSystem, CatCount };
 static Host host;
 static HWND window, edit;
 static WNDPROC oldEdit;
+// [appearance] glass=1 (experimental): a translucent window over a blurred backdrop. A native EDIT cannot sit on a
+// composition-only window, so then the search box is `field`, drawn and edited by the launcher itself (`edit` stays null).
+static bool glassOn = false;
+static textfield::Field field;
+static glass::Flyout flyout;
+static float glassOpacity = 1.f, fieldScroll = 0.f;
+static bool fieldDragging = false, fieldVisible = true;
+static ULONGLONG fieldInput = 0, fieldClickAt = 0;
+static POINT fieldClickPoint{};
+static wchar_t pendingHigh = 0; // first half of a surrogate pair typed as two WM_CHAR
+static constexpr UINT_PTR CaretTimer = 9;
+static std::wstring queryText() { return glassOn ? field.text : title(edit); }
+static bool queryEmpty() { return glassOn ? field.text.empty() : GetWindowTextLengthW(edit) == 0; }
+static void setQuery(const std::wstring& text, bool select = false) {
+    if (glassOn) {
+        field.setText(text);
+        if (select) field.selectAll();
+        fieldScroll = 0;
+        fieldInput = GetTickCount64();
+        return;
+    }
+    SetWindowTextW(edit, text.c_str());
+    if (select) SendMessageW(edit, EM_SETSEL, 0, -1);
+}
+static void focusQuery() { SetFocus(glassOn ? window : edit); }
+static void showQuery(bool visible) {
+    if (glassOn) fieldVisible = visible;
+    else ShowWindow(edit, visible ? SW_SHOW : SW_HIDE);
+}
 static Theme theme;
 static std::vector<App> apps;
 static std::vector<size_t> results; // index into apps, then (>= apps.size()) into hits
@@ -161,7 +192,11 @@ static void applyWindowAnim() {
     // The same opacity everywhere, settings included: the slider lives on that page and must show its effect there
     // (the range stops at 85 %, so text stays readable over the windows behind).
     int opacity = launcherOpacity;
-    SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e * opacity / 100.f + .5f), LWA_ALPHA);
+    if (flyout.on) { // glass: no layered alpha, the frame fades with a layer opacity
+        glassOpacity = e * opacity / 100.f;
+        InvalidateRect(window, nullptr, FALSE);
+    } else
+        SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e * opacity / 100.f + .5f), LWA_ALPHA);
     SetWindowPos(window, nullptr, baseX, baseY + (int)lroundf(ui::popupOffset(e, dpi / 96.f)), 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
@@ -776,7 +811,7 @@ static void requestFiles(const std::wstring& query, bool content = false) {
 }
 static void filter(bool keepSelection) {
     if (settingsPage.active) { fitHeight(); return; }
-    auto raw = title(edit);
+    auto raw = queryText();
     // "? text" searches the web, "c text" the contents of text files.
     int only = 0;
     std::wstring fileText = raw;
@@ -975,7 +1010,7 @@ static void execute() {
                         }
         }
     } else {
-        auto s = title(edit);
+        auto s = queryText();
         if (!s.empty()) {
             // Explicit input may be a URL, executable, or quoted command with arguments.
             int argc = 0;
@@ -997,7 +1032,7 @@ static void execute() {
 static void open(bool force = false) {
     if (!force && settingsPage.active) {
         settingsPage.leave();
-        ShowWindow(edit, SW_SHOW);
+        showQuery(true);
         force = true;
     }
     if (IsWindowVisible(window) && wantShown && !force) {
@@ -1025,12 +1060,12 @@ static void open(bool force = false) {
     applyWindowAnim();
     SetWindowPos(window, HWND_TOPMOST, baseX, baseY, width, height, SWP_SHOWWINDOW);
     applyWindowAnim();
-    SetWindowTextW(edit, L"");
+    setQuery(L"");
     filter();
     animSnap();
     animKick();
     SetForegroundWindow(window);
-    SetFocus(edit);
+    focusQuery();
 }
 static void openSettings() {
     if (!device.factories()) {
@@ -1039,17 +1074,17 @@ static void openSettings() {
     }
     settingsPage.enter();
     open(true);
-    ShowWindow(edit, SW_HIDE);
+    showQuery(false);
     SetFocus(window);
     fitHeight();
     animKick();
 }
 static void finishSettings() {
-    ShowWindow(edit, SW_SHOW);
-    SetWindowTextW(edit, L"");
+    showQuery(true);
+    setQuery(L"");
     indexApps();
     filter();
-    SetFocus(edit);
+    focusQuery();
     animKick();
 }
 // Footer: the keys that matter for the selected row.
@@ -1063,7 +1098,7 @@ static std::wstring hintText() {
         if (row.file && !row.detail.empty() && !row.dir && hitsQuery.size() && hitsQuery[0] == L'\x01')
             return tr::pick(L"Enter open · Ctrl+Enter show in folder · Alt+Enter copy path · Esc", L"Enter открыть · Ctrl+Enter в папке · Alt+Enter путь · Esc");
     }
-    if (GetWindowTextLengthW(edit) == 0)
+    if (queryEmpty())
         return tr::pick(L"? web search · c text in files · Tab category · Esc", L"? поиск в сети · c текст в файлах · Tab категория · Esc");
     return tr::get(tr::Hints);
 }
@@ -1105,14 +1140,96 @@ static void drawName(ID2D1RenderTarget* rt, const std::wstring& name, const std:
     render::release(layout);
     render::release(format);
 }
+static void endTarget() {
+    if (flyout.on) flyout.end();
+    else target.end();
+}
+// ---- the search box of the glass launcher (textfield::Field drawn with Direct2D/DirectWrite) --------------------------
+// Same place the native EDIT occupies (see WM_SIZE).
+static RECT fieldRect() {
+    RECT r;
+    GetClientRect(window, &r);
+    int h = MulDiv(30, dpi, 96), left = MulDiv(52, dpi, 96);
+    return {left, (headerHeight() - h) / 2, r.right - MulDiv(124, dpi, 96), (headerHeight() - h) / 2 + h};
+}
+static IDWriteTextLayout* fieldLayout(float s, float height) {
+    IDWriteTextFormat* format = nullptr;
+    IDWriteTextLayout* layout = nullptr;
+    if (!device.write || FAILED(device.write->CreateTextFormat(fontFace.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+                                                               DWRITE_FONT_STRETCH_NORMAL, 18.f * s, L"", &format)))
+        return nullptr;
+    format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+    format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    device.write->CreateTextLayout(field.text.c_str(), (UINT32)field.text.size(), format, 100000.f, height, &layout);
+    render::release(format);
+    return layout;
+}
+// Caret position in UTF-16 units for a point in client coordinates.
+static size_t fieldPositionAt(int x, int y) {
+    RECT fr = fieldRect();
+    float s = dpi / 96.f;
+    auto layout = fieldLayout(s, (float)(fr.bottom - fr.top));
+    if (!layout) return field.caret;
+    BOOL trailing = FALSE, inside = FALSE;
+    DWRITE_HIT_TEST_METRICS m{};
+    layout->HitTestPoint((float)(x - fr.left) + fieldScroll, (float)(y - fr.top), &trailing, &inside, &m);
+    render::release(layout);
+    size_t at = m.textPosition + (trailing ? m.length : 0);
+    return std::min(at, field.text.size());
+}
+static void drawField(ID2D1RenderTarget* rt, float s) {
+    if (!glassOn || !fieldVisible) return;
+    RECT fr = fieldRect();
+    float width = (float)(fr.right - fr.left), height = (float)(fr.bottom - fr.top);
+    auto layout = fieldLayout(s, height);
+    if (!layout) return;
+    float caretX = 0, caretY = 0;
+    DWRITE_HIT_TEST_METRICS caret{};
+    layout->HitTestTextPosition((UINT32)field.caret, FALSE, &caretX, &caretY, &caret);
+    DWRITE_TEXT_METRICS total{};
+    layout->GetMetrics(&total);
+    float pad = 2 * s;
+    if (total.widthIncludingTrailingWhitespace <= width - pad) fieldScroll = 0;
+    else {
+        if (caretX - fieldScroll > width - pad) fieldScroll = caretX - (width - pad);
+        if (caretX - fieldScroll < 0) fieldScroll = caretX;
+        fieldScroll = std::clamp(fieldScroll, 0.f, std::max(0.f, total.widthIncludingTrailingWhitespace - (width - pad)));
+    }
+    rt->PushAxisAlignedClip(D2D1::RectF((float)fr.left, (float)fr.top, (float)fr.right, (float)fr.bottom), D2D1_ANTIALIAS_MODE_ALIASED);
+    float ox = fr.left - fieldScroll, oy = (float)fr.top;
+    if (field.hasSelection()) {
+        UINT32 count = 0;
+        layout->HitTestTextRange((UINT32)field.begin(), (UINT32)(field.end() - field.begin()), 0, 0, nullptr, 0, &count);
+        std::vector<DWRITE_HIT_TEST_METRICS> boxes(count);
+        if (count && SUCCEEDED(layout->HitTestTextRange((UINT32)field.begin(), (UINT32)(field.end() - field.begin()), 0, 0, boxes.data(), count, &count)))
+            for (auto& b : boxes)
+                render::fillRound(rt, D2D1::RectF(ox + b.left, oy + b.top, ox + b.left + b.width, oy + b.top + b.height), 3 * s,
+                                  render::color(theme.accent, .38f));
+    }
+    if (field.text.empty())
+        render::text(rt, device.write, tr::get(tr::SearchPlaceholder), fr, fontFace.c_str(), 18 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .45f));
+    else {
+        ID2D1SolidColorBrush* ink = nullptr;
+        rt->CreateSolidColorBrush(render::color(theme.fg), &ink);
+        if (ink) rt->DrawTextLayout(D2D1::Point2F(ox, oy), layout, ink, D2D1_DRAW_TEXT_OPTIONS_NONE);
+        render::release(ink);
+    }
+    bool blinkOn = ((GetTickCount64() - fieldInput) / 530) % 2 == 0;
+    if (blinkOn && GetFocus() == window && !field.hasSelection()) {
+        float h = caret.height > 0 ? caret.height : 22 * s, y = caret.height > 0 ? caretY : (height - h) / 2;
+        render::fillRound(rt, D2D1::RectF(ox + caretX, oy + y, ox + caretX + std::max(1.5f, 1.5f * s), oy + y + h), 0, render::color(theme.fg));
+    }
+    rt->PopAxisAlignedClip();
+    render::release(layout);
+}
 static bool drawDirect() {
-    auto rt = target.begin(device, window);
+    ID2D1RenderTarget* rt = flyout.on ? (ID2D1RenderTarget*)flyout.begin(device, window, glassOpacity, theme.bg, dpi / 96.f) : target.begin(device, window);
     if (!rt) return false;
     RECT r;
     GetClientRect(window, &r);
     if (settingsPage.active) {
         settingsPage.draw(rt, r);
-        target.end();
+        endTarget();
         return true;
     }
     bool returning = settingsPage.returning && settingsPage.transition < 1.f;
@@ -1125,7 +1242,7 @@ static bool drawDirect() {
     float s = dpi / 96.f;
     auto face = fontFace.c_str();
     auto write = device.write;
-    rt->Clear(render::color(theme.bg));
+    if (!flyout.on) rt->Clear(render::color(theme.bg));
     // Search glyph left of the edit box, divider under the header.
     ID2D1SolidColorBrush* muted = nullptr;
     rt->CreateSolidColorBrush(render::color(theme.fg, .55f), &muted);
@@ -1135,6 +1252,7 @@ static bool drawDirect() {
         rt->DrawLine(D2D1::Point2F(cx + 5 * s, cy + 5 * s), D2D1::Point2F(cx + 10 * s, cy + 10 * s), muted, 1.8f * s);
     }
     render::release(muted);
+    drawField(rt, s);
     RECT badge{r.right - (LONG)(110 * s), (LONG)(20 * s), r.right - (LONG)(20 * s), headerHeight() - (LONG)(20 * s)};
     render::fillRound(rt, render::rect(badge), ui::radius::Chip * s, render::color(theme.fg, .06f));
     render::text(rt, write, hotkeyLabel, badge, L"Cascadia Mono", 11 * s,
@@ -1150,7 +1268,7 @@ static bool drawDirect() {
         render::text(rt, write, tabLabel(i), chip, face, 12.5f * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
                      on ? render::color(theme.accent) : render::color(theme.fg, .72f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
-    auto query = searchFold(title(edit));
+    auto query = searchFold(queryText());
     int top = listTop();
     int scrolled = (int)lroundf(scrollPos * row);
     int listBottom = std::min<int>(top + maxResults * row, r.bottom - footerHeight());
@@ -1197,7 +1315,7 @@ static bool drawDirect() {
     rt->PopAxisAlignedClip();
     if (results.empty()) {
         auto line = row_(0);
-        auto typed = title(edit);
+        auto typed = queryText();
         bool noMatch = tab == CatAll && !typed.empty(); // the typed text can still be run as a command
         icon(line, noMatch ? L"∅" : tab == CatAll ? L"›" : L"∅", false);
         RECT label{line.left + (LONG)(62 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
@@ -1227,8 +1345,126 @@ static bool drawDirect() {
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Power, pbox, s * .8f,
                  powerHot > .01f ? render::color(theme.accent, .7f + .3f * powerHot) : render::color(theme.fg, .72f));
     if (returning) { rt->PopLayer(); rt->SetTransform(D2D1::Matrix3x2F::Identity()); }
-    target.end();
+    endTarget();
     return true;
+}
+// The launcher's own keys (category, close, run, result menu, refresh, selection): shared by the native EDIT and the glass search box.
+static bool launcherKey(UINT a) {
+    bool ctrl = GetKeyState(VK_CONTROL) < 0;
+    if (a == VK_TAB || (ctrl && a >= '1' && a <= '0' + CatCount)) {
+        tab = a == VK_TAB ? (tab + (GetKeyState(VK_SHIFT) < 0 ? CatCount - 1 : 1)) % CatCount : (int)(a - '1');
+        filter();
+        return true;
+    }
+    if (a == VK_ESCAPE) {
+        hideWindow();
+        return true;
+    }
+    if (a == VK_RETURN) {
+        execute();
+        return true;
+    }
+    if (a == VK_APPS || (a == VK_F10 && GetKeyState(VK_SHIFT) < 0)) { // the keyboard way to the result's menu
+        RECT box{};
+        GetWindowRect(window, &box);
+        POINT at{box.left + MulDiv(60, dpi, 96), box.top + listTop() + (selected - scroll + 1) * row};
+        appMenu(results.empty() ? SIZE_MAX : (size_t)selected, at);
+        return true;
+    }
+    if (a == VK_F5) {
+        indexed = false;
+        indexApps();
+        filter();
+        return true;
+    }
+    if (a == VK_DOWN || a == VK_UP) {
+        if (!results.empty())
+            selected = (selected + (a == VK_DOWN ? 1 : (int)results.size() - 1)) % (int)results.size();
+        ensureVisible();
+        animKick();
+        InvalidateRect(window, nullptr, FALSE);
+        return true;
+    }
+    return false;
+}
+// ---- editing the glass search box (the window gets the keys itself; there is no EDIT control) --------------------------
+static std::wstring clipboardText() {
+    std::wstring text;
+    if (!IsClipboardFormatAvailable(CF_UNICODETEXT) || !OpenClipboard(window)) return text;
+    if (auto memory = GetClipboardData(CF_UNICODETEXT))
+        if (auto data = (const wchar_t*)GlobalLock(memory)) {
+            text = data;
+            GlobalUnlock(memory);
+        }
+    CloseClipboard();
+    return text;
+}
+static void fieldTouched(bool textChanged) {
+    fieldInput = GetTickCount64(); // the caret shows solid while typing
+    if (textChanged) filter();
+    InvalidateRect(window, nullptr, FALSE);
+}
+// Editing and moving keys; false: not ours (the launcher's own keys follow in launcherKey).
+static bool fieldKey(UINT a) {
+    bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0, changed = false;
+    switch (a) {
+        case VK_LEFT: field.left(shift, ctrl); break;
+        case VK_RIGHT: field.right(shift, ctrl); break;
+        case VK_HOME: field.home(shift); break;
+        case VK_END: field.finish(shift); break;
+        case VK_BACK: changed = field.backspace(ctrl); break;
+        case VK_DELETE:
+            if (shift && field.hasSelection()) { // Shift+Delete cuts, as in the Windows edit control
+                copyText(field.selected());
+                changed = field.insert(L"");
+            } else
+                changed = field.del(ctrl);
+            break;
+        case VK_INSERT:
+            if (ctrl && field.hasSelection()) copyText(field.selected());
+            else if (shift) changed = field.insert(clipboardText());
+            else return false;
+            break;
+        case 'A':
+            if (!ctrl) return false;
+            field.selectAll();
+            break;
+        case 'C':
+            if (!ctrl) return false;
+            if (field.hasSelection()) copyText(field.selected());
+            break;
+        case 'X':
+            if (!ctrl) return false;
+            if (field.hasSelection()) {
+                copyText(field.selected());
+                changed = field.insert(L"");
+            }
+            break;
+        case 'V':
+            if (!ctrl) return false;
+            changed = field.insert(clipboardText());
+            break;
+        default: return false;
+    }
+    fieldTouched(changed);
+    return true;
+}
+static void fieldChar(wchar_t c) {
+    if (c < 32 || c == 127) return; // Enter, Tab, Esc, Backspace and Ctrl+letter arrive as WM_CHAR too
+    std::wstring text;
+    if (textfield::highSurrogate(c)) {
+        pendingHigh = c;
+        return;
+    }
+    if (textfield::lowSurrogate(c)) {
+        if (!pendingHigh) return;
+        text = std::wstring{pendingHigh, c};
+        pendingHigh = 0;
+    } else {
+        pendingHigh = 0;
+        text = std::wstring(1, c);
+    }
+    fieldTouched(field.insert(text));
 }
 static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
@@ -1261,40 +1497,7 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             SendMessageW(w, EM_SETSEL, 0, -1);
             return 0;
         }
-        if (a == VK_TAB || (ctrl && a >= '1' && a <= '0' + CatCount)) {
-            tab = a == VK_TAB ? (tab + (GetKeyState(VK_SHIFT) < 0 ? CatCount - 1 : 1)) % CatCount : (int)(a - '1');
-            filter();
-            return 0;
-        }
-        if (a == VK_ESCAPE) {
-            hideWindow();
-            return 0;
-        }
-        if (a == VK_RETURN) {
-            execute();
-            return 0;
-        }
-        if (a == VK_APPS || (a == VK_F10 && GetKeyState(VK_SHIFT) < 0)) { // the keyboard way to the result's menu
-            RECT box{};
-            GetWindowRect(window, &box);
-            POINT at{box.left + MulDiv(60, dpi, 96), box.top + listTop() + (selected - scroll + 1) * row};
-            appMenu(results.empty() ? SIZE_MAX : (size_t)selected, at);
-            return 0;
-        }
-        if (a == VK_F5) {
-            indexed = false;
-            indexApps();
-            filter();
-            return 0;
-        }
-        if (a == VK_DOWN || a == VK_UP) {
-            if (!results.empty())
-                selected = (selected + (a == VK_DOWN ? 1 : (int)results.size() - 1)) % (int)results.size();
-            ensureVisible();
-            animKick();
-            InvalidateRect(window, nullptr, FALSE);
-            return 0;
-        }
+        if (launcherKey(a)) return 0;
     }
     LRESULT result = CallWindowProcW(oldEdit, w, m, a, b);
     if ((m == WM_KEYDOWN || m == WM_CHAR || m == WM_CUT || m == WM_CLEAR || m == WM_PASTE || m == WM_UNDO) && GetWindowTextLengthW(w) == 0)
@@ -1335,7 +1538,7 @@ static void powerMenu(const RECT& button) {
     animKick();
     if (!id) { // dismissed: the launcher stays open and takes the focus back
         SetForegroundWindow(window);
-        SetFocus(edit);
+        focusQuery();
         return;
     }
     static const wchar_t* names[] = {L"", L"lock", L"sleep", L"signout", L"restart", L"shutdown"};
@@ -1370,7 +1573,7 @@ static void addApplication() {
     }
     dialog->Release();
     SetForegroundWindow(window);
-    SetFocus(edit);
+    focusQuery();
     if (path.empty()) return;
     auto name = path.substr(path.find_last_of(L"\\/") + 1);
     auto dot = name.find_last_of(L'.');
@@ -1381,8 +1584,7 @@ static void addApplication() {
     for (int n = 2; !ini(host.config, L"applications", unique.c_str()).empty(); ++n) unique = name + L" (" + std::to_wstring(n) + L")";
     if (!writeConfigValue(host.config, L"applications", unique.c_str(), path.c_str())) return;
     compose();
-    SetWindowTextW(edit, unique.c_str()); // shows the new entry at once
-    SendMessageW(edit, EM_SETSEL, 0, -1);
+    setQuery(unique, true); // shows the new entry at once, selected
     filter();
 }
 // Context menu of a result (index past the end: only "Add application…").
@@ -1424,7 +1626,7 @@ static void appMenu(size_t index, POINT at) {
     menuOpen = false;
     animKick();
     SetForegroundWindow(window);
-    SetFocus(edit);
+    focusQuery();
     if (id == Open) {
         selected = (int)index;
         execute();
@@ -1574,10 +1776,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return accepted;
         }
-        case WM_SETFOCUS:
-        case WM_KILLFOCUS:
-            settingsPage.accessibilitySync();
-            break;
         case WM_HOTKEY:
             if (a == 2) openSettings();
             else if (a == 3) openFlyout(L"AetherUIQuick.exe", L"--quick");
@@ -1599,9 +1797,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 fitHeight(); animKick();
                 return 0;
             }
+            if (glassOn && fieldVisible && (fieldKey((UINT)a) || launcherKey((UINT)a))) return 0;
             break;
         case WM_CHAR:
             if (settingsPage.active) { settingsPage.character((wchar_t)a); return 0; }
+            if (glassOn && fieldVisible) {
+                fieldChar((wchar_t)a);
+                return 0;
+            }
+            break;
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS:
+            if (glassOn) fieldTouched(false);
+            settingsPage.accessibilitySync();
             break;
         case WM_ACTIVATE:
             if (LOWORD(a) != WA_INACTIVE) {
@@ -1619,6 +1827,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             auto power = powerRect(client);
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (glassOn && fieldDragging) { // dragging out a selection in the search box
+                field.moveTo(fieldPositionAt(p.x, p.y), true);
+                fieldTouched(false);
+                return 0;
+            }
+            if (glassOn && fieldVisible) {
+                RECT fr = fieldRect();
+                if (PtInRect(&fr, p)) SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
+            }
             bool over = PtInRect(&power, p) != 0;
             if (over != powerOver) {
                 powerOver = over;
@@ -1673,6 +1890,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (animRunning) animStep();
             return 0;
         case WM_TIMER:
+            if (a == CaretTimer) { // blinking caret of the glass search box
+                if (glassOn && fieldVisible && IsWindowVisible(w) && !settingsPage.active) InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
             if (a == ContentTimer) {
                 KillTimer(w, ContentTimer);
                 if (contentPending && !pendingContent.empty()) requestFiles(pendingContent, true);
@@ -1691,6 +1912,23 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 GetClientRect(w, &client);
                 if (settingsPage.beginDrag(GET_X_LPARAM(b), GET_Y_LPARAM(b), client)) SetCapture(w);
                 return 0;
+            }
+            if (glassOn && fieldVisible) { // caret by click, a drag selects, a double click takes the word
+                POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+                RECT fr = fieldRect();
+                if (PtInRect(&fr, p)) {
+                    ULONGLONG now = GetTickCount64();
+                    bool twice = fieldClickAt && now - fieldClickAt <= GetDoubleClickTime() && abs(p.x - fieldClickPoint.x) < 5 && abs(p.y - fieldClickPoint.y) < 5;
+                    fieldClickAt = twice ? 0 : now;
+                    fieldClickPoint = p;
+                    size_t at = fieldPositionAt(p.x, p.y);
+                    if (twice) field.selectWordAt(at);
+                    else field.moveTo(at, GetKeyState(VK_SHIFT) < 0);
+                    fieldDragging = !twice;
+                    SetCapture(w);
+                    fieldTouched(false);
+                    return 0;
+                }
             }
             break;
         case WM_CAPTURECHANGED:
@@ -1743,7 +1981,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             SelectClipRgn(dc, nullptr);
             if (results.empty()) {
                 RECT line{24, top, r.right - 24, top + row};
-                auto typed = title(edit);
+                auto typed = queryText();
                 label(dc, line,
                       tab == CatAll && !typed.empty() ? tr::format(tr::get(tr::RunQuoted), typed)
                       : tab != CatAll                 ? std::wstring(tr::get(tr::NothingHere))
@@ -1762,6 +2000,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             POINT click{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             RECT client;
             GetClientRect(w, &client);
+            if (glassOn && (fieldDragging || GetCapture() == w) && !settingsPage.active) { // end of a drag in the search box
+                bool inField = fieldDragging;
+                fieldDragging = false;
+                if (GetCapture() == w) ReleaseCapture();
+                if (inField) return 0;
+            }
             if (settingsPage.active) {
                 if (settingsPage.dragging) {
                     settingsPage.drag(click.x, client);
@@ -1823,12 +2067,13 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     startupLog(host, L"Launcher: creating window");
-    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, wc.lpszClassName, L"AetherUI Launcher",
+    glassOn = glass::Flyout::want(h->config) && device.ready(); // glass: composition window with its own search box (applies at start)
+    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), wc.lpszClassName, L"AetherUI Launcher",
                              WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, wc.hInstance, nullptr);
     if (!window) return FALSE;
     pump.start(window, FrameMsg);
     startWatch(); // installs and uninstalls refresh the list
-    SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+    if (!glassOn) SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
     // Windows 11 rounds the corners and draws a soft shadow; earlier versions ignore these attributes.
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
@@ -1840,14 +2085,21 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     theme.init(h->config, dpi, 18);
     launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
     settingsPage.init(host, window, device, animKick);
+    if (glassOn) {
+        flyout.enable(window, !skin::isLight(theme.bg));
+        glassOpacity = 0.f;
+        SetTimer(window, CaretTimer, 265, nullptr);
+    }
     COLORREF border = RGB((GetRValue(theme.bg) * 4 + GetRValue(theme.fg)) / 5, (GetGValue(theme.bg) * 4 + GetGValue(theme.fg)) / 5,
                           (GetBValue(theme.bg) * 4 + GetBValue(theme.fg)) / 5);
     DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     startupLog(host, L"Launcher: creating edit");
-    edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 22, 24, 596, 30, window, (HMENU)1,
-                           wc.hInstance, nullptr);
-    SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
-    oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
+    if (!glassOn) {
+        edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 22, 24, 596, 30, window, (HMENU)1,
+                               wc.hInstance, nullptr);
+        SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
+        oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
+    }
     if (!bind(window, 1, h->config, L"launcher", L"Mod+Space", h->shell))
         OutputDebugStringW(L"AetherUI: launcher hotkey unavailable; open it from the panel.\n");
     bind(window, 2, h->config, L"settings", L"Mod+S", h->shell);
@@ -1942,6 +2194,11 @@ extern "C" __declspec(dllexport) void Stop() {
         releaseIconBitmaps();
         icons.clear();
     }
+    if (glassOn) KillTimer(window, CaretTimer);
+    flyout.detach();
+    flyout.on = false;
+    glassOn = false;
+    field.clear();
     render::release(target.target);
     pump.stop();
     DestroyWindow(window);
