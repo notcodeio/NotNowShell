@@ -92,7 +92,6 @@ inline const std::vector<Field>& fields() {
         {4, L"quick", L"project", L"", Kind::Indicator},
         {4, L"quick", L"focus", L"", Kind::Indicator},
         {4, L"quick", L"keyboard", L"", Kind::Indicator},
-        {5, L"launcher", L"ai", L"", Kind::Text},
         {5, L"launcher", L"games", L"", Kind::Text},
         {5, L"launcher", L"history", L"1", Kind::Toggle},
         {5, L"launcher", L"storeApps", L"1", Kind::Toggle},
