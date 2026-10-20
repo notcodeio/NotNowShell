@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $dist = Join-Path $PSScriptRoot 'dist'
 $package = Join-Path $dist 'AetherUI'
+# Start empty: files left by an earlier package (a removed module, a log of a run from dist) must not ship again.
+if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $package 'build'), (Join-Path $package 'config\themes') | Out-Null
 foreach ($file in @('AetherUISession.exe','AetherUI.exe','AetherUIFiles.exe','AetherUIControl.exe','AetherUIMixer.exe','AetherUIApps.exe','AetherUIIndex.exe','AetherUIQuick.exe','AetherUIOverview.exe','windows.dll','panel.dll','launcher.dll','tray.dll')) {
     $source = Join-Path $PSScriptRoot "$BuildDirectory\$file"
