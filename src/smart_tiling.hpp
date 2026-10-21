@@ -145,6 +145,7 @@ inline void externalMoves(const std::vector<monitorid::Entry>& previous) {
 
 inline void position(Client& client, layout::Rect target) {
     if (!valid(client)) return;
+    if (keepUserMaximized(client)) return; // windows.cpp: a tiled window the user maximized keeps its slot
     if (IsZoomed(client.w)) {
         auto now = GetTickCount64();
         if (!client.positionedAt || now - client.positionedAt >= 250) {
@@ -161,6 +162,8 @@ inline void position(Client& client, layout::Rect target) {
     }
     RECT outer{};
     if (!GetWindowRect(client.w, &outer)) return;
+    client.placed = true;
+    client.zoomFitted = false;
     RECT visible = outer;
     DwmGetWindowAttribute(client.w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible));
     RECT expected{target.x - (visible.left - outer.left), target.y - (visible.top - outer.top),

@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/windows.cpp"
 #include "tiling_model.hpp"
 #include "tiling_scene.hpp"
@@ -85,6 +86,7 @@ int main() {
     check(fallback[0].x == fallback[1].x && fallback[0].w == 980 && fallback[1].w == 980,
           "impossible columns temporarily use full-area monocle");
 
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp): the Win32 half below shares the machine
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto originalDesktop = GetThreadDesktop(GetCurrentThreadId());
     auto name = L"AetherUI.TilingTests." + std::to_wstring(GetCurrentProcessId());
@@ -162,12 +164,41 @@ int main() {
     clients.front().minimumChecked = 0;
     refresh();
     pump();
+    // A tiled window the user maximizes stays maximized over the other tiles, which do not move; restoring it brings it
+    // back to its own tile (owner decision 21.10.2026). A window that was never placed (it opened maximized) is restored.
+    RECT tileBefore{}, otherBefore{};
+    GetWindowRect(first, &tileBefore);
+    GetWindowRect(legacy, &otherBefore);
+    check(clients.front().placed, "a tiled client is marked as placed");
     ShowWindow(first, SW_MAXIMIZE);
     refresh();
     pump();
     refresh();
     pump();
-    check(!IsZoomed(first) && !clients.front().overlapping, "maximized client restores before normal tiling");
+    RECT otherDuring{};
+    GetWindowRect(legacy, &otherDuring);
+    check(IsZoomed(first) && clients.front().positionAttempts == 0 && !clients.front().smartFloating,
+          "user-maximized tiled client stays maximized without restore attempts");
+    check(EqualRect(&otherBefore, &otherDuring) != 0, "other tiles keep their geometry while a client is maximized");
+    RECT zoomed{};
+    DwmGetWindowAttribute(first, DWMWA_EXTENDED_FRAME_BOUNDS, &zoomed, sizeof(zoomed));
+    auto tilingArea = workArea(MonitorFromWindow(first, MONITOR_DEFAULTTONEAREST), monitorDpi(MonitorFromWindow(first, MONITOR_DEFAULTTONEAREST)));
+    RECT clipped{};
+    check(IntersectRect(&clipped, &zoomed, &tilingArea) && EqualRect(&clipped, &zoomed),
+          "maximized client stays inside the tiling area (not under the panel band)");
+    ShowWindow(first, SW_RESTORE);
+    refresh();
+    pump();
+    RECT tileAfter{};
+    GetWindowRect(first, &tileAfter);
+    check(!IsZoomed(first) && EqualRect(&tileBefore, &tileAfter) != 0, "restored client returns to its own tile");
+    clients.front().placed = false; // as if it had opened maximized
+    ShowWindow(first, SW_MAXIMIZE);
+    refresh();
+    pump();
+    refresh();
+    pump();
+    check(!IsZoomed(first) && !clients.front().overlapping, "client that opened maximized restores before normal tiling");
     action(LayoutGrid);
     configure();
     check(mode == layout::Mode::Grid, "layout selection survives config reload");
