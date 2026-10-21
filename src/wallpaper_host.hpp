@@ -467,6 +467,17 @@ class Service {
         }
         frame();
     }
+    // Test hook: AETHERUI_WALLPAPER_FADE_SPEED (0.01..1) slows the crossfade so a test on a loaded machine can still see
+    // the state where both pictures are drawn. Unset = 1 (the 140 ms of motion::WallpaperFade).
+    static float fadeSpeed() {
+        static float speed = [] {
+            wchar_t value[16]{};
+            if (!GetEnvironmentVariableW(L"AETHERUI_WALLPAPER_FADE_SPEED", value, 16)) return 1.f;
+            float v = (float)_wtof(value);
+            return v >= .01f && v <= 1.f ? v : 1.f;
+        }();
+        return speed;
+    }
     static double nowMs() {
         static LARGE_INTEGER frequency{};
         if (!frequency.QuadPart) QueryPerformanceFrequency(&frequency);
@@ -476,7 +487,7 @@ class Service {
     }
     void frame() {
         double now = nowMs();
-        float dt = (float)std::min(now - lastFrame_, 50.0) / 1000.f;
+        float dt = (float)std::min(now - lastFrame_, 50.0) / 1000.f * fadeSpeed();
         lastFrame_ = now;
         fade_.step(dt, motion::reducedMotion());
         for (auto& w : wins_) paintWindow(w.hwnd);

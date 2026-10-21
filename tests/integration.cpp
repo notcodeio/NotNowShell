@@ -176,6 +176,9 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"wallpapers", nullptr, nullptr, config.c_str()); // left by an aborted run: the layer test starts without it
     WritePrivateProfileStringW(L"windows", L"motion", L"off", config.c_str()); // checks below sample geometry right after commands; wallpaper_integration.hpp switches glides on for its own test
     WritePrivateProfileStringW(L"windows", L"tiling", L"1", config.c_str());
+    // The wallpaper crossfade (140 ms) lasts ~2 s in the cores started below: wallpaper_integration.hpp must catch a frame
+    // where both pictures are drawn, which a loaded machine (another suite running in parallel) skipped at full speed.
+    SetEnvironmentVariableW(L"AETHERUI_WALLPAPER_FADE_SPEED", L"0.07");
     original = GetThreadDesktop(GetCurrentThreadId());
     std::wstring name = L"AetherUI.Tests." + std::to_wstring(GetCurrentProcessId());
     desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
@@ -1132,8 +1135,13 @@ int wmain(int argc, wchar_t** argv) {
     PostMessageW(host, WM_CLOSE, 0, 0);
     check(until([] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }), "clean shell shutdown");
     for (size_t i = 0; i < windows.size(); ++i) {
-        RECT r;
-        GetWindowRect(windows[i], &r);
+        // The core gives the placement back asynchronously (WPF_ASYNCWINDOWPLACEMENT): the requests wait in this thread's
+        // queue and may still be there when the core process has already ended, so pump until they are applied.
+        RECT r{};
+        until([&] {
+            GetWindowRect(windows[i], &r);
+            return EqualRect(&r, &before[i]) != 0;
+        }, 3000);
         check(IsWindowVisible(windows[i]) && !GetPropW(windows[i], L"AetherUI.Managed"),
               "window restored and recovery properties cleared");
         check(EqualRect(&r, &before[i]) != 0, "original window geometry restored");
