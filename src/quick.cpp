@@ -49,6 +49,7 @@ struct Item {
 };
 static std::vector<Item> items;
 static std::vector<float> hot;
+static ui::Press press; // the item under the held button (ui::press rule); keyed by item id
 static int selected = -1, contentHeight = 0;
 // Opening like the other flyouts: the card grows from its first row while the rows come in group by group.
 static float heightShown = 0;
@@ -731,17 +732,23 @@ static TileInfo tileInfo(int id) {
     }
     return t;
 }
-static void drawTile(const ui::Canvas& c, int id, const D2D1_RECT_F& box, float amount) {
+static void drawTile(const ui::Canvas& c, int id, const D2D1_RECT_F& slot, float amount, float held = 0.f) {
     auto t = tileInfo(id);
-    float s = style.s, cy = (box.top + box.bottom) / 2;
+    float s = style.s;
+    if (!t.available) held = 0.f;
+    auto box = ui::pressedBox(slot, held, s);
+    float cy = (box.top + box.bottom) / 2;
+    auto shade = [&] { ui::pressShade(c, box, ui::radius::Base, held); }; // over the backing, under the glyph and text
     if (style.clarity) { // a neutral tile; the state lives in a round badge: accent when on, as in Control Center
         c.fill(box, ui::radius::Base, c.fg((t.available ? .07f : .03f) + .05f * amount));
+        shade();
         float cx = box.left + px(26), d = 14 * s;
         c.fill(D2D1::RectF(cx - d, cy - d, cx + d, cy + d), d / s, t.on ? c.accent() : c.fg(t.available ? .12f : .05f));
         glyph(c, id, cx, cy, 10 * s, t.available ? (t.on ? c.onAccent() : c.fg(.9f)) : c.fg(.35f));
     } else {
         c.fill(box, ui::radius::Base, t.on ? c.accent(.20f + .10f * amount) : c.fg((t.available ? .06f : .03f) + .06f * amount));
         if (t.on) c.stroke(box, ui::radius::Base, c.accent(.55f), 1.f);
+        shade();
         glyph(c, id, box.left + px(26), cy, 10 * s, t.available ? (t.on ? c.accent() : c.fg(.9f)) : c.fg(.35f));
     }
     RECT label{(LONG)box.left + px(48), (LONG)box.top + px(10), (LONG)box.right - px(8), (LONG)cy + px(2)};
@@ -763,11 +770,13 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
         RowFade fade(rt, groupAmount(item), 8 * s);
-        auto box = render::rect(item.box);
+        float held = press.of(item.id);
+        auto box = ui::pressedBox(render::rect(item.box), held, s);
         float amount = i < hot.size() ? hot[i] : 0.f;
         float cy = (box.top + box.bottom) / 2;
         if (item.id == VolumeMute) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, box, ui::radius::Base, held);
             glyph(c, muted ? VolumeMute : VolumeSlider, (box.left + box.right) / 2, cy, 9 * s, muted ? c.fg(.5f) : c.fg(.9f));
         } else if (item.id == VolumeSlider || item.id == BrightnessSlider) {
             bool isVolume = item.id == VolumeSlider;
@@ -787,17 +796,21 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
         } else if (item.id >= TileWifi && item.id < TileWifi + TileCount) {
             if (item.id != tileDragging) {
                 auto glide = slide.find(item.id);
-                auto shifted = glide == slide.end() ? box : D2D1::RectF(box.left + glide->second.x, box.top + glide->second.y, box.right + glide->second.x, box.bottom + glide->second.y);
-                drawTile(c, item.id, shifted, amount);
+                auto slot = render::rect(item.box);
+                auto shifted = glide == slide.end() ? slot : D2D1::RectF(slot.left + glide->second.x, slot.top + glide->second.y, slot.right + glide->second.x, slot.bottom + glide->second.y);
+                drawTile(c, item.id, shifted, amount, held);
             } // the dragged one is drawn last, over the others
         } else if (item.id == VolumeDevice) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, box, ui::radius::Base, held);
             ui::chevron(c, (box.left + box.right) / 2, cy, true, c.fg(.55f + .4f * amount));
         } else if (item.id == Customize) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, box, ui::radius::Base, held);
             glyph(c, Customize, (box.left + box.right) / 2, cy, 9 * s, c.fg(.55f + .4f * amount));
         } else if (item.id == OpenSettings) {
-            ui::divider(c, 0, (float)r.right, box.top);
+            ui::divider(c, 0, (float)r.right, (float)item.box.top);
+            ui::pressShade(c, box, ui::radius::Base, held);
             c.text(tr::get(tr::OpenWindowsSettings), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(lerp(ui::alpha::TextDim, 1.f, amount)),
                    DWRITE_TEXT_ALIGNMENT_CENTER);
         }
@@ -839,11 +852,13 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
         RowFade fade(rt, groupAmount(item), 8 * s, leaveAmount(item), (float)(item.box.right - item.box.left));
-        auto box = render::rect(item.box);
+        float held = press.of(item.id);
+        auto box = ui::pressedBox(render::rect(item.box), held, s);
         float amount = i < hot.size() ? hot[i] : 0.f;
         float cy = (box.top + box.bottom) / 2;
         if (item.id == Prev || item.id == Next) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, box, ui::radius::Base, held);
             ui::chevron(c, (box.left + box.right) / 2, cy, item.id == Next, c.fg(.85f));
         } else if (item.id == MonthTitle) {
             std::wstring title = monthName(calendarMonth) + L" " + std::to_wstring(calendarYear);
@@ -857,21 +872,24 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
                 c.text(weekdayName((first + index) % 7), head, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.5f), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
             bool isToday = cell.year == today.wYear && cell.month == today.wMonth && cell.day == today.wDay;
-            float d = std::min(box.right - box.left, box.bottom - box.top) - 4 * s, cx = (box.left + box.right) / 2;
-            auto dot = D2D1::RectF(cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2);
+            float d = std::min((float)(item.box.right - item.box.left), (float)(item.box.bottom - item.box.top)) - 4 * s, cx = (box.left + box.right) / 2;
+            auto dot = ui::pressedBox(D2D1::RectF(cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2), held, s);
             int weekday = (first + index) % 7; // 0 = Monday
             if (isToday) c.fill(dot, d / 2 / s, c.accent(.95f));
             else if (index == dayIndex) c.fill(dot, d / 2 / s, c.fg(.14f));
             else if (amount > .01f) c.fill(dot, d / 2 / s, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, dot, d / 2 / s, held);
             auto ink = isToday ? (style.clarity ? c.onAccent() : render::color(style.bg)) : cell.inMonth ? c.fg(weekday >= 5 ? .75f : .95f) : c.fg(.3f);
             c.text(std::to_wstring(cell.day), item.box, ui::font::Text, isToday ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id == ClearAll) {
             ui::State state;
             state.hot = amount;
             state.disabled = notices.empty();
+            state.pressed = held;
             ui::button(c, box, tr::pick(L"Clear all", L"Очистить"), ui::Kind::Normal, state);
         } else if (item.id == DndToggle) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, box, ui::radius::Base, held);
             RECT label{item.box.left + px(10), item.box.top, item.box.right - px(50), item.box.bottom};
             c.text(tr::pick(L"Do not disturb", L"Не беспокоить"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
             float th = 18 * s, tw = 32 * s;
@@ -884,6 +902,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             const auto& n = notices[index];
             auto card = D2D1::RectF(box.left, box.top + px(3), box.right, box.bottom - px(3));
             c.fill(card, ui::radius::Base, c.fg(.05f + .04f * amount));
+            ui::pressShade(c, card, ui::radius::Base, held);
             RECT appLine{(LONG)card.left + px(12), (LONG)card.top + px(8), (LONG)card.right - px(90), (LONG)card.top + px(26)};
             c.text(quick::prettyApp(n.app), appLine, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.9f));
             RECT age{(LONG)card.right - px(100), (LONG)card.top + px(8), (LONG)card.right - px(36), (LONG)card.top + px(26)};
@@ -901,6 +920,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             float visible = std::max(rowHot, amount);
             if (visible > .02f) {
                 if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(.12f * amount));
+                ui::pressShade(c, box, ui::radius::Base, held);
                 float h = 4 * s, cx = (box.left + box.right) / 2;
                 c.line(Pt{cx - h, cy - h}, Pt{cx + h, cy + h}, c.fg(.8f * visible), 1.5f * s);
                 c.line(Pt{cx + h, cy - h}, Pt{cx - h, cy + h}, c.fg(.8f * visible), 1.5f * s);
@@ -949,6 +969,7 @@ static void step() {
     lastTick = now;
     bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= press.step(dt, ui::reducedMotion());
     for (size_t g = 0; g < appear.size(); ++g) { // groups come in one after another, like the rows of the mixer
         bool turn = g == 0 || appear[g - 1] > .35f;
         busy |= ui::approach(appear[g], turn ? 1.f : 0.f, dt, ui::time::Open);
@@ -1362,7 +1383,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             TrackMouseEvent(&track);
             return 0;
         }
+        case WM_CAPTURECHANGED:
+            if (press.held) {
+                press.up();
+                wake();
+            }
+            return 0;
         case WM_MOUSELEAVE:
+            if (press.held && !pressId && !dragging) { press.up(); wake(); }
             if (!dragging) {
                 selected = -1;
                 wake();
@@ -1372,6 +1400,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b), index = itemAt(x, y);
             if (index < 0) return 0;
             int id = items[index].id;
+            press.down(id);
+            wake();
             if (mode == 1 && (id == VolumeSlider || id == BrightnessSlider)) {
                 dragging = id;
                 SetCapture(w);
@@ -1394,6 +1424,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_LBUTTONUP:
+            if (press.held) {
+                press.up();
+                wake();
+            }
             if (pressId) {
                 int id = pressId;
                 bool moved = tileDragging != 0;
@@ -1482,6 +1516,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         LocalFree(args);
     }
+    if (nightHold) {
+        int held = nightlight::runHold(configPath.c_str());
+        if (SUCCEEDED(com)) CoUninitialize();
+        return held;
+    }
     if (nightOnly) {
         bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str()) != 0;
         nightlight::apply(configPath.c_str(), on);
@@ -1522,11 +1561,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
     if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border)); // glass: no system line, the card draws its own edge
     SYSTEMTIME now;
-    if (nightHold) {
-        int held = nightlight::runHold(configPath.c_str());
-        if (SUCCEEDED(com)) CoUninitialize();
-        return held;
-    }
     GetLocalTime(&now);
     calendarYear = now.wYear;
     calendarMonth = now.wMonth;

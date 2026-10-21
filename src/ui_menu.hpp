@@ -43,6 +43,7 @@ struct Menu {
     HWND window = nullptr;
     std::vector<RECT> rows; // client coordinates
     std::vector<float> hot;
+    Press press; // the row under the held button (the ui::press rule); the menu acts on release
     RECT card{};
     int sel = -1, margin = 0, result = 0;
     float open = 0.f;
@@ -129,6 +130,7 @@ inline void paint(Menu& m) {
         State state;
         state.hot = m.hot[i];
         state.disabled = item.disabled;
+        state.pressed = m.press.of((int)i);
         auto titleRow = r;
         // clarity fills the selected row with the accent: everything drawn on it takes the on-accent colour
         bool lit = m.st.filled((int)i == m.sel) && !item.danger && !item.disabled;
@@ -136,6 +138,7 @@ inline void paint(Menu& m) {
             row(c, r, L"", L"", nullptr, (int)i == m.sel, state, item.danger);
             titleRow.bottom = titleRow.top + 30 * s;
             state.hot = 0;
+            state.pressed = 0.f;
         }
         // A "✓" detail marks an active option and is drawn as a vector tick; other details are hotkeys or values.
         bool ticked = item.detail == L"✓";
@@ -253,6 +256,7 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             m->last = now;
             bool moving = approach(m->open, m->closing ? 0.f : 1.f, dt, m->closing ? time::Close : time::Open);
             for (size_t i = 0; i < m->hot.size(); ++i) moving |= approach(m->hot[i], (int)i == m->sel ? 1.f : 0.f, dt, time::Hover);
+            moving |= m->press.step(dt, reducedMotion());
             InvalidateRect(w, nullptr, FALSE);
             if (!moving) m->frames.enable(false);
             return 0;
@@ -282,11 +286,21 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             if (!PtInRect(&m->card, p)) {
                 m->done = true;
                 m->closeAll = true;
+            } else if (msg == WM_LBUTTONDOWN && !m->closing) {
+                int index = rowAt(*m, p.x, p.y);
+                if (index >= 0) {
+                    m->press.down(index);
+                    wake(*m);
+                }
             }
             return 0;
         }
         case WM_LBUTTONUP:
         case WM_RBUTTONUP: {
+            if (m->press.held) {
+                m->press.up();
+                wake(*m);
+            }
             int index = rowAt(*m, GET_X_LPARAM(b), GET_Y_LPARAM(b));
             if (index >= 0) activate(*m, index);
             return 0;
@@ -317,6 +331,7 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_CAPTURECHANGED:
+            m->press.up();
             if (!m->childOpen && (HWND)b != w) {
                 m->done = true;
                 m->closeAll = true;

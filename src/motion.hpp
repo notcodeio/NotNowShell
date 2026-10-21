@@ -7,6 +7,7 @@
 // ui_kit.hpp re-exports the constants as ui::time / ui::popup, tile_motion glue lives in windows.cpp.
 #include <algorithm>
 #include <cmath>
+#include <climits>
 #include <cstdint>
 #include <vector>
 #include <windows.h>
@@ -35,6 +36,54 @@ inline float ease(float t) {
     return 1.f - (1.f - t) * (1.f - t) * (1.f - t);
 }
 inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
+// ---- Press ----------------------------------------------------------------------------------------------------
+// One rule for every clickable element: while the button is held the element shrinks by Scale and a dark layer of
+// strength Dark lies over its backing; pressing and letting go both take PressTime (reduced motion: instant).
+constexpr float PressTime = .06f, PressScale = .03f, PressDark = .10f;
+constexpr float PressMaxShrink = 4.f; // px at 96 dpi: a wide row must not lose ten pixels
+// Moves the press amount 0..1 towards `down`; true while still moving.
+inline bool pressStep(float& amount, bool down, float dt, bool reduced = false) {
+    float goal = down ? 1.f : 0.f;
+    if (amount == goal) return false;
+    if (reduced) {
+        amount = goal;
+        return false;
+    }
+    float step = dt / PressTime;
+    amount = down ? std::min(goal, amount + step) : std::max(goal, amount - step);
+    return amount != goal;
+}
+// Pixels each side of a w x h element moves in at press amount `amount` (Scale of the size, at most PressMaxShrink * scale).
+inline float pressInset(float w, float h, float amount, float scale = 1.f) {
+    float side = std::min(w, h) * PressScale / 2.f;
+    return std::min(side, PressMaxShrink * scale) * std::clamp(amount, 0.f, 1.f);
+}
+// Darkness (0..PressDark) of the layer over a pressed element.
+inline float pressDark(float amount) { return PressDark * std::clamp(amount, 0.f, 1.f); }
+// Which element of a window is held right now. `key` is whatever the window uses to name its elements (item id, index);
+// the amount of the held element grows while the button is down and falls when it is let go, so the last held element
+// keeps its key until the fade ends. One pointer: one held element.
+struct Press {
+    static constexpr int None = INT_MIN; // any other int may name an element, negative ones included
+    int key = None;
+    bool held = false;
+    float amount = 0.f;
+    void down(int k) {
+        if (k != key) amount = 0.f;
+        key = k;
+        held = true;
+    }
+    void up() { held = false; }
+    float of(int k) const { return k == key ? amount : 0.f; }
+    bool active() const { return held || amount > 0.f; }
+    // Advances the animation; true while a frame is still needed.
+    bool step(float dt, bool reduced = false) {
+        if (key == None) return false;
+        bool moving = pressStep(amount, held, dt, reduced);
+        if (!held && amount <= 0.f) key = None;
+        return moving;
+    }
+};
 // ---- Popups ---------------------------------------------------------------------------------------------------
 constexpr float Slide = 8.f; // px at 96 dpi, within the 6..10 px rule; the popup starts this far towards its edge
 // Progress 0..1 of the open/close curve at `now` (all times in milliseconds). Opening runs 0 -> 1 over Open; a close

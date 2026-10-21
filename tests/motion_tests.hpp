@@ -12,6 +12,43 @@ template <class Check> void runMotionTests(Check check) {
     check(Open > Close && Open == Base && Fast <= Base && Base <= Slow, "popups open slower than they close");
     check(Slide >= 6.f && Slide <= 10.f, "popup slide is within 6..10 px");
     check(TileMinMs >= 120 && TileMaxMs <= 180, "tiling glide is 120..180 ms");
+    // ---- press: one rule for every clickable element
+    check(PressTime > 0.f && PressTime <= Fast / 2, "a press is quicker than a hover");
+    check(PressScale >= .02f && PressScale <= .04f, "a held element shrinks by 2..4 %");
+    check(PressDark > 0.f && PressDark <= .2f, "a held element darkens a little");
+    float held = 0.f;
+    bool pressMoving = pressStep(held, true, PressTime / 2);
+    check(pressMoving && std::fabs(held - .5f) < .001f, "press goes down at the Press speed");
+    pressStep(held, true, 1.f);
+    check(held == 1.f && !pressStep(held, true, .1f), "press stops at 1 while held");
+    pressStep(held, false, PressTime / 2);
+    check(std::fabs(held - .5f) < .001f, "press comes back at the same speed");
+    pressStep(held, false, 1.f);
+    check(held == 0.f && !pressStep(held, false, .1f), "press stops at 0 when let go");
+    float instant = 0.f;
+    check(!pressStep(instant, true, .001f, true) && instant == 1.f, "reduced motion presses at once");
+    check(!pressStep(instant, false, .001f, true) && instant == 0.f, "reduced motion lets go at once");
+    check(pressDark(0.f) == 0.f && pressDark(1.f) == PressDark && pressDark(2.f) == PressDark && pressDark(-1.f) == 0.f, "press darkness is clamped");
+    check(pressInset(300.f, 40.f, 1.f) == 40.f * PressScale / 2.f, "a held row shrinks by the scale of its smaller side");
+    check(pressInset(1000.f, 1000.f, 1.f) == PressMaxShrink && pressInset(1000.f, 1000.f, 1.f, 2.f) == 2 * PressMaxShrink, "a big element shrinks at most 4 px, scaled by DPI");
+    check(pressInset(100.f, 100.f, 0.f) == 0.f && pressInset(100.f, 100.f, .5f) == .5f * pressInset(100.f, 100.f, 1.f), "the shrink follows the amount");
+    Press tracker;
+    check(!tracker.active() && tracker.of(3) == 0.f && !tracker.step(.1f), "an idle press tracker does nothing");
+    tracker.down(3);
+    check(tracker.held && tracker.of(3) == 0.f && tracker.of(4) == 0.f, "a press starts at zero, for its own element only");
+    check(tracker.step(PressTime / 2) && tracker.of(3) > .49f && tracker.of(4) == 0.f, "only the held element grows");
+    tracker.up();
+    check(tracker.active() && tracker.of(3) > 0.f, "a released press fades out before the key is dropped");
+    tracker.step(1.f);
+    check(!tracker.active() && tracker.key == Press::None && tracker.of(3) == 0.f, "a faded press forgets its element");
+    tracker.down(-2); // negative keys name elements too (reset button, back arrow)
+    tracker.step(1.f);
+    check(tracker.of(-2) == 1.f, "a negative key can be held");
+    tracker.down(5); // the pointer moved to another element: the new one starts from zero
+    check(tracker.key == 5 && tracker.of(5) == 0.f && tracker.of(-2) == 0.f, "a new element takes over the tracker");
+    tracker.up();
+    tracker.step(1.f, true);
+    check(!tracker.active(), "reduced motion drops a released press at once");
     // ---- popups
     check(popupProgress(1000, 0, false, 1000) == 0.f && popupProgress(1000, 0, false, 1000 + Open * 1000.0 + 1) == 1.f, "popup opens in Open");
     check(popupVisible(1000, 0, false, 5000) == 1.f, "an opened popup stays fully visible");
