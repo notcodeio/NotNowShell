@@ -268,9 +268,6 @@ static const App& entry(size_t i) {
     i -= apps.size();
     return i < hits.size() ? hits[i] : specials[i - hits.size()];
 }
-static const wchar_t* tabLabel(int i) {
-    return tabs[i].label.c_str();
-}
 static int renameTab = -1; // a custom tab whose name is being typed into the search box
 static int tabClickIndex = -1;
 static ULONGLONG tabClickAt = 0;
