@@ -9,6 +9,7 @@
 // File format: ASCII lines `key=value`, the last line `check=<FNV-1a of every byte before it>`. A file torn by a
 // power cut fails the checksum and is treated as absent. Replacement is atomic (temporary file + MoveFileEx).
 #include "common.hpp"
+#include "snap.hpp"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -41,6 +42,8 @@ struct State {
     ULONGLONG started = 0; // its creation time: a reused pid is not the owner
     int taskbar = -1;      // ABS_* flags of Explorer's taskbar before we touched it, -1 unknown
     bool taskbarChanged = false;
+    snap::Values snap;      // Windows' Snap switches before we turned them off (snap.hpp)
+    bool snapChanged = false;
     bool trayTaken = false; // our Shell_TrayWnd stands in for Explorer's: TaskbarCreated is due after we are gone
     std::vector<Monitor> monitors;
 };
@@ -80,6 +83,9 @@ inline std::string serialize(const State& s) {
     text += "started=" + std::to_string(s.started) + "\n";
     text += "taskbar=" + std::to_string(s.taskbar) + "\n";
     text += std::string("taskbarChanged=") + (s.taskbarChanged ? "1" : "0") + "\n";
+    text += "snap=" + std::to_string(s.snap.arranging) + "|" + std::to_string(s.snap.flyout) + "|" + std::to_string(s.snap.bar) + "|" +
+            std::to_string(s.snap.assist) + "\n";
+    text += std::string("snapChanged=") + (s.snapChanged ? "1" : "0") + "\n";
     text += std::string("trayTaken=") + (s.trayTaken ? "1" : "0") + "\n";
     for (auto& m : s.monitors)
         text += "monitor=" + m.device + "|" + boxText(m.bounds) + "|" + boxText(m.original) + "|" + (m.cut ? "cut" : "free") +
@@ -114,6 +120,12 @@ inline bool parse(const std::string& text, State& out) {
             s.taskbar = atoi(value.c_str());
         else if (key == "taskbarChanged")
             s.taskbarChanged = value == "1";
+        else if (key == "snap") {
+            int v[4];
+            if (sscanf(value.c_str(), "%d|%d|%d|%d", v, v + 1, v + 2, v + 3) != 4) return false;
+            s.snap = {v[0], v[1], v[2], v[3]};
+        } else if (key == "snapChanged")
+            s.snapChanged = value == "1";
         else if (key == "trayTaken")
             s.trayTaken = value == "1";
         else if (key == "monitor") {
@@ -140,7 +152,7 @@ inline bool parse(const std::string& text, State& out) {
 }
 // Something is still ours to give back.
 inline bool needsRestore(const State& s) {
-    if ((s.taskbarChanged && s.taskbar >= 0) || s.trayTaken) return true;
+    if ((s.taskbarChanged && s.taskbar >= 0) || s.trayTaken || (s.snapChanged && s.snap.any())) return true;
     for (auto& m : s.monitors)
         if (m.cut) return true;
     return false;
@@ -353,6 +365,13 @@ inline bool originalOf(const std::wstring& file, const std::string& device, Box&
 }
 inline void setTaskbarChanged(const std::wstring& file, bool changed) {
     update(file, [&](State& s) { s.taskbarChanged = changed; });
+}
+// The original is written BEFORE the switches change; `changed` false once they are back.
+inline void setSnap(const std::wstring& file, const snap::Values& original, bool changed) {
+    update(file, [&](State& s) {
+        if (changed) s.snap = original;
+        s.snapChanged = changed;
+    });
 }
 inline void setTrayTaken(const std::wstring& file, bool taken) {
     update(file, [&](State& s) { s.trayTaken = taken; });

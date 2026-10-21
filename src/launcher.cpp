@@ -897,6 +897,16 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
         bool ok = bind(w, id, config, keys[id - 1].key, keys[id - 1].fallback, shell);
         if (id == 1) launcherKey = ok;
     }
+    // Win+Tab opens Windows' Task View. With `[windows] disableSnap=1` it opens our overview whatever the overview chord is
+    // (id 7); when the overview chord already is Win+Tab (Mod+Tab with modifier=win) there is nothing to add.
+    unbind(w, 7);
+    if (!safemode::active() && GetPrivateProfileIntW(L"windows", L"disableSnap", 0, config) != 0) {
+        UINT mods = 0, vk = 0;
+        bool covered = parseHotkey(ini(config, L"keys", L"overview", L"Mod+Tab"), mods, vk, modifierFor(config, shell)) && vk == VK_TAB &&
+                       (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;
+        if (!covered && !(shell ? RegisterHotKey(w, 7, MOD_WIN | MOD_NOREPEAT, VK_TAB) : winkeys::add(w, 7, MOD_WIN, VK_TAB)))
+            startupLog(Host{w, config, FALSE}, L"AetherUI: Win+Tab could not be taken from Task View");
+    }
     return launcherKey;
 }
 // Keep the top edge fixed and shrink the list to the rows actually shown.
@@ -2268,7 +2278,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 2) openSettings();
             else if (a == 3) openFlyout(L"AetherUIQuick.exe", L"--quick");
             else if (a == 4) openFlyout(L"AetherUIQuick.exe", L"--center");
-            else if (a == 5) openFlyout(L"AetherUIOverview.exe", L"");
+            else if (a == 5 || a == 7) openFlyout(L"AetherUIOverview.exe", L"");
             else if (a == 6) openFlyout(L"AetherUIClip.exe", L"--show");
             else open();
             return 0;
