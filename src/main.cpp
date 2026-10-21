@@ -55,6 +55,8 @@ static UINT_PTR configRevision = 0;
 // Explorer's taskbar when AetherUI runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
 static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
+static bool gameMode = false;       // a fullscreen game or video is in front (see setGame)
+static bool refreshMissed = false;   // an EV_REFRESH was held back while the game was in front
 static bool taskbarOwed = false; // an earlier run left the taskbar changed (journal leftover) and this one does not hide it
 // Safe mode (safe_mode.hpp): next to Explorer with no hooks, no taskbar changes, no tray takeover, no work-area cut, no tiling.
 static bool safeActive = false;
@@ -125,7 +127,9 @@ inline DWORD WINAPI loop(void* ready) {
     SetEvent((HANDLE)ready);
     if (hook()) {
         // No hook at all while a fullscreen game is in front: the game gets every key untouched.
-        SetTimer(nullptr, 0, 1000, [](HWND, UINT, UINT_PTR, DWORD) {
+        // Polled once a second; with the hook off (a game in front) every 3 s is enough to notice the game leaving.
+        static UINT_PTR pollTimer = 0;
+        static TIMERPROC poll = [](HWND, UINT, UINT_PTR, DWORD) {
             bool game = gameInFront();
             if (game && hook()) {
                 UnhookWindowsHookEx(hook());
@@ -133,7 +137,13 @@ inline DWORD WINAPI loop(void* ready) {
                 escapeSwallowed = false;
             } else if (!game && !hook())
                 hook() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
-        });
+            static bool slow = false;
+            if (game != slow) {
+                slow = game;
+                pollTimer = SetTimer(nullptr, pollTimer, game ? 3000 : 1000, poll);
+            }
+        };
+        pollTimer = SetTimer(nullptr, 0, 1000, poll);
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
         if (hook()) UnhookWindowsHookEx(hook());
     }
@@ -311,19 +321,34 @@ static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LO
 static DWORD WINAPI eventLoop(void* ready) {
     MSG message;
     PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // creates the queue before the hooks exist
-    HWINEVENTHOOK hooks[] = {
-        SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS),
-        SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT),
-        SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, 0, 0,
-                        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS),
-        SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, changed, 0, 0,
-                        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS),
-        SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, changed, 0, 0,
-                        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS)};
+    // Slot 1 (foreground) always stays: it is what tells the core that a game came and went. The others only matter for the
+    // tiling and the panel, which sleep while a game is in front, so they are taken off then (WM_APP + 1 to this thread).
+    HWINEVENTHOOK hooks[5] = {};
+    auto hook = [&](int slot, bool on) {
+        if (!on) {
+            if (hooks[slot]) UnhookWinEvent(hooks[slot]);
+            hooks[slot] = nullptr;
+            return;
+        }
+        if (hooks[slot]) return;
+        switch (slot) {
+            case 0: hooks[0] = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
+            case 1: hooks[1] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT); break;
+            case 2: hooks[2] = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
+            case 3: hooks[3] = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
+            default: hooks[4] = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
+        }
+    };
+    for (int slot = 0; slot < 5; ++slot) hook(slot, true);
     SetEvent((HANDLE)ready);
-    while (GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
-    for (auto hook : hooks)
-        if (hook) UnhookWinEvent(hook);
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if (!message.hwnd && message.message == WM_APP + 1) {
+            for (int slot : {0, 2, 3, 4}) hook(slot, message.wParam == 0);
+            continue;
+        }
+        DispatchMessageW(&message);
+    }
+    for (int slot = 0; slot < 5; ++slot) hook(slot, false);
     return 0;
 }
 // The event thread only posts to the controller and never waits for the UI thread, so joining it cannot deadlock.
@@ -408,6 +433,36 @@ static bool askSafeMode() {
     }
     return answer != IDNO;
 }
+// A fullscreen game or video is in front (only with one monitor: with several, the panel of another monitor stays alive). The modules
+// get EV_GAME and give back what they can (GPU device, timers, polls); EV_REFRESH is held back; the heavy WinEvent hooks come off.
+// Leaving restores everything and asks for one full refresh. Never touches a window of the game.
+static void setGame(bool on) {
+    if (on == gameMode) return;
+    if (on) {
+        for (auto& x : modules)
+            if (x.event) x.event(EV_REFRESH, 0, 0); // the panel hides, as it always did, before it is told to sleep
+        gameMode = true;
+        SetPropW(controller, GameProperty, (HANDLE)1);
+        trace(L"game in front: background work suspended");
+    } else {
+        gameMode = false;
+        RemovePropW(controller, GameProperty);
+        trace(L"game left the front: background work resumed");
+    }
+    SetTimer(controller, 6, on ? 2000 : 1000, nullptr); // a late fullscreen is caught within a second, the end of a game within two
+    if (eventThreadId) PostThreadMessageW(eventThreadId, WM_APP + 1, on ? 1 : 0, 0);
+    for (auto& x : modules)
+        if (x.event) x.event(EV_GAME, on ? 1 : 0, 0);
+    if (!on) {
+        SetTimer(controller, 4, 300, nullptr); // look at the wallpaper again (timer 5 does not run meanwhile)
+        refreshMissed = false;
+        PostMessageW(controller, EV_REFRESH, 0, 0);
+    }
+}
+static void watchGame() {
+    bool game = !sessionEnding && GetSystemMetrics(SM_CMONITORS) == 1 && gameInFront();
+    if (game != gameMode) setGame(game);
+}
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == shellMessage && shellMessage) {
         PostMessageW(w, EV_REFRESH, 0, 0);
@@ -427,6 +482,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return TRUE;
         case WM_SYSCOLORCHANGE:
         case WM_SETTINGCHANGE:
+            // A game in front: settings keep changing all the time on some PCs (a live wallpaper, colour effects); the modules look
+            // at everything again when it leaves (timer 4 and the full refresh of setGame).
+            if (gameMode) return 0;
             // A new wallpaper or the app light/dark switch: look again once the burst of notifications is over.
             if (a == SPI_SETDESKWALLPAPER || (b && !wcscmp((const wchar_t*)b, L"ImmersiveColorSet"))) SetTimer(w, 4, 800, nullptr);
             PostMessageW(w, EV_REFRESH, 0, 0);
@@ -448,7 +506,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_TIMER:
+            if (a == 6) { // the game watch: the foreground event is the fast path, this catches a game that goes fullscreen late
+                watchGame();
+                return 0;
+            }
             if (a == 4 || a == 5) {
+                if (a == 5 && gameMode) return 0;
                 if (a == 4) KillTimer(w, 4);
                 if (refreshThemeSeed()) {
                     reloadPending = true;
@@ -457,7 +520,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == 3) {
-                if (taskbarHidden) taskbar::conceal();
+                if (taskbarHidden && !gameMode) taskbar::conceal(); // Explorer cannot bring its taskbar back over a game
                 return 0;
             }
             if (a == 2 && hotSwapMode) {
@@ -472,8 +535,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 1) {
                 KillTimer(w, 1);
                 pending = false;
-                for (auto& x : modules)
-                    if (x.event) x.event(EV_REFRESH, 0, 0);
+                watchGame(); // may put the modules to sleep (after one last refresh)
+                if (gameMode)
+                    refreshMissed = true;
+                else
+                    for (auto& x : modules)
+                        if (x.event) x.event(EV_REFRESH, 0, 0);
             }
             return 0;
         case EV_COMMAND:
@@ -540,6 +607,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case EV_FOREGROUND:
         case EV_DRAG:
         case EV_MINIMIZE:
+            if (m == EV_FOREGROUND) watchGame();
             for (auto& x : modules)
                 if (x.event) x.event(m, a, b);
             if (m == EV_MINIMIZE) PostMessageW(w, EV_REFRESH, 0, 0);
@@ -554,6 +622,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (m == EV_TILING_FRAME && std::none_of(modules.begin(), modules.end(), [](const auto& module) {
                     return module.name == L"windows";
                 })) a = 0;
+            if (m == EV_TILING_FRAME && gameMode) a = 0; // no frame over a game
             if (m == EV_TILING_FRAME && a) b = (LPARAM)GetForegroundWindow();
             auto target = std::find_if(modules.begin(), modules.end(), [](const auto& module) { return module.name == L"panel"; });
             if (target == modules.end())
@@ -716,6 +785,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         CloseHandle(mutex);
         return 3;
     }
+    SetTimer(controller, 6, 1000, nullptr);
     SetTimer(controller, 5, 3000, nullptr); // palette=material: notices a wallpaper change that sends no message (Wallpaper Engine)
     host = {controller, configPath.c_str(), shellMode, enterModule, leaveModule};
     UINT emergencyModifiers = 0, emergencyKey = 0;

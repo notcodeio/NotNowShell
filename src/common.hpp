@@ -40,7 +40,12 @@ constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = W
                EV_SPACES = WM_APP + 18, EV_TILING_NOTICE = WM_APP + 19, EV_FOREGROUND = WM_APP + 20,
                EV_TILING_FRAME = WM_APP + 21, EV_MINIMIZE = WM_APP + 22, EV_GROUPS = WM_APP + 23,
                // Posted to the controller by a launch worker of the core process: wParam = Win32 error, lParam = 0.
-               EV_LAUNCH_FAILED = WM_APP + 24;
+               EV_LAUNCH_FAILED = WM_APP + 24,
+               // To the modules: wParam 1 = a fullscreen game or video came to the front, 0 = it left (see main.cpp `setGame`). While it
+               // is in front nothing is polled, redrawn or refreshed, and the GPU device is given back; EV_REFRESH follows on return.
+               EV_GAME = WM_APP + 25;
+// Property of the controller window while a fullscreen game is in front (set by the core before EV_GAME is sent).
+inline constexpr wchar_t GameProperty[] = L"AetherUI.GameFront";
 // Sent to the windows module's sink window (the handle is the property `AetherUI.WhySink` of the controller): wParam = the window, lParam = a
 // whyhere::Facts to fill (window_reason.hpp). Answered synchronously on the sink's thread.
 constexpr UINT MSG_EXPLAIN_WINDOW = WM_APP + 93;
@@ -213,6 +218,13 @@ inline bool appWindow(HWND w) {
 // big as the monitor; they must never count as a fullscreen game, or the panel and tray hide and the Win-chord hook
 // is dropped every time one opens.
 inline bool shellSurfaceProcess(DWORD pid) {
+    // The answer is asked again for the same foreground process every second or faster: remember it for a few seconds
+    // (a process image does not change; a recycled id is the only risk and 5 s keeps it small).
+    thread_local DWORD lastPid = 0;
+    thread_local ULONGLONG lastAt = 0;
+    thread_local bool lastShell = false;
+    auto tick = GetTickCount64();
+    if (pid == lastPid && tick - lastAt < 5000) return lastShell;
     bool shell = false;
     if (auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
         wchar_t path[MAX_PATH * 2];
@@ -226,12 +238,25 @@ inline bool shellSurfaceProcess(DWORD pid) {
         }
         CloseHandle(process);
     }
+    lastPid = pid;
+    lastAt = tick;
+    lastShell = shell;
     return shell;
+}
+// The foreground window. Only the input desktop has one, so a test on a private desktop names the class of a window that plays
+// it (AETHERUI_FAKE_FOREGROUND, read once; the same kind of seam as the fake work-area and taskbar stores).
+inline HWND foregroundWindow() {
+    static const std::wstring fake = [] {
+        wchar_t value[128]{};
+        GetEnvironmentVariableW(L"AETHERUI_FAKE_FOREGROUND", value, 128);
+        return std::wstring(value);
+    }();
+    return fake.empty() ? GetForegroundWindow() : FindWindowW(fake.c_str(), nullptr);
 }
 // The foreground window when it covers `monitor` like a fullscreen game or
 // video: borderless or exclusive, not maximized. Shell surfaces are ignored.
 inline HWND fullscreenForeground(HMONITOR monitor) {
-    auto w = GetForegroundWindow();
+    auto w = foregroundWindow();
     if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w)) return nullptr;
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
@@ -250,7 +275,7 @@ inline HWND fullscreenForeground(HMONITOR monitor) {
 }
 // True while a fullscreen game or video is in front: shell hotkeys must not touch windows then.
 inline bool gameInFront() {
-    auto w = GetForegroundWindow();
+    auto w = foregroundWindow();
     if (!w) return false;
     auto monitor = MonitorFromWindow(w, MONITOR_DEFAULTTONULL);
     return monitor && fullscreenForeground(monitor) != nullptr;
@@ -416,6 +441,18 @@ inline LRESULT CALLBACK proc(int code, WPARAM w, LPARAM l) {
                 }
             } else if (w == WM_KEYDOWN || w == WM_SYSKEYDOWN) {
                 if (at != keys.end()) return 1; // auto-repeat of a swallowed key
+                // Most keys are no chord at all: look at the table by key code first, and ask for the modifier state (four system calls)
+                // only for a key that some chord uses.
+                bool used = false;
+                {
+                    Guard guard;
+                    for (auto& e : table())
+                        if (e.vk == key->vkCode) {
+                            used = true;
+                            break;
+                        }
+                }
+                if (!used) return CallNextHookEx(nullptr, code, w, l);
                 UINT mods = currentMods();
                 Entry match{};
                 bool found = false;
@@ -460,8 +497,19 @@ inline void CALLBACK foregroundChanged(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, D
     syncWithForeground();
 }
 // A game often goes fullscreen a moment after it became the foreground window, so the state is also polled.
+// While the hook is off (a game in front) every 3 s is enough: the foreground event brings it back at once when the game leaves.
+inline UINT_PTR& pollTimer() {
+    static UINT_PTR id = 0; // only touched by the hook thread
+    return id;
+}
 inline void CALLBACK pollForeground(HWND, UINT, UINT_PTR, DWORD) {
     syncWithForeground();
+    static bool slow = false;
+    bool off = handle() == nullptr;
+    if (off != slow) {
+        slow = off;
+        pollTimer() = SetTimer(nullptr, pollTimer(), off ? 3000 : 1000, pollForeground);
+    }
 }
 inline DWORD WINAPI threadMain(void*) {
     MSG message;
@@ -470,7 +518,7 @@ inline DWORD WINAPI threadMain(void*) {
     alive() = handle() != nullptr;
     SetEvent(worker().ready);
     if (handle()) {
-        SetTimer(nullptr, 0, 1000, pollForeground);
+        pollTimer() = SetTimer(nullptr, 0, 1000, pollForeground);
         auto watch = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, foregroundChanged, 0, 0,
                                      WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         syncWithForeground();

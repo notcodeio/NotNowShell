@@ -127,6 +127,10 @@ try {
         if ($LASTEXITCODE) { throw 'Glass test build failed' }
         & "$out\glass-tests.exe" "$out\AetherUI.exe"
         if ($LASTEXITCODE) { throw 'Glass tests failed' }
+        & $Compiler c++ @common tests/game_idle.cpp -o "$out\game-idle-tests.exe" -municode @libs -ldbghelp
+        if ($LASTEXITCODE) { throw 'Game idle test build failed' }
+        & "$out\game-idle-tests.exe" "$out\AetherUI.exe"
+        if ($LASTEXITCODE) { throw 'Game idle tests failed' }
         & (Join-Path $PSScriptRoot 'tests\optimizer.ps1') -BuildDirectory $OutputDirectory
         & (Join-Path $PSScriptRoot 'tests\shell.ps1') -BuildDirectory $OutputDirectory
     }
