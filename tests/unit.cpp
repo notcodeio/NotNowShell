@@ -23,6 +23,7 @@
 #include "../src/launcher_query.hpp"
 #include "../src/quick_model.hpp"
 #include "../src/clip_model.hpp"
+#include "../src/toast_model.hpp"
 #include "motion_tests.hpp"
 #include "safe_mode_tests.hpp"
 #include "text_field_tests.hpp"
@@ -825,6 +826,21 @@ int main() {
         auto cleared = both;
         togglePin(cleared, 6);
         check(clearUnpinned(cleared).size() == 1 && cleared.size() == 1 && cleared[0].id == 6, "clear keeps pinned entries");
+    }
+    {   // Windows toasts: payload parsing and which toasts stay with Windows
+        using namespace toast;
+        auto p = parse("<toast launch=\"app://open?id=1&amp;x=2\"><visual><binding template=\"ToastGeneric\"><text>Hello &amp; welcome</text><text>Line one</text><text hint-maxLines=\"2\">Line &lt;two&gt;</text></binding></visual><actions><action content=\"OK\"/></actions></toast>");
+        check(p.valid && p.title == L"Hello & welcome" && p.text == L"Line one\nLine <two>" && p.launch == L"app://open?id=1&x=2", "toast: title, body lines, launch string and entities");
+        auto q = parse("<toast scenario=\"incomingCall\"><visual><binding template=\"ToastGeneric\"><text>Call</text><text placement=\"attribution\">via Phone</text></binding></visual></toast>");
+        check(q.valid && q.title == L"Call" && q.text == L"via Phone" && leaveToWindows(q), "toast: attribution goes last, calls stay with Windows");
+        auto r = parse("<toast><visual><binding template=\"ToastGeneric\"><text>Downloading</text><progress value=\"{v}\" status=\"x\"/></binding></visual></toast>");
+        check(r.valid && r.progress && leaveToWindows(r), "toast: progress toasts are not shown as cards");
+        check(!parse("<badge value=\"7\"/>").valid && !parse("").valid && !parse("<toast><visual><binding template=\"ToastGeneric\"></binding></visual></toast>").valid, "toast: nothing to show");
+        auto s = parse("<toast><visual><binding template=\"ToastGeneric\"><text>{title}</text><text>&#x1F600; smile &#233;</text></binding></visual></toast>");
+        check(s.valid && s.title == L"\xD83D\xDE00 smile \xE9" && s.text.empty(), "toast: data-binding placeholders are skipped, character references decoded");
+        check(guessApp(L"Microsoft.WindowsStore_8wekyb3d8bbwe!App") == L"WindowsStore" && guessApp(L"Claude_pzs8sxrjxfjjc!Claude") == L"Claude" &&
+                  guessApp(L"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe") == L"powershell",
+              "toast: application name guessed from the id");
     }
     {   // recovery journal: format, torn files, planning, idempotence
         using namespace journal;
