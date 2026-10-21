@@ -877,7 +877,9 @@ static void position() {
     // Hidden while a fullscreen game covers the monitor, and whenever the panel it lives in is hidden.
     bool covered = fullscreenForeground(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY)) != nullptr;
     if (panelEnabled)
-        if (auto panelWindow = FindWindowW(L"AetherUI.Panel", nullptr)) covered = covered || !IsWindowVisible(panelWindow);
+        if (auto panelWindow = FindWindowW(L"AetherUI.Panel", nullptr))
+            // Also while the panel is auto-hidden or sliding (panel_autohide.hpp): it posts EV_REFRESH when it is back.
+            covered = covered || !IsWindowVisible(panelWindow) || GetPropW(panelWindow, L"AetherUI.Concealed") != nullptr;
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.

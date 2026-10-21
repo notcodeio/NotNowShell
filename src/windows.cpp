@@ -13,6 +13,7 @@
 #include "monitor_identity.hpp"
 #include "tiling_routing.hpp"
 #include "tiling_group_ui_types.hpp"
+#include "panel_autohide.hpp"
 MODULE_ABI_EXPORT
 struct Client {
     HWND w;
@@ -36,6 +37,10 @@ struct Client {
     // The tiler has placed this window in a tile at least once. A later maximize is then the user's: the window stays
     // maximized over the other tiles (its slot is kept) and is fitted under the panel once (`zoomFitted`).
     bool placed = false, zoomFitted = false;
+    // "Hide the panel while a window is maximized" (panel_autohide.hpp): a maximize of a placed window turns it into a
+    // normal window over the whole monitor (property AetherUI.FullTile); its slot is kept, a second maximize returns it.
+    bool fullTile = false;
+    ULONGLONG fullTileAt = 0; // last toggle: the placement is asynchronous, a maximize seen right after is the old one
     std::wstring preferredMonitor;
     bool monitorMovePending = false;
     tiletree::WindowId insertionAnchor = 0;
@@ -74,6 +79,7 @@ static std::wstring floatClasses;
 static bool panelEnabled = true;
 static panel::Edge panelEdge = panel::Edge::Top;
 static int panelHeight = 42, panelMargin = 8;
+static autohide::Mode panelAutoHide = autohide::Mode::Off; // [appearance] panelAutoHide: "always" reserves no band
 static std::wstring includeProcesses, excludeProcesses;
 // Game mode: windows of processes started by game launchers float by default.
 static bool gameFloat = true;
@@ -225,15 +231,16 @@ static RECT workArea(HMONITOR monitor, UINT dpi) {
     MONITORINFO info{sizeof(info)};
     if (!GetMonitorInfoW(monitor, &info)) return {};
     auto area = info.rcWork;
+    bool band = panelEnabled && autohide::reservesBand(panelAutoHide); // an always-hidden panel floats over the tiles
     if (host.shell) {
         area = info.rcMonitor;
-        if (panelEnabled) area = panel::without(area, MulDiv(panelHeight + 2 * panelMargin, dpi, 96), panelEdge);
-    } else if (panelEnabled) {
+        if (band) area = panel::without(area, MulDiv(panelHeight + 2 * panelMargin, dpi, 96), panelEdge);
+    } else if (band) {
         // Next to Explorer the panel is an appbar, but with the tray takeover our own Shell_TrayWnd answers the
         // appbar messages (nobody), so the band is cut out here too: the intersection never counts it twice.
-        auto band = panel::without(info.rcMonitor, MulDiv(panelHeight + 2 * panelMargin, dpi, 96), panelEdge);
-        area = {std::max(area.left, band.left), std::max(area.top, band.top), std::min(area.right, band.right),
-                std::min(area.bottom, band.bottom)};
+        auto cut = panel::without(info.rcMonitor, MulDiv(panelHeight + 2 * panelMargin, dpi, 96), panelEdge);
+        area = {std::max(area.left, cut.left), std::max(area.top, cut.top), std::min(area.right, cut.right),
+                std::min(area.bottom, cut.bottom)};
     }
     return area;
 }
@@ -242,10 +249,55 @@ static RECT workArea(HMONITOR monitor, UINT dpi) {
 // false for a window that was never placed (it opened maximized): that one is restored into the layout as before.
 // Windows maximizes into its own work area, which can still include our panel band when Explorer resets it: the window is
 // fitted to the tiling area once per maximize, never again (an application that clamps itself back would otherwise ping-pong).
+static bool fullTileMode() { return panelEnabled && panelAutoHide == autohide::Mode::Maximized; }
+// Windows keeps a maximized window inside its work area, which holds our panel band (checked on Windows 11: neither
+// SetWindowPos nor WM_GETMINMAXINFO lets it grow), so the "maximized" auto-hide mode cannot use a real maximize. The
+// window becomes a normal one over the whole monitor instead; the restore rectangle is set to the monitor so the
+// change from maximized is one small step, and the layout pass then fits its frame exactly (fullTileRect).
+static void toggleFullTile(Client& client) {
+    WINDOWPLACEMENT placement{sizeof(placement)};
+    if (!GetWindowPlacement(client.w, &placement)) return;
+    placement.showCmd = SW_SHOWNORMAL;
+    placement.flags = WPF_ASYNCWINDOWPLACEMENT;
+    client.fullTile = !client.fullTile;
+    if (client.fullTile) {
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST), &mi);
+        RECT r = mi.rcMonitor; // the restore rectangle is in workspace coordinates (relative to the work area)
+        OffsetRect(&r, -(mi.rcWork.left - mi.rcMonitor.left), -(mi.rcWork.top - mi.rcMonitor.top));
+        placement.rcNormalPosition = r;
+        SetPropW(client.w, L"AetherUI.FullTile", (HANDLE)1);
+    }
+    // Leaving: the property stays until the layout pass has put the window back in its tile (releaseFullTile). Without
+    // it a normal window as large as the monitor counts as a fullscreen game, and the tiler leaves such a monitor alone.
+    startupLog(host, client.fullTile ? L"window over the whole monitor (maximize while the panel auto-hides)" : L"window back in its tile");
+    SetWindowPlacement(client.w, &placement);
+    SetTimer(sink, 2, 60, nullptr);
+}
+static layout::Rect fullTileRect(const Client& client) {
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST), &mi);
+    return {mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top};
+}
+static void clearFullTile(Client& client) { client.fullTile = false; } // the property goes in releaseFullTile
+// Called by the layout pass for every window it places: a window that left the full-monitor state loses the property
+// now, in the same pass that moves it back into its tile (it has already passed the "game in front" check).
+static void releaseFullTile(Client& client) {
+    if (!client.fullTile && GetPropW(client.w, L"AetherUI.FullTile")) RemovePropW(client.w, L"AetherUI.FullTile");
+}
 static bool keepUserMaximized(Client& client) {
     if (!client.placed || !IsZoomed(client.w)) return false;
     client.positionAttempts = 0;
     client.positionedAt = 0;
+    if (fullTileMode()) { // maximize = over the whole monitor, a second maximize = back to the tile
+        auto now = GetTickCount64();
+        if (!client.fullTileAt || now - client.fullTileAt > 500) {
+            client.fullTileAt = now;
+            toggleFullTile(client);
+        } else
+            SetTimer(sink, 2, 100, nullptr);
+        return true;
+    }
     if (client.zoomFitted) return true;
     client.zoomFitted = true;
     auto monitor = MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST);
@@ -770,6 +822,8 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         auto w = group[i]->w;
         auto a = rects[i];
         if (keepUserMaximized(*group[i])) continue;
+        if (group[i]->fullTile) a = fullTileRect(*group[i]); // keeps its slot in `rects`, covers the monitor
+        releaseFullTile(*group[i]);
         if (IsZoomed(w)) {
             // Same bounded retry as smart::position(): three restores, 250 ms apart, then the window floats. Posting
             // EV_REFRESH here instead spins the UI thread for as long as the window ignores SW_RESTORE.
@@ -1484,6 +1538,9 @@ static void configure() {
     panelHeight = number(h->config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(h->config, L"appearance", L"panelMargin", 8, 0, 24);
     panelEdge = panel::parseEdge(ini(h->config, L"appearance", L"panelPosition", L"top"));
+    panelAutoHide = safemode::active() ? autohide::Mode::Off : autohide::parse(ini(h->config, L"appearance", L"panelAutoHide", L"off"));
+    if (!fullTileMode())
+        for (auto& c : clients) clearFullTile(c); // the mode was switched off: back to the tiles on the next pass
     current = std::min(current, spaces - 1);
     for (auto& c : clients) c.space = std::min(c.space, spaces - 1);
 }
@@ -1702,6 +1759,7 @@ extern "C" __declspec(dllexport) void Stop() {
                 SetWindowPos(c.w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
             RemovePropW(c.w, L"AetherUI.Pinned");
             RemovePropW(c.w, L"AetherUI.Scratchpad");
+            RemovePropW(c.w, L"AetherUI.FullTile");
             auto p = c.original;
             restorePlacement(c.w, p);
             RemovePropW(c.w, L"AetherUI.Generation");

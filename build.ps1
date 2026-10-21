@@ -127,6 +127,10 @@ try {
         if ($LASTEXITCODE) { throw 'Glass test build failed' }
         & "$out\glass-tests.exe" "$out\AetherUI.exe"
         if ($LASTEXITCODE) { throw 'Glass tests failed' }
+        & $Compiler c++ @common tests/panel_autohide.cpp -o "$out\panel-autohide-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Panel auto-hide test build failed' }
+        & "$out\panel-autohide-tests.exe" "$out\AetherUI.exe"
+        if ($LASTEXITCODE) { throw 'Panel auto-hide tests failed' }
         & (Join-Path $PSScriptRoot 'tests\optimizer.ps1') -BuildDirectory $OutputDirectory
         & (Join-Path $PSScriptRoot 'tests\shell.ps1') -BuildDirectory $OutputDirectory
     }
