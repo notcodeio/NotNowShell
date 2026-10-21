@@ -550,6 +550,11 @@ static HWND followTarget = nullptr;
 static bool reclaimed(Client& c) {
     if (!c.hidden || !IsWindowVisible(c.w) || GetForegroundWindow() != c.w) return false;
     if (GetTickCount64() - c.hiddenAt < 750) return false;
+    if (c.space == current) { // hidden on this very workspace: nothing to switch to, it is simply shown again
+        RemovePropW(c.w, L"AetherUI.Hidden");
+        c.hidden = false;
+        return true;
+    }
     followTarget = c.w; // stays as it is (no hide, no flash); refresh() switches the workspace when it has finished
     return true;
 }
@@ -1448,6 +1453,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     if (m == WM_DISPLAYCHANGE || m == WM_SETTINGCHANGE) {
+        if (m == WM_SETTINGCHANGE && GetPropW(host.window, GameProperty)) return 0; // a game is in front: the core refreshes when it leaves
         PostMessageW(host.window, EV_REFRESH, 0, 0);
         return 0;
     }

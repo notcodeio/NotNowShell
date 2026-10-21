@@ -32,8 +32,10 @@ class Tooltip {
             wake();
             return;
         }
+        auto card = ensure();
+        if (!card) return;
         pending_ = true;
-        SetTimer(ensure(), DelayTimer, delayMs_, nullptr);
+        SetTimer(card, DelayTimer, delayMs_, nullptr);
     }
     void leave() {
         muted_ = false;
@@ -73,6 +75,7 @@ class Tooltip {
             backdrop_.destroy();
             SetWindowLongPtrW(window_, GWLP_USERDATA, 0);
             DestroyWindow(window_);
+            if (--liveCards() == 0) UnregisterClassW(L"AetherUI.Tooltip", classInstance());
         }
         window_ = nullptr;
         visible_ = want_ = pending_ = false;
@@ -154,20 +157,38 @@ class Tooltip {
         }
         return DefWindowProcW(w, m, a, b);
     }
+    // The window class belongs to the module that holds this `proc`, not to the exe: a class registered under the exe's
+    // instance is shared by name with every module of the process, so the tooltip of the module that registered it
+    // first (the tray) answered for the panel's too, and the panel's window kept calling into tray.dll after it was
+    // unloaded (crash dumps of 19-21.10.2026). Each module registers its own class and takes it back with its last card.
+    static HINSTANCE classInstance() {
+        HMODULE module = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&proc), &module);
+        return module;
+    }
+    static int& liveCards() {
+        static int count = 0; // cards of this module that exist now
+        return count;
+    }
     HWND ensure() {
         if (window_) return window_;
-        static bool registered = false;
-        if (!registered) {
-            registered = true;
-            WNDCLASSW wc{};
-            wc.lpfnWndProc = proc;
-            wc.hInstance = GetModuleHandleW(nullptr);
-            wc.lpszClassName = L"AetherUI.Tooltip";
-            RegisterClassW(&wc);
+        auto instance = classInstance();
+        if (!instance) return nullptr;
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = proc;
+        wc.hInstance = instance;
+        wc.lpszClassName = L"AetherUI.Tooltip";
+        if (!RegisterClassW(&wc)) {
+            WNDCLASSW existing{};
+            if (!GetClassInfoW(instance, wc.lpszClassName, &existing) || existing.lpfnWndProc != proc) return nullptr;
         }
         window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
-                                  L"AetherUI.Tooltip", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (window_) SetWindowLongPtrW(window_, GWLP_USERDATA, (LONG_PTR)this);
+                                  L"AetherUI.Tooltip", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
+        if (window_) {
+            ++liveCards();
+            SetWindowLongPtrW(window_, GWLP_USERDATA, (LONG_PTR)this);
+        } else if (!liveCards())
+            UnregisterClassW(L"AetherUI.Tooltip", instance);
         return window_;
     }
     // Sizes the window around the text and puts it beside the anchor.

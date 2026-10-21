@@ -2705,6 +2705,18 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == EV_GAME) {
+        // A game in front: the GPU device goes back (a launcher that is open stays as it is and keeps its device).
+        if (a && !(wantShown && IsWindowVisible(window))) {
+            {
+                std::lock_guard<std::mutex> lock(iconLock);
+                releaseIconBitmaps();
+            }
+            auto left = render::park(device);
+            startupLog(host, (L"launcher: GPU given back, references left " + std::to_wstring(left)).c_str());
+        }
+        return;
+    }
     if (m == EV_TILING_NOTICE) fallbackNotice.show(device, host, a, (HWND)b);
     if (m == EV_TILING_FRAME) fallbackFrame.update(a != 0, (HWND)b);
     if (m == EV_GROUPS)fallbackGroups.update(device,host);
