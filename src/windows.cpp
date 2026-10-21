@@ -1496,6 +1496,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     if (m == WM_DISPLAYCHANGE || m == WM_SETTINGCHANGE) {
+        if (m == WM_SETTINGCHANGE && GetPropW(host.window, GameProperty)) return 0; // a game is in front: the core refreshes when it leaves
         PostMessageW(host.window, EV_REFRESH, 0, 0);
         return 0;
     }

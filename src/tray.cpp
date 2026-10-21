@@ -72,6 +72,7 @@ static int cell = 30;
 // Direct2D: the tray is a transparent composition layer over the panel bar and the notification a rounded
 // card. Either falls back to GDI when Direct3D/DirectComposition is unavailable.
 static render::Device device;
+static std::atomic<bool> gameFront{false}; // a fullscreen game is in front (EV_GAME): no polls, no drawing, the GPU is given back
 static render::Surface traySurface, balloonSurface;
 static bool trayDirect = false, balloonDirect = false;
 static render::BitmapOwner bitmapOwner;
@@ -361,13 +362,27 @@ static void receiveToast(IncomingToast* in) {
                          quick::formatLine(((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime, toast->app, toast->title, toast->text));
     if (quietNow() || notices.size() >= 32) return;
     QUERY_USER_NOTIFICATION_STATE state{};
-    if (SUCCEEDED(SHQueryUserNotificationState(&state)) && (state == QUNS_BUSY || state == QUNS_PRESENTATION_MODE)) return; // a full-screen application asked for quiet
+    // A game in front: the toast waits in the queue (the newest few) and appears when the game leaves. Any other full-screen
+    // application that asked for quiet gets none.
+    bool waiting = gameFront;
+    if (!waiting && SUCCEEDED(SHQueryUserNotificationState(&state)) && (state == QUNS_BUSY || state == QUNS_PRESENTATION_MODE)) return;
     Notice notice{};
     notice.toast = true;
     notice.aumid = toast->aumid;
     notice.title = toast->title;
     notice.text = toast->text;
     notices.push_back(std::move(notice));
+    if (waiting) {
+        constexpr size_t Kept = 5;
+        size_t toasts = std::count_if(notices.begin(), notices.end(), [](const Notice& n) { return n.toast; });
+        for (auto it = notices.begin(); toasts > Kept && it != notices.end();) {
+            if (it->toast && !(noticeVisible && it == notices.begin())) {
+                it = notices.erase(it);
+                --toasts;
+            } else
+                ++it;
+        }
+    }
     showNotice();
 }
 static std::wstring toastAppName(const std::wstring& aumid) {
@@ -390,8 +405,16 @@ static void toastWorker(HWND target, std::wstring config) {
     std::map<std::wstring, std::wstring> names;
     std::wstring lastKey;
     ULONGLONG lastAt = 0;
-    while (WaitForSingleObject(toastStop, 100) == WAIT_TIMEOUT) {
-        if (!GetPrivateProfileIntW(L"notifications", L"systemToasts", 1, config.c_str())) continue;
+    // 100 ms normally, every 2 s while a game is in front (the toasts then wait in the queue). The switch is read from the INI
+    // every 2 s, not on every round.
+    ULONGLONG checkedAt = 0;
+    bool enabled = true;
+    while (WaitForSingleObject(toastStop, gameFront ? 2000 : 100) == WAIT_TIMEOUT) {
+        if (auto tick = GetTickCount64(); !checkedAt || tick - checkedAt >= 2000) {
+            enabled = GetPrivateProfileIntW(L"notifications", L"systemToasts", 1, config.c_str()) != 0;
+            checkedAt = tick;
+        }
+        if (!enabled) continue;
         for (auto& item : source.poll()) {
             auto parsed = toast::parse(item.payload);
             if (!parsed.valid || toast::leaveToWindows(parsed)) continue;
@@ -2124,6 +2147,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_TIMER:
             if (a == IndicatorTimer) {
+                if (gameFront) { // asleep: EV_GAME(0) starts the poll again
+                    KillTimer(w, IndicatorTimer);
+                    return 0;
+                }
                 SetTimer(w, IndicatorTimer, 1000, nullptr);
                 if (refreshIndicators()) {
                     position();
@@ -2137,7 +2164,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             break;
         case WM_DISPLAYCHANGE:
-        case WM_SETTINGCHANGE: position(); return 0;
+        case WM_SETTINGCHANGE:
+            if (!gameFront) position();
+            return 0;
         case WM_CLOSE: return 0;
     }
     return DefWindowProcW(w, m, a, b);
@@ -2205,8 +2234,26 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     startToasts();
     return TRUE;
 }
-extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
+extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
     Activity active(host);
+    if (m == EV_GAME) {
+        gameFront = a != 0;
+        if (!tray) return;
+        if (gameFront) {
+            KillTimer(tray, IndicatorTimer);
+            hideDrawerNow();
+            if (noticeVisible) dismissNotice(NIN_BALLOONHIDE, true);
+            pump.enable(false);
+            animRunning = false;
+            dropBitmaps();
+            auto left = render::park(device);
+            startupLog(host, (L"tray: GPU given back, references left " + std::to_wstring(left)).c_str());
+        } else {
+            syncIndicators(); // the poll again, and the state as it is now
+            showNotice();     // what arrived meanwhile
+        }
+        return;
+    }
     if (m == EV_CONFIG && tray) {
         loadLayout();
         sortIcons();
