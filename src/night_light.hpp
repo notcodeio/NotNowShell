@@ -1,39 +1,124 @@
 #pragma once
-// Night light by the display gamma ramp: warms every monitor without a service or the undocumented Windows setting. The ramp
-// stays until something resets it (display mode change, some games, sign-out), so the launcher module applies it again at
-// start, on a reload and after a display change. Off writes the identity ramp.
+// Night light by the Magnification API (MagSetFullscreenColorEffect): a colour matrix applied by the compositor to every
+// monitor. The old gamma ramp (SetDeviceGammaRamp) was accepted and read back by the NVIDIA driver on the owner's PC but changed
+// nothing on screen. The effect lives exactly as long as the process that set it, so a small hidden helper
+// (`AetherUIQuick.exe --night-hold`, message window `AetherUI.NightLight`, one per user) keeps it: `apply()` starts the helper
+// or tells the running one to read the settings again, and closes it when the light goes off. Ending the helper (or its crash)
+// gives the colours back by itself.
 #include "quick_model.hpp"
-#include <vector>
+#include <algorithm>
+#include <string>
 namespace nightlight {
-struct Screen {
-    std::wstring device;
+constexpr const wchar_t* HelperClass = L"AetherUI.NightLight";
+constexpr UINT ReloadMessage = WM_APP + 1;
+struct ColorEffect {
+    float transform[5][5];
 };
-inline BOOL CALLBACK collect(HMONITOR monitor, HDC, LPRECT, LPARAM list) {
-    MONITORINFOEXW info{};
-    info.cbSize = sizeof(info);
-    if (GetMonitorInfoW(monitor, &info)) ((std::vector<Screen>*)list)->push_back({info.szDevice});
-    return TRUE;
-}
-// True when at least one monitor accepted the ramp.
-inline bool apply(bool on, int kelvin) {
+using InitializeFunction = BOOL(WINAPI*)();
+using EffectFunction = BOOL(WINAPI*)(const ColorEffect*);
+// The matrix for a colour temperature: a diagonal scale of the three channels (never darker than half, see nightMultipliers).
+inline ColorEffect matrix(bool on, int kelvin) {
     float r = 1, g = 1, b = 1;
     if (on) quick::nightMultipliers(kelvin, r, g, b);
-    static WORD ramp[3][256];
-    for (int i = 0; i < 256; ++i) {
-        float v = i / 255.f * 65535.f;
-        ramp[0][i] = (WORD)(v * r);
-        ramp[1][i] = (WORD)(v * g);
-        ramp[2][i] = (WORD)(v * b);
+    ColorEffect effect{};
+    effect.transform[0][0] = r;
+    effect.transform[1][1] = g;
+    effect.transform[2][2] = b;
+    effect.transform[3][3] = 1;
+    effect.transform[4][4] = 1;
+    return effect;
+}
+inline std::wstring pathOfThisModule() {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&matrix,
+                       &module);
+    wchar_t path[MAX_PATH]{};
+    GetModuleFileNameW(module, path, MAX_PATH);
+    std::wstring directory = path;
+    auto cut = directory.find_last_of(L"\\/");
+    return cut == std::wstring::npos ? L"" : directory.substr(0, cut);
+}
+// Starts the helper, or wakes the running one, or closes it. Returns false only when the helper could not be started.
+inline bool apply(const wchar_t* config, bool on) {
+    HWND running = FindWindowExW(HWND_MESSAGE, nullptr, HelperClass, nullptr);
+    if (!on) {
+        if (running) PostMessageW(running, WM_CLOSE, 0, 0);
+        return true;
     }
-    std::vector<Screen> screens;
-    EnumDisplayMonitors(nullptr, nullptr, collect, (LPARAM)&screens);
-    bool any = false;
-    for (auto& s : screens) {
-        HDC dc = CreateDCW(L"DISPLAY", s.device.c_str(), nullptr, nullptr);
-        if (!dc) continue;
-        any |= SetDeviceGammaRamp(dc, ramp) != 0;
-        DeleteDC(dc);
+    if (running) {
+        PostMessageW(running, ReloadMessage, 0, 0);
+        return true;
     }
-    return any;
+    auto directory = pathOfThisModule();
+    auto exe = directory + L"\\AetherUIQuick.exe";
+    auto line = L"\"" + exe + L"\" --night-hold --config \"" + config + L"\"";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, directory.c_str(), &si, &pi))
+        return false;
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return true;
+}
+// ---- The helper process ----------------------------------------------------------------------------------------------------
+struct Hold {
+    HMODULE library = nullptr;
+    InitializeFunction initialize = nullptr, finish = nullptr;
+    EffectFunction set = nullptr;
+    std::wstring config;
+    bool started = false;
+    bool read() {
+        bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, config.c_str()) != 0;
+        int kelvin = std::clamp((int)GetPrivateProfileIntW(L"quick", L"nightTemperature", 3400, config.c_str()), 2000, 6000);
+        if (!on || !set) return false;
+        ColorEffect effect = matrix(true, kelvin);
+        return set(&effect) != 0;
+    }
+};
+inline Hold* hold = nullptr;
+inline LRESULT CALLBACK holdProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    switch (m) {
+        case ReloadMessage:
+        case WM_DISPLAYCHANGE: // a new mode or a monitor: the effect is set again
+            if (hold && !hold->read()) DestroyWindow(w); // the light was switched off in the settings (or cannot be applied)
+            return 0;
+        case WM_CLOSE:
+            DestroyWindow(w);
+            return 0;
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+// Runs until the light goes off. Exit code 0 = ran, 1 = the Magnification API is unavailable.
+inline int runHold(const wchar_t* config) {
+    if (FindWindowExW(HWND_MESSAGE, nullptr, HelperClass, nullptr)) return 0; // one helper per user
+    Hold state;
+    state.config = config;
+    state.library = LoadLibraryExW(L"Magnification.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!state.library) return 1;
+    state.initialize = (InitializeFunction)GetProcAddress(state.library, "MagInitialize");
+    state.finish = (InitializeFunction)GetProcAddress(state.library, "MagUninitialize");
+    state.set = (EffectFunction)GetProcAddress(state.library, "MagSetFullscreenColorEffect");
+    if (!state.initialize || !state.finish || !state.set || !state.initialize()) return 1;
+    hold = &state;
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = holdProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = HelperClass;
+    RegisterClassW(&wc);
+    HWND window = CreateWindowExW(0, HelperClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    int result = 0;
+    if (!window || !state.read()) result = 1;
+    else {
+        MSG msg;
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
+    }
+    hold = nullptr;
+    ColorEffect identity = matrix(false, 6500); // identity, then the API lets go of the screen
+    state.set(&identity);
+    state.finish();
+    return result;
 }
 } // namespace nightlight
