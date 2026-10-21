@@ -69,15 +69,21 @@ static void wallpaperIntegration(HWND host, const std::wstring& config, const st
     auto sample = wallpaperPixel();
     check(sample != CLR_INVALID && GetRValue(sample) > 150 && GetBValue(sample) < 80, "workspace 1 draws the red picture");
     check(until([&] { return IsWindowVisible(layer) != FALSE; }), "the wallpaper window is visible for a workspace with a picture");
-    // Switching to workspace 2 crossfades: sample the state until the fade ends.
-    SendMessageW(host, EV_COMMAND, Workspace + 1, 0);
+    // Switching to workspace 2 crossfades: sample the state until the fade ends. Posted, not sent: the core hides and shows
+    // windows inside the switch, and a SendMessage returned only after the whole fade had run (seen: first sample at 1000).
+    PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     bool partway = false;
+    int samples = 0, lastFront = 0, lastBack = 0, lastAmount = 0;
+    COLORREF lastMix = CLR_INVALID;
     ULONGLONG begun = GetTickCount64(), fadeEnded = 0;
-    while (GetTickCount64() - begun < 3000) {
+    while (GetTickCount64() - begun < 8000) { // the suite slows the fade to ~2 s (AETHERUI_WALLPAPER_FADE_SPEED in integration.cpp)
         pump();
         int amount = wallpaperProp(L"AetherUI.Wallpaper.Amount"), front = wallpaperProp(L"AetherUI.Wallpaper.Front"), back = wallpaperProp(L"AetherUI.Wallpaper.Back");
+        if (front != lastFront || back != lastBack) ++samples; // counts state changes for the report below
+        lastFront = front, lastBack = back, lastAmount = amount;
         if (front == 2 && back == 1 && amount > 0 && amount < 1000) {
             auto mix = wallpaperPixel(); // red fading to blue: both channels are in between
+            lastMix = mix;
             if (mix != CLR_INVALID && GetRValue(mix) > 30 && GetRValue(mix) < 200 && GetBValue(mix) > 30 && GetBValue(mix) < 200) partway = true;
         }
         if (front == 2 && amount == 1000) {
@@ -87,6 +93,10 @@ static void wallpaperIntegration(HWND host, const std::wstring& config, const st
         Sleep(2);
     }
     check(fadeEnded != 0, "workspace 2 ends up showing its own picture");
+    if (!partway)
+        std::wcerr << L"  crossfade: " << (fadeEnded ? fadeEnded - begun : 0) << L" ms, state changes " << samples << L", last front/back/amount "
+                   << lastFront << L"/" << lastBack << L"/" << lastAmount << L", last mid pixel "
+                   << (lastMix == CLR_INVALID ? -1 : (int)GetRValue(lastMix)) << L"," << (lastMix == CLR_INVALID ? -1 : (int)GetBValue(lastMix)) << std::endl;
     check(partway, "the switch crossfades through a state where both pictures are drawn");
     check(wallpaperProp(L"AetherUI.Wallpaper.Images") == 2, "two pictures are cached after two workspaces");
     sample = wallpaperPixel();
