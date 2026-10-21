@@ -56,6 +56,7 @@ struct Menu {
     // the parent closes it and hands that row back (`returnRow`), as in the Windows menus.
     Menu* parent = nullptr;
     int parentRow = -1, returnRow = -1, hoverRow = -1;
+    POINT lastOnParentRow{-1, -1}; // screen: where the pointer last was on the parent row that opened this submenu (the safe triangle starts there)
     a11y::Bridge accessible;
     glass::Backdrop backdrop; // blur behind the card while Style::glass is on
 };
@@ -221,6 +222,20 @@ inline void activate(Menu& m, int index) {
     if (m.returnRow >= 0) hoverRow(m, m.returnRow); // the pointer moved to another row of this menu
     else wake(m);
 }
+// True while the pointer crosses the gap between the parent row and this submenu inside the triangle spanned by its last
+// position on that row and the near edge of the submenu card, so a diagonal move towards the submenu does not close it.
+inline bool towardsSubmenu(const Menu& m, POINT now) {
+    if (m.lastOnParentRow.x < 0) return false;
+    RECT window{};
+    GetWindowRect(m.window, &window);
+    LONG top = window.top + m.card.top, bottom = window.top + m.card.bottom;
+    LONG edge = m.lastOnParentRow.x < window.left + m.card.left ? window.left + m.card.left : window.left + m.card.right;
+    auto side = [](POINT a, POINT b, POINT c) { return (double)(b.x - a.x) * (c.y - a.y) - (double)(b.y - a.y) * (c.x - a.x); };
+    POINT a = m.lastOnParentRow, b{edge, top}, c{edge, bottom};
+    double d1 = side(now, a, b), d2 = side(now, b, c), d3 = side(now, c, a);
+    bool negative = d1 < 0 || d2 < 0 || d3 < 0, positive = d1 > 0 || d2 > 0 || d3 > 0;
+    return !(negative && positive);
+}
 inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     auto* m = (Menu*)GetWindowLongPtrW(w, GWLP_USERDATA);
     if (!m) return DefWindowProcW(w, msg, a, b);
@@ -269,6 +284,10 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
                 POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
                 MapWindowPoints(w, m->parent->window, &p, 1);
                 int row = rowAt(*m->parent, p.x, p.y);
+                POINT screen{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+                ClientToScreen(w, &screen);
+                if (row == m->parentRow) m->lastOnParentRow = screen;
+                else if (row >= 0 && towardsSubmenu(*m, screen)) return 0; // heading diagonally for the submenu: keep it open
                 if (row >= 0 && row != m->parentRow) {
                     m->parent->returnRow = row;
                     m->done = true;
