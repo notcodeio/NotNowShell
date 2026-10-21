@@ -513,7 +513,7 @@ static panel::Layout layoutFor(Panel* p) {
     m.spaces = spaces;
     m.tasks = (int)p->tasks.size();
     m.tray = trayLength(p);
-    m.media = mediaShown() ? 290 : 0;
+    m.media = mediaShown() ? 250 : 0;
     m.vertical = panel::isVertical(edge);
     return panel::compute(m);
 }
@@ -534,7 +534,7 @@ static std::wstring clockDateShort(const SYSTEMTIME& now) {
     return text;
 }
 // Direct2D frame: rounded floating bar, antialiased text, transparent margins.
-// The mini player pill: cover, title and artist, previous / play or pause / next, a cross that hides it, a thin progress line.
+// The mini player pill: title and artist, previous / play or pause / next, a cross that hides it.
 static void drawMiniPlayer(ID2D1DeviceContext* dc, Panel* p, const panel::Layout& l, float s) {
     auto& t = p->theme;
     auto write = device.write;
@@ -544,23 +544,9 @@ static void drawMiniPlayer(ID2D1DeviceContext* dc, Panel* p, const panel::Layout
     auto pill = ui::pressedBox(render::rect(l.media), openHeld, s);
     render::fillRound(dc, pill, ui::radius::Button * s, render::color(t.fg, .06f + .04f * p->mediaAmount[4]));
     if (openHeld > .001f) render::fillRound(dc, pill, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(openHeld)));
-    auto cover = render::rect(parts.cover);
-    bool drawn = false;
-    if (mediaNow.artWidth > 0 && (int)mediaNow.art.size() == mediaNow.artWidth * mediaNow.artHeight) {
-        ID2D1Bitmap* bitmap = nullptr;
-        D2D1_BITMAP_PROPERTIES props = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
-        if (SUCCEEDED(dc->CreateBitmap(D2D1::SizeU((UINT32)mediaNow.artWidth, (UINT32)mediaNow.artHeight), mediaNow.art.data(), (UINT32)mediaNow.artWidth * 4, props, &bitmap)) && bitmap) {
-            float w = (float)mediaNow.artWidth, h = (float)mediaNow.artHeight, side = cover.right - cover.left, k = std::min(side / w, side / h);
-            auto fit = D2D1::RectF((cover.left + cover.right - w * k) / 2, (cover.top + cover.bottom - h * k) / 2, (cover.left + cover.right + w * k) / 2, (cover.top + cover.bottom + h * k) / 2);
-            dc->DrawBitmap(bitmap, fit, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-            bitmap->Release();
-            drawn = true;
-        }
-    }
-    if (!drawn) render::fillRound(dc, cover, ui::radius::Chip * s, render::color(t.fg, .12f));
     float half = (parts.text.bottom - parts.text.top) / 2.f;
-    RECT upper{parts.text.left, parts.text.top, parts.text.right, (LONG)(parts.text.top + half + 1 * s)};
-    RECT lower{parts.text.left, (LONG)(parts.text.top + half - 1 * s), parts.text.right, parts.text.bottom};
+    RECT upper{parts.text.left, (LONG)(parts.text.top + 1 * s), parts.text.right, (LONG)(parts.text.top + half + 1 * s)};
+    RECT lower{parts.text.left, (LONG)(parts.text.top + half - 1 * s), parts.text.right, (LONG)(parts.text.bottom - 1 * s)};
     render::text(dc, write, mediaNow.title.empty() ? mediaNow.app : mediaNow.title, upper, face, 11.5f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg));
     render::text(dc, write, mediaNow.artist.empty() ? mediaNow.app : mediaNow.artist, lower, face, 10.f * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .65f));
     struct Button { const RECT* box; int key; wchar_t glyph; bool usable; float size; };
@@ -578,14 +564,6 @@ static void drawMiniPlayer(ID2D1DeviceContext* dc, Panel* p, const panel::Layout
         if (held > .001f) render::fillRound(dc, box, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
         render::text(dc, write, std::wstring(1, b.glyph), *b.box, L"Segoe Fluent Icons", b.size * s * (box.right - box.left) / (float)(inner.right - inner.left),
                      DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, b.usable ? (b.key == PressMediaClose ? .55f : .9f) : .3f), DWRITE_TEXT_ALIGNMENT_CENTER);
-    }
-    if (mediaNow.duration > 0) {
-        FILETIME now;
-        GetSystemTimeAsFileTime(&now);
-        float done = media::progress(mediaNow, ((uint64_t)now.dwHighDateTime << 32) | now.dwLowDateTime);
-        float x0 = (float)parts.text.left, x1 = (float)parts.previous.left - 4 * s, y = (float)l.media.bottom - 2.5f * s;
-        render::fillRound(dc, D2D1::RectF(x0, y, x1, y + 1.5f * s), 1, render::color(t.fg, .15f));
-        render::fillRound(dc, D2D1::RectF(x0, y, x0 + (x1 - x0) * done, y + 1.5f * s), 1, render::color(t.accent));
     }
 }
 static bool drawDirect(Panel* p, const panel::Layout& l) {
@@ -1405,7 +1383,7 @@ static void syncMedia() {
     bool want = mediaPlacement == media::Placement::Center && !panels.empty();
     if (want) {
         mediaService.setNotify(panels.front()->w, MediaMsg);
-        mediaService.start(panels.front()->w, MediaMsg, 64);
+        mediaService.start(panels.front()->w, MediaMsg); // no cover in the bar: no pictures are decoded here
     } else {
         mediaService.stop();
         mediaNow = media::Snapshot{};

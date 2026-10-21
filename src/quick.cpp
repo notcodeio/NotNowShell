@@ -46,6 +46,8 @@ constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
 constexpr UINT MediaReady = WM_APP + 3;
 static media::Service mediaService; // the "Now playing" card of the notification centre (media.hpp)
 static media::Snapshot mediaNow;
+static bool seekDragging = false; // the seek bar is held: the knob follows the pointer, the player is told on release
+static float seekFraction = 0.f;
 enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
 struct Item {
     RECT box;
@@ -453,7 +455,7 @@ static void layoutQuick() {
         lastBox[item.id] = item.box;
     }
 }
-enum { Prev = 1, Next, MonthTitle, ClearAll = 50, DndToggle, MediaCard = 60, MediaPrevious, MediaPlay, MediaNext, DayBase = 100, NoticeBase = 200, NoticeClose = 400 };
+enum { Prev = 1, Next, MonthTitle, ClearAll = 50, DndToggle, MediaCard = 60, MediaPrevious, MediaPlay, MediaNext, MediaSeek, DayBase = 100, NoticeBase = 200, NoticeClose = 400 };
 static int noticeRowHeight() { return px(80); }
 static void layoutCenter() {
     items.clear();
@@ -493,12 +495,13 @@ static void layoutCenter() {
 // The player flyout (`--media`): the card and its three buttons; the buttons come first, the first item under the pointer wins.
 static void layoutMedia() {
     items.clear();
-    int w = panelWidth, side = px(34), left = w - px(8) - px(10) - 3 * side, mid = px(46);
+    int w = panelWidth, side = px(34), margin = px(14), cover = px(72), left = w - margin - 3 * side, mid = margin + cover / 2;
     items.push_back({RECT{left, mid - side / 2, left + side, mid + side / 2}, MediaPrevious});
     items.push_back({RECT{left + side, mid - side / 2, left + 2 * side, mid + side / 2}, MediaPlay});
     items.push_back({RECT{left + 2 * side, mid - side / 2, left + 3 * side, mid + side / 2}, MediaNext});
-    items.push_back({RECT{px(8), px(8), w - px(8), px(84)}, MediaCard});
-    contentHeight = px(92);
+    items.push_back({RECT{margin, margin + cover + px(6), w - margin, margin + cover + px(28)}, MediaSeek}); // the progress bar: click or drag to seek
+    items.push_back({RECT{margin, margin, w - margin, margin + cover}, MediaCard});
+    contentHeight = margin + cover + px(52);
     hot.resize(items.size(), 0.f);
     SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
 }
@@ -874,12 +877,10 @@ static void drawMediaGlyph(const ui::Canvas& c, int id, float cx, float cy, floa
     render::text(c.rt, c.write, fluentFont ? std::wstring(1, fluent) : std::wstring(plain), box, fluentFont ? L"Segoe Fluent Icons" : L"Segoe UI Symbol",
                  r * 1.9f, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
-// The "Now playing" card: cover, title, artist and program, a thin progress line; the buttons are items of their own.
+// The player: cover, title, artist and program (no card behind them: the window is the card); the buttons and the seek bar are items of their own.
 static void drawMediaCard(const ui::Canvas& c, const D2D1_RECT_F& box) {
-    float s = style.s;
-    c.fill(box, ui::radius::Card, c.fg(.05f));
-    float side = 56 * s, left = box.left + 12 * s, top = (box.top + box.bottom) / 2 - side / 2 - 3 * s;
-    auto cover = D2D1::RectF(left, top, left + side, top + side);
+    float s = style.s, side = box.bottom - box.top;
+    auto cover = D2D1::RectF(box.left, box.top, box.left + side, box.top + side);
     bool drawn = false;
     if (mediaNow.artWidth > 0 && (int)mediaNow.art.size() == mediaNow.artWidth * mediaNow.artHeight) {
         ID2D1Bitmap* bitmap = nullptr;
@@ -893,24 +894,41 @@ static void drawMediaCard(const ui::Canvas& c, const D2D1_RECT_F& box) {
         }
     }
     if (!drawn) {
-        c.fill(cover, ui::radius::Base, c.fg(.08f));
-        drawMediaGlyph(c, MediaPlay, (cover.left + cover.right) / 2, (cover.top + cover.bottom) / 2, 10 * s, c.fg(.5f), true);
+        c.fill(cover, ui::radius::Card, c.fg(.08f));
+        drawMediaGlyph(c, MediaPlay, (cover.left + cover.right) / 2, (cover.top + cover.bottom) / 2, 13 * s, c.fg(.45f), true);
     }
-    float textLeft = cover.right + 12 * s, textRight = box.right - 10 * s - 3 * 34 * s - 6 * s;
-    RECT title{(LONG)textLeft, (LONG)(top), (LONG)textRight, (LONG)(top + 22 * s)};
-    RECT artist{(LONG)textLeft, (LONG)(top + 21 * s), (LONG)textRight, (LONG)(top + 40 * s)};
-    RECT app{(LONG)textLeft, (LONG)(top + 38 * s), (LONG)textRight, (LONG)(top + 56 * s)};
-    c.text(!mediaNow.present() ? std::wstring(tr::pick(L"Nothing is playing", L"Ничего не играет")) : mediaNow.title.empty() ? mediaNow.app : mediaNow.title, title, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-    c.text(mediaNow.artist.empty() ? mediaNow.app : mediaNow.artist, artist, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+    float textLeft = cover.right + 14 * s, textRight = box.right - 3 * 34 * s - 8 * s, top = box.top;
+    RECT title{(LONG)textLeft, (LONG)(top + 4 * s), (LONG)textRight, (LONG)(top + 28 * s)};
+    RECT artist{(LONG)textLeft, (LONG)(top + 28 * s), (LONG)textRight, (LONG)(top + 48 * s)};
+    RECT app{(LONG)textLeft, (LONG)(top + 48 * s), (LONG)textRight, (LONG)(top + 68 * s)};
+    c.text(!mediaNow.present() ? std::wstring(tr::pick(L"Nothing is playing", L"Ничего не играет")) : mediaNow.title.empty() ? mediaNow.app : mediaNow.title, title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(mediaNow.artist.empty() ? mediaNow.app : mediaNow.artist, artist, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
     if (!mediaNow.artist.empty() && !mediaNow.app.empty()) c.text(mediaNow.app, app, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.accent(.9f));
+}
+static uint64_t nowStamp() {
     FILETIME now;
     GetSystemTimeAsFileTime(&now);
-    uint64_t stamp = ((uint64_t)now.dwHighDateTime << 32) | now.dwLowDateTime;
-    float done = media::progress(mediaNow, stamp);
+    return ((uint64_t)now.dwHighDateTime << 32) | now.dwLowDateTime;
+}
+// The seek bar: a track with the played part and a knob (grows under the pointer and while dragged), the times under its ends.
+static void drawMediaSeek(const ui::Canvas& c, const D2D1_RECT_F& box, float amount) {
+    float s = style.s, cy = (box.top + box.bottom) / 2, grow = std::max(amount, seekDragging ? 1.f : 0.f);
+    float done = seekDragging ? seekFraction : media::progress(mediaNow, nowStamp());
+    float h = (3.f + 2.f * grow) * s;
+    auto track = D2D1::RectF(box.left, cy - h / 2, box.right, cy + h / 2);
+    c.fill(track, 2, c.fg(.12f));
     if (mediaNow.duration > 0) {
-        float y = box.bottom - 9 * s, x0 = box.left + 12 * s, x1 = box.right - 12 * s;
-        c.fill(D2D1::RectF(x0, y, x1, y + 2.5f * s), 1, c.fg(.12f));
-        c.fill(D2D1::RectF(x0, y, x0 + (x1 - x0) * done, y + 2.5f * s), 1, c.accent());
+        float x = track.left + (track.right - track.left) * done;
+        c.fill(D2D1::RectF(track.left, track.top, x, track.bottom), 2, c.accent());
+        float r = (3.f + 3.f * grow) * s;
+        c.fill(D2D1::RectF(x - r, cy - r, x + r, cy + r), r / s, c.accent());
+    }
+    double shown = seekDragging ? seekFraction * mediaNow.duration : media::positionAt(mediaNow, nowStamp());
+    RECT left{(LONG)box.left, (LONG)(box.bottom - 2 * s), (LONG)(box.left + 80 * s), (LONG)(box.bottom + 16 * s)};
+    RECT right{(LONG)(box.right - 80 * s), left.top, (LONG)box.right, left.bottom};
+    if (mediaNow.duration > 0) {
+        c.text(media::timeText(shown), left, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+        c.text(media::timeText(mediaNow.duration), right, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
     }
 }
 static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
@@ -927,7 +945,9 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
         auto box = ui::pressedBox(render::rect(item.box), held, s);
         float amount = i < hot.size() ? hot[i] : 0.f;
         float cy = (box.top + box.bottom) / 2;
-        if (item.id == MediaCard) {
+        if (item.id == MediaSeek) {
+            drawMediaSeek(c, render::rect(item.box), amount);
+        } else if (item.id == MediaCard) {
             drawMediaCard(c, box);
         } else if (item.id == MediaPrevious || item.id == MediaPlay || item.id == MediaNext) {
             bool usable = item.id == MediaPlay ? mediaNow.canPlayPause : item.id == MediaPrevious ? mediaNow.canPrevious : mediaNow.canNext;
@@ -1409,6 +1429,13 @@ static void onData() {
             InvalidateRect(window, nullptr, FALSE); // the relative times move on
     }
 }
+// The pointer at `x` on the seek bar, as a fraction of the track.
+static void seekFromX(int x) {
+    int index = indexOfId(MediaSeek);
+    if (index < 0) return;
+    const RECT& box = items[index].box;
+    seekFraction = std::clamp((x - box.left) / (float)std::max<LONG>(1, box.right - box.left), 0.f, 1.f);
+}
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
         case WM_PAINT: {
@@ -1443,6 +1470,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_MOUSEMOVE: {
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
+            if (seekDragging) {
+                seekFromX(x);
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
             if (dragging == VolumeSlider) {
                 setVolumeFromX(x);
                 InvalidateRect(w, nullptr, FALSE);
@@ -1479,6 +1511,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_CAPTURECHANGED:
+            seekDragging = false;
             if (press.held) {
                 press.up();
                 wake();
@@ -1497,7 +1530,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             int id = items[index].id;
             press.down(id);
             wake();
-            if (mode == 1 && (id == VolumeSlider || id == BrightnessSlider)) {
+            if (mode == 3 && id == MediaSeek) { // seek: the knob follows the pointer, the player moves on release
+                if (mediaNow.duration > 0) {
+                    seekDragging = true;
+                    SetCapture(w);
+                    seekFromX(x);
+                    InvalidateRect(w, nullptr, FALSE);
+                }
+            } else if (mode == 1 && (id == VolumeSlider || id == BrightnessSlider)) {
                 dragging = id;
                 SetCapture(w);
                 if (id == VolumeSlider) setVolumeFromX(x);
@@ -1522,6 +1562,17 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (press.held) {
                 press.up();
                 wake();
+            }
+            if (seekDragging) {
+                seekDragging = false;
+                ReleaseCapture();
+                seekFromX(GET_X_LPARAM(b));
+                double target = seekFraction * mediaNow.duration;
+                mediaService.seek(target);
+                mediaNow.position = target; // show it at once; the next reading confirms
+                mediaNow.stamp = nowStamp();
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
             }
             if (pressId) {
                 int id = pressId;
@@ -1654,7 +1705,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
     if (glassOn) flyout.enable(window, style.bg);
-    panelWidth = mode == 1 ? px(360) : px(380);
+    panelWidth = mode == 1 ? px(360) : mode == 3 ? px(400) : px(380);
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
