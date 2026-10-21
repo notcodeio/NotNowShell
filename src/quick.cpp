@@ -21,6 +21,7 @@
 #include <map>
 #include <mutex>
 #include <thread>
+#include "media.hpp"
 // Quick settings (--quick) and the notification centre with a calendar (--center): two borderless Direct2D flyouts that open
 // under the panel button (or beside a left/right panel), slide in, close on Esc or when they lose focus, and share one
 // gliding highlight for mouse and keyboard. A second launch of the same flyout closes it (the panel button and the hotkey
@@ -42,6 +43,9 @@ static double openedAt = 0, closingAt = 0, lastTick = 0;
 static int anchorX = 0, anchorY = 0, panelWidth = 0;
 static vsync::Pump frames;
 constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
+constexpr UINT MediaReady = WM_APP + 3;
+static media::Service mediaService; // the "Now playing" card of the notification centre (media.hpp)
+static media::Snapshot mediaNow;
 enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
 struct Item {
     RECT box;
@@ -449,15 +453,24 @@ static void layoutQuick() {
         lastBox[item.id] = item.box;
     }
 }
-enum { Prev = 1, Next, MonthTitle, ClearAll = 50, DndToggle, DayBase = 100, NoticeBase = 200, NoticeClose = 400 };
+enum { Prev = 1, Next, MonthTitle, ClearAll = 50, DndToggle, MediaCard = 60, MediaPrevious, MediaPlay, MediaNext, DayBase = 100, NoticeBase = 200, NoticeClose = 400 };
 static int noticeRowHeight() { return px(80); }
 static void layoutCenter() {
     items.clear();
     int w = panelWidth, y = 0;
-    items.push_back({RECT{px(8), px(6), px(8) + px(40), px(46)}, Prev});
-    items.push_back({RECT{w - px(8) - px(40), px(6), w - px(8), px(46)}, Next});
-    items.push_back({RECT{px(52), px(6), w - px(52), px(46)}, MonthTitle});
-    y = px(48) + px(24);
+    int top = 0;
+    if (mediaNow.present()) { // "Now playing" above the calendar; the buttons come first: the first item under the pointer wins
+        int side = px(34), left = w - px(8) - px(10) - 3 * side, mid = px(46);
+        items.push_back({RECT{left, mid - side / 2, left + side, mid + side / 2}, MediaPrevious});
+        items.push_back({RECT{left + side, mid - side / 2, left + 2 * side, mid + side / 2}, MediaPlay});
+        items.push_back({RECT{left + 2 * side, mid - side / 2, left + 3 * side, mid + side / 2}, MediaNext});
+        items.push_back({RECT{px(8), px(8), w - px(8), px(84)}, MediaCard});
+        top = px(92);
+    }
+    items.push_back({RECT{px(8), top + px(6), px(8) + px(40), top + px(46)}, Prev});
+    items.push_back({RECT{w - px(8) - px(40), top + px(6), w - px(8), top + px(46)}, Next});
+    items.push_back({RECT{px(52), top + px(6), w - px(52), top + px(46)}, MonthTitle});
+    y = top + px(48) + px(24);
     int cellW = (w - px(16)) / 7, cellH = px(34);
     for (int i = 0; i < 42; ++i) {
         int col = i % 7, row = i / 7;
@@ -848,6 +861,54 @@ static int firstDayOfWeek() {
         return 0;
     return (int)value; // 0 = Monday
 }
+// Media buttons: the system icon font when present (previous, play or pause, next), else plain symbols.
+static void drawMediaGlyph(const ui::Canvas& c, int id, float cx, float cy, float r, D2D1_COLOR_F ink, bool playing) {
+    wchar_t fluent = id == MediaPrevious ? 0xE892 : id == MediaNext ? 0xE893 : playing ? 0xE769 : 0xE768;
+    const wchar_t* plain = id == MediaPrevious ? L"⏮" : id == MediaNext ? L"⏭" : playing ? L"⏸" : L"▶";
+    bool fluentFont = iconFontPresent(c.write);
+    RECT box{(LONG)lroundf(cx - r * 1.6f), (LONG)lroundf(cy - r * 1.6f), (LONG)lroundf(cx + r * 1.6f), (LONG)lroundf(cy + r * 1.6f)};
+    render::text(c.rt, c.write, fluentFont ? std::wstring(1, fluent) : std::wstring(plain), box, fluentFont ? L"Segoe Fluent Icons" : L"Segoe UI Symbol",
+                 r * 1.9f, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+}
+// The "Now playing" card: cover, title, artist and program, a thin progress line; the buttons are items of their own.
+static void drawMediaCard(const ui::Canvas& c, const D2D1_RECT_F& box) {
+    float s = style.s;
+    c.fill(box, ui::radius::Card, c.fg(.05f));
+    float side = 56 * s, left = box.left + 12 * s, top = (box.top + box.bottom) / 2 - side / 2 - 3 * s;
+    auto cover = D2D1::RectF(left, top, left + side, top + side);
+    bool drawn = false;
+    if (mediaNow.artWidth > 0 && (int)mediaNow.art.size() == mediaNow.artWidth * mediaNow.artHeight) {
+        ID2D1Bitmap* bitmap = nullptr;
+        D2D1_BITMAP_PROPERTIES props = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        if (SUCCEEDED(c.rt->CreateBitmap(D2D1::SizeU((UINT32)mediaNow.artWidth, (UINT32)mediaNow.artHeight), mediaNow.art.data(), (UINT32)mediaNow.artWidth * 4, props, &bitmap)) && bitmap) {
+            float w = (float)mediaNow.artWidth, h = (float)mediaNow.artHeight, k = std::min(side / w, side / h); // the whole picture, centred
+            auto fit = D2D1::RectF((cover.left + cover.right - w * k) / 2, (cover.top + cover.bottom - h * k) / 2, (cover.left + cover.right + w * k) / 2, (cover.top + cover.bottom + h * k) / 2);
+            c.rt->DrawBitmap(bitmap, fit, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            bitmap->Release();
+            drawn = true;
+        }
+    }
+    if (!drawn) {
+        c.fill(cover, ui::radius::Base, c.fg(.08f));
+        drawMediaGlyph(c, MediaPlay, (cover.left + cover.right) / 2, (cover.top + cover.bottom) / 2, 10 * s, c.fg(.5f), true);
+    }
+    float textLeft = cover.right + 12 * s, textRight = box.right - 10 * s - 3 * 34 * s - 6 * s;
+    RECT title{(LONG)textLeft, (LONG)(top), (LONG)textRight, (LONG)(top + 22 * s)};
+    RECT artist{(LONG)textLeft, (LONG)(top + 21 * s), (LONG)textRight, (LONG)(top + 40 * s)};
+    RECT app{(LONG)textLeft, (LONG)(top + 38 * s), (LONG)textRight, (LONG)(top + 56 * s)};
+    c.text(mediaNow.title.empty() ? mediaNow.app : mediaNow.title, title, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(mediaNow.artist.empty() ? mediaNow.app : mediaNow.artist, artist, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+    if (!mediaNow.artist.empty() && !mediaNow.app.empty()) c.text(mediaNow.app, app, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.accent(.9f));
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    uint64_t stamp = ((uint64_t)now.dwHighDateTime << 32) | now.dwLowDateTime;
+    float done = media::progress(mediaNow, stamp);
+    if (mediaNow.duration > 0) {
+        float y = box.bottom - 9 * s, x0 = box.left + 12 * s, x1 = box.right - 12 * s;
+        c.fill(D2D1::RectF(x0, y, x1, y + 2.5f * s), 1, c.fg(.12f));
+        c.fill(D2D1::RectF(x0, y, x0 + (x1 - x0) * done, y + 2.5f * s), 1, c.accent());
+    }
+}
 static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     ui::Canvas c{rt, device.write, style};
     float s = style.s;
@@ -862,7 +923,14 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
         auto box = ui::pressedBox(render::rect(item.box), held, s);
         float amount = i < hot.size() ? hot[i] : 0.f;
         float cy = (box.top + box.bottom) / 2;
-        if (item.id == Prev || item.id == Next) {
+        if (item.id == MediaCard) {
+            drawMediaCard(c, box);
+        } else if (item.id == MediaPrevious || item.id == MediaPlay || item.id == MediaNext) {
+            bool usable = item.id == MediaPlay ? mediaNow.canPlayPause : item.id == MediaPrevious ? mediaNow.canPrevious : mediaNow.canNext;
+            if (usable && amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            if (usable) ui::pressShade(c, box, ui::radius::Base, held);
+            drawMediaGlyph(c, item.id, (box.left + box.right) / 2, cy, 9 * s, c.fg(usable ? .95f : .3f), mediaNow.playing());
+        } else if (item.id == Prev || item.id == Next) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             ui::pressShade(c, box, ui::radius::Base, held);
             ui::chevron(c, (box.left + box.right) / 2, cy, item.id == Next, c.fg(.85f));
@@ -1287,6 +1355,10 @@ static void activateCenter(int id) {
         notices.clear();
         logBytes.clear();
         scrollFirst = 0;
+    } else if (id == MediaPlay || id == MediaPrevious || id == MediaNext) {
+        if (id == MediaPlay && mediaNow.canPlayPause) mediaService.send(media::Command::PlayPause);
+        else if (id == MediaPrevious && mediaNow.canPrevious) mediaService.send(media::Command::Previous);
+        else if (id == MediaNext && mediaNow.canNext) mediaService.send(media::Command::Next);
     } else if (id == DndToggle) {
         dndOn = !dndOn;
         writeSetting(L"notifications", L"dnd", dndOn ? L"1" : L"0");
@@ -1340,6 +1412,15 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_APP + 9: // automation: activate an item by id (the tests and scripts drive the flyouts without a pointer)
             onActivate((int)a);
             return 0;
+        case MediaReady: {
+            bool was = mediaNow.present();
+            mediaNow = mediaService.snapshot();
+            if (mode == 2 && !closing) {
+                if (was != mediaNow.present()) relayout();
+                else InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        }
         case RadiosReady:
         case BrightnessReady:
             if (mode == 1) relayout();
@@ -1489,6 +1570,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_DESTROY:
             frames.stop();
             KillTimer(w, DataTimer);
+            mediaService.stop();
             flyout.detach();
             render::release(target.target);
             if (wlan::handle) wlan::api().close(wlan::handle, nullptr);
@@ -1588,6 +1670,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     ShowWindow(window, SW_SHOWNA);
     SetForegroundWindow(window);
     SetTimer(window, DataTimer, mode == 1 ? 2000 : 1000, nullptr);
+    if (mode == 2) mediaService.start(window, MediaReady, 128);
     wake();
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
