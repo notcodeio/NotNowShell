@@ -15,6 +15,7 @@ struct MenuItem {
     std::wstring label, detail;
     glyphs::Kind glyph = glyphs::Kind::None;
     bool separator = false, disabled = false, danger = false;
+    bool info = false; // plain text in the card ("Why is this window here?"): drawn at full ink, never selectable
     std::vector<MenuItem> sub;
     std::wstring description;
     static MenuItem line() {
@@ -57,7 +58,7 @@ struct Menu {
     a11y::Bridge accessible;
     glass::Backdrop backdrop; // blur behind the card while Style::glass is on
 };
-inline bool selectable(const MenuItem& item) { return !item.separator && !item.disabled; }
+inline bool selectable(const MenuItem& item) { return !item.separator && !item.disabled && !item.info; }
 inline void accessibilitySync(Menu& menu) {
     std::vector<a11y::Item> items;
     for (size_t index = 0; index < menu.items->size(); ++index) {
@@ -373,7 +374,13 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     int cardW = (int)(std::max(190 * s, std::ceil(widest) + 6 * s + 2 * space::Medium * s + (anyGlyph ? 18 * s + 6 * s : 0) + 12 * s) + .5f);
     int y = m.margin + padY, side = (int)(6 * s + .5f);
     for (auto& item : items) {
-        int h = item.separator ? sepHeight : rowHeight + (item.description.empty() ? 0 : (int)(36*s+.5f));
+        int extra = 0;
+        if (!item.description.empty()) { // the paragraph wraps inside the card: room for as many lines as it needs (two at least)
+            float inner = (float)(cardW - 2 * side) - 2 * space::Medium * s;
+            int lines = (int)std::ceil(ui::measure(device.write, item.description, st.face, font::Caption * s) * 1.12f / std::max(1.f, inner));
+            extra = std::max((int)(36 * s + .5f), (int)(std::max(2, lines) * 17 * s + 6 * s + .5f));
+        }
+        int h = item.separator ? sepHeight : rowHeight + extra;
         m.rows.push_back({m.margin + side, y, m.margin + cardW - side, y + h});
         y += h;
     }
@@ -476,7 +483,7 @@ inline void fill(HMENU menu, const std::vector<MenuItem>& items) {
             fill(sub, item.sub);
             AppendMenuW(menu, MF_POPUP | MF_STRING, (UINT_PTR)sub, item.label.c_str());
         } else
-            AppendMenuW(menu, MF_STRING | (item.disabled ? MF_GRAYED : 0), item.id,
+            AppendMenuW(menu, MF_STRING | (item.disabled || item.info ? MF_GRAYED : 0), item.id,
                         (item.label + (item.detail.empty() ? L"" : L"\t" + item.detail) +
                          (item.description.empty() ? L"" : L" — " + item.description)).c_str());
     }

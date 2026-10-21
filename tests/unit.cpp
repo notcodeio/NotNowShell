@@ -28,6 +28,7 @@
 #include "safe_mode_tests.hpp"
 #include "text_field_tests.hpp"
 #include "flyout_tests.hpp"
+#include "window_reason_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -1064,5 +1065,6 @@ int main() {
     runSafeModeTests(check);
     runTextFieldTests(check);
     runFlyoutTests(check);
+    runWindowReasonTests(check);
     std::cout << checks << " checks passed\n";
 }
