@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/windows.cpp"
 #include <functional>
 #include <iostream>
@@ -196,6 +197,7 @@ static void tests() {
           "stop restores original native visibility and clears managed ownership");
 }
 int wmain() {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     try {tests();std::cout<<nativeGroupChecks<<" native group adapter checks passed on isolated desktop\n";return 0;}
     catch(const std::exception& error){std::cerr<<"FAIL native groups: "<<error.what()<<'\n';return 1;}

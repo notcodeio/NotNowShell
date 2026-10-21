@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/ui_tiling_feedback.hpp"
 #include "../src/ui_settings_page.hpp"
 #include "../src/ui_tiling_frame.hpp"
@@ -255,6 +256,7 @@ static void frameChecks(const Host& host, HWND source, HWND controller) {
 }
 
 int main(int argc, char** argv) {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     frameDemonstration = argc > 1 && std::string(argv[1]) == "--frame-demo";
     undoDemonstration = argc > 1 && std::string(argv[1]) == "--undo-demo";
     demonstration = frameDemonstration || undoDemonstration || (argc > 1 && std::string(argv[1]) == "--demo");

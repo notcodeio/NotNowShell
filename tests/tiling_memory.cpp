@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/windows.cpp"
 #include <iostream>
 #include <stdexcept>
@@ -183,6 +184,7 @@ static void memoryNativeTests() {
     check(same(smart::scene(), disabled) && tilememory::read(path).has_value(), "disabling neither restores nor deletes templates");
 }
 int wmain() {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     try {
         memoryModelTests(); memoryNativeTests();

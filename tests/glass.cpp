@@ -2,6 +2,7 @@
 // window (AetherUI.Glass) exactly under its bar and just below it in z-order; with glass=0 there is none. The blur itself
 // cannot be seen from here (a private desktop is not composed to a screen): glass_probe.cpp is the visual check.
 //   glass-tests.exe <AetherUI.exe>
+#include "suite_lock.hpp"
 #include "../src/common.hpp"
 #include <functional>
 #include <iostream>
@@ -26,6 +27,7 @@ static bool until(const std::function<bool()>& condition, int ms = 30000) {
     return condition();
 }
 int wmain(int argc, wchar_t** argv) {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     if (argc < 2) return 2;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     std::wstring exe = argv[1];

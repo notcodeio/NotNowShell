@@ -1,4 +1,5 @@
 #define wWinMain filesUiEntry
+#include "suite_lock.hpp"
 #include "../src/files.cpp"
 #undef wWinMain
 #include <iostream>
@@ -39,6 +40,7 @@ static bool writeFixture(const std::wstring& path, const void* bytes, DWORD leng
     return ok;
 }
 int wmain() {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     verify(filepreview::decodeText({239, 187, 191, 208, 175}, false).text == L"Я", "UTF-8 BOM preview decoded");
     verify(filepreview::decodeText({255, 254, 47, 4}, false).text == L"Я", "UTF-16 LE preview decoded");
     verify(filepreview::decodeText({254, 255, 4, 47}, false).text == L"Я", "UTF-16 BE preview decoded");

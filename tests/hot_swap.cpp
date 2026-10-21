@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/common.hpp"
 #include <iostream>
 static int checks = 0;
@@ -7,6 +8,7 @@ static void check(bool ok, const char* name) {
     if (!ok) ExitProcess(1);
 }
 int wmain(int argc, wchar_t** argv) {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     if (argc < 2) return 2;
     if (argc > 1) {
         wchar_t temp[MAX_PATH]{};

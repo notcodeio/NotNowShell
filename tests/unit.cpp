@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/layout.hpp"
 #include "../src/ui_settings_model.hpp"
 #include "../src/search.hpp"
@@ -41,6 +42,7 @@ static void check(bool condition, const char* message) {
     }
 }
 int main() {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     for (int id = 0; id < tr::Count; ++id)
         for (bool russian : {false, true})
             check(tr::get((tr::Id)id, russian) && tr::get((tr::Id)id, russian)[0], "every UI string exists in EN and RU");
@@ -501,21 +503,22 @@ int main() {
         // The hook table adds, replaces and removes entries and unhooks when it is empty.
         auto window = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
         check(window && winkeys::add(window, 7, MOD_WIN | MOD_NOREPEAT, VK_SPACE) && winkeys::table().size() == 1 &&
-                  winkeys::table()[0].mods == MOD_WIN && winkeys::handle() != nullptr,
+                  winkeys::table()[0].mods == MOD_WIN && winkeys::alive(),
               "Win shortcut is registered with the keyboard hook");
         check(winkeys::worker().thread && winkeys::worker().id != GetCurrentThreadId(),
               "the keyboard hook runs on its own thread, not on the UI thread");
         {
-            // A stalled UI thread must not matter to the hook: it keeps running while this thread sleeps.
+            // A stalled UI thread must not matter to the hook: it keeps running while this thread sleeps. (alive(), not handle():
+            // the hook is taken off while a fullscreen window of the machine is in front, which depends on what the user is running.)
             DWORD before = winkeys::worker().id;
             Sleep(50);
-            check(winkeys::worker().id == before && winkeys::handle() != nullptr, "hook survives a stalled caller");
+            check(winkeys::worker().id == before && winkeys::alive(), "hook survives a stalled caller");
         }
         winkeys::add(window, 7, MOD_WIN, 'T');
         check(winkeys::table().size() == 1 && winkeys::table()[0].vk == 'T', "re-adding the same id replaces the entry");
         winkeys::add(window, 8, MOD_WIN | MOD_SHIFT, 'S');
         winkeys::remove(window, 7);
-        check(winkeys::table().size() == 1 && winkeys::handle() != nullptr, "removing one entry keeps the hook for the others");
+        check(winkeys::table().size() == 1 && winkeys::alive(), "removing one entry keeps the hook for the others");
         unbindAll(window);
         check(winkeys::table().empty() && winkeys::handle() == nullptr && !winkeys::worker().thread,
               "removing the last entry unhooks the keyboard and ends the hook thread");

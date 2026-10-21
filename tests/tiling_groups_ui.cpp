@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/ui_tiling_groups.hpp"
 #include "../src/accessibility_provider.hpp"
 #include <functional>
@@ -173,6 +174,7 @@ static void run(bool show) {
     runtime.groups.destroy();data.reset();CoUninitialize();
 }
 int wmain(int argc,wchar_t** argv) {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     demonstration=argc>1&&!wcscmp(argv[1],L"--show");
     try{run(demonstration);std::cout<<groupUiChecks<<" group strip UI/accessibility checks passed\n";return 0;}

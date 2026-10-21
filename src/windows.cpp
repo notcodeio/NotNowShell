@@ -1598,7 +1598,19 @@ extern "C" __declspec(dllexport) BOOL QueryTilingGroups(groupui::Snapshot* snaps
         if (!monitor || fullscreenForeground(monitor)) continue;
         for (const auto& placement : state.last.visible) if (placement.slot.group) {
             auto selected = smart::clientFor(placement.slot.window);
-            if (!selected || selected->hidden || (IsIconic(selected->w) && !selected->ribbonParked) || selected->floating || selected->smartFloating) continue;
+            auto shows = [](const Client* client) {
+                return client && !client->hidden && (!IsIconic(client->w) || client->ribbonParked) && !client->floating && !client->smartFloating;
+            };
+            if (!shows(selected)) {
+                // The tile's window was just minimized by the user and the layout has not been solved again yet: the strip
+                // moves to a member that is still shown instead of disappearing for a moment (a new strip would also cut
+                // every accessibility client that holds the old one).
+                selected = nullptr;
+                for (auto generation : placement.slot.members)
+                    if (auto member = smart::clientFor(generation))
+                        if (shows(member)) { selected = member; break; }
+            }
+            if (!selected) continue;
             if (snapshot->count == 128 || snapshot->members + placement.slot.members.size() > 256) return FALSE;
             auto& card = snapshot->cards[snapshot->count++];
             auto header = placement.geometry.header;

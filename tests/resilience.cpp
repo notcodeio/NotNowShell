@@ -8,6 +8,7 @@
 // Nothing here touches the machine's real state: the work area and the taskbar flags live in files
 // (AETHERUI_FAKE_WORKAREA / AETHERUI_FAKE_TASKBAR), the windows are never shown, all files are in a private TEMP folder.
 //   resilience-tests.exe
+#include "suite_lock.hpp"
 #include "../src/render.hpp"
 #include "../src/recovery_restore.hpp"
 #include "../src/config_transaction.hpp"
@@ -313,6 +314,7 @@ static void configWriters() {
 
 int wmain(int argc, wchar_t** argv) {
     if (argc == 5 && !wcscmp(argv[1], L"--writer")) return writeKeys(argv[2], argv[3], _wtoi(argv[4]));
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp); --writer is a child of a run
     SetProcessDPIAware(); // monitor rectangles as the core sees them
     wchar_t path[MAX_PATH]{};
     GetModuleFileNameW(nullptr, path, MAX_PATH);

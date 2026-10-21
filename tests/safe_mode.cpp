@@ -7,6 +7,7 @@
 //   * a normal start (no explicit --config) counts crashes and offers safe mode after three, answered by No, by Yes or by time.
 // Shift held at start is not tested: synthetic key input must not touch the user's desktop.
 //   safe-mode-tests.exe <AetherUI.exe>
+#include "suite_lock.hpp"
 #include "../src/safe_mode.hpp"
 #include "../src/workarea.hpp"
 #include <functional>
@@ -164,6 +165,7 @@ static void seedSession(const std::wstring& path, int crashes) {
     safemode::store(path, session);
 }
 int wmain(int argc, wchar_t** argv) {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     if (argc < 2) return 2;
     exe = argv[1];
     wchar_t temp[MAX_PATH]{};

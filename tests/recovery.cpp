@@ -2,6 +2,7 @@
 // Explorer's taskbar flags live in files (AETHERUI_FAKE_WORKAREA / AETHERUI_FAKE_TASKBAR), the desktop-icon state in a
 // private LOCALAPPDATA. The test also checks that the real work area of the primary monitor never changed.
 //   recovery-tests.exe <AetherUI.exe> [cycles]
+#include "suite_lock.hpp"
 #include "../src/recovery_journal.hpp"
 #include "../src/workarea.hpp"
 #include <iostream>
@@ -147,6 +148,7 @@ static DWORD deadProcess(ULONGLONG* started) {
     return pid;
 }
 int wmain(int argc, wchar_t** argv) {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     if (argc < 2) return 2;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // the same coordinates as AetherUI.exe sees
     exe = argv[1];
