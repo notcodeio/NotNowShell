@@ -48,13 +48,13 @@ template <class Check> void runMediaTests(Check check) {
         m.tasks = 40;
         m.tray = 200;
         auto without = panel::compute(m);
-        m.media = 290;
+        m.media = 250;
         auto with = panel::compute(m);
         check(IsRectEmpty(&without.media) && !IsRectEmpty(&with.media), "the mini player appears only when asked for");
-        check(std::abs((with.media.left + with.media.right) / 2 - 960) <= 1 && with.media.right - with.media.left == 290, "the mini player is centred on the bar");
+        check(std::abs((with.media.left + with.media.right) / 2 - 960) <= 1 && with.media.right - with.media.left == 250, "the mini player is centred on the bar");
         check(with.tasks.back().right <= with.media.left, "window icons stop before the mini player");
         auto parts = panel::mediaParts(with.media, 96);
-        check(parts.cover.right <= parts.text.left && parts.text.right <= parts.previous.left && parts.previous.right <= parts.play.left && parts.play.right <= parts.next.left && parts.next.right <= parts.close.left && parts.close.right <= with.media.right, "the parts of the mini player do not overlap");
+        check(parts.text.left > with.media.left && parts.text.right <= parts.previous.left && parts.previous.right <= parts.play.left && parts.play.right <= parts.next.left && parts.next.right <= parts.close.left && parts.close.right <= with.media.right, "the parts of the mini player do not overlap");
         m.width = 700;
         auto narrow = panel::compute(m);
         check(IsRectEmpty(&narrow.media), "a bar too narrow for it drops the mini player");

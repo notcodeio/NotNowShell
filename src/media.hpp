@@ -207,6 +207,14 @@ class Reader {
         }
         return true;
     }
+    // Moves the track to `seconds` (TryChangePlaybackPositionAsync, slot 24; works although IsPlaybackPositionEnabled can read false).
+    bool seek(double seconds) {
+        if (!session_) return false;
+        void* operation = nullptr;
+        bool ok = SUCCEEDED(((HRESULT(STDMETHODCALLTYPE*)(void*, long long, void**))detail::slot(session_, 24))(session_, (long long)(std::max(0.0, seconds) * 1e7), &operation));
+        detail::release(operation);
+        return ok;
+    }
     // Sends a command to the session shown by the last read().
     bool send(Command command) {
         if (!session_) return false;
@@ -270,6 +278,10 @@ class Service {
         pending_.store((int)command + 1);
         if (wake_) SetEvent(wake_);
     }
+    void seek(double seconds) {
+        pendingSeek_.store((long long)(std::max(0.0, seconds) * 1000));
+        if (wake_) SetEvent(wake_);
+    }
     void refresh() {
         if (wake_) SetEvent(wake_);
     }
@@ -285,6 +297,11 @@ class Service {
         while (!quit_) {
             Snapshot now;
             reader.read(now, artSide_);
+            if (long long ms = pendingSeek_.exchange(-1); ms >= 0) {
+                reader.seek(ms / 1000.0);
+                Sleep(150);
+                reader.read(now, artSide_);
+            }
             if (int command = pending_.exchange(0)) {
                 reader.send((Command)(command - 1));
                 Sleep(150); // let the player act, then look again
@@ -305,6 +322,7 @@ class Service {
     std::mutex mutex_;
     Snapshot last_;
     std::atomic<int> pending_{0};
+    std::atomic<long long> pendingSeek_{-1};
     std::atomic<bool> quit_{false};
     HANDLE wake_ = nullptr;
     HWND notify_ = nullptr;
