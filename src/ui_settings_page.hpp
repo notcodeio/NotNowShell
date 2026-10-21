@@ -602,10 +602,16 @@ private:
         if (ctrl && (key == VK_UP || key == VK_DOWN)) { moveRule(selected, key == VK_UP ? -1 : 1); return true; }
         return false;
     }
+    // One level up (Esc, Backspace, Alt+Left, the "‹" button): rule editor -> rule list -> sections -> out of settings.
+    // Back on the section list the cursor stays on the section that was open.
     void back() {
         if (group == RulesGroup && editor) closeEditor();
-        else if (group >= 0) selectGroup(-1);
-        else leave();
+        else if (group >= 0) {
+            int was = group;
+            selectGroup(-1);
+            selected = std::clamp(was, 0, GroupCount - 1);
+            ensureVisible(); changed();
+        } else leave();
     }
     bool bindingsValid() const {
         std::vector<std::pair<UINT, UINT>> used;
@@ -1004,7 +1010,7 @@ public:
                     item = pending.erase(item);
                 }
                 drafts.erase(name); invalid.erase(name);
-                cancelEdit(); leave(); return true;
+                cancelEdit(); changed(); return true; // the edit is undone; the next Esc goes one level up
             }
             if (key == VK_RETURN) { cancelEdit(); changed(); return true; }
             if (ctrl && key == 'A') { replace = true; changed(); return true; }
@@ -1026,7 +1032,7 @@ public:
                 return true;
             }
             if (key == VK_BACK) {
-                if (buffer.empty() && group != RulesGroup) { leave(); return true; }
+                if (buffer.empty() && group != RulesGroup) { cancelEdit(); changed(); return true; }
                 if (replace) buffer.clear();
                 else if (!buffer.empty()) buffer.pop_back();
                 replace = false;
@@ -1036,11 +1042,7 @@ public:
             else return true;
         }
         if (group == RulesGroup && ruleListKey(key, ctrl)) return true;
-        if (key == VK_ESCAPE || key == VK_BACK) {
-            if (group == RulesGroup && editor) closeEditor();
-            else leave();
-            return true;
-        }
+        if (key == VK_ESCAPE || key == VK_BACK) { back(); return true; }
         if (key == VK_TAB) {
             int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
             selectGroup(group < 0 ? (direction > 0 ? 0 : GroupCount - 1) : (group + direction + GroupCount) % GroupCount); return true;

@@ -273,6 +273,9 @@ static int tabClickIndex = -1;
 static ULONGLONG tabClickAt = 0;
 static void beginRename(int index);
 static void commitRename();
+static void plusPressed();
+static void settingsMenu(const RECT& button);
+static void powerMenu(const RECT& button);
 static void cancelRename();
 static int tabMinWidth() { return MulDiv(56, dpi, 96); }
 static int tabStripWidth() {
@@ -1316,8 +1319,9 @@ static void finishSettings() {
 // Footer: the keys that matter for the selected row.
 static std::wstring hintText() {
     if (renameTab >= 0) return tr::pick(L"Type a name · Enter save · Esc cancel", L"Введите имя · Enter сохранить · Esc отмена");
-    if (plusOver) return tabsFull() ? tr::pick(L"No room for more tabs", L"Для новых вкладок нет места") : tr::pick(L"New tab", L"Новая вкладка");
-    if (gearOver) return tr::pick(L"Settings", L"Настройки");
+    if (plusOver) return tabsFull() ? tr::pick(L"No room for more tabs", L"Для новых вкладок нет места") : tr::pick(L"New tab · Ctrl+T", L"Новая вкладка · Ctrl+T");
+    if (gearOver) return tr::pick(L"Settings · Ctrl+,", L"Настройки · Ctrl+,");
+    if (powerOver) return tr::pick(L"Lock, sleep, restart, shut down · Ctrl+P", L"Блокировка, сон, перезагрузка, выключение · Ctrl+P");
     if (!results.empty() && selected >= 0 && selected < (int)results.size()) {
         auto& row = entry(results[selected]);
         if (row.file)
@@ -1625,6 +1629,14 @@ static bool launcherKey(UINT a) {
         hideWindow();
         return true;
     }
+    if (ctrl && (a == 'T' || a == VK_OEM_COMMA || a == 'P')) { // the footer buttons from the keyboard: +, gear, power
+        RECT client;
+        GetClientRect(window, &client);
+        if (a == 'T') plusPressed();
+        else if (a == 'P') powerMenu(powerRect(client));
+        else settingsMenu(gearRect(client));
+        return true;
+    }
     if (a == VK_RETURN) {
         execute();
         return true;
@@ -1740,7 +1752,7 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         fitHeight(); animKick();
         return 0;
     }
-    if (m == WM_CHAR && (a == VK_TAB || a == 1)) return 0; // 1 = Ctrl+A, handled below, must not become a character
+    if (m == WM_CHAR && (a == VK_TAB || a == 1 || a == 0x10 || a == 0x14)) return 0; // Ctrl+A, Ctrl+P, Ctrl+T: keys here, not characters
     if (m == WM_PAINT || m == WM_ERASEBKGND) { // placeholder while empty (the native cue banner needs visual styles)
         LRESULT result = CallWindowProcW(oldEdit, w, m, a, b);
         if (m == WM_PAINT && GetWindowTextLengthW(w) == 0) {
@@ -1966,6 +1978,13 @@ static int addTab(const std::wstring& wanted, const std::wstring& firstMember = 
     tabs.push_back(std::move(def));
     storeTabs();
     return (int)tabs.size() - 1;
+}
+// The footer "+" (click or Ctrl+T): a new tab that takes its name from the search box, right away.
+static void plusPressed() {
+    if (renameTab >= 0) commitRename();
+    if (tabsFull()) return;
+    tab = addTab(L"");
+    beginRename(tab);
 }
 static void tabMenu(int index, POINT at) {
     if (menuOpen) return;
@@ -2506,11 +2525,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (auto plus = plusRect(client); PtInRect(&plus, click)) {
-                if (renameTab >= 0) commitRename();
-                if (!tabsFull()) {
-                    tab = addTab(L"");
-                    beginRename(tab); // the new tab takes its name from the search box, right away
-                }
+                plusPressed();
                 return 0;
             }
             if (auto gear = gearRect(client); PtInRect(&gear, click)) {
