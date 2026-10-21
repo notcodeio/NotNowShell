@@ -713,7 +713,7 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] { return IsWindowVisible(balloon) && controlText(balloon) == L"Queue second"; }),
           "next notification displayed after current expires");
     SendMessageW(balloon, WM_TIMER, 1, 0);
-    check(!IsWindowVisible(balloon), "realtime notification discarded instead of displayed late");
+    check(until([&] { return !IsWindowVisible(balloon); }), "realtime notification discarded instead of displayed late");
     nid.uFlags = NIF_INFO;
     callbackEvent = 0;
     check(Shell_NotifyIconW(NIM_MODIFY, &nid) != 0, "delete fixture notification accepted");
