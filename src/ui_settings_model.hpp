@@ -28,6 +28,7 @@ inline const std::vector<Field>& fields() {
         {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},
         {0, L"appearance", L"settingsOpacity", L"100", Kind::Number, 85, 100},
         {1, L"windows", L"tiling", L"1", Kind::Toggle},
+        {1, L"windows", L"disableSnap", L"0", Kind::Toggle},
         {1, L"windows", L"gap", L"10", Kind::Number, 0, 100},
         {1, L"windows", L"masterPercent", L"58", Kind::Number, 20, 80},
         {1, L"windows", L"workspaces", L"5", Kind::Number, 1, 9},

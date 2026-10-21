@@ -55,6 +55,8 @@ static UINT_PTR configRevision = 0;
 // Explorer's taskbar when AetherUI runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
 static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
+static snap::Values snapOriginal; // Windows' Snap switches before `[windows] disableSnap=1` turned them off (snap.hpp)
+static bool snapOff = false;
 static bool taskbarOwed = false; // an earlier run left the taskbar changed (journal leftover) and this one does not hide it
 // Safe mode (safe_mode.hpp): next to Explorer with no hooks, no taskbar changes, no tray takeover, no work-area cut, no tiling.
 static bool safeActive = false;
@@ -182,6 +184,29 @@ static void applyTaskbar() {
     }
     taskbarOwed = false;
 }
+// `[windows] disableSnap=1`: Windows' own Snap would fight the tiler. The original is journaled before anything changes (the
+// watcher gives it back after a crash, `--recover` by hand). Safe mode changes nothing.
+static void trace(const std::wstring& text);
+static void applySnap() {
+    bool wanted = !safeActive && GetPrivateProfileIntW(L"windows", L"disableSnap", 0, configPath.c_str()) != 0;
+    auto file = journal::path(configPath);
+    if (wanted && !snapOff) {
+        auto original = snap::read();
+        journal::State kept;
+        if (journal::read(file, kept) == journal::Load::Ok && kept.snapChanged && kept.snap.any()) original = kept.snap; // an earlier run left it off
+        if (original.any()) {
+            journal::setSnap(file, original, true);
+            snap::off();
+            snapOriginal = original;
+            snapOff = true;
+            trace(L"Snap switched off (arranging=" + std::to_wstring(original.arranging) + L" flyout=" + std::to_wstring(original.flyout) +
+                  L" bar=" + std::to_wstring(original.bar) + L" assist=" + std::to_wstring(original.assist) + L")");
+        }
+    } else if (!wanted && snapOff) {
+        if (snap::back(snapOriginal)) journal::setSnap(file, snapOriginal, false);
+        snapOff = false;
+    }
+}
 extern "C" __declspec(dllexport) UINT HostAbiVersion() {
     return ModuleAbi;
 }
@@ -287,6 +312,7 @@ static void reload() {
     }
     syncHooks();
     applyTaskbar();
+    applySnap();
     SetPropW(controller, L"AetherUI.ConfigRevision", (HANDLE)++configRevision);
     reloading = false;
     if (reloadPending) PostMessageW(controller, EV_RELOAD, 0, 0);
@@ -827,6 +853,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     syncHooks();
     applyTaskbar();
+    applySnap();
     initialized = true;
     SetPropW(controller, L"AetherUI.ConfigRevision", (HANDLE)++configRevision);
     if (hotSwapMode) {
@@ -904,6 +931,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         taskbar::reveal();
         KillTimer(controller, 3);
         taskbarHidden = false;
+    }
+    if (snapOff) {
+        if (snap::back(snapOriginal)) journal::setSnap(journal::path(configPath), snapOriginal, false);
+        snapOff = false;
     }
     startmenu::sync(false); // the Start menu belongs to Explorer again
     stopEvents();
