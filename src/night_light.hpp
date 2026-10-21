@@ -66,7 +66,27 @@ struct Hold {
     InitializeFunction initialize = nullptr, finish = nullptr;
     EffectFunction set = nullptr;
     std::wstring config;
-    bool started = false;
+    HANDLE parent = nullptr;
+    DWORD parentPid = 0;
+    // The helper belongs to the running core: it follows the core that exists now and ends with the last one. No core at all
+    // (a standalone flyout, tests) = it runs until it is told to close.
+    void follow() {
+        HWND controller = FindWindowW(L"AetherUI.Controller", nullptr);
+        DWORD pid = 0;
+        if (controller) GetWindowThreadProcessId(controller, &pid);
+        if (!pid || pid == parentPid) return;
+        if (parent) CloseHandle(parent);
+        parent = OpenProcess(SYNCHRONIZE, FALSE, pid);
+        parentPid = parent ? pid : 0;
+    }
+    bool orphaned() {
+        if (!parent || WaitForSingleObject(parent, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(parent);
+        parent = nullptr;
+        parentPid = 0;
+        follow(); // a restarted core
+        return !parent;
+    }
     bool read() {
         bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, config.c_str()) != 0;
         int kelvin = std::clamp((int)GetPrivateProfileIntW(L"quick", L"nightTemperature", 3400, config.c_str()), 2000, 6000);
@@ -81,6 +101,9 @@ inline LRESULT CALLBACK holdProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case ReloadMessage:
         case WM_DISPLAYCHANGE: // a new mode or a monitor: the effect is set again
             if (hold && !hold->read()) DestroyWindow(w); // the light was switched off in the settings (or cannot be applied)
+            return 0;
+        case WM_TIMER:
+            if (hold && hold->orphaned()) DestroyWindow(w);
             return 0;
         case WM_CLOSE:
             DestroyWindow(w);
@@ -110,12 +133,15 @@ inline int runHold(const wchar_t* config) {
     RegisterClassW(&wc);
     HWND window = CreateWindowExW(0, HelperClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
     int result = 0;
+    state.follow();
     if (!window || !state.read()) result = 1;
     else {
+        SetTimer(window, 1, 2000, nullptr);
         MSG msg;
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
     }
     hold = nullptr;
+    if (state.parent) CloseHandle(state.parent);
     ColorEffect identity = matrix(false, 6500); // identity, then the API lets go of the screen
     state.set(&identity);
     state.finish();
