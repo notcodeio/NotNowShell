@@ -1290,11 +1290,15 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                     entry.second.size = 0;
                 }
                 p->iconOwner = {};
+                KillTimer(p->w, AutoHideTimer); // auto-hide polls nothing while the game holds the monitor
             }
             auto left = render::park(device);
             startupLog(host, (L"panel: GPU given back, references left " + std::to_wstring(left)).c_str());
         } else
-            for (auto p : panels) SetTimer(p->w, 5, 300, nullptr); // look at the work area again
+            for (auto p : panels) {
+                SetTimer(p->w, 5, 300, nullptr); // look at the work area again
+                autoHideArm(p);
+            }
         return;
     }
     if (m == EV_TILING_NOTICE) tilingNotice.show(device, host, a, (HWND)b);
