@@ -121,6 +121,12 @@ class Service {
     void displayChanged() {
         if (control_) PostMessageW(control_, MsgConfig, 0, 0);
     }
+    // A fullscreen game is in front: no 2 s look at the desktop host and Wallpaper Engine, and the GPU device goes back (the
+    // layer is rebuilt by the next frame). Leaving repaints at once.
+    void pause(bool on) {
+        paused_ = on;
+        if (control_) PostMessageW(control_, MsgPause, on ? 1 : 0, 0);
+    }
     void stop() {
         if (thread_.joinable()) {
             quit_ = true;
@@ -140,7 +146,7 @@ class Service {
     }
     // Test hooks: the layer publishes its state as properties of its control window (class AetherUI.WallpaperControl).
   private:
-    static constexpr UINT MsgSpace = WM_APP + 1, MsgConfig = WM_APP + 2, MsgDecoded = WM_APP + 3, MsgSample = WM_APP + 4;
+    static constexpr UINT MsgSpace = WM_APP + 1, MsgConfig = WM_APP + 2, MsgDecoded = WM_APP + 3, MsgSample = WM_APP + 4, MsgPause = WM_APP + 5;
     static constexpr UINT_PTR FrameTimer = 1, KeepTimer = 2;
     struct Win {
         HWND hwnd = nullptr;
@@ -175,7 +181,7 @@ class Service {
     // ---- wallpaper thread --------------------------------------------------------------------------------------
     std::atomic<HWND> control_{nullptr};
     std::thread thread_, decoder_;
-    std::atomic<bool> quit_{false}, ready_{false};
+    std::atomic<bool> quit_{false}, ready_{false}, paused_{false};
     std::atomic<int> space_{0};
     Host host_{};
     std::mutex lock_;
@@ -205,6 +211,7 @@ class Service {
         case MsgSpace: self->applySpace(); return 0;
         case MsgConfig: self->reconfigure(); return 0;
         case MsgDecoded: self->decoded((Decoded*)b); return 0;
+        case MsgPause: self->pauseNow(a != 0); return 0;
         case MsgSample: return (LRESULT)self->sampleCenter(); // test hook: the colour in the middle of the first monitor, as drawn now
         case WM_TIMER:
             if (a == FrameTimer) self->frame();
@@ -630,8 +637,20 @@ class Service {
         device_.lost();
     }
     // Every two seconds: the desktop host or a monitor changed (Explorer restarted, display plugged), Wallpaper Engine started.
+    void pauseNow(bool on) {
+        if (on) {
+            dropDevice();
+            if (timerOn_) {
+                KillTimer(control_, FrameTimer);
+                timerOn_ = false;
+            }
+            return;
+        }
+        keep(); // the desktop may have changed meanwhile
+        if (cfg_.any() && !wins_.empty()) kick();
+    }
     void keep() {
-        if (!cfg_.any()) return;
+        if (!cfg_.any() || paused_) return;
         bool live = liveWallpaperRunning();
         bool alive = parent_ && IsWindow(parent_) && !wins_.empty() &&
                      std::all_of(wins_.begin(), wins_.end(), [](const Win& w) { return IsWindow(w.hwnd) != FALSE; });

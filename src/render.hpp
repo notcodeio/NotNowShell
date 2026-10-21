@@ -16,6 +16,8 @@
 #include <dwrite.h>
 #include <dcomp.h>
 #include <atomic>
+#include <mutex>
+#include <vector>
 
 namespace render {
 template <class T> inline void release(T*& p) {
@@ -112,7 +114,17 @@ struct Device {
 inline bool deviceGone(HRESULT hr) {
     return hr == (HRESULT)D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET;
 }
+struct Surface;
+struct HwndTarget;
+inline void track(Surface* surface);
+inline void untrack(Surface* surface);
+inline void track(HwndTarget* target);
+inline void untrack(HwndTarget* target);
 struct Surface {
+    Surface() = default;
+    Surface(const Surface&) = delete;
+    Surface& operator=(const Surface&) = delete;
+    ~Surface() { untrack(this); }
     Device* device = nullptr;
     HWND window = nullptr;
     IDXGISwapChain1* swap = nullptr;
@@ -123,6 +135,7 @@ struct Surface {
     unsigned epoch = 0; // the device generation the swap chain was made on
     bool ok() const { return swap && device && device->dc && epoch == device->epoch; }
     bool attach(Device& d, HWND w, BOOL aboveChildren = TRUE) {
+        track(this);
         device = &d;
         window = w;
         composeAboveChildren = aboveChildren;
@@ -218,6 +231,10 @@ struct Surface {
 // Plain HWND render target for windows that keep GDI child controls (an EDIT box
 // cannot draw into a composition-only window). Antialiased Direct2D, no D3D device.
 struct HwndTarget {
+    HwndTarget() = default;
+    HwndTarget(const HwndTarget&) = delete;
+    HwndTarget& operator=(const HwndTarget&) = delete;
+    ~HwndTarget() { untrack(this); }
     ID2D1HwndRenderTarget* target = nullptr;
     // Short-lived helper windows (mixer, control): the default target loads the GPU driver, ~190 ms in a fresh process;
     // the CPU rasteriser starts at once and is plenty for a small flyout.
@@ -235,6 +252,7 @@ struct HwndTarget {
                                                                  &target)))
                 return nullptr;
             ++targetEpoch;
+            track(this);
             target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
         } else if (target->GetPixelSize().width != size.width || target->GetPixelSize().height != size.height)
             target->Resize(size);
@@ -245,6 +263,56 @@ struct HwndTarget {
         if (target && target->EndDraw() == (HRESULT)D2DERR_RECREATE_TARGET) release(target);
     }
 };
+// Every surface and window target of this module, so the GPU can be given back as a whole (park). Never destroyed: a
+// static object of the module may outlive the registry otherwise.
+struct Registry {
+    std::mutex lock;
+    std::vector<Surface*> surfaces;
+    std::vector<HwndTarget*> targets;
+};
+inline Registry& registry() {
+    static Registry* all = new Registry;
+    return *all;
+}
+inline void track(Surface* surface) {
+    std::lock_guard<std::mutex> guard(registry().lock);
+    auto& all = registry().surfaces;
+    if (std::find(all.begin(), all.end(), surface) == all.end()) all.push_back(surface);
+}
+inline void untrack(Surface* surface) {
+    std::lock_guard<std::mutex> guard(registry().lock);
+    auto& all = registry().surfaces;
+    all.erase(std::remove(all.begin(), all.end(), surface), all.end());
+}
+inline void track(HwndTarget* target) {
+    std::lock_guard<std::mutex> guard(registry().lock);
+    auto& all = registry().targets;
+    if (std::find(all.begin(), all.end(), target) == all.end()) all.push_back(target);
+}
+inline void untrack(HwndTarget* target) {
+    std::lock_guard<std::mutex> guard(registry().lock);
+    auto& all = registry().targets;
+    all.erase(std::remove(all.begin(), all.end(), target), all.end());
+}
+// Gives the GPU back: every swap chain on `device` and every window render target of the module go, then the device itself
+// (a vendor driver keeps worker threads busy for each live device, a fraction of a millisecond each, and its video memory
+// is the game's). Whatever draws next rebuilds what it needs, exactly as after a device loss; the caller releases its own
+// bitmaps first. UI thread of the module only.
+// Returns how many references to the Direct3D device something else still holds afterwards (0 = the driver can let it go).
+inline unsigned park(Device& device) {
+    {
+        std::lock_guard<std::mutex> guard(registry().lock);
+        for (auto surface : registry().surfaces)
+            if (surface->device == &device) surface->detach();
+        for (auto target : registry().targets) release(target->target);
+    }
+    if (device.dc) device.dc->SetTarget(nullptr);
+    auto d3d = device.d3d;
+    if (d3d) d3d->AddRef();
+    device.lost();
+    ++targetEpoch;
+    return d3d ? d3d->Release() : 0;
+}
 inline D2D1_COLOR_F color(COLORREF c, float alpha = 1.f) {
     return D2D1::ColorF(GetRValue(c) / 255.f, GetGValue(c) / 255.f, GetBValue(c) / 255.f, alpha);
 }
