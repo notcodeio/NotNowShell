@@ -1,10 +1,12 @@
-﻿param([string]$Compiler = "$PSScriptRoot\tools\compiler\ziglang\zig.exe", [switch]$Tests,[string]$OutputDirectory='build',[switch]$ElevateClipboardTests,[switch]$Performance,[switch]$Applications,[string]$Browser='',[ValidateRange(3,20)][int]$ApplicationWindows=3,[ValidateRange(1,120)][int]$ApplicationIdleSeconds=30)
+﻿param([string]$Compiler = "$PSScriptRoot\tools\compiler\ziglang\zig.exe", [switch]$Tests,[switch]$DebugInfo,[string]$OutputDirectory='build',[switch]$ElevateClipboardTests,[switch]$Performance,[switch]$Applications,[string]$Browser='',[ValidateRange(3,20)][int]$ApplicationWindows=3,[ValidateRange(1,120)][int]$ApplicationIdleSeconds=30)
 $ErrorActionPreference = 'Stop'
 if (!(Test-Path -LiteralPath $Compiler)) { throw 'Compiler missing. Run ./setup-toolchain.ps1 or pass -Compiler with the path to zig.exe.' }
 if ($Applications -and (!(Test-Path -LiteralPath $Browser -PathType Leaf))) { throw 'Pass -Browser with an explicitly selected installed Chromium browser executable.' }
 $out = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot $OutputDirectory))
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $common = @('-std=c++17', '-O2', '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-Wno-cast-function-type-mismatch', '-DUNICODE', '-D_UNICODE', '-target', 'x86_64-windows-gnu')
+# -DebugInfo: the same code plus a .pdb next to every exe/dll (the exe itself is not changed), so a crash dump of this build can be read with dev/dumpinfo.cpp
+if ($DebugInfo) { $common += '-g' }
 $libs = @('-luser32', '-lgdi32', '-lshell32', '-lole32', '-ldwmapi', '-ladvapi32', '-lcomctl32')
 Push-Location $PSScriptRoot
 try {
@@ -33,6 +35,10 @@ try {
     & $Compiler c++ @common src/overview.cpp -o "$out\AetherUIOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     & $Compiler c++ @common src/clip.cpp -o "$out\AetherUIClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Window overview build failed' }
+    if ($DebugInfo) {
+        & $Compiler c++ -std=c++17 -O2 -DUNICODE -D_UNICODE -target x86_64-windows-gnu dev/dumpinfo.cpp -o "$out\dumpinfo.exe" -municode -ldbghelp
+        if ($LASTEXITCODE) { throw 'dumpinfo build failed' }
+    }
     Copy-Item config/aetherui.ini "$out\aetherui.example.ini" -Force
     if (!(Test-Path "$out\aetherui.ini")) { Copy-Item config/aetherui.ini "$out\aetherui.ini" }
     if ($Tests) {
@@ -119,6 +125,14 @@ try {
         if ($LASTEXITCODE) { throw 'Resilience test build failed' }
         & "$out\resilience-tests.exe"
         if ($LASTEXITCODE) { throw 'Resilience tests failed' }
+        foreach ($tip in @('tip-a', 'tip-b')) {
+            & $Compiler c++ @common tests/tooltip_module.cpp -shared -o "$out\$tip.dll" @libs -luxtheme -lwindowscodecs -luuid -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+            if ($LASTEXITCODE) { throw 'Tooltip stand-in module build failed' }
+        }
+        & $Compiler c++ @common tests/crash.cpp -o "$out\crash-tests.exe" -municode @libs -ldbghelp
+        if ($LASTEXITCODE) { throw 'Crash test build failed' }
+        & "$out\crash-tests.exe" $out
+        if ($LASTEXITCODE) { throw 'Crash tests failed' }
         & $Compiler c++ @common tests/safe_mode.cpp -o "$out\safe-mode-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'Safe mode test build failed' }
         & "$out\safe-mode-tests.exe" "$out\AetherUI.exe"
