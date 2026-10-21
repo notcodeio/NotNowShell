@@ -1,6 +1,6 @@
 // Crash recovery, end to end, on a private desktop. Nothing here touches the machine's real state: the work area and
 // Explorer's taskbar flags live in files (AETHERUI_FAKE_WORKAREA / AETHERUI_FAKE_TASKBAR), the desktop-icon state in a
-// private LOCALAPPDATA. The test also checks that the real work area of the primary monitor never changed.
+// private LOCALAPPDATA, Windows' Snap switches in AETHERUI_FAKE_SNAP. The test also checks that the real work area of the primary monitor never changed.
 //   recovery-tests.exe <AetherUI.exe> [cycles]
 #include "../src/recovery_journal.hpp"
 #include "../src/workarea.hpp"
@@ -15,7 +15,7 @@ static void check(bool ok, const char* name) {
         ExitProcess(1);
     }
 }
-static std::wstring exe, directory, config, workStore, taskbarStore, journalFile, deskName;
+static std::wstring exe, directory, config, workStore, taskbarStore, snapStore, journalFile, deskName;
 static HDESK desk = nullptr;
 static volatile LONG taskbarCreated = 0;
 static UINT taskbarMessage = 0;
@@ -54,6 +54,26 @@ static int flags() {
 }
 static void setFlags(int value) {
     WritePrivateProfileStringW(L"taskbar", L"flags", std::to_wstring(value).c_str(), taskbarStore.c_str());
+}
+// Snap switches in the fake store: "-" = the key is absent (registry value missing).
+static std::wstring snapIs() {
+    std::wstring text;
+    for (auto key : {L"arranging", L"flyout", L"bar", L"assist"}) {
+        wchar_t value[16]{};
+        GetPrivateProfileStringW(L"snap", key, L"-", value, 16, snapStore.c_str());
+        text += std::wstring(value) + L" ";
+    }
+    return text;
+}
+static void snapSet(const wchar_t* key, const wchar_t* value) {
+    WritePrivateProfileStringW(L"snap", key, value, snapStore.c_str());
+}
+static void snapSeed(const wchar_t* arranging, const wchar_t* flyout, const wchar_t* bar, const wchar_t* assist) {
+    DeleteFileW(snapStore.c_str());
+    snapSet(L"arranging", arranging);
+    snapSet(L"flyout", flyout);
+    snapSet(L"bar", bar);
+    snapSet(L"assist", assist);
 }
 static PROCESS_INFORMATION spawn(const std::wstring& arguments) {
     STARTUPINFOW si{sizeof(si)};
@@ -110,6 +130,7 @@ static void writeConfig(bool cutting) {
     put(L"recovery", L"explorerOnCrash", L"0");
     put(L"launcher", L"fileIndex", L"0");
     put(L"explorer", L"hideTaskbar", cutting ? L"1" : L"0");
+    put(L"windows", L"disableSnap", cutting ? L"1" : L"0");
     put(L"tray", L"takeover", cutting ? L"1" : L"0");
     put(L"appearance", L"panelPosition", L"top");
 }
@@ -118,6 +139,7 @@ static void seed(const workarea::Monitor& m, int taskbarFlags) {
     DeleteFileW(taskbarStore.c_str());
     DeleteFileW(journalFile.c_str());
     DeleteFileW((journalFile + L".tmp").c_str());
+    snapSeed(L"1", nullptr, L"1", L"0");
     workarea::set(m, beside(m, 48), false);
     setFlags(taskbarFlags);
 }
@@ -128,6 +150,8 @@ static journal::State dirty(const workarea::Monitor& m, DWORD pid, ULONGLONG sta
     s.taskbar = 2;
     s.taskbarChanged = true;
     s.trayTaken = true;
+    s.snapChanged = true;
+    s.snap = {1, snap::Absent, 1, 0}; // what the dead run found: Snap on, flyout value missing, bar on, suggestions already off
     journal::markCut(s, m.device, journal::box(m.bounds), journal::box(beside(m, 48)), journal::box({m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}));
     return s;
 }
@@ -158,9 +182,11 @@ int wmain(int argc, wchar_t** argv) {
     config = directory + L"\\aetherui.ini";
     workStore = directory + L"\\fake-work.ini";
     taskbarStore = directory + L"\\fake-taskbar.ini";
+    snapStore = directory + L"\\fake-snap.ini";
     journalFile = journal::path(config);
     SetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", workStore.c_str());
     SetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", taskbarStore.c_str());
+    SetEnvironmentVariableW(L"AETHERUI_FAKE_SNAP", snapStore.c_str());
     SetEnvironmentVariableW(L"LOCALAPPDATA", directory.c_str()); // desktop-icon state: never the user's
     auto original = GetThreadDesktop(GetCurrentThreadId());
     deskName = L"AetherUI.Recovery." + std::to_wstring(GetCurrentProcessId());
@@ -189,13 +215,14 @@ int wmain(int argc, wchar_t** argv) {
             journal::State s;
             if (journal::read(journalFile, s) != journal::Load::Ok || s.monitors.empty() || !s.monitors[0].cut || !s.taskbarChanged || !s.trayTaken) return false;
             auto now = primary();
-            return now.work.top > m.bounds.top && flags() == 3;
+            return now.work.top > m.bounds.top && flags() == 3 && s.snapChanged && snapIs() == L"0 0 0 0 ";
         });
-        check(up, "core cut the work area, hid the taskbar and journaled it first");
+        check(up, "core cut the work area, hid the taskbar, turned Snap off and journaled it first");
         journal::State s;
         check(journal::read(journalFile, s) == journal::Load::Ok && s.pid == pi.dwProcessId && s.taskbar == 2 && s.monitors.size() == 1 &&
                   s.monitors[0].original == journal::box(beside(m, 48)) && journal::box(primary().work) == s.monitors[0].ours,
               "journal names the owner, the original taskbar and the original work area");
+        check(s.snap == snap::Values{1, snap::Absent, 1, 0}, "journal keeps the original Snap switches (on, missing value, on, already off)");
         Sleep(300);
         InterlockedExchange(&taskbarCreated, 0);
         TerminateProcess(pi.hProcess, 99);
@@ -204,6 +231,7 @@ int wmain(int argc, wchar_t** argv) {
             return journal::read(journalFile, x) == journal::Load::Missing && flags() == 2 && sameRect(primary().work, beside(m, 48));
         });
         check(back, "after TerminateProcess the watcher restored work area and taskbar and removed the journal");
+        check(until([&] { return snapIs() == L"1 - 1 0 "; }, 5000), "after TerminateProcess the watcher gave Snap back (a missing value is deleted again)");
         check(until([&] { return taskbarCreated > 0; }, 5000), "the watcher announced TaskbarCreated");
         check(sameRect(realWork(), real), "the machine's real work area never changed");
         CloseHandle(pi.hThread);
@@ -217,9 +245,11 @@ int wmain(int argc, wchar_t** argv) {
     seed(m, 3);
     workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
     check(journal::write(journalFile, dirty(m, gone, started)), "dirty journal written");
+    snapSeed(L"0", L"0", L"0", L"0"); // the dead run had switched Snap off
     InterlockedExchange(&taskbarCreated, 0);
     check(runToEnd(L"--recover --config \"" + config + L"\"") == 0, "--recover reports that it restored something");
     check(sameRect(primary().work, beside(m, 48)) && flags() == 2 && loadOf() == journal::Load::Missing, "--recover restored everything and removed the journal");
+    check(snapIs() == L"1 - 1 0 ", "--recover gave Snap back");
     check(until([&] { return taskbarCreated > 0; }, 5000), "--recover announced TaskbarCreated");
     check(runToEnd(L"--recover --config \"" + config + L"\"") == 1 && sameRect(primary().work, beside(m, 48)) && flags() == 2, "a second --recover finds nothing to do");
 
@@ -227,6 +257,7 @@ int wmain(int argc, wchar_t** argv) {
     seed(m, 3);
     workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
     check(journal::write(journalFile, dirty(m, gone, started)), "dirty journal written for the start-up heal");
+    snapSeed(L"0", L"0", L"0", L"0");
     auto pi = spawn(L"--config \"" + config + L"\"");
     check(until([&] {
               journal::State x;
@@ -238,6 +269,7 @@ int wmain(int argc, wchar_t** argv) {
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     check(until([&] { journal::State x; return journal::read(journalFile, x) == journal::Load::Missing; }), "the new run's journal is cleared by its watcher");
+    check(snapIs() == L"1 - 1 0 ", "the next start gave back the Snap switches of the dead run and left them alone (disableSnap=0)");
     check(sameRect(primary().work, beside(m, 48)) && flags() == 2, "state still the original after the second run was killed");
 
     // --- 3. a live owner's journal is not touched ---
@@ -245,7 +277,18 @@ int wmain(int argc, wchar_t** argv) {
     seed(m, 3);
     workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
     check(journal::write(journalFile, dirty(m, GetCurrentProcessId(), journal::startTime(GetCurrentProcess()))), "journal of a live owner written");
+    snapSeed(L"0", L"0", L"0", L"0");
     check(runToEnd(L"--recover --config \"" + config + L"\"") == 1 && primary().work.top == m.bounds.top + 58 && flags() == 3, "a journal whose owner lives is left alone");
+    check(snapIs() == L"0 0 0 0 ", "a journal whose owner lives leaves the Snap switches alone");
+
+    // --- 3b. a switch the user changed after we turned it off stays as the user left it ---
+    DeleteFileW(journalFile.c_str());
+    {
+        journal::State s = dirty(m, gone, started);
+        check(journal::write(journalFile, s), "dirty journal written for the user-changed switch");
+        snapSeed(L"0", L"1", L"0", L"0"); // flyout turned on again in Settings meanwhile
+        check(runToEnd(L"--recover --config \"" + config + L"\"") == 0 && snapIs() == L"1 1 1 0 ", "a switch the user changed again is not overwritten, the others are given back");
+    }
 
     // --- 4. no usable journal: a thin missing strip is given back only when nobody else can own it ---
     DeleteFileW(journalFile.c_str());
@@ -274,6 +317,7 @@ int wmain(int argc, wchar_t** argv) {
     CloseDesktop(desk);
     DeleteFileW(workStore.c_str());
     DeleteFileW(taskbarStore.c_str());
+    DeleteFileW(snapStore.c_str());
     DeleteFileW(config.c_str());
     DeleteFileW(journalFile.c_str());
     RemoveDirectoryW(directory.c_str());

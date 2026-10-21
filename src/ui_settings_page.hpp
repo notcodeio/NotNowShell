@@ -92,6 +92,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/scratchpad", {L"Scratchpad", L"Плавающая консоль (scratchpad)"}},
         {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},
         {L"keys/scratchpad3", {L"Scratchpad 3", L"Плавающая консоль 3"}},
+        {L"windows/disableSnap", {L"Turn off Windows Snap and Task View while AetherUI runs", L"Отключить Snap и Task View Windows, пока работает AetherUI"}},
         {L"windows/motionLimit", {L"Windows gliding at once (0 = off, more jump)", L"Окон скользит одновременно (0 — выкл., больше — прыжок)"}},
         {L"wallpapers/default", {L"Wallpaper for every workspace (picture file)", L"Обои для всех пространств (файл картинки)"}},
         {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
