@@ -11,6 +11,7 @@ struct Outcome {
     bool found = false;       // a readable journal was there
     bool taskbar = false;     // Explorer's taskbar state was written back
     int workAreas = 0;        // monitors whose work area was written back
+    bool snap = false;        // Windows' Snap switches were given back
     bool rebroadcast = false; // TaskbarCreated was sent
     bool leftover = false;    // something could not be given back: it stays in the journal
     bool timedOut = false;    // healBounded stopped waiting; the restore goes on in the background
@@ -97,6 +98,12 @@ inline Outcome restoreJournal(const std::wstring& file, DWORD expectPid, bool no
         }
     for (auto& device : handled)
         if (auto m = journal::find(s, device)) m->cut = false;
+    if (s.snapChanged) {
+        if (snap::back(s.snap)) {
+            s.snapChanged = false;
+            outcome.snap = true;
+        }
+    }
     if (s.trayTaken) {
         announceTaskbar();
         s.trayTaken = false;

@@ -27,6 +27,7 @@
 #include "../src/toast_model.hpp"
 #include "motion_tests.hpp"
 #include "safe_mode_tests.hpp"
+#include "snap_tests.hpp"
 #include "text_field_tests.hpp"
 #include "flyout_tests.hpp"
 #include "window_reason_tests.hpp"
@@ -1081,6 +1082,7 @@ int main() {
     }
     runMotionTests(check);
     runSafeModeTests(check);
+    runSnapTests(check);
     runTextFieldTests(check);
     runFlyoutTests(check);
     runWindowReasonTests(check);
