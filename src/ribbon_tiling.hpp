@@ -84,7 +84,9 @@ inline bool transition(Client& client, bool park) {
         SetTimer(sink, 2, 16, nullptr);
         return false;
     }
-    if (!park) client.ribbonRestorePending = true;
+    // Only a window that is minimized sends the restore event this flag waits for: after a restore request to a window that is
+    // already shown it would stay set and swallow the next genuine native restore as "our own".
+    if (!park && iconic) client.ribbonRestorePending = true;
     SetTimer(sink, 2, 16, nullptr);
     return false;
 }

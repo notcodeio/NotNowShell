@@ -20,7 +20,9 @@ static void ribbonIntegration(HWND controller, const std::wstring& config, const
     }),"real controller enters opt-in ribbon and parks off-view foreign window");
     for(auto window:windows) check(IsWindowVisible(window)&&!(GetWindowLongPtrW(window,GWL_EXSTYLE)&WS_EX_TOOLWINDOW),
         "ribbon keeps normal foreign task visibility");
-    ShowWindowAsync(parked,SW_SHOWNOACTIVATE);
+    // The taskbar restores a window and activates it; a restore that leaves the activation where it was lets the foreground
+    // hand-off after the park (to another column) re-select that column and park this window again.
+    ShowWindowAsync(parked,SW_RESTORE);
     auto revealed=until([&]{return !IsIconic(parked)&&!GetPropW(parked,L"AetherUI.RibbonParked")&&!GetPropW(parked,L"AetherUI.Floating");});
     if(!revealed) for(auto window:windows) std::cerr << "ribbon restore diagnostic hwnd=" << window << " selected=" << (window==parked)
         << " iconic=" << IsIconic(window) << " visible=" << IsWindowVisible(window) << " owned=" << GetPropW(window,L"AetherUI.RibbonParked")
