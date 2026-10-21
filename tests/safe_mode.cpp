@@ -63,7 +63,21 @@ static void setFlags(int value) {
 static RECT beside(const workarea::Monitor& m, int bottomTaken) {
     return {m.bounds.left, m.bounds.top, m.bounds.right, m.bounds.bottom - bottomTaken};
 }
+// Windows' Snap switches live in AETHERUI_FAKE_SNAP; "-" = the key is absent.
+static std::wstring snapStore;
+static std::wstring snapIs() {
+    std::wstring text;
+    for (auto key : {L"arranging", L"flyout", L"bar", L"assist"}) {
+        wchar_t value[16]{};
+        GetPrivateProfileStringW(L"snap", key, L"-", value, 16, snapStore.c_str());
+        text += std::wstring(value) + L" ";
+    }
+    return text;
+}
 static void seed(const workarea::Monitor& m, int taskbarFlags) {
+    DeleteFileW(snapStore.c_str());
+    WritePrivateProfileStringW(L"snap", L"arranging", L"1", snapStore.c_str());
+    WritePrivateProfileStringW(L"snap", L"bar", L"1", snapStore.c_str());
     DeleteFileW(workStore.c_str());
     DeleteFileW(taskbarStore.c_str());
     workarea::set(m, beside(m, 48), false);
@@ -82,6 +96,7 @@ static void writeConfig(const std::wstring& path) {
     put(L"tray", L"takeover", L"1");
     put(L"appearance", L"panelPosition", L"top");
     put(L"windows", L"tiling", L"1");
+    put(L"windows", L"disableSnap", L"1");
 }
 static PROCESS_INFORMATION spawn(const std::wstring& arguments) {
     STARTUPINFOW si{sizeof(si)};
@@ -176,6 +191,8 @@ int wmain(int argc, wchar_t** argv) {
     taskbarStore = directory + L"\\fake-taskbar.ini";
     SetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", workStore.c_str());
     SetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", taskbarStore.c_str());
+    snapStore = directory + L"\\fake-snap.ini";
+    SetEnvironmentVariableW(L"AETHERUI_FAKE_SNAP", snapStore.c_str());
     SetEnvironmentVariableW(L"LOCALAPPDATA", directory.c_str()); // desktop-icon state: never the user's
     SetEnvironmentVariableW(L"APPDATA", directory.c_str());      // --user-config: the config of a "normal" start lives here
     SetEnvironmentVariableW(L"AETHERUI_SAFE", nullptr);
@@ -194,11 +211,13 @@ int wmain(int argc, wchar_t** argv) {
     auto pi = spawn(L"--config \"" + config + L"\"");
     check(until([&] { return panelUp() && flags() == 3 && primary().work.top > m.bounds.top && FindWindowW(L"Shell_TrayWnd", nullptr); }),
           "a normal start hides the taskbar, cuts the work area and takes over the tray");
+    check(until([&] { return snapIs() == L"0 0 0 0 "; }), "a normal start turns Windows' Snap off (disableSnap=1)");
     check(!safeProp() && FindWindowW(L"AetherUI.Windows", nullptr), "a normal start is not safe and has the tiling module");
     Sleep(500);
     int normalThreads = threadsOf(pi.dwProcessId);
     kill(pi);
     check(until([&] { return flags() == 2 && sameRect(primary().work, beside(m, 48)); }), "the watcher gave everything back after the control run");
+    check(until([&] { return snapIs() == L"1 - 1 - "; }), "the watcher gave Snap back after the control run");
     check(until([&] { return processesOf(exe) == baseline; }, 10000), "no process left after the control run");
 
     // --- 2. --safe: nothing of the above ---
@@ -207,6 +226,7 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] { return panelUp() && safeProp(); }), "--safe starts the panel and marks the core safe");
     Sleep(2500); // long enough for the taskbar, work-area and hook code to have acted if they were going to
     check(flags() == 2, "safe mode leaves Explorer's taskbar flags alone");
+    check(snapIs() == L"1 - 1 - ", "safe mode leaves Windows' Snap alone");
     check(sameRect(primary().work, beside(m, 48)), "safe mode does not cut the work area");
     check(!FindWindowW(L"Shell_TrayWnd", nullptr), "safe mode ignores the tray takeover");
     check(!FindWindowW(L"AetherUI.Windows", nullptr), "safe mode loads no tiling module");
