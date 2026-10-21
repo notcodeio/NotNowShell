@@ -1,0 +1,79 @@
+#pragma once
+// "Now playing": the pure part (no Win32, unit-tested in tests/media_tests.hpp). media.hpp reads the system media sessions
+// (SMTC) and fills a Snapshot; the notification centre card and the panel module only look at the Snapshot.
+#include <algorithm>
+#include <cstdint>
+#include <cwchar>
+#include <cwctype>
+#include <string>
+#include <vector>
+namespace media {
+enum class Status { None = 0, Stopped, Playing, Paused }; // None: no session at all
+enum class Command { PlayPause, Next, Previous };
+// What the player of the current session shows and allows.
+struct Snapshot {
+    Status status = Status::None;
+    std::wstring app;             // readable name of the program ("Spotify", "Chrome")
+    std::wstring title, artist;
+    bool canPlayPause = false, canNext = false, canPrevious = false;
+    double position = 0, duration = 0; // seconds, as of `stamp`
+    uint64_t stamp = 0;                // FILETIME ticks (100 ns) at which `position` was true
+    int artWidth = 0, artHeight = 0;
+    std::vector<uint32_t> art; // premultiplied BGRA, artWidth x artHeight, empty without a picture
+    bool present() const { return status != Status::None; }
+    bool playing() const { return status == Status::Playing; }
+    bool operator==(const Snapshot& o) const {
+        return status == o.status && app == o.app && title == o.title && artist == o.artist && canPlayPause == o.canPlayPause &&
+               canNext == o.canNext && canPrevious == o.canPrevious && duration == o.duration && artWidth == o.artWidth &&
+               artHeight == o.artHeight && art == o.art;
+    }
+};
+// Picks the session to show out of `statuses` (as listed by Windows): the first one that is playing, else the one Windows calls
+// current (`current`, -1 = none), else the first. -1 when the list is empty.
+inline int pick(const std::vector<Status>& statuses, int current) {
+    for (size_t i = 0; i < statuses.size(); ++i)
+        if (statuses[i] == Status::Playing) return (int)i;
+    if (current >= 0 && current < (int)statuses.size()) return current;
+    return statuses.empty() ? -1 : 0;
+}
+// A readable program name out of an application user model id: "Spotify.exe" -> "Spotify", "chrome.exe" -> "Chrome",
+// "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify" -> "Spotify", "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic" -> "ZuneMusic".
+inline std::wstring prettyApp(std::wstring id) {
+    if (id.empty()) return id;
+    if (auto bang = id.find(L'!'); bang != std::wstring::npos) id = id.substr(bang + 1);
+    else if (auto underscore = id.find(L'_'); underscore != std::wstring::npos) id = id.substr(0, underscore);
+    if (auto slash = id.find_last_of(L"\\/"); slash != std::wstring::npos) id = id.substr(slash + 1);
+    if (id.size() > 4 && !_wcsicmp(id.c_str() + id.size() - 4, L".exe")) id.resize(id.size() - 4);
+    if (auto dot = id.find_last_of(L'.'); dot != std::wstring::npos && dot + 1 < id.size()) id = id.substr(dot + 1);
+    if (!_wcsicmp(id.c_str(), L"msedge")) return L"Edge";
+    if (!_wcsicmp(id.c_str(), L"vlc")) return L"VLC";
+    if (!id.empty()) id[0] = (wchar_t)std::towupper(id[0]);
+    return id;
+}
+// "3:07", "1:02:09"; negative or absurd values read as 0:00.
+inline std::wstring timeText(double seconds) {
+    if (!(seconds > 0) || seconds > 99.0 * 3600) seconds = 0;
+    long total = (long)seconds, h = total / 3600, m = total / 60 % 60, s = total % 60;
+    wchar_t text[32];
+    if (h) swprintf(text, 32, L"%ld:%02ld:%02ld", h, m, s);
+    else swprintf(text, 32, L"%ld:%02ld", m, s);
+    return text;
+}
+// The position now: `position` moves on with the clock while the track plays (Windows reports it only when it changes).
+inline double positionAt(const Snapshot& s, uint64_t nowStamp) {
+    double position = s.position;
+    if (s.playing() && s.stamp && nowStamp > s.stamp) position += (double)(nowStamp - s.stamp) / 1e7;
+    if (s.duration > 0) position = std::min(position, s.duration);
+    return std::max(0.0, position);
+}
+// 0..1 of the track that has been played (0 when the length is unknown).
+inline float progress(const Snapshot& s, uint64_t nowStamp) {
+    if (!(s.duration > 0)) return 0.f;
+    return (float)std::clamp(positionAt(s, nowStamp) / s.duration, 0.0, 1.0);
+}
+// "Artist — Title", or just the title; the tooltip of the panel module.
+inline std::wstring headline(const Snapshot& s) {
+    if (s.title.empty()) return s.app;
+    return s.artist.empty() ? s.title : s.artist + L" — " + s.title;
+}
+} // namespace media

@@ -80,6 +80,10 @@ Language with the user: Russian.
 - `clip.cpp` has no bare sizes or white-veil alphas any more: `ui::font::Label` (11.5), `Heading` (15), `ui::alpha::OnAccent/OnAccentTile`.
 - Seen while testing: `tests/suite_lock.hpp` has `L"Local\AetherUI.TestSuite"` with a single backslash (compiler warning "unknown escape sequence", the name becomes `LocalAetherUI.TestSuite`: still a working named mutex, but not what was meant). Build output must not be redirected with `2>&1` inside Windows PowerShell 5 (`build.ps1` stops on the first compiler warning); redirect the whole process instead.
 
+## Now playing (22.10.2026)
+- `src/media.hpp` reads the system media sessions (SMTC, `Windows.Media.Control`) through hand-declared vtable slots (helpers from `radios.hpp`; the statics interface is found with `GetIids`, which also lists `IActivationFactory` first: skip it). `media::Reader` does one reading (current or first playing session, title, artist, controls, timeline, cover decoded through `CreateStreamOverRandomAccessStream` + WIC), `media::Service` polls on a thread every second and posts a message when the Snapshot changed; commands (play/pause, next, previous) are carried out on that thread. Pure part: `src/media_model.hpp`, tests `tests/media_tests.hpp`; `tests/media_probe.cpp` prints a reading by hand. Verified live with Brave (title, cover 128x71, position, duration); sending commands was not tried on the owner's player.
+- Surfaces: a "Now playing" card on top of the notification centre (`quick.cpp`, `drawMediaCard`, buttons are items `MediaPrevious/Play/Next`, listed before the card so they win the hit test) and the tray module `[tray] indicators=...,media` (`Indicator::Media`: play/pause glyph, hidden while no session exists; click = play/pause, middle = next, right click = menu; existing inis get it once, marker `mediaMigrated`).
+
 ## Finishing a task (definition of done)
 A task is closed only when all of these hold:
 1. `./build.ps1 -Tests` passes (report only FAIL lines and the final "checks passed" lines, not the whole log).

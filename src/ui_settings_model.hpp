@@ -87,6 +87,7 @@ inline const std::vector<Field>& fields() {
         {4, L"tray", L"battery", L"", Kind::Indicator},
         {4, L"tray", L"files", L"", Kind::Indicator},
         {4, L"tray", L"quick", L"", Kind::Indicator},
+        {4, L"tray", L"media", L"", Kind::Indicator},
         {4, L"notifications", L"systemToasts", L"1", Kind::Toggle},
         {4, L"notifications", L"hideSystem", L"1", Kind::Toggle},
         {4, L"quick", L"wifi", L"", Kind::Indicator},

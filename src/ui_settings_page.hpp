@@ -82,6 +82,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/panelAutoHide", {L"Hide the panel", L"Скрывать панель"}},
         {L"notifications/systemToasts", {L"Show Windows notifications in AetherUI's card", L"Показывать уведомления Windows в нашей карточке"}},
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
+        {L"tray/media", {L"Now playing (play, pause, next)", L"Сейчас играет (пуск, пауза, дальше)"}},
         {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
         {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
         {L"clipboard/limit", {L"Clipboard entries kept", L"Записей в истории буфера"}},
