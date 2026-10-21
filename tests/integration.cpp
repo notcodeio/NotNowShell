@@ -2,6 +2,7 @@
 #include "../src/common.hpp"
 #include "../src/files_model.hpp"
 #include "../src/store_apps.hpp"
+#include "../src/window_reason.hpp"
 #include <commctrl.h>
 #include <tlhelp32.h>
 #include <iostream>
@@ -908,6 +909,31 @@ int wmain(int argc, wchar_t** argv) {
     GetWindowRect(ruleWindow, &ruleRect);
     check(ruleRect.right - ruleRect.left == 420 && ruleRect.bottom - ruleRect.top == 320,
           "floating rule preserves window size");
+    // "Why is this window here?" (window_reason.hpp): the windows module answers on its own thread into memory of the core
+    // process, so the reply is allocated there and read back.
+    auto explainWindow = [&](HWND target, whyhere::Facts& facts) {
+        auto sink = (HWND)GetPropW(host, L"AetherUI.WhySink");
+        DWORD corePid = 0;
+        GetWindowThreadProcessId(host, &corePid);
+        auto core = OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, FALSE, corePid);
+        if (!sink || !core) return false;
+        void* remote = VirtualAllocEx(core, nullptr, sizeof(facts), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        DWORD_PTR answered = 0;
+        SIZE_T got = 0;
+        bool ok = remote && SendMessageTimeoutW(sink, MSG_EXPLAIN_WINDOW, (WPARAM)target, (LPARAM)remote, SMTO_ABORTIFHUNG, 3000, &answered) && answered &&
+                  ReadProcessMemory(core, remote, &facts, sizeof(facts), &got) && got == sizeof(facts);
+        if (remote) VirtualFreeEx(core, remote, 0, MEM_RELEASE);
+        CloseHandle(core);
+        return ok;
+    };
+    auto whyVerdict = [&](HWND target, whyhere::Facts& facts) {
+        return explainWindow(target, facts) ? whyhere::verdictOf(facts) : whyhere::Verdict::ModuleOff;
+    };
+    {
+        whyhere::Facts why;
+        check(whyVerdict(ruleWindow, why) == whyhere::Verdict::FloatRule && !wcscmp(why.rule, L"fixture") && why.ruleWorkspace == 2 && why.space == 2,
+              "why-here: a window floating by a rule names the rule and the workspace it set");
+    }
     DestroyWindow(ruleWindow);
     {   // rule actions beyond workspace/floating (title, pin, size, ignore), the pin command and the scratchpad
         SendMessageW(host, EV_COMMAND, Workspace, 0);
@@ -939,6 +965,10 @@ int wmain(int argc, wchar_t** argv) {
         check(until([&] { return GetPropW(pinWindow, L"AetherUI.Pinned") && topmost(pinWindow); }), "rule pin=1 pins the window on top");
         check(GetPropW(pinWindow, L"AetherUI.Managed") && until([&] { return GetPropW(pinWindow, L"AetherUI.Floating") != nullptr; }),
               "a pinned window leaves the tiling");
+        {
+            whyhere::Facts why;
+            check(whyVerdict(pinWindow, why) == whyhere::Verdict::Pinned && !wcscmp(why.rule, L"pinned") && why.rulePin && why.pinned, "why-here: a pinned window says it is pinned by its rule");
+        }
         MONITORINFO monitorInfo{sizeof(monitorInfo)};
         GetMonitorInfoW(MonitorFromWindow(pinWindow, MONITOR_DEFAULTTONEAREST), &monitorInfo);
         long screenWidth = monitorInfo.rcMonitor.right - monitorInfo.rcMonitor.left, screenHeight = monitorInfo.rcMonitor.bottom - monitorInfo.rcMonitor.top;
@@ -955,6 +985,28 @@ int wmain(int argc, wchar_t** argv) {
         PostMessageW(host, EV_REFRESH, 0, 0);
         check(until([&] { return GetPropW(sentinel, L"AetherUI.Managed") != nullptr; }) && !GetPropW(ignoredWindow, L"AetherUI.Managed"),
               "rule ignore=1 leaves the window alone");
+        {
+            whyhere::Facts why;
+            check(whyVerdict(ignoredWindow, why) == whyhere::Verdict::RuleIgnores && !wcscmp(why.ruleNow, L"ignored"), "why-here: an ignored window names the rule that ignores it");
+            check(whyVerdict(sentinel, why) != whyhere::Verdict::ModuleOff && why.managed == whyhere::Managed && !why.ruleNow[0] && why.space >= 1,
+                  "why-here: a managed window with no rule says where it is and that no rule matched");
+            // "Create a rule from this window": the command writes [rule:...] for its program and class, and the window follows it at once.
+            wc.lpszClassName = L"AuiTest.WhyFixture";
+            RegisterClassW(&wc);
+            auto whyWindow = CreateWindowExW(0, L"AuiTest.WhyFixture", L"Why fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 160, 160, 400, 300, nullptr, nullptr, wc.hInstance, nullptr);
+            PostMessageW(host, EV_REFRESH, 0, 0);
+            check(until([&] { return GetPropW(whyWindow, L"AetherUI.Managed") != nullptr; }), "why-here fixture is managed");
+            PostMessageW(host, EV_COMMAND, RuleFromWindow, (LPARAM)whyWindow);
+            check(until([&] { return whyVerdict(whyWindow, why) == whyhere::Verdict::FloatRule; }) && !wcscmp(why.rule, L"integration-tests"),
+                  "why-here: the rule command floats the window and names the new rule");
+            check(ini(config.c_str(), L"rule:integration-tests", L"class") == L"AuiTest.WhyFixture" &&
+                      ini(config.c_str(), L"rule:integration-tests", L"process") == L"integration-tests.exe" &&
+                      ini(config.c_str(), L"rule:integration-tests", L"floating") == L"1",
+                  "why-here: the rule is written to the INI with the program, the class and floating=1");
+            DestroyWindow(whyWindow);
+            WritePrivateProfileStringW(L"rule:integration-tests", nullptr, nullptr, config.c_str());
+            SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+        }
         DestroyWindow(ignoredWindow);
         DestroyWindow(sentinel);
         PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
@@ -976,6 +1028,10 @@ int wmain(int argc, wchar_t** argv) {
               }, 30000),
               "scratchpad starts its command and takes the new window over as a topmost window");
         check(until([&] { return GetPropW(scratch, L"AetherUI.Floating") != nullptr; }), "a scratchpad window is not tiled");
+        {
+            whyhere::Facts why;
+            check(whyVerdict(scratch, why) == whyhere::Verdict::Scratchpad && why.scratchpad == 1, "why-here: a scratchpad window says which scratchpad it is");
+        }
         GetMonitorInfoW(MonitorFromWindow(scratch, MONITOR_DEFAULTTONEAREST), &monitorInfo);
         RECT padRect{};
         check(until([&] {

@@ -41,6 +41,9 @@ constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = W
                EV_TILING_FRAME = WM_APP + 21, EV_MINIMIZE = WM_APP + 22, EV_GROUPS = WM_APP + 23,
                // Posted to the controller by a launch worker of the core process: wParam = Win32 error, lParam = 0.
                EV_LAUNCH_FAILED = WM_APP + 24;
+// Sent to the windows module's sink window (the handle is the property `AetherUI.WhySink` of the controller): wParam = the window, lParam = a
+// whyhere::Facts to fill (window_reason.hpp). Answered synchronously on the sink's thread.
+constexpr UINT MSG_EXPLAIN_WINDOW = WM_APP + 93;
 enum Command {
     Launch = 1,
     ToggleTile,
@@ -74,6 +77,7 @@ enum Command {
     GroupPrevious = 47, GroupNext = 48, GroupSelect = 49,
     Scratchpad = 50, Scratchpad2 = 51, Scratchpad3 = 52, // named scratchpads (windows.cpp)
     TogglePin = 53, // keep the target window above all others on every workspace
+    RuleFromWindow = 54, // write a floating rule for the target window's program and class ("Why is this window here?")
     Workspace = 100,
     MoveWorkspace = 200,
     Quit = 300,

@@ -4,6 +4,7 @@
 #include "glyphs.hpp"
 #include "strings.hpp"
 #include "ui_menu.hpp"
+#include "ui_why_card.hpp"
 #include "ui_tooltip.hpp"
 #include "ui_tiling_feedback.hpp"
 #include "ui_tiling_frame.hpp"
@@ -667,6 +668,27 @@ static void menu(HWND w) {
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
 }
+// "Why is this window here?": the windows module explains one window (window_reason.hpp), shown as a card in the menu style.
+// Actions act on the window; after a rule is written the card opens again, showing the rule it now follows.
+static void whyHere(HWND w, HWND task) {
+    for (int round = 0; round < 3; ++round) {
+        whyhere::Facts facts;
+        DWORD_PTR answered = 0;
+        auto sink = (HWND)GetPropW(host.window, L"AetherUI.WhySink");
+        if (!sink || !SendMessageTimeoutW(sink, MSG_EXPLAIN_WINDOW, (WPARAM)task, (LPARAM)&facts, SMTO_ABORTIFHUNG, 400, &answered) || !answered)
+            facts = whyhere::Facts{};
+        auto items = ui::whycard::items(whyhere::explain(facts, tr::russian()));
+        int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
+        if (c == ui::whycard::ToggleFloating) command(host, ToggleFloat, (LPARAM)task);
+        else if (c == ui::whycard::Retry) command(host, RetryTiling, (LPARAM)task);
+        else if (c == ui::whycard::MakeRule) {
+            command(host, RuleFromWindow, (LPARAM)task);
+            Sleep(250); // the command is queued to the windows module; the next card shows the new rule
+            continue;
+        }
+        break;
+    }
+}
 static void taskMenu(HWND w, HWND task) {
     auto groupSourceGeneration=(std::uint64_t)(UINT_PTR)GetPropW(task,L"AetherUI.Generation");
     using ui::MenuItem;
@@ -692,6 +714,10 @@ static void taskMenu(HWND w, HWND task) {
     pin.id = 7;
     pin.label = GetPropW(task, L"AetherUI.Pinned") ? tr::pick(L"Unpin", L"Открепить") : tr::pick(L"Pin on top", L"Закрепить поверх всех");
     items.insert(items.begin() + 3, pin);
+    MenuItem why;
+    why.id = 8;
+    why.label = tr::pick(L"Why is it here?", L"Почему здесь?");
+    items.insert(items.begin() + 4, why);
     if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config, L"windows", L"layout") == L"ribbon" || ini(host.config,L"windows",L"layout")==L"groups") {
         auto focus = item(0, tr::SmartFocus);
         auto swap = item(0, tr::SmartSwap);
@@ -716,6 +742,7 @@ static void taskMenu(HWND w, HWND task) {
     if (c == 3) PostMessageW(task, WM_CLOSE, 0, 0);
     if (c == 4) command(host, ToggleFloat, (LPARAM)task);
     if (c == 7) command(host, TogglePin, (LPARAM)task);
+    if (c == 8) whyHere(w, task);
     if (c == 5) command(host, UndoTiling, (LPARAM)task);
     if (c == 6)tilingGroups.manage(device,host,w,task,groupSourceGeneration);
     if (c >= 100 && c < 100 + spaces) command(host, MoveWorkspace + c - 100, (LPARAM)task);

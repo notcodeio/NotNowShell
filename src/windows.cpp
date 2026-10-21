@@ -6,6 +6,7 @@
 #include "motion.hpp"
 #include "rules_store.hpp"
 #include "scratchpad.hpp"
+#include "window_reason.hpp"
 #include "game.hpp"
 #include "panel_layout.hpp"
 #include "tiling_tree.hpp"
@@ -45,6 +46,8 @@ struct Client {
     // Pinned: floating and topmost on every workspace (TogglePin, `pin=1` in a rule). The flags remember what to restore.
     bool pinned = false, wasFloating = false, wasTopmost = false;
     int scratchpad = 0; // 1-based index of the scratchpad this window is, else 0
+    int floatSource = whyhere::SourceNone; // why `floating` is on (window_reason.hpp), for "Why is this window here?"
+    std::wstring ruleName;                 // the rule that acted when the window appeared
 };
 static Host host;
 static HWND sink;
@@ -388,6 +391,7 @@ static Client* adopt(HWND w, bool forced = false) {
     if (!SetPropW(w, L"AetherUI.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId())) return nullptr;
     remember(w, p);
     Client client{w, pid, current, excluded(w) || !(style & WS_THICKFRAME), false, p};
+    if (client.floating) client.floatSource = excluded(w) ? whyhere::SourceClass : whyhere::SourceFrame;
     if (!assignGeneration(client)) {
         forget(w);
         return nullptr;
@@ -397,10 +401,17 @@ static Client* adopt(HWND w, bool forced = false) {
             processes = game::snapshot();
             processesFresh = true;
         }
-        if (game::launchedBy(pid, processes, gameLaunchers, gameHelpers, GetCurrentProcessId())) client.floating = true;
+        if (game::launchedBy(pid, processes, gameLaunchers, gameHelpers, GetCurrentProcessId())) {
+            client.floating = true;
+            client.floatSource = whyhere::SourceGame;
+        }
     }
     if (rule) {
-        if (rule->floating >= 0) client.floating = rule->floating != 0;
+        client.ruleName = rule->name;
+        if (rule->floating >= 0) {
+            client.floating = rule->floating != 0;
+            client.floatSource = client.floating ? whyhere::SourceRule : whyhere::SourceNone;
+        }
         if (rule->workspace > 0) client.space = rule->workspace - 1;
         if (rule->monitor > 0 && rule->monitor <= (int)monitors.size()) {
             client.monitorOverride = monitors[rule->monitor - 1];
@@ -1032,6 +1043,87 @@ static void switchSpace(int space) {
             break;
         }
 }
+// ---- "Why is this window here?" (window_reason.hpp; asked by the panel's task menu, answered on this thread) -----------
+static void copyName(wchar_t* to, const std::wstring& from) {
+    wcsncpy(to, from.c_str(), whyhere::NameLength);
+    to[whyhere::NameLength] = 0;
+}
+static void explainWindow(HWND w, whyhere::Facts& f) {
+    f = {};
+    f.layout = smartTiling ? whyhere::Smart : ribbonTiling ? whyhere::Ribbon : groupTiling ? whyhere::Groups : whyhere::Classic;
+    f.tilingOn = tiling;
+    f.currentSpace = current + 1;
+    f.monitors = (int)monitors.size();
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    auto process = processName(pid);
+    copyName(f.process, process);
+    auto client = find(w);
+    if (!client) {
+        const rules::Rule* rule = IsWindow(w) ? ruleFor(w, process) : nullptr;
+        if (rule) copyName(f.ruleNow, rule->name);
+        f.managed = rule && rule->ignore ? whyhere::RuleIgnores : !inScope(process) ? whyhere::OutOfScope : whyhere::NotManageable;
+        return;
+    }
+    f.managed = whyhere::Managed;
+    f.space = client->space + 1;
+    f.hidden = client->hidden || client->space != current;
+    f.minimized = IsIconic(w) != 0;
+    f.floating = client->floating;
+    f.floatSource = client->floatSource;
+    f.pinned = client->pinned;
+    f.scratchpad = client->scratchpad;
+    f.deferred = client->smartFloating && !client->floating ? client->deferReason : whyhere::DeferNone;
+    if (client->minimumChecked && f.deferred) {
+        f.minWidth = client->minimumTrack.x;
+        f.minHeight = client->minimumTrack.y;
+    }
+    auto monitor = monitorFor(*client);
+    for (size_t index = 0; index < monitors.size(); ++index)
+        if (monitors[index] == monitor) f.monitor = (int)index + 1;
+    if (monitor) {
+        auto area = workArea(monitor, monitorDpi(monitor));
+        f.areaWidth = area.right - area.left;
+        f.areaHeight = area.bottom - area.top;
+    }
+    copyName(f.rule, client->ruleName);
+    if (!client->ruleName.empty())
+        for (auto& rule : windowRules)
+            if (rules::sameName(rule.name, client->ruleName)) {
+                f.ruleFloating = rule.floating;
+                f.ruleWorkspace = rule.workspace;
+                f.ruleMonitor = rule.monitor;
+                f.rulePin = rule.pin;
+            }
+    if (client->ruleName.empty())
+        if (auto rule = ruleFor(w, process)) copyName(f.ruleNow, rule->name);
+}
+// A floating rule for this window's program and class, applied to the window at once.
+static void ruleFromWindow(HWND w) {
+    auto client = find(w);
+    if (!client || client->pinned || client->scratchpad || !client->ruleName.empty()) return;
+    auto process = processName(client->pid);
+    wchar_t cls[256]{};
+    GetClassNameW(w, cls, 256);
+    if (process.empty()) return;
+    auto list = rules::load(host.config, spaces);
+    rules::Rule rule;
+    rule.name = rules::uniqueName(list, process);
+    rule.process = process;
+    rule.cls = cls[0] ? cls : L"*";
+    rule.floating = 1;
+    list.push_back(rule);
+    if (!rules::save(host.config, list, spaces)) {
+        startupLog(host, L"Rule from window: could not write the rule.");
+        return;
+    }
+    loadRules();
+    client->ruleName = rule.name;
+    client->floating = true;
+    client->floatSource = whyhere::SourceRule;
+    resetPlacement(*client);
+    refresh();
+}
 static void bindKeys();
 static void action(int c, HWND target = nullptr) {
     if (!target && gameInFront()) return; // keyboard shortcuts never reach into a fullscreen game
@@ -1042,7 +1134,10 @@ static void action(int c, HWND target = nullptr) {
         if (auto client = find(target)) { ribbon::clearParking(*client); ShowWindowAsync(client->w, SW_MINIMIZE); refresh(); }
     } else if (c >= Scratchpad && c < Scratchpad + scratchpad::Count)
         togglePad(c - Scratchpad);
-    else if (c == TogglePin) {
+    else if (c == RuleFromWindow) {
+        auto window = target ? target : GetForegroundWindow();
+        if (window) ruleFromWindow(window);
+    } else if (c == TogglePin) {
         auto window = target ? target : GetForegroundWindow();
         auto client = find(window);
         if (!client && window && appWindow(window)) { // focused a moment ago and not scanned yet
@@ -1110,6 +1205,7 @@ static void action(int c, HWND target = nullptr) {
             if (cl->pinned || cl->scratchpad) return; // pinned and scratchpad windows always float: unpin first
             if ((smartTiling || ribbonTiling || groupTiling) && cl->smartFloating && !cl->floating) cl->floating = false;
             else cl->floating = !cl->floating;
+            cl->floatSource = cl->floating ? whyhere::SourceUser : whyhere::SourceNone;
             cl->smartFloating = false;
             cl->positionAttempts = 0;
             cl->positionedAt = 0;
@@ -1253,6 +1349,10 @@ static void dragEvent(DWORD event, HWND w) {
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == MSG_EXPLAIN_WINDOW) {
+        if (b) explainWindow((HWND)a, *(whyhere::Facts*)b);
+        return b != 0;
+    }
     if (m == ribbonwheel::Message) {
         if (ribbonTiling && tiling) action(a ? FocusPrevious : FocusNext);
         return 0;
@@ -1439,6 +1539,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     sink = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
                            wc.hInstance, nullptr);
     if (!sink) return FALSE;
+    SetPropW(host.window, L"AetherUI.WhySink", (HANDLE)sink); // the panel asks "why is this window here?" through it
     bindKeys();
     return TRUE;
 }
@@ -1573,6 +1674,7 @@ extern "C" __declspec(dllexport) void Stop() {
     std::fill(std::begin(focused), std::end(focused), nullptr);
     dragging = nullptr;
     pendingFocus = nullptr;
+    RemovePropW(host.window, L"AetherUI.WhySink");
     DestroyWindow(sink);
     UnregisterClassW(L"AetherUI.Windows", GetModuleHandleW(nullptr));
 }
