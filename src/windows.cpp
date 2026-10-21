@@ -33,6 +33,9 @@ struct Client {
     RECT expectedBounds{};
     ULONGLONG positionedAt = 0;
     unsigned positionAttempts = 0;
+    // The tiler has placed this window in a tile at least once. A later maximize is then the user's: the window stays
+    // maximized over the other tiles (its slot is kept) and is fitted under the panel once (`zoomFitted`).
+    bool placed = false, zoomFitted = false;
     std::wstring preferredMonitor;
     bool monitorMovePending = false;
     tiletree::WindowId insertionAnchor = 0;
@@ -233,6 +236,32 @@ static RECT workArea(HMONITOR monitor, UINT dpi) {
                 std::min(area.bottom, band.bottom)};
     }
     return area;
+}
+// A tiled window the user maximized (owner decision 21.10.2026): it stays maximized over the other tiles and keeps its
+// slot, so restoring it lands back in its tile (the normal placement is still that tile) and nothing else moves. Returns
+// false for a window that was never placed (it opened maximized): that one is restored into the layout as before.
+// Windows maximizes into its own work area, which can still include our panel band when Explorer resets it: the window is
+// fitted to the tiling area once per maximize, never again (an application that clamps itself back would otherwise ping-pong).
+static bool keepUserMaximized(Client& client) {
+    if (!client.placed || !IsZoomed(client.w)) return false;
+    client.positionAttempts = 0;
+    client.positionedAt = 0;
+    if (client.zoomFitted) return true;
+    client.zoomFitted = true;
+    auto monitor = MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST);
+    auto area = workArea(monitor, monitorDpi(monitor));
+    RECT outer{}, visible{};
+    if (!GetWindowRect(client.w, &outer)) return true;
+    visible = outer;
+    DwmGetWindowAttribute(client.w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible));
+    RECT inside{};
+    if (IntersectRect(&inside, &visible, &area) && EqualRect(&inside, &visible)) return true; // already clear of the panel
+    // The visible frame goes to the area; the invisible resize borders of a maximized window stay outside it.
+    SetWindowPos(client.w, nullptr, area.left - (visible.left - outer.left), area.top - (visible.top - outer.top),
+                 (area.right - area.left) + (outer.right - outer.left) - (visible.right - visible.left),
+                 (area.bottom - area.top) + (outer.bottom - outer.top) - (visible.bottom - visible.top),
+                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+    return true;
 }
 static void persistMode() {
     const wchar_t* names[] = {L"master", L"grid", L"columns", L"monocle"};
@@ -740,6 +769,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         group[i]->overlapping = rects.size() > 1 && rects[0].x == rects[1].x && rects[0].y == rects[1].y;
         auto w = group[i]->w;
         auto a = rects[i];
+        if (keepUserMaximized(*group[i])) continue;
         if (IsZoomed(w)) {
             // Same bounded retry as smart::position(): three restores, 250 ms apart, then the window floats. Posting
             // EV_REFRESH here instead spins the UI thread for as long as the window ignores SW_RESTORE.
@@ -761,6 +791,8 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         }
         group[i]->positionAttempts = 0;
         group[i]->positionedAt = 0;
+        group[i]->placed = true;
+        group[i]->zoomFitted = false;
         RECT outer{}, visible{};
         GetWindowRect(w, &outer);
         visible = outer;
