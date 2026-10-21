@@ -5,6 +5,7 @@
 //   2. SHAppBarMessage to a Shell_TrayWnd whose thread stopped pumping (panel place()).
 //   3. Classic layout: a maximized window that ignores SW_RESTORE made the windows module spin on EV_REFRESH.
 //   4. WinEvent storm: the hooks were set on the UI thread, which received every event of the session.
+//   5. Tile glide of a window that answers a ping and then stalls in WM_WINDOWPOSCHANGING (EndDeferWindowPos waited for it).
 // Usage: ui-freeze-tests.exe <AetherUI.exe>
 #include <windows.h>
 #include <shellapi.h>
@@ -396,6 +397,73 @@ static void stormScenario(const std::wstring& exe) {
     stop(core);
 }
 
+// ---- 5. Tile glide of a window that answers pings and then stalls in WM_WINDOWPOSCHANGING --------------------------------
+// The glide used to ping a window (WM_NULL, 15 ms) and then move it inside a DeferWindowPos batch whose EndDeferWindowPos waits
+// for the window's thread without a limit. A window that answers the ping and then blocks in WM_WINDOWPOSCHANGING (a browser
+// relayouting on every resize) froze the core's UI thread for as long as it stalled. Frames are now asynchronous SetWindowPos.
+static volatile LONG stallArmed = 0;
+static volatile LONG stalls = 0;
+static LRESULT CALLBACK stallProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    if (m == WM_WINDOWPOSCHANGING && InterlockedCompareExchange(&stallArmed, 0, 1) == 1) {
+        InterlockedIncrement(&stalls);
+        Sleep(2000); // the thread of this window is busy, it answers nothing meanwhile
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+static HDESK stallDesk;
+static HANDLE stallGo, stallStop;
+static HWND stallWindow;
+static DWORD WINAPI stallingWindow(void*) {
+    SetThreadDesktop(stallDesk);
+    stallWindow = CreateWindowExW(0, L"AetherUI.StallFixture", L"Stalling", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 200, 200, 400, 300, nullptr, nullptr,
+                                  GetModuleHandleW(nullptr), nullptr);
+    SetEvent(stallGo);
+    MSG msg;
+    while (WaitForSingleObject(stallStop, 0) != WAIT_OBJECT_0) {
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT);
+    }
+    DestroyWindow(stallWindow);
+    return 0;
+}
+static void glideStallScenario(const std::wstring& exe) {
+    auto core = start(exe, L"glide", true, false, true, [](const std::wstring& config) { write(config, L"windows", L"motion", L"system"); });
+    check(core.controller != nullptr, "glide: core started");
+    for (int i = 0; i < 100 && !FindWindowW(L"AetherUI.Windows", nullptr); ++i) Sleep(50);
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = stallProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"AetherUI.StallFixture";
+    RegisterClassW(&wc);
+    stallDesk = core.desk;
+    stallGo = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    stallStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    auto thread = CreateThread(nullptr, 0, stallingWindow, nullptr, 0, nullptr);
+    WaitForSingleObject(stallGo, 5000);
+    HWND normal = CreateWindowExW(0, wc.lpszClassName, L"Normal", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 400, 300, nullptr, nullptr,
+                                  wc.hInstance, nullptr);
+    pump(2500); // both are tiled and settled
+    RECT before{};
+    GetWindowRect(stallWindow, &before);
+    InterlockedExchange(&stallArmed, 1);
+    HWND third = CreateWindowExW(0, wc.lpszClassName, L"Third", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 150, 150, 400, 300, nullptr, nullptr,
+                                 wc.hInstance, nullptr); // a third tile: the others glide to their new places
+    auto pings = watch(core.controller, 3500);
+    printf("  glide: %d pings answered, %d missed, longest gap %lu ms, stalls hit %ld\n", pings.answered, pings.missed, pings.longestGap, stalls);
+    check(stalls == 1, "glide: the fixture window really stalled inside WM_WINDOWPOSCHANGING");
+    check(pings.missed == 0 && pings.longestGap < 500, "glide: UI thread keeps answering while a gliding window is stalled");
+    check(waitForLog(core.config, L"tile motion:", 3000), "glide: the glide ran and ended");
+    RECT after{};
+    GetWindowRect(stallWindow, &after);
+    check(!EqualRect(&before, &after), "glide: the stalled window still reached its new place");
+    SetEvent(stallStop);
+    WaitForSingleObject(thread, 5000);
+    DestroyWindow(normal);
+    DestroyWindow(third);
+    pump(300);
+    stop(core);
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) {
         printf("usage: ui-freeze-tests.exe <AetherUI.exe>\n");
@@ -410,6 +478,7 @@ int wmain(int argc, wchar_t** argv) {
     appBarScenario(exe, true);
     appBarScenario(exe, false);
     refreshScenario(exe);
+    glideStallScenario(exe);
     // A fresh thread: the main thread already owned fixture windows, and SetThreadDesktop refuses a thread with windows.
     static std::wstring stormExe;
     stormExe = exe;

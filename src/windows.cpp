@@ -667,28 +667,7 @@ static bool placeTile(HWND w, const RECT& expected) {
     return SetWindowPos(w, nullptr, expected.left, expected.top, expected.right - expected.left, expected.bottom - expected.top,
                         SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS) != FALSE;
 }
-// True when the window's thread answered a ping in the last 300 ms (checked at most that often per window). A window that does
-// not answer within 15 ms is left to the asynchronous path for the next 2 s.
-static std::unordered_map<HWND, ULONGLONG> tileAnswered, tileSlowUntil;
-static bool tileResponsive(HWND w) {
-    ULONGLONG now = GetTickCount64();
-    auto slow = tileSlowUntil.find(w);
-    if (slow != tileSlowUntil.end()) {
-        if (now < slow->second) return false;
-        tileSlowUntil.erase(slow);
-    }
-    auto answered = tileAnswered.find(w);
-    if (answered != tileAnswered.end() && now - answered->second < 300) return true;
-    DWORD_PTR ignored = 0;
-    if (!SendMessageTimeoutW(w, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_NORMAL, 15, &ignored)) {
-        tileSlowUntil[w] = now + 2000;
-        tileAnswered.erase(w);
-        return false;
-    }
-    tileAnswered[w] = now;
-    return true;
-}
-// One frame of every glide, as a single DeferWindowPos batch (one pass of the window manager instead of one per window).
+// One frame of every glide (asynchronous SetWindowPos per window, see below).
 static void tileMotionTick() {
     double begun = tileNowMs();
     auto frames = tileGlide.sample(begun);
@@ -702,36 +681,16 @@ static void tileMotionTick() {
                      return gone;
                  }), frames.end());
     int moved = 0;
-    // DeferWindowPos refuses SWP_ASYNCWINDOWPOS (error 87) and EndDeferWindowPos waits for every window's thread, so only windows
-    // that answered a ping a moment ago go into the batch (neighbours then move in the same pass, with no gap or overlap between
-    // frames); the others are moved with an asynchronous SetWindowPos, which can never stall this thread.
-    std::vector<const motion::TileFrame*> batched, alone;
-    for (const auto& f : frames) (tileResponsive((HWND)f.id) ? batched : alone).push_back(&f);
-    auto place = [](const motion::TileFrame& f, HDWP batch, UINT extra) -> HDWP {
+    // Every frame is an asynchronous SetWindowPos: the request is queued to the window's own thread, so a window that answers
+    // a ping and then stalls in WM_WINDOWPOSCHANGING (or a browser that relayouts on every resize) can never block this UI
+    // thread. DeferWindowPos could not be used: it refuses SWP_ASYNCWINDOWPOS and EndDeferWindowPos waits for every thread.
+    // A window that is already hung is skipped for the frame (IsHungAppWindow does not wait); the last frame of a glide is the
+    // exact target, so the final placement is unchanged.
+    for (const auto& f : frames) {
         HWND w = (HWND)f.id;
-        UINT flags = SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | extra;
-        if (batch) return DeferWindowPos(batch, w, nullptr, f.at.left, f.at.top, f.at.right - f.at.left, f.at.bottom - f.at.top, flags);
-        SetWindowPos(w, nullptr, f.at.left, f.at.top, f.at.right - f.at.left, f.at.bottom - f.at.top, flags);
-        return nullptr;
-    };
-    if (!batched.empty()) {
-        HDWP batch = BeginDeferWindowPos((int)batched.size());
-        bool intact = batch != nullptr;
-        for (auto f : batched) {
-            if (intact) {
-                batch = place(*f, batch, 0);
-                intact = batch != nullptr; // a failed defer invalidates the whole batch
-            }
-            ++moved;
-        }
-        if (intact) {
-            EndDeferWindowPos(batch);
-        } else { // the batch was lost: move all of them one by one instead
-            for (auto f : batched) place(*f, nullptr, SWP_ASYNCWINDOWPOS);
-        }
-    }
-    for (auto f : alone) {
-        place(*f, nullptr, SWP_ASYNCWINDOWPOS);
+        if (IsHungAppWindow(w) && !f.done) continue;
+        SetWindowPos(w, nullptr, f.at.left, f.at.top, f.at.right - f.at.left, f.at.bottom - f.at.top,
+                     SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
         ++moved;
     }
     double spent = tileNowMs() - begun;
@@ -741,8 +700,6 @@ static void tileMotionTick() {
     }
     if (tileGlide.empty()) {
         KillTimer(sink, TileTimer);
-        tileAnswered.clear();
-        tileSlowUntil.clear();
         if (tileOverlaysHidden && host.window) { // overlays that follow windows are placed again on the settled layout
             tileOverlaysHidden = false;
             PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, (LPARAM)GetForegroundWindow());
