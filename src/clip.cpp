@@ -13,6 +13,9 @@
 #include <atomic>
 #include <map>
 #include <thread>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
 // Clipboard history. One exe, two roles:
 //   --watch [--parent <pid>] : hidden, listens for clipboard changes (AddClipboardFormatListener) and keeps the history in
 //                              `<ini>.clipboard` (images as bitmaps in `<ini>.clipboard.d`). The launcher module starts it.
@@ -276,6 +279,15 @@ static std::vector<size_t> shown; // indices into `list`, as listed
 static textfield::Field query;
 static int selected = -1, contentHeight = 0, listTop = 0, listHeight = 0, listTotal = 0, scrollY = 0, hoverButton = 0; // hoverButton: 1 pin, 2 remove
 static std::vector<float> hot;
+// Buttons ease like every other kit control: hover over ui::time::Hover, press over ui::time::Press (index = hoverButton id;
+// 4 = the row itself). `pressButton` is what the left button went down on.
+static int pressButton = 0;
+static float buttonHot[5]{}, buttonDown[5]{};
+// "Clear": the unpinned rows slide off to the right one after another (ClearStagger apart, ClearSlide each), then they are
+// dropped and the window eases to its new height. 0 = not clearing.
+static double clearingAt = 0;
+constexpr float ClearSlide = .20f, ClearStagger = .03f;
+static void finishClear();
 static FILETIME storeStamp{};
 struct Row {
     bool header;
@@ -363,12 +375,51 @@ static bool storeChanged() {
     if (!GetFileAttributesExW(storePath().c_str(), GetFileExInfoStandard, &info)) return false;
     return CompareFileTime(&info.ftLastWriteTime, &storeStamp) != 0;
 }
+// Commands go to the watcher from a thread of their own, in order: WM_COPYDATA can only be sent synchronously, and the watcher
+// deletes image files and rewrites the store before it answers (a Clear of a long history held this window for most of a second).
+// The window has already changed its own copy of the list, so nothing here waits for the reply. `flushCommands` (before the
+// process ends) lets the queue drain, so a paste's Promote is never lost.
+namespace commands {
+static std::mutex lock;
+static std::condition_variable wake;
+static std::deque<std::pair<ClipCommand, unsigned long long>> queue;
+static bool stopping = false;
+static std::thread worker;
+static void loop() {
+    for (;;) {
+        std::pair<ClipCommand, unsigned long long> next;
+        {
+            std::unique_lock<std::mutex> hold(lock);
+            wake.wait(hold, [] { return stopping || !queue.empty(); });
+            if (queue.empty()) return; // stopping, and everything has been sent
+            next = queue.front();
+            queue.pop_front();
+        }
+        HWND watcher = FindWindowExW(HWND_MESSAGE, nullptr, WatchClass, nullptr);
+        if (!watcher) continue;
+        unsigned long long id = next.second;
+        COPYDATASTRUCT data{(ULONG_PTR)next.first, sizeof(id), &id};
+        DWORD_PTR result = 0;
+        SendMessageTimeoutW(watcher, WM_COPYDATA, 0, (LPARAM)&data, SMTO_ABORTIFHUNG, 2000, &result);
+    }
+}
+} // namespace commands
 static void sendCommand(ClipCommand command, unsigned long long id) {
-    HWND watcher = FindWindowExW(HWND_MESSAGE, nullptr, WatchClass, nullptr);
-    if (!watcher) return;
-    COPYDATASTRUCT data{(ULONG_PTR)command, sizeof(id), &id};
-    DWORD_PTR result = 0;
-    SendMessageTimeoutW(watcher, WM_COPYDATA, (WPARAM)window, (LPARAM)&data, SMTO_ABORTIFHUNG, 800, &result);
+    {
+        std::lock_guard<std::mutex> hold(commands::lock);
+        commands::queue.emplace_back(command, id);
+    }
+    if (!commands::worker.joinable()) commands::worker = std::thread(commands::loop);
+    commands::wake.notify_one();
+}
+static void flushCommands() {
+    if (!commands::worker.joinable()) return;
+    {
+        std::lock_guard<std::mutex> hold(commands::lock);
+        commands::stopping = true;
+    }
+    commands::wake.notify_one();
+    commands::worker.join();
 }
 // ---- Thumbnails of images (WIC, on first sight) --------------------------------------------------------------------------
 struct Thumb {
@@ -502,7 +553,11 @@ static void drawEntryRow(const ui::Canvas& c, const clip::Entry& e, const RECT& 
     float s = style.s, cy = (box.top + box.bottom) / 2;
     float luma = (GetRValue(style.accent) * .2126f + GetGValue(style.accent) * .7152f + GetBValue(style.accent) * .0722f) / 255.f;
     auto onAccent = luma > .55f ? D2D1::ColorF(.07f, .08f, .10f, 1.f) : D2D1::ColorF(1.f, 1.f, 1.f, 1.f); // readable on the accent fill
-    if (amount > .01f) c.fill(box, ui::radius::Base, c.accent(.9f * amount));
+    if (amount > .01f) {
+        // A press on the row itself (paste) dims the selection a moment, like a kit button going down.
+        float down = selected == pos ? buttonDown[4] : 0.f;
+        c.fill(box, ui::radius::Base, c.accent(.9f * amount * (1.f - .18f * down)));
+    }
     auto ink = [&](float alpha) {
         auto base = c.fg(alpha);
         return D2D1::ColorF(base.r + (onAccent.r - base.r) * amount, base.g + (onAccent.g - base.g) * amount, base.b + (onAccent.b - base.b) * amount, alpha + (1.f - alpha) * amount * .15f);
@@ -538,11 +593,15 @@ static void drawEntryRow(const ui::Canvas& c, const clip::Entry& e, const RECT& 
     if (showButtons) {
         // pin, then remove
         float rx = bx, px2 = bx - px(32);
-        bool hotRemove = selected == pos && hoverButton == 2, hotPin = selected == pos && hoverButton == 1;
-        if (hotRemove) c.fill(D2D1::RectF(rx - px(14), cy - px(14), rx + px(14), cy + px(14)), ui::radius::Base, D2D1::ColorF(1.f, 1.f, 1.f, .22f));
-        if (hotPin) c.fill(D2D1::RectF(px2 - px(14), cy - px(14), px2 + px(14), cy + px(14)), ui::radius::Base, D2D1::ColorF(1.f, 1.f, 1.f, .22f));
-        icon(c, 0xE711, rx, cy, 14 * s, onAccent);
-        icon(c, e.pinned ? 0xE77A : 0xE718, px2, cy, 15 * s, onAccent);
+        // Only the selected row has live buttons; the hover pill grows in, a press darkens it and sinks the glyph a little.
+        auto pill = [&](int id, float x, wchar_t glyph, float size) {
+            float h = selected == pos ? buttonHot[id] : 0.f, d = selected == pos ? buttonDown[id] : 0.f;
+            float half = px(14) * (.86f + .14f * h) * (1.f - .06f * d);
+            if (h > .01f) c.fill(D2D1::RectF(x - half, cy - half, x + half, cy + half), ui::radius::Base, D2D1::ColorF(1.f, 1.f, 1.f, .22f * h + .12f * d));
+            icon(c, glyph, x, cy, size * s * (1.f - .08f * d), onAccent);
+        };
+        pill(2, rx, 0xE711, 14);
+        pill(1, px2, e.pinned ? 0xE77A : 0xE718, 15);
     } else if (e.pinned)
         icon(c, 0xE718, bx, cy, 15 * s, c.accent());
 }
@@ -562,15 +621,26 @@ static void drawList(const ui::Canvas& c, ID2D1RenderTarget* rt, const RECT& cli
         return;
     }
     rt->PushAxisAlignedClip(D2D1::RectF((float)px(0), (float)listTop, (float)client.right, (float)(listTop + listHeight)), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    D2D1_MATRIX_3X2_F base;
+    rt->GetTransform(&base);
+    float clearT = clearingAt > 0 ? (float)((nowMs() - clearingAt) / 1000.0) : 0.f;
+    int sliding = 0; // visible rows that leave, in order, for the stagger
     for (auto& row : rows) {
         auto r = rowRect(row);
         if (r.bottom < listTop || r.top > listTop + listHeight) continue;
+        bool leaves = clearingAt > 0 && (row.header ? row.title == tr::pick(L"Recent", L"Недавние") : !list[shown[row.entry]].pinned);
+        if (leaves) {
+            float t = std::clamp((clearT - sliding++ * ClearStagger) / ClearSlide, 0.f, 1.f);
+            float offset = ui::ease(t) * client.right;
+            if (offset >= client.right) continue;
+            rt->SetTransform(D2D1::Matrix3x2F::Translation(offset, 0) * base);
+        }
         if (row.header) {
             RECT label{px(18), r.top + px(8), client.right - px(18), r.bottom};
             c.text(row.title, label, 11.5f, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.55f));
-            continue;
-        }
-        drawEntryRow(c, list[shown[row.entry]], r, row.entry < (int)hot.size() ? hot[row.entry] : 0.f, row.entry);
+        } else
+            drawEntryRow(c, list[shown[row.entry]], r, row.entry < (int)hot.size() ? hot[row.entry] : 0.f, row.entry);
+        if (leaves) rt->SetTransform(base);
     }
     rt->PopAxisAlignedClip();
 }
@@ -602,7 +672,14 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     RECT count{px(18), (LONG)footerTop, r.right / 2, (LONG)footerTop + px(FooterH)};
     c.text(countText(list.size()), count, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
     RECT clear{r.right - px(18) - px(110), (LONG)footerTop, r.right - px(18), (LONG)footerTop + px(FooterH)};
-    c.text(tr::pick(L"Clear", L"Очистить"), clear, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, hasUnpinned() ? c.accent(hoverButton == 3 ? 1.f : .85f) : c.fg(.3f),
+    bool canClear = hasUnpinned();
+    if (canClear && (buttonHot[3] > .01f || buttonDown[3] > .01f)) {
+        // A soft pill behind the caption (same hover/press alphas as the kit buttons).
+        float w = ui::measure(c.write, tr::pick(L"Clear", L"Очистить"), style.face, ui::font::Caption * s), mid = (footerTop + footerTop + px(FooterH)) / 2;
+        auto pillBox = D2D1::RectF(clear.right - w - px(10), mid - px(13), (float)clear.right + px(10), mid + px(13));
+        c.fill(pillBox, ui::radius::Base, c.fg(ui::alpha::Hover * buttonHot[3] + .08f * buttonDown[3]));
+    }
+    c.text(tr::pick(L"Clear", L"Очистить"), clear, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, canClear ? c.accent(.85f + .15f * buttonHot[3]) : c.fg(.3f),
            DWRITE_TEXT_ALIGNMENT_TRAILING);
 }
 static void draw() {
@@ -629,6 +706,14 @@ static void step() {
     lastTick = now;
     bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
+    if (clearingAt > 0) {
+        busy = true;
+        if ((now - clearingAt) / 1000.0 >= ClearSlide + ClearStagger * (MaxRows + 2)) finishClear();
+    }
+    for (int id = 1; id < 5; ++id) {
+        busy |= ui::approach(buttonHot[id], hoverButton == id ? 1.f : 0.f, dt, ui::time::Hover);
+        busy |= ui::approach(buttonDown[id], pressButton == id ? 1.f : 0.f, dt, ui::time::Press);
+    }
     float goal = (float)contentHeight;
     heightShown = ui::reducedMotion() ? goal : heightShown + (goal - heightShown) * (1.f - expf(-16.f * dt));
     if (fabsf(heightShown - goal) < .6f) heightShown = goal;
@@ -739,10 +824,17 @@ static void removeAt(int pos) {
     thumbs.erase(id);
     relayout();
 }
-static void clearAll() {
-    sendCommand(CmdClear, 0);
+static void finishClear() {
+    clearingAt = 0;
     clip::clearUnpinned(list);
-    relayout(false);
+    relayout(false); // the window then eases to its new height (heightShown)
+}
+static void clearAll() {
+    if (clearingAt > 0) return;
+    sendCommand(CmdClear, 0); // the watcher works while the rows slide away
+    if (ui::reducedMotion()) return finishClear();
+    clearingAt = nowMs();
+    wake();
 }
 // ---- Pointer ------------------------------------------------------------------------------------------------------------
 static int hitRow(int x, int y) {
@@ -795,7 +887,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (a == AnimTimer) {
                 frames.ack();
                 step();
-            } else if (a == DataTimer && !closing && storeChanged()) {
+            } else if (a == DataTimer && !closing && clearingAt == 0 && storeChanged()) { // not while rows slide away
                 reload();
             }
             return 0;
@@ -810,7 +902,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             if (button != hoverButton) {
                 hoverButton = button;
-                InvalidateRect(w, nullptr, FALSE);
+                wake();
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
             TrackMouseEvent(&track);
@@ -818,9 +910,23 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             hoverButton = 0;
-            InvalidateRect(w, nullptr, FALSE);
+            pressButton = 0;
+            wake();
             return 0;
+        case WM_LBUTTONDOWN: {
+            int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
+            int pos = hitRow(x, y), button = pos >= 0 ? hitButton(x, y, pos) : 0;
+            auto clear = clearRect();
+            if (x >= clear.left && x < clear.right && y >= clear.top && y < clear.bottom) button = 3;
+            else if (pos >= 0 && !button) button = 4;
+            pressButton = button;
+            wake();
+            return 0;
+        }
         case WM_LBUTTONUP: {
+            pressButton = 0;
+            wake();
+            if (clearingAt > 0) return 0; // the list is on its way out
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
             auto clear = clearRect();
             if (x >= clear.left && x < clear.right && y >= clear.top && y < clear.bottom) {
@@ -993,7 +1099,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
-    DwmSetWindowAttribute(window, 34, &border, sizeof(border));
+    if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border)); // glass: no system line, the card draws its own edge
     load();
     relayout(false);
     heightShown = ui::reducedMotion() ? (float)contentHeight : (float)std::min(contentHeight, px(TitleH + SearchH + 60));
@@ -1009,6 +1115,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    flushCommands();
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
 }

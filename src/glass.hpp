@@ -47,6 +47,11 @@ inline bool accent(HWND window, int state, unsigned tint) {
     AttributeData data{19, &policy, sizeof(policy)}; // WCA_ACCENT_POLICY
     return set(window, &data) != FALSE;
 }
+// Windows 11 draws a 1 px system border (a light line, brightest along the top edge) around every top-level window; the card draws its own rim.
+inline void noBorder(HWND window) {
+    DWORD none = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &none, sizeof(none));
+}
 // ---- decoration -----------------------------------------------------------------------------------------------
 inline ID2D1LinearGradientBrush* gradient(ID2D1RenderTarget* dc, D2D1_POINT_2F from, D2D1_POINT_2F to, D2D1_COLOR_F a, D2D1_COLOR_F b) {
     D2D1_GRADIENT_STOP stops[2]{{0.f, a}, {1.f, b}};
@@ -86,19 +91,14 @@ inline void decorate(ID2D1RenderTarget* dc, const D2D1_RECT_F& card, float radiu
     }
     float line = std::max(1.f, s);
     auto rect = D2D1::RoundedRect(D2D1::RectF(card.left + line / 2, card.top + line / 2, card.right - line / 2, card.bottom - line / 2), radius, radius);
-    if (auto rim = gradient(dc, D2D1::Point2F(0, card.top), D2D1::Point2F(0, card.bottom), D2D1::ColorF(1, 1, 1, dark ? .62f : .90f),
-                            D2D1::ColorF(1, 1, 1, dark ? .16f : .30f))) {
+    // The edge is one even hairline, as faint as the border of a plain card (ui::alpha::Border): a lit (white, brightest on
+    // top) rim read as a white line around every glass window, which the owner rejected twice.
+    ID2D1SolidColorBrush* rim = nullptr;
+    dc->CreateSolidColorBrush(dark ? D2D1::ColorF(1, 1, 1, .08f) : D2D1::ColorF(0, 0, 0, .10f), &rim);
+    if (rim) {
         dc->DrawRoundedRectangle(rect, rim, line);
         rim->Release();
     }
-    // Specular line just inside the top edge, fading towards both corners.
-    float y = card.top + 1.5f * s + line, inset = radius + 2 * s;
-    if (width > 2 * inset)
-        if (auto spec = gradient(dc, D2D1::Point2F(card.left + inset, y), D2D1::Point2F(card.right - inset, y), D2D1::ColorF(1, 1, 1, dark ? .55f : .90f),
-                                 D2D1::ColorF(1, 1, 1, 0.f))) {
-            dc->DrawLine(D2D1::Point2F(card.left + inset, y), D2D1::Point2F(card.right - inset, y), spec, line);
-            spec->Release();
-        }
 }
 // ---- companion window -----------------------------------------------------------------------------------------
 // Corner radius of the backdrop (Windows 11 rounds a top-level window by 8 px with DWMWCP_ROUND); glass cards use it too,
@@ -128,6 +128,7 @@ struct Backdrop {
             if (!window) return;
             int round = 2; // DWMWCP_ROUND
             DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
+            noBorder(window);
             shown = false;
         }
         if (shown && EqualRect(&at, &screen) && dark == isDark) return;
@@ -161,6 +162,7 @@ struct Flyout {
     render::Surface surface;
     static bool want(const wchar_t* config) { return active(config); }
     void enable(HWND window, bool dark) {
+        noBorder(window);
         on = accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, Backdrop::tint(dark));
     }
     // The device context with the back buffer bound and the card (tint, sheen, rim) already drawn, or null.
