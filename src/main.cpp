@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "recovery.hpp"
 #include "boot_log.hpp"
+#include "crash_handler.hpp"
 #include "paths.hpp"
 #include "autostart.hpp"
 #include "ini_unicode.hpp"
@@ -585,6 +586,7 @@ static void syncHooks() {
     RegisterShellHookWindow(controller);
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    crash::install(L"AetherUI", &configPath);
     writeBootEarly();
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     int argc = 0;
@@ -671,6 +673,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // --user-config: settings live in %APPDATA%\AetherUI (Steam installs); --config still wins.
     if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
     configPath = option(L"--config", configPath.c_str());
+    crash::testFault();
     iniunicode::ensure(configPath); // lossless storage of non-ASCII values (names, fonts)
     refreshThemeSeed();             // palette=material: the wallpaper hue is ready before any window reads its colours
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto")); // the core's own messages follow [ui] language too
