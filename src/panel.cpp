@@ -815,10 +815,7 @@ static void menu(HWND w) {
         items.insert(items.begin() + 5, item(RestoreTilingLayout, tr::LayoutRestore));
     }
     {   // The new flyouts are one click away from the panel menu too (their hotkeys are Mod+A and Mod+N).
-        MenuItem quickSettings, center, clipboard;
-        quickSettings.id = 7001;
-        quickSettings.label = tr::pick(L"Quick settings", L"Быстрые настройки");
-        quickSettings.detail = hotkeyText(host.config, L"quick", L"Mod+A", host.shell);
+        MenuItem center, clipboard;
         center.id = 7002;
         center.label = tr::pick(L"Notifications and calendar", L"Уведомления и календарь");
         center.detail = hotkeyText(host.config, L"center", L"Mod+N", host.shell);
@@ -827,8 +824,7 @@ static void menu(HWND w) {
         clipboard.detail = hotkeyText(host.config, L"clipboard", L"Mod+V", host.shell);
         MenuItem settings = item(ShowSettings, tr::MenuSettings);
         settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
-        items.insert(items.end() - 3, std::move(quickSettings)); // before the separator and the two exits
-        items.insert(items.end() - 3, std::move(center));
+        items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(clipboard));
         items.insert(items.end() - 3, std::move(settings));
         if (!host.shell) { // safe mode is for running next to Explorer
