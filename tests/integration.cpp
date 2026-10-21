@@ -775,7 +775,8 @@ int wmain(int argc, wchar_t** argv) {
     auto settingsText = [&](const wchar_t* value) {
         for (auto character = value; *character; ++character) SendMessageW(settings, WM_CHAR, *character, 0);
     };
-    settingsKey(VK_DOWN);
+    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsSelected") == 2,
+          "back to the section list leaves the cursor on the section that was open");
     settingsKey(VK_RETURN);
     check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 3, "keyboard enters Windows preferences section");
     settingsKey(VK_DOWN);
@@ -814,6 +815,9 @@ int wmain(int argc, wchar_t** argv) {
     settingsText(L"15");
     settingsKey(VK_RETURN);
     settingsKey(VK_ESCAPE);
+    check(GetPropW(settings, L"AetherUI.SettingsMode") && (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 1,
+          "Escape in a preferences section returns to the section list");
+    settingsKey(VK_ESCAPE);
     check(until([&] { return ini(config.c_str(), L"windows", L"gap") == L"15" && IsWindowVisible(settings) &&
                              !GetPropW(settings, L"AetherUI.SettingsMode"); }),
           "returning to results flushes pending changes without closing launcher");
@@ -824,10 +828,14 @@ int wmain(int argc, wchar_t** argv) {
     settingsKey(VK_RETURN);
     settingsText(L"99");
     settingsKey(VK_ESCAPE);
+    check(GetPropW(settings, L"AetherUI.SettingsMode") && (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 3,
+          "Escape cancels an uncommitted edit and stays in the section");
+    settingsKey(VK_ESCAPE);
+    settingsKey(VK_ESCAPE);
     Sleep(350);
     pump();
     check(!GetPropW(settings, L"AetherUI.SettingsMode") && ini(config.c_str(), L"windows", L"gap") == L"15",
-          "Escape cancels an uncommitted edit and returns to application results");
+          "Escape steps back to application results without the cancelled edit");
     SendMessageW(host, EV_COMMAND, ShowSettings, 0);
     settingsKey(VK_TAB);
     settingsKey(VK_TAB);
@@ -841,6 +849,10 @@ int wmain(int argc, wchar_t** argv) {
           "captured shortcut cannot collide with configured emergency shortcut");
     check(ini(config.c_str(), L"keys", L"launcher", L"Mod+Space") == originalLauncherKey,
           "shortcut conflict leaves live binding unchanged");
+    settingsKey(VK_ESCAPE);
+    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 1 &&
+              (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsSelected") == 3,
+          "Escape back to the section list keeps the cursor on the section that was open");
     settingsKey(VK_ESCAPE);
     check(!GetPropW(settings, L"AetherUI.SettingsMode") && IsWindowVisible(settings),
           "targeted Escape returns to application results");
