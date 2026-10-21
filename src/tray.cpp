@@ -22,6 +22,7 @@
 #include <cstring>
 #include <map>
 #include <thread>
+#include "media.hpp"
 #include "toast_model.hpp"
 #include "toast_source.hpp"
 MODULE_ABI_EXPORT
@@ -472,7 +473,8 @@ static bool drawBalloon() {
     // the accent bar follow a moment later. Leaving is the same motion backwards, shorter. A press sinks the card a little.
     float shown = ui::ease(std::min(1.f, noticeT)), out = ui::ease(noticeOut), visible = shown * (1.f - out);
     float slide = noticeDirection * ((1.f - shown) * 36 * s + out * 22 * s);
-    float scale = (.965f + .035f * visible) * (1.f - .014f * cardPressAmt);
+    float pressShrink = 2.f * motion::pressInset(card.right - card.left, card.bottom - card.top, cardPressAmt, s) / std::min(card.right - card.left, card.bottom - card.top);
+    float scale = (.965f + .035f * visible) * (1.f - pressShrink); // a press: the shared ui::press rule
     auto middle = D2D1::Point2F((card.left + card.right) / 2, (card.top + card.bottom) / 2);
     dc->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale, middle) * D2D1::Matrix3x2F::Translation(slide, 0));
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
@@ -500,6 +502,7 @@ static bool drawBalloon() {
                         render::color(theme.fg, .10f), 1.f);
     }
     if (cardHoverAmt > .01f) render::fillRound(dc, card, radius, render::color(theme.fg, .045f * cardHoverAmt)); // the pointer rests on it: it waits
+    if (cardPressAmt > .001f) render::fillRound(dc, card, radius, render::color(RGB(0, 0, 0), motion::pressDark(cardPressAmt)));
     float bar = 20 * s * stage(.1f); // the accent bar grows from its middle
     render::fillRound(dc, D2D1::RectF(card.left + 14 * s, card.top + 26 * s - bar / 2, card.left + 17 * s, card.top + 26 * s + bar / 2), 1.5f * s,
                       render::color(theme.accent));
@@ -627,19 +630,22 @@ static bool hasChevron() {
 // shows them itself. They are slots before the drawer button; `[tray] indicators=` picks them and their order.
 // Sound and battery are two cells wide (icon, then the percentage).
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Files, Quick } kind;
+    enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media } kind;
     std::wstring text, tip;
     int level = 0;         // battery or sound percent
     bool charging = false; // battery: on mains power
     bool muted = false;    // sound: muted, or no device (level then 0)
     bool known = true;     // sound: an output device was read
     int link = 0;          // network: 0 none, 1 Ethernet, 2 Wi-Fi
+    bool playing = false;  // media: a track is playing (the glyph is "pause"), else "play"
     int cells() const { return kind == Battery || kind == Sound ? 2 : 1; }
     bool same(const Indicator& o) const {
         return kind == o.kind && text == o.text && tip == o.tip && level == o.level && charging == o.charging &&
-               link == o.link && muted == o.muted && known == o.known;
+               link == o.link && muted == o.muted && known == o.known && playing == o.playing;
     }
 };
+static media::Service mediaService; // polls the system media sessions while the module is on (media.hpp)
+constexpr UINT MediaMsg = WM_APP + 32;
 static std::vector<Indicator> indicators;
 static std::vector<Indicator::Kind> wantedIndicators;
 static void loadIndicators() {
@@ -655,6 +661,16 @@ static void loadIndicators() {
         } else
             writeConfigValue(host.config, L"tray", L"quickMigrated", L"1");
     }
+    // The same for the media module: an existing panel gets it once, after the quick settings.
+    if (GetPrivateProfileIntW(L"tray", L"mediaMigrated", 0, host.config) == 0) {
+        auto text = ini(host.config, L"tray", L"indicators", L"");
+        if (!text.empty()) {
+            auto names = traylayout::parse(text);
+            if (std::find(names.begin(), names.end(), L"media") == names.end() && writeConfigValue(host.config, L"tray", L"indicators", (text + L",media").c_str()))
+                writeConfigValue(host.config, L"tray", L"mediaMigrated", L"1");
+        } else
+            writeConfigValue(host.config, L"tray", L"mediaMigrated", L"1");
+    }
     for (auto& name : traylayout::parse(ini(host.config, L"tray", L"indicators", L"")))
         if (name == L"layout")
             wantedIndicators.push_back(Indicator::Layout);
@@ -668,6 +684,8 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::Files);
         else if (name == L"quick")
             wantedIndicators.push_back(Indicator::Quick);
+        else if (name == L"media")
+            wantedIndicators.push_back(Indicator::Media);
 }
 // Master volume behind the sound module. COM is initialised lazily on the tray (UI) thread.
 static audio::Endpoint endpoint;
@@ -766,6 +784,11 @@ static bool refreshIndicators() {
             i.tip = tr::get(tr::MenuFiles);
         } else if (kind == Indicator::Quick) {
             i.tip = tr::pick(L"Quick settings", L"Быстрые настройки");
+        } else if (kind == Indicator::Media) {
+            auto now = mediaService.snapshot();
+            if (!now.present()) continue; // nothing is playing anywhere: the module is not shown
+            i.playing = now.playing();
+            i.tip = media::headline(now) + (now.app.empty() || now.title.empty() ? L"" : L"  ·  " + now.app);
         } else if (kind == Indicator::Sound) {
             readVolume();
             i.known = volumeKnown;
@@ -1436,6 +1459,31 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
                      DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
+    if (i.kind == Indicator::Media) { // play triangle, or two bars while it plays
+        ID2D1SolidColorBrush* mark = nullptr;
+        dc->CreateSolidColorBrush(ink, &mark);
+        if (mark) {
+            float h = 6 * s;
+            if (i.playing) {
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 4.5f * s, cy - h, cx - 1.5f * s, cy + h), 1 * s, 1 * s), mark);
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx + 1.5f * s, cy - h, cx + 4.5f * s, cy + h), 1 * s, 1 * s), mark);
+            } else if (ID2D1PathGeometry* path = nullptr; SUCCEEDED(device.d2dFactory->CreatePathGeometry(&path)) && path) {
+                ID2D1GeometrySink* sink = nullptr;
+                if (SUCCEEDED(path->Open(&sink)) && sink) {
+                    sink->BeginFigure(D2D1::Point2F(cx - 4 * s, cy - h), D2D1_FIGURE_BEGIN_FILLED);
+                    sink->AddLine(D2D1::Point2F(cx + 5.5f * s, cy));
+                    sink->AddLine(D2D1::Point2F(cx - 4 * s, cy + h));
+                    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                    sink->Close();
+                    sink->Release();
+                    dc->FillGeometry(path, mark);
+                }
+                path->Release();
+            }
+        }
+        render::release(mark);
+        return;
+    }
     if (i.kind == Indicator::Files || i.kind == Indicator::Sound) {
         float dim = i.kind == Indicator::Sound && i.muted ? .55f : 1.f;
         auto box = D2D1::RectF(cx - cell / 2.f, cy - cell / 2.f, cx + cell / 2.f, cy + cell / 2.f);
@@ -1507,6 +1555,8 @@ static void syncIndicators() {
     tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
     loadIndicators();
     refreshIndicators();
+    if (std::find(wantedIndicators.begin(), wantedIndicators.end(), Indicator::Media) != wantedIndicators.end()) mediaService.start(tray, MediaMsg);
+    else mediaService.stop();
     if (wantedIndicators.empty())
         KillTimer(tray, IndicatorTimer);
     else
@@ -1526,6 +1576,7 @@ static void activateIndicator(int slot, bool middle) {
             toggleVolumeMute();
             SetTimer(tray, IndicatorTimer, 30, nullptr); // redraw soon with the new state
         }
+        if (i.kind == Indicator::Media) mediaService.send(media::Command::Next);
         return;
     }
     if (i.kind == Indicator::Layout) {
@@ -1541,6 +1592,8 @@ static void activateIndicator(int slot, bool middle) {
             if (count > 1) PostMessageW(foreground, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)layouts[(at + 1) % count]);
         }
         SetTimer(tray, IndicatorTimer, 150, nullptr); // look again soon, then back to the slow poll
+    } else if (i.kind == Indicator::Media) {
+        mediaService.send(media::Command::PlayPause); // click: play or pause whatever plays; middle click: next; right click: the menu
     } else if (i.kind == Indicator::Files)
         command(host, OpenFiles);
     else {
@@ -1827,7 +1880,7 @@ static void indicatorMenu(int slot) {
     closeDrawer();
     HWND previous = GetForegroundWindow(); // a layout is switched for the window that had the focus
     enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, OpenManager,
-           ChooseManager, Device = 100, Layout = 200 };
+           ChooseManager, MediaPlay, MediaNext, MediaPrevious, Device = 100, Layout = 200 };
     auto item = [](int id, const wchar_t* label, const std::wstring& detail = L"") {
         ui::MenuItem entry;
         entry.id = id;
@@ -1875,6 +1928,11 @@ static void indicatorMenu(int slot) {
         items.push_back(item(LanguageSettings, tr::pick(L"Language and keyboard settings", L"Параметры языка и клавиатуры")));
     } else if (kind == Indicator::Quick) {
         items.push_back(item(OpenCard, tr::pick(L"Quick settings", L"Быстрые настройки")));
+    } else if (kind == Indicator::Media) {
+        auto now = mediaService.snapshot();
+        items.push_back(item(MediaPlay, now.playing() ? tr::pick(L"Pause", L"Пауза") : tr::pick(L"Play", L"Играть")));
+        if (now.canNext) items.push_back(item(MediaNext, tr::pick(L"Next track", L"Следующий трек")));
+        if (now.canPrevious) items.push_back(item(MediaPrevious, tr::pick(L"Previous track", L"Предыдущий трек")));
     } else {
         items.push_back(item(OpenManager, tr::pick(L"Open file manager", L"Открыть файловый менеджер")));
         items.push_back(item(ChooseManager, tr::pick(L"Choose file manager…", L"Выбрать файловый менеджер…")));
@@ -1903,7 +1961,12 @@ static void indicatorMenu(int slot) {
     } else if (id == Mute) {
         toggleVolumeMute();
         SetTimer(tray, IndicatorTimer, 30, nullptr);
-    } else if (id == OpenCard)
+    } else if (id == MediaPlay)
+        mediaService.send(media::Command::PlayPause);
+    else if (id == MediaNext)
+        mediaService.send(media::Command::Next);
+    else if (id == MediaPrevious)
+        mediaService.send(media::Command::Previous); else if (id == OpenCard)
         activateIndicator(slot, false);
     else if (id == OpenManager)
         command(host, OpenFiles);
@@ -2142,6 +2205,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             break;
         }
         case ToastMsg: receiveToast((IncomingToast*)b); return 0;
+        case MediaMsg:
+            if (refreshIndicators()) {
+                position();
+                kick();
+            }
+            return 0;
         case FrameMsg:
             pump.ack();
             if (animRunning) stepAnimations();
@@ -2282,6 +2351,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    mediaService.stop();
     stopToasts();
     if (noticeVisible && !notices.empty() && !notices.front().toast) callback(notices.front().source, NIN_BALLOONHIDE);
     notices.clear();

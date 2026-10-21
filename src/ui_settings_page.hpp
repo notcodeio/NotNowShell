@@ -82,6 +82,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/panelAutoHide", {L"Hide the panel", L"Скрывать панель"}},
         {L"notifications/systemToasts", {L"Show Windows notifications in AetherUI's card", L"Показывать уведомления Windows в нашей карточке"}},
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
+        {L"tray/media", {L"Now playing (play, pause, next)", L"Сейчас играет (пуск, пауза, дальше)"}},
         {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
         {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
         {L"clipboard/limit", {L"Clipboard entries kept", L"Записей в истории буфера"}},
@@ -198,12 +199,34 @@ class Page {
     int hover = -1, scroll = 0;
     float selection = 0, scrollShown = 0;
     float resetHot = 0;
+    ui::Press press; // held row (index), PressReset or PressBack; the page acts on release (mouse(click))
+    static constexpr int PressReset = -2, PressBack = -3;
+    ui::State pressState(int key) const {
+        ui::State state;
+        state.pressed = press.of(key);
+        return state;
+    }
     a11y::Bridge accessible;
     bool accessPaused = false;
     static constexpr UINT_PTR WriteTimer = 77;
 public:
     // Header and bottom padding in DIP; status messages float above the list instead of owning a footer strip.
     static constexpr int TopDp = 72, FooterDp = 12;
+    // The button went down at (x, y): remember what is under it (sliders and window picks have their own feedback).
+    void holdAt(int x, int y, const RECT& client) {
+        int key = ui::Press::None;
+        if (group >= 0 && group != RulesGroup && y < (int)style.px(64) && x > client.right - (int)style.px(132)) key = PressReset;
+        else if (y < (int)style.px(64) && x < (int)style.px(56)) key = PressBack;
+        else if (y < client.bottom - (int)style.px(FooterDp) && at(y) >= 0) key = at(y);
+        if (key == ui::Press::None) return;
+        press.down(key);
+        changed(false);
+    }
+    void pressEnd() {
+        if (!press.held) return;
+        press.up();
+        changed(false);
+    }
 private:
     static std::wstring path(const std::wstring& section, const std::wstring& key) { return section + L"/" + key; }
     void changed(bool publish = true) {
@@ -909,6 +932,7 @@ public:
     bool step(float dt) {
         bool busy = ui::approach(transition, 1.f, dt, ui::time::Open);
         busy |= ui::approach(resetHot, hover == -2 ? 1.f : 0.f, dt, ui::time::Hover);
+        busy |= press.step(dt, ui::reducedMotion());
         if (!active) return busy;
         hovered.resize(count(), 0.f);
         sliders.resize(count());
@@ -1142,7 +1166,7 @@ public:
         selected = std::clamp(selected + direction, 0, count() - 1);
         ensureVisible(); changed();
     }
-    void pointerLeave() { hover = -1; changed(false); }
+    void pointerLeave() { hover = -1; press.up(); changed(false); }
     LONG fieldIdentity(const Field& field) const {
         if (field.section == L"@safe") return 6000;
         if (field.group == RulesGroup) {
@@ -1306,6 +1330,8 @@ public:
         rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                            D2D1::IdentityMatrix(), shown, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
         RECT back{(LONG)style.px(ui::space::Small), 0, (LONG)style.px(52), (LONG)style.px(64)};
+        if (float held = press.of(PressBack); held > .001f)
+            ui::pressShade(canvas, ui::pressedBox(D2D1::RectF((float)back.left, style.px(12), (float)back.right, style.px(52)), held, style.s), ui::radius::Row, held);
         canvas.text(L"‹", back, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
         bool hasReset = group >= 0 && group != RulesGroup;
         RECT heading{back.right, 0, client.right - (LONG)style.px(hasReset ? 136 : ui::space::Large), back.bottom};
@@ -1315,6 +1341,7 @@ public:
             auto reset = D2D1::RectF(client.right - style.px(128), style.px(16), client.right - style.px(12), style.px(48));
             ui::State resetState;
             resetState.hot = resetHot;
+            resetState.pressed = press.of(PressReset);
             ui::button(canvas, reset, tr::get(tr::SmartReset), ui::Kind::Normal, resetState);
         }
         ui::divider(canvas, 0, (float)client.right, top - style.px(6));
@@ -1330,8 +1357,9 @@ public:
             if (box.bottom <= top || box.top >= client.bottom - style.px(FooterDp)) continue;
             ui::State state;
             state.hot = index < (int)hovered.size() ? hovered[index] : 0;
+            state.pressed = press.of(index);
             if (group < 0) {
-                ui::row(canvas, render::rect(box), groupName(index), L"", nullptr, false, ui::State{});
+                ui::row(canvas, render::rect(box), groupName(index), L"", nullptr, false, pressState(index));
                 auto summary = summaryFor(index);
                 if (!summary.empty()) {
                     RECT label{box.left, box.top, box.right - (LONG)style.px(44), box.bottom};
@@ -1344,7 +1372,7 @@ public:
             auto text = value(field);
             auto name = path(field.section, field.key);
             bool error = invalid.count(name) != 0;
-            ui::row(canvas, render::rect(box), L"", L"", nullptr, false, ui::State{}, error);
+            ui::row(canvas, render::rect(box), L"", L"", nullptr, false, pressState(index), error);
             if (error) canvas.stroke(render::rect(box), ui::radius::Row, render::color(style.danger));
             bool quiet = false; // toggles and sliders show their state in the control, no second line of text
             bool plainRow = field.kind == Kind::Toggle || field.kind == Kind::Indicator || field.kind == Kind::Action;

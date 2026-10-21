@@ -167,6 +167,9 @@ static int headerHeight() { return MulDiv(64, dpi, 96); }
 static int tabsHeight() { return MulDiv(44, dpi, 96); }
 static int listTop() { return headerHeight() + tabsHeight(); }
 static int footerHeight() { return MulDiv(40, dpi, 96); }
+// The element under the held button (ui::press rule): a tab t, a result 1000 + i, the footer buttons below. The launcher acts on release.
+static ui::Press press;
+constexpr int PressResult = 1000, PressPlus = 900, PressGear = 901, PressPower = 902;
 // Power button in the footer, right end; the hints text stops before it.
 static float powerHot = 0;
 static bool powerOver = false, menuOpen = false;
@@ -411,6 +414,7 @@ static void animStep() {
     if (ui::approach(powerHot, powerOver || menuOpen ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
     if (ui::approach(gearHot, gearOver ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
     if (ui::approach(plusHot, plusOver ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
+    if (press.step(dt, ui::reducedMotion())) busy = true;
     if (!wantShown && shown <= 0) {
         ShowWindow(window, SW_HIDE);
         busy = false;
@@ -1512,12 +1516,16 @@ static bool drawDirect() {
                  DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, soft(.7f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
                       render::color(theme.fg, .08f));
+    auto shadeAt = [&](float amount, const D2D1_RECT_F& box, float rad) { // the dark layer of a held element
+        if (amount > .001f) render::fillRound(rt, box, rad, render::color(RGB(0, 0, 0), motion::pressDark(amount)));
+    };
     for (int i = 0; i < (int)tabs.size(); ++i) {
         auto chip = tabRect(i);
         bool on = i == tab;
         if (i == 0) // the pill glides between tabs
             render::fillRound(rt, D2D1::RectF(tabX, (float)chip.top, tabX + tabW, (float)chip.bottom),
                               ui::radius::Chip * s, render::color(theme.accent, .18f));
+        shadeAt(press.of(i), ui::pressedBox(render::rect(chip), press.of(i), s), ui::radius::Chip * s);
         if (i == renameTab) // the name is being typed: the chip becomes an input
             render::strokeRound(rt, render::rect(chip), ui::radius::Chip * s, render::color(theme.accent, .8f), 1.5f * s);
         render::text(rt, write, tabShownLabel(i, chip.right - chip.left), chip, face, 12.5f * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
@@ -1575,6 +1583,7 @@ static bool drawDirect() {
         auto& app = entry(results[i]);
         auto line = row_((int)i);
         if (line.bottom < top || line.top > listBottom) continue;
+        { float held = press.of(PressResult + (int)i); shadeAt(held, ui::pressedBox(render::rect(line), held, s), ui::radius::Row * s); }
         lit = clarityLook ? std::clamp((std::min((float)line.bottom, barTop + row) - std::max((float)line.top, barTop)) / row, 0.f, 1.f) : 0.f;
         if (!app.special) requestIcon(app.target);
         bool action = app.special || app.target.rfind(L"action:", 0) == 0;
@@ -1617,21 +1626,24 @@ static bool drawDirect() {
                       render::color(theme.fg, .08f));
     auto power = powerRect(r), gear = gearRect(r), plus = plusRect(r);
     footer.right = plus.left - (LONG)(8 * s);
-    auto plusBox = render::rect(plus);
+    auto plusBox = ui::pressedBox(render::rect(plus), press.of(PressPlus), s);
     bool plusFull = tabsFull();
     render::fillRound(rt, plusBox, ui::radius::Button * s, render::color(theme.fg, plusFull ? .02f : .04f + .10f * plusHot));
+    shadeAt(press.of(PressPlus), plusBox, ui::radius::Button * s);
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Plus, plusBox, s * .8f,
                  plusFull ? render::color(theme.fg, .3f)
                  : plusHot > .01f ? render::color(theme.accent, .7f + .3f * plusHot) : render::color(theme.fg, soft(.72f)));
-    auto gbox = render::rect(gear);
+    auto gbox = ui::pressedBox(render::rect(gear), press.of(PressGear), s);
     render::fillRound(rt, gbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * gearHot));
+    shadeAt(press.of(PressGear), gbox, ui::radius::Button * s);
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Settings, gbox, s * .8f,
                  gearHot > .01f ? render::color(theme.accent, .7f + .3f * gearHot) : render::color(theme.fg, soft(.72f)));
     render::text(rt, write, hintText(), footer, face,
                  12 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.7f)));
     // Power button: soft square that lights up under the pointer (and while its menu is open).
-    auto pbox = render::rect(power);
+    auto pbox = ui::pressedBox(render::rect(power), press.of(PressPower), s);
     render::fillRound(rt, pbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * powerHot));
+    shadeAt(press.of(PressPower), pbox, ui::radius::Button * s);
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Power, pbox, s * .8f,
                  powerHot > .01f ? render::color(theme.accent, .7f + .3f * powerHot) : render::color(theme.fg, soft(.72f)));
     if (returning) { rt->PopLayer(); rt->SetTransform(D2D1::Matrix3x2F::Identity()); }
@@ -2374,6 +2386,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             if (settingsPage.active) settingsPage.pointerLeave();
+            if (press.held) {
+                press.up();
+                animKick();
+            }
             if (powerOver || gearOver || plusOver) {
                 powerOver = gearOver = plusOver = false;
                 animKick();
@@ -2438,6 +2454,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 RECT client;
                 GetClientRect(w, &client);
                 if (settingsPage.beginDrag(GET_X_LPARAM(b), GET_Y_LPARAM(b), client)) SetCapture(w);
+                else settingsPage.holdAt(GET_X_LPARAM(b), GET_Y_LPARAM(b), client);
                 return 0;
             }
             if (glassOn && fieldVisible) { // caret by click, a drag selects, a double click takes the word
@@ -2457,10 +2474,27 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     return 0;
                 }
             }
+            { // the element under the pointer is held until the button comes up (the actions below run on release)
+                POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+                RECT client;
+                GetClientRect(w, &client);
+                int key = -1;
+                if (auto atPower = powerRect(client); PtInRect(&atPower, p)) key = PressPower;
+                else if (auto atPlus = plusRect(client); PtInRect(&atPlus, p)) key = tabsFull() ? -1 : PressPlus;
+                else if (auto atGear = gearRect(client); PtInRect(&atGear, p)) key = PressGear;
+                else if (int t = tabAt(p); t >= 0) key = t;
+                else if (int i = (p.y - listTop()) / row + scroll; p.y >= listTop() && i - scroll < maxResults && i >= 0 && i < (int)results.size()) key = PressResult + i;
+                if (key >= 0) {
+                    press.down(key);
+                    animKick();
+                }
+            }
             break;
         case WM_CAPTURECHANGED:
             settingsPage.dragging = false;
             settingsPage.picking = false;
+            settingsPage.pressEnd();
+            press.up();
             animKick();
             return 0;
         case WM_PAINT: {
@@ -2524,6 +2558,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_LBUTTONUP: {
+            if (press.held) {
+                press.up();
+                animKick();
+            }
             POINT click{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             RECT client;
             GetClientRect(w, &client);
@@ -2534,6 +2572,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (inField) return 0;
             }
             if (settingsPage.active) {
+                settingsPage.pressEnd();
                 if (settingsPage.dragging) {
                     settingsPage.drag(click.x, client);
                     settingsPage.endDrag(); // a window pick (rules page) ends where the button is released
