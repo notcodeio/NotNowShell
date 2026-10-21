@@ -1048,7 +1048,7 @@ static void writeTileOrder() {
     writeSetting(L"quick", L"tiles", quick::shown::joinOrder(indices, tileNames, TileCount).c_str());
 }
 static void applyNight() {
-    nightlight::apply(nightOn, nightTemp);
+    nightlight::apply(configPath.c_str(), nightOn);
 }
 // Which sliders and tiles stay in the panel: a ticked list at the pointer (the "..." button or a right click).
 // `aboveRight`: `at` is the top-right corner of the "..." button, so the card stands above it and never under the pointer
@@ -1467,7 +1467,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     configPath += L"\\aetherui.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
-    bool nightOnly = false;
+    bool nightOnly = false, nightHold = false;
     if (args) {
         for (int i = 1; i < argc; ++i) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
@@ -1477,13 +1477,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                 anchored = true;
             } else if (!wcscmp(args[i], L"--quick")) mode = 1;
             else if (!wcscmp(args[i], L"--center")) mode = 2;
-            else if (!wcscmp(args[i], L"--apply-night")) nightOnly = true; // headless: used by the launcher module and tests
+            else if (!wcscmp(args[i], L"--apply-night")) nightOnly = true; // headless: starts or stops the helper below
+            else if (!wcscmp(args[i], L"--night-hold")) nightHold = true;  // the helper that keeps the colour effect alive
         }
         LocalFree(args);
     }
     if (nightOnly) {
         bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str()) != 0;
-        nightlight::apply(on, number(configPath.c_str(), L"quick", L"nightTemperature", 3400, 2000, 6000));
+        nightlight::apply(configPath.c_str(), on);
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
@@ -1521,6 +1522,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
     if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border)); // glass: no system line, the card draws its own edge
     SYSTEMTIME now;
+    if (nightHold) {
+        int held = nightlight::runHold(configPath.c_str());
+        if (SUCCEEDED(com)) CoUninitialize();
+        return held;
+    }
     GetLocalTime(&now);
     calendarYear = now.wYear;
     calendarMonth = now.wMonth;

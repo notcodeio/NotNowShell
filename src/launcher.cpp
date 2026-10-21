@@ -126,13 +126,14 @@ static void startClipboardWatcher() {
         CloseHandle(pi.hProcess);
     }
 }
-// [quick] nightLight / nightTemperature: the warm gamma ramp is applied again at start, after a reload and a display change.
+// [quick] nightLight / nightTemperature: the helper that keeps the warm colour effect is started at start and after a reload
+// (it also re-applies itself after a display change) and closed when the light is off.
 static void applyNightLight() {
     bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, host.config) != 0;
     static bool applied = false;
-    if (!on && !applied) return; // never touch the ramp of a screen that was not warmed by us
+    if (!on && !applied) return; // never touch a screen that was not warmed by us
     applied = on;
-    nightlight::apply(on, number(host.config, L"quick", L"nightTemperature", 3400, 2000, 6000));
+    nightlight::apply(host.config, on);
 }
 static void appMenu(size_t index, POINT at);
 // "Uninstall X" / "Удалить X" shortcuts that installers drop into the Start menu.
