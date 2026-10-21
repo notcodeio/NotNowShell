@@ -204,19 +204,39 @@ static std::vector<Notice> notices;
 static bool noticeVisible = false;
 static void callback(Icon& i, UINT event);
 static void showNotice();
-static void dismissNotice(UINT reason) {
-    if (notices.empty()) return;
+// The card's life: it slides in (noticeT), waits (the display timer stops while the pointer is over the card), then slides out
+// (noticeOut) before the next one comes. cardHover/cardDown ease the pointer feedback.
+static bool noticeLeaving = false, cardHover = false, cardDown = false;
+static float noticeOut = 0.f, cardHoverAmt = 0.f, cardPressAmt = 0.f;
+static LONGLONG noticeRemain = 10000; // ms of display left; stops while the pointer is over the card
+static ULONGLONG noticeStarted = 0;
+constexpr float NoticeLeave = .2f; // seconds
+static void finishNotice() { // the card has left: the window goes, the next card may come
+    noticeLeaving = false;
+    noticeVisible = false;
+    noticeOut = 0.f;
+    ShowWindow(balloon, SW_HIDE);
+    balloonGlass.hide();
+    if (!notices.empty()) notices.erase(notices.begin());
+    showNotice();
+}
+// What the dismissal means happens at once (the application is told, the toast's application opens); the card then leaves
+// with an animation unless `instant` or reduced motion asks for no motion.
+static void dismissNotice(UINT reason, bool instant = false) {
+    if (notices.empty() || noticeLeaving) return;
     auto source = notices.front().source;
     bool shown = noticeVisible, isToast = notices.front().toast;
     auto aumid = notices.front().aumid;
-    noticeVisible = false;
-    KillTimer(balloon, 1);
-    ShowWindow(balloon, SW_HIDE);
-    balloonGlass.hide();
-    notices.erase(notices.begin());
     if (shown && !isToast) callback(source, reason);
     if (isToast && reason == NIN_BALLOONUSERCLICK && !aumid.empty()) run(balloon, L"shell:AppsFolder\\" + aumid); // the application of the toast
-    showNotice();
+    KillTimer(balloon, 1);
+    if (shown && !instant && !ui::reducedMotion() && IsWindowVisible(balloon)) {
+        noticeLeaving = true;
+        noticeOut = 0.f;
+        kick();
+        return;
+    }
+    finishNotice();
 }
 static void showNotice() {
     if (noticeVisible || !balloon) return;
@@ -248,14 +268,19 @@ static void showNotice() {
     SetWindowPos(balloon, HWND_TOPMOST, x - m, y - m, width + 2 * m, height + 2 * m, SWP_NOACTIVATE);
     SetWindowTextW(balloon, notices.front().title.c_str());
     noticeVisible = true;
-    closeHover = false;
+    closeHover = cardHover = cardDown = false;
+    cardHoverAmt = cardPressAmt = 0.f;
+    noticeLeaving = false;
+    noticeOut = 0.f;
     noticeT = 0.f;
+    UINT seconds = 10;
+    SystemParametersInfoW(SPI_GETMESSAGEDURATION, 0, &seconds, 0);
+    noticeRemain = (LONGLONG)std::max(10u, std::min(60u, seconds)) * 1000;
+    noticeStarted = GetTickCount64();
+    SetTimer(balloon, 1, (UINT)noticeRemain, nullptr);
     kick();
     ShowWindow(balloon, SW_SHOWNOACTIVATE);
     InvalidateRect(balloon, nullptr, TRUE);
-    UINT seconds = 10;
-    SystemParametersInfoW(SPI_GETMESSAGEDURATION, 0, &seconds, 0);
-    SetTimer(balloon, 1, std::max(10u, std::min(60u, seconds)) * 1000, nullptr);
     if (!notices.front().toast) callback(notices.front().source, NIN_BALLOONSHOW);
 }
 static void cancelNotices(const Icon& icon) {
@@ -269,6 +294,7 @@ static void cancelNotices(const Icon& icon) {
     notices.erase(std::remove_if(notices.begin(), notices.end(), matches), notices.end());
     if (active) {
         noticeVisible = false;
+        noticeLeaving = false;
         KillTimer(balloon, 1);
         ShowWindow(balloon, SW_HIDE);
         balloonGlass.hide();
@@ -419,18 +445,24 @@ static bool drawBalloon() {
     auto write = device.write;
     auto face = fontFace.c_str();
     auto card = D2D1::RectF(margin, margin, r.right - margin, r.bottom - margin);
-    // Entrance: the card fades in while sliding a little from the screen edge.
-    float shown = ui::ease(noticeT);
-    dc->SetTransform(D2D1::Matrix3x2F::Translation(noticeDirection * 28 * s * (1 - shown), 0));
+    // Entrance: the card grows from a slightly smaller size while it glides in from the screen edge and fades in; the text and
+    // the accent bar follow a moment later. Leaving is the same motion backwards, shorter. A press sinks the card a little.
+    float shown = ui::ease(std::min(1.f, noticeT)), out = ui::ease(noticeOut), visible = shown * (1.f - out);
+    float slide = noticeDirection * ((1.f - shown) * 36 * s + out * 22 * s);
+    float scale = (.965f + .035f * visible) * (1.f - .014f * cardPressAmt);
+    auto middle = D2D1::Point2F((card.left + card.right) / 2, (card.top + card.bottom) / 2);
+    dc->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale, middle) * D2D1::Matrix3x2F::Translation(slide, 0));
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                         D2D1::IdentityMatrix(), shown),
+                                         D2D1::IdentityMatrix(), visible),
                   nullptr);
+    auto stage = [&](float from) { return ui::ease(std::clamp((shown - from) / (1.f - from), 0.f, 1.f)) * (1.f - out); };
     if (glassOn) {
-        // The blur is a window of its own under this one (glass.hpp); it appears once the card has mostly slid in.
-        if (shown > .6f) {
+        // The blur is a window of its own under this one (glass.hpp); it follows the card once it is mostly there and goes when it is mostly gone.
+        if (visible > .6f) {
             RECT frame{};
             GetWindowRect(balloon, &frame);
-            balloonGlass.place(balloon, RECT{frame.left + (LONG)card.left, frame.top + (LONG)card.top, frame.left + (LONG)card.right, frame.top + (LONG)card.bottom},
+            LONG dx = (LONG)lroundf(slide);
+            balloonGlass.place(balloon, RECT{frame.left + (LONG)card.left + dx, frame.top + (LONG)card.top, frame.left + (LONG)card.right + dx, frame.top + (LONG)card.bottom},
                                !skin::isLight(theme.bg));
         } else
             balloonGlass.hide();
@@ -444,13 +476,15 @@ static bool drawBalloon() {
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);
     }
-    render::fillRound(dc, D2D1::RectF(card.left + 14 * s, card.top + 16 * s, card.left + 17 * s, card.top + 36 * s), 1.5f * s,
+    if (cardHoverAmt > .01f) render::fillRound(dc, card, radius, render::color(theme.fg, .045f * cardHoverAmt)); // the pointer rests on it: it waits
+    float bar = 20 * s * stage(.1f); // the accent bar grows from its middle
+    render::fillRound(dc, D2D1::RectF(card.left + 14 * s, card.top + 26 * s - bar / 2, card.left + 17 * s, card.top + 26 * s + bar / 2), 1.5f * s,
                       render::color(theme.accent));
     RECT title{(LONG)(card.left + 26 * s), (LONG)(card.top + 12 * s), (LONG)(card.right - 44 * s), (LONG)(card.top + 40 * s)};
     RECT body{(LONG)(card.left + 16 * s), (LONG)(card.top + 46 * s), (LONG)(card.right - 16 * s), (LONG)(card.bottom - 12 * s)};
-    render::text(dc, write, notices.front().title, title, face, ui::font::Title * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(theme.fg));
+    render::text(dc, write, notices.front().title, title, face, ui::font::Title * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(theme.fg, stage(.12f)));
     render::paragraph(dc, write, notices.front().text, body, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
-                      render::color(theme.fg, .8f));
+                      render::color(theme.fg, .8f * stage(.28f)));
     // Close glyph, highlighted under the cursor.
     float cx = card.right - 24 * s, cy = card.top + 24 * s, arm = 5 * s;
     if (closeHover) render::fillRound(dc, D2D1::RectF(cx - 13 * s, cy - 13 * s, cx + 13 * s, cy + 13 * s), ui::radius::Base * s,
@@ -495,9 +529,14 @@ static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             EndPaint(w, &ps);
             return 0;
         }
+        case WM_LBUTTONDOWN:
+            cardDown = true;
+            if (!noticeLeaving) kick();
+            return 0;
         case WM_LBUTTONUP: {
             RECT zone = closeZone(w);
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            cardDown = false;
             dismissNotice(PtInRect(&zone, pt) ? NIN_BALLOONHIDE : NIN_BALLOONUSERCLICK);
             return 0;
         }
@@ -509,6 +548,12 @@ static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 closeHover = over;
                 InvalidateRect(w, nullptr, FALSE);
             }
+            if (!cardHover && !noticeLeaving) { // the display time stops while the pointer rests on the card
+                cardHover = true;
+                noticeRemain = std::max<LONGLONG>(1500, noticeRemain - (LONGLONG)(GetTickCount64() - noticeStarted));
+                KillTimer(w, 1);
+                kick();
+            }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
             TrackMouseEvent(&track);
             return 0;
@@ -517,6 +562,15 @@ static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (closeHover) {
                 closeHover = false;
                 InvalidateRect(w, nullptr, FALSE);
+            }
+            cardDown = false;
+            if (cardHover) {
+                cardHover = false;
+                if (!noticeLeaving) { // and runs on, for at least a short while, when it leaves
+                    noticeStarted = GetTickCount64();
+                    SetTimer(w, 1, (UINT)noticeRemain, nullptr);
+                    kick();
+                }
             }
             return 0;
         case WM_ERASEBKGND: return balloonDirect ? 1 : DefWindowProcW(w, m, a, b);
@@ -1311,9 +1365,18 @@ static void stepAnimations() {
         active = true;
     }
     if (!drawerOpen && drawerT <= 0.f && drawer && IsWindowVisible(drawer)) hideDrawerNow();
-    if (noticeT < 1.f) {
-        noticeT = std::min(1.f, noticeT + dt / ui::time::Notice);
-        active = true;
+    if (noticeVisible) { // the notification card: in, pointer feedback, out
+        if (noticeT < 1.f) {
+            noticeT = ui::reducedMotion() ? 1.f : std::min(1.f, noticeT + dt / (ui::time::Notice * 1.25f));
+            active = true;
+        }
+        active |= ui::approach(cardHoverAmt, cardHover ? 1.f : 0.f, dt, ui::time::Hover);
+        active |= ui::approach(cardPressAmt, cardDown ? 1.f : 0.f, dt, ui::time::Press);
+        if (noticeLeaving) {
+            noticeOut = std::min(1.f, noticeOut + dt / NoticeLeave);
+            active = true;
+            if (noticeOut >= 1.f) finishNotice();
+        }
     }
     for (auto& i : icons)
         if (i.appear < 1.f) {
@@ -2154,7 +2217,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
     }
     if (m == EV_REFRESH && tray) {
         if (noticeVisible && !notices.empty() && !notices.front().toast && !IsWindow(notices.front().source.owner))
-            dismissNotice(NIN_BALLOONHIDE);
+            dismissNotice(NIN_BALLOONHIDE, true);
         icons.erase(std::remove_if(icons.begin(), icons.end(),
                                    [](auto& i) {
                                        if (IsWindow(i.owner)) return false;
