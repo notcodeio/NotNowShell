@@ -35,7 +35,7 @@ static render::Device device;
 static render::HwndTarget target;
 static glass::Flyout flyout; // [appearance] glass=1 (experimental): translucent card over a blurred backdrop
 static std::wstring configPath;
-static int dpi = 96, mode = 1; // 1 quick settings, 2 notification centre
+static int dpi = 96, mode = 1; // 1 quick settings, 2 notification centre, 3 the player (--media)
 static bool closing = false, activated = false, anchored = false;
 static flyouts::Placement placement; // under the panel button, or beside a left/right panel (flyout_frame.hpp)
 static flyouts::Shown frameShown;
@@ -458,19 +458,10 @@ static int noticeRowHeight() { return px(80); }
 static void layoutCenter() {
     items.clear();
     int w = panelWidth, y = 0;
-    int top = 0;
-    if (mediaNow.present()) { // "Now playing" above the calendar; the buttons come first: the first item under the pointer wins
-        int side = px(34), left = w - px(8) - px(10) - 3 * side, mid = px(46);
-        items.push_back({RECT{left, mid - side / 2, left + side, mid + side / 2}, MediaPrevious});
-        items.push_back({RECT{left + side, mid - side / 2, left + 2 * side, mid + side / 2}, MediaPlay});
-        items.push_back({RECT{left + 2 * side, mid - side / 2, left + 3 * side, mid + side / 2}, MediaNext});
-        items.push_back({RECT{px(8), px(8), w - px(8), px(84)}, MediaCard});
-        top = px(92);
-    }
-    items.push_back({RECT{px(8), top + px(6), px(8) + px(40), top + px(46)}, Prev});
-    items.push_back({RECT{w - px(8) - px(40), top + px(6), w - px(8), top + px(46)}, Next});
-    items.push_back({RECT{px(52), top + px(6), w - px(52), top + px(46)}, MonthTitle});
-    y = top + px(48) + px(24);
+    items.push_back({RECT{px(8), px(6), px(8) + px(40), px(46)}, Prev});
+    items.push_back({RECT{w - px(8) - px(40), px(6), w - px(8), px(46)}, Next});
+    items.push_back({RECT{px(52), px(6), w - px(52), px(46)}, MonthTitle});
+    y = px(48) + px(24);
     int cellW = (w - px(16)) / 7, cellH = px(34);
     for (int i = 0; i < 42; ++i) {
         int col = i % 7, row = i / 7;
@@ -498,6 +489,18 @@ static void layoutCenter() {
     hot.resize(items.size(), 0.f);
     SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
     SetPropW(window, L"AetherUI.Quick.Notices", (HANDLE)(INT_PTR)notices.size());
+}
+// The player flyout (`--media`): the card and its three buttons; the buttons come first, the first item under the pointer wins.
+static void layoutMedia() {
+    items.clear();
+    int w = panelWidth, side = px(34), left = w - px(8) - px(10) - 3 * side, mid = px(46);
+    items.push_back({RECT{left, mid - side / 2, left + side, mid + side / 2}, MediaPrevious});
+    items.push_back({RECT{left + side, mid - side / 2, left + 2 * side, mid + side / 2}, MediaPlay});
+    items.push_back({RECT{left + 2 * side, mid - side / 2, left + 3 * side, mid + side / 2}, MediaNext});
+    items.push_back({RECT{px(8), px(8), w - px(8), px(84)}, MediaCard});
+    contentHeight = px(92);
+    hot.resize(items.size(), 0.f);
+    SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
 }
 // Rows that belong together come in together (the calendar is one group, not 42 steps).
 static int groupOf(const Item& item) {
@@ -549,6 +552,7 @@ static float groupAmount(const Item& item) {
 static void relayout() {
     appear.resize(MaxGroups, ui::reducedMotion() ? 1.f : 0.f);
     if (mode == 1) layoutQuick();
+    else if (mode == 3) layoutMedia();
     else layoutCenter();
     applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
@@ -896,7 +900,7 @@ static void drawMediaCard(const ui::Canvas& c, const D2D1_RECT_F& box) {
     RECT title{(LONG)textLeft, (LONG)(top), (LONG)textRight, (LONG)(top + 22 * s)};
     RECT artist{(LONG)textLeft, (LONG)(top + 21 * s), (LONG)textRight, (LONG)(top + 40 * s)};
     RECT app{(LONG)textLeft, (LONG)(top + 38 * s), (LONG)textRight, (LONG)(top + 56 * s)};
-    c.text(mediaNow.title.empty() ? mediaNow.app : mediaNow.title, title, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(!mediaNow.present() ? std::wstring(tr::pick(L"Nothing is playing", L"Ничего не играет")) : mediaNow.title.empty() ? mediaNow.app : mediaNow.title, title, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     c.text(mediaNow.artist.empty() ? mediaNow.app : mediaNow.artist, artist, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
     if (!mediaNow.artist.empty() && !mediaNow.app.empty()) c.text(mediaNow.app, app, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.accent(.9f));
     FILETIME now;
@@ -927,9 +931,10 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             drawMediaCard(c, box);
         } else if (item.id == MediaPrevious || item.id == MediaPlay || item.id == MediaNext) {
             bool usable = item.id == MediaPlay ? mediaNow.canPlayPause : item.id == MediaPrevious ? mediaNow.canPrevious : mediaNow.canNext;
-            if (usable && amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
-            if (usable) ui::pressShade(c, box, ui::radius::Base, held);
-            drawMediaGlyph(c, item.id, (box.left + box.right) / 2, cy, 9 * s, c.fg(usable ? .95f : .3f), mediaNow.playing());
+            auto pill = D2D1::RectF(box.left + 3 * s, box.top, box.right - 3 * s, box.bottom); // a gap between neighbours, or their pills run together
+            if (usable) c.fill(pill, ui::radius::Base, c.fg(.06f + (ui::alpha::Selection - .06f) * amount)); // a resting pill, so the press shows
+            if (usable) ui::pressShade(c, pill, ui::radius::Base, held);
+            drawMediaGlyph(c, item.id, (box.left + box.right) / 2, cy, 9 * s * (box.right - box.left) / (float)(item.box.right - item.box.left), c.fg(usable ? .95f : .3f), mediaNow.playing());
         } else if (item.id == Prev || item.id == Next) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             ui::pressShade(c, box, ui::radius::Base, held);
@@ -1001,6 +1006,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             }
         }
     }
+    if (mode == 3) return;
     if (notices.empty() && !items.empty()) {
         int top = items.back().box.bottom + px(4);
         RECT line{px(16), top, r.right - px(16), top + px(56)};
@@ -1384,6 +1390,10 @@ static void onActivate(int id) {
     else activateCenter(id);
 }
 static void onData() {
+    if (mode == 3) { // the player: the progress line moves on
+        InvalidateRect(window, nullptr, FALSE);
+        return;
+    }
     if (mode == 1) {
         readVolume();
         readWifi();
@@ -1415,10 +1425,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case MediaReady: {
             bool was = mediaNow.present();
             mediaNow = mediaService.snapshot();
-            if (mode == 2 && !closing) {
-                if (was != mediaNow.present()) relayout();
-                else InvalidateRect(w, nullptr, FALSE);
-            }
+            if (mode == 3 && !closing) InvalidateRect(w, nullptr, FALSE);
+            (void)was;
             return 0;
         }
         case RadiosReady:
@@ -1599,6 +1607,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                 anchored = true;
             } else if (!wcscmp(args[i], L"--quick")) mode = 1;
             else if (!wcscmp(args[i], L"--center")) mode = 2;
+            else if (!wcscmp(args[i], L"--media")) mode = 3;
             else if (!wcscmp(args[i], L"--apply-night")) nightOnly = true; // headless: starts or stops the helper below
             else if (!wcscmp(args[i], L"--night-hold")) nightHold = true;  // the helper that keeps the colour effect alive
         }
@@ -1615,14 +1624,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
-    const wchar_t* className = mode == 1 ? L"AetherUI.Quick" : L"AetherUI.Center";
+    const wchar_t* className = mode == 1 ? L"AetherUI.Quick" : mode == 2 ? L"AetherUI.Center" : L"AetherUI.Player";
     // A second launch of the same flyout closes it; the other flyout is replaced.
     if (auto open = FindWindowW(className, nullptr)) {
         PostMessageW(open, WM_CLOSE, 0, 0);
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
-    if (auto other = FindWindowW(mode == 1 ? L"AetherUI.Center" : L"AetherUI.Quick", nullptr)) PostMessageW(other, WM_CLOSE, 0, 0);
+    for (const wchar_t* other : {L"AetherUI.Quick", L"AetherUI.Center", L"AetherUI.Player"})
+        if (wcscmp(other, className) && FindWindowW(other, nullptr)) PostMessageW(FindWindowW(other, nullptr), WM_CLOSE, 0, 0);
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     target.software = true;
     WNDCLASSW wc{};
@@ -1634,6 +1644,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), className,
                              mode == 1 ? tr::pick(L"AetherUI — quick settings", L"AetherUI — быстрые настройки")
+                             : mode == 3 ? tr::pick(L"AetherUI — now playing", L"AetherUI — сейчас играет")
                                        : tr::pick(L"AetherUI — notifications", L"AetherUI — уведомления"),
                              WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
@@ -1670,7 +1681,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     ShowWindow(window, SW_SHOWNA);
     SetForegroundWindow(window);
     SetTimer(window, DataTimer, mode == 1 ? 2000 : 1000, nullptr);
-    if (mode == 2) mediaService.start(window, MediaReady, 128);
+    if (mode == 3) mediaService.start(window, MediaReady, 128);
     wake();
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {

@@ -638,16 +638,6 @@ static void loadIndicators() {
         } else
             writeConfigValue(host.config, L"tray", L"quickMigrated", L"1");
     }
-    // The same for the media module: an existing panel gets it once, after the quick settings.
-    if (GetPrivateProfileIntW(L"tray", L"mediaMigrated", 0, host.config) == 0) {
-        auto text = ini(host.config, L"tray", L"indicators", L"");
-        if (!text.empty()) {
-            auto names = traylayout::parse(text);
-            if (std::find(names.begin(), names.end(), L"media") == names.end() && writeConfigValue(host.config, L"tray", L"indicators", (text + L",media").c_str()))
-                writeConfigValue(host.config, L"tray", L"mediaMigrated", L"1");
-        } else
-            writeConfigValue(host.config, L"tray", L"mediaMigrated", L"1");
-    }
     for (auto& name : traylayout::parse(ini(host.config, L"tray", L"indicators", L"")))
         if (name == L"layout")
             wantedIndicators.push_back(Indicator::Layout);
@@ -661,8 +651,8 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::Files);
         else if (name == L"quick")
             wantedIndicators.push_back(Indicator::Quick);
-        else if (name == L"media")
-            wantedIndicators.push_back(Indicator::Media);
+    // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is AetherUIQuick --media.
+    if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
 }
 // Master volume behind the sound module. COM is initialised lazily on the tray (UI) thread.
 static audio::Endpoint endpoint;
@@ -1569,8 +1559,6 @@ static void activateIndicator(int slot, bool middle) {
             if (count > 1) PostMessageW(foreground, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)layouts[(at + 1) % count]);
         }
         SetTimer(tray, IndicatorTimer, 150, nullptr); // look again soon, then back to the slow poll
-    } else if (i.kind == Indicator::Media) {
-        mediaService.send(media::Command::PlayPause); // click: play or pause whatever plays; middle click: next; right click: the menu
     } else if (i.kind == Indicator::Files)
         command(host, OpenFiles);
     else {
@@ -1584,6 +1572,11 @@ static void activateIndicator(int slot, bool middle) {
         } else {
             x = window.left + along;
             y = panelEdge == panel::Edge::Bottom ? window.top : window.bottom;
+        }
+        if (i.kind == Indicator::Media) { // the player flyout: cover, title, progress and the buttons
+            auto arguments = L"--media --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
+            run(tray, L"AetherUIQuick.exe", arguments.c_str());
+            return;
         }
         if (i.kind == Indicator::Quick) { // its own flyout: toggles tiles and sliders, not a card of the core
             auto arguments = L"--quick --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
