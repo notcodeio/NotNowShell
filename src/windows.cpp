@@ -543,15 +543,14 @@ static void hide(Client& c) {
     ShowWindowAsync(c.w, SW_HIDE);
     c.hidden = true;
 }
-// A hidden window the user brought to the foreground (for example by clicking
-// its notification) follows the user to the current workspace. The delay keeps
-// a window whose asynchronous hide is still pending from being pulled back.
+// A window of another workspace the user brought to the foreground (Alt+Tab to a window that stays visible, a click on its
+// notification, an application that raised itself) is not dragged here: the user goes to ITS workspace (followForeground).
+// The delay keeps a window whose asynchronous hide is still pending from being taken for one the user asked for.
+static HWND followTarget = nullptr;
 static bool reclaimed(Client& c) {
     if (!c.hidden || !IsWindowVisible(c.w) || GetForegroundWindow() != c.w) return false;
     if (GetTickCount64() - c.hiddenAt < 750) return false;
-    RemovePropW(c.w, L"AetherUI.Hidden");
-    c.hidden = false;
-    c.space = current;
+    followTarget = c.w; // stays as it is (no hide, no flash); refresh() switches the workspace when it has finished
     return true;
 }
 static void show(Client& c) {
@@ -867,6 +866,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     }
     return TRUE;
 }
+static void followForeground(HWND window, HWND foreground);
 static void refresh() {
     if (arranging) return;
     arranging = true;
@@ -961,6 +961,10 @@ static void refresh() {
     if (groupTiling || groupsPublished) PostMessageW(host.window,EV_GROUPS,0,0);
     groupsPublished = groupTiling;
     arranging = false;
+    if (auto target = followTarget) {
+        followTarget = nullptr;
+        followForeground(target, GetForegroundWindow());
+    }
 }
 #include "smart_tiling_memory.hpp"
 // ---- Scratchpad ----
@@ -1105,7 +1109,8 @@ static void togglePad(int index) {
     } else
         hidePad(pad, *client);
 }
-static void switchSpace(int space) {
+// `keep`: the window the user just chose; it stays focused instead of the one remembered for the workspace.
+static void switchSpace(int space, HWND keep = nullptr) {
     if (space < 0 || space >= spaces) return;
     std::vector<HWND> restored;
     for (auto& client : clients)
@@ -1118,6 +1123,12 @@ static void switchSpace(int space) {
         if (active->space == current && !active->hidden && !active->pinned && !active->scratchpad) focused[current] = active->w;
     current = space;
     refresh();
+    if (keep)
+        if (auto chosen = find(keep))
+            if (available(*chosen)) {
+                focusWindow(keep);
+                return;
+            }
     if (auto previous = find(focused[current]))
         if (available(*previous)) {
             focusWindow(previous->w);
@@ -1128,6 +1139,15 @@ static void switchSpace(int space) {
             focusWindow(c.w);
             break;
         }
+}
+// The foreground window belongs to another workspace: show that workspace, leave the window itself alone.
+static void followForeground(HWND window, HWND foreground) {
+    auto client = find(window);
+    if (!client || window != foreground || client->pinned || client->scratchpad || client->space == current) return;
+    if (client->space < 0 || client->space >= spaces || !IsWindowVisible(window) || dragging) return;
+    if (client->hidden && GetTickCount64() - client->hiddenAt < 750) return;
+    trace(L"win follow", window);
+    switchSpace(client->space, window);
 }
 // ---- "Why is this window here?" (window_reason.hpp; asked by the panel's task menu, answered on this thread) -----------
 static void copyName(wchar_t* to, const std::wstring& from) {
@@ -1643,8 +1663,10 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, b);
     }
     if (m == EV_FOREGROUND)
-        if (auto client = find((HWND)b))
+        if (auto client = find((HWND)b)) {
             if (client->space == current && !client->hidden && !client->pinned && !client->scratchpad) focused[current] = client->w;
+            else if (!arranging) followForeground((HWND)b, GetForegroundWindow());
+        }
     if (m == EV_DISPLAY) {
         ++displayEpoch;
         monitorRegistry.invalidate();
