@@ -249,15 +249,16 @@ static void signalShellReady() {
     } else
         trace(L"ShellReadyEvent unavailable error=" + std::to_wstring(GetLastError()));
 }
-// `palette=material` takes its hue from the wallpaper: keep the cached seed current. True when the colours the windows
-// would pick changed (new wallpaper, or the Windows light/dark app mode flipped).
+// `palette=material` takes its hue from the wallpaper: keep the cached seed current. `material` and `clarity` follow the
+// Windows light/dark app mode. True when the colours the windows would pick changed (new wallpaper, or the mode flipped).
 static bool refreshThemeSeed() {
     static int lastLight = -1;
-    if (ini(configPath.c_str(), L"appearance", L"palette", L"custom") != L"material") {
+    auto palette = ini(configPath.c_str(), L"appearance", L"palette", L"custom");
+    if (!skin::followsAppMode(palette)) {
         lastLight = -1;
         return false;
     }
-    bool changed = wallpaperseed::refresh();
+    bool changed = palette == L"material" && wallpaperseed::refresh(); // clarity only follows the app mode
     int light = skin::appsUseLight() ? 1 : 0;
     if (lastLight >= 0 && lastLight != light) changed = true;
     lastLight = light;

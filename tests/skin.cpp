@@ -58,6 +58,25 @@ int main() {
             check(skin::contrast(p.bg, p.accent) >= 4.5f, name);               // label on a primary button
         };
         surfaces(skin::light(), "light surfaces readable");
+        // clarity: both schemes readable, white text on its selection bar, the scheme follows the Windows app mode
+        for (bool lightScheme : {false, true}) {
+            auto p = skin::clarity(lightScheme);
+            readable(p, lightScheme ? "clarity light contrast" : "clarity dark contrast");
+            surfaces(p, lightScheme ? "clarity light surfaces" : "clarity dark surfaces");
+            check(skin::isLight(p.bg) == lightScheme, "clarity scheme decides background lightness");
+            check(skin::onAccent(p.accent) == RGB(255, 255, 255), "clarity selection text is white");
+            check(skin::contrast(skin::onAccent(p.accent), p.accent) >= 3.f, "clarity selection text readable");
+            check(skin::switchOn(p.bg) != skin::switchOff(p.bg), "clarity switch states differ");
+            auto blue = lch(p.accent);
+            check(blue.h > 235.f && blue.h < 275.f, "clarity accent stays a system blue");
+        }
+        check(skin::onAccent(RGB(0xF0, 0xE0, 0x60)) != RGB(255, 255, 255), "a light accent gets dark selection text");
+        check(skin::followsAppMode(L"clarity") && skin::followsAppMode(L"material") && !skin::followsAppMode(L"nord"),
+              "themes that follow the app mode");
+        {
+            skin::Palette p;
+            check(skin::resolve(L"clarity", p) && skin::contrast(p.fg, p.bg) >= 7.f, "clarity resolves by name");
+        }
         for (int hue = 0; hue < 360; hue += 10)
             for (float chroma : {0.04f, 0.10f, 0.20f})
                 for (bool lightScheme : {false, true}) {

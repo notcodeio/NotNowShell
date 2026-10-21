@@ -74,6 +74,12 @@ static void showQuery(bool visible) {
     else ShowWindow(edit, visible ? SW_SHOW : SW_HIDE);
 }
 static Theme theme;
+static bool clarityLook = false; // palette=clarity: solid accent selection bar (themeChanged)
+// After every theme.init: the list draws with the kit radii before any ui::Style of this module exists.
+static void themeChanged(const wchar_t* config) {
+    ui::follow(config);
+    clarityLook = ui::clarity(config);
+}
 static std::vector<App> apps;
 static std::vector<size_t> results; // index into apps, then (>= apps.size()) into hits
 static std::vector<App> hits; // file index results for hitsQuery
@@ -1507,6 +1513,13 @@ static bool drawDirect() {
     int scrolled = (int)lroundf(scrollPos * row);
     int listBottom = std::min<int>(top + maxResults * row, r.bottom - footerHeight());
     auto row_ = [&](int i) { return RECT{(LONG)(8 * s), top + i * row - scrolled, r.right - (LONG)(8 * s), top + (i + 1) * row - scrolled}; };
+    // clarity: the selection bar is solid accent; `lit` (0..1, how much of the row it covers) turns that row's ink white
+    float lit = 0.f;
+    auto litInk = [&](D2D1_COLOR_F normal) -> D2D1_COLOR_F {
+        if (lit <= 0.f) return normal;
+        auto on = render::color(skin::onAccent(theme.accent), normal.a);
+        return D2D1::ColorF(normal.r + (on.r - normal.r) * lit, normal.g + (on.g - normal.g) * lit, normal.b + (on.b - normal.b) * lit, normal.a);
+    };
     auto icon = [&](const RECT& line, const std::wstring& glyph, bool action, const std::wstring& appTarget = {}) {
         float size = 36 * s, x = line.left + 12 * s, y = (line.top + line.bottom - size) / 2;
         auto box = D2D1::RectF(x, y, x + size, y + size);
@@ -1528,24 +1541,26 @@ static bool drawDirect() {
             }
         bool system = appTarget.rfind(L"ms-settings:", 0) == 0;
         float tile = iconCorner >= 0 ? iconCorner * size : ui::radius::Button * s; // the tiles without an icon follow the same shape
-        render::fillRound(rt, box, tile, action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f));
-        render::strokeRound(rt, box, tile, render::color(theme.fg, .10f), 1.f);
+        render::fillRound(rt, box, tile, litInk(action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f)));
+        render::strokeRound(rt, box, tile, litInk(render::color(theme.fg, .10f)), 1.f);
         // AetherUI's own actions get a vector glyph instead of a letter.
         if ((action || system) && glyphs::draw(rt, device.d2dFactory, glyphs::kindOf(appTarget), box, s,
-                                                 action ? render::color(theme.accent) : render::color(theme.fg, .85f)))
+                                                 litInk(action ? render::color(theme.accent) : render::color(theme.fg, .85f))))
             return;
         RECT g{(LONG)x, (LONG)y, (LONG)(x + size), (LONG)(y + size)};
         render::text(rt, write, glyph, g, face, 15 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                     action ? render::color(theme.accent) : render::color(theme.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                     litInk(action ? render::color(theme.accent) : render::color(theme.fg, .85f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     };
     rt->PushAxisAlignedClip(D2D1::RectF(0, (float)top, (float)r.right, (float)listBottom), D2D1_ANTIALIAS_MODE_ALIASED);
+    float barTop = top + selY - scrolled;
     if (!results.empty()) // the selection bar glides between rows
-        render::fillRound(rt, D2D1::RectF(8 * s, top + selY - scrolled, r.right - 8 * s, top + selY - scrolled + row), ui::radius::Row * s,
-                          render::color(theme.accent, .14f));
+        render::fillRound(rt, D2D1::RectF(8 * s, barTop, r.right - 8 * s, barTop + row), ui::radius::Row * s,
+                          render::color(theme.accent, clarityLook ? 1.f : .14f));
     for (size_t i = 0; i < results.size(); ++i) {
         auto& app = entry(results[i]);
         auto line = row_((int)i);
         if (line.bottom < top || line.top > listBottom) continue;
+        lit = clarityLook ? std::clamp((std::min((float)line.bottom, barTop + row) - std::max((float)line.top, barTop)) / row, 0.f, 1.f) : 0.f;
         if (!app.special) requestIcon(app.target);
         bool action = app.special || app.target.rfind(L"action:", 0) == 0;
         icon(line, app.special == 1 ? L"=" : app.special == 2 ? L"↗" : app.special == 3 ? L"…" : app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action,
@@ -1558,9 +1573,10 @@ static bool drawDirect() {
         // A plain "Application" under nearly every row says nothing: such a row shows its name alone, centred.
         bool plain = subtitle.empty() || subtitle == tr::get(tr::KindApp);
         if (plain) name = RECT{textLeft, line.top, textRight, line.bottom};
-        drawName(rt, app.name, app.folded, query, name, 15 * s, render::color(theme.fg), render::color(theme.accent));
-        if (!plain) render::text(rt, write, subtitle, kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.7f)));
+        drawName(rt, app.name, app.folded, query, name, 15 * s, litInk(render::color(theme.fg)), litInk(render::color(theme.accent)));
+        if (!plain) render::text(rt, write, subtitle, kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL, litInk(render::color(theme.fg, soft(.7f))));
     }
+    lit = 0.f;
     rt->PopAxisAlignedClip();
     if (results.empty()) {
         auto line = row_(0);
@@ -2345,6 +2361,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             row = MulDiv(56, dpi, 96);
             theme.free();
             theme.init(host.config, dpi, 18);
+            themeChanged(host.config);
             settingsPage.refresh();
             SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
             {
@@ -2570,6 +2587,7 @@ static bool createWindow(const wchar_t* config) {
     row = MulDiv(56, dpi, 96);
     theme.free();
     theme.init(config, dpi, 18);
+    themeChanged(config);
     launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
     loadIconShape();
     settingsPage.init(host, window, device, animKick);
@@ -2682,6 +2700,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         else fallbackNotice.destroy();
         theme.free();
         theme.init(host.config, dpi, 18);
+        themeChanged(host.config);
         launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
         loadIconShape();
         settingsPage.refresh();

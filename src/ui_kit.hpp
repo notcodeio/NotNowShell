@@ -10,9 +10,19 @@ namespace ui {
 // ---- Tokens ---------------------------------------------------------------------------------------------------
 // Sizes are in device-independent pixels at 96 dpi; multiply by Style::s (done once per window).
 namespace radius {
-constexpr float Base = glass::Radius; // ONE corner radius for every card, button, field, row, chip and popup (Windows 11 rounds windows by 8 px too)
-constexpr float Card = Base, Button = Base, Field = Base, Row = Base, Chip = Base;
-constexpr float Check = 5; // a check box is 16 px: Base would make it a circle
+// Every theme but clarity: ONE corner radius for every card, button, field, row, chip and popup (Windows 11 rounds
+// windows by 8 px too). Clarity grades them (cards 14, tiles 10, buttons 8, fields 7, rows and chips 6) unless glass is
+// on: the acrylic backdrop is cut by DWM with 8 px corners. Set once per module by `follow()` (Style::init calls it), so
+// these are per-DLL variables, not constants.
+inline float Base = glass::Radius, Card = Base, Button = Base, Field = Base, Row = Base, Chip = Base;
+constexpr float Check = 5;            // a check box is 16 px: Base would make it a circle
+constexpr float Window = glass::Radius; // a frame hugging a top-level window: Windows 11 rounds those by 8 px
+inline void use(bool graded) {
+    if (graded) {
+        Base = 10, Card = 14, Button = 8, Field = 7, Row = 6, Chip = 6;
+    } else
+        Base = Card = Button = Field = Row = Chip = glass::Radius;
+}
 }
 namespace space {
 constexpr float Tiny = 4, Small = 8, Medium = 12, Large = 16;
@@ -51,6 +61,13 @@ inline bool highContrast() {
     HIGHCONTRASTW hc{sizeof(hc)};
     return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON);
 }
+// `[appearance] palette=clarity` (skin.hpp) changes shapes as well as colours; never under high contrast.
+inline bool clarity(const wchar_t* config) {
+    return ::ini(config, L"appearance", L"palette", L"custom") == L"clarity" && !highContrast();
+}
+// Sets the module's corner radii for the theme in `config`. Style::init calls it; a module that draws with the radii
+// before it builds a Style (the launcher list) calls it itself after reading its colours.
+inline void follow(const wchar_t* config) { radius::use(clarity(config) && !glass::active(config)); }
 inline COLORREF shade(COLORREF c, int percent) {
     return RGB(GetRValue(c) * percent / 100, GetGValue(c) * percent / 100, GetBValue(c) * percent / 100);
 }
@@ -96,6 +113,9 @@ struct Style {
     int popupOpacity = 98; // percent, menus and drawers
     bool contrast = false; // Windows high contrast theme: system colours, near-opaque tints
     bool glass = false;    // [appearance] glass=1 (experimental): translucent cards over a blurred backdrop (glass.hpp)
+    bool clarity = false;  // palette=clarity: a selected row is filled with the accent, switches are green pills
+    COLORREF onAccent = RGB(255, 255, 255); // text and glyphs on a solid accent fill
+    COLORREF switchOn = 0, switchOff = 0;
     void init(const wchar_t* config, int dpi) {
         bg = color(config, L"background", L"181B24");
         fg = color(config, L"foreground", L"C6D0F5");
@@ -117,8 +137,15 @@ struct Style {
             popupOpacity = 100;
         }
         glass = glass::active(config);
+        clarity = ui::clarity(config);
+        onAccent = skin::onAccent(accent);
+        switchOn = skin::switchOn(bg);
+        switchOff = skin::switchOff(bg);
+        follow(config);
     }
     float px(float v) const { return v * s; }
+    // True when `selected` rows of this style are drawn as a solid accent bar (clarity), not a tint.
+    bool filled(bool selected) const { return clarity && selected; }
 };
 // ---- Drawing context ------------------------------------------------------------------------------------------
 struct Canvas {
@@ -129,6 +156,9 @@ struct Canvas {
     // High contrast keeps text solid; glass lifts the mid alphas (secondary text) a little: its backdrop is lighter and busier than a flat card.
     D2D1_COLOR_F fg(float a = 1.f) const { return render::color(st.fg, st.contrast ? std::max(a, .85f) : st.glass && a >= .3f && a < .95f ? std::min(1.f, a + .15f) : a); }
     D2D1_COLOR_F accent(float a = 1.f) const { return render::color(st.accent, a); }
+    D2D1_COLOR_F onAccent(float a = 1.f) const { return render::color(st.onAccent, a); }
+    // `normal` ink, or the on-accent colour (same alpha) when it sits on a solid accent selection.
+    D2D1_COLOR_F ink(D2D1_COLOR_F normal, bool filled) const { return filled ? onAccent(normal.a) : normal; }
     void text(const std::wstring& value, const RECT& box, float size, DWRITE_FONT_WEIGHT weight, D2D1_COLOR_F fill,
               DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT_LEADING) const {
         render::text(rt, write, value, box, st.face.c_str(), size * st.s, weight, fill, align);
@@ -218,6 +248,20 @@ inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& c
 inline void toggle(const Canvas& c, const D2D1_RECT_F& box, bool on, const State& state) {
     const auto& st = c.st;
     float h = box.bottom - box.top, pad = 3 * st.s;
+    if (st.clarity) { // a green or grey pill with a white knob that carries a soft shadow
+        float k = state.disabled ? .45f : 1.f;
+        c.fill(box, h / st.s / 2, render::color(on ? st.switchOn : st.switchOff, k));
+        if (state.hot > .01f) c.fill(box, h / st.s / 2, render::color(RGB(0, 0, 0), .06f * state.hot));
+        pad = 2 * st.s;
+        float d = h - 2 * pad, x = on ? box.right - pad - d : box.left + pad;
+        auto knob = D2D1::RectF(x, box.top + pad, x + d, box.top + pad + d);
+        render::fillRound(c.rt, D2D1::RectF(knob.left, knob.top + .8f * st.s, knob.right, knob.bottom + .8f * st.s), d / 2,
+                          render::color(RGB(0, 0, 0), .18f * k));
+        render::fillRound(c.rt, knob, d / 2, render::color(RGB(255, 255, 255), state.disabled ? .7f : 1.f));
+        if (state.focus) c.stroke(D2D1::RectF(box.left - 2 * st.s, box.top - 2 * st.s, box.right + 2 * st.s, box.bottom + 2 * st.s),
+                                  h / st.s / 2 + 2, c.accent(.9f), 1.5f);
+        return;
+    }
     c.fill(box, h / st.s / 2, on ? c.accent(state.disabled ? .4f : 1.f) : render::color(st.field));
     if (!on) c.stroke(box, h / st.s / 2, c.fg(alpha::CheckBorder + .25f * state.hot));
     float d = h - 2 * pad, x = on ? box.right - pad - d : box.left + pad;
@@ -233,7 +277,11 @@ inline void row(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& lab
                 ID2D1Bitmap* icon, bool selected, const State& state, bool danger = false, float indent = 0.f) {
     const auto& st = c.st;
     float amount = std::max(state.hot, selected ? 1.f : 0.f);
-    if (amount > .01f && !state.disabled)
+    // clarity: the selection is a solid accent bar with on-accent text, a mere hover stays a tint
+    bool filled = st.filled(selected) && !danger && !state.disabled;
+    if (filled)
+        c.fill(box, radius::Row, c.accent());
+    else if (amount > .01f && !state.disabled)
         c.fill(box, radius::Row, danger ? render::color(st.danger, .16f * amount) : c.fg(alpha::Selection * amount));
     float pad = st.px(space::Medium), iconSize = 18 * st.s, x = box.left + pad;
     if (icon) {
@@ -243,13 +291,13 @@ inline void row(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& lab
     }
     if (icon) x += iconSize + st.px(space::Medium);
     x += indent; // room for a glyph the caller draws itself
-    auto ink = state.disabled ? c.fg(.35f) : danger ? render::color(st.danger) : c.fg(.95f);
+    auto ink = state.disabled ? c.fg(.35f) : danger ? render::color(st.danger) : c.ink(c.fg(.95f), filled);
     float detailWidth = detail.empty() ? 0.f : std::min(140 * st.s, measure(c.write, detail, st.face, font::Caption * st.s) + 6 * st.s);
     RECT detailBox{(LONG)(box.right - pad - detailWidth), (LONG)box.top, (LONG)(box.right - pad), (LONG)box.bottom};
     RECT labelBox{(LONG)x, (LONG)box.top, (LONG)(detail.empty() ? box.right - pad : detailBox.left - st.px(space::Small)), (LONG)box.bottom};
     c.text(label, labelBox, font::Text, DWRITE_FONT_WEIGHT_NORMAL, ink);
     if (!detail.empty())
-        c.text(detail, detailBox, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(state.disabled ? .25f : alpha::Hint),
+        c.text(detail, detailBox, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.ink(c.fg(state.disabled ? .25f : alpha::Hint), filled),
                DWRITE_TEXT_ALIGNMENT_TRAILING);
 }
 // Small chevron for rows that open a submenu; centred on (cx, cy).

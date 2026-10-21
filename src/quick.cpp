@@ -713,13 +713,21 @@ static TileInfo tileInfo(int id) {
 static void drawTile(const ui::Canvas& c, int id, const D2D1_RECT_F& box, float amount) {
     auto t = tileInfo(id);
     float s = style.s, cy = (box.top + box.bottom) / 2;
-    c.fill(box, ui::radius::Base, t.on ? c.accent(.20f + .10f * amount) : c.fg((t.available ? .06f : .03f) + .06f * amount));
-    if (t.on) c.stroke(box, ui::radius::Base, c.accent(.55f), 1.f);
-    glyph(c, id, box.left + px(26), cy, 10 * s, t.available ? (t.on ? c.accent() : c.fg(.9f)) : c.fg(.35f));
+    if (style.clarity) { // a neutral tile; the state lives in a round badge: accent when on, as in Control Center
+        c.fill(box, ui::radius::Base, c.fg((t.available ? .07f : .03f) + .05f * amount));
+        float cx = box.left + px(26), d = 14 * s;
+        c.fill(D2D1::RectF(cx - d, cy - d, cx + d, cy + d), d / s, t.on ? c.accent() : c.fg(t.available ? .12f : .05f));
+        glyph(c, id, cx, cy, 10 * s, t.available ? (t.on ? c.onAccent() : c.fg(.9f)) : c.fg(.35f));
+    } else {
+        c.fill(box, ui::radius::Base, t.on ? c.accent(.20f + .10f * amount) : c.fg((t.available ? .06f : .03f) + .06f * amount));
+        if (t.on) c.stroke(box, ui::radius::Base, c.accent(.55f), 1.f);
+        glyph(c, id, box.left + px(26), cy, 10 * s, t.available ? (t.on ? c.accent() : c.fg(.9f)) : c.fg(.35f));
+    }
     RECT label{(LONG)box.left + px(48), (LONG)box.top + px(10), (LONG)box.right - px(8), (LONG)cy + px(2)};
     RECT state{(LONG)box.left + px(48), (LONG)cy, (LONG)box.right - px(8), (LONG)box.bottom - px(8)};
     c.text(t.label, label, 13.f, DWRITE_FONT_WEIGHT_MEDIUM, t.available ? c.fg(.95f) : c.fg(.4f));
-    c.text(t.state, state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, t.on ? c.accent(.9f) : c.fg(t.available ? ui::alpha::TextDim : .3f));
+    c.text(t.state, state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
+           t.on && !style.clarity ? c.accent(.9f) : c.fg(t.available ? ui::alpha::TextDim : .3f));
 }
 static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     ui::Canvas c{rt, device.write, style};
@@ -834,7 +842,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             if (isToday) c.fill(dot, d / 2 / s, c.accent(.95f));
             else if (index == dayIndex) c.fill(dot, d / 2 / s, c.fg(.14f));
             else if (amount > .01f) c.fill(dot, d / 2 / s, c.fg(ui::alpha::Selection * amount));
-            auto ink = isToday ? render::color(style.bg) : cell.inMonth ? c.fg(weekday >= 5 ? .75f : .95f) : c.fg(.3f);
+            auto ink = isToday ? (style.clarity ? c.onAccent() : render::color(style.bg)) : cell.inMonth ? c.fg(weekday >= 5 ? .75f : .95f) : c.fg(.3f);
             c.text(std::to_wstring(cell.day), item.box, ui::font::Text, isToday ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id == ClearAll) {
             ui::State state;

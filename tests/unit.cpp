@@ -70,6 +70,20 @@ int main() {
         for (auto& field : preferences::fields())
             if (field.section == L"ui" && field.key == L"language") languageGroup = field.group;
         check(languageGroup == 0, "the language choice lives in Appearance");
+        // a theme bundle writes only keys the settings know, with values they accept
+        auto bundle = preferences::themeBundle(L"clarity");
+        check(bundle.size() == 8, "clarity sets the bar, the popups, glass and the font");
+        for (auto& [key, value] : bundle) {
+            bool known = false;
+            for (auto& field : preferences::fields())
+                if (field.section == L"appearance" && field.key == key) {
+                    known = true;
+                    check(preferences::valid(field, value), "clarity bundle values validate");
+                }
+            check(known, "clarity bundle keys are settings fields");
+        }
+        check(preferences::themeBundle(L"nord").empty() && preferences::themeBundle(L"material").empty(),
+              "other themes change only their colours");
     }
     for (auto& field : preferences::fields()) {
         check(preferences::valid(field, field.fallback), "preference defaults validate");

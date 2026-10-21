@@ -157,6 +157,7 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     if (value == L"light") return tr::pick(L"Light", L"Светлая");
     if (value == L"material") return tr::pick(L"Wallpaper (Material)", L"По обоям (Material)");
     if (value == L"ctrlalt") return L"Ctrl+Alt";
+    if (value == L"clarity") return tr::pick(L"Clarity", L"Ясность");
     if (value == L"win") return L"Win";
     return value;
 }
@@ -658,9 +659,11 @@ private:
             invalid[name] = true;
         } else {
             queue(field.section, field.key, value);
-            // light and material colour themselves (skin.hpp): nothing is written to the four colour keys
+            // light, material and clarity colour themselves (skin.hpp): nothing is written to the four colour keys
+            if (field.kind == Kind::Preset && field.section == L"appearance")
+                for (auto& [key, setting] : themeBundle(value)) queue(L"appearance", key, setting, name);
             if (field.kind == Kind::Preset && field.section == L"appearance" && value != L"custom" && value != L"light" &&
-                value != L"material") {
+                value != L"material" && value != L"clarity") {
                 const wchar_t* palettes[][4] = {{L"181B24", L"C6D0F5", L"8CAAEE", L"8B91AD"},
                     {L"1A1B26", L"C0CAF5", L"7AA2F7", L"565F89"}, {L"282828", L"EBDBB2", L"D79921", L"928374"},
                     {L"2E3440", L"D8DEE9", L"88C0D0", L"81A1C1"}};
