@@ -51,6 +51,7 @@ static int sortColumn = 0;
 static bool descending = false;
 static int dpi = 96;
 static int hoverCommand = 0, pressedCommand = 0, hoveredRow = -1;
+static ui::Press commandPress; // smooth press (ui::press rule) of the toolbar, sidebar and banner buttons; pressedCommand is the logic
 static std::map<int, float> hoverAmounts;
 static double lastFrame = 0;
 static vsync::Pump frames; // hover fades at the display refresh rate (a 15 ms timer is capped at 64 Hz)
@@ -712,16 +713,18 @@ static void paint() {
         hits.push_back({bounds, enabled ? command : 0});
         ui::State state;
         state.hot = hoverAmount(command);
-        state.down = pressedCommand == command;
+        state.pressed = commandPress.of(command);
         state.disabled = !enabled;
         if (!label.empty()) {
             ui::button(canvas, render::rect(bounds), L"", ui::Kind::Normal, state);
             RECT labelBox = bounds;
             labelBox.left += px(35); labelBox.right -= px(10);
             text(label, labelBox, 12);
-        } else if (state.hot || state.down)
-            canvas.fill(render::rect(bounds), ui::radius::Base, command == ExitFiles
-                        ? render::color(style.danger, .3f) : canvas.fg(state.down ? .16f : .08f * state.hot));
+        } else if (state.hot || state.pressed) {
+            auto lit = ui::pressedBox(render::rect(bounds), state.pressed, style.s);
+            canvas.fill(lit, ui::radius::Base, command == ExitFiles ? render::color(style.danger, .3f) : canvas.fg(ui::alpha::Hover * .8f * state.hot));
+            ui::pressShade(canvas, lit, ui::radius::Base, state.pressed);
+        }
         RECT iconBox = bounds;
         if (!label.empty()) iconBox.right = iconBox.left + px(34);
         fileui::icon(canvas, device, icon, iconBox, canvas.fg(enabled ? .9f : .25f));
@@ -818,6 +821,7 @@ static void paint() {
         RECT row{px(10), px(placeY), layout.sidebar - px(10), px(placeY + rowHeight)};
         bool selected = !_wcsicmp(place.path.c_str(), directory.c_str());
         ui::State state; state.hot = hoverAmount(PlaceBase + (int)index);
+        state.pressed = commandPress.of(PlaceBase + (int)index);
         if (style.clarity && selected) state.hot = 1.f; // a sidebar keeps a grey selection, as in Finder
         ui::row(canvas, render::rect(row), L"", L"", nullptr, selected && !style.clarity, state);
         hits.push_back({row, PlaceBase + (int)index});
@@ -963,7 +967,7 @@ static void paint() {
             hits.push_back({no, BannerNo});
             ui::State yesState, noState;
             yesState.hot = hoverAmount(BannerYes); noState.hot = hoverAmount(BannerNo);
-            yesState.down = pressedCommand == BannerYes; noState.down = pressedCommand == BannerNo;
+            yesState.pressed = commandPress.of(BannerYes); noState.pressed = commandPress.of(BannerNo);
             ui::button(canvas, render::rect(yes), tr::get(tr::Confirm), ui::Kind::Destructive, yesState);
             ui::button(canvas, render::rect(no), tr::get(tr::Cancel), ui::Kind::Normal, noState);
             textRight = yes.left - px(12);
@@ -1138,7 +1142,11 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
         case WM_LBUTTONDOWN: {
             tooltip.leave();
             pressedCommand = hitCommand({GET_X_LPARAM(second), GET_Y_LPARAM(second)});
-            if (pressedCommand) SetCapture(control);
+            if (pressedCommand) {
+                SetCapture(control);
+                commandPress.down(pressedCommand);
+                wake();
+            }
             InvalidateRect(control, nullptr, FALSE);
             return 0;
         }
@@ -1146,12 +1154,14 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             int command = hitCommand({GET_X_LPARAM(second), GET_Y_LPARAM(second)});
             int pressed = pressedCommand;
             pressedCommand = 0;
+            commandPress.up();
+            wake();
             if (GetCapture() == control) ReleaseCapture();
             if (command && command == pressed) action(command);
             InvalidateRect(control, nullptr, FALSE);
             return 0;
         }
-        case WM_CAPTURECHANGED: pressedCommand = 0; InvalidateRect(control, nullptr, FALSE); return 0;
+        case WM_CAPTURECHANGED: pressedCommand = 0; commandPress.up(); wake(); InvalidateRect(control, nullptr, FALSE); return 0;
         case WM_MOUSEWHEEL: {
             POINT point{GET_X_LPARAM(second), GET_Y_LPARAM(second)};
             ScreenToClient(control, &point);
@@ -1166,7 +1176,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             double now = vsync::nowMs();
             float elapsed = (float)std::min(.05, (now - lastFrame) / 1000.0);
             lastFrame = now;
-            bool moving = false;
+            bool moving = commandPress.step(elapsed, ui::reducedMotion());
             if (hoverCommand) hoverAmounts.try_emplace(hoverCommand, 0);
             if (hoveredRow >= 0) hoverAmounts.try_emplace(900 + hoveredRow, 0);
             for (auto iterator = hoverAmounts.begin(); iterator != hoverAmounts.end();) {

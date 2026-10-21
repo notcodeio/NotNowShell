@@ -42,6 +42,8 @@ static std::vector<Panel> panels;
 static render::BitmapOwner bitmapOwner;
 static int hoverCard = -1, hoverPanel = -1, pressedCard = -1, dragCard = -1, dragPanel = -1, focusCard = -1;
 static POINT pressAt{}, dragAt{};
+static ui::Press press; // the held card (index) or panel (PressPanel + index): the ui::press rule
+constexpr int PressPanel = 1000;
 static bool dragging = false;
 static HWND goWindow = nullptr;
 static int goSpace = -1;
@@ -172,8 +174,9 @@ static void layout() {
         }
     }
 }
-static void placeThumbnails() {
+static void placeThumbnails(int only = -1) { // only >= 0: just that card (the press animation)
     for (size_t i = 0; i < cards.size(); ++i) {
+        if (only >= 0 && (int)i != only) continue;
         auto& c = cards[i];
         bool wanted = c.box.right > c.box.left && IsWindowVisible(c.w) && !IsIconic(c.w) && (int)i != dragCard;
         if (!wanted) {
@@ -193,11 +196,18 @@ static void placeThumbnails() {
             int w = (int)(source.cx * scale), h = (int)(source.cy * scale);
             fit = RECT{fit.left + (aw - w) / 2, fit.top + (ah - h) / 2, fit.left + (aw - w) / 2 + w, fit.top + (ah - h) / 2 + h};
         }
+        float held = press.of((int)i); // a held card shrinks with its frame and dims (the thumbnail is a DWM layer over our window)
+        if (held > 0.f) {
+            double shrink = 1.0 - motion::PressScale * held;
+            int w = (int)((fit.right - fit.left) * shrink), h = (int)((fit.bottom - fit.top) * shrink);
+            int cx = (fit.left + fit.right) / 2, cy = (fit.top + fit.bottom) / 2;
+            fit = RECT{cx - w / 2, cy - h / 2, cx - w / 2 + w, cy - h / 2 + h};
+        }
         DWM_THUMBNAIL_PROPERTIES p{};
         p.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
         p.rcDestination = fit;
         p.fVisible = TRUE;
-        p.opacity = 255;
+        p.opacity = (BYTE)std::lround(255.0 * (1.0 - motion::pressDark(press.of((int)i))));
         DwmUpdateThumbnailProperties(c.thumb, &p);
         c.live = true;
     }
@@ -260,13 +270,15 @@ static void closeCard(int index) {
     dropThumbnail(cards[index]);
     cards.erase(cards.begin() + index);
     hoverCard = pressedCard = dragCard = focusCard = -1;
+    press = ui::Press{};
     layout();
     placeThumbnails();
 }
 // ---- Drawing ----------------------------------------------------------------------------------------------------------------
 static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, bool ghost) {
     float s = style.s;
-    auto box = render::rect(card.box);
+    float held = ghost ? 0.f : press.of((int)(&card - cards.data()));
+    auto box = ui::pressedBox(render::rect(card.box), held, s);
     float hot = card.hot;
     c.fill(box, ui::radius::Row, c.fg(ghost ? .16f : .06f + .08f * hot));
     if (hot > .01f && !ghost) c.stroke(box, ui::radius::Row, c.accent(.35f + .5f * hot), 1.5f * s);
@@ -304,7 +316,7 @@ static void draw() {
     c.text(tr::pick(L"Windows and workspaces", L"Окна и рабочие пространства"), title, 22.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     for (int i = 0; i < (int)panels.size(); ++i) {
         auto& p = panels[i];
-        auto box = render::rect(p.box);
+        auto box = ui::pressedBox(render::rect(p.box), press.of(PressPanel + i), style.s);
         bool isCurrent = i == current, target_ = dragging && i == dragPanel;
         c.fill(box, ui::radius::Card, render::color(style.bg, .92f));
         c.stroke(box, ui::radius::Card, isCurrent ? c.accent(.8f) : c.fg(ui::alpha::Border + .06f * p.hot), isCurrent ? 2.f * s : 1.f);
@@ -352,6 +364,10 @@ static void step() {
     bool busy = false;
     for (int i = 0; i < (int)cards.size(); ++i) busy |= ui::approach(cards[i].hot, i == hoverCard && !dragging ? 1.f : (i == focusCard ? .6f : 0.f), dt, ui::time::Hover);
     for (int i = 0; i < (int)panels.size(); ++i) busy |= ui::approach(panels[i].hot, i == hoverPanel ? 1.f : 0.f, dt, ui::time::Hover);
+    if (int held = press.key; held != ui::Press::None) {
+        busy |= press.step(dt, ui::reducedMotion());
+        if (held >= 0 && held < (int)cards.size()) placeThumbnails(held);
+    }
     InvalidateRect(window, nullptr, FALSE);
     if (!busy && !dragging) {
         frames.enable(false);
@@ -369,6 +385,12 @@ static void moveFocus(int dx, int dy) {
     int step = dx ? dx : dy * 2; // rows have two or three cards: a vertical step jumps a couple of cards
     index = ((index + step) % (int)order.size() + (int)order.size()) % (int)order.size();
     focusCard = order[index];
+    wake();
+}
+// The button came up (or the pointer left): the held card or panel springs back.
+static void releasePress() {
+    if (!press.held) return;
+    press.up();
     wake();
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
@@ -396,6 +418,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (pressedCard >= 0 && !dragging && (abs(x - pressAt.x) > px(6) || abs(y - pressAt.y) > px(6))) {
                 dragging = true;
                 dragCard = pressedCard;
+                releasePress();
                 dropThumbnail(cards[dragCard]);
                 SetCapture(w);
             }
@@ -414,6 +437,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             hoverCard = hoverPanel = -1;
+            if (press.held) releasePress();
             wake();
             return 0;
         case WM_LBUTTONDOWN: {
@@ -424,6 +448,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             pressedCard = card;
             pressAt = POINT{x, y};
+            if (card >= 0) press.down(card);
+            else if (int panel = panelAt(x, y); panel >= 0) press.down(PressPanel + panel);
+            wake();
             if (card < 0) {
                 int panel = panelAt(x, y);
                 if (panel >= 0) go(panel, nullptr);
@@ -433,6 +460,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_LBUTTONUP: {
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
+            releasePress();
             if (dragging) {
                 ReleaseCapture();
                 int target_ = panelAt(x, y), source = dragCard;

@@ -449,7 +449,8 @@ static bool drawBalloon() {
     // the accent bar follow a moment later. Leaving is the same motion backwards, shorter. A press sinks the card a little.
     float shown = ui::ease(std::min(1.f, noticeT)), out = ui::ease(noticeOut), visible = shown * (1.f - out);
     float slide = noticeDirection * ((1.f - shown) * 36 * s + out * 22 * s);
-    float scale = (.965f + .035f * visible) * (1.f - .014f * cardPressAmt);
+    float pressShrink = 2.f * motion::pressInset(card.right - card.left, card.bottom - card.top, cardPressAmt, s) / std::min(card.right - card.left, card.bottom - card.top);
+    float scale = (.965f + .035f * visible) * (1.f - pressShrink); // a press: the shared ui::press rule
     auto middle = D2D1::Point2F((card.left + card.right) / 2, (card.top + card.bottom) / 2);
     dc->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale, middle) * D2D1::Matrix3x2F::Translation(slide, 0));
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
@@ -477,6 +478,7 @@ static bool drawBalloon() {
                         render::color(theme.fg, .10f), 1.f);
     }
     if (cardHoverAmt > .01f) render::fillRound(dc, card, radius, render::color(theme.fg, .045f * cardHoverAmt)); // the pointer rests on it: it waits
+    if (cardPressAmt > .001f) render::fillRound(dc, card, radius, render::color(RGB(0, 0, 0), motion::pressDark(cardPressAmt)));
     float bar = 20 * s * stage(.1f); // the accent bar grows from its middle
     render::fillRound(dc, D2D1::RectF(card.left + 14 * s, card.top + 26 * s - bar / 2, card.left + 17 * s, card.top + 26 * s + bar / 2), 1.5f * s,
                       render::color(theme.accent));

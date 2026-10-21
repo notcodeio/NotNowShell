@@ -28,15 +28,20 @@ namespace space {
 constexpr float Tiny = 4, Small = 8, Medium = 12, Large = 16;
 }
 namespace font {
-constexpr float Title = 14, Text = 14, Paragraph = 13, Caption = 12, Small = 12;
+constexpr float Title = 14, Text = 14, Paragraph = 13, Caption = 12, Small = 12, Label = 11.5f, Heading = 15;
 }
 namespace alpha { // fractions of the foreground colour
 constexpr float Border = .10f, FieldBorder = .14f, CheckBorder = .30f, CheckBorderHot = .55f, TextDim = .72f, Hint = .72f,
                 Hover = .10f, Selection = .12f;
+constexpr float Press = motion::PressDark; // black layer over a held element (at full press)
+constexpr float OnAccent = .22f, OnAccentTile = .28f; // white veils on an accent fill: a hovered button (.22), the icon tile of the selected row (.28)
+}
+namespace press { // the one press rule: a held element shrinks by Scale (of its smaller side) and darkens by alpha::Press
+constexpr float Scale = motion::PressScale;
 }
 namespace time { // seconds; the three speeds every window shares (fast = hover, base = open, slow = large moves)
 constexpr float Fast = motion::Fast, Base = motion::Base, Slow = motion::Slow;
-constexpr float Hover = Fast, Open = motion::Open, Close = motion::Close, Press = .06f; // every window opens in Open and closes in Close
+constexpr float Hover = Fast, Open = motion::Open, Close = motion::Close, Press = motion::PressTime; // every window opens in Open and closes in Close
 constexpr float Notice = .26f; // notification card slide-in
 }
 namespace popuprule { // one rule for every popup (menu, tooltip, flyouts, launcher, tray drawer): fade plus a slide towards its edge
@@ -182,8 +187,21 @@ struct Canvas {
 enum class Kind { Normal, Primary, Danger, Destructive }; // Danger is tinted, Destructive solid (confirmations)
 struct State {
     float hot = 0.f;
+    float pressed = 0.f; // 0..1, animated by the caller with motion::Press (ui::Press)
     bool down = false, focus = false, disabled = false;
+    // The press amount the element is drawn with: an instant `down` (owner-drawn controls) counts as fully pressed.
+    float press() const { return disabled ? 0.f : std::max(pressed, down ? 1.f : 0.f); }
 };
+using Press = motion::Press;
+// The box of an element held down: smaller by the press rule (ui::press::Scale of its smaller side, at most 4 px).
+inline D2D1_RECT_F pressedBox(const D2D1_RECT_F& box, float amount, float scale) {
+    float inset = motion::pressInset(box.right - box.left, box.bottom - box.top, amount, scale);
+    return D2D1::RectF(box.left + inset, box.top + inset, box.right - inset, box.bottom - inset);
+}
+// The dark layer over a held element (call after the backing is drawn, with the shrunk box).
+inline void pressShade(const Canvas& c, const D2D1_RECT_F& box, float rad, float amount) {
+    if (amount > .001f) c.fill(box, rad, render::color(RGB(0, 0, 0), motion::pressDark(amount)));
+}
 inline void card(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& title = L"", float opacity = 1.f) {
     c.fill(box, radius::Card, render::color(c.st.bg, opacity));
     c.stroke(box, radius::Card, c.fg(alpha::Border));
@@ -198,19 +216,22 @@ inline void divider(const Canvas& c, float x0, float x1, float y) {
 inline void hint(const Canvas& c, const std::wstring& value, const RECT& box) {
     c.text(value, box, font::Small, DWRITE_FONT_WEIGHT_NORMAL, c.fg(alpha::Hint));
 }
-inline void button(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& caption, Kind kind, const State& state) {
+inline void button(const Canvas& c, const D2D1_RECT_F& full, const std::wstring& caption, Kind kind, const State& state) {
     const auto& st = c.st;
+    float press = state.press();
+    auto box = pressedBox(full, press, st.s);
     bool tinted = kind == Kind::Danger, soft = kind == Kind::Normal || tinted;
     COLORREF base = kind == Kind::Destructive ? st.danger : st.accent, fill;
     if (state.disabled)
         fill = blend(st.chrome, st.fg, 5);
     else if (soft) {
         COLORREF tint = tinted ? st.danger : st.fg;
-        int amount = tinted ? 20 : 10, hover = tinted ? 8 : 6, down = tinted ? 38 : 22;
-        fill = blend(st.chrome, tint, state.down ? down : (int)(amount + hover * state.hot + .5f));
+        int amount = tinted ? 20 : 10, hover = tinted ? 8 : 6;
+        fill = blend(st.chrome, tint, (int)(amount + hover * state.hot + .5f));
     } else
-        fill = state.down ? blend(base, RGB(0, 0, 0), 25) : blend(base, RGB(255, 255, 255), (int)(12 * state.hot + .5f));
+        fill = blend(base, RGB(255, 255, 255), (int)(12 * state.hot + .5f));
     c.fill(box, radius::Button, render::color(fill));
+    pressShade(c, box, radius::Button, press);
     if (state.focus)
         c.stroke(D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), radius::Button,
                  render::color(soft ? st.accent : st.fg, .9f), 1.5f);
@@ -224,7 +245,7 @@ inline void button(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& 
 inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& caption, bool on, const State& state) {
     const auto& st = c.st;
     float side = 18 * st.s, top = (box.top + box.bottom - side) / 2, left = box.left + 1.f;
-    auto sq = D2D1::RectF(left, top, left + side, top + side);
+    auto sq = pressedBox(D2D1::RectF(left, top, left + side, top + side), state.press(), st.s);
     if (on)
         c.fill(sq, radius::Check, c.accent(state.disabled ? .4f : 1.f));
     else {
@@ -233,6 +254,7 @@ inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& c
         c.stroke(sq, radius::Check, c.fg(edge));
         if (state.disabled) c.fill(sq, radius::Check, render::color(st.bg, .5f));
     }
+    pressShade(c, sq, radius::Check, state.press());
     if (on) {
         auto ink = render::color(st.bg);
         c.line(D2D1::Point2F(left + side * .27f, top + side * .53f), D2D1::Point2F(left + side * .43f, top + side * .69f), ink, 2.f * st.s);
@@ -245,8 +267,9 @@ inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& c
     c.text(caption, t, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(state.disabled ? .4f : .9f + .1f * state.hot));
 }
 // On/off switch; `box` is the track.
-inline void toggle(const Canvas& c, const D2D1_RECT_F& box, bool on, const State& state) {
+inline void toggle(const Canvas& c, const D2D1_RECT_F& full, bool on, const State& state) {
     const auto& st = c.st;
+    auto box = pressedBox(full, state.press(), st.s);
     float h = box.bottom - box.top, pad = 3 * st.s;
     if (st.clarity) { // a green or grey pill with a white knob that carries a soft shadow
         float k = state.disabled ? .45f : 1.f;
@@ -258,12 +281,14 @@ inline void toggle(const Canvas& c, const D2D1_RECT_F& box, bool on, const State
         render::fillRound(c.rt, D2D1::RectF(knob.left, knob.top + .8f * st.s, knob.right, knob.bottom + .8f * st.s), d / 2,
                           render::color(RGB(0, 0, 0), .18f * k));
         render::fillRound(c.rt, knob, d / 2, render::color(RGB(255, 255, 255), state.disabled ? .7f : 1.f));
+        pressShade(c, box, h / st.s / 2, state.press());
         if (state.focus) c.stroke(D2D1::RectF(box.left - 2 * st.s, box.top - 2 * st.s, box.right + 2 * st.s, box.bottom + 2 * st.s),
                                   h / st.s / 2 + 2, c.accent(.9f), 1.5f);
         return;
     }
     c.fill(box, h / st.s / 2, on ? c.accent(state.disabled ? .4f : 1.f) : render::color(st.field));
     if (!on) c.stroke(box, h / st.s / 2, c.fg(alpha::CheckBorder + .25f * state.hot));
+    pressShade(c, box, h / st.s / 2, state.press());
     float d = h - 2 * pad, x = on ? box.right - pad - d : box.left + pad;
     render::fillRound(c.rt, D2D1::RectF(x, box.top + pad, x + d, box.top + pad + d), d / 2, on ? render::color(st.bg) : c.fg(.7f));
 }
@@ -273,9 +298,10 @@ inline void field(const Canvas& c, const D2D1_RECT_F& box, bool focused) {
 }
 // List row: optional icon (may be null), label, right-aligned detail (hotkey, value). `selected` is a keyboard or
 // pointer selection, `state.hot` the animated hover amount.
-inline void row(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& label, const std::wstring& detail,
+inline void row(const Canvas& c, const D2D1_RECT_F& full, const std::wstring& label, const std::wstring& detail,
                 ID2D1Bitmap* icon, bool selected, const State& state, bool danger = false, float indent = 0.f) {
     const auto& st = c.st;
+    auto box = pressedBox(full, state.press(), st.s);
     float amount = std::max(state.hot, selected ? 1.f : 0.f);
     // clarity: the selection is a solid accent bar with on-accent text, a mere hover stays a tint
     bool filled = st.filled(selected) && !danger && !state.disabled;
@@ -283,6 +309,7 @@ inline void row(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& lab
         c.fill(box, radius::Row, c.accent());
     else if (amount > .01f && !state.disabled)
         c.fill(box, radius::Row, danger ? render::color(st.danger, .16f * amount) : c.fg(alpha::Selection * amount));
+    pressShade(c, box, radius::Row, state.press());
     float pad = st.px(space::Medium), iconSize = 18 * st.s, x = box.left + pad;
     if (icon) {
         float cy = (box.top + box.bottom) / 2;

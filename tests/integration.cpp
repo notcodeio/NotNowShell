@@ -779,7 +779,9 @@ int wmain(int argc, wchar_t** argv) {
           "back to the section list leaves the cursor on the section that was open");
     settingsKey(VK_RETURN);
     check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 3, "keyboard enters Windows preferences section");
+    settingsKey(VK_DOWN); // tiling, disableSnap (a toggle since the Snap branch), then the gap number
     settingsKey(VK_DOWN);
+    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsSelected") == 3, "the cursor stands on the gap row");
     settingsKey(VK_RETURN);
     settingsText(L"12");
     settingsKey(VK_RETURN);
@@ -825,6 +827,7 @@ int wmain(int argc, wchar_t** argv) {
     settingsKey(VK_DOWN);
     settingsKey(VK_RETURN);
     settingsKey(VK_DOWN);
+    settingsKey(VK_DOWN); // past the disableSnap toggle to the gap number
     settingsKey(VK_RETURN);
     settingsText(L"99");
     settingsKey(VK_ESCAPE);

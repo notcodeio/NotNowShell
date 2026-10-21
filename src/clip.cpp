@@ -549,14 +549,14 @@ static std::wstring titleOf(const clip::Entry& e) {
     return clip::preview(e);
 }
 static void drawEntryRow(const ui::Canvas& c, const clip::Entry& e, const RECT& r, float amount, int pos) {
-    auto box = render::rect(r);
+    float down = selected == pos ? buttonDown[4] : 0.f; // a press on the row itself (paste): the ui::press rule
+    auto box = ui::pressedBox(render::rect(r), down, style.s);
     float s = style.s, cy = (box.top + box.bottom) / 2;
     float luma = (GetRValue(style.accent) * .2126f + GetGValue(style.accent) * .7152f + GetBValue(style.accent) * .0722f) / 255.f;
     auto onAccent = luma > .55f ? D2D1::ColorF(.07f, .08f, .10f, 1.f) : D2D1::ColorF(1.f, 1.f, 1.f, 1.f); // readable on the accent fill
     if (amount > .01f) {
-        // A press on the row itself (paste) dims the selection a moment, like a kit button going down.
-        float down = selected == pos ? buttonDown[4] : 0.f;
-        c.fill(box, ui::radius::Base, c.accent(.9f * amount * (1.f - .18f * down)));
+        c.fill(box, ui::radius::Base, c.accent(.9f * amount));
+        ui::pressShade(c, box, ui::radius::Base, down);
     }
     auto ink = [&](float alpha) {
         auto base = c.fg(alpha);
@@ -577,7 +577,7 @@ static void drawEntryRow(const ui::Canvas& c, const clip::Entry& e, const RECT& 
         }
     } else {
         auto fill = render::color(kindColor(kind), 1.f);
-        c.fill(tile, ui::radius::Base, amount > .01f ? D2D1_COLOR_F(D2D1::ColorF(1.f, 1.f, 1.f, .28f * amount)) : fill);
+        c.fill(tile, ui::radius::Base, amount > .01f ? D2D1_COLOR_F(D2D1::ColorF(1.f, 1.f, 1.f, ui::alpha::OnAccentTile * amount)) : fill);
         if (amount > .01f && amount < .99f) c.fill(tile, ui::radius::Base, D2D1::ColorF(fill.r, fill.g, fill.b, 1.f - amount));
         icon(c, kindGlyph(kind), tx + px(16), ty + px(16), 17 * s, amount > .5f ? onAccent : D2D1::ColorF(1.f, 1.f, 1.f, 1.f));
     }
@@ -585,10 +585,10 @@ static void drawEntryRow(const ui::Canvas& c, const clip::Entry& e, const RECT& 
     float textRight = box.right - px(e.pinned || showButtons ? (showButtons ? 76 : 40) : 12);
     RECT line{(LONG)(tx + px(44)), (LONG)box.top + px(7), (LONG)textRight, (LONG)cy + px(2)};
     RECT age{(LONG)(tx + px(44)), (LONG)cy, (LONG)textRight, (LONG)box.bottom - px(7)};
-    c.text(titleOf(e), line, 13.f, DWRITE_FONT_WEIGHT_NORMAL, ink(.95f));
+    c.text(titleOf(e), line, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, ink(.95f));
     std::wstring caption = quick::ageText(fileTimeNow(), e.time, tr::russian());
     if (e.pinned && e.type == clip::Type::Text) caption = tr::pick(L"Pinned", L"Закреплено");
-    c.text(caption, age, ui::font::Caption - .5f, DWRITE_FONT_WEIGHT_NORMAL, ink(.6f));
+    c.text(caption, age, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, ink(.6f));
     float bx = box.right - px(12) - px(14);
     if (showButtons) {
         // pin, then remove
@@ -596,9 +596,11 @@ static void drawEntryRow(const ui::Canvas& c, const clip::Entry& e, const RECT& 
         // Only the selected row has live buttons; the hover pill grows in, a press darkens it and sinks the glyph a little.
         auto pill = [&](int id, float x, wchar_t glyph, float size) {
             float h = selected == pos ? buttonHot[id] : 0.f, d = selected == pos ? buttonDown[id] : 0.f;
-            float half = px(14) * (.86f + .14f * h) * (1.f - .06f * d);
-            if (h > .01f) c.fill(D2D1::RectF(x - half, cy - half, x + half, cy + half), ui::radius::Base, D2D1::ColorF(1.f, 1.f, 1.f, .22f * h + .12f * d));
-            icon(c, glyph, x, cy, size * s * (1.f - .08f * d), onAccent);
+            float half = px(14) * (.86f + .14f * h) * (1.f - ui::press::Scale * d);
+            auto pillBox = D2D1::RectF(x - half, cy - half, x + half, cy + half);
+            if (h > .01f) c.fill(pillBox, ui::radius::Base, D2D1::ColorF(1.f, 1.f, 1.f, ui::alpha::OnAccent * h));
+            ui::pressShade(c, pillBox, ui::radius::Base, d);
+            icon(c, glyph, x, cy, size * s * (1.f - ui::press::Scale * d), onAccent);
         };
         pill(2, rx, 0xE711, 14);
         pill(1, px2, e.pinned ? 0xE77A : 0xE718, 15);
@@ -613,7 +615,7 @@ static void drawList(const ui::Canvas& c, ID2D1RenderTarget* rt, const RECT& cli
         bool none = list.empty();
         RECT headline{area.left, area.top + px(24), area.right, area.top + px(54)};
         RECT hint{area.left, area.top + px(52), area.right, area.top + px(80)};
-        c.text(none ? tr::pick(L"Nothing copied yet", L"Пока ничего не скопировано") : tr::pick(L"Nothing found", L"Ничего не найдено"), headline, 14.f,
+        c.text(none ? tr::pick(L"Nothing copied yet", L"Пока ничего не скопировано") : tr::pick(L"Nothing found", L"Ничего не найдено"), headline, ui::font::Title,
                DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
         if (none)
             c.text(tr::pick(L"Text, files and images you copy appear here.", L"Текст, файлы и картинки появятся здесь."), hint, ui::font::Caption,
@@ -637,7 +639,7 @@ static void drawList(const ui::Canvas& c, ID2D1RenderTarget* rt, const RECT& cli
         }
         if (row.header) {
             RECT label{px(18), r.top + px(8), client.right - px(18), r.bottom};
-            c.text(row.title, label, 11.5f, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.55f));
+            c.text(row.title, label, ui::font::Label, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.55f));
         } else
             drawEntryRow(c, list[shown[row.entry]], r, row.entry < (int)hot.size() ? hot[row.entry] : 0.f, row.entry);
         if (leaves) rt->SetTransform(base);
@@ -649,21 +651,21 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     float s = style.s;
     thumbBudget = 1;
     RECT title{px(18), 0, r.right - px(18), px(TitleH)};
-    c.text(tr::pick(L"Clipboard", L"Буфер обмена"), title, 15.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(tr::pick(L"Clipboard", L"Буфер обмена"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     // search field
     auto field = D2D1::RectF((float)px(12), (float)px(TitleH), (float)(r.right - px(12)), (float)px(TitleH + SearchH));
     c.fill(field, ui::radius::Base, c.fg(.08f));
     icon(c, 0xE721, field.left + px(16), (field.top + field.bottom) / 2, 14 * s, c.fg(.55f));
     RECT text{(LONG)field.left + px(32), (LONG)field.top, (LONG)field.right - px(10), (LONG)field.bottom};
-    if (query.text.empty()) c.text(tr::pick(L"Search", L"Поиск"), text, 13.f, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f));
+    if (query.text.empty()) c.text(tr::pick(L"Search", L"Поиск"), text, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f));
     else {
         if (query.hasSelection()) {
-            float a = ui::measure(c.write, query.text.substr(0, query.begin()), style.face, 13.f * s), b = ui::measure(c.write, query.text.substr(0, query.end()), style.face, 13.f * s);
+            float a = ui::measure(c.write, query.text.substr(0, query.begin()), style.face, ui::font::Paragraph * s), b = ui::measure(c.write, query.text.substr(0, query.end()), style.face, ui::font::Paragraph * s);
             c.fill(D2D1::RectF(text.left + a, field.top + px(7), text.left + b, field.bottom - px(7)), 3, c.accent(.4f));
         }
-        c.text(query.text, text, 13.f, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+        c.text(query.text, text, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
     }
-    float caretX = text.left + (query.text.empty() ? 0.f : ui::measure(c.write, query.text.substr(0, query.caret), style.face, 13.f * s));
+    float caretX = text.left + (query.text.empty() ? 0.f : ui::measure(c.write, query.text.substr(0, query.caret), style.face, ui::font::Paragraph * s));
     c.line(D2D1::Point2F(caretX, field.top + px(9)), D2D1::Point2F(caretX, field.bottom - px(9)), c.fg(.8f), 1.f * s);
     drawList(c, rt, r);
     // footer
@@ -677,7 +679,8 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
         // A soft pill behind the caption (same hover/press alphas as the kit buttons).
         float w = ui::measure(c.write, tr::pick(L"Clear", L"Очистить"), style.face, ui::font::Caption * s), mid = (footerTop + footerTop + px(FooterH)) / 2;
         auto pillBox = D2D1::RectF(clear.right - w - px(10), mid - px(13), (float)clear.right + px(10), mid + px(13));
-        c.fill(pillBox, ui::radius::Base, c.fg(ui::alpha::Hover * buttonHot[3] + .08f * buttonDown[3]));
+        c.fill(pillBox, ui::radius::Base, c.fg(ui::alpha::Hover * buttonHot[3]));
+        ui::pressShade(c, ui::pressedBox(pillBox, buttonDown[3], s), ui::radius::Base, buttonDown[3]);
     }
     c.text(tr::pick(L"Clear", L"Очистить"), clear, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, canClear ? c.accent(.85f + .15f * buttonHot[3]) : c.fg(.3f),
            DWRITE_TEXT_ALIGNMENT_TRAILING);

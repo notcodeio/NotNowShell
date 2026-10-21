@@ -50,6 +50,7 @@ static double connectingSince = 0, lastScan = 0;
 static std::wstring netError, powerHeadline, powerDetail;
 static std::vector<Item> items;
 static std::vector<float> hot;
+static ui::Press press; // the item under the held button (ui::press rule), keyed by item id
 // Opening like the mixer: the card grows from its first row while rows rise and fade in one after another.
 static std::vector<float> appear;
 static float heightShown = 0;
@@ -539,8 +540,10 @@ static void draw() {
                                             D2D1::IdentityMatrix(), shownRow, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
         ui::State state;
         state.hot = hot[i];
+        state.pressed = press.of(item.id);
         if (item.id == WindowsSettings) {
             ui::divider(c, 0, (float)r.right, (float)item.box.top);
+            ui::pressShade(c, ui::pressedBox(box, state.pressed, s), ui::radius::Base, state.pressed);
             c.text(tr::get(tr::OpenWindowsSettings), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
                    c.accent(motion::lerp(ui::alpha::TextDim, 1.f, hot[i])), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id == Confirm || item.id == Cancel) {
@@ -592,6 +595,7 @@ static void step() {
     lastTick = now;
     bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= press.step(dt, ui::reducedMotion());
     for (size_t i = 0; i < appear.size(); ++i) { // the same stagger and speed as the mixer rows
         bool turn = i == 0 || appear[i - 1] > .35f;
         busy |= ui::approach(appear[i], turn ? 1.f : 0.f, dt, ui::time::Open);
@@ -661,14 +665,26 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             tip.leave();
+            press.up();
             selected = -1;
             wake();
             return 0;
         case WM_LBUTTONDOWN: {
             int index = itemAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
-            if (index >= 0) activate(items[index].id);
+            if (index >= 0) {
+                press.down(items[index].id);
+                wake();
+                activate(items[index].id);
+            }
             return 0;
         }
+        case WM_LBUTTONUP:
+        case WM_CAPTURECHANGED:
+            if (press.held) {
+                press.up();
+                wake();
+            }
+            return 0;
         case WM_KEYDOWN:
             if (a == VK_ESCAPE) startClose();
             else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
