@@ -1051,7 +1051,9 @@ static void applyNight() {
     nightlight::apply(nightOn, nightTemp);
 }
 // Which sliders and tiles stay in the panel: a ticked list at the pointer (the "..." button or a right click).
-static void showCustomize(POINT at) {
+// `aboveRight`: `at` is the top-right corner of the "..." button, so the card stands above it and never under the pointer
+// (a press opens the list, the release must not pick the row that landed beneath it).
+static void showCustomize(POINT at, bool aboveRight = false) {
     std::vector<ui::MenuItem> list;
     auto add = [&](int id, const std::wstring& label, bool on) {
         ui::MenuItem m;
@@ -1072,6 +1074,7 @@ static void showCustomize(POINT at) {
     for (int id = TileWifi; id < TileWifi + TileCount; ++id) add(200 + id - TileWifi, tileInfo(id).label, tileShown(id));
     ui::MenuPlacement where;
     where.at = at;
+    where.aboveRight = aboveRight;
     menuOpen = true;
     int chosen = ui::popup(device, style, window, list, where);
     menuOpen = false;
@@ -1212,7 +1215,16 @@ static void activate(int id) {
             POINT at{};
             if (index >= 0) at = POINT{items[index].box.right, items[index].box.bottom};
             ClientToScreen(window, &at);
-            showCustomize(at);
+            // Low on the screen the card stands above the button; high up (panel on top) it hangs below it.
+            MONITORINFO mi{sizeof(mi)};
+            GetMonitorInfoW(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST), &mi);
+            bool above = at.y > (mi.rcWork.top + mi.rcWork.bottom) / 2;
+            if (above && index >= 0) {
+                POINT top{items[index].box.right, items[index].box.top};
+                ClientToScreen(window, &top);
+                at = top;
+            }
+            showCustomize(at, above);
             return;
         }
         case OpenSettings:
@@ -1502,7 +1514,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
-    if (glassOn) flyout.enable(window, !skin::isLight(style.bg));
+    if (glassOn) flyout.enable(window, style.bg);
     panelWidth = mode == 1 ? px(360) : px(380);
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));

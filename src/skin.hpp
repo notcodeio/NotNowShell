@@ -124,6 +124,14 @@ inline COLORREF onAccent(COLORREF accent) {
 // The two colours of an "on" switch track (system green) and an "off" one, for the scheme of `background`.
 inline COLORREF switchOn(COLORREF background) { return isLight(background) ? RGB(0x34, 0xC7, 0x59) : RGB(0x30, 0xD1, 0x58); }
 inline COLORREF switchOff(COLORREF background) { return isLight(background) ? RGB(0xD9, 0xD9, 0xDE) : RGB(0x48, 0x48, 0x4D); }
+// Alpha of a flat card (menu, tooltip, tray drawer, notification) for `[appearance] popupOpacity` (80..100 %). Without a
+// blur the edges of sharp text behind a card stay legible even through 2-3 % of see-through (measured: 97 % lets 6 of 184
+// levels of white text through, and the words read), so the see-through share is squared, anchored at the slider's low end:
+// 80 % stays 80 %, 90 % becomes 95 %, 97 % becomes 99.5 % (under one level), 100 % stays opaque.
+inline float cardAlpha(int percent) {
+    float leak = (100.f - std::clamp(percent, 80, 100)) / 100.f;
+    return 1.f - leak * leak / .2f;
+}
 // ---- Dominant hue of an image ---------------------------------------------------------------------------------
 // `bgra` is a w*h image (any size; it is sampled on a coarse grid). Pixels that are nearly grey, black or white say
 // nothing about the colour of the wallpaper and are skipped; the rest vote for their hue weighted by chroma.

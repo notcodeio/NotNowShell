@@ -523,7 +523,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         RECT window{};
         GetWindowRect(p->w, &window);
         RECT shape{window.left + (LONG)l.bar.left, window.top + (LONG)l.bar.top, window.left + (LONG)l.bar.right, window.top + (LONG)l.bar.bottom};
-        p->backdrop.place(p->w, shape, !skin::isLight(t.bg));
+        p->backdrop.place(p->w, shape, t.bg);
         glass::decorate(dc, bar, radius, t.bg, s, .18f * panelOpacity / 88.f);
     } else {
         p->backdrop.hide();
