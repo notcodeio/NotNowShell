@@ -1,6 +1,7 @@
 #pragma once
 // Unit checks for media_model.hpp (which session is shown, names, times, progress).
 #include "../src/media_model.hpp"
+#include "../src/panel_layout.hpp"
 template <class Check> void runMediaTests(Check check) {
     using namespace media;
     check(pick({}, -1) == -1, "no media session: nothing to pick");
@@ -32,6 +33,32 @@ template <class Check> void runMediaTests(Check check) {
     check(headline(s) == L"Band — Song", "artist and title make the headline");
     s.title.clear();
     check(headline(s) == L"Spotify", "no title: the program name");
+    check(parsePlacement(L"icon", false) == Placement::Icon && parsePlacement(L"", false) == Placement::Icon && parsePlacement(L"junk", false) == Placement::Icon, "the player is an icon by default");
+    check(parsePlacement(L"Center", false) == Placement::Center && parsePlacement(L"off", false) == Placement::Off, "center and off are chosen by name");
+    check(parsePlacement(L"center", true) == Placement::Icon && parsePlacement(L"off", true) == Placement::Off, "a vertical panel has no middle: the icon is used");
+    Snapshot k1, k2;
+    k1.app = k2.app = L"Brave";
+    k1.title = L"A";
+    k2.title = L"B";
+    check(trackKey(k1) != trackKey(k2) && trackKey(k1) == trackKey(k1), "a closed player stays away until the track changes");
+    {   // the mini player sits in the middle of the bar, the window icons stop before it
+        panel::Metrics m;
+        m.width = 1920;
+        m.height = 46;
+        m.tasks = 40;
+        m.tray = 200;
+        auto without = panel::compute(m);
+        m.media = 290;
+        auto with = panel::compute(m);
+        check(IsRectEmpty(&without.media) && !IsRectEmpty(&with.media), "the mini player appears only when asked for");
+        check(std::abs((with.media.left + with.media.right) / 2 - 960) <= 1 && with.media.right - with.media.left == 290, "the mini player is centred on the bar");
+        check(with.tasks.back().right <= with.media.left, "window icons stop before the mini player");
+        auto parts = panel::mediaParts(with.media, 96);
+        check(parts.cover.right <= parts.text.left && parts.text.right <= parts.previous.left && parts.previous.right <= parts.play.left && parts.play.right <= parts.next.left && parts.next.right <= parts.close.left && parts.close.right <= with.media.right, "the parts of the mini player do not overlap");
+        m.width = 700;
+        auto narrow = panel::compute(m);
+        check(IsRectEmpty(&narrow.media), "a bar too narrow for it drops the mini player");
+    }
     Snapshot a, b;
     a.status = b.status = Status::Playing;
     check(a == b, "equal snapshots compare equal");

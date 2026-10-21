@@ -122,7 +122,8 @@ inline bool readArt(void* reference, int side, Snapshot& out) {
 // One reading of the system media sessions. Not thread safe: use from the thread that called CoInitializeEx.
 // IGlobalSystemMediaTransportControlsSessionManager: 6 GetCurrentSession, 7 GetSessions (IVectorView: 6 GetAt, 7 get_Size).
 // IGlobalSystemMediaTransportControlsSession: 6 get_SourceAppUserModelId, 7 TryGetMediaPropertiesAsync, 8 GetTimelineProperties,
-// 9 GetPlaybackInfo, 16 TryPlayAsync, 17 TryPauseAsync, 22 TrySkipNextAsync, 23 TrySkipPreviousAsync, 26 TryTogglePlayPauseAsync.
+// 9 GetPlaybackInfo, 10 TryPlayAsync, 11 TryPauseAsync, 16 TrySkipNextAsync, 17 TrySkipPreviousAsync, 20 TryTogglePlayPauseAsync
+// (the events come after the methods; checked live: slot 20 toggles, 16 skips to the next track).
 // MediaProperties: 6 Title, 7 Subtitle, 9 Artist, 15 Thumbnail. PlaybackInfo: 6 Controls, 7 PlaybackStatus (4 playing, 5 paused).
 // PlaybackControls (bool): 7 IsPlayEnabled, 8 IsPauseEnabled, 13 IsNextEnabled, 14 IsPreviousEnabled.
 // TimelineProperties (TimeSpan, 100 ns): 6 StartTime, 7 EndTime, 10 Position, 11 LastUpdatedTime (a FILETIME).
@@ -209,7 +210,7 @@ class Reader {
     // Sends a command to the session shown by the last read().
     bool send(Command command) {
         if (!session_) return false;
-        int index = command == Command::PlayPause ? 26 : command == Command::Next ? 22 : 23;
+        int index = command == Command::PlayPause ? 20 : command == Command::Next ? 16 : 17;
         void* operation = nullptr;
         bool ok = SUCCEEDED(detail::call0(session_, index, &operation));
         detail::release(operation); // the request goes on without us
@@ -272,6 +273,10 @@ class Service {
     void refresh() {
         if (wake_) SetEvent(wake_);
     }
+    void setNotify(HWND notify, UINT message) { // the window that gets the messages changed (panels were rebuilt)
+        notify_ = notify;
+        message_ = message;
+    }
 
   private:
     void run() {
@@ -306,4 +311,12 @@ class Service {
     UINT message_ = 0;
     int artSide_ = 0;
 };
+// The placement chosen in the INI (`[media] mode=icon|center|off`, default icon); a panel on the left or right has no middle: icon.
+inline Placement placement(const wchar_t* config) {
+    wchar_t mode[32]{}, position[32]{};
+    GetPrivateProfileStringW(L"media", L"mode", L"icon", mode, 32, config);
+    GetPrivateProfileStringW(L"appearance", L"panelPosition", L"top", position, 32, config);
+    bool vertical = !_wcsicmp(position, L"left") || !_wcsicmp(position, L"right");
+    return parsePlacement(mode, vertical);
+}
 } // namespace media
