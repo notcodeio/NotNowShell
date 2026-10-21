@@ -395,6 +395,12 @@ static void startClose() {
     closingAt = nowMs();
     wake();
 }
+// After an own popup menu: the flyout takes the focus back; if Windows refuses (focus lock) it would never see the click on another
+// window, so it closes instead of staying open for ever.
+static void returnFocus() {
+    SetForegroundWindow(window);
+    if (GetForegroundWindow() != window) startClose();
+}
 // ---- Layout ---------------------------------------------------------------------------------------------------------------------
 static RECT sliderTrack(const RECT& row) {
     int cy = (row.top + row.bottom) / 2;
@@ -1099,7 +1105,7 @@ static void showCustomize(POINT at, bool aboveRight = false) {
     menuOpen = true;
     int chosen = ui::popup(device, style, window, list, where);
     menuOpen = false;
-    SetForegroundWindow(window);
+    returnFocus();
     if (chosen >= 200 && chosen < 200 + TileCount) {
         int id = TileWifi + chosen - 200;
         auto at = std::find(tileOrder.begin(), tileOrder.end(), id);
@@ -1131,7 +1137,7 @@ static void chooseProjection(POINT at) {
     menuOpen = true;
     int chosen = ui::popup(device, style, window, list, where);
     menuOpen = false;
-    SetForegroundWindow(window);
+    returnFocus();
     if (chosen >= 1 && chosen <= 4) {
         wchar_t system[MAX_PATH]{};
         GetSystemDirectoryW(system, MAX_PATH);
@@ -1157,7 +1163,7 @@ static void chooseOutput(POINT at) {
     menuOpen = true;
     int chosen = ui::popup(device, style, window, list, where);
     menuOpen = false;
-    SetForegroundWindow(window);
+    returnFocus();
     if (chosen > 0 && chosen <= (int)devices.size() && !devices[chosen - 1].current && audio::setDefaultOutput(devices[chosen - 1].id)) {
         endpoint.close(); // the new default device: connect and read its level again
         readVolume();
