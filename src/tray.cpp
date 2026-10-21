@@ -207,7 +207,7 @@ static void showNotice();
 // The card's life: it slides in (noticeT), waits (the display timer stops while the pointer is over the card), then slides out
 // (noticeOut) before the next one comes. cardHover/cardDown ease the pointer feedback.
 static bool noticeLeaving = false, cardHover = false, cardDown = false;
-static float noticeOut = 0.f, cardHoverAmt = 0.f, cardPressAmt = 0.f;
+static float noticeOut = 0.f, cardHoverAmt = 0.f, cardPressAmt = 0.f, closeHoverAmt = 0.f;
 static LONGLONG noticeRemain = 10000; // ms of display left; stops while the pointer is over the card
 static ULONGLONG noticeStarted = 0;
 constexpr float NoticeLeave = .2f; // seconds
@@ -269,7 +269,7 @@ static void showNotice() {
     SetWindowTextW(balloon, notices.front().title.c_str());
     noticeVisible = true;
     closeHover = cardHover = cardDown = false;
-    cardHoverAmt = cardPressAmt = 0.f;
+    cardHoverAmt = cardPressAmt = closeHoverAmt = 0.f;
     noticeLeaving = false;
     noticeOut = 0.f;
     noticeT = 0.f;
@@ -487,10 +487,10 @@ static bool drawBalloon() {
                       render::color(theme.fg, .8f * stage(.28f)));
     // Close glyph, highlighted under the cursor.
     float cx = card.right - 24 * s, cy = card.top + 24 * s, arm = 5 * s;
-    if (closeHover) render::fillRound(dc, D2D1::RectF(cx - 13 * s, cy - 13 * s, cx + 13 * s, cy + 13 * s), ui::radius::Base * s,
-                                      render::color(theme.fg, .10f));
+    if (closeHoverAmt > .01f) render::fillRound(dc, D2D1::RectF(cx - 13 * s, cy - 13 * s, cx + 13 * s, cy + 13 * s), ui::radius::Base * s,
+                                                render::color(theme.fg, ui::alpha::Hover * closeHoverAmt));
     ID2D1SolidColorBrush* brush = nullptr;
-    dc->CreateSolidColorBrush(render::color(theme.fg, closeHover ? .95f : .6f), &brush);
+    dc->CreateSolidColorBrush(render::color(theme.fg, .6f + .35f * closeHoverAmt), &brush);
     if (brush) {
         dc->DrawLine(D2D1::Point2F(cx - arm, cy - arm), D2D1::Point2F(cx + arm, cy + arm), brush, 1.5f * s);
         dc->DrawLine(D2D1::Point2F(cx - arm, cy + arm), D2D1::Point2F(cx + arm, cy - arm), brush, 1.5f * s);
@@ -546,7 +546,7 @@ static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             bool over = PtInRect(&zone, pt) != 0;
             if (over != closeHover) {
                 closeHover = over;
-                InvalidateRect(w, nullptr, FALSE);
+                kick();
             }
             if (!cardHover && !noticeLeaving) { // the display time stops while the pointer rests on the card
                 cardHover = true;
@@ -561,7 +561,7 @@ static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSELEAVE:
             if (closeHover) {
                 closeHover = false;
-                InvalidateRect(w, nullptr, FALSE);
+                kick();
             }
             cardDown = false;
             if (cardHover) {
@@ -1374,6 +1374,7 @@ static void stepAnimations() {
         }
         active |= ui::approach(cardHoverAmt, cardHover ? 1.f : 0.f, dt, ui::time::Hover);
         active |= ui::approach(cardPressAmt, cardDown ? 1.f : 0.f, dt, ui::time::Press);
+        active |= ui::approach(closeHoverAmt, closeHover ? 1.f : 0.f, dt, ui::time::Hover);
         if (noticeLeaving) {
             noticeOut = std::min(1.f, noticeOut + dt / NoticeLeave);
             active = true;

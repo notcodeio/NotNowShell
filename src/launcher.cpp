@@ -2598,7 +2598,7 @@ static bool createWindow(const wchar_t* config) {
     }
     COLORREF border = RGB((GetRValue(theme.bg) * 4 + GetRValue(theme.fg)) / 5, (GetGValue(theme.bg) * 4 + GetGValue(theme.fg)) / 5,
                           (GetBValue(theme.bg) * 4 + GetBValue(theme.fg)) / 5);
-    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+    if (!glassOn) DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border)); // glass: the card draws its own edge
     startupLog(host, L"Launcher: creating edit");
     edit = nullptr;
     if (!glassOn) {

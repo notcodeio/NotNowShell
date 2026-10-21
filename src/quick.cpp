@@ -499,10 +499,11 @@ static int groupOf(const Item& item) {
 // Fades and lifts one row of the list; the destructor undoes it, so `continue` in the draw loops is safe.
 struct RowFade {
     ID2D1RenderTarget* rt;
-    RowFade(ID2D1RenderTarget* target, float amount, float lift) : rt(target) {
-        float shown = ui::ease(std::clamp(amount, 0.f, 1.f));
-        rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - shown) * lift));
-        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), shown, nullptr,
+    // `away` 0..1: the row leaves to the right while it fades (a dismissed notification).
+    RowFade(ID2D1RenderTarget* target, float amount, float lift, float away = 0.f, float width = 0.f) : rt(target) {
+        float shown = ui::ease(std::clamp(amount, 0.f, 1.f)), gone = ui::ease(std::clamp(away, 0.f, 1.f));
+        rt->SetTransform(D2D1::Matrix3x2F::Translation(gone * width * .6f, (1.f - shown) * lift));
+        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), shown * (1.f - gone), nullptr,
                                             D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
     }
     ~RowFade() {
@@ -510,6 +511,17 @@ struct RowFade {
         rt->SetTransform(D2D1::Matrix3x2F::Identity());
     }
 };
+// A notification closed with its cross slides out (NoticeLeaveTime), then it is removed and the cards below move up.
+static int leavingNotice = -1; // index into `notices`, -1 = none
+static double leavingAt = 0;
+constexpr float NoticeLeaveTime = .18f;
+static void removeNotice(int index);
+static float leaveAmount(const Item& item) {
+    if (leavingNotice < 0 || item.id < NoticeBase) return 0.f;
+    int index = scrollFirst + item.id - (item.id >= NoticeClose ? NoticeClose : NoticeBase);
+    if (index != leavingNotice) return 0.f;
+    return std::clamp((float)((nowMs() - leavingAt) / 1000.0) / NoticeLeaveTime, 0.f, 1.f);
+}
 static float groupAmount(const Item& item) {
     int g = groupOf(item);
     return g >= 0 && g < (int)appear.size() ? appear[g] : 1.f;
@@ -522,9 +534,18 @@ static void relayout() {
     InvalidateRect(window, nullptr, FALSE);
     wake(); // a new row or a grown list eases in
 }
+// The first item that contains the point (an item that lies over another is listed before it: the device chevron before the
+// volume slider, "..." before the settings row). The cross of a notification is the exception: it is drawn over its card, so
+// it comes after the card and wins here (without this the card took every click and no notification could be closed).
 static int itemAt(int x, int y) {
-    for (size_t i = 0; i < items.size(); ++i)
-        if (x >= items[i].box.left && x < items[i].box.right && y >= items[i].box.top && y < items[i].box.bottom) return (int)i;
+    auto inside = [&](int i) { return x >= items[i].box.left && x < items[i].box.right && y >= items[i].box.top && y < items[i].box.bottom; };
+    for (int i = 0; i < (int)items.size(); ++i)
+        if (inside(i)) {
+            int id = items[i].id;
+            if (id >= NoticeBase && id < NoticeClose && i + 1 < (int)items.size() && items[i + 1].id == NoticeClose + (id - NoticeBase) && inside(i + 1))
+                return i + 1;
+            return i;
+        }
     return -1;
 }
 static int indexOfId(int id) {
@@ -817,7 +838,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     auto cells = quick::cal::grid(calendarYear, calendarMonth, first);
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
-        RowFade fade(rt, groupAmount(item), 8 * s);
+        RowFade fade(rt, groupAmount(item), 8 * s, leaveAmount(item), (float)(item.box.right - item.box.left));
         auto box = render::rect(item.box);
         float amount = i < hot.size() ? hot[i] : 0.f;
         float cy = (box.top + box.bottom) / 2;
@@ -931,6 +952,13 @@ static void step() {
     for (size_t g = 0; g < appear.size(); ++g) { // groups come in one after another, like the rows of the mixer
         bool turn = g == 0 || appear[g - 1] > .35f;
         busy |= ui::approach(appear[g], turn ? 1.f : 0.f, dt, ui::time::Open);
+    }
+    if (leavingNotice >= 0) {
+        busy = true;
+        if ((now - leavingAt) / 1000.0 >= NoticeLeaveTime) {
+            removeNotice(leavingNotice);
+            relayout();
+        }
     }
     float goal = (float)contentHeight; // the card grows to its content
     heightShown = ui::reducedMotion() ? goal : heightShown + (goal - heightShown) * (1.f - expf(-16.f * dt));
@@ -1194,6 +1222,14 @@ static void activate(int id) {
     }
     relayout();
 }
+static void removeNotice(int index) {
+    leavingNotice = -1;
+    if (index < 0 || index >= (int)notices.size()) return;
+    notices.erase(notices.begin() + index);
+    quick::writeHistory(logPath(), notices);
+    logBytes.clear();
+    scrollFirst = std::clamp(scrollFirst, 0, std::max(0, (int)notices.size() - visibleNotices));
+}
 static void activateCenter(int id) {
     if (id == Prev || id == Next) {
         quick::cal::shift(calendarYear, calendarMonth, id == Next ? 1 : -1);
@@ -1207,6 +1243,7 @@ static void activateCenter(int id) {
     } else if (id >= DayBase && id < DayBase + 42)
         dayIndex = id - DayBase;
     else if (id == ClearAll) {
+        leavingNotice = -1;
         quick::writeHistory(logPath(), {});
         notices.clear();
         logBytes.clear();
@@ -1216,11 +1253,17 @@ static void activateCenter(int id) {
         writeSetting(L"notifications", L"dnd", dndOn ? L"1" : L"0");
     } else if (id >= NoticeClose) {
         int index = scrollFirst + id - NoticeClose;
-        if (index >= 0 && index < (int)notices.size()) {
-            notices.erase(notices.begin() + index);
-            quick::writeHistory(logPath(), notices);
-            logBytes.clear();
-            scrollFirst = std::clamp(scrollFirst, 0, std::max(0, (int)notices.size() - visibleNotices));
+        if (index >= 0 && index < (int)notices.size() && index != leavingNotice) {
+            if (leavingNotice >= 0) { // a second cross while the first card is still leaving: finish that one first
+                int earlier = leavingNotice;
+                removeNotice(earlier);
+                if (earlier < index) --index;
+            }
+            if (ui::reducedMotion()) removeNotice(index);
+            else {
+                leavingNotice = index;
+                leavingAt = nowMs();
+            }
         }
     }
     relayout();
@@ -1464,7 +1507,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
-    DwmSetWindowAttribute(window, 34, &border, sizeof(border));
+    if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border)); // glass: no system line, the card draws its own edge
     SYSTEMTIME now;
     GetLocalTime(&now);
     calendarYear = now.wYear;
