@@ -7,6 +7,7 @@
 #include "quick_model.hpp"
 #include "text_field.hpp"
 #include "flyout_frame.hpp"
+#include "crash_handler.hpp"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <wincodec.h>
@@ -306,7 +307,13 @@ static bool hasUnpinned() {
         if (!e.pinned) return true;
     return false;
 }
-static unsigned long long selectedId() { return selected >= 0 && selected < (int)shown.size() ? list[shown[selected]].id : 0; }
+// `shown` indexes `list` and is only rebuilt by relayout(): after the list shrank (Clear, remove, a reload of the store)
+// the selection still points past its end. relayout() reads it first thing, so it must tolerate that (crash dump
+// AetherUIClip.exe.16788, 21.10.2026: Clear on a selected row read list[1] of an empty list).
+static unsigned long long selectedId() {
+    if (selected < 0 || selected >= (int)shown.size() || shown[selected] >= list.size()) return 0;
+    return list[shown[selected]].id;
+}
 static RECT rowRect(const Row& r) { return RECT{px(8), listTop + r.y - scrollY, panelWidth - px(8), listTop + r.y - scrollY + r.h}; }
 static void ensureVisible() {
     for (auto& r : rows)
@@ -317,7 +324,7 @@ static void ensureVisible() {
     scrollY = std::clamp(scrollY, 0, std::max(0, listTotal - listHeight));
 }
 static void relayout(bool keepSelection = true) {
-    auto keep = selectedId();
+    auto keep = keepSelection ? selectedId() : 0;
     shown = clip::view(list, query.text);
     selected = -1;
     if (keepSelection && keep)
@@ -791,6 +798,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_APP + 9: // automation: put the entry at position `a` on the clipboard; lParam 1 also sends Ctrl+V to the previous window
             paste((int)a, b == 1);
             return 0;
+        case WM_APP + 10: // automation: the Clear button
+            if (hasUnpinned()) clearAll();
+            return 0;
         case WM_TIMER:
             if (a == AnimTimer) {
                 frames.ack();
@@ -936,6 +946,7 @@ static void startWatcher() {
     }
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    crash::install(L"AetherUIClip", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     wchar_t path[32768];
@@ -959,6 +970,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         LocalFree(args);
     }
+    crash::testFault();
     if (watcher) {
         int code = watch::run(parent);
         if (SUCCEEDED(com)) CoUninitialize();
