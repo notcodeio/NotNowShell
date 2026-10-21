@@ -63,6 +63,7 @@ struct Panel {
 static Host host;
 static std::vector<Panel*> panels;
 static int current = 0, spaces = 5;
+static bool gameFront = false; // a fullscreen game is in front (EV_GAME): nothing is polled or drawn, the GPU is given back
 static wallpaper::Service wallpapers; // per-workspace wallpapers under the desktop icons (wallpaper_host.hpp)
 static bool tiled = true;
 static bool ribbonMode = false; // EV_STATUS bit 1: the ribbon layout is active
@@ -1080,7 +1081,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (a == 5) {
                 SetTimer(w, 5, 5000, nullptr);
-                keepWorkArea(p);
+                if (!gameFront) keepWorkArea(p);
                 return 0;
             }
             KillTimer(w, 1);
@@ -1089,7 +1090,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 GetLocalTime(&now);
                 SetTimer(w, 1, (60 - now.wSecond) * 1000 - now.wMilliseconds, nullptr);
             }
-            InvalidateRect(w, nullptr, FALSE);
+            if (!gameFront) InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_DPICHANGED:
             p->dpi = HIWORD(a);
@@ -1276,6 +1277,30 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == EV_FOREGROUND) lastForeground = (HWND)b;
+    if (m == EV_GAME) {
+        gameFront = a != 0;
+        wallpapers.pause(gameFront);
+        if (gameFront) {
+            tilingFrame.hide();
+            tilingOverlay.end();
+            tilingNotice.hide();
+            for (auto p : panels) {
+                for (auto& entry : p->icons) {
+                    render::release(entry.second.bitmap);
+                    entry.second.size = 0;
+                }
+                p->iconOwner = {};
+                KillTimer(p->w, AutoHideTimer); // auto-hide polls nothing while the game holds the monitor
+            }
+            auto left = render::park(device);
+            startupLog(host, (L"panel: GPU given back, references left " + std::to_wstring(left)).c_str());
+        } else
+            for (auto p : panels) {
+                SetTimer(p->w, 5, 300, nullptr); // look at the work area again
+                autoHideArm(p);
+            }
+        return;
+    }
     if (m == EV_TILING_NOTICE) tilingNotice.show(device, host, a, (HWND)b);
     if (m == EV_TILING_FRAME) tilingFrame.update(a != 0, (HWND)b);
     if (m == EV_GROUPS)tilingGroups.update(device,host);
