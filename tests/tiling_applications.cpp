@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/common.hpp"
 #include <imm.h>
 #include <functional>
@@ -291,6 +292,7 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
 }
 }
 int wmain(int argc,wchar_t** argv) {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if(argc<3||argc>6){std::cerr<<"Usage: tiling-application-tests.exe <canonical AetherUI.exe> <installed Chromium browser.exe> [windows=3] [idle-seconds=2] [Files.exe]\n";return 2;}
     try {

@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/notify_history.hpp"
 #include "../src/common.hpp"
 #include "../src/files_model.hpp"
@@ -158,6 +159,7 @@ int wmain(int argc, wchar_t** argv) {
         Sleep(INFINITE);
         return 0;
     }
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp); the helper modes above are children of a run
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (argc < 2) return 2;
     std::wstring exe = argv[1], root = exe.substr(0, exe.find_last_of(L"\\/"));

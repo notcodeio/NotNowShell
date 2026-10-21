@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/windows.cpp"
 #include <iostream>
 #include <random>
@@ -244,6 +245,7 @@ static void nativeTests() {
     }
 }
 int wmain() {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     try { modelTests(); nativeTests(); std::cout<<ribbonChecks<<" ribbon model/Win32 checks passed on isolated desktop\n"; return 0; }
     catch(const std::exception& error){std::cerr<<"FAIL ribbon: "<<error.what()<<std::endl;return 1;}

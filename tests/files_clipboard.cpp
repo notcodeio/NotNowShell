@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/files_model.hpp"
 #include <commctrl.h>
 #include <functional>
@@ -145,6 +146,7 @@ static DWORD WINAPI runClipboard(void* parameter) {
     return 0;
 }
 int wmain(int argc, wchar_t** argv) {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     if (argc < 2 || argc > 3) return 2;
     if (argc == 3 && !_wfreopen(argv[2], L"w", stdout)) return 3;
     auto originalStation = GetProcessWindowStation();

@@ -1,3 +1,4 @@
+#include "suite_lock.hpp"
 #include "../src/common.hpp"
 #include "../src/tiling_tree.hpp"
 #include <imm.h>
@@ -340,6 +341,7 @@ static void run(const std::wstring& executable, bool fullUi) {
 }
 
 int wmain(int argumentCount, wchar_t** arguments) {
+    SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     if (argumentCount < 2 || argumentCount > 3 ||
         (argumentCount == 3 && wcscmp(arguments[2], L"--full-ui"))) return 2;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
