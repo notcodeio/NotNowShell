@@ -130,6 +130,8 @@ inline void paint(Menu& m) {
         state.hot = m.hot[i];
         state.disabled = item.disabled;
         auto titleRow = r;
+        // clarity fills the selected row with the accent: everything drawn on it takes the on-accent colour
+        bool lit = m.st.filled((int)i == m.sel) && !item.danger && !item.disabled;
         if (!item.description.empty()) {
             row(c, r, L"", L"", nullptr, (int)i == m.sel, state, item.danger);
             titleRow.bottom = titleRow.top + 30 * s;
@@ -138,24 +140,24 @@ inline void paint(Menu& m) {
         // A "✓" detail marks an active option and is drawn as a vector tick; other details are hotkeys or values.
         bool ticked = item.detail == L"✓";
         row(c, titleRow, item.label, ticked ? std::wstring() : item.detail, nullptr,
-            item.description.empty() && (int)i == m.sel, state, item.danger, m.indent ? iconSize + pad * .5f : 0.f);
+            (item.description.empty() || lit) && (int)i == m.sel, state, item.danger, m.indent ? iconSize + pad * .5f : 0.f);
         if (!item.description.empty()) {
             RECT description{(LONG)(r.left + pad), (LONG)(titleRow.bottom), (LONG)(r.right - pad), (LONG)(r.bottom - 4*s)};
-            c.paragraph(item.description, description, font::Caption, c.fg(item.disabled ? .25f : alpha::Hint));
+            c.paragraph(item.description, description, font::Caption, c.ink(c.fg(item.disabled ? .25f : alpha::Hint), lit));
         }
         if (item.glyph != glyphs::Kind::None) {
-            auto ink = item.danger ? render::color(m.st.danger) : c.fg(item.disabled ? .35f : .8f);
+            auto ink = item.danger ? render::color(m.st.danger) : c.ink(c.fg(item.disabled ? .35f : .8f), lit);
             float cy = (titleRow.top + titleRow.bottom) / 2;
             glyphs::draw(dc, m.device->d2dFactory, item.glyph,
                          D2D1::RectF(r.left + pad, cy - iconSize / 2, r.left + pad + iconSize, cy + iconSize / 2), s * .8f, ink);
         }
         if (ticked) {
             float cx = r.right - pad - 6 * s, cy = (r.top + r.bottom) / 2;
-            auto ink = c.accent(item.disabled ? .4f : 1.f);
+            auto ink = lit ? c.onAccent() : c.accent(item.disabled ? .4f : 1.f);
             c.line(D2D1::Point2F(cx - 5 * s, cy), D2D1::Point2F(cx - 1.5f * s, cy + 3.5f * s), ink, 1.8f * s);
             c.line(D2D1::Point2F(cx - 1.5f * s, cy + 3.5f * s), D2D1::Point2F(cx + 5 * s, cy - 4 * s), ink, 1.8f * s);
         }
-        if (!item.sub.empty()) chevron(c, r.right - pad - 2 * s, (r.top + r.bottom) / 2, true, c.fg(.6f));
+        if (!item.sub.empty()) chevron(c, r.right - pad - 2 * s, (r.top + r.bottom) / 2, true, c.ink(c.fg(.6f), lit));
     }
     dc->PopLayer();
     dc->SetTransform(D2D1::Matrix3x2F::Identity());

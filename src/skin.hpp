@@ -4,6 +4,9 @@
 //   light     fixed light palette
 //   material  hue taken from the wallpaper (Material You style): tones are fixed in OKLCH, the hue and a little of the
 //             chroma come from the wallpaper's dominant colour, dark or light scheme follows the Windows app mode
+//   clarity   quiet greys and a system blue in the spirit of macOS; dark or light follows the Windows app mode. Besides
+//             the colours it changes the shape of the kit (ui_kit.hpp `Style::clarity`): graded corner radii, a solid
+//             accent selection, pill switches
 //   anything else (custom, aether, tokyo, gruvbox, nord): the four colour keys as written in the ini
 // Pure maths with no Windows calls except the registry read in `appsUseLight()`; the wallpaper itself is read by the
 // core (wallpaper_seed.hpp) and handed over through a small cache file.
@@ -104,6 +107,23 @@ inline Palette material(const Seed& seed, bool lightScheme) {
     p.muted = withContrast(p.muted, p.bg, 3.6f);
     return p;
 }
+// Neutral greys with a system blue; the accent keeps enough contrast to stay readable as text (captions, links).
+inline Palette clarity(bool lightScheme) {
+    Palette p = lightScheme ? Palette{RGB(0xF5, 0xF5, 0xF7), RGB(0x1D, 0x1D, 0x1F), RGB(0x00, 0x7A, 0xFF), RGB(0x6E, 0x6E, 0x73)}
+                            : Palette{RGB(0x1C, 0x1C, 0x1E), RGB(0xF5, 0xF5, 0xF7), RGB(0x0A, 0x84, 0xFF), RGB(0x98, 0x98, 0x9D)};
+    // against the background with room to spare: the accent must stay 4:1 on the lighter field and card surfaces too,
+    // so the blue gets a little deeper than 007AFF in light and a little lighter than 0A84FF in dark
+    p.accent = withContrast(p.accent, p.bg, lightScheme ? 4.9f : 5.1f);
+    p.muted = withContrast(p.muted, p.bg, 4.5f);
+    return p;
+}
+// Text drawn on a solid accent fill (selected rows): white unless the accent is too light for it.
+inline COLORREF onAccent(COLORREF accent) {
+    return contrast(RGB(255, 255, 255), accent) >= 3.f ? RGB(255, 255, 255) : RGB(0x1D, 0x1D, 0x1F);
+}
+// The two colours of an "on" switch track (system green) and an "off" one, for the scheme of `background`.
+inline COLORREF switchOn(COLORREF background) { return isLight(background) ? RGB(0x34, 0xC7, 0x59) : RGB(0x30, 0xD1, 0x58); }
+inline COLORREF switchOff(COLORREF background) { return isLight(background) ? RGB(0xD9, 0xD9, 0xDE) : RGB(0x48, 0x48, 0x4D); }
 // ---- Dominant hue of an image ---------------------------------------------------------------------------------
 // `bgra` is a w*h image (any size; it is sampled on a coarse grid). Pixels that are nearly grey, black or white say
 // nothing about the colour of the wallpaper and are skipped; the rest vote for their hue weighted by chroma.
@@ -178,6 +198,12 @@ inline bool resolve(const std::wstring& name, Palette& out) {
         out = material(readSeed(), appsUseLight());
         return true;
     }
+    if (name == L"clarity") {
+        out = clarity(appsUseLight());
+        return true;
+    }
     return false;
 }
+// Themes whose colours follow the Windows light/dark app mode (the core reloads when it flips).
+inline bool followsAppMode(const std::wstring& name) { return name == L"material" || name == L"clarity"; }
 } // namespace skin

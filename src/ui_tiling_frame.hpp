@@ -33,7 +33,7 @@ class TilingFrame {
         RECT bounds{};
         GetClientRect(window_, &bounds);
         int width = std::max(1, MulDiv(width_, GetDpiForWindow(window_), 96));
-        int radius = MulDiv((int)(2 * ui::radius::Card), GetDpiForWindow(window_), 96); // GDI takes the ellipse diameter
+        int radius = MulDiv((int)(2 * ui::radius::Window), GetDpiForWindow(window_), 96); // GDI takes the ellipse diameter; hugs the window's own corners
         auto outer = CreateRoundRectRgn(0, 0, bounds.right + 1, bounds.bottom + 1, radius, radius);
         auto inner = CreateRoundRectRgn(width, width, bounds.right - width + 1, bounds.bottom - width + 1,
                                         std::max(0, radius - 2 * width), std::max(0, radius - 2 * width));

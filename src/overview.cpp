@@ -269,7 +269,7 @@ static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, boo
     auto box = render::rect(card.box);
     float hot = card.hot;
     c.fill(box, ui::radius::Row, c.fg(ghost ? .16f : .06f + .08f * hot));
-    if (hot > .01f && !ghost) c.stroke(box, ui::radius::Base, c.accent(.35f + .5f * hot), 1.5f * s);
+    if (hot > .01f && !ghost) c.stroke(box, ui::radius::Row, c.accent(.35f + .5f * hot), 1.5f * s);
     if (!card.live || ghost) { // no thumbnail (hidden or minimized window): a large icon
         if (!card.bitmap && rt) {
             if (bitmapOwner && !bitmapOwner.is(rt)) releaseBitmaps();
@@ -307,7 +307,7 @@ static void draw() {
         auto box = render::rect(p.box);
         bool isCurrent = i == current, target_ = dragging && i == dragPanel;
         c.fill(box, ui::radius::Card, render::color(style.bg, .92f));
-        c.stroke(box, ui::radius::Base, isCurrent ? c.accent(.8f) : c.fg(ui::alpha::Border + .06f * p.hot), isCurrent ? 2.f * s : 1.f);
+        c.stroke(box, ui::radius::Card, isCurrent ? c.accent(.8f) : c.fg(ui::alpha::Border + .06f * p.hot), isCurrent ? 2.f * s : 1.f);
         if (target_) c.fill(box, ui::radius::Card, c.accent(.12f));
         int count = 0;
         for (auto& card : cards) count += card.space == i;

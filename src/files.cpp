@@ -584,8 +584,11 @@ static void paintList() {
             state.hot = hoverAmount(900 + index);
             auto box = render::rect(row);
             box.top += px(2); box.bottom -= px(2);
-            ui::row(canvas, box, L"", L"", nullptr, selected, state);
-            if (selected && !gridView) {
+            // clarity: a selected list row is a solid accent bar (lit); a selected grid tile keeps a tint and its outline
+            bool lit = style.filled(selected) && !gridView;
+            if (style.clarity && gridView && selected) state.hot = 1.f;
+            ui::row(canvas, box, L"", L"", nullptr, selected && !(style.clarity && gridView), state);
+            if (selected && !gridView && !lit) {
                 canvas.fill(D2D1::RectF(box.left, box.top + px(5), box.left + px(3), box.bottom - px(5)), 2, canvas.accent());
             }
             if (gridView) {
@@ -597,29 +600,29 @@ static void paintList() {
                              iconBox, entry.directory() ? canvas.accent() : canvas.fg(.85f));
                 canvas.text(entry.name, {row.left + px(8), row.top + px(70), row.right - px(8), row.top + px(94)},
                             12, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
-                if (selected) canvas.stroke(box, ui::radius::Base, canvas.accent(.8f), 1.5f);
+                if (selected) canvas.stroke(box, ui::radius::Row, canvas.accent(.8f), 1.5f); // the tile is a ui::row: same corners
                 if (!entry.directory()) // a folder needs no caption: the icon says it
                     canvas.text(fileui::size(entry.size),
                             {row.left + px(8), row.top + px(94), row.right - px(8), row.bottom},
                             11, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
                 if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
-                    canvas.stroke(box, ui::radius::Base, canvas.accent(.45f));
+                    canvas.stroke(box, ui::radius::Row, canvas.accent(.45f));
                 continue;
             }
             RECT iconBox{px(10), row.top, px(36), row.bottom};
             fileui::icon(canvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File,
-                         iconBox, entry.directory() ? canvas.accent() : canvas.fg(.8f));
+                         iconBox, canvas.ink(entry.directory() ? canvas.accent() : canvas.fg(.8f), lit));
             int nameWidth = ListView_GetColumnWidth(list, 0), sizeWidth = ListView_GetColumnWidth(list, 1);
             canvas.text(entry.name, {px(46), row.top, nameWidth - px(12), row.bottom}, 13,
-                        DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(entry.attributes & FILE_ATTRIBUTE_HIDDEN ? .5f : 1.f));
+                        DWRITE_FONT_WEIGHT_NORMAL, canvas.ink(canvas.fg(entry.attributes & FILE_ATTRIBUTE_HIDDEN ? .5f : 1.f), lit));
             canvas.text(entry.directory() ? L"—" : fileui::size(entry.size),
                         {nameWidth, row.top, nameWidth + sizeWidth, row.bottom}, 12,
-                        DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.65f));
+                        DWRITE_FONT_WEIGHT_NORMAL, canvas.ink(canvas.fg(.65f), lit));
             canvas.text(fileui::date(entry.modified),
                         {nameWidth + sizeWidth, row.top, client.right - px(8), row.bottom},
-                        12, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.65f));
+                        12, DWRITE_FONT_WEIGHT_NORMAL, canvas.ink(canvas.fg(.65f), lit));
             if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
-                canvas.stroke(box, ui::radius::Base, canvas.accent(.45f));
+                canvas.stroke(box, ui::radius::Row, lit ? canvas.onAccent(.6f) : canvas.accent(.45f));
         }
         if (entries.empty())
             canvas.text(tr::get(tabs[activeTab].query.empty() ? tr::FilesEmpty : tr::FilesNoMatches), client,
@@ -815,7 +818,8 @@ static void paint() {
         RECT row{px(10), px(placeY), layout.sidebar - px(10), px(placeY + rowHeight)};
         bool selected = !_wcsicmp(place.path.c_str(), directory.c_str());
         ui::State state; state.hot = hoverAmount(PlaceBase + (int)index);
-        ui::row(canvas, render::rect(row), L"", L"", nullptr, selected, state);
+        if (style.clarity && selected) state.hot = 1.f; // a sidebar keeps a grey selection, as in Finder
+        ui::row(canvas, render::rect(row), L"", L"", nullptr, selected && !style.clarity, state);
         hits.push_back({row, PlaceBase + (int)index});
         fileui::icon(canvas, device, place.icon, {px(20), row.top, px(44), row.top + px(36)}, canvas.fg(.85f));
         text(place.label, {px(54), row.top, row.right - px(4), row.top + px(36)}, 12);

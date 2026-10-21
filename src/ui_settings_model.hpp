@@ -3,6 +3,7 @@
 #include <climits>
 #include <cwctype>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace preferences {
@@ -16,7 +17,7 @@ struct Field {
 };
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
-        {0, L"appearance", L"palette", L"custom", Kind::Preset, 0, 0, {L"custom", L"aether", L"tokyo", L"gruvbox", L"nord", L"light", L"material"}},
+        {0, L"appearance", L"palette", L"custom", Kind::Preset, 0, 0, {L"custom", L"aether", L"tokyo", L"gruvbox", L"nord", L"light", L"material", L"clarity"}},
         {0, L"appearance", L"glass", L"0", Kind::Toggle},
         {0, L"appearance", L"background", L"181B24", Kind::Color},
         {0, L"appearance", L"foreground", L"C6D0F5", Kind::Color},
@@ -197,6 +198,13 @@ inline TilingPreset tilingPreset(const std::wstring& value) {
     if (value == L"compact") return {6, 240, 160};
     if (value == L"spacious") return {16, 480, 300};
     return {10, 320, 200};
+}
+// Keys a theme sets besides its colours when it is picked in the settings (the user can change each one afterwards).
+// `clarity` is a thin menu bar along the top edge, flat (glass would force 8 px corners on every card) and Segoe UI Variable.
+inline std::vector<std::pair<std::wstring, std::wstring>> themeBundle(const std::wstring& palette) {
+    if (palette != L"clarity") return {};
+    return {{L"panelPosition", L"top"}, {L"panelHeight", L"32"}, {L"panelMargin", L"0"}, {L"panelRadius", L"0"},
+            {L"panelOpacity", L"82"}, {L"popupOpacity", L"97"}, {L"glass", L"0"}, {L"font", L"Segoe UI Variable Text"}};
 }
 inline std::vector<std::wstring> indicators(const std::wstring& text) {
     std::vector<std::wstring> values;
