@@ -48,6 +48,7 @@ struct Panel {
     panel::Layout layout;
     bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
     bool clockOver = false, clockPressed = false; // the clock opens the notification centre
+    ui::Press press; // the held element (PressClock, PressMode, PressSpace + i, PressTask + i): the ui::press rule, drawn by timer 6
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
     ULONGLONG easeAt = 0; // tick of the last timer-6 step
     // Auto-hide (panel_autohide.hpp): `concealed` is the goal, `slide` the progress 0 (in place) .. 1 (outside the
@@ -471,6 +472,17 @@ static void refresh(Panel* p) {
     syncIcons(p);
     InvalidateRect(p->w, nullptr, FALSE);
 }
+constexpr int PressClock = 1, PressMode = 2, PressSpace = 100, PressTask = 1000;
+// What lies under `pt` for the press rule (None: nothing that reacts).
+static int pressKeyAt(const Panel* p, POINT pt) {
+    if (windowModule && PtInRect(&p->layout.mode, pt)) return PressMode;
+    if (PtInRect(&p->layout.clock, pt)) return PressClock;
+    for (size_t i = 0; i < p->layout.spaces.size(); ++i)
+        if (PtInRect(&p->layout.spaces[i], pt)) return PressSpace + (int)i;
+    for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
+        if (PtInRect(&p->taskRects[i], pt)) return PressTask + (int)i;
+    return ui::Press::None;
+}
 static panel::Layout layoutFor(Panel* p) {
     RECT r;
     GetClientRect(p->w, &r);
@@ -557,7 +569,9 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::text(dc, write, L"AETHER", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
     }
     for (size_t i = 0; i < l.spaces.size(); ++i) {
-        auto cell = render::rect(l.spaces[i]);
+        float held = p->press.of(PressSpace + (int)i);
+        auto cell = ui::pressedBox(render::rect(l.spaces[i]), held, s);
+        if (held > .001f) render::fillRound(dc, cell, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
         bool active = (int)i == current;
         if (active) {
             render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .18f));
@@ -582,6 +596,10 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             int side = std::min<int>(row.bottom - row.top, l.spaces.empty() ? 0 : l.spaces[0].right - l.spaces[0].left);
             int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2;
             RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
+            if (float held = p->press.of(PressTask + (int)i); held > .001f) {
+                auto pressed = ui::pressedBox(render::rect(tile), held, s);
+                render::fillRound(dc, pressed, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
+            }
             if (focused) {
                 // Focus is the tinted tile alone: the accent dot under an element means "current desktop".
                 render::fillRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.accent, .16f));
@@ -617,7 +635,10 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (windowModule) {
         // Tiling state as a glyph (no word to translate or to squeeze into a vertical panel): three tiles while the
         // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
-        render::fillRound(dc, render::rect(l.mode), ui::radius::Chip * s, render::color(t.fg, .06f + .06f * p->modeAmount + (p->modePressed ? .08f : 0.f)));
+        float modeHeld = p->press.of(PressMode);
+        auto modeBox = ui::pressedBox(render::rect(l.mode), modeHeld, s);
+        render::fillRound(dc, modeBox, ui::radius::Chip * s, render::color(t.fg, .06f + .06f * p->modeAmount));
+        if (modeHeld > .001f) render::fillRound(dc, modeBox, ui::radius::Chip * s, render::color(RGB(0, 0, 0), motion::pressDark(modeHeld)));
         ID2D1SolidColorBrush* ink = nullptr;
         dc->CreateSolidColorBrush(render::color(tiled ? t.accent : t.fg, tiled ? .95f : .7f), &ink);
         if (ink) {
@@ -648,10 +669,11 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         long mid = (l.bar.top + l.bar.bottom) / 2;
         clockPill = {l.clock.left, mid - h / 2, l.clock.right, mid - h / 2 + h};
     }
-    if (p->clockAmount > .01f || p->clockPressed) { // hover / press feedback
-        float strength = .10f * p->clockAmount + (p->clockPressed ? .08f : 0.f);
-        render::fillRound(dc, render::rect(clockPill), ui::radius::Button * s, render::color(t.fg, strength));
-        auto edge = render::rect(clockPill);
+    float clockHeld = p->press.of(PressClock);
+    if (p->clockAmount > .01f || clockHeld > .001f) { // hover / press feedback
+        auto edge = ui::pressedBox(render::rect(clockPill), clockHeld, s);
+        render::fillRound(dc, edge, ui::radius::Button * s, render::color(t.fg, .10f * p->clockAmount));
+        if (clockHeld > .001f) render::fillRound(dc, edge, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(clockHeld)));
         render::strokeRound(dc, D2D1::RectF(edge.left + .5f, edge.top + .5f, edge.right - .5f, edge.bottom - .5f), ui::radius::Button * s,
                             render::color(t.fg, .10f * p->clockAmount), 1.f);
     }
@@ -794,10 +816,7 @@ static void menu(HWND w) {
         items.insert(items.begin() + 5, item(RestoreTilingLayout, tr::LayoutRestore));
     }
     {   // The new flyouts are one click away from the panel menu too (their hotkeys are Mod+A and Mod+N).
-        MenuItem quickSettings, center, clipboard;
-        quickSettings.id = 7001;
-        quickSettings.label = tr::pick(L"Quick settings", L"Быстрые настройки");
-        quickSettings.detail = hotkeyText(host.config, L"quick", L"Mod+A", host.shell);
+        MenuItem center, clipboard;
         center.id = 7002;
         center.label = tr::pick(L"Notifications and calendar", L"Уведомления и календарь");
         center.detail = hotkeyText(host.config, L"center", L"Mod+N", host.shell);
@@ -806,8 +825,7 @@ static void menu(HWND w) {
         clipboard.detail = hotkeyText(host.config, L"clipboard", L"Mod+V", host.shell);
         MenuItem settings = item(ShowSettings, tr::MenuSettings);
         settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
-        items.insert(items.end() - 3, std::move(quickSettings)); // before the separator and the two exits
-        items.insert(items.end() - 3, std::move(center));
+        items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(clipboard));
         items.insert(items.end() - 3, std::move(settings));
         if (!host.shell) { // safe mode is for running next to Explorer
@@ -1001,6 +1019,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (PtInRect(&p->taskRects[i], pt)) target = (int)i;
             bool overMode = windowModule && PtInRect(&p->layout.mode, pt);
             bool overClock = PtInRect(&p->layout.clock, pt) != 0;
+            if (p->press.held && pressKeyAt(p, pt) != p->press.key) { // slid off the held element
+                p->press.up();
+                SetTimer(w, 6, 15, nullptr);
+            }
             if (overMode != p->modeHot) {
                 p->modeHot = overMode;
                 if (!overMode) p->modePressed = false;
@@ -1032,13 +1054,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             p->tip.leave();
-            if (p->modeHot || p->modePressed || p->clockOver || p->clockPressed) {
+            if (p->modeHot || p->modePressed || p->clockOver || p->clockPressed || p->press.active()) {
                 p->modeHot = p->modePressed = p->clockOver = p->clockPressed = false;
+                p->press.up();
                 SetTimer(w, 6, 15, nullptr);
             }
             return 0;
         case WM_LBUTTONDOWN: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (p->layout.bar.right == 0) p->layout = layoutFor(p);
+            if (int key = pressKeyAt(p, pt); key != ui::Press::None) {
+                p->press.down(key);
+                SetTimer(w, 6, 15, nullptr);
+            }
             if (windowModule && PtInRect(&p->layout.mode, pt)) {
                 p->modePressed = true; // pressed look until the button comes up
                 InvalidateRect(w, nullptr, FALSE);
@@ -1059,6 +1087,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 auto ease = [&](float& value, bool on) { busy |= ui::approach(value, on ? 1.f : 0.f, dt, ui::time::Hover); };
                 ease(p->clockAmount, p->clockOver);
                 ease(p->modeAmount, p->modeHot);
+                busy |= p->press.step(dt, ui::reducedMotion());
                 if (!busy) {
                     KillTimer(w, 6);
                     p->easeAt = 0;
@@ -1131,6 +1160,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MBUTTONUP:
         case WM_RBUTTONUP: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (p->press.held) {
+                p->press.up();
+                SetTimer(w, 6, 15, nullptr);
+            }
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
             for (size_t i = 0; i < p->taskRects.size(); ++i)
                 if (PtInRect(&p->taskRects[i], pt)) {

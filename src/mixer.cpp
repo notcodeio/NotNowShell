@@ -127,6 +127,9 @@ struct RowAnim {
 };
 static std::map<std::wstring, RowAnim> anims; // by program key, "" is the master volume
 static float linkHover = 0, heightShown = 0;
+static ui::Press press; // held element: pressKey(row, PartIcon) = the mute icon, pressKey(row, PartNone) = the device name, SettingsKey = the link
+static int pressKey(int row, int part) { return row * 8 + part; }
+constexpr int SettingsKey = 1000;
 static double openedAt = 0, closingAt = 0, lastFrame = 0;
 static flyouts::Placement placement; // under the panel button, or beside a left/right panel (flyout_frame.hpp)
 static flyouts::Shown frameShown;
@@ -272,6 +275,7 @@ static bool stepAnimations(float dt) {
         approach(a.peak, peakGoal, peakGoal > a.peak ? 45.f : 7.f);
     }
     busy |= ui::approach(linkHover, hoverPart == PartSettings ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= press.step(dt, ui::reducedMotion());
     float goalHeight = (float)px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxRows));
     approach(heightShown, goalHeight, 16.f);
     if (fabsf(heightShown - goalHeight) < .6f) heightShown = goalHeight;
@@ -352,12 +356,14 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     ui::State rowState;
     rowState.hot = a.hover;
     rowState.disabled = !enabled;
+    rowState.pressed = press.of(pressKey(row, PartNone));
     ui::row(canvas, D2D1::RectF(ui::space::Small * s, line.top + 2 * s,
                                width - ui::space::Small * s, line.bottom - 2 * s),
             L"", L"", nullptr, false, rowState);
     // Icon: the program's own, or the speaker glyph for the master volume and system sounds.
     auto icon = iconRect(row, width);
-    auto box = render::rect(icon);
+    auto box = ui::pressedBox(render::rect(icon), press.of(pressKey(row, PartIcon)), s);
+    ui::pressShade(canvas, box, ui::radius::Button, press.of(pressKey(row, PartIcon)));
     ID2D1Bitmap* bitmap = row > 0 && !apps[row - 1].system ? iconFor(rt, apps[row - 1]) : nullptr;
     float dim = enabled ? 1.f - (1.f - ui::alpha::Hint) * a.mute : ui::alpha::TextDim;
     if (bitmap) {
@@ -431,6 +437,8 @@ static bool draw() {
     rt->PopAxisAlignedClip();
     ui::divider(canvas, 0, (float)r.right, (float)footer.top);
     auto link = settingsRect(r.right);
+    float linkHeld = press.of(SettingsKey);
+    ui::pressShade(canvas, ui::pressedBox(render::rect(link), linkHeld, s), ui::radius::Base, linkHeld);
     canvas.text(tr::get(tr::MixerSettings), link, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
                 canvas.accent(lerp(ui::alpha::TextDim, 1.f, linkHover)), DWRITE_TEXT_ALIGNMENT_CENTER);
     if (flyout.on) flyout.end();
@@ -626,6 +634,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_MOUSELEAVE:
             tracking = false;
+            if (press.held && dragging < 0) {
+                press.up();
+                kick();
+            }
             if (dragging < 0) {
                 hover = -1;
                 hoverPart = PartNone;
@@ -645,17 +657,25 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 SetCapture(w);
                 mouseOver(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             } else if (row == 0 && deviceCount > 1 && inside(deviceNameRect(r.right), GET_X_LPARAM(b), GET_Y_LPARAM(b))) {
+                press.down(pressKey(0, PartNone));
+                kick();
                 deviceMenu();
             } else if (part == PartIcon && (row == 0 ? outputOk : true)) {
+                press.down(pressKey(row, PartIcon));
                 toggleMute(row);
                 kick();
             } else if (part == PartSettings) {
+                press.down(SettingsKey);
                 run(w, L"ms-settings:sound");
                 startClose();
             }
             return 0;
         }
         case WM_LBUTTONUP:
+            if (press.held) {
+                press.up();
+                kick();
+            }
             if (dragging >= 0) {
                 dragging = -1;
                 ReleaseCapture();
@@ -664,6 +684,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_CAPTURECHANGED:
             dragging = -1;
+            press.up();
             kick();
             return 0;
         case WM_MOUSEWHEEL: {

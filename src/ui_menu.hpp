@@ -43,6 +43,7 @@ struct Menu {
     HWND window = nullptr;
     std::vector<RECT> rows; // client coordinates
     std::vector<float> hot;
+    Press press; // the row under the held button (the ui::press rule); the menu acts on release
     RECT card{};
     int sel = -1, margin = 0, result = 0;
     float open = 0.f;
@@ -55,6 +56,7 @@ struct Menu {
     // the parent closes it and hands that row back (`returnRow`), as in the Windows menus.
     Menu* parent = nullptr;
     int parentRow = -1, returnRow = -1, hoverRow = -1;
+    POINT lastOnParentRow{-1, -1}; // screen: where the pointer last was on the parent row that opened this submenu (the safe triangle starts there)
     a11y::Bridge accessible;
     glass::Backdrop backdrop; // blur behind the card while Style::glass is on
 };
@@ -129,6 +131,7 @@ inline void paint(Menu& m) {
         State state;
         state.hot = m.hot[i];
         state.disabled = item.disabled;
+        state.pressed = m.press.of((int)i);
         auto titleRow = r;
         // clarity fills the selected row with the accent: everything drawn on it takes the on-accent colour
         bool lit = m.st.filled((int)i == m.sel) && !item.danger && !item.disabled;
@@ -136,6 +139,7 @@ inline void paint(Menu& m) {
             row(c, r, L"", L"", nullptr, (int)i == m.sel, state, item.danger);
             titleRow.bottom = titleRow.top + 30 * s;
             state.hot = 0;
+            state.pressed = 0.f;
         }
         // A "✓" detail marks an active option and is drawn as a vector tick; other details are hotkeys or values.
         bool ticked = item.detail == L"✓";
@@ -218,6 +222,20 @@ inline void activate(Menu& m, int index) {
     if (m.returnRow >= 0) hoverRow(m, m.returnRow); // the pointer moved to another row of this menu
     else wake(m);
 }
+// True while the pointer crosses the gap between the parent row and this submenu inside the triangle spanned by its last
+// position on that row and the near edge of the submenu card, so a diagonal move towards the submenu does not close it.
+inline bool towardsSubmenu(const Menu& m, POINT now) {
+    if (m.lastOnParentRow.x < 0) return false;
+    RECT window{};
+    GetWindowRect(m.window, &window);
+    LONG top = window.top + m.card.top, bottom = window.top + m.card.bottom;
+    LONG edge = m.lastOnParentRow.x < window.left + m.card.left ? window.left + m.card.left : window.left + m.card.right;
+    auto side = [](POINT a, POINT b, POINT c) { return (double)(b.x - a.x) * (c.y - a.y) - (double)(b.y - a.y) * (c.x - a.x); };
+    POINT a = m.lastOnParentRow, b{edge, top}, c{edge, bottom};
+    double d1 = side(now, a, b), d2 = side(now, b, c), d3 = side(now, c, a);
+    bool negative = d1 < 0 || d2 < 0 || d3 < 0, positive = d1 > 0 || d2 > 0 || d3 > 0;
+    return !(negative && positive);
+}
 inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     auto* m = (Menu*)GetWindowLongPtrW(w, GWLP_USERDATA);
     if (!m) return DefWindowProcW(w, msg, a, b);
@@ -253,6 +271,7 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             m->last = now;
             bool moving = approach(m->open, m->closing ? 0.f : 1.f, dt, m->closing ? time::Close : time::Open);
             for (size_t i = 0; i < m->hot.size(); ++i) moving |= approach(m->hot[i], (int)i == m->sel ? 1.f : 0.f, dt, time::Hover);
+            moving |= m->press.step(dt, reducedMotion());
             InvalidateRect(w, nullptr, FALSE);
             if (!moving) m->frames.enable(false);
             return 0;
@@ -265,6 +284,10 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
                 POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
                 MapWindowPoints(w, m->parent->window, &p, 1);
                 int row = rowAt(*m->parent, p.x, p.y);
+                POINT screen{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+                ClientToScreen(w, &screen);
+                if (row == m->parentRow) m->lastOnParentRow = screen;
+                else if (row >= 0 && towardsSubmenu(*m, screen)) return 0; // heading diagonally for the submenu: keep it open
                 if (row >= 0 && row != m->parentRow) {
                     m->parent->returnRow = row;
                     m->done = true;
@@ -282,11 +305,21 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             if (!PtInRect(&m->card, p)) {
                 m->done = true;
                 m->closeAll = true;
+            } else if (msg == WM_LBUTTONDOWN && !m->closing) {
+                int index = rowAt(*m, p.x, p.y);
+                if (index >= 0) {
+                    m->press.down(index);
+                    wake(*m);
+                }
             }
             return 0;
         }
         case WM_LBUTTONUP:
         case WM_RBUTTONUP: {
+            if (m->press.held) {
+                m->press.up();
+                wake(*m);
+            }
             int index = rowAt(*m, GET_X_LPARAM(b), GET_Y_LPARAM(b));
             if (index >= 0) activate(*m, index);
             return 0;
@@ -317,6 +350,7 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_CAPTURECHANGED:
+            m->press.up();
             if (!m->childOpen && (HWND)b != w) {
                 m->done = true;
                 m->closeAll = true;

@@ -26,6 +26,7 @@
 #include "../src/clip_model.hpp"
 #include "../src/toast_model.hpp"
 #include "motion_tests.hpp"
+#include "media_tests.hpp"
 #include "safe_mode_tests.hpp"
 #include "snap_tests.hpp"
 #include "text_field_tests.hpp"
@@ -1081,6 +1082,7 @@ int main() {
               "the scratchpad and pin commands are plain core commands");
     }
     runMotionTests(check);
+    runMediaTests(check);
     runSafeModeTests(check);
     runSnapTests(check);
     runTextFieldTests(check);
