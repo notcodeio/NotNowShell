@@ -17,6 +17,7 @@
 #include "glass.hpp"
 #include "desktop_icons_shell.hpp"
 #include "wallpaper_host.hpp"
+#include "panel_autohide.hpp"
 MODULE_ABI_EXPORT
 struct Panel {
     HWND w;
@@ -49,6 +50,15 @@ struct Panel {
     bool clockOver = false, clockPressed = false; // the clock opens the notification centre
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
     ULONGLONG easeAt = 0; // tick of the last timer-6 step
+    // Auto-hide (panel_autohide.hpp): `concealed` is the goal, `slide` the progress 0 (in place) .. 1 (outside the
+    // monitor), stepped by timer 8; timer 7 polls the pointer and the foreground while the mode can hide the panel.
+    RECT bandRect{};
+    autohide::State hide;
+    bool concealed = false;
+    float slide = 0.f;
+    ULONGLONG slideAt = 0;
+    HWND fitted = nullptr; // the maximized window the tiler was last asked about, and when (nudgeTiler)
+    ULONGLONG fitAt = 0;
 };
 static Host host;
 static std::vector<Panel*> panels;
@@ -66,6 +76,8 @@ static WPARAM occupiedSpaces = 0;
 static panel::Edge edge = panel::Edge::Top;
 static bool middleClose = false, wheelSwitch = true;
 static bool reserveWorkArea = false;
+static autohide::Mode autoHide = autohide::Mode::Off; // [appearance] panelAutoHide
+static HWND lastForeground = nullptr; // from EV_FOREGROUND: GetForegroundWindow() can be null (switches, private desktops)
 static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
 static ui::TilingOverlay tilingOverlay;
@@ -160,6 +172,7 @@ static void loadSettings() {
     tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
     edge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
     reserveWorkArea = GetPrivateProfileIntW(L"appearance", L"reserveWorkArea", 0, host.config) != 0;
+    autoHide = safemode::active() ? autohide::Mode::Off : autohide::parse(ini(host.config, L"appearance", L"panelAutoHide", L"off"));
     middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
     desktopTheme.free();
@@ -193,7 +206,8 @@ static void keepWorkArea(Panel* p) {
     if (!ownTaskbarMode() && !(host.shell && reserveWorkArea)) return;
     workarea::Monitor mi;
     if (!workarea::info(p->monitor, mi)) return;
-    RECT work = panel::without(mi.bounds, p->height, edge);
+    // Auto-hide "always" keeps no band: the whole monitor (an Explorer taskbar strip left in it is taken back too).
+    RECT work = autohide::reservesBand(autoHide) ? panel::without(mi.bounds, p->height, edge) : mi.bounds;
     p->workReserved = true;
     if (EqualRect(&mi.work, &work)) return;
     // Something keeps resetting it: Explorer settles for a few seconds after start (taskbar auto-hide): pause between bursts instead of writing every tick.
@@ -221,6 +235,147 @@ static void keepWorkArea(Panel* p) {
     workarea::set(mi, work, false);
     tellDesktop();
 }
+// ---- Auto-hide (panel_autohide.hpp) ----
+constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8;
+// The band moved outwards by `out` of its thickness (0 = in place); by default where the slide stands now.
+static RECT slideRect(const Panel* p, float out = -1.f) {
+    RECT r = p->bandRect;
+    int d = (int)lroundf((out < 0.f ? p->slide : out) * (float)p->height);
+    switch (edge) {
+        case panel::Edge::Top: OffsetRect(&r, 0, -d); break;
+        case panel::Edge::Bottom: OffsetRect(&r, 0, d); break;
+        case panel::Edge::Left: OffsetRect(&r, -d, 0); break;
+        case panel::Edge::Right: OffsetRect(&r, d, 0); break;
+    }
+    return r;
+}
+static void finishSlide(Panel* p) {
+    p->slide = p->concealed ? 1.f : 0.f;
+    KillTimer(p->w, SlideTimer);
+    auto r = slideRect(p);
+    SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    if (p->concealed) {
+        ShowWindow(p->w, SW_HIDE);
+        p->backdrop.hide();
+    } else {
+        RemovePropW(p->w, L"AetherUI.Concealed");
+        PostMessageW(host.window, EV_REFRESH, 0, 0); // the tray comes back once the bar is in place
+    }
+}
+// Starts sliding the panel out (concealed) or in. The tray hides at once and returns after the slide (tray.cpp).
+static void setConcealed(Panel* p, bool concealed) {
+    if (p->concealed == concealed) return;
+    p->concealed = concealed;
+    startupLog(host, (std::wstring(concealed ? L"panel auto-hide out at " : L"panel auto-hide in at ") + stamp()).c_str());
+    SetPropW(p->w, L"AetherUI.Concealed", (HANDLE)1);
+    if (concealed) PostMessageW(host.window, EV_REFRESH, 0, 0);
+    if (!concealed && !IsWindowVisible(p->w)) {
+        if (fullscreenForeground(p->monitor)) { // a game took the monitor meanwhile: refresh() shows it later
+            p->slide = 0.f;
+            RemovePropW(p->w, L"AetherUI.Concealed");
+            return;
+        }
+        auto r = slideRect(p);
+        SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+    if (motion::reducedMotion()) {
+        finishSlide(p);
+        return;
+    }
+    p->slideAt = GetTickCount64();
+    SetTimer(p->w, SlideTimer, 15, nullptr);
+}
+static void stepSlide(Panel* p) {
+    ULONGLONG now = GetTickCount64();
+    float dt = std::min(.05f, (now - p->slideAt) / 1000.f);
+    p->slideAt = now;
+    // `slide` is the linear progress; the bar is drawn on the popup curve (ease-out both ways, motion.hpp): leaving
+    // takes Close, arriving takes Open, and a reversed slide continues from where it stands.
+    p->slide = p->concealed ? std::min(1.f, p->slide + dt / motion::Close) : std::max(0.f, p->slide - dt / motion::Open);
+    if (p->slide <= 0.f || p->slide >= 1.f) {
+        finishSlide(p);
+        return;
+    }
+    float out = p->concealed ? motion::ease(p->slide) : 1.f - motion::ease(1.f - p->slide);
+    auto r = slideRect(p, out);
+    SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    InvalidateRect(p->w, nullptr, FALSE); // the glass backdrop follows the bar when it is drawn
+}
+// "Maximized" mode: a maximize of a tiled window is turned by the windows module into a normal window over the whole
+// monitor (property AetherUI.FullTile; Windows never lets a maximized window grow past the work area, which holds our
+// band). Nothing reports a maximize to the tiler at once (no location-change hook), so the panel, which polls anyway in
+// this mode, asks for a layout pass when it sees one; at most every 250 ms.
+static void nudgeTiler(Panel* p, HWND fg) {
+    if (fg == p->fitted && GetTickCount64() - p->fitAt < 250) return;
+    p->fitted = fg;
+    p->fitAt = GetTickCount64();
+    PostMessageW(host.window, EV_REFRESH, 0, 0);
+}
+// True when this thread's desktop is the one receiving input (true when that cannot be told).
+static bool onInputDesktop() {
+    HDESK input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    if (!input) return true;
+    wchar_t inputName[128]{}, ownName[128]{};
+    bool same = !GetUserObjectInformationW(input, UOI_NAME, inputName, sizeof(inputName), nullptr) ||
+                !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, ownName, sizeof(ownName), nullptr) ||
+                !_wcsicmp(inputName, ownName);
+    CloseDesktop(input);
+    return same;
+}
+static bool ourPopupInFront() {
+    wchar_t cls[64]{};
+    GetClassNameW(GetForegroundWindow(), cls, 64);
+    return !wcsncmp(cls, L"AetherUI.", 9) || !wcscmp(cls, L"Shell_TrayWnd");
+}
+static void autoHideTick(Panel* p) {
+    if (autoHide == autohide::Mode::Off) return;
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(p->monitor, &mi)) return;
+    if (fullscreenForeground(p->monitor)) return; // a game: refresh() hides the panel on its own terms
+    auto fg = GetForegroundWindow();
+    if (!fg && IsWindow(lastForeground) && IsWindowVisible(lastForeground)) fg = lastForeground;
+    autohide::Input in;
+    in.mode = autoHide;
+    in.now = GetTickCount64();
+    bool here = fg && !IsIconic(fg) && MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) == p->monitor;
+    // A real maximize leaves the band visible (the window ends under it), so only our full-monitor tile hides the panel.
+    in.maximizedInFront = here && GetPropW(fg, L"AetherUI.FullTile") != nullptr;
+    if (autoHide == autohide::Mode::Maximized && here && IsZoomed(fg) && GetPropW(fg, L"AetherUI.Managed")) nudgeTiler(p, fg);
+    POINT pt{};
+    // Off the input desktop (tests on a private desktop) the cursor reads as 0,0 — the very corner that counts as the
+    // edge: there is no pointer for this panel then.
+    bool pointer = GetCursorPos(&pt) && !(pt.x == 0 && pt.y == 0 && !onInputDesktop());
+    RECT m = mi.rcMonitor;
+    bool inSpan = edge == panel::Edge::Top || edge == panel::Edge::Bottom ? pt.x >= m.left && pt.x < m.right
+                                                                          : pt.y >= m.top && pt.y < m.bottom;
+    int s = autohide::EdgeSlack;
+    in.pointerAtEdge = pointer && inSpan && (edge == panel::Edge::Top      ? pt.y >= m.top && pt.y < m.top + s
+                                  : edge == panel::Edge::Bottom ? pt.y >= m.bottom - s && pt.y < m.bottom
+                                  : edge == panel::Edge::Left   ? pt.x >= m.left && pt.x < m.left + s
+                                                                : pt.x >= m.right - s && pt.x < m.right);
+    in.pointerOverPanel = pointer && PtInRect(&p->bandRect, pt) != 0;
+    in.winHeld = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+    in.popupOpen = ourPopupInFront();
+    bool shown = autohide::step(p->hide, in);
+    setConcealed(p, !shown);
+}
+// Timer 7 runs only while a mode can hide the panel; turning the mode off brings the bar back at once.
+static void autoHideArm(Panel* p) {
+    if (autoHide != autohide::Mode::Off) {
+        SetTimer(p->w, AutoHideTimer, 50, nullptr);
+        return;
+    }
+    KillTimer(p->w, AutoHideTimer);
+    p->hide = {};
+    if (p->concealed) {
+        p->concealed = false;
+        p->slide = 0.f;
+        RemovePropW(p->w, L"AetherUI.Concealed");
+        auto r = slideRect(p);
+        SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        PostMessageW(host.window, EV_REFRESH, 0, 0);
+    }
+}
 static void place(Panel* p) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(p->monitor, &mi);
@@ -240,11 +395,12 @@ static void place(Panel* p) {
         p->appbar = false;
     }
     bool ownTaskbar = ownTaskbarMode();
-    if (p->appbar && ownTaskbar) {
+    bool reserve = autohide::reservesBand(autoHide); // "always": the panel floats over the windows, no appbar
+    if (p->appbar && (ownTaskbar || !reserve)) {
         taskbar::appBarMessage(ABM_REMOVE, &a);
         p->appbar = false;
     }
-    if (!host.shell && !ownTaskbar && !p->appbar && !safemode::active()) { // safe mode sends nothing to Explorer's taskbar: the panel floats
+    if (!host.shell && !ownTaskbar && reserve && !p->appbar && !safemode::active()) { // safe mode sends nothing to Explorer's taskbar: the panel floats
         a.uCallbackMessage = appbarMsg;
         UINT_PTR added = 0; // Explorer not answering in time: no appbar this round, place() retries on the next call
         p->appbar = taskbar::appBarMessage(ABM_NEW, &a, &added) && added != 0;
@@ -256,7 +412,10 @@ static void place(Panel* p) {
         r = a.rc;
     } else
         r = panel::band(r, p->height, edge);
+    p->bandRect = r;
+    r = slideRect(p);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
+    autoHideArm(p);
     keepWorkArea(p); // restored in releaseWorkArea
     // Icons the user left in the strip the panel now covers move out of it once (the work area alone does not move them).
     if (!host.shell && !safemode::active() && (MONITORINFOF_PRIMARY & mi.dwFlags)) desktopicons::nudgeOnce(mi.rcMonitor, p->height, edge);
@@ -293,7 +452,7 @@ static void refresh(Panel* p) {
         }
         return;
     }
-    if (!visible) {
+    if (!visible && !p->concealed) { // an auto-hidden panel comes back through setConcealed(), not here
         auto now = GetTickCount64();
         if (!p->uncoveredSince) p->uncoveredSince = now;
         if (now - p->uncoveredSince < 400) {
@@ -906,6 +1065,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 InvalidateRect(w, nullptr, FALSE);
                 return 0;
             }
+            if (a == AutoHideTimer) {
+                autoHideTick(p);
+                return 0;
+            }
+            if (a == SlideTimer) {
+                stepSlide(p);
+                return 0;
+            }
             if (a == 2) {
                 KillTimer(w, 2);
                 refresh(p);
@@ -1108,6 +1275,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == EV_FOREGROUND) lastForeground = (HWND)b;
     if (m == EV_TILING_NOTICE) tilingNotice.show(device, host, a, (HWND)b);
     if (m == EV_TILING_FRAME) tilingFrame.update(a != 0, (HWND)b);
     if (m == EV_GROUPS)tilingGroups.update(device,host);

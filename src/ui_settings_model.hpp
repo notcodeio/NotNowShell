@@ -24,6 +24,7 @@ inline const std::vector<Field>& fields() {
         {0, L"appearance", L"muted", L"8B91AD", Kind::Color},
         {0, L"appearance", L"font", L"Segoe UI", Kind::Text},
         {0, L"appearance", L"panelOpacity", L"88", Kind::Number, 40, 100},
+        {0, L"appearance", L"panelAutoHide", L"off", Kind::Choice, 0, 0, {L"off", L"maximized", L"always"}},
         {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},
         {0, L"appearance", L"settingsOpacity", L"100", Kind::Number, 85, 100},
         {1, L"windows", L"tiling", L"1", Kind::Toggle},

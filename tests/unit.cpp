@@ -30,6 +30,7 @@
 #include "text_field_tests.hpp"
 #include "flyout_tests.hpp"
 #include "window_reason_tests.hpp"
+#include "panel_autohide_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -1069,5 +1070,6 @@ int main() {
     runTextFieldTests(check);
     runFlyoutTests(check);
     runWindowReasonTests(check);
+    runPanelAutoHideTests(check);
     std::cout << checks << " checks passed\n";
 }

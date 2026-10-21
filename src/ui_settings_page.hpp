@@ -79,6 +79,7 @@ inline std::wstring fieldName(const Field& field) {
     using Pair = std::pair<const wchar_t*, const wchar_t*>;
     static const std::map<std::wstring, Pair> names = {
         {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
+        {L"appearance/panelAutoHide", {L"Hide the panel", L"Скрывать панель"}},
         {L"notifications/systemToasts", {L"Show Windows notifications in AetherUI's card", L"Показывать уведомления Windows в нашей карточке"}},
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
@@ -160,6 +161,10 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     return value;
 }
 inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
+    if (field.section == L"appearance" && field.key == L"panelAutoHide") // panel_autohide.hpp
+        return value == L"maximized" ? tr::pick(L"While a window is maximized", L"Когда окно развёрнуто")
+               : value == L"always"  ? tr::pick(L"Always (shows at the edge or while Win is held)", L"Всегда (появляется у края или по Win)")
+                                     : tr::pick(L"Never", L"Никогда");
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
     if (field.section == L"wallpapers" && field.key == L"fit")

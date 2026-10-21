@@ -233,6 +233,7 @@ inline bool shellSurfaceProcess(DWORD pid) {
 inline HWND fullscreenForeground(HMONITOR monitor) {
     auto w = GetForegroundWindow();
     if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w)) return nullptr;
+    if (GetPropW(w, L"AetherUI.FullTile")) return nullptr; // our "maximized over the whole monitor" tile is no game (windows.cpp)
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     if (pid == GetCurrentProcessId()) return nullptr;

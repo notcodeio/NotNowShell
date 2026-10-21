@@ -146,6 +146,8 @@ inline void externalMoves(const std::vector<monitorid::Entry>& previous) {
 inline void position(Client& client, layout::Rect target) {
     if (!valid(client)) return;
     if (keepUserMaximized(client)) return; // windows.cpp: a tiled window the user maximized keeps its slot
+    if (client.fullTile) target = fullTileRect(client); // the auto-hide "maximized" mode: over the whole monitor
+    releaseFullTile(client);
     if (IsZoomed(client.w)) {
         auto now = GetTickCount64();
         if (!client.positionedAt || now - client.positionedAt >= 250) {
