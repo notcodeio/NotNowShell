@@ -79,6 +79,8 @@ inline std::wstring fieldName(const Field& field) {
     using Pair = std::pair<const wchar_t*, const wchar_t*>;
     static const std::map<std::wstring, Pair> names = {
         {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
+        {L"notifications/systemToasts", {L"Show Windows notifications in AetherUI's card", L"Показывать уведомления Windows в нашей карточке"}},
+        {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
         {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
         {L"clipboard/limit", {L"Clipboard entries kept", L"Записей в истории буфера"}},

@@ -21,6 +21,9 @@
 #include <commctrl.h>
 #include <cstring>
 #include <map>
+#include <thread>
+#include "toast_model.hpp"
+#include "toast_source.hpp"
 MODULE_ABI_EXPORT
 // Shell32 transports NOTIFYICONDATA as fixed-width 32-bit handles, including on x64.
 // This Explorer-compatible WM_COPYDATA protocol is undocumented: keep it isolated.
@@ -193,6 +196,8 @@ static ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, Icon& i, int size) {
 struct Notice {
     Icon source;
     std::wstring title, text;
+    bool toast = false;           // a Windows toast (no tray icon behind it): a click opens the application
+    std::wstring aumid;
 };
 static HWND balloon = nullptr;
 static std::vector<Notice> notices;
@@ -202,18 +207,20 @@ static void showNotice();
 static void dismissNotice(UINT reason) {
     if (notices.empty()) return;
     auto source = notices.front().source;
-    bool shown = noticeVisible;
+    bool shown = noticeVisible, isToast = notices.front().toast;
+    auto aumid = notices.front().aumid;
     noticeVisible = false;
     KillTimer(balloon, 1);
     ShowWindow(balloon, SW_HIDE);
     balloonGlass.hide();
     notices.erase(notices.begin());
-    if (shown) callback(source, reason);
+    if (shown && !isToast) callback(source, reason);
+    if (isToast && reason == NIN_BALLOONUSERCLICK && !aumid.empty()) run(balloon, L"shell:AppsFolder\\" + aumid); // the application of the toast
     showNotice();
 }
 static void showNotice() {
     if (noticeVisible || !balloon) return;
-    while (!notices.empty() && !IsWindow(notices.front().source.owner)) notices.erase(notices.begin());
+    while (!notices.empty() && !notices.front().toast && !IsWindow(notices.front().source.owner)) notices.erase(notices.begin());
     if (notices.empty()) return;
     // Keep notifications queued while a fullscreen game or video is in front.
     if (fullscreenForeground(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY))) return;
@@ -249,7 +256,7 @@ static void showNotice() {
     UINT seconds = 10;
     SystemParametersInfoW(SPI_GETMESSAGEDURATION, 0, &seconds, 0);
     SetTimer(balloon, 1, std::max(10u, std::min(60u, seconds)) * 1000, nullptr);
-    callback(notices.front().source, NIN_BALLOONSHOW);
+    if (!notices.front().toast) callback(notices.front().source, NIN_BALLOONSHOW);
 }
 static void cancelNotices(const Icon& icon) {
     auto matches = [&](const Notice& n) {
@@ -305,6 +312,96 @@ static void receiveNotice(const Icon& icon, const WireIcon& n) {
     notices.push_back(
         {icon, std::wstring(n.infoTitle, wcsnlen(n.infoTitle, 64)), std::wstring(n.info, wcsnlen(n.info, 256))});
     showNotice();
+}
+// ---- Windows toasts: shown in our card, taken back from Windows --------------------------------------------------------------
+// A worker thread watches the notification platform (toast_source.hpp). A toast of an application is parsed, written to the
+// notification history, shown in the card and, with `[notifications] hideSystem=1` (default), removed from Windows so its own
+// banner goes away. Calls and alarms stay with Windows. `[notifications] systemToasts=0` turns the bridge off.
+constexpr UINT ToastMsg = WM_APP + 31;
+struct IncomingToast {
+    std::wstring app, aumid, title, text;
+};
+static std::thread toastThread;
+static HANDLE toastStop = nullptr;
+static bool quietNow() { // do not disturb, or a focus session started from quick settings (`[quick] focusUntil`, seconds since 1970)
+    return GetPrivateProfileIntW(L"notifications", L"dnd", 0, host.config) != 0 ||
+           (unsigned long long)GetPrivateProfileIntW(L"quick", L"focusUntil", 0, host.config) > (unsigned long long)time(nullptr);
+}
+static void receiveToast(IncomingToast* in) {
+    std::unique_ptr<IncomingToast> toast(in);
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    quick::appendHistory(std::wstring(host.config) + L".notifications.log",
+                         quick::formatLine(((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime, toast->app, toast->title, toast->text));
+    if (quietNow() || notices.size() >= 32) return;
+    QUERY_USER_NOTIFICATION_STATE state{};
+    if (SUCCEEDED(SHQueryUserNotificationState(&state)) && (state == QUNS_BUSY || state == QUNS_PRESENTATION_MODE)) return; // a full-screen application asked for quiet
+    Notice notice{};
+    notice.toast = true;
+    notice.aumid = toast->aumid;
+    notice.title = toast->title;
+    notice.text = toast->text;
+    notices.push_back(std::move(notice));
+    showNotice();
+}
+static std::wstring toastAppName(const std::wstring& aumid) {
+    IShellItem* item = nullptr;
+    std::wstring name;
+    if (SUCCEEDED(SHCreateItemFromParsingName((L"shell:AppsFolder\\" + aumid).c_str(), nullptr, IID_PPV_ARGS(&item))) && item) {
+        PWSTR text = nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &text)) && text) {
+            name = text;
+            CoTaskMemFree(text);
+        }
+        item->Release();
+    }
+    return name.empty() ? toast::guessApp(aumid) : name;
+}
+static void toastWorker(HWND target, std::wstring config) {
+    radios::combase().initialize(1); // RO_INIT_MULTITHREADED
+    toastsrc::Source source;
+    if (!source.open()) return; // no platform database or no access: Windows keeps showing its own banners
+    std::map<std::wstring, std::wstring> names;
+    std::wstring lastKey;
+    ULONGLONG lastAt = 0;
+    while (WaitForSingleObject(toastStop, 100) == WAIT_TIMEOUT) {
+        if (!GetPrivateProfileIntW(L"notifications", L"systemToasts", 1, config.c_str())) continue;
+        for (auto& item : source.poll()) {
+            auto parsed = toast::parse(item.payload);
+            if (!parsed.valid || toast::leaveToWindows(parsed)) continue;
+            if (GetPrivateProfileIntW(L"notifications", L"hideSystem", 1, config.c_str())) source.remove(item.id);
+            auto key = item.aumid + L"\n" + parsed.title + L"\n" + parsed.text;
+            if (key == lastKey && GetTickCount64() - lastAt < 3000) continue; // the same toast twice in a row (an update)
+            lastKey = key;
+            lastAt = GetTickCount64();
+            auto& name = names[item.aumid];
+            if (name.empty()) name = toastAppName(item.aumid);
+            auto* in = new IncomingToast{name, item.aumid, parsed.title, parsed.text};
+            if (parsed.text.empty()) { // a single line: the application's name is the title
+                in->text = parsed.title;
+                in->title = name;
+            }
+            if (!PostMessageW(target, ToastMsg, 0, (LPARAM)in)) delete in;
+        }
+    }
+    source.close();
+}
+static bool realDesktop() { // tests run cores on private desktops or with fake stores: they must never take the user's toasts
+    if (GetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", nullptr, 0) || GetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", nullptr, 0)) return false;
+    wchar_t name[64]{};
+    DWORD n = 0;
+    return GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, name, sizeof(name), &n) && !_wcsicmp(name, L"Default");
+}
+static void startToasts() {
+    if (toastThread.joinable() || !GetPrivateProfileIntW(L"notifications", L"systemToasts", 1, host.config) || safemode::active() || !realDesktop()) return;
+    toastStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    toastThread = std::thread(toastWorker, tray, std::wstring(host.config));
+}
+static void stopToasts() {
+    if (toastStop) SetEvent(toastStop);
+    if (toastThread.joinable()) toastThread.join();
+    if (toastStop) CloseHandle(toastStop);
+    toastStop = nullptr;
 }
 static RECT closeZone(HWND w) {
     RECT r;
@@ -1955,6 +2052,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             break;
         }
+        case ToastMsg: receiveToast((IncomingToast*)b); return 0;
         case FrameMsg:
             pump.ack();
             if (animRunning) stepAnimations();
@@ -2039,6 +2137,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     }
     syncIndicators();
     PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0); // posted: a hung window cannot stall the shell
+    startToasts();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
@@ -2054,7 +2153,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
         if (balloon) InvalidateRect(balloon, nullptr, TRUE);
     }
     if (m == EV_REFRESH && tray) {
-        if (noticeVisible && !notices.empty() && !IsWindow(notices.front().source.owner))
+        if (noticeVisible && !notices.empty() && !notices.front().toast && !IsWindow(notices.front().source.owner))
             dismissNotice(NIN_BALLOONHIDE);
         icons.erase(std::remove_if(icons.begin(), icons.end(),
                                    [](auto& i) {
@@ -2070,7 +2169,8 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM, LPARAM) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
-    if (noticeVisible && !notices.empty()) callback(notices.front().source, NIN_BALLOONHIDE);
+    stopToasts();
+    if (noticeVisible && !notices.empty() && !notices.front().toast) callback(notices.front().source, NIN_BALLOONHIDE);
     notices.clear();
     noticeVisible = false;
     for (auto& i : icons) {
