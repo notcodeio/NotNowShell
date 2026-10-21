@@ -463,7 +463,7 @@ static bool drawBalloon() {
             GetWindowRect(balloon, &frame);
             LONG dx = (LONG)lroundf(slide);
             balloonGlass.place(balloon, RECT{frame.left + (LONG)card.left + dx, frame.top + (LONG)card.top, frame.left + (LONG)card.right + dx, frame.top + (LONG)card.bottom},
-                               !skin::isLight(theme.bg));
+                               theme.bg);
         } else
             balloonGlass.hide();
         glass::decorate(dc, card, glass::Radius * s, theme.bg, s, .22f);
@@ -472,7 +472,7 @@ static bool drawBalloon() {
     for (int k = 4; k >= 1; --k)
         render::fillRound(dc, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
                           radius + k * 2 * s, render::color(RGB(0, 0, 0), .05f));
-    render::fillRound(dc, card, radius, render::color(theme.bg, popupOpacity / 100.f));
+    render::fillRound(dc, card, radius, render::color(theme.bg, skin::cardAlpha(popupOpacity)));
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);
     }
@@ -1234,7 +1234,7 @@ static bool drawDrawer() {
             RECT frame{};
             GetWindowRect(drawer, &frame);
             drawerGlass.place(drawer, RECT{frame.left + (LONG)card.left, frame.top + (LONG)card.top, frame.left + (LONG)card.right, frame.top + (LONG)card.bottom},
-                              !skin::isLight(theme.bg));
+                              theme.bg);
         } else
             drawerGlass.hide();
         glass::decorate(dc, card, glass::Radius * s, theme.bg, s, .22f);
@@ -1242,7 +1242,7 @@ static bool drawDrawer() {
     for (int k = 4; k >= 1; --k)
         render::fillRound(dc, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
                           radius + k * 2 * s, render::color(RGB(0, 0, 0), .05f));
-    render::fillRound(dc, card, radius, render::color(theme.bg, popupOpacity / 100.f));
+    render::fillRound(dc, card, radius, render::color(theme.bg, skin::cardAlpha(popupOpacity)));
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);
     }
@@ -1616,7 +1616,7 @@ static void drawEditor() {
     ui::Style st;
     st.init(host.config, GetDpiForWindow(editor));
     ui::Canvas c{dc, device.write, st};
-    dc->Clear(render::color(theme.bg, popupOpacity / 100.f));
+    dc->Clear(render::color(theme.bg, skin::cardAlpha(popupOpacity)));
     auto list = editorIcons();
     editorKeys.clear();
     RECT title{(LONG)(16 * s), (LONG)(8 * s), r.right - (LONG)(16 * s), (LONG)(32 * s)};

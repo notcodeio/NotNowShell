@@ -216,7 +216,7 @@ class Tooltip {
             glass::decorate(dc, card, glass::Radius * s, style_.bg, s, .22f);
         } else {
             shadow(c, card, radius::Button);
-            c.fill(card, radius::Button, render::color(style_.bg, style_.popupOpacity / 100.f));
+            c.fill(card, radius::Button, render::color(style_.bg, skin::cardAlpha(style_.popupOpacity)));
             c.stroke(card, radius::Button, c.fg(alpha::Border));
         }
         RECT text{(LONG)card.left, (LONG)card.top, (LONG)card.right, (LONG)card.bottom};

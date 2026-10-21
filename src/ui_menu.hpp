@@ -109,13 +109,13 @@ inline void paint(Menu& m) {
             RECT frame{};
             GetWindowRect(m.window, &frame);
             m.backdrop.place(m.window, RECT{frame.left + m.card.left, frame.top + m.card.top, frame.left + m.card.right, frame.top + m.card.bottom},
-                             !skin::isLight(m.st.bg));
+                             m.st.bg);
         } else
             m.backdrop.hide();
         glass::decorate(dc, card, glass::Radius * s, m.st.bg, s, .22f);
     } else {
         shadow(c, card, radius::Card);
-        c.fill(card, radius::Card, render::color(m.st.bg, m.st.popupOpacity / 100.f));
+        c.fill(card, radius::Card, render::color(m.st.bg, skin::cardAlpha(m.st.popupOpacity)));
         c.stroke(card, radius::Card, c.fg(alpha::Border));
     }
     float iconSize = 18 * s, pad = space::Medium * s;

@@ -70,14 +70,14 @@ inline void decorate(ID2D1RenderTarget* dc, const D2D1_RECT_F& card, float radiu
     render::fillRound(dc, card, radius, render::color(base, tint));
     // Diagonal sheen: bright in the upper left, nearly clear in the lower right.
     if (auto sheen = gradient(dc, D2D1::Point2F(card.left, card.top), D2D1::Point2F(card.right, card.bottom),
-                              D2D1::ColorF(1, 1, 1, dark ? .17f : .42f), D2D1::ColorF(1, 1, 1, dark ? .03f : .09f))) {
+                              D2D1::ColorF(1, 1, 1, dark ? .08f : .22f), D2D1::ColorF(1, 1, 1, dark ? .02f : .05f))) {
         dc->FillRoundedRectangle(round, sheen);
         sheen->Release();
     }
     // A soft glow where the light hits the upper left corner.
     float width = card.right - card.left, height = card.bottom - card.top;
     {
-        D2D1_GRADIENT_STOP stops[2]{{0.f, D2D1::ColorF(1, 1, 1, dark ? .20f : .46f)}, {1.f, D2D1::ColorF(1, 1, 1, 0.f)}};
+        D2D1_GRADIENT_STOP stops[2]{{0.f, D2D1::ColorF(1, 1, 1, dark ? .10f : .24f)}, {1.f, D2D1::ColorF(1, 1, 1, 0.f)}};
         ID2D1GradientStopCollection* collection = nullptr;
         ID2D1RadialGradientBrush* glow = nullptr;
         if (SUCCEEDED(dc->CreateGradientStopCollection(stops, 2, &collection)) &&
@@ -110,7 +110,8 @@ constexpr float Radius = 8.f;
 struct Backdrop {
     HWND window = nullptr;
     RECT at{};
-    bool dark = true, shown = false;
+    COLORREF base = 0;
+    bool shown = false;
     static void registerClass() {
         WNDCLASSW wc{};
         wc.lpfnWndProc = DefWindowProcW;
@@ -118,9 +119,11 @@ struct Backdrop {
         wc.lpszClassName = L"AetherUI.Glass";
         RegisterClassW(&wc); // fails when another module of the process registered it first: that is fine
     }
-    static unsigned tint(bool dark) { return dark ? 0x7014100Eu : 0x78F6F2EEu; } // 0xAABBGGRR
+    // Acrylic takes the palette background (palette=material: already tinted by the wallpaper hue), about 70 % opaque so text keeps
+    // the contrast the palette guarantees whatever lies behind the card.
+    static unsigned tint(COLORREF base) { return 0xB0000000u | (base & 0xFFFFFFu); } // 0xAABBGGRR
     // `above`: the window this one sits directly under in z-order. `screen`: the card in screen coordinates.
-    void place(HWND above, const RECT& screen, bool isDark) {
+    void place(HWND above, const RECT& screen, COLORREF paletteBase) {
         if (!window) {
             registerClass();
             window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.Glass",
@@ -131,9 +134,9 @@ struct Backdrop {
             noBorder(window);
             shown = false;
         }
-        if (shown && EqualRect(&at, &screen) && dark == isDark) return;
-        if (!shown || dark != isDark) accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, tint(isDark));
-        dark = isDark;
+        if (shown && EqualRect(&at, &screen) && base == paletteBase) return;
+        if (!shown || base != paletteBase) accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, tint(paletteBase));
+        base = paletteBase;
         at = screen;
         SetWindowPos(window, above, screen.left, screen.top, screen.right - screen.left, screen.bottom - screen.top,
                      SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -155,15 +158,15 @@ struct Backdrop {
 // HwndRenderTarget for a composition swap chain with per-pixel alpha, so the card can be translucent; the fade a
 // layered window gets from SetLayeredWindowAttributes is done with a layer opacity instead (the blur itself shows
 // at once). Usage: `if (flyout.want(config)) styles |= WS_EX_NOREDIRECTIONBITMAP, else WS_EX_LAYERED`; after the
-// window exists `flyout.enable(window, dark)`; then draw between `begin` and `end` and skip the opaque clear/card.
+// window exists `flyout.enable(window, palette.bg)`; then draw between `begin` and `end` and skip the opaque clear/card.
 struct Flyout {
     bool on = false;
     render::Device* device = nullptr;
     render::Surface surface;
     static bool want(const wchar_t* config) { return active(config); }
-    void enable(HWND window, bool dark) {
+    void enable(HWND window, COLORREF base) {
         noBorder(window);
-        on = accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, Backdrop::tint(dark));
+        on = accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, Backdrop::tint(base));
     }
     // The device context with the back buffer bound and the card (tint, sheen, rim) already drawn, or null.
     ID2D1DeviceContext* begin(render::Device& d, HWND window, float opacity, COLORREF base, float s) {

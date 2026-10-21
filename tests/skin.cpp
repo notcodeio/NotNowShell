@@ -71,6 +71,13 @@ int main() {
             check(blue.h > 235.f && blue.h < 275.f, "clarity accent stays a system blue");
         }
         check(skin::onAccent(RGB(0xF0, 0xE0, 0x60)) != RGB(255, 255, 255), "a light accent gets dark selection text");
+        // card opacity: the low end of the slider keeps its look, near-opaque values let less than one level of white through
+        check(std::fabs(skin::cardAlpha(80) - .8f) < 1e-4f && skin::cardAlpha(100) == 1.f, "card opacity ends stay put");
+        check(std::fabs(skin::cardAlpha(90) - .95f) < 1e-4f, "card opacity 90 % is 95 % opaque");
+        check((1.f - skin::cardAlpha(97)) * 184.f < 1.f && (1.f - skin::cardAlpha(98)) * 184.f < 1.f,
+              "97 and 98 % let under one level of white text through a dark card");
+        for (int p = 80; p < 100; ++p) check(skin::cardAlpha(p) < skin::cardAlpha(p + 1), "card opacity grows with the setting");
+        check(skin::cardAlpha(10) == skin::cardAlpha(80) && skin::cardAlpha(500) == 1.f, "card opacity clamps the setting");
         check(skin::followsAppMode(L"clarity") && skin::followsAppMode(L"material") && !skin::followsAppMode(L"nord"),
               "themes that follow the app mode");
         {
