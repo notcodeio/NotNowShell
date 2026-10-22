@@ -24,7 +24,7 @@ static vsync::Pump frames;
 static sysmon::Sampler sampler;
 static sysmon::Snapshot now;
 static int dpi = 96, panelWidth = 0, anchorX = 0, anchorY = 0;
-static bool anchored = false, closing = false, activated = false, buttonHot = false;
+static bool anchored = false, closing = false, activated = false, buttonHot = false, fastData = true;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static float shown[3]{}, buttonAmount = 0.f;
 static ui::Press press;
@@ -150,6 +150,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 step();
             } else if (a == DataTimer && !closing) {
                 now = sampler.snapshot();
+                if (now.memoryTotal != 0 && fastData) { // the first reading is in: back to the calm one-second beat
+                    fastData = false;
+                    SetTimer(w, DataTimer, 1000, nullptr);
+                }
                 wake();
             }
             return 0;
@@ -269,7 +273,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     applyGeometry();
     ShowWindow(window, SW_SHOWNA);
     SetForegroundWindow(window);
-    SetTimer(window, DataTimer, 1000, nullptr);
+    SetTimer(window, DataTimer, 200, nullptr); // until the first reading arrives (a cold start of the counters can take a second)
     wake();
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
