@@ -23,6 +23,7 @@
 #include <map>
 #include <thread>
 #include "media.hpp"
+#include "sysmon.hpp"
 #include "toast_model.hpp"
 #include "toast_source.hpp"
 MODULE_ABI_EXPORT
@@ -630,7 +631,7 @@ static bool hasChevron() {
 // shows them itself. They are slots before the drawer button; `[tray] indicators=` picks them and their order.
 // Sound and battery are two cells wide (icon, then the percentage).
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media } kind;
+    enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media, System } kind;
     std::wstring text, tip;
     int level = 0;         // battery or sound percent
     bool charging = false; // battery: on mains power
@@ -638,13 +639,17 @@ struct Indicator {
     bool known = true;     // sound: an output device was read
     int link = 0;          // network: 0 none, 1 Ethernet, 2 Wi-Fi
     bool playing = false;  // media: a track is playing (the glyph is "pause"), else "play"
+    int cpu = 0, memory = 0, gpu = 0; // system: load in percent (three mini bars)
+    bool gpuKnown = false;
     int cells() const { return kind == Battery || kind == Sound ? 2 : 1; }
     bool same(const Indicator& o) const {
         return kind == o.kind && text == o.text && tip == o.tip && level == o.level && charging == o.charging &&
-               link == o.link && muted == o.muted && known == o.known && playing == o.playing;
+               link == o.link && muted == o.muted && known == o.known && playing == o.playing && cpu == o.cpu && memory == o.memory &&
+               gpu == o.gpu && gpuKnown == o.gpuKnown;
     }
 };
 static media::Service mediaService; // polls the system media sessions while the module is on (media.hpp)
+static sysmon::Sampler systemSampler; // CPU / memory / GPU load while the `system` module is on (sysmon.hpp)
 constexpr UINT MediaMsg = WM_APP + 32;
 static std::vector<Indicator> indicators;
 static std::vector<Indicator::Kind> wantedIndicators;
@@ -674,6 +679,8 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::Files);
         else if (name == L"quick")
             wantedIndicators.push_back(Indicator::Quick);
+        else if (name == L"system")
+            wantedIndicators.push_back(Indicator::System);
     // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is ShellarchyQuick --media.
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
 }
@@ -774,6 +781,13 @@ static bool refreshIndicators() {
             i.tip = tr::get(tr::MenuFiles);
         } else if (kind == Indicator::Quick) {
             i.tip = tr::pick(L"Quick settings", L"Быстрые настройки");
+        } else if (kind == Indicator::System) {
+            auto load = systemSampler.snapshot();
+            i.cpu = load.cpu;
+            i.memory = load.memory;
+            i.gpu = load.gpu;
+            i.gpuKnown = load.gpuKnown;
+            i.tip = sysmon::tipText(load, tr::russian());
         } else if (kind == Indicator::Media) {
             auto now = mediaService.snapshot();
             if (!now.present()) continue; // nothing is playing anywhere: the module is not shown
@@ -1455,6 +1469,18 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
                      i.playing ? render::color(theme.accent, .75f + .25f * amount) : ink, DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
+    if (i.kind == Indicator::System) { // three mini meters side by side: processor, memory, graphics card
+        float barW = 4.f * s, gap = 3.f * s, barH = 16.f * s, total = 3 * barW + 2 * gap, left = cx - total / 2.f, bottom = cy + barH / 2.f;
+        int levels[3] = {i.cpu, i.memory, i.gpuKnown ? i.gpu : -1};
+        for (int b = 0; b < 3; ++b) {
+            float x = left + b * (barW + gap);
+            render::fillRound(dc, D2D1::RectF(x, bottom - barH, x + barW, bottom), 2.f * s, render::color(theme.fg, .16f * alpha));
+            if (levels[b] < 0) continue;
+            float h = (float)sysmon::barHeight(levels[b], (int)barH, std::max(2, (int)(2 * s)));
+            if (h > 0) render::fillRound(dc, D2D1::RectF(x, bottom - h, x + barW, bottom), 2.f * s, render::color(theme.accent, (.6f + .4f * amount) * alpha));
+        }
+        return;
+    }
     if (i.kind == Indicator::Files || i.kind == Indicator::Sound) {
         float dim = i.kind == Indicator::Sound && i.muted ? .55f : 1.f;
         auto box = D2D1::RectF(cx - cell / 2.f, cy - cell / 2.f, cx + cell / 2.f, cy + cell / 2.f);
@@ -1528,6 +1554,8 @@ static void syncIndicators() {
     refreshIndicators();
     if (std::find(wantedIndicators.begin(), wantedIndicators.end(), Indicator::Media) != wantedIndicators.end()) mediaService.start(tray, MediaMsg);
     else mediaService.stop();
+    if (std::find(wantedIndicators.begin(), wantedIndicators.end(), Indicator::System) != wantedIndicators.end()) systemSampler.start();
+    else systemSampler.stop();
     if (wantedIndicators.empty())
         KillTimer(tray, IndicatorTimer);
     else
@@ -1580,6 +1608,11 @@ static void activateIndicator(int slot, bool middle) {
         if (i.kind == Indicator::Media) { // the player flyout: cover, title, progress and the buttons
             auto arguments = L"--media --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
             run(tray, L"ShellarchyQuick.exe", arguments.c_str());
+            return;
+        }
+        if (i.kind == Indicator::System) { // the load flyout: meters and a button for the Task Manager
+            auto arguments = L"--config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
+            run(tray, L"ShellarchySystem.exe", arguments.c_str());
             return;
         }
         if (i.kind == Indicator::Quick) { // its own flyout: toggles tiles and sliders, not a card of the core
@@ -1854,7 +1887,7 @@ static void indicatorMenu(int slot) {
     closeDrawer();
     HWND previous = GetForegroundWindow(); // a layout is switched for the window that had the focus
     enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, OpenManager,
-           ChooseManager, MediaPlay, MediaNext, MediaPrevious, MediaHide, Device = 100, Layout = 200 };
+           ChooseManager, MediaPlay, MediaNext, MediaPrevious, MediaHide, OpenTaskManager, Device = 100, Layout = 200 };
     auto item = [](int id, const wchar_t* label, const std::wstring& detail = L"") {
         ui::MenuItem entry;
         entry.id = id;
@@ -1900,6 +1933,9 @@ static void indicatorMenu(int slot) {
         }
         if (!items.empty()) items.push_back(ui::MenuItem::line());
         items.push_back(item(LanguageSettings, tr::pick(L"Language and keyboard settings", L"Параметры языка и клавиатуры")));
+    } else if (kind == Indicator::System) {
+        items.push_back(item(OpenCard, tr::pick(L"System load", L"Нагрузка системы")));
+        items.push_back(item(OpenTaskManager, tr::pick(L"Task Manager", L"Диспетчер задач")));
     } else if (kind == Indicator::Quick) {
         items.push_back(item(OpenCard, tr::pick(L"Quick settings", L"Быстрые настройки")));
     } else if (kind == Indicator::Media) {
@@ -1948,6 +1984,8 @@ static void indicatorMenu(int slot) {
         command(host, ReloadConfig);
     } else if (id == OpenCard)
         activateIndicator(slot, false);
+    else if (id == OpenTaskManager)
+        run(nullptr, L"taskmgr.exe");
     else if (id == OpenManager)
         command(host, OpenFiles);
     else if (id == ChooseManager)
@@ -2288,6 +2326,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
     Activity active(host);
     if (m == EV_GAME) {
         gameFront = a != 0;
+        systemSampler.pause(gameFront); // no counters are read while a game is in front
         if (!tray) return;
         if (gameFront) {
             KillTimer(tray, IndicatorTimer);
@@ -2332,6 +2371,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
     mediaService.stop();
+    systemSampler.stop();
     stopToasts();
     if (noticeVisible && !notices.empty() && !notices.front().toast) callback(notices.front().source, NIN_BALLOONHIDE);
     notices.clear();

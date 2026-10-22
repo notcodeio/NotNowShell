@@ -930,6 +930,13 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
         if (!covered && !(shell ? RegisterHotKey(w, 7, MOD_WIN | MOD_NOREPEAT, VK_TAB) : winkeys::add(w, 7, MOD_WIN, VK_TAB)))
             startupLog(Host{w, config, FALSE}, L"Shellarchy: Win+Tab could not be taken from Task View");
     }
+    unbind(w, 8);
+    bind(w, 8, config, L"run", L"Mod+R", shell); // the Run window replaces Windows' own
+    unbind(w, 9);
+    bind(w, 9, config, L"snip", L"Mod+Shift+S", shell); // the screenshot tool replaces the Snipping Tool
+    unbind(w, 10);
+    bind(w, 10, config, L"files", L"Mod+E", shell); // Win+E opens the chosen file manager, not Explorer
+    bindBlocked(w, config, shell);
     return launcherKey;
 }
 // Keep the top edge fixed and shrink the list to the rows actually shown.
@@ -2385,6 +2392,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (a == 4) openFlyout(L"ShellarchyQuick.exe", L"--center");
             else if (a == 5 || a == 7) openFlyout(L"ShellarchyOverview.exe", L"");
             else if (a == 6) openFlyout(L"ShellarchyClip.exe", L"--show");
+            else if (a == 8) openFlyout(L"ShellarchyRun.exe", L"");
+            else if (a == 9) openFlyout(L"ShellarchySnip.exe", L"");
+            else if (a == 10) command(host, OpenFiles);
             else open();
             return 0;
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back
@@ -2755,7 +2765,7 @@ static bool createWindow(const wchar_t* config) {
 }
 static void destroyWindow() {
     settingsPage.stop();
-    for (int id = 1; id <= 6; ++id) unbind(window, id);
+    unbindAll(window);
     if (glassOn) KillTimer(window, CaretTimer);
     flyout.detach();
     flyout.on = false;
@@ -2908,7 +2918,7 @@ extern "C" __declspec(dllexport) void Stop() {
     settingsPage.stop();
     stopScan();
     stopStore();
-    for (int id = 1; id <= 6; ++id) unbind(window, id);
+    unbindAll(window);
     // Icon workers are not waited for (a stuck shell icon handler must not freeze the shell): the DLL stays pinned until
     // they return, and the new generation makes them drop their result.
     {

@@ -357,6 +357,18 @@ inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk, UINT modifi
                 vk = VK_DOWN;
             else if (t == L"grave")
                 vk = VK_OEM_3; // the backtick / tilde key
+            else if (t == L"home")
+                vk = VK_HOME;
+            else if (t == L"end")
+                vk = VK_END;
+            else if (t == L"delete")
+                vk = VK_DELETE;
+            else if (t == L"comma")
+                vk = VK_OEM_COMMA;
+            else if (t == L"period")
+                vk = VK_OEM_PERIOD;
+            else if (t == L"printscreen" || t == L"prtsc")
+                vk = VK_SNAPSHOT;
             else if (t.size() == 1 && ((t[0] >= L'a' && t[0] <= L'z') || (t[0] >= L'0' && t[0] <= L'9')))
                 vk = (UINT)towupper(t[0]);
             else if (t.size() >= 2 && t[0] == L'f') {
@@ -385,6 +397,7 @@ struct Entry {
     UINT mods, vk;
     HWND window;
     int id;
+    bool block = false; // swallowed only: the chord does nothing and Windows never sees it
 };
 inline std::vector<Entry>& table() {
     static std::vector<Entry> entries;
@@ -462,7 +475,7 @@ inline LRESULT CALLBACK proc(int code, WPARAM w, LPARAM l) {
                 {
                     Guard guard;
                     for (auto& e : table())
-                        if (e.vk == key->vkCode && e.mods == mods && IsWindow(e.window)) {
+                        if (e.vk == key->vkCode && e.mods == mods && (e.block || IsWindow(e.window))) {
                             match = e;
                             found = true;
                             break;
@@ -470,7 +483,7 @@ inline LRESULT CALLBACK proc(int code, WPARAM w, LPARAM l) {
                 }
                 if (found) {
                     keys.push_back(key->vkCode);
-                    PostMessageW(match.window, WM_HOTKEY, (WPARAM)match.id, MAKELPARAM(mods, key->vkCode));
+                    if (!match.block) PostMessageW(match.window, WM_HOTKEY, (WPARAM)match.id, MAKELPARAM(mods, key->vkCode));
                     INPUT dummy[2]{};
                     dummy[0].type = dummy[1].type = INPUT_KEYBOARD;
                     dummy[0].ki.wVk = dummy[1].ki.wVk = 0xE8; // unassigned virtual key
@@ -543,14 +556,14 @@ inline void stopThread() {
     alive() = false;
     held().clear();
 }
-inline bool add(HWND window, int id, UINT mods, UINT vk) {
+inline bool add(HWND window, int id, UINT mods, UINT vk, bool block = false) {
     mods &= ~(UINT)MOD_NOREPEAT;
     {
         Guard guard;
         auto& entries = table();
         entries.erase(std::remove_if(entries.begin(), entries.end(), [&](auto& e) { return e.window == window && e.id == id; }),
                       entries.end());
-        entries.push_back({mods, vk, window, id});
+        entries.push_back({mods, vk, window, id, block});
     }
     auto& t = worker();
     if (!t.thread) {
@@ -627,6 +640,46 @@ inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const 
     Host logHost{w, file, FALSE};
     startupLog(logHost, message.c_str());
     return false;
+}
+// Windows chords that would put a native window or an action of its own on top of the shell (show desktop, Windows' own
+// virtual desktops, widgets, Copilot, Game Bar, snap layouts ...). `[keys] blocked=` lists the ones the keyboard hook
+// swallows; an empty value gives all of them back to Windows.
+inline const wchar_t* DefaultBlockedChords =
+    L"Win+D;Win+M;Win+Home;Win+Ctrl+D;Win+Ctrl+Left;Win+Ctrl+Right;Win+Ctrl+F4;Win+W;Win+C;Win+G;Win+Z;Win+Comma";
+constexpr int BlockedFirstId = 100, BlockedMaxCount = 32;
+// The chords of the list that can be swallowed: a chord the user gave to something else in [keys] stays theirs.
+inline std::vector<std::pair<UINT, UINT>> blockedChords(const wchar_t* file, BOOL shell = FALSE) {
+    std::vector<std::pair<UINT, UINT>> own, result;
+    wchar_t section[8192]{};
+    GetPrivateProfileSectionW(L"keys", section, 8192, file);
+    for (const wchar_t* line = section; *line; line += wcslen(line) + 1) {
+        std::wstring entry = line;
+        auto eq = entry.find(L'=');
+        if (eq == std::wstring::npos || !_wcsicmp(entry.substr(0, eq).c_str(), L"blocked") ||
+            !_wcsicmp(entry.substr(0, eq).c_str(), L"modifier"))
+            continue;
+        UINT mods = 0, vk = 0;
+        if (parseHotkey(entry.substr(eq + 1), mods, vk, modifierFor(file, shell))) own.push_back({mods & ~(UINT)MOD_NOREPEAT, vk});
+    }
+    auto list = ini(file, L"keys", L"blocked", DefaultBlockedChords);
+    for (size_t p = 0; p <= list.size() && (int)result.size() < BlockedMaxCount;) {
+        auto end = list.find(L';', p);
+        auto text = list.substr(p, end == std::wstring::npos ? end : end - p);
+        p = end == std::wstring::npos ? list.size() + 1 : end + 1;
+        UINT mods = 0, vk = 0;
+        if (!parseHotkey(text, mods, vk, modifierFor(file, shell))) continue;
+        std::pair<UINT, UINT> chord{mods & ~(UINT)MOD_NOREPEAT, vk};
+        if (std::find(own.begin(), own.end(), chord) == own.end() && std::find(result.begin(), result.end(), chord) == result.end())
+            result.push_back(chord);
+    }
+    return result;
+}
+// Needs the keyboard hook, which exists next to Explorer only (shell mode has no Windows shortcuts to take) and never in safe mode.
+inline void bindBlocked(HWND w, const wchar_t* file, BOOL shell) {
+    for (int i = 0; i < BlockedMaxCount; ++i) winkeys::remove(w, BlockedFirstId + i);
+    if (shell || safemode::active()) return;
+    int id = BlockedFirstId;
+    for (auto& chord : blockedChords(file, shell)) winkeys::add(w, id++, chord.first, chord.second, true);
 }
 inline void command(const Host& h, int c, LPARAM v = 0) {
     PostMessageW(h.window, EV_COMMAND, c, v);

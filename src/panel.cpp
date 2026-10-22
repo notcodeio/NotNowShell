@@ -91,11 +91,18 @@ static Theme desktopTheme;
 static int desktopDpi = 0;
 // Length (width, or height on a left/right panel) of Shellarchy's own tray when it is embedded in this panel's band.
 static int trayLength(const Panel* p) {
-    auto tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (!tray || !IsWindowVisible(tray)) return 0;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(tray, &pid);
-    if (pid != GetCurrentProcessId() || MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
+    // Not the first Shell_TrayWnd in z-order: Explorer raises its own hidden taskbar on Win+D and similar, and the mode
+    // badge then lost its place next to the tray until the next conceal pass sank it again.
+    HWND tray = nullptr;
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"Shell_TrayWnd", nullptr)) != nullptr;) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid == GetCurrentProcessId()) {
+            tray = w;
+            break;
+        }
+    }
+    if (!tray || !IsWindowVisible(tray) || MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
     RECT r;
     GetWindowRect(tray, &r);
     return panel::isVertical(edge) ? r.bottom - r.top : r.right - r.left;

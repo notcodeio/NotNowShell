@@ -30,6 +30,9 @@
 #include "safe_mode_tests.hpp"
 #include "snap_tests.hpp"
 #include "text_field_tests.hpp"
+#include "run_model_tests.hpp"
+#include "sysmon_tests.hpp"
+#include "snip_tests.hpp"
 #include "flyout_tests.hpp"
 #include "window_reason_tests.hpp"
 #include "panel_autohide_tests.hpp"
@@ -166,6 +169,27 @@ int main() {
     check(parseHotkey(L"mod+shift+space", mods, key) && mods == (MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT) &&
               key == VK_SPACE,
           "Mod resolves to Ctrl+Alt in preview");
+    check(parseHotkey(L"Win+Ctrl+Home", mods, key) && key == VK_HOME && (mods & MOD_WIN) && (mods & MOD_CONTROL), "Home is a hotkey name");
+    check(parseHotkey(L"Win+Comma", mods, key) && key == VK_OEM_COMMA, "Comma is a hotkey name");
+    {
+        auto blockedIni = std::wstring(_wgetenv(L"TEMP")) + L"\\shellarchy-blocked-unit.ini";
+        DeleteFileW(blockedIni.c_str());
+        auto has = [](const std::vector<std::pair<UINT, UINT>>& list, UINT m, UINT k) {
+            return std::find(list.begin(), list.end(), std::make_pair(m, k)) != list.end();
+        };
+        auto defaults = blockedChords(blockedIni.c_str());
+        check(has(defaults, MOD_WIN, 'D') && has(defaults, MOD_WIN, 'M') && has(defaults, MOD_WIN | MOD_CONTROL, VK_LEFT) &&
+                  has(defaults, MOD_WIN, VK_OEM_COMMA) && !has(defaults, MOD_WIN, 'E') && !has(defaults, MOD_WIN, 'L'),
+              "blocked chords default list swallows show-desktop and friends, leaves Win+E and Win+L");
+        WritePrivateProfileStringW(L"keys", L"blocked", L"Win+D;nonsense;Win+Q;Win+D", blockedIni.c_str());
+        auto custom = blockedChords(blockedIni.c_str());
+        check(custom.size() == 2 && has(custom, MOD_WIN, 'D') && has(custom, MOD_WIN, 'Q'), "blocked chords skip unparsable and repeated entries");
+        WritePrivateProfileStringW(L"keys", L"float", L"Win+D", blockedIni.c_str());
+        check(!has(blockedChords(blockedIni.c_str()), MOD_WIN, 'D'), "a chord the user gave to an action is never swallowed");
+        WritePrivateProfileStringW(L"keys", L"blocked", L"", blockedIni.c_str());
+        check(blockedChords(blockedIni.c_str()).empty(), "an empty blocked list gives every chord back to Windows");
+        DeleteFileW(blockedIni.c_str());
+    }
     check(files::validLeaf(L"Пример.txt") && !files::validLeaf(L"..") && !files::validLeaf(L"a/b") &&
               !files::validLeaf(L"trailing."),
           "file rename boundaries");
@@ -1087,6 +1111,9 @@ int main() {
     runSafeModeTests(check);
     runSnapTests(check);
     runTextFieldTests(check);
+    runRunModelTests(check);
+    runSysmonTests(check);
+    runSnipTests(check);
     runFlyoutTests(check);
     runWindowReasonTests(check);
     runPanelAutoHideTests(check);
