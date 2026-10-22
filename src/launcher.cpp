@@ -89,9 +89,9 @@ static std::wstring webPattern = L"https://www.google.com/search?q=%s";
 static std::wstring hitsQuery;
 static int maxResults = 9, dpi = 96;
 static render::Device device;
-static ui::TilingNotice fallbackNotice{L"AetherUI.LauncherTilingNotice"};
-static ui::TilingFrame fallbackFrame{L"AetherUI.LauncherTilingFrame"};
-static ui::TilingGroups fallbackGroups{L"AetherUI.LauncherGroupTabs"};
+static ui::TilingNotice fallbackNotice{L"Shellarchy.LauncherTilingNotice"};
+static ui::TilingFrame fallbackFrame{L"Shellarchy.LauncherTilingFrame"};
+static ui::TilingGroups fallbackGroups{L"Shellarchy.LauncherGroupTabs"};
 static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
 static preferences::Page settingsPage;
@@ -109,15 +109,15 @@ static void openFlyout(const wchar_t* exe, const wchar_t* option) {
     auto arguments = std::wstring(option) + (*option ? L" " : L"") + L"--config \"" + host.config + L"\"";
     run(window, exe, arguments.c_str());
 }
-// The clipboard history watcher (AetherUIClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
+// The clipboard history watcher (ShellarchyClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
 static void startClipboardWatcher() {
     if (!GetPrivateProfileIntW(L"clipboard", L"enabled", 1, host.config)) return;
-    if (FindWindowExW(HWND_MESSAGE, nullptr, L"AetherUI.ClipWatch", nullptr)) return;
+    if (FindWindowExW(HWND_MESSAGE, nullptr, L"Shellarchy.ClipWatch", nullptr)) return;
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(nullptr, path, MAX_PATH);
     std::wstring directory = path;
     directory.resize(directory.find_last_of(L"\\/"));
-    auto exe = directory + L"\\AetherUIClip.exe";
+    auto exe = directory + L"\\ShellarchyClip.exe";
     auto line = L"\"" + exe + L"\" --watch --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + host.config + L"\"";
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
@@ -178,7 +178,7 @@ static RECT powerRect(const RECT& client) {
     int top = client.bottom - footerHeight() + (footerHeight() - side) / 2;
     return RECT{right - side, top, right, top + side};
 }
-// Gear button left of the power button: AetherUI settings and Windows settings in one place.
+// Gear button left of the power button: Shellarchy settings and Windows settings in one place.
 static float gearHot = 0;
 static bool gearOver = false;
 static RECT gearRect(const RECT& client) {
@@ -253,7 +253,7 @@ static void loadTabs() {
     for (size_t i = 0; i < tabs.size(); ++i)
         if (tabs[i].label == selectedLabel) tab = (int)i;
 }
-static bool systemRow(const App& app) { // AetherUI's own actions and Windows settings
+static bool systemRow(const App& app) { // Shellarchy's own actions and Windows settings
     return app.target.rfind(L"action:", 0) == 0 || app.target.rfind(L"ms-settings:", 0) == 0;
 }
 static std::wstring emptyTabText() {
@@ -505,7 +505,7 @@ static void beginStore() {
     GetModuleFileNameW(nullptr, path, 32768);
     std::wstring helper = path;
     helper.resize(helper.find_last_of(L"\\/"));
-    helper += L"\\AetherUIApps.exe";
+    helper += L"\\ShellarchyApps.exe";
     storeOutput = std::wstring(host.config) + L".store-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
     auto args = L"\"" + helper + L"\" --index \"" + storeOutput + L"\"";
     PROCESS_INFORMATION child{};
@@ -649,7 +649,7 @@ static void compose() {
         if (pos != std::wstring::npos) {
             auto target = s.substr(pos + 1);
             if (s.substr(0, pos) == L"File Manager") // Explorer cannot be started as a plain app when it is not the shell
-                if (target.empty() || (host.shell && !_wcsicmp(target.c_str(), L"explorer.exe"))) target = L"AetherUIFiles.exe";
+                if (target.empty() || (host.shell && !_wcsicmp(target.c_str(), L"explorer.exe"))) target = L"ShellarchyFiles.exe";
             if (!target.empty()) {
                 apps.push_back({s.substr(0, pos), target});
                 apps.back().custom = s.substr(0, pos) != L"File Manager"; // that key is also the file manager setting
@@ -662,7 +662,7 @@ static void compose() {
             app.name = tr::get(tr::WinSettings);
             app.alias = tr::get(tr::WinSettings, !tr::russian());
         }
-    // AetherUI's own actions: shown in the UI language, still found by their name in the other one.
+    // Shellarchy's own actions: shown in the UI language, still found by their name in the other one.
     const struct {
         const wchar_t* target;
         tr::Id id;
@@ -913,7 +913,7 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
         bool covered = parseHotkey(ini(config, L"keys", L"overview", L"Mod+Tab"), mods, vk, modifierFor(config, shell)) && vk == VK_TAB &&
                        (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;
         if (!covered && !(shell ? RegisterHotKey(w, 7, MOD_WIN | MOD_NOREPEAT, VK_TAB) : winkeys::add(w, 7, MOD_WIN, VK_TAB)))
-            startupLog(Host{w, config, FALSE}, L"AetherUI: Win+Tab could not be taken from Task View");
+            startupLog(Host{w, config, FALSE}, L"Shellarchy: Win+Tab could not be taken from Task View");
     }
     return launcherKey;
 }
@@ -944,7 +944,7 @@ static void fitHeight() {
     SetWindowPos(window, nullptr, settingsPage.active ? baseX : r.left, r.top, width, height,
                  SWP_NOZORDER | SWP_NOACTIVATE);
 }
-// ---- File search: AetherUIIndex.exe answers over a pipe; replies arrive asynchronously ---------------------------------
+// ---- File search: ShellarchyIndex.exe answers over a pipe; replies arrive asynchronously ---------------------------------
 static constexpr UINT FilesReady = WM_APP + 77;
 static bool fileSearch = true;
 static std::atomic<unsigned> fileGeneration{0};
@@ -1142,7 +1142,7 @@ static void filter(bool keepSelection) {
         if (startPage && !apps[i].pinned && !apps[i].last) continue;
         auto s = appMatch(apps[i].folded, query);
         if (!apps[i].aliasFolded.empty()) s = std::max(s, appMatch(apps[i].aliasFolded, query));
-        // Programs and games come before AetherUI's own actions that match equally well.
+        // Programs and games come before Shellarchy's own actions that match equally well.
         if (s >= 0 && !browsing && apps[i].target.rfind(L"action:", 0) == 0) s = std::max(0, s - 150);
         if (s >= 0) scored.push_back({s, i});
     }
@@ -1176,8 +1176,8 @@ static void filter(bool keepSelection) {
 }
 static void revealFile(const std::wstring& path) {
     auto folder = path.substr(0, path.find_last_of(L'\\'));
-    // Without Explorer as the shell explorer.exe would start a new desktop: AetherUI Files opens the folder then.
-    if (host.shell) run(window, L"AetherUIFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + folder + L"\"").c_str());
+    // Without Explorer as the shell explorer.exe would start a new desktop: Shellarchy Files opens the folder then.
+    if (host.shell) run(window, L"ShellarchyFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + folder + L"\"").c_str());
     else run(window, L"explorer.exe", (L"/select,\"" + path + L"\"").c_str());
 }
 static void copyText(const std::wstring& text) {
@@ -1211,7 +1211,7 @@ static void execute() {
         if (alt) copyText(hit.target);
         else if (ctrl) revealFile(hit.target);
         else if (hit.dir && host.shell)
-            run(window, L"AetherUIFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + hit.target + L"\"").c_str());
+            run(window, L"ShellarchyFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + hit.target + L"\"").c_str());
         else
             run(window, hit.target); // worker thread; a failure comes back as EV_LAUNCH_FAILED
         hideWindow();
@@ -1242,9 +1242,9 @@ static void execute() {
             if (action) launched = PostMessageW(host.window, EV_COMMAND, action, 0) != 0;
         } else if (target.rfind(L"store:", 0) == 0) {
             auto activation = L"--activate \"" + target.substr(6) + L"\" --language " + (tr::russian() ? L"ru" : L"en");
-            launched = run(window, L"AetherUIApps.exe", activation.c_str());
+            launched = run(window, L"ShellarchyApps.exe", activation.c_str());
         } else
-            launched = run(window, target, target == L"AetherUIFiles.exe" ? arguments.c_str() : nullptr);
+            launched = run(window, target, target == L"ShellarchyFiles.exe" ? arguments.c_str() : nullptr);
         if (launched && GetPrivateProfileIntW(L"launcher", L"history", 1, host.config)) {
             history::record(recent, target);
             history::save(std::wstring(host.config) + L".history.ini", recent);
@@ -1566,7 +1566,7 @@ static bool drawDirect() {
         float tile = iconCorner >= 0 ? iconCorner * size : ui::radius::Button * s; // the tiles without an icon follow the same shape
         render::fillRound(rt, box, tile, litInk(action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f)));
         render::strokeRound(rt, box, tile, litInk(render::color(theme.fg, .10f)), 1.f);
-        // AetherUI's own actions get a vector glyph instead of a letter.
+        // Shellarchy's own actions get a vector glyph instead of a letter.
         if ((action || system) && glyphs::draw(rt, device.d2dFactory, glyphs::kindOf(appTarget), box, s,
                                                  litInk(action ? render::color(theme.accent) : render::color(theme.fg, .85f))))
             return;
@@ -1837,7 +1837,7 @@ static void settingsMenu(const RECT& button) {
     where.aboveRight = true;
     bool own = GetPrivateProfileIntW(L"modules", L"settings", 1, host.config) != 0;
     std::vector<ui::MenuItem> items;
-    if (own) items.push_back(item(1, tr::pick(L"AetherUI settings (panel, windows, keys)", L"Настройки оболочки (панель, окна, клавиши)")));
+    if (own) items.push_back(item(1, tr::pick(L"Shellarchy settings (panel, windows, keys)", L"Настройки оболочки (панель, окна, клавиши)")));
     items.push_back(item(2, tr::pick(L"Windows settings (network, display, accounts)", L"Параметры Windows (сеть, экран, учётные записи)")));
     menuOpen = true;
     animKick();
@@ -1893,7 +1893,7 @@ static void powerMenu(const RECT& button) {
     }
     static const wchar_t* names[] = {L"", L"lock", L"sleep", L"signout", L"restart", L"shutdown"};
     auto arguments = std::wstring(L"--power-action ") + names[id] + L" --config \"" + host.config + L"\"";
-    run(nullptr, L"AetherUIControl.exe", arguments.c_str());
+    run(nullptr, L"ShellarchyControl.exe", arguments.c_str());
     hideWindow();
 }
 // ---- Own entries: add, pin, hide, remove -------------------------------------------------------------------------------
@@ -2308,10 +2308,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_HOTKEY:
             if (a == 2) openSettings();
-            else if (a == 3) openFlyout(L"AetherUIQuick.exe", L"--quick");
-            else if (a == 4) openFlyout(L"AetherUIQuick.exe", L"--center");
-            else if (a == 5 || a == 7) openFlyout(L"AetherUIOverview.exe", L"");
-            else if (a == 6) openFlyout(L"AetherUIClip.exe", L"--show");
+            else if (a == 3) openFlyout(L"ShellarchyQuick.exe", L"--quick");
+            else if (a == 4) openFlyout(L"ShellarchyQuick.exe", L"--center");
+            else if (a == 5 || a == 7) openFlyout(L"ShellarchyOverview.exe", L"");
+            else if (a == 6) openFlyout(L"ShellarchyClip.exe", L"--show");
             else open();
             return 0;
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back
@@ -2636,7 +2636,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
 static bool createWindow(const wchar_t* config) {
     auto instance = GetModuleHandleW(nullptr);
     glassOn = glass::Flyout::want(config) && device.ready(); // glass: composition window with its own search box
-    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), L"AetherUI.Launcher", L"AetherUI Launcher",
+    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), L"Shellarchy.Launcher", L"Shellarchy Launcher",
                              WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, instance, nullptr);
     if (!window) return false;
     loadTabs();
@@ -2730,14 +2730,14 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"AetherUI.Launcher";
+    wc.lpszClassName = L"Shellarchy.Launcher";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     startupLog(host, L"Launcher: creating window");
     if (!createWindow(h->config)) return FALSE;
     startWatch(); // installs and uninstalls refresh the list
     if (!bindKeys(window, h->config, h->shell))
-        OutputDebugStringW(L"AetherUI: launcher hotkey unavailable; open it from the panel.\n");
+        OutputDebugStringW(L"Shellarchy: launcher hotkey unavailable; open it from the panel.\n");
     applyNightLight();
     startClipboardWatcher();
     return TRUE;
@@ -2855,5 +2855,5 @@ extern "C" __declspec(dllexport) void Stop() {
     shortcuts.clear();
     storeApps.clear();
     scanFound.clear();
-    UnregisterClassW(L"AetherUI.Launcher", GetModuleHandleW(nullptr));
+    UnregisterClassW(L"Shellarchy.Launcher", GetModuleHandleW(nullptr));
 }

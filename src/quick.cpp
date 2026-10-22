@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #include "common.hpp"
+#include "paths.hpp"
 #include "config_transaction.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
@@ -442,7 +443,7 @@ static void layoutQuick() {
     items.push_back({RECT{0, y, w, y + px(40)}, OpenSettings});
     contentHeight = y + px(40);
     hot.resize(items.size(), 0.f);
-    SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
+    SetPropW(window, L"Shellarchy.Quick.Items", (HANDLE)(INT_PTR)items.size());
     // A tile that lands in another slot (drag, hide, show) glides there from where it was.
     for (auto& item : items) {
         if (item.id < TileWifi || item.id >= TileWifi + TileCount) continue;
@@ -489,8 +490,8 @@ static void layoutCenter() {
     y += (notices.empty() ? px(64) : shown * noticeRowHeight()) + px(8);
     contentHeight = y;
     hot.resize(items.size(), 0.f);
-    SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
-    SetPropW(window, L"AetherUI.Quick.Notices", (HANDLE)(INT_PTR)notices.size());
+    SetPropW(window, L"Shellarchy.Quick.Items", (HANDLE)(INT_PTR)items.size());
+    SetPropW(window, L"Shellarchy.Quick.Notices", (HANDLE)(INT_PTR)notices.size());
 }
 // The player flyout (`--media`): the card and its three buttons; the buttons come first, the first item under the pointer wins.
 static void layoutMedia() {
@@ -503,7 +504,7 @@ static void layoutMedia() {
     items.push_back({RECT{margin, margin, w - margin, margin + cover}, MediaCard});
     contentHeight = margin + cover + px(52);
     hot.resize(items.size(), 0.f);
-    SetPropW(window, L"AetherUI.Quick.Items", (HANDLE)(INT_PTR)items.size());
+    SetPropW(window, L"Shellarchy.Quick.Items", (HANDLE)(INT_PTR)items.size());
 }
 // Rows that belong together come in together (the calendar is one group, not 42 steps).
 static int groupOf(const Item& item) {
@@ -1446,7 +1447,7 @@ static void closeOnOutsidePress() {
     if (!GetCursorPos(&at) || !GetWindowRect(window, &box) || PtInRect(&box, at)) return;
     wchar_t name[64]{};
     if (HWND under = GetAncestor(WindowFromPoint(at), GA_ROOT)) GetClassNameW(under, name, 64);
-    if (!wcscmp(name, L"AetherUI.Panel") || !wcscmp(name, L"Shell_TrayWnd")) return;
+    if (!wcscmp(name, L"Shellarchy.Panel") || !wcscmp(name, L"Shell_TrayWnd")) return;
     startClose();
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
@@ -1661,7 +1662,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\aetherui.ini";
+    configPath += L"\\shellarchy.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     bool nightOnly = false, nightHold = false;
@@ -1680,6 +1681,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         LocalFree(args);
     }
+    if (!paths::prepareStandalone(configPath)) return 15;
     if (nightHold) {
         int held = nightlight::runHold(configPath.c_str());
         if (SUCCEEDED(com)) CoUninitialize();
@@ -1691,14 +1693,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
-    const wchar_t* className = mode == 1 ? L"AetherUI.Quick" : mode == 2 ? L"AetherUI.Center" : L"AetherUI.Player";
+    const wchar_t* className = mode == 1 ? L"Shellarchy.Quick" : mode == 2 ? L"Shellarchy.Center" : L"Shellarchy.Player";
     // A second launch of the same flyout closes it; the other flyout is replaced.
     if (auto open = FindWindowW(className, nullptr)) {
         PostMessageW(open, WM_CLOSE, 0, 0);
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
-    for (const wchar_t* other : {L"AetherUI.Quick", L"AetherUI.Center", L"AetherUI.Player"})
+    for (const wchar_t* other : {L"Shellarchy.Quick", L"Shellarchy.Center", L"Shellarchy.Player"})
         if (wcscmp(other, className) && FindWindowW(other, nullptr)) PostMessageW(FindWindowW(other, nullptr), WM_CLOSE, 0, 0);
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     target.software = true;
@@ -1710,9 +1712,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), className,
-                             mode == 1 ? tr::pick(L"AetherUI — quick settings", L"AetherUI — быстрые настройки")
-                             : mode == 3 ? tr::pick(L"AetherUI — now playing", L"AetherUI — сейчас играет")
-                                       : tr::pick(L"AetherUI — notifications", L"AetherUI — уведомления"),
+                             mode == 1 ? tr::pick(L"Shellarchy — quick settings", L"Shellarchy — быстрые настройки")
+                             : mode == 3 ? tr::pick(L"Shellarchy — now playing", L"Shellarchy — сейчас играет")
+                                       : tr::pick(L"Shellarchy — notifications", L"Shellarchy — уведомления"),
                              WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();

@@ -1,5 +1,5 @@
 #pragma once
-// Per-workspace wallpapers drawn by AetherUI itself (rules and pure parts: wallpaper_model.hpp, docs/UI-SYSTEM.md).
+// Per-workspace wallpapers drawn by Shellarchy itself (rules and pure parts: wallpaper_model.hpp, docs/UI-SYSTEM.md).
 //  * Our own windows sit in Explorer's desktop host, below the icon layer: a child of the WorkerW that Progman spawns after
 //    0x052C (Windows 11 24H2+: a child of Progman; older builds: the WorkerW after the one holding SHELLDLL_DefView), at the
 //    bottom of its z-order, so Wallpaper Engine's window (same parent) always covers ours. They draw through a flip-model
@@ -144,7 +144,7 @@ class Service {
         quitDecode_ = false;
         jobs_.clear();
     }
-    // Test hooks: the layer publishes its state as properties of its control window (class AetherUI.WallpaperControl).
+    // Test hooks: the layer publishes its state as properties of its control window (class Shellarchy.WallpaperControl).
   private:
     static constexpr UINT MsgSpace = WM_APP + 1, MsgConfig = WM_APP + 2, MsgDecoded = WM_APP + 3, MsgSample = WM_APP + 4, MsgPause = WM_APP + 5;
     static constexpr UINT_PTR FrameTimer = 1, KeepTimer = 2;
@@ -248,12 +248,12 @@ class Service {
         WNDCLASSW wc{};
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpfnWndProc = controlProc;
-        wc.lpszClassName = L"AetherUI.WallpaperControl";
+        wc.lpszClassName = L"Shellarchy.WallpaperControl";
         RegisterClassW(&wc);
         wc.lpfnWndProc = layerProc;
-        wc.lpszClassName = L"AetherUI.Wallpaper";
+        wc.lpszClassName = L"Shellarchy.Wallpaper";
         RegisterClassW(&wc);
-        HWND control = CreateWindowExW(0, L"AetherUI.WallpaperControl", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, this);
+        HWND control = CreateWindowExW(0, L"Shellarchy.WallpaperControl", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, this);
         control_ = control;
         ready_ = true;
         if (control && factory_) {
@@ -269,8 +269,8 @@ class Service {
         images_.clear();
         device_.reset();
         render::release(factory_);
-        UnregisterClassW(L"AetherUI.Wallpaper", wc.hInstance);
-        UnregisterClassW(L"AetherUI.WallpaperControl", wc.hInstance);
+        UnregisterClassW(L"Shellarchy.Wallpaper", wc.hInstance);
+        UnregisterClassW(L"Shellarchy.WallpaperControl", wc.hInstance);
         control_ = nullptr;
         CoUninitialize();
     }
@@ -313,7 +313,7 @@ class Service {
             win.size = {r.right - r.left, r.bottom - r.top};
             for (int attempt = 0; attempt < 2 && !win.hwnd; ++attempt) {
                 // A child window may be layered only when the process declares Windows 8 support; without it creation fails.
-                win.hwnd = CreateWindowExW((layeredOk_ ? WS_EX_LAYERED : 0) | WS_EX_NOACTIVATE | WS_EX_NOPARENTNOTIFY | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.Wallpaper", L"AetherUI wallpaper",
+                win.hwnd = CreateWindowExW((layeredOk_ ? WS_EX_LAYERED : 0) | WS_EX_NOACTIVATE | WS_EX_NOPARENTNOTIFY | WS_EX_NOREDIRECTIONBITMAP, L"Shellarchy.Wallpaper", L"Shellarchy wallpaper",
                                            WS_CHILD | WS_CLIPSIBLINGS, origin.x, origin.y, win.size.w, win.size.h, parent_, nullptr,
                                            GetModuleHandleW(nullptr), nullptr);
                 if (!win.hwnd && layeredOk_) {
@@ -453,18 +453,18 @@ class Service {
             kick();
         }
     }
-    // Test hooks: the state of the layer as properties of the control window (message-only, class AetherUI.WallpaperControl).
+    // Test hooks: the state of the layer as properties of the control window (message-only, class Shellarchy.WallpaperControl).
     void publish() {
         if (!control_) return;
         HWND c = control_;
         auto put = [&](const wchar_t* name, int value) { SetPropW(c, name, (HANDLE)(INT_PTR)value); };
-        put(L"AetherUI.Wallpaper.Windows", (int)wins_.size());
-        put(L"AetherUI.Wallpaper.Front", fade_.front + 1);
-        put(L"AetherUI.Wallpaper.Back", fade_.back + 1);
-        put(L"AetherUI.Wallpaper.Amount", (int)lroundf(fade_.amount * 1000.f));
-        put(L"AetherUI.Wallpaper.Coverage", (int)lroundf(fade_.coverage() * 1000.f));
-        put(L"AetherUI.Wallpaper.Images", (int)images_.size());
-        put(L"AetherUI.Wallpaper.Layered", layeredOk_ ? 1 : 0);
+        put(L"Shellarchy.Wallpaper.Windows", (int)wins_.size());
+        put(L"Shellarchy.Wallpaper.Front", fade_.front + 1);
+        put(L"Shellarchy.Wallpaper.Back", fade_.back + 1);
+        put(L"Shellarchy.Wallpaper.Amount", (int)lroundf(fade_.amount * 1000.f));
+        put(L"Shellarchy.Wallpaper.Coverage", (int)lroundf(fade_.coverage() * 1000.f));
+        put(L"Shellarchy.Wallpaper.Images", (int)images_.size());
+        put(L"Shellarchy.Wallpaper.Layered", layeredOk_ ? 1 : 0);
     }
     void kick() {
         lastFrame_ = nowMs();
@@ -474,12 +474,12 @@ class Service {
         }
         frame();
     }
-    // Test hook: AETHERUI_WALLPAPER_FADE_SPEED (0.01..1) slows the crossfade so a test on a loaded machine can still see
+    // Test hook: SHELLARCHY_WALLPAPER_FADE_SPEED (0.01..1) slows the crossfade so a test on a loaded machine can still see
     // the state where both pictures are drawn. Unset = 1 (the 140 ms of motion::WallpaperFade).
     static float fadeSpeed() {
         static float speed = [] {
             wchar_t value[16]{};
-            if (!GetEnvironmentVariableW(L"AETHERUI_WALLPAPER_FADE_SPEED", value, 16)) return 1.f;
+            if (!GetEnvironmentVariableW(L"SHELLARCHY_WALLPAPER_FADE_SPEED", value, 16)) return 1.f;
             float v = (float)_wtof(value);
             return v >= .01f && v <= 1.f ? v : 1.f;
         }();

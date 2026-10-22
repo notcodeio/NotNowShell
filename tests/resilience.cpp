@@ -6,7 +6,7 @@
 //   F05  two processes writing the configuration at the same time could each copy the same version, so the later
 //        replace dropped the keys of the earlier one (config_transaction.hpp).
 // Nothing here touches the machine's real state: the work area and the taskbar flags live in files
-// (AETHERUI_FAKE_WORKAREA / AETHERUI_FAKE_TASKBAR), the windows are never shown, all files are in a private TEMP folder.
+// (SHELLARCHY_FAKE_WORKAREA / SHELLARCHY_FAKE_TASKBAR), the windows are never shown, all files are in a private TEMP folder.
 //   resilience-tests.exe
 #include "suite_lock.hpp"
 #include "../src/render.hpp"
@@ -33,12 +33,12 @@ static HWND surfaceWindow(int width, int height) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = DefWindowProcW;
         wc.hInstance = GetModuleHandleW(nullptr);
-        wc.lpszClassName = L"AetherUI.ResilienceSurface";
+        wc.lpszClassName = L"Shellarchy.ResilienceSurface";
         RegisterClassW(&wc);
         registered = true;
     }
     // Never shown: a composition target and a swap chain do not need a visible window.
-    return CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW, L"AetherUI.ResilienceSurface", L"", WS_POPUP, 0, 0, width,
+    return CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW, L"Shellarchy.ResilienceSurface", L"", WS_POPUP, 0, 0, width,
                            height, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
 }
 static bool paint(render::Surface& s) {
@@ -180,9 +180,9 @@ static void journalLeftovers() {
     startDead();
     workStore = directory + L"\\work.ini";
     taskbarStore = directory + L"\\taskbar.ini";
-    journalFile = directory + L"\\aetherui.ini.recovery";
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", workStore.c_str());
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", taskbarStore.c_str());
+    journalFile = directory + L"\\shellarchy.ini.recovery";
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", workStore.c_str());
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", taskbarStore.c_str());
     for (auto& m : workarea::all())
         if (m.primary) monitor = m;
     check(!monitor.device.empty(), "primary monitor found");
@@ -231,8 +231,8 @@ static void journalLeftovers() {
     setStores(true);
     DeleteFileW(workStore.c_str());
     DeleteFileW(taskbarStore.c_str());
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", nullptr);
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", nullptr);
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", nullptr);
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", nullptr);
     CloseHandle(deadProcess);
 }
 
@@ -266,7 +266,7 @@ static int writeKeys(const std::wstring& ini, const std::wstring& tag, int keys)
     return failures;
 }
 static void configWriters() {
-    auto ini = directory + L"\\aetherui.ini";
+    auto ini = directory + L"\\shellarchy.ini";
     {
         auto file = CreateFileW(ini.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         const char text[] = "\xFF\xFE[\0b\0a\0s\0e\0]\0\r\0\n\0k\0e\0e\0p\0=\0\x31\0\r\0\n\0";

@@ -1,7 +1,7 @@
 // Experimental glass look, smoke test on a private desktop: with `[appearance] glass=1` the panel gets a companion
-// window (AetherUI.Glass) exactly under its bar and just below it in z-order; with glass=0 there is none. The blur itself
+// window (Shellarchy.Glass) exactly under its bar and just below it in z-order; with glass=0 there is none. The blur itself
 // cannot be seen from here (a private desktop is not composed to a screen): glass_probe.cpp is the visual check.
-//   glass-tests.exe <AetherUI.exe>
+//   glass-tests.exe <Shellarchy.exe>
 #include "suite_lock.hpp"
 #include "../src/common.hpp"
 #include <functional>
@@ -35,7 +35,7 @@ int wmain(int argc, wchar_t** argv) {
     GetTempPathW(MAX_PATH, temp);
     auto config = std::wstring(temp) + L"aui-glass-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"AetherUI.Glass.Test." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"Shellarchy.Glass.Test." + std::to_wstring(GetCurrentProcessId());
     auto desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");
     for (int glass = 1; glass >= 0; --glass) {
@@ -56,11 +56,11 @@ int wmain(int argc, wchar_t** argv) {
         auto command = L"\"" + exe + L"\" --shell --config \"" + config + L"\"";
         auto folder = exe.substr(0, exe.find_last_of(L"\\/"));
         check(CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, folder.c_str(), &si, &pi), "core starts");
-        check(until([] { return FindWindowW(L"AetherUI.Panel", nullptr) != nullptr; }), "panel appears");
+        check(until([] { return FindWindowW(L"Shellarchy.Panel", nullptr) != nullptr; }), "panel appears");
         if (glass) {
             HWND backdrop = nullptr;
-            check(until([&] { return (backdrop = FindWindowW(L"AetherUI.Glass", nullptr)) && IsWindowVisible(backdrop); }, 15000), "glass: companion window appears");
-            HWND panel = FindWindowW(L"AetherUI.Panel", nullptr);
+            check(until([&] { return (backdrop = FindWindowW(L"Shellarchy.Glass", nullptr)) && IsWindowVisible(backdrop); }, 15000), "glass: companion window appears");
+            HWND panel = FindWindowW(L"Shellarchy.Panel", nullptr);
             RECT b{}, p{};
             GetWindowRect(backdrop, &b);
             GetWindowRect(panel, &p);
@@ -72,7 +72,7 @@ int wmain(int argc, wchar_t** argv) {
         } else {
             Sleep(1500);
             pump();
-            check(FindWindowW(L"AetherUI.Glass", nullptr) == nullptr, "no glass: no companion window");
+            check(FindWindowW(L"Shellarchy.Glass", nullptr) == nullptr, "no glass: no companion window");
         }
         TerminateProcess(pi.hProcess, 99);
         WaitForSingleObject(pi.hProcess, 5000);

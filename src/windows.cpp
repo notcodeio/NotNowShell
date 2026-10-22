@@ -38,7 +38,7 @@ struct Client {
     // maximized over the other tiles (its slot is kept) and is fitted under the panel once (`zoomFitted`).
     bool placed = false, zoomFitted = false;
     // "Hide the panel while a window is maximized" (panel_autohide.hpp): a maximize of a placed window turns it into a
-    // normal window over the whole monitor (property AetherUI.FullTile); its slot is kept, a second maximize returns it.
+    // normal window over the whole monitor (property Shellarchy.FullTile); its slot is kept, a second maximize returns it.
     bool fullTile = false;
     ULONGLONG fullTileAt = 0; // last toggle: the placement is asynchronous, a maximize seen right after is the old one
     std::wstring preferredMonitor;
@@ -266,7 +266,7 @@ static void toggleFullTile(Client& client) {
         RECT r = mi.rcMonitor; // the restore rectangle is in workspace coordinates (relative to the work area)
         OffsetRect(&r, -(mi.rcWork.left - mi.rcMonitor.left), -(mi.rcWork.top - mi.rcMonitor.top));
         placement.rcNormalPosition = r;
-        SetPropW(client.w, L"AetherUI.FullTile", (HANDLE)1);
+        SetPropW(client.w, L"Shellarchy.FullTile", (HANDLE)1);
     }
     // Leaving: the property stays until the layout pass has put the window back in its tile (releaseFullTile). Without
     // it a normal window as large as the monitor counts as a fullscreen game, and the tiler leaves such a monitor alone.
@@ -283,7 +283,7 @@ static void clearFullTile(Client& client) { client.fullTile = false; } // the pr
 // Called by the layout pass for every window it places: a window that left the full-monitor state loses the property
 // now, in the same pass that moves it back into its tile (it has already passed the "game in front" check).
 static void releaseFullTile(Client& client) {
-    if (!client.fullTile && GetPropW(client.w, L"AetherUI.FullTile")) RemovePropW(client.w, L"AetherUI.FullTile");
+    if (!client.fullTile && GetPropW(client.w, L"Shellarchy.FullTile")) RemovePropW(client.w, L"Shellarchy.FullTile");
 }
 static bool keepUserMaximized(Client& client) {
     if (!client.placed || !IsZoomed(client.w)) return false;
@@ -370,13 +370,13 @@ static bool valid(const Client& c) {
     DWORD pid = 0;
     GetWindowThreadProcessId(c.w, &pid);
     return IsWindow(c.w) && pid == c.pid &&
-           (!c.generation || (tiletree::WindowId)(UINT_PTR)GetPropW(c.w, L"AetherUI.Generation") == c.generation);
+           (!c.generation || (tiletree::WindowId)(UINT_PTR)GetPropW(c.w, L"Shellarchy.Generation") == c.generation);
 }
 static bool assignGeneration(Client& client) {
     if (client.generation) return valid(client);
     auto generation = ++nextGeneration;
     if (!generation) generation = ++nextGeneration;
-    if (!SetPropW(client.w, L"AetherUI.Generation", (HANDLE)(UINT_PTR)generation)) return false;
+    if (!SetPropW(client.w, L"Shellarchy.Generation", (HANDLE)(UINT_PTR)generation)) return false;
     client.generation = generation;
     return true;
 }
@@ -436,7 +436,7 @@ static bool pinnable(HWND w) {
     wchar_t cls[128]{};
     GetClassNameW(w, cls, 128);
     return wcscmp(cls, L"Progman") && wcscmp(cls, L"WorkerW") && wcscmp(cls, L"Shell_TrayWnd") &&
-           wcscmp(cls, L"Shell_SecondaryTrayWnd") && wcsncmp(cls, L"AetherUI.", 9);
+           wcscmp(cls, L"Shell_SecondaryTrayWnd") && wcsncmp(cls, L"Shellarchy.", std::size(L"Shellarchy.") - 1);
 }
 static void setPinned(Client& cl, bool on) {
     if (cl.pinned == on || cl.scratchpad || (on && !pinnable(cl.w))) return;
@@ -445,12 +445,12 @@ static void setPinned(Client& cl, bool on) {
         cl.wasTopmost = (GetWindowLongPtrW(cl.w, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
         cl.wasFloating = cl.floating;
         cl.floating = true;
-        SetPropW(cl.w, L"AetherUI.Pinned", (HANDLE)(UINT_PTR)GetCurrentProcessId());
+        SetPropW(cl.w, L"Shellarchy.Pinned", (HANDLE)(UINT_PTR)GetCurrentProcessId());
         SetWindowPos(cl.w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     } else {
         cl.floating = cl.wasFloating;
         cl.space = current; // the window stays where the user is
-        RemovePropW(cl.w, L"AetherUI.Pinned");
+        RemovePropW(cl.w, L"Shellarchy.Pinned");
         if (!cl.wasTopmost)
             SetWindowPos(cl.w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
@@ -469,7 +469,7 @@ static Client* adopt(HWND w, bool forced = false) {
     if (rule && rule->ignore) return nullptr; // not managed at all: no property, no tiling, nothing is moved
     auto style = GetWindowLongPtrW(w, GWL_STYLE);
     // A non-elevated shell cannot safely manage elevated windows.
-    if (!SetPropW(w, L"AetherUI.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId())) return nullptr;
+    if (!SetPropW(w, L"Shellarchy.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId())) return nullptr;
     remember(w, p);
     Client client{w, pid, current, excluded(w) || !(style & WS_THICKFRAME), false, p};
     if (client.floating) client.floatSource = excluded(w) ? whyhere::SourceClass : whyhere::SourceFrame;
@@ -536,7 +536,7 @@ static void hide(Client& c) {
     if (!IsWindowVisible(c.w)) return;
     if (borderlessFullscreen(c.w)) return; // a game or video keeps its screen whatever workspace is shown
     if (!c.hidden) {
-        SetPropW(c.w, L"AetherUI.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
+        SetPropW(c.w, L"Shellarchy.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
         c.hiddenAt = GetTickCount64();
     }
     trace(L"win hide", c.w);
@@ -551,7 +551,7 @@ static bool reclaimed(Client& c) {
     if (!c.hidden || !IsWindowVisible(c.w) || GetForegroundWindow() != c.w) return false;
     if (GetTickCount64() - c.hiddenAt < 750) return false;
     if (c.space == current) { // hidden on this very workspace: nothing to switch to, it is simply shown again
-        RemovePropW(c.w, L"AetherUI.Hidden");
+        RemovePropW(c.w, L"Shellarchy.Hidden");
         c.hidden = false;
         return true;
     }
@@ -562,7 +562,7 @@ static void show(Client& c) {
     if (c.hidden) {
         trace(L"win show", c.w);
         ShowWindowAsync(c.w, SW_SHOWNA);
-        RemovePropW(c.w, L"AetherUI.Hidden");
+        RemovePropW(c.w, L"Shellarchy.Hidden");
         c.hidden = false;
     }
 }
@@ -640,9 +640,9 @@ static double tileNowMs() {
 static motion::Edges edgesOf(const RECT& r) { return {r.left, r.top, r.right, r.bottom}; }
 static void publishTileMotion() {
     if (!host.window) return;
-    SetPropW(host.window, L"AetherUI.TileGliding", (HANDLE)(UINT_PTR)tileGlide.count());
-    SetPropW(host.window, L"AetherUI.TileFrames", (HANDLE)(UINT_PTR)tileFramesTotal);
-    SetPropW(host.window, L"AetherUI.TileRuns", (HANDLE)(UINT_PTR)tileRunsTotal);
+    SetPropW(host.window, L"Shellarchy.TileGliding", (HANDLE)(UINT_PTR)tileGlide.count());
+    SetPropW(host.window, L"Shellarchy.TileFrames", (HANDLE)(UINT_PTR)tileFramesTotal);
+    SetPropW(host.window, L"Shellarchy.TileRuns", (HANDLE)(UINT_PTR)tileRunsTotal);
 }
 static bool tileInputBusy(HWND w) {
     if (w == dragging) return true;
@@ -905,17 +905,17 @@ static void refresh() {
     if (tiling) EnumDisplayMonitors(nullptr, nullptr, tileMonitor, 0);
     for (auto& client : clients)
         if (valid(client)) {
-            if (client.floating || ((smartTiling || ribbonTiling || groupTiling) && client.smartFloating)) SetPropW(client.w, L"AetherUI.Floating", (HANDLE)1);
-            else RemovePropW(client.w, L"AetherUI.Floating");
-            // The window overview (AetherUIOverview.exe) reads where every window lives, also the hidden ones.
-            if ((UINT_PTR)GetPropW(client.w, L"AetherUI.Workspace") != (UINT_PTR)(client.space + 1))
-                SetPropW(client.w, L"AetherUI.Workspace", (HANDLE)(UINT_PTR)(client.space + 1));
+            if (client.floating || ((smartTiling || ribbonTiling || groupTiling) && client.smartFloating)) SetPropW(client.w, L"Shellarchy.Floating", (HANDLE)1);
+            else RemovePropW(client.w, L"Shellarchy.Floating");
+            // The window overview (ShellarchyOverview.exe) reads where every window lives, also the hidden ones.
+            if ((UINT_PTR)GetPropW(client.w, L"Shellarchy.Workspace") != (UINT_PTR)(client.space + 1))
+                SetPropW(client.w, L"Shellarchy.Workspace", (HANDLE)(UINT_PTR)(client.space + 1));
         }
     if (tiling && minimumPending) SetTimer(sink, 2, 16, nullptr);
     WPARAM occupied = 0;
     for (auto& c : clients)
         if (c.space >= 0 && c.space < 32) occupied |= (WPARAM)1 << c.space;
-    SetPropW(host.window, L"AetherUI.CurrentSpace", (HANDLE)(UINT_PTR)(current + 1));
+    SetPropW(host.window, L"Shellarchy.CurrentSpace", (HANDLE)(UINT_PTR)(current + 1));
     PostMessageW(host.window, EV_STATUS, current, tiling ? 1 | (ribbonTiling ? 2 : 0) : 0); // bit 0 tiling, bit 1 ribbon
     ribbonwheel::sync(sink, tiling && ribbonTiling, modifierFor(host.config, host.shell));
     PostMessageW(host.window, EV_SPACES, occupied, 0);
@@ -992,7 +992,7 @@ static void claimPad(int index, HWND window) {
     client->scratchpad = index + 1;
     client->floating = true;
     resetPlacement(*client);
-    SetPropW(window, L"AetherUI.Scratchpad", (HANDLE)(UINT_PTR)(index + 1));
+    SetPropW(window, L"Shellarchy.Scratchpad", (HANDLE)(UINT_PTR)(index + 1));
     pad.window = window;
     pad.pid = client->pid;
     pad.launching = false;
@@ -1597,7 +1597,7 @@ static void bindKeys() {
         ok = bind(sink, MoveWorkspace + i, h->config, (L"move" + n).c_str(), (L"Mod+Shift+" + n).c_str(), host.shell) &&
              ok;
     }
-    if (!ok) OutputDebugStringW(L"AetherUI: some window shortcuts are unavailable; edit [keys] in aetherui.ini.\n");
+    if (!ok) OutputDebugStringW(L"Shellarchy: some window shortcuts are unavailable; edit [keys] in shellarchy.ini.\n");
 }
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
@@ -1606,12 +1606,12 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"AetherUI.Windows";
+    wc.lpszClassName = L"Shellarchy.Windows";
     RegisterClassW(&wc);
     sink = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
                            wc.hInstance, nullptr);
     if (!sink) return FALSE;
-    SetPropW(host.window, L"AetherUI.WhySink", (HANDLE)sink); // the panel asks "why is this window here?" through it
+    SetPropW(host.window, L"Shellarchy.WhySink", (HANDLE)sink); // the panel asks "why is this window here?" through it
     bindKeys();
     return TRUE;
 }
@@ -1742,12 +1742,12 @@ extern "C" __declspec(dllexport) void Stop() {
             show(c);
             if ((c.pinned && !c.wasTopmost) || c.scratchpad)
                 SetWindowPos(c.w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-            RemovePropW(c.w, L"AetherUI.Pinned");
-            RemovePropW(c.w, L"AetherUI.Scratchpad");
-            RemovePropW(c.w, L"AetherUI.FullTile");
+            RemovePropW(c.w, L"Shellarchy.Pinned");
+            RemovePropW(c.w, L"Shellarchy.Scratchpad");
+            RemovePropW(c.w, L"Shellarchy.FullTile");
             auto p = c.original;
             restorePlacement(c.w, p);
-            RemovePropW(c.w, L"AetherUI.Generation");
+            RemovePropW(c.w, L"Shellarchy.Generation");
             forget(c.w);
         }
     clients.clear();
@@ -1761,7 +1761,7 @@ extern "C" __declspec(dllexport) void Stop() {
     std::fill(std::begin(focused), std::end(focused), nullptr);
     dragging = nullptr;
     pendingFocus = nullptr;
-    RemovePropW(host.window, L"AetherUI.WhySink");
+    RemovePropW(host.window, L"Shellarchy.WhySink");
     DestroyWindow(sink);
-    UnregisterClassW(L"AetherUI.Windows", GetModuleHandleW(nullptr));
+    UnregisterClassW(L"Shellarchy.Windows", GetModuleHandleW(nullptr));
 }

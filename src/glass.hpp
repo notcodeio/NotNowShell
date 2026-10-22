@@ -116,7 +116,7 @@ struct Backdrop {
         WNDCLASSW wc{};
         wc.lpfnWndProc = DefWindowProcW;
         wc.hInstance = GetModuleHandleW(nullptr);
-        wc.lpszClassName = L"AetherUI.Glass";
+        wc.lpszClassName = L"Shellarchy.Glass";
         RegisterClassW(&wc); // fails when another module of the process registered it first: that is fine
     }
     // Acrylic takes the palette background (palette=material: already tinted by the wallpaper hue), about 70 % opaque so text keeps
@@ -126,7 +126,7 @@ struct Backdrop {
     void place(HWND above, const RECT& screen, COLORREF paletteBase) {
         if (!window) {
             registerClass();
-            window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.Glass",
+            window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP, L"Shellarchy.Glass",
                                      L"", WS_POPUP, screen.left, screen.top, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
             if (!window) return;
             int round = 2; // DWMWCP_ROUND

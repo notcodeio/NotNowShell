@@ -178,7 +178,7 @@ inline Seed seedFromPixels(const uint32_t* bgra, int w, int h) {
 inline std::wstring cachePath() {
     wchar_t base[MAX_PATH]{};
     GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
-    return std::wstring(base) + L"\\AetherUI\\wallpaper-seed.ini";
+    return std::wstring(base) + L"\\Shellarchy\\wallpaper-seed.ini";
 }
 inline Seed readSeed() {
     Seed seed;

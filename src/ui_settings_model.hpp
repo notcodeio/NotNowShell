@@ -118,7 +118,7 @@ inline const std::vector<Field>& fields() {
         {5, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
         {5, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
         {5, L"clipboard", L"persist", L"1", Kind::Toggle},
-        {5, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"AetherUIFiles.exe"}},
+        {5, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"ShellarchyFiles.exe"}},
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}, // in Appearance: a page of one setting helped nobody
         {1, L"windows", L"layoutMemory", L"0", Kind::Toggle},
         {1, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100},

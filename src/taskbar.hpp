@@ -1,6 +1,6 @@
 #pragma once
-// Explorer's own taskbar, for the mode where AetherUI runs next to Explorer: the taskbar is switched to
-// auto-hide (the Windows "Automatically hide the taskbar" setting, ABM_SETSTATE) while AetherUI's panel is up, and
+// Explorer's own taskbar, for the mode where Shellarchy runs next to Explorer: the taskbar is switched to
+// auto-hide (the Windows "Automatically hide the taskbar" setting, ABM_SETSTATE) while Shellarchy's panel is up, and
 // the original state is restored on exit and by the recovery watcher after a crash.
 #include "common.hpp"
 #include "hot_swap.hpp"
@@ -84,11 +84,11 @@ inline HWND explorerWindow() {
     return window;
 }
 // ABS_AUTOHIDE / ABS_ALWAYSONTOP flags of Explorer's taskbar, or -1 when Explorer has none.
-// Tests never touch the taskbar of the machine they run on: AETHERUI_FAKE_TASKBAR=<ini file> keeps the flags in
+// Tests never touch the taskbar of the machine they run on: SHELLARCHY_FAKE_TASKBAR=<ini file> keeps the flags in
 // [taskbar] flags= of that file instead (absent key: no Explorer taskbar).
 inline std::wstring fakeStore() {
     wchar_t value[1024]{};
-    auto length = GetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", value, 1024);
+    auto length = GetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", value, 1024);
     return length && length < 1024 ? std::wstring(value) : std::wstring();
 }
 inline int state() {
@@ -118,7 +118,7 @@ inline bool set(int flags, bool wait = false) {
     appBarMessage(ABM_SETSTATE, &data, nullptr, wait ? 1000 : 0);
     return true;
 }
-// Explorer's taskbar windows (the primary and one per extra monitor); AetherUI's own tray window has the same
+// Explorer's taskbar windows (the primary and one per extra monitor); Shellarchy's own tray window has the same
 // class in takeover/shell mode but belongs to another process and is skipped.
 inline std::vector<HWND> windows() {
     struct Search {
@@ -138,7 +138,7 @@ inline std::vector<HWND> windows() {
         (LPARAM)&search);
     return search.list;
 }
-// Removes the taskbar from the screen: hidden and sunk below everything, so a window of AetherUI with the same
+// Removes the taskbar from the screen: hidden and sunk below everything, so a window of Shellarchy with the same
 // class is the one applications find. Explorer shows it again now and then; callers repeat this on a timer.
 // Explorer owns these windows: every call here is asynchronous and skipped while Explorer does not answer, because a
 // synchronous ShowWindow/SetWindowPos would block the shared UI thread (and the keyboard hook) until Explorer pumps again.

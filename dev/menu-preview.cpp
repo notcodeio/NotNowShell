@@ -1,10 +1,10 @@
-// Manual QA: shows the AetherUI popup menu (and its submenu) without the shell. Usage: menu-preview.exe config.ini x y [bottom]
+// Manual QA: shows the Shellarchy popup menu (and its submenu) without the shell. Usage: menu-preview.exe config.ini x y [bottom]
 #include "../src/common.hpp"
 #include "../src/ui_menu.hpp"
 #include "../src/strings.hpp"
 int wmain(int argc, wchar_t** argv) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    std::wstring config = argc > 1 ? argv[1] : L"aetherui.ini";
+    std::wstring config = argc > 1 ? argv[1] : L"shellarchy.ini";
     POINT at{argc > 2 ? _wtoi(argv[2]) : 200, argc > 3 ? _wtoi(argv[3]) : 200};
     WNDCLASSW wc{};
     wc.lpfnWndProc = DefWindowProcW;

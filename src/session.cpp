@@ -20,7 +20,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     root.resize(root.find_last_of(L"\\/"));
     auto report = root + L"\\session-start.log";
     log(report, L"entry", 0);
-    auto core = root + L"\\AetherUI.exe", command = L"\"" + core + L"\" --shell";
+    auto core = root + L"\\Shellarchy.exe", command = L"\"" + core + L"\" --shell";
     STARTUPINFOW startup{sizeof(startup)};
     PROCESS_INFORMATION process{};
     if (!CreateProcessW(core.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &startup,

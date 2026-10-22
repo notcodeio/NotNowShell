@@ -49,8 +49,8 @@ struct Environment {
             for(auto window:windows) {
                 RECT bounds{};GetWindowRect(window,&bounds);
                 std::wcerr<<L"application diagnostic hwnd="<<window<<L" iconic="<<IsIconic(window)<<L" visible="<<IsWindowVisible(window)
-                    <<L" managed="<<GetPropW(window,L"AetherUI.Managed")<<L" floating="<<GetPropW(window,L"AetherUI.Floating")
-                    <<L" parked="<<GetPropW(window,L"AetherUI.RibbonParked")<<L" bounds="<<bounds.left<<L","<<bounds.top<<L","<<bounds.right<<L","<<bounds.bottom<<std::endl;
+                    <<L" managed="<<GetPropW(window,L"Shellarchy.Managed")<<L" floating="<<GetPropW(window,L"Shellarchy.Floating")
+                    <<L" parked="<<GetPropW(window,L"Shellarchy.RibbonParked")<<L" bounds="<<bounds.left<<L","<<bounds.top<<L","<<bounds.right<<L","<<bounds.bottom<<std::endl;
             }
         }
         if(controller&&IsWindow(controller))PostMessageW(controller,WM_CLOSE,0,0);
@@ -103,7 +103,7 @@ struct Environment {
             struct Query {const Environment* environment;HWND found=nullptr;} query{this};
             EnumDesktopWindows(desktop,[](HWND window,LPARAM value)->BOOL {
                 auto& query=*(Query*)value;DWORD pid=0;GetWindowThreadProcessId(window,&pid);wchar_t cls[128]{};GetClassNameW(window,cls,128);
-                if(!wcscmp(cls,L"AetherUI.Files")&&appWindow(window)&&query.environment->owns(pid)){query.found=window;return FALSE;}
+                if(!wcscmp(cls,L"Shellarchy.Files")&&appWindow(window)&&query.environment->owns(pid)){query.found=window;return FALSE;}
                 return TRUE;
             },(LPARAM)&query);
             found=query.found;return found!=nullptr;
@@ -129,13 +129,13 @@ static void operation(Environment& environment,int command,HWND window=nullptr) 
     require(PostMessageW(environment.controller,EV_COMMAND,command,(LPARAM)window)!=0,"queue actual core operation for installed application");
 }
 static bool managed(const Environment& environment) {
-    for(auto window:environment.windows)if(!IsWindow(window)||!GetPropW(window,L"AetherUI.Managed"))return false;
+    for(auto window:environment.windows)if(!IsWindow(window)||!GetPropW(window,L"Shellarchy.Managed"))return false;
     return true;
 }
 static bool disjoint(const Environment& environment) {
     std::vector<RECT> rectangles;
     for(auto window:environment.windows) {
-        if(IsIconic(window)||!IsWindowVisible(window)||GetPropW(window,L"AetherUI.Floating"))return false;
+        if(IsIconic(window)||!IsWindowVisible(window)||GetPropW(window,L"Shellarchy.Floating"))return false;
         RECT bounds{};
         if(FAILED(DwmGetWindowAttribute(window,DWMWA_EXTENDED_FRAME_BOUNDS,&bounds,sizeof(bounds)))&&!GetWindowRect(window,&bounds))return false;
         if(bounds.right<=bounds.left||bounds.bottom<=bounds.top)return false;
@@ -208,7 +208,7 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
     environment.directory=environment.root+L"\\application-test-"+std::to_wstring(GetCurrentProcessId());
     require(CreateDirectoryW(environment.directory.c_str(),nullptr)!=0,"create unique owned application data directory inside canonical build");
     environment.directoryOwned=true;
-    environment.profile=environment.directory+L"\\aetherui.ini";
+    environment.profile=environment.directory+L"\\shellarchy.ini";
     environment.browserProfile=environment.directory+L"\\browser-profile";
     require(CreateDirectoryW(environment.browserProfile.c_str(),nullptr)!=0,"create fresh empty browser profile without touching user profile");
     auto write=[&](const wchar_t* section,const wchar_t* key,const wchar_t* value){require(WritePrivateProfileStringW(section,key,value,environment.profile.c_str())!=0,"write isolated application test configuration");};
@@ -216,7 +216,7 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
     write(L"windows",L"layout",L"smart");write(L"windows",L"tiling",L"1");write(L"windows",L"smartMinWidth",L"0");write(L"windows",L"smartMinHeight",L"0");
     write(L"windows",L"floatClasses",L"");write(L"windows",L"gameFloat",L"0");write(L"windows",L"unfocusedGraceMs",L"0");write(L"keys",L"modifier",L"ctrlalt");
     write(L"keys",L"emergency",L"Ctrl+Alt+Shift+F12");write(L"recovery",L"explorerOnCrash",L"0");write(L"launcher",L"storeApps",L"0");
-    environment.original=GetThreadDesktop(GetCurrentThreadId());environment.desktopName=L"AetherUI.Applications."+std::to_wstring(GetCurrentProcessId());
+    environment.original=GetThreadDesktop(GetCurrentThreadId());environment.desktopName=L"Shellarchy.Applications."+std::to_wstring(GetCurrentProcessId());
     environment.desktop=CreateDesktopW(environment.desktopName.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
     require(environment.desktop&&SetThreadDesktop(environment.desktop),"create noninteractive private application desktop");
     require(ImmDisableIME(DWORD(-1))!=0,"test driver does not hold shared IME locks");
@@ -242,8 +242,8 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
     STARTUPINFOW startup{sizeof(startup)};startup.lpDesktop=environment.desktopName.data();
     auto command=L"\""+executable+L"\" --shell --config \""+environment.profile+L"\"";
     require(CreateProcessW(executable.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,environment.root.c_str(),&startup,&environment.core)!=0,"start actual core against real browser on private desktop");
-    require(until([&]{environment.controller=FindWindowW(L"AetherUI.Controller",nullptr);return environment.controller&&GetPropW(environment.controller,L"AetherUI.ConfigRevision")&&FindWindowW(L"AetherUI.Windows",nullptr);},45000),"actual core and windows module ready");
-    require(until([&]{auto watcher=FindWindowW(L"AetherUI.Recovery",nullptr);DWORD pid=0;if(watcher)GetWindowThreadProcessId(watcher,&pid);if(pid)environment.watcher=OpenProcess(SYNCHRONIZE,FALSE,pid);return environment.watcher!=nullptr;}),"retain independent watcher handle for actual application cleanup");
+    require(until([&]{environment.controller=FindWindowW(L"Shellarchy.Controller",nullptr);return environment.controller&&GetPropW(environment.controller,L"Shellarchy.ConfigRevision")&&FindWindowW(L"Shellarchy.Windows",nullptr);},45000),"actual core and windows module ready");
+    require(until([&]{auto watcher=FindWindowW(L"Shellarchy.Recovery",nullptr);DWORD pid=0;if(watcher)GetWindowThreadProcessId(watcher,&pid);if(pid)environment.watcher=OpenProcess(SYNCHRONIZE,FALSE,pid);return environment.watcher!=nullptr;}),"retain independent watcher handle for actual application cleanup");
     require(until([&]{return managed(environment)&&disjoint(environment);}),"Smart tiles actual Chromium windows without floating or overlap");
     for(auto mode:{LayoutMaster,LayoutGrid,LayoutSmart}) {
         auto before=rectangles(environment);
@@ -255,7 +255,7 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
     nativeMeasurements(environment,idleSeconds);
     auto first=environment.windows[0],second=environment.windows[1];
     operation(environment,ToggleFloat,first);
-    require(until([&]{return GetPropW(first,L"AetherUI.Floating")!=nullptr;}),"actual browser can leave automatic tiling explicitly");
+    require(until([&]{return GetPropW(first,L"Shellarchy.Floating")!=nullptr;}),"actual browser can leave automatic tiling explicitly");
     operation(environment,ToggleFloat,first);
     require(until([&]{return disjoint(environment);}),"actual browser returns from floating without overlap");
     operation(environment,MoveWorkspace+1,first);
@@ -265,28 +265,28 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
     operation(environment,MoveWorkspace,first);operation(environment,Workspace);
     require(until([&]{return disjoint(environment);}),"actual Chromium windows rejoin source workspace layout");
     operation(environment,LayoutRibbon);
-    require(until([&]{for(auto window:environment.windows)if(IsIconic(window)&&GetPropW(window,L"AetherUI.RibbonParked"))return true;return false;}),"ribbon parks actual Chromium window using owned native minimize");
-    HWND parked=nullptr;for(auto window:environment.windows)if(GetPropW(window,L"AetherUI.RibbonParked")){parked=window;break;}
+    require(until([&]{for(auto window:environment.windows)if(IsIconic(window)&&GetPropW(window,L"Shellarchy.RibbonParked"))return true;return false;}),"ribbon parks actual Chromium window using owned native minimize");
+    HWND parked=nullptr;for(auto window:environment.windows)if(GetPropW(window,L"Shellarchy.RibbonParked")){parked=window;break;}
     require(parked!=nullptr,"actual ribbon parked browser target found");
     ShowWindowAsync(parked,SW_SHOWNOACTIVATE);
-    require(until([&]{return !IsIconic(parked)&&!GetPropW(parked,L"AetherUI.RibbonParked")&&!GetPropW(parked,L"AetherUI.Floating");}),"actual Chromium native restore reveals ribbon window without floating");
+    require(until([&]{return !IsIconic(parked)&&!GetPropW(parked,L"Shellarchy.RibbonParked")&&!GetPropW(parked,L"Shellarchy.Floating");}),"actual Chromium native restore reveals ribbon window without floating");
     operation(environment,LayoutMaster);
-    require(until([&]{for(auto window:environment.windows)if(IsIconic(window)||GetPropW(window,L"AetherUI.RibbonParked"))return false;return true;}),"ribbon exit restores actual browser-owned minimization");
+    require(until([&]{for(auto window:environment.windows)if(IsIconic(window)||GetPropW(window,L"Shellarchy.RibbonParked"))return false;return true;}),"ribbon exit restores actual browser-owned minimization");
     operation(environment,LayoutGroups);operation(environment,GroupBegin,first);operation(environment,GroupJoin,second);
-    require(until([&]{return IsIconic(second)&&GetPropW(second,L"AetherUI.RibbonParked")&&!IsIconic(first);}),"group adapter parks inactive actual Chromium tab");
+    require(until([&]{return IsIconic(second)&&GetPropW(second,L"Shellarchy.RibbonParked")&&!IsIconic(first);}),"group adapter parks inactive actual Chromium tab");
     ShowWindowAsync(second,SW_SHOWNOACTIVATE);
-    require(until([&]{return !IsIconic(second)&&!GetPropW(second,L"AetherUI.RibbonParked")&&IsIconic(first)&&!GetPropW(second,L"AetherUI.Floating");}),"actual Chromium native restore switches group tab safely");
+    require(until([&]{return !IsIconic(second)&&!GetPropW(second,L"Shellarchy.RibbonParked")&&IsIconic(first)&&!GetPropW(second,L"Shellarchy.Floating");}),"actual Chromium native restore switches group tab safely");
     operation(environment,MinimizeManaged,second);
-    require(until([&]{return IsIconic(second)&&!GetPropW(second,L"AetherUI.RibbonParked")&&!IsIconic(first);}),
+    require(until([&]{return IsIconic(second)&&!GetPropW(second,L"Shellarchy.RibbonParked")&&!IsIconic(first);}),
             "actual Chromium user minimize is preserved while remaining tab is shown");
     operation(environment,GroupSelect,second);
-    require(until([&]{return !IsIconic(second)&&!GetPropW(second,L"AetherUI.RibbonParked")&&IsIconic(first)&&!GetPropW(second,L"AetherUI.Floating");}),
+    require(until([&]{return !IsIconic(second)&&!GetPropW(second,L"Shellarchy.RibbonParked")&&IsIconic(first)&&!GetPropW(second,L"Shellarchy.Floating");}),
             "explicit group tab selection restores genuinely user minimized Chromium window");
     operation(environment,GroupDissolve,second);
     require(until([&]{return !IsIconic(first)&&!IsIconic(second);}),"actual Chromium group dissolution releases inactive tab");
     PostMessageW(environment.controller,WM_CLOSE,0,0);
     require(until([&]{return WaitForSingleObject(environment.core.hProcess,0)==WAIT_OBJECT_0;}),"actual core exits cleanly with installed browser still running");
-    require(until([&]{for(std::size_t index=0;index<environment.windows.size();++index){RECT bounds{};if(!IsWindowVisible(environment.windows[index])||IsIconic(environment.windows[index])||GetPropW(environment.windows[index],L"AetherUI.Managed")||GetPropW(environment.windows[index],L"AetherUI.RibbonParked")||!GetWindowRect(environment.windows[index],&bounds)||!EqualRect(&bounds,&environment.initial[index]))return false;}return true;}),"real browser geometry and visibility restored after core exit");
+    require(until([&]{for(std::size_t index=0;index<environment.windows.size();++index){RECT bounds{};if(!IsWindowVisible(environment.windows[index])||IsIconic(environment.windows[index])||GetPropW(environment.windows[index],L"Shellarchy.Managed")||GetPropW(environment.windows[index],L"Shellarchy.RibbonParked")||!GetWindowRect(environment.windows[index],&bounds)||!EqualRect(&bounds,&environment.initial[index]))return false;}return true;}),"real browser geometry and visibility restored after core exit");
     require(until([&]{return WaitForSingleObject(environment.watcher,0)==WAIT_OBJECT_0;}),"independent application-test watcher terminates after clean core exit");
     environment.closeBrowser();environment.success=true;
 }
@@ -294,7 +294,7 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
 int wmain(int argc,wchar_t** argv) {
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    if(argc<3||argc>6){std::cerr<<"Usage: tiling-application-tests.exe <canonical AetherUI.exe> <installed Chromium browser.exe> [windows=3] [idle-seconds=2] [Files.exe]\n";return 2;}
+    if(argc<3||argc>6){std::cerr<<"Usage: tiling-application-tests.exe <canonical Shellarchy.exe> <installed Chromium browser.exe> [windows=3] [idle-seconds=2] [Files.exe]\n";return 2;}
     try {
         wchar_t* end=nullptr;unsigned count=3,idle=2;
         if(argc>=4){auto value=wcstoul(argv[3],&end,10);if(!*argv[3]||*end||value<3||value>20)throw std::runtime_error("Window count must be 3..20");count=(unsigned)value;}

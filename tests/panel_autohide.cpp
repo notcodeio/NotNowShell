@@ -5,7 +5,7 @@
 //  * off: the panel never hides.
 // Revealing at the edge or with Win needs the real pointer and keyboard; that part is the pure state machine
 // (tests/panel_autohide_tests.hpp) and the live check.
-//   panel-autohide-tests.exe <AetherUI.exe>
+//   panel-autohide-tests.exe <Shellarchy.exe>
 #include "suite_lock.hpp"
 #include "../src/common.hpp"
 #include <functional>
@@ -34,14 +34,14 @@ static RECT frame(HWND w) {
     if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r)))) GetWindowRect(w, &r);
     return r;
 }
-static bool panelShown(HWND panel) { return panel && IsWindowVisible(panel) && !GetPropW(panel, L"AetherUI.Concealed"); }
-static bool panelHidden(HWND panel) { return panel && !IsWindowVisible(panel) && GetPropW(panel, L"AetherUI.Concealed"); }
+static bool panelShown(HWND panel) { return panel && IsWindowVisible(panel) && !GetPropW(panel, L"Shellarchy.Concealed"); }
+static bool panelHidden(HWND panel) { return panel && !IsWindowVisible(panel) && GetPropW(panel, L"Shellarchy.Concealed"); }
 // Brings the fixture to the front. A private desktop receives no input, so GetForegroundWindow() is null in the core
 // and the EVENT_SYSTEM_FOREGROUND that a real desktop always sends was missing in about 1 of 6 runs: the core is told
 // what its WinEvent hook would have reported (main.cpp posts the same EV_FOREGROUND).
 static void front(HWND window) {
     SetForegroundWindow(window);
-    if (auto controller = FindWindowW(L"AetherUI.Controller", nullptr)) PostMessageW(controller, EV_FOREGROUND, 0, (LPARAM)window);
+    if (auto controller = FindWindowW(L"Shellarchy.Controller", nullptr)) PostMessageW(controller, EV_FOREGROUND, 0, (LPARAM)window);
 }
 int wmain(int argc, wchar_t** argv) {
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
@@ -53,10 +53,10 @@ int wmain(int argc, wchar_t** argv) {
     auto base = std::wstring(temp) + L"aui-autohide-" + std::to_wstring(GetCurrentProcessId());
     auto config = base + L".ini";
     // The work area and Explorer's taskbar are session-wide: the core writes them into files instead (workarea.hpp).
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", (base + L".work.ini").c_str());
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", (base + L".taskbar.ini").c_str());
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", (base + L".work.ini").c_str());
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", (base + L".taskbar.ini").c_str());
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"AetherUI.AutoHide.Test." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"Shellarchy.AutoHide.Test." + std::to_wstring(GetCurrentProcessId());
     auto desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");
     WNDCLASSW wc{};
@@ -94,14 +94,14 @@ int wmain(int argc, wchar_t** argv) {
         check(CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, folder.c_str(), &si, &pi) != 0,
               say("core starts").c_str());
         HWND panel = nullptr;
-        check(until([&] { return (panel = FindWindowW(L"AetherUI.Panel", nullptr)) != nullptr; }), say("panel appears").c_str());
+        check(until([&] { return (panel = FindWindowW(L"Shellarchy.Panel", nullptr)) != nullptr; }), say("panel appears").c_str());
         RECT band{};
         GetWindowRect(panel, &band);
         int bandHeight = band.bottom - band.top;
         auto fixture = CreateWindowExW(0, wc.lpszClassName, L"AutoHide fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 200, 300, 900, 700,
                                        nullptr, nullptr, wc.hInstance, nullptr);
         front(fixture);
-        check(until([&] { return GetPropW(fixture, L"AetherUI.Managed") != nullptr; }), say("fixture is managed").c_str());
+        check(until([&] { return GetPropW(fixture, L"Shellarchy.Managed") != nullptr; }), say("fixture is managed").c_str());
         RECT tile{};
         until([&] {
             tile = frame(fixture);
@@ -123,7 +123,7 @@ int wmain(int argc, wchar_t** argv) {
             RECT full{};
             check(until([&] {
                       full = frame(fixture);
-                      return !IsZoomed(fixture) && EqualRect(&full, &mi.rcMonitor) && GetPropW(fixture, L"AetherUI.FullTile");
+                      return !IsZoomed(fixture) && EqualRect(&full, &mi.rcMonitor) && GetPropW(fixture, L"Shellarchy.FullTile");
                   }, 5000),
                   say("maximize turns the tile into a normal window over the whole monitor").c_str());
             check(until([&] { return panelHidden(panel); }, 5000), say("full-monitor window in front: panel slides away").c_str());
@@ -134,7 +134,7 @@ int wmain(int argc, wchar_t** argv) {
             ShowWindow(fixture, SW_MAXIMIZE); // the caption's maximize button or a double click on the title
             check(until([&] {
                       auto r = frame(fixture);
-                      return !IsZoomed(fixture) && EqualRect(&r, &tile) && !GetPropW(fixture, L"AetherUI.FullTile");
+                      return !IsZoomed(fixture) && EqualRect(&r, &tile) && !GetPropW(fixture, L"Shellarchy.FullTile");
                   }, 5000),
                   say("a second maximize returns the window to its tile").c_str());
             check(until([&] { return panelShown(panel); }, 5000), say("back in its tile: panel comes back").c_str());
@@ -147,7 +147,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         DestroyWindow(fixture);
         pump();
-        auto controller = FindWindowW(L"AetherUI.Controller", nullptr);
+        auto controller = FindWindowW(L"Shellarchy.Controller", nullptr);
         if (controller) PostMessageW(controller, WM_CLOSE, 0, 0);
         if (WaitForSingleObject(pi.hProcess, 10000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 99);
         CloseHandle(pi.hThread);

@@ -75,7 +75,7 @@ static void tests() {
     WritePrivateProfileStringW(L"modules",L"panel",L"0",runtime.config.c_str());
     WritePrivateProfileStringW(L"keys",L"modifier",L"ctrlalt",runtime.config.c_str());
     runtime.original=GetThreadDesktop(GetCurrentThreadId());
-    auto name=L"AetherUI.Groups.Native."+std::to_wstring(GetCurrentProcessId());
+    auto name=L"Shellarchy.Groups.Native."+std::to_wstring(GetCurrentProcessId());
     runtime.desktop=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
     check(runtime.desktop && SetThreadDesktop(runtime.desktop),"isolated desktop for actual native groups");
     WNDCLASSW definition{};definition.hInstance=GetModuleHandleW(nullptr);definition.lpfnWndProc=DefWindowProcW;definition.lpszClassName=L"Groups.Fixture";
@@ -105,7 +105,7 @@ static void tests() {
     check(until(stable),"group converges after delayed own restore acknowledgment");
     check(board(first).leafFor(firstId)==board(second).leafFor(secondId) && board(first).model().groups().size()==1,
           "native members share stable group slot");
-    check(IsWindowVisible(first) && GetPropW(first,L"AetherUI.RibbonParked") && !(GetWindowLongPtrW(first,GWL_EXSTYLE)&WS_EX_TOOLWINDOW),
+    check(IsWindowVisible(first) && GetPropW(first,L"Shellarchy.RibbonParked") && !(GetWindowLongPtrW(first,GWL_EXSTYLE)&WS_EX_TOOLWINDOW),
           "grouped task retains native visibility and ownership marker");
     auto moves=smart::repositionCount;
     auto shows=showCalls;
@@ -131,7 +131,7 @@ static void tests() {
     check(until([&]{return stable()&&!IsIconic(first)&&IsIconic(second)&&!find(second)->ribbonParked;}),
           "group shows remaining tab without undoing genuine user minimize");
     for(int iteration=0;iteration<20;++iteration)refresh();
-    check(IsIconic(second)&&!GetPropW(second,L"AetherUI.RibbonParked"),"ordinary group refresh never claims user minimized tab");
+    check(IsIconic(second)&&!GetPropW(second,L"Shellarchy.RibbonParked"),"ordinary group refresh never claims user minimized tab");
     groupui::Snapshot minimizedTabs;
     check(QueryTilingGroups(&minimizedTabs)&&std::any_of(minimizedTabs.windows,minimizedTabs.windows+minimizedTabs.members,
           [&](const auto& member){return member.window==second&&member.available;}),
@@ -153,7 +153,7 @@ static void tests() {
           "native undo restores group membership and parking plan together");
     ShowWindowAsync(third,SW_MINIMIZE);check(until([&]{return IsIconic(third);}),"genuine user minimize fixture");refresh();
     action(ToggleTile);
-    check(until([&]{return !IsIconic(first)&&!GetPropW(first,L"AetherUI.RibbonParked");})&&IsIconic(third),
+    check(until([&]{return !IsIconic(first)&&!GetPropW(first,L"Shellarchy.RibbonParked");})&&IsIconic(third),
           "pause releases own group parking but preserves user minimize");
     action(ToggleTile);check(until(stable),"group mode resumes");
     action(ToggleFloat,first);
@@ -193,7 +193,7 @@ static void tests() {
     action(NextLayout);check(!groupTiling&&!smartTiling&&!ribbonTiling&&mode==layout::Mode::Master,"ordinary cycle exits group experiment instead of reentering it");
     action(LayoutGroups);join(second,first);check(until(stable),"stop fixture contains native group");
     Stop();runtime.started=false;
-    for(auto window:{first,second,third,fourth})check(until([&]{return !IsIconic(window)&&!GetPropW(window,L"AetherUI.Managed")&&!GetPropW(window,L"AetherUI.RibbonParked");}),
+    for(auto window:{first,second,third,fourth})check(until([&]{return !IsIconic(window)&&!GetPropW(window,L"Shellarchy.Managed")&&!GetPropW(window,L"Shellarchy.RibbonParked");}),
           "stop restores original native visibility and clears managed ownership");
 }
 int wmain() {

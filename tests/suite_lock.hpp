@@ -1,25 +1,24 @@
 #pragma once
-// Test programs that start a shell, hook the keyboard, register hotkeys or move the work area share one machine: two of them
-// running at once (agents in parallel sessions, a second build.ps1) disturb each other and fail at random. Every such program
-// takes this named mutex first and waits for the run that holds it.
+// Serialize with new suites and both spellings used by older suites (including the old escaped-string mistake).
 #include <windows.h>
 #include <cstdio>
+#include <vector>
 struct SuiteLock {
-    HANDLE mutex = nullptr;
+    std::vector<HANDLE> mutexes;
     SuiteLock() {
-        mutex = CreateMutexW(nullptr, FALSE, L"Local\AetherUI.TestSuite");
-        if (!mutex) return;
-        if (WaitForSingleObject(mutex, 0) == WAIT_TIMEOUT) {
-            fputs("waiting for another AetherUI test run to finish...\n", stderr);
-            fflush(stderr);
-            WaitForSingleObject(mutex, 45 * 60 * 1000); // a run that died leaves the mutex abandoned, which also wakes us
+        for (auto name : {L"LocalAetherUI.TestSuite", L"Local\\AetherUI.TestSuite", L"Local\\Shellarchy.TestSuite"}) {
+            auto mutex = CreateMutexW(nullptr, FALSE, name);
+            if (!mutex) { fputs("FAIL: cannot create test suite lock\n", stderr); ExitProcess(1); }
+            auto result = WaitForSingleObject(mutex, 0);
+            if (result == WAIT_TIMEOUT) {
+                fputs("waiting for another shell test run to finish...\n", stderr); fflush(stderr);
+                result = WaitForSingleObject(mutex, 45 * 60 * 1000);
+            }
+            if (result != WAIT_OBJECT_0 && result != WAIT_ABANDONED) { CloseHandle(mutex); ExitProcess(1); }
+            mutexes.push_back(mutex);
         }
     }
-    ~SuiteLock() {
-        if (!mutex) return;
-        ReleaseMutex(mutex);
-        CloseHandle(mutex);
-    }
+    ~SuiteLock() { for (auto mutex : mutexes) { ReleaseMutex(mutex); CloseHandle(mutex); } }
     SuiteLock(const SuiteLock&) = delete;
     SuiteLock& operator=(const SuiteLock&) = delete;
 };

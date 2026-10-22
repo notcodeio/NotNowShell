@@ -10,9 +10,9 @@ if ($DebugInfo) { $common += '-g' }
 $libs = @('-luser32', '-lgdi32', '-lshell32', '-lole32', '-ldwmapi', '-ladvapi32', '-lcomctl32')
 Push-Location $PSScriptRoot
 try {
-    & $Compiler c++ @common src/main.cpp -o "$out\AetherUI.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32 -lwindowscodecs
+    & $Compiler c++ @common src/main.cpp -o "$out\Shellarchy.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32 -lwindowscodecs
     if ($LASTEXITCODE) { throw 'Core build failed' }
-    & $Compiler c++ @common src/session.cpp -o "$out\AetherUISession.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
+    & $Compiler c++ @common src/session.cpp -o "$out\ShellarchySession.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
     if ($LASTEXITCODE) { throw 'Session entrypoint build failed' }
     foreach ($module in @('windows', 'panel', 'launcher', 'tray')) {
         # Everything with its own UI draws with Direct2D; the windows (tiling) module stays free of D2D/D3D imports.
@@ -20,28 +20,45 @@ try {
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
         if ($LASTEXITCODE) { throw "Module build failed: $module" }
     }
-    & $Compiler c++ @common src/files.cpp -o "$out\AetherUIFiles.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/files.cpp -o "$out\ShellarchyFiles.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'File manager build failed' }
-    & $Compiler c++ @common src/control.cpp -o "$out\AetherUIControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/control.cpp -o "$out\ShellarchyControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'System controls build failed' }
-    & $Compiler c++ @common src/mixer.cpp -o "$out\AetherUIMixer.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lversion -loleacc -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/mixer.cpp -o "$out\ShellarchyMixer.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lversion -loleacc -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Volume mixer build failed' }
-    & $Compiler c++ @common src/apps.cpp -o "$out\AetherUIApps.exe" -municode '-Wl,--subsystem,windows' @libs -luuid
+    & $Compiler c++ @common src/apps.cpp -o "$out\ShellarchyApps.exe" -municode '-Wl,--subsystem,windows' @libs -luuid
     if ($LASTEXITCODE) { throw 'Store helper build failed' }
-    & $Compiler c++ @common src/index.cpp -o "$out\AetherUIIndex.exe" -municode '-Wl,--subsystem,windows' @libs
+    & $Compiler c++ @common src/index.cpp -o "$out\ShellarchyIndex.exe" -municode '-Wl,--subsystem,windows' @libs
     if ($LASTEXITCODE) { throw 'File index helper build failed' }
-    & $Compiler c++ @common src/quick.cpp -o "$out\AetherUIQuick.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lpowrprof -ldxva2 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/quick.cpp -o "$out\ShellarchyQuick.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lpowrprof -ldxva2 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Quick settings build failed' }
-    & $Compiler c++ @common src/overview.cpp -o "$out\AetherUIOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
-    & $Compiler c++ @common src/clip.cpp -o "$out\AetherUIClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/overview.cpp -o "$out\ShellarchyOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/clip.cpp -o "$out\ShellarchyClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Window overview build failed' }
+    & $Compiler c++ @common src/onboarding.cpp -o "$out\ShellarchyOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    if ($LASTEXITCODE) { throw 'Learning centre build failed' }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\onboarding') -Destination $out -Recurse -Force
     if ($DebugInfo) {
         & $Compiler c++ -std=c++17 -O2 -DUNICODE -D_UNICODE -target x86_64-windows-gnu dev/dumpinfo.cpp -o "$out\dumpinfo.exe" -municode -ldbghelp
         if ($LASTEXITCODE) { throw 'dumpinfo build failed' }
     }
-    Copy-Item config/aetherui.ini "$out\aetherui.example.ini" -Force
-    if (!(Test-Path "$out\aetherui.ini")) { Copy-Item config/aetherui.ini "$out\aetherui.ini" }
+    Copy-Item config/shellarchy.ini "$out\shellarchy.example.ini" -Force
+    if (!(Test-Path "$out\shellarchy.ini") -and !(Test-Path "$out\aetherui.ini")) { Copy-Item config/shellarchy.ini "$out\shellarchy.ini" }
     if ($Tests) {
+        & $Compiler c++ @common tests/brand_migration.cpp -o "$out\brand-migration-tests.exe" @libs
+        if ($LASTEXITCODE) { throw 'Brand migration test build failed' }
+        & "$out\brand-migration-tests.exe"
+        if ($LASTEXITCODE) { throw 'Brand migration tests failed' }
+        & $Compiler c++ @common tests/brand_legacy_module.cpp -shared -o "$out\brand-legacy-module.dll"
+        if ($LASTEXITCODE) { throw 'Legacy ABI fixture build failed' }
+        & $Compiler c++ @common tests/brand_upgrade.cpp -o "$out\brand-upgrade-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Brand upgrade test build failed' }
+        & "$out\brand-upgrade-tests.exe" "$out\Shellarchy.exe"
+        if ($LASTEXITCODE) { throw 'Brand upgrade tests failed' }
+        & $Compiler c++ @common tests/onboarding.cpp -o "$out\onboarding-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Learning centre test build failed' }
+        & "$out\onboarding-tests.exe" "$out\ShellarchyOnboarding.exe" "$out\Shellarchy.exe"
+        if ($LASTEXITCODE) { throw 'Learning centre tests failed' }
         & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -ldwmapi
         if ($LASTEXITCODE) { throw 'Test build failed' }
         & "$out\unit-tests.exe"
@@ -84,11 +101,11 @@ try {
         if ($LASTEXITCODE) { throw 'Tiling feedback UI tests failed' }
         & $Compiler c++ @common tests/integration.cpp -o "$out\integration-tests.exe" -municode @libs -limm32 -luuid -loleacc -loleaut32
         if ($LASTEXITCODE) { throw 'Integration test build failed' }
-        & "$out\integration-tests.exe" "$out\AetherUI.exe"
+        & "$out\integration-tests.exe" "$out\Shellarchy.exe"
         if ($LASTEXITCODE) { throw 'Integration tests failed' }
         & $Compiler c++ @common tests/ui_freeze.cpp -o "$out\ui-freeze-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'UI freeze test build failed' }
-        & "$out\ui-freeze-tests.exe" "$out\AetherUI.exe"
+        & "$out\ui-freeze-tests.exe" "$out\Shellarchy.exe"
         if ($LASTEXITCODE) { throw 'UI freeze tests failed' }
         & $Compiler c++ @common tests/audio.cpp -o "$out\audio-tests.exe" @libs -luuid -lversion
         if ($LASTEXITCODE) { throw 'Audio test build failed' }
@@ -98,12 +115,12 @@ try {
         if ($LASTEXITCODE) { throw 'Clipboard test build failed' }
         if ($ElevateClipboardTests) {
             $clipboardLog = Join-Path $out 'files-clipboard-test.log'
-            $clipboardProcess = Start-Process -FilePath "$out\files-clipboard-tests.exe" -ArgumentList ('"'+$out+'\AetherUIFiles.exe"'),('"'+$clipboardLog+'"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
+            $clipboardProcess = Start-Process -FilePath "$out\files-clipboard-tests.exe" -ArgumentList ('"'+$out+'\ShellarchyFiles.exe"'),('"'+$clipboardLog+'"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
             if ($clipboardProcess.ExitCode) { throw "Clipboard tests failed: $($clipboardProcess.ExitCode)" }
             Get-Content -LiteralPath $clipboardLog
             if (Select-String -LiteralPath $clipboardLog -Pattern '^SKIP' -Quiet) { throw 'Elevated clipboard test did not execute' }
         } else {
-            & "$out\files-clipboard-tests.exe" "$out\AetherUIFiles.exe"
+            & "$out\files-clipboard-tests.exe" "$out\ShellarchyFiles.exe"
             if ($LASTEXITCODE) { throw 'Clipboard tests failed' }
         }
         & $Compiler c++ @common tests/files_ui.cpp -o "$out\files-ui-tests.exe" -municode @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
@@ -115,11 +132,11 @@ try {
         if ($LASTEXITCODE) { throw 'Live fixture build failed' }
         & $Compiler c++ @common tests/hot_swap.cpp -o "$out\hot-swap-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'Hot swap test build failed' }
-        & "$out\hot-swap-tests.exe" "$out\AetherUI.exe"
+        & "$out\hot-swap-tests.exe" "$out\Shellarchy.exe"
         if ($LASTEXITCODE) { throw 'Hot swap precondition tests failed' }
         & $Compiler c++ @common tests/recovery.cpp -o "$out\recovery-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'Crash recovery test build failed' }
-        & "$out\recovery-tests.exe" "$out\AetherUI.exe"
+        & "$out\recovery-tests.exe" "$out\Shellarchy.exe"
         if ($LASTEXITCODE) { throw 'Crash recovery tests failed' }
         & $Compiler c++ @common tests/resilience.cpp -o "$out\resilience-tests.exe" -municode @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
         if ($LASTEXITCODE) { throw 'Resilience test build failed' }
@@ -135,19 +152,19 @@ try {
         if ($LASTEXITCODE) { throw 'Crash tests failed' }
         & $Compiler c++ @common tests/safe_mode.cpp -o "$out\safe-mode-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'Safe mode test build failed' }
-        & "$out\safe-mode-tests.exe" "$out\AetherUI.exe"
+        & "$out\safe-mode-tests.exe" "$out\Shellarchy.exe"
         if ($LASTEXITCODE) { throw 'Safe mode tests failed' }
         & $Compiler c++ @common tests/glass.cpp -o "$out\glass-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'Glass test build failed' }
-        & "$out\glass-tests.exe" "$out\AetherUI.exe"
+        & "$out\glass-tests.exe" "$out\Shellarchy.exe"
         if ($LASTEXITCODE) { throw 'Glass tests failed' }
         & $Compiler c++ @common tests/panel_autohide.cpp -o "$out\panel-autohide-tests.exe" -municode @libs
         if ($LASTEXITCODE) { throw 'Panel auto-hide test build failed' }
-        & "$out\panel-autohide-tests.exe" "$out\AetherUI.exe"
+        & "$out\panel-autohide-tests.exe" "$out\Shellarchy.exe"
         if ($LASTEXITCODE) { throw 'Panel auto-hide tests failed' }
         & $Compiler c++ @common tests/game_idle.cpp -o "$out\game-idle-tests.exe" -municode @libs -ldbghelp
         if ($LASTEXITCODE) { throw 'Game idle test build failed' }
-        & "$out\game-idle-tests.exe" "$out\AetherUI.exe"
+        & "$out\game-idle-tests.exe" "$out\Shellarchy.exe"
         if ($LASTEXITCODE) { throw 'Game idle tests failed' }
         & (Join-Path $PSScriptRoot 'tests\optimizer.ps1') -BuildDirectory $OutputDirectory
         & (Join-Path $PSScriptRoot 'tests\shell.ps1') -BuildDirectory $OutputDirectory
@@ -155,18 +172,18 @@ try {
     if ($Applications) {
         & $Compiler c++ @common tests/tiling_applications.cpp -o "$out\tiling-application-tests.exe" -municode @libs -limm32
         if ($LASTEXITCODE) { throw 'Application compatibility harness build failed' }
-        & "$out\tiling-application-tests.exe" "$out\AetherUI.exe" ([IO.Path]::GetFullPath($Browser)) $ApplicationWindows $ApplicationIdleSeconds "$out\AetherUIFiles.exe" | Tee-Object -FilePath "$out\tiling-applications-tests.log"
+        & "$out\tiling-application-tests.exe" "$out\Shellarchy.exe" ([IO.Path]::GetFullPath($Browser)) $ApplicationWindows $ApplicationIdleSeconds "$out\ShellarchyFiles.exe" | Tee-Object -FilePath "$out\tiling-applications-tests.log"
         if ($LASTEXITCODE) { throw 'Real application compatibility checks failed' }
     }
     if ($Performance) {
         & $Compiler c++ @common tests/tiling_performance.cpp -o "$out\tiling-performance.exe" -municode @libs -limm32 -lpsapi
         if ($LASTEXITCODE) { throw 'Performance benchmark build failed' }
         foreach ($benchmarkProfile in @('windows', 'full-ui')) {
-            $arguments = @("$out\AetherUI.exe")
+            $arguments = @("$out\Shellarchy.exe")
             if ($benchmarkProfile -eq 'full-ui') { $arguments += '--full-ui' }
             & "$out\tiling-performance.exe" @arguments | Tee-Object -FilePath "$out\tiling-performance-$benchmarkProfile.log"
             if ($LASTEXITCODE) { throw "Performance correctness checks failed: $benchmarkProfile" }
         }
     }
 } finally { Pop-Location }
-Write-Host "Built: $out\AetherUI.exe"
+Write-Host "Built: $out\Shellarchy.exe"

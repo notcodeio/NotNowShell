@@ -1,5 +1,5 @@
 #pragma once
-// Pipe name shared by AetherUIIndex.exe and the launcher, a blocking query and the helper start-up.
+// Pipe name shared by ShellarchyIndex.exe and the launcher, a blocking query and the helper start-up.
 #include "file_index.hpp"
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -28,7 +28,7 @@ inline std::wstring userSid() {
     CloseHandle(token);
     return result;
 }
-inline std::wstring pipeName() { return L"\\\\.\\pipe\\AetherUI.Index." + userSid(); }
+inline std::wstring pipeName() { return L"\\\\.\\pipe\\Shellarchy.Index." + userSid(); }
 // One request/reply over the message pipe. False: the helper is not running (or did not answer in `timeout` ms).
 inline bool query(const std::wstring& text, int limit, Reply& reply, bool content = false, DWORD timeout = 1500) {
     auto request = encodeRequest(text, limit, content);
@@ -56,10 +56,10 @@ inline void quit() {
     CallNamedPipeW(pipeName().c_str(), (void*)request.c_str(), (DWORD)(request.size() * sizeof(wchar_t)), buffer.data(),
                    (DWORD)(buffer.size() * sizeof(wchar_t)), &got, 300);
 }
-// Starts AetherUIIndex.exe from `directory` (the helper exits by itself when `parent` ends or another copy runs).
+// Starts ShellarchyIndex.exe from `directory` (the helper exits by itself when `parent` ends or another copy runs).
 // `elevated` asks Windows for administrator rights (a UAC prompt) so the helper can read the NTFS master file table.
 inline bool start(const std::wstring& directory, const std::wstring& config, bool elevated = false) {
-    auto exe = directory + L"\\AetherUIIndex.exe";
+    auto exe = directory + L"\\ShellarchyIndex.exe";
     if (elevated) {
         auto parameters = L"--mft --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + config + L"\"";
         SHELLEXECUTEINFOW info{sizeof(info)};

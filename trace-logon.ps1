@@ -1,7 +1,7 @@
 ﻿param(
     [ValidateSet('Start','Stop','Status','SmokeTest')][string]$Action='Status',
     [ValidateRange(5,600)][int]$Seconds=180,
-    [string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'AetherUI\logon-trace'),
+    [string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'Shellarchy\logon-trace'),
     [switch]$Elevate,
     [string]$ExpectedUserSid=''
 )
@@ -21,7 +21,7 @@ if(!$admin -and $Action -ne 'Status'){
     if($child.ExitCode){throw "Elevated trace command failed: $($child.ExitCode)"}
     return
 }
-$name='AetherUI.Logon.'+$sid.Split('-')[-1]
+$name='Shellarchy.Logon.'+$sid.Split('-')[-1]
 $statePath=Join-Path $StateDirectory 'state.json'
 function Invoke-Logman([string[]]$Arguments){
     $output=& "$env:WINDIR\System32\logman.exe" @Arguments 2>&1

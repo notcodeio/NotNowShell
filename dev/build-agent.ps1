@@ -7,7 +7,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $request = Join-Path $PSScriptRoot '.build-request'
 $log = Join-Path $PSScriptRoot 'build.log'
 $status = Join-Path $PSScriptRoot 'build-status.txt'
-Write-Host "AetherUI build agent watching $request (Ctrl+C to stop)"
+Write-Host "Shellarchy build agent watching $request (Ctrl+C to stop)"
 while ($true) {
     if (Test-Path -LiteralPath $request) {
         $mode = (Get-Content -LiteralPath $request -Raw -ErrorAction SilentlyContinue)

@@ -1,6 +1,6 @@
 #pragma once
 // Unit checks for snap.hpp (which Snap switches are turned off and given back) and its place in the recovery journal.
-// The fake store (AETHERUI_FAKE_SNAP) keeps every check away from the Snap settings of the machine.
+// The fake store (SHELLARCHY_FAKE_SNAP) keeps every check away from the Snap settings of the machine.
 #include "../src/recovery_journal.hpp"
 #include "../src/snap.hpp"
 
@@ -23,7 +23,7 @@ template <class Check> void runSnapTests(Check check) {
     GetTempPathW(MAX_PATH, temp);
     auto store = std::wstring(temp) + L"aui-snap-unit-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
     DeleteFileW(store.c_str());
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_SNAP", store.c_str());
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_SNAP", store.c_str());
     check(snap::read() == Values{1, A, A, A}, "an empty fake store reads as Windows' defaults");
     snap::write({1, 1, A, 0});
     bool done = false;
@@ -32,7 +32,7 @@ template <class Check> void runSnapTests(Check check) {
     check(snap::back(before) && snap::read() == Values{1, 1, A, 0}, "back() restores the original, a missing value is deleted again");
     check(snap::back(before), "back() is idempotent");
     DeleteFileW(store.c_str());
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_SNAP", nullptr);
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_SNAP", nullptr);
 
     // ---- the journal
     journal::State s;
@@ -49,7 +49,7 @@ template <class Check> void runSnapTests(Check check) {
     plain.pid = 1;
     check(journal::parse(journal::serialize(plain), back) && !back.snapChanged && !back.snap.any(), "a journal without Snap data has none");
     // A journal written before Snap existed (no snap lines) still reads.
-    std::string old = "AetherUI-journal 1\npid=9\nstarted=3\ntaskbar=2\ntaskbarChanged=1\ntrayTaken=0\n";
+    std::string old = "Shellarchy-journal 1\npid=9\nstarted=3\ntaskbar=2\ntaskbarChanged=1\ntrayTaken=0\n";
     old += "check=" + journal::hex(journal::hash(old.substr(0, old.size()))) + "\n";
     check(journal::parse(old, back) && back.taskbarChanged && !back.snapChanged, "a journal of an older version without Snap lines still reads");
     auto text = journal::serialize(s);

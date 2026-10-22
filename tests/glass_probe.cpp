@@ -35,7 +35,7 @@ int wmain(int argc, wchar_t** argv) {
     WNDCLASSW wc{};
     wc.lpfnWndProc = proc;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"AetherUI.GlassProbe";
+    wc.lpszClassName = L"Shellarchy.GlassProbe";
     RegisterClassW(&wc);
     auto w = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP, wc.lpszClassName, L"probe", WS_POPUP, x, y,
                              480, 220, nullptr, nullptr, wc.hInstance, nullptr);

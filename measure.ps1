@@ -1,7 +1,7 @@
 ﻿param([ValidateRange(1,60)][int]$Seconds = 5)
 $ErrorActionPreference = 'Stop'
-$processes = @(Get-Process AetherUI -ErrorAction SilentlyContinue)
-if (!$processes.Count) { throw 'Start AetherUI before measuring' }
+$processes = @(Get-Process Shellarchy,AetherUI -ErrorAction SilentlyContinue)
+if (!$processes.Count) { throw 'Start Shellarchy before measuring' }
 $samples = @{}
 foreach ($process in $processes) { $samples[$process.Id] = $process.TotalProcessorTime.TotalMilliseconds }
 $timer = [Diagnostics.Stopwatch]::StartNew()

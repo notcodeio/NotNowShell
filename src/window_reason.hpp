@@ -97,8 +97,8 @@ inline Explanation explain(const Facts& f, bool russian) {
             break;
         case Verdict::NotManageable:
             e.title = pick(L"Not a window to tile", L"Это окно не тайлится");
-            e.detail = pick(L"AetherUI does not manage tool windows, its own windows or the shell.",
-                            L"AetherUI не управляет служебными окнами, своими окнами и оболочкой.");
+            e.detail = pick(L"Shellarchy does not manage tool windows, its own windows or the shell.",
+                            L"Shellarchy не управляет служебными окнами, своими окнами и оболочкой.");
             break;
         case Verdict::Scratchpad:
             e.title = pick(L"Scratchpad ", L"Scratchpad ") + std::to_wstring(f.scratchpad);

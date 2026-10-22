@@ -1,4 +1,4 @@
-// AetherUIIndex.exe: keeps a file name index of the fixed drives in memory and answers the launcher over a named pipe.
+// ShellarchyIndex.exe: keeps a file name index of the fixed drives in memory and answers the launcher over a named pipe.
 // Runs as the normal user (no UAC): the first pass walks the drives on a background-priority thread, then one
 // ReadDirectoryChangesW watcher per drive keeps the index current. Deleted or renamed files are dropped when a search
 // finds them gone, so a missed notification never shows a dead result. The helper ends with the process in --parent.
@@ -472,7 +472,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (!wcscmp(args[i], L"--mft")) mftMode = true;
     if (args) LocalFree(args);
     auto sid = fileindex::userSid();
-    HANDLE once = CreateMutexW(nullptr, TRUE, (L"Local\\AetherUI.Index." + sid).c_str());
+    HANDLE once = CreateMutexW(nullptr, TRUE, (L"Local\\Shellarchy.Index." + sid).c_str());
     if (!once || GetLastError() == ERROR_ALREADY_EXISTS || GetLastError() == ERROR_ACCESS_DENIED) return 0;
     if (!config.empty()) {
         if (GetPrivateProfileIntW(L"launcher", L"fileIndex", 1, config.c_str()) == 0) return 0;

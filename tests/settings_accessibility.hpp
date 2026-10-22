@@ -117,7 +117,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
 
     auto chooseMenu = [&](LONG target, bool expectedReset) {
         accessibilityMenuCheck = [&, target, expectedReset] {
-            auto menu = FindWindowW(L"AetherUI.Menu", nullptr);
+            auto menu = FindWindowW(L"Shellarchy.Menu", nullptr);
             IAccessible* options = nullptr;
             check(menu && SUCCEEDED(AccessibleObjectFromWindow(menu, OBJID_CLIENT, IID_IAccessible, (void**)&options)) && options,
                   "real kit popup exposes accessible options");
@@ -202,7 +202,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         check(stored[0].name == L"notepad" && stored[1].name == L"second" && stored[1].cls == L"Notepad*", "new rules go to the end of the list");
         auto confirmDelete = [&] {
             accessibilityMenuCheck = [&] {
-                auto menu = FindWindowW(L"AetherUI.Menu", nullptr);
+                auto menu = FindWindowW(L"Shellarchy.Menu", nullptr);
                 IAccessible* options = nullptr;
                 check(menu && SUCCEEDED(AccessibleObjectFromWindow(menu, OBJID_CLIENT, IID_IAccessible, (void**)&options)) && options,
                       "the delete confirmation is a real popup");
