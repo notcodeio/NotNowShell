@@ -41,6 +41,13 @@ inline std::wstring quoteArgument(const std::wstring& value) {
     out.append(slashes * 2, L'\\');
     return out + L"\"";
 }
+inline bool samePath(const std::wstring& left, const std::wstring& right) {
+    wchar_t a[32768]{}, b[32768]{};
+    auto x = GetFullPathNameW(left.c_str(), 32768, a, nullptr);
+    auto y = GetFullPathNameW(right.c_str(), 32768, b, nullptr);
+    if (!x || !y || x >= 32768 || y >= 32768) return false;
+    return !_wcsicmp(a, b);
+}
 // The backup and pending flag live in a private subkey of the selected Run key, including under --autostart-key.
 // A failed delete rolls the new value back. A process killed after writing it resumes the exact pending command.
 inline Result autostart(const std::wstring& keyPath, const std::wstring& executable, const std::wstring& oldConfig,
@@ -84,8 +91,7 @@ inline Result autostart(const std::wstring& keyPath, const std::wstring& executa
     std::wstring command = quoteArgument(executable);
     for (int i = 1; i < count; ++i) {
         std::wstring arg = args[i];
-        if (i > 1 && std::wstring(args[i - 1]) == L"--config" && !_wcsicmp(arg.c_str(), oldConfig.c_str()))
-            arg = newConfig;
+        if (i > 1 && std::wstring(args[i - 1]) == L"--config" && samePath(arg, oldConfig)) arg = newConfig;
         command += L" " + quoteArgument(arg);
     }
     LocalFree(args);

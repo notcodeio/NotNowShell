@@ -269,8 +269,11 @@ inline Result transfer(const fs::path& source, const fs::path& target, const std
         else if (present(original) && sameFile(original, root / L"backup" / i->from)) {
             auto attributes = GetFileAttributesW(original.c_str());
             if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY)) {
-                // A readonly original is a user constraint; retaining this redundant backup is harmless.
-                continue;
+                // Settings can remain as a redundant backup. An active legacy journal cannot: replaying its stale
+                // system state on a later start could undo the user's newer taskbar/work-area settings.
+                if (_wcsicmp(original.extension().c_str(), L".recovery")) continue;
+                if (!SetFileAttributesW(original.c_str(), attributes & ~FILE_ATTRIBUTE_READONLY))
+                    return failure(L"Cannot retire readonly legacy recovery journal: " + i->from);
             }
             if (!DeleteFileW(original.c_str())) return failure(L"Cannot retire migrated source: " + i->from);
         }

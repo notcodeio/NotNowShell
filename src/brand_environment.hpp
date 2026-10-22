@@ -8,6 +8,10 @@
 #include <windows.h>
 #include <string>
 namespace brandenv {
+inline void clearSafe() {
+    SetEnvironmentVariableW(L"SHELLARCHY_SAFE", nullptr);
+    SetEnvironmentVariableW(L"AETHERUI_SAFE", nullptr);
+}
 // Set only absent canonical values, so an explicit SHELLARCHY_* always wins (also for fake-system test stores).
 // Kept in one compatibility boundary; no legacy prefix is used by the rest of the new runtime.
 inline void inheritLegacy() {
