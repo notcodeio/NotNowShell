@@ -46,6 +46,7 @@ static vsync::Pump frames;
 constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
 constexpr UINT MediaReady = WM_APP + 3;
 constexpr UINT WifiReady = WM_APP + 4, WifiSettings = WM_APP + 5; // the Wi-Fi worker read the state / could not switch it
+constexpr UINT VolumeReady = WM_APP + 6; // wParam: the request count the volume worker's reading follows
 static media::Service mediaService; // the "Now playing" card of the notification centre (media.hpp)
 static media::Snapshot mediaNow;
 static bool seekDragging = false; // the seek bar is held: the knob follows the pointer, the player is told on release
@@ -81,7 +82,6 @@ static POINT pressAt{}, dragAt{};
 static bool menuOpen = false; // an own popup menu is up: the flyout must not close when it takes the focus
 static bool tileShown(int id) { return std::find(tileOrder.begin(), tileOrder.end(), id) != tileOrder.end(); }
 static void writeTileOrder();
-static audio::Endpoint endpoint;
 static float volume = 0;
 static BOOL muted = FALSE;
 static bool volumeOk = false;
@@ -240,14 +240,66 @@ static void cyclePowerMode() {
         if (set(overlays[next]) == ERROR_SUCCESS) break;
     readPowerMode();
 }
-static void readVolume() {
-    float level = 0;
-    BOOL mute = FALSE;
-    volumeOk = endpoint.read(level, mute);
-    if (volumeOk) {
-        volume = level;
-        muted = mute;
+// ---- Volume: worker thread ----------------------------------------------------------------------------------------------------
+// Every Core Audio call is a round trip to the audio service (the first read with its enumerator ~4.7 ms, measured before the
+// window showed; every set while dragging the slider too), so the endpoint lives on a worker that applies the latest wanted
+// level/mute and reads back. The window keeps its own `volume`/`muted` (moved at once by the slider and the wheel) and takes
+// a reading only when no newer request was made after it, so a reading in flight never pulls the slider back.
+static float volumeRead = 0;
+static BOOL mutedRead = FALSE;
+static bool volumeLoaded = false; // the first reading arrived (until then the slider is drawn disabled)
+static HANDLE volumeSignal = nullptr;
+static std::atomic<float> volumeWanted{-1.f};
+static std::atomic<int> muteWanted{-1};
+static std::atomic<bool> volumeReconnect{false};
+static std::atomic<unsigned> volumeRequests{0}; // grows with each set request of the window
+static void volumeWorker(HWND notify) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    audio::Endpoint endpoint; // only this thread touches it (no destructor racing the worker at exit)
+    for (;;) {
+        unsigned applied = volumeRequests.load(); // taken first: a request after this one makes the reading stale
+        if (volumeReconnect.exchange(false)) endpoint.close();
+        float level = volumeWanted.exchange(-1.f);
+        if (level >= 0) endpoint.setLevel(level);
+        int mute = muteWanted.exchange(-1);
+        if (mute >= 0) endpoint.setMute(mute);
+        float now = 0;
+        BOOL silent = FALSE;
+        bool ok = endpoint.read(now, silent);
+        {
+            std::lock_guard<std::mutex> lock(lockData);
+            if (ok) {
+                volumeRead = now;
+                mutedRead = silent;
+            }
+            volumeOk = volumeOk || ok;
+        }
+        PostMessageW(notify, VolumeReady, applied, 0);
+        WaitForSingleObject(volumeSignal, INFINITE);
     }
+}
+static void startVolume() {
+    volumeSignal = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (volumeSignal) std::thread(volumeWorker, window).detach();
+}
+static void refreshVolume(bool reconnect = false) {
+    if (reconnect) volumeReconnect = true;
+    if (volumeSignal) SetEvent(volumeSignal);
+}
+static void requestVolume(float level, int mute = -1) {
+    if (level >= 0) volumeWanted = level;
+    if (mute >= 0) muteWanted = mute;
+    ++volumeRequests;
+    refreshVolume();
+}
+// VolumeReady: the worker's reading, taken after request number `applied`.
+static void takeVolume(unsigned applied) {
+    if (dragging == VolumeSlider || applied != volumeRequests.load()) return; // the window already shows something newer
+    std::lock_guard<std::mutex> lock(lockData);
+    if (!volumeOk) return;
+    volume = volumeRead;
+    muted = mutedRead;
+    volumeLoaded = true;
 }
 static void readShown() {
     auto read = [](const wchar_t* key, const wchar_t* const* names, int count) {
@@ -847,12 +899,13 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             state.hot = amount;
             state.pressed = dragging == item.id ? 1.f : 0.f;
             state.muted = isVolume && muted ? 1.f : 0.f;
+            state.disabled = isVolume && !volumeLoaded; // the worker has not read the level yet
             if (!isVolume) { // the brightness row has no mute button: its glyph sits where the button is
                 glyph(c, BrightnessSlider, (float)px(12) + px(18), cy, 9 * s, c.fg(.9f));
             }
             ui::slider(c, render::rect(track), value, state);
             RECT percent{row.right - px(84), row.top, row.right - px(42), row.bottom};
-            c.text(std::to_wstring((int)lroundf(value * 100)), percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            c.text(state.disabled ? std::wstring(L"…") : std::to_wstring((int)lroundf(value * 100)), percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
         } else if (item.id >= TileWifi && item.id < TileWifi + TileCount) {
             if (item.id != tileDragging) {
                 auto glide = slide.find(item.id);
@@ -1148,12 +1201,11 @@ static void setVolumeFromX(int x) {
     if (index < 0) return;
     auto track = sliderTrack(items[index].box);
     float value = std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f);
+    bool unmute = muted && value > 0;
     volume = value;
-    endpoint.setLevel(value);
-    if (muted && value > 0) {
-        endpoint.setMute(FALSE);
-        muted = FALSE;
-    }
+    if (unmute) muted = FALSE;
+    volumeLoaded = true;
+    requestVolume(value, unmute ? 0 : -1);
 }
 static void setBrightnessFromX(int x) {
     int index = indexOfId(BrightnessSlider);
@@ -1163,12 +1215,11 @@ static void setBrightnessFromX(int x) {
 }
 static void adjust(int id, int delta) {
     if (id == VolumeSlider) {
+        bool unmute = muted && delta > 0;
         volume = std::clamp(volume + delta / 100.f, 0.f, 1.f);
-        endpoint.setLevel(volume);
-        if (muted && delta > 0) {
-            endpoint.setMute(FALSE);
-            muted = FALSE;
-        }
+        if (unmute) muted = FALSE;
+        volumeLoaded = true;
+        requestVolume(volume, unmute ? 0 : -1);
     } else if (id == BrightnessSlider && brightness.load() >= 0)
         setBrightness(brightness.load() + delta);
 }
@@ -1296,8 +1347,7 @@ static void chooseOutput(POINT at) {
     menuOpen = false;
     returnFocus();
     if (chosen > 0 && chosen <= (int)devices.size() && !devices[chosen - 1].current && audio::setDefaultOutput(devices[chosen - 1].id)) {
-        endpoint.close(); // the new default device: connect and read its level again
-        readVolume();
+        refreshVolume(true); // the new default device: the worker connects and reads its level again
         relayout();
     }
 }
@@ -1305,7 +1355,7 @@ static void activate(int id) {
     switch (id) {
         case VolumeMute:
             muted = !muted;
-            endpoint.setMute(muted);
+            requestVolume(-1.f, muted ? 1 : 0);
             break;
         case TileWifi:
             toggleWifi();
@@ -1452,7 +1502,7 @@ static void onData() {
         return;
     }
     if (mode == 1) {
-        readVolume();
+        refreshVolume();
         refreshWifi();
         readSettings();
         readPowerMode();
@@ -1506,6 +1556,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             (void)was;
             return 0;
         }
+        case VolumeReady:
+            takeVolume((unsigned)a);
+            InvalidateRect(w, nullptr, FALSE); // the slider and the mute glyph only
+            return 0;
         case WifiSettings:
             launchNow(w, L"ms-settings:network-wifi");
             [[fallthrough]];
@@ -1776,7 +1830,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         brightnessSignal = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         std::thread(brightnessWorker, window).detach();
         startRadios(0);
-        readVolume();
+        startVolume();
         startWifi();
         readPowerMode();
     }
