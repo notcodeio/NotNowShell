@@ -71,6 +71,17 @@ template <class Check> void runPeekTests(Check check) {
     spans = highlight(Family::CLike, L"", block);
     check(spans.empty(), "peek: an empty line has no spans");
 
+    check(classify(L"a.docx", false) == Kind::Document && classify(L"a.xlsx", false) == Kind::Document && classify(L"a.rtf", false) == Kind::Document && classify(L"a.zip", false) == Kind::Archive &&
+              classify(L"a.epub", false) == Kind::Archive && classify(L"a.tgz", false) == Kind::Archive && typeName(L"a.docx", Kind::Document, false) == L"Word" && typeName(L"a.7z", Kind::Archive, false) == L"7-Zip",
+          "peek: documents and archives are kinds of their own");
+    const unsigned char sample[] = "Hello world\n\x01\x02\x03\x04\x05XYZ";
+    auto hex = hexLines(sample, 20, 16);
+    check(hex.size() == 2 && hex[0] == L"00000010  48 65 6C 6C 6F 20 77 6F  72 6C 64 0A 01 02 03 04  |Hello world.....|" && hex[1].rfind(L"00000020  05 58 59 5A ", 0) == 0 && hex[1].find(L"|.XYZ|") != std::wstring::npos,
+          "peek: hex dump lines with offset, bytes and characters");
+    check(hexLines(nullptr, 0).empty(), "peek: nothing to dump");
+    check(rtfText("{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}{\\colortbl;\\red0;}\\f0\\fs24 Hello \\b bold\\b0  world\\par Second\\tab line\\par}") == L"Hello bold world\nSecond\tline\n",
+          "peek: rtf text without fonts, colours and control words");
+    check(rtfText("{\\rtf1\\ansi\\ansicpg1251 \\'cf\\'f0\\'e8 \\u1055?\\u8212? x {\\*\\generator Word;}\\\\ \\{ok\\}}") == L"При П— x \\ {ok}", "peek: rtf code page, unicode escapes and escaped characters");
     check(naturalLess(L"file2", L"file10") && !naturalLess(L"file10", L"file2") && naturalLess(L"A", L"b") && naturalLess(L"a1", L"A2") && !naturalLess(L"same", L"SAME") &&
               naturalLess(L"img007", L"img10") && naturalLess(L"a", L"ab"),
           "peek: natural order ignores case and compares numbers by value");

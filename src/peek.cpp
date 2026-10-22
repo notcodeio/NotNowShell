@@ -7,6 +7,8 @@
 #include "peek_model.hpp"
 #include "files_preview.hpp"
 #include "pdf_render.hpp"
+#include "archive_read.hpp"
+#include "peek_media.hpp"
 #include "flyout_frame.hpp"
 #include "crash_handler.hpp"
 #include <exdisp.h>
@@ -27,7 +29,7 @@
 // it, Space or Esc leaves. A second start with the same file closes the window, with another one switches to it.
 static std::wstring configPath;
 static const wchar_t* PeekClass = L"Shellarchy.Peek";
-enum : UINT { WM_LOADED = WM_APP + 4 };
+enum : UINT { WM_LOADED = WM_APP + 4, WM_MEDIA = WM_APP + 5 };
 enum : UINT_PTR { AnimTimer = 1 };
 using peek::Kind;
 struct Entry {
@@ -58,10 +60,13 @@ static flyouts::Shown frameShown;
 static vsync::Pump frames;
 static ui::Press press;
 static int dpi = 96, panelWidth = 0, panelHeight = 0;
-static bool closing = false, activated = false, openHot = false;
+static bool closing = false, activated = false, openHot = false, playHot = false;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static float openAmount = 0.f, contentAmount = 1.f;
 static Content content;
+static peekmedia::Player player;
+static bool mediaPending = false, mediaFailed = false, seekDrag = false, volumeDrag = false;
+static std::vector<uint32_t> framePixels;
 static std::wstring currentPath, pendingPath;
 static std::vector<peek::Neighbour> neighbours;
 static int neighbourIndex = -1;
@@ -93,6 +98,19 @@ static void startClose() {
 static void applyGeometry() {
     float visible = openVisibility();
     frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, panelHeight, panelHeight, dpi), visible, !flyout.on);
+}
+static bool pinned = false, pinHot = false;
+static UINT closeKey = VK_SPACE; // the key of `[keys] peek` closes the window too (when it is a plain key)
+static RECT openRect();
+static RECT pinRect() {
+    auto open = openRect();
+    int size = px(32);
+    return RECT{open.left - px(8) - size, (px(HeaderH) - size) / 2, open.left - px(8), (px(HeaderH) - size) / 2 + size};
+}
+static void setPinned(bool on) {
+    pinned = on;
+    if (on) SetPropW(window, L"Shellarchy.PeekPinned", (HANDLE)1);
+    else RemovePropW(window, L"Shellarchy.PeekPinned");
 }
 static RECT bodyRect() { return RECT{0, px(HeaderH), panelWidth, panelHeight - px(FooterH)}; }
 static RECT openRect() {
@@ -152,11 +170,11 @@ static bool decodeFile(const std::wstring& path, Content& out) {
     return SUCCEEDED(code);
 }
 // The picture the shell makes for any file (PDF first page, video frame, Office document, archive icon ...).
-static bool shellPicture(const std::wstring& path, Content& out) {
+static bool shellPicture(const std::wstring& path, Content& out, bool thumbnailOnly = false) {
     IShellItemImageFactory* factory = nullptr;
     if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&factory)))) return false;
     HBITMAP bitmap = nullptr;
-    HRESULT hr = factory->GetImage(SIZE{1024, 1024}, SIIGBF_BIGGERSIZEOK, &bitmap);
+    HRESULT hr = factory->GetImage(SIZE{1024, 1024}, SIIGBF_BIGGERSIZEOK | (thumbnailOnly ? SIIGBF_THUMBNAILONLY : 0), &bitmap);
     factory->Release();
     if (FAILED(hr) || !bitmap) return false;
     BITMAP info{};
@@ -179,6 +197,131 @@ static bool shellPicture(const std::wstring& path, Content& out) {
     }
     DeleteObject(bitmap);
     return ok;
+}
+// A file as a reader of bytes for archive_read.hpp.
+struct FileReader {
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    archive::Source source;
+    bool open(const std::wstring& path) {
+        handle = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        LARGE_INTEGER length{};
+        if (handle == INVALID_HANDLE_VALUE || !GetFileSizeEx(handle, &length)) return false;
+        HANDLE h = handle;
+        source.size = (uint64_t)length.QuadPart;
+        source.read = [h](uint64_t at, uint8_t* buffer, size_t count) {
+            LARGE_INTEGER to;
+            to.QuadPart = (LONGLONG)at;
+            DWORD got = 0;
+            return SetFilePointerEx(h, to, nullptr, FILE_BEGIN) && ReadFile(h, buffer, (DWORD)count, &got, nullptr) && got == count;
+        };
+        return true;
+    }
+    ~FileReader() {
+        if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+    }
+};
+// Lines of plain text (tabs expanded) with one plain span each.
+static void setPlainLines(Content& c, const std::wstring& text, size_t maxLines = 3000) {
+    std::wstring line;
+    auto flush = [&] {
+        std::wstring expanded;
+        for (auto ch : line) {
+            if (ch == L'\t') expanded.append(4 - expanded.size() % 4, L' ');
+            else expanded += ch;
+        }
+        c.spans.push_back({{0, expanded.size(), peek::Token::Plain}});
+        c.lines.push_back(std::move(expanded));
+        line.clear();
+    };
+    for (auto ch : text) {
+        if (ch == L'\n') flush();
+        else if (ch != L'\r') line += ch;
+        if (c.lines.size() >= maxLines) break;
+    }
+    if (c.lines.size() < maxLines && (!line.empty() || c.lines.empty())) flush();
+}
+// The file list of an archive (ZIP family, TAR, TAR.GZ, GZ, RAR, 7z). False when the format has no reader here.
+static bool listArchive(const std::wstring& path, Content& c, std::wstring& note) {
+    FileReader file;
+    if (!file.open(path)) return false;
+    auto ext = peek::extension(path);
+    std::vector<archive::Item> items;
+    bool ok = false;
+    if (ext == L".rar") ok = archive::listRar(file.source, items);
+    else if (ext == L".7z") {
+        bool compressedHeader = false;
+        ok = archive::listSevenZip(file.source, items, &compressedHeader);
+        if (!ok && compressedHeader) note = either(L"The list of files in this 7-Zip archive is compressed (LZMA): not shown.", L"Список файлов этого 7-Zip архива сжат (LZMA): не показан.");
+    } else if (ext == L".tar") ok = archive::listTar(file.source, items);
+    else if (ext == L".gz" || ext == L".tgz") {
+        std::vector<uint8_t> packed((size_t)std::min<uint64_t>(file.source.size, 8u << 20)), plain;
+        std::wstring original;
+        if (!packed.empty() && file.source.at(0, packed.data(), packed.size()) && archive::gunzip(packed.data(), packed.size(), 24u << 20, plain, &original)) {
+            archive::Source memory;
+            memory.size = plain.size();
+            memory.read = [&plain](uint64_t at, uint8_t* buffer, size_t count) {
+                if (at + count > plain.size()) return false;
+                memcpy(buffer, plain.data() + at, count);
+                return true;
+            };
+            ok = archive::listTar(memory, items);
+            if (!ok) { // a single compressed file
+                archive::Item item;
+                item.name = original.empty() ? peek::leaf(path).substr(0, peek::leaf(path).size() - peek::extension(path).size()) : original;
+                item.size = plain.size();
+                items.push_back(item);
+                ok = true;
+            }
+        }
+    } else if (ext == L".zip" || ext == L".jar" || ext == L".apk" || ext == L".epub" || ext == L".cbz" || ext == L".vsix" || ext == L".nupkg" || ext == L".whl")
+        ok = archive::listZip(file.source, items);
+    if (!ok) return false;
+    unsigned long long files = 0, folders = 0, total = 0;
+    for (auto& item : items) {
+        c.entries.push_back({item.name, item.directory, item.size});
+        (item.directory ? folders : files) += 1;
+        total += item.size;
+    }
+    c.meta = peek::filesText(files, russian()) + (folders ? L" · " + peek::countText(folders, russian(), L"папка", L"папки", L"папок", L"folder", L"folders") : L"") + L" · " + peek::sizeText(total, russian());
+    return true;
+}
+// The text of a Word / Excel / PowerPoint / OpenDocument / RTF file.
+static std::wstring documentText(const std::wstring& path) {
+    auto ext = peek::extension(path);
+    FileReader file;
+    if (!file.open(path)) return L"";
+    if (ext == L".rtf") {
+        std::vector<uint8_t> bytes((size_t)std::min<uint64_t>(file.source.size, 2u << 20));
+        if (bytes.empty() || !file.source.at(0, bytes.data(), bytes.size())) return L"";
+        return peek::rtfText(std::string((const char*)bytes.data(), bytes.size()));
+    }
+    std::vector<archive::Item> items;
+    if (!archive::listZip(file.source, items)) return L"";
+    if (ext == L".xlsx" || ext == L".xlsm") return archive::xlsxText(file.source, items);
+    if (ext == L".pptx" || ext == L".pptm") return archive::pptxText(file.source, items, russian());
+    if (ext == L".odt" || ext == L".ods" || ext == L".odp") return archive::odfText(file.source, items);
+    return archive::docxText(file.source, items);
+}
+// The first bytes of a file as a hex dump (what a file with no better preview shows).
+static void hexFallback(const std::wstring& path, Content& c, unsigned long long size) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    std::vector<unsigned char> bytes(4096);
+    DWORD got = 0;
+    if (file != INVALID_HANDLE_VALUE) {
+        ReadFile(file, bytes.data(), (DWORD)bytes.size(), &got, nullptr);
+        CloseHandle(file);
+    }
+    bytes.resize(got);
+    if (bytes.empty()) {
+        c.failed = true;
+        c.note = either(L"The file is empty.", L"Файл пуст.");
+        return;
+    }
+    for (auto& l : peek::hexLines(bytes.data(), bytes.size())) {
+        c.spans.push_back({{0, l.size(), peek::Token::Plain}});
+        c.lines.push_back(l);
+    }
+    c.truncated = size > bytes.size();
 }
 static Content load(const std::wstring& path, UINT32 pageIndex) {
     Content c;
@@ -243,10 +386,18 @@ static Content load(const std::wstring& path, UINT32 pageIndex) {
             CloseHandle(file);
         }
         auto decoded = filepreview::decodeText(bytes, size > 65536);
+        if (decoded.kind == filepreview::Kind::Unavailable && !bytes.empty() && std::find(bytes.begin(), bytes.end(), 0) == bytes.end()) {
+            // not UTF-8 and no binary zeros: text in the old code page of this PC (Windows-1251 and the like)
+            int n = MultiByteToWideChar(CP_ACP, 0, (const char*)bytes.data(), (int)bytes.size(), nullptr, 0);
+            if (n > 0) {
+                decoded.text.resize((size_t)n);
+                MultiByteToWideChar(CP_ACP, 0, (const char*)bytes.data(), (int)bytes.size(), decoded.text.data(), n);
+                decoded.kind = filepreview::Kind::Text;
+                decoded.truncated = size > 65536;
+            }
+        }
         if (decoded.kind != filepreview::Kind::Text) {
-            c.failed = true;
-            c.note = either(L"This file has no readable text.", L"В этом файле нет читаемого текста.");
-            if (shellPicture(path, c)) { c.failed = false; c.note.clear(); }
+            hexFallback(path, c, size); // a "text" file that is binary: show its bytes
         } else {
             c.truncated = decoded.truncated;
             auto family = peek::familyOf(path);
@@ -288,6 +439,36 @@ static Content load(const std::wstring& path, UINT32 pageIndex) {
             c.note = either(L"This PDF can't be shown (it may be protected).", L"Не удаётся показать этот PDF (возможно, он защищён).");
         }
         extra = (c.pages ? std::to_wstring(c.pages) + either(c.pages == 1 ? L" page" : L" pages", L" стр.") + L" · " : L"") + peek::sizeText(size, russian());
+    } else if (c.kind == Kind::Document) {
+        auto text = documentText(path);
+        if (!text.empty()) setPlainLines(c, text);
+        else if (!shellPicture(path, c)) {
+            c.failed = true;
+            c.note = either(L"No text could be read from this document.", L"Из этого документа не удалось прочитать текст.");
+        }
+        extra = peek::sizeText(size, russian());
+    } else if (c.kind == Kind::Archive) {
+        std::wstring note;
+        if (listArchive(path, c, note)) {
+            extra = c.meta;
+            c.meta.clear();
+        } else {
+            if (!shellPicture(path, c)) {
+                c.failed = true;
+                c.note = note.empty() ? either(L"The contents of this archive can't be listed.", L"Состав этого архива показать нельзя.") : note;
+            } else if (!note.empty())
+                c.note = note;
+            extra = peek::sizeText(size, russian());
+        }
+    } else if (c.kind == Kind::Other) {
+        // A picture only when the shell has a real one; else the bytes (an executable or a shortcut gets its icon).
+        auto e = peek::extension(path);
+        bool icon = peek::oneOf(e, {L".exe", L".dll", L".msi", L".lnk", L".url", L".sys", L".scr", L".cur", L".ani"});
+        if (!(icon ? shellPicture(path, c) : shellPicture(path, c, true))) hexFallback(path, c, size);
+        extra = peek::sizeText(size, russian());
+    } else if (c.kind == Kind::Media) {
+        shellPicture(path, c, true); // the cover or a frame, as a poster until the player has its own; none (not the generic icon) is no failure
+        extra = peek::sizeText(size, russian());
     } else {
         if (!shellPicture(path, c)) {
             c.failed = true;
@@ -339,6 +520,8 @@ static void listNeighbours(const std::wstring& path) {
     neighbourIndex = peek::indexOf(neighbours, peek::leaf(path));
 }
 static void show(const std::wstring& path) {
+    player.close();
+    mediaPending = mediaFailed = false;
     currentPath = path;
     if (window) SetWindowTextW(window, (std::wstring(L"Shellarchy — ") + peek::leaf(path)).c_str());
     listNeighbours(path);
@@ -382,6 +565,7 @@ static wchar_t glyphOf(Kind kind) {
         case Kind::Text: return 0xE943;
         case Kind::Pdf: return 0xEA90;
         case Kind::Folder: return 0xE8B7;
+        case Kind::Document: return 0xE8A5;
         case Kind::Media: return 0xE714;
         case Kind::Archive: return 0xF012;
         default: return 0xE8A5;
@@ -415,6 +599,87 @@ static int visibleLines() {
     return std::max(1, (int)((bodyRect().bottom - bodyRect().top - 16 * s) / (19 * s)));
 }
 static int visibleRows() { return std::max<int>(1, (int)(bodyRect().bottom - bodyRect().top - px(16)) / px(34)); }
+// ---- Player controls ----------------------------------------------------------------------------------------------------
+enum class Part { None, Play, Seek, Mute, Volume };
+static bool audioFile() {
+    return peek::oneOf(peek::extension(currentPath), {L".mp3", L".flac", L".wav", L".ogg", L".m4a", L".aac", L".wma", L".opus"});
+}
+static bool showControls() { return content.kind == Kind::Media && player.active() && !mediaFailed; }
+struct Bar {
+    RECT whole, play, seek, mute, volume;
+};
+static Bar mediaBar() {
+    auto body = bodyRect();
+    Bar b{};
+    int h = px(44), margin = px(12);
+    b.whole = RECT{body.left + margin, body.bottom - h - margin, body.right - margin, body.bottom - margin};
+    int mid = (b.whole.top + b.whole.bottom) / 2, pad = px(8);
+    b.play = RECT{b.whole.left + pad, mid - px(16), b.whole.left + pad + px(32), mid + px(16)};
+    b.volume = RECT{b.whole.right - pad - px(70), mid - px(10), b.whole.right - pad, mid + px(10)};
+    b.mute = RECT{b.volume.left - px(34), mid - px(14), b.volume.left - px(6), mid + px(14)};
+    b.seek = RECT{b.play.right + px(70), mid - px(10), b.mute.left - px(58), mid + px(10)};
+    return b;
+}
+static Part partAt(POINT p) {
+    if (!showControls()) return Part::None;
+    auto b = mediaBar();
+    if (PtInRect(&b.play, p)) return Part::Play;
+    if (PtInRect(&b.mute, p)) return Part::Mute;
+    RECT seekZone{b.seek.left - px(4), b.seek.top - px(6), b.seek.right + px(4), b.seek.bottom + px(6)};
+    RECT volumeZone{b.volume.left - px(4), b.volume.top - px(6), b.volume.right + px(4), b.volume.bottom + px(6)};
+    if (PtInRect(&seekZone, p)) return Part::Seek;
+    if (PtInRect(&volumeZone, p)) return Part::Volume;
+    return Part::None;
+}
+static std::wstring clock(double seconds) {
+    int total = (int)(seconds + .5), h = total / 3600, m = total / 60 % 60, s = total % 60;
+    wchar_t text[24];
+    if (h) swprintf(text, 24, L"%d:%02d:%02d", h, m, s);
+    else swprintf(text, 24, L"%d:%02d", m, s);
+    return text;
+}
+static void seekTo(int x) {
+    auto b = mediaBar();
+    double fraction = std::clamp((double)(x - b.seek.left) / std::max<long>(1, b.seek.right - b.seek.left), 0.0, 1.0);
+    player.seek(fraction * player.duration());
+    wake();
+}
+static void volumeTo(int x) {
+    auto b = mediaBar();
+    player.setVolume((double)(x - b.volume.left) / std::max<long>(1, b.volume.right - b.volume.left));
+    if (player.muted()) player.setMuted(false);
+    wake();
+}
+static void drawControls(const ui::Canvas& c) {
+    float s = style.s;
+    auto b = mediaBar();
+    c.fill(render::rect(b.whole), 12, render::color(style.bg, .92f));
+    c.stroke(render::rect(b.whole), 12, c.fg(ui::alpha::Border));
+    float cy = (b.whole.top + b.whole.bottom) / 2.f;
+    auto play = render::rect(b.play);
+    c.fill(play, 16, c.accent(playHot ? 1.f : .9f));
+    icon(c, player.playing() ? 0xE769 : 0xE768, (play.left + play.right) / 2, cy, 14 * s, c.onAccent());
+    double total = player.duration(), now = player.position();
+    RECT time{(LONG)(b.play.right + px(10)), (LONG)(cy - px(10)), (LONG)(b.seek.left - px(4)), (LONG)(cy + px(10))};
+    c.text(clock(now), time, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.8f));
+    auto track = D2D1::RectF((float)b.seek.left, cy - 2 * s, (float)b.seek.right, cy + 2 * s);
+    c.fill(track, 2, c.fg(.16f));
+    float done = total > 0 ? (float)std::clamp(now / total, 0.0, 1.0) : 0.f;
+    if (done > 0) c.fill(D2D1::RectF(track.left, track.top, track.left + (track.right - track.left) * done, track.bottom), 2, c.accent());
+    float kx = track.left + (track.right - track.left) * done;
+    c.fill(D2D1::RectF(kx - 6 * s, cy - 6 * s, kx + 6 * s, cy + 6 * s), 6, c.accent());
+    if (total > 0) {
+        RECT length{(LONG)(b.seek.right + px(12)), (LONG)(cy - px(10)), (LONG)(b.mute.left - px(4)), (LONG)(cy + px(10))};
+        c.text(clock(total), length, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
+    }
+    float level = player.muted() ? 0.f : (float)player.volume();
+    icon(c, level <= 0.f ? 0xE74F : level < .4f ? 0xE993 : 0xE767, (b.mute.left + b.mute.right) / 2.f, cy, 15 * s, c.fg(.85f));
+    auto vt = D2D1::RectF((float)b.volume.left, cy - 2 * s, (float)b.volume.right, cy + 2 * s);
+    c.fill(vt, 2, c.fg(.16f));
+    if (level > 0) c.fill(D2D1::RectF(vt.left, vt.top, vt.left + (vt.right - vt.left) * level, vt.bottom), 2, c.accent());
+    float vx = vt.left + (vt.right - vt.left) * level;
+    c.fill(D2D1::RectF(vx - 5 * s, cy - 5 * s, vx + 5 * s, cy + 5 * s), 5, c.fg(.9f));
+}
 static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
     float s = style.s;
     auto body = bodyRect();
@@ -435,16 +700,24 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
                              D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.f, 96.f), &picture);
         if (picture) {
             float boxW = box.right - box.left - 2 * Pad * s, boxH = box.bottom - box.top - 2 * Pad * s;
-            double scale = content.thumbnail ? std::min(boxW / content.width, boxH / content.height) * (zoom > 1 ? zoom : 1.0)
+            if (content.kind == Kind::Media) boxH -= px(70); // the controls
+            double scale = content.kind == Kind::Media ? std::min(boxW / content.width, boxH / content.height)
+                         : content.thumbnail ? std::min(boxW / content.width, boxH / content.height) * (zoom > 1 ? zoom : 1.0)
                                              : peek::fitScale(content.width, content.height, (int)boxW, (int)boxH, zoom);
-            if (content.thumbnail && scale > 1.0 && zoom <= 1.0) scale = std::min(scale, 1.0); // a shell thumbnail is not blown up
+            if (content.kind != Kind::Media && content.thumbnail && scale > 1.0 && zoom <= 1.0) scale = std::min(scale, 1.0); // a shell thumbnail is not blown up
             float w = (float)(content.width * scale), h = (float)(content.height * scale);
-            float cx = (box.left + box.right) / 2 + panX, cy = (box.top + box.bottom) / 2 + panY;
+            float cx = (box.left + box.right) / 2 + panX, cy = (box.top + box.bottom) / 2 + panY - (content.kind == Kind::Media ? px(35) : 0);
             auto dest = D2D1::RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
             if (content.kind == Kind::Pdf && !content.thumbnail) c.fill(dest, 2, D2D1::ColorF(1.f, 1.f, 1.f, std::clamp(contentAmount, 0.f, 1.f))); // a page is white paper
             rt->DrawBitmap(picture, dest, std::clamp(contentAmount, 0.f, 1.f), scale < 1.0 ? D2D1_BITMAP_INTERPOLATION_MODE_LINEAR : D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
         }
-    } else if (content.kind == Kind::Text && !content.lines.empty()) {
+    } else if (content.kind == Kind::Media) { // no poster: the sign of the kind of file
+        icon(c, audioFile() ? 0xE8D6 : 0xE714, (box.left + box.right) / 2, (box.top + box.bottom) / 2 - 40 * s, 42 * s, c.fg(.4f));
+        if (mediaFailed) {
+            RECT note{(LONG)box.left, (LONG)((box.top + box.bottom) / 2 + 4 * s), (LONG)box.right, (LONG)box.bottom};
+            c.text(either(L"Windows can't play this file here. Enter opens it in your player.", L"Windows не может проиграть этот файл здесь. Enter откроет его в вашем проигрывателе."), note, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.6f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+    } else if (!content.lines.empty()) {
         auto face = monoFace(c.write);
         float size = 12.5f * s, lineH = 19 * s, charW = ui::measure(c.write, L"0", face, size);
         int digits = (int)std::to_wstring(content.lines.size()).size();
@@ -466,7 +739,7 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
             RECT note{(LONG)(box.left + gutter), (LONG)(box.bottom - 26 * s), (LONG)box.right, (LONG)box.bottom};
             c.text(either(L"… the first 64 KB are shown", L"… показаны первые 64 КБ"), note, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f));
         }
-    } else if (content.kind == Kind::Folder) {
+    } else if (content.kind == Kind::Folder || content.kind == Kind::Archive) {
         int rows = (int)content.entries.size();
         if (rows == 0) {
             RECT note{(LONG)box.left, (LONG)((box.top + box.bottom) / 2 - 12 * s), (LONG)box.right, (LONG)box.bottom};
@@ -488,6 +761,7 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
         c.text(either(L"Loading…", L"Загрузка…"), note, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     rt->PopAxisAlignedClip();
+    if (showControls()) drawControls(c);
 }
 static float hintAt(const ui::Canvas& c, float x, float right, float cy, const std::wstring& key, const std::wstring& label) {
     float s = style.s, keyW = ui::measure(c.write, key, style.face, ui::font::Label * s) + 12 * s, labelW = ui::measure(c.write, label, style.face, ui::font::Caption * s);
@@ -506,10 +780,13 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     // header
     auto tile = D2D1::RectF((float)px(Pad), (float)(px(HeaderH) - px(34)) / 2, (float)(px(Pad) + px(34)), (float)(px(HeaderH) + px(34)) / 2);
     c.fill(tile, ui::radius::Base, c.accent(.18f));
-    icon(c, glyphOf(content.kind), (tile.left + tile.right) / 2, (tile.top + tile.bottom) / 2, 16 * s, c.accent());
+    icon(c, content.kind == Kind::Media && audioFile() ? (wchar_t)0xE8D6 : glyphOf(content.kind), (tile.left + tile.right) / 2, (tile.top + tile.bottom) / 2, 16 * s, c.accent());
     auto open = openRect();
-    RECT name{(LONG)(tile.right + px(12)), px(11), open.left - px(12), px(34)};
-    RECT meta{(LONG)(tile.right + px(12)), px(33), open.left - px(12), px(HeaderH) - px(6)};
+    auto pin = pinRect();
+    RECT name{(LONG)(tile.right + px(12)), px(11), pin.left - px(8), px(34)};
+    RECT meta{(LONG)(tile.right + px(12)), px(33), pin.left - px(8), px(HeaderH) - px(6)};
+    if (pinned || pinHot) c.fill(render::rect(pin), ui::radius::Base, pinned ? c.accent(.22f) : c.fg(.08f));
+    icon(c, pinned ? (wchar_t)0xE77A : (wchar_t)0xE718, (pin.left + pin.right) / 2.f, (pin.top + pin.bottom) / 2.f, 15 * s, pinned ? c.accent() : c.fg(.7f));
     c.text(content.name.empty() ? peek::leaf(currentPath) : content.name, name, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     c.text(content.meta, meta, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
     ui::State state;
@@ -527,8 +804,9 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     x = hintAt(c, x, right, cy, L"Enter", either(L"open", L"открыть"));
     x = hintAt(c, x, right, cy, L"Ctrl+C", either(L"path", L"путь"));
     if (content.kind == Kind::Pdf && content.pages > 1) hintAt(c, x, right, cy, L"↑ ↓", either(L"page ", L"стр. ") + std::to_wstring(content.page + 1) + either(L" of ", L" из ") + std::to_wstring(content.pages));
+    else if (showControls()) hintAt(c, x, right, cy, L"K", either(L"play / pause · J L seek", L"пауза · J L перемотка"));
     else if (!content.pixels.empty() && (content.kind == Kind::Image || content.kind == Kind::Pdf)) hintAt(c, x, right, cy, L"+  −", either(L"zoom", L"масштаб"));
-    else if (content.kind == Kind::Text || content.kind == Kind::Folder) hintAt(c, x, right, cy, L"↑ ↓", either(L"scroll", L"прокрутка"));
+    else if (!content.lines.empty() || content.kind == Kind::Folder || content.kind == Kind::Archive) hintAt(c, x, right, cy, L"↑ ↓", either(L"scroll", L"прокрутка"));
 }
 static void draw() {
     RECT r;
@@ -553,6 +831,18 @@ static void tick() {
     float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
     lastTick = now;
     bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
+    if (player.active()) {
+        std::vector<uint32_t> pixels;
+        int w = 0, h = 0;
+        if (player.frame(pixels, w, h)) {
+            content.pixels = std::move(pixels);
+            content.width = w;
+            content.height = h;
+            content.thumbnail = false;
+            render::release(picture);
+        }
+        busy |= player.playing() || seekDrag;
+    }
     busy |= ui::approach(openAmount, openHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(contentAmount, 1.f, dt, ui::time::Base);
     busy |= press.step(dt, ui::reducedMotion());
@@ -597,8 +887,8 @@ static void scrollBy(int lines) {
         }
         return;
     }
-    if (content.kind == Kind::Text) scrollLine = std::clamp(scrollLine + lines, 0, std::max(0, (int)content.lines.size() - 1));
-    else if (content.kind == Kind::Folder) scrollRow = std::clamp(scrollRow + lines, 0, std::max(0, (int)content.entries.size() - 1));
+    if (!content.lines.empty()) scrollLine = std::clamp(scrollLine + lines, 0, std::max(0, (int)content.lines.size() - 1));
+    else if (content.kind == Kind::Folder || content.kind == Kind::Archive) scrollRow = std::clamp(scrollRow + lines, 0, std::max(0, (int)content.entries.size() - 1));
     InvalidateRect(window, nullptr, FALSE);
 }
 static void zoomBy(double factor) {
@@ -630,10 +920,24 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 haveReady = false;
                 render::release(picture);
                 pictureOwner = {};
+                if (content.kind == Kind::Media && !content.failed) {
+                    mediaPending = player.open(currentPath, w, WM_MEDIA, !audioFile());
+                    mediaFailed = !mediaPending;
+                }
                 contentAmount = ui::reducedMotion() ? 1.f : 0.f;
                 wake();
                 InvalidateRect(w, nullptr, FALSE);
             }
+            return 0;
+        }
+        case WM_MEDIA: {
+            if (a == MF_MEDIA_ENGINE_EVENT_CANPLAY && mediaPending) {
+                mediaPending = false;
+                player.play();
+            } else if (a == MF_MEDIA_ENGINE_EVENT_ERROR)
+                mediaFailed = true;
+            wake();
+            InvalidateRect(w, nullptr, FALSE);
             return 0;
         }
         case WM_COPYDATA: { // a second start: the same file closes the window, another one switches to it
@@ -654,6 +958,19 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 openHot = over;
                 wake();
             }
+            auto pinBox = pinRect();
+            bool overPin = PtInRect(&pinBox, p) != 0;
+            if (overPin != pinHot) {
+                pinHot = overPin;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            bool overPlay = partAt(p) == Part::Play;
+            if (overPlay != playHot) {
+                playHot = overPlay;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            if (seekDrag) seekTo(p.x);
+            if (volumeDrag) volumeTo(p.x);
             if (dragging && (a & MK_LBUTTON)) {
                 panX += (float)(p.x - dragFrom.x);
                 panY += (float)(p.y - dragFrom.y);
@@ -672,9 +989,31 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_LBUTTONDOWN: {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             auto open = openRect();
-            if (PtInRect(&open, p)) {
+            auto part = partAt(p);
+            auto pinBox = pinRect();
+            if (PtInRect(&pinBox, p)) {
+                setPinned(!pinned);
+                InvalidateRect(w, nullptr, FALSE);
+            } else if (PtInRect(&open, p)) {
                 press.down(1);
                 SetCapture(w);
+                wake();
+            } else if (part == Part::Play) {
+                player.toggle();
+                wake();
+            } else if (part == Part::Mute) {
+                player.setMuted(!player.muted());
+                InvalidateRect(w, nullptr, FALSE);
+            } else if (part == Part::Seek) {
+                seekDrag = true;
+                SetCapture(w);
+                seekTo(p.x);
+            } else if (part == Part::Volume) {
+                volumeDrag = true;
+                SetCapture(w);
+                volumeTo(p.x);
+            } else if (RECT barRect = mediaBar().whole; showControls() && content.pixels.size() && !PtInRect(&barRect, p) && p.y > px(HeaderH) && p.y < panelHeight - px(FooterH)) {
+                player.toggle(); // a click on the picture
                 wake();
             } else if (zoom > 1.0 && !content.pixels.empty()) {
                 dragging = true;
@@ -687,7 +1026,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             bool held = press.held; // ReleaseCapture lets go of the press at once: read it first
             press.up();
-            dragging = false;
+            dragging = seekDrag = volumeDrag = false;
             if (GetCapture() == w) ReleaseCapture();
             wake();
             auto open = openRect();
@@ -709,13 +1048,36 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             switch (a) {
                 case VK_ESCAPE:
                 case VK_SPACE: startClose(); break;
+                case 'P':
+                    if (a == closeKey) startClose();
+                    else setPinned(!pinned);
+                    InvalidateRect(w, nullptr, FALSE);
+                    break;
                 case VK_RETURN: openCurrent(); break;
                 case VK_LEFT: step(-1); break;
                 case VK_RIGHT: step(1); break;
-                case VK_UP: scrollBy(-1); break;
-                case VK_DOWN: scrollBy(1); break;
-                case VK_PRIOR: scrollBy(-(content.kind == Kind::Folder ? visibleRows() : visibleLines()) + 1); break;
-                case VK_NEXT: scrollBy((content.kind == Kind::Folder ? visibleRows() : visibleLines()) - 1); break;
+                case VK_UP:
+                    if (showControls()) player.setVolume(player.volume() + .05), InvalidateRect(w, nullptr, FALSE);
+                    else scrollBy(-1);
+                    break;
+                case VK_DOWN:
+                    if (showControls()) player.setVolume(player.volume() - .05), InvalidateRect(w, nullptr, FALSE);
+                    else scrollBy(1);
+                    break;
+                case 'K':
+                    if (showControls()) player.toggle(), wake();
+                    break;
+                case 'J':
+                    if (showControls()) player.seek(player.position() - (GetKeyState(VK_SHIFT) < 0 ? 30 : 5)), wake();
+                    break;
+                case 'L':
+                    if (showControls()) player.seek(player.position() + (GetKeyState(VK_SHIFT) < 0 ? 30 : 5)), wake();
+                    break;
+                case 'M':
+                    if (showControls()) player.setMuted(!player.muted()), InvalidateRect(w, nullptr, FALSE);
+                    break;
+                case VK_PRIOR: scrollBy(-(content.lines.empty() ? visibleRows() : visibleLines()) + 1); break;
+                case VK_NEXT: scrollBy((content.lines.empty() ? visibleRows() : visibleLines()) - 1); break;
                 case VK_HOME: scrollBy(-100000); break;
                 case VK_END: scrollBy(100000); break;
                 case VK_ADD:
@@ -731,13 +1093,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_ACTIVATE:
             if (LOWORD(a) == WA_INACTIVE) {
-                if (activated) startClose();
+                if (activated && !pinned) startClose(); // a pinned preview stays where it is
             } else
                 activated = true;
             return 0;
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
+            player.close();
             frames.stop();
             flyout.detach();
             render::release(picture);
@@ -825,7 +1188,12 @@ static std::wstring explorerSelection(HWND top, HWND focus) {
     return path;
 }
 static bool sendToOpenWindow(const std::wstring& path) {
-    HWND open = FindWindowW(PeekClass, nullptr);
+    HWND open = nullptr;
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, PeekClass, nullptr)) != nullptr;)
+        if (!GetPropW(w, L"Shellarchy.PeekPinned")) {
+            open = w;
+            break;
+        }
     if (!open) return false;
     COPYDATASTRUCT data{1, (DWORD)((path.size() + 1) * sizeof(wchar_t)), (PVOID)path.c_str()};
     SendMessageW(open, WM_COPYDATA, 0, (LPARAM)&data);
@@ -871,6 +1239,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return 0;
     }
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    {
+        UINT mods = 0, vk = 0;
+        if (parseHotkey(ini(configPath.c_str(), L"keys", L"peek", L"Space"), mods, vk) && (mods & ~(UINT)MOD_NOREPEAT) == 0) closeKey = vk;
+    }
     target.software = true;
     WNDCLASSW wc{};
     wc.hInstance = instance;

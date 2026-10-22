@@ -1697,9 +1697,16 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                     if (inBin() || (GetKeyState(VK_SHIFT) & 0x8000)) deleteForever();
                     else removeSelected();
                 }
-                if (key->wVKey == VK_SPACE) {
-                    if (GetPrivateProfileIntW(L"peek", L"enabled", 1, configPath.c_str()) != 0) openPeek();
-                    else action(ToggleDetails);
+                {
+                    // The preview key of `[keys] peek` (Space by default); with the preview off, Space still toggles the pane.
+                    UINT mods = 0, vk = VK_SPACE;
+                    if (!parseHotkey(ini(configPath.c_str(), L"keys", L"peek", L"Space"), mods, vk)) mods = 0, vk = VK_SPACE;
+                    mods &= ~(UINT)MOD_NOREPEAT;
+                    UINT held = (GetKeyState(VK_CONTROL) < 0 ? MOD_CONTROL : 0) | (GetKeyState(VK_MENU) < 0 ? MOD_ALT : 0) | (GetKeyState(VK_SHIFT) < 0 ? MOD_SHIFT : 0) |
+                                ((GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0) ? MOD_WIN : 0);
+                    bool enabled = GetPrivateProfileIntW(L"peek", L"enabled", 1, configPath.c_str()) != 0;
+                    if (enabled && key->wVKey == vk && held == mods) openPeek();
+                    else if (!enabled && key->wVKey == VK_SPACE) action(ToggleDetails);
                 }
                 if (key->wVKey == VK_BACK) action(Up);
                 return 0;

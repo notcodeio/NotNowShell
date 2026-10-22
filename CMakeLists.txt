@@ -37,7 +37,7 @@ target_link_libraries(ShellarchyClip PRIVATE user32 gdi32 shell32 ole32 dwmapi a
 target_link_libraries(ShellarchyRun PRIVATE user32 gdi32 shell32 ole32 dwmapi advapi32 uuid uxtheme windowscodecs d2d1 dwrite d3d11 dxgi dcomp oleaut32 comdlg32)
 target_link_libraries(ShellarchySystem PRIVATE user32 gdi32 shell32 ole32 dwmapi advapi32 uuid uxtheme windowscodecs d2d1 dwrite d3d11 dxgi dcomp oleaut32)
 target_link_libraries(ShellarchySnip PRIVATE user32 gdi32 shell32 ole32 dwmapi advapi32 uuid uxtheme windowscodecs d2d1 dwrite d3d11 dxgi dcomp oleaut32)
-target_link_libraries(ShellarchyPeek PRIVATE user32 gdi32 shell32 ole32 dwmapi advapi32 uuid uxtheme windowscodecs d2d1 dwrite d3d11 dxgi dcomp oleaut32)
+target_link_libraries(ShellarchyPeek PRIVATE user32 gdi32 shell32 ole32 dwmapi advapi32 uuid uxtheme windowscodecs d2d1 dwrite d3d11 dxgi dcomp oleaut32 mfplat mf)
 target_link_libraries(ShellarchyIndex PRIVATE user32 shell32 advapi32)
 foreach(module windows panel launcher tray)
     add_library(${module} SHARED src/${module}.cpp)

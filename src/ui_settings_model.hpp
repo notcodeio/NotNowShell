@@ -66,6 +66,7 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"blocked", L"Win+D;Win+M;Win+Home;Win+Ctrl+D;Win+Ctrl+Left;Win+Ctrl+Right;Win+Ctrl+F4;Win+W;Win+C;Win+G;Win+Z;Win+Q;Win+H;Win+U;Win+Period;Win+Comma", Kind::Text},
         {2, L"peek", L"enabled", L"1", Kind::Toggle},
         {2, L"peek", L"explorer", L"1", Kind::Toggle},
+        {2, L"keys", L"peek", L"Space", Kind::Hotkey},
         {2, L"keys", L"focusLeft", L"", Kind::Hotkey},
         {2, L"keys", L"focusRight", L"", Kind::Hotkey},
         {2, L"keys", L"focusUp", L"", Kind::Hotkey},
