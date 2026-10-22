@@ -33,6 +33,7 @@
 #include "flyout_tests.hpp"
 #include "window_reason_tests.hpp"
 #include "panel_autohide_tests.hpp"
+#include "fullscreen_shift_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -1089,5 +1090,6 @@ int main() {
     runFlyoutTests(check);
     runWindowReasonTests(check);
     runPanelAutoHideTests(check);
+    runFullscreenShiftTests(check);
     std::cout << checks << " checks passed\n";
 }

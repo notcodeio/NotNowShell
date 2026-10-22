@@ -28,7 +28,7 @@ static void check(bool ok, const char* name) {
     }
 }
 // ---- the fixture: a "game" ---------------------------------------------------------------------------------------------------
-static int fixtureMain() {
+static int fixtureMain(bool shifted) {
     SetProcessDPIAware();
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
@@ -41,7 +41,12 @@ static int fixtureMain() {
     RegisterClassW(&wc);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
-    auto w = CreateWindowExW(0, wc.lpszClassName, L"Fixture game", WS_POPUP | WS_VISIBLE, mi.rcMonitor.left, mi.rcMonitor.top,
+    // `--shifted`: where Windows puts a borderless game back after a minimize when a panel moved the work-area corner
+    // (fullscreen_shift.hpp): monitor-sized, at the corner of the (fake) work area.
+    POINT at{mi.rcMonitor.left, mi.rcMonitor.top};
+    workarea::Monitor work;
+    if (shifted && workarea::info(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), work)) at = {work.work.left, work.work.top};
+    auto w = CreateWindowExW(0, wc.lpszClassName, L"Fixture game", WS_POPUP | WS_VISIBLE, at.x, at.y,
                              mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top, nullptr, nullptr, wc.hInstance, nullptr);
     if (!w) return 3;
     SetForegroundWindow(w);
@@ -324,9 +329,41 @@ static Run run(const char* label, const Overrides& overrides, int seconds, bool 
     check(until([&] { return controller() == nullptr && processesOf(exe) == 0; }, 15000), "the core and its watcher are gone");
     return result;
 }
+// A game restored from minimized one panel band lower (fullscreen_shift.hpp, seen live with Dota 2): the core moves it back
+// over the monitor and then sleeps as for any game. The fixture window is created where Windows puts such a game back.
+static void shiftedRestore() {
+    auto config = directory + L"\\shellarchy.ini";
+    writeConfig(config, {});
+    seed(primary());
+    auto core = spawn(exe, L"--config \"" + config + L"\"");
+    check(until([&] { return controller() && panelWindow() && IsWindowVisible(panelWindow()); }), "shifted game: the core is up");
+    auto monitor = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    workarea::Monitor now;
+    check(until([&] { return workarea::info(monitor, now) && now.work.top > now.bounds.top; }),
+          "shifted game: the top panel cut its band out of the work area");
+    auto fixture = spawn(self, L"--fixture --shifted");
+    HWND game = nullptr;
+    check(until([&] { return (game = FindWindowW(L"Shellarchy.GameFixture", nullptr)) != nullptr; }), "shifted game: the fixture is up");
+    RECT r{};
+    GetWindowRect(game, &r);
+    check(r.top == now.work.top, "shifted game: the fixture starts one panel band lower");
+    check(until([&] { return GetWindowRect(game, &r) && r.left == now.bounds.left && r.top == now.bounds.top; }, 10000),
+          "shifted game: the core moves the game back over the monitor");
+    check(r.right - r.left == now.bounds.right - now.bounds.left && r.bottom - r.top == now.bounds.bottom - now.bounds.top,
+          "shifted game: its size is left as it was");
+    check(until([&] { return panelWindow() && !IsWindowVisible(panelWindow()); }, 15000), "shifted game: then the panel hides for it");
+    check(until([&] { return GetPropW(controller(), L"Shellarchy.GameFront") != nullptr; }, 15000),
+          "shifted game: and the core sleeps as for any game");
+    PostMessageW(game, WM_CLOSE, 0, 0);
+    check(until([&] { return panelWindow() && IsWindowVisible(panelWindow()); }, 15000), "shifted game: the panel comes back when it ends");
+    kill(fixture);
+    kill(core);
+    check(until([&] { return controller() == nullptr && processesOf(exe) == 0; }, 15000), "shifted game: the core and its watcher are gone");
+}
 int wmain(int argc, wchar_t** argv) {
-    if (argc >= 2 && !wcscmp(argv[1], L"--fixture")) return fixtureMain();
+    if (argc >= 2 && !wcscmp(argv[1], L"--fixture")) return fixtureMain(argc >= 3 && !wcscmp(argv[2], L"--shifted"));
     if (argc < 2) return 2;
+    SetProcessDPIAware(); // window and work-area rectangles in the same physical pixels as the core and the fixture
     exe = argv[1];
     int seconds = 10;
     bool breakdown = false, report = false;
@@ -383,6 +420,7 @@ int wmain(int argc, wchar_t** argv) {
               << GameLimitMs << ")" << std::endl;
     check(!only.empty() || report || base.game.perSecond < GameLimitMs, "with a fullscreen game in front the core uses less than the limit of CPU per second");
     check(!only.empty() || report || base.none.perSecond < IdleCeilingMs, "without a game the core stays below the ceiling");
+    if (only.empty()) shiftedRestore();
     if (breakdown || !only.empty()) {
         struct Variant {
             const char* name;

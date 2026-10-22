@@ -11,6 +11,7 @@
 #include "wallpaper_seed.hpp"
 #include "accessibility_provider.hpp"
 #include "tiling_group_ui_types.hpp"
+#include "fullscreen_shift.hpp"
 #include <fstream>
 #include <atomic>
 
@@ -491,7 +492,37 @@ static void setGame(bool on) {
         PostMessageW(controller, EV_REFRESH, 0, 0);
     }
 }
+// A fullscreen game restored from minimized one panel band away (fullscreen_shift.hpp) goes back over its monitor; the game
+// watch looks again once the asynchronous move is done (timer 8). Only the position changes, nothing is sent to the game.
+// The same window is moved at most once in 2 s, so an application that insists on the work area cannot make a loop.
+static bool reseatShiftedFullscreen(HWND w) {
+    static HWND lastWindow = nullptr;
+    static ULONGLONG lastAt = 0;
+    if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w) || GetPropW(w, L"Shellarchy.FullTile")) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid == GetCurrentProcessId() || shellSurfaceProcess(pid)) return false;
+    workarea::Monitor monitor;
+    if (!workarea::info(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), monitor)) return false;
+    RECT frame{}, outer{};
+    if (!GetWindowRect(w, &outer)) return false;
+    if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame)))) frame = outer;
+    int dx = 0, dy = 0;
+    if (!fullshift::offset(frame, monitor.bounds, monitor.work, dx, dy)) return false;
+    auto now = GetTickCount64();
+    if (w == lastWindow && now - lastAt < 2000) return false;
+    lastWindow = w;
+    lastAt = now;
+    wchar_t cls[64]{};
+    GetClassNameW(w, cls, 64);
+    trace(L"fullscreen window restored one panel band away, moved back over the monitor: " + std::wstring(cls) + L" by " +
+          std::to_wstring(dx) + L"," + std::to_wstring(dy));
+    SetWindowPos(w, nullptr, outer.left + dx, outer.top + dy, 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    return true;
+}
 static void watchGame() {
+    if (!sessionEnding && reseatShiftedFullscreen(foregroundWindow())) SetTimer(controller, 8, 150, nullptr);
     bool game = !sessionEnding && GetSystemMetrics(SM_CMONITORS) == 1 && gameInFront();
     if (game != gameMode) setGame(game);
 }
@@ -546,6 +577,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == 6) { // the game watch: the foreground event is the fast path, this catches a game that goes fullscreen late
+                watchGame();
+                return 0;
+            }
+            if (a == 8) { // a shifted fullscreen window was just moved back (reseatShiftedFullscreen): look at it again
+                KillTimer(w, 8);
                 watchGame();
                 return 0;
             }
