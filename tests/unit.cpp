@@ -85,7 +85,7 @@ int main() {
                 }
             check(known, "clarity bundle keys are settings fields");
         }
-        check(preferences::themeBundle(L"nord").empty() && preferences::themeBundle(L"material").empty(),
+        check(preferences::themeBundle(L"aether").empty() && preferences::themeBundle(L"material").empty(),
               "other themes change only their colours");
     }
     for (auto& field : preferences::fields()) {

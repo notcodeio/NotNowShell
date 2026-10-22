@@ -78,7 +78,7 @@ int main() {
               "97 and 98 % let under one level of white text through a dark card");
         for (int p = 80; p < 100; ++p) check(skin::cardAlpha(p) < skin::cardAlpha(p + 1), "card opacity grows with the setting");
         check(skin::cardAlpha(10) == skin::cardAlpha(80) && skin::cardAlpha(500) == 1.f, "card opacity clamps the setting");
-        check(skin::followsAppMode(L"clarity") && skin::followsAppMode(L"material") && !skin::followsAppMode(L"nord"),
+        check(skin::followsAppMode(L"clarity") && skin::followsAppMode(L"material") && !skin::followsAppMode(L"aether"),
               "themes that follow the app mode");
         {
             skin::Palette p;

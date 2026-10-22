@@ -7,7 +7,7 @@
 //   clarity   quiet greys and a system blue in the spirit of macOS; dark or light follows the Windows app mode. Besides
 //             the colours it changes the shape of the kit (ui_kit.hpp `Style::clarity`): graded corner radii, a solid
 //             accent selection, pill switches
-//   anything else (custom, aether, tokyo, gruvbox, nord): the four colour keys as written in the ini
+//   anything else (custom, aether): the four colour keys as written in the ini
 // Pure maths with no Windows calls except the registry read in `appsUseLight()`; the wallpaper itself is read by the
 // core (wallpaper_seed.hpp) and handed over through a small cache file.
 #include <windows.h>
