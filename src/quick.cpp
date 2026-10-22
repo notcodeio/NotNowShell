@@ -45,6 +45,7 @@ static int anchorX = 0, anchorY = 0, panelWidth = 0;
 static vsync::Pump frames;
 constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
 constexpr UINT MediaReady = WM_APP + 3;
+constexpr UINT WifiReady = WM_APP + 4, WifiSettings = WM_APP + 5; // the Wi-Fi worker read the state / could not switch it
 static media::Service mediaService; // the "Now playing" card of the notification centre (media.hpp)
 static media::Snapshot mediaNow;
 static bool seekDragging = false; // the seek bar is held: the knob follows the pointer, the player is told on release
@@ -130,11 +131,18 @@ inline Api& api() {
     }();
     return value;
 }
-static HANDLE handle = nullptr;
+static HANDLE handle = nullptr; // the Wi-Fi worker's
 static GUID interfaceGuid{};
 } // namespace wlan
-static void readWifi() {
-    wifiPresent = wifiOn = false;
+// ---- Wi-Fi: worker thread ---------------------------------------------------------------------------------------------------
+// Native Wifi talks to the WLAN service over RPC (on a laptop that may take tens of ms, longer while it scans), so the
+// window never calls it: one worker does every call (read at start, again on each data tick, the switch) and the window
+// reads the result under lockData. Until the first answer the tile shows "…" like Bluetooth.
+static bool wifiLoaded = false;
+static HANDLE wifiSignal = nullptr;
+static std::atomic<bool> wifiToggle{false};
+static void readWifiState(bool& present, bool& on) {
+    present = on = false;
     auto& a = wlan::api();
     if (!a.ready()) return;
     if (!wlan::handle) {
@@ -144,33 +152,66 @@ static void readWifi() {
     WLAN_INTERFACE_INFO_LIST* list = nullptr;
     if (a.interfaces(wlan::handle, nullptr, &list) != ERROR_SUCCESS || !list) return;
     if (list->dwNumberOfItems) {
-        wifiPresent = true;
+        present = true;
         wlan::interfaceGuid = list->InterfaceInfo[0].InterfaceGuid;
     }
     a.free(list);
-    if (!wifiPresent) return;
+    if (!present) return;
     DWORD size = 0;
     WLAN_RADIO_STATE* radio = nullptr;
     if (a.query(wlan::handle, &wlan::interfaceGuid, wlan_intf_opcode_radio_state, nullptr, &size, (void**)&radio, nullptr) == ERROR_SUCCESS && radio) {
         for (DWORD i = 0; i < radio->dwNumberOfPhys && i < WLAN_MAX_PHY_INDEX; ++i)
-            wifiOn |= radio->PhyRadioState[i].dot11SoftwareRadioState == dot11_radio_state_on &&
-                      radio->PhyRadioState[i].dot11HardwareRadioState == dot11_radio_state_on;
+            on |= radio->PhyRadioState[i].dot11SoftwareRadioState == dot11_radio_state_on &&
+                  radio->PhyRadioState[i].dot11HardwareRadioState == dot11_radio_state_on;
         a.free(radio);
     } else
-        wifiOn = true;
+        on = true;
+}
+// False when the switch cannot be done here (no adapter, no service, refused): the window opens the Wi-Fi settings then.
+static bool switchWifi(bool present, bool on) {
+    auto& a = wlan::api();
+    if (!present || !wlan::handle || !a.ready()) return false;
+    WLAN_PHY_RADIO_STATE state{};
+    state.dwPhyIndex = 0;
+    state.dot11SoftwareRadioState = on ? dot11_radio_state_off : dot11_radio_state_on;
+    return a.set(wlan::handle, &wlan::interfaceGuid, wlan_intf_opcode_radio_state, sizeof(state), &state, nullptr) == ERROR_SUCCESS;
+}
+static void wifiWorker(HWND notify) {
+    for (;;) {
+        bool present = false, on = false, refused = false;
+        if (wifiToggle.exchange(false)) {
+            {
+                std::lock_guard<std::mutex> lock(lockData);
+                present = wifiPresent;
+                on = wifiOn;
+            }
+            refused = !switchWifi(present, on);
+        }
+        readWifiState(present, on);
+        {
+            std::lock_guard<std::mutex> lock(lockData);
+            wifiPresent = present;
+            wifiOn = on;
+            wifiLoaded = true;
+        }
+        PostMessageW(notify, refused ? WifiSettings : WifiReady, 0, 0);
+        WaitForSingleObject(wifiSignal, INFINITE);
+    }
+}
+static void startWifi() {
+    wifiSignal = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (wifiSignal) std::thread(wifiWorker, window).detach();
+}
+static void refreshWifi() {
+    if (wifiSignal) SetEvent(wifiSignal);
 }
 static void toggleWifi() {
-    auto& a = wlan::api();
-    if (!wifiPresent || !wlan::handle || !a.ready()) {
+    if (!wifiSignal) {
         launchNow(window, L"ms-settings:network-wifi");
         return;
     }
-    WLAN_PHY_RADIO_STATE state{};
-    state.dwPhyIndex = 0;
-    state.dot11SoftwareRadioState = wifiOn ? dot11_radio_state_off : dot11_radio_state_on;
-    if (a.set(wlan::handle, &wlan::interfaceGuid, wlan_intf_opcode_radio_state, sizeof(state), &state, nullptr) != ERROR_SUCCESS)
-        launchNow(window, L"ms-settings:network-wifi");
-    readWifi();
+    wifiToggle = true; // a press before the first answer waits for it: the worker reads, then switches on its next round
+    refreshWifi();
 }
 static void readPowerMode() {
     powerMode = -1;
@@ -523,21 +564,12 @@ static int groupOf(const Item& item) {
     if (id == ClearAll || id == DndToggle) return 1;
     return 0;
 }
-// Fades and lifts one row of the list; the destructor undoes it, so `continue` in the draw loops is safe.
-struct RowFade {
-    ID2D1RenderTarget* rt;
-    // `away` 0..1: the row leaves to the right while it fades (a dismissed notification).
-    RowFade(ID2D1RenderTarget* target, float amount, float lift, float away = 0.f, float width = 0.f) : rt(target) {
-        float shown = ui::ease(std::clamp(amount, 0.f, 1.f)), gone = ui::ease(std::clamp(away, 0.f, 1.f));
-        rt->SetTransform(D2D1::Matrix3x2F::Translation(gone * width * .6f, (1.f - shown) * lift));
-        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), shown * (1.f - gone), nullptr,
-                                            D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
-    }
-    ~RowFade() {
-        rt->PopLayer();
-        rt->SetTransform(D2D1::Matrix3x2F::Identity());
-    }
-};
+// Fades and lifts one row of the list (rows of one group share a layer, shown rows take none: ui::FadeLayers).
+// `away` 0..1: the row leaves to the right while it fades (a dismissed notification).
+static void rowFade(ui::FadeLayers& fades, float amount, float lift, float away = 0.f, float width = 0.f) {
+    float shown = ui::ease(std::clamp(amount, 0.f, 1.f)), gone = ui::ease(std::clamp(away, 0.f, 1.f));
+    fades.row(shown * (1.f - gone), gone * width * .6f, (1.f - shown) * lift);
+}
 // A notification closed with its cross slides out (NoticeLeaveTime), then it is removed and the cards below move up.
 static int leavingNotice = -1; // index into `notices`, -1 = none
 static double leavingAt = 0;
@@ -706,9 +738,9 @@ static TileInfo tileInfo(int id) {
     switch (id) {
         case TileWifi:
             t.label = L"Wi-Fi";
-            t.available = wifiPresent;
+            t.available = wifiPresent || !wifiLoaded;
             t.on = wifiPresent && wifiOn;
-            t.state = !wifiPresent ? tr::pick(L"No adapter", L"Нет адаптера") : wifiOn ? tr::pick(L"On", L"Включён") : tr::pick(L"Off", L"Выключен");
+            t.state = !wifiLoaded ? L"…" : !wifiPresent ? tr::pick(L"No adapter", L"Нет адаптера") : wifiOn ? tr::pick(L"On", L"Включён") : tr::pick(L"Off", L"Выключен");
             break;
         case TileBluetooth:
             t.label = L"Bluetooth";
@@ -794,9 +826,10 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
         c.text(std::to_wstring(batteryPercent) + L" %", battery, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
     }
     ui::divider(c, 0, (float)r.right, (float)px(52));
+    ui::FadeLayers fades(rt);
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
-        RowFade fade(rt, groupAmount(item), 8 * s);
+        rowFade(fades, groupAmount(item), 8 * s);
         float held = press.of(item.id);
         auto box = ui::pressedBox(render::rect(item.box), held, s);
         float amount = i < hot.size() ? hot[i] : 0.f;
@@ -842,6 +875,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
                    DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
+    fades.end();
     if (int at = tileDragging ? indexOfId(tileDragging) : -1; at >= 0) { // the tile follows the pointer, a little lifted
         auto slot = render::rect(items[at].box);
         float dx = dragAt.x - pressAt.x - slot.left, dy = dragAt.y - pressAt.y - slot.top; // pressAt: where the tile was grabbed, relative to it
@@ -939,9 +973,10 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     GetLocalTime(&today);
     int first = firstDayOfWeek();
     auto cells = quick::cal::grid(calendarYear, calendarMonth, first);
+    ui::FadeLayers fades(rt);
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
-        RowFade fade(rt, groupAmount(item), 8 * s, leaveAmount(item), (float)(item.box.right - item.box.left));
+        rowFade(fades, groupAmount(item), 8 * s, leaveAmount(item), (float)(item.box.right - item.box.left));
         float held = press.of(item.id);
         auto box = ui::pressedBox(render::rect(item.box), held, s);
         float amount = i < hot.size() ? hot[i] : 0.f;
@@ -1027,6 +1062,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             }
         }
     }
+    fades.end();
     if (mode == 3) return;
     if (notices.empty() && !items.empty()) {
         int top = items.back().box.bottom + px(4);
@@ -1417,7 +1453,7 @@ static void onData() {
     }
     if (mode == 1) {
         readVolume();
-        readWifi();
+        refreshWifi();
         readSettings();
         readPowerMode();
         relayout();
@@ -1470,6 +1506,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             (void)was;
             return 0;
         }
+        case WifiSettings:
+            launchNow(w, L"ms-settings:network-wifi");
+            [[fallthrough]];
+        case WifiReady:
         case RadiosReady:
         case BrightnessReady:
             if (mode == 1) relayout();
@@ -1737,7 +1777,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         std::thread(brightnessWorker, window).detach();
         startRadios(0);
         readVolume();
-        readWifi();
+        startWifi();
         readPowerMode();
     }
     readSettings();

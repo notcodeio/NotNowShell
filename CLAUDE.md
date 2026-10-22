@@ -104,6 +104,12 @@ Language with the user: Russian.
 - Result (private desktop, all modules, `%TEMP%\aui-perf\devcount.cpp`): 84 -> 43 threads, 96 -> 66 MB private, driver threads 71 -> 30.
 - Also measured and NOT worth changing: idle core CPU 3.7 ms/s; toast database poll 5 us; caching DirectWrite text formats saves ~10 % of a panel frame; flyout processes show their window 19-27 ms after start. One INI read costs ~25 us (8 KB file): keep them out of per-item loops (launcher `compose()` read `[launcher] games` once per app, fixed).
 
+## Flyout start (22.10.2026, performance pass 2)
+- Measure "first frame done" (`WaitForInputIdle` after the window is visible), not "window visible": the render target is made in the first WM_PAINT, after ShowWindow. Tools: `%TEMP%\aui-perf\flyoutbench.cpp` (private desktop, also lists d3d11/dxgi/dcomp in the process) and `sampler.cpp` (samples the main thread's stack every 2 ms with the PDBs).
+- Found: every row of quick settings, the notification centre, the mixer and network/power pushed a Direct2D layer (`InfiniteRect` + `INITIALIZE_FOR_CLEARTYPE` = a window-sized surface plus a copy of the background) in every frame, also long after the row was fully shown. On the software rasteriser the notification centre (42 calendar cells) needed ~620 ms to its first frame. `ui::FadeLayers` (ui_kit.hpp): rows that fade alike share a layer, a shown row takes none. Centre 620 -> 45 ms, quick settings ~60 -> ~50 ms, others unchanged (they had few rows). Looks identical (live captures, HEAD vs new). Use FadeLayers for any new row stagger.
+- "Software" Direct2D is WARP: the first software target of a process costs ~17 ms and loads d3d11/dxgi/d3d10warp itself. `render.hpp` now loads d3d11/dcomp on demand (no import), so a software flyout no longer loads dcomp.dll; d3d11/dxgi stay. Warming WARP on a thread at start was tried and dropped (A/B: no gain, sometimes slower; the loader lock it holds stalls the main thread).
+- Quick settings: Native Wifi (RPC to the WLAN service) runs on its own worker (`wifiWorker`: read at start, on each data tick, and the switch); the tile shows "…" until the first answer, like Bluetooth. The volume read is still on the UI thread before the window shows (~4.7 ms measured here): next candidate.
+
 ## Finishing a task (definition of done)
 A task is closed only when all of these hold:
 1. `./build.ps1 -Tests` passes (report only FAIL lines and the final "checks passed" lines, not the whole log).

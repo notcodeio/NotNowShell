@@ -78,7 +78,9 @@ struct Device {
         release(adapter);
         if (SUCCEEDED(hr)) hr = d2dFactory->CreateDevice(dxgi, &d2d);
         if (SUCCEEDED(hr)) hr = d2d->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc);
-        if (SUCCEEDED(hr)) hr = DCompositionCreateDevice(dxgi, __uuidof(IDCompositionDevice), (void**)&composition);
+        using CompositionFn = HRESULT(WINAPI*)(IDXGIDevice*, REFIID, void**);
+        static auto createComposition = (CompositionFn)GetProcAddress(LoadLibraryExW(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "DCompositionCreateDevice");
+        if (SUCCEEDED(hr)) hr = createComposition ? createComposition(dxgi, __uuidof(IDCompositionDevice), (void**)&composition) : E_NOINTERFACE;
         if (FAILED(hr)) {
             reset();
             failed = true;
@@ -102,12 +104,19 @@ struct Device {
         release(d3d);
         releaseShared();
     }
+    // d3d11.dll and dcomp.dll are loaded on first use, not imported: a flyout that draws in software (HwndTarget::software)
+    // never loads dcomp.dll now. d3d11/dxgi still come in with Direct2D's own software rasteriser (WARP, ~17 ms for the
+    // first software target of a process, measured 22.10.2026; warming it on a thread at start did not pay: the loader
+    // lock it holds delays the main thread as much as it saves).
     static HRESULT create(ID3D11Device** out) {
+        using CreateFn = HRESULT(WINAPI*)(IDXGIAdapter*, D3D_DRIVER_TYPE, HMODULE, UINT, const D3D_FEATURE_LEVEL*, UINT, UINT,
+                                          ID3D11Device**, D3D_FEATURE_LEVEL*, ID3D11DeviceContext**);
+        static auto createDevice = (CreateFn)GetProcAddress(LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "D3D11CreateDevice");
+        if (!createDevice) return E_NOINTERFACE;
         UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-        HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION, out,
-                                       nullptr, nullptr);
+        HRESULT hr = createDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION, out, nullptr, nullptr);
         if (FAILED(hr))
-            hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION, out, nullptr, nullptr);
+            hr = createDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION, out, nullptr, nullptr);
         return hr;
     }
     // The core's slot, or null in a process that does not offer one.
