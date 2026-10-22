@@ -559,6 +559,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     style.init(configPath.c_str(), dpi);
     snapshot();
     openedAt = nowMs();
+    SetPropW(window, L"Shellarchy.Overlay", (HANDLE)1); // no fullscreen game: the keyboard hooks stay on (common.hpp)
     ShowWindow(window, SW_SHOW);
     SetForegroundWindow(window);
     SetFocus(window);

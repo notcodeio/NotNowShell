@@ -261,6 +261,9 @@ inline HWND fullscreenForeground(HMONITOR monitor) {
     auto w = foregroundWindow();
     if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w)) return nullptr;
     if (GetPropW(w, L"Shellarchy.FullTile")) return nullptr; // our "maximized over the whole monitor" tile is no game (windows.cpp)
+    // A full-screen layer of ours in another process (the screenshot tool, the overview) is no game either: while it was taken
+    // for one the keyboard hooks were off and a tap on Win opened the Start menu over it.
+    if (GetPropW(w, L"Shellarchy.Overlay")) return nullptr;
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     if (pid == GetCurrentProcessId()) return nullptr;

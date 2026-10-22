@@ -16,7 +16,7 @@
 static std::wstring configPath;
 static const wchar_t* OverlayClass = L"Shellarchy.Snip";
 static const wchar_t* PinClass = L"Shellarchy.SnipPin";
-enum : UINT_PTR { SaveTimer = 1 };
+enum : UINT_PTR { SaveTimer = 1, AnimTimer = 2 };
 static HWND overlay;
 static ui::Style style;
 static render::Device device;
@@ -47,6 +47,39 @@ static Mark drawing;
 static bool drawingNow = false;
 static ui::Press press;
 static int hoverButton = 0;
+static vsync::Pump frames;
+static double lastTick = 0, toolbarAt = 0;
+static float hotAmount[16]{}, activeAmount[16]{}, dimAmount = 0.f;
+static double nowMs() { return vsync::nowMs(); }
+static void wake() {
+    if (!frames.running()) frames.start(overlay, WM_TIMER, AnimTimer);
+    frames.enable(true);
+}
+static bool toolActive(int id) {
+    return (id == 1 && tool == Tool::Rectangle) || (id == 2 && tool == Tool::Arrow) || (id == 3 && tool == Tool::Blur) || (id == 4 && tool == Tool::Pen);
+}
+// 0..1: the toolbar slides up and fades in when the selection is made (the popup rule of every window).
+static float toolbarVisible() {
+    if (ui::reducedMotion() || toolbarAt <= 0) return 1.f;
+    return ui::ease(std::clamp((float)((nowMs() - toolbarAt) / (ui::time::Open * 1000.0)), 0.f, 1.f));
+}
+static void step() {
+    double now = nowMs();
+    float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
+    lastTick = now;
+    bool busy = press.step(dt, ui::reducedMotion());
+    for (int id = 1; id < 16; ++id) {
+        busy |= ui::approach(hotAmount[id], hoverButton == id ? 1.f : 0.f, dt, ui::time::Hover);
+        busy |= ui::approach(activeAmount[id], toolActive(id) ? 1.f : 0.f, dt, ui::time::Base);
+    }
+    busy |= ui::approach(dimAmount, 1.f, dt, ui::time::Open);
+    if (toolbarVisible() < 1.f) busy = true;
+    InvalidateRect(overlay, nullptr, FALSE);
+    if (!busy) {
+        frames.enable(false);
+        lastTick = 0;
+    }
+}
 static std::wstring toast;
 static int px(float n) { return (int)lroundf(n * style.s); }
 static RECT bounds() { return RECT{0, 0, vw, vh}; }
@@ -425,7 +458,7 @@ static void draw() {
     auto full = D2D1::RectF(0.f, 0.f, (float)vw, (float)vh);
     if (shotBitmap) rt->DrawBitmap(shotBitmap, full, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
     bool have = phase != Phase::Idle && snip::width(sel) > 0 && snip::height(sel) > 0;
-    auto dim = D2D1::ColorF(0.f, 0.f, 0.f, .55f);
+    auto dim = D2D1::ColorF(0.f, 0.f, 0.f, .55f * (ui::reducedMotion() ? 1.f : ui::ease(dimAmount)));
     if (!have) {
         c.fill(full, 0, dim);
     } else {
@@ -480,18 +513,26 @@ static void draw() {
         auto buttons = toolbar(size);
         auto origin = toolbarOrigin(size);
         auto bar = D2D1::RectF((float)origin.x, (float)origin.y, (float)(origin.x + size.cx), (float)(origin.y + size.cy));
+        float shownBar = toolbarVisible();
+        ui::FadeLayers layers(rt);
+        layers.row(shownBar, 0.f, (1.f - shownBar) * 10.f * s, D2D1::RectF(bar.left - 24 * s, bar.top - 24 * s, bar.right + 24 * s, bar.bottom + 24 * s));
         ui::shadow(c, bar, ui::radius::Card);
         ui::card(c, bar);
         for (auto& b : buttons) {
             auto r = D2D1::RectF((float)(b.r.left + origin.x), (float)(b.r.top + origin.y), (float)(b.r.right + origin.x), (float)(b.r.bottom + origin.y));
             if (b.separatorBefore) c.fill(D2D1::RectF(r.left - px(7), bar.top + px(10), r.left - px(7) + std::max(1.f, s), bar.bottom - px(10)), 0, c.fg(ui::alpha::Border));
-            ui::State state;
-            state.hot = hoverButton == b.id ? 1.f : 0.f;
-            state.pressed = press.of(b.id);
-            bool activeTool = (b.id == BRectangle && tool == Tool::Rectangle) || (b.id == BArrow && tool == Tool::Arrow) || (b.id == BBlur && tool == Tool::Blur) ||
-                              (b.id == BPen && tool == Tool::Pen);
-            ui::button(c, r, b.label, b.id == BCopy || activeTool ? ui::Kind::Primary : ui::Kind::Normal, state);
+            // Soft fill that grows into the accent for the chosen tool and for Copy; hover lightens, a press shrinks and darkens (the kit rules).
+            float hot = hotAmount[b.id], pressed = press.of(b.id), accentShare = b.id == BCopy ? 1.f : activeAmount[b.id];
+            auto box = ui::pressedBox(r, pressed, s);
+            COLORREF soft = ui::blend(style.chrome, style.fg, (int)(10 + 6 * hot + .5f));
+            COLORREF strong = ui::blend(style.accent, RGB(255, 255, 255), (int)(12 * hot + .5f));
+            COLORREF fill = ui::blend(soft, strong, (int)(accentShare * 100 + .5f));
+            c.fill(box, ui::radius::Button, render::color(fill));
+            ui::pressShade(c, box, ui::radius::Button, pressed);
+            RECT label{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
+            c.text(b.label, label, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(ui::blend(style.fg, style.bg, (int)(accentShare * 100 + .5f))), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
+        layers.end();
     }
     if (!toast.empty()) {
         float w = ui::measure(device.write, toast, style.face, ui::font::Text * s) + (float)px(32), h = (float)px(40);
@@ -506,6 +547,7 @@ static void act(int id) {
         Tool picked = id == BRectangle ? Tool::Rectangle : id == BArrow ? Tool::Arrow : id == BBlur ? Tool::Blur : Tool::Pen;
         tool = tool == picked ? Tool::Select : picked; // a second press goes back to moving the selection
         invalidate();
+        wake();
     } else if (id == BPin) {
         if (pinSelection()) startClose();
     } else if (id == BSave) {
@@ -530,8 +572,10 @@ static void selectMonitorAtCursor() {
     GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
     sel = RECT{mi.rcMonitor.left - vx, mi.rcMonitor.top - vy, mi.rcMonitor.right - vx, mi.rcMonitor.bottom - vy};
     phase = Phase::Selected;
+    toolbarAt = nowMs();
     marks.clear();
     invalidate();
+    wake();
 }
 static void undo() {
     if (!marks.empty()) {
@@ -574,7 +618,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             else if (phase == Phase::Selected) act((int)a);
             return 0;
         case WM_TIMER:
-            if (a == SaveTimer) {
+            if (a == AnimTimer) {
+                frames.ack();
+                step();
+            } else if (a == SaveTimer) {
                 KillTimer(w, SaveTimer);
                 bool saved = toast.rfind(tr::pick(L"Saved: ", L"Сохранено: "), 0) == 0;
                 toast.clear();
@@ -602,6 +649,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (hot != hoverButton) {
                 hoverButton = hot;
                 invalidate();
+                wake();
             }
             if (phase == Phase::Dragging) {
                 sel = snip::clampTo(snip::normalized(startPoint, p), bounds());
@@ -625,6 +673,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_MOUSELEAVE:
             hoverButton = 0;
             invalidate();
+            wake();
             return 0;
         case WM_LBUTTONDOWN: {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
@@ -634,6 +683,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 press.down(onBar);
                 SetCapture(w);
                 invalidate();
+                wake();
                 return 0;
             }
             if (onBar == -2) return 0;
@@ -674,12 +724,17 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (pressed) {
                 press.up();
                 invalidate();
+                wake();
                 if (key != ui::Press::None && hitToolbar(p) == key) act(key);
                 return 0;
             }
             if (phase == Phase::Dragging) {
                 phase = snip::width(sel) >= 4 && snip::height(sel) >= 4 ? Phase::Selected : Phase::Idle;
                 if (phase == Phase::Idle) sel = RECT{};
+                else {
+                    toolbarAt = nowMs();
+                    wake();
+                }
             } else if (drawingNow) {
                 drawingNow = false;
                 if (!markIsEmpty(drawing)) marks.push_back(finishMark(drawing));
@@ -690,6 +745,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_CAPTURECHANGED:
             press.up();
+            wake();
             return 0;
         case WM_RBUTTONUP:
             if (phase == Phase::Idle) startClose();
@@ -720,6 +776,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
+            frames.stop();
             KillTimer(w, SaveTimer);
             render::release(shotBitmap);
             for (auto& m : marks) render::release(m.bitmap);
@@ -777,11 +834,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
     }
+    SetPropW(overlay, L"Shellarchy.Overlay", (HANDLE)1); // not a fullscreen game: the keyboard hooks stay on (common.hpp)
     style.init(configPath.c_str(), GetDpiForWindow(overlay));
     ShowWindow(overlay, SW_SHOW);
     SetForegroundWindow(overlay);
     SetFocus(overlay);
     invalidate();
+    wake(); // the dim layer fades in
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);
