@@ -667,9 +667,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_LBUTTONUP: {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            // ReleaseCapture sends WM_CAPTURECHANGED at once, which lets go of the press: read it first.
+            bool pressed = press.held;
+            int key = press.key;
             if (GetCapture() == w) ReleaseCapture();
-            if (press.held) {
-                int key = press.key;
+            if (pressed) {
                 press.up();
                 invalidate();
                 if (key != ui::Press::None && hitToolbar(p) == key) act(key);

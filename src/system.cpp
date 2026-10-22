@@ -75,7 +75,8 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
         RECT name{px(Pad), (LONG)top, r.right / 2, (LONG)top + px(24)};
         RECT value{r.right / 2, (LONG)top, r.right - px(Pad), (LONG)top + px(24)};
         c.text(meters[i].name, name, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
-        c.text(meters[i].known ? meters[i].value : L"—", value, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, meters[i].known ? c.accent() : c.fg(.4f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+        bool waiting = now.memoryTotal == 0; // the first reading has not arrived yet
+        c.text(waiting ? L"…" : meters[i].known ? meters[i].value : L"—", value, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, meters[i].known && !waiting ? c.accent() : c.fg(.4f), DWRITE_TEXT_ALIGNMENT_TRAILING);
         auto track = D2D1::RectF((float)px(Pad), top + px(30), (float)(r.right - px(Pad)), top + px(36));
         c.fill(track, 3, c.fg(.14f));
         float width = (track.right - track.left) * std::clamp(shown[i], 0.f, 1.f);
@@ -265,9 +266,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
     if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border));
-    sampler.start();
-    Sleep(400); // the first reading comes after 250 ms, so the meters do not open at zero
-    now = sampler.snapshot();
+    sampler.start(); // the window does not wait for it: the meters fill in as the first reading arrives
     placement = flyouts::placeNow(configPath.c_str(), anchored, POINT{anchorX, anchorY}, panelWidth, dpi);
     openedAt = nowMs();
     applyGeometry();
