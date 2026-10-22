@@ -1,0 +1,40 @@
+#pragma once
+#include "common.hpp"
+#include "brand_migration.hpp"
+namespace legacyrecovery {
+inline bool activeHelper() {
+    if (FindWindowW(L"AetherUI.Onboarding", nullptr)) return true;
+    // Never wait indefinitely for an old helper or send it a new protocol. Its owner must finish first.
+    for (auto name : {L"AetherUI.Files", L"AetherUI.Mixer", L"AetherUI.Control", L"AetherUI.Quick", L"AetherUI.Center",
+                      L"AetherUI.Player", L"AetherUI.Clip", L"AetherUI.Overview"})
+        if (FindWindowW(name, nullptr)) return true;
+    return FindWindowW(L"AetherUI.Recovery", nullptr) || FindWindowW(brandmigration::LegacyController, nullptr) ||
+           FindWindowExW(HWND_MESSAGE, nullptr, L"AetherUI.ClipWatch", nullptr) ||
+           FindWindowExW(HWND_MESSAGE, nullptr, L"AetherUI.NightLight", nullptr);
+}
+inline void restoreOrphan(HWND window) {
+    DWORD pid = (DWORD)(UINT_PTR)GetPropW(window, L"AetherUI.Managed");
+    if (!pid || pid == GetCurrentProcessId()) return;
+    HANDLE owner = OpenProcess(SYNCHRONIZE, FALSE, pid);
+    bool alive = owner ? WaitForSingleObject(owner, 0) == WAIT_TIMEOUT : GetLastError() == ERROR_ACCESS_DENIED;
+    if (owner) CloseHandle(owner);
+    if (alive) return;
+    const wchar_t* keys[] = {L"AetherUI.X", L"AetherUI.Y", L"AetherUI.W", L"AetherUI.H", L"AetherUI.Show"};
+    WINDOWPLACEMENT placement{sizeof(placement)};
+    if (GetWindowPlacement(window, &placement)) {
+        int v[5];
+        for (int i = 0; i < 5; ++i) v[i] = (int)(INT_PTR)GetPropW(window, keys[i]) - 1;
+        if (v[2] > 0 && v[3] > 0) {
+            placement.rcNormalPosition = {v[0], v[1], v[0] + v[2], v[1] + v[3]};
+            placement.showCmd = v[4];
+            restorePlacement(window, placement);
+        }
+    }
+    if (GetPropW(window, L"AetherUI.Hidden")) ShowWindowAsync(window, SW_SHOWNA);
+    for (auto key : keys) RemovePropW(window, key);
+    for (auto key : {L"AetherUI.Managed", L"AetherUI.Generation", L"AetherUI.Floating", L"AetherUI.Hidden",
+                     L"AetherUI.RibbonParked", L"AetherUI.Pinned", L"AetherUI.FullTile", L"AetherUI.Workspace",
+                     L"AetherUI.Scratchpad"})
+        RemovePropW(window, key);
+}
+} // namespace legacyrecovery
