@@ -143,6 +143,109 @@ int wmain() {
     SendMessageW(uiBrowser, WM_COMMAND, ViewGrid, 0);
     SendMessageW(uiBrowser, WM_COMMAND, SelectAll, 0);
     verify(ListView_GetSelectedCount(GetDlgItem(uiBrowser, 11)) == 45, "grid preserves native multi-selection semantics");
+
+    // Background listing and the folder watcher.
+    SendMessageW(uiBrowser, WM_COMMAND, ViewList, 0);
+    auto control = GetDlgItem(uiBrowser, 11);
+    auto count = [&] { return (int)SendMessageW(control, LVM_GETITEMCOUNT, 0, 0); };
+    auto settled = [&] {
+        SendMessageW(uiBrowser, WM_NULL, 0, 0);
+        return !GetPropW(uiBrowser, L"Shellarchy.Files.Loading");
+    };
+    auto itemName = [&](int index) {
+        wchar_t name[MAX_PATH]{};
+        ListView_GetItemText(control, index, 0, name, MAX_PATH);
+        return std::wstring(name);
+    };
+    auto selectOnly = [&](const wchar_t* name) {
+        LVFINDINFOW query{};
+        query.flags = LVFI_STRING;
+        query.psz = name;
+        int index = ListView_FindItem(control, -1, &query);
+        ListView_SetItemState(control, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+        if (index >= 0) ListView_SetItemState(control, index, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        return index;
+    };
+    std::vector<std::wstring> made;
+    auto make = [&](const wchar_t* name) {
+        made.push_back(root + L"\\" + name);
+        return writeFixture(made.back(), text, sizeof(text) - 1);
+    };
+    verify(make(L"fresh.txt"), "file created outside Files");
+    verify(eventually([&] { return settled() && count() == 46; }), "a file created outside appears without F5");
+    verify(DeleteFileW(made.back().c_str()), "file deleted outside Files");
+    made.pop_back();
+    verify(eventually([&] { return settled() && count() == 45; }), "a file deleted outside disappears without F5");
+
+    int selectedIndex = selectOnly(L"item-30.txt");
+    ListView_EnsureVisible(control, 44, FALSE);
+    ListView_EnsureVisible(control, selectedIndex, FALSE);
+    int topBefore = ListView_GetTopIndex(control);
+    verify(selectedIndex >= 0 && topBefore > 0, "selection and scroll position prepared");
+    verify(make(L"aaa.txt"), "item sorted above the selection created outside");
+    verify(eventually([&] { return settled() && count() == 46; }), "watched folder re-read after outside change");
+    int selectedAfter = ListView_GetNextItem(control, -1, LVNI_SELECTED);
+    verify(ListView_GetSelectedCount(control) == 1 && itemName(selectedAfter) == L"item-30.txt",
+           "outside change keeps the selection by name");
+    verify(std::abs(ListView_GetTopIndex(control) - topBefore) <= 1, "outside change keeps the scroll position");
+
+    selectOnly(L"text.txt");
+    SendMessageW(uiBrowser, WM_COMMAND, Rename, 0);
+    verify(IsWindow(ListView_GetEditControl(control)), "inline rename editor open");
+    verify(make(L"bbb.txt"), "file created while renaming");
+    Sleep(800);
+    verify(IsWindow(ListView_GetEditControl(control)) && count() == 46, "outside change waits for the open name editor");
+    ListView_EditLabel(control, -1); // -1 cancels the edit (LVM_CANCELEDITLABEL needs comctl32 v6)
+    verify(eventually([&] { return settled() && count() == 47; }), "postponed re-read runs once the editor closes");
+
+    verify(make(L"secret.txt") && SetFileAttributesW(made.back().c_str(), FILE_ATTRIBUTE_HIDDEN), "hidden file created");
+    Sleep(800);
+    verify(settled() && count() == 47, "hidden file stays out of the list");
+    selectOnly(L"item-7.txt");
+    SendMessageW(uiBrowser, WM_COMMAND, ShowHidden, 0);
+    verify(eventually([&] { return settled() && count() == 48; }) && GetPropW(uiBrowser, L"Shellarchy.Files.Hidden"),
+           "Ctrl+H command shows hidden files");
+    verify(itemName(ListView_GetNextItem(control, -1, LVNI_SELECTED)) == L"item-7.txt", "Ctrl+H keeps the selection");
+    SendMessageW(uiBrowser, WM_COMMAND, ShowHidden, 0);
+    verify(eventually([&] { return settled() && count() == 47; }), "Ctrl+H again hides them");
+
+    // Quick navigation: every request moves the history at once, superseded listings are dropped.
+    auto sub = root + L"\\sub";
+    verify(CreateDirectoryW(sub.c_str(), nullptr) != 0, "subfolder created");
+    verify(eventually([&] { return settled() && count() == 48; }), "new subfolder listed");
+    SendMessageW(address, WM_SETTEXT, 0, (LPARAM)sub.c_str());
+    PostMessageW(address, WM_KEYDOWN, VK_RETURN, 0);
+    verify(eventually([&] { return settled() && count() == 0 && title(address) == sub; }), "navigated into subfolder");
+    for (int round = 0; round < 20; ++round) SendMessageW(uiBrowser, WM_COMMAND, round % 2 ? Forward : Back, 0);
+    verify(eventually([&] { return settled() && count() == 0; }) && title(address) == sub && tabs[activeTab].back.size() == 1 &&
+               tabs[activeTab].back[0] == root && tabs[activeTab].forward.empty() && directory == sub,
+           "20 quick Back/Forward clicks end in the right folder with an intact history");
+    SendMessageW(uiBrowser, WM_COMMAND, Up, 0);
+    SendMessageW(uiBrowser, WM_COMMAND, Up, 0);
+    auto parent = files::fullPath(root + L"\\..");
+    verify(title(address) == parent, "two quick Up clicks climb two levels");
+    SendMessageW(uiBrowser, WM_COMMAND, Back, 0);
+    SendMessageW(uiBrowser, WM_COMMAND, Back, 0);
+    verify(eventually([&] { return settled() && directory == sub; }) && count() == 0 && tabs[activeTab].forward.size() == 2,
+           "two quick Back clicks return through both steps");
+    auto stale = new files::ListJob;
+    stale->path = root;
+    stale->ok = true;
+    stale->generation = files::listGeneration.load() - 1;
+    PostMessageW(uiBrowser, ListReady, 0, (LPARAM)stale);
+    Sleep(200);
+    verify(settled() && directory == sub && count() == 0, "a superseded listing result is ignored");
+    SendMessageW(address, WM_SETTEXT, 0, (LPARAM)(root + L"\\missing-folder").c_str());
+    PostMessageW(address, WM_KEYDOWN, VK_RETURN, 0);
+    verify(eventually([&] { return settled() && title(address) == sub; }) && directory == sub && tabs[activeTab].path == sub &&
+               tabs[activeTab].back.size() == 1,
+           "a failed navigation restores the address and history");
+
+    // The shown folder is deleted outside: the watcher lets it go and Files climbs to the parent.
+    verify(RemoveDirectoryW(sub.c_str()) != 0, "watched folder can be deleted outside Files");
+    verify(eventually([&] { return settled() && directory == root && count() == 47; }), "deleted folder: Files moves to its parent");
+    verify(eventually([&] { return GetFileAttributesW(sub.c_str()) == INVALID_FILE_ATTRIBUTES; }),
+           "the watcher does not keep the deleted folder alive");
     PostMessageW(uiBrowser, WM_CLOSE, 0, 0);
     verify(WaitForSingleObject(uiThread, 10000) == WAIT_OBJECT_0, "Files preview worker shuts down with UI");
     DWORD code = 1;
@@ -153,6 +256,10 @@ int wmain() {
     for (auto name : {L"text.txt", L"long.txt", L"binary.txt", L"unsupported.pdf", L"image.bmp"})
         verify(DeleteFileW((root + L"\\" + name).c_str()), "preview fixture removed");
     for (int index = 0; index < 40; ++index) DeleteFileW((root + L"\\item-" + std::to_wstring(index) + L".txt").c_str());
+    for (auto& path : made) {
+        SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+        DeleteFileW(path.c_str());
+    }
     verify(RemoveDirectoryW(root.c_str()), "Files UI fixture directory removed");
     std::cout << uiChecks << " Files UI/preview/DPI checks passed on isolated desktop" << std::endl;
     return 0;

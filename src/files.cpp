@@ -4,6 +4,7 @@
 #include "ui_menu.hpp"
 #include "ui_tooltip.hpp"
 #include "files_preview.hpp"
+#include "files_watch.hpp"
 #include <commctrl.h>
 #include <uxtheme.h>
 #include <cstring>
@@ -25,16 +26,38 @@ static RECT previewBounds{};
 static bool previewStarted = false;
 static HIMAGELIST gridImages = nullptr;
 static bool gridView = false;
-constexpr UINT PreviewReady = WM_APP + 84;
+constexpr UINT PreviewReady = WM_APP + 84, ListReady = WM_APP + 85, DirChanged = WM_APP + 86, DirGone = WM_APP + 87;
+constexpr UINT_PTR LoadingTimer = 41, RefreshTimer = 42;
 static fileui::Layout layout;
-static std::wstring directory, configPath;
+// `directory` is the folder on screen; a tab's `path` is where it is going (the same once its listing arrived).
+static std::wstring directory, configPath, profileFolder;
 static std::vector<files::Entry> entries, contents;
+// What the list looked like, to put it back after a re-read: selection and focus by name, scroll position.
+struct View {
+    bool given = false;
+    std::vector<std::wstring> selection;
+    std::wstring focus;
+    int focusIndex = -1, top = 0, originY = 0;
+};
 struct Tab {
     std::wstring path, query;
     std::vector<std::wstring> back, forward;
-    std::vector<std::wstring> selection;
-    int top = 0;
+    View view;
 };
+enum class Visit { Push, Back, Forward, Stay };
+// The newest listing request. History moves when a request is made (so quick clicks build on each other), and the
+// state from just before it is kept here so a failed request can put the history back.
+struct Pending {
+    Visit visit = Visit::Stay;
+    View view;
+    bool rename = false, initial = false, focus = true;
+    std::vector<std::wstring> back, forward;
+    std::wstring intended;
+};
+static Pending pending;
+static bool loadingShown = false, menuOpen = false;
+static ULONGLONG changeFirst = 0;
+static fileswatch::Watcher watcher;
 struct Place {
     std::wstring label, path;
     fileui::Icon icon;
@@ -74,6 +97,7 @@ enum {
     SelectAll,
     Forward, NewTab, CloseTab, FocusPath, FocusSearch, ToggleDetails, Sort, More,
     Minimize, Maximize, ExitFiles, RecycleView, ToggleGrid, ViewList, ViewGrid,
+    CopyPath, Properties, // 127, 128
     PlaceBase = 200, TabBase = 500, TabCloseBase = 600, CrumbBase = 700,
     SortBase = 800
 };
@@ -81,39 +105,66 @@ static void arrange();
 static void paint();
 static void paintList();
 static void updateDetails();
-static bool navigate(std::wstring path, bool remember);
+static void navigate(std::wstring path, Visit visit = Visit::Push, View view = {}, bool focus = true, bool rename = false,
+                     bool initial = false);
 static void showMenu(POINT point, bool sorting = false, bool viewMenu = false);
 static void startRename(int index);
 static void setView(bool grid);
-static void saveTab() {
-    auto& tab = tabs[activeTab];
-    tab.selection.clear();
+static View captureView() {
+    View view;
+    view.given = true;
     for (int index = -1; (index = ListView_GetNextItem(list, index, LVNI_SELECTED)) != -1;)
-        if (index < (int)entries.size()) tab.selection.push_back(entries[index].name);
-    tab.top = ListView_GetTopIndex(list);
-}
-static bool switchTab(size_t index) {
-    if (index == activeTab) return true;
-    saveTab();
-    size_t previous = activeTab;
-    activeTab = index;
-    auto path = tabs[index].path;
-    if (!navigate(path, false)) { activeTab = previous; return false; }
-    SetWindowTextW(search, tabs[index].query.c_str());
-    const auto& tab = tabs[index];
-    for (size_t entry = 0; entry < entries.size(); ++entry)
-        if (std::find(tab.selection.begin(), tab.selection.end(), entries[entry].name) != tab.selection.end())
-            ListView_SetItemState(list, (int)entry, LVIS_SELECTED, LVIS_SELECTED);
-    if (!entries.empty()) {
-        ListView_EnsureVisible(list, std::min(tab.top, (int)entries.size() - 1), FALSE);
-        int selectedIndex = ListView_GetNextItem(list, -1, LVNI_SELECTED);
-        if (selectedIndex >= 0) ListView_SetItemState(list, selectedIndex, LVIS_FOCUSED, LVIS_FOCUSED);
+        if (index < (int)entries.size()) view.selection.push_back(entries[index].name);
+    int focused = ListView_GetNextItem(list, -1, LVNI_FOCUSED);
+    if (focused >= 0 && focused < (int)entries.size()) {
+        view.focus = entries[focused].name;
+        view.focusIndex = focused;
     }
-    return true;
+    view.top = ListView_GetTopIndex(list);
+    POINT origin{};
+    if (gridView && ListView_GetOrigin(list, &origin)) view.originY = origin.y;
+    return view;
+}
+static void restoreView(const View& view) {
+    int focused = -1;
+    for (size_t index = 0; index < entries.size(); ++index) {
+        if (std::find(view.selection.begin(), view.selection.end(), entries[index].name) != view.selection.end())
+            ListView_SetItemState(list, (int)index, LVIS_SELECTED, LVIS_SELECTED);
+        if (!view.focus.empty() && entries[index].name == view.focus) focused = (int)index;
+    }
+    // The focused item went away (deleted outside): keep the focus where it was, as Explorer does.
+    if (focused < 0 && view.focusIndex >= 0 && !entries.empty()) focused = std::min(view.focusIndex, (int)entries.size() - 1);
+    if (focused < 0) focused = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+    if (focused >= 0) ListView_SetItemState(list, focused, LVIS_FOCUSED, LVIS_FOCUSED);
+    if (entries.empty()) return;
+    if (gridView) {
+        POINT origin{};
+        if (ListView_GetOrigin(list, &origin) && view.originY != origin.y) ListView_Scroll(list, 0, view.originY - origin.y);
+    } else if (view.top > 0) {
+        RECT row{};
+        int now = ListView_GetTopIndex(list);
+        if (ListView_GetItemRect(list, 0, &row, LVIR_BOUNDS) && row.bottom > row.top && now != view.top)
+            ListView_Scroll(list, 0, (view.top - now) * (row.bottom - row.top));
+    }
+}
+static void saveTab() {
+    tabs[activeTab].view = captureView();
+}
+static void switchTab(size_t index) {
+    if (index == activeTab || index >= tabs.size()) return;
+    saveTab();
+    activeTab = index;
+    SetWindowTextW(search, tabs[index].query.c_str());
+    navigate(tabs[index].path, Visit::Stay, tabs[index].view);
 }
 static std::wstring lower(std::wstring value) {
     if (!value.empty()) CharLowerBuffW(value.data(), (DWORD)value.size());
     return value;
+}
+// Hidden items and dot-named ones (.config, .cache: hidden by convention) are drawn at reduced ink.
+static D2D1_COLOR_F faded(const files::Entry& entry, D2D1_COLOR_F ink) {
+    if ((entry.attributes & FILE_ATTRIBUTE_HIDDEN) || (!entry.name.empty() && entry.name[0] == L'.')) ink.a *= .55f;
+    return ink;
 }
 static float hoverAmount(int command) {
     auto found = hoverAmounts.find(command);
@@ -123,6 +174,7 @@ constexpr int BannerYes = 190, BannerNo = 191;
 // Status-bar message instead of native message boxes: an error line, or the delete confirmation (paths pending).
 static std::wstring banner;
 static std::vector<std::wstring> bannerPaths;
+static std::wstring renamedTo; // the next Refresh selects this name (set by an inline rename)
 static int px(int n) {
     return MulDiv(n, dpi, 96);
 }
@@ -177,30 +229,139 @@ static void populate() {
     InvalidateRect(list, nullptr, FALSE);
     updateDetails();
 }
-static bool navigate(std::wstring path, bool remember = true) {
-    path = files::fullPath(path);
-    DWORD code = 0;
-    std::vector<files::Entry> next;
-    if (path.empty() || !files::list(path, hidden, next, code)) {
-        error(tr::get(tr::FilesOpenError), code);
-        return false;
-    }
+static bool samePath(const std::wstring& left, const std::wstring& right) {
+    return !_wcsicmp(left.c_str(), right.c_str());
+}
+static void showAddress(const std::wstring& path) {
+    SetWindowTextW(address, path.c_str());
+    SetWindowTextW(window, (L"Shellarchy Files — " + path).c_str());
+}
+static void settle() {
+    KillTimer(window, LoadingTimer);
+    loadingShown = false;
+    RemovePropW(window, L"Shellarchy.Files.Loading");
+}
+// Asks for a folder listing on a worker thread; the window keeps showing the current folder until it arrives
+// (ListReady -> applyList). Back/Forward take the path from the tab's history.
+static void navigate(std::wstring path, Visit visit, View view, bool focus, bool rename, bool initial) {
     auto& tab = tabs[activeTab];
-    bool changed = remember && !directory.empty() && directory != path;
-    if (remember && !directory.empty() && directory != path) {
-        tab.back.push_back(directory);
-        tab.forward.clear();
+    Pending next;
+    next.back = tab.back;
+    next.forward = tab.forward;
+    next.intended = tab.path;
+    if (visit == Visit::Back || visit == Visit::Forward) {
+        auto& from = visit == Visit::Back ? tab.back : tab.forward;
+        auto& to = visit == Visit::Back ? tab.forward : tab.back;
+        if (from.empty()) return;
+        path = from.back();
+        from.pop_back();
+        to.push_back(tab.path);
     }
-    directory = path;
-    tab.path = directory;
-    contents = std::move(next);
-    if (changed) SetWindowTextW(search, L"");
-    SetWindowTextW(address, directory.c_str());
-    SetWindowTextW(window, (L"Shellarchy Files — " + directory).c_str());
-    populate();
-    SetFocus(list);
+    path = files::fullPath(path);
+    if (path.empty()) {
+        tab.back = std::move(next.back);
+        tab.forward = std::move(next.forward);
+        error(tr::get(tr::FilesOpenError), ERROR_INVALID_NAME);
+        return;
+    }
+    if (visit == Visit::Push) {
+        if (samePath(path, tab.path)) visit = Visit::Stay; // a click on the folder already shown re-reads it
+        else if (!tab.path.empty()) {
+            tab.back.push_back(tab.path);
+            tab.forward.clear();
+        }
+    }
+    tab.path = path;
+    next.visit = visit;
+    next.view = std::move(view);
+    next.focus = focus;
+    next.rename = rename;
+    next.initial = initial;
+    pending = std::move(next);
+    unsigned generation = ++files::listGeneration;
+    showAddress(path);
+    SetPropW(window, L"Shellarchy.Files.Loading", (HANDLE)1);
+    SetTimer(window, LoadingTimer, 200, nullptr);
+    if (!files::startList(window, ListReady, path, hidden, generation)) {
+        auto job = new files::ListJob;
+        job->path = path;
+        job->generation = generation;
+        job->error = GetLastError();
+        PostMessageW(window, ListReady, 0, (LPARAM)job);
+    }
     InvalidateRect(window, nullptr, FALSE);
+}
+// Re-reads the folder the tab is in, keeping selection, focus and scroll (captured when the listing arrives).
+static void refresh(bool focus = true) {
+    navigate(tabs[activeTab].path, Visit::Stay, {}, focus);
+}
+static bool sameContents(const std::vector<files::Entry>& left, const std::vector<files::Entry>& right) {
+    if (left.size() != right.size()) return false;
+    for (size_t index = 0; index < left.size(); ++index) {
+        const auto &a = left[index], &b = right[index];
+        if (a.name != b.name || a.size != b.size || a.attributes != b.attributes || CompareFileTime(&a.modified, &b.modified))
+            return false;
+    }
     return true;
+}
+static void applyList(files::ListJob& job) {
+    if (job.generation != files::listGeneration.load()) return; // a newer request superseded this one
+    settle();
+    auto request = std::move(pending);
+    pending = {};
+    auto& tab = tabs[activeTab];
+    if (!job.ok) {
+        if (request.initial && !samePath(job.path, profileFolder)) {
+            navigate(profileFolder, Visit::Stay, {}, true, false, true);
+            return;
+        }
+        tab.back = std::move(request.back);
+        tab.forward = std::move(request.forward);
+        tab.path = request.intended;
+        error(tr::get(tr::FilesOpenError), job.error);
+        // The request before this one was superseded and never shown: go there instead (once; it does not chain,
+        // because its own fallback is the folder on screen).
+        if (!directory.empty() && !samePath(tab.path, directory) && !samePath(tab.path, job.path)) {
+            navigate(tab.path, Visit::Stay, {}, request.focus);
+            return;
+        }
+        if (!directory.empty()) tab.path = directory;
+        showAddress(directory);
+        InvalidateRect(window, nullptr, FALSE);
+        return;
+    }
+    bool changed = !samePath(directory, job.path);
+    View view = request.view;
+    if (!view.given && !changed) {
+        if (!request.rename && sameContents(contents, job.entries)) { // nothing changed: keep the list as it is
+            showAddress(directory);
+            InvalidateRect(window, nullptr, FALSE);
+            return;
+        }
+        view = captureView();
+    }
+    if (changed && request.visit == Visit::Push) SetWindowTextW(search, L"");
+    directory = job.path;
+    tab.path = directory;
+    contents = std::move(job.entries);
+    showAddress(directory);
+    populate();
+    restoreView(view);
+    if (request.rename && !view.focus.empty())
+        for (size_t index = 0; index < entries.size(); ++index)
+            if (entries[index].name == view.focus) {
+                SetFocus(list);
+                startRename((int)index);
+                break;
+            }
+    if (changed) {
+        watcher.watch(directory, window, DirChanged, DirGone);
+        changeFirst = 0;
+        KillTimer(window, RefreshTimer);
+    }
+    if (request.focus && GetFocus() != ListView_GetEditControl(list)) SetFocus(list);
+    updateDetails();
+    InvalidateRect(window, nullptr, FALSE);
 }
 static void openSelected() {
     int i = ListView_GetNextItem(list, -1, LVNI_SELECTED);
@@ -282,11 +443,74 @@ static void paste() {
     if (paths.empty()) return;
     auto result = files::transfer(window, paths, directory, move);
     if (result.code && !result.cancelled) error(tr::get(tr::FilesPasteError), result.code);
-    navigate(directory, false);
+    refresh();
     if (move && result.success() && clipboardSequence == GetClipboardSequenceNumber() && OpenClipboard(window)) {
         if (clipboardSequence == GetClipboardSequenceNumber()) EmptyClipboard();
         CloseClipboard();
     }
+}
+// Full paths of the selection (or the folder itself when nothing is selected), one per line, without quotes so
+// they paste straight into an address bar or a terminal.
+static void copyPath() {
+    auto paths = selected();
+    if (paths.empty()) paths.push_back(directory);
+    std::wstring text;
+    for (auto& path : paths) text += (text.empty() ? L"" : L"\r\n") + path;
+    auto memory = GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t));
+    auto data = memory ? (wchar_t*)GlobalLock(memory) : nullptr;
+    if (!data) {
+        if (memory) GlobalFree(memory);
+        error(tr::get(tr::FilesClipboardError));
+        return;
+    }
+    memcpy(data, text.c_str(), (text.size() + 1) * sizeof(wchar_t));
+    GlobalUnlock(memory);
+    if (!OpenClipboard(window)) {
+        GlobalFree(memory);
+        error(tr::get(tr::FilesClipboardError));
+        return;
+    }
+    EmptyClipboard();
+    if (!SetClipboardData(CF_UNICODETEXT, memory)) GlobalFree(memory);
+    CloseClipboard();
+}
+// Keeps the process alive while a shell window it hosts (a Properties sheet) is open, as Explorer does: the shell
+// holds a reference through SHSetInstanceExplorer and runs the sheet on its own thread in this process.
+struct ProcessReference : IUnknown {
+    std::atomic<ULONG> count{1};
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        if (!out) return E_POINTER;
+        if (IsEqualIID(id, IID_IUnknown)) { *out = static_cast<IUnknown*>(this); AddRef(); return S_OK; }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++count; }
+    ULONG STDMETHODCALLTYPE Release() override { return --count; }
+};
+static ProcessReference processReference;
+// The system Properties sheet of the selection (several items: one combined sheet), or of the folder itself.
+static void properties() {
+    auto paths = selected();
+    if (paths.size() <= 1) {
+        auto path = paths.empty() ? directory : paths[0];
+        if (!SHObjectProperties(window, SHOP_FILEPATH, path.c_str(), nullptr)) error(tr::get(tr::FilesUnavailable));
+        return;
+    }
+    std::vector<PIDLIST_ABSOLUTE> items;
+    for (auto& path : paths) {
+        PIDLIST_ABSOLUTE item = nullptr;
+        if (SUCCEEDED(SHParseDisplayName(path.c_str(), nullptr, &item, 0, nullptr))) items.push_back(item);
+    }
+    IShellItemArray* array = nullptr;
+    IDataObject* data = nullptr;
+    HRESULT result = items.empty() ? E_FAIL :
+        SHCreateShellItemArrayFromIDLists((UINT)items.size(), (PCIDLIST_ABSOLUTE_ARRAY)items.data(), &array);
+    if (SUCCEEDED(result)) result = array->BindToHandler(nullptr, BHID_DataObject, IID_IDataObject, (void**)&data);
+    if (SUCCEEDED(result)) result = SHMultiFileProperties(data, 0);
+    if (FAILED(result)) error(tr::get(tr::FilesUnavailable), (DWORD)result);
+    if (data) data->Release();
+    if (array) array->Release();
+    for (auto item : items) CoTaskMemFree(item);
 }
 static void removeSelected() {
     auto paths = selected();
@@ -307,23 +531,17 @@ static void deleteConfirmed() {
     op.fFlags = FOF_ALLOWUNDO;
     int result = SHFileOperationW(&op);
     if (result && !op.fAnyOperationsAborted) error(tr::get(tr::FilesDeleteError), result);
-    navigate(directory, false);
+    refresh();
 }
 static void action(int command) {
     if (command != BannerYes && command != BannerNo) { banner.clear(); bannerPaths.clear(); }
     if (command == BannerYes) { deleteConfirmed(); return; }
     if (command == BannerNo) { banner.clear(); bannerPaths.clear(); InvalidateRect(window, nullptr, FALSE); return; }
     auto& tab = tabs[activeTab];
-    if (command == Back && !tab.back.empty()) {
-        auto path = tab.back.back(), previous = directory;
-        if (navigate(path, false)) { tab.back.pop_back(); tab.forward.push_back(previous); }
-    }
-    if (command == Forward && !tab.forward.empty()) {
-        auto path = tab.forward.back(), previous = directory;
-        if (navigate(path, false)) { tab.forward.pop_back(); tab.back.push_back(previous); }
-    }
+    if (command == Back) navigate(L"", Visit::Back);
+    if (command == Forward) navigate(L"", Visit::Forward);
     if (command == Up) {
-        auto path = directory;
+        auto path = tab.path; // where the tab is going: quick Up clicks climb from there, not from the folder still shown
         while (path.size() > 3 && (path.back() == L'\\' || path.back() == L'/')) path.pop_back();
         auto slash = path.find_last_of(L"\\/");
         if (slash != std::wstring::npos) {
@@ -331,12 +549,26 @@ static void action(int command) {
             navigate(path);
         }
     }
-    if (command == Refresh) navigate(directory, false);
+    if (command == Refresh) {
+        if (renamedTo.empty()) refresh();
+        else { // after an inline rename the renamed item stays selected under its new name
+            View view;
+            view.given = true;
+            view.selection = {renamedTo};
+            view.focus = renamedTo;
+            view.top = ListView_GetTopIndex(list);
+            renamedTo.clear();
+            navigate(tab.path, Visit::Stay, view);
+        }
+    }
     if (command == ShowHidden) {
         hidden = !hidden;
-        navigate(directory, false);
+        SetPropW(window, L"Shellarchy.Files.Hidden", (HANDLE)(UINT_PTR)hidden);
+        refresh();
     }
     if (command == Open) openSelected();
+    if (command == CopyPath) copyPath();
+    if (command == Properties) properties();
     if (command == Copy) copy(false);
     if (command == Cut) copy(true);
     if (command == Paste) paste();
@@ -355,13 +587,12 @@ static void action(int command) {
             auto name = std::wstring(tr::get(tr::FilesNewFolder)) + (i == 1 ? L"" : L" (" + std::to_wstring(i) + L")");
             DWORD code = 0;
             if (files::createFolder(directory, name, code)) {
-                navigate(directory, false);
-                for (size_t j = 0; j < entries.size(); ++j)
-                    if (entries[j].name == name) {
-                        ListView_SetItemState(list, (int)j, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-                        SetFocus(list);
-                        startRename((int)j);
-                    }
+                View view; // select the new folder and open its name for editing once the listing arrives
+                view.given = true;
+                view.selection = {name};
+                view.focus = name;
+                view.top = ListView_GetTopIndex(list);
+                navigate(directory, Visit::Stay, view, true, true);
                 break;
             }
             if (code != ERROR_ALREADY_EXISTS) {
@@ -378,15 +609,16 @@ static void action(int command) {
         tabs.push_back(std::move(next));
         activeTab = tabs.size() - 1;
         SetWindowTextW(search, L"");
-        navigate(directory, false);
+        View fresh; // a new tab starts with nothing selected
+        fresh.given = true;
+        navigate(directory, Visit::Stay, fresh);
     }
     if (command == CloseTab) {
         if (tabs.size() == 1) { PostMessageW(window, WM_CLOSE, 0, 0); return; }
         size_t closing = activeTab, next = activeTab ? activeTab - 1 : 1;
-        if (switchTab(next)) {
-            tabs.erase(tabs.begin() + closing);
-            if (activeTab > closing) --activeTab;
-        }
+        switchTab(next);
+        tabs.erase(tabs.begin() + closing);
+        if (activeTab > closing) --activeTab;
     }
     if (command >= TabBase && command < TabBase + (int)tabs.size()) {
         switchTab(command - TabBase);
@@ -599,9 +831,9 @@ static void paintList() {
                 iconStyle.s *= 2;
                 ui::Canvas iconCanvas{context, device.write, iconStyle};
                 fileui::icon(iconCanvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File,
-                             iconBox, entry.directory() ? canvas.accent() : canvas.fg(.85f));
+                             iconBox, faded(entry, entry.directory() ? canvas.accent() : canvas.fg(.85f)));
                 canvas.text(entry.name, {row.left + px(8), row.top + px(70), row.right - px(8), row.top + px(94)},
-                            12, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
+                            12, DWRITE_FONT_WEIGHT_NORMAL, faded(entry, canvas.fg()), DWRITE_TEXT_ALIGNMENT_CENTER);
                 if (selected) canvas.stroke(box, ui::radius::Row, canvas.accent(.8f), 1.5f); // the tile is a ui::row: same corners
                 if (!entry.directory()) // a folder needs no caption: the icon says it
                     canvas.text(fileui::size(entry.size),
@@ -613,10 +845,10 @@ static void paintList() {
             }
             RECT iconBox{px(10), row.top, px(36), row.bottom};
             fileui::icon(canvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File,
-                         iconBox, canvas.ink(entry.directory() ? canvas.accent() : canvas.fg(.8f), lit));
+                         iconBox, canvas.ink(faded(entry, entry.directory() ? canvas.accent() : canvas.fg(.8f)), lit));
             int nameWidth = ListView_GetColumnWidth(list, 0), sizeWidth = ListView_GetColumnWidth(list, 1);
             canvas.text(entry.name, {px(46), row.top, nameWidth - px(12), row.bottom}, 13,
-                        DWRITE_FONT_WEIGHT_NORMAL, canvas.ink(canvas.fg(entry.attributes & FILE_ATTRIBUTE_HIDDEN ? .5f : 1.f), lit));
+                        DWRITE_FONT_WEIGHT_NORMAL, canvas.ink(faded(entry, canvas.fg()), lit));
             canvas.text(entry.directory() ? L"—" : fileui::size(entry.size),
                         {nameWidth, row.top, nameWidth + sizeWidth, row.bottom}, 12,
                         DWRITE_FONT_WEIGHT_NORMAL, canvas.ink(canvas.fg(.65f), lit));
@@ -626,7 +858,7 @@ static void paintList() {
             if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
                 canvas.stroke(box, ui::radius::Row, lit ? canvas.onAccent(.6f) : canvas.accent(.45f));
         }
-        if (entries.empty())
+        if (entries.empty() && !directory.empty() && !GetPropW(window, L"Shellarchy.Files.Loading"))
             canvas.text(tr::get(tabs[activeTab].query.empty() ? tr::FilesEmpty : tr::FilesNoMatches), client,
                         14, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.6f), DWRITE_TEXT_ALIGNMENT_CENTER);
         listTarget.end();
@@ -673,27 +905,34 @@ static void showMenu(POINT point, bool sorting, bool viewMenu) {
         ui::MenuItem newFolder{NewFolder, tr::get(tr::FilesNewFolder), L"Ctrl+Shift+N"};
         ui::MenuItem newTab{NewTab, tr::get(tr::FilesNewTab), L"Ctrl+T", glyphs::Kind::None, false, tabs.size() >= 8};
         // Right click on an item: what can be done with it. The "…" button and right click on empty space: the view.
-        std::vector<ui::MenuItem> view = {{ShowHidden, tr::get(tr::FilesHidden), hidden ? L"✓" : L""},
+        ui::MenuItem copyPathItem{CopyPath, tr::pick(L"Copy path", L"Копировать путь"), L"Ctrl+Shift+C"};
+        ui::MenuItem propertiesItem{Properties, tr::pick(L"Properties", L"Свойства"), L"Alt+Enter"};
+        std::vector<ui::MenuItem> view = {{ShowHidden, tr::get(tr::FilesHidden), hidden ? L"✓  Ctrl+H" : L"Ctrl+H"},
                                           {ToggleDetails, tr::get(tr::FilesPreview), details ? L"✓" : L""},
                                           {ViewList, tr::get(tr::FilesListView), gridView ? L"" : L"✓"},
                                           {ViewGrid, tr::get(tr::FilesGridView), gridView ? L"✓" : L""}};
         if (viewMenu || empty) {
             items = {{Paste, tr::get(tr::FilesPaste), L"Ctrl+V"}, newFolder, newTab, ui::MenuItem::line()};
             items.insert(items.end(), view.begin(), view.end());
+            items.insert(items.end(), {ui::MenuItem::line(), copyPathItem, propertiesItem});
         } else {
             items = {{Open, tr::get(tr::FilesOpen), L"Enter", glyphs::Kind::Files},
                      {Copy, tr::get(tr::FilesCopy), L"Ctrl+C"},
+                     copyPathItem,
                      {Cut, tr::get(tr::FilesCut), L"Ctrl+X"},
                      {Paste, tr::get(tr::FilesPaste), L"Ctrl+V"},
                      {Rename, tr::get(tr::FilesRename), L"F2"},
                      {Delete, tr::get(tr::FilesToRecycle), L"Del"},
                      ui::MenuItem::line(),
-                     newFolder};
+                     newFolder,
+                     propertiesItem};
         }
     }
     ui::MenuPlacement placement;
     placement.at = point;
+    menuOpen = true; // the folder watcher waits until the menu is gone
     int result = ui::popup(device, style, window, items, placement);
+    menuOpen = false;
     if (result) action(result);
 }
 static void paint() {
@@ -847,7 +1086,7 @@ static void paint() {
     button({contentX + px(218), px(112), contentX + px(252), px(144)}, Paste, fileui::Icon::Paste);
     button({layout.right - px(186), px(112), layout.right - px(152), px(144)}, ToggleGrid,
            gridView ? fileui::Icon::List : fileui::Icon::Grid);
-    button({layout.right - px(142), px(112), layout.right - px(108), px(144)}, Sort, fileui::Icon::Up);
+    button({layout.right - px(142), px(112), layout.right - px(108), px(144)}, Sort, fileui::Icon::Sort);
     button({layout.right - px(98), px(112), layout.right - px(64), px(144)}, ToggleDetails, fileui::Icon::Details);
     button({layout.right - px(54), px(112), layout.right - px(20), px(144)}, More, fileui::Icon::More);
     ui::divider(canvas, (float)layout.sidebar, (float)layout.right, (float)px(154));
@@ -957,6 +1196,7 @@ static void paint() {
     auto statusText = tr::format(tr::get(tr::FilesItems), std::to_wstring(entries.size()));
     int selectedCount = ListView_GetSelectedCount(list);
     if (selectedCount) statusText += L"   ·   " + tr::format(tr::get(tr::FilesSelected), std::to_wstring(selectedCount));
+    if (loadingShown) statusText = tr::pick(L"Loading…", L"Загрузка…");
     if (banner.empty()) text(statusText, {px(18), layout.bottom, width / 2, height}, 11, true);
     else {
         int barHeight = height - layout.bottom, buttonHeight = px(26), top = layout.bottom + (barHeight - buttonHeight) / 2;
@@ -995,6 +1235,30 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                 previewScroll = 0;
                 SetPropW(control, L"Shellarchy.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
                 InvalidateRect(control, nullptr, FALSE);
+            }
+            return 0;
+        }
+        case ListReady: {
+            std::unique_ptr<files::ListJob> job((files::ListJob*)second);
+            if (job) applyList(*job);
+            return 0;
+        }
+        case DirChanged: { // debounce: 250 ms after the last change, but at least once a second while changes keep coming
+            if (first != watcher.current()) return 0;
+            auto now = GetTickCount64();
+            if (!changeFirst) changeFirst = now;
+            SetTimer(control, RefreshTimer, now - changeFirst >= 1000 ? 1 : 250, nullptr);
+            return 0;
+        }
+        case DirGone: {
+            std::unique_ptr<std::wstring> survivor((std::wstring*)second);
+            if (first != watcher.current()) return 0;
+            watcher.stop();
+            KillTimer(control, RefreshTimer);
+            if (survivor && !survivor->empty() && !GetPropW(control, L"Shellarchy.Files.Loading")) {
+                navigate(*survivor, Visit::Stay, {}, false);
+                banner = tr::pick(L"The folder was removed or renamed", L"Папка была удалена или переименована");
+                bannerPaths.clear();
             }
             return 0;
         }
@@ -1085,6 +1349,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                 if (!files::rename(directory, entries[change->item.iItem].name, change->item.pszText, code)) {
                     error(tr::get(tr::FilesRenameError), code); return FALSE;
                 }
+                renamedTo = change->item.pszText;
                 PostMessageW(control, WM_COMMAND, Refresh, 0);
                 return TRUE;
             }
@@ -1173,6 +1438,25 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             return 0;
         }
         case WM_TIMER: {
+            if (first == LoadingTimer) { // the listing takes a while: say so (the old folder stays on screen meanwhile)
+                KillTimer(control, LoadingTimer);
+                loadingShown = true;
+                InvalidateRect(control, nullptr, FALSE);
+                return 0;
+            }
+            if (first == RefreshTimer) {
+                KillTimer(control, RefreshTimer);
+                // Do not pull the list from under the user: an open name editor, a rubber-band selection, an open
+                // menu or the delete question wait; a navigation in flight brings fresh contents anyway.
+                if (GetPropW(control, L"Shellarchy.Files.Loading")) { changeFirst = 0; return 0; }
+                if (ListView_GetEditControl(list) || GetCapture() == list || menuOpen || !bannerPaths.empty()) {
+                    SetTimer(control, RefreshTimer, 250, nullptr);
+                    return 0;
+                }
+                changeFirst = 0;
+                refresh(false);
+                return 0;
+            }
             frames.ack();
             double now = vsync::nowMs();
             float elapsed = (float)std::min(.05, (now - lastFrame) / 1000.0);
@@ -1200,7 +1484,18 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
         case WM_PAINT: paint(); return 0;
         case WM_ACTIVATE: frameless(control); if (LOWORD(first) == WA_INACTIVE) tooltip.leave(); break;
         case WM_SHOWWINDOW: case WM_DISPLAYCHANGE: case WM_DWMCOMPOSITIONCHANGED: frameless(control); break;
-        case WM_DESTROY: previewWorker.stop(); tooltip.destroy(); frames.stop(); PostQuitMessage(0); return 0;
+        case WM_DESTROY:
+            ++files::listGeneration; // running listings stop early
+            watcher.stop(500);
+            previewWorker.stop(); tooltip.destroy(); frames.stop(); return 0;
+        case WM_NCDESTROY: { // results posted just before the window went away would never be delivered: free them
+            // PeekMessage hands out a pending WM_QUIT whatever the filter, so the quit is posted only after this.
+            MSG stale{};
+            while (PeekMessageW(&stale, control, ListReady, ListReady, PM_REMOVE)) delete (files::ListJob*)stale.lParam;
+            while (PeekMessageW(&stale, control, DirGone, DirGone, PM_REMOVE)) delete (std::wstring*)stale.lParam;
+            PostQuitMessage(0);
+            break;
+        }
     }
     return DefWindowProcW(control, message, first, second);
 }
@@ -1214,6 +1509,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     configPath += L"\\shellarchy.ini";
     GetEnvironmentVariableW(L"USERPROFILE", profile, 32768);
     std::wstring initial = profile;
+    profileFolder = profile;
     int count = 0;
     auto arguments = CommandLineToArgvW(GetCommandLineW(), &count);
     if (arguments) {
@@ -1226,6 +1522,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     if (!initialFolder.empty()) initial = initialFolder;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     if (!device.factories()) { CoUninitialize(); return 2; }
+    SHSetInstanceExplorer(&processReference);
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&controls);
     dpi = GetDpiForSystem();
@@ -1296,7 +1593,14 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     SetPropW(window, L"Shellarchy.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
     loadPlaces();
     arrange();
-    if (!navigate(initial)) navigate(profile, false);
+    navigate(initial, Visit::Stay, {}, true, false, true);
+    // The window is still cloaked: give the first listing a moment so the first frame shows the folder, not an
+    // empty list (a slow folder simply appears a little later).
+    for (auto deadline = GetTickCount64() + 300; directory.empty() && GetTickCount64() < deadline;) {
+        MSG ready{};
+        if (PeekMessageW(&ready, window, ListReady, ListReady, PM_REMOVE)) { DispatchMessageW(&ready); continue; }
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, (DWORD)std::max<LONGLONG>(1, deadline - GetTickCount64()), QS_POSTMESSAGE);
+    }
     SetPropW(window, L"Shellarchy.Files.Tabs", (HANDLE)1);
     SetPropW(window, L"Shellarchy.Files.ActiveTab", (HANDLE)1);
     SetPropW(window, L"Shellarchy.Files.Details", (HANDLE)1);
@@ -1311,7 +1615,9 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
                     {FVIRTKEY | FALT, VK_UP, Up}, {FVIRTKEY | FALT, VK_LEFT, Back},
                     {FVIRTKEY | FALT, VK_RIGHT, Forward}, {FVIRTKEY | FCONTROL, 'T', NewTab},
                     {FVIRTKEY | FCONTROL, 'W', CloseTab}, {FVIRTKEY | FCONTROL, 'L', FocusPath},
-                    {FVIRTKEY | FCONTROL, 'F', FocusSearch}, {FVIRTKEY | FCONTROL | FSHIFT, 'N', NewFolder}};
+                    {FVIRTKEY | FCONTROL, 'F', FocusSearch}, {FVIRTKEY | FCONTROL | FSHIFT, 'N', NewFolder},
+                    {FVIRTKEY | FCONTROL, 'H', ShowHidden}, {FVIRTKEY | FCONTROL | FSHIFT, 'C', CopyPath},
+                    {FVIRTKEY | FALT, VK_RETURN, Properties}};
     auto accelerators = CreateAcceleratorTableW(keys, (int)(sizeof(keys) / sizeof(keys[0])));
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
@@ -1324,7 +1630,8 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
             if (command) { action(command); continue; }
         }
         if (message.message == WM_KEYDOWN && message.hwnd == address && message.wParam == VK_RETURN) {
-            if (navigate(title(address))) SetFocus(list);
+            navigate(title(address)); // a failure comes back as a status-bar error with the old path restored
+            SetFocus(list);
             continue;
         }
         if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE && (message.hwnd == address || message.hwnd == search)) {
@@ -1344,6 +1651,25 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
         TranslateMessage(&message); DispatchMessageW(&message);
     }
     DestroyAcceleratorTable(accelerators);
+    // A Properties sheet opened from Files lives on a shell thread in this process: let it close first.
+    // Only while such a window is really shown: a reference the shell keeps without a window must not hang the exit.
+    auto sheetOpen = [] {
+        BOOL found = FALSE;
+        EnumWindows([](HWND candidate, LPARAM out) -> BOOL {
+            DWORD process = 0;
+            GetWindowThreadProcessId(candidate, &process);
+            if (process != GetCurrentProcessId() || !IsWindowVisible(candidate)) return TRUE;
+            *(BOOL*)out = TRUE;
+            return FALSE;
+        }, (LPARAM)&found);
+        return found != FALSE;
+    };
+    while (processReference.count.load() > 1 && sheetOpen()) {
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, 250, QS_ALLINPUT);
+        MSG late{};
+        while (PeekMessageW(&late, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&late); DispatchMessageW(&late); }
+    }
+    SHSetInstanceExplorer(nullptr);
     if (gridImages) ImageList_Destroy(gridImages);
     render::release(previewBitmap); render::release(previewText);
     render::release(listTarget.target); render::release(target.target); device.reset(); theme.free();

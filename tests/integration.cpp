@@ -1293,6 +1293,10 @@ int wmain(int argc, wchar_t** argv) {
     SendMessageW(browser, WM_COMMAND, 112, 0);
     check(controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot),
           "file browser Forward restores parent directory");
+    // The listing arrives from a worker thread: wait for the parent's two items before filtering them.
+    check(until([&] { return SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 2 &&
+                            !GetPropW(browser, L"Shellarchy.Files.Loading"); }),
+          "file browser Forward shows the parent's contents");
     SendMessageW(GetDlgItem(browser, 12), WM_SETTEXT, 0, (LPARAM)L"SAMPLE");
     check(SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 1,
           "file browser filters names case-insensitively");
@@ -1301,7 +1305,7 @@ int wmain(int argc, wchar_t** argv) {
           "file browser filter reports no matches without changing directory");
     SendMessageW(browser, WM_COMMAND, 113, 0);
     check((UINT_PTR)GetPropW(browser, L"Shellarchy.Files.Tabs") == 2 &&
-              SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 2,
+              until([&] { return SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 2; }),
           "new file browser tab has independent search state");
     SendMessageW(GetDlgItem(browser, 10), WM_SETTEXT, 0, (LPARAM)(fileRoot + L"\\child").c_str());
     PostMessageW(GetDlgItem(browser, 10), WM_KEYDOWN, VK_RETURN, 0);
@@ -1340,14 +1344,16 @@ int wmain(int argc, wchar_t** argv) {
     CloseHandle(unicodeHandle);
     SendMessageW(browser, WM_COMMAND, 102, 0);
     SendMessageW(GetDlgItem(browser, 12), WM_SETTEXT, 0, (LPARAM)L"отчёт");
-    check(SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 1,
+    check(until([&] { return !GetPropW(browser, L"Shellarchy.Files.Loading") &&
+                            SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 1; }),
           "file browser search folds Cyrillic case including accented letters");
     SendMessageW(browser, WM_COMMAND, 111, 0);
     SendMessageW(browser, WM_COMMAND, 113, 0);
     check(ListView_GetSelectedCount(GetDlgItem(browser, 11)) == 0,
           "new tab does not inherit selection from its source");
     SendMessageW(browser, WM_COMMAND, 500, 0);
-    check(ListView_GetSelectedCount(GetDlgItem(browser, 11)) == 1 &&
+    check(until([&] { return !GetPropW(browser, L"Shellarchy.Files.Loading") &&
+                            ListView_GetSelectedCount(GetDlgItem(browser, 11)) == 1; }) &&
               controlText(GetDlgItem(browser, 12)) == L"отчёт",
           "switching tabs restores selection and Unicode query together");
     PostMessageW(browser, WM_CLOSE, 0, 0);
