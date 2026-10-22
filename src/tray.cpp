@@ -1426,29 +1426,10 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
                      DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
-    if (i.kind == Indicator::Media) { // play triangle, or two bars while it plays
-        ID2D1SolidColorBrush* mark = nullptr;
-        dc->CreateSolidColorBrush(ink, &mark);
-        if (mark) {
-            float h = 6 * s;
-            if (i.playing) {
-                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 4.5f * s, cy - h, cx - 1.5f * s, cy + h), 1 * s, 1 * s), mark);
-                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx + 1.5f * s, cy - h, cx + 4.5f * s, cy + h), 1 * s, 1 * s), mark);
-            } else if (ID2D1PathGeometry* path = nullptr; SUCCEEDED(device.d2dFactory->CreatePathGeometry(&path)) && path) {
-                ID2D1GeometrySink* sink = nullptr;
-                if (SUCCEEDED(path->Open(&sink)) && sink) {
-                    sink->BeginFigure(D2D1::Point2F(cx - 4 * s, cy - h), D2D1_FIGURE_BEGIN_FILLED);
-                    sink->AddLine(D2D1::Point2F(cx + 5.5f * s, cy));
-                    sink->AddLine(D2D1::Point2F(cx - 4 * s, cy + h));
-                    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-                    sink->Close();
-                    sink->Release();
-                    dc->FillGeometry(path, mark);
-                }
-                path->Release();
-            }
-        }
-        render::release(mark);
+    if (i.kind == Indicator::Media) { // a music note: it is a player (the buttons are in its window); accent while something plays
+        RECT box{(LONG)(cx - cell / 2.f), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f), (LONG)(cy + cell / 2.f)};
+        render::text(dc, device.write, std::wstring(1, (wchar_t)0xE8D6), box, L"Segoe Fluent Icons", 17.f * s, DWRITE_FONT_WEIGHT_NORMAL,
+                     i.playing ? render::color(theme.accent, .75f + .25f * amount) : ink, DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
     if (i.kind == Indicator::Files || i.kind == Indicator::Sound) {
@@ -1850,7 +1831,7 @@ static void indicatorMenu(int slot) {
     closeDrawer();
     HWND previous = GetForegroundWindow(); // a layout is switched for the window that had the focus
     enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, OpenManager,
-           ChooseManager, MediaPlay, MediaNext, MediaPrevious, Device = 100, Layout = 200 };
+           ChooseManager, MediaPlay, MediaNext, MediaPrevious, MediaMini, MediaHide, Device = 100, Layout = 200 };
     auto item = [](int id, const wchar_t* label, const std::wstring& detail = L"") {
         ui::MenuItem entry;
         entry.id = id;
@@ -1903,6 +1884,9 @@ static void indicatorMenu(int slot) {
         items.push_back(item(MediaPlay, now.playing() ? tr::pick(L"Pause", L"Пауза") : tr::pick(L"Play", L"Играть")));
         if (now.canNext) items.push_back(item(MediaNext, tr::pick(L"Next track", L"Следующий трек")));
         if (now.canPrevious) items.push_back(item(MediaPrevious, tr::pick(L"Previous track", L"Предыдущий трек")));
+        items.push_back(ui::MenuItem::line());
+        items.push_back(item(MediaMini, tr::pick(L"Show as a mini player in the panel", L"Показывать мини-плеером на панели")));
+        items.push_back(item(MediaHide, tr::pick(L"Hide the player", L"Скрыть плеер")));
     } else {
         items.push_back(item(OpenManager, tr::pick(L"Open file manager", L"Открыть файловый менеджер")));
         items.push_back(item(ChooseManager, tr::pick(L"Choose file manager…", L"Выбрать файловый менеджер…")));
@@ -1936,7 +1920,11 @@ static void indicatorMenu(int slot) {
     else if (id == MediaNext)
         mediaService.send(media::Command::Next);
     else if (id == MediaPrevious)
-        mediaService.send(media::Command::Previous); else if (id == OpenCard)
+        mediaService.send(media::Command::Previous);
+    else if (id == MediaMini || id == MediaHide) { // the place of the player is the user's choice: the INI says it, the core reloads
+        writeConfigValue(host.config, L"media", L"mode", id == MediaMini ? L"center" : L"off");
+        command(host, ReloadConfig);
+    } else if (id == OpenCard)
         activateIndicator(slot, false);
     else if (id == OpenManager)
         command(host, OpenFiles);
