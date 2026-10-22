@@ -351,7 +351,9 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             return 0;
         case WM_CAPTURECHANGED:
             m->press.up();
-            if (!m->childOpen && (HWND)b != w) {
+            // Losing the capture to someone else dismisses the whole chain. Once this menu is done it releases the
+            // capture itself (run): a submenu closed by Esc, Left or a move back to the parent must not take the parent with it.
+            if (!m->childOpen && !m->done && (HWND)b != w) {
                 m->done = true;
                 m->closeAll = true;
             }

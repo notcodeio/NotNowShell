@@ -101,6 +101,10 @@ try {
         if ($LASTEXITCODE) { throw 'Group UI test build failed' }
         & "$out\tiling-group-ui-tests.exe"
         if ($LASTEXITCODE) { throw 'Group UI tests failed' }
+        & $Compiler c++ @common tests/menu_ui.cpp -o "$out\menu-ui-tests.exe" -municode @libs -luuid -loleacc -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+        if ($LASTEXITCODE) { throw 'Popup menu test build failed' }
+        & "$out\menu-ui-tests.exe"
+        if ($LASTEXITCODE) { throw 'Popup menu tests failed' }
         & $Compiler c++ @common tests/tiling_ui.cpp -o "$out\tiling-ui-tests.exe" @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleacc -loleaut32
         if ($LASTEXITCODE) { throw 'Tiling feedback UI test build failed' }
         & "$out\tiling-ui-tests.exe"
