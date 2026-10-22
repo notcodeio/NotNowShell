@@ -13,6 +13,7 @@ Module internals and past findings are NOT here: `docs/ARCHITECTURE.md` (how eac
 
 ## Build and test
 - `./build.ps1 -Tests` (Zig 0.15.2 `zig c++` from `tools/compiler`, x86_64-windows-gnu); add `-ElevateClipboardTests` for the clipboard suite (UAC click by the user). Must pass before commit: unit, tiling, integration (count varies with installed Store apps), hot swap, optimizer, shell, plus the per-feature suites. Report only FAIL lines and the final "checks passed" lines.
+- Test budget (owner, 23.10.2026: request limits): during work run only the suites the change touches; ONE full `build.ps1 -Tests` before the final commit, plus the live check for visible changes. Do not re-run a green suite, do not repeat runs to prove a flake (ui-freeze `glide`/`launch` fail on old baselines too: name it and move on), do not ask for UAC (`-ElevateClipboardTests`) unless the change is in the clipboard code. Unsure whether a suite is needed: ask the owner instead of running it.
 - `-OutputDirectory <dir>` builds elsewhere; `-DebugInfo` adds PDBs (see `docs/INVESTIGATIONS.md`, crash dumps). Format with the repo `.clang-format` (no include sorting).
 - A running shell locks `build\Shellarchy.exe`; build in the temp copy instead of killing it. Check `tasklist` before starting or `--quit`-ing: the owner's instance may run, and a second copy with another `--config` shares standalone helpers.
 - Run test exes by hand with an ABSOLUTE path to `Shellarchy.exe`. A failed test can leave a core/watcher holding Ctrl+Alt+Shift+F11/F12: check `Get-CimInstance Win32_Process`.
