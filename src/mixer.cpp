@@ -351,9 +351,8 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     float level = rowLevel(row), fade = ui::ease(a.appear);
     ui::Canvas canvas{rt, device.write, style};
     // Rows rise a few pixels into place while they fade in.
-    rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - fade) * 8 * s));
-    rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                       D2D1::IdentityMatrix(), fade, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
+    ui::FadeLayers fading(rt); // a layer only while the row is still fading in
+    fading.row(fade, 0, (1.f - fade) * 8 * s);
     ui::State rowState;
     rowState.hot = a.hover;
     rowState.disabled = !enabled;
@@ -392,11 +391,7 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     canvas.text(rowName(row) + (row == 0 && deviceCount > 1 ? L"  ▾" : L""), name, ui::font::Text,
                 row == 0 ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
                 canvas.fg(enabled ? lerp(1.f, ui::alpha::TextDim, a.mute) : ui::alpha::TextDim));
-    if (!enabled) {
-        rt->PopLayer();
-        rt->SetTransform(D2D1::Matrix3x2F::Identity());
-        return;
-    }
+    if (!enabled) return;
     // Track, fill, level-meter sliver and thumb.
     auto track = trackRect(row, width);
     a.slider.muted = a.mute;
@@ -411,8 +406,6 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     RECT percent{width - px(16 + 40), line.top + px(26), width - px(16), line.top + px(46)};
     canvas.text(std::to_wstring(mixer::percent(level)), percent, ui::font::Caption,
                 DWRITE_FONT_WEIGHT_MEDIUM, canvas.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
-    rt->PopLayer();
-    rt->SetTransform(D2D1::Matrix3x2F::Identity());
 }
 static bool draw() {
     ID2D1RenderTarget* rt = flyout.on ? (ID2D1RenderTarget*)flyout.begin(device, window, std::clamp(openVisibility(), 0.f, 1.f), style.bg, style.s) : target.begin(device, window);

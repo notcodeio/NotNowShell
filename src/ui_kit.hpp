@@ -333,6 +333,45 @@ inline void chevron(const Canvas& c, float cx, float cy, bool right, D2D1_COLOR_
     c.line(D2D1::Point2F(cx - a * dir * .5f, cy - a), D2D1::Point2F(cx + a * dir * .5f, cy), ink, 1.5f * c.st.s);
     c.line(D2D1::Point2F(cx + a * dir * .5f, cy), D2D1::Point2F(cx - a * dir * .5f, cy + a), ink, 1.5f * c.st.s);
 }
+// Rows that fade and rise into place (the open stagger of the flyouts). A Direct2D layer is an offscreen surface, and
+// INITIALIZE_FOR_CLEARTYPE also copies what lies under it: one layer per row per frame, kept for rows long fully shown,
+// made the notification centre's first frame take ~600 ms on the software rasteriser (22.10.2026). Rows that fade alike
+// share one layer, a fully shown row takes none, and `bounds` (when given) keeps the surface the size of the row.
+// Each row() sets the row's translation; end() (or the destructor) puts the identity transform back.
+class FadeLayers {
+  public:
+    explicit FadeLayers(ID2D1RenderTarget* rt) : rt_(rt) {}
+    FadeLayers(const FadeLayers&) = delete;
+    FadeLayers& operator=(const FadeLayers&) = delete;
+    ~FadeLayers() { end(); }
+    void row(float opacity, float dx, float dy, const D2D1_RECT_F& bounds = D2D1::InfiniteRect()) {
+        bool layered = opacity < .999f, unbounded = bounds.left <= -1e30f && bounds.right >= 1e30f;
+        if (open_ && layered == layered_ && dx == dx_ && dy == dy_ && (!layered || (opacity == opacity_ && unbounded && unbounded_))) return;
+        end();
+        rt_->SetTransform(D2D1::Matrix3x2F::Translation(dx, dy));
+        if (layered)
+            rt_->PushLayer(D2D1::LayerParameters(bounds, nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), opacity, nullptr,
+                                                 D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE),
+                           nullptr);
+        open_ = true;
+        layered_ = layered;
+        unbounded_ = unbounded;
+        opacity_ = opacity;
+        dx_ = dx;
+        dy_ = dy;
+    }
+    void end() {
+        if (!open_) return;
+        if (layered_) rt_->PopLayer();
+        rt_->SetTransform(D2D1::Matrix3x2F::Identity());
+        open_ = false;
+    }
+
+  private:
+    ID2D1RenderTarget* rt_;
+    bool open_ = false, layered_ = false, unbounded_ = true;
+    float opacity_ = 1.f, dx_ = 0.f, dy_ = 0.f;
+};
 // Soft shadow under a floating card (same four widening outlines the tray drawer uses).
 inline void shadow(const Canvas& c, const D2D1_RECT_F& card, float rad) {
     float s = c.st.s;

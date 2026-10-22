@@ -532,13 +532,12 @@ static void draw() {
             c.paragraph(question(pending), ask, ui::font::Text, c.fg(.9f));
         }
     }
+    ui::FadeLayers fades(rt); // rows that fade alike share a layer, shown rows take none
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
         auto box = render::rect(item.box);
         float shownRow = ui::ease(i < appear.size() ? appear[i] : 1.f);
-        rt->SetTransform(D2D1::Matrix3x2F::Translation(0, (1.f - shownRow) * 8 * s));
-        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                            D2D1::IdentityMatrix(), shownRow, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
+        fades.row(shownRow, 0, (1.f - shownRow) * 8 * s);
         ui::State state;
         state.hot = hot[i];
         state.pressed = press.of(item.id);
@@ -578,9 +577,8 @@ static void draw() {
                                                                                     : tr::get(tr::PowerShutdown);
             ui::row(c, box, label, L"", nullptr, false, state, item.id == Restart || item.id == Shutdown); // sign out is calm: red only where data can be lost
         }
-        rt->PopLayer();
-        rt->SetTransform(D2D1::Matrix3x2F::Identity());
     }
+    fades.end();
     if (!notice.empty()) {
         int top = items.empty() ? 0 : items.back().box.top - px(28);
         RECT line{px(16), top, r.right - px(16), top + px(20)};
