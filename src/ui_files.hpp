@@ -5,7 +5,7 @@
 
 namespace fileui {
 enum class Icon { Folder, File, Home, Desktop, Download, Picture, Music, Drive, Trash,
-                  Back, Forward, Up, Plus, Close, Minimize, Maximize, Search, Copy, Cut, Paste, More, Details, Grid, List };
+                  Back, Forward, Up, Plus, Close, Minimize, Maximize, Search, Copy, Cut, Paste, More, Details, Grid, List, Sort };
 inline void icon(const ui::Canvas& canvas, render::Device& device, Icon kind, RECT box, D2D1_COLOR_F ink) {
     float scale = canvas.st.s, centerX = (box.left + box.right) * .5f, centerY = (box.top + box.bottom) * .5f;
     auto line = [&](float left, float top, float right, float bottom) {
@@ -29,6 +29,10 @@ inline void icon(const ui::Canvas& canvas, render::Device& device, Icon kind, RE
             break;
         }
         case Icon::Up: line(0, -7, 0, 7); line(0, -7, -5, -2); line(0, -7, 5, -2); break;
+        case Icon::Sort: // ⇅: up on the left, down on the right
+            line(-4, -7, -4, 7); line(-4, -7, -8, -3); line(-4, -7, 0, -3);
+            line(4, -7, 4, 7); line(4, 7, 0, 3); line(4, 7, 8, 3);
+            break;
         case Icon::Download: line(0, -7, 0, 4); line(0, 4, -5, -1); line(0, 4, 5, -1); line(-7, 8, 7, 8); break;
         case Icon::Plus: line(-6, 0, 6, 0); line(0, -6, 0, 6); break;
         case Icon::Close: line(-4, -4, 4, 4); line(-4, 4, 4, -4); break;

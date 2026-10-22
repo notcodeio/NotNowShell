@@ -1,5 +1,6 @@
 #pragma once
 #include "common.hpp"
+#include <atomic>
 namespace files {
 struct Entry {
     std::wstring name;
@@ -56,7 +57,9 @@ inline bool rename(const std::wstring& directory, const std::wstring& oldName, c
     error = 0;
     return true;
 }
-inline bool list(const std::wstring& dir, bool hidden, std::vector<Entry>& entries, DWORD& error) {
+// `live`/`mine`: the listing stops with ERROR_CANCELLED once *live moves past mine (a newer navigation superseded it).
+inline bool list(const std::wstring& dir, bool hidden, std::vector<Entry>& entries, DWORD& error,
+                 const std::atomic<unsigned>* live = nullptr, unsigned mine = 0) {
     entries.clear();
     error = 0;
     auto attr = GetFileAttributesW(dir.c_str());
@@ -74,7 +77,14 @@ inline bool list(const std::wstring& dir, bool hidden, std::vector<Entry>& entri
         error = GetLastError();
         return error == ERROR_FILE_NOT_FOUND;
     }
+    size_t seen = 0;
     do {
+        if (live && !(++seen & 255) && live->load() != mine) {
+            FindClose(h);
+            entries.clear();
+            error = ERROR_CANCELLED;
+            return false;
+        }
         std::wstring name = d.cFileName;
         if (name == L"." || name == L".." ||
             (!hidden && (d.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM))))
@@ -90,6 +100,44 @@ inline bool list(const std::wstring& dir, bool hidden, std::vector<Entry>& entri
         return _wcsicmp(a.name.c_str(), b.name.c_str()) < 0;
     });
     return !error;
+}
+// Folder listing off the UI thread. One thread per request: a FindFirstFileW on a dead network path cannot be
+// cancelled, and a single worker would hold every later navigation behind it. The result is posted to the owner
+// (LPARAM = ListJob*, the receiver deletes it); a request whose number is no longer current is dropped there.
+inline std::atomic<unsigned> listGeneration{0};
+struct ListJob {
+    HWND owner = nullptr;
+    UINT message = 0;
+    std::wstring path;
+    bool hidden = false;
+    unsigned generation = 0;
+    std::vector<Entry> entries;
+    DWORD error = 0;
+    bool ok = false;
+};
+inline DWORD WINAPI listWorker(void* parameter) {
+    auto job = (ListJob*)parameter;
+    if (listGeneration.load() == job->generation)
+        job->ok = list(job->path, job->hidden, job->entries, job->error, &listGeneration, job->generation);
+    else
+        job->error = ERROR_CANCELLED;
+    if (!PostMessageW(job->owner, job->message, 0, (LPARAM)job)) delete job;
+    return 0;
+}
+inline bool startList(HWND owner, UINT message, const std::wstring& path, bool hidden, unsigned generation) {
+    auto job = new ListJob;
+    job->owner = owner;
+    job->message = message;
+    job->path = path;
+    job->hidden = hidden;
+    job->generation = generation;
+    auto thread = CreateThread(nullptr, 0, listWorker, job, 0, nullptr);
+    if (!thread) {
+        delete job;
+        return false;
+    }
+    CloseHandle(thread);
+    return true;
 }
 inline std::vector<wchar_t> doubleNull(const std::vector<std::wstring>& paths) {
     std::vector<wchar_t> data;

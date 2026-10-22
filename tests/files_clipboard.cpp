@@ -129,6 +129,21 @@ static DWORD WINAPI runClipboard(void* parameter) {
     check(until([] { return !IsClipboardFormatAvailable(CF_HDROP); }),
           "successful move clears consumed private clipboard");
     check(matches(sourceFile), "cut and paste does not touch original copied file");
+    auto clipboardText = [] {
+        std::wstring value;
+        if (!OpenClipboard(nullptr)) return value;
+        auto data = GetClipboardData(CF_UNICODETEXT);
+        auto text = data ? (const wchar_t*)GlobalLock(data) : nullptr;
+        if (text) value = text;
+        if (text) GlobalUnlock(data);
+        CloseClipboard();
+        return value;
+    };
+    check(until([&] { return SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 1; }),
+          "move destination lists the moved file");
+    SendMessageW(browser, WM_COMMAND, 111, 0);
+    SendMessageW(browser, WM_COMMAND, 127, 0);
+    check(until([&] { return clipboardText() == moved; }), "Copy path puts the selected full path as plain text");
     PostMessageW(browser, WM_CLOSE, 0, 0);
     check(until([] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }),
           "file manager exits after clipboard operations");
