@@ -1854,7 +1854,7 @@ static void indicatorMenu(int slot) {
     closeDrawer();
     HWND previous = GetForegroundWindow(); // a layout is switched for the window that had the focus
     enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, OpenManager,
-           ChooseManager, MediaPlay, MediaNext, MediaPrevious, MediaMini, MediaHide, Device = 100, Layout = 200 };
+           ChooseManager, MediaPlay, MediaNext, MediaPrevious, MediaHide, Device = 100, Layout = 200 };
     auto item = [](int id, const wchar_t* label, const std::wstring& detail = L"") {
         ui::MenuItem entry;
         entry.id = id;
@@ -1908,7 +1908,6 @@ static void indicatorMenu(int slot) {
         if (now.canNext) items.push_back(item(MediaNext, tr::pick(L"Next track", L"Следующий трек")));
         if (now.canPrevious) items.push_back(item(MediaPrevious, tr::pick(L"Previous track", L"Предыдущий трек")));
         items.push_back(ui::MenuItem::line());
-        items.push_back(item(MediaMini, tr::pick(L"Show as a mini player in the panel", L"Показывать мини-плеером на панели")));
         items.push_back(item(MediaHide, tr::pick(L"Hide the player", L"Скрыть плеер")));
     } else {
         items.push_back(item(OpenManager, tr::pick(L"Open file manager", L"Открыть файловый менеджер")));
@@ -1944,8 +1943,8 @@ static void indicatorMenu(int slot) {
         mediaService.send(media::Command::Next);
     else if (id == MediaPrevious)
         mediaService.send(media::Command::Previous);
-    else if (id == MediaMini || id == MediaHide) { // the place of the player is the user's choice: the INI says it, the core reloads
-        writeConfigValue(host.config, L"media", L"mode", id == MediaMini ? L"center" : L"off");
+    else if (id == MediaHide) { // the place of the player is the user's choice: the INI says it, the core reloads
+        writeConfigValue(host.config, L"media", L"mode", L"off");
         command(host, ReloadConfig);
     } else if (id == OpenCard)
         activateIndicator(slot, false);

@@ -166,9 +166,7 @@ inline std::wstring choiceLabel(const std::wstring& value) {
 }
 inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"media" && field.key == L"mode")
-        return value == L"center" ? tr::pick(L"Mini player in the middle of the panel", L"Мини-плеер по центру панели")
-               : value == L"off"  ? tr::pick(L"Hidden", L"Скрыт")
-                                  : tr::pick(L"Icon with a player window", L"Значок среди иконок и окно плеера");
+        return value == L"off" ? tr::pick(L"Hidden", L"Скрыт") : tr::pick(L"Icon with a player window", L"Значок среди иконок и окно плеера");
     if (field.section == L"appearance" && field.key == L"panelAutoHide") // panel_autohide.hpp
         return value == L"maximized" ? tr::pick(L"While a window is maximized", L"Когда окно развёрнуто")
                : value == L"always"  ? tr::pick(L"Always (shows at the edge or while Win is held)", L"Всегда (появляется у края или по Win)")

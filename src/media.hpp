@@ -329,12 +329,10 @@ class Service {
     UINT message_ = 0;
     int artSide_ = 0;
 };
-// The placement chosen in the INI (`[media] mode=icon|center|off`, default icon); a panel on the left or right has no middle: icon.
+// The placement chosen in the INI (`[media] mode=icon|off`, default icon).
 inline Placement placement(const wchar_t* config) {
-    wchar_t mode[32]{}, position[32]{};
+    wchar_t mode[32]{};
     GetPrivateProfileStringW(L"media", L"mode", L"icon", mode, 32, config);
-    GetPrivateProfileStringW(L"appearance", L"panelPosition", L"top", position, 32, config);
-    bool vertical = !_wcsicmp(position, L"left") || !_wcsicmp(position, L"right");
-    return parsePlacement(mode, vertical);
+    return parsePlacement(mode);
 }
 } // namespace media

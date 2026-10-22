@@ -14,14 +14,12 @@
 namespace panel {
 struct Layout {
     RECT bar{}, logo{}, mode{}, clock{};
-    RECT media{}; // the mini player in the middle of the bar (empty: none, or no room for it)
     std::vector<RECT> spaces, tasks;
 };
 // `vertical` is a panel on the left or right edge: the same parts stacked in a column, `tray` is then the height
 // of the embedded tray instead of its width.
 struct Metrics {
     int width = 0, height = 0, dpi = 96, margin = 8, spaces = 5, tasks = 0, tray = 0;
-    int media = 0; // width of the mini player in dp, 0 = none
     bool vertical = false;
 };
 enum class Edge { Top, Bottom, Left, Right };
@@ -116,30 +114,9 @@ inline Layout compute(const Metrics& m) {
     int modeTop = l.bar.top + (barHeight - modeHeight) / 2;
     l.mode = {right - scale(64, m.dpi), modeTop, right, modeTop + modeHeight};
     int start = x + scale(12, m.dpi), end = l.mode.left - scale(12, m.dpi);
-    if (m.media > 0) { // centred on the bar; the window icons stop before it, and it is dropped when it would not fit
-        int w = scale(m.media, m.dpi), cx = (l.bar.left + l.bar.right) / 2;
-        RECT box{cx - w / 2, pillTop + scale(3, m.dpi), cx - w / 2 + w, pillTop + pill - scale(3, m.dpi)}; // a little lower than the other pills: the bar stays visible around it
-        if (box.left >= start + scale(40, m.dpi) && box.right <= end) {
-            l.media = box;
-            end = std::min<int>(end, (int)box.left - scale(12, m.dpi));
-        }
-    }
     int available = std::max(0, end - start);
     int cell = m.tasks ? std::min(pill + scale(4, m.dpi), available / m.tasks) : 0;
     for (int i = 0; i < m.tasks; ++i) l.tasks.push_back({start + i * cell, pillTop, start + (i + 1) * cell, pillTop + pill});
     return l;
-}
-// The parts of the mini player (all inside `pill`): text, previous, play/pause, next (`cover` stays empty: the bar shows no picture).
-struct MediaParts {
-    RECT cover{}, text{}, previous{}, play{}, next{};
-};
-inline MediaParts mediaParts(const RECT& pill, int dpi) {
-    MediaParts p;
-    int gap = scale(3, dpi), button = scale(26, dpi);
-    p.next = {pill.right - gap - button, pill.top, pill.right - gap, pill.bottom};
-    p.play = {p.next.left - button, pill.top, p.next.left, pill.bottom};
-    p.previous = {p.play.left - button, pill.top, p.play.left, pill.bottom};
-    p.text = {pill.left + scale(12, dpi), pill.top, p.previous.left - scale(6, dpi), pill.bottom}; // no cover in the bar: just the words
-    return p;
 }
 } // namespace panel
