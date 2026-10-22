@@ -12,6 +12,7 @@
 #include "accessibility_provider.hpp"
 #include "tiling_group_ui_types.hpp"
 #include "fullscreen_shift.hpp"
+#include "render_share.hpp"
 #include <fstream>
 #include <atomic>
 
@@ -224,6 +225,11 @@ static void applySnap() {
 }
 extern "C" __declspec(dllexport) UINT HostAbiVersion() {
     return ModuleAbi;
+}
+// The Direct3D device the modules share (render_share.hpp); only for the thread that runs the modules.
+extern "C" __declspec(dllexport) rendershare::Slot* ShellarchyDeviceShare() {
+    static rendershare::Slot slot;
+    return controller && GetWindowThreadProcessId(controller, nullptr) == GetCurrentThreadId() ? &slot : nullptr;
 }
 static std::vector<std::pair<WPARAM, LPARAM>> startupCommands;
 static std::vector<std::pair<WPARAM, LPARAM>> startupNotices;

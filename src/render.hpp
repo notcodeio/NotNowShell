@@ -6,6 +6,7 @@
 // module. Any failure leaves `ok()` false and the caller falls back to GDI.
 #include "common.hpp"
 #include "icon_pixels.hpp"
+#include "render_share.hpp"
 #ifndef WS_EX_NOREDIRECTIONBITMAP
 #define WS_EX_NOREDIRECTIONBITMAP 0x00200000L
 #endif
@@ -49,6 +50,8 @@ struct Device {
     IDCompositionDevice* composition = nullptr;
     bool failed = false;
     unsigned epoch = 0; // grows with every device created (see lost())
+    bool shared = false;     // d3d came from the core's slot (render_share.hpp)
+    unsigned shareGeneration = 0;
     // Factories only: enough for HWND render targets (no Direct3D device).
     bool factories() {
         if (d2dFactory && write) return true;
@@ -67,12 +70,7 @@ struct Device {
             failed = true;
             return false;
         }
-        UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-        HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0,
-                                       D3D11_SDK_VERSION, &d3d, nullptr, nullptr);
-        if (FAILED(hr))
-            hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION, &d3d,
-                                   nullptr, nullptr);
+        HRESULT hr = acquireShared() ? S_OK : create(&d3d);
         IDXGIAdapter* adapter = nullptr;
         if (SUCCEEDED(hr)) hr = d3d->QueryInterface(__uuidof(IDXGIDevice), (void**)&dxgi);
         if (SUCCEEDED(hr)) hr = dxgi->GetAdapter(&adapter);
@@ -102,6 +100,55 @@ struct Device {
         release(factory);
         release(dxgi);
         release(d3d);
+        releaseShared();
+    }
+    static HRESULT create(ID3D11Device** out) {
+        UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+        HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION, out,
+                                       nullptr, nullptr);
+        if (FAILED(hr))
+            hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION, out, nullptr, nullptr);
+        return hr;
+    }
+    // The core's slot, or null in a process that does not offer one.
+    static rendershare::Slot* slot() {
+        static auto get = (rendershare::SlotFn)GetProcAddress(GetModuleHandleW(nullptr), "ShellarchyDeviceShare");
+        return get ? get() : nullptr;
+    }
+    // Takes the device every module of the core draws with (made here when there is none yet, or when the one there was
+    // removed). Each module keeps its own Direct2D and DirectComposition devices on top of it.
+    bool acquireShared() {
+        auto s = slot();
+        if (!s || (s->thread && s->thread != GetCurrentThreadId())) return false;
+        auto current = (ID3D11Device*)s->d3d;
+        if (current && FAILED(current->GetDeviceRemovedReason())) { // users still holding it notice their own loss
+            current->Release();
+            s->d3d = nullptr;
+            s->users = 0;
+            ++s->generation;
+        }
+        if (!s->d3d) {
+            ID3D11Device* fresh = nullptr;
+            if (FAILED(create(&fresh))) return false;
+            s->d3d = fresh;
+        }
+        s->thread = GetCurrentThreadId();
+        ++s->users;
+        d3d = (ID3D11Device*)s->d3d;
+        d3d->AddRef();
+        shared = true;
+        shareGeneration = s->generation;
+        return true;
+    }
+    // The last user lets the device go, so park() still gives the GPU back once every module parked.
+    void releaseShared() {
+        if (!shared) return;
+        shared = false;
+        auto s = slot();
+        if (!s || s->generation != shareGeneration || !s->users || --s->users) return;
+        ((ID3D11Device*)s->d3d)->Release();
+        s->d3d = nullptr;
+        ++s->generation;
     }
     // True when Direct3D reports the device removed (a failed call is then a device loss, not a bad argument).
     bool removed() const { return d3d && FAILED(d3d->GetDeviceRemovedReason()); }
@@ -228,18 +275,95 @@ struct Surface {
         }
     }
 };
-// Plain HWND render target for windows that keep GDI child controls (an EDIT box
-// cannot draw into a composition-only window). Antialiased Direct2D, no D3D device.
+// Target for windows that keep GDI child controls (an EDIT box cannot draw into a composition-only window).
+// In the core (the slot of render_share.hpp exists) it is a blt-model swap chain on the shared Direct3D device: a window
+// render target of the default type makes Direct2D create a Direct3D device of its own (measured 22.10.2026: +11 driver
+// threads, +14 MB in the core). Blt presents into the window's redirection surface, so layered alpha and child windows
+// work as with the window render target (probe: LWA_ALPHA 128 blends, the EDIT stays on top). Elsewhere, or when the
+// swap chain cannot be made: the plain HWND render target.
 struct HwndTarget {
     HwndTarget() = default;
     HwndTarget(const HwndTarget&) = delete;
     HwndTarget& operator=(const HwndTarget&) = delete;
     ~HwndTarget() { untrack(this); }
     ID2D1HwndRenderTarget* target = nullptr;
+    IDXGISwapChain1* swap = nullptr;
+    Device* chainDevice = nullptr;
+    HWND chainWindow = nullptr;
+    unsigned chainEpoch = 0;
+    UINT width = 0, height = 0;
     // Short-lived helper windows (mixer, control): the default target loads the GPU driver, ~190 ms in a fresh process;
     // the CPU rasteriser starts at once and is plenty for a small flyout.
     bool software = false;
+    // Lets go of the window target or swap chain (window destroyed, GPU parked); the next begin() makes a new one.
+    void drop() {
+        release(target);
+        release(swap);
+        chainDevice = nullptr;
+    }
+    ID2D1DeviceContext* beginChain(Device& device, HWND window) {
+        if (!device.ready()) {
+            release(swap);
+            return nullptr;
+        }
+        if (swap && (chainDevice != &device || chainEpoch != device.epoch || chainWindow != window)) release(swap);
+        RECT r;
+        GetClientRect(window, &r);
+        UINT w = (UINT)std::max(1L, r.right), h = (UINT)std::max(1L, r.bottom);
+        if (!swap) {
+            DXGI_SWAP_CHAIN_DESC1 desc{};
+            desc.Width = w;
+            desc.Height = h;
+            desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            desc.SampleDesc.Count = 1;
+            desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+            desc.BufferCount = 1;
+            desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+            if (FAILED(device.factory->CreateSwapChainForHwnd(device.d3d, window, &desc, nullptr, nullptr, &swap))) {
+                release(swap);
+                return nullptr;
+            }
+            device.factory->MakeWindowAssociation(window, DXGI_MWA_NO_WINDOW_CHANGES | DXGI_MWA_NO_ALT_ENTER);
+            chainDevice = &device;
+            chainWindow = window;
+            chainEpoch = device.epoch;
+            width = w;
+            height = h;
+            ++targetEpoch;
+            track(this);
+        } else if (w != width || h != height) {
+            device.dc->SetTarget(nullptr);
+            HRESULT resized = swap->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, 0);
+            if (FAILED(resized)) {
+                release(swap);
+                if (deviceGone(resized) || device.removed()) device.lost();
+                return nullptr;
+            }
+            width = w;
+            height = h;
+        }
+        IDXGISurface* buffer = nullptr;
+        ID2D1Bitmap1* bitmap = nullptr;
+        auto props = D2D1::BitmapProperties1((D2D1_BITMAP_OPTIONS)(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW),
+                                             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE));
+        HRESULT hr = swap->GetBuffer(0, __uuidof(IDXGISurface), (void**)&buffer);
+        if (SUCCEEDED(hr)) hr = device.dc->CreateBitmapFromDxgiSurface(buffer, &props, &bitmap);
+        release(buffer);
+        if (FAILED(hr)) {
+            release(bitmap);
+            release(swap);
+            if (deviceGone(hr) || device.removed()) device.lost();
+            return nullptr;
+        }
+        device.dc->SetTarget(bitmap);
+        release(bitmap);
+        device.dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE); // opaque target: ClearType, as the window target had
+        device.dc->BeginDraw();
+        return device.dc;
+    }
     ID2D1RenderTarget* begin(Device& device, HWND window) {
+        if (!software && !target && Device::slot())
+            if (auto dc = beginChain(device, window)) return dc;
         if (!device.factories()) return nullptr;
         RECT r;
         GetClientRect(window, &r);
@@ -260,6 +384,20 @@ struct HwndTarget {
         return target;
     }
     void end() {
+        if (swap && chainDevice && chainDevice->dc) {
+            auto& device = *chainDevice;
+            HRESULT drawn = device.dc->EndDraw();
+            device.dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE); // the module's composition surfaces are transparent
+            device.dc->SetTarget(nullptr);
+            // No wait for the vertical blank: the core's UI thread runs every module, and animations are paced by vsync::Pump.
+            HRESULT hr = deviceGone(drawn) ? drawn : swap->Present(0, 0);
+            if (deviceGone(hr)) {
+                release(swap);
+                device.lost();
+                InvalidateRect(chainWindow, nullptr, FALSE);
+            }
+            return;
+        }
         if (target && target->EndDraw() == (HRESULT)D2DERR_RECREATE_TARGET) release(target);
     }
 };
@@ -309,7 +447,7 @@ inline unsigned park(Device& device) {
         std::lock_guard<std::mutex> guard(registry().lock);
         for (auto surface : registry().surfaces)
             if (surface->device == &device) surface->detach();
-        for (auto target : registry().targets) release(target->target);
+        for (auto target : registry().targets) target->drop();
         windowTargets = !registry().targets.empty();
     }
     if (device.dc) device.dc->SetTarget(nullptr);

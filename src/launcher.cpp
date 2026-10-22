@@ -716,21 +716,25 @@ static void compose() {
         app.pinned = std::find(pinnedList.begin(), pinnedList.end(), app.target) != pinnedList.end();
         app.hidden = std::find(hiddenList.begin(), hiddenList.end(), app.target) != hiddenList.end();
     }
-    auto listed = [&](const wchar_t* key, const wchar_t* fallback, const std::wstring& folded) {
-        auto list = ini(host.config, L"launcher", key, fallback);
+    // `[launcher] games=` is read and folded once, not once per app (an INI read opens the file each time).
+    std::vector<std::wstring> games;
+    {
+        auto list = ini(host.config, L"launcher", L"games", L"");
         for (size_t p = 0; p < list.size();) {
             auto e = list.find(L';', p);
             auto token = searchFold(list.substr(p, e == std::wstring::npos ? e : e - p));
-            if (!token.empty() && folded.find(token) != std::wstring::npos) return true;
+            if (!token.empty()) games.push_back(std::move(token));
             if (e == std::wstring::npos) break;
             p = e + 1;
         }
-        return false;
+    }
+    auto listedGame = [&](const std::wstring& folded) {
+        return std::any_of(games.begin(), games.end(), [&](const std::wstring& token) { return folded.find(token) != std::wstring::npos; });
     };
     for (auto& app : apps) {
         app.folded = searchFold(app.name);
         app.aliasFolded = searchFold(app.alias);
-        app.category = app.game || listed(L"games", L"", app.folded) ? CatGames : CatApps;
+        app.category = app.game || listedGame(app.folded) ? CatGames : CatApps;
         for (auto& entry : recent)
             if (app.target == entry.target) {
                 app.uses = entry.uses;
@@ -2680,7 +2684,7 @@ static void destroyWindow() {
     flyout.detach();
     flyout.on = false;
     glassOn = false;
-    render::release(target.target);
+    target.drop();
     pump.stop();
     animRunning = false;
     DestroyWindow(window);
@@ -2842,7 +2846,7 @@ extern "C" __declspec(dllexport) void Stop() {
     flyout.on = false;
     glassOn = false;
     field.clear();
-    render::release(target.target);
+    target.drop();
     pump.stop();
     DestroyWindow(window);
     device.reset();
