@@ -648,7 +648,7 @@ inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const 
 // virtual desktops, widgets, Copilot, Game Bar, snap layouts ...). `[keys] blocked=` lists the ones the keyboard hook
 // swallows; an empty value gives all of them back to Windows.
 inline const wchar_t* DefaultBlockedChords =
-    L"Win+D;Win+M;Win+Home;Win+Ctrl+D;Win+Ctrl+Left;Win+Ctrl+Right;Win+Ctrl+F4;Win+W;Win+C;Win+G;Win+Z;Win+Comma";
+    L"Win+D;Win+M;Win+Home;Win+Ctrl+D;Win+Ctrl+Left;Win+Ctrl+Right;Win+Ctrl+F4;Win+W;Win+C;Win+G;Win+Z;Win+Q;Win+H;Win+U;Win+Period;Win+Comma";
 constexpr int BlockedFirstId = 100, BlockedMaxCount = 32;
 // The chords of the list that can be swallowed: a chord the user gave to something else in [keys] stays theirs.
 inline std::vector<std::pair<UINT, UINT>> blockedChords(const wchar_t* file, BOOL shell = FALSE) {
