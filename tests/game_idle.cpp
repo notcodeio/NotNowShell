@@ -49,6 +49,9 @@ static int fixtureMain(bool shifted) {
     auto w = CreateWindowExW(0, wc.lpszClassName, L"Fixture game", WS_POPUP | WS_VISIBLE, at.x, at.y,
                              mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top, nullptr, nullptr, wc.hInstance, nullptr);
     if (!w) return 3;
+    // Where it was created, for the harness: by the time it finds the window the core may already have moved it back (the
+    // check read GetWindowRect and failed whenever the core was the faster one).
+    SetPropW(w, L"Shellarchy.Fixture.Top", (HANDLE)(INT_PTR)(at.y - mi.rcMonitor.top + 1));
     SetForegroundWindow(w);
     MSG msg;
     for (ULONGLONG end = GetTickCount64() + 600000; GetTickCount64() < end;) {
@@ -345,8 +348,10 @@ static void shiftedRestore() {
     HWND game = nullptr;
     check(until([&] { return (game = FindWindowW(L"Shellarchy.GameFixture", nullptr)) != nullptr; }), "shifted game: the fixture is up");
     RECT r{};
-    GetWindowRect(game, &r);
-    check(r.top == now.work.top, "shifted game: the fixture starts one panel band lower");
+    INT_PTR created = 0; // the fixture's creation top, as an offset from the monitor top + 1 (0 = not set yet)
+    check(until([&] { return (created = (INT_PTR)GetPropW(game, L"Shellarchy.Fixture.Top")) != 0; }, 5000) &&
+              now.bounds.top + created - 1 == now.work.top,
+          "shifted game: the fixture starts one panel band lower");
     check(until([&] { return GetWindowRect(game, &r) && r.left == now.bounds.left && r.top == now.bounds.top; }, 10000),
           "shifted game: the core moves the game back over the monitor");
     check(r.right - r.left == now.bounds.right - now.bounds.left && r.bottom - r.top == now.bounds.bottom - now.bounds.top,
