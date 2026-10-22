@@ -48,7 +48,7 @@ static media::Service mediaService; // the "Now playing" card of the notificatio
 static media::Snapshot mediaNow;
 static bool seekDragging = false; // the seek bar is held: the knob follows the pointer, the player is told on release
 static float seekFraction = 0.f;
-enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
+enum : UINT_PTR { AnimTimer = 1, DataTimer = 2, OutsideTimer = 3 };
 struct Item {
     RECT box;
     int id;
@@ -1436,6 +1436,19 @@ static void seekFromX(int x) {
     const RECT& box = items[index].box;
     seekFraction = std::clamp((x - box.left) / (float)std::max<LONG>(1, box.right - box.left), 0.f, 1.f);
 }
+// A press anywhere outside the flyout closes it, even when Windows never made it the active window (a focus lock leaves it without the
+// WM_ACTIVATE that does this). The panel and the tray are left to their own click: it toggles the flyout (a second launch closes it).
+static void closeOnOutsidePress() {
+    if (closing || menuOpen || dragging || seekDragging || tileDragging || pressId) return;
+    if (!((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000)) return;
+    POINT at;
+    RECT box;
+    if (!GetCursorPos(&at) || !GetWindowRect(window, &box) || PtInRect(&box, at)) return;
+    wchar_t name[64]{};
+    if (HWND under = GetAncestor(WindowFromPoint(at), GA_ROOT)) GetClassNameW(under, name, 64);
+    if (!wcscmp(name, L"AetherUI.Panel") || !wcscmp(name, L"Shell_TrayWnd")) return;
+    startClose();
+}
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
         case WM_PAINT: {
@@ -1464,6 +1477,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (a == AnimTimer) {
                 frames.ack();
                 step();
+            } else if (a == OutsideTimer) {
+                closeOnOutsidePress();
             } else if (a == DataTimer && !closing && dragging == 0) {
                 onData();
             }
@@ -1629,6 +1644,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_DESTROY:
             frames.stop();
             KillTimer(w, DataTimer);
+            KillTimer(w, OutsideTimer);
             mediaService.stop();
             flyout.detach();
             render::release(target.target);
@@ -1732,6 +1748,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     ShowWindow(window, SW_SHOWNA);
     SetForegroundWindow(window);
     SetTimer(window, DataTimer, mode == 1 ? 2000 : 1000, nullptr);
+    SetTimer(window, OutsideTimer, 60, nullptr);
     if (mode == 3) mediaService.start(window, MediaReady, 128);
     wake();
     MSG message;
