@@ -27,7 +27,8 @@ static bool previewStarted = false;
 static HIMAGELIST gridImages = nullptr;
 static bool gridView = false;
 constexpr UINT PreviewReady = WM_APP + 84, ListReady = WM_APP + 85, DirChanged = WM_APP + 86, DirGone = WM_APP + 87;
-constexpr UINT_PTR LoadingTimer = 41, RefreshTimer = 42;
+constexpr UINT ThemeChanged = WM_APP + 88, ThemeGone = WM_APP + 89;
+constexpr UINT_PTR LoadingTimer = 41, RefreshTimer = 42, ThemeTimer = 43;
 static fileui::Layout layout;
 // `directory` is the folder on screen; a tab's `path` is where it is going (the same once its listing arrived).
 static std::wstring directory, configPath, profileFolder;
@@ -197,6 +198,18 @@ static std::vector<std::wstring> selected() {
     while ((index = ListView_GetNextItem(list, index, LVNI_SELECTED)) != -1)
         if (index < (int)entries.size()) paths.push_back(directory + L"\\" + entries[index].name);
     return paths;
+}
+// Space: the quick preview of the selected item (ShellarchyPeek.exe, next to this exe); `[peek] enabled=0` keeps the old
+// meaning, the preview pane. The preview window takes the focus; Space or Esc there brings it back to the list.
+static void openPeek() {
+    auto paths = selected();
+    if (paths.empty()) return;
+    wchar_t exe[MAX_PATH * 2];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+    std::wstring folder = exe;
+    folder.resize(folder.find_last_of(L"\\/") + 1);
+    auto arguments = L"--path \"" + paths.front() + L"\" --config \"" + configPath + L"\"";
+    ShellExecuteW(nullptr, L"open", (folder + L"ShellarchyPeek.exe").c_str(), arguments.c_str(), folder.c_str(), SW_SHOWNORMAL);
 }
 static void populate() {
     auto query = lower(tabs[activeTab].query);
@@ -1224,6 +1237,62 @@ static void frameless(HWND target) {
     int noFrame = 1; // DWMNCRP_DISABLED
     DwmSetWindowAttribute(target, 2 /* DWMWA_NCRENDERING_POLICY */, &noFrame, sizeof(noFrame));
 }
+// Light or dark system parts (scrollbars, the inline editors, the window frame) follow the palette's background.
+static void applyChrome() {
+    bool light = skin::isLight(style.bg);
+    BOOL dark = !light;
+    DwmSetWindowAttribute(window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+    // One fixed hairline colour: the default border flips between the accent (active) and grey (inactive) every time a
+    // menu takes the focus, which showed as a flash around the whole window.
+    COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+    for (auto edit : {address, search, ListView_GetEditControl(list)})
+        if (edit) SetWindowTheme(edit, light ? L"CFD" : L"DarkMode_CFD", nullptr);
+    SetWindowTheme(list, light ? L"Explorer" : L"DarkMode_Explorer", nullptr);
+    ListView_SetBkColor(list, style.bg);
+    ListView_SetTextColor(list, style.fg);
+    auto brush = CreateSolidBrush(style.bg); // never a flash of the old colour behind unpainted areas
+    if (auto old = (HBRUSH)SetClassLongPtrW(window, GCLP_HBRBACKGROUND, (LONG_PTR)brush)) DeleteObject(old);
+}
+// Files outlives a theme change in Settings (the shell's modules get EV_CONFIG, Files is a separate process): it
+// watches the INI folder, the wallpaper colour cache and the system light/dark switch, and re-reads its colours when
+// any of them really changed (the INI folder also holds the log, so a change alone is not enough).
+static std::wstring themeSignature() {
+    auto stamp = [](const std::wstring& path) {
+        WIN32_FILE_ATTRIBUTE_DATA data{};
+        if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) return std::wstring(L"-");
+        return std::to_wstring(((ULONGLONG)data.ftLastWriteTime.dwHighDateTime << 32) | data.ftLastWriteTime.dwLowDateTime);
+    };
+    HIGHCONTRASTW contrast{sizeof(contrast)};
+    SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0);
+    return stamp(configPath) + L"|" + stamp(skin::cachePath()) + L"|" + (skin::appsUseLight() ? L"L" : L"D") +
+           ((contrast.dwFlags & HCF_HIGHCONTRASTON) ? L"H" : L"");
+}
+static std::wstring appliedTheme;
+static fileswatch::Watcher configWatch, seedWatch;
+static void reloadTheme() {
+    auto signature = themeSignature();
+    if (signature == appliedTheme) return;
+    appliedTheme = signature;
+    WritePrivateProfileStringW(nullptr, nullptr, nullptr, configPath.c_str()); // drop the INI cache
+    tooltip.leave();
+    theme.free();
+    theme.init(configPath.c_str(), dpi);
+    style.init(configPath.c_str(), dpi);
+    for (auto child : {address, search, list}) SendMessageW(child, WM_SETFONT, (WPARAM)theme.font, TRUE);
+    applyChrome();
+    render::release(previewText);
+    setView(gridView); // the grid's image list and the font of the list
+    SetPropW(window, L"Shellarchy.Files.ThemeBackground", (HANDLE)(UINT_PTR)(style.bg + 1));
+    RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+}
+static void watchTheme() {
+    auto folder = configPath.substr(0, configPath.find_last_of(L"\\/"));
+    auto cache = skin::cachePath();
+    configWatch.watch(folder, window, ThemeChanged, ThemeGone);
+    seedWatch.watch(cache.substr(0, cache.find_last_of(L"\\/")), window, ThemeChanged, ThemeGone);
+    appliedTheme = themeSignature();
+}
 static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM second) {
     switch (message) {
         case PreviewReady: {
@@ -1262,6 +1331,12 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             }
             return 0;
         }
+        case ThemeChanged: SetTimer(control, ThemeTimer, 300, nullptr); return 0;
+        case ThemeGone: delete (std::wstring*)second; return 0;
+        case WM_SETTINGCHANGE: case WM_SYSCOLORCHANGE:
+            // The light/dark switch, high contrast or a new wallpaper (the shell rewrites the colour cache ~1 s later).
+            SetTimer(control, ThemeTimer, 1500, nullptr);
+            break;
         case WM_NCCALCSIZE: if (first) return 0; break;
         // The window draws its own title row: stop DWM from painting the system caption on top of it on activation.
         case WM_NCACTIVATE: return DefWindowProcW(control, message, first, -1);
@@ -1337,7 +1412,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             if (info->code == NM_DBLCLK) { openSelected(); return 0; }
             if (info->code == LVN_BEGINLABELEDITW) {
                 auto edit = ListView_GetEditControl(list);
-                SetWindowTheme(edit, L"DarkMode_CFD", nullptr);
+                SetWindowTheme(edit, skin::isLight(style.bg) ? L"CFD" : L"DarkMode_CFD", nullptr);
                 SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
                 return FALSE;
             }
@@ -1357,7 +1432,10 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                 auto key = (NMLVKEYDOWN*)second;
                 if (key->wVKey == VK_RETURN) openSelected();
                 if (key->wVKey == VK_DELETE) removeSelected();
-                if (key->wVKey == VK_SPACE) action(ToggleDetails);
+                if (key->wVKey == VK_SPACE) {
+                    if (GetPrivateProfileIntW(L"peek", L"enabled", 1, configPath.c_str()) != 0) openPeek();
+                    else action(ToggleDetails);
+                }
                 if (key->wVKey == VK_BACK) action(Up);
                 return 0;
             }
@@ -1444,6 +1522,11 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                 InvalidateRect(control, nullptr, FALSE);
                 return 0;
             }
+            if (first == ThemeTimer) {
+                KillTimer(control, ThemeTimer);
+                reloadTheme();
+                return 0;
+            }
             if (first == RefreshTimer) {
                 KillTimer(control, RefreshTimer);
                 // Do not pull the list from under the user: an open name editor, a rubber-band selection, an open
@@ -1487,12 +1570,15 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
         case WM_DESTROY:
             ++files::listGeneration; // running listings stop early
             watcher.stop(500);
+            configWatch.stop(500);
+            seedWatch.stop(500);
             previewWorker.stop(); tooltip.destroy(); frames.stop(); return 0;
         case WM_NCDESTROY: { // results posted just before the window went away would never be delivered: free them
             // PeekMessage hands out a pending WM_QUIT whatever the filter, so the quit is posted only after this.
             MSG stale{};
             while (PeekMessageW(&stale, control, ListReady, ListReady, PM_REMOVE)) delete (files::ListJob*)stale.lParam;
             while (PeekMessageW(&stale, control, DirGone, DirGone, PM_REMOVE)) delete (std::wstring*)stale.lParam;
+            while (PeekMessageW(&stale, control, ThemeGone, ThemeGone, PM_REMOVE)) delete (std::wstring*)stale.lParam;
             PostQuitMessage(0);
             break;
         }
@@ -1548,14 +1634,8 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
     theme.free(); theme.init(configPath.c_str(), dpi);
-    BOOL dark = TRUE;
-    DwmSetWindowAttribute(window, 20, &dark, sizeof(dark));
     DWORD rounding = 2;
     DwmSetWindowAttribute(window, 33, &rounding, sizeof(rounding));
-    // One fixed hairline colour: the default border flips between the accent (active) and grey (inactive) every time a
-    // menu takes the focus, which showed as a flash around the whole window.
-    COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
-    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     frameless(window); // DWM draws no system caption or frame; the window paints its own
     // Stay cloaked until the first frame is painted: the first Direct2D paint loads the GPU driver (~190 ms) and the
     // window used to show as a white rectangle meanwhile.
@@ -1566,7 +1646,6 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
                                     window, (HMENU)(INT_PTR)identifier, instance, nullptr);
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         SendMessageW(edit, EM_SETLIMITTEXT, identifier == Address ? 32767 : 256, 0);
-        SetWindowTheme(edit, L"DarkMode_CFD", nullptr);
         return edit;
     };
     address = createEdit(Address);
@@ -1577,9 +1656,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
                             0, 0, 0, 0, window, (HMENU)List, instance, nullptr);
     SendMessageW(list, WM_SETFONT, (WPARAM)theme.font, TRUE);
     ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
-    ListView_SetBkColor(list, style.bg);
-    ListView_SetTextColor(list, style.fg);
-    SetWindowTheme(list, L"DarkMode_Explorer", nullptr);
+    applyChrome();
     for (int column = 0; column < 3; ++column) {
         LVCOLUMNW descriptor{};
         descriptor.mask = LVCF_TEXT | LVCF_WIDTH;
@@ -1593,6 +1670,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     SetPropW(window, L"Shellarchy.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
     loadPlaces();
     arrange();
+    watchTheme();
     navigate(initial, Visit::Stay, {}, true, false, true);
     // The window is still cloaked: give the first listing a moment so the first frame shows the folder, not an
     // empty list (a slow folder simply appears a little later).
