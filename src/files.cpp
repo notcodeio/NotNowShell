@@ -1,4 +1,5 @@
 #include "files_model.hpp"
+#include "paths.hpp"
 #include "ui_files.hpp"
 #include "ui_menu.hpp"
 #include "ui_tooltip.hpp"
@@ -195,7 +196,7 @@ static bool navigate(std::wstring path, bool remember = true) {
     contents = std::move(next);
     if (changed) SetWindowTextW(search, L"");
     SetWindowTextW(address, directory.c_str());
-    SetWindowTextW(window, (L"AetherUI Files — " + directory).c_str());
+    SetWindowTextW(window, (L"Shellarchy Files — " + directory).c_str());
     populate();
     SetFocus(list);
     InvalidateRect(window, nullptr, FALSE);
@@ -396,8 +397,8 @@ static void action(int command) {
         else {
             tabs.erase(tabs.begin() + closing);
             if (activeTab > closing) --activeTab;
-            SetPropW(window, L"AetherUI.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
-            SetPropW(window, L"AetherUI.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
+            SetPropW(window, L"Shellarchy.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
+            SetPropW(window, L"Shellarchy.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
             InvalidateRect(window, nullptr, FALSE);
         }
         return;
@@ -430,9 +431,9 @@ static void action(int command) {
         showMenu(point, command == Sort, command == More);
     }
     InvalidateRect(window, nullptr, FALSE);
-    SetPropW(window, L"AetherUI.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
-    SetPropW(window, L"AetherUI.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
-    SetPropW(window, L"AetherUI.Files.Details", (HANDLE)(UINT_PTR)details);
+    SetPropW(window, L"Shellarchy.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
+    SetPropW(window, L"Shellarchy.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
+    SetPropW(window, L"Shellarchy.Files.Details", (HANDLE)(UINT_PTR)details);
 }
 static void updateDetails() {
     if (refreshing) return;
@@ -448,7 +449,7 @@ static void updateDetails() {
         render::release(previewText);
         previewScroll = previewScrollLimit = 0;
         previewWorker.request(path);
-        SetPropW(window, L"AetherUI.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
+        SetPropW(window, L"Shellarchy.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
     }
     InvalidateRect(window, nullptr, FALSE);
 }
@@ -478,7 +479,7 @@ static void setView(bool grid) {
     SendMessageW(list, WM_SETFONT, (WPARAM)theme.font, TRUE);
     SetWindowPos(list, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     if (grid) ListView_Arrange(list, LVA_DEFAULT);
-    SetPropW(window, L"AetherUI.Files.Grid", (HANDLE)(UINT_PTR)grid);
+    SetPropW(window, L"Shellarchy.Files.Grid", (HANDLE)(UINT_PTR)grid);
     arrange();
 }
 static std::wstring leaf(const std::wstring& path) {
@@ -992,7 +993,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                 render::release(previewBitmap);
                 render::release(previewText);
                 previewScroll = 0;
-                SetPropW(control, L"AetherUI.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
+                SetPropW(control, L"Shellarchy.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
                 InvalidateRect(control, nullptr, FALSE);
             }
             return 0;
@@ -1039,7 +1040,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                          SWP_NOZORDER | SWP_NOACTIVATE);
             arrange();
             setView(gridView);
-            SetPropW(control, L"AetherUI.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
+            SetPropW(control, L"Shellarchy.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
             return 0;
         }
         case WM_MEASUREITEM: ((MEASUREITEMSTRUCT*)second)->itemHeight = px(38); return TRUE;
@@ -1210,7 +1211,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     GetModuleFileNameW(nullptr, executable, 32768);
     configPath = executable;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\aetherui.ini";
+    configPath += L"\\shellarchy.ini";
     GetEnvironmentVariableW(L"USERPROFILE", profile, 32768);
     std::wstring initial = profile;
     int count = 0;
@@ -1221,6 +1222,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
             else initial = arguments[index];
         LocalFree(arguments);
     }
+    if (!paths::prepareStandalone(configPath)) return 15;
     if (!initialFolder.empty()) initial = initialFolder;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     if (!device.factories()) { CoUninitialize(); return 2; }
@@ -1232,7 +1234,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     WNDCLASSW windowClass{};
     windowClass.hInstance = instance;
     windowClass.lpfnWndProc = proc;
-    windowClass.lpszClassName = L"AetherUI.Files";
+    windowClass.lpszClassName = L"Shellarchy.Files";
     windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     windowClass.style = CS_DBLCLKS;
     windowClass.hbrBackground = CreateSolidBrush(color(configPath.c_str(), L"background", L"181B24")); // never a flash of the wrong colour behind unpainted areas
@@ -1240,7 +1242,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     MONITORINFO monitor{sizeof(monitor)};
     POINT pointer{}; GetCursorPos(&pointer);
     GetMonitorInfoW(MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST), &monitor);
-    window = CreateWindowExW(0, windowClass.lpszClassName, L"AetherUI Files", WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN, // WS_POPUP: an overlapped window always gets WS_CAPTION from the system, and DWM then paints a title row over the custom one
+    window = CreateWindowExW(0, windowClass.lpszClassName, L"Shellarchy Files", WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN, // WS_POPUP: an overlapped window always gets WS_CAPTION from the system, and DWM then paints a title row over the custom one
                              monitor.rcWork.left + px(24), monitor.rcWork.top + px(24),
                              std::min<int>(px(1320), monitor.rcWork.right - monitor.rcWork.left - px(48)),
                              std::min<int>(px(820), monitor.rcWork.bottom - monitor.rcWork.top - px(48)),
@@ -1291,13 +1293,13 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     originalListProc = (WNDPROC)SetWindowLongPtrW(list, GWLP_WNDPROC, (LONG_PTR)listProc);
     previewStarted = previewWorker.start(window, PreviewReady);
     setView(false);
-    SetPropW(window, L"AetherUI.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
+    SetPropW(window, L"Shellarchy.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
     loadPlaces();
     arrange();
     if (!navigate(initial)) navigate(profile, false);
-    SetPropW(window, L"AetherUI.Files.Tabs", (HANDLE)1);
-    SetPropW(window, L"AetherUI.Files.ActiveTab", (HANDLE)1);
-    SetPropW(window, L"AetherUI.Files.Details", (HANDLE)1);
+    SetPropW(window, L"Shellarchy.Files.Tabs", (HANDLE)1);
+    SetPropW(window, L"Shellarchy.Files.ActiveTab", (HANDLE)1);
+    SetPropW(window, L"Shellarchy.Files.Details", (HANDLE)1);
     ShowWindow(window, SW_SHOWNORMAL);
     RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
     cloak = FALSE;

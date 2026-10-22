@@ -135,7 +135,7 @@ class TilingGroups {
             return groupui::execute(request);
         }
         void activateTab(const Tab& tab) {
-            if(IsWindow(tab.member.window)&&(std::uint64_t)(UINT_PTR)GetPropW(tab.member.window,L"AetherUI.Generation")==tab.member.generation)
+            if(IsWindow(tab.member.window)&&(std::uint64_t)(UINT_PTR)GetPropW(tab.member.window,L"Shellarchy.Generation")==tab.member.generation)
                 activate(tab.member.window);
         }
         void step(int direction) {
@@ -277,7 +277,7 @@ class TilingGroups {
         return DefWindowProcW(window,message,first,second);
     }
 public:
-    explicit TilingGroups(std::wstring className=L"AetherUI.GroupTabs") : className_(std::move(className)) {}
+    explicit TilingGroups(std::wstring className=L"Shellarchy.GroupTabs") : className_(std::move(className)) {}
     void destroy() {
         if(choosing_)return;
         for(const auto& strip:strips_)if(strip->busy)return;

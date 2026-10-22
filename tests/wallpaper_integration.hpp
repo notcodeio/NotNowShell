@@ -28,7 +28,7 @@ static void writeSolidBitmap(const std::wstring& path, unsigned char r, unsigned
     WriteFile(f, pixels.data(), (DWORD)pixels.size(), &written, nullptr);
     CloseHandle(f);
 }
-static HWND wallpaperControl() { return FindWindowExW(HWND_MESSAGE, nullptr, L"AetherUI.WallpaperControl", nullptr); }
+static HWND wallpaperControl() { return FindWindowExW(HWND_MESSAGE, nullptr, L"Shellarchy.WallpaperControl", nullptr); }
 static int wallpaperProp(const wchar_t* name) {
     auto control = wallpaperControl();
     return control ? (int)(INT_PTR)GetPropW(control, name) : -1;
@@ -36,7 +36,7 @@ static int wallpaperProp(const wchar_t* name) {
 static HWND wallpaperWindow() {
     auto progman = FindWindowW(L"Progman", nullptr);
     auto worker = progman ? FindWindowExW(progman, nullptr, L"WorkerW", nullptr) : nullptr;
-    return worker ? FindWindowExW(worker, nullptr, L"AetherUI.Wallpaper", nullptr) : nullptr;
+    return worker ? FindWindowExW(worker, nullptr, L"Shellarchy.Wallpaper", nullptr) : nullptr;
 }
 // What the layer draws in the middle of the first monitor right now (it composes front and back pictures itself, and the
 // shell runs in another process, so a GDI capture of a desktop DWM does not compose is not possible): CLR_INVALID = nothing.
@@ -50,7 +50,7 @@ static void wallpaperIntegration(HWND host, const std::wstring& config, const st
     writeSolidBitmap(blue, 30, 30, 200);
     auto put = [&](const wchar_t* key, const std::wstring& value) { WritePrivateProfileStringW(L"wallpapers", key, value.empty() ? nullptr : value.c_str(), config.c_str()); };
     SendMessageW(host, EV_COMMAND, Workspace, 0);
-    check(until([&] { return (UINT_PTR)GetPropW(host, L"AetherUI.CurrentSpace") == 1; }), "wallpaper test starts on workspace 1");
+    check(until([&] { return (UINT_PTR)GetPropW(host, L"Shellarchy.CurrentSpace") == 1; }), "wallpaper test starts on workspace 1");
     check(wallpaperControl() == nullptr && wallpaperWindow() == nullptr, "no wallpaper layer without a [wallpapers] section");
     put(L"1", red);
     put(L"2", blue);
@@ -63,9 +63,9 @@ static void wallpaperIntegration(HWND host, const std::wstring& config, const st
     check(!wcscmp(cls, L"WorkerW") && (GetWindowLongPtrW(layer, GWL_STYLE) & WS_CHILD), "the wallpaper window is a child of the WorkerW below the icons");
     // the window stays at the bottom of its parent
     check(GetWindow(layer, GW_HWNDNEXT) == nullptr, "the wallpaper window is the lowest child of its host");
-    check(until([&] { return wallpaperProp(L"AetherUI.Wallpaper.Front") == 1 && wallpaperProp(L"AetherUI.Wallpaper.Amount") == 1000; }),
+    check(until([&] { return wallpaperProp(L"Shellarchy.Wallpaper.Front") == 1 && wallpaperProp(L"Shellarchy.Wallpaper.Amount") == 1000; }),
           "workspace 1 shows its picture after the load on the background thread");
-    check(wallpaperProp(L"AetherUI.Wallpaper.Images") == 1, "one picture is cached");
+    check(wallpaperProp(L"Shellarchy.Wallpaper.Images") == 1, "one picture is cached");
     auto sample = wallpaperPixel();
     check(sample != CLR_INVALID && GetRValue(sample) > 150 && GetBValue(sample) < 80, "workspace 1 draws the red picture");
     check(until([&] { return IsWindowVisible(layer) != FALSE; }), "the wallpaper window is visible for a workspace with a picture");
@@ -76,9 +76,9 @@ static void wallpaperIntegration(HWND host, const std::wstring& config, const st
     int samples = 0, lastFront = 0, lastBack = 0, lastAmount = 0;
     COLORREF lastMix = CLR_INVALID;
     ULONGLONG begun = GetTickCount64(), fadeEnded = 0;
-    while (GetTickCount64() - begun < 8000) { // the suite slows the fade to ~2 s (AETHERUI_WALLPAPER_FADE_SPEED in integration.cpp)
+    while (GetTickCount64() - begun < 8000) { // the suite slows the fade to ~2 s (SHELLARCHY_WALLPAPER_FADE_SPEED in integration.cpp)
         pump();
-        int amount = wallpaperProp(L"AetherUI.Wallpaper.Amount"), front = wallpaperProp(L"AetherUI.Wallpaper.Front"), back = wallpaperProp(L"AetherUI.Wallpaper.Back");
+        int amount = wallpaperProp(L"Shellarchy.Wallpaper.Amount"), front = wallpaperProp(L"Shellarchy.Wallpaper.Front"), back = wallpaperProp(L"Shellarchy.Wallpaper.Back");
         if (front != lastFront || back != lastBack) ++samples; // counts state changes for the report below
         lastFront = front, lastBack = back, lastAmount = amount;
         if (front == 2 && back == 1 && amount > 0 && amount < 1000) {
@@ -98,35 +98,35 @@ static void wallpaperIntegration(HWND host, const std::wstring& config, const st
                    << lastFront << L"/" << lastBack << L"/" << lastAmount << L", last mid pixel "
                    << (lastMix == CLR_INVALID ? -1 : (int)GetRValue(lastMix)) << L"," << (lastMix == CLR_INVALID ? -1 : (int)GetBValue(lastMix)) << std::endl;
     check(partway, "the switch crossfades through a state where both pictures are drawn");
-    check(wallpaperProp(L"AetherUI.Wallpaper.Images") == 2, "two pictures are cached after two workspaces");
+    check(wallpaperProp(L"Shellarchy.Wallpaper.Images") == 2, "two pictures are cached after two workspaces");
     sample = wallpaperPixel();
     check(sample != CLR_INVALID && GetBValue(sample) > 150 && GetRValue(sample) < 80, "workspace 2 draws the blue picture after the fade");
     // Workspace 3 has no picture and no default: Windows' wallpaper shows (our window hides).
     SendMessageW(host, EV_COMMAND, Workspace + 2, 0);
-    check(until([&] { return wallpaperProp(L"AetherUI.Wallpaper.Front") == 0 && wallpaperProp(L"AetherUI.Wallpaper.Coverage") == 0 && !IsWindowVisible(layer); }),
+    check(until([&] { return wallpaperProp(L"Shellarchy.Wallpaper.Front") == 0 && wallpaperProp(L"Shellarchy.Wallpaper.Coverage") == 0 && !IsWindowVisible(layer); }),
           "a workspace without a picture hides the layer so Windows' wallpaper shows");
     // Workspace 4 names a missing file: still Windows' wallpaper, no crash, and the core stays alive.
     SendMessageW(host, EV_COMMAND, Workspace + 3, 0);
     Sleep(300);
     pump();
-    check(wallpaperProp(L"AetherUI.Wallpaper.Front") == 0 && !IsWindowVisible(layer) && IsWindow(host), "an unreadable picture leaves Windows' wallpaper alone");
+    check(wallpaperProp(L"Shellarchy.Wallpaper.Front") == 0 && !IsWindowVisible(layer) && IsWindow(host), "an unreadable picture leaves Windows' wallpaper alone");
     // Back to workspace 1: the first picture is cached (no second decode needed) and returns.
     SendMessageW(host, EV_COMMAND, Workspace, 0);
-    check(until([&] { return wallpaperProp(L"AetherUI.Wallpaper.Front") == 1 && wallpaperProp(L"AetherUI.Wallpaper.Amount") == 1000 && IsWindowVisible(layer); }),
+    check(until([&] { return wallpaperProp(L"Shellarchy.Wallpaper.Front") == 1 && wallpaperProp(L"Shellarchy.Wallpaper.Amount") == 1000 && IsWindowVisible(layer); }),
           "returning to workspace 1 shows its picture again");
     // An unrelated setting written to the INI reloads the config but must not restart the layer.
     WritePrivateProfileStringW(L"appearance", L"panelOpacity", L"87", config.c_str());
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
     Sleep(200);
     pump();
-    check(wallpaperProp(L"AetherUI.Wallpaper.Front") == 1 && wallpaperProp(L"AetherUI.Wallpaper.Amount") == 1000 && wallpaperProp(L"AetherUI.Wallpaper.Images") == 2,
+    check(wallpaperProp(L"Shellarchy.Wallpaper.Front") == 1 && wallpaperProp(L"Shellarchy.Wallpaper.Amount") == 1000 && wallpaperProp(L"Shellarchy.Wallpaper.Images") == 2,
           "unrelated settings do not flash or reload the wallpapers");
     WritePrivateProfileStringW(L"appearance", L"panelOpacity", nullptr, config.c_str());
     // A default covers every workspace without its own entry.
     put(L"default", blue);
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
     SendMessageW(host, EV_COMMAND, Workspace + 2, 0);
-    check(until([&] { return wallpaperProp(L"AetherUI.Wallpaper.Front") > 0 && wallpaperProp(L"AetherUI.Wallpaper.Amount") == 1000 && wallpaperWindow() && IsWindowVisible(wallpaperWindow()); }),
+    check(until([&] { return wallpaperProp(L"Shellarchy.Wallpaper.Front") > 0 && wallpaperProp(L"Shellarchy.Wallpaper.Amount") == 1000 && wallpaperWindow() && IsWindowVisible(wallpaperWindow()); }),
           "the default wallpaper is used by a workspace without its own");
     // Unloading the panel module while the layer is shown must end cleanly (the layer's thread is joined in Stop, and in shell mode
     // its windows are children of a window owned by the thread that waits).
@@ -152,9 +152,9 @@ static void wallpaperIntegration(HWND host, const std::wstring& config, const st
 // motion=off, written at start, because its checks sample geometry right after a command.)
 static void motionIntegration(HWND host, const std::wstring& config, std::vector<HWND>& windows) {
     auto reload = [&] {
-        auto revision = (UINT_PTR)GetPropW(host, L"AetherUI.ConfigRevision");
+        auto revision = (UINT_PTR)GetPropW(host, L"Shellarchy.ConfigRevision");
         SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
-        check(until([&] { return (UINT_PTR)GetPropW(host, L"AetherUI.ConfigRevision") > revision; }), "motion setting applied by live reload");
+        check(until([&] { return (UINT_PTR)GetPropW(host, L"Shellarchy.ConfigRevision") > revision; }), "motion setting applied by live reload");
     };
     auto relayout = [&](int& distinct, ULONGLONG& took) {
         std::vector<RECT> seen;
@@ -173,29 +173,29 @@ static void motionIntegration(HWND host, const std::wstring& config, std::vector
                 last = now;
                 took = GetTickCount64() - begun;
             }
-            if (GetTickCount64() - begun > 400 && !GetPropW(host, L"AetherUI.TileGliding")) break;
+            if (GetTickCount64() - begun > 400 && !GetPropW(host, L"Shellarchy.TileGliding")) break;
             Sleep(1);
         }
         distinct = (int)seen.size();
-        check(until([&] { return !GetPropW(host, L"AetherUI.TileGliding"); }), "glides end");
+        check(until([&] { return !GetPropW(host, L"Shellarchy.TileGliding"); }), "glides end");
     };
     WritePrivateProfileStringW(L"windows", L"motion", L"system", config.c_str());
     reload();
-    auto frames = (UINT_PTR)GetPropW(host, L"AetherUI.TileFrames");
+    auto frames = (UINT_PTR)GetPropW(host, L"Shellarchy.TileFrames");
     int distinct = 0;
     ULONGLONG took = 0;
     relayout(distinct, took);
     check(distinct >= 3, "motion on: a layout change moves a window through intermediate rectangles");
-    check((UINT_PTR)GetPropW(host, L"AetherUI.TileFrames") > frames, "motion on: glide frames are counted");
+    check((UINT_PTR)GetPropW(host, L"Shellarchy.TileFrames") > frames, "motion on: glide frames are counted");
     check(took >= 60 && took <= 600, "motion on: the glide lasts about 120-180 ms");
     std::cout << "  real shell glide: " << distinct << " distinct rectangles, last change after " << took << " ms" << std::endl;
     relayout(distinct, took); // floats back: the same again in the other direction
     check(distinct >= 3, "motion on: the way back glides too");
     WritePrivateProfileStringW(L"windows", L"motion", L"off", config.c_str());
     reload();
-    frames = (UINT_PTR)GetPropW(host, L"AetherUI.TileFrames");
+    frames = (UINT_PTR)GetPropW(host, L"Shellarchy.TileFrames");
     relayout(distinct, took);
-    check(distinct == 2 && (UINT_PTR)GetPropW(host, L"AetherUI.TileFrames") == frames, "motion=off: one jump, no glide frames");
+    check(distinct == 2 && (UINT_PTR)GetPropW(host, L"Shellarchy.TileFrames") == frames, "motion=off: one jump, no glide frames");
     relayout(distinct, took);
     check(distinct == 2, "motion=off: the way back is one jump too");
 }

@@ -3,7 +3,10 @@
 #include "boot_log.hpp"
 #include "crash_handler.hpp"
 #include "paths.hpp"
+#include "onboarding_state.hpp"
 #include "autostart.hpp"
+#include "brand_autostart.hpp"
+#include "brand_legacy_recovery.hpp"
 #include "ini_unicode.hpp"
 #include "wallpaper_seed.hpp"
 #include "accessibility_provider.hpp"
@@ -20,7 +23,7 @@ struct Module {
 };
 static std::vector<Module> modules;
 static HWND controller;
-extern "C" __declspec(dllexport) BOOL AetherUIQueryGroups(groupui::Snapshot* snapshot) {
+extern "C" __declspec(dllexport) BOOL ShellarchyQueryGroups(groupui::Snapshot* snapshot) {
     if (!snapshot || snapshot->size != sizeof(groupui::Snapshot) || snapshot->version != 1 ||
         GetWindowThreadProcessId(controller,nullptr) != GetCurrentThreadId()) return FALSE;
     snapshot->count = snapshot->members = snapshot->candidates = 0;
@@ -30,7 +33,7 @@ extern "C" __declspec(dllexport) BOOL AetherUIQueryGroups(groupui::Snapshot* sna
     }
     return TRUE;
 }
-extern "C" __declspec(dllexport) BOOL AetherUIGroupCommand(const groupui::Request* request) {
+extern "C" __declspec(dllexport) BOOL ShellarchyGroupCommand(const groupui::Request* request) {
     if (!request || request->size != sizeof(groupui::Request) || request->version != 1 ||
         GetWindowThreadProcessId(controller,nullptr) != GetCurrentThreadId()) return FALSE;
     for (const auto& module : modules) if (module.name == L"windows") {
@@ -53,7 +56,7 @@ static std::wstring root;
 static Host host;
 static bool initialized = false;
 static UINT_PTR configRevision = 0;
-// Explorer's taskbar when AetherUI runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
+// Explorer's taskbar when Shellarchy runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
 static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
 static snap::Values snapOriginal; // Windows' Snap switches before `[windows] disableSnap=1` turned them off (snap.hpp)
@@ -268,10 +271,11 @@ static bool loadModule(const wchar_t* name) {
 }
 static void syncHooks();
 // Windows managed by a previous core that died together with its watcher
-// (for example via "End process tree") keep their AetherUI properties.
+// (for example via "End process tree") keep their Shellarchy properties.
 // Return them before this core starts managing the desktop.
 static BOOL CALLBACK adoptOrphan(HWND w, LPARAM) {
-    auto owner = (DWORD)(UINT_PTR)GetPropW(w, L"AetherUI.Managed");
+    legacyrecovery::restoreOrphan(w);
+    auto owner = (DWORD)(UINT_PTR)GetPropW(w, L"Shellarchy.Managed");
     if (!owner || owner == GetCurrentProcessId() || recovery::controller(owner)) return TRUE;
     recovery::restore(w, (LPARAM)owner);
     return TRUE;
@@ -325,7 +329,7 @@ static void reload() {
     syncHooks();
     applyTaskbar();
     applySnap();
-    SetPropW(controller, L"AetherUI.ConfigRevision", (HANDLE)++configRevision);
+    SetPropW(controller, L"Shellarchy.ConfigRevision", (HANDLE)++configRevision);
     reloading = false;
     if (reloadPending) PostMessageW(controller, EV_RELOAD, 0, 0);
     PostMessageW(controller, EV_REFRESH, 0, 0);
@@ -411,7 +415,7 @@ static void restartSelf(bool safe) {
     }
     line += safe ? L" --safe" : L" --no-safe"; // --no-safe: the restart is the user's answer, no Shift/crash offer overrides it
     line += L" --wait-for " + std::to_wstring(GetCurrentProcessId());
-    SetEnvironmentVariableW(L"AETHERUI_SAFE", nullptr); // the new core decides for itself and must not inherit this one's mode
+    brandenv::clearSafe(); // the new core decides for itself, including when its parent used the old environment name
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (CreateProcessW(exe, line.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &pi)) {
@@ -420,7 +424,7 @@ static void restartSelf(bool safe) {
         trace(safe ? L"Restarting in safe mode" : L"Restarting normally");
         DestroyWindow(controller);
     } else {
-        if (safeActive) SetEnvironmentVariableW(L"AETHERUI_SAFE", L"1");
+        if (safeActive) SetEnvironmentVariableW(L"SHELLARCHY_SAFE", L"1");
         trace(L"Restart failed error=" + std::to_wstring(GetLastError()));
     }
 }
@@ -440,7 +444,7 @@ static bool askSafeMode() {
                     GetWindowThreadProcessId(w, &pid);
                     GetClassNameW(w, cls, 16);
                     GetWindowTextW(w, title, 16);
-                    if (pid == GetCurrentProcessId() && !wcscmp(cls, L"#32770") && !wcscmp(title, L"AetherUI")) PostMessageW(w, WM_COMMAND, IDYES, 0);
+                    if (pid == GetCurrentProcessId() && !wcscmp(cls, L"#32770") && !wcscmp(title, L"Shellarchy")) PostMessageW(w, WM_COMMAND, IDYES, 0);
                     return TRUE;
                 },
                 0);
@@ -448,12 +452,12 @@ static bool askSafeMode() {
         },
         nullptr, 0, nullptr);
     auto answer = MessageBoxW(nullptr,
-                              tr::pick(L"AetherUI ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, "
+                              tr::pick(L"Shellarchy ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, "
                                        L"Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.",
-                                       L"AetherUI несколько раз подряд завершился аварийно. Запустить в безопасном режиме (без перехвата "
+                                       L"Shellarchy несколько раз подряд завершился аварийно. Запустить в безопасном режиме (без перехвата "
                                        L"клавиатуры и мыши, панель задач Проводника не трогается, без тайлинга)? Через 10 секунд безопасный "
                                        L"режим запустится сам."),
-                              L"AetherUI", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON1 | MB_TOPMOST | MB_SETFOREGROUND);
+                              L"Shellarchy", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON1 | MB_TOPMOST | MB_SETFOREGROUND);
     answered = true;
     if (countdown) {
         WaitForSingleObject(countdown, 2000);
@@ -534,6 +538,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_TIMER:
+            if (a == 7) {
+                if (gameInFront()) { SetTimer(w, 7, 15000, nullptr); return 0; }
+                KillTimer(w, 7);
+                if (onboarding::firstRun(configPath) && GetFileAttributesW((root + L"\\ShellarchyOnboarding.exe").c_str()) != INVALID_FILE_ATTRIBUTES)
+                    PostMessageW(w, EV_COMMAND, ShowOnboarding, 0);
+                return 0;
+            }
             if (a == 6) { // the game watch: the foreground event is the fast path, this catches a game that goes fullscreen late
                 watchGame();
                 return 0;
@@ -576,6 +587,23 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 startupCommands.push_back({a, b});
                 return 0;
             }
+            if (a == Launch || a == ToggleFloat || a == GrowMaster || a == ShrinkMaster || a == Workspace || a == Workspace + 1 || a == MoveWorkspace + 1) {
+                auto foreground = GetAncestor(foregroundWindow(), GA_ROOT);
+                wchar_t cls[64]{};
+                if (foreground && GetClassNameW(foreground, cls, 64) && !wcscmp(cls, onboarding::WindowClass)) {
+                    PostMessageW(foreground, onboarding::TutorialAction, a, 0);
+                    return 0;
+                }
+            }
+            if (a == ShowOnboarding) {
+                if (auto existing = FindWindowW(onboarding::WindowClass, nullptr)) {
+                    ShowWindowAsync(existing, SW_RESTORE); SetForegroundWindow(existing);
+                } else {
+                    auto arguments = L"--config \"" + configPath + L"\" --parent " + std::to_wstring(GetCurrentProcessId()) + (shellMode ? L" --shell-mode" : L"");
+                    run(w, (root + L"\\ShellarchyOnboarding.exe").c_str(), arguments.c_str());
+                }
+                return 0;
+            }
             if (a == ReloadConfig) {
                 reload();
                 return 0;
@@ -590,34 +618,34 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (a == OpenFiles) {
                 // Default: Windows Explorer. Without Explorer as the shell (hot swap, logon shell) running explorer.exe
-                // would restart the desktop, so AetherUI Files is used there.
+                // would restart the desktop, so Shellarchy Files is used there.
                 auto manager = ini(configPath.c_str(), L"applications", L"File Manager", L"explorer.exe");
-                if (manager.empty() || ((hotSwapMode || shellMode) && !_wcsicmp(manager.c_str(), L"explorer.exe"))) manager = L"AetherUIFiles.exe";
+                if (manager.empty() || ((hotSwapMode || shellMode) && !_wcsicmp(manager.c_str(), L"explorer.exe"))) manager = L"ShellarchyFiles.exe";
                 auto arguments = L"--config \"" + configPath + L"\"";
-                run(w, manager, manager == L"AetherUIFiles.exe" ? arguments.c_str() : nullptr);
+                run(w, manager, manager == L"ShellarchyFiles.exe" ? arguments.c_str() : nullptr);
                 return 0;
             }
             if (a == OpenSound) {
                 // A second request while the mixer is open closes it, so the panel button works as a toggle.
-                if (auto open = FindWindowW(L"AetherUI.Mixer", nullptr))
+                if (auto open = FindWindowW(L"Shellarchy.Mixer", nullptr))
                     PostMessageW(open, WM_CLOSE, 0, 0);
                 else {
                     auto arguments = L"--config \"" + configPath + L"\"";
                     // The panel button passes its screen position (packed signed words) so the mixer opens under it.
                     if (b) arguments += L" --anchor " + std::to_wstring((short)LOWORD(b)) + L" " + std::to_wstring((short)HIWORD(b));
-                    run(w, L"AetherUIMixer.exe", arguments.c_str());
+                    run(w, L"ShellarchyMixer.exe", arguments.c_str());
                 }
                 return 0;
             }
             if (a == OpenNetwork || a == OpenPower) {
                 // A second request while the flyout is open closes it, like the mixer.
-                if (auto open = FindWindowW(L"AetherUI.Control", nullptr)) {
+                if (auto open = FindWindowW(L"Shellarchy.Control", nullptr)) {
                     PostMessageW(open, WM_CLOSE, 0, 0);
                     return 0;
                 }
                 auto args = std::wstring(a == OpenNetwork ? L"--network" : L"--power") + L" --config \"" + configPath + L"\"";
                 if (b) args += L" --anchor " + std::to_wstring((short)LOWORD(b)) + L" " + std::to_wstring((short)HIWORD(b));
-                run(w, L"AetherUIControl.exe", args.c_str());
+                run(w, L"ShellarchyControl.exe", args.c_str());
                 return 0;
             }
             if (a == RestartSafe || a == RestartNormal) {
@@ -682,8 +710,7 @@ static void syncHooks() {
     RegisterShellHookWindow(controller);
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    crash::install(L"AetherUI", &configPath);
-    writeBootEarly();
+    crash::install(L"Shellarchy", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     int argc = 0;
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -705,12 +732,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const std::pair<const wchar_t*, int> requests[] = {
         {L"--quit", Quit},           {L"--launcher", Launch}, {L"--settings", ShowSettings},
         {L"--reload", ReloadConfig}, {L"--sound", OpenSound}, {L"--network", OpenNetwork},
-        {L"--power", OpenPower},     {L"--files", OpenFiles}};
+        {L"--power", OpenPower},     {L"--files", OpenFiles}, {L"--onboarding", ShowOnboarding}};
     for (auto request : requests)
         if (flag(request.first)) {
             HWND existing = nullptr;
             for (int attempt = 0; attempt < 20 && !existing; ++attempt) {
-                existing = FindWindowW(L"AetherUI.Controller", nullptr);
+                existing = FindWindowW(L"Shellarchy.Controller", nullptr);
                 if (!existing) Sleep(50);
             }
             if (!existing) return 9;
@@ -722,21 +749,42 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         std::wstring key = option(L"--autostart-key", autostart::defaultKey);
         wchar_t exe[32768];
         GetModuleFileNameW(nullptr, exe, 32768);
+        auto parent = std::filesystem::path(exe).parent_path();
+        if (action == L"status") {
+            if (autostart::enabled(key)) return 0;
+            HKEY handle = nullptr; brandmigration::RegistryValue old;
+            if (RegOpenKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, KEY_QUERY_VALUE, &handle) != ERROR_SUCCESS) return 1;
+            bool enabled = brandmigration::registryValue(handle, brandmigration::LegacyName, old) && old.present && (old.type == REG_SZ || old.type == REG_EXPAND_SZ);
+            RegCloseKey(handle); return enabled ? 0 : 1;
+        }
+        auto migrated = brandmigration::autostart(key, exe, (parent / brandmigration::LegacyIni).wstring(),
+                                                  (parent / L"shellarchy.ini").wstring(), action == L"off");
+        if (!migrated.ok) return 13;
         auto line = autostart::command(exe, true, L"");
         if (action == L"on") return autostart::apply(true, line, key) ? 0 : 12;
         if (action == L"off") return autostart::apply(false, line, key) ? 0 : 12;
         return autostart::enabled(key) ? 0 : 1;
     }
-    // --recover [--config <ini>]: give back whatever a dead AetherUI left changed (journal next to the ini), then exit.
+    // --recover [--config <ini>]: give back whatever a dead Shellarchy left changed (journal next to the ini), then exit.
     if (flag(L"--recover")) {
         wchar_t self[32768];
         GetModuleFileNameW(nullptr, self, 32768);
         std::wstring base = self;
         base.resize(base.find_last_of(L"\\/"));
-        auto config = option(L"--config", flag(L"--user-config") ? paths::userConfig(base, paths::roamingAppData()).c_str()
-                                                                 : (base + L"\\aetherui.ini").c_str());
-        auto done = recovery::healStale(journal::path(config), cuttingConfig(config.c_str(), flag(L"--shell") || flag(L"--hot-swap")));
-        return done.found || done.workAreas ? 0 : 1; // 1: nothing needed doing
+        std::vector<std::wstring> configs;
+        if (flag(L"--config")) configs.push_back(option(L"--config", L""));
+        else if (flag(L"--user-config") && !paths::roamingAppData().empty()) {
+            auto roaming = paths::roamingAppData();
+            configs = {roaming + L"\\" + brandmigration::LegacyName + L"\\" + brandmigration::LegacyIni,
+                       roaming + L"\\Shellarchy\\shellarchy.ini"};
+        } else configs = {base + L"\\" + brandmigration::LegacyIni, base + L"\\shellarchy.ini"};
+        bool restored = false;
+        for (const auto& config : configs) {
+            if (configs.size() > 1 && !brandmigration::present(journal::path(config))) continue;
+            auto done = recovery::healStale(journal::path(config), cuttingConfig(config.c_str(), flag(L"--shell") || flag(L"--hot-swap")));
+            restored = restored || done.found || done.workAreas;
+        }
+        return restored ? 0 : 1; // recovery reads legacy files in place, without migrating a live owner's data
     }
     if (flag(L"--watch"))
         return recovery::watch(
@@ -755,7 +803,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     DWORD desktopBytes = 0;
     GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopName, sizeof(desktopName),
                               &desktopBytes);
-    auto mutexName = L"Local\\AetherUI.Shell." + std::wstring(desktopName);
+    brandmigration::Lock legacyInstance(std::wstring(brandmigration::LegacyShellMutex) + desktopName, 0);
+    if (!legacyInstance.held || legacyrecovery::activeHelper()) return 14;
+    auto mutexName = L"Local\\Shellarchy.Shell." + std::wstring(desktopName);
     auto mutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
         if (mutex) CloseHandle(mutex);
@@ -765,12 +815,58 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     GetModuleFileNameW(nullptr, path, 32768);
     root = path;
     root.resize(root.find_last_of(L"\\/"));
-    configPath = root + L"\\aetherui.ini";
-    // --user-config: settings live in %APPDATA%\AetherUI (Steam installs); --config still wins.
-    if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
-    configPath = option(L"--config", configPath.c_str());
+    std::wstring legacyConfig;
+    if (flag(L"--config")) {
+        auto selected = std::filesystem::path(option(L"--config", L""));
+        if (!_wcsicmp(selected.filename().c_str(), brandmigration::LegacyIni) || !_wcsicmp(selected.filename().c_str(), L"shellarchy.ini"))
+            legacyConfig = (selected.parent_path() / brandmigration::LegacyIni).wstring();
+    } else if (flag(L"--user-config") && !paths::roamingAppData().empty())
+        legacyConfig = paths::roamingAppData() + L"\\" + brandmigration::LegacyName + L"\\" + brandmigration::LegacyIni;
+    else legacyConfig = root + L"\\" + brandmigration::LegacyIni;
+    if (!legacyConfig.empty()) {
+        auto oldJournal = journal::path(legacyConfig);
+        journal::State previous;
+        if (journal::read(oldJournal, previous) == journal::Load::Ok && !journal::ownerAlive(previous)) {
+            auto backup = oldJournal + L".before-shellarchy.bak";
+            if (!brandmigration::present(backup) && !brandmigration::atomicCopy(oldJournal, backup)) { CloseHandle(mutex); return 15; }
+            auto restored = recovery::healBounded(oldJournal, false);
+            if (restored.timedOut) { CloseHandle(mutex); return 16; }
+        }
+    }
+    brandmigration::deferRetirement = true;
+    configPath = root + L"\\shellarchy.ini";
+    // --user-config: settings live in %APPDATA%\Shellarchy (Steam installs); --config still wins.
+    if (flag(L"--config")) configPath = paths::migrateConfig(option(L"--config", L""));
+    else if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
+    else configPath = paths::defaultConfig(root);
+    if (configPath.empty()) {
+        MessageBoxW(nullptr, paths::migrationError.c_str(), L"Shellarchy — migration", MB_OK | MB_ICONERROR);
+        CloseHandle(mutex); return 15;
+    }
+    if (!flag(L"--config")) {
+        auto migrated = brandmigration::localData(brandmigration::environment(L"LOCALAPPDATA"));
+        if (!migrated.ok) { MessageBoxW(nullptr, migrated.error.c_str(), L"Shellarchy — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
+        paths::recordMigration(migrated, configPath);
+    }
+    writeBootEarly();
     crash::testFault();
     iniunicode::ensure(configPath); // lossless storage of non-ASCII values (names, fonts)
+    if (!brandmigration::settings(configPath, root)) { CloseHandle(mutex); return 15; }
+    if ((!flag(L"--config") || flag(L"--autostart-key")) && !flag(L"--shell") && !flag(L"--hot-swap")) {
+        auto oldConfig = legacyConfig.empty() ? configPath : legacyConfig;
+        auto migrated = brandmigration::autostart(option(L"--autostart-key", autostart::defaultKey), path, oldConfig, configPath,
+            GetPrivateProfileIntW(L"general", L"autostart", -1, configPath.c_str()) == 0);
+        if (!migrated.ok) { MessageBoxW(nullptr, migrated.error.c_str(), L"Shellarchy — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
+    }
+    brandmigration::deferRetirement = false;
+    if (!legacyConfig.empty()) {
+        auto retired = brandmigration::config(legacyConfig, configPath);
+        if (!retired.ok) { MessageBoxW(nullptr, retired.error.c_str(), L"Shellarchy — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
+    }
+    if (!flag(L"--config")) {
+        auto retired = brandmigration::localData(brandmigration::environment(L"LOCALAPPDATA"));
+        if (!retired.ok) { CloseHandle(mutex); return 15; }
+    }
     refreshThemeSeed();             // palette=material: the wallpaper hue is ready before any window reads its colours
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto")); // the core's own messages follow [ui] language too
     hotSwapMode = flag(L"--hot-swap");
@@ -780,17 +876,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         int wanted = (int)GetPrivateProfileIntW(L"general", L"autostart", -1, configPath.c_str());
         if (wanted >= 0) {
             auto line = autostart::command(path, flag(L"--user-config"), flag(L"--config") ? configPath : L"");
-            if (autostart::apply(wanted != 0, line)) trace(wanted ? L"Autostart entry written" : L"Autostart entry removed");
+            if (autostart::apply(wanted != 0, line, option(L"--autostart-key", autostart::defaultKey))) trace(wanted ? L"Autostart entry written" : L"Autostart entry removed");
         }
     }
     // Standalone mode never kills or hides Explorer implicitly.
     if (shellMode && !hotSwapMode && FindWindowW(L"Shell_TrayWnd", nullptr)) {
         MessageBoxW(nullptr,
-                    tr::pick(L"Explorer is still running. Use preview mode, or start --shell after signing in with AetherUI as "
+                    tr::pick(L"Explorer is still running. Use preview mode, or start --shell after signing in with Shellarchy as "
                              L"your shell.",
                              L"Проводник ещё работает. Используйте режим рядом с Проводником или запустите --shell после входа "
-                             L"с AetherUI в качестве оболочки."),
-                    L"AetherUI", MB_ICONINFORMATION);
+                             L"с Shellarchy в качестве оболочки."),
+                    L"Shellarchy", MB_ICONINFORMATION);
         CloseHandle(mutex);
         return 2;
     }
@@ -807,9 +903,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"AetherUI.Controller";
+    wc.lpszClassName = L"Shellarchy.Controller";
     RegisterClassW(&wc);
-    controller = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"AetherUI Controller", WS_POPUP, 0, 0, 0, 0,
+    controller = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"Shellarchy Controller", WS_POPUP, 0, 0, 0, 0,
                                  nullptr, nullptr, instance, nullptr);
     if (!controller) {
         CloseHandle(mutex);
@@ -840,6 +936,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
     } sessionMark;
     {
+        brandenv::clearSafe();
         safemode::Request request;
         request.flag = flag(L"--safe");
         request.forceNormal = flag(L"--no-safe");
@@ -863,8 +960,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (asked || mode == safemode::Mode::Safe) session.history.crashes.clear(); // the user has answered: start counting afresh
         safeActive = mode == safemode::Mode::Safe;
         if (safeActive) {
-            SetEnvironmentVariableW(L"AETHERUI_SAFE", L"1"); // the modules (DLLs in this process) read it
-            SetPropW(controller, L"AetherUI.SafeMode", (HANDLE)1);
+            SetEnvironmentVariableW(L"SHELLARCHY_SAFE", L"1"); // the modules (DLLs in this process) read it
+            SetPropW(controller, L"Shellarchy.SafeMode", (HANDLE)1);
             trace(L"SAFE MODE: no hooks, Explorer's taskbar and the work area untouched, no tray takeover, no tiling");
         }
         if (tracked) {
@@ -912,10 +1009,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (!loadModule(name)) {
             MessageBoxW(controller,
                         (tr::pick(L"Module failed to start: ", L"Модуль не запустился: ") + std::wstring(name) +
-                         tr::pick(L". Check that the matching DLL is beside AetherUI.exe.",
-                                  L". Проверьте, что нужная DLL лежит рядом с AetherUI.exe."))
+                         tr::pick(L". Check that the matching DLL is beside Shellarchy.exe.",
+                                  L". Проверьте, что нужная DLL лежит рядом с Shellarchy.exe."))
                             .c_str(),
-                        L"AetherUI", MB_ICONERROR);
+                        L"Shellarchy", MB_ICONERROR);
             for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
                 it->stop();
                 FreeLibrary(it->library);
@@ -929,11 +1026,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     applyTaskbar();
     applySnap();
     initialized = true;
-    SetPropW(controller, L"AetherUI.ConfigRevision", (HANDLE)++configRevision);
+    SetPropW(controller, L"Shellarchy.ConfigRevision", (HANDLE)++configRevision);
     if (hotSwapMode) {
         HWND explorerTray = nullptr;
         auto explorer = hotSwap::explorerShell(&explorerTray);
-        bool ok = explorer && FindWindowW(L"AetherUI.Panel", nullptr) && FindWindowW(L"AetherUI.Windows", nullptr);
+        bool ok = explorer && FindWindowW(L"Shellarchy.Panel", nullptr) && FindWindowW(L"Shellarchy.Windows", nullptr);
         if (ok) {
             SetEvent(recovery::hotSwapSignal);
             ok = PostMessageW(explorerTray, 0x05B4, 0, 0) != 0;
@@ -987,8 +1084,23 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (auto notice : startupNotices) PostMessageW(controller, EV_TILING_NOTICE, notice.first, notice.second);
     startupNotices.clear();
     PostMessageW(controller, EV_REFRESH, 0, 0);
+    if (!flag(L"--config") && !flag(L"--no-onboarding") && !shellMode && !safeActive && onboarding::firstRun(configPath))
+        SetTimer(controller, 7, 1800, nullptr);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == WM_HOTKEY) {
+            auto foreground = GetAncestor(foregroundWindow(), GA_ROOT);
+            wchar_t foregroundClass[64]{}, sourceClass[64]{};
+            if (foreground && GetClassNameW(foreground, foregroundClass, 64) && !wcscmp(foregroundClass, onboarding::WindowClass)) {
+                GetClassNameW(msg.hwnd, sourceClass, 64);
+                if (!wcscmp(sourceClass, L"Shellarchy.Windows")) {
+                    PostMessageW(foreground, onboarding::TutorialAction, msg.wParam, 0); continue;
+                }
+                if (!wcscmp(sourceClass, L"Shellarchy.Launcher") && msg.wParam == 1) {
+                    PostMessageW(foreground, onboarding::TutorialAction, Launch, 0); continue;
+                }
+            }
+        }
         bool handled = false;
         for (auto& m : modules)
             if (m.filter && m.filter(&msg)) {

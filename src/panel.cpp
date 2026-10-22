@@ -99,7 +99,7 @@ static ui::TilingFrame tilingFrame;
 static ui::TilingGroups tilingGroups;
 static Theme desktopTheme;
 static int desktopDpi = 0;
-// Length (width, or height on a left/right panel) of AetherUI's own tray when it is embedded in this panel's band.
+// Length (width, or height on a left/right panel) of Shellarchy's own tray when it is embedded in this panel's band.
 static int trayLength(const Panel* p) {
     auto tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (!tray || !IsWindowVisible(tray)) return 0;
@@ -199,7 +199,7 @@ static bool ownTaskbarMode() {
            GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, host.config) != 0;
 }
 // Nobody else reserves the band then (our own taskbar, or no Explorer): the work area is cut here so desktop icons,
-// maximised windows and dialogs never end up behind the panel. Explorer, another AetherUI instance or a display
+// maximised windows and dialogs never end up behind the panel. Explorer, another Shellarchy instance or a display
 // event can reset it, so this runs again on WM_SETTINGCHANGE and from a slow timer; it only writes on a mismatch.
 // Windows applies SPI_SETWORKAREA to the primary monitor only.
 // The write is not broadcast (SPIF_SENDCHANGE reaches Explorer's taskbar, which answered by resetting the work area
@@ -272,7 +272,7 @@ static void finishSlide(Panel* p) {
         ShowWindow(p->w, SW_HIDE);
         p->backdrop.hide();
     } else {
-        RemovePropW(p->w, L"AetherUI.Concealed");
+        RemovePropW(p->w, L"Shellarchy.Concealed");
         PostMessageW(host.window, EV_REFRESH, 0, 0); // the tray comes back once the bar is in place
     }
 }
@@ -281,12 +281,12 @@ static void setConcealed(Panel* p, bool concealed) {
     if (p->concealed == concealed) return;
     p->concealed = concealed;
     startupLog(host, (std::wstring(concealed ? L"panel auto-hide out at " : L"panel auto-hide in at ") + stamp()).c_str());
-    SetPropW(p->w, L"AetherUI.Concealed", (HANDLE)1);
+    SetPropW(p->w, L"Shellarchy.Concealed", (HANDLE)1);
     if (concealed) PostMessageW(host.window, EV_REFRESH, 0, 0);
     if (!concealed && !IsWindowVisible(p->w)) {
         if (fullscreenForeground(p->monitor)) { // a game took the monitor meanwhile: refresh() shows it later
             p->slide = 0.f;
-            RemovePropW(p->w, L"AetherUI.Concealed");
+            RemovePropW(p->w, L"Shellarchy.Concealed");
             return;
         }
         auto r = slideRect(p);
@@ -316,7 +316,7 @@ static void stepSlide(Panel* p) {
     InvalidateRect(p->w, nullptr, FALSE); // the glass backdrop follows the bar when it is drawn
 }
 // "Maximized" mode: a maximize of a tiled window is turned by the windows module into a normal window over the whole
-// monitor (property AetherUI.FullTile; Windows never lets a maximized window grow past the work area, which holds our
+// monitor (property Shellarchy.FullTile; Windows never lets a maximized window grow past the work area, which holds our
 // band). Nothing reports a maximize to the tiler at once (no location-change hook), so the panel, which polls anyway in
 // this mode, asks for a layout pass when it sees one; at most every 250 ms.
 static void nudgeTiler(Panel* p, HWND fg) {
@@ -339,7 +339,7 @@ static bool onInputDesktop() {
 static bool ourPopupInFront() {
     wchar_t cls[64]{};
     GetClassNameW(GetForegroundWindow(), cls, 64);
-    return !wcsncmp(cls, L"AetherUI.", 9) || !wcscmp(cls, L"Shell_TrayWnd");
+    return !wcsncmp(cls, L"Shellarchy.", std::size(L"Shellarchy.") - 1) || !wcscmp(cls, L"Shell_TrayWnd");
 }
 static void autoHideTick(Panel* p) {
     if (autoHide == autohide::Mode::Off) return;
@@ -353,8 +353,8 @@ static void autoHideTick(Panel* p) {
     in.now = GetTickCount64();
     bool here = fg && !IsIconic(fg) && MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) == p->monitor;
     // A real maximize leaves the band visible (the window ends under it), so only our full-monitor tile hides the panel.
-    in.maximizedInFront = here && GetPropW(fg, L"AetherUI.FullTile") != nullptr;
-    if (autoHide == autohide::Mode::Maximized && here && IsZoomed(fg) && GetPropW(fg, L"AetherUI.Managed")) nudgeTiler(p, fg);
+    in.maximizedInFront = here && GetPropW(fg, L"Shellarchy.FullTile") != nullptr;
+    if (autoHide == autohide::Mode::Maximized && here && IsZoomed(fg) && GetPropW(fg, L"Shellarchy.Managed")) nudgeTiler(p, fg);
     POINT pt{};
     // Off the input desktop (tests on a private desktop) the cursor reads as 0,0 — the very corner that counts as the
     // edge: there is no pointer for this panel then.
@@ -384,7 +384,7 @@ static void autoHideArm(Panel* p) {
     if (p->concealed) {
         p->concealed = false;
         p->slide = 0.f;
-        RemovePropW(p->w, L"AetherUI.Concealed");
+        RemovePropW(p->w, L"Shellarchy.Concealed");
         auto r = slideRect(p);
         SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         PostMessageW(host.window, EV_REFRESH, 0, 0);
@@ -617,7 +617,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::fillRound(dc, render::rect(pill), ui::radius::Base * s, D2D1::ColorF(.95f, .68f, .18f, .22f));
             render::text(dc, write, L"SAFE MODE", pill, face, 10.f * s, DWRITE_FONT_WEIGHT_BOLD, D2D1::ColorF(.98f, .76f, .30f), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else
-            render::text(dc, write, L"AETHER", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+            render::text(dc, write, L"SHELLARCHY", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
     }
     for (size_t i = 0; i < l.spaces.size(); ++i) {
         float held = p->press.of(PressSpace + (int)i);
@@ -676,7 +676,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 render::text(dc, write, name.empty() ? L"?" : name.substr(0, 1), tile, face, ui::font::Title * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                              focused ? render::color(t.fg) : render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
-            if (GetPropW(p->tasks[i], L"AetherUI.Pinned")) { // a pinned window: small accent dot on the corner of its tile
+            if (GetPropW(p->tasks[i], L"Shellarchy.Pinned")) { // a pinned window: small accent dot on the corner of its tile
                 float r = 2.6f * s, px = tile.right - 4 * s, py = tile.top + 4 * s;
                 render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r, render::color(t.accent));
             }
@@ -747,7 +747,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
     auto font = SelectObject(dc, p->theme.font);
     FillRect(dc, &r, p->theme.brush);
     bool vertical = panel::isVertical(edge);
-    label(dc, l.logo, vertical ? L"A" : L"      AETHER", p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    label(dc, l.logo, vertical ? L"S" : L"      SHELLARCHY", p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     for (size_t i = 0; i < l.spaces.size(); ++i)
         label(dc, l.spaces[i], std::to_wstring(i + 1), (int)i == current ? p->theme.accent : p->theme.muted,
               DT_CENTER | DT_SINGLELINE | DT_VCENTER);
@@ -769,7 +769,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
             else
                 label(dc, row, title(p->tasks[i]).substr(0, 1), p->tasks[i] == foreground ? p->theme.accent : p->theme.fg,
                       DT_CENTER | DT_SINGLELINE | DT_VCENTER);
-            if (GetPropW(p->tasks[i], L"AetherUI.Pinned")) {
+            if (GetPropW(p->tasks[i], L"Shellarchy.Pinned")) {
                 RECT dot{row.right - 9, row.top + 4, row.right - 4, row.top + 9};
                 auto accent = CreateSolidBrush(p->theme.accent);
                 FillRect(dc, &dot, accent);
@@ -890,6 +890,10 @@ static void menu(HWND w) {
         clipboard.detail = hotkeyText(host.config, L"clipboard", L"Mod+V", host.shell);
         MenuItem settings = item(ShowSettings, tr::MenuSettings);
         settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
+        MenuItem learning;
+        learning.id = ShowOnboarding;
+        learning.label = tr::pick(L"Learning Shellarchy", L"Знакомство с Shellarchy");
+        items.insert(items.end() - 3, std::move(learning));
         items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(clipboard));
         items.insert(items.end() - 3, std::move(settings));
@@ -904,10 +908,10 @@ static void menu(HWND w) {
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 7001 || c == 7002) {
         auto arguments = std::wstring(c == 7001 ? L"--quick" : L"--center") + L" --config \"" + host.config + L"\"";
-        run(w, L"AetherUIQuick.exe", arguments.c_str());
+        run(w, L"ShellarchyQuick.exe", arguments.c_str());
     } else if (c == 7003) {
         auto arguments = std::wstring(L"--show --config \"") + host.config + L"\"";
-        run(w, L"AetherUIClip.exe", arguments.c_str());
+        run(w, L"ShellarchyClip.exe", arguments.c_str());
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
 }
@@ -917,7 +921,7 @@ static void whyHere(HWND w, HWND task) {
     for (int round = 0; round < 3; ++round) {
         whyhere::Facts facts;
         DWORD_PTR answered = 0;
-        auto sink = (HWND)GetPropW(host.window, L"AetherUI.WhySink");
+        auto sink = (HWND)GetPropW(host.window, L"Shellarchy.WhySink");
         if (!sink || !SendMessageTimeoutW(sink, MSG_EXPLAIN_WINDOW, (WPARAM)task, (LPARAM)&facts, SMTO_ABORTIFHUNG, 400, &answered) || !answered)
             facts = whyhere::Facts{};
         auto items = ui::whycard::items(whyhere::explain(facts, tr::russian()));
@@ -933,7 +937,7 @@ static void whyHere(HWND w, HWND task) {
     }
 }
 static void taskMenu(HWND w, HWND task) {
-    auto groupSourceGeneration=(std::uint64_t)(UINT_PTR)GetPropW(task,L"AetherUI.Generation");
+    auto groupSourceGeneration=(std::uint64_t)(UINT_PTR)GetPropW(task,L"Shellarchy.Generation");
     using ui::MenuItem;
     auto item = [](int id, tr::Id label) {
         MenuItem entry;
@@ -951,11 +955,11 @@ static void taskMenu(HWND w, HWND task) {
     MenuItem close = item(3, tr::TaskClose);
     close.danger = true;
     std::vector<MenuItem> items = {item(1, tr::TaskActivate), item(2, tr::TaskMinimize),
-                                  item(4, GetPropW(task, L"AetherUI.Floating") ? tr::SmartReturn : tr::SettingsFloating),
+                                  item(4, GetPropW(task, L"Shellarchy.Floating") ? tr::SmartReturn : tr::SettingsFloating),
                                   MenuItem::line(), move};
     MenuItem pin;
     pin.id = 7;
-    pin.label = GetPropW(task, L"AetherUI.Pinned") ? tr::pick(L"Unpin", L"Открепить") : tr::pick(L"Pin on top", L"Закрепить поверх всех");
+    pin.label = GetPropW(task, L"Shellarchy.Pinned") ? tr::pick(L"Unpin", L"Открепить") : tr::pick(L"Pin on top", L"Закрепить поверх всех");
     items.insert(items.begin() + 3, pin);
     MenuItem why;
     why.id = 8;
@@ -979,7 +983,7 @@ static void taskMenu(HWND w, HWND task) {
     int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 1) activate(task);
     if (c == 2) {
-        if (GetPropW(task, L"AetherUI.RibbonParked")) command(host, MinimizeManaged, (LPARAM)task);
+        if (GetPropW(task, L"Shellarchy.RibbonParked")) command(host, MinimizeManaged, (LPARAM)task);
         else ShowWindowAsync(task, SW_MINIMIZE);
     }
     if (c == 3) PostMessageW(task, WM_CLOSE, 0, 0);
@@ -1288,7 +1292,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     GetWindowRect(w, &band);
                     int x = band.left + (p->layout.media.left + p->layout.media.right) / 2, y = edge == panel::Edge::Bottom ? band.top : band.bottom;
                     auto arguments = L"--media --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
-                    run(w, L"AetherUIQuick.exe", arguments.c_str());
+                    run(w, L"ShellarchyQuick.exe", arguments.c_str());
                 }
                 return 0;
             }
@@ -1321,7 +1325,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     y = edge == panel::Edge::Bottom ? band.top : band.bottom;
                 }
                 auto arguments = L"--center --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
-                run(w, L"AetherUIQuick.exe", arguments.c_str());
+                run(w, L"ShellarchyQuick.exe", arguments.c_str());
                 return 0;
             }
             if (PtInRect(&p->layout.logo, pt)) command(host, Launch);
@@ -1370,7 +1374,7 @@ static BOOL CALLBACK createPanel(HMONITOR mon, HDC, LPRECT, LPARAM) {
     p->direct = device.ready();
     DWORD composition = p->direct ? WS_EX_NOREDIRECTIONBITMAP : 0;
     auto w = CreateWindowExW(WS_EX_TOPMOST | composition | (inspect ? WS_EX_APPWINDOW : WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE),
-                             L"AetherUI.Panel", L"AetherUI Panel", WS_POPUP, mi.rcMonitor.left, mi.rcMonitor.top, 100,
+                             L"Shellarchy.Panel", L"Shellarchy Panel", WS_POPUP, mi.rcMonitor.left, mi.rcMonitor.top, 100,
                              42, nullptr, nullptr, GetModuleHandleW(nullptr), p);
     if (!w) {
         delete p;
@@ -1408,15 +1412,15 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     host = *h;
     loadSettings();
     tilingFrame.configure(host);
-    appbarMsg = RegisterWindowMessageW(L"AetherUI.Appbar");
+    appbarMsg = RegisterWindowMessageW(L"Shellarchy.Appbar");
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"AetherUI.Panel";
+    wc.lpszClassName = L"Shellarchy.Panel";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"AetherUI.Panel";
+    wc.lpszClassName = L"Shellarchy.Panel";
     if (h->shell) {
         wc.lpfnWndProc = desktopProc;
         wc.lpszClassName = L"Progman";
@@ -1431,7 +1435,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                                   nullptr, wc.hInstance, nullptr);
         SetWindowPos(desktop, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
-    wallpapers.configure(host, std::max(0, (int)(UINT_PTR)GetPropW(host.window, L"AetherUI.CurrentSpace") - 1));
+    wallpapers.configure(host, std::max(0, (int)(UINT_PTR)GetPropW(host.window, L"Shellarchy.CurrentSpace") - 1));
     EnumDisplayMonitors(nullptr, nullptr, createPanel, 0);
     syncMedia();
     return !panels.empty();
@@ -1551,7 +1555,7 @@ extern "C" __declspec(dllexport) void Stop() {
     }
     panels.clear();
     if (desktop) DestroyWindow(desktop);
-    UnregisterClassW(L"AetherUI.Panel", GetModuleHandleW(nullptr));
+    UnregisterClassW(L"Shellarchy.Panel", GetModuleHandleW(nullptr));
     UnregisterClassW(L"Progman", GetModuleHandleW(nullptr));
     UnregisterClassW(L"WorkerW", GetModuleHandleW(nullptr));
     desktopTheme.free();

@@ -103,7 +103,7 @@ inline Layout compute(const Metrics& m) {
     int barHeight = l.bar.bottom - l.bar.top;
     int pill = std::min(scale(30, m.dpi), std::max(1, barHeight - 4));
     int pillTop = l.bar.top + (barHeight - pill) / 2;
-    l.logo = {l.bar.left + scale(6, m.dpi), pillTop, l.bar.left + scale(6 + 108, m.dpi), pillTop + pill};
+    l.logo = {l.bar.left + scale(6, m.dpi), pillTop, l.bar.left + scale(6 + 138, m.dpi), pillTop + pill};
     int x = l.logo.right + scale(8, m.dpi);
     for (int i = 0; i < m.spaces; ++i) {
         l.spaces.push_back({x, pillTop, x + pill, pillTop + pill});

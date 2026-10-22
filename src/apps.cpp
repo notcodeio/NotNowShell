@@ -28,7 +28,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                      tr::pick(L"Windows could not start the Store app.\nError code: 0x%08lX",
                               L"Windows не смогла запустить приложение Store.\nКод ошибки: 0x%08lX"),
                      (unsigned long)result);
-            MessageBoxW(nullptr, message, L"AetherUI", MB_ICONERROR);
+            MessageBoxW(nullptr, message, L"Shellarchy", MB_ICONERROR);
             code = 3;
         }
     } else

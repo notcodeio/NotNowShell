@@ -111,7 +111,7 @@ struct ThreadFixture {
 static DWORD WINAPI foreignWindow(void* value) {
     SetThreadDesktop(desk);
     auto f = (ThreadFixture*)value;
-    f->window = CreateWindowExW(0, L"AetherUI.Fixture", L"Unresponsive fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 80,
+    f->window = CreateWindowExW(0, L"Shellarchy.Fixture", L"Unresponsive fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 80,
                                 80, 480, 320, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     SetEvent(f->ready);
     MSG msg;
@@ -179,9 +179,9 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"windows", L"tiling", L"1", config.c_str());
     // The wallpaper crossfade (140 ms) lasts ~2 s in the cores started below: wallpaper_integration.hpp must catch a frame
     // where both pictures are drawn, which a loaded machine (another suite running in parallel) skipped at full speed.
-    SetEnvironmentVariableW(L"AETHERUI_WALLPAPER_FADE_SPEED", L"0.07");
+    SetEnvironmentVariableW(L"SHELLARCHY_WALLPAPER_FADE_SPEED", L"0.07");
     original = GetThreadDesktop(GetCurrentThreadId());
-    std::wstring name = L"AetherUI.Tests." + std::to_wstring(GetCurrentProcessId());
+    std::wstring name = L"Shellarchy.Tests." + std::to_wstring(GetCurrentProcessId());
     desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk != nullptr, "isolated desktop created");
     check(SetThreadDesktop(desk) != 0, "test thread attached to isolated desktop");
@@ -209,19 +209,19 @@ int wmain(int argc, wchar_t** argv) {
           "standalone shell started without Explorer");
     check(until(
               [] {
-                  return locate(L"AetherUI.Controller") && locate(L"AetherUI.Windows") &&
-                         locate(L"AetherUI.Launcher") && locate(L"Shell_TrayWnd");
+                  return locate(L"Shellarchy.Controller") && locate(L"Shellarchy.Windows") &&
+                         locate(L"Shellarchy.Launcher") && locate(L"Shell_TrayWnd");
               },
               45000),
           "all enabled module windows available");
-    HWND host = locate(L"AetherUI.Controller");
-    check(locate(L"AetherUI.Panel") != nullptr, "native panel created without Explorer");
+    HWND host = locate(L"Shellarchy.Controller");
+    check(locate(L"Shellarchy.Panel") != nullptr, "native panel created without Explorer");
     for (auto dll : {L"windows.dll", L"panel.dll", L"launcher.dll", L"tray.dll"})
         check(until([&] { return hasModule(child.dwProcessId, dll); }), "enabled module is loaded");
     WNDCLASSW wc{};
     wc.lpfnWndProc = fixture;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"AetherUI.Fixture";
+    wc.lpszClassName = L"Shellarchy.Fixture";
     RegisterClassW(&wc);
     std::vector<HWND> windows;
     std::vector<RECT> before;
@@ -235,7 +235,7 @@ int wmain(int argc, wchar_t** argv) {
         before.push_back(r);
     }
     PostMessageW(host, EV_REFRESH, 0, 0);
-    check(until([&] { return GetPropW(windows[0], L"AetherUI.Managed") != nullptr; }), "window discovery");
+    check(until([&] { return GetPropW(windows[0], L"Shellarchy.Managed") != nullptr; }), "window discovery");
     check(until([&] {
               RECT a, b, c;
               GetWindowRect(windows[0], &a);
@@ -321,7 +321,7 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] {
               if (ini(config.c_str(), L"windows", L"layout") != L"smart") return false;
               for (int first = 0; first < 3; ++first) {
-                  if (!GetPropW(windows[first], L"AetherUI.Generation")) return false;
+                  if (!GetPropW(windows[first], L"Shellarchy.Generation")) return false;
                   RECT left{};
                   GetWindowRect(windows[first], &left);
                   DwmGetWindowAttribute(windows[first], DWMWA_EXTENDED_FRAME_BOUNDS, &left, sizeof(left));
@@ -344,9 +344,9 @@ int wmain(int argc, wchar_t** argv) {
     auto frameForeground = GetForegroundWindow();
     bool fixtureForeground = std::find(windows.begin(), windows.end(), frameForeground) != windows.end();
     check(until([&] {
-              auto frame = locate(L"AetherUI.TilingFrame");
+              auto frame = locate(L"Shellarchy.TilingFrame");
               return fixtureForeground ? frame && IsWindowVisible(frame) &&
-                         (HWND)GetPropW(frame, L"AetherUI.Frame.Target") == frameForeground : !IsWindowVisible(frame);
+                         (HWND)GetPropW(frame, L"Shellarchy.Frame.Target") == frameForeground : !IsWindowVisible(frame);
           }), fixtureForeground ? "real controller routes current foreground frame to panel" :
                                   "inactive private desktop does not fabricate focus from synthetic foreground event");
     std::vector<RECT> workspaceBaseline(windows.size());
@@ -355,29 +355,29 @@ int wmain(int argc, wchar_t** argv) {
         for (size_t index = 0; index < windows.size(); ++index) {
             RECT bounds{};
             GetWindowRect(windows[index], &bounds);
-            if (!IsWindowVisible(windows[index]) || GetPropW(windows[index], L"AetherUI.Hidden") ||
+            if (!IsWindowVisible(windows[index]) || GetPropW(windows[index], L"Shellarchy.Hidden") ||
                 !EqualRect(&bounds, &workspaceBaseline[index])) return false;
         }
         return true;
     };
     SendMessageW(host, EV_COMMAND, MoveWorkspace + 1, (LPARAM)windows[0]);
-    check(until([&] { return GetPropW(windows[0], L"AetherUI.Hidden") && !IsWindowVisible(windows[0]); }),
+    check(until([&] { return GetPropW(windows[0], L"Shellarchy.Hidden") && !IsWindowVisible(windows[0]); }),
           "smart transfer hides foreign window on destination workspace");
     SendMessageW(host, EV_COMMAND, UndoTiling, 0);
     check(until(restoredWorkspaceGeometry), "global smart undo restores foreign workspace ownership and exact source layout");
     for (auto window : windows) SendMessageW(host, EV_COMMAND, MoveWorkspace + 1, (LPARAM)window);
     check(until([&] {
-              for (auto window : windows) if (!GetPropW(window, L"AetherUI.Hidden") || IsWindowVisible(window)) return false;
+              for (auto window : windows) if (!GetPropW(window, L"Shellarchy.Hidden") || IsWindowVisible(window)) return false;
               return true;
           }), "all foreign tasks can leave source workspace empty");
-    PostMessageW(locate(L"AetherUI.Panel"), WM_RBUTTONUP, MK_RBUTTON, MAKELPARAM(1, 1));
+    PostMessageW(locate(L"Shellarchy.Panel"), WM_RBUTTONUP, MK_RBUTTON, MAKELPARAM(1, 1));
     HWND workspaceMenu = nullptr;
-    check(until([&] { workspaceMenu = locate(L"AetherUI.Menu"); return workspaceMenu && IsWindowVisible(workspaceMenu); }),
+    check(until([&] { workspaceMenu = locate(L"Shellarchy.Menu"); return workspaceMenu && IsWindowVisible(workspaceMenu); }),
           "empty workspace exposes global panel menu without a task target");
     SendMessageW(workspaceMenu, WM_KEYDOWN, VK_HOME, 0);
     for (int index = 0; index < 3; ++index) SendMessageW(workspaceMenu, WM_KEYDOWN, VK_DOWN, 0);
     SendMessageW(workspaceMenu, WM_KEYDOWN, VK_RETURN, 0);
-    check(until([&] { return IsWindowVisible(windows.back()) && !GetPropW(windows.back(), L"AetherUI.Hidden"); }),
+    check(until([&] { return IsWindowVisible(windows.back()) && !GetPropW(windows.back(), L"Shellarchy.Hidden"); }),
           "real panel menu invokes global undo without configured shortcut or focused task");
     for (size_t index = 1; index < windows.size(); ++index) SendMessageW(host, EV_COMMAND, UndoTiling, 0);
     check(until(restoredWorkspaceGeometry), "undo with no focused source client restores all linked transfers in reverse order");
@@ -386,7 +386,7 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] { return IsWindowVisible(windows[0]) && !IsWindowVisible(windows[1]); }),
           "destination workspace exposes transferred foreign task");
     SendMessageW(host, EV_COMMAND, UndoTiling, 0);
-    check(until([&] { return !IsWindowVisible(windows[0]) && GetPropW(windows[0], L"AetherUI.Hidden"); }),
+    check(until([&] { return !IsWindowVisible(windows[0]) && GetPropW(windows[0], L"Shellarchy.Hidden"); }),
           "destination undo returns foreign task without switching the user's workspace");
     SendMessageW(host, EV_COMMAND, Workspace, 0);
     check(until(restoredWorkspaceGeometry), "destination undo preserves exact source layout on return");
@@ -394,33 +394,33 @@ int wmain(int argc, wchar_t** argv) {
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
     HWND tilingNotice = nullptr;
     check(until([&] {
-              tilingNotice = locate(L"AetherUI.TilingNotice");
+              tilingNotice = locate(L"Shellarchy.TilingNotice");
               return tilingNotice && IsWindowVisible(tilingNotice) &&
-                     (UINT_PTR)GetPropW(tilingNotice, L"AetherUI.TilingNoticeReason") == 1;
+                     (UINT_PTR)GetPropW(tilingNotice, L"Shellarchy.TilingNoticeReason") == 1;
           }), "real smart overflow displays nonmodal explanation in panel style");
-    auto retryTarget = (HWND)GetPropW(tilingNotice, L"AetherUI.TilingNoticeTarget");
-    check(retryTarget && GetPropW(retryTarget, L"AetherUI.Floating") &&
+    auto retryTarget = (HWND)GetPropW(tilingNotice, L"Shellarchy.TilingNoticeTarget");
+    check(retryTarget && GetPropW(retryTarget, L"Shellarchy.Floating") &&
               GetDlgItem(tilingNotice, 1) && GetDlgItem(tilingNotice, 2),
           "real overflow exposes accessible retry and launcher-settings actions");
-    auto beforeRetryRevision = (UINT_PTR)GetPropW(host, L"AetherUI.ConfigRevision");
+    auto beforeRetryRevision = (UINT_PTR)GetPropW(host, L"Shellarchy.ConfigRevision");
     WritePrivateProfileStringW(L"windows", L"smartMinWidth", L"320", config.c_str());
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
-    check(until([&] { return (UINT_PTR)GetPropW(host, L"AetherUI.ConfigRevision") > beforeRetryRevision; }),
+    check(until([&] { return (UINT_PTR)GetPropW(host, L"Shellarchy.ConfigRevision") > beforeRetryRevision; }),
           "configuration revision acknowledges completed module reload before retry");
     check(until([&] {
-              tilingNotice = locate(L"AetherUI.TilingNotice");
+              tilingNotice = locate(L"Shellarchy.TilingNotice");
               return tilingNotice && IsWindowVisible(tilingNotice);
           }), "overflow explanation survives live preference correction");
-    retryTarget = (HWND)GetPropW(tilingNotice, L"AetherUI.TilingNoticeTarget");
+    retryTarget = (HWND)GetPropW(tilingNotice, L"Shellarchy.TilingNoticeTarget");
     SendMessageW(GetDlgItem(tilingNotice, 1), BM_CLICK, 0, 0);
-    check(until([&] { return !GetPropW(retryTarget, L"AetherUI.Floating"); }),
+    check(until([&] { return !GetPropW(retryTarget, L"Shellarchy.Floating"); }),
           "native retry button returns foreign window to smart tiling");
     for (auto window : windows) SendMessageW(host, EV_COMMAND, RetryTiling, (LPARAM)window);
     check(until([&] {
-              for (auto window : windows) if (GetPropW(window, L"AetherUI.Floating")) return false;
+              for (auto window : windows) if (GetPropW(window, L"Shellarchy.Floating")) return false;
               return true;
           }), "remaining deferred windows can be explicitly retried without overlap fallback");
-    check(until([&] { return !GetPropW(host, L"AetherUI.TileGliding"); }), "tiling glides have finished before the layout is sampled");
+    check(until([&] { return !GetPropW(host, L"Shellarchy.TileGliding"); }), "tiling glides have finished before the layout is sampled");
     RECT smartBefore{};
     RECT smartFirst{}, smartSecond{};
     GetWindowRect(windows[2], &smartBefore);
@@ -444,9 +444,9 @@ int wmain(int argc, wchar_t** argv) {
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
     HWND fallbackNotice = nullptr;
     check(until([&] {
-              fallbackNotice = locate(L"AetherUI.LauncherTilingNotice");
-              return !locate(L"AetherUI.Panel") && fallbackNotice && IsWindowVisible(fallbackNotice) &&
-                     (UINT_PTR)GetPropW(fallbackNotice, L"AetherUI.TilingNoticeReason") == 4;
+              fallbackNotice = locate(L"Shellarchy.LauncherTilingNotice");
+              return !locate(L"Shellarchy.Panel") && fallbackNotice && IsWindowVisible(fallbackNotice) &&
+                     (UINT_PTR)GetPropW(fallbackNotice, L"Shellarchy.TilingNoticeReason") == 4;
           }), "disabled panel routes unsafe-shortcut explanation through launcher");
     SendMessageW(GetDlgItem(fallbackNotice, 1), BM_CLICK, 0, 0);
     check(until([&] { return !IsWindowVisible(fallbackNotice); }), "global shortcut warning acknowledges without window target");
@@ -456,9 +456,9 @@ int wmain(int argc, wchar_t** argv) {
     frameForeground = GetForegroundWindow();
     fixtureForeground = std::find(windows.begin(), windows.end(), frameForeground) != windows.end();
     check(until([&] {
-              auto frame = locate(L"AetherUI.LauncherTilingFrame");
+              auto frame = locate(L"Shellarchy.LauncherTilingFrame");
               return fixtureForeground ? frame && IsWindowVisible(frame) &&
-                         (HWND)GetPropW(frame, L"AetherUI.Frame.Target") == frameForeground : !IsWindowVisible(frame);
+                         (HWND)GetPropW(frame, L"Shellarchy.Frame.Target") == frameForeground : !IsWindowVisible(frame);
           }), fixtureForeground ? "active frame continues through launcher when panel is disabled" :
                                   "launcher fallback also rejects fabricated foreground on inactive private desktop");
     WritePrivateProfileStringW(L"keys", L"focusLeft", L"", config.c_str());
@@ -467,13 +467,13 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] {
               RECT restored{};
               GetWindowRect(windows[2], &restored);
-              return locate(L"AetherUI.Panel") && EqualRect(&smartBefore, &restored);
+              return locate(L"Shellarchy.Panel") && EqualRect(&smartBefore, &restored);
           }), "restoring panel and clearing optional key preserves smart layout");
     SendMessageW(host, EV_COMMAND, LayoutMaster, 0);
     check(until([&] { return ini(config.c_str(), L"windows", L"layout") == L"master"; }),
           "smart mode can return to persisted legacy layout");
-    check(until([&] { return !IsWindowVisible(locate(L"AetherUI.TilingFrame")) &&
-                             !IsWindowVisible(locate(L"AetherUI.LauncherTilingFrame")); }),
+    check(until([&] { return !IsWindowVisible(locate(L"Shellarchy.TilingFrame")) &&
+                             !IsWindowVisible(locate(L"Shellarchy.LauncherTilingFrame")); }),
           "legacy layout releases all active-frame surfaces");
     auto originalRatio = number(config.c_str(), L"windows", L"masterPercent", 58, 20, 80);
     RECT beforeRatio;
@@ -586,7 +586,7 @@ int wmain(int argc, wchar_t** argv) {
     DWORD stalledId = 0;
     auto stalledThread = CreateThread(nullptr, 0, foreignWindow, &stalled, 0, &stalledId);
     check(stalledThread && WaitForSingleObject(stalled.ready, 3000) == WAIT_OBJECT_0, "foreign fixture thread created");
-    check(until([&] { return GetPropW(stalled.window, L"AetherUI.Managed") != nullptr; }),
+    check(until([&] { return GetPropW(stalled.window, L"Shellarchy.Managed") != nullptr; }),
           "foreign fixture discovered");
     check(SuspendThread(stalledThread) != DWORD(-1), "freeze foreign fixture thread");
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
@@ -606,7 +606,7 @@ int wmain(int argc, wchar_t** argv) {
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid.uCallbackMessage = WM_APP + 50;
     nid.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-    wcscpy(nid.szTip, L"AetherUI integration icon");
+    wcscpy(nid.szTip, L"Shellarchy integration icon");
     check(Shell_NotifyIconW(NIM_ADD, &nid) != 0, "real Shell_NotifyIcon NIM_ADD accepted");
     auto tray = locate(L"Shell_TrayWnd");
     check(until([&] { return IsWindowVisible(tray) != 0; }), "tray icon makes native tray visible");
@@ -661,9 +661,9 @@ int wmain(int argc, wchar_t** argv) {
     wcscpy(nid.szInfo, L"Native Unicode notification: Пример");
     callbackEvent = 0;
     check(Shell_NotifyIconW(NIM_MODIFY, &nid) != 0, "real Shell_NotifyIcon notification accepted");
-    check(until([] { return callbackEvent == NIN_BALLOONSHOW && IsWindowVisible(locate(L"AetherUI.Notification")); }),
+    check(until([] { return callbackEvent == NIN_BALLOONSHOW && IsWindowVisible(locate(L"Shellarchy.Notification")); }),
           "notification displays and reports BALLOONSHOW");
-    auto balloon = locate(L"AetherUI.Notification");
+    auto balloon = locate(L"Shellarchy.Notification");
     callbackEvent = 0;
     SendMessageW(balloon, WM_LBUTTONUP, 0, MAKELPARAM(20, 60));
     check(until([&] { return callbackEvent == NIN_BALLOONUSERCLICK && !IsWindowVisible(balloon); }),
@@ -729,7 +729,7 @@ int wmain(int argc, wchar_t** argv) {
     check(!IsWindowVisible(balloon), "deleting tray icon removes its pending notifications");
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] { return !IsWindowVisible(windows[0]); }), "workspace prepared for live settings test");
-    check(until([&] { return (UINT_PTR)GetPropW(windows[0], L"AetherUI.Workspace") == 1 && (UINT_PTR)GetPropW(host, L"AetherUI.CurrentSpace") == 2; }),
+    check(until([&] { return (UINT_PTR)GetPropW(windows[0], L"Shellarchy.Workspace") == 1 && (UINT_PTR)GetPropW(host, L"Shellarchy.CurrentSpace") == 2; }),
           "the windows module publishes the workspace of every window and the current one for the overview");
     ShowWindow(windows[0], SW_SHOWNOACTIVATE);
     check(until([&] { return !IsWindowVisible(windows[0]); }),
@@ -746,20 +746,20 @@ int wmain(int argc, wchar_t** argv) {
     CloseHandle(request.hThread);
     check(requestExit == 0, "settings CLI delivers request to running shell");
     check(until([] {
-              auto launcher = locate(L"AetherUI.Launcher");
-              return launcher && IsWindowVisible(launcher) && GetPropW(launcher, L"AetherUI.SettingsMode");
+              auto launcher = locate(L"Shellarchy.Launcher");
+              return launcher && IsWindowVisible(launcher) && GetPropW(launcher, L"Shellarchy.SettingsMode");
           }), "settings CLI opens preferences inside launcher");
-    auto settings = locate(L"AetherUI.Launcher");
+    auto settings = locate(L"Shellarchy.Launcher");
     IAccessible* externalSettings = nullptr;
     check(SUCCEEDED(AccessibleObjectFromWindow(settings, OBJID_CLIENT, IID_IAccessible, (void**)&externalSettings)) && externalSettings,
           "external process retrieves settings accessibility from real launcher and core");
     VARIANT section{}; section.vt = VT_I4; section.lVal = 1001;
     check(externalSettings->accDoDefaultAction(section) == S_OK &&
-              (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 3,
+              (UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsPage") == 3,
           "marshaled section action reaches actual settings page");
     section.lVal = 1;
     check(externalSettings->accDoDefaultAction(section) == S_OK &&
-              (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 1,
+              (UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsPage") == 1,
           "marshaled back action returns to section list");
     SendMessageW(settings, WM_ACTIVATE, WA_INACTIVE, 0);
     SendMessageW(settings, WM_ACTIVATE, WA_ACTIVE, 0);
@@ -770,18 +770,18 @@ int wmain(int argc, wchar_t** argv) {
     check(externalSettings->get_accState(section, &reactivatedRole) == S_OK && !(reactivatedRole.lVal & STATE_SYSTEM_UNAVAILABLE),
           "reactivating page resumes actual accessibility actions");
     externalSettings->Release();
-    check(!locate(L"AetherUI.Settings") && !hasModule(child.dwProcessId, L"settings.dll"),
+    check(!locate(L"Shellarchy.Settings") && !hasModule(child.dwProcessId, L"settings.dll"),
           "settings have no separate native window or DLL");
     auto settingsKey = [&](UINT key) { SendMessageW(settings, WM_KEYDOWN, key, 0); };
     auto settingsText = [&](const wchar_t* value) {
         for (auto character = value; *character; ++character) SendMessageW(settings, WM_CHAR, *character, 0);
     };
-    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsSelected") == 2,
+    check((UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsSelected") == 2,
           "back to the section list leaves the cursor on the section that was open");
     settingsKey(VK_RETURN);
-    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 3, "keyboard enters Windows preferences section");
+    check((UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsPage") == 3, "keyboard enters Windows preferences section");
     settingsKey(VK_DOWN); // tiling, then the gap number (the Snap toggle follows "Games float")
-    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsSelected") == 2, "the cursor stands on the gap row");
+    check((UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsSelected") == 2, "the cursor stands on the gap row");
     settingsKey(VK_RETURN);
     settingsText(L"12");
     settingsKey(VK_RETURN);
@@ -789,12 +789,12 @@ int wmain(int argc, wchar_t** argv) {
           "preferences debounce and persist a validated number");
     check(GetFileAttributesW((config + L".before-settings.bak").c_str()) != INVALID_FILE_ATTRIBUTES,
           "preferences create a configuration backup");
-    check(IsWindowVisible(settings) && GetPropW(settings, L"AetherUI.SettingsMode"),
+    check(IsWindowVisible(settings) && GetPropW(settings, L"Shellarchy.SettingsMode"),
           "live reload preserves the open preferences page");
     settingsKey(VK_RETURN);
     settingsText(L"999");
     settingsKey(VK_RETURN);
-    check(GetPropW(settings, L"AetherUI.SettingsInvalid") != nullptr, "invalid preference highlighted without a dialog");
+    check(GetPropW(settings, L"Shellarchy.SettingsInvalid") != nullptr, "invalid preference highlighted without a dialog");
     Sleep(350);
     pump();
     check(ini(config.c_str(), L"windows", L"gap") == L"12", "invalid preference never reaches the INI");
@@ -803,8 +803,8 @@ int wmain(int argc, wchar_t** argv) {
     settingsKey(VK_RETURN);
     settingsText(L"13");
     settingsKey(VK_RETURN);
-    check(until([&] { return !GetPropW(settings, L"AetherUI.SettingsPending") &&
-                             GetPropW(settings, L"AetherUI.SettingsInvalid"); }),
+    check(until([&] { return !GetPropW(settings, L"Shellarchy.SettingsPending") &&
+                             GetPropW(settings, L"Shellarchy.SettingsInvalid"); }),
           "failed atomic replacement rolls back pending preferences");
     check(ini(config.c_str(), L"windows", L"gap") == L"12", "write failure preserves live configuration");
     CloseHandle(lockedConfig);
@@ -817,11 +817,11 @@ int wmain(int argc, wchar_t** argv) {
     settingsText(L"15");
     settingsKey(VK_RETURN);
     settingsKey(VK_ESCAPE);
-    check(GetPropW(settings, L"AetherUI.SettingsMode") && (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 1,
+    check(GetPropW(settings, L"Shellarchy.SettingsMode") && (UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsPage") == 1,
           "Escape in a preferences section returns to the section list");
     settingsKey(VK_ESCAPE);
     check(until([&] { return ini(config.c_str(), L"windows", L"gap") == L"15" && IsWindowVisible(settings) &&
-                             !GetPropW(settings, L"AetherUI.SettingsMode"); }),
+                             !GetPropW(settings, L"Shellarchy.SettingsMode"); }),
           "returning to results flushes pending changes without closing launcher");
     SendMessageW(host, EV_COMMAND, ShowSettings, 0);
     settingsKey(VK_DOWN);
@@ -831,33 +831,33 @@ int wmain(int argc, wchar_t** argv) {
     settingsKey(VK_RETURN);
     settingsText(L"99");
     settingsKey(VK_ESCAPE);
-    check(GetPropW(settings, L"AetherUI.SettingsMode") && (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 3,
+    check(GetPropW(settings, L"Shellarchy.SettingsMode") && (UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsPage") == 3,
           "Escape cancels an uncommitted edit and stays in the section");
     settingsKey(VK_ESCAPE);
     settingsKey(VK_ESCAPE);
     Sleep(350);
     pump();
-    check(!GetPropW(settings, L"AetherUI.SettingsMode") && ini(config.c_str(), L"windows", L"gap") == L"15",
+    check(!GetPropW(settings, L"Shellarchy.SettingsMode") && ini(config.c_str(), L"windows", L"gap") == L"15",
           "Escape steps back to application results without the cancelled edit");
     SendMessageW(host, EV_COMMAND, ShowSettings, 0);
     settingsKey(VK_TAB);
     settingsKey(VK_TAB);
     settingsKey(VK_TAB);
-    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 4, "Tab switches preferences sections");
+    check((UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsPage") == 4, "Tab switches preferences sections");
     settingsKey(VK_DOWN);
     auto originalLauncherKey = ini(config.c_str(), L"keys", L"launcher", L"Mod+Space");
     settingsKey(VK_RETURN);
     SendMessageW(settings, WM_APP + 79, VK_F12, MOD_CONTROL | MOD_ALT | MOD_SHIFT);
-    check(GetPropW(settings, L"AetherUI.SettingsInvalid") != nullptr,
+    check(GetPropW(settings, L"Shellarchy.SettingsInvalid") != nullptr,
           "captured shortcut cannot collide with configured emergency shortcut");
     check(ini(config.c_str(), L"keys", L"launcher", L"Mod+Space") == originalLauncherKey,
           "shortcut conflict leaves live binding unchanged");
     settingsKey(VK_ESCAPE);
-    check((UINT_PTR)GetPropW(settings, L"AetherUI.SettingsPage") == 1 &&
-              (UINT_PTR)GetPropW(settings, L"AetherUI.SettingsSelected") == 3,
+    check((UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsPage") == 1 &&
+              (UINT_PTR)GetPropW(settings, L"Shellarchy.SettingsSelected") == 3,
           "Escape back to the section list keeps the cursor on the section that was open");
     settingsKey(VK_ESCAPE);
-    check(!GetPropW(settings, L"AetherUI.SettingsMode") && IsWindowVisible(settings),
+    check(!GetPropW(settings, L"Shellarchy.SettingsMode") && IsWindowVisible(settings),
           "targeted Escape returns to application results");
     SendMessageW(GetDlgItem(settings, 1), WM_KEYDOWN, VK_ESCAPE, 0);
     check(until([&] { return !IsWindowVisible(settings); }), "second targeted Escape closes launcher");
@@ -865,14 +865,14 @@ int wmain(int argc, wchar_t** argv) {
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
     check(until([&] {
               RECT r;
-              auto panel = locate(L"AetherUI.Panel");
+              auto panel = locate(L"Shellarchy.Panel");
               GetWindowRect(panel, &r);
               MONITORINFO mi{sizeof(mi)};
               GetMonitorInfoW(MonitorFromWindow(panel, MONITOR_DEFAULTTONEAREST), &mi);
               return r.bottom == mi.rcMonitor.bottom;
           }),
           "panel moves to bottom without restarting shell");
-    check(!IsWindowVisible(windows[0]) && GetPropW(windows[0], L"AetherUI.Managed"),
+    check(!IsWindowVisible(windows[0]) && GetPropW(windows[0], L"Shellarchy.Managed"),
           "live settings preserve workspace ownership");
     PostMessageW(host, EV_COMMAND, Workspace, 0);
     check(until([&] { return IsWindowVisible(windows[0]); }), "workspace remains usable after live configuration");
@@ -880,16 +880,16 @@ int wmain(int argc, wchar_t** argv) {
     PostMessageW(host, EV_COMMAND, ReloadConfig, 0);
     check(until([&] { return !hasModule(child.dwProcessId, L"launcher.dll"); }),
           "live module disable unloads launcher DLL");
-    check(GetPropW(windows[0], L"AetherUI.Managed") != nullptr, "unrelated module disable preserves managed windows");
+    check(GetPropW(windows[0], L"Shellarchy.Managed") != nullptr, "unrelated module disable preserves managed windows");
     WritePrivateProfileStringW(L"modules", L"launcher", L"1", config.c_str());
     PostMessageW(host, EV_COMMAND, ReloadConfig, 0);
-    check(until([&] { return hasModule(child.dwProcessId, L"launcher.dll") && locate(L"AetherUI.Launcher"); }),
+    check(until([&] { return hasModule(child.dwProcessId, L"launcher.dll") && locate(L"Shellarchy.Launcher"); }),
           "live module enable loads launcher DLL");
     PostMessageW(host, EV_COMMAND, ShowSettings, 0);
-    check(until([] { return GetPropW(locate(L"AetherUI.Launcher"), L"AetherUI.SettingsMode") != nullptr; }),
+    check(until([] { return GetPropW(locate(L"Shellarchy.Launcher"), L"Shellarchy.SettingsMode") != nullptr; }),
           "preferences reopen after launcher DLL reload");
     IAccessible* retainedSettings = nullptr;
-    check(SUCCEEDED(AccessibleObjectFromWindow(locate(L"AetherUI.Launcher"), OBJID_CLIENT, IID_IAccessible, (void**)&retainedSettings)) && retainedSettings,
+    check(SUCCEEDED(AccessibleObjectFromWindow(locate(L"Shellarchy.Launcher"), OBJID_CLIENT, IID_IAccessible, (void**)&retainedSettings)) && retainedSettings,
           "accessibility client retains interface across launcher unload");
     WritePrivateProfileStringW(L"modules", L"launcher", L"0", config.c_str());
     PostMessageW(host, EV_COMMAND, ReloadConfig, 0);
@@ -901,7 +901,7 @@ int wmain(int argc, wchar_t** argv) {
           "retained marshaled accessibility safely disconnects after DLL is absent");
     SysFreeString(retainedName);
     PostMessageW(host, EV_COMMAND, ShowSettings, 0);
-    check(until([] { return GetPropW(locate(L"AetherUI.Launcher"), L"AetherUI.SettingsMode") != nullptr; }),
+    check(until([] { return GetPropW(locate(L"Shellarchy.Launcher"), L"Shellarchy.SettingsMode") != nullptr; }),
           "settings command loads launcher on demand when its module was disabled");
     retainedSelf.lVal = 1001;
     check(retainedSettings->accDoDefaultAction(retainedSelf) == CO_E_OBJNOTCONNECTED,
@@ -909,19 +909,19 @@ int wmain(int argc, wchar_t** argv) {
     retainedSettings->Release();
     WritePrivateProfileStringW(L"modules", L"launcher", L"1", config.c_str());
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
-    PostMessageW(locate(L"AetherUI.Launcher"), WM_CLOSE, 0, 0);
+    PostMessageW(locate(L"Shellarchy.Launcher"), WM_CLOSE, 0, 0);
     WritePrivateProfileStringW(L"rule:wrong", L"process", L"not-this-process.exe", config.c_str());
     WritePrivateProfileStringW(L"rule:wrong", L"workspace", L"3", config.c_str());
     WritePrivateProfileStringW(L"rule:fixture", L"process", L"integration-tests.exe", config.c_str());
-    WritePrivateProfileStringW(L"rule:fixture", L"class", L"AetherUI.RuleFixture", config.c_str());
+    WritePrivateProfileStringW(L"rule:fixture", L"class", L"Shellarchy.RuleFixture", config.c_str());
     WritePrivateProfileStringW(L"rule:fixture", L"workspace", L"2", config.c_str());
     WritePrivateProfileStringW(L"rule:fixture", L"floating", L"1", config.c_str());
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
-    wc.lpszClassName = L"AetherUI.RuleFixture";
+    wc.lpszClassName = L"Shellarchy.RuleFixture";
     RegisterClassW(&wc);
     auto ruleWindow = CreateWindowExW(0, wc.lpszClassName, L"Rule fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100,
                                       420, 320, nullptr, nullptr, wc.hInstance, nullptr);
-    check(until([&] { return GetPropW(ruleWindow, L"AetherUI.Managed") && !IsWindowVisible(ruleWindow); }),
+    check(until([&] { return GetPropW(ruleWindow, L"Shellarchy.Managed") && !IsWindowVisible(ruleWindow); }),
           "process and class rule assigns workspace");
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] { return IsWindowVisible(ruleWindow); }), "rule-assigned window appears on destination workspace");
@@ -932,7 +932,7 @@ int wmain(int argc, wchar_t** argv) {
     // "Why is this window here?" (window_reason.hpp): the windows module answers on its own thread into memory of the core
     // process, so the reply is allocated there and read back.
     auto explainWindow = [&](HWND target, whyhere::Facts& facts) {
-        auto sink = (HWND)GetPropW(host, L"AetherUI.WhySink");
+        auto sink = (HWND)GetPropW(host, L"Shellarchy.WhySink");
         DWORD corePid = 0;
         GetWindowThreadProcessId(host, &corePid);
         auto core = OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, FALSE, corePid);
@@ -982,8 +982,8 @@ int wmain(int argc, wchar_t** argv) {
         auto pinWindow = CreateWindowExW(0, L"AuiTest.PinFixture", L"Please pin me now", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100,
                                          420, 320, nullptr, nullptr, wc.hInstance, nullptr);
         auto topmost = [](HWND w) { return (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0; };
-        check(until([&] { return GetPropW(pinWindow, L"AetherUI.Pinned") && topmost(pinWindow); }), "rule pin=1 pins the window on top");
-        check(GetPropW(pinWindow, L"AetherUI.Managed") && until([&] { return GetPropW(pinWindow, L"AetherUI.Floating") != nullptr; }),
+        check(until([&] { return GetPropW(pinWindow, L"Shellarchy.Pinned") && topmost(pinWindow); }), "rule pin=1 pins the window on top");
+        check(GetPropW(pinWindow, L"Shellarchy.Managed") && until([&] { return GetPropW(pinWindow, L"Shellarchy.Floating") != nullptr; }),
               "a pinned window leaves the tiling");
         {
             whyhere::Facts why;
@@ -1000,10 +1000,10 @@ int wmain(int argc, wchar_t** argv) {
               "rule width= sizes a floating window to a share of the screen");
         check(pinRect.bottom - pinRect.top >= screenHeight * 30 / 100 && pinRect.bottom - pinRect.top <= screenHeight * 45 / 100,
               "rule height= sizes a floating window to a share of the screen");
-        auto sentinel = CreateWindowExW(0, L"AetherUI.Fixture", L"Sentinel", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 140, 140, 400, 300, nullptr,
+        auto sentinel = CreateWindowExW(0, L"Shellarchy.Fixture", L"Sentinel", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 140, 140, 400, 300, nullptr,
                                         nullptr, wc.hInstance, nullptr);
         PostMessageW(host, EV_REFRESH, 0, 0);
-        check(until([&] { return GetPropW(sentinel, L"AetherUI.Managed") != nullptr; }) && !GetPropW(ignoredWindow, L"AetherUI.Managed"),
+        check(until([&] { return GetPropW(sentinel, L"Shellarchy.Managed") != nullptr; }) && !GetPropW(ignoredWindow, L"Shellarchy.Managed"),
               "rule ignore=1 leaves the window alone");
         {
             whyhere::Facts why;
@@ -1015,7 +1015,7 @@ int wmain(int argc, wchar_t** argv) {
             RegisterClassW(&wc);
             auto whyWindow = CreateWindowExW(0, L"AuiTest.WhyFixture", L"Why fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 160, 160, 400, 300, nullptr, nullptr, wc.hInstance, nullptr);
             PostMessageW(host, EV_REFRESH, 0, 0);
-            check(until([&] { return GetPropW(whyWindow, L"AetherUI.Managed") != nullptr; }), "why-here fixture is managed");
+            check(until([&] { return GetPropW(whyWindow, L"Shellarchy.Managed") != nullptr; }), "why-here fixture is managed");
             PostMessageW(host, EV_COMMAND, RuleFromWindow, (LPARAM)whyWindow);
             check(until([&] { return whyVerdict(whyWindow, why) == whyhere::Verdict::FloatRule; }) && !wcscmp(why.rule, L"integration-tests"),
                   "why-here: the rule command floats the window and names the new rule");
@@ -1030,24 +1030,24 @@ int wmain(int argc, wchar_t** argv) {
         DestroyWindow(ignoredWindow);
         DestroyWindow(sentinel);
         PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
-        check(until([&] { return GetPropW(host, L"AetherUI.CurrentSpace") == (HANDLE)2; }) && until([&] { return IsWindowVisible(pinWindow) != 0; }),
+        check(until([&] { return GetPropW(host, L"Shellarchy.CurrentSpace") == (HANDLE)2; }) && until([&] { return IsWindowVisible(pinWindow) != 0; }),
               "a pinned window stays visible on every workspace");
         PostMessageW(host, EV_COMMAND, Workspace, 0);
-        check(until([&] { return GetPropW(host, L"AetherUI.CurrentSpace") == (HANDLE)1; }), "back on the first workspace");
+        check(until([&] { return GetPropW(host, L"Shellarchy.CurrentSpace") == (HANDLE)1; }), "back on the first workspace");
         PostMessageW(host, EV_COMMAND, TogglePin, (LPARAM)pinWindow);
-        check(until([&] { return !topmost(pinWindow) && !GetPropW(pinWindow, L"AetherUI.Pinned"); }), "the pin command unpins a pinned window");
+        check(until([&] { return !topmost(pinWindow) && !GetPropW(pinWindow, L"Shellarchy.Pinned"); }), "the pin command unpins a pinned window");
         PostMessageW(host, EV_COMMAND, TogglePin, (LPARAM)pinWindow);
-        check(until([&] { return topmost(pinWindow) && GetPropW(pinWindow, L"AetherUI.Pinned"); }), "the pin command pins it again");
+        check(until([&] { return topmost(pinWindow) && GetPropW(pinWindow, L"Shellarchy.Pinned"); }), "the pin command pins it again");
         DestroyWindow(pinWindow);
         // Scratchpad: first press starts the command and takes over its window, then it hides and shows without closing.
         PostMessageW(host, EV_COMMAND, Scratchpad, 0);
         HWND scratch = nullptr;
         check(until([&] {
                   scratch = FindWindowW(L"AuiTest.ScratchFixture", nullptr);
-                  return scratch && GetPropW(scratch, L"AetherUI.Managed") && topmost(scratch) && IsWindowVisible(scratch);
+                  return scratch && GetPropW(scratch, L"Shellarchy.Managed") && topmost(scratch) && IsWindowVisible(scratch);
               }, 30000),
               "scratchpad starts its command and takes the new window over as a topmost window");
-        check(until([&] { return GetPropW(scratch, L"AetherUI.Floating") != nullptr; }), "a scratchpad window is not tiled");
+        check(until([&] { return GetPropW(scratch, L"Shellarchy.Floating") != nullptr; }), "a scratchpad window is not tiled");
         {
             whyhere::Facts why;
             check(whyVerdict(scratch, why) == whyhere::Verdict::Scratchpad && why.scratchpad == 1, "why-here: a scratchpad window says which scratchpad it is");
@@ -1068,7 +1068,7 @@ int wmain(int argc, wchar_t** argv) {
         PostMessageW(host, EV_COMMAND, Scratchpad, 0);
         check(until([&] { return !IsWindowVisible(scratch); }) && IsWindow(scratch), "the second press hides the scratchpad without closing it");
         PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
-        check(until([&] { return GetPropW(host, L"AetherUI.CurrentSpace") == (HANDLE)2; }), "switched to the second workspace while it is hidden");
+        check(until([&] { return GetPropW(host, L"Shellarchy.CurrentSpace") == (HANDLE)2; }), "switched to the second workspace while it is hidden");
         PostMessageW(host, EV_COMMAND, Scratchpad, 0);
         check(until([&] { return IsWindowVisible(scratch) != 0; }), "the third press shows it on the current workspace");
         RECT shownAgain{};
@@ -1079,14 +1079,14 @@ int wmain(int argc, wchar_t** argv) {
               }),
               "it returns where the user left it");
         PostMessageW(host, EV_COMMAND, Workspace, 0);
-        check(until([&] { return GetPropW(host, L"AetherUI.CurrentSpace") == (HANDLE)1; }) && IsWindowVisible(scratch), "the scratchpad follows to every workspace");
+        check(until([&] { return GetPropW(host, L"Shellarchy.CurrentSpace") == (HANDLE)1; }) && IsWindowVisible(scratch), "the scratchpad follows to every workspace");
         auto firstScratch = scratch;
         PostMessageW(scratch, WM_CLOSE, 0, 0);
         check(until([&] { return !IsWindow(firstScratch); }), "the user closes the scratchpad window");
         PostMessageW(host, EV_COMMAND, Scratchpad, 0);
         check(until([&] {
                   scratch = FindWindowW(L"AuiTest.ScratchFixture", nullptr);
-                  return scratch && scratch != firstScratch && GetPropW(scratch, L"AetherUI.Managed") && IsWindowVisible(scratch);
+                  return scratch && scratch != firstScratch && GetPropW(scratch, L"Shellarchy.Managed") && IsWindowVisible(scratch);
               }, 30000),
               "after closing, the next press starts the command again");
         PostMessageW(scratch, WM_CLOSE, 0, 0);
@@ -1094,24 +1094,24 @@ int wmain(int argc, wchar_t** argv) {
         SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
         SendMessageW(host, EV_COMMAND, Workspace, 0);
     }
-    wc.lpszClassName = L"AetherUI.Fixture";
+    wc.lpszClassName = L"Shellarchy.Fixture";
     SendMessageW(host, EV_COMMAND, Workspace, 0);
-    WritePrivateProfileStringW(L"applications", L"AetherUIRefreshFixture", L"action:sound", config.c_str());
+    WritePrivateProfileStringW(L"applications", L"ShellarchyRefreshFixture", L"action:sound", config.c_str());
     PostMessageW(host, EV_COMMAND, Launch, 0);
-    check(until([] { return IsWindowVisible(locate(L"AetherUI.Launcher")) != 0; }), "launcher opens on command");
-    auto launcher = locate(L"AetherUI.Launcher"), query = GetDlgItem(launcher, 1);
-    SendMessageW(query, WM_SETTEXT, 0, (LPARAM)L"AetherUIRefreshFixture");
-    WritePrivateProfileStringW(L"applications", L"AetherUIRefreshFixture", L"action:network", config.c_str());
+    check(until([] { return IsWindowVisible(locate(L"Shellarchy.Launcher")) != 0; }), "launcher opens on command");
+    auto launcher = locate(L"Shellarchy.Launcher"), query = GetDlgItem(launcher, 1);
+    SendMessageW(query, WM_SETTEXT, 0, (LPARAM)L"ShellarchyRefreshFixture");
+    WritePrivateProfileStringW(L"applications", L"ShellarchyRefreshFixture", L"action:network", config.c_str());
     SendMessageW(query, WM_KEYDOWN, VK_F5, 0);
-    check(controlText(query) == L"AetherUIRefreshFixture", "F5 reindex preserves current launcher query");
+    check(controlText(query) == L"ShellarchyRefreshFixture", "F5 reindex preserves current launcher query");
     PostMessageW(query, WM_KEYDOWN, VK_RETURN, 0);
     check(until([] {
-              auto c = locate(L"AetherUI.Control");
-              return c && GetPropW(c, L"AetherUI.Control.Mode") == (HANDLE)1 && GetPropW(c, L"AetherUI.Control.Items");
+              auto c = locate(L"Shellarchy.Control");
+              return c && GetPropW(c, L"Shellarchy.Control.Mode") == (HANDLE)1 && GetPropW(c, L"Shellarchy.Control.Items");
           }),
           "F5 replaces changed application target and executes new network action");
     auto closeLaunchedControl = [&] {
-        auto c = locate(L"AetherUI.Control");
+        auto c = locate(L"Shellarchy.Control");
         DWORD pid = 0;
         GetWindowThreadProcessId(c, &pid);
         auto process = OpenProcess(SYNCHRONIZE, FALSE, pid);
@@ -1131,19 +1131,19 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"launcher", L"history", L"0", config.c_str());
     PostMessageW(host, EV_COMMAND, Launch, 0);
     check(until([&] { return IsWindowVisible(launcher) != 0; }), "launcher reopens for disabled history test");
-    SendMessageW(query, WM_SETTEXT, 0, (LPARAM)L"AetherUIRefreshFixture");
+    SendMessageW(query, WM_SETTEXT, 0, (LPARAM)L"ShellarchyRefreshFixture");
     SendMessageW(query, WM_KEYDOWN, VK_F5, 0);
     PostMessageW(query, WM_KEYDOWN, VK_RETURN, 0);
     check(until([] {
-              auto c = locate(L"AetherUI.Control");
-              return c && GetPropW(c, L"AetherUI.Control.Items");
+              auto c = locate(L"Shellarchy.Control");
+              return c && GetPropW(c, L"Shellarchy.Control.Items");
           }),
           "history disabled still permits normal application launch");
     check(closeLaunchedControl(), "history-disabled launched control exits cleanly");
     check(number(historyPath.c_str(), L"entry:0", L"uses", 0, 0, 999999) == 1 &&
               ini(historyPath.c_str(), L"entry:0", L"last") == historyStamp,
           "disabled history leaves existing usage and timestamp unchanged");
-    WritePrivateProfileStringW(L"applications", L"AetherUIRefreshFixture", nullptr, config.c_str());
+    WritePrivateProfileStringW(L"applications", L"ShellarchyRefreshFixture", nullptr, config.c_str());
     WritePrivateProfileStringW(L"launcher", L"history", L"1", config.c_str());
     SendMessageW(launcher, WM_CLOSE, 0, 0);
     DeleteFileW(historyPath.c_str());
@@ -1157,7 +1157,7 @@ int wmain(int argc, wchar_t** argv) {
             GetWindowRect(windows[i], &r);
             return EqualRect(&r, &before[i]) != 0;
         }, 3000);
-        check(IsWindowVisible(windows[i]) && !GetPropW(windows[i], L"AetherUI.Managed"),
+        check(IsWindowVisible(windows[i]) && !GetPropW(windows[i], L"Shellarchy.Managed"),
               "window restored and recovery properties cleared");
         check(EqualRect(&r, &before[i]) != 0, "original window geometry restored");
         DestroyWindow(windows[i]);
@@ -1170,11 +1170,11 @@ int wmain(int argc, wchar_t** argv) {
     cmd = L"\"" + exe + L"\" --config \"" + config + L"\"";
     check(CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) != 0,
           "minimal core starts");
-    check(until([] { return locate(L"AetherUI.Controller") != nullptr; }), "minimal core ready");
+    check(until([] { return locate(L"Shellarchy.Controller") != nullptr; }), "minimal core ready");
     Sleep(200);
     for (auto dll : {L"windows.dll", L"panel.dll", L"launcher.dll", L"tray.dll"})
         check(!hasModule(child.dwProcessId, dll), "disabled module absent from process memory");
-    PostMessageW(locate(L"AetherUI.Controller"), WM_CLOSE, 0, 0);
+    PostMessageW(locate(L"Shellarchy.Controller"), WM_CLOSE, 0, 0);
     check(until([] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }), "minimal core shuts down");
     CloseHandle(child.hProcess);
     CloseHandle(child.hThread);
@@ -1183,40 +1183,40 @@ int wmain(int argc, wchar_t** argv) {
     cmd = L"\"" + exe + L"\" --config \"" + config + L"\"";
     check(CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) != 0,
           "recovery fixture shell starts");
-    check(until([] { return locate(L"AetherUI.Windows") != nullptr; }), "recovery shell ready");
+    check(until([] { return locate(L"Shellarchy.Windows") != nullptr; }), "recovery shell ready");
     auto recovery = CreateWindowExW(0, wc.lpszClassName, L"Crash recovery fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                                     150, 150, 500, 350, nullptr, nullptr, wc.hInstance, nullptr);
     RECT recoveryBefore;
     GetWindowRect(recovery, &recoveryBefore);
-    host = locate(L"AetherUI.Controller");
+    host = locate(L"Shellarchy.Controller");
     PostMessageW(host, EV_REFRESH, 0, 0);
-    check(until([&] { return GetPropW(recovery, L"AetherUI.Managed") != nullptr; }), "recovery fixture managed");
+    check(until([&] { return GetPropW(recovery, L"Shellarchy.Managed") != nullptr; }), "recovery fixture managed");
     auto previousRecoveryLayout = ini(config.c_str(),L"windows",L"layout");
     std::vector<HWND> ribbonRecovery;
     for(int index=0;index<3;++index) ribbonRecovery.push_back(CreateWindowExW(0,wc.lpszClassName,L"Ribbon crash fixture",
         WS_OVERLAPPEDWINDOW|WS_VISIBLE,180+index*20,180,480,330,nullptr,nullptr,wc.hInstance,nullptr));
     PostMessageW(host,EV_REFRESH,0,0);
-    check(until([&]{for(auto window:ribbonRecovery)if(!GetPropW(window,L"AetherUI.Managed"))return false;return true;}),
+    check(until([&]{for(auto window:ribbonRecovery)if(!GetPropW(window,L"Shellarchy.Managed"))return false;return true;}),
           "ribbon recovery fixtures discovered by real core");
     SendMessageW(host,EV_COMMAND,LayoutRibbon,0);
-    check(until([&]{for(auto window:ribbonRecovery)if(IsIconic(window)&&GetPropW(window,L"AetherUI.RibbonParked"))return true;return false;}),
+    check(until([&]{for(auto window:ribbonRecovery)if(IsIconic(window)&&GetPropW(window,L"Shellarchy.RibbonParked"))return true;return false;}),
           "crash recovery test contains owned ribbon minimization");
     HWND userMinimized = nullptr;
     for(auto window:ribbonRecovery)if(!IsIconic(window)){userMinimized=window;break;}
     check(userMinimized!=nullptr,"crash fixture has a visible window for genuine user minimize");
     SendMessageW(host,EV_COMMAND,MinimizeManaged,LPARAM(userMinimized));
-    check(until([&]{return IsIconic(userMinimized)&&!GetPropW(userMinimized,L"AetherUI.RibbonParked");}),
+    check(until([&]{return IsIconic(userMinimized)&&!GetPropW(userMinimized,L"Shellarchy.RibbonParked");}),
           "real core distinguishes user minimization from ribbon parking");
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] { return !IsWindowVisible(recovery); }), "recovery fixture hidden on other workspace");
     check(TerminateProcess(child.hProcess, 99) != 0, "simulate shell crash in isolated desktop");
-    check(until([&] { return IsWindowVisible(recovery) && !GetPropW(recovery, L"AetherUI.Managed"); }),
+    check(until([&] { return IsWindowVisible(recovery) && !GetPropW(recovery, L"Shellarchy.Managed"); }),
           "watchdog restores hidden window after crash");
     RECT recovered;
     GetWindowRect(recovery, &recovered);
     check(EqualRect(&recovered, &recoveryBefore) != 0, "watchdog restores original geometry after crash");
-    for(auto window:ribbonRecovery)check(until([&]{return IsWindowVisible(window)&&!GetPropW(window,L"AetherUI.Managed")&&
-        !GetPropW(window,L"AetherUI.RibbonParked")&&(window==userMinimized ? IsIconic(window):!IsIconic(window));}),
+    for(auto window:ribbonRecovery)check(until([&]{return IsWindowVisible(window)&&!GetPropW(window,L"Shellarchy.Managed")&&
+        !GetPropW(window,L"Shellarchy.RibbonParked")&&(window==userMinimized ? IsIconic(window):!IsIconic(window));}),
         "independent watchdog releases ribbon ownership but preserves user minimize");
     for(auto window:ribbonRecovery)DestroyWindow(window);
     WritePrivateProfileStringW(L"windows",L"layout",previousRecoveryLayout.c_str(),config.c_str());
@@ -1231,21 +1231,21 @@ int wmain(int argc, wchar_t** argv) {
         check(CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) !=
                   0,
               "hang recovery shell started");
-        check(until([] { return locate(L"AetherUI.Windows") && locate(L"AetherUI.Recovery"); }),
+        check(until([] { return locate(L"Shellarchy.Windows") && locate(L"Shellarchy.Recovery"); }),
               "independent recovery window ready");
-        host = locate(L"AetherUI.Controller");
+        host = locate(L"Shellarchy.Controller");
         auto victim = CreateWindowExW(0, wc.lpszClassName, L"Hang recovery fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                                       160, 160, 500, 350, nullptr, nullptr, wc.hInstance, nullptr);
         PostMessageW(host, EV_REFRESH, 0, 0);
-        check(until([&] { return GetPropW(victim, L"AetherUI.Managed") != nullptr; }), "hang recovery fixture managed");
+        check(until([&] { return GetPropW(victim, L"Shellarchy.Managed") != nullptr; }), "hang recovery fixture managed");
         PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
         check(until([&] { return !IsWindowVisible(victim); }), "hang recovery fixture hidden");
         check(SuspendThread(child.hThread) != DWORD(-1), "freeze shell UI thread");
-        if (emergency) PostMessageW(locate(L"AetherUI.Recovery"), WM_HOTKEY, 1, 0);
+        if (emergency) PostMessageW(locate(L"Shellarchy.Recovery"), WM_HOTKEY, 1, 0);
         check(until([&] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }, 12000),
               emergency ? "independent emergency handler terminates frozen shell"
                         : "watchdog terminates unresponsive shell");
-        check(until([&] { return IsWindowVisible(victim) && !GetPropW(victim, L"AetherUI.Managed"); }),
+        check(until([&] { return IsWindowVisible(victim) && !GetPropW(victim, L"Shellarchy.Managed"); }),
               "hidden window recovered after UI hang");
         DWORD exitCode = 0;
         GetExitCodeProcess(child.hProcess, &exitCode);
@@ -1262,14 +1262,14 @@ int wmain(int argc, wchar_t** argv) {
                                 FILE_ATTRIBUTE_NORMAL, nullptr);
     check(textFile != INVALID_HANDLE_VALUE, "file browser test file created");
     CloseHandle(textFile);
-    auto fileExe = root + L"\\AetherUIFiles.exe";
+    auto fileExe = root + L"\\ShellarchyFiles.exe";
     cmd = L"\"" + fileExe + L"\" --config \"" + config + L"\" \"" + fileRoot + L"\"";
     check(CreateProcessW(fileExe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) !=
               0,
           "standalone kit file browser starts without Explorer");
-    check(until([] { return locate(L"AetherUI.Files") && GetDlgItem(locate(L"AetherUI.Files"), 11); }),
+    check(until([] { return locate(L"Shellarchy.Files") && GetDlgItem(locate(L"Shellarchy.Files"), 11); }),
           "file browser accessible list is ready");
-    auto browser = locate(L"AetherUI.Files");
+    auto browser = locate(L"Shellarchy.Files");
     check(until([&] {
               return controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot) &&
                      SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 2;
@@ -1285,7 +1285,7 @@ int wmain(int argc, wchar_t** argv) {
                      SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 2;
           }),
           "file browser Up returns to parent directory");
-    check((UINT_PTR)GetPropW(browser, L"AetherUI.Files.Tabs") == 1,
+    check((UINT_PTR)GetPropW(browser, L"Shellarchy.Files.Tabs") == 1,
           "file browser starts with one real folder tab");
     SendMessageW(browser, WM_COMMAND, 100, 0);
     check(controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot + L"\\child"),
@@ -1300,7 +1300,7 @@ int wmain(int argc, wchar_t** argv) {
     check(SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 0,
           "file browser filter reports no matches without changing directory");
     SendMessageW(browser, WM_COMMAND, 113, 0);
-    check((UINT_PTR)GetPropW(browser, L"AetherUI.Files.Tabs") == 2 &&
+    check((UINT_PTR)GetPropW(browser, L"Shellarchy.Files.Tabs") == 2 &&
               SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 2,
           "new file browser tab has independent search state");
     SendMessageW(GetDlgItem(browser, 10), WM_SETTEXT, 0, (LPARAM)(fileRoot + L"\\child").c_str());
@@ -1313,14 +1313,14 @@ int wmain(int argc, wchar_t** argv) {
               controlText(GetDlgItem(browser, 12)) == L"missing-file-query",
           "switching tabs restores folder and search query");
     SendMessageW(browser, WM_COMMAND, 114, 0);
-    check((UINT_PTR)GetPropW(browser, L"AetherUI.Files.Tabs") == 1 &&
+    check((UINT_PTR)GetPropW(browser, L"Shellarchy.Files.Tabs") == 1 &&
               controlText(GetDlgItem(browser, 10)) == files::fullPath(fileRoot + L"\\child"),
           "closing active tab restores remaining folder without closing browser");
     SendMessageW(browser, WM_COMMAND, 117, 0);
-    check(GetPropW(browser, L"AetherUI.Files.Details") == nullptr,
+    check(GetPropW(browser, L"Shellarchy.Files.Details") == nullptr,
           "file browser details pane can be hidden");
     SendMessageW(browser, WM_COMMAND, 117, 0);
-    check((UINT_PTR)GetPropW(browser, L"AetherUI.Files.Details") == 1,
+    check((UINT_PTR)GetPropW(browser, L"Shellarchy.Files.Details") == 1,
           "file browser details pane can be restored");
     SendMessageW(browser, WM_COMMAND, 106, 0);
     HWND nameEditor = nullptr;
@@ -1362,7 +1362,7 @@ int wmain(int argc, wchar_t** argv) {
     DWORD fileError = 0;
     check(files::createFolder(fileRoot, L"Копия", fileError) && files::createFolder(fileRoot, L"Перемещено", fileError),
           "transfer destinations created in isolated fixture");
-    const char payload[] = "AetherUI transfer fixture\r\n0123456789";
+    const char payload[] = "Shellarchy transfer fixture\r\n0123456789";
     DWORD written = 0;
     auto payloadPath = fileRoot + L"\\sample.txt";
     auto payloadFile =
@@ -1412,14 +1412,14 @@ int wmain(int argc, wchar_t** argv) {
     DeleteFileW((fileRoot + L"\\sample.txt").c_str());
     RemoveDirectoryW((fileRoot + L"\\child").c_str());
     check(RemoveDirectoryW(fileRoot.c_str()) != 0, "file browser fixture removed");
-    auto controlExe = root + L"\\AetherUIControl.exe";
-    auto mixerExe = root + L"\\AetherUIMixer.exe";
+    auto controlExe = root + L"\\ShellarchyControl.exe";
+    auto mixerExe = root + L"\\ShellarchyMixer.exe";
     cmd = L"\"" + mixerExe + L"\" --config \"" + config + L"\"";
     check(CreateProcessW(mixerExe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) != 0,
           "volume mixer starts without Explorer");
-    check(until([] { return locate(L"AetherUI.Mixer") != nullptr; }), "volume mixer window appears");
-    check(IsWindowVisible(locate(L"AetherUI.Mixer")), "volume mixer window is visible");
-    PostMessageW(locate(L"AetherUI.Mixer"), WM_CLOSE, 0, 0);
+    check(until([] { return locate(L"Shellarchy.Mixer") != nullptr; }), "volume mixer window appears");
+    check(IsWindowVisible(locate(L"Shellarchy.Mixer")), "volume mixer window is visible");
+    PostMessageW(locate(L"Shellarchy.Mixer"), WM_CLOSE, 0, 0);
     check(until([] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }),
           "volume mixer leaves no background process after close");
     CloseHandle(child.hProcess);
@@ -1430,13 +1430,13 @@ int wmain(int argc, wchar_t** argv) {
         check(CreateProcessW(controlExe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si,
                              &child) != 0,
               "native system control starts without Explorer");
-        check(until([] { return locate(L"AetherUI.Control") && GetPropW(locate(L"AetherUI.Control"), L"AetherUI.Control.Items"); }),
+        check(until([] { return locate(L"Shellarchy.Control") && GetPropW(locate(L"Shellarchy.Control"), L"Shellarchy.Control.Items"); }),
               "system flyout UI ready");
-        auto systemWindow = locate(L"AetherUI.Control");
+        auto systemWindow = locate(L"Shellarchy.Control");
         if (!wcscmp(option, L"--network"))
-            check(GetPropW(systemWindow, L"AetherUI.Control.Status") != nullptr, "network adapters or explicit error are listed");
+            check(GetPropW(systemWindow, L"Shellarchy.Control.Status") != nullptr, "network adapters or explicit error are listed");
         else
-            check((INT_PTR)GetPropW(systemWindow, L"AetherUI.Control.Items") >= 6,
+            check((INT_PTR)GetPropW(systemWindow, L"Shellarchy.Control.Items") >= 6,
                   "power actions and settings link exist; no power action invoked in tests");
         check(!(GetWindowLongW(systemWindow, GWL_STYLE) & WS_CAPTION), "system flyout is a borderless popup");
         PostMessageW(systemWindow, WM_CLOSE, 0, 0);
@@ -1446,7 +1446,7 @@ int wmain(int argc, wchar_t** argv) {
         CloseHandle(child.hThread);
         child = {};
     }
-    auto appHelper = root + L"\\AetherUIApps.exe",
+    auto appHelper = root + L"\\ShellarchyApps.exe",
          appIndex = root + L"\\store-fixture-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
     cmd = L"\"" + appHelper + L"\" --index \"" + appIndex + L"\"";
     check(CreateProcessW(appHelper.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si,
@@ -1471,14 +1471,14 @@ int wmain(int argc, wchar_t** argv) {
     cmd = L"\"" + exe + L"\" --config \"" + config + L"\"";
     check(CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) != 0,
           "shutdown-with-stalled-window shell starts");
-    check(until([] { return locate(L"AetherUI.Windows"); }), "shutdown fixture shell ready");
-    host = locate(L"AetherUI.Controller");
+    check(until([] { return locate(L"Shellarchy.Windows"); }), "shutdown fixture shell ready");
+    host = locate(L"Shellarchy.Controller");
     ThreadFixture frozenOnExit{CreateEventW(nullptr, TRUE, FALSE, nullptr), nullptr};
     DWORD frozenId = 0;
     auto frozenThread = CreateThread(nullptr, 0, foreignWindow, &frozenOnExit, 0, &frozenId);
     check(frozenThread && WaitForSingleObject(frozenOnExit.ready, 3000) == WAIT_OBJECT_0,
           "shutdown fixture window thread created");
-    check(until([&] { return GetPropW(frozenOnExit.window, L"AetherUI.Managed"); }), "shutdown fixture window managed");
+    check(until([&] { return GetPropW(frozenOnExit.window, L"Shellarchy.Managed"); }), "shutdown fixture window managed");
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] { return !IsWindowVisible(frozenOnExit.window); }),
           "shutdown fixture window hidden on another workspace");
@@ -1491,7 +1491,7 @@ int wmain(int argc, wchar_t** argv) {
     check(cleanExit == 0, "stalled foreign window does not require watchdog kill for shell exit");
     ResumeThread(frozenThread);
     check(until([&] {
-              return IsWindowVisible(frozenOnExit.window) && !GetPropW(frozenOnExit.window, L"AetherUI.Managed");
+              return IsWindowVisible(frozenOnExit.window) && !GetPropW(frozenOnExit.window, L"Shellarchy.Managed");
           }),
           "queued restoration becomes visible when foreign window responds");
     PostThreadMessageW(frozenId, WM_QUIT, 0, 0);
@@ -1501,13 +1501,13 @@ int wmain(int argc, wchar_t** argv) {
     CloseHandle(child.hProcess);
     CloseHandle(child.hThread);
     child = {};
-    check(until([] { return !locate(L"AetherUI.Recovery"); }),
+    check(until([] { return !locate(L"Shellarchy.Recovery"); }),
           "previous recovery process releases emergency shortcut before repeated cycles");
     for (auto module : {L"windows", L"panel", L"launcher", L"tray"})
         WritePrivateProfileStringW(L"modules", module, L"1", config.c_str());
     for (int cycle = 0; cycle < 4; ++cycle) {
         auto fixtureWindow =
-            CreateWindowExW(0, L"AetherUI.Fixture", L"Repeated lifecycle fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+            CreateWindowExW(0, L"Shellarchy.Fixture", L"Repeated lifecycle fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                             130 + cycle * 10, 150, 440, 330, nullptr, nullptr, wc.hInstance, nullptr);
         RECT originalRect;
         GetWindowRect(fixtureWindow, &originalRect);
@@ -1518,14 +1518,14 @@ int wmain(int argc, wchar_t** argv) {
               "repeated lifecycle shell starts");
         check(until(
                   [&] {
-                      return locate(L"AetherUI.Controller") && GetPropW(fixtureWindow, L"AetherUI.Managed") &&
-                             locate(L"AetherUI.Recovery");
+                      return locate(L"Shellarchy.Controller") && GetPropW(fixtureWindow, L"Shellarchy.Managed") &&
+                             locate(L"Shellarchy.Recovery");
                   },
                   45000),
               "repeated lifecycle modules and recovery ready");
-        host = locate(L"AetherUI.Controller");
+        host = locate(L"Shellarchy.Controller");
         DWORD watcherPid = 0;
-        GetWindowThreadProcessId(locate(L"AetherUI.Recovery"), &watcherPid);
+        GetWindowThreadProcessId(locate(L"Shellarchy.Recovery"), &watcherPid);
         auto watcher = OpenProcess(SYNCHRONIZE, FALSE, watcherPid);
         check(watcher != nullptr, "repeated lifecycle watcher process tracked");
         PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
@@ -1540,14 +1540,14 @@ int wmain(int argc, wchar_t** argv) {
         check(until([&] {
                   RECT r;
                   GetWindowRect(fixtureWindow, &r);
-                  return IsWindowVisible(fixtureWindow) && !GetPropW(fixtureWindow, L"AetherUI.Managed") &&
-                         !GetPropW(fixtureWindow, L"AetherUI.Hidden") && EqualRect(&r, &originalRect);
+                  return IsWindowVisible(fixtureWindow) && !GetPropW(fixtureWindow, L"Shellarchy.Managed") &&
+                         !GetPropW(fixtureWindow, L"Shellarchy.Hidden") && EqualRect(&r, &originalRect);
               }),
               "repeated lifecycle restores visibility geometry and ownership");
         check(until([&] { return WaitForSingleObject(watcher, 0) == WAIT_OBJECT_0; }),
               "repeated lifecycle leaves no watcher process");
-        check(!locate(L"AetherUI.Controller") && !locate(L"AetherUI.Panel") && !locate(L"Shell_TrayWnd") &&
-                  !locate(L"AetherUI.Launcher") && !locate(L"AetherUI.SettingsHost"),
+        check(!locate(L"Shellarchy.Controller") && !locate(L"Shellarchy.Panel") && !locate(L"Shell_TrayWnd") &&
+                  !locate(L"Shellarchy.Launcher") && !locate(L"Shellarchy.SettingsHost"),
               "repeated lifecycle leaves no module windows");
         CloseHandle(watcher);
         CloseHandle(child.hProcess);
@@ -1557,34 +1557,34 @@ int wmain(int argc, wchar_t** argv) {
     }
     auto workerRoot = root + L"\\store-worker-test-" + std::to_wstring(GetCurrentProcessId());
     check(CreateDirectoryW(workerRoot.c_str(), nullptr) != 0, "stalled Store worker fixture directory created");
-    for (auto file : {L"AetherUI.exe", L"launcher.dll"})
+    for (auto file : {L"Shellarchy.exe", L"launcher.dll"})
         check(CopyFileW((root + L"\\" + file).c_str(), (workerRoot + L"\\" + file).c_str(), TRUE) != 0,
               "stalled worker fixture runtime copied");
     wchar_t testExecutable[32768];
     GetModuleFileNameW(nullptr, testExecutable, 32768);
-    check(CopyFileW(testExecutable, (workerRoot + L"\\AetherUIApps.exe").c_str(), TRUE) != 0,
+    check(CopyFileW(testExecutable, (workerRoot + L"\\ShellarchyApps.exe").c_str(), TRUE) != 0,
           "controlled stalled Store helper installed in test fixture only");
-    auto workerConfig = workerRoot + L"\\aetherui.ini";
+    auto workerConfig = workerRoot + L"\\shellarchy.ini";
     for (auto module : {L"windows", L"panel", L"tray"})
         WritePrivateProfileStringW(L"modules", module, L"0", workerConfig.c_str());
     WritePrivateProfileStringW(L"modules", L"launcher", L"1", workerConfig.c_str());
     WritePrivateProfileStringW(L"launcher", L"storeApps", L"1", workerConfig.c_str());
     WritePrivateProfileStringW(L"recovery", L"explorerOnCrash", L"0", workerConfig.c_str());
     WritePrivateProfileStringW(L"keys", L"emergency", L"Ctrl+Alt+Shift+F12", workerConfig.c_str());
-    auto workerExe = workerRoot + L"\\AetherUI.exe";
+    auto workerExe = workerRoot + L"\\Shellarchy.exe";
     cmd = L"\"" + workerExe + L"\" --config \"" + workerConfig + L"\"";
     check(CreateProcessW(workerExe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, workerRoot.c_str(), &si,
                          &child) != 0,
           "stalled worker test shell starts");
-    check(until([] { return locate(L"AetherUI.Launcher") != nullptr; }, 45000), "stalled worker launcher ready");
-    host = locate(L"AetherUI.Controller");
+    check(until([] { return locate(L"Shellarchy.Launcher") != nullptr; }, 45000), "stalled worker launcher ready");
+    host = locate(L"Shellarchy.Controller");
     auto findWorker = [&]() -> HANDLE {
         auto snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snapshot == INVALID_HANDLE_VALUE) return nullptr;
         PROCESSENTRY32W entry{sizeof(entry)};
         HANDLE process = nullptr;
         if (Process32FirstW(snapshot, &entry)) do {
-                if (entry.th32ParentProcessID == child.dwProcessId && !_wcsicmp(entry.szExeFile, L"AetherUIApps.exe")) {
+                if (entry.th32ParentProcessID == child.dwProcessId && !_wcsicmp(entry.szExeFile, L"ShellarchyApps.exe")) {
                     process = OpenProcess(SYNCHRONIZE, FALSE, entry.th32ProcessID);
                     break;
                 }
@@ -1602,7 +1602,7 @@ int wmain(int argc, wchar_t** argv) {
         });
     };
     check(startWorker(), "launcher starts controlled indefinitely stalled index helper");
-    SendMessageW(GetDlgItem(locate(L"AetherUI.Launcher"), 1), WM_KEYDOWN, VK_F5, 0);
+    SendMessageW(GetDlgItem(locate(L"Shellarchy.Launcher"), 1), WM_KEYDOWN, VK_F5, 0);
     check(until([&] { return WaitForSingleObject(stalledWorker, 0) == WAIT_OBJECT_0; }),
           "F5 terminates previous stalled Store helper");
     CloseHandle(stalledWorker);
@@ -1623,7 +1623,7 @@ int wmain(int argc, wchar_t** argv) {
     stalledWorker = nullptr;
     WritePrivateProfileStringW(L"modules", L"launcher", L"1", workerConfig.c_str());
     PostMessageW(host, EV_COMMAND, ReloadConfig, 0);
-    check(until([] { return locate(L"AetherUI.Launcher") != nullptr; }),
+    check(until([] { return locate(L"Shellarchy.Launcher") != nullptr; }),
           "launcher reenabled after stalled helper cancellation");
     check(startWorker(), "reenabled launcher starts new stalled worker");
     check(TerminateProcess(child.hProcess, 99) != 0 && WaitForSingleObject(child.hProcess, 3000) == WAIT_OBJECT_0,
@@ -1631,11 +1631,11 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] { return WaitForSingleObject(stalledWorker, 0) == WAIT_OBJECT_0; }),
           "job closure kills stalled Store helper after core crash");
     CloseHandle(stalledWorker);
-    check(until([] { return !locate(L"AetherUI.Recovery"); }), "stalled worker test leaves no recovery process");
+    check(until([] { return !locate(L"Shellarchy.Recovery"); }), "stalled worker test leaves no recovery process");
     CloseHandle(child.hProcess);
     CloseHandle(child.hThread);
     child = {};
-    for (auto file : {L"AetherUI.exe", L"launcher.dll", L"AetherUIApps.exe", L"aetherui.ini", L"aetherui.ini.log"}) {
+    for (auto file : {L"Shellarchy.exe", L"launcher.dll", L"ShellarchyApps.exe", L"shellarchy.ini", L"shellarchy.ini.log"}) {
         auto path = workerRoot + L"\\" + file;
         check(until([&] {
                   return DeleteFileW(path.c_str()) || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES;
@@ -1646,25 +1646,25 @@ int wmain(int argc, wchar_t** argv) {
     auto sessionRoot = root + L"\\session entry test " + std::to_wstring(GetCurrentProcessId());
     check(CreateDirectoryW(sessionRoot.c_str(), nullptr) != 0,
           "session entrypoint fixture directory with spaces created");
-    for (auto file : {L"AetherUI.exe", L"AetherUISession.exe"})
+    for (auto file : {L"Shellarchy.exe", L"ShellarchySession.exe"})
         check(CopyFileW((root + L"\\" + file).c_str(), (sessionRoot + L"\\" + file).c_str(), TRUE) != 0,
               "session entrypoint fixture binary copied");
-    auto sessionConfig = sessionRoot + L"\\aetherui.ini";
+    auto sessionConfig = sessionRoot + L"\\shellarchy.ini";
     for (auto module : {L"windows", L"panel", L"launcher", L"tray"})
         WritePrivateProfileStringW(L"modules", module, L"0", sessionConfig.c_str());
     WritePrivateProfileStringW(L"recovery", L"explorerOnCrash", L"0", sessionConfig.c_str());
     WritePrivateProfileStringW(L"keys", L"emergency", L"Ctrl+Alt+Shift+F12", sessionConfig.c_str());
-    auto sessionExe = sessionRoot + L"\\AetherUISession.exe";
+    auto sessionExe = sessionRoot + L"\\ShellarchySession.exe";
     cmd = L"\"" + sessionExe + L"\"";
     check(CreateProcessW(sessionExe.c_str(), nullptr, nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &child) !=
               0,
           "policy-style executable filename starts session without a command line or Explorer");
-    check(until([] { return locate(L"AetherUI.Controller") && locate(L"AetherUI.Recovery"); }),
+    check(until([] { return locate(L"Shellarchy.Controller") && locate(L"Shellarchy.Recovery"); }),
           "session entrypoint launches core and independent recovery");
-    host = locate(L"AetherUI.Controller");
+    host = locate(L"Shellarchy.Controller");
     DWORD sessionCorePid = 0, sessionWatcherPid = 0;
     GetWindowThreadProcessId(host, &sessionCorePid);
-    GetWindowThreadProcessId(locate(L"AetherUI.Recovery"), &sessionWatcherPid);
+    GetWindowThreadProcessId(locate(L"Shellarchy.Recovery"), &sessionWatcherPid);
     auto sessionCore = OpenProcess(SYNCHRONIZE, FALSE, sessionCorePid),
          sessionWatcher = OpenProcess(SYNCHRONIZE, FALSE, sessionWatcherPid);
     check(sessionCore && sessionWatcher, "session core and watcher process lifetimes tracked");
@@ -1693,7 +1693,7 @@ int wmain(int argc, wchar_t** argv) {
     CloseHandle(child.hThread);
     child = {};
     for (auto file :
-         {L"AetherUI.exe", L"AetherUISession.exe", L"aetherui.ini", L"aetherui.ini.log", L"session-start.log"}) {
+         {L"Shellarchy.exe", L"ShellarchySession.exe", L"shellarchy.ini", L"shellarchy.ini.log", L"session-start.log"}) {
         auto path = sessionRoot + L"\\" + file;
         check(until([&] {
                   return DeleteFileW(path.c_str()) || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES;

@@ -6,7 +6,7 @@
 //   3. Classic layout: a maximized window that ignores SW_RESTORE made the windows module spin on EV_REFRESH.
 //   4. WinEvent storm: the hooks were set on the UI thread, which received every event of the session.
 //   5. Tile glide of a window that answers a ping and then stalls in WM_WINDOWPOSCHANGING (EndDeferWindowPos waited for it).
-// Usage: ui-freeze-tests.exe <AetherUI.exe>
+// Usage: ui-freeze-tests.exe <Shellarchy.exe>
 #include <windows.h>
 #include <shellapi.h>
 #include <algorithm>
@@ -93,7 +93,7 @@ static Core start(const std::wstring& exe, const wchar_t* tag, bool windowsModul
     write(core.config, L"windows", L"layout", L"master");
     write(core.config, L"windows", L"tiling", L"1");
     if (extra) extra(core.config);
-    std::wstring deskName = std::wstring(L"AetherUI.Freeze.") + tag + L"." + std::to_wstring(GetCurrentProcessId());
+    std::wstring deskName = std::wstring(L"Shellarchy.Freeze.") + tag + L"." + std::to_wstring(GetCurrentProcessId());
     core.desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     if (!core.desk || !SetThreadDesktop(core.desk)) {
         printf("FAIL cannot create a private desktop\n");
@@ -107,7 +107,7 @@ static Core start(const std::wstring& exe, const wchar_t* tag, bool windowsModul
         printf("FAIL cannot start the core\n");
         ExitProcess(1);
     }
-    for (int i = 0; i < 300 && !(core.controller = FindWindowW(L"AetherUI.Controller", nullptr)); ++i) Sleep(50);
+    for (int i = 0; i < 300 && !(core.controller = FindWindowW(L"Shellarchy.Controller", nullptr)); ++i) Sleep(50);
     return core;
 }
 
@@ -174,7 +174,7 @@ static void launchScenario(const std::wstring& exe) {
     CloseHandle(CreateThread(nullptr, 0, blockingProbe, probeDone, 0, nullptr));
     auto core = start(exe, L"launch", true, false, true, fileManager);
     check(core.controller != nullptr, "launch: core started");
-    for (int i = 0; i < 100 && !FindWindowW(L"AetherUI.Windows", nullptr); ++i) Sleep(50);
+    for (int i = 0; i < 100 && !FindWindowW(L"Shellarchy.Windows", nullptr); ++i) Sleep(50);
     PostMessageW(core.controller, WM_APP + 11, 11 /* OpenFiles */, 0);
     Sleep(300);
     bool blocks = WaitForSingleObject(probeDone, 0) != WAIT_OBJECT_0;
@@ -190,7 +190,7 @@ static void launchScenario(const std::wstring& exe) {
 
     // A launch that fails quickly is reported to the controller and logged; no modal box on the UI thread.
     auto failing = start(exe, L"launchfail", true, false, true, missingFileManager);
-    for (int i = 0; i < 100 && !FindWindowW(L"AetherUI.Windows", nullptr); ++i) Sleep(50);
+    for (int i = 0; i < 100 && !FindWindowW(L"Shellarchy.Windows", nullptr); ++i) Sleep(50);
     PostMessageW(failing.controller, WM_APP + 11, 11, 0);
     check(waitForLog(failing.config, L"Launch failed", 8000), "launch: a failed launch is reported back to the controller");
     auto pings = watch(failing.controller, 1500);
@@ -245,7 +245,7 @@ static void appBarScenario(const std::wstring& exe, bool stalledAtStart) {
     Core core;
     core.config = tempDirectory() + L"aui-freeze-" + tag + L"-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
     // start() creates the desktop; the fake tray thread needs it before the core runs, so open it by the same name here.
-    std::wstring deskName = std::wstring(L"AetherUI.Freeze.") + tag + L"." + std::to_wstring(GetCurrentProcessId());
+    std::wstring deskName = std::wstring(L"Shellarchy.Freeze.") + tag + L"." + std::to_wstring(GetCurrentProcessId());
     trayDesktop = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     CloseHandle(CreateThread(nullptr, 0, trayOwner, nullptr, 0, nullptr));
     WaitForSingleObject(trayReady, 5000);
@@ -258,14 +258,14 @@ static void appBarScenario(const std::wstring& exe, bool stalledAtStart) {
         SetEvent(trayStall);
         Sleep(200);
         // A display change makes the panel place itself again: ABM_NEW / ABM_QUERYPOS go to the stalled taskbar.
-        HWND panel = FindWindowW(L"AetherUI.Panel", nullptr);
+        HWND panel = FindWindowW(L"Shellarchy.Panel", nullptr);
         check(panel != nullptr, "appbar: panel window exists");
         PostMessageW(panel, WM_DISPLAYCHANGE, 32, MAKELPARAM(1920, 1080));
         PostMessageW(panel, WM_ACTIVATE, WA_ACTIVE, 0);
     }
     // A sent message (the ping) is still dispatched to a thread blocked in SendMessage, so also check that a *posted*
     // message (timers, input and hotkeys arrive that way) is served: ReloadConfig bumps the controller's ConfigRevision.
-    auto revision = [&] { return (UINT_PTR)GetPropW(core.controller, L"AetherUI.ConfigRevision"); };
+    auto revision = [&] { return (UINT_PTR)GetPropW(core.controller, L"Shellarchy.ConfigRevision"); };
     if (stalledAtStart) pump(1500);
     auto before = revision();
     PostMessageW(core.controller, WM_APP + 11, 10 /* ReloadConfig */, 0);
@@ -292,7 +292,7 @@ static HANDLE hungGo, hungRelease;
 static HWND hungWindow;
 static DWORD WINAPI hungMaximized(void*) {
     SetThreadDesktop(hungDesk);
-    hungWindow = CreateWindowExW(0, L"AetherUI.FreezeFixture", L"Hung maximized", WS_OVERLAPPEDWINDOW, 200, 200, 500, 400, nullptr, nullptr,
+    hungWindow = CreateWindowExW(0, L"Shellarchy.FreezeFixture", L"Hung maximized", WS_OVERLAPPEDWINDOW, 200, 200, 500, 400, nullptr, nullptr,
                                  GetModuleHandleW(nullptr), nullptr);
     ShowWindow(hungWindow, SW_MAXIMIZE);
     MSG msg;
@@ -310,11 +310,11 @@ static DWORD WINAPI hungMaximized(void*) {
 static void refreshScenario(const std::wstring& exe) {
     auto core = start(exe, L"refresh", true, false, true);
     check(core.controller != nullptr, "refresh: core started");
-    for (int i = 0; i < 100 && !FindWindowW(L"AetherUI.Windows", nullptr); ++i) Sleep(50);
+    for (int i = 0; i < 100 && !FindWindowW(L"Shellarchy.Windows", nullptr); ++i) Sleep(50);
     WNDCLASSW wc{};
     wc.lpfnWndProc = DefWindowProcW;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"AetherUI.FreezeFixture";
+    wc.lpszClassName = L"Shellarchy.FreezeFixture";
     RegisterClassW(&wc);
     HWND normal[2];
     for (int i = 0; i < 2; ++i)
@@ -332,7 +332,7 @@ static void refreshScenario(const std::wstring& exe) {
     double used = cpuMs(core.process.hProcess) - begin;
     printf("  refresh: core CPU over 6 s with a window that ignores SW_RESTORE: %.1f ms (%.1f%% of one CPU), zoomed=%d\n", used,
            used / 60.0, IsZoomed(hungWindow));
-    check(GetPropW(hungWindow, L"AetherUI.Managed") != nullptr, "refresh: the core manages the fixture window");
+    check(GetPropW(hungWindow, L"Shellarchy.Managed") != nullptr, "refresh: the core manages the fixture window");
     check(IsZoomed(hungWindow) != FALSE, "refresh: fixture window stayed maximized");
     check(used < 60, "refresh: core does not spin on EV_REFRESH for a window that ignores SW_RESTORE");
     check(waitForLog(core.config, L"ignored restore", 3000), "refresh: window that ignores restore is given up and floats");
@@ -357,11 +357,11 @@ static double threadCpuMs(HANDLE thread) {
 static void stormScenario(const std::wstring& exe) {
     auto core = start(exe, L"storm", true, false, true);
     check(core.controller != nullptr, "storm: core started");
-    for (int i = 0; i < 100 && !FindWindowW(L"AetherUI.Windows", nullptr); ++i) Sleep(50);
+    for (int i = 0; i < 100 && !FindWindowW(L"Shellarchy.Windows", nullptr); ++i) Sleep(50);
     WNDCLASSW wc{};
     wc.lpfnWndProc = DefWindowProcW;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"AetherUI.StormFixture";
+    wc.lpszClassName = L"Shellarchy.StormFixture";
     RegisterClassW(&wc);
     auto source = CreateWindowExW(0, wc.lpszClassName, L"Storm source", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 400, 300,
                                   nullptr, nullptr, wc.hInstance, nullptr);
@@ -387,7 +387,7 @@ static void stormScenario(const std::wstring& exe) {
     bool adopted = false;
     for (int i = 0; i < 60 && !adopted; ++i) {
         pump(50);
-        adopted = GetPropW(late, L"AetherUI.Managed") != nullptr;
+        adopted = GetPropW(late, L"Shellarchy.Managed") != nullptr;
     }
     check(adopted, "storm: a window created afterwards is still discovered through the hooks");
     if (ui) CloseHandle(ui);
@@ -415,7 +415,7 @@ static HANDLE stallGo, stallStop;
 static HWND stallWindow;
 static DWORD WINAPI stallingWindow(void*) {
     SetThreadDesktop(stallDesk);
-    stallWindow = CreateWindowExW(0, L"AetherUI.StallFixture", L"Stalling", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 200, 200, 400, 300, nullptr, nullptr,
+    stallWindow = CreateWindowExW(0, L"Shellarchy.StallFixture", L"Stalling", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 200, 200, 400, 300, nullptr, nullptr,
                                   GetModuleHandleW(nullptr), nullptr);
     SetEvent(stallGo);
     MSG msg;
@@ -429,11 +429,11 @@ static DWORD WINAPI stallingWindow(void*) {
 static void glideStallScenario(const std::wstring& exe) {
     auto core = start(exe, L"glide", true, false, true, [](const std::wstring& config) { write(config, L"windows", L"motion", L"system"); });
     check(core.controller != nullptr, "glide: core started");
-    for (int i = 0; i < 100 && !FindWindowW(L"AetherUI.Windows", nullptr); ++i) Sleep(50);
+    for (int i = 0; i < 100 && !FindWindowW(L"Shellarchy.Windows", nullptr); ++i) Sleep(50);
     WNDCLASSW wc{};
     wc.lpfnWndProc = stallProc;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"AetherUI.StallFixture";
+    wc.lpszClassName = L"Shellarchy.StallFixture";
     RegisterClassW(&wc);
     stallDesk = core.desk;
     stallGo = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -466,7 +466,7 @@ static void glideStallScenario(const std::wstring& exe) {
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) {
-        printf("usage: ui-freeze-tests.exe <AetherUI.exe>\n");
+        printf("usage: ui-freeze-tests.exe <Shellarchy.exe>\n");
         return 2;
     }
     std::wstring exe = argv[1];

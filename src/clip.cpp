@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #include "common.hpp"
+#include "paths.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
 #include "vsync.hpp"
@@ -28,8 +29,8 @@ static std::wstring configPath;
 static std::wstring storePath() { return configPath + L".clipboard"; }
 static std::wstring blobDir() { return configPath + L".clipboard.d"; }
 static std::wstring blobPath(unsigned long long id) { return blobDir() + L"\\" + std::to_wstring(id) + L".bmp"; }
-static const wchar_t* WatchClass = L"AetherUI.ClipWatch";
-static const wchar_t* ShowClass = L"AetherUI.Clip";
+static const wchar_t* WatchClass = L"Shellarchy.ClipWatch";
+static const wchar_t* ShowClass = L"Shellarchy.Clip";
 enum ClipCommand : ULONG_PTR { CmdPin = 1, CmdRemove = 2, CmdClear = 3, CmdPromote = 4 };
 static bool enabledSetting() { return GetPrivateProfileIntW(L"clipboard", L"enabled", 1, configPath.c_str()) != 0; }
 static size_t limitSetting() { return (size_t)number(configPath.c_str(), L"clipboard", L"limit", 50, 5, 500); }
@@ -70,7 +71,7 @@ static void deleteBlob(const clip::Entry& e) {
 namespace watch {
 static HWND hwnd;
 static std::vector<clip::Entry> list;
-static UINT ownFormat;
+static UINT ownFormat, legacyOwnFormat;
 static DWORD lastSequence = 0, parentPid = 0;
 static void save() {
     auto bytes = clip::serialize(list);
@@ -101,7 +102,8 @@ static bool read(clip::Entry& entry, std::string& bitmap) {
     }
     if (!opened) return false;
     bool keep = false;
-    if (!IsClipboardFormatAvailable(exclude) && !IsClipboardFormatAvailable(viewerIgnore) && !IsClipboardFormatAvailable(ownFormat)) {
+    if (!IsClipboardFormatAvailable(exclude) && !IsClipboardFormatAvailable(viewerIgnore) && !IsClipboardFormatAvailable(ownFormat) &&
+        !IsClipboardFormatAvailable(legacyOwnFormat)) {
         bool allowed = true;
         if (IsClipboardFormatAvailable(canInclude))
             if (auto h = GetClipboardData(canInclude))
@@ -231,9 +233,10 @@ static int run(DWORD parentId) {
     wc.lpfnWndProc = proc;
     wc.lpszClassName = WatchClass;
     RegisterClassW(&wc);
-    hwnd = CreateWindowExW(0, WatchClass, L"AetherUI clipboard", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    hwnd = CreateWindowExW(0, WatchClass, L"Shellarchy clipboard", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
     if (!hwnd) return 1;
-    ownFormat = RegisterClipboardFormatW(L"AetherUI.Clip.Own");
+    ownFormat = RegisterClipboardFormatW(L"Shellarchy.Clip.Own");
+    legacyOwnFormat = RegisterClipboardFormatW(L"AetherUI.Clip.Own"); // do not re-import the last write of the old helper
     if (persistSetting()) load();
     else {
         DeleteFileW(storePath().c_str());
@@ -321,7 +324,7 @@ static bool hasUnpinned() {
 }
 // `shown` indexes `list` and is only rebuilt by relayout(): after the list shrank (Clear, remove, a reload of the store)
 // the selection still points past its end. relayout() reads it first thing, so it must tolerate that (crash dump
-// AetherUIClip.exe.16788, 21.10.2026: Clear on a selected row read list[1] of an empty list).
+// ShellarchyClip.exe.16788, 21.10.2026: Clear on a selected row read list[1] of an empty list).
 static unsigned long long selectedId() {
     if (selected < 0 || selected >= (int)shown.size() || shown[selected] >= list.size()) return 0;
     return list[shown[selected]].id;
@@ -743,7 +746,7 @@ static void step() {
 }
 // ---- Putting an entry back on the clipboard and pasting it --------------------------------------------------------------
 static bool setClipboard(const clip::Entry& e) {
-    static const UINT own = RegisterClipboardFormatW(L"AetherUI.Clip.Own");
+    static const UINT own = RegisterClipboardFormatW(L"Shellarchy.Clip.Own");
     bool opened = false;
     for (int i = 0; i < 12 && !opened; ++i) {
         opened = OpenClipboard(window) != 0;
@@ -1055,14 +1058,14 @@ static void startWatcher() {
     }
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    crash::install(L"AetherUIClip", &configPath);
+    crash::install(L"ShellarchyClip", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     wchar_t path[32768];
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\aetherui.ini";
+    configPath += L"\\shellarchy.ini";
     bool watcher = false;
     DWORD parent = 0;
     int argc = 0;
@@ -1079,6 +1082,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         LocalFree(args);
     }
+    if (!paths::prepareStandalone(configPath)) return 15;
     crash::testFault();
     if (watcher) {
         int code = watch::run(parent);
@@ -1102,7 +1106,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready();
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), ShowClass,
-                             tr::pick(L"AetherUI — clipboard", L"AetherUI — буфер обмена"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+                             tr::pick(L"Shellarchy — clipboard", L"Shellarchy — буфер обмена"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;

@@ -2,6 +2,7 @@
 // The window appears at once and is filled afterwards (sessions, icons), and every change eases in:
 // open/close fade and slide, row hover, slider thumb, level and peak meter, mute, list height.
 #include "audio.hpp"
+#include "paths.hpp"
 #include "glyphs.hpp"
 #include "strings.hpp"
 #include "vsync.hpp"
@@ -735,7 +736,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\aetherui.ini";
+    configPath += L"\\shellarchy.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args) {
@@ -750,11 +751,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         LocalFree(args);
     }
     target.software = true; // opens ~190 ms faster than loading the GPU driver in a fresh process
+    if (!paths::prepareStandalone(configPath)) return 15;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"AetherUI.Mixer";
+    wc.lpszClassName = L"Shellarchy.Mixer";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha

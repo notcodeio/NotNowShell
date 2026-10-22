@@ -80,7 +80,7 @@ inline std::wstring fieldName(const Field& field) {
     static const std::map<std::wstring, Pair> names = {
         {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
         {L"appearance/panelAutoHide", {L"Hide the panel", L"Скрывать панель"}},
-        {L"notifications/systemToasts", {L"Show Windows notifications in AetherUI's card", L"Показывать уведомления Windows в нашей карточке"}},
+        {L"notifications/systemToasts", {L"Show Windows notifications in Shellarchy's card", L"Показывать уведомления Windows в нашей карточке"}},
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
         {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
@@ -94,7 +94,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/scratchpad", {L"Scratchpad", L"Плавающая консоль (scratchpad)"}},
         {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},
         {L"keys/scratchpad3", {L"Scratchpad 3", L"Плавающая консоль 3"}},
-        {L"windows/disableSnap", {L"Turn off Windows Snap and Task View while AetherUI runs", L"Отключить Snap и Task View Windows, пока работает AetherUI"}},
+        {L"windows/disableSnap", {L"Turn off Windows Snap and Task View while Shellarchy runs", L"Отключить Snap и Task View Windows, пока работает Shellarchy"}},
         {L"windows/motionLimit", {L"Windows gliding at once (0 = off, more jump)", L"Окон скользит одновременно (0 — выкл., больше — прыжок)"}},
         {L"wallpapers/default", {L"Wallpaper for every workspace (picture file)", L"Обои для всех пространств (файл картинки)"}},
         {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
@@ -126,6 +126,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"@rulesaction/add", {L"Add rule", L"Добавить правило"}},
         {L"@rulesaction/test", {L"Check rules: hold here and drag onto a window", L"Проверка правил: зажмите здесь и перетащите на окно"}}};
     if (field.section == L"@rules") return field.key; // a rule row is named after the rule
+    if (field.section == L"@learning") return tr::pick(L"Learning Shellarchy — watch and try", L"Знакомство с Shellarchy — посмотреть и попробовать");
     if (field.section == L"@safe")
         return std::wstring(safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
                                                : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме"));
@@ -148,11 +149,11 @@ inline std::wstring choiceLabel(const std::wstring& value) {
         {L"columns", tr::MenuLayoutColumns}, {L"monocle", tr::MenuLayoutMonocle}, {L"top", tr::SettingsTop},
         {L"bottom", tr::SettingsBottom}, {L"left", tr::SettingsLeft}, {L"right", tr::SettingsRight},
         {L"auto", tr::PrefAuto}, {L"en", tr::PrefEnglish}, {L"ru", tr::PrefRussian},
-        {L"AetherUIFiles.exe", tr::FilesManagerAether}, {L"explorer.exe", tr::FilesManagerExplorer}
+        {L"ShellarchyFiles.exe", tr::FilesManagerAether}, {L"explorer.exe", tr::FilesManagerExplorer}
     };
     auto found = labels.find(value);
     if (found != labels.end()) return tr::get(found->second);
-    if (value == L"aether") return L"AetherUI";
+    if (value == L"aether") return L"Shellarchy";
     if (value == L"tokyo") return L"Tokyo Night";
     if (value == L"gruvbox") return L"Gruvbox";
     if (value == L"nord") return L"Nord";
@@ -234,11 +235,11 @@ public:
 private:
     static std::wstring path(const std::wstring& section, const std::wstring& key) { return section + L"/" + key; }
     void changed(bool publish = true) {
-        SetPropW(window, L"AetherUI.SettingsMode", (HANDLE)(UINT_PTR)(active ? 1 : 0));
-        SetPropW(window, L"AetherUI.SettingsPage", (HANDLE)(UINT_PTR)(group + 2));
-        SetPropW(window, L"AetherUI.SettingsSelected", (HANDLE)(UINT_PTR)(selected + 1));
-        SetPropW(window, L"AetherUI.SettingsInvalid", (HANDLE)(UINT_PTR)(!invalid.empty() || failed));
-        SetPropW(window, L"AetherUI.SettingsPending", (HANDLE)(UINT_PTR)pending.size());
+        SetPropW(window, L"Shellarchy.SettingsMode", (HANDLE)(UINT_PTR)(active ? 1 : 0));
+        SetPropW(window, L"Shellarchy.SettingsPage", (HANDLE)(UINT_PTR)(group + 2));
+        SetPropW(window, L"Shellarchy.SettingsSelected", (HANDLE)(UINT_PTR)(selected + 1));
+        SetPropW(window, L"Shellarchy.SettingsInvalid", (HANDLE)(UINT_PTR)(!invalid.empty() || failed));
+        SetPropW(window, L"Shellarchy.SettingsPending", (HANDLE)(UINT_PTR)pending.size());
         if (publish) accessibilitySync();
         if (wake) wake();
         InvalidateRect(window, nullptr, FALSE);
@@ -256,6 +257,7 @@ private:
     rules::Rule ruleDraft;               // the rule being edited; written only by "Save rule"
     std::vector<Field> ruleRows;
     Field safeRow{3, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Panel and modules
+    Field learningRow{3, L"@learning", L"open", L"", Kind::Action};
     bool editor = false;
     int editIndex = -1;                  // index in ruleList, -1 for a new rule
     std::wstring notice;                 // a message that floats above the list (validation, hints, results)
@@ -856,6 +858,7 @@ public:
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields())
             if (field.group == group && !(field.section == L"tray" && field.key == L"pinned")) rows.push_back(&field);
+        if (group == learningRow.group) rows.push_back(&learningRow);
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
         if (group == 4) {
             auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
@@ -960,6 +963,7 @@ public:
         auto rows = entries();
         if (selected >= (int)rows.size()) return;
         const auto field = *rows[selected];
+        if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
         if (field.section == L"@safe") {
             if (activate) command(host, safemode::active() ? RestartNormal : RestartSafe);
             return;
@@ -1172,6 +1176,7 @@ public:
     }
     void pointerLeave() { hover = -1; press.up(); changed(false); }
     LONG fieldIdentity(const Field& field) const {
+        if (field.section == L"@learning") return 6001;
         if (field.section == L"@safe") return 6000;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)

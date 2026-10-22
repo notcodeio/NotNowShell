@@ -33,7 +33,7 @@ class TilingOverlay {
         WNDCLASSW definition{};
         definition.hInstance = GetModuleHandleW(nullptr);
         definition.lpfnWndProc = proc;
-        definition.lpszClassName = L"AetherUI.TilingDrop";
+        definition.lpszClassName = L"Shellarchy.TilingDrop";
         RegisterClassW(&definition);
         window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT |
                                      WS_EX_NOREDIRECTIONBITMAP,
@@ -158,11 +158,11 @@ class TilingOverlay {
 public:
     void start(render::Device& device, const Host& host, HWND source) {
         end();
-        if (!source || !GetPropW(source, L"AetherUI.Generation")) return;
+        if (!source || !GetPropW(source, L"Shellarchy.Generation")) return;
         host_ = host;
         device_ = &device;
         source_ = source;
-        generation_ = (std::uint64_t)(UINT_PTR)GetPropW(source, L"AetherUI.Generation");
+        generation_ = (std::uint64_t)(UINT_PTR)GetPropW(source, L"Shellarchy.Generation");
         style_.init(host.config, GetDpiForWindow(source));
         if (ensure()) {
             if (!frames_.running()) frames_.start(window_, WM_TIMER, 1);
@@ -172,7 +172,7 @@ public:
 
     void tick() {
         if (!source_ || !IsWindow(source_) ||
-            (std::uint64_t)(UINT_PTR)GetPropW(source_, L"AetherUI.Generation") != generation_) {
+            (std::uint64_t)(UINT_PTR)GetPropW(source_, L"Shellarchy.Generation") != generation_) {
             end();
             return;
         }
@@ -202,8 +202,8 @@ public:
                      bounds.bottom - bounds.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         style_.init(host_.config, GetDpiForWindow(window_));
         SetWindowTextW(window_, tr::get(next.allowed ? dropLabel(next.zone) : tr::SmartCannotFit));
-        SetPropW(window_, L"AetherUI.Drop.Allowed", (HANDLE)(UINT_PTR)(next.allowed ? 1 : 2));
-        SetPropW(window_, L"AetherUI.Drop.Zone", (HANDLE)(UINT_PTR)(int)next.zone);
+        SetPropW(window_, L"Shellarchy.Drop.Allowed", (HANDLE)(UINT_PTR)(next.allowed ? 1 : 2));
+        SetPropW(window_, L"Shellarchy.Drop.Zone", (HANDLE)(UINT_PTR)(int)next.zone);
         BOOL animations = TRUE;
         SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
         if (ini(host_.config, L"windows", L"motion", L"system") == L"off") animations = FALSE;
@@ -228,7 +228,7 @@ public:
         surface_.detach();
         if (window_) DestroyWindow(window_);
         window_ = nullptr;
-        UnregisterClassW(L"AetherUI.TilingDrop", GetModuleHandleW(nullptr));
+        UnregisterClassW(L"Shellarchy.TilingDrop", GetModuleHandleW(nullptr));
     }
 };
 
@@ -248,7 +248,7 @@ class TilingNotice {
     bool validTarget() const {
         if (reason_ >= 3 && reason_ <= 14 && !target_ && !generation_) return true;
         return IsWindow(target_) && generation_ &&
-               (std::uint64_t)(UINT_PTR)GetPropW(target_, L"AetherUI.Generation") == generation_;
+               (std::uint64_t)(UINT_PTR)GetPropW(target_, L"Shellarchy.Generation") == generation_;
     }
 
     static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM first, LPARAM second) {
@@ -334,7 +334,7 @@ class TilingNotice {
     }
 
 public:
-    explicit TilingNotice(std::wstring className = L"AetherUI.TilingNotice") : className_(std::move(className)) {}
+    explicit TilingNotice(std::wstring className = L"Shellarchy.TilingNotice") : className_(std::move(className)) {}
     void show(render::Device& device, const Host& host, WPARAM packet, HWND target) {
         destroy();
         generation_ = (std::uint64_t)(packet >> 8);
@@ -391,8 +391,8 @@ public:
             SetWindowLongPtrW(window_, GWL_EXSTYLE, GetWindowLongPtrW(window_, GWL_EXSTYLE) & ~WS_EX_NOREDIRECTIONBITMAP);
             SetWindowRgn(window_, CreateRoundRectRgn(0, 0, width + 1, height + 1, MulDiv((int)(2 * ui::radius::Card), dpi, 96), MulDiv((int)(2 * ui::radius::Card), dpi, 96)), FALSE); // the card drawn in it
         }
-        SetPropW(window_, L"AetherUI.TilingNoticeReason", (HANDLE)(UINT_PTR)reason_);
-        SetPropW(window_, L"AetherUI.TilingNoticeTarget", target_);
+        SetPropW(window_, L"Shellarchy.TilingNoticeReason", (HANDLE)(UINT_PTR)reason_);
+        SetPropW(window_, L"Shellarchy.TilingNoticeTarget", target_);
         SetWindowPos(window_, HWND_TOPMOST, monitor.rcWork.right - width - padding,
                      monitor.rcWork.bottom - height - padding, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         SetTimer(window_, 1, 12000, nullptr);

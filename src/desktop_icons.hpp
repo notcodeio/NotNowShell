@@ -46,7 +46,7 @@ inline bool plan(std::vector<Item>& items, SIZE cell, const RECT& band, const RE
 inline std::wstring statePath() {
     wchar_t base[MAX_PATH]{};
     GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
-    std::wstring dir = std::wstring(base) + L"\\AetherUI";
+    std::wstring dir = std::wstring(base) + L"\\Shellarchy";
     CreateDirectoryW(dir.c_str(), nullptr);
     return dir + L"\\desktop-icons.ini";
 }

@@ -1,7 +1,7 @@
 #pragma once
 // Panel auto-hide (owner decision 21.10.2026): `[appearance] panelAutoHide=off|maximized|always`.
 //  * maximized: the band stays reserved (tiles never move). Maximizing a tiled window makes it a normal window over the
-//    whole monitor (windows.cpp, property AetherUI.FullTile: Windows never lets a real maximize grow past the work area,
+//    whole monitor (windows.cpp, property Shellarchy.FullTile: Windows never lets a real maximize grow past the work area,
 //    which holds the band); the panel slides away while it is in front, a second maximize returns it to its tile.
 //  * always: no band at all, tiles and maximized windows use the whole monitor; the panel only slides in on demand.
 // In both modes the panel comes back over the windows while the pointer presses against its edge (RevealDelay) or the

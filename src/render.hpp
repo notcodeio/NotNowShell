@@ -1,6 +1,6 @@
 #pragma once
 // Direct2D + DirectWrite drawing presented through DirectComposition.
-// Each AetherUI surface window (WS_EX_NOREDIRECTIONBITMAP) owns a composition
+// Each Shellarchy surface window (WS_EX_NOREDIRECTIONBITMAP) owns a composition
 // swap chain with per-pixel alpha, so rounded and translucent shapes need no
 // layered-window tricks. One D3D11/D2D device is shared by all surfaces of a
 // module. Any failure leaves `ok()` false and the caller falls back to GDI.

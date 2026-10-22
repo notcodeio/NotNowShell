@@ -1,6 +1,6 @@
-﻿param([ValidateSet('Status','Plan','Enable','Restore')][string]$Action = 'Status',[string]$BuildDirectory='build',[string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'AetherUI'),[string]$RegistryRoot='Software',[switch]$Force,[switch]$Elevate,[string]$ExpectedUserSid='')
+﻿param([ValidateSet('Status','Plan','Enable','Restore')][string]$Action = 'Status',[string]$BuildDirectory='build',[string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'Shellarchy'),[string]$RegistryRoot='Software',[switch]$Force,[switch]$Elevate,[string]$ExpectedUserSid='')
 $ErrorActionPreference = 'Stop'
-if($RegistryRoot -ne 'Software' -and $RegistryRoot -notlike 'Software\AetherUI.Tests\*'){throw 'RegistryRoot is reserved for isolated tests'}
+if($RegistryRoot -ne 'Software' -and $RegistryRoot -notlike 'Software\Shellarchy.Tests\*'){throw 'RegistryRoot is reserved for isolated tests'}
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
 if($ExpectedUserSid -and $identity.User.Value -ne $ExpectedUserSid){throw 'Elevation changed the user account. Refusing to modify another user shell.'}
 if($Elevate -and $RegistryRoot -eq 'Software' -and $Action -in @('Enable','Restore')){
@@ -15,10 +15,13 @@ if($Elevate -and $RegistryRoot -eq 'Software' -and $Action -in @('Enable','Resto
 $key = "HKCU:\$RegistryRoot\Microsoft\Windows\CurrentVersion\Policies\System"
 $stateDir = $StateDirectory
 $backup = Join-Path $stateDir 'shell-policy-backup.json'
+$legacyBackup=Join-Path $env:LOCALAPPDATA 'AetherUI\shell-policy-backup.json'
+$useLegacyBackup=!$PSBoundParameters.ContainsKey('StateDirectory') -and !(Test-Path -LiteralPath $backup) -and (Test-Path -LiteralPath $legacyBackup)
+if($useLegacyBackup -and $Action -in @('Status','Restore')){$backup=$legacyBackup;$stateDir=[IO.Path]::GetDirectoryName($backup)}
 $buildRoot = [IO.Path]::GetFullPath($(if([IO.Path]::IsPathRooted($BuildDirectory)){$BuildDirectory}else{Join-Path $PSScriptRoot $BuildDirectory}))
-$exe = Join-Path $buildRoot 'AetherUISession.exe'
+$exe = Join-Path $buildRoot 'ShellarchySession.exe'
 # Custom User Interface stores an executable filename, not a command line.
-# AetherUISession owns the arguments passed to the actual core.
+# ShellarchySession owns the arguments passed to the actual core.
 $selectedCommand=$exe
 function Read-Shell {
     $entry=Get-Item -LiteralPath $key -ErrorAction SilentlyContinue
@@ -37,23 +40,40 @@ if ($Action -eq 'Status') {
     return
 }
 if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
-    foreach ($name in @('AetherUISession.exe','AetherUI.exe','AetherUIFiles.exe','AetherUIControl.exe','AetherUIApps.exe','AetherUIIndex.exe','AetherUIQuick.exe','AetherUIOverview.exe','AetherUIClip.exe','windows.dll','panel.dll','launcher.dll','tray.dll','aetherui.ini')) {
+    foreach ($name in @('ShellarchySession.exe','Shellarchy.exe','ShellarchyFiles.exe','ShellarchyControl.exe','ShellarchyMixer.exe','ShellarchyApps.exe','ShellarchyIndex.exe','ShellarchyQuick.exe','ShellarchyOverview.exe','ShellarchyClip.exe','ShellarchyOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll','shellarchy.ini')) {
         if (!(Test-Path -LiteralPath (Join-Path $buildRoot $name) -PathType Leaf)) { throw "Runtime file missing: $name. Build the selected directory first." }
     }
     if ($Action -eq 'Plan') {
         Write-Host "Policy executable: $exe"
-        Write-Host "Configuration: $(Join-Path $buildRoot 'aetherui.ini')"
+        Write-Host "Configuration: $(Join-Path $buildRoot 'shellarchy.ini')"
         Write-Host "Recovery backup: $backup"
-        Write-Host 'All 11 runtime files exist. Plan only: no registry, sign-in, or desktop changes.'
+        Write-Host 'All runtime files exist. Plan only: no registry, sign-in, or desktop changes.'
         Write-Host 'Runtime behavior and resource savings still require actual verification.'
         return
     }
     New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
+    if($useLegacyBackup){
+        $migrationCopy=$backup+'.migration.tmp'
+        Copy-Item -LiteralPath $legacyBackup -Destination $migrationCopy -Force
+        [IO.File]::Move($migrationCopy,$backup)
+    }
     $current=Read-Shell
     if(Test-Path -LiteralPath $backup){
         $saved=Get-Content -LiteralPath $backup -Raw | ConvertFrom-Json
         if($saved.active -ne $false -and !(Same-Shell $current $saved)){
             if($saved.installedCommand -ceq $selectedCommand -and $current.kind -eq 'String' -and $current.value -ceq $selectedCommand){Write-Host 'Selected shell already enabled; original backup preserved.';return}
+            $legacySelected=$current.kind -eq 'String' -and $current.value -ceq $saved.installedCommand -and [IO.Path]::GetFileName($saved.installedCommand) -ieq 'AetherUISession.exe'
+            $pendingUpgrade=$saved.previousInstalledCommand -and $current.kind -eq 'String' -and $current.value -ceq $saved.previousInstalledCommand -and $saved.installedCommand -ceq $selectedCommand
+            if($legacySelected -or $pendingUpgrade){
+                if($legacySelected){
+                    $saved | Add-Member -MemberType NoteProperty -Name previousInstalledCommand -Value $saved.installedCommand -Force
+                    $saved.installedCommand=$selectedCommand
+                    Save-State $saved
+                }
+                New-ItemProperty -LiteralPath $key -Name Shell -Value $selectedCommand -PropertyType String -Force | Out-Null
+                Write-Host 'Shellarchy selected; original pre-install shell backup preserved.'
+                return
+            }
             throw 'Active backup or subsequent Shell change detected. Restore before selecting another build. Original backup preserved.'
         }
     }
@@ -61,14 +81,15 @@ if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
     Save-State @{existed=$current.existed;value=$current.value;kind=$current.kind;installedCommand=$selectedCommand;active=$true;registryPath=$key}
     New-Item -Path $key -Force | Out-Null
     New-ItemProperty -LiteralPath $key -Name Shell -Value $selectedCommand -PropertyType String -Force | Out-Null
-    Write-Host 'AetherUI selected for this user at next sign-in. The current desktop is unchanged.'
+    Write-Host 'Shellarchy selected for this user at next sign-in. The current desktop is unchanged.'
     Write-Host 'To undo: ./shell.ps1 -Action Restore'
 } else {
     if (!(Test-Path -LiteralPath $backup)) { throw 'No saved shell setting exists; nothing changed' }
     $saved = Get-Content -LiteralPath $backup -Raw | ConvertFrom-Json
     $current=Read-Shell;$sameOriginal=Same-Shell $current $saved
     $installed=if($saved.installedCommand){$saved.installedCommand}else{$selectedCommand}
-    if(!$sameOriginal -and !$Force -and !($current.existed -and $current.kind -eq 'String' -and $current.value -ceq $installed)){throw 'Shell changed after Enable. Restore refused to overwrite it. Inspect backup; -Force intentionally restores the saved value.'}
+    $knownInstalled=$current.existed -and $current.kind -eq 'String' -and ($current.value -ceq $installed -or ($saved.previousInstalledCommand -and $current.value -ceq $saved.previousInstalledCommand))
+    if(!$sameOriginal -and !$Force -and !$knownInstalled){throw 'Shell changed after Enable. Restore refused to overwrite it. Inspect backup; -Force intentionally restores the saved value.'}
     if ($saved.existed) {
         New-Item -Path $key -Force | Out-Null
         New-ItemProperty -LiteralPath $key -Name Shell -Value $saved.value -PropertyType $saved.kind -Force | Out-Null

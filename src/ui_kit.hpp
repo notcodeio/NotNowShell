@@ -1,5 +1,5 @@
 #pragma once
-// AetherUI interface kit: design tokens and Direct2D elements shared by every window of the shell
+// Shellarchy interface kit: design tokens and Direct2D elements shared by every window of the shell
 // (settings, system controls, mixer, popup menu). The values are the ones the first windows used,
 // so moving a window onto the kit does not change how it looks. Colours come from `[appearance]`.
 #include "motion.hpp"

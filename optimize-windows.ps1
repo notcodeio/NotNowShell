@@ -2,12 +2,16 @@
     [ValidateSet('Inventory','Plan','Apply','Restore')][string]$Action='Plan',
     [ValidateSet('QuietVisuals','Startup')][string]$Profile='QuietVisuals',
     [string[]]$StartupName=@(),
-    [string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'AetherUI\optimization'),
+    [string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'Shellarchy\optimization'),
     [string]$RegistryRoot='Software',
     [switch]$Force
 )
 $ErrorActionPreference='Stop'
-if($RegistryRoot -ne 'Software' -and $RegistryRoot -notlike 'Software\AetherUI.Tests\*'){throw 'RegistryRoot is reserved for isolated tests'}
+if($Action -eq 'Restore' -and !$PSBoundParameters.ContainsKey('StateDirectory') -and !(Test-Path -LiteralPath (Join-Path $StateDirectory ($Profile+'.json')))){
+    $legacyState=Join-Path $env:LOCALAPPDATA 'AetherUI\optimization'
+    if(Test-Path -LiteralPath (Join-Path $legacyState ($Profile+'.json'))){$StateDirectory=$legacyState}
+}
+if($RegistryRoot -ne 'Software' -and $RegistryRoot -notlike 'Software\Shellarchy.Tests\*'){throw 'RegistryRoot is reserved for isolated tests'}
 $root=[Microsoft.Win32.Registry]::CurrentUser
 function Read-Value($path,$name){
     $key=$root.OpenSubKey($path)

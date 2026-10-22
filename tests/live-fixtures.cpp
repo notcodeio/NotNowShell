@@ -28,11 +28,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"AetherUI.LiveFixture";
+    wc.lpszClassName = L"Shellarchy.LiveFixture";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     for (int i = 0; i < 3; ++i) {
-        auto w = CreateWindowExW(0, wc.lpszClassName, (L"AetherUI QA " + std::to_wstring(i + 1)).c_str(),
+        auto w = CreateWindowExW(0, wc.lpszClassName, (L"Shellarchy QA " + std::to_wstring(i + 1)).c_str(),
                                  WS_OVERLAPPEDWINDOW, 100 + i * 80, 100 + i * 80, 500, 350, nullptr, nullptr, instance,
                                  nullptr);
         if (w) ShowWindow(w, SW_SHOWNORMAL);

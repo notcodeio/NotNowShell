@@ -437,7 +437,7 @@ static void toastWorker(HWND target, std::wstring config) {
     source.close();
 }
 static bool realDesktop() { // tests run cores on private desktops or with fake stores: they must never take the user's toasts
-    if (GetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", nullptr, 0) || GetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", nullptr, 0)) return false;
+    if (GetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", nullptr, 0) || GetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", nullptr, 0)) return false;
     wchar_t name[64]{};
     DWORD n = 0;
     return GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, name, sizeof(name), &n) && !_wcsicmp(name, L"Default");
@@ -674,7 +674,7 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::Files);
         else if (name == L"quick")
             wantedIndicators.push_back(Indicator::Quick);
-    // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is AetherUIQuick --media.
+    // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is ShellarchyQuick --media.
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
 }
 // Master volume behind the sound module. COM is initialised lazily on the tray (UI) thread.
@@ -898,8 +898,8 @@ static void position() {
     // Keep the tray directly above the panel bar, but never above an app's menu that is open over the panel:
     // only reorder when a panel window has ended up above the tray.
     HWND insertAfter = nullptr;
-    for (HWND panelWindow = FindWindowW(L"AetherUI.Panel", nullptr); panelWindow;
-         panelWindow = FindWindowExW(nullptr, panelWindow, L"AetherUI.Panel", nullptr)) {
+    for (HWND panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr); panelWindow;
+         panelWindow = FindWindowExW(nullptr, panelWindow, L"Shellarchy.Panel", nullptr)) {
         bool above = false;
         for (HWND w = GetWindow(tray, GW_HWNDPREV); w && !above; w = GetWindow(w, GW_HWNDPREV)) above = w == panelWindow;
         if (above) {
@@ -913,9 +913,9 @@ static void position() {
     // Hidden while a fullscreen game covers the monitor, and whenever the panel it lives in is hidden.
     bool covered = fullscreenForeground(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY)) != nullptr;
     if (panelEnabled)
-        if (auto panelWindow = FindWindowW(L"AetherUI.Panel", nullptr))
+        if (auto panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr))
             // Also while the panel is auto-hidden or sliding (panel_autohide.hpp): it posts EV_REFRESH when it is back.
-            covered = covered || !IsWindowVisible(panelWindow) || GetPropW(panelWindow, L"AetherUI.Concealed") != nullptr;
+            covered = covered || !IsWindowVisible(panelWindow) || GetPropW(panelWindow, L"Shellarchy.Concealed") != nullptr;
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.
@@ -923,8 +923,8 @@ static void position() {
         lastTray = target;
         lastVisible = count != 0;
         // Repaint the panel right away so its layout follows the new tray width instead of lagging a refresh behind.
-        for (HWND panelWindow = FindWindowW(L"AetherUI.Panel", nullptr); panelWindow;
-             panelWindow = FindWindowExW(nullptr, panelWindow, L"AetherUI.Panel", nullptr))
+        for (HWND panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr); panelWindow;
+             panelWindow = FindWindowExW(nullptr, panelWindow, L"Shellarchy.Panel", nullptr))
             InvalidateRect(panelWindow, nullptr, FALSE);
         PostMessageW(host.window, EV_REFRESH, 0, 0);
     }
@@ -971,7 +971,7 @@ static bool receive(DWORD message, const WireIcon& n) {
     }
     if (message != NIM_ADD && message != NIM_MODIFY) return false;
     // The sender picks the message posted to its window on a click. System messages (WM_CLOSE, WM_SYSCOMMAND, ...)
-    // are not callbacks: refusing everything below WM_USER stops an icon from steering AetherUI into other windows.
+    // are not callbacks: refusing everything below WM_USER stops an icon from steering Shellarchy into other windows.
     if (n.flags & NIF_MESSAGE) it->callback = n.callback >= WM_USER ? n.callback : 0;
     if (n.flags & NIF_ICON) {
         if (it->image) DestroyIcon(it->image);
@@ -1132,7 +1132,7 @@ static void openRename(const Icon& icon) {
     int y = pt.y > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2 ? (int)pt.y - height - MulDiv(24, dpi, 96)
                                                                 : (int)pt.y + MulDiv(24, dpi, 96);
     renameKey = icon.key;
-    renameBox = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"AetherUI.TrayRename", L"", WS_POPUP | WS_BORDER, x, y,
+    renameBox = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"Shellarchy.TrayRename", L"", WS_POPUP | WS_BORDER, x, y,
                                 width, height, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!renameBox) return;
     renameEdit = CreateWindowExW(0, L"EDIT", displayName(icon).c_str(), WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, pad,
@@ -1579,12 +1579,12 @@ static void activateIndicator(int slot, bool middle) {
         }
         if (i.kind == Indicator::Media) { // the player flyout: cover, title, progress and the buttons
             auto arguments = L"--media --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
-            run(tray, L"AetherUIQuick.exe", arguments.c_str());
+            run(tray, L"ShellarchyQuick.exe", arguments.c_str());
             return;
         }
         if (i.kind == Indicator::Quick) { // its own flyout: toggles tiles and sliders, not a card of the core
             auto arguments = L"--quick --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
-            run(tray, L"AetherUIQuick.exe", arguments.c_str());
+            run(tray, L"ShellarchyQuick.exe", arguments.c_str());
             return;
         }
         command(host, i.kind == Indicator::Sound ? OpenSound : i.kind == Indicator::Network ? OpenNetwork : OpenPower,
@@ -1826,12 +1826,12 @@ static void openEditor() {
         WNDCLASSW wc{};
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpfnWndProc = editorProc;
-        wc.lpszClassName = L"AetherUI.TrayEditor";
+        wc.lpszClassName = L"Shellarchy.TrayEditor";
         wc.style = CS_DBLCLKS;
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         editorClass = RegisterClassW(&wc) != 0;
     }
-    editor = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, L"AetherUI.TrayEditor",
+    editor = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, L"Shellarchy.TrayEditor",
                              tr::pick(L"Tray icons", L"Значки трея"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
                              GetModuleHandleW(nullptr), nullptr);
     if (!editor) return;
@@ -2248,7 +2248,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     trayDirect = balloonDirect = device.ready();
     DWORD composition = trayDirect ? WS_EX_NOREDIRECTIONBITMAP : 0;
     tray = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName,
-                           L"AetherUI Tray", WS_POPUP, 0, 0, 30, 30, nullptr, nullptr, wc.hInstance, nullptr);
+                           L"Shellarchy Tray", WS_POPUP, 0, 0, 30, 30, nullptr, nullptr, wc.hInstance, nullptr);
     if (!tray) {
         startupLog(host, (L"Tray: CreateWindow failed error=" + std::to_wstring(GetLastError())).c_str());
         return FALSE;
@@ -2257,16 +2257,16 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.lpszClassName = L"TrayNotifyWnd";
     RegisterClassW(&wc);
     notify = CreateWindowExW(0, wc.lpszClassName, L"", WS_CHILD, 0, 0, 1, 1, tray, nullptr, wc.hInstance, nullptr);
-    wc.lpszClassName = L"AetherUI.Notification";
+    wc.lpszClassName = L"Shellarchy.Notification";
     wc.lpfnWndProc = balloonProc;
     RegisterClassW(&wc);
     balloon = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName, L"",
                               WS_POPUP | (balloonDirect ? 0 : WS_BORDER), 0, 0, 380, 180, nullptr, nullptr, wc.hInstance,
                               nullptr);
-    wc.lpszClassName = L"AetherUI.TrayRename";
+    wc.lpszClassName = L"Shellarchy.TrayRename";
     wc.lpfnWndProc = renameProc;
     RegisterClassW(&wc);
-    wc.lpszClassName = L"AetherUI.TrayDrawer";
+    wc.lpszClassName = L"Shellarchy.TrayDrawer";
     wc.lpfnWndProc = drawerProc;
     RegisterClassW(&wc);
     if (trayDirect)
@@ -2346,7 +2346,7 @@ extern "C" __declspec(dllexport) void Stop() {
         hideDrawerNow();
         closeRename(false);
         closeEditor();
-        if (editorClass) UnregisterClassW(L"AetherUI.TrayEditor", GetModuleHandleW(nullptr));
+        if (editorClass) UnregisterClassW(L"Shellarchy.TrayEditor", GetModuleHandleW(nullptr));
         editorClass = false;
         animRunning = false;
         pump.stop();
@@ -2362,9 +2362,9 @@ extern "C" __declspec(dllexport) void Stop() {
         tray = notify = nullptr;
         UnregisterClassW(L"Shell_TrayWnd", GetModuleHandleW(nullptr));
         UnregisterClassW(L"TrayNotifyWnd", GetModuleHandleW(nullptr));
-        UnregisterClassW(L"AetherUI.Notification", GetModuleHandleW(nullptr));
-        UnregisterClassW(L"AetherUI.TrayDrawer", GetModuleHandleW(nullptr));
-        UnregisterClassW(L"AetherUI.TrayRename", GetModuleHandleW(nullptr));
+        UnregisterClassW(L"Shellarchy.Notification", GetModuleHandleW(nullptr));
+        UnregisterClassW(L"Shellarchy.TrayDrawer", GetModuleHandleW(nullptr));
+        UnregisterClassW(L"Shellarchy.TrayRename", GetModuleHandleW(nullptr));
         if (takeover) {
             // Our tray window is gone: applications register with Explorer's taskbar again.
             PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);

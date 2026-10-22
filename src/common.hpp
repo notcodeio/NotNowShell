@@ -1,4 +1,5 @@
 #pragma once
+#include "brand_environment.hpp"
 #ifndef UNICODE
 #define UNICODE
 #define _UNICODE
@@ -45,8 +46,8 @@ constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = W
                // is in front nothing is polled, redrawn or refreshed, and the GPU device is given back; EV_REFRESH follows on return.
                EV_GAME = WM_APP + 25;
 // Property of the controller window while a fullscreen game is in front (set by the core before EV_GAME is sent).
-inline constexpr wchar_t GameProperty[] = L"AetherUI.GameFront";
-// Sent to the windows module's sink window (the handle is the property `AetherUI.WhySink` of the controller): wParam = the window, lParam = a
+inline constexpr wchar_t GameProperty[] = L"Shellarchy.GameFront";
+// Sent to the windows module's sink window (the handle is the property `Shellarchy.WhySink` of the controller): wParam = the window, lParam = a
 // whyhere::Facts to fill (window_reason.hpp). Answered synchronously on the sink's thread.
 constexpr UINT MSG_EXPLAIN_WINDOW = WM_APP + 93;
 enum Command {
@@ -65,6 +66,7 @@ enum Command {
     OpenNetwork = 13,
     OpenPower = 14,
     // 15 was the region screenshot (removed: it clashed with the Snipping Tool)
+    ShowOnboarding = 16,
     LayoutMaster = 20,
     LayoutGrid = 21,
     LayoutColumns = 22,
@@ -134,7 +136,7 @@ using StartFn = BOOL (*)(const Host*);
 using StopFn = void (*)();
 using EventFn = void (*)(UINT, WPARAM, LPARAM);
 using FilterFn = BOOL (*)(MSG*);
-inline constexpr UINT ModuleAbi = 2;
+inline constexpr UINT ModuleAbi = 3;
 #define MODULE_ABI_EXPORT                                                                                              \
     extern "C" __declspec(dllexport) UINT AbiVersion() {                                                               \
         return ModuleAbi;                                                                                              \
@@ -244,11 +246,11 @@ inline bool shellSurfaceProcess(DWORD pid) {
     return shell;
 }
 // The foreground window. Only the input desktop has one, so a test on a private desktop names the class of a window that plays
-// it (AETHERUI_FAKE_FOREGROUND, read once; the same kind of seam as the fake work-area and taskbar stores).
+// it (SHELLARCHY_FAKE_FOREGROUND, read once; the same kind of seam as the fake work-area and taskbar stores).
 inline HWND foregroundWindow() {
     static const std::wstring fake = [] {
         wchar_t value[128]{};
-        GetEnvironmentVariableW(L"AETHERUI_FAKE_FOREGROUND", value, 128);
+        GetEnvironmentVariableW(L"SHELLARCHY_FAKE_FOREGROUND", value, 128);
         return std::wstring(value);
     }();
     return fake.empty() ? GetForegroundWindow() : FindWindowW(fake.c_str(), nullptr);
@@ -258,7 +260,7 @@ inline HWND foregroundWindow() {
 inline HWND fullscreenForeground(HMONITOR monitor) {
     auto w = foregroundWindow();
     if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w)) return nullptr;
-    if (GetPropW(w, L"AetherUI.FullTile")) return nullptr; // our "maximized over the whole monitor" tile is no game (windows.cpp)
+    if (GetPropW(w, L"Shellarchy.FullTile")) return nullptr; // our "maximized over the whole monitor" tile is no game (windows.cpp)
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     if (pid == GetCurrentProcessId()) return nullptr;
@@ -297,12 +299,12 @@ inline bool borderlessFullscreen(HWND window, bool includeHidden = false) {
 }
 inline void restorePlacement(HWND window, WINDOWPLACEMENT placement) {
     if (borderlessFullscreen(window, true)) return;
-    auto parked = GetPropW(window, L"AetherUI.RibbonParked");
-    if (IsIconic(window) && (!parked || parked != GetPropW(window, L"AetherUI.Managed"))) placement.showCmd = SW_SHOWMINIMIZED;
+    auto parked = GetPropW(window, L"Shellarchy.RibbonParked");
+    if (IsIconic(window) && (!parked || parked != GetPropW(window, L"Shellarchy.Managed"))) placement.showCmd = SW_SHOWMINIMIZED;
     placement.flags |= WPF_ASYNCWINDOWPLACEMENT;
     SetWindowPlacement(window, &placement);
 }
-// "Mod" is the main shell modifier: Win when AetherUI replaces Explorer (shell or hot-swap mode, where Explorer
+// "Mod" is the main shell modifier: Win when Shellarchy replaces Explorer (shell or hot-swap mode, where Explorer
 // no longer owns Win shortcuts), or when `[keys] modifier=win` asks for Win next to Explorer (the shortcuts are
 // then caught by a low-level hook, see winkeys). Ctrl+Alt otherwise.
 inline UINT shellModifier(BOOL shell) {
@@ -611,16 +613,16 @@ inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const 
     // Win chords that stay reserved by Windows or another app are taken with the hook too.
     if (vk && win && !lockChord && hooks && winkeys::add(w, id, mods, vk)) {
         Host logHost{w, file, FALSE};
-        startupLog(logHost, (L"AetherUI: hotkey " + s + L" is caught with a keyboard hook").c_str());
+        startupLog(logHost, (L"Shellarchy: hotkey " + s + L" is caught with a keyboard hook").c_str());
         return true;
     }
     // Chords that cannot be had at all (Win+L): fall back to Ctrl+Alt.
     if ((shell || win) && parseHotkey(s, mods, vk, MOD_CONTROL | MOD_ALT) && RegisterHotKey(w, id, mods, vk)) {
         Host logHost{w, file, FALSE};
-        startupLog(logHost, (L"AetherUI: hotkey " + s + L" uses Ctrl+Alt instead of Win").c_str());
+        startupLog(logHost, (L"Shellarchy: hotkey " + s + L" uses Ctrl+Alt instead of Win").c_str());
         return true;
     }
-    std::wstring message = L"AetherUI: cannot register hotkey " + s + L"\n";
+    std::wstring message = L"Shellarchy: cannot register hotkey " + s + L"\n";
     OutputDebugStringW(message.c_str());
     Host logHost{w, file, FALSE};
     startupLog(logHost, message.c_str());
@@ -701,10 +703,10 @@ inline DWORD WINAPI launchWorker(void* value) {
         // Only the error code crosses to the controller (a pointer would be meaningless in another process: Files and
         // the mixer use run() too); the box is shown here, off the shared UI thread.
         DWORD controllerProcess = 0;
-        auto controller = FindWindowW(L"AetherUI.Controller", nullptr);
+        auto controller = FindWindowW(L"Shellarchy.Controller", nullptr);
         if (controller && GetWindowThreadProcessId(controller, &controllerProcess) && controllerProcess == GetCurrentProcessId())
             PostMessageW(controller, EV_LAUNCH_FAILED, error ? error : ERROR_GEN_FAILURE, 0);
-        MessageBoxW(nullptr, (tr::pick(L"Could not launch: ", L"Не удалось запустить: ") + job->target).c_str(), L"AetherUI", MB_OK | MB_ICONERROR | MB_TOPMOST);
+        MessageBoxW(nullptr, (tr::pick(L"Could not launch: ", L"Не удалось запустить: ") + job->target).c_str(), L"Shellarchy", MB_OK | MB_ICONERROR | MB_TOPMOST);
     }
     HMODULE self = job->self;
     job.reset();
@@ -728,18 +730,18 @@ inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments
     CloseHandle(thread);
     return true;
 }
-inline const wchar_t* recoveryKeys[] = {L"AetherUI.X", L"AetherUI.Y", L"AetherUI.W", L"AetherUI.H", L"AetherUI.Show"};
+inline const wchar_t* recoveryKeys[] = {L"Shellarchy.X", L"Shellarchy.Y", L"Shellarchy.W", L"Shellarchy.H", L"Shellarchy.Show"};
 inline void remember(HWND w, const WINDOWPLACEMENT& p) {
     auto r = p.rcNormalPosition;
     int values[] = {r.left, r.top, r.right - r.left, r.bottom - r.top, (int)p.showCmd};
     for (int i = 0; i < 5; ++i) SetPropW(w, recoveryKeys[i], (HANDLE)(INT_PTR)(values[i] + 1));
-    SetPropW(w, L"AetherUI.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId());
+    SetPropW(w, L"Shellarchy.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId());
 }
 inline void forget(HWND w) {
     for (auto key : recoveryKeys) RemovePropW(w, key);
-    RemovePropW(w, L"AetherUI.Managed");
-    RemovePropW(w, L"AetherUI.Generation");
-    RemovePropW(w, L"AetherUI.Floating");
-    RemovePropW(w, L"AetherUI.Hidden");
-    RemovePropW(w, L"AetherUI.RibbonParked");
+    RemovePropW(w, L"Shellarchy.Managed");
+    RemovePropW(w, L"Shellarchy.Generation");
+    RemovePropW(w, L"Shellarchy.Floating");
+    RemovePropW(w, L"Shellarchy.Hidden");
+    RemovePropW(w, L"Shellarchy.RibbonParked");
 }

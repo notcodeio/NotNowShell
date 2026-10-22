@@ -1,5 +1,5 @@
 #pragma once
-// AetherUI tooltip: a small Direct2D card that fades in after a short hover delay, replacing the system tooltip
+// Shellarchy tooltip: a small Direct2D card that fades in after a short hover delay, replacing the system tooltip
 // control. One instance per owner window. `hover()` is called on every mouse move with the same target and is cheap;
 // `leave()` hides the card (fade-out). Mouse input passes through it.
 #include "ui_kit.hpp"
@@ -75,7 +75,7 @@ class Tooltip {
             backdrop_.destroy();
             SetWindowLongPtrW(window_, GWLP_USERDATA, 0);
             DestroyWindow(window_);
-            if (--liveCards() == 0) UnregisterClassW(L"AetherUI.Tooltip", classInstance());
+            if (--liveCards() == 0) UnregisterClassW(L"Shellarchy.Tooltip", classInstance());
         }
         window_ = nullptr;
         visible_ = want_ = pending_ = false;
@@ -177,18 +177,18 @@ class Tooltip {
         WNDCLASSW wc{};
         wc.lpfnWndProc = proc;
         wc.hInstance = instance;
-        wc.lpszClassName = L"AetherUI.Tooltip";
+        wc.lpszClassName = L"Shellarchy.Tooltip";
         if (!RegisterClassW(&wc)) {
             WNDCLASSW existing{};
             if (!GetClassInfoW(instance, wc.lpszClassName, &existing) || existing.lpfnWndProc != proc) return nullptr;
         }
         window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
-                                  L"AetherUI.Tooltip", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
+                                  L"Shellarchy.Tooltip", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
         if (window_) {
             ++liveCards();
             SetWindowLongPtrW(window_, GWLP_USERDATA, (LONG_PTR)this);
         } else if (!liveCards())
-            UnregisterClassW(L"AetherUI.Tooltip", instance);
+            UnregisterClassW(L"Shellarchy.Tooltip", instance);
         return window_;
     }
     // Sizes the window around the text and puts it beside the anchor.

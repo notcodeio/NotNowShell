@@ -1,5 +1,5 @@
-// Reads a minidump (WER's %LOCALAPPDATA%\CrashDumps or AetherUI's own %LOCALAPPDATA%\AetherUI\crashes) without a debugger:
-// exception, the AetherUI and system modules, the modules that were already unloaded, and the faulting thread's stack
+// Reads a minidump (WER's %LOCALAPPDATA%\CrashDumps or Shellarchy's own %LOCALAPPDATA%\Shellarchy\crashes) without a debugger:
+// exception, the Shellarchy and system modules, the modules that were already unloaded, and the faulting thread's stack
 // scanned for return addresses. With `--symbols <folder>` (a build made with `./build.ps1 -DebugInfo`: exe/dll and .pdb side
 // by side) every address is resolved to function and line, including addresses inside a DLL that was unloaded before the
 // crash (its image is loaded again at the old base from the folder).
@@ -177,7 +177,7 @@ int wmain(int argc, wchar_t** argv) {
     printf("\nmodules:\n");
     for (auto& m : mods) {
         auto n = leaf(m.name);
-        bool ours = n.find(L"AetherUI") != std::wstring::npos || n == L"windows.dll" || n == L"panel.dll" || n == L"launcher.dll" || n == L"tray.dll";
+        bool ours = n.find(L"Shellarchy") != std::wstring::npos || n.find(L"AetherUI") != std::wstring::npos || n == L"windows.dll" || n == L"panel.dll" || n == L"launcher.dll" || n == L"tray.dll";
         if (ours || allModules) wprintf(L"  %016llx %8x ts %08x %s%s\n", (unsigned long long)m.b, m.size, m.ts, n.c_str(), m.unloaded ? L"  (unloaded)" : L"");
     }
     printf("stack of the faulting thread (return-address candidates):\n");

@@ -53,11 +53,11 @@ template <class Check> void runSafeModeTests(Check check) {
     Session idle;
     idle.history = two;
     check(parse(serialize(idle)).pid == 0 && parse(serialize(idle)).history.crashes == two.crashes, "no running entry when the run ended cleanly");
-    auto damaged = parse("AetherUI-session 1\ncrash 12x\ncrash 77\nrunning abc def\nrunning 12 34\ngarbage\ncrash \n");
+    auto damaged = parse("Shellarchy-session 1\ncrash 12x\ncrash 77\nrunning abc def\nrunning 12 34\ngarbage\ncrash \n");
     check(damaged.history.crashes == std::vector<unsigned long long>{77} && damaged.pid == 12 && damaged.created == 34,
           "a damaged line is skipped, the rest is used");
     check(parse("").history.crashes.empty() && parse("").pid == 0, "an empty file is an empty history");
-    std::string flood = "AetherUI-session 1\n";
+    std::string flood = "Shellarchy-session 1\n";
     for (int i = 0; i < 500; ++i) flood += "crash " + std::to_string(i) + "\n";
     check(parse(flood).history.crashes.size() == 64, "a huge file cannot grow the history without limit");
     // ---- files and processes
@@ -72,9 +72,9 @@ template <class Check> void runSafeModeTests(Check check) {
     check(alive(GetCurrentProcessId(), createdOfSelf()) && !alive(GetCurrentProcessId(), createdOfSelf() + 1),
           "a running process is alive, the same pid with another start time is not");
     check(!alive(0xFFFFFFF0u, 0), "a pid that does not exist is not alive");
-    SetEnvironmentVariableW(L"AETHERUI_SAFE", nullptr);
+    SetEnvironmentVariableW(L"SHELLARCHY_SAFE", nullptr);
     check(!active(), "safe mode is off without the environment variable");
-    SetEnvironmentVariableW(L"AETHERUI_SAFE", L"1");
+    SetEnvironmentVariableW(L"SHELLARCHY_SAFE", L"1");
     check(active(), "the environment variable the core sets turns it on for the modules");
-    SetEnvironmentVariableW(L"AETHERUI_SAFE", nullptr);
+    SetEnvironmentVariableW(L"SHELLARCHY_SAFE", nullptr);
 }

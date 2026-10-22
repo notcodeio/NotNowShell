@@ -1,7 +1,7 @@
 ﻿param([string]$BuildDirectory='build')
 $ErrorActionPreference='Stop'
 $script=Join-Path $PSScriptRoot '..\optimize-windows.ps1'
-$scope='Software\AetherUI.Tests\Optimizer'+$PID
+$scope='Software\Shellarchy.Tests\Optimizer'+$PID
 $state=[IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot,'..',$BuildDirectory,"optimizer-test-$PID"))
 $root=[Microsoft.Win32.Registry]::CurrentUser
 $checks=0
@@ -32,6 +32,6 @@ try{
     $key=$root.OpenSubKey($run);Check ($key.GetValue('TestApp',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -eq '%LOCALAPPDATA%\test.exe') 'Startup command restored without expanding variables';Check ($key.GetValueKind('TestApp').ToString() -eq 'ExpandString') 'Startup registry type restored';$key.Dispose()
     Write-Host "$checks optimizer checks passed in isolated registry scope"
 }finally{
-    if($scope -like 'Software\AetherUI.Tests\Optimizer*'){$root.DeleteSubKeyTree($scope,$false)}
+    if($scope -like 'Software\Shellarchy.Tests\Optimizer*'){$root.DeleteSubKeyTree($scope,$false)}
     $root.Dispose()
 }

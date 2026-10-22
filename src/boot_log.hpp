@@ -6,7 +6,7 @@ inline void writeBootEarly() {
     wchar_t local[32768]{};
     auto length = GetEnvironmentVariableW(L"LOCALAPPDATA", local, 32768);
     if (!length || length >= 32768) return;
-    auto folder = std::wstring(local) + L"\\AetherUI";
+    auto folder = std::wstring(local) + L"\\Shellarchy";
     CreateDirectoryW(folder.c_str(), nullptr);
     DWORD parent = 0;
     auto snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);

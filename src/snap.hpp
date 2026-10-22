@@ -1,5 +1,5 @@
 #pragma once
-// Windows' own window arrangement (Snap) while AetherUI tiles: `[windows] disableSnap=1`. Four switches are taken out
+// Windows' own window arrangement (Snap) while Shellarchy tiles: `[windows] disableSnap=1`. Four switches are taken out
 // and given back:
 //   arranging  SystemParametersInfo SPI_SETWINARRANGING ("Snap windows": drag to an edge, Win+Arrow, snap layouts).
 //              Written WITHOUT SPIF_UPDATEINIFILE, so it is a session setting only: the registry value
@@ -47,11 +47,11 @@ inline Values planBack(const Values& original, const Values& now) {
 }
 
 // ---- the system, or a fake file ----
-// Tests never touch the Snap settings of the machine they run on: AETHERUI_FAKE_SNAP=<ini file> keeps them in [snap]
+// Tests never touch the Snap settings of the machine they run on: SHELLARCHY_FAKE_SNAP=<ini file> keeps them in [snap]
 // (keys arranging, flyout, bar, assist; an absent flyout/bar/assist key = value absent, an absent arranging = 1).
 inline std::wstring fakeStore() {
     wchar_t value[1024]{};
-    auto length = GetEnvironmentVariableW(L"AETHERUI_FAKE_SNAP", value, 1024);
+    auto length = GetEnvironmentVariableW(L"SHELLARCHY_FAKE_SNAP", value, 1024);
     return length && length < 1024 ? std::wstring(value) : std::wstring();
 }
 inline const wchar_t* advancedKey() {

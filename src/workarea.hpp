@@ -1,7 +1,7 @@
 #pragma once
-// Reading and writing a monitor's work area (SPI_SETWORKAREA). Every write in AetherUI goes through here.
+// Reading and writing a monitor's work area (SPI_SETWORKAREA). Every write in Shellarchy goes through here.
 // Tests must never touch the work area of the machine they run on (it is shared by every desktop of the session):
-// with AETHERUI_FAKE_WORKAREA=<ini file> the values live in that file instead (section [work], key = device name,
+// with SHELLARCHY_FAKE_WORKAREA=<ini file> the values live in that file instead (section [work], key = device name,
 // value = left,top,right,bottom; a device without a key reports its real work area).
 #include "recovery_journal.hpp"
 namespace workarea {
@@ -12,7 +12,7 @@ struct Monitor {
 };
 inline std::wstring fakeStore() {
     wchar_t value[1024]{};
-    auto length = GetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", value, 1024);
+    auto length = GetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", value, 1024);
     return length && length < 1024 ? std::wstring(value) : std::wstring();
 }
 inline bool info(HMONITOR monitor, Monitor& out) {

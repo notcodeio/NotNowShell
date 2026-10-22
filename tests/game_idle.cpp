@@ -2,7 +2,7 @@
 // A fixture process plays the game: a borderless window as large as the monitor, in its own process (`--fixture`). The core
 // (windows, panel, tray, launcher) runs next to it with fake work-area/taskbar stores, so nothing of the machine's state is touched.
 // CPU time of the core process (all threads) is read over a window of seconds; the table of threads shows where it goes.
-//   game-idle-tests.exe <AetherUI.exe> [--seconds N] [--breakdown]
+//   game-idle-tests.exe <Shellarchy.exe> [--seconds N] [--breakdown]
 // `--report` measures without the limits. Checks: with the game in front the core spends less than `GameLimitMs` ms of CPU per second; without a game it stays below a
 // loose ceiling (the number is printed, the docs record the baseline). `--breakdown` also repeats the game run with one source
 // of work switched off at a time (INI keys) to see what each one costs.
@@ -32,7 +32,7 @@ static int fixtureMain() {
     SetProcessDPIAware();
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"AetherUI.GameFixture";
+    wc.lpszClassName = L"Shellarchy.GameFixture";
     wc.lpfnWndProc = [](HWND w, UINT m, WPARAM a, LPARAM b) -> LRESULT {
         if (m == WM_DESTROY) PostQuitMessage(0);
         return DefWindowProcW(w, m, a, b);
@@ -101,8 +101,8 @@ static void writeConfig(const std::wstring& path, const Overrides& overrides) {
     put(L"windows", L"tiling", L"1");
     for (auto& [section, key, value] : overrides) put(section, key, value);
 }
-static HWND controller() { return FindWindowW(L"AetherUI.Controller", nullptr); }
-static HWND panelWindow() { return FindWindowW(L"AetherUI.Panel", nullptr); }
+static HWND controller() { return FindWindowW(L"Shellarchy.Controller", nullptr); }
+static HWND panelWindow() { return FindWindowW(L"Shellarchy.Panel", nullptr); }
 static int processesOf(const std::wstring& image) {
     int found = 0;
     auto snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -298,7 +298,7 @@ struct Run {
 };
 // Starts a core with `overrides`, measures it without a game and then with the fixture in front.
 static Run run(const char* label, const Overrides& overrides, int seconds, bool withoutGame) {
-    auto config = directory + L"\\aetherui.ini";
+    auto config = directory + L"\\shellarchy.ini";
     writeConfig(config, overrides);
     auto m = primary();
     seed(m);
@@ -317,7 +317,7 @@ static Run run(const char* label, const Overrides& overrides, int seconds, bool 
     Sleep(4000);
     result.game = measure(core.hProcess, core.dwProcessId, seconds);
     show((std::string(label) + " / game").c_str(), result.game);
-    PostMessageW(FindWindowW(L"AetherUI.GameFixture", nullptr), WM_CLOSE, 0, 0);
+    PostMessageW(FindWindowW(L"Shellarchy.GameFixture", nullptr), WM_CLOSE, 0, 0);
     check(!panelWanted || until([&] { return panelWindow() && IsWindowVisible(panelWindow()); }, 15000), "the panel comes back when the game ends");
     kill(fixture);
     kill(core);
@@ -360,17 +360,17 @@ int wmain(int argc, wchar_t** argv) {
     GetTempPathW(MAX_PATH, temp);
     directory = std::wstring(temp) + L"aui-gameidle-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(directory.c_str(), nullptr);
-    CreateDirectoryW((directory + L"\\AetherUI").c_str(), nullptr);
+    CreateDirectoryW((directory + L"\\Shellarchy").c_str(), nullptr);
     workStore = directory + L"\\fake-work.ini";
     taskbarStore = directory + L"\\fake-taskbar.ini";
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_WORKAREA", workStore.c_str());
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_TASKBAR", taskbarStore.c_str());
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", workStore.c_str());
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", taskbarStore.c_str());
     SetEnvironmentVariableW(L"LOCALAPPDATA", directory.c_str());
     SetEnvironmentVariableW(L"APPDATA", directory.c_str());
-    SetEnvironmentVariableW(L"AETHERUI_SAFE", nullptr);
-    SetEnvironmentVariableW(L"AETHERUI_FAKE_FOREGROUND", L"AetherUI.GameFixture"); // a private desktop has no foreground window of its own
+    SetEnvironmentVariableW(L"SHELLARCHY_SAFE", nullptr);
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_FOREGROUND", L"Shellarchy.GameFixture"); // a private desktop has no foreground window of its own
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    deskName = L"AetherUI.GameIdle." + std::to_wstring(GetCurrentProcessId());
+    deskName = L"Shellarchy.GameIdle." + std::to_wstring(GetCurrentProcessId());
     desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");
     check(processesOf(exe) == 0 || true, "baseline");
