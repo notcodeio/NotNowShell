@@ -62,7 +62,7 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"growMaster", L"Mod+O", Kind::Hotkey},
         {2, L"keys", L"shrinkMaster", L"Mod+I", Kind::Hotkey},
         {2, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape", Kind::Hotkey},
-        {2, L"keys", L"blocked", L"Win+D;Win+M;Win+Home;Win+Ctrl+D;Win+Ctrl+Left;Win+Ctrl+Right;Win+Ctrl+F4;Win+W;Win+C;Win+G;Win+Z;Win+Comma", Kind::Text},
+        {2, L"keys", L"blocked", L"Win+D;Win+M;Win+Home;Win+Ctrl+D;Win+Ctrl+Left;Win+Ctrl+Right;Win+Ctrl+F4;Win+W;Win+C;Win+G;Win+Z;Win+Q;Win+H;Win+U;Win+Period;Win+Comma", Kind::Text},
         {2, L"keys", L"focusLeft", L"", Kind::Hotkey},
         {2, L"keys", L"focusRight", L"", Kind::Hotkey},
         {2, L"keys", L"focusUp", L"", Kind::Hotkey},
