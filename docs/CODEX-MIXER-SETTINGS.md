@@ -1,6 +1,6 @@
 # Задание для Codex: микшер и настройки на UI-kit
 
-Репозиторий `C:\dev\AetherUI`, язык общения с пользователем — русский. Прочитай `CLAUDE.md`, `docs/UI-SYSTEM.md` и `src/ui_kit.hpp`
+Репозиторий `C:\dev\Shellarchy`, язык общения с пользователем — русский. Прочитай `CLAUDE.md`, `docs/UI-SYSTEM.md` и `src/ui_kit.hpp`
 (токены, элементы, `drawOwnerButton`), `src/ui_menu.hpp` (всплывающее меню).
 
 ## Контекст
@@ -26,12 +26,12 @@
 - Новые окна без GDI-запасного варианта; существующие запасные пути не трогай.
 - Идентификаторы контролов и поведение, на которые опираются тесты (`tests/integration.cpp`, `tests/audio.cpp`), не менять.
 - Не посылай Esc из скриптов, скрипты называй уникально (общая временная папка), скриншоты только DPI-aware (экран 3840×2160 при 150%).
-- Работающий AetherUI блокирует `build\AetherUI.exe`: собирай и тестируй в свою папку.
+- Работающий Shellarchy блокирует `build\Shellarchy.exe`: собирай и тестируй в свою папку.
 
 ## Проверка
 - `./build.ps1 -Tests -OutputDirectory build-codex` должен пройти (юнит ~598k, интеграционные ~309, остальные без FAIL).
-- Микшер можно посмотреть отдельно: `build-codex\AetherUIMixer.exe --config build-codex\aetherui.ini`; сними скриншот
-  (`dev/shot-region.ps1`) в `docs/shots/` и укажи путь в отчёте. Окно настроек: `AetherUI.exe` из preview (`start-preview.ps1
+- Микшер можно посмотреть отдельно: `build-codex\ShellarchyMixer.exe --config build-codex\shellarchy.ini`; сними скриншот
+  (`dev/shot-region.ps1`) в `docs/shots/` и укажи путь в отчёте. Окно настроек: `Shellarchy.exe` из preview (`start-preview.ps1
   -BuildDirectory build-codex`), затем `--settings`.
 - Коммить отдельным коммитом на шаг (микшер, настройки), только свои файлы (`git add` по именам, не `-A`).
 
