@@ -71,6 +71,15 @@ inline float progress(const Snapshot& s, uint64_t nowStamp) {
     if (!(s.duration > 0)) return 0.f;
     return (float)std::clamp(positionAt(s, nowStamp) / s.duration, 0.0, 1.0);
 }
+// Where the player lives (`[media] mode=`): an icon among the panel icons with a flyout, a mini player in the middle of the panel, or nowhere.
+enum class Placement { Icon, Center, Off };
+inline Placement parsePlacement(const std::wstring& text, bool verticalPanel) {
+    if (!_wcsicmp(text.c_str(), L"off")) return Placement::Off;
+    if (!_wcsicmp(text.c_str(), L"center")) return verticalPanel ? Placement::Icon : Placement::Center; // a column has no middle to spare
+    return Placement::Icon;
+}
+// A player the user closed with the cross stays away until another track starts.
+inline std::wstring trackKey(const Snapshot& s) { return s.app + L"|" + s.artist + L"|" + s.title; }
 // "Artist — Title", or just the title; the tooltip of the panel module.
 inline std::wstring headline(const Snapshot& s) {
     if (s.title.empty()) return s.app;

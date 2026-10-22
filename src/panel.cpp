@@ -18,6 +18,8 @@
 #include "desktop_icons_shell.hpp"
 #include "wallpaper_host.hpp"
 #include "panel_autohide.hpp"
+#include "media.hpp"
+#include "config_transaction.hpp"
 MODULE_ABI_EXPORT
 struct Panel {
     HWND w;
@@ -50,6 +52,8 @@ struct Panel {
     bool clockOver = false, clockPressed = false; // the clock opens the notification centre
     ui::Press press; // the held element (PressClock, PressMode, PressSpace + i, PressTask + i): the ui::press rule, drawn by timer 6
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
+    float mediaAmount[5]{}; // hover of the mini player parts: previous, play, next, close, the pill itself (timer 6)
+    int mediaOver = -1;     // index into mediaAmount under the pointer, -1 none
     ULONGLONG easeAt = 0; // tick of the last timer-6 step
     // Auto-hide (panel_autohide.hpp): `concealed` is the goal, `slide` the progress 0 (in place) .. 1 (outside the
     // monitor), stepped by timer 8; timer 7 polls the pointer and the foreground while the mode can hide the panel.
@@ -80,6 +84,13 @@ static bool middleClose = false, wheelSwitch = true;
 static bool reserveWorkArea = false;
 static autohide::Mode autoHide = autohide::Mode::Off; // [appearance] panelAutoHide
 static HWND lastForeground = nullptr; // from EV_FOREGROUND: GetForegroundWindow() can be null (switches, private desktops)
+// The mini player in the middle of the bar (`[media] mode=center`): the service polls the system media sessions, the pill shows the last reading.
+constexpr UINT_PTR MediaTimer = 9;
+constexpr UINT MediaMsg = WM_APP + 33;
+static media::Service mediaService;
+static media::Placement mediaPlacement = media::Placement::Icon;
+static media::Snapshot mediaNow;
+static bool mediaShown() { return mediaPlacement == media::Placement::Center && mediaNow.present(); }
 static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
 static ui::TilingOverlay tilingOverlay;
@@ -174,6 +185,7 @@ static void loadSettings() {
     tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
     edge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
     reserveWorkArea = GetPrivateProfileIntW(L"appearance", L"reserveWorkArea", 0, host.config) != 0;
+    mediaPlacement = media::placement(host.config);
     autoHide = safemode::active() ? autohide::Mode::Off : autohide::parse(ini(host.config, L"appearance", L"panelAutoHide", L"off"));
     middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
@@ -472,9 +484,16 @@ static void refresh(Panel* p) {
     syncIcons(p);
     InvalidateRect(p->w, nullptr, FALSE);
 }
-constexpr int PressClock = 1, PressMode = 2, PressSpace = 100, PressTask = 1000;
+constexpr int PressClock = 1, PressMode = 2, PressMediaPrevious = 10, PressMediaPlay = 11, PressMediaNext = 12, PressMediaOpen = 14, PressSpace = 100, PressTask = 1000;
 // What lies under `pt` for the press rule (None: nothing that reacts).
 static int pressKeyAt(const Panel* p, POINT pt) {
+    if (!IsRectEmpty(&p->layout.media) && PtInRect(&p->layout.media, pt)) {
+        auto parts = panel::mediaParts(p->layout.media, p->dpi);
+        if (PtInRect(&parts.previous, pt)) return PressMediaPrevious;
+        if (PtInRect(&parts.play, pt)) return PressMediaPlay;
+        if (PtInRect(&parts.next, pt)) return PressMediaNext;
+        return PressMediaOpen;
+    }
     if (windowModule && PtInRect(&p->layout.mode, pt)) return PressMode;
     if (PtInRect(&p->layout.clock, pt)) return PressClock;
     for (size_t i = 0; i < p->layout.spaces.size(); ++i)
@@ -494,6 +513,7 @@ static panel::Layout layoutFor(Panel* p) {
     m.spaces = spaces;
     m.tasks = (int)p->tasks.size();
     m.tray = trayLength(p);
+    m.media = mediaShown() ? 230 : 0;
     m.vertical = panel::isVertical(edge);
     return panel::compute(m);
 }
@@ -514,6 +534,37 @@ static std::wstring clockDateShort(const SYSTEMTIME& now) {
     return text;
 }
 // Direct2D frame: rounded floating bar, antialiased text, transparent margins.
+// The mini player pill: title and artist, previous / play or pause / next, a cross that hides it.
+static void drawMiniPlayer(ID2D1DeviceContext* dc, Panel* p, const panel::Layout& l, float s) {
+    auto& t = p->theme;
+    auto write = device.write;
+    auto face = fontFace.c_str();
+    auto parts = panel::mediaParts(l.media, p->dpi);
+    float openHeld = p->press.of(PressMediaOpen);
+    auto pill = ui::pressedBox(render::rect(l.media), openHeld, s);
+    render::fillRound(dc, pill, ui::radius::Button * s, render::color(t.fg, .06f + .04f * p->mediaAmount[4]));
+    if (openHeld > .001f) render::fillRound(dc, pill, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(openHeld)));
+    float half = (parts.text.bottom - parts.text.top) / 2.f;
+    RECT upper{parts.text.left, (LONG)(parts.text.top + 1 * s), parts.text.right, (LONG)(parts.text.top + half + 1 * s)};
+    RECT lower{parts.text.left, (LONG)(parts.text.top + half - 1 * s), parts.text.right, (LONG)(parts.text.bottom - 1 * s)};
+    render::text(dc, write, mediaNow.title.empty() ? mediaNow.app : mediaNow.title, upper, face, 11.5f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg));
+    render::text(dc, write, mediaNow.artist.empty() ? mediaNow.app : mediaNow.artist, lower, face, 10.f * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .65f));
+    struct Button { const RECT* box; int key; wchar_t glyph; bool usable; float size; };
+    Button buttons[] = {{&parts.previous, PressMediaPrevious, 0xE892, mediaNow.canPrevious, 15.f},
+                        {&parts.play, PressMediaPlay, mediaNow.playing() ? (wchar_t)0xE769 : (wchar_t)0xE768, mediaNow.canPlayPause, 18.f},
+                        {&parts.next, PressMediaNext, 0xE893, mediaNow.canNext, 15.f}};
+    for (auto& b : buttons) {
+        float held = b.usable ? p->press.of(b.key) : 0.f;
+        RECT inner = *b.box;
+        InflateRect(&inner, -(LONG)(2 * s), -(LONG)(3 * s));
+        auto box = ui::pressedBox(render::rect(inner), held, s);
+        int slot = b.key - PressMediaPrevious;
+        if (b.usable && p->mediaAmount[slot] > .01f) render::fillRound(dc, box, ui::radius::Button * s, render::color(t.fg, .14f * p->mediaAmount[slot]));
+        if (held > .001f) render::fillRound(dc, box, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
+        render::text(dc, write, std::wstring(1, b.glyph), *b.box, L"Segoe Fluent Icons", b.size * s * (box.right - box.left) / (float)(inner.right - inner.left),
+                     DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, b.usable ? .9f : .3f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+}
 static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (!p->direct) return false;
     if (!p->surface.ok() && !p->surface.attach(device, p->w)) return false;
@@ -684,6 +735,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                  render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, (vertical ? 10.f : 11.f) * s,
                  DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
+    if (!IsRectEmpty(&l.media)) drawMiniPlayer(dc, p, l, s);
     p->surface.end();
     return true;
 }
@@ -769,6 +821,19 @@ static void safeMenu(HWND w) {
                                  L"Безопасный режим работает без перехвата клавиатуры, правок панели задач, трея и тайлинга");
     auto c = ui::popup(device, menuStyle(w), w, {leave}, menuPlacement(w));
     if (c) command(host, c);
+}
+// Right click on the mini player: hide it, or move it to the icons.
+static void mediaMenu(HWND w) {
+    ui::MenuItem hide, icon;
+    hide.id = 1;
+    hide.label = tr::pick(L"Hide the player", L"Скрыть плеер");
+    icon.id = 2;
+    icon.label = tr::pick(L"Show it as an icon", L"Показывать значком");
+    auto c = ui::popup(device, menuStyle(w), w, {hide, icon}, menuPlacement(w));
+    if (c == 1 || c == 2) {
+        writeConfigValue(host.config, L"media", L"mode", c == 1 ? L"off" : L"icon");
+        command(host, ReloadConfig);
+    }
 }
 static void menu(HWND w) {
     using ui::MenuItem;
@@ -1023,6 +1088,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
             }
+            {   // hover of the mini player parts
+                int key = pressKeyAt(p, pt), over = key >= PressMediaPrevious && key <= PressMediaOpen ? key - PressMediaPrevious : -1;
+                if (over != p->mediaOver) {
+                    p->mediaOver = over;
+                    SetTimer(w, 6, 15, nullptr);
+                }
+            }
             if (overMode != p->modeHot) {
                 p->modeHot = overMode;
                 if (!overMode) p->modePressed = false;
@@ -1054,6 +1126,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             p->tip.leave();
+            if (p->mediaOver >= 0) {
+                p->mediaOver = -1;
+                SetTimer(w, 6, 15, nullptr);
+            }
             if (p->modeHot || p->modePressed || p->clockOver || p->clockPressed || p->press.active()) {
                 p->modeHot = p->modePressed = p->clockOver = p->clockPressed = false;
                 p->press.up();
@@ -1077,6 +1153,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         }
+        case MediaMsg: {
+            mediaNow = mediaService.snapshot();
+            for (auto q : panels) {
+                q->layout = layoutFor(q);
+                InvalidateRect(q->w, nullptr, FALSE);
+            }
+            PostMessageW(host.window, EV_REFRESH, 0, 0);
+            return 0;
+        }
         case WM_TIMER:
             if (a == 6) { // eased hover of the clock and the tiling badge
                 bool busy = false;
@@ -1087,12 +1172,17 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 auto ease = [&](float& value, bool on) { busy |= ui::approach(value, on ? 1.f : 0.f, dt, ui::time::Hover); };
                 ease(p->clockAmount, p->clockOver);
                 ease(p->modeAmount, p->modeHot);
+                for (int k = 0; k < 5; ++k) ease(p->mediaAmount[k], p->mediaOver == k);
                 busy |= p->press.step(dt, ui::reducedMotion());
                 if (!busy) {
                     KillTimer(w, 6);
                     p->easeAt = 0;
                 }
                 InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
+            if (a == MediaTimer) { // the progress line moves on
+                if (mediaShown()) InvalidateRect(w, nullptr, FALSE);
                 return 0;
             }
             if (a == AutoHideTimer) {
@@ -1176,11 +1266,32 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     return 0;
                 }
             if (m == WM_RBUTTONUP) {
+                if (!IsRectEmpty(&p->layout.media) && PtInRect(&p->layout.media, pt)) {
+                    mediaMenu(w);
+                    return 0;
+                }
                 menu(w);
                 return 0;
             }
             if (m != WM_LBUTTONUP) return 0;
             if (p->layout.spaces.empty()) p->layout = layoutFor(p);
+            if (!IsRectEmpty(&p->layout.media) && PtInRect(&p->layout.media, pt)) {
+                auto parts = panel::mediaParts(p->layout.media, p->dpi);
+                if (PtInRect(&parts.previous, pt)) {
+                    if (mediaNow.canPrevious) mediaService.send(media::Command::Previous);
+                } else if (PtInRect(&parts.play, pt)) {
+                    if (mediaNow.canPlayPause) mediaService.send(media::Command::PlayPause);
+                } else if (PtInRect(&parts.next, pt)) {
+                    if (mediaNow.canNext) mediaService.send(media::Command::Next);
+                } else { // cover or title: the full player opens under the pill
+                    RECT band{};
+                    GetWindowRect(w, &band);
+                    int x = band.left + (p->layout.media.left + p->layout.media.right) / 2, y = edge == panel::Edge::Bottom ? band.top : band.bottom;
+                    auto arguments = L"--media --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
+                    run(w, L"AetherUIQuick.exe", arguments.c_str());
+                }
+                return 0;
+            }
             if (safemode::active() && !host.shell && PtInRect(&p->layout.logo, pt)) {
                 safeMenu(w);
                 return 0;
@@ -1275,6 +1386,23 @@ static BOOL CALLBACK createPanel(HMONITOR mon, HDC, LPRECT, LPARAM) {
     startupLog(host, L"Panel refreshed");
     return TRUE;
 }
+// Starts or stops the media service and the progress timer for the placement in the INI.
+static void syncMedia() {
+    bool want = mediaPlacement == media::Placement::Center && !panels.empty();
+    if (want) {
+        mediaService.setNotify(panels.front()->w, MediaMsg);
+        mediaService.start(panels.front()->w, MediaMsg); // no cover in the bar: no pictures are decoded here
+    } else {
+        mediaService.stop();
+        mediaNow = media::Snapshot{};
+    }
+    for (auto p : panels) {
+        if (want) SetTimer(p->w, MediaTimer, 1000, nullptr);
+        else KillTimer(p->w, MediaTimer);
+        p->layout = layoutFor(p);
+        InvalidateRect(p->w, nullptr, FALSE);
+    }
+}
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
@@ -1305,6 +1433,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     }
     wallpapers.configure(host, std::max(0, (int)(UINT_PTR)GetPropW(host.window, L"AetherUI.CurrentSpace") - 1));
     EnumDisplayMonitors(nullptr, nullptr, createPanel, 0);
+    syncMedia();
     return !panels.empty();
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
@@ -1361,6 +1490,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             place(p);
             refresh(p);
         }
+        syncMedia();
         if (desktop) InvalidateRect(desktop, nullptr, TRUE);
     }
     if (m == EV_DISPLAY) {
@@ -1381,6 +1511,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 ++it;
         }
         EnumDisplayMonitors(nullptr, nullptr, createPanel, 0);
+        syncMedia();
         if (desktop)
             SetWindowPos(desktop, HWND_BOTTOM, GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
                          GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN), SWP_NOACTIVATE);
@@ -1406,6 +1537,7 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    mediaService.stop();
     wallpapers.stop();
     tilingGroups.destroy();
     tilingOverlay.destroy();
