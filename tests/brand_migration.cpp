@@ -88,6 +88,27 @@ int main() {
         journal::remove(oldFile.wstring() + L".recovery");
     }
     {
+        auto folder = root / L"readonly-recovery", oldFile = folder / L"aetherui.ini",
+             newFile = folder / L"shellarchy.ini";
+        put(oldFile, L"legacy settings");
+        journal::State s;
+        s.pid = 0x7ffffffe;
+        s.started = 1;
+        s.taskbar = 2;
+        s.taskbarChanged = true;
+        auto oldJournal = oldFile.wstring() + L".recovery";
+        check(journal::write(oldJournal, s) && SetFileAttributesW(oldJournal.c_str(), FILE_ATTRIBUTE_READONLY),
+              "readonly legacy recovery fixture");
+        auto result = bm::config(oldFile.wstring(), newFile.wstring());
+        check(result.ok && !bm::present(oldJournal) && bm::present(newFile.wstring() + L".recovery"),
+              "readonly journal retires after publication instead of being replayed forever");
+        journal::State kept;
+        check(journal::read((fs::path(result.backup) / L"aetherui.ini.recovery").wstring(), kept) ==
+                      journal::Load::Ok &&
+                  kept.taskbarChanged,
+              "original readonly journal remains recoverable in backup");
+    }
+    {
         auto folder = root / L"local";
         put(folder / L"AetherUI" / L"wallpaper-seed.ini", L"seed");
         put(folder / L"AetherUI" / L"desktop-icons.ini", L"already nudged");
@@ -111,8 +132,10 @@ int main() {
         auto exe = root / L"Shellarchy.exe";
         put(exe, L"fixture executable");
         auto oldConfig = (root / L"aetherui.ini").wstring(), newConfig = (root / L"shellarchy.ini").wstring();
-        check(SetEnvironmentVariableW(L"SHELLARCHY_TEST_CONFIG", oldConfig.c_str()),
-              "expandable legacy config fixture");
+        auto forwardSlashConfig = oldConfig;
+        std::replace(forwardSlashConfig.begin(), forwardSlashConfig.end(), L'\\', L'/');
+        check(SetEnvironmentVariableW(L"SHELLARCHY_TEST_CONFIG", forwardSlashConfig.c_str()),
+              "expandable forward-slash legacy config fixture");
         auto old = regString(L"\"C:\\old install\\AetherUI.exe\" --user-config --config \"%SHELLARCHY_TEST_CONFIG%\"",
                              REG_EXPAND_SZ);
         check(bm::setValue(key, bm::LegacyName, old), "legacy autostart seeded");
@@ -245,6 +268,11 @@ int main() {
     check(bm::environment(L"SHELLARCHY_FAKE_SNAP") == L"canonical-test-store",
           "explicit new environment overrides old alias");
     const std::wstring prefix = L"shellarchy-migration-tests-";
+    check(SetEnvironmentVariableW(L"AETHERUI_SAFE", L"1") && SetEnvironmentVariableW(L"SHELLARCHY_SAFE", L"1"),
+          "legacy safe restart fixture");
+    brandenv::clearSafe();
+    check(bm::environment(L"AETHERUI_SAFE").empty() && bm::environment(L"SHELLARCHY_SAFE").empty(),
+          "normal restart cannot resurrect safe mode through the legacy alias");
     check(fs::equivalent(root.parent_path(), fs::path(temp)) &&
               root.filename().wstring().compare(0, prefix.size(), prefix) == 0,
           "cleanup target is the named private temporary root");
