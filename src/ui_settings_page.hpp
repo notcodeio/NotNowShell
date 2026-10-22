@@ -86,6 +86,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
         {L"keys/run", {L"Run window", L"Окно «Выполнить»"}},
         {L"peek/enabled", {L"Quick preview on Space (Shellarchy Files)", L"Быстрый предпросмотр по Space (Shellarchy Files)"}},
+        {L"keys/peek", {L"Quick preview key", L"Клавиша быстрого предпросмотра"}},
         {L"peek/explorer", {L"Quick preview on Space in Windows Explorer and on the desktop", L"Быстрый предпросмотр по Space в Проводнике и на рабочем столе"}},
         {L"game/keepHooks", {L"Programs whose fullscreen is no game: shortcuts keep working (; between)", L"Программы, полноэкранный режим которых не игра: сочетания работают (через ;)"}},
         {L"keys/snip", {L"Screenshot", L"Снимок экрана"}},

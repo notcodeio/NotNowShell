@@ -911,8 +911,9 @@ static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, const std::wstring& target
 // asks this on its own thread, so it only looks at classes: the foreground window is a file manager window, the focus is its file
 // list (not a rename box, the address bar or the search box), and no other key came just before (typing to find a file).
 static std::atomic<UINT_PTR> peekTop{0}, peekFocus{0};
+static std::atomic<bool> peekPlain{true};
 static bool peekSpaceWanted() {
-    if (GetTickCount64() - winkeys::previousKeyAt() < 700) return false;
+    if (peekPlain && GetTickCount64() - winkeys::previousKeyAt() < 700) return false;
     HWND top = GetForegroundWindow();
     if (!top) return false;
     wchar_t cls[64]{};
@@ -931,7 +932,10 @@ static bool peekSpaceWanted() {
 static void bindPeek(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 11);
     if (shell || safemode::active() || GetPrivateProfileIntW(L"peek", L"enabled", 1, config) == 0 || GetPrivateProfileIntW(L"peek", L"explorer", 1, config) == 0) return;
-    winkeys::add(w, 11, 0, VK_SPACE, false, peekSpaceWanted);
+    UINT mods = 0, vk = 0;
+    if (!parseHotkey(ini(config, L"keys", L"peek", L"Space"), mods, vk, modifierFor(config, shell))) mods = 0, vk = VK_SPACE;
+    peekPlain = (mods & ~(UINT)MOD_NOREPEAT) == 0; // a plain key only counts when no other key came just before (typing to find)
+    winkeys::add(w, 11, mods, vk, false, peekSpaceWanted);
 }
 static void openPeekForExplorer() {
     if (!peekTop) return;

@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace peek {
-enum class Kind { Image, Text, Pdf, Folder, Media, Archive, Other };
+enum class Kind { Image, Text, Pdf, Folder, Media, Archive, Document, Other };
 inline std::wstring lower(std::wstring s) {
     std::transform(s.begin(), s.end(), s.begin(), towlower);
     return s;
@@ -47,12 +47,17 @@ inline bool textExt(const std::wstring& e) {
 inline bool mediaExt(const std::wstring& e) {
     return oneOf(e, {L".mp4", L".mkv", L".avi", L".mov", L".wmv", L".webm", L".m4v", L".flv", L".mpg", L".mpeg", L".ts", L".m2ts", L".mp3", L".flac", L".wav", L".ogg", L".m4a", L".aac", L".wma", L".opus"});
 }
-inline bool archiveExt(const std::wstring& e) { return oneOf(e, {L".zip", L".7z", L".rar", L".tar", L".gz", L".bz2", L".xz", L".cab", L".iso"}); }
+inline bool archiveExt(const std::wstring& e) {
+    return oneOf(e, {L".zip", L".7z", L".rar", L".tar", L".gz", L".tgz", L".bz2", L".xz", L".cab", L".iso", L".jar", L".apk", L".epub", L".cbz", L".vsix", L".nupkg", L".whl"});
+}
+// Documents whose text we read ourselves: Office Open XML, OpenDocument and RTF.
+inline bool documentExt(const std::wstring& e) { return oneOf(e, {L".docx", L".docm", L".dotx", L".xlsx", L".xlsm", L".pptx", L".pptm", L".odt", L".ods", L".odp", L".rtf"}); }
 // `.ts` is both TypeScript and a video container: text wins, a video of that name is rare and its thumbnail is not needed.
 inline Kind classify(const std::wstring& path, bool isDirectory) {
     if (isDirectory) return Kind::Folder;
     auto e = extension(path);
     if (e == L".pdf") return Kind::Pdf;
+    if (documentExt(e)) return Kind::Document;
     if (imageExt(e)) return Kind::Image;
     if (textExt(e) || leaf(path) == L"Makefile" || leaf(path) == L"CMakeLists.txt" || leaf(path) == L"LICENSE") return Kind::Text;
     if (mediaExt(e)) return Kind::Media;
@@ -73,6 +78,10 @@ inline std::wstring typeName(const std::wstring& path, Kind kind, bool russian) 
                                  {L".htm", L"HTML"}, {L".css", L"CSS"}, {L".xml", L"XML"}, {L".yaml", L"YAML"}, {L".yml", L"YAML"}, {L".ini", L"INI"},
                                  {L".sh", L"Shell"}, {L".bat", L"Batch"}, {L".cmd", L"Batch"}, {L".sql", L"SQL"}, {L".rs", L"Rust"}, {L".go", L"Go"},
                                  {L".java", L"Java"}, {L".txt", russian ? L"Текст" : L"Text"}, {L".log", russian ? L"Журнал" : L"Log"}, {L".csv", L"CSV"},
+                                 {L".docx", L"Word"}, {L".docm", L"Word"}, {L".dotx", L"Word"}, {L".xlsx", L"Excel"}, {L".xlsm", L"Excel"}, {L".pptx", L"PowerPoint"},
+                                 {L".pptm", L"PowerPoint"}, {L".odt", L"OpenDocument"}, {L".ods", L"OpenDocument"}, {L".odp", L"OpenDocument"}, {L".rtf", L"RTF"},
+                                 {L".zip", L"ZIP"}, {L".rar", L"RAR"}, {L".7z", L"7-Zip"}, {L".tar", L"TAR"}, {L".gz", L"GZIP"}, {L".tgz", L"TAR.GZ"}, {L".iso", L"ISO"},
+                                 {L".epub", L"EPUB"}, {L".jar", L"JAR"}, {L".apk", L"APK"}, {L".cab", L"CAB"},
                                  {L".pdf", L"PDF"}, {L".jpg", L"JPEG"}, {L".jpeg", L"JPEG"}, {L".png", L"PNG"}, {L".gif", L"GIF"}, {L".bmp", L"BMP"},
                                  {L".webp", L"WebP"}, {L".ico", russian ? L"Значок" : L"Icon"}, {L".tif", L"TIFF"}, {L".tiff", L"TIFF"}};
     for (auto& n : names)
@@ -231,6 +240,101 @@ inline std::vector<Span> highlight(Family family, const std::wstring& line, bool
         i = j;
     }
     return spans;
+}
+// ---- Hex view and RTF ------------------------------------------------------------------------------------------------------
+// "00000010  48 65 6C 6C 6F 20 77 6F  72 6C 64 0A 00 01 02 03  |Hello world.....|": what a file with no preview shows.
+inline std::vector<std::wstring> hexLines(const unsigned char* data, size_t count, size_t baseOffset = 0) {
+    std::vector<std::wstring> lines;
+    for (size_t row = 0; row < count; row += 16) {
+        wchar_t head[24];
+        swprintf(head, 24, L"%08llX  ", (unsigned long long)(baseOffset + row));
+        std::wstring line = head, ascii;
+        for (size_t i = 0; i < 16; ++i) {
+            if (row + i < count) {
+                wchar_t cell[8];
+                swprintf(cell, 8, L"%02X ", data[row + i]);
+                line += cell;
+                ascii += data[row + i] >= 32 && data[row + i] < 127 ? (wchar_t)data[row + i] : L'.';
+            } else
+                line += L"   ";
+            if (i == 7) line += L' ';
+        }
+        lines.push_back(line + L" |" + ascii + L"|");
+    }
+    return lines;
+}
+// Plain text of an RTF document: control words dropped, \par and \line become line ends, \'hh and \uN are decoded (Windows-1251 when
+// the document says \ansicpg1251, else Latin-1); the groups of fonts, colours, pictures and \* destinations are skipped.
+inline std::wstring rtfText(const std::string& rtf) {
+    std::wstring out;
+    int depth = 0, skipDepth = -1, skipChars = 1;
+    bool cyrillic = rtf.find("\\ansicpg1251") != std::string::npos;
+    for (size_t i = 0; i < rtf.size(); ++i) {
+        char c = rtf[i];
+        if (c == '{') {
+            ++depth;
+            if (skipDepth < 0 && i + 1 < rtf.size() && rtf[i + 1] == '\\') {
+                std::string word;
+                if (i + 2 < rtf.size() && rtf[i + 2] == '*') word = "*";
+                else {
+                    size_t e = i + 2;
+                    while (e < rtf.size() && isalpha((unsigned char)rtf[e])) ++e;
+                    word = rtf.substr(i + 2, e - i - 2);
+                }
+                if (word == "*" || word == "fonttbl" || word == "colortbl" || word == "stylesheet" || word == "info" || word == "pict" || word == "header" || word == "footer" || word == "themedata")
+                    skipDepth = depth;
+            }
+        } else if (c == '}') {
+            if (depth == skipDepth) skipDepth = -1;
+            if (depth > 0) --depth;
+        } else if (c == '\\') {
+            if (i + 1 >= rtf.size()) break;
+            char n = rtf[i + 1];
+            if (n == '\\' || n == '{' || n == '}') {
+                if (skipDepth < 0) out += (wchar_t)n;
+                ++i;
+            } else if (n == '\'') {
+                if (i + 3 < rtf.size() && skipDepth < 0) {
+                    unsigned code = (unsigned)strtoul(rtf.substr(i + 2, 2).c_str(), nullptr, 16);
+                    out += code >= 0xC0 && cyrillic ? (wchar_t)(0x410 + code - 0xC0) : (wchar_t)code;
+                }
+                i += 3;
+            } else if (n == '~') {
+                if (skipDepth < 0) out += L' ';
+                ++i;
+            } else if (n == '-' || n == '_' || n == '*') {
+                ++i;
+            } else if (isalpha((unsigned char)n)) {
+                size_t j = i + 1;
+                while (j < rtf.size() && isalpha((unsigned char)rtf[j])) ++j;
+                std::string word = rtf.substr(i + 1, j - i - 1);
+                bool negative = j < rtf.size() && rtf[j] == '-';
+                if (negative) ++j;
+                long number = 0;
+                bool hasNumber = false;
+                while (j < rtf.size() && isdigit((unsigned char)rtf[j])) {
+                    number = number * 10 + (rtf[j] - '0');
+                    hasNumber = true;
+                    ++j;
+                }
+                if (negative) number = -number;
+                if (j < rtf.size() && rtf[j] == ' ') ++j; // the delimiter space belongs to the word
+                if (skipDepth < 0) {
+                    if (word == "par" || word == "line" || word == "sect" || word == "page") out += L'\n';
+                    else if (word == "tab") out += L'\t';
+                    else if (word == "u" && hasNumber) {
+                        out += (wchar_t)(number < 0 ? number + 65536 : number);
+                        j = std::min(rtf.size(), j + (size_t)std::max(skipChars, 0)); // the ANSI stand-in that follows
+                    } else if (word == "uc" && hasNumber)
+                        skipChars = (int)number;
+                }
+                i = j - 1;
+            } else
+                ++i;
+        } else if (c != '\r' && c != '\n' && skipDepth < 0)
+            out += (wchar_t)(unsigned char)c;
+    }
+    return out;
 }
 // ---- Neighbours -----------------------------------------------------------------------------------------------------------
 // Natural order of names ("file2" before "file10"), ignoring case.
