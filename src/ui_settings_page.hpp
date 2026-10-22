@@ -153,14 +153,11 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     };
     auto found = labels.find(value);
     if (found != labels.end()) return tr::get(found->second);
-    if (value == L"aether") return L"Shellarchy";
-    if (value == L"tokyo") return L"Tokyo Night";
-    if (value == L"gruvbox") return L"Gruvbox";
-    if (value == L"nord") return L"Nord";
-    if (value == L"light") return tr::pick(L"Light", L"Светлая");
-    if (value == L"material") return tr::pick(L"Wallpaper (Material)", L"По обоям (Material)");
+    if (value == L"aether") return L"Shellarchy Dark";
+    if (value == L"light") return L"Shellarchy Light";
+    if (value == L"material") return L"Material";
     if (value == L"ctrlalt") return L"Ctrl+Alt";
-    if (value == L"clarity") return tr::pick(L"Clarity", L"Ясность");
+    if (value == L"clarity") return L"Liquid";
     if (value == L"win") return L"Win";
     return value;
 }
@@ -696,14 +693,10 @@ private:
             // light, material and clarity colour themselves (skin.hpp): nothing is written to the four colour keys
             if (field.kind == Kind::Preset && field.section == L"appearance")
                 for (auto& [key, setting] : themeBundle(value)) queue(L"appearance", key, setting, name);
-            if (field.kind == Kind::Preset && field.section == L"appearance" && value != L"custom" && value != L"light" &&
-                value != L"material" && value != L"clarity") {
-                const wchar_t* palettes[][4] = {{L"181B24", L"C6D0F5", L"8CAAEE", L"8B91AD"},
-                    {L"1A1B26", L"C0CAF5", L"7AA2F7", L"565F89"}, {L"282828", L"EBDBB2", L"D79921", L"928374"},
-                    {L"2E3440", L"D8DEE9", L"88C0D0", L"81A1C1"}};
-                auto index = std::find(field.options.begin(), field.options.end(), value) - field.options.begin() - 1;
+            if (field.kind == Kind::Preset && field.section == L"appearance" && value == L"aether") {
+                const wchar_t* palette[4] = {L"181B24", L"C6D0F5", L"8CAAEE", L"8B91AD"};
                 const wchar_t* keys[] = {L"background", L"foreground", L"accent", L"muted"};
-                for (int color = 0; color < 4; ++color) queue(L"appearance", keys[color], palettes[index][color], name);
+                for (int color = 0; color < 4; ++color) queue(L"appearance", keys[color], palette[color], name);
             }
             if (field.kind == Kind::Preset && field.section == L"windows" && value != L"manual") {
                 auto preset = tilingPreset(value);
