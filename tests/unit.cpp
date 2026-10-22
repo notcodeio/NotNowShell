@@ -190,6 +190,8 @@ int main() {
         check(blockedChords(blockedIni.c_str()).empty(), "an empty blocked list gives every chord back to Windows");
         DeleteFileW(blockedIni.c_str());
     }
+    check(listedProcess(L"brave.exe;Chrome.EXE", L"CHROME.exe") && listedProcess(L" mpv.exe ; vlc.exe", L"vlc.exe") && !listedProcess(L"brave.exe", L"dota2.exe") && !listedProcess(L"", L"brave.exe") && !listedProcess(L"brave.exe", L"brave.exe.old"),
+          "keepHooks list matches image names exactly, ignoring case and spaces");
     check(files::validLeaf(L"Пример.txt") && !files::validLeaf(L"..") && !files::validLeaf(L"a/b") &&
               !files::validLeaf(L"trailing."),
           "file rename boundaries");

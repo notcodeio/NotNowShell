@@ -85,6 +85,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
         {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
         {L"keys/run", {L"Run window", L"Окно «Выполнить»"}},
+        {L"game/keepHooks", {L"Programs whose fullscreen is no game: shortcuts keep working (; between)", L"Программы, полноэкранный режим которых не игра: сочетания работают (через ;)"}},
         {L"keys/snip", {L"Screenshot", L"Снимок экрана"}},
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},

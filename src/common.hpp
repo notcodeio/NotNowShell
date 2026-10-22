@@ -245,6 +245,50 @@ inline bool shellSurfaceProcess(DWORD pid) {
     lastShell = shell;
     return shell;
 }
+// Programs whose fullscreen is no game (browsers on F11, video players): the Win-chord hook stays on and game mode does not start.
+// `[game] keepHooks=` (a `;` list of image names); the core copies it into the environment variable below at start and on every
+// reload, because every module DLL has its own copy of this header.
+inline const wchar_t* DefaultKeepHooks =
+    L"brave.exe;chrome.exe;msedge.exe;firefox.exe;opera.exe;vivaldi.exe;browser.exe;vlc.exe;mpv.exe;mpc-hc64.exe;mpc-hc.exe;potplayermini64.exe;potplayermini.exe;video.ui.exe;kodi.exe";
+inline const wchar_t* KeepHooksVariable = L"SHELLARCHY_KEEPHOOKS";
+inline bool listedProcess(const std::wstring& list, const wchar_t* name) {
+    if (!name || !*name) return false;
+    size_t at = 0;
+    while (at <= list.size()) {
+        auto end = list.find(L';', at);
+        auto item = list.substr(at, end == std::wstring::npos ? end : end - at);
+        while (!item.empty() && iswspace(item.front())) item.erase(item.begin());
+        while (!item.empty() && iswspace(item.back())) item.pop_back();
+        if (!item.empty() && !_wcsicmp(item.c_str(), name)) return true;
+        if (end == std::wstring::npos) break;
+        at = end + 1;
+    }
+    return false;
+}
+inline bool keepHooksProcess(DWORD pid) {
+    thread_local DWORD lastPid = 0;
+    thread_local ULONGLONG lastAt = 0;
+    thread_local bool lastAnswer = false;
+    auto tick = GetTickCount64();
+    if (pid == lastPid && tick - lastAt < 5000) return lastAnswer;
+    bool listed = false;
+    wchar_t value[4096]{};
+    if (GetEnvironmentVariableW(KeepHooksVariable, value, 4096) > 0) {
+        if (auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+            wchar_t path[MAX_PATH * 2];
+            DWORD length = MAX_PATH * 2;
+            if (QueryFullProcessImageNameW(process, 0, path, &length)) {
+                auto name = wcsrchr(path, L'\\');
+                listed = listedProcess(value, name ? name + 1 : path);
+            }
+            CloseHandle(process);
+        }
+    }
+    lastPid = pid;
+    lastAt = tick;
+    lastAnswer = listed;
+    return listed;
+}
 // The foreground window. Only the input desktop has one, so a test on a private desktop names the class of a window that plays
 // it (SHELLARCHY_FAKE_FOREGROUND, read once; the same kind of seam as the fake work-area and taskbar stores).
 inline HWND foregroundWindow() {
@@ -277,7 +321,7 @@ inline HWND fullscreenForeground(HMONITOR monitor) {
     if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r)))) GetWindowRect(w, &r);
     bool covers = r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right &&
                   r.bottom >= mi.rcMonitor.bottom;
-    return covers && !shellSurfaceProcess(pid) ? w : nullptr;
+    return covers && !shellSurfaceProcess(pid) && !keepHooksProcess(pid) ? w : nullptr;
 }
 // True while a fullscreen game or video is in front: shell hotkeys must not touch windows then.
 inline bool gameInFront() {
