@@ -907,6 +907,38 @@ static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, const std::wstring& target
                          &icon.bitmap);
     return icon.bitmap;
 }
+// Space on a file in Windows Explorer or on the desktop opens the quick preview (ShellarchyPeek.exe --explorer). The keyboard hook
+// asks this on its own thread, so it only looks at classes: the foreground window is a file manager window, the focus is its file
+// list (not a rename box, the address bar or the search box), and no other key came just before (typing to find a file).
+static std::atomic<UINT_PTR> peekTop{0}, peekFocus{0};
+static bool peekSpaceWanted() {
+    if (GetTickCount64() - winkeys::previousKeyAt() < 700) return false;
+    HWND top = GetForegroundWindow();
+    if (!top) return false;
+    wchar_t cls[64]{};
+    GetClassNameW(top, cls, 64);
+    bool explorer = !wcscmp(cls, L"CabinetWClass"), desktop = !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW");
+    if (!explorer && !desktop) return false;
+    GUITHREADINFO info{sizeof(info)};
+    if (!GetGUIThreadInfo(GetWindowThreadProcessId(top, nullptr), &info) || !info.hwndFocus) return false;
+    wchar_t focusClass[64]{};
+    GetClassNameW(info.hwndFocus, focusClass, 64);
+    if (wcscmp(focusClass, explorer ? L"DirectUIHWND" : L"SysListView32")) return false;
+    peekTop = (UINT_PTR)top;
+    peekFocus = (UINT_PTR)info.hwndFocus;
+    return true;
+}
+static void bindPeek(HWND w, const wchar_t* config, BOOL shell) {
+    unbind(w, 11);
+    if (shell || safemode::active() || GetPrivateProfileIntW(L"peek", L"enabled", 1, config) == 0 || GetPrivateProfileIntW(L"peek", L"explorer", 1, config) == 0) return;
+    winkeys::add(w, 11, 0, VK_SPACE, false, peekSpaceWanted);
+}
+static void openPeekForExplorer() {
+    if (!peekTop) return;
+    auto arguments = L"--explorer --hwnd " + std::to_wstring((unsigned long long)peekTop.load()) + L" --focus " + std::to_wstring((unsigned long long)peekFocus.load()) +
+                     L" --config \"" + std::wstring(host.config) + L"\"";
+    run(window, L"ShellarchyPeek.exe", arguments.c_str());
+}
 static std::wstring hotkeyLabel;
 static void updateHotkeyLabel() { hotkeyLabel = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell); }
 // The launcher module's own hotkeys (WM_HOTKEY ids 1..6). False when the launcher chord itself could not be had.
@@ -937,6 +969,7 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 10);
     bind(w, 10, config, L"files", L"Mod+E", shell); // Win+E opens the chosen file manager, not Explorer
     bindBlocked(w, config, shell);
+    bindPeek(w, config, shell);
     return launcherKey;
 }
 // Keep the top edge fixed and shrink the list to the rows actually shown.
@@ -2395,6 +2428,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (a == 8) openFlyout(L"ShellarchyRun.exe", L"");
             else if (a == 9) openFlyout(L"ShellarchySnip.exe", L"");
             else if (a == 10) command(host, OpenFiles);
+            else if (a == 11) openPeekForExplorer();
             else open();
             return 0;
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back
