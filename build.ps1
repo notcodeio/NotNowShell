@@ -39,6 +39,8 @@ try {
     if ($LASTEXITCODE) { throw 'Run window build failed' }
     & $Compiler c++ @common src/system.cpp -o "$out\ShellarchySystem.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'System load build failed' }
+    & $Compiler c++ @common src/peek.cpp -o "$out\ShellarchyPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    if ($LASTEXITCODE) { throw 'Quick preview build failed' }
     & $Compiler c++ @common src/snip.cpp -o "$out\ShellarchySnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
     & $Compiler c++ @common src/onboarding.cpp -o "$out\ShellarchyOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
@@ -172,6 +174,10 @@ try {
         if ($LASTEXITCODE) { throw 'Panel auto-hide test build failed' }
         & "$out\panel-autohide-tests.exe" "$out\Shellarchy.exe"
         if ($LASTEXITCODE) { throw 'Panel auto-hide tests failed' }
+        & $Compiler c++ @common tests/peek_ui.cpp -o "$out\peek-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Quick preview test build failed' }
+        & "$out\peek-tests.exe" "$out\ShellarchyPeek.exe"
+        if ($LASTEXITCODE) { throw 'Quick preview tests failed' }
         & $Compiler c++ @common tests/game_idle.cpp -o "$out\game-idle-tests.exe" -municode @libs -ldbghelp
         if ($LASTEXITCODE) { throw 'Game idle test build failed' }
         & "$out\game-idle-tests.exe" "$out\Shellarchy.exe"

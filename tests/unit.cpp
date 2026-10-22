@@ -33,6 +33,7 @@
 #include "run_model_tests.hpp"
 #include "sysmon_tests.hpp"
 #include "snip_tests.hpp"
+#include "peek_tests.hpp"
 #include "flyout_tests.hpp"
 #include "window_reason_tests.hpp"
 #include "panel_autohide_tests.hpp"
@@ -1116,6 +1117,7 @@ int main() {
     runRunModelTests(check);
     runSysmonTests(check);
     runSnipTests(check);
+    runPeekTests(check);
     runFlyoutTests(check);
     runWindowReasonTests(check);
     runPanelAutoHideTests(check);
