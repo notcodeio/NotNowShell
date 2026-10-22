@@ -7,6 +7,11 @@ struct Entry {
     DWORD attributes;
     ULONGLONG size;
     FILETIME modified;
+    // Recycle bin entries only (files_recycle.hpp): the item's shell ID list inside the bin (bytes of an absolute
+    // PIDL: the handle for restore and delete), the file itself (preview), the folder it was deleted from and when.
+    std::vector<BYTE> item;
+    std::wstring path, origin;
+    FILETIME deleted{};
     bool directory() const { return (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0; }
 };
 inline std::wstring fullPath(const std::wstring& path) {
@@ -124,14 +129,16 @@ inline DWORD WINAPI listWorker(void* parameter) {
     if (!PostMessageW(job->owner, job->message, 0, (LPARAM)job)) delete job;
     return 0;
 }
-inline bool startList(HWND owner, UINT message, const std::wstring& path, bool hidden, unsigned generation) {
+// `worker`: listWorker, or another lister with the same contract (the recycle bin in files.cpp).
+inline bool startList(HWND owner, UINT message, const std::wstring& path, bool hidden, unsigned generation,
+                      LPTHREAD_START_ROUTINE worker = listWorker) {
     auto job = new ListJob;
     job->owner = owner;
     job->message = message;
     job->path = path;
     job->hidden = hidden;
     job->generation = generation;
-    auto thread = CreateThread(nullptr, 0, listWorker, job, 0, nullptr);
+    auto thread = CreateThread(nullptr, 0, worker, job, 0, nullptr);
     if (!thread) {
         delete job;
         return false;

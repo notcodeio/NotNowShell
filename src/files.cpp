@@ -5,8 +5,11 @@
 #include "ui_tooltip.hpp"
 #include "files_preview.hpp"
 #include "files_watch.hpp"
+#include "files_recycle.hpp"
+#include "files_dialog.hpp"
 #include <commctrl.h>
 #include <uxtheme.h>
+#include <array>
 #include <cstring>
 #include <map>
 static HWND window, address, list, search;
@@ -27,12 +30,20 @@ static bool previewStarted = false;
 static HIMAGELIST gridImages = nullptr;
 static bool gridView = false;
 constexpr UINT PreviewReady = WM_APP + 84, ListReady = WM_APP + 85, DirChanged = WM_APP + 86, DirGone = WM_APP + 87;
-constexpr UINT ThemeChanged = WM_APP + 88, ThemeGone = WM_APP + 89;
-constexpr UINT_PTR LoadingTimer = 41, RefreshTimer = 42, ThemeTimer = 43;
+constexpr UINT ThemeChanged = WM_APP + 88, ThemeGone = WM_APP + 89, BinChanged = WM_APP + 90, BinCount = WM_APP + 91;
+// The recycle bin is a place of its own (`recycle::Location` as the path); its contents come from the shell.
+static ULONG binNotify = 0;
+static ULONGLONG binItems = 0, binBytes = 0;
+static bool binKnown = false;
+static int savedSort = 0;
+static bool savedDescending = false;
+static bool inBin();
+constexpr UINT_PTR LoadingTimer = 41, RefreshTimer = 42, ThemeTimer = 43, BinTimer = 44;
 static fileui::Layout layout;
 // `directory` is the folder on screen; a tab's `path` is where it is going (the same once its listing arrived).
 static std::wstring directory, configPath, profileFolder;
 static std::vector<files::Entry> entries, contents;
+static bool inBin() { return recycle::is(directory); }
 // What the list looked like, to put it back after a re-read: selection and focus by name, scroll position.
 struct View {
     bool given = false;
@@ -99,6 +110,7 @@ enum {
     Forward, NewTab, CloseTab, FocusPath, FocusSearch, ToggleDetails, Sort, More,
     Minimize, Maximize, ExitFiles, RecycleView, ToggleGrid, ViewList, ViewGrid,
     CopyPath, Properties, // 127, 128
+    Restore, DeleteForever, EmptyBin, OpenOrigin, // 129..132 (recycle bin; DeleteForever is also Shift+Del)
     PlaceBase = 200, TabBase = 500, TabCloseBase = 600, CrumbBase = 700,
     SortBase = 800
 };
@@ -162,6 +174,13 @@ static std::wstring lower(std::wstring value) {
     if (!value.empty()) CharLowerBuffW(value.data(), (DWORD)value.size());
     return value;
 }
+static int px(int n);
+// The recycle bin's columns in list pixels: the right edges of name, "from" and "deleted" (size takes the rest).
+static std::array<int, 3> binColumns(int width) {
+    int size = px(96), when = px(150), from = std::clamp(width * 3 / 10, px(140), px(280));
+    int name = std::max(px(160), width - size - when - from);
+    return {name, name + from, name + from + when};
+}
 // Hidden items and dot-named ones (.config, .cache: hidden by convention) are drawn at reduced ink.
 static D2D1_COLOR_F faded(const files::Entry& entry, D2D1_COLOR_F ink) {
     if ((entry.attributes & FILE_ATTRIBUTE_HIDDEN) || (!entry.name.empty() && entry.name[0] == L'.')) ink.a *= .55f;
@@ -192,12 +211,23 @@ static void error(const wchar_t* action, DWORD code = GetLastError()) {
     bannerPaths.clear();
     InvalidateRect(window, nullptr, FALSE);
 }
+// The file behind an entry: in the bin that is the deleted file itself (preview, copy path), not a name in a folder.
+static std::wstring pathOf(const files::Entry& entry) {
+    return inBin() ? entry.path : directory + L"\\" + entry.name;
+}
 static std::vector<std::wstring> selected() {
     std::vector<std::wstring> paths;
     int index = -1;
     while ((index = ListView_GetNextItem(list, index, LVNI_SELECTED)) != -1)
-        if (index < (int)entries.size()) paths.push_back(directory + L"\\" + entries[index].name);
+        if (index < (int)entries.size() && !pathOf(entries[index]).empty()) paths.push_back(pathOf(entries[index]));
     return paths;
+}
+// The shell names of the selected bin items (restore / delete for good).
+static recycle::Items selectedItems() {
+    recycle::Items names;
+    for (int index = -1; (index = ListView_GetNextItem(list, index, LVNI_SELECTED)) != -1;)
+        if (index < (int)entries.size() && !entries[index].item.empty()) names.push_back(entries[index].item);
+    return names;
 }
 // Space: the quick preview of the selected item (ShellarchyPeek.exe, next to this exe); `[peek] enabled=0` keeps the old
 // meaning, the preview pane. The preview window takes the focus; Space or Esc there brings it back to the list.
@@ -216,11 +246,13 @@ static void populate() {
     entries.clear();
     for (const auto& entry : contents)
         if (query.empty() || lower(entry.name).find(query) != std::wstring::npos) entries.push_back(entry);
-    std::stable_sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
-        if (left.directory() != right.directory()) return left.directory();
+    bool bin = inBin(); // the bin is one list by deletion time (folders are not put first) and has the column "From"
+    std::stable_sort(entries.begin(), entries.end(), [bin](const auto& left, const auto& right) {
+        if (!bin && left.directory() != right.directory()) return left.directory();
         int order = 0;
         if (sortColumn == 1) order = left.size < right.size ? -1 : left.size > right.size ? 1 : 0;
-        else if (sortColumn == 2) order = CompareFileTime(&left.modified, &right.modified);
+        else if (sortColumn == 2) order = bin ? CompareFileTime(&left.deleted, &right.deleted) : CompareFileTime(&left.modified, &right.modified);
+        else if (sortColumn == 3) order = _wcsicmp(left.origin.c_str(), right.origin.c_str());
         if (!order) order = _wcsicmp(left.name.c_str(), right.name.c_str());
         return descending ? order > 0 : order < 0;
     });
@@ -254,6 +286,29 @@ static void settle() {
     loadingShown = false;
     RemovePropW(window, L"Shellarchy.Files.Loading");
 }
+// The recycle bin's listing, same contract as files::listWorker (COM for the shell on this thread).
+static DWORD WINAPI binWorker(void* parameter) {
+    auto job = (files::ListJob*)parameter;
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    if (files::listGeneration.load() == job->generation) job->ok = recycle::list(job->entries, job->error);
+    else job->error = ERROR_CANCELLED;
+    if (SUCCEEDED(com)) CoUninitialize();
+    if (!PostMessageW(job->owner, job->message, 0, (LPARAM)job)) delete job;
+    return 0;
+}
+// The bin's size for the sidebar, off the UI thread (SHQueryRecycleBin walks every drive's bin).
+static DWORD WINAPI binCountWorker(void* parameter) {
+    auto owner = (HWND)parameter;
+    ULONGLONG count = 0, bytes = 0;
+    if (recycle::query(count, bytes)) {
+        auto result = new ULONGLONG[2]{count, bytes};
+        if (!PostMessageW(owner, BinCount, 0, (LPARAM)result)) delete[] result;
+    }
+    return 0;
+}
+static void countBin() {
+    if (auto thread = CreateThread(nullptr, 0, binCountWorker, window, 0, nullptr)) CloseHandle(thread);
+}
 // Asks for a folder listing on a worker thread; the window keeps showing the current folder until it arrives
 // (ListReady -> applyList). Back/Forward take the path from the tab's history.
 static void navigate(std::wstring path, Visit visit, View view, bool focus, bool rename, bool initial) {
@@ -270,7 +325,7 @@ static void navigate(std::wstring path, Visit visit, View view, bool focus, bool
         from.pop_back();
         to.push_back(tab.path);
     }
-    path = files::fullPath(path);
+    path = recycle::is(path) ? std::wstring(recycle::Location) : files::fullPath(path);
     if (path.empty()) {
         tab.back = std::move(next.back);
         tab.forward = std::move(next.forward);
@@ -295,7 +350,7 @@ static void navigate(std::wstring path, Visit visit, View view, bool focus, bool
     showAddress(path);
     SetPropW(window, L"Shellarchy.Files.Loading", (HANDLE)1);
     SetTimer(window, LoadingTimer, 200, nullptr);
-    if (!files::startList(window, ListReady, path, hidden, generation)) {
+    if (!files::startList(window, ListReady, path, hidden, generation, recycle::is(path) ? binWorker : files::listWorker)) {
         auto job = new files::ListJob;
         job->path = path;
         job->generation = generation;
@@ -312,7 +367,8 @@ static bool sameContents(const std::vector<files::Entry>& left, const std::vecto
     if (left.size() != right.size()) return false;
     for (size_t index = 0; index < left.size(); ++index) {
         const auto &a = left[index], &b = right[index];
-        if (a.name != b.name || a.size != b.size || a.attributes != b.attributes || CompareFileTime(&a.modified, &b.modified))
+        if (a.name != b.name || a.item != b.item || a.size != b.size || a.attributes != b.attributes ||
+            CompareFileTime(&a.modified, &b.modified))
             return false;
     }
     return true;
@@ -354,6 +410,15 @@ static void applyList(files::ListJob& job) {
         view = captureView();
     }
     if (changed && request.visit == Visit::Push) SetWindowTextW(search, L"");
+    if (changed && recycle::is(job.path) != inBin()) { // the bin sorts by deletion time, newest first; folders keep theirs
+        std::swap(sortColumn, savedSort);
+        std::swap(descending, savedDescending);
+        if (recycle::is(job.path) && !binKnown) {
+            sortColumn = 2;
+            descending = true;
+            binKnown = true;
+        }
+    }
     directory = job.path;
     tab.path = directory;
     contents = std::move(job.entries);
@@ -368,7 +433,8 @@ static void applyList(files::ListJob& job) {
                 break;
             }
     if (changed) {
-        watcher.watch(directory, window, DirChanged, DirGone);
+        if (inBin()) watcher.stop(); // the bin is watched through the shell (BinChanged)
+        else watcher.watch(directory, window, DirChanged, DirGone);
         changeFirst = 0;
         KillTimer(window, RefreshTimer);
     }
@@ -378,7 +444,7 @@ static void applyList(files::ListJob& job) {
 }
 static void openSelected() {
     int i = ListView_GetNextItem(list, -1, LVNI_SELECTED);
-    if (i < 0 || i >= (int)entries.size()) return;
+    if (i < 0 || i >= (int)entries.size() || inBin()) return; // a deleted item is restored first, not opened
     auto path = directory + L"\\" + entries[i].name;
     if (entries[i].directory())
         navigate(path);
@@ -546,11 +612,91 @@ static void deleteConfirmed() {
     if (result && !op.fAnyOperationsAborted) error(tr::get(tr::FilesDeleteError), result);
     refresh();
 }
+// What cannot be undone asks in a modal card (filesdialog); moving to the bin keeps the quick status-bar question.
+static bool confirm(const std::wstring& title, const std::wstring& text, const std::wstring& yes) {
+    filesdialog::Spec spec{title, text, yes, tr::get(tr::Cancel)};
+    tooltip.leave();
+    menuOpen = true; // the folder watcher waits while the question is open
+    bool answer = filesdialog::ask(device, style, window, spec);
+    menuOpen = false;
+    return answer;
+}
+static std::wstring selectionSummary() {
+    ULONGLONG bytes = 0;
+    int count = 0;
+    bool folders = false;
+    for (int index = -1; (index = ListView_GetNextItem(list, index, LVNI_SELECTED)) != -1;)
+        if (index < (int)entries.size()) {
+            ++count;
+            bytes += entries[index].size;
+            folders |= entries[index].directory() && !inBin(); // a folder outside the bin has no size here
+        }
+    std::wstring text = tr::pick(L"Items: ", L"Объектов: ") + std::to_wstring(count);
+    if (!folders) text += L" (" + fileui::size(bytes) + L")";
+    return text;
+}
+// Shift+Del in a folder, Del or "Delete permanently" in the bin.
+static void deleteForever() {
+    if (!ListView_GetSelectedCount(list)) return;
+    std::wstring text = selectionSummary() + L". " + tr::pick(L"They will not go to the Recycle Bin and cannot be restored.",
+                                                      L"Они не попадут в корзину, и вернуть их будет нельзя.");
+    if (inBin()) text = selectionSummary() + L". " + tr::pick(L"They will be removed from the Recycle Bin for good.",
+                                                              L"Они будут удалены из корзины без возможности вернуть.");
+    if (!confirm(tr::pick(L"Delete permanently?", L"Удалить навсегда?"), text, tr::pick(L"Delete", L"Удалить"))) return;
+    if (inBin()) {
+        HRESULT result = recycle::erase(window, selectedItems());
+        if (FAILED(result)) error(tr::get(tr::FilesDeleteError), (DWORD)result);
+    } else {
+        auto from = files::doubleNull(selected());
+        SHFILEOPSTRUCTW op{};
+        op.hwnd = window;
+        op.wFunc = FO_DELETE;
+        op.pFrom = from.data();
+        op.fFlags = FOF_NOCONFIRMATION; // asked above; no FOF_ALLOWUNDO: past the bin
+        int result = SHFileOperationW(&op);
+        if (result && !op.fAnyOperationsAborted) error(tr::get(tr::FilesDeleteError), result);
+    }
+    refresh();
+    countBin();
+}
+static void emptyBin() {
+    if (binKnown && !binItems && !(inBin() && !contents.empty())) return;
+    std::wstring text = tr::pick(L"Everything in the Recycle Bin", L"Всё содержимое корзины");
+    if (binItems)
+        text += std::wstring(L" (") + tr::pick(L"items: ", L"объектов: ") + std::to_wstring(binItems) + L", " + fileui::size(binBytes) + L")";
+    text += tr::pick(L" will be deleted for good. This cannot be undone.", L" будет удалено навсегда. Это нельзя отменить.");
+    if (!confirm(tr::pick(L"Empty the Recycle Bin?", L"Очистить корзину?"), text, tr::pick(L"Empty", L"Очистить"))) return;
+    HRESULT result = recycle::empty(window);
+    if (FAILED(result) && result != E_UNEXPECTED) error(tr::get(tr::FilesDeleteError), (DWORD)result); // E_UNEXPECTED: already empty
+    if (inBin()) refresh();
+    countBin();
+}
+static void restoreSelected() {
+    auto names = selectedItems();
+    if (names.empty()) return;
+    HRESULT result = recycle::restore(window, names);
+    if (FAILED(result)) error(tr::pick(L"Could not restore", L"Не удалось восстановить"), (DWORD)result);
+    refresh();
+    countBin();
+}
 static void action(int command) {
     if (command != BannerYes && command != BannerNo) { banner.clear(); bannerPaths.clear(); }
     if (command == BannerYes) { deleteConfirmed(); return; }
     if (command == BannerNo) { banner.clear(); bannerPaths.clear(); InvalidateRect(window, nullptr, FALSE); return; }
     auto& tab = tabs[activeTab];
+    if (inBin()) { // the bin has no clipboard, new folders, renames or parent; Del deletes for good
+        for (int folderOnly : {Copy, Cut, Paste, NewFolder, Rename, CopyPath, Properties, Up})
+            if (command == folderOnly) return;
+        if (command == Delete) command = DeleteForever;
+    }
+    if (command == Restore) restoreSelected();
+    if (command == DeleteForever) deleteForever();
+    if (command == EmptyBin) emptyBin();
+    if (command == OpenOrigin) {
+        int index = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+        if (inBin() && index >= 0 && index < (int)entries.size() && !entries[index].origin.empty())
+            navigate(entries[index].origin);
+    }
     if (command == Back) navigate(L"", Visit::Back);
     if (command == Forward) navigate(L"", Visit::Forward);
     if (command == Up) {
@@ -650,7 +796,7 @@ static void action(int command) {
     }
     if (command >= PlaceBase && command < PlaceBase + (int)places.size()) navigate(places[command - PlaceBase].path);
     if (command >= CrumbBase && command < CrumbBase + (int)breadcrumbPaths.size()) navigate(breadcrumbPaths[command - CrumbBase]);
-    if (command >= SortBase && command < SortBase + 3) {
+    if (command >= SortBase && command < SortBase + (inBin() ? 4 : 3)) { // the bin also sorts by "From" (3)
         int column = command - SortBase;
         descending = sortColumn == column ? !descending : false;
         sortColumn = column;
@@ -669,7 +815,7 @@ static void action(int command) {
     if (command == Minimize) ShowWindow(window, SW_MINIMIZE);
     if (command == Maximize) ShowWindow(window, IsZoomed(window) ? SW_RESTORE : SW_MAXIMIZE);
     if (command == ExitFiles) PostMessageW(window, WM_CLOSE, 0, 0);
-    if (command == RecycleView) run(window, L"shell:RecycleBinFolder");
+    if (command == RecycleView) navigate(recycle::Location);
     if (command == Sort || command == More) {
         POINT point{};
         GetCursorPos(&point);
@@ -685,7 +831,7 @@ static void updateDetails() {
     int index = ListView_GetNextItem(list, -1, LVNI_SELECTED);
     std::wstring path;
     if (details && layout.right < layout.width && ListView_GetSelectedCount(list) == 1 && index >= 0 &&
-        index < (int)entries.size() && !entries[index].directory()) path = directory + L"\\" + entries[index].name;
+        index < (int)entries.size() && !entries[index].directory()) path = pathOf(entries[index]);
     if (path != previewPath) {
         previewPath = path;
         preview = {};
@@ -728,6 +874,7 @@ static void setView(bool grid) {
     arrange();
 }
 static std::wstring leaf(const std::wstring& path) {
+    if (recycle::is(path)) return tr::get(tr::FilesRecycle);
     auto clean = path;
     while (clean.size() > 3 && clean.back() == L'\\') clean.pop_back();
     auto offset = clean.find_last_of(L"\\/");
@@ -859,6 +1006,19 @@ static void paintList() {
             RECT iconBox{px(10), row.top, px(36), row.bottom};
             fileui::icon(canvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File,
                          iconBox, canvas.ink(faded(entry, entry.directory() ? canvas.accent() : canvas.fg(.8f)), lit));
+            if (inBin()) { // name | from | deleted | size
+                auto edge = binColumns(client.right);
+                auto quiet = canvas.ink(canvas.fg(.65f), lit);
+                canvas.text(entry.name, {px(46), row.top, edge[0] - px(12), row.bottom}, 13, DWRITE_FONT_WEIGHT_NORMAL,
+                            canvas.ink(faded(entry, canvas.fg()), lit));
+                canvas.text(entry.origin, {edge[0], row.top, edge[1] - px(12), row.bottom}, 12, DWRITE_FONT_WEIGHT_NORMAL, quiet);
+                canvas.text(fileui::date(entry.deleted), {edge[1], row.top, edge[2], row.bottom}, 12, DWRITE_FONT_WEIGHT_NORMAL, quiet);
+                canvas.text(fileui::size(entry.size), {edge[2], row.top, client.right - px(10), row.bottom}, 12,
+                            DWRITE_FONT_WEIGHT_NORMAL, quiet, DWRITE_TEXT_ALIGNMENT_TRAILING);
+                if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
+                    canvas.stroke(box, ui::radius::Row, lit ? canvas.onAccent(.6f) : canvas.accent(.45f));
+                continue;
+            }
             int nameWidth = ListView_GetColumnWidth(list, 0), sizeWidth = ListView_GetColumnWidth(list, 1);
             canvas.text(entry.name, {px(46), row.top, nameWidth - px(12), row.bottom}, 13,
                         DWRITE_FONT_WEIGHT_NORMAL, canvas.ink(faded(entry, canvas.fg()), lit));
@@ -910,9 +1070,12 @@ static LRESULT CALLBACK listProc(HWND control, UINT message, WPARAM first, LPARA
 static void showMenu(POINT point, bool sorting, bool viewMenu) {
     std::vector<ui::MenuItem> items;
     if (sorting) {
-        for (int column = 0; column < 3; ++column)
-            items.push_back({SortBase + column, tr::get(column == 0 ? tr::FilesName : column == 1 ? tr::FilesSize : tr::FilesModified),
-                             sortColumn == column ? (descending ? L"↓" : L"↑") : L""});
+        for (int column = 0; column < (inBin() ? 4 : 3); ++column) {
+            std::wstring label = column == 3 ? tr::pick(L"From", L"Откуда")
+                                 : column == 2 && inBin() ? tr::pick(L"Deleted", L"Удалено")
+                                 : tr::get(column == 0 ? tr::FilesName : column == 1 ? tr::FilesSize : tr::FilesModified);
+            items.push_back({SortBase + column, label, sortColumn == column ? (descending ? L"↓" : L"↑") : L""});
+        }
     } else {
         bool empty = ListView_GetSelectedCount(list) == 0;
         ui::MenuItem newFolder{NewFolder, tr::get(tr::FilesNewFolder), L"Ctrl+Shift+N"};
@@ -924,7 +1087,19 @@ static void showMenu(POINT point, bool sorting, bool viewMenu) {
                                           {ToggleDetails, tr::get(tr::FilesPreview), details ? L"✓" : L""},
                                           {ViewList, tr::get(tr::FilesListView), gridView ? L"" : L"✓"},
                                           {ViewGrid, tr::get(tr::FilesGridView), gridView ? L"✓" : L""}};
-        if (viewMenu || empty) {
+        ui::MenuItem emptyItem{EmptyBin, tr::pick(L"Empty Recycle Bin", L"Очистить корзину")};
+        emptyItem.danger = true;
+        emptyItem.disabled = inBin() && contents.empty();
+        if (inBin() && !viewMenu && !empty) {
+            items = {{Restore, tr::pick(L"Restore", L"Восстановить")},
+                     {OpenOrigin, tr::pick(L"Open original folder", L"Открыть исходную папку")},
+                     ui::MenuItem::line(),
+                     {DeleteForever, tr::pick(L"Delete permanently", L"Удалить навсегда"), L"Del"},
+                     emptyItem};
+        } else if (inBin()) {
+            items = {emptyItem, newTab, ui::MenuItem::line()};
+            items.insert(items.end(), view.begin(), view.end());
+        } else if (viewMenu || empty) {
             items = {{Paste, tr::get(tr::FilesPaste), L"Ctrl+V"}, newFolder, newTab, ui::MenuItem::line()};
             items.insert(items.end(), view.begin(), view.end());
             items.insert(items.end(), {ui::MenuItem::line(), copyPathItem, propertiesItem});
@@ -936,6 +1111,7 @@ static void showMenu(POINT point, bool sorting, bool viewMenu) {
                      {Paste, tr::get(tr::FilesPaste), L"Ctrl+V"},
                      {Rename, tr::get(tr::FilesRename), L"F2"},
                      {Delete, tr::get(tr::FilesToRecycle), L"Del"},
+                     {DeleteForever, tr::pick(L"Delete permanently", L"Удалить навсегда"), L"Shift+Del"},
                      ui::MenuItem::line(),
                      newFolder,
                      propertiesItem};
@@ -1027,7 +1203,7 @@ static void paint() {
                 crumbs.push_back({directory.substr(cursor, end - cursor), directory.substr(0, end)});
                 cursor = end + 1;
             }
-        } else crumbs.push_back({directory, directory});
+        } else crumbs.push_back({inBin() ? std::wstring(tr::get(tr::FilesRecycle)) : directory, directory});
         int pathX = pathBox.left + px(12);
         size_t first = 0;
         auto crumbWidth = [&](const std::wstring& label) {
@@ -1089,14 +1265,41 @@ static void paint() {
         }
         placeY += rowHeight;
     }
-    button({px(16), layout.bottom - px(46), layout.sidebar - px(16), layout.bottom - px(10)},
-           RecycleView, fileui::Icon::Trash, tr::get(tr::FilesRecycle));
+    { // the recycle bin: a place like the others (selected while shown), with its item count
+        RECT binBox{px(10), layout.bottom - px(48), layout.sidebar - px(10), layout.bottom - px(10)};
+        hits.push_back({binBox, RecycleView});
+        ui::State state;
+        state.hot = hoverAmount(RecycleView);
+        state.pressed = commandPress.of(RecycleView);
+        if (style.clarity && inBin()) state.hot = 1.f;
+        ui::row(canvas, render::rect(binBox), L"", L"", nullptr, inBin() && !style.clarity, state);
+        fileui::icon(canvas, device, fileui::Icon::Trash, {px(20), binBox.top, px(44), binBox.bottom}, canvas.fg(.85f));
+        text(tr::get(tr::FilesRecycle), {px(54), binBox.top, binBox.right - px(40), binBox.bottom}, 12);
+        if (binKnown && binItems)
+            canvas.text(std::to_wstring(binItems), {binBox.right - px(48), binBox.top, binBox.right - px(10), binBox.bottom}, 11,
+                        DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.6f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
     canvas.fill(D2D1::RectF((float)layout.sidebar, (float)px(103), (float)layout.sidebar + 1, (float)layout.bottom), 0, canvas.fg(.08f));
     int contentX = layout.sidebar + px(20);
-    button({contentX, px(112), contentX + px(132), px(144)}, NewFolder, fileui::Icon::Plus, tr::get(tr::FilesNewFolder));
-    button({contentX + px(146), px(112), contentX + px(180), px(144)}, Copy, fileui::Icon::Copy, L"", ListView_GetSelectedCount(list) != 0);
-    button({contentX + px(182), px(112), contentX + px(216), px(144)}, Cut, fileui::Icon::Cut, L"", ListView_GetSelectedCount(list) != 0);
-    button({contentX + px(218), px(112), contentX + px(252), px(144)}, Paste, fileui::Icon::Paste);
+    if (inBin()) { // the bin's own actions instead of the clipboard and "New folder"
+        bool any = ListView_GetSelectedCount(list) != 0;
+        button({contentX, px(112), contentX + px(150), px(144)}, Restore, fileui::Icon::Back,
+               tr::pick(L"Restore", L"Восстановить"), any);
+        button({contentX + px(160), px(112), contentX + px(330), px(144)}, DeleteForever, fileui::Icon::Close,
+               tr::pick(L"Delete permanently", L"Удалить навсегда"), any);
+        RECT emptyBox{layout.right - px(330), px(112), layout.right - px(200), px(144)};
+        hits.push_back({emptyBox, contents.empty() ? 0 : EmptyBin});
+        ui::State state;
+        state.hot = hoverAmount(EmptyBin);
+        state.pressed = commandPress.of(EmptyBin);
+        state.disabled = contents.empty();
+        ui::button(canvas, render::rect(emptyBox), tr::pick(L"Empty bin", L"Очистить"), ui::Kind::Danger, state);
+    } else {
+        button({contentX, px(112), contentX + px(132), px(144)}, NewFolder, fileui::Icon::Plus, tr::get(tr::FilesNewFolder));
+        button({contentX + px(146), px(112), contentX + px(180), px(144)}, Copy, fileui::Icon::Copy, L"", ListView_GetSelectedCount(list) != 0);
+        button({contentX + px(182), px(112), contentX + px(216), px(144)}, Cut, fileui::Icon::Cut, L"", ListView_GetSelectedCount(list) != 0);
+        button({contentX + px(218), px(112), contentX + px(252), px(144)}, Paste, fileui::Icon::Paste);
+    }
     button({layout.right - px(186), px(112), layout.right - px(152), px(144)}, ToggleGrid,
            gridView ? fileui::Icon::List : fileui::Icon::Grid);
     button({layout.right - px(142), px(112), layout.right - px(108), px(144)}, Sort, fileui::Icon::Sort);
@@ -1107,7 +1310,24 @@ static void paint() {
     int nameWidth = ListView_GetColumnWidth(list, 0), sizeWidth = ListView_GetColumnWidth(list, 1);
     int columnLeft[] = {layout.list.left + px(10), layout.list.left + nameWidth, layout.list.left + nameWidth + sizeWidth};
     int columnRight[] = {layout.list.left + nameWidth, layout.list.left + nameWidth + sizeWidth, layout.list.right};
-    for (int column = 0; !gridView && column < 3; ++column) {
+    if (inBin() && !gridView) { // name | from | deleted | size; "from" sorts as column 3
+        RECT listClient{};
+        GetClientRect(list, &listClient); // the same width the rows are laid out in (without the scrollbar)
+        auto edge = binColumns(listClient.right);
+        const struct { int left, right, column; const wchar_t* label; } heads[] = {
+            {px(10), edge[0], 0, tr::get(tr::FilesName)},
+            {edge[0], edge[1], 3, tr::pick(L"From", L"Откуда")},
+            {edge[1], edge[2], 2, tr::pick(L"Deleted", L"Удалено")},
+            {edge[2], layout.list.right - layout.list.left, 1, tr::get(tr::FilesSize)}};
+        for (auto& head : heads) {
+            RECT header{layout.list.left + head.left, px(210), layout.list.left + head.right, px(232)};
+            hits.push_back({header, SortBase + head.column});
+            std::wstring label = head.label;
+            if (sortColumn == head.column) label += descending ? L"  ↓" : L"  ↑";
+            text(label, header, 11, true);
+        }
+    }
+    for (int column = 0; !gridView && !inBin() && column < 3; ++column) {
         RECT header{columnLeft[column], px(210), columnRight[column], px(232)};
         hits.push_back({header, SortBase + column});
         std::wstring label = tr::get(column == 0 ? tr::FilesName : column == 1 ? tr::FilesSize : tr::FilesModified);
@@ -1192,14 +1412,33 @@ static void paint() {
                 text(tr::get(tr::FilesPreviewTruncated), {left, currentY, right, currentY + px(20)}, 11, true);
                 currentY += px(22);
             }
-            text(tr::get(tr::FilesModified), {left, currentY, right, currentY + px(20)}, 11, true);
-            text(fileui::date(entry.modified), {left, currentY + px(22), right, currentY + px(44)}, 11);
-            if (currentY + px(112) < layout.bottom - px(58)) {
-                text(tr::get(tr::FilesLocation), {left, currentY + px(56), right, currentY + px(76)}, 11, true);
-                canvas.paragraph(directory, {left, currentY + px(78), right, currentY + px(112)}, 11, canvas.fg(.8f));
+            if (inBin()) { // where it came from and when, then put it back or look at that folder
+                text(tr::pick(L"Original location", L"Исходное расположение"), {left, currentY, right, currentY + px(20)}, 11, true);
+                canvas.paragraph(entry.origin, {left, currentY + px(22), right, currentY + px(56)}, 11, canvas.fg(.8f));
+                if (currentY + px(104) < layout.bottom - px(100)) {
+                    text(tr::pick(L"Deleted", L"Удалено"), {left, currentY + px(62), right, currentY + px(82)}, 11, true);
+                    text(fileui::date(entry.deleted), {left, currentY + px(84), right, currentY + px(104)}, 11);
+                }
+                button({left, layout.bottom - px(92), right, layout.bottom - px(56)}, Restore, fileui::Icon::Back,
+                       tr::pick(L"Put back", L"Вернуть на место"));
+                button({left, layout.bottom - px(48), right, layout.bottom - px(12)}, OpenOrigin, fileui::Icon::Folder,
+                       tr::pick(L"Open folder", L"Открыть папку"));
+            } else {
+                text(tr::get(tr::FilesModified), {left, currentY, right, currentY + px(20)}, 11, true);
+                text(fileui::date(entry.modified), {left, currentY + px(22), right, currentY + px(44)}, 11);
+                if (currentY + px(112) < layout.bottom - px(58)) {
+                    text(tr::get(tr::FilesLocation), {left, currentY + px(56), right, currentY + px(76)}, 11, true);
+                    canvas.paragraph(directory, {left, currentY + px(78), right, currentY + px(112)}, 11, canvas.fg(.8f));
+                }
+                button({left, layout.bottom - px(48), right, layout.bottom - px(12)},
+                       Open, fileui::Icon::Forward, tr::get(tr::FilesOpen));
             }
-            button({left, layout.bottom - px(48), right, layout.bottom - px(12)},
-                   Open, fileui::Icon::Forward, tr::get(tr::FilesOpen));
+        } else if (inBin()) { // nothing selected in the bin: how much it holds
+            text(tr::pick(L"Recycle Bin", L"Корзина"), {left, currentY, right, currentY + px(20)}, 11, true);
+            ULONGLONG total = 0;
+            for (auto& item : contents) total += item.size;
+            text(tr::pick(L"Items: ", L"Объектов: ") + std::to_wstring(contents.size()) + L" · " + fileui::size(total),
+                 {left, currentY + px(22), right, currentY + px(44)}, 11);
         } else { // nothing selected: summarise the folder instead of asking the user to select something
             text(tr::get(tr::FilesLocation), {left, currentY, right, currentY + px(20)}, 11, true);
             canvas.paragraph(directory, {left, currentY + px(22), right, currentY + px(80)}, 11, canvas.fg(.8f));
@@ -1207,6 +1446,11 @@ static void paint() {
     }
     ui::divider(canvas, 0, (float)width, (float)layout.bottom);
     auto statusText = tr::format(tr::get(tr::FilesItems), std::to_wstring(entries.size()));
+    if (inBin()) {
+        ULONGLONG total = 0;
+        for (auto& item : entries) total += item.size;
+        statusText += L"   ·   " + fileui::size(total);
+    }
     int selectedCount = ListView_GetSelectedCount(list);
     if (selectedCount) statusText += L"   ·   " + tr::format(tr::get(tr::FilesSelected), std::to_wstring(selectedCount));
     if (loadingShown) statusText = tr::pick(L"Loading…", L"Загрузка…");
@@ -1332,6 +1576,24 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             return 0;
         }
         case ThemeChanged: SetTimer(control, ThemeTimer, 300, nullptr); return 0;
+        case BinChanged: { // something went into or out of the bin (any program): count again, re-read it when shown
+            PIDLIST_ABSOLUTE* items = nullptr;
+            LONG event = 0;
+            if (auto lock = SHChangeNotification_Lock((HANDLE)first, (DWORD)second, &items, &event)) SHChangeNotification_Unlock(lock);
+            SetTimer(control, BinTimer, 400, nullptr);
+            return 0;
+        }
+        case BinCount: {
+            std::unique_ptr<ULONGLONG[]> result((ULONGLONG*)second);
+            if (result) {
+                binItems = result[0];
+                binBytes = result[1];
+                binKnown = true;
+                SetPropW(control, L"Shellarchy.Files.BinItems", (HANDLE)(UINT_PTR)(binItems + 1));
+                InvalidateRect(control, nullptr, FALSE);
+            }
+            return 0;
+        }
         case ThemeGone: delete (std::wstring*)second; return 0;
         case WM_SETTINGCHANGE: case WM_SYSCOLORCHANGE:
             // The light/dark switch, high contrast or a new wallpaper (the shell rewrites the colour cache ~1 s later).
@@ -1431,7 +1693,10 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             if (info->code == LVN_KEYDOWN) {
                 auto key = (NMLVKEYDOWN*)second;
                 if (key->wVKey == VK_RETURN) openSelected();
-                if (key->wVKey == VK_DELETE) removeSelected();
+                if (key->wVKey == VK_DELETE) { // Shift+Del and Del in the bin: delete for good (asks in a modal card)
+                    if (inBin() || (GetKeyState(VK_SHIFT) & 0x8000)) deleteForever();
+                    else removeSelected();
+                }
                 if (key->wVKey == VK_SPACE) {
                     if (GetPrivateProfileIntW(L"peek", L"enabled", 1, configPath.c_str()) != 0) openPeek();
                     else action(ToggleDetails);
@@ -1522,6 +1787,15 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                 InvalidateRect(control, nullptr, FALSE);
                 return 0;
             }
+            if (first == BinTimer) {
+                KillTimer(control, BinTimer);
+                countBin();
+                if (inBin()) { // the same debounce and wait-for-the-user rules as a watched folder
+                    if (!changeFirst) changeFirst = GetTickCount64();
+                    SetTimer(control, RefreshTimer, 1, nullptr);
+                }
+                return 0;
+            }
             if (first == ThemeTimer) {
                 KillTimer(control, ThemeTimer);
                 reloadTheme();
@@ -1572,6 +1846,8 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             watcher.stop(500);
             configWatch.stop(500);
             seedWatch.stop(500);
+            if (binNotify) SHChangeNotifyDeregister(binNotify);
+            binNotify = 0;
             previewWorker.stop(); tooltip.destroy(); frames.stop(); return 0;
         case WM_NCDESTROY: { // results posted just before the window went away would never be delivered: free them
             // PeekMessage hands out a pending WM_QUIT whatever the filter, so the quit is posted only after this.
@@ -1579,6 +1855,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             while (PeekMessageW(&stale, control, ListReady, ListReady, PM_REMOVE)) delete (files::ListJob*)stale.lParam;
             while (PeekMessageW(&stale, control, DirGone, DirGone, PM_REMOVE)) delete (std::wstring*)stale.lParam;
             while (PeekMessageW(&stale, control, ThemeGone, ThemeGone, PM_REMOVE)) delete (std::wstring*)stale.lParam;
+            while (PeekMessageW(&stale, control, BinCount, BinCount, PM_REMOVE)) delete[] (ULONGLONG*)stale.lParam;
             PostQuitMessage(0);
             break;
         }
@@ -1671,6 +1948,8 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     loadPlaces();
     arrange();
     watchTheme();
+    binNotify = recycle::watch(window, BinChanged);
+    countBin();
     navigate(initial, Visit::Stay, {}, true, false, true);
     // The window is still cloaked: give the first listing a moment so the first frame shows the folder, not an
     // empty list (a slow folder simply appears a little later).

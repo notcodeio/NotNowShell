@@ -10,12 +10,14 @@ static HDESK uiDesktop = nullptr;
 static HANDLE uiThread = nullptr;
 static HWND uiBrowser = nullptr;
 static std::wstring uiFixture;
+static std::function<void()> uiCleanup; // runs on a failed check too (the recycle bin is the user's real one)
 static void verify(bool ok, const char* label) {
     ++uiChecks;
     std::cout << (ok ? "PASS " : "FAIL ") << label << std::endl;
     if (!ok) {
         if (uiBrowser) PostMessageW(uiBrowser, WM_CLOSE, 0, 0);
         if (uiThread) WaitForSingleObject(uiThread, 5000);
+        if (uiCleanup) uiCleanup();
         std::exit(1);
     }
 }
@@ -246,6 +248,85 @@ int wmain() {
     verify(eventually([&] { return settled() && directory == root && count() == 47; }), "deleted folder: Files moves to its parent");
     verify(eventually([&] { return GetFileAttributesW(sub.c_str()) == INVALID_FILE_ATTRIBUTES; }),
            "the watcher does not keep the deleted folder alive");
+
+    // The recycle bin inside Files and the modal question. Only this test's own file goes through the real bin;
+    // "Empty" is only ever cancelled.
+    auto binName = L"aui-bin-" + std::to_wstring(GetCurrentProcessId()) + L".txt";
+    auto binFile = root + L"\\" + binName;
+    auto toBin = [&] {
+        auto from = files::doubleNull({binFile});
+        SHFILEOPSTRUCTW operation{};
+        operation.wFunc = FO_DELETE;
+        operation.pFrom = from.data();
+        operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+        return SHFileOperationW(&operation) == 0 && GetFileAttributesW(binFile.c_str()) == INVALID_FILE_ATTRIBUTES;
+    };
+    auto binIndex = [&] {
+        for (size_t index = 0; index < entries.size(); ++index)
+            if (entries[index].name.rfind(L"aui-bin-" + std::to_wstring(GetCurrentProcessId()), 0) == 0 &&
+                samePath(entries[index].origin, root))
+                return (int)index;
+        return -1;
+    };
+    auto dialog = [&] { return FindWindowW(L"Shellarchy.FilesDialog", nullptr); };
+    uiCleanup = [root, binFile] { // whatever happened: this test's file leaves the user's bin
+        HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        std::vector<files::Entry> inside;
+        DWORD code = 0;
+        recycle::Items ours;
+        if (recycle::list(inside, code))
+            for (auto& entry : inside)
+                if (entry.name.rfind(L"aui-bin-", 0) == 0 && !_wcsicmp(entry.origin.c_str(), root.c_str())) ours.push_back(entry.item);
+        if (!ours.empty()) recycle::erase(nullptr, ours);
+        DeleteFileW(binFile.c_str());
+        if (SUCCEEDED(com)) CoUninitialize();
+    };
+    verify(writeFixture(binFile, text, sizeof(text) - 1) && toBin(), "test file moved to the recycle bin");
+    SendMessageW(uiBrowser, WM_COMMAND, RecycleView, 0);
+    verify(eventually([&] { return settled() && inBin() && binIndex() >= 0; }), "Files shows the recycle bin with the deleted file");
+    verify(entries[binIndex()].name == binName, "bin shows the full name with its extension");
+    verify(title(address) == recycle::Location && entries[binIndex()].deleted.dwHighDateTime != 0,
+           "bin entry knows where it came from and when it was deleted");
+    ListView_SetItemState(control, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+    ListView_SetItemState(control, binIndex(), LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    SendMessageW(uiBrowser, WM_COMMAND, Restore, 0);
+    verify(eventually([&] { return GetFileAttributesW(binFile.c_str()) != INVALID_FILE_ATTRIBUTES; }),
+           "Restore puts the file back where it was deleted from");
+    verify(eventually([&] { return settled() && binIndex() < 0; }), "restored file leaves the bin view");
+
+    verify(toBin(), "test file deleted again");
+    verify(eventually([&] { return settled() && binIndex() >= 0; }), "the bin view follows deletions made outside Files");
+    ListView_SetItemState(control, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+    ListView_SetItemState(control, binIndex(), LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    PostMessageW(uiBrowser, WM_COMMAND, DeleteForever, 0);
+    verify(eventually([&] { return dialog() != nullptr; }) && !IsWindowEnabled(uiBrowser),
+           "Delete permanently asks in a modal card and blocks the window");
+    PostMessageW(dialog(), WM_COMMAND, IDCANCEL, 0);
+    verify(eventually([&] { return dialog() == nullptr; }) && IsWindowEnabled(uiBrowser) && settled() && binIndex() >= 0,
+           "Cancel keeps the item in the bin");
+    PostMessageW(uiBrowser, WM_COMMAND, DeleteForever, 0);
+    verify(eventually([&] { return dialog() != nullptr; }), "modal question opens again");
+    PostMessageW(dialog(), WM_COMMAND, IDOK, 0);
+    verify(eventually([&] { return dialog() == nullptr && settled() && binIndex() < 0; }) &&
+               GetFileAttributesW(binFile.c_str()) == INVALID_FILE_ATTRIBUTES,
+           "Delete permanently removes the item from the bin");
+    PostMessageW(uiBrowser, WM_COMMAND, EmptyBin, 0);
+    if (binKnown && binItems) { // with an empty bin there is nothing to ask
+        verify(eventually([&] { return dialog() != nullptr; }), "Empty bin asks first");
+        PostMessageW(dialog(), WM_COMMAND, IDCANCEL, 0);
+        verify(eventually([&] { return dialog() == nullptr; }) && IsWindowEnabled(uiBrowser), "Empty bin cancelled");
+    }
+
+    SendMessageW(uiBrowser, WM_COMMAND, Back, 0);
+    verify(eventually([&] { return settled() && directory == root; }), "Back leaves the bin");
+    verify(make(L"forever.txt"), "file for Shift+Del created");
+    verify(eventually([&] { return settled() && selectOnly(L"forever.txt") >= 0; }), "file for Shift+Del listed");
+    PostMessageW(uiBrowser, WM_COMMAND, DeleteForever, 0);
+    verify(eventually([&] { return dialog() != nullptr; }), "Shift+Del asks in the modal card");
+    PostMessageW(dialog(), WM_COMMAND, IDOK, 0);
+    verify(eventually([&] { return GetFileAttributesW(made.back().c_str()) == INVALID_FILE_ATTRIBUTES; }),
+           "Shift+Del deletes past the bin");
+    uiCleanup = nullptr; // the bin part passed: nothing of ours is left in it
     PostMessageW(uiBrowser, WM_CLOSE, 0, 0);
     verify(WaitForSingleObject(uiThread, 10000) == WAIT_OBJECT_0, "Files preview worker shuts down with UI");
     DWORD code = 1;
