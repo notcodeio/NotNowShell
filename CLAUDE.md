@@ -8,8 +8,8 @@ Module internals and past findings are NOT here: `docs/ARCHITECTURE.md` (how eac
 - Onboarding: build `ShellarchyOnboarding.exe` from source, preserve legacy Aether-onboarding progress; regenerate media with `dev/build-onboarding-media.ps1`, never by recording the owner's screen.
 - Release = overlay next to Explorer (`Shellarchy.exe --user-config`); hot swap / logon shell is experimental and later. Explorer stays the default file manager; without Explorer as shell, Shellarchy Files is always used.
 - Owner allows the agent to test on the real desktop, also elevated, without asking (20.10.2026). Conditions: `AGENTS.md` section 3.
-- Do not rebind Win+Shift+S (Snipping Tool).
-- Open: owner's visual acceptance and physical mixed-DPI/multi-monitor checks; code signing; LICENSE (check `tools/*.reference.cs` origin); installed logon Shell policy unchanged.
+- Win+Shift+S is ours (`ShellarchySnip.exe`, `[keys] snip=`): the keyboard hook takes it from the Windows Snipping Tool. Do not give it back as a side effect.
+- Open: owner's visual acceptance and physical mixed-DPI/multi-monitor checks; code signing; LICENSE (check `tools/*.reference.cs` origin); installed logon Shell policy unchanged. 22.10.2026 additions (blocked chords, Run, system load module, screenshots: `docs/ARCHITECTURE.md`) pass the full suite in a scratch tree but are not yet published to `build/` and not seen live with the real hotkeys; clipboard suite needs `-ElevateClipboardTests`.
 
 ## Build and test
 - `./build.ps1 -Tests` (Zig 0.15.2 `zig c++` from `tools/compiler`, x86_64-windows-gnu); add `-ElevateClipboardTests` for the clipboard suite (UAC click by the user). Must pass before commit: unit, tiling, integration (count varies with installed Store apps), hot swap, optimizer, shell, plus the per-feature suites. Report only FAIL lines and the final "checks passed" lines.

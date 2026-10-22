@@ -40,7 +40,7 @@ if ($Action -eq 'Status') {
     return
 }
 if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
-    foreach ($name in @('ShellarchySession.exe','Shellarchy.exe','ShellarchyFiles.exe','ShellarchyControl.exe','ShellarchyMixer.exe','ShellarchyApps.exe','ShellarchyIndex.exe','ShellarchyQuick.exe','ShellarchyOverview.exe','ShellarchyClip.exe','ShellarchyOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll','shellarchy.ini')) {
+    foreach ($name in @('ShellarchySession.exe','Shellarchy.exe','ShellarchyFiles.exe','ShellarchyControl.exe','ShellarchyMixer.exe','ShellarchyApps.exe','ShellarchyIndex.exe','ShellarchyQuick.exe','ShellarchyOverview.exe','ShellarchyClip.exe','ShellarchyRun.exe','ShellarchySystem.exe','ShellarchySnip.exe','ShellarchyOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll','shellarchy.ini')) {
         if (!(Test-Path -LiteralPath (Join-Path $buildRoot $name) -PathType Leaf)) { throw "Runtime file missing: $name. Build the selected directory first." }
     }
     if ($Action -eq 'Plan') {

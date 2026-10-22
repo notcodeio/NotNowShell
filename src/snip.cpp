@@ -1,0 +1,790 @@
+#include <winsock2.h>
+#include "common.hpp"
+#include "paths.hpp"
+#include "strings.hpp"
+#include "ui_kit.hpp"
+#include "vsync.hpp"
+#include "snip_model.hpp"
+#include "crash_handler.hpp"
+#include <shellapi.h>
+#include <shlobj.h>
+#include <wincodec.h>
+// The screenshot tool (Win+Shift+S, `[keys] snip=`): replaces the Windows Snipping Tool. The screen is captured first, then
+// frozen under a dim layer; drag a rectangle, adjust it by its handles, mark it up (frame, arrow, mosaic, pen), then copy it
+// (Enter, Ctrl+C), save it as a PNG (Ctrl+S) or pin it above all windows. Esc or a right click leaves. A second launch closes
+// the layer; pinned pictures keep the process alive until they are closed (Esc, right click or a double click on them).
+static std::wstring configPath;
+static const wchar_t* OverlayClass = L"Shellarchy.Snip";
+static const wchar_t* PinClass = L"Shellarchy.SnipPin";
+enum : UINT_PTR { SaveTimer = 1 };
+static HWND overlay;
+static ui::Style style;
+static render::Device device;
+static render::HwndTarget target;
+static render::BitmapOwner shotOwner;
+static ID2D1Bitmap* shotBitmap = nullptr;
+static int vx = 0, vy = 0, vw = 0, vh = 0, pinCount = 0;
+static std::vector<uint32_t> shot; // the whole virtual screen, BGRA, alpha 255
+static bool activated = false, closing = false;
+enum class Phase { Idle, Dragging, Selected };
+enum class Tool { Select, Rectangle, Arrow, Blur, Pen };
+static Phase phase = Phase::Idle;
+static Tool tool = Tool::Select;
+static RECT sel{};
+static POINT startPoint{};
+static snip::Handle grabbing = snip::Handle::None;
+static RECT grabSel{};
+struct Mark {
+    Tool kind = Tool::Rectangle;
+    std::vector<POINT> points; // rectangle / arrow / mosaic: two corners; pen: the path
+    RECT box{};                // mosaic: the covered region
+    std::vector<uint32_t> patch; // mosaic: the pixelated pixels of `box`
+    ID2D1Bitmap* bitmap = nullptr;
+    render::BitmapOwner owner;
+};
+static std::vector<Mark> marks;
+static Mark drawing;
+static bool drawingNow = false;
+static ui::Press press;
+static int hoverButton = 0;
+static std::wstring toast;
+static int px(float n) { return (int)lroundf(n * style.s); }
+static RECT bounds() { return RECT{0, 0, vw, vh}; }
+// ---- Capture --------------------------------------------------------------------------------------------------------------
+static bool captureScreen() {
+    vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    if (vw <= 0 || vh <= 0) return false;
+    HDC screen = GetDC(nullptr);
+    HDC memory = CreateCompatibleDC(screen);
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), vw, -vh, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    bool ok = false;
+    if (dib && bits) {
+        auto old = SelectObject(memory, dib);
+        ok = BitBlt(memory, 0, 0, vw, vh, screen, vx, vy, SRCCOPY | CAPTUREBLT) != 0;
+        GdiFlush();
+        if (ok) {
+            shot.assign((uint32_t*)bits, (uint32_t*)bits + (size_t)vw * vh);
+            for (auto& p : shot) p |= 0xFF000000u;
+        }
+        SelectObject(memory, old);
+    }
+    if (dib) DeleteObject(dib);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    return ok;
+}
+// ---- Marks ----------------------------------------------------------------------------------------------------------------
+static float markWidth() { return 3.f * style.s; }
+static D2D1_COLOR_F markColor() { return render::color(style.danger); }
+// Draws the marks (except mosaics, which are pixels) into `rt`, shifted by (dx, dy): to the overlay as it is, or into the
+// cropped picture.
+static void drawMarks(ID2D1RenderTarget* rt, ID2D1Factory* factory, const std::vector<Mark>& list, int dx, int dy) {
+    (void)factory;
+    ui::Canvas c{rt, device.write, style};
+    for (auto& m : list) {
+        if (m.points.empty()) continue;
+        auto at = [&](const POINT& p) { return D2D1::Point2F((float)(p.x + dx), (float)(p.y + dy)); };
+        if (m.kind == Tool::Rectangle && m.points.size() >= 2) {
+            auto r = snip::normalized(m.points.front(), m.points.back());
+            c.stroke(D2D1::RectF((float)(r.left + dx), (float)(r.top + dy), (float)(r.right + dx), (float)(r.bottom + dy)), 3, markColor(), markWidth());
+        } else if (m.kind == Tool::Arrow && m.points.size() >= 2) {
+            POINT barbs[2];
+            snip::arrowHead(m.points.front(), m.points.back(), 16.0 * style.s, barbs);
+            c.line(at(m.points.front()), at(m.points.back()), markColor(), markWidth());
+            c.line(at(m.points.back()), at(barbs[0]), markColor(), markWidth());
+            c.line(at(m.points.back()), at(barbs[1]), markColor(), markWidth());
+        } else if (m.kind == Tool::Pen) {
+            for (size_t i = 1; i < m.points.size(); ++i) c.line(at(m.points[i - 1]), at(m.points[i]), markColor(), markWidth());
+        }
+    }
+}
+static Mark finishMark(Mark m) {
+    if (m.kind == Tool::Blur && m.points.size() >= 2) {
+        m.box = snip::clampTo(snip::normalized(m.points.front(), m.points.back()), bounds());
+        m.patch = snip::crop(shot, vw, vh, m.box);
+        snip::pixelate(m.patch, snip::width(m.box), snip::height(m.box), RECT{0, 0, snip::width(m.box), snip::height(m.box)}, std::max(8, px(9)));
+    }
+    return m;
+}
+static bool markIsEmpty(const Mark& m) {
+    if (m.kind == Tool::Blur) return m.points.size() < 2 || snip::width(snip::normalized(m.points.front(), m.points.back())) < 3 || snip::height(snip::normalized(m.points.front(), m.points.back())) < 3;
+    if (m.kind == Tool::Pen) return m.points.size() < 2;
+    if (m.points.size() < 2) return true;
+    return abs(m.points.front().x - m.points.back().x) + abs(m.points.front().y - m.points.back().y) < 4;
+}
+// ---- The picture of the selection ----------------------------------------------------------------------------------------
+// Pixels of the selection with the marks on top (mosaics copied in, the rest drawn by Direct2D on a memory DC).
+static bool compose(std::vector<uint32_t>& out, int& w, int& h) {
+    RECT r = snip::clampTo(sel, bounds());
+    w = snip::width(r);
+    h = snip::height(r);
+    if (w <= 0 || h <= 0) return false;
+    out = snip::crop(shot, vw, vh, r);
+    for (auto& m : marks) {
+        if (m.kind != Tool::Blur || m.patch.empty()) continue;
+        int mw = snip::width(m.box), mh = snip::height(m.box);
+        for (int y = 0; y < mh; ++y) {
+            int oy = m.box.top + y - r.top;
+            if (oy < 0 || oy >= h) continue;
+            for (int x = 0; x < mw; ++x) {
+                int ox = m.box.left + x - r.left;
+                if (ox >= 0 && ox < w) out[(size_t)oy * w + ox] = m.patch[(size_t)y * mw + x];
+            }
+        }
+    }
+    bool drawn = false;
+    for (auto& m : marks) drawn |= m.kind != Tool::Blur;
+    if (!drawn || !device.factories()) return true;
+    HDC screen = GetDC(nullptr);
+    HDC memory = CreateCompatibleDC(screen);
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (dib && bits) {
+        auto old = SelectObject(memory, dib);
+        memcpy(bits, out.data(), out.size() * 4);
+        ID2D1DCRenderTarget* rt = nullptr;
+        auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96.f, 96.f);
+        RECT whole{0, 0, w, h};
+        if (SUCCEEDED(device.d2dFactory->CreateDCRenderTarget(&props, &rt)) && SUCCEEDED(rt->BindDC(memory, &whole))) {
+            rt->BeginDraw();
+            rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+            drawMarks(rt, device.d2dFactory, marks, -(int)r.left, -(int)r.top);
+            rt->EndDraw();
+            GdiFlush();
+            memcpy(out.data(), bits, out.size() * 4);
+        }
+        render::release(rt);
+        SelectObject(memory, old);
+    }
+    if (dib) DeleteObject(dib);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    for (auto& p : out) p |= 0xFF000000u;
+    return true;
+}
+static bool encodePng(const std::vector<uint32_t>& pixels, int w, int h, IStream* stream) {
+    IWICImagingFactory* wic = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return false;
+    IWICBitmapEncoder* encoder = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    IPropertyBag2* bag = nullptr;
+    bool ok = SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) && SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
+              SUCCEEDED(encoder->CreateNewFrame(&frame, &bag)) && SUCCEEDED(frame->Initialize(bag)) && SUCCEEDED(frame->SetSize((UINT)w, (UINT)h));
+    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
+    ok = ok && SUCCEEDED(frame->SetPixelFormat(&format)) &&
+         SUCCEEDED(frame->WritePixels((UINT)h, (UINT)w * 4, (UINT)(pixels.size() * 4), (BYTE*)pixels.data())) && SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
+    render::release(bag);
+    render::release(frame);
+    render::release(encoder);
+    render::release(wic);
+    return ok;
+}
+static bool encodePngBytes(const std::vector<uint32_t>& pixels, int w, int h, std::vector<char>& png) {
+    IStream* stream = nullptr;
+    if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, &stream))) return false;
+    bool ok = encodePng(pixels, w, h, stream);
+    if (ok) {
+        HGLOBAL mem = nullptr;
+        STATSTG stat{};
+        ok = SUCCEEDED(GetHGlobalFromStream(stream, &mem)) && SUCCEEDED(stream->Stat(&stat, STATFLAG_NONAME));
+        if (ok) {
+            if (auto p = (const char*)GlobalLock(mem)) {
+                png.assign(p, p + stat.cbSize.LowPart);
+                GlobalUnlock(mem);
+            } else
+                ok = false;
+        }
+    }
+    stream->Release();
+    return ok && !png.empty();
+}
+// ---- Actions --------------------------------------------------------------------------------------------------------------
+static void startClose() {
+    if (closing) return;
+    closing = true;
+    DestroyWindow(overlay);
+}
+static HGLOBAL moveable(const void* data, size_t size) {
+    HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, size);
+    if (!h) return nullptr;
+    if (auto p = GlobalLock(h)) {
+        memcpy(p, data, size);
+        GlobalUnlock(h);
+        return h;
+    }
+    GlobalFree(h);
+    return nullptr;
+}
+static bool copyToClipboard() {
+    std::vector<uint32_t> pixels;
+    int w = 0, h = 0;
+    if (!compose(pixels, w, h)) return false;
+    // CF_DIB: a bottom-up 32-bit bitmap; "PNG": what browsers, chat programs and editors prefer.
+    std::vector<char> dib(sizeof(BITMAPINFOHEADER) + pixels.size() * 4);
+    BITMAPINFOHEADER header{sizeof(header), w, h, 1, 32, BI_RGB, (DWORD)(pixels.size() * 4), 0, 0, 0, 0};
+    memcpy(dib.data(), &header, sizeof(header));
+    for (int y = 0; y < h; ++y) memcpy(dib.data() + sizeof(header) + (size_t)(h - 1 - y) * w * 4, &pixels[(size_t)y * w], (size_t)w * 4);
+    std::vector<char> png;
+    encodePngBytes(pixels, w, h, png);
+    bool opened = false;
+    for (int i = 0; i < 12 && !opened; ++i) {
+        opened = OpenClipboard(overlay) != 0;
+        if (!opened) Sleep(20);
+    }
+    if (!opened) return false;
+    EmptyClipboard();
+    bool ok = false;
+    if (HGLOBAL h1 = moveable(dib.data(), dib.size())) {
+        if (SetClipboardData(CF_DIB, h1)) ok = true;
+        else GlobalFree(h1);
+    }
+    if (!png.empty())
+        if (HGLOBAL h2 = moveable(png.data(), png.size())) {
+            if (!SetClipboardData(RegisterClipboardFormatW(L"PNG"), h2)) GlobalFree(h2);
+        }
+    CloseClipboard();
+    return ok;
+}
+static std::wstring saveFolder() {
+    PWSTR pictures = nullptr;
+    std::wstring folder;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Pictures, 0, nullptr, &pictures))) folder = pictures;
+    CoTaskMemFree(pictures);
+    if (folder.empty()) return folder;
+    folder += L"\\Screenshots";
+    SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr);
+    return folder;
+}
+static bool saveToFile(std::wstring& saved) {
+    std::vector<uint32_t> pixels;
+    int w = 0, h = 0;
+    auto folder = saveFolder();
+    if (folder.empty() || !compose(pixels, w, h)) return false;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    saved = folder + L"\\" + snip::fileName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    std::vector<char> png;
+    if (!encodePngBytes(pixels, w, h, png)) return false;
+    HANDLE file = CreateFileW(saved.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    DWORD put = 0;
+    bool ok = WriteFile(file, png.data(), (DWORD)png.size(), &put, nullptr) && put == png.size();
+    CloseHandle(file);
+    if (!ok) DeleteFileW(saved.c_str());
+    return ok;
+}
+// ---- Pinned pictures ------------------------------------------------------------------------------------------------------
+struct Pin {
+    HBITMAP bitmap = nullptr;
+    int w = 0, h = 0;
+};
+static LRESULT CALLBACK pinProc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    auto pin = (Pin*)GetWindowLongPtrW(w, GWLP_USERDATA);
+    switch (message) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(w, &ps);
+            if (pin && pin->bitmap) {
+                HDC memory = CreateCompatibleDC(dc);
+                auto old = SelectObject(memory, pin->bitmap);
+                BitBlt(dc, 0, 0, pin->w, pin->h, memory, 0, 0, SRCCOPY);
+                SelectObject(memory, old);
+                DeleteDC(memory);
+            }
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_NCHITTEST: return HTCAPTION; // the whole picture drags
+        case WM_RBUTTONUP:
+        case WM_NCRBUTTONUP:
+        case WM_NCLBUTTONDBLCLK:
+            DestroyWindow(w);
+            return 0;
+        case WM_KEYDOWN:
+            if (a == VK_ESCAPE) DestroyWindow(w);
+            return 0;
+        case WM_MOUSEACTIVATE: return MA_ACTIVATE;
+        case WM_DESTROY:
+            if (pin) {
+                if (pin->bitmap) DeleteObject(pin->bitmap);
+                delete pin;
+            }
+            if (--pinCount == 0 && !overlay) PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(w, message, a, b);
+}
+static bool pinSelection() {
+    std::vector<uint32_t> pixels;
+    int w = 0, h = 0;
+    if (!compose(pixels, w, h)) return false;
+    HDC screen = GetDC(nullptr);
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    ReleaseDC(nullptr, screen);
+    if (!dib || !bits) return false;
+    memcpy(bits, pixels.data(), pixels.size() * 4);
+    auto pin = new Pin{dib, w, h};
+    RECT r = snip::clampTo(sel, bounds());
+    HWND window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, PinClass, tr::pick(L"Shellarchy — pinned picture", L"Shellarchy — закреплённый снимок"), WS_POPUP,
+                                  vx + r.left, vy + r.top, w, h, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!window) {
+        DeleteObject(dib);
+        delete pin;
+        return false;
+    }
+    SetWindowLongPtrW(window, GWLP_USERDATA, (LONG_PTR)pin);
+    DWORD corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
+    COLORREF border = style.accent;
+    DwmSetWindowAttribute(window, 34, &border, sizeof(border));
+    ++pinCount;
+    ShowWindow(window, SW_SHOWNA);
+    return true;
+}
+// ---- Toolbar --------------------------------------------------------------------------------------------------------------
+enum Button { BRectangle = 1, BArrow, BBlur, BPen, BPin = 10, BSave, BCopy };
+struct Btn {
+    int id;
+    std::wstring label;
+    RECT r;
+    bool separatorBefore;
+};
+static std::vector<Btn> toolbar(SIZE& size) {
+    struct Def {
+        int id;
+        std::wstring label;
+        bool separator;
+    };
+    std::vector<Def> defs = {{BRectangle, tr::pick(L"Frame", L"Рамка"), false}, {BArrow, tr::pick(L"Arrow", L"Стрелка"), false},
+                             {BBlur, tr::pick(L"Blur", L"Размыть"), false}, {BPen, tr::pick(L"Pen", L"Перо"), false},
+                             {BPin, tr::pick(L"Pin", L"Закрепить"), true}, {BSave, tr::pick(L"Save", L"Сохранить"), false},
+                             {BCopy, tr::pick(L"Copy", L"Копировать"), false}};
+    std::vector<Btn> out;
+    float pad = (float)px(8), x = pad, height = (float)px(44);
+    for (auto& d : defs) {
+        float w = ui::measure(device.write, d.label, style.face, ui::font::Text * style.s) + (float)px(26);
+        if (d.separator) x += (float)px(10);
+        out.push_back({d.id, d.label, RECT{(LONG)x, (LONG)(height - px(32)) / 2, (LONG)(x + w), (LONG)(height - px(32)) / 2 + px(32)}, d.separator});
+        x += w + (float)px(4);
+    }
+    size = SIZE{(LONG)(x - px(4) + pad), (LONG)height};
+    return out;
+}
+static POINT toolbarOrigin(SIZE size) { return snip::toolbarAt(sel, size, bounds(), px(10)); }
+static int hitToolbar(POINT p) {
+    if (phase != Phase::Selected) return 0;
+    SIZE size{};
+    auto buttons = toolbar(size);
+    auto origin = toolbarOrigin(size);
+    if (p.x < origin.x || p.y < origin.y || p.x >= origin.x + size.cx || p.y >= origin.y + size.cy) return -1; // outside
+    for (auto& b : buttons) {
+        RECT r{b.r.left + origin.x, b.r.top + origin.y, b.r.right + origin.x, b.r.bottom + origin.y};
+        if (PtInRect(&r, p)) return b.id;
+    }
+    return -2; // on the bar, between buttons
+}
+// ---- Drawing --------------------------------------------------------------------------------------------------------------
+static ID2D1Bitmap* bitmapOf(ID2D1RenderTarget* rt, const std::vector<uint32_t>& pixels, int w, int h) {
+    ID2D1Bitmap* bitmap = nullptr;
+    rt->CreateBitmap(D2D1::SizeU((UINT)w, (UINT)h), pixels.data(), (UINT)w * 4,
+                     D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96.f, 96.f), &bitmap);
+    return bitmap;
+}
+static void pill(const ui::Canvas& c, const D2D1_RECT_F& box, const std::wstring& text, float size) {
+    c.fill(box, 8, render::color(style.bg, .96f));
+    c.stroke(box, 8, c.fg(ui::alpha::Border));
+    RECT r{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
+    c.text(text, r, size, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f), DWRITE_TEXT_ALIGNMENT_CENTER);
+}
+static void draw() {
+    RECT client;
+    GetClientRect(overlay, &client);
+    auto rt = target.begin(device, overlay);
+    if (!rt) return;
+    rt->SetDpi(96.f, 96.f);
+    if (!shotOwner.is(rt)) {
+        render::release(shotBitmap);
+        for (auto& m : marks) render::release(m.bitmap);
+        shotBitmap = bitmapOf(rt, shot, vw, vh);
+        shotOwner.take(rt);
+    }
+    ui::Canvas c{rt, device.write, style};
+    float s = style.s;
+    auto full = D2D1::RectF(0.f, 0.f, (float)vw, (float)vh);
+    if (shotBitmap) rt->DrawBitmap(shotBitmap, full, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+    bool have = phase != Phase::Idle && snip::width(sel) > 0 && snip::height(sel) > 0;
+    auto dim = D2D1::ColorF(0.f, 0.f, 0.f, .55f);
+    if (!have) {
+        c.fill(full, 0, dim);
+    } else {
+        c.fill(D2D1::RectF(0.f, 0.f, (float)vw, (float)sel.top), 0, dim);
+        c.fill(D2D1::RectF(0.f, (float)sel.bottom, (float)vw, (float)vh), 0, dim);
+        c.fill(D2D1::RectF(0.f, (float)sel.top, (float)sel.left, (float)sel.bottom), 0, dim);
+        c.fill(D2D1::RectF((float)sel.right, (float)sel.top, (float)vw, (float)sel.bottom), 0, dim);
+    }
+    if (have) {
+        auto box = D2D1::RectF((float)sel.left, (float)sel.top, (float)sel.right, (float)sel.bottom);
+        rt->PushAxisAlignedClip(box, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        for (auto& m : marks)
+            if (m.kind == Tool::Blur && !m.patch.empty()) {
+                if (!m.bitmap) m.bitmap = bitmapOf(rt, m.patch, snip::width(m.box), snip::height(m.box));
+                if (m.bitmap) rt->DrawBitmap(m.bitmap, D2D1::RectF((float)m.box.left, (float)m.box.top, (float)m.box.right, (float)m.box.bottom), 1.f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+            }
+        std::vector<Mark> visible = marks;
+        if (drawingNow && !markIsEmpty(drawing)) {
+            if (drawing.kind == Tool::Blur) { // a dashed frame while the region is dragged
+                auto r = snip::normalized(drawing.points.front(), drawing.points.back());
+                c.stroke(D2D1::RectF((float)r.left, (float)r.top, (float)r.right, (float)r.bottom), 2, c.accent(.9f), 1.5f * s);
+            } else
+                visible.push_back(drawing);
+        }
+        drawMarks(rt, device.d2dFactory, visible, 0, 0);
+        rt->PopAxisAlignedClip();
+        c.stroke(box, 0, c.accent(), 2.f * s);
+        // handles
+        POINT corners[8] = {{sel.left, sel.top}, {(sel.left + sel.right) / 2, sel.top}, {sel.right, sel.top}, {sel.right, (sel.top + sel.bottom) / 2},
+                            {sel.right, sel.bottom}, {(sel.left + sel.right) / 2, sel.bottom}, {sel.left, sel.bottom}, {sel.left, (sel.top + sel.bottom) / 2}};
+        if (phase == Phase::Selected)
+            for (auto& p : corners) {
+                float r = 4.5f * s;
+                c.fill(D2D1::RectF(p.x - r, p.y - r, p.x + r, p.y + r), r / s, render::color(style.bg));
+                c.stroke(D2D1::RectF(p.x - r, p.y - r, p.x + r, p.y + r), r / s, c.accent(), 1.5f * s);
+            }
+        // size badge
+        std::wstring size = std::to_wstring(snip::width(sel)) + L" × " + std::to_wstring(snip::height(sel));
+        float bw = ui::measure(device.write, size, style.face, ui::font::Caption * s) + (float)px(16), bh = (float)px(24);
+        float bx = (float)sel.left, by = sel.top - bh - px(6) >= 0 ? sel.top - bh - px(6) : (float)sel.top + px(6);
+        pill(c, D2D1::RectF(bx, by, bx + bw, by + bh), size, ui::font::Caption);
+    } else {
+        std::wstring text = tr::pick(L"Drag to select an area  ·  F whole screen  ·  Esc cancel", L"Выделите область  ·  F весь экран  ·  Esc отмена");
+        float w = ui::measure(device.write, text, style.face, ui::font::Text * s) + (float)px(32), h = (float)px(40);
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        float cx = std::clamp((float)(cursor.x - vx), w / 2 + px(8), (float)vw - w / 2 - px(8));
+        pill(c, D2D1::RectF(cx - w / 2, (float)px(24), cx + w / 2, (float)px(24) + h), text, ui::font::Text);
+    }
+    if (phase == Phase::Selected) {
+        SIZE size{};
+        auto buttons = toolbar(size);
+        auto origin = toolbarOrigin(size);
+        auto bar = D2D1::RectF((float)origin.x, (float)origin.y, (float)(origin.x + size.cx), (float)(origin.y + size.cy));
+        ui::shadow(c, bar, ui::radius::Card);
+        ui::card(c, bar);
+        for (auto& b : buttons) {
+            auto r = D2D1::RectF((float)(b.r.left + origin.x), (float)(b.r.top + origin.y), (float)(b.r.right + origin.x), (float)(b.r.bottom + origin.y));
+            if (b.separatorBefore) c.fill(D2D1::RectF(r.left - px(7), bar.top + px(10), r.left - px(7) + std::max(1.f, s), bar.bottom - px(10)), 0, c.fg(ui::alpha::Border));
+            ui::State state;
+            state.hot = hoverButton == b.id ? 1.f : 0.f;
+            state.pressed = press.of(b.id);
+            bool activeTool = (b.id == BRectangle && tool == Tool::Rectangle) || (b.id == BArrow && tool == Tool::Arrow) || (b.id == BBlur && tool == Tool::Blur) ||
+                              (b.id == BPen && tool == Tool::Pen);
+            ui::button(c, r, b.label, b.id == BCopy || activeTool ? ui::Kind::Primary : ui::Kind::Normal, state);
+        }
+    }
+    if (!toast.empty()) {
+        float w = ui::measure(device.write, toast, style.face, ui::font::Text * s) + (float)px(32), h = (float)px(40);
+        pill(c, D2D1::RectF(vw / 2 - w / 2, (float)vh - px(90), vw / 2 + w / 2, (float)vh - px(90) + h), toast, ui::font::Text);
+    }
+    target.end();
+}
+// ---- Input ----------------------------------------------------------------------------------------------------------------
+static void invalidate() { InvalidateRect(overlay, nullptr, FALSE); }
+static void act(int id) {
+    if (id >= BRectangle && id <= BPen) {
+        Tool picked = id == BRectangle ? Tool::Rectangle : id == BArrow ? Tool::Arrow : id == BBlur ? Tool::Blur : Tool::Pen;
+        tool = tool == picked ? Tool::Select : picked; // a second press goes back to moving the selection
+        invalidate();
+    } else if (id == BPin) {
+        if (pinSelection()) startClose();
+    } else if (id == BSave) {
+        std::wstring saved;
+        if (saveToFile(saved)) {
+            toast = tr::pick(L"Saved: ", L"Сохранено: ") + saved.substr(saved.find_last_of(L'\\') + 1);
+            SetTimer(overlay, SaveTimer, 1100, nullptr);
+            invalidate();
+        } else {
+            toast = tr::pick(L"Couldn't save the picture", L"Не удалось сохранить снимок");
+            SetTimer(overlay, SaveTimer, 1800, nullptr);
+            invalidate();
+        }
+    } else if (id == BCopy) {
+        if (copyToClipboard()) startClose();
+    }
+}
+static void selectMonitorAtCursor() {
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
+    sel = RECT{mi.rcMonitor.left - vx, mi.rcMonitor.top - vy, mi.rcMonitor.right - vx, mi.rcMonitor.bottom - vy};
+    phase = Phase::Selected;
+    marks.clear();
+    invalidate();
+}
+static void undo() {
+    if (!marks.empty()) {
+        render::release(marks.back().bitmap);
+        marks.pop_back();
+        invalidate();
+    }
+}
+static LPCWSTR cursorFor(snip::Handle h) {
+    switch (h) {
+        case snip::Handle::TopLeft:
+        case snip::Handle::BottomRight: return IDC_SIZENWSE;
+        case snip::Handle::TopRight:
+        case snip::Handle::BottomLeft: return IDC_SIZENESW;
+        case snip::Handle::Top:
+        case snip::Handle::Bottom: return IDC_SIZENS;
+        case snip::Handle::Left:
+        case snip::Handle::Right: return IDC_SIZEWE;
+        case snip::Handle::Inside: return IDC_SIZEALL;
+        default: return IDC_CROSS;
+    }
+}
+static POINT cursorPoint() {
+    POINT p{};
+    GetCursorPos(&p);
+    return POINT{p.x - vx, p.y - vy};
+}
+static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    switch (message) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            draw();
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_APP + 9: // automation: press the toolbar button `a` (Button), or with a == 0 select the monitor under the cursor
+            if (a == 0) selectMonitorAtCursor();
+            else if (phase == Phase::Selected) act((int)a);
+            return 0;
+        case WM_TIMER:
+            if (a == SaveTimer) {
+                KillTimer(w, SaveTimer);
+                bool saved = toast.rfind(tr::pick(L"Saved: ", L"Сохранено: "), 0) == 0;
+                toast.clear();
+                if (saved) startClose();
+                else invalidate();
+            }
+            return 0;
+        case WM_SETCURSOR: {
+            if (LOWORD(b) != HTCLIENT) break;
+            POINT p = cursorPoint();
+            LPCWSTR id = IDC_CROSS;
+            if (phase == Phase::Selected) {
+                int onBar = hitToolbar(p);
+                if (onBar != -1) id = IDC_ARROW;
+                else if (tool != Tool::Select && PtInRect(&sel, p)) id = IDC_CROSS;
+                else id = cursorFor(snip::hit(sel, p, px(7)));
+            }
+            SetCursor(LoadCursorW(nullptr, id));
+            return TRUE;
+        }
+        case WM_MOUSEMOVE: {
+            POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            int over = hitToolbar(p);
+            int hot = over > 0 ? over : 0;
+            if (hot != hoverButton) {
+                hoverButton = hot;
+                invalidate();
+            }
+            if (phase == Phase::Dragging) {
+                sel = snip::clampTo(snip::normalized(startPoint, p), bounds());
+                invalidate();
+            } else if (drawingNow) {
+                POINT clamped{std::clamp((int)p.x, (int)sel.left, (int)sel.right), std::clamp((int)p.y, (int)sel.top, (int)sel.bottom)};
+                if (drawing.kind == Tool::Pen) {
+                    if (drawing.points.empty() || abs(drawing.points.back().x - clamped.x) + abs(drawing.points.back().y - clamped.y) >= 2) drawing.points.push_back(clamped);
+                } else if (drawing.points.size() >= 2)
+                    drawing.points[1] = clamped;
+                invalidate();
+            } else if (grabbing != snip::Handle::None) {
+                if (grabbing == snip::Handle::Inside) sel = snip::moved(grabSel, p.x - startPoint.x, p.y - startPoint.y, bounds());
+                else sel = snip::resize(grabSel, grabbing, p, bounds());
+                invalidate();
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            hoverButton = 0;
+            invalidate();
+            return 0;
+        case WM_LBUTTONDOWN: {
+            POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (!toast.empty()) return 0;
+            int onBar = hitToolbar(p);
+            if (onBar > 0) {
+                press.down(onBar);
+                SetCapture(w);
+                invalidate();
+                return 0;
+            }
+            if (onBar == -2) return 0;
+            if (phase == Phase::Selected) {
+                if (tool != Tool::Select && PtInRect(&sel, p)) {
+                    drawing = Mark{};
+                    drawing.kind = tool;
+                    drawing.points = {p, p};
+                    if (tool == Tool::Pen) drawing.points = {p};
+                    drawingNow = true;
+                    SetCapture(w);
+                    return 0;
+                }
+                auto h = snip::hit(sel, p, px(7));
+                if (h != snip::Handle::None) {
+                    grabbing = h;
+                    grabSel = sel;
+                    startPoint = p;
+                    SetCapture(w);
+                    return 0;
+                }
+            }
+            phase = Phase::Dragging;
+            marks.clear();
+            tool = Tool::Select;
+            startPoint = p;
+            sel = RECT{p.x, p.y, p.x, p.y};
+            SetCapture(w);
+            invalidate();
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (GetCapture() == w) ReleaseCapture();
+            if (press.held) {
+                int key = press.key;
+                press.up();
+                invalidate();
+                if (key != ui::Press::None && hitToolbar(p) == key) act(key);
+                return 0;
+            }
+            if (phase == Phase::Dragging) {
+                phase = snip::width(sel) >= 4 && snip::height(sel) >= 4 ? Phase::Selected : Phase::Idle;
+                if (phase == Phase::Idle) sel = RECT{};
+            } else if (drawingNow) {
+                drawingNow = false;
+                if (!markIsEmpty(drawing)) marks.push_back(finishMark(drawing));
+            }
+            grabbing = snip::Handle::None;
+            invalidate();
+            return 0;
+        }
+        case WM_CAPTURECHANGED:
+            press.up();
+            return 0;
+        case WM_RBUTTONUP:
+            if (phase == Phase::Idle) startClose();
+            else {
+                phase = Phase::Idle;
+                sel = RECT{};
+                marks.clear();
+                tool = Tool::Select;
+                invalidate();
+            }
+            return 0;
+        case WM_KEYDOWN: {
+            bool ctrl = GetKeyState(VK_CONTROL) < 0;
+            if (a == VK_ESCAPE) startClose();
+            else if (a == VK_RETURN && phase == Phase::Selected) act(BCopy);
+            else if (ctrl && a == 'C' && phase == Phase::Selected) act(BCopy);
+            else if (ctrl && a == 'S' && phase == Phase::Selected) act(BSave);
+            else if (ctrl && a == 'Z') undo();
+            else if (a == 'F' && !ctrl) selectMonitorAtCursor();
+            return 0;
+        }
+        case WM_ACTIVATE:
+            if (LOWORD(a) == WA_INACTIVE) {
+                if (activated && !closing) startClose();
+            } else
+                activated = true;
+            return 0;
+        case WM_MOUSEACTIVATE: return MA_ACTIVATE;
+        case WM_CLOSE: startClose(); return 0;
+        case WM_DESTROY:
+            KillTimer(w, SaveTimer);
+            render::release(shotBitmap);
+            for (auto& m : marks) render::release(m.bitmap);
+            render::release(target.target);
+            overlay = nullptr;
+            if (pinCount == 0) PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(w, message, a, b);
+}
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    crash::install(L"ShellarchySnip", &configPath);
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    wchar_t path[32768];
+    GetModuleFileNameW(nullptr, path, 32768);
+    configPath = path;
+    configPath.resize(configPath.find_last_of(L"\\/"));
+    configPath += L"\\shellarchy.ini";
+    int argc = 0;
+    auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (args) {
+        for (int i = 1; i < argc; ++i)
+            if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
+        LocalFree(args);
+    }
+    if (!paths::prepareStandalone(configPath)) return 15;
+    crash::testFault();
+    if (auto open = FindWindowW(OverlayClass, nullptr)) { // a second launch closes the layer
+        PostMessageW(open, WM_CLOSE, 0, 0);
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 0;
+    }
+    if (!captureScreen()) {
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 2;
+    }
+    tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    WNDCLASSW wc{};
+    wc.style = CS_DBLCLKS;
+    wc.hInstance = instance;
+    wc.lpfnWndProc = proc;
+    wc.lpszClassName = OverlayClass;
+    wc.hCursor = LoadCursorW(nullptr, IDC_CROSS);
+    RegisterClassW(&wc);
+    WNDCLASSW pc{};
+    pc.hInstance = instance;
+    pc.lpfnWndProc = pinProc;
+    pc.lpszClassName = PinClass;
+    pc.hCursor = LoadCursorW(nullptr, IDC_SIZEALL);
+    RegisterClassW(&pc);
+    overlay = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, OverlayClass, tr::pick(L"Shellarchy — screenshot", L"Shellarchy — снимок экрана"), WS_POPUP, vx, vy, vw, vh,
+                              nullptr, nullptr, instance, nullptr);
+    if (!overlay) {
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 1;
+    }
+    style.init(configPath.c_str(), GetDpiForWindow(overlay));
+    ShowWindow(overlay, SW_SHOW);
+    SetForegroundWindow(overlay);
+    SetFocus(overlay);
+    invalidate();
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}
