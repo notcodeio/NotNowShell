@@ -365,6 +365,26 @@ static void shiftedRestore() {
     kill(core);
     check(until([&] { return controller() == nullptr && processesOf(exe) == 0; }, 15000), "shifted game: the core and its watcher are gone");
 }
+// `[game] keepHooks=`: a fullscreen window of a listed program (a browser on F11, a video player) is no game: the panel stays,
+// the core does not go to sleep. The fixture is a child process of this test exe, so the list names it.
+static void keepHooksFullscreen() {
+    auto config = directory + L"\\shellarchy.ini";
+    auto image = self.substr(self.find_last_of(L"\\/") + 1);
+    writeConfig(config, {{L"game", L"keepHooks", image.c_str()}});
+    seed(primary());
+    auto core = spawn(exe, L"--config \"" + config + L"\"");
+    check(until([&] { return controller() && panelWindow() && IsWindowVisible(panelWindow()); }), "keepHooks: the core is up");
+    auto fixture = spawn(self, L"--fixture");
+    HWND game = nullptr;
+    check(until([&] { return (game = FindWindowW(L"Shellarchy.GameFixture", nullptr)) != nullptr; }), "keepHooks: the fullscreen fixture is up");
+    Sleep(8000); // longer than the core needs to notice a game (the foreground event, then a 1 s poll)
+    check(GetPropW(controller(), L"Shellarchy.GameFront") == nullptr, "keepHooks: a fullscreen window of a listed program does not start game mode");
+    check(panelWindow() && IsWindowVisible(panelWindow()), "keepHooks: the panel stays for it");
+    PostMessageW(game, WM_CLOSE, 0, 0);
+    kill(fixture);
+    kill(core);
+    check(until([&] { return controller() == nullptr && processesOf(exe) == 0; }, 15000), "keepHooks: the core and its watcher are gone");
+}
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 2 && !wcscmp(argv[1], L"--fixture")) return fixtureMain(argc >= 3 && !wcscmp(argv[2], L"--shifted"));
     if (argc < 2) return 2;
@@ -426,6 +446,7 @@ int wmain(int argc, wchar_t** argv) {
     check(!only.empty() || report || base.game.perSecond < GameLimitMs, "with a fullscreen game in front the core uses less than the limit of CPU per second");
     check(!only.empty() || report || base.none.perSecond < IdleCeilingMs, "without a game the core stays below the ceiling");
     if (only.empty()) shiftedRestore();
+    if (only.empty()) keepHooksFullscreen();
     if (breakdown || !only.empty()) {
         struct Variant {
             const char* name;

@@ -179,7 +179,13 @@ static bool cuttingConfig(const wchar_t* config, bool shell) {
     return GetPrivateProfileIntW(L"tray", L"takeover", 0, config) != 0 &&
            GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, config) != 0;
 }
+// `[game] keepHooks=`: programs whose fullscreen is no game (common.hpp keepHooksProcess reads this variable in every module).
+static void applyGameSettings() {
+    auto list = ini(configPath.c_str(), L"game", L"keepHooks", DefaultKeepHooks);
+    SetEnvironmentVariableW(KeepHooksVariable, list.empty() ? nullptr : list.c_str());
+}
 static void applyTaskbar() {
+    applyGameSettings();
     bool wanted = !safeActive && !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
     startmenu::sync(wanted && GetPrivateProfileIntW(L"explorer", L"startMenu", 0, configPath.c_str()) == 0);
     if (wanted && !taskbarHidden && taskbarOriginal >= 0) {

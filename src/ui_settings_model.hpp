@@ -34,6 +34,7 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"workspaces", L"5", Kind::Number, 1, 9},
         {1, L"windows", L"layout", L"master", Kind::Choice, 0, 0, {L"master", L"grid", L"columns", L"monocle", L"smart", L"ribbon",L"groups"}},
         {1, L"windows", L"gameFloat", L"1", Kind::Toggle},
+        {1, L"game", L"keepHooks", L"brave.exe;chrome.exe;msedge.exe;firefox.exe;opera.exe;vivaldi.exe;browser.exe;vlc.exe;mpv.exe;mpc-hc64.exe;mpc-hc.exe;potplayermini64.exe;potplayermini.exe;video.ui.exe;kodi.exe", Kind::Text},
         {1, L"windows", L"disableSnap", L"0", Kind::Toggle},
         {1, L"windows", L"smartMinWidth", L"320", Kind::Number, 0, 1600},
         {1, L"windows", L"smartMinHeight", L"200", Kind::Number, 0, 1200},
