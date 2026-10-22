@@ -672,13 +672,14 @@ inline std::wstring resolveTarget(const std::wstring& target) {
 }
 // Blocks until the shell has started the target (a dead network path can take over a minute): only for processes
 // that exit right afterwards (crash recovery, one-shot helpers). Never call it from the shared UI thread.
-inline bool launchNow(HWND owner, const std::wstring& target, const wchar_t* arguments = nullptr, DWORD* error = nullptr) {
+// `verb`: "open", or "runas" for the elevation prompt (a "No" there fails with ERROR_CANCELLED).
+inline bool launchNow(HWND owner, const std::wstring& target, const wchar_t* arguments = nullptr, DWORD* error = nullptr, const wchar_t* verb = L"open") {
     if (target.empty()) return false;
     auto resolved = resolveTarget(target);
     SHELLEXECUTEINFOW info{sizeof(info)};
     info.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
     info.hwnd = owner;
-    info.lpVerb = L"open";
+    info.lpVerb = verb;
     info.lpFile = resolved.c_str();
     info.lpParameters = arguments;
     info.nShow = SW_SHOWNORMAL;
@@ -691,6 +692,7 @@ struct LaunchJob {
     std::wstring target, arguments;
     bool hasArguments;
     HMODULE self;
+    std::wstring verb = L"open";
 };
 inline DWORD WINAPI launchWorker(void* value) {
     std::unique_ptr<LaunchJob> job((LaunchJob*)value);
@@ -698,8 +700,8 @@ inline DWORD WINAPI launchWorker(void* value) {
     HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     DWORD error = 0;
     bool ok = launchNow(job->owner && IsWindow(job->owner) ? job->owner : nullptr, job->target,
-                        job->hasArguments ? job->arguments.c_str() : nullptr, &error);
-    if (!ok) {
+                        job->hasArguments ? job->arguments.c_str() : nullptr, &error, job->verb.c_str());
+    if (!ok && error != ERROR_CANCELLED) { // "No" at the elevation prompt is the user's answer, not a failure
         // Only the error code crosses to the controller (a pointer would be meaningless in another process: Files and
         // the mixer use run() too); the box is shown here, off the shared UI thread.
         DWORD controllerProcess = 0;
@@ -716,11 +718,11 @@ inline DWORD WINAPI launchWorker(void* value) {
 }
 // Starts the target without blocking the caller: the work runs on a worker thread and a failure is reported to the
 // controller with EV_LAUNCH_FAILED (never a modal box on the shared UI thread). The result only says it was queued.
-inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments = nullptr) {
+inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments = nullptr, const wchar_t* verb = L"open") {
     if (target.empty()) return false;
     HMODULE self = nullptr; // keeps this module's code mapped if it is unloaded while the worker runs
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&launchWorker, &self);
-    auto job = new LaunchJob{owner, target, arguments ? arguments : L"", arguments != nullptr, self};
+    auto job = new LaunchJob{owner, target, arguments ? arguments : L"", arguments != nullptr, self, verb ? verb : L"open"};
     auto thread = CreateThread(nullptr, 0, launchWorker, job, 0, nullptr);
     if (!thread) {
         delete job;

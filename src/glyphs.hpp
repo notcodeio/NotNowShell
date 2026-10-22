@@ -4,7 +4,7 @@
 #include "render.hpp"
 #include <cmath>
 namespace glyphs {
-enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, None };
+enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, Terminal, None };
 inline Kind kindOf(const std::wstring& target) {
     if (target == L"action:files") return Kind::Files;
     if (target == L"action:sound") return Kind::Sound;
@@ -132,6 +132,15 @@ inline bool draw(ID2D1RenderTarget* rt, ID2D1Factory* factory, Kind kind, const 
             render::release(sink);
             render::release(path);
             rt->DrawEllipse(D2D1::Ellipse(c, 2.8f * u, 2.8f * u), brush, w);
+            break;
+        }
+        case Kind::Terminal: {
+            // Console window: a rounded frame with a ">" prompt and a short cursor line.
+            auto frame = D2D1::RectF(c.x - 9.5f * u, c.y - 7.5f * u, c.x + 9.5f * u, c.y + 7.5f * u);
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(frame, 2.4f * u, 2.4f * u), brush, w);
+            line(rt, factory, brush, D2D1::Point2F(c.x - 5.5f * u, c.y - 3 * u), D2D1::Point2F(c.x - 2 * u, c.y + .5f * u), w);
+            line(rt, factory, brush, D2D1::Point2F(c.x - 2 * u, c.y + .5f * u), D2D1::Point2F(c.x - 5.5f * u, c.y + 4 * u), w);
+            line(rt, factory, brush, D2D1::Point2F(c.x + .5f * u, c.y + 4 * u), D2D1::Point2F(c.x + 5.5f * u, c.y + 4 * u), w);
             break;
         }
         case Kind::Plus: {

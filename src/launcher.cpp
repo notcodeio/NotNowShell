@@ -169,7 +169,7 @@ static int listTop() { return headerHeight() + tabsHeight(); }
 static int footerHeight() { return MulDiv(40, dpi, 96); }
 // The element under the held button (ui::press rule): a tab t, a result 1000 + i, the footer buttons below. The launcher acts on release.
 static ui::Press press;
-constexpr int PressResult = 1000, PressPlus = 900, PressGear = 901, PressPower = 902;
+constexpr int PressResult = 1000, PressPlus = 900, PressGear = 901, PressPower = 902, PressTerminal = 903;
 // Power button in the footer, right end; the hints text stops before it.
 static float powerHot = 0;
 static bool powerOver = false, menuOpen = false;
@@ -186,13 +186,21 @@ static RECT gearRect(const RECT& client) {
     int gap = MulDiv(6, dpi, 96);
     return RECT{power.left - gap - (power.right - power.left), power.top, power.left - gap, power.bottom};
 }
-// Plus button left of the gear: a new tab, named in place.
-static float plusHot = 0;
-static bool plusOver = false;
-static RECT plusRect(const RECT& client) {
+// Terminal button left of the gear: a click (or Ctrl+Shift+T) opens the terminal, its right-click menu also runs it as administrator.
+static float terminalHot = 0;
+static bool terminalOver = false, terminalMenuOpen = false;
+static RECT terminalRect(const RECT& client) {
     auto gear = gearRect(client);
     int gap = MulDiv(6, dpi, 96);
     return RECT{gear.left - gap - (gear.right - gear.left), gear.top, gear.left - gap, gear.bottom};
+}
+// Plus button left of the terminal: a new tab, named in place.
+static float plusHot = 0;
+static bool plusOver = false;
+static RECT plusRect(const RECT& client) {
+    auto terminal = terminalRect(client);
+    int gap = MulDiv(6, dpi, 96);
+    return RECT{terminal.left - gap - (terminal.right - terminal.left), terminal.top, terminal.left - gap, terminal.bottom};
 }
 static int tab = 0; // index into tabs
 struct TabDef {
@@ -285,6 +293,8 @@ static void beginRename(int index);
 static void commitRename();
 static void plusPressed();
 static void settingsMenu(const RECT& button);
+static void terminalMenu(const RECT& button);
+static void openTerminal(bool administrator);
 static void powerMenu(const RECT& button);
 static void cancelRename();
 static int tabMinWidth() { return MulDiv(56, dpi, 96); }
@@ -413,6 +423,7 @@ static void animStep() {
     chase(scrollPos, (float)scroll);
     if (ui::approach(powerHot, powerOver || menuOpen ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
     if (ui::approach(gearHot, gearOver ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
+    if (ui::approach(terminalHot, terminalOver || terminalMenuOpen ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
     if (ui::approach(plusHot, plusOver ? 1.f : 0.f, dt, ui::time::Hover)) busy = true;
     if (press.step(dt, ui::reducedMotion())) busy = true;
     if (!wantShown && shown <= 0) {
@@ -1345,6 +1356,7 @@ static void finishSettings() {
 static std::wstring hintText() {
     if (renameTab >= 0) return tr::pick(L"Type a name · Enter save · Esc cancel", L"Введите имя · Enter сохранить · Esc отмена");
     if (plusOver) return tabsFull() ? tr::pick(L"No room for more tabs", L"Для новых вкладок нет места") : tr::pick(L"New tab · Ctrl+T", L"Новая вкладка · Ctrl+T");
+    if (terminalOver) return tr::pick(L"Terminal · Ctrl+Shift+T · right click: as administrator", L"Терминал · Ctrl+Shift+T · правый клик: от администратора");
     if (gearOver) return tr::pick(L"Settings · Ctrl+,", L"Настройки · Ctrl+,");
     if (powerOver) return tr::pick(L"Lock, sleep, restart, shut down · Ctrl+P", L"Блокировка, сон, перезагрузка, выключение · Ctrl+P");
     if (!results.empty() && selected >= 0 && selected < (int)results.size()) {
@@ -1628,7 +1640,7 @@ static bool drawDirect() {
     RECT footer{(LONG)(20 * s), r.bottom - footerHeight(), r.right - (LONG)(20 * s), r.bottom};
     render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0,
                       render::color(theme.fg, .08f));
-    auto power = powerRect(r), gear = gearRect(r), plus = plusRect(r);
+    auto power = powerRect(r), gear = gearRect(r), terminal = terminalRect(r), plus = plusRect(r);
     footer.right = plus.left - (LONG)(8 * s);
     auto plusBox = ui::pressedBox(render::rect(plus), press.of(PressPlus), s);
     bool plusFull = tabsFull();
@@ -1637,6 +1649,11 @@ static bool drawDirect() {
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Plus, plusBox, s * .8f,
                  plusFull ? render::color(theme.fg, .3f)
                  : plusHot > .01f ? render::color(theme.accent, .7f + .3f * plusHot) : render::color(theme.fg, soft(.72f)));
+    auto tbox = ui::pressedBox(render::rect(terminal), press.of(PressTerminal), s);
+    render::fillRound(rt, tbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * terminalHot));
+    shadeAt(press.of(PressTerminal), tbox, ui::radius::Button * s);
+    glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Terminal, tbox, s * .8f,
+                 terminalHot > .01f ? render::color(theme.accent, .7f + .3f * terminalHot) : render::color(theme.fg, soft(.72f)));
     auto gbox = ui::pressedBox(render::rect(gear), press.of(PressGear), s);
     render::fillRound(rt, gbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * gearHot));
     shadeAt(press.of(PressGear), gbox, ui::radius::Button * s);
@@ -1672,10 +1689,11 @@ static bool launcherKey(UINT a) {
         hideWindow();
         return true;
     }
-    if (ctrl && (a == 'T' || a == VK_OEM_COMMA || a == 'P')) { // the footer buttons from the keyboard: +, gear, power
+    if (ctrl && (a == 'T' || a == VK_OEM_COMMA || a == 'P')) { // the footer buttons from the keyboard: +, terminal, gear, power
         RECT client;
         GetClientRect(window, &client);
-        if (a == 'T') plusPressed();
+        if (a == 'T' && GetKeyState(VK_SHIFT) < 0) openTerminal(false);
+        else if (a == 'T') plusPressed();
         else if (a == 'P') powerMenu(powerRect(client));
         else settingsMenu(gearRect(client));
         return true;
@@ -1825,6 +1843,49 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     return result;
 }
 // Footer gear: the two settings places, named by what they configure.
+// Footer terminal button: `[launcher] terminal=` (a program name or path), else Windows Terminal, else PowerShell.
+// Click (and Ctrl+Shift+T) opens it as the user; the right-click menu also runs it as administrator (the UAC prompt;
+// "No" there is the user's answer, not a failure).
+static std::wstring terminalProgram() {
+    auto configured = ini(host.config, L"launcher", L"terminal", L"");
+    if (!configured.empty()) return configured;
+    wchar_t found[MAX_PATH];
+    return SearchPathW(nullptr, L"wt.exe", nullptr, MAX_PATH, found, nullptr) ? L"wt.exe" : L"powershell.exe";
+}
+static void openTerminal(bool administrator) {
+    run(window, terminalProgram(), nullptr, administrator ? L"runas" : L"open");
+    hideWindow();
+}
+static void terminalMenu(const RECT& button) {
+    if (menuOpen) return;
+    auto item = [](int id, const std::wstring& label, const wchar_t* hint = L"") {
+        ui::MenuItem entry;
+        entry.id = id;
+        entry.label = label;
+        entry.detail = hint;
+        return entry;
+    };
+    ui::Style style;
+    style.init(host.config, dpi);
+    ui::MenuPlacement where;
+    where.at = POINT{button.right, button.top};
+    ClientToScreen(window, &where.at);
+    where.aboveRight = true;
+    std::vector<ui::MenuItem> items{item(1, tr::pick(L"Open terminal", L"Открыть терминал"), L"Ctrl+Shift+T"),
+                                    item(2, tr::pick(L"Run as administrator", L"Запустить от имени администратора"))};
+    menuOpen = true;
+    terminalMenuOpen = true;
+    animKick();
+    int id = ui::popup(device, style, window, items, where);
+    menuOpen = false;
+    terminalMenuOpen = false;
+    animKick();
+    if (id == 1 || id == 2) openTerminal(id == 2);
+    else {
+        SetForegroundWindow(window);
+        focusQuery();
+    }
+}
 static void settingsMenu(const RECT& button) {
     if (menuOpen) return;
     auto item = [](int id, const std::wstring& label) {
@@ -2241,6 +2302,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_RBUTTONUP && !settingsPage.active) {
         int y = GET_Y_LPARAM(b), i = (y - listTop()) / row + scroll;
         POINT at{GET_X_LPARAM(b), y};
+        {
+            RECT client;
+            GetClientRect(w, &client);
+            if (auto terminal = terminalRect(client); PtInRect(&terminal, at)) { // the footer terminal: open, or as administrator
+                terminalMenu(terminal);
+                return 0;
+            }
+        }
         if (y >= headerHeight() && y < listTop()) { // the tab strip
             int t = tabAt(at);
             ClientToScreen(w, &at);
@@ -2371,17 +2440,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 RECT fr = fieldRect();
                 if (PtInRect(&fr, p)) SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
             }
-            bool over = PtInRect(&power, p) != 0, gear = false, plus = false;
+            bool over = PtInRect(&power, p) != 0, gear = false, plus = false, term = false;
             {
-                auto g = gearRect(client), pl = plusRect(client);
+                auto g = gearRect(client), pl = plusRect(client), t = terminalRect(client);
                 gear = PtInRect(&g, p) != 0;
                 plus = PtInRect(&pl, p) != 0;
+                term = PtInRect(&t, p) != 0;
             }
-            if (over != powerOver || gear != gearOver || plus != plusOver) {
+            if (over != powerOver || gear != gearOver || plus != plusOver || term != terminalOver) {
                 powerOver = over;
                 gearOver = gear;
                 plusOver = plus;
-                SetCursor(LoadCursorW(nullptr, over || gear || plus ? IDC_HAND : IDC_ARROW));
+                terminalOver = term;
+                SetCursor(LoadCursorW(nullptr, over || gear || plus || term ? IDC_HAND : IDC_ARROW));
                 animKick();
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
@@ -2394,8 +2465,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 press.up();
                 animKick();
             }
-            if (powerOver || gearOver || plusOver) {
-                powerOver = gearOver = plusOver = false;
+            if (powerOver || gearOver || plusOver || terminalOver) {
+                powerOver = gearOver = plusOver = terminalOver = false;
                 animKick();
             }
             return 0;
@@ -2486,6 +2557,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (auto atPower = powerRect(client); PtInRect(&atPower, p)) key = PressPower;
                 else if (auto atPlus = plusRect(client); PtInRect(&atPlus, p)) key = tabsFull() ? -1 : PressPlus;
                 else if (auto atGear = gearRect(client); PtInRect(&atGear, p)) key = PressGear;
+                else if (auto atTerminal = terminalRect(client); PtInRect(&atTerminal, p)) key = PressTerminal;
                 else if (int t = tabAt(p); t >= 0) key = t;
                 else if (int i = (p.y - listTop()) / row + scroll; p.y >= listTop() && i - scroll < maxResults && i >= 0 && i < (int)results.size()) key = PressResult + i;
                 if (key >= 0) {
@@ -2601,6 +2673,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (auto gear = gearRect(client); PtInRect(&gear, click)) {
                 settingsMenu(gear);
+                return 0;
+            }
+            if (auto terminal = terminalRect(client); PtInRect(&terminal, click)) {
+                openTerminal(false);
                 return 0;
             }
             if (int t = tabAt(click); t >= 0) {
