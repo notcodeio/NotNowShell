@@ -51,7 +51,26 @@ tiling sink). The no-game cost of 50+ ms/s is in both builds: the storm makes th
   driver thread ~0.6). On the quiet machine the extrapolation is about 1 ms/s, but no quiet run of the new build was possible: **not verified**.
 - The enforced limit in the test is 3 ms/s (HEAD is 5 and more, 19 here); the 1 ms/s stays the target. Tighten it when a quiet run proves it.
 - One driver thread survives `park()` and disappears with `modules/launcher=0`. All three `Device`s report zero outside references, so a window
-  render target (`HwndTarget`) or a cache in the launcher is the likely holder. Open.
+  render target (`HwndTarget`) or a cache in the launcher is the likely holder. Found 22.10.2026, see below.
+
+## The surviving driver thread (22.10.2026)
+The launcher window draws through `render::HwndTarget` (`D2D1_RENDER_TARGET_TYPE_DEFAULT`). Direct2D gives such a target a Direct3D device of
+its own and keeps it in the factory, not in the target: `park()` released the target, the module's `Device` reported zero references, and the
+device with its NVIDIA worker thread (`NVDEV_Thunk`, 0.6-1.2 ms/s) stayed until the factory went. Panel and tray draw only on composition
+surfaces of their own `Device`, which is why the thread followed the launcher alone. `park()` now also releases the factory of a module that
+made a window target (nothing keeps factory objects between paints; the next paint creates a new one).
+
+Same machine, same minutes, old and new launcher/panel/tray DLLs in turn (`game-idle-tests.exe --report`, 10 s, Wallpaper Engine running):
+
+| Run | no game | game in front |
+|---|---|---|
+| before (eac3164) | 5.1-5.8 ms/s | 1.69-1.77 ms/s |
+| after | 5.5-5.6 ms/s | 0.74-0.82 ms/s, no driver thread in the table |
+
+With the game in front what is left is the UI thread (~0.2) and small pool/hook threads: the 1 ms/s target is met on a quiet machine.
+The failing runs of 22.10 morning (3.1-3.8 ms/s, eac3164 and f8443fa alike) were the same driver thread plus a busier machine (no game
+10-11 ms/s then). The enforced limit stays 3 ms/s on purpose: this PC runs a live wallpaper and other agents' suites, and each surviving device
+costs about 1 ms/s, so a regression of that kind still crosses it.
 - Several monitors: the sleep applies only with one monitor (`SM_CMONITORS == 1`), because the panel of the other monitor has to stay alive.
   A per-monitor sleep is the follow-up.
 - Real game: the live check (Dota, Alt+Tab back and forth, panel and tray come back, toasts queued meanwhile appear) is for the owner.

@@ -299,17 +299,24 @@ inline void untrack(HwndTarget* target) {
 // is the game's). Whatever draws next rebuilds what it needs, exactly as after a device loss; the caller releases its own
 // bitmaps first. UI thread of the module only.
 // Returns how many references to the Direct3D device something else still holds afterwards (0 = the driver can let it go).
+// A window render target of the default type draws through a Direct3D device that Direct2D creates and keeps inside the
+// factory: it outlives the target (one driver thread, ~1 ms/s, measured in tests/game_idle.cpp with the launcher), so a
+// module that made one gets a new factory too. Nothing keeps factory objects between paints (geometries and stroke styles
+// are made per draw), so the next paint simply starts on the new one.
 inline unsigned park(Device& device) {
+    bool windowTargets = false;
     {
         std::lock_guard<std::mutex> guard(registry().lock);
         for (auto surface : registry().surfaces)
             if (surface->device == &device) surface->detach();
         for (auto target : registry().targets) release(target->target);
+        windowTargets = !registry().targets.empty();
     }
     if (device.dc) device.dc->SetTarget(nullptr);
     auto d3d = device.d3d;
     if (d3d) d3d->AddRef();
     device.lost();
+    if (windowTargets) release(device.d2dFactory);
     ++targetEpoch;
     return d3d ? d3d->Release() : 0;
 }
