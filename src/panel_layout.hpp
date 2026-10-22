@@ -129,15 +129,14 @@ inline Layout compute(const Metrics& m) {
     for (int i = 0; i < m.tasks; ++i) l.tasks.push_back({start + i * cell, pillTop, start + (i + 1) * cell, pillTop + pill});
     return l;
 }
-// The parts of the mini player (all inside `pill`): text, previous, play/pause, next, close (`cover` stays empty: the bar shows no picture).
+// The parts of the mini player (all inside `pill`): text, previous, play/pause, next (`cover` stays empty: the bar shows no picture).
 struct MediaParts {
-    RECT cover{}, text{}, previous{}, play{}, next{}, close{};
+    RECT cover{}, text{}, previous{}, play{}, next{};
 };
 inline MediaParts mediaParts(const RECT& pill, int dpi) {
     MediaParts p;
-    int gap = scale(3, dpi), button = scale(26, dpi), cross = scale(20, dpi);
-    p.close = {pill.right - cross - gap, pill.top, pill.right - gap, pill.bottom};
-    p.next = {p.close.left - button, pill.top, p.close.left, pill.bottom};
+    int gap = scale(3, dpi), button = scale(26, dpi);
+    p.next = {pill.right - gap - button, pill.top, pill.right - gap, pill.bottom};
     p.play = {p.next.left - button, pill.top, p.next.left, pill.bottom};
     p.previous = {p.play.left - button, pill.top, p.play.left, pill.bottom};
     p.text = {pill.left + scale(12, dpi), pill.top, p.previous.left - scale(6, dpi), pill.bottom}; // no cover in the bar: just the words

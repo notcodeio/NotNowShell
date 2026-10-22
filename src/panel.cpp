@@ -19,6 +19,7 @@
 #include "wallpaper_host.hpp"
 #include "panel_autohide.hpp"
 #include "media.hpp"
+#include "config_transaction.hpp"
 MODULE_ABI_EXPORT
 struct Panel {
     HWND w;
@@ -88,8 +89,7 @@ constexpr UINT MediaMsg = WM_APP + 33;
 static media::Service mediaService;
 static media::Placement mediaPlacement = media::Placement::Icon;
 static media::Snapshot mediaNow;
-static std::wstring mediaHidden; // trackKey() of the track whose player the user closed with the cross
-static bool mediaShown() { return mediaPlacement == media::Placement::Center && mediaNow.present() && media::trackKey(mediaNow) != mediaHidden; }
+static bool mediaShown() { return mediaPlacement == media::Placement::Center && mediaNow.present(); }
 static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
 static ui::TilingOverlay tilingOverlay;
@@ -483,7 +483,7 @@ static void refresh(Panel* p) {
     syncIcons(p);
     InvalidateRect(p->w, nullptr, FALSE);
 }
-constexpr int PressClock = 1, PressMode = 2, PressMediaPrevious = 10, PressMediaPlay = 11, PressMediaNext = 12, PressMediaClose = 13, PressMediaOpen = 14, PressSpace = 100, PressTask = 1000;
+constexpr int PressClock = 1, PressMode = 2, PressMediaPrevious = 10, PressMediaPlay = 11, PressMediaNext = 12, PressMediaOpen = 14, PressSpace = 100, PressTask = 1000;
 // What lies under `pt` for the press rule (None: nothing that reacts).
 static int pressKeyAt(const Panel* p, POINT pt) {
     if (!IsRectEmpty(&p->layout.media) && PtInRect(&p->layout.media, pt)) {
@@ -491,7 +491,6 @@ static int pressKeyAt(const Panel* p, POINT pt) {
         if (PtInRect(&parts.previous, pt)) return PressMediaPrevious;
         if (PtInRect(&parts.play, pt)) return PressMediaPlay;
         if (PtInRect(&parts.next, pt)) return PressMediaNext;
-        if (PtInRect(&parts.close, pt)) return PressMediaClose;
         return PressMediaOpen;
     }
     if (windowModule && PtInRect(&p->layout.mode, pt)) return PressMode;
@@ -513,7 +512,7 @@ static panel::Layout layoutFor(Panel* p) {
     m.spaces = spaces;
     m.tasks = (int)p->tasks.size();
     m.tray = trayLength(p);
-    m.media = mediaShown() ? 250 : 0;
+    m.media = mediaShown() ? 230 : 0;
     m.vertical = panel::isVertical(edge);
     return panel::compute(m);
 }
@@ -552,8 +551,7 @@ static void drawMiniPlayer(ID2D1DeviceContext* dc, Panel* p, const panel::Layout
     struct Button { const RECT* box; int key; wchar_t glyph; bool usable; float size; };
     Button buttons[] = {{&parts.previous, PressMediaPrevious, 0xE892, mediaNow.canPrevious, 15.f},
                         {&parts.play, PressMediaPlay, mediaNow.playing() ? (wchar_t)0xE769 : (wchar_t)0xE768, mediaNow.canPlayPause, 18.f},
-                        {&parts.next, PressMediaNext, 0xE893, mediaNow.canNext, 15.f},
-                        {&parts.close, PressMediaClose, 0xE711, true, 11.f}};
+                        {&parts.next, PressMediaNext, 0xE893, mediaNow.canNext, 15.f}};
     for (auto& b : buttons) {
         float held = b.usable ? p->press.of(b.key) : 0.f;
         RECT inner = *b.box;
@@ -563,7 +561,7 @@ static void drawMiniPlayer(ID2D1DeviceContext* dc, Panel* p, const panel::Layout
         if (b.usable && p->mediaAmount[slot] > .01f) render::fillRound(dc, box, ui::radius::Button * s, render::color(t.fg, .14f * p->mediaAmount[slot]));
         if (held > .001f) render::fillRound(dc, box, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
         render::text(dc, write, std::wstring(1, b.glyph), *b.box, L"Segoe Fluent Icons", b.size * s * (box.right - box.left) / (float)(inner.right - inner.left),
-                     DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, b.usable ? (b.key == PressMediaClose ? .55f : .9f) : .3f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                     DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, b.usable ? .9f : .3f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 }
 static bool drawDirect(Panel* p, const panel::Layout& l) {
@@ -822,6 +820,19 @@ static void safeMenu(HWND w) {
                                  L"Безопасный режим работает без перехвата клавиатуры, правок панели задач, трея и тайлинга");
     auto c = ui::popup(device, menuStyle(w), w, {leave}, menuPlacement(w));
     if (c) command(host, c);
+}
+// Right click on the mini player: hide it, or move it to the icons.
+static void mediaMenu(HWND w) {
+    ui::MenuItem hide, icon;
+    hide.id = 1;
+    hide.label = tr::pick(L"Hide the player", L"Скрыть плеер");
+    icon.id = 2;
+    icon.label = tr::pick(L"Show it as an icon", L"Показывать значком");
+    auto c = ui::popup(device, menuStyle(w), w, {hide, icon}, menuPlacement(w));
+    if (c == 1 || c == 2) {
+        writeConfigValue(host.config, L"media", L"mode", c == 1 ? L"off" : L"icon");
+        command(host, ReloadConfig);
+    }
 }
 static void menu(HWND w) {
     using ui::MenuItem;
@@ -1143,7 +1154,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case MediaMsg: {
             mediaNow = mediaService.snapshot();
-            if (!mediaHidden.empty() && media::trackKey(mediaNow) != mediaHidden) mediaHidden.clear(); // another track: the player comes back
             for (auto q : panels) {
                 q->layout = layoutFor(q);
                 InvalidateRect(q->w, nullptr, FALSE);
@@ -1255,6 +1265,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     return 0;
                 }
             if (m == WM_RBUTTONUP) {
+                if (!IsRectEmpty(&p->layout.media) && PtInRect(&p->layout.media, pt)) {
+                    mediaMenu(w);
+                    return 0;
+                }
                 menu(w);
                 return 0;
             }
@@ -1268,13 +1282,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     if (mediaNow.canPlayPause) mediaService.send(media::Command::PlayPause);
                 } else if (PtInRect(&parts.next, pt)) {
                     if (mediaNow.canNext) mediaService.send(media::Command::Next);
-                } else if (PtInRect(&parts.close, pt)) { // hide the player until another track starts
-                    mediaHidden = media::trackKey(mediaNow);
-                    for (auto q : panels) {
-                        q->layout = layoutFor(q);
-                        InvalidateRect(q->w, nullptr, FALSE);
-                    }
-                    PostMessageW(host.window, EV_REFRESH, 0, 0);
                 } else { // cover or title: the full player opens under the pill
                     RECT band{};
                     GetWindowRect(w, &band);
