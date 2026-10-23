@@ -640,10 +640,11 @@ static void loaderMain() {
     PostMessageW(window, WM_LISTED, 0, 0);
 }
 // ---- Drawing --------------------------------------------------------------------------------------------------------------------
-static void drawButton(const ui::Canvas& c, RECT box, int id, const std::wstring& caption, ui::Kind kind) {
+static void drawButton(const ui::Canvas& c, RECT box, int id, const std::wstring& caption, ui::Kind kind, bool disabled = false) {
     hits.push_back({box, id});
     ui::State state;
     state.hot = hotId == id ? 1.f : 0.f;
+    state.disabled = disabled;
     state.pressed = press.of(id);
     ui::button(c, render::rect(box), caption, kind, state);
 }
@@ -870,7 +871,7 @@ static void draw() {
         drawButton(c, RECT{r.right - pad - px(100), by, r.right - pad, by + bh}, IdDone, tr::pick(L"Close", L"Закрыть"), ui::Kind::Normal);
         drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148), by, r.right - pad - px(112), by + bh}, IdFolder, tr::pick(L"Show in folder", L"Показать в папке"), ui::Kind::Primary);
     } else if (phase == Phase::Rename) {
-        drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Rename", L"Переименовать"), actions::renameStartable(renamePlan) ? ui::Kind::Primary : ui::Kind::Normal);
+        drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Rename", L"Переименовать"), ui::Kind::Primary, !actions::renameStartable(renamePlan));
         drawButton(c, RECT{r.right - pad - px(150) - px(12) - px(100), by, r.right - pad - px(162), by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
         c.text(tr::pick(L"Nothing is overwritten", L"Ничего не перезаписывается"), RECT{pad, by, r.right - pad - px(270), by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
     } else if (phase == Phase::History) {
@@ -1093,7 +1094,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_KEYDOWN:
             if (a == VK_ESCAPE && phase == Phase::History) activate(IdBack);
             else if (a == VK_ESCAPE && phase != Phase::Running) DestroyWindow(w);
-            else if (phase == Phase::Rename) renameKey((UINT)a);
+            else if (phase == Phase::Rename) {
+                renameKey((UINT)a);
+                refreshTitle();
+                InvalidateRect(w, nullptr, FALSE);
+            }
             else if (phase == Phase::Choose && !available.empty()) {
                 if (a == VK_DOWN) selection = std::min(selection + 1, (int)available.size() - 1);
                 else if (a == VK_UP) selection = std::max(selection - 1, 0);
