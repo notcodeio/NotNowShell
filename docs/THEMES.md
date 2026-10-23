@@ -40,6 +40,11 @@ panelMargin=8                    ; 0-24
 panelRadius=8                    ; 0-32
 panelPosition=top                ; top | bottom | left | right
 glass=0                          ; 0 | 1 (experimental blur, Windows 11)
+danger=EB5C5C                    ; the red of power buttons, errors and a low battery
+warning=FAC24D                   ; the amber of safe mode
+monoFont=Cascadia Mono           ; the code font (empty = automatic); an installed font name
+textScale=100                    ; 85-130: text size of all windows (the panel and tray follow panelHeight)
+density=normal                   ; compact | normal | roomy: height of list rows (launcher, settings, menus, clipboard, Files)
 
 [wallpapers]
 default=wall.jpg                 ; a file inside this folder; no paths, no ..

@@ -714,7 +714,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
     if (glassOn) flyout.enable(window, style.bg);
-    panelWidth = px(520);
+    panelWidth = px((int)(520 * std::max(1.f, ui::font::Percent / 100.f))); // the hint row grows with the text size
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));

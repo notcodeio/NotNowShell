@@ -96,6 +96,7 @@ static ui::TilingFrame fallbackFrame{L"Shellarchy.LauncherTilingFrame"};
 static ui::TilingGroups fallbackGroups{L"Shellarchy.LauncherGroupTabs"};
 static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
+static std::wstring monoFont = L"Cascadia Mono"; // [appearance] monoFont: the hotkey badge
 static preferences::Page settingsPage;
 static int launcherOpacity = 100;
 // [launcher] iconShape=original|round|square|custom, iconRadius=0..50 (% of the icon size, custom only): corner radius as a fraction of the
@@ -1017,7 +1018,7 @@ static void fitHeight() {
     int pageTop = MulDiv(preferences::Page::TopDp, dpi, 96), pageFooter = MulDiv(preferences::Page::FooterDp, dpi, 96);
     int rows = std::max<int>(1, std::min<int>(page ? settingsPage.count() : (int)results.size(), page ? std::max(maxResults, 11) : maxResults));
     int top = page ? pageTop : listTop(), footer = page ? pageFooter : footerHeight();
-    int rowPx = page ? MulDiv(50, dpi, 96) : row; // settings rows are denser than launcher results
+    int rowPx = page ? MulDiv(ui::density::rows(50), dpi, 96) : row; // settings rows are denser than launcher results
     int height = top + rows * rowPx + MulDiv(8, dpi, 96) + footer;
     height = std::min<int>(height, mi.rcWork.bottom - r.top - 12);
     settingsPage.top = pageTop;
@@ -1025,7 +1026,7 @@ static void fitHeight() {
     settingsPage.visibleRows = std::max(1, (height - pageTop - pageFooter) / rowPx);
     int width = r.right - r.left;
     if (settingsPage.active) {
-        int requested = std::min<int>(MulDiv(number(host.config, L"launcher", L"width", 560, 420, 900), dpi, 96),
+        int requested = std::min<int>(MulDiv((int)(number(host.config, L"launcher", L"width", 560, 420, 900) * std::max(1.f, ui::font::Percent / 100.f)), dpi, 96),
                                       mi.rcWork.right - mi.rcWork.left - 24);
         baseX += (width - requested) / 2;
         width = requested;
@@ -1389,7 +1390,7 @@ static void open(bool force = false) {
     renameTab = -1;
     loadTabs();
     tab = 0;
-    int width = MulDiv(number(host.config, L"launcher", L"width", 560, 420, 900), dpi, 96), height = listTop() + maxResults * row + MulDiv(8, dpi, 96) + footerHeight();
+    int width = MulDiv((int)(number(host.config, L"launcher", L"width", 560, 420, 900) * std::max(1.f, ui::font::Percent / 100.f)), dpi, 96), height = listTop() + maxResults * row + MulDiv(8, dpi, 96) + footerHeight();
     width = std::min<int>(width, mi.rcWork.right - mi.rcWork.left - 24);
     height = std::min<int>(height, mi.rcWork.bottom - mi.rcWork.top - 24);
     baseX = mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - width) / 2;
@@ -1553,7 +1554,7 @@ static void drawField(ID2D1RenderTarget* rt, float s) {
                                   render::color(theme.accent, .38f));
     }
     if (field.text.empty())
-        render::text(rt, device.write, tr::get(tr::SearchPlaceholder), fr, fontFace.c_str(), 18 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.45f)));
+        render::text(rt, device.write, tr::get(tr::SearchPlaceholder), fr, fontFace.c_str(), ui::font::scaled(18) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.45f)));
     else {
         ID2D1SolidColorBrush* ink = nullptr;
         rt->CreateSolidColorBrush(render::color(theme.fg), &ink);
@@ -1602,7 +1603,7 @@ static bool drawDirect() {
     drawField(rt, s);
     RECT badge{r.right - (LONG)(110 * s), (LONG)(20 * s), r.right - (LONG)(20 * s), headerHeight() - (LONG)(20 * s)};
     render::fillRound(rt, render::rect(badge), ui::radius::Chip * s, render::color(theme.fg, .06f));
-    render::text(rt, write, hotkeyLabel, badge, L"Cascadia Mono", 11 * s,
+    render::text(rt, write, hotkeyLabel, badge, monoFont.c_str(), ui::font::scaled(11) * s,
                  DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, soft(.7f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
                       render::color(theme.fg, .08f));
@@ -1618,7 +1619,7 @@ static bool drawDirect() {
         shadeAt(press.of(i), ui::pressedBox(render::rect(chip), press.of(i), s), ui::radius::Chip * s);
         if (i == renameTab) // the name is being typed: the chip becomes an input
             render::strokeRound(rt, render::rect(chip), ui::radius::Chip * s, render::color(theme.accent, .8f), 1.5f * s);
-        render::text(rt, write, tabShownLabel(i, chip.right - chip.left), chip, face, 12.5f * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
+        render::text(rt, write, tabShownLabel(i, chip.right - chip.left), chip, face, ui::font::scaled(12.5f) * s, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
                      on ? render::color(theme.accent) : render::color(theme.fg, soft(.72f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     auto query = searchFold(queryText());
@@ -1661,7 +1662,7 @@ static bool drawDirect() {
                                                  litInk(action ? render::color(theme.accent) : render::color(theme.fg, .85f))))
             return;
         RECT g{(LONG)x, (LONG)y, (LONG)(x + size), (LONG)(y + size)};
-        render::text(rt, write, glyph, g, face, 15 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+        render::text(rt, write, glyph, g, face, ui::font::scaled(15) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      litInk(action ? render::color(theme.accent) : render::color(theme.fg, .85f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     };
     rt->PushAxisAlignedClip(D2D1::RectF(0, (float)top, (float)r.right, (float)listBottom), D2D1_ANTIALIAS_MODE_ALIASED);
@@ -1687,8 +1688,8 @@ static bool drawDirect() {
         // A plain "Application" under nearly every row says nothing: such a row shows its name alone, centred.
         bool plain = subtitle.empty() || subtitle == tr::get(tr::KindApp);
         if (plain) name = RECT{textLeft, line.top, textRight, line.bottom};
-        drawName(rt, app.name, app.folded, query, name, 15 * s, litInk(render::color(theme.fg)), litInk(render::color(theme.accent)));
-        if (!plain) render::text(rt, write, subtitle, kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL, litInk(render::color(theme.fg, soft(.7f))));
+        drawName(rt, app.name, app.folded, query, name, ui::font::scaled(15) * s, litInk(render::color(theme.fg)), litInk(render::color(theme.accent)));
+        if (!plain) render::text(rt, write, subtitle, kind, face, ui::font::scaled(12) * s, DWRITE_FONT_WEIGHT_NORMAL, litInk(render::color(theme.fg, soft(.7f))));
     }
     lit = 0.f;
     rt->PopAxisAlignedClip();
@@ -1702,14 +1703,14 @@ static bool drawDirect() {
             int middle = (line.top + line.bottom) / 2;
             RECT name{label.left, line.top + (LONG)(7 * s), label.right, middle + (LONG)(3 * s)};
             RECT kind{label.left, middle + (LONG)(1 * s), label.right, line.bottom - (LONG)(7 * s)};
-            render::text(rt, write, tr::get(tr::NoMatchTitle), name, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .9f));
-            render::text(rt, write, tr::format(tr::get(tr::RunQuoted), typed), kind, face, 12 * s, DWRITE_FONT_WEIGHT_NORMAL,
+            render::text(rt, write, tr::get(tr::NoMatchTitle), name, face, ui::font::scaled(15) * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .9f));
+            render::text(rt, write, tr::format(tr::get(tr::RunQuoted), typed), kind, face, ui::font::scaled(12) * s, DWRITE_FONT_WEIGHT_NORMAL,
                          render::color(theme.fg, soft(.65f)));
         } else
             render::text(rt, write,
                          tabKind() != CatAll ? emptyTabText()
                                        : std::wstring(scanning ? tr::get(tr::Indexing) : tr::get(tr::TypeToSearch)),
-                         label, face, 15 * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .8f));
+                         label, face, ui::font::scaled(15) * s, DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, .8f));
     }
     RECT footer{(LONG)(20 * s), r.bottom - footerHeight(), r.right - (LONG)(20 * s), r.bottom};
     render::fillRound(rt, D2D1::RectF(0, (float)footer.top, (float)r.right, footer.top + 1.f), 0,
@@ -1734,7 +1735,7 @@ static bool drawDirect() {
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Settings, gbox, s * .8f,
                  gearHot > .01f ? render::color(theme.accent, .7f + .3f * gearHot) : render::color(theme.fg, soft(.72f)));
     render::text(rt, write, hintText(), footer, face,
-                 12 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.7f)));
+                 ui::font::scaled(12) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.7f)));
     // Power button: soft square that lights up under the pointer (and while its menu is open).
     auto pbox = ui::pressedBox(render::rect(power), press.of(PressPower), s);
     render::fillRound(rt, pbox, ui::radius::Button * s, render::color(theme.fg, .04f + .10f * powerHot));
@@ -2566,9 +2567,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_DPICHANGED:
             dpi = HIWORD(a);
-            row = MulDiv(56, dpi, 96);
+            row = MulDiv(ui::density::rows(56), dpi, 96);
             theme.free();
-            theme.init(host.config, dpi, 18);
+            theme.init(host.config, dpi, (int)(18 * number(host.config, L"appearance", L"textScale", 100, 85, 130) / 100.f + .5f));
             themeChanged(host.config);
             settingsPage.refresh();
             SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
@@ -2813,13 +2814,15 @@ static bool createWindow(const wchar_t* config) {
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     fontFace = ini(config, L"appearance", L"font", L"Segoe UI");
+    monoFont = monoFontName(config);
     tr::setLanguage(ini(config, L"ui", L"language", L"auto"));
     startupLog(host, L"Launcher: creating font");
     dpi = GetDpiForWindow(window);
-    row = MulDiv(56, dpi, 96);
+    row = MulDiv(ui::density::rows(56), dpi, 96);
     theme.free();
-    theme.init(config, dpi, 18);
+    theme.init(config, dpi, (int)(18 * number(config, L"appearance", L"textScale", 100, 85, 130) / 100.f + .5f));
     themeChanged(config);
+    row = MulDiv(ui::density::rows(56), dpi, 96); // density may have changed with the theme
     launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
     loadIconShape();
     settingsPage.init(host, window, device, animKick);
@@ -2939,12 +2942,14 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         fallbackFrame.configure(host);
         stopStore();
         fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
+        monoFont = monoFontName(host.config);
         tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
         if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config, L"windows", L"layout") == L"ribbon") fallbackNotice.refresh(device, host);
         else fallbackNotice.destroy();
         theme.free();
-        theme.init(host.config, dpi, 18);
+        theme.init(host.config, dpi, (int)(18 * number(host.config, L"appearance", L"textScale", 100, 85, 130) / 100.f + .5f));
         themeChanged(host.config);
+        row = MulDiv(ui::density::rows(56), dpi, 96);
         launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
         loadIconShape();
         settingsPage.refresh();

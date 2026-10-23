@@ -557,7 +557,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     // Logo: a diamond outline with a filled core, then the wordmark.
     ID2D1SolidColorBrush* accent = nullptr;
-    dc->CreateSolidColorBrush(safemode::active() ? D2D1::ColorF(.98f, .76f, .30f) : render::color(t.accent), &accent);
+    dc->CreateSolidColorBrush(render::color(safemode::active() ? t.warning : t.accent), &accent);
     if (accent) {
         float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
         dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)));
@@ -574,8 +574,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             RECT pill = l.logo;
             InflateRect(&pill, -(LONG)(2 * s), -(LONG)(6 * s));
             pill.left += (LONG)(26 * s);
-            render::fillRound(dc, render::rect(pill), ui::radius::Base * s, D2D1::ColorF(.95f, .68f, .18f, .22f));
-            render::text(dc, write, L"SAFE MODE", pill, face, 10.f * s, DWRITE_FONT_WEIGHT_BOLD, D2D1::ColorF(.98f, .76f, .30f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            render::fillRound(dc, render::rect(pill), ui::radius::Base * s, render::color(t.warning, .22f));
+            render::text(dc, write, L"SAFE MODE", pill, face, 10.f * s, DWRITE_FONT_WEIGHT_BOLD, render::color(t.warning), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else
             render::text(dc, write, L"SHELLARCHY", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
     }

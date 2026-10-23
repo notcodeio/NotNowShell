@@ -28,7 +28,22 @@ namespace space {
 constexpr float Tiny = 4, Small = 8, Medium = 12, Large = 16;
 }
 namespace font {
-constexpr float Title = 14, Text = 14, Paragraph = 13, Caption = 12, Small = 12, Label = 11.5f, Heading = 15;
+// Base sizes in DIP, times `[appearance] textScale` (85-130 %): per-module variables like the radii, set by `follow()`.
+constexpr float TitleBase = 14, TextBase = 14, ParagraphBase = 13, CaptionBase = 12, SmallBase = 12, LabelBase = 11.5f, HeadingBase = 15;
+inline float Title = TitleBase, Text = TextBase, Paragraph = ParagraphBase, Caption = CaptionBase, Small = SmallBase, Label = LabelBase, Heading = HeadingBase;
+inline float Percent = 100;
+inline float scaled(float dip) { return dip * Percent / 100.f; } // for windows that draw with literal sizes (Files)
+inline void use(int percent) {
+    Percent = (float)percent;
+    float k = percent / 100.f;
+    Title = TitleBase * k, Text = TextBase * k, Paragraph = ParagraphBase * k, Caption = CaptionBase * k, Small = SmallBase * k, Label = LabelBase * k, Heading = HeadingBase * k;
+}
+}
+namespace density {
+// `[appearance] density=compact|normal|roomy`: the height of list rows (launcher results, settings, menus, clipboard, Files).
+inline float Rows = 1.f;
+inline void use(const std::wstring& name) { Rows = name == L"compact" ? .86f : name == L"roomy" ? 1.14f : 1.f; }
+inline int rows(int dip) { return (int)(dip * Rows + .5f); }
 }
 namespace alpha { // fractions of the foreground colour
 constexpr float Border = .10f, FieldBorder = .14f, CheckBorder = .30f, CheckBorderHot = .55f, TextDim = .72f, Hint = .72f,
@@ -72,7 +87,11 @@ inline bool clarity(const wchar_t* config) {
 }
 // Sets the module's corner radii for the theme in `config`. Style::init calls it; a module that draws with the radii
 // before it builds a Style (the launcher list) calls it itself after reading its colours.
-inline void follow(const wchar_t* config) { radius::use(clarity(config) && !glass::active(config)); }
+inline void follow(const wchar_t* config) {
+    radius::use(clarity(config) && !glass::active(config));
+    font::use(number(config, L"appearance", L"textScale", 100, 85, 130));
+    density::use(::ini(config, L"appearance", L"density", L"normal"));
+}
 inline COLORREF shade(COLORREF c, int percent) {
     return RGB(GetRValue(c) * percent / 100, GetGValue(c) * percent / 100, GetBValue(c) * percent / 100);
 }
@@ -112,8 +131,9 @@ struct Style {
     COLORREF bg = 0, fg = 0, accent = 0, muted = 0;
     COLORREF chrome = 0;  // window background behind cards
     COLORREF field = 0;   // input field and unchecked box
-    COLORREF danger = RGB(235, 92, 92);
-    std::wstring face = L"Segoe UI";
+    float text = 1.f;      // extra factor for windows that draw with literal sizes (Files): the ui::font tokens already carry textScale
+    COLORREF danger = RGB(235, 92, 92), warning = RGB(250, 194, 77); // `[appearance] danger=` / `warning=`
+    std::wstring face = L"Segoe UI", mono = L"Cascadia Mono"; // `font=` / `monoFont=` (code, hotkey badges)
     float s = 1.f;        // DPI scale
     int popupOpacity = 98; // percent, menus and drawers
     bool contrast = false; // Windows high contrast theme: system colours, near-opaque tints
@@ -126,9 +146,12 @@ struct Style {
         fg = color(config, L"foreground", L"C6D0F5");
         accent = color(config, L"accent", L"8CAAEE");
         muted = color(config, L"muted", L"8B91AD");
+        danger = color(config, L"danger", L"EB5C5C");
+        warning = color(config, L"warning", L"FAC24D");
         chrome = skin::isLight(bg) ? shade(bg, 93) : shade(bg, 78);
         field = blend(bg, fg, 8);
         face = ::ini(config, L"appearance", L"font", L"Segoe UI");
+        mono = monoFontName(config);
         popupOpacity = number(config, L"appearance", L"popupOpacity", 98, 80, 100);
         s = dpi / 96.f;
         contrast = highContrast();
@@ -166,7 +189,7 @@ struct Canvas {
     D2D1_COLOR_F ink(D2D1_COLOR_F normal, bool filled) const { return filled ? onAccent(normal.a) : normal; }
     void text(const std::wstring& value, const RECT& box, float size, DWRITE_FONT_WEIGHT weight, D2D1_COLOR_F fill,
               DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT_LEADING) const {
-        render::text(rt, write, value, box, st.face.c_str(), size * st.s, weight, fill, align);
+        render::text(rt, write, value, box, st.face.c_str(), size * st.s * st.text, weight, fill, align);
     }
     void paragraph(const std::wstring& value, const RECT& box, float size, D2D1_COLOR_F fill) const {
         render::paragraph(rt, write, value, box, st.face.c_str(), size * st.s, DWRITE_FONT_WEIGHT_NORMAL, fill);

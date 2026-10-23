@@ -1441,7 +1441,7 @@ static void paint() {
             text(tr::get(tr::FilesDevices), {px(22), px(placeY + 8) - sidebarScroll, layout.sidebar, px(placeY + 40) - sidebarScroll}, 11, true);
             placeY += 48; driveHeading = true;
         }
-        int rowHeight = place.drive ? 66 : 38;
+        int rowHeight = ui::density::rows(place.drive ? 66 : 38);
         RECT row{px(10), px(placeY) - sidebarScroll, layout.sidebar - px(10), px(placeY + rowHeight) - sidebarScroll};
         if (row.bottom < sidebarView.top || row.top > sidebarView.bottom) { // not on screen
             placeY += rowHeight;
@@ -1497,7 +1497,7 @@ static void paint() {
         state.disabled = contents.empty();
         ui::button(canvas, render::rect(emptyBox), tr::pick(L"Empty bin", L"Очистить"), ui::Kind::Danger, state);
     } else {
-        button({contentX, px(112), contentX + px(132), px(144)}, NewFolder, fileui::Icon::Plus, tr::get(tr::FilesNewFolder));
+        button({contentX, px(112), contentX + px(132 * std::max(1.f, ui::font::Percent / 100.f)), px(144)}, NewFolder, fileui::Icon::Plus, tr::get(tr::FilesNewFolder));
         button({contentX + px(146), px(112), contentX + px(180), px(144)}, Copy, fileui::Icon::Copy, L"", ListView_GetSelectedCount(list) != 0);
         button({contentX + px(182), px(112), contentX + px(216), px(144)}, Cut, fileui::Icon::Cut, L"", ListView_GetSelectedCount(list) != 0);
         button({contentX + px(218), px(112), contentX + px(252), px(144)}, Paste, fileui::Icon::Paste);
@@ -1724,7 +1724,7 @@ static void reloadTheme() {
     tooltip.leave();
     theme.free();
     theme.init(configPath.c_str(), dpi);
-    style.init(configPath.c_str(), dpi);
+    style.init(configPath.c_str(), dpi); style.text = ui::font::Percent / 100.f; // Files draws with literal sizes: textScale applies here
     for (auto child : {address, search, list}) SendMessageW(child, WM_SETFONT, (WPARAM)theme.font, TRUE);
     applyChrome();
     render::release(previewText);
@@ -1836,7 +1836,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             render::release(previewText);
             dpi = HIWORD(first);
             theme.free(); theme.init(configPath.c_str(), dpi);
-            style.init(configPath.c_str(), dpi);
+            style.init(configPath.c_str(), dpi); style.text = ui::font::Percent / 100.f; // Files draws with literal sizes: textScale applies here
             for (auto child : {address, search, list}) SendMessageW(child, WM_SETFONT, (WPARAM)theme.font, TRUE);
             auto bounds = (RECT*)second;
             SetWindowPos(control, nullptr, bounds->left, bounds->top, bounds->right - bounds->left, bounds->bottom - bounds->top,
@@ -1846,7 +1846,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             SetPropW(control, L"Shellarchy.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
             return 0;
         }
-        case WM_MEASUREITEM: ((MEASUREITEMSTRUCT*)second)->itemHeight = px(38); return TRUE;
+        case WM_MEASUREITEM: ((MEASUREITEMSTRUCT*)second)->itemHeight = px(ui::density::rows(38)); return TRUE;
         case WM_DRAWITEM: return TRUE;
         case WM_COMMAND:
             if ((HWND)second == search && HIWORD(first) == EN_CHANGE) {
@@ -2142,7 +2142,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&controls);
     dpi = GetDpiForSystem();
-    style.init(configPath.c_str(), dpi);
+    style.init(configPath.c_str(), dpi); style.text = ui::font::Percent / 100.f; // Files draws with literal sizes: textScale applies here
     theme.init(configPath.c_str(), dpi);
     WNDCLASSW windowClass{};
     windowClass.hInstance = instance;
@@ -2162,7 +2162,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
                              nullptr, nullptr, instance, nullptr);
     if (!window) { device.reset(); theme.free(); CoUninitialize(); return 1; }
     dpi = GetDpiForWindow(window);
-    style.init(configPath.c_str(), dpi);
+    style.init(configPath.c_str(), dpi); style.text = ui::font::Percent / 100.f; // Files draws with literal sizes: textScale applies here
     theme.free(); theme.init(configPath.c_str(), dpi);
     DWORD rounding = 2;
     DwmSetWindowAttribute(window, 33, &rounding, sizeof(rounding));

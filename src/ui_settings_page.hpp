@@ -117,6 +117,11 @@ inline std::wstring fieldName(const Field& field) {
         {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
         {L"wallpapers/liveWallpaper", {L"With Wallpaper Engine", L"Рядом с Wallpaper Engine"}},
         {L"wallpapers/livePause", {L"Wallpaper Engine behind windows", L"Wallpaper Engine под окнами"}},
+        {L"appearance/monoFont", {L"Monospace font (code, empty = automatic)", L"Моноширинный шрифт (код, пусто = авто)"}},
+        {L"appearance/textScale", {L"Text size, %", L"Размер текста, %"}},
+        {L"appearance/density", {L"Row density", L"Плотность строк"}},
+        {L"appearance/danger", {L"Danger colour (hex)", L"Цвет опасности (hex)"}},
+        {L"appearance/warning", {L"Warning colour (hex)", L"Цвет предупреждения (hex)"}},
         {L"actions/convert.png", {L"Files actions: Convert to PNG", L"Действия с файлами: Конвертировать в PNG"}},
         {L"actions/convert.jpeg", {L"Files actions: Convert to JPEG", L"Действия с файлами: Конвертировать в JPEG"}},
         {L"actions/convert.webp", {L"Files actions: Convert to WebP", L"Действия с файлами: Конвертировать в WebP"}},
@@ -217,6 +222,8 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"launcher" && field.key == L"iconShape")
         return value == L"round" ? tr::pick(L"Round", L"Круглые") : value == L"square" ? tr::pick(L"Square", L"Квадратные")
                : value == L"custom" ? tr::pick(L"Custom", L"Настраиваемые") : tr::pick(L"As they are", L"Как есть");
+    if (field.section == L"appearance" && field.key == L"density")
+        return value == L"compact" ? tr::pick(L"Compact", L"Плотные") : value == L"roomy" ? tr::pick(L"Roomy", L"Просторные") : tr::pick(L"Normal", L"Обычные");
     if (field.section == L"wallpapers" && field.key == L"livePause")
         return value == L"off" ? tr::pick(L"Never pause it", L"Не ставить на паузу")
                                : tr::pick(L"Pause while windows cover the desktop", L"Пауза, пока окна закрывают рабочий стол");
@@ -875,7 +882,7 @@ private:
             if (field.section == L"windows" && (field.key == L"gap" || field.key == L"layout" ||
                 field.key == L"smartMinWidth" || field.key == L"smartMinHeight" || field.key == L"smartInsertion"))
                 queue(L"windows", L"preset", L"manual", name);
-            if (field.kind == Kind::Color) queue(L"appearance", L"palette", L"custom", name);
+            if (field.kind == Kind::Color && baseColour(field)) queue(L"appearance", L"palette", L"custom", name); // danger/warning keep the palette
         }
         changed();
     }
@@ -1044,6 +1051,7 @@ public:
         return rows;
     }
     int count() const { return group < 0 ? GroupCount : (int)entries().size(); }
+    static bool baseColour(const Field& field) { return field.section == L"appearance" && (field.key == L"background" || field.key == L"foreground" || field.key == L"accent" || field.key == L"muted"); }
     std::wstring value(const Field& field) const {
         if (field.kind == Kind::Indicator) {
             auto order = quickTile(field) ? indicators(read(L"quick", L"tiles", QuickTilesAll)) : indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
@@ -1051,7 +1059,7 @@ public:
         }
         // light / material / clarity compute the four colours themselves: show the ones really in use, not the old custom values
         // that stay in the INI (editing one of them still switches to palette=custom, see propose()).
-        if (field.kind == Kind::Color && field.section == L"appearance" && !drafts.count(path(field.section, field.key))) {
+        if (field.kind == Kind::Color && baseColour(field) && !drafts.count(path(field.section, field.key))) {
             auto palette = read(L"appearance", L"palette", L"aether");
             if (palette == L"light" || palette == L"material" || palette == L"clarity") {
                 COLORREF used = field.key == L"background" ? style.bg : field.key == L"foreground" ? style.fg : field.key == L"accent" ? style.accent : style.muted;

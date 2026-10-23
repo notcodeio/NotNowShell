@@ -48,7 +48,8 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"appearance", L"palette"},      {L"appearance", L"background"},   {L"appearance", L"foreground"}, {L"appearance", L"accent"},
         {L"appearance", L"muted"},        {L"appearance", L"font"},         {L"appearance", L"panelOpacity"}, {L"appearance", L"popupOpacity"},
         {L"appearance", L"panelHeight"},  {L"appearance", L"panelMargin"},  {L"appearance", L"panelRadius"}, {L"appearance", L"panelPosition"},
-        {L"appearance", L"glass"},        {L"wallpapers", L"default"},      {L"wallpapers", L"fit"}};
+        {L"appearance", L"glass"},        {L"appearance", L"danger"},       {L"appearance", L"warning"},      {L"appearance", L"monoFont"},
+        {L"appearance", L"textScale"},    {L"appearance", L"density"},      {L"wallpapers", L"default"},      {L"wallpapers", L"fit"}};
     return keys;
 }
 inline std::wstring lower(std::wstring text) {
@@ -179,7 +180,7 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
             continue;
         }
         if (!field || !preferences::valid(*field, value)) { pack.problem = std::wstring(L"invalid value: ") + key; continue; }
-        if (field->kind == preferences::Kind::Color) colours = true;
+        if (field->kind == preferences::Kind::Color && std::wstring(key) != L"danger" && std::wstring(key) != L"warning") colours = true; // danger/warning alone keep the palette
         pack.changes.push_back({section, field->key, value});
     }
     // Colours only make sense with the palette that takes them as written.

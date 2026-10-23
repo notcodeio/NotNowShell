@@ -395,7 +395,7 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     m.parentRow = parentRow;
     float s = st.s;
     m.margin = (int)(2 * s + .5f); // no shadow any more: only a hair of room around the card
-    int rowHeight = (int)(30 * s + .5f), sepHeight = (int)(9 * s + .5f), padY = (int)(6 * s + .5f);
+    int rowHeight = (int)(density::rows(30) * s + .5f), sepHeight = (int)(9 * s + .5f), padY = (int)(6 * s + .5f);
     bool anyGlyph = false;
     float widest = 0;
     for (auto& item : items) {
