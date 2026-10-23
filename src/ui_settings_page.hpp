@@ -1049,6 +1049,17 @@ public:
             auto order = quickTile(field) ? indicators(read(L"quick", L"tiles", QuickTilesAll)) : indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
             return std::find(order.begin(), order.end(), field.key) == order.end() ? L"0" : L"1";
         }
+        // light / material / clarity compute the four colours themselves: show the ones really in use, not the old custom values
+        // that stay in the INI (editing one of them still switches to palette=custom, see propose()).
+        if (field.kind == Kind::Color && field.section == L"appearance" && !drafts.count(path(field.section, field.key))) {
+            auto palette = read(L"appearance", L"palette", L"aether");
+            if (palette == L"light" || palette == L"material" || palette == L"clarity") {
+                COLORREF used = field.key == L"background" ? style.bg : field.key == L"foreground" ? style.fg : field.key == L"accent" ? style.accent : style.muted;
+                wchar_t hex[8];
+                swprintf(hex, 8, L"%02X%02X%02X", GetRValue(used), GetGValue(used), GetBValue(used));
+                return hex;
+            }
+        }
         return read(field.section, field.key, field.fallback);
     }
     void enter() { active = true; accessPaused = false; returning = false; failed = false; lookBefore.clear(); selectGroup(-1); }
