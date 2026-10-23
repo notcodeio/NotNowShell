@@ -47,7 +47,15 @@ try {
     $webp = Get-ChildItem third_party/libwebp/src, third_party/libwebp/sharpyuv -Recurse -Filter *.c | ForEach-Object { $_.FullName }
     & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -Ithird_party/libwebp -- @webp "-femit-bin=$out\libwebp.a"
     if ($LASTEXITCODE) { throw 'libwebp build failed' }
-    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    # qpdf (third_party/qpdf, Apache-2.0) + zlib: PDF page operations, linked statically into ShellarchyActions.exe only. qpdf is C++20, the rest of the code C++17,
+    # so it is built apart; src/actions_pdfops.cpp is the only file that sees its headers. JPEG data is never processed (stub instead of libjpeg).
+    $zlib = (Get-ChildItem third_party/zlib -Filter *.c | ForEach-Object { $_.FullName }) + (Get-ChildItem third_party/qpdf/libqpdf -Filter *.c | ForEach-Object { $_.FullName })
+    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -Ithird_party/zlib -- @zlib "-femit-bin=$out\libz.a"
+    if ($LASTEXITCODE) { throw 'zlib build failed' }
+    $qpdf = (Get-ChildItem third_party/qpdf/libqpdf -Filter *.cc | ForEach-Object { $_.FullName }) + (Resolve-Path third_party/qpdf/stub/Pl_DCT_stub.cc).Path + (Resolve-Path src/actions_pdfops.cpp).Path
+    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -lc++ -cflags -std=c++20 -O2 -w -Ithird_party/qpdf/include -Ithird_party/qpdf/libqpdf -Ithird_party/qpdf/stub -Ithird_party/zlib -DNOMINMAX -DWIN32_LEAN_AND_MEAN -- @qpdf "-femit-bin=$out\libqpdf.a"
+    if ($LASTEXITCODE) { throw 'qpdf build failed' }
+    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" "$out\libqpdf.a" "$out\libz.a" -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Actions build failed' }
     & $Compiler c++ @common src/onboarding.cpp -o "$out\ShellarchyOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }

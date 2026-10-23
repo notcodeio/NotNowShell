@@ -8,6 +8,7 @@
 #include "actions_model.hpp"
 #include "actions_image.hpp"
 #include "actions_rename.hpp"
+#include "actions_pdfjob.hpp"
 #include "explorer_selection.hpp"
 #include "config_transaction.hpp"
 #include "text_field.hpp"
@@ -32,7 +33,7 @@ static const wchar_t* ActionsClass = L"Shellarchy.Actions";
 enum : UINT { WM_LISTED = WM_APP + 1, WM_PROGRESS = WM_APP + 2, WM_FINISHED = WM_APP + 3, WM_ESTIMATE = WM_APP + 4 };
 enum : UINT_PTR { AnimTimer = 1 };
 enum Id { IdClose = 1, IdCancel, IdFolder, IdDone, IdChange, IdReset, IdStart, IdBack, IdHistory, IdField = 50, IdAction = 100, IdPreset = 200 };
-enum class Phase { Loading, Choose, Options, Rename, History, Running, Finished };
+enum class Phase { Loading, Choose, Options, Rename, Pages, History, Running, Finished };
 struct Job {
     std::wstring path, leaf, message, warning, output;
     actions::FileKind kind = actions::FileKind::Unknown;
@@ -96,6 +97,7 @@ static void wake() {
 }
 static std::wstring estimateText();
 static std::wstring renameSummary();
+static bool pagesValid();
 static std::wstring statusText() {
     using actions::JobState;
     int done = 0, failed = 0, skipped = 0, stopped = 0, total = 0, finishedCount = 0;
@@ -116,6 +118,7 @@ static std::wstring statusText() {
     if (phase == Phase::Choose) return available.empty() ? tr::pick(L"No actions for these files", L"Для этих файлов нет действий") : tr::pick(L"Choose an action", L"Выберите действие");
     if (phase == Phase::Options) return estimateText();
     if (phase == Phase::Rename) return renameSummary();
+    if (phase == Phase::Pages) return pagesValid() ? tr::pick(L"Pages to keep, in this order", L"Страницы по порядку, как записано") : tr::pick(L"Write pages like 1-3, 5, 8-", L"Запишите страницы так: 1-3, 5, 8-");
     if (phase == Phase::History) return tr::pick(L"History", L"История");
     if (phase == Phase::Running) {
         std::wstring text = std::to_wstring(finishedCount) + L" / " + std::to_wstring(total);
@@ -125,7 +128,7 @@ static std::wstring statusText() {
     auto op = chosen ? chosen->op : actions::Op::Convert;
     std::wstring text = cancelled ? tr::pick(L"Cancelled", L"Отменено") : tr::pick(L"Done", L"Готово");
     text += L": " + std::to_wstring(done) +
-            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
+            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
             std::to_wstring(failed) + tr::pick(L" failed", L" с ошибкой");
     if (skipped) text += L", " + std::to_wstring(skipped) + tr::pick(L" skipped", L" пропущено");
     if (stopped) text += L", " + std::to_wstring(stopped) + tr::pick(L" cancelled", L" отменено");
@@ -205,7 +208,8 @@ static void workerMain() {
             for (int peak = peakWorkers; now > peak && !peakWorkers.compare_exchange_weak(peak, now);) {}
             return true;
         };
-        auto result = actionsimage::process(path, params, cancel, outFolder, reserve);
+        auto op = params.action->op;
+        auto result = op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
         releaseBudget(held);
         {
             std::lock_guard<std::mutex> guard(lock);
@@ -291,7 +295,8 @@ static void pdfMain() {
         PostMessageW(window, WM_PROGRESS, 0, 0);
     };
     std::vector<actionsimage::Result> per;
-    auto total = actionsimage::makePdf(sources, params, cancel, outFolder, reserve, [&held] { releaseBudget(held); held = 0; }, onStart, onEnd, per);
+    auto total = chosen->op == actions::Op::Merge ? actionspdfjob::merge(sources, cancel, outFolder, onStart, onEnd, per)
+                                                  : actionsimage::makePdf(sources, params, cancel, outFolder, reserve, [&held] { releaseBudget(held); held = 0; }, onStart, onEnd, per);
     {
         std::lock_guard<std::mutex> guard(lock);
         for (size_t i = 0; i < jobs.size() && i < per.size(); ++i) {
@@ -454,6 +459,23 @@ static void saveRenameFields() { // the last template is the preset of the next 
     writeConfigValue(configPath.c_str(), L"actions", L"renameTemplate", fields[0].text.c_str());
     writeConfigValue(configPath.c_str(), L"actions", L"renameFind", fields[1].text.c_str());
     writeConfigValue(configPath.c_str(), L"actions", L"renameReplace", fields[2].text.c_str());
+}
+// ---- Extract pages -------------------------------------------------------------------------------------------------------------
+// One text field (fields[0]) with the page list; the same list goes to every selected PDF.
+static bool pagesValid() { return actions::parsePageRanges(fields[0].text).ok; }
+static void openPages() {
+    chosen = actions::byId(L"pdf.extract");
+    fields[0].setText(ini(configPath.c_str(), L"actions", L"pages", L"1"));
+    focus = 0;
+    fields[0].selectAll(); // typing replaces the remembered list
+    phase = Phase::Pages;
+}
+static void startPages() {
+    if (phase != Phase::Pages || !pagesValid()) return;
+    writeConfigValue(configPath.c_str(), L"actions", L"pages", fields[0].text.c_str());
+    params.pages = actions::parsePageRanges(fields[0].text);
+    phase = Phase::Options; // startRun refuses nothing here; it switches to Running
+    startRun(chosen);
 }
 // Renames in place, never replacing a file. A free name is a direct move; a chain (a to b, b to c) or a case-only change goes through a
 // temp name in the same folder first. A file ends up renamed or untouched; Cancel rolls the temp names back.
@@ -659,12 +681,14 @@ static int presetCount() { return chosen && chosen->op == actions::Op::Resize ? 
 // A row of the action list: Convert starts at once, Compress and Resize open their parameters.
 static void choose(const actions::Action* action) {
     if (action->op == actions::Op::Convert) startRun(action);
-    else if (action->op == actions::Op::Pdf) startPdf(action);
+    else if (action->op == actions::Op::Pdf || action->op == actions::Op::Merge) startPdf(action);
+    else if (action->op == actions::Op::Split) startRun(action);
+    else if (action->op == actions::Op::Extract) openPages();
     else if (action->op == actions::Op::Rename) openRename();
     else openOptions(action);
 }
 static void activate(int id) {
-    bool settings = phase == Phase::Choose || phase == Phase::Options;
+    bool settings = phase == Phase::Choose || phase == Phase::Options || phase == Phase::Pages;
     if (id == IdChange && settings) pickFolder();
     else if (id == IdReset && settings) outFolder.clear();
     else if (id == IdClose || id == IdDone) PostMessageW(window, WM_CLOSE, 0, 0);
@@ -672,12 +696,13 @@ static void activate(int id) {
     else if (id == IdFolder) showInFolder();
     else if (id == IdStart && phase == Phase::Options) startRun(chosen);
     else if (id == IdStart && phase == Phase::Rename) startRename();
+    else if (id == IdStart && phase == Phase::Pages) startPages();
     else if (id == IdHistory && phase == Phase::Choose) {
         history = readHistory();
         scroll = 0;
         phase = Phase::History;
-    } else if (id >= IdField && id < IdField + 3 && phase == Phase::Rename) focus = id - IdField;
-    else if (id == IdBack && (phase == Phase::Options || phase == Phase::Rename || phase == Phase::History)) {
+    } else if (id >= IdField && id < IdField + 3 && (phase == Phase::Rename || phase == Phase::Pages)) focus = id - IdField;
+    else if (id == IdBack && (phase == Phase::Options || phase == Phase::Rename || phase == Phase::Pages || phase == Phase::History)) {
         stopEstimate();
         phase = Phase::Choose;
     } else if (id >= IdPreset && id < IdPreset + presetCount() && phase == Phase::Options && preset != id - IdPreset) {
@@ -823,6 +848,32 @@ static void draw() {
                                            L"По длинной стороне, пропорции сохраняются. Картинки меньше этого размера не увеличиваются. Результат сохраняется как «") +
                                       actions::outputStem(tr::pick(L"name", L"имя"), *chosen, actions::ResizeTarget[std::clamp(preset, 0, 3)]) + tr::pick(L"”.", L"».");
         c.paragraph(hint, RECT{body.left, body.top, body.right, body.top + px(80)}, ui::font::Caption, c.fg(ui::alpha::Hint));
+    } else if (phase == Phase::Pages) {
+        saveRow();
+        body.top += px(8);
+        c.text(tr::pick(L"Pages  (1-3, 5, 8- means 1 to 3, 5, and 8 to the end)", L"Страницы  (1-3, 5, 8- — с 1 по 3, 5 и с 8 до конца)"), RECT{body.left, body.top, body.right, body.top + px(18)}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+        RECT box{body.left, body.top + px(19), body.right, body.top + px(19 + 32)};
+        hits.push_back({box, IdField});
+        auto field = render::rect(box);
+        ui::field(c, field, true);
+        auto& f = fields[0];
+        float size = 14.f * style.s, textLeft = field.left + px(10), textRight = field.right - px(10), visible = textRight - textLeft;
+        auto before = [&](size_t n) { return n ? ui::measure(c.write, f.text.substr(0, n), style.face, size) : 0.f; };
+        float caretX = before(f.caret);
+        if (caretX - fieldScroll[0] > visible - px(6)) fieldScroll[0] = (int)(caretX - visible + px(6));
+        if (caretX - fieldScroll[0] < 0) fieldScroll[0] = (int)caretX;
+        if (before(f.text.size()) <= visible) fieldScroll[0] = 0;
+        rt->PushAxisAlignedClip(D2D1::RectF(textLeft, field.top + px(3), textRight, field.bottom - px(3)), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        if (f.hasSelection()) c.fill(D2D1::RectF(textLeft - fieldScroll[0] + before(f.begin()), field.top + px(6), textLeft - fieldScroll[0] + before(f.end()), field.bottom - px(6)), 3, c.accent(.4f));
+        c.text(f.text, RECT{(LONG)(textLeft - fieldScroll[0]), box.top, (LONG)(textRight + 4000), box.bottom}, 14.f, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+        c.line(D2D1::Point2F(textLeft - fieldScroll[0] + caretX, field.top + px(7)), D2D1::Point2F(textLeft - fieldScroll[0] + caretX, field.bottom - px(7)), c.fg(.85f), 1.f * style.s);
+        rt->PopAxisAlignedClip();
+        body.top += px(19 + 32 + 12);
+        if (!pagesValid()) c.text(statusText(), RECT{body.left, body.top, body.right, body.top + px(24)}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, pagesValid() ? c.fg(.95f) : render::color(style.danger));
+        body.top += px(30);
+        c.paragraph(tr::pick(L"Each selected PDF gets its own result, saved as “name-pages”. A PDF with fewer pages than asked for fails alone; the others are done.",
+                             L"Для каждого выбранного PDF получится свой файл «имя-pages». Если в PDF меньше страниц, чем указано, он завершится ошибкой один, остальные будут готовы."),
+                    RECT{body.left, body.top, body.right, body.top + px(80)}, ui::font::Caption, c.fg(ui::alpha::Hint));
     } else if (phase == Phase::Rename) {
         const wchar_t* labels[3][2] = {{L"New name  ({name} old name, {n} or {n:3} counter)", L"Новое имя  ({name} старое имя, {n} или {n:3} счётчик)"},
                                        {L"Find (regular expression, optional)", L"Найти (регулярное выражение, можно пусто)"},
@@ -934,7 +985,7 @@ static void draw() {
                 case JobState::Running: state = tr::pick(L"Working…", L"Обработка…"); ink = c.accent(); break;
                 case JobState::Cancelling: state = tr::pick(L"Cancelling…", L"Отмена…"); break;
                 case JobState::Done: state = L"✓ " + std::wstring(tr::pick(L"Done", L"Готово")); ink = c.accent(); line = L"→ " + actions::leafOf(j.output);
-                    if (chosen && chosen->op != actions::Op::Convert) line += L"  ·  " + actions::sizeText(j.before, tr::russian()) + L" → " + actions::sizeText(j.after, tr::russian());
+                    if (chosen && (chosen->op == actions::Op::Compress || chosen->op == actions::Op::Resize || chosen->op == actions::Op::Pdf)) line += L"  ·  " + actions::sizeText(j.before, tr::russian()) + L" → " + actions::sizeText(j.after, tr::russian());
                     break;
                 case JobState::Failed: state = tr::pick(L"Failed", L"Ошибка"); ink = render::color(style.danger); line = j.message; break;
                 case JobState::Cancelled: state = tr::pick(L"Cancelled", L"Отменено"); break;
@@ -966,6 +1017,10 @@ static void draw() {
     } else if (phase == Phase::Finished) {
         drawButton(c, RECT{r.right - pad - px(100), by, r.right - pad, by + bh}, IdDone, tr::pick(L"Close", L"Закрыть"), ui::Kind::Normal);
         drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148), by, r.right - pad - px(112), by + bh}, IdFolder, tr::pick(L"Show in folder", L"Показать в папке"), ui::Kind::Primary);
+    } else if (phase == Phase::Pages) {
+        drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Extract", L"Извлечь"), ui::Kind::Primary, !pagesValid());
+        drawButton(c, RECT{r.right - pad - px(150) - px(12) - px(100), by, r.right - pad - px(162), by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
+        c.text(tr::pick(L"Originals are never changed", L"Оригиналы не меняются"), RECT{pad, by, r.right - pad - px(270), by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
     } else if (phase == Phase::Rename) {
         drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Rename", L"Переименовать"), ui::Kind::Primary, !actions::renameStartable(renamePlan));
         drawButton(c, RECT{r.right - pad - px(150) - px(12) - px(100), by, r.right - pad - px(162), by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
@@ -1030,8 +1085,8 @@ static void renameKey(UINT key) {
     auto& f = fields[focus];
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0, changed = false;
     switch (key) {
-        case VK_TAB: focus = (focus + (shift ? 2 : 1)) % 3; break;
-        case VK_RETURN: startRename(); return;
+        case VK_TAB: if (phase == Phase::Rename) focus = (focus + (shift ? 2 : 1)) % 3; break;
+        case VK_RETURN: if (phase == Phase::Pages) startPages(); else startRename(); return;
         case VK_BACK: changed = f.backspace(ctrl); break;
         case VK_DELETE: changed = f.del(ctrl); break;
         case VK_LEFT: f.left(shift, ctrl); break;
@@ -1043,7 +1098,7 @@ static void renameKey(UINT key) {
         case 'X': if (ctrl && f.hasSelection()) { setClipboardText(f.selected()); changed = f.insert(L""); } break;
         case 'V': if (ctrl) changed = f.insert(clipboardText()); break;
     }
-    if (changed) replan();
+    if (changed && phase == Phase::Rename) replan();
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
@@ -1182,8 +1237,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_CHAR:
-            if (phase == Phase::Rename && a >= 32 && a != 127 && fields[focus].insert(std::wstring(1, (wchar_t)a))) {
-                replan();
+            if ((phase == Phase::Rename || phase == Phase::Pages) && a >= 32 && a != 127 && fields[focus].insert(std::wstring(1, (wchar_t)a))) {
+                if (phase == Phase::Rename) replan();
                 refreshTitle();
                 InvalidateRect(w, nullptr, FALSE);
             }
@@ -1191,7 +1246,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_KEYDOWN:
             if (a == VK_ESCAPE && phase == Phase::History) activate(IdBack);
             else if (a == VK_ESCAPE && phase != Phase::Running) DestroyWindow(w);
-            else if (phase == Phase::Rename) {
+            else if (phase == Phase::Rename || phase == Phase::Pages) {
                 renameKey((UINT)a);
                 refreshTitle();
                 InvalidateRect(w, nullptr, FALSE);
