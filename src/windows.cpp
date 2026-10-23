@@ -56,6 +56,7 @@ struct Client {
     int scratchpad = 0; // 1-based index of the scratchpad this window is, else 0
     int floatSource = whyhere::SourceNone; // why `floating` is on (window_reason.hpp), for "Why is this window here?"
     std::wstring ruleName;                 // the rule that acted when the window appeared
+    std::wstring ruleStamp;                // its values then (ruleStamp()): a changed rule acts again on open windows
 };
 static Host host;
 static HWND sink;
@@ -456,6 +457,30 @@ static void setPinned(Client& cl, bool on) {
     }
     resetPlacement(cl);
 }
+static std::wstring ruleStamp(const rules::Rule& rule) {
+    return rule.name + L"|" + std::to_wstring(rule.floating) + L"|" + std::to_wstring(rule.workspace) + L"|" + std::to_wstring(rule.monitor) + L"|" +
+           std::to_wstring(rule.width) + L"x" + std::to_wstring(rule.height) + L"|" + (rule.pin ? L"pin" : L"");
+}
+// What a rule does to a managed window (also called for a window that was already open when the rule appeared or changed).
+static void applyRule(Client& client, const rules::Rule& rule) {
+    client.ruleName = rule.name;
+    client.ruleStamp = ruleStamp(rule);
+    if (rule.floating >= 0) {
+        client.floating = rule.floating != 0;
+        client.floatSource = client.floating ? whyhere::SourceRule : whyhere::SourceNone;
+    }
+    if (rule.workspace > 0) client.space = std::min(rule.workspace, spaces) - 1;
+    if (rule.monitor > 0 && rule.monitor <= (int)monitors.size()) {
+        client.monitorOverride = monitors[rule.monitor - 1];
+        client.preferredMonitor = monitorRegistry.key(client.monitorOverride);
+        client.monitorMovePending = true;
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(client.monitorOverride, &mi);
+        SetWindowPos(client.w, nullptr, mi.rcWork.left + gap, mi.rcWork.top + gap, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    }
+    if (rule.pin) setPinned(client, true);
+    if (client.floating) sizeFloating(client, rule.width, rule.height);
+}
 // Starts managing a window. `forced` (a scratchpad claiming its window) ignores the process scope and the rules.
 static Client* adopt(HWND w, bool forced = false) {
     DWORD pid;
@@ -487,25 +512,7 @@ static Client* adopt(HWND w, bool forced = false) {
             client.floatSource = whyhere::SourceGame;
         }
     }
-    if (rule) {
-        client.ruleName = rule->name;
-        if (rule->floating >= 0) {
-            client.floating = rule->floating != 0;
-            client.floatSource = client.floating ? whyhere::SourceRule : whyhere::SourceNone;
-        }
-        if (rule->workspace > 0) client.space = rule->workspace - 1;
-        if (rule->monitor > 0 && rule->monitor <= (int)monitors.size()) {
-            client.monitorOverride = monitors[rule->monitor - 1];
-            client.preferredMonitor = monitorRegistry.key(client.monitorOverride);
-            client.monitorMovePending = true;
-            MONITORINFO mi{sizeof(mi)};
-            GetMonitorInfoW(client.monitorOverride, &mi);
-            SetWindowPos(w, nullptr, mi.rcWork.left + gap, mi.rcWork.top + gap, 0, 0,
-                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-        }
-        if (rule->pin) setPinned(client, true);
-        if (client.floating) sizeFloating(client, rule->width, rule->height);
-    }
+    if (rule) applyRule(client, *rule);
     if (auto anchor = find(focused[client.space])) client.insertionAnchor = anchor->generation;
     clients.push_back(client);
     return &clients.back();
@@ -1187,6 +1194,7 @@ static void ruleFromWindow(HWND w) {
     }
     loadRules();
     client->ruleName = rule.name;
+    client->ruleStamp = ruleStamp(rule);
     client->floating = true;
     client->floatSource = whyhere::SourceRule;
     resetPlacement(*client);
@@ -1459,6 +1467,26 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, m, a, b);
 }
+// The rules were loaded again (settings, INI): a rule that is new or changed acts on the windows that are open now, once, like it would
+// have when they appeared. Rules that stayed the same do not touch a window again (the user may have moved it since); a window that an
+// `ignore` rule now covers is given back.
+static void reapplyRules() {
+    if (windowRules.empty()) return;
+    for (size_t i = 0; i < clients.size(); ++i) {
+        auto& c = clients[i];
+        if (!valid(c) || c.scratchpad) continue;
+        auto rule = ruleFor(c.w, processName(c.pid));
+        if (!rule) continue;
+        if (rule->ignore) {
+            show(c);
+            auto placement = c.original;
+            restorePlacement(c.w, placement);
+            forget(c.w);
+            clients.erase(clients.begin() + (std::ptrdiff_t)i--);
+        } else if (c.ruleStamp != ruleStamp(*rule))
+            applyRule(c, *rule);
+    }
+}
 static void configure() {
     bool wasRibbon = (ribbonTiling || groupTiling) && tiling;
     auto h = &host;
@@ -1646,6 +1674,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         unbindAll(sink);
         for (auto& client : clients) client.minimumChecked = 0;
         configure();
+        reapplyRules();
         bindKeys();
         refresh();
     }

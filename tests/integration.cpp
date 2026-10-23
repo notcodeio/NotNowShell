@@ -1028,6 +1028,29 @@ int wmain(int argc, wchar_t** argv) {
             SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
         }
         DestroyWindow(ignoredWindow);
+        {   // a rule added while windows are open acts on them: pin=1 pins one, ignore=1 gives another one back
+            wc.lpszClassName = L"AuiTest.LateFixture";
+            RegisterClassW(&wc);
+            wc.lpszClassName = L"AuiTest.LateIgnore";
+            RegisterClassW(&wc);
+            auto lateWindow = CreateWindowExW(0, L"AuiTest.LateFixture", L"Late rule", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 150, 150, 400, 300, nullptr, nullptr, wc.hInstance, nullptr);
+            auto lateIgnore = CreateWindowExW(0, L"AuiTest.LateIgnore", L"Late ignore", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 170, 170, 400, 300, nullptr, nullptr, wc.hInstance, nullptr);
+            PostMessageW(host, EV_REFRESH, 0, 0);
+            check(until([&] { return GetPropW(lateWindow, L"Shellarchy.Managed") && GetPropW(lateIgnore, L"Shellarchy.Managed"); }), "windows opened before any rule are managed");
+            check(!GetPropW(lateWindow, L"Shellarchy.Pinned"), "the window is not pinned before the rule exists");
+            put(L"rule:late", L"class", L"AuiTest.LateFixture");
+            put(L"rule:late", L"pin", L"1");
+            put(L"rule:lateignore", L"class", L"AuiTest.LateIgnore");
+            put(L"rule:lateignore", L"ignore", L"1");
+            SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+            check(until([&] { return GetPropW(lateWindow, L"Shellarchy.Pinned") && topmost(lateWindow); }), "a rule added later pins a window that is already open");
+            check(until([&] { return !GetPropW(lateIgnore, L"Shellarchy.Managed"); }), "an ignore rule added later gives an open window back");
+            DestroyWindow(lateWindow);
+            DestroyWindow(lateIgnore);
+            WritePrivateProfileStringW(L"rule:late", nullptr, nullptr, config.c_str());
+            WritePrivateProfileStringW(L"rule:lateignore", nullptr, nullptr, config.c_str());
+            SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
+        }
         DestroyWindow(sentinel);
         PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
         check(until([&] { return GetPropW(host, L"Shellarchy.CurrentSpace") == (HANDLE)2; }) && until([&] { return IsWindowVisible(pinWindow) != 0; }),
