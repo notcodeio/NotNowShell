@@ -55,7 +55,14 @@ try {
     $qpdf = (Get-ChildItem third_party/qpdf/libqpdf -Filter *.cc | ForEach-Object { $_.FullName }) + (Resolve-Path third_party/qpdf/stub/Pl_DCT_stub.cc).Path + (Resolve-Path src/actions_pdfops.cpp).Path
     & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -lc++ -cflags -std=c++20 -O2 -w -Ithird_party/qpdf/include -Ithird_party/qpdf/libqpdf -Ithird_party/qpdf/stub -Ithird_party/zlib -DNOMINMAX -DWIN32_LEAN_AND_MEAN -- @qpdf "-femit-bin=$out\libqpdf.a"
     if ($LASTEXITCODE) { throw 'qpdf build failed' }
-    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" "$out\libqpdf.a" "$out\libz.a" -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    # zxing-cpp (third_party/zxing, Apache-2.0): QR code reading. C++20, so built apart like qpdf; src/actions_qr.cpp is the only file that sees its headers. Readers only, QR only
+    # (third_party/zxing/src/Version.h is written by hand instead of CMake's). libzueci (C) does its character-set conversion.
+    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -w -- (Resolve-Path third_party/zxing/src/libzueci/zueci.c).Path "-femit-bin=$out\libzueci.a"
+    if ($LASTEXITCODE) { throw 'libzueci build failed' }
+    $zxing = (Get-ChildItem third_party/zxing/src -Recurse -Filter *.cpp | ForEach-Object { $_.FullName }) + (Resolve-Path src/actions_qr.cpp).Path
+    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -lc++ -cflags -std=c++20 -O2 -w -DZXING_INTERNAL -Ithird_party/zxing/src -DNOMINMAX -DWIN32_LEAN_AND_MEAN -- @zxing "-femit-bin=$out\libzxing.a"
+    if ($LASTEXITCODE) { throw 'zxing build failed' }
+    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" "$out\libqpdf.a" "$out\libz.a" "$out\libzxing.a" "$out\libzueci.a" -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Actions build failed' }
     & $Compiler c++ @common src/onboarding.cpp -o "$out\ShellarchyOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }

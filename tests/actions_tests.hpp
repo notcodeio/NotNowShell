@@ -24,11 +24,11 @@ template <class Check> void runActionsTests(Check check) {
         for (auto* a : v) s += std::wstring(a->id) + L" ";
         return s;
     };
-    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: a PNG selection does not offer PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect organize rename ", "actions: three PNGs: still no PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect organize rename ", "actions: a mixed selection offers every target");
-    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: a JPEG selection does not offer JPEG");
-    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf zip pack.7z pack.targz inspect organize rename ", "actions: GIF in the selection: no Compress");
+    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean ocr qr inspect rename ", "actions: a PNG selection does not offer PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean ocr qr inspect organize rename ", "actions: three PNGs: still no PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean ocr qr inspect organize rename ", "actions: a mixed selection offers every target");
+    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean ocr qr inspect rename ", "actions: a JPEG selection does not offer JPEG");
+    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf zip pack.7z pack.targz ocr qr inspect organize rename ", "actions: GIF in the selection: no Compress");
     check(byId(L"compress") && byId(L"compress")->op == Op::Compress && !byId(L"nope") && convertByExtension(L"webp") == byId(L"convert.webp") && !convertByExtension(L"min"),
           "actions: lookup by id and by extension");
     check(outputKind(*byId(L"resize"), FileKind::Gif) == FileKind::Png && outputKind(*byId(L"compress"), FileKind::Jpeg) == FileKind::Jpeg && outputKind(*byId(L"convert.webp"), FileKind::Png) == FileKind::WebP &&
@@ -107,7 +107,7 @@ template <class Check> void runActionsTests(Check check) {
               "rename: valid Windows file names");
         check(applyTemplate(L"{name}{x}{n:2}{", L"a", 5) == L"a{x}05{" && applyTemplate(L"{n:0}", L"a", 5) == L"5", "rename: unknown braces stay as typed");
         auto pins = arrange(availableActions({FileKind::Png}), [](const Action& x) { return std::wstring(x.id) == L"compress" ? Pin::Favorite : std::wstring(x.id) == L"convert.jpeg" ? Pin::Hidden : Pin::Normal; });
-        check(pins.size() == 12 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
+        check(pins.size() == 14 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
         HistoryEntry h;
         h.when = 1700000000;
         h.id = L"compress";

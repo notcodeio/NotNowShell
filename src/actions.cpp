@@ -14,6 +14,8 @@
 #include "actions_inspect.hpp"
 #include "actions_organize.hpp"
 #include "actions_media.hpp"
+#include "actions_ocr.hpp"
+#include "actions_qrjob.hpp"
 #include "explorer_selection.hpp"
 #include "config_transaction.hpp"
 #include "text_field.hpp"
@@ -140,7 +142,7 @@ static std::wstring statusText() {
     auto op = chosen ? chosen->op : actions::Op::Convert;
     std::wstring text = cancelled ? tr::pick(L"Cancelled", L"Отменено") : tr::pick(L"Done", L"Готово");
     text += L": " + std::to_wstring(done) +
-            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Pack ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Untar ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Clean ? tr::pick(L" cleaned, ", L" очищено, ") : op == actions::Op::Inspect ? tr::pick(L" checked, ", L" проверено, ") : op == actions::Op::Organize ? tr::pick(L" sorted, ", L" разложено, ") : op == actions::Op::Audio ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Trim ? tr::pick(L" trimmed, ", L" обрезано, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
+            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Pack ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Untar ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Clean ? tr::pick(L" cleaned, ", L" очищено, ") : op == actions::Op::Inspect ? tr::pick(L" checked, ", L" проверено, ") : op == actions::Op::Organize ? tr::pick(L" sorted, ", L" разложено, ") : op == actions::Op::Audio ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Trim ? tr::pick(L" trimmed, ", L" обрезано, ") : op == actions::Op::Ocr ? tr::pick(L" recognised, ", L" распознано, ") : op == actions::Op::Qr ? tr::pick(L" read, ", L" прочитано, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
             std::to_wstring(failed) + tr::pick(L" failed", L" с ошибкой");
     if (skipped) text += L", " + std::to_wstring(skipped) + tr::pick(L" skipped", L" пропущено");
     if (stopped) text += L", " + std::to_wstring(stopped) + tr::pick(L" cancelled", L" отменено");
@@ -221,7 +223,7 @@ static void workerMain() {
             return true;
         };
         auto op = params.action->op;
-        auto result = op == actions::Op::Video ? actionsmedia::transcode(path, actionsmedia::Mode::Mp4, 0, -1, cancel, outFolder) : op == actions::Op::Audio ? actionsmedia::transcode(path, actionsmedia::Mode::Audio, 0, -1, cancel, outFolder) : op == actions::Op::Trim ? actionsmedia::transcode(path, actionsmedia::Mode::Trim, params.trimStartMs, params.trimEndMs, cancel, outFolder) : op == actions::Op::Organize ? actionsorganize::sort(path, params.organizeMode, outFolder, cancel) : op == actions::Op::Clean ? actionsinspect::clean(path, cancel, outFolder) : op == actions::Op::Inspect ? actionsinspect::inspect(path, cancel) : op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Untar ? actionstar::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
+        auto result = op == actions::Op::Qr ? actionsqr::read(path, cancel, outFolder) : op == actions::Op::Ocr ? actionsocr::recognize(path, cancel, outFolder) : op == actions::Op::Video ? actionsmedia::transcode(path, actionsmedia::Mode::Mp4, 0, -1, cancel, outFolder) : op == actions::Op::Audio ? actionsmedia::transcode(path, actionsmedia::Mode::Audio, 0, -1, cancel, outFolder) : op == actions::Op::Trim ? actionsmedia::transcode(path, actionsmedia::Mode::Trim, params.trimStartMs, params.trimEndMs, cancel, outFolder) : op == actions::Op::Organize ? actionsorganize::sort(path, params.organizeMode, outFolder, cancel) : op == actions::Op::Clean ? actionsinspect::clean(path, cancel, outFolder) : op == actions::Op::Inspect ? actionsinspect::inspect(path, cancel) : op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Untar ? actionstar::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
         releaseBudget(held);
         {
             std::lock_guard<std::mutex> guard(lock);
@@ -705,7 +707,7 @@ static int presetCount() { return chosen && chosen->op == actions::Op::Resize ? 
 static void choose(const actions::Action* action) {
     if (action->op == actions::Op::Convert) startRun(action);
     else if (action->op == actions::Op::Pdf || action->op == actions::Op::Merge || action->op == actions::Op::Zip || action->op == actions::Op::Pack) startPdf(action);
-    else if (action->op == actions::Op::Split || action->op == actions::Op::Unzip || action->op == actions::Op::Untar || action->op == actions::Op::Clean || action->op == actions::Op::Inspect || action->op == actions::Op::Video || action->op == actions::Op::Audio) startRun(action);
+    else if (action->op == actions::Op::Split || action->op == actions::Op::Unzip || action->op == actions::Op::Untar || action->op == actions::Op::Clean || action->op == actions::Op::Inspect || action->op == actions::Op::Video || action->op == actions::Op::Audio || action->op == actions::Op::Ocr || action->op == actions::Op::Qr) startRun(action);
     else if (action->op == actions::Op::Extract || action->op == actions::Op::Trim) openPages(action);
     else if (action->op == actions::Op::Organize) openOptions(action);
     else if (action->op == actions::Op::Rename) openRename();
@@ -834,6 +836,8 @@ static std::wstring runningText() {
     if (chosen->op == actions::Op::Video) return tr::pick(L"Converting to MP4", L"Конвертация в MP4");
     if (chosen->op == actions::Op::Audio) return tr::pick(L"Extracting audio", L"Извлечение звука");
     if (chosen->op == actions::Op::Trim) return tr::pick(L"Trimming", L"Обрезка");
+    if (chosen->op == actions::Op::Ocr) return tr::pick(L"Recognising text", L"Распознавание текста");
+    if (chosen->op == actions::Op::Qr) return tr::pick(L"Reading QR codes", L"Чтение QR-кодов");
     if (chosen->op == actions::Op::Compress) return tr::pick(L"Compressing", L"Сжатие");
     if (chosen->op == actions::Op::Resize) return std::wstring(tr::pick(L"Resizing to ", L"Размер: ")) + presetLabel(std::clamp(preset, 0, 3));
     return std::wstring(tr::pick(L"Converting to ", L"Конвертация в ")) + (chosen->en + 11); // "Convert to PNG" -> "PNG"
@@ -1103,7 +1107,7 @@ static void draw() {
         drawButton(c, RECT{r.right - pad - px(100), by, r.right - pad, by + bh}, IdDone, tr::pick(L"Close", L"Закрыть"), ui::Kind::Normal);
         drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148), by, r.right - pad - px(112), by + bh}, IdFolder, tr::pick(L"Show in folder", L"Показать в папке"), ui::Kind::Primary);
         if (chosen && chosen->op == actions::Op::Organize && !undone && outFolder.empty()) drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148) - px(12) - px(148), by, r.right - pad - px(272), by + bh}, IdUndo, tr::pick(L"Undo", L"Вернуть назад"), ui::Kind::Normal);
-        if (chosen && chosen->op == actions::Op::Inspect) drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148) - px(12) - px(148), by, r.right - pad - px(272), by + bh}, IdCopy, tr::pick(L"Copy report", L"Копировать отчёт"), ui::Kind::Normal);
+        if (chosen && (chosen->op == actions::Op::Inspect || chosen->op == actions::Op::Ocr || chosen->op == actions::Op::Qr)) drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148) - px(12) - px(148), by, r.right - pad - px(272), by + bh}, IdCopy, chosen->op == actions::Op::Ocr || chosen->op == actions::Op::Qr ? tr::pick(L"Copy text", L"Копировать текст") : tr::pick(L"Copy report", L"Копировать отчёт"), ui::Kind::Normal);
     } else if (phase == Phase::Pages) {
         drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, chosen && chosen->op == actions::Op::Trim ? tr::pick(L"Trim", L"Обрезать") : tr::pick(L"Extract", L"Извлечь"), ui::Kind::Primary, !pagesValid());
         drawButton(c, RECT{r.right - pad - px(150) - px(12) - px(100), by, r.right - pad - px(162), by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
