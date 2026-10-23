@@ -443,6 +443,63 @@ int wmain(int argc, wchar_t** argv) {
             check(exitedClean(pi), "the process ends");
         }
     }
+    // ---- ZIP: create, extract, and archives that must not be extracted ----
+    {
+        std::wstring zdir = root + L"\\zip";
+        CreateDirectoryW(zdir.c_str(), nullptr);
+        std::string noise;
+        for (int i = 0; i < 300000; ++i) noise.push_back((char)((i * 7919 + (i >> 5)) & 255));
+        std::wstring fa = zdir + L"\\a.txt", fb = zdir + L"\\b.bin", fc = zdir + L"\\" + L"ünï.txt";
+        writeBytes(fa, "alpha");
+        writeBytes(fb, noise);
+        writeBytes(fc, std::string(100000, 'x'));
+        {
+            auto pi = start(L"--action zip", {fa, fb, fc});
+            check(until([] { return titled(L"Done:"); }) && titled(L"3 files added, 0 failed"), "ZIP: three files are added");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        std::wstring archive = zdir + L"\\zip.zip";
+        check(present(archive) && countMatching(zdir + L"\\.~shellarchy-*") == 0, "ZIP: named after the folder, no temp left");
+        std::string packed = readAll(archive);
+        check(packed.size() > 1000 && packed.size() < noise.size() + 100000 && packed.compare(0, 2, "PK") == 0, "ZIP: the repeated data is packed");
+        {
+            auto pi = start(L"--action zip.extract", {archive});
+            check(until([] { return titled(L"Done:"); }) && titled(L"1 extracted, 0 failed"), "Extract ZIP runs");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        check(readAll(zdir + L"\\zip\\a.txt") == "alpha" && readAll(zdir + L"\\zip\\b.bin") == noise && readAll(zdir + L"\\zip\\" + L"ünï.txt") == std::string(100000, 'x'), "Extract ZIP: the files come back byte for byte");
+        // a hand-made stored ZIP with one entry of the given name
+        auto stored = [](const std::string& name, const std::string& data) {
+            auto le = [](std::string& s, uint32_t v, int n) { for (int i = 0; i < n; ++i) s.push_back((char)(v >> (8 * i))); };
+            uint32_t crc = 0xFFFFFFFFu;
+            for (unsigned char c : data) { crc ^= c; for (int k = 0; k < 8; ++k) crc = crc >> 1 ^ (0xEDB88320u & (0u - (crc & 1))); }
+            crc = ~crc;
+            std::string z, cd;
+            le(z, 0x04034b50, 4), le(z, 20, 2), le(z, 0, 2), le(z, 0, 2), le(z, 0, 2), le(z, 0x21, 2), le(z, crc, 4), le(z, (uint32_t)data.size(), 4), le(z, (uint32_t)data.size(), 4), le(z, (uint32_t)name.size(), 2), le(z, 0, 2);
+            z += name + data;
+            le(cd, 0x02014b50, 4), le(cd, 20, 2), le(cd, 20, 2), le(cd, 0, 2), le(cd, 0, 2), le(cd, 0, 2), le(cd, 0x21, 2), le(cd, crc, 4), le(cd, (uint32_t)data.size(), 4), le(cd, (uint32_t)data.size(), 4);
+            le(cd, (uint32_t)name.size(), 2), le(cd, 0, 2), le(cd, 0, 2), le(cd, 0, 2), le(cd, 0, 2), le(cd, 0, 4), le(cd, 0, 4);
+            cd += name;
+            std::string end;
+            le(end, 0x06054b50, 4), le(end, 0, 2), le(end, 0, 2), le(end, 1, 2), le(end, 1, 2), le(end, (uint32_t)cd.size(), 4), le(end, (uint32_t)z.size(), 4), le(end, 0, 2);
+            return z + cd + end;
+        };
+        std::wstring evil = zdir + L"\\evil.zip", good = zdir + L"\\fine.zip", cut = zdir + L"\\cut.zip";
+        writeBytes(evil, stored("../evil.txt", "boom"));
+        writeBytes(good, stored("inner/hello.txt", "hi"));
+        std::string whole = stored("x.txt", "data");
+        writeBytes(cut, whole.substr(0, whole.size() - 10));
+        {
+            auto pi = start(L"--action zip.extract", {evil, good, cut});
+            check(until([] { return titled(L"Done:"); }) && titled(L"1 extracted, 2 failed"), "Extract ZIP: the ZIP with ../ and the cut ZIP fail alone");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        check(!present(root + L"\\evil.txt") && !present(zdir + L"\\evil.txt") && !present(zdir + L"\\evil"), "zip slip: nothing written outside, no folder left");
+        check(!present(zdir + L"\\cut") && readAll(zdir + L"\\fine\\inner\\hello.txt") == "hi", "a damaged ZIP leaves no folder; a good one keeps its sub-folder");
+    }
     // ---- the window without --convert ----
     {
         std::wstring text = root + L"\\notes.txt";

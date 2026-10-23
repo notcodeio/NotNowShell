@@ -12,7 +12,7 @@ template <class Check> void runActionsTests(Check check) {
               kind("BM\0\0\0\0\0\0\0\0\0\0\0\0", 14) == FileKind::Bmp && kind("II*\0", 4) == FileKind::Tiff && kind("MM\0*", 4) == FileKind::Tiff &&
               kind("RIFF\0\0\0\0WEBPVP8 ", 16) == FileKind::WebP,
           "actions: file kind by magic bytes");
-    check(kind("RIFF\0\0\0\0WAVEfmt ", 16) == FileKind::Unknown && kind("PK\3\4", 4) == FileKind::Unknown && kind("", 0) == FileKind::Unknown &&
+    check(kind("RIFF\0\0\0\0WAVEfmt ", 16) == FileKind::Unknown && kind("PK\3\4", 4) == FileKind::Zip && kind("PK\3", 3) == FileKind::Unknown && kind("", 0) == FileKind::Unknown &&
               kind("\x89PNG", 4) == FileKind::Unknown && detectKind(nullptr, 5) == FileKind::Unknown && kind("BM", 2) == FileKind::Unknown,
           "actions: other, short or truncated data is unknown");
     check(kindFromExtension(L"C:\\x\\A.PNG") == FileKind::Png && kindFromExtension(L"a.jpeg") == FileKind::Jpeg && kindFromExtension(L"a.jpg") == FileKind::Jpeg && kindFromExtension(L"a.tif") == FileKind::Tiff &&
@@ -23,11 +23,11 @@ template <class Check> void runActionsTests(Check check) {
         for (auto* a : v) s += std::wstring(a->id) + L" ";
         return s;
     };
-    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf rename ", "actions: a PNG selection does not offer PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf rename ", "actions: three PNGs: still no PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf rename ", "actions: a mixed selection offers every target");
-    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf rename ", "actions: a JPEG selection does not offer JPEG");
-    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf rename ", "actions: GIF in the selection: no Compress");
+    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip rename ", "actions: a PNG selection does not offer PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip rename ", "actions: three PNGs: still no PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip rename ", "actions: a mixed selection offers every target");
+    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf zip rename ", "actions: a JPEG selection does not offer JPEG");
+    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf zip rename ", "actions: GIF in the selection: no Compress");
     check(byId(L"compress") && byId(L"compress")->op == Op::Compress && !byId(L"nope") && convertByExtension(L"webp") == byId(L"convert.webp") && !convertByExtension(L"min"),
           "actions: lookup by id and by extension");
     check(outputKind(*byId(L"resize"), FileKind::Gif) == FileKind::Png && outputKind(*byId(L"compress"), FileKind::Jpeg) == FileKind::Jpeg && outputKind(*byId(L"convert.webp"), FileKind::Png) == FileKind::WebP &&
@@ -53,7 +53,7 @@ template <class Check> void runActionsTests(Check check) {
           "actions: memory budget min(25% free, 2 GB, memoryMb)");
     check(admit(0, 5ull << 30, 1ull << 30, 0) && !admit(900, 200, 1000, 1) && admit(700, 300, 1000, 2), "actions: a job waits for the budget, one too large runs alone");
     check(workerCount(16, 200) == 4 && workerCount(4, 200) == 2 && workerCount(1, 200) == 1 && workerCount(16, 2) == 2 && workerCount(16, 0) == 1, "actions: min(cores/2, 4) workers");
-    check(availableActions({}).empty() && ids(availableActions({FileKind::Png, FileKind::Unknown})) == L"rename " && ids(availableActions({FileKind::WebP})) == L"rename ",
+    check(availableActions({}).empty() && ids(availableActions({FileKind::Png, FileKind::Unknown})) == L"zip rename " && ids(availableActions({FileKind::WebP})) == L"zip rename ",
           "actions: nothing for an empty selection; a file that cannot be read only gets Rename");
     check(convertByExtension(L"jpg") && convertByExtension(L".JPEG") == convertByExtension(L"jpg") && convertByExtension(L"tif") == convertByExtension(L"tiff") && convertByExtension(L"png") &&
               convertByExtension(L"bmp") && !convertByExtension(L"gif") && !convertByExtension(L""),
@@ -106,7 +106,7 @@ template <class Check> void runActionsTests(Check check) {
               "rename: valid Windows file names");
         check(applyTemplate(L"{name}{x}{n:2}{", L"a", 5) == L"a{x}05{" && applyTemplate(L"{n:0}", L"a", 5) == L"5", "rename: unknown braces stay as typed");
         auto pins = arrange(availableActions({FileKind::Png}), [](const Action& x) { return std::wstring(x.id) == L"compress" ? Pin::Favorite : std::wstring(x.id) == L"convert.jpeg" ? Pin::Hidden : Pin::Normal; });
-        check(pins.size() == 7 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
+        check(pins.size() == 8 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
         HistoryEntry h;
         h.when = 1700000000;
         h.id = L"compress";
@@ -161,8 +161,8 @@ template <class Check> void runActionsTests(Check check) {
             return s;
         };
         check(detectKind((const unsigned char*)"%PDF-1.7", 8) == FileKind::Pdf && kindFromExtension(L"a.PDF") == FileKind::Pdf && !readable(FileKind::Pdf), "actions pdf: a PDF is recognised and is not a picture");
-        check(ids2(availableActions({FileKind::Pdf})) == L"pdf.extract pdf.split rename " && ids2(availableActions({FileKind::Pdf, FileKind::Pdf})) == L"pdf.merge pdf.extract pdf.split rename " &&
-                  ids2(availableActions({FileKind::Pdf, FileKind::Png})) == L"rename ",
+        check(ids2(availableActions({FileKind::Pdf})) == L"pdf.extract pdf.split zip rename " && ids2(availableActions({FileKind::Pdf, FileKind::Pdf})) == L"pdf.merge pdf.extract pdf.split zip rename " &&
+                  ids2(availableActions({FileKind::Pdf, FileKind::Png})) == L"zip rename ",
               "actions pdf: Merge needs two PDFs; a PDF mixed with a picture only gets Rename");
         auto pages = [](const wchar_t* text, int total) {
             std::vector<int> out;
@@ -175,6 +175,29 @@ template <class Check> void runActionsTests(Check check) {
         check(pages(L"", 5).empty() && pages(L"0", 5).empty() && pages(L"3-1", 5).empty() && pages(L"a", 5).empty() && pages(L"-3", 5).empty() && pages(L"6", 5).empty() && pages(L"4-6", 5).empty() &&
                   !parsePageRanges(L"1-3,x").ok && parsePageRanges(L"1-").ok,
               "actions pdf: bad page lists are refused, a list past the last page does not resolve");
+    }
+    {
+        auto ids3 = [](const std::vector<const Action*>& v) {
+            std::wstring s;
+            for (auto* a : v) s += std::wstring(a->id) + L" ";
+            return s;
+        };
+        check(detectKind((const unsigned char*)"PK\x03\x04xxxx", 8) == FileKind::Zip && detectKind((const unsigned char*)"PK\x05\x06xxxx", 8) == FileKind::Zip && kindFromExtension(L"a.ZIP") == FileKind::Zip,
+              "actions zip: a ZIP is recognised by its first bytes");
+        check(ids3(availableActions({FileKind::Zip})) == L"zip zip.extract rename " && ids3(availableActions({FileKind::Zip, FileKind::Zip})) == L"zip zip.extract rename " &&
+                  ids3(availableActions({FileKind::Zip, FileKind::Pdf})) == L"zip rename ",
+              "actions zip: Extract needs ZIPs only, Add to ZIP takes any files");
+        auto safe = [](const wchar_t* raw) {
+            std::wstring out;
+            bool folder = false;
+            return safeEntryPath(raw, out, folder) ? out + (folder ? L"|dir" : L"") : std::wstring(L"!");
+        };
+        check(safe(L"a.txt") == L"a.txt" && safe(L"dir/sub/b.txt") == L"dir\\sub\\b.txt" && safe(L"dir/") == L"dir|dir" && safe(L"./x//y.txt") == L"x\\y.txt" && safe(L"Папка/файл.txt") == L"Папка\\файл.txt",
+              "actions zip: ordinary entry names pass");
+        check(safe(L"../evil.txt") == L"!" && safe(L"a/../../evil.txt") == L"!" && safe(L"/abs.txt") == L"!" && safe(L"\\abs.txt") == L"!" && safe(L"C:/x.txt") == L"!" && safe(L"a/b:stream") == L"!" &&
+                  safe(L"nul") == L"!" && safe(L"dir/COM1.txt") == L"!" && safe(L"a/b.") == L"!" && safe(L"bad|name") == L"!" && safe(L"") == L"!" && safe(L"..\\..\\x") == L"!",
+              "actions zip: unsafe entry names are refused (zip slip, drives, streams, device names)");
+        check(!zipBomb(1 << 20, 100ull << 20) && !zipBomb(10ull << 20, 5ull << 30) && zipBomb(1 << 20, 2ull << 30) && zipBomb(100ull << 30, 17ull << 30), "actions zip: bomb limits");
     }
     check(countText(1, true, false) == L"1 image" && countText(20, true, false) == L"20 images" && countText(1, true, true) == L"1 изображение" && countText(3, true, true) == L"3 изображения" &&
               countText(11, true, true) == L"11 изображений" && countText(21, true, true) == L"21 изображение" && countText(2, false, false) == L"2 files",
