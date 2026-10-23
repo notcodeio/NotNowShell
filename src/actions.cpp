@@ -8,6 +8,7 @@
 #include "actions_model.hpp"
 #include "actions_image.hpp"
 #include "actions_rename.hpp"
+#include "explorer_selection.hpp"
 #include "config_transaction.hpp"
 #include "text_field.hpp"
 #include <shellapi.h>
@@ -80,6 +81,7 @@ static std::shared_ptr<std::atomic<bool>> estimateStop;
 static std::unique_ptr<Estimate> estimate; // the latest one for the current generation
 static std::wstring outFolder; // empty = next to the originals; set by --out or "Change…" (not persisted)
 static std::vector<std::wstring> listFromArgs;
+static HWND explorerTop = nullptr, explorerFocus = nullptr; // --explorer: the selection is read from that Explorer window/desktop
 static HANDLE listPipe = nullptr;
 static textfield::Field fields[3]; // Rename: template, find, replace
 static int focus = 0, fieldScroll[3]{};
@@ -618,6 +620,20 @@ static void loaderMain() {
         listPipe = nullptr;
         std::wstring blob((const wchar_t*)bytes.data(), bytes.size() / sizeof(wchar_t));
         for (auto& p : actions::splitList(blob)) paths.push_back(p);
+    }
+    if (explorerTop) { // folders are left out; "%1 %*" from the classic menu may repeat a path
+        auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        for (auto& p : explorersel::get(explorerTop, explorerFocus ? explorerFocus : explorerTop)) paths.push_back(p);
+        if (SUCCEEDED(com)) CoUninitialize();
+    }
+    {
+        std::vector<std::wstring> unique;
+        for (auto& p : paths) {
+            auto attributes = GetFileAttributesW(p.c_str());
+            bool folder = attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+            if (!folder && std::none_of(unique.begin(), unique.end(), [&](const std::wstring& o) { return actions::lowerAscii(o) == actions::lowerAscii(p); })) unique.push_back(p);
+        }
+        paths = std::move(unique);
     }
     std::vector<Job> loaded;
     for (const auto& p : paths) {
@@ -1160,6 +1176,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             else if (!wcscmp(args[i], L"--convert") && i + 1 < argc) convert = args[++i];
             else if (!wcscmp(args[i], L"--action") && i + 1 < argc) actionId = args[++i];
             else if (!wcscmp(args[i], L"--out") && i + 1 < argc) outFolder = args[++i]; // the window path only; the quick menu never passes it
+            else if (!wcscmp(args[i], L"--hwnd") && i + 1 < argc) explorerTop = (HWND)(UINT_PTR)_wcstoui64(args[++i], nullptr, 10);
+            else if (!wcscmp(args[i], L"--focus") && i + 1 < argc) explorerFocus = (HWND)(UINT_PTR)_wcstoui64(args[++i], nullptr, 10);
             else if (!wcscmp(args[i], L"--list-pipe") && i + 1 < argc) listPipe = (HANDLE)(UINT_PTR)_wcstoui64(args[++i], nullptr, 10);
             else if (args[i][0] != L'-') listFromArgs.push_back(args[i]);
         }

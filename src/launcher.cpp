@@ -17,6 +17,8 @@
 #include "glass.hpp"
 #include "text_field.hpp"
 #include "night_light.hpp"
+#include "actions_launch.hpp"
+#include "actions_verb.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -912,8 +914,7 @@ static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, const std::wstring& target
 // list (not a rename box, the address bar or the search box), and no other key came just before (typing to find a file).
 static std::atomic<UINT_PTR> peekTop{0}, peekFocus{0};
 static std::atomic<bool> peekPlain{true};
-static bool peekSpaceWanted() {
-    if (peekPlain && GetTickCount64() - winkeys::previousKeyAt() < 700) return false;
+static bool explorerListFocused() {
     HWND top = GetForegroundWindow();
     if (!top) return false;
     wchar_t cls[64]{};
@@ -928,6 +929,33 @@ static bool peekSpaceWanted() {
     peekTop = (UINT_PTR)top;
     peekFocus = (UINT_PTR)info.hwndFocus;
     return true;
+}
+static bool peekSpaceWanted() {
+    if (peekPlain && GetTickCount64() - winkeys::previousKeyAt() < 700) return false;
+    return explorerListFocused();
+}
+// The Actions chord ([keys] actions) on the selection in Explorer / on the desktop: ShellarchyActions.exe reads the selection itself.
+static void bindActions(HWND w, const wchar_t* config, BOOL shell) {
+    unbind(w, 12);
+    if (shell || safemode::active() || GetPrivateProfileIntW(L"actions", L"explorer", 1, config) == 0) return;
+    UINT mods = 0, vk = 0;
+    if (!parseHotkey(ini(config, L"keys", L"actions", L"Mod+Shift+A"), mods, vk, modifierFor(config, shell))) return;
+    winkeys::add(w, 12, mods, vk, false, explorerListFocused);
+}
+static void openActionsForExplorer() {
+    if (!peekTop) return;
+    auto arguments = L"--explorer --hwnd " + std::to_wstring((unsigned long long)peekTop.load()) + L" --focus " + std::to_wstring((unsigned long long)peekFocus.load()) +
+                     L" --config \"" + std::wstring(host.config) + L"\"";
+    run(window, L"ShellarchyActions.exe", arguments.c_str());
+}
+// The classic Explorer menu item follows [actions] explorerMenu (off by default).
+static void syncActionsVerb(const wchar_t* config) {
+    wchar_t exe[MAX_PATH * 2];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+    std::wstring folder = exe;
+    folder.resize(folder.find_last_of(L"\\/") + 1);
+    actionsverb::sync(actionsverb::ProductRoot, GetPrivateProfileIntW(L"actions", L"explorerMenu", 0, config) != 0, folder + L"ShellarchyActions.exe", config,
+                      tr::pick(L"Shellarchy Actions…", L"Shellarchy — действия…"));
 }
 static void bindPeek(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 11);
@@ -974,6 +1002,8 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     bind(w, 10, config, L"files", L"Mod+E", shell); // Win+E opens the chosen file manager, not Explorer
     bindBlocked(w, config, shell);
     bindPeek(w, config, shell);
+    bindActions(w, config, shell);
+    syncActionsVerb(config);
     return launcherKey;
 }
 // Keep the top edge fixed and shrink the list to the rows actually shown.
@@ -2208,7 +2238,7 @@ static void appMenu(size_t index, POINT at) {
     App app = onApp ? entry(results[index]) : App{}; // a copy: compose() rebuilds the list
     bool file = onApp && app.target.find(L'\\') != std::wstring::npos && app.target.rfind(L"store:", 0) != 0 &&
                 app.target.rfind(L"action:", 0) != 0 && GetFileAttributesW(app.target.c_str()) != INVALID_FILE_ATTRIBUTES;
-    enum { Open = 1, Pin, Hide, Locate, Remove, Add, CopyPath };
+    enum { Open = 1, Pin, Hide, Locate, Remove, Add, CopyPath, Actions };
     auto item = [](int id, const wchar_t* label, bool danger = false) {
         ui::MenuItem entry;
         entry.id = id;
@@ -2221,6 +2251,7 @@ static void appMenu(size_t index, POINT at) {
         items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
         items.push_back(item(Locate, tr::pick(L"Show in folder", L"Показать в папке")));
         items.push_back(item(CopyPath, tr::pick(L"Copy path", L"Копировать путь")));
+        if (!app.dir) items.push_back(item(Actions, tr::pick(L"Actions…", L"Действия…")));
     } else if (onApp) {
         items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
         items.push_back(item(Pin, app.pinned ? tr::pick(L"Unpin from the top", L"Открепить") : tr::pick(L"Pin to the top", L"Закрепить вверху")));
@@ -2271,6 +2302,13 @@ static void appMenu(size_t index, POINT at) {
         else members.push_back(app.target);
         storeTabs();
         filter(true);
+    } else if (id == Actions) {
+        wchar_t exe[MAX_PATH * 2];
+        GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+        std::wstring folder = exe;
+        folder.resize(folder.find_last_of(L"\\/") + 1);
+        actionslaunch::launchAsync(folder + L"ShellarchyActions.exe", L"--config \"" + std::wstring(host.config) + L"\"", {app.target});
+        hideWindow();
     } else if (id == CopyPath) {
         copyText(app.target);
         hideWindow();
@@ -2433,6 +2471,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (a == 9) openFlyout(L"ShellarchySnip.exe", L"");
             else if (a == 10) command(host, OpenFiles);
             else if (a == 11) openPeekForExplorer();
+            else if (a == 12) openActionsForExplorer();
             else open();
             return 0;
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back
