@@ -1,6 +1,8 @@
 #pragma once
 #include "common.hpp"
 #include <wincodec.h>
+#include <shlobj.h>
+#include <shobjidl.h>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -120,6 +122,41 @@ inline Result decodeImage(std::vector<BYTE>& bytes, HANDLE cancel = nullptr) {
     if (factory) factory->Release();
     return result;
 }
+// The picture the shell keeps for any other file (a video frame, a PDF page, an Office document, album art): only a real thumbnail,
+// never the generic icon.
+inline Result decodeShellThumbnail(const std::wstring& path) {
+    Result result;
+    result.kind = Kind::Unsupported;
+    IShellItemImageFactory* factory = nullptr;
+    if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&factory)))) return result;
+    HBITMAP bitmap = nullptr;
+    HRESULT hr = factory->GetImage(SIZE{640, 640}, SIIGBF_BIGGERSIZEOK | SIIGBF_THUMBNAILONLY, &bitmap);
+    factory->Release();
+    if (FAILED(hr) || !bitmap) return result;
+    BITMAP info{};
+    if (GetObjectW(bitmap, sizeof(info), &info) && info.bmWidth > 0 && info.bmHeight > 0 && info.bmWidth <= 4096 && info.bmHeight <= 4096) {
+        BITMAPINFO bi{};
+        bi.bmiHeader = {sizeof(BITMAPINFOHEADER), info.bmWidth, -info.bmHeight, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+        result.pixels.resize((size_t)info.bmWidth * info.bmHeight * 4);
+        HDC dc = GetDC(nullptr);
+        bool ok = GetDIBits(dc, bitmap, 0, info.bmHeight, result.pixels.data(), &bi, DIB_RGB_COLORS) == info.bmHeight;
+        ReleaseDC(nullptr, dc);
+        if (ok) {
+            auto* p = (uint32_t*)result.pixels.data();
+            size_t count = (size_t)info.bmWidth * info.bmHeight;
+            bool alpha = false;
+            for (size_t i = 0; i < count && !alpha; ++i) alpha = (p[i] >> 24) != 0;
+            if (!alpha)
+                for (size_t i = 0; i < count; ++i) p[i] |= 0xFF000000u;
+            result.width = (UINT)info.bmWidth;
+            result.height = (UINT)info.bmHeight;
+            result.kind = Kind::Image;
+        } else
+            result.pixels.clear();
+    }
+    DeleteObject(bitmap);
+    return result;
+}
 class Worker {
     std::mutex mutex;
     std::condition_variable changed;
@@ -132,12 +169,15 @@ class Worker {
     HANDLE cancel = nullptr;
     Result ready;
     Result read(const std::wstring& path) {
-        if (!textType(path) && !imageType(path)) return {Kind::Unsupported};
-        if (path.rfind(L"\\\\", 0) == 0) return {Kind::Unavailable};
-        if (path.size() < 3 || GetDriveTypeW(path.substr(0, 3).c_str()) == DRIVE_REMOTE) return {Kind::Unavailable};
+        bool plain = textType(path) || imageType(path);
+        Result gone;
+        gone.kind = plain ? Kind::Unavailable : Kind::Unsupported;
+        if (path.rfind(L"\\\\", 0) == 0) return gone;
+        if (path.size() < 3 || GetDriveTypeW(path.substr(0, 3).c_str()) == DRIVE_REMOTE) return gone;
         auto attributes = GetFileAttributesW(path.c_str());
         if (attributes == INVALID_FILE_ATTRIBUTES || attributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_OFFLINE |
-                                                                   FILE_ATTRIBUTE_DIRECTORY)) return {Kind::Unavailable};
+                                                                   FILE_ATTRIBUTE_DIRECTORY)) return gone;
+        if (!plain) return decodeShellThumbnail(path); // videos, PDF, Office, covers: the picture the shell has, when it has one
         auto file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                                  OPEN_EXISTING, FILE_FLAG_OVERLAPPED | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (file == INVALID_HANDLE_VALUE) return {Kind::Unavailable};

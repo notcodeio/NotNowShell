@@ -98,6 +98,14 @@ int wmain(int argc, wchar_t** argv) {
     key(VK_RIGHT);
     check(until([] { return titled(L"— d"); }), "Right from the last entry wraps to the first");
 
+    key(VK_DOWN);
+    check(until([] { return titled(L"a.txt"); }), "Down also shows the next file");
+    key(VK_UP);
+    check(until([] { return titled(L"— d"); }), "Up also shows the previous one");
+    key(VK_RIGHT);
+    check(until([] { return titled(L"a.txt"); }), "Right after Up goes forward again");
+    key(VK_LEFT);
+    check(until([] { return titled(L"— d"); }), "Left goes back to the folder");
     auto other = spawn(config + L"--path \"" + directory + L"\\b.txt\"");
     check(ended(other), "a second start with another file ends at once");
     check(until([] { return titled(L"b.txt"); }), "... and the window switches to that file");
