@@ -179,7 +179,7 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
             pack.changes.push_back({section, key, picture.wstring()});
             continue;
         }
-        if (!field || !preferences::valid(*field, value)) { pack.problem = std::wstring(L"invalid value: ") + key; continue; }
+        if (!field || !(preferences::valid(*field, value) || (std::wstring(key) == L"palette" && value == L"custom"))) { pack.problem = std::wstring(L"invalid value: ") + key; continue; }
         if (field->kind == preferences::Kind::Color && std::wstring(key) != L"danger" && std::wstring(key) != L"warning") colours = true; // danger/warning alone keep the palette
         pack.changes.push_back({section, field->key, value});
     }

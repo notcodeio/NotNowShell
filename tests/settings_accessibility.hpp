@@ -258,6 +258,32 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         check(root->accDoDefaultAction(accessibleChild(find(L"broken"))) == S_OK && page.flush() && ini(host.config, L"appearance", L"accent") == L"33AAFF", "a broken pack changes nothing");
         check(root->accDoDefaultAction(accessibleChild(find(L"undo"))) == S_OK && page.flush() && ini(host.config, L"appearance", L"background") == (beforeBackground.empty() ? L"181B24" : beforeBackground) &&
                   ini(host.config, L"appearance", L"panelRadius") == (before.empty() ? L"8" : before), "undo writes back the values from before the first theme");
+        {   // the editor: name, a colour change, Save writes a pack with theme.ini and preview.png; an empty name writes nothing
+            auto entry = [&](LONG id) { return root->accDoDefaultAction(accessibleChild(id)) == S_OK; };
+            check(find(L"new") == 6193 && entry(6193) && page.entries().size() > 8 && page.entries()[0]->key == L"name" && page.entries()[3]->key == L"save",
+                  "the Create row opens the theme editor with name, author, description and Save first");
+            auto folders = [&] { size_t n = 0; for (auto& e : fs::directory_iterator(themes, ignored)) n += e.is_directory(); return n; };
+            size_t before = folders();
+            check(entry(6304) && folders() == before && page.entries()[0]->key == L"name", "Save with an empty name writes nothing and stays in the editor");
+            check(accessibleSet(root, 6300, L"My editor theme") == S_OK && accessibleSet(root, 6301, L"tester") == S_OK && accessibleSet(root, 6302, L"made in the editor") == S_OK,
+                  "name, author and description take text");
+            check(accessibleSet(root, field(L"appearance", L"background"), L"102030") == S_OK && accessibleSet(root, field(L"appearance", L"accent"), L"FF8800") == S_OK && page.flush(),
+                  "the colours of the editor are the Appearance fields");
+            check(entry(6304), "Save runs");
+            auto saved = themes / L"My editor theme";
+            check(fs::exists(saved / L"theme.ini", ignored) && fs::exists(saved / L"preview.png", ignored), "the pack folder has theme.ini and preview.png");
+            std::ifstream png(saved / L"preview.png", std::ios::binary);
+            char head[8]{};
+            png.read(head, 8);
+            check(png.gcount() == 8 && (unsigned char)head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G', "preview.png is a PNG picture");
+            auto packs = themepack::scan({{themes, true}});
+            const themepack::Pack* mine = nullptr;
+            for (auto& pack : packs) if (pack.id == L"my editor theme") mine = &pack;
+            check(mine && mine->problem.empty() && mine->name == L"My editor theme" && mine->author == L"tester" && mine->description == L"made in the editor" && !mine->preview.empty() &&
+                      mine->value(L"appearance", L"background") == L"102030" && mine->value(L"appearance", L"accent") == L"FF8800" && mine->value(L"appearance", L"palette") == L"custom",
+                  "the saved pack loads back with its name, colours and preview");
+            check(page.entries()[0]->key == L"new", "after Save the editor is closed and the list shows the new pack");
+        }
         check(!page.resettable(), "the Themes page has no Reset button");
         check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the Themes page");
         fs::remove_all(themes, ignored);
