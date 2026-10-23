@@ -67,4 +67,10 @@ inline std::wstring tarExe() {
     std::wstring path = std::wstring(dir) + L"\\tar.exe";
     return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES ? path : L"";
 }
+// Media Foundation (video/audio actions): missing on Windows N editions without the Media Feature Pack. A file check only: the menu is built on the UI thread.
+inline bool mediaAvailable() {
+    wchar_t dir[MAX_PATH];
+    UINT n = GetSystemDirectoryW(dir, MAX_PATH);
+    return n && n < MAX_PATH && GetFileAttributesW((std::wstring(dir) + L"\\mfreadwrite.dll").c_str()) != INVALID_FILE_ATTRIBUTES;
+}
 } // namespace actionslaunch

@@ -9,6 +9,8 @@
 #include "suite_lock.hpp"
 #include "../src/common.hpp"
 #include "../src/actions_launch.hpp"
+#include "../src/actions_media.hpp"
+#include <cmath>
 #include <wincodec.h>
 #include <functional>
 #include <iostream>
@@ -21,6 +23,58 @@ static void check(bool ok, const char* name) {
     if (!ok) ExitProcess(1);
 }
 static std::wstring exe, deskName, configFile;
+// A small H.264 + AAC test video written with Media Foundation itself (so the test needs no video file of its own): a moving gradient and a tone.
+static bool makeVideo(const std::wstring& path, int seconds) {
+    using namespace actionsmedia;
+    Session session;
+    if (!session.ok) return false;
+    auto& a = api();
+    const UINT32 w = 320, h = 240, fps = 15, rate = 44100;
+    const GUID kStride = {0x644b4e48, 0x1e02, 0x4516, {0xb0, 0xeb, 0xc0, 0x1c, 0xa9, 0xd4, 0x9a, 0xc6}};
+    Ptr<IMFSinkWriter> writer;
+    if (FAILED(a.openWriter(path.c_str(), nullptr, nullptr, &writer))) return false;
+    Ptr<IMFMediaType> vOut, vIn, aOut, aIn;
+    a.mediaType(&vOut);
+    vOut->SetGUID(kMajor, kVideo), vOut->SetGUID(kSub, kH264), vOut->SetUINT32(kBitrate, 800000), vOut->SetUINT32(kInterlace, 2), vOut->SetUINT64(kFrameSize, pack(w, h)), vOut->SetUINT64(kFrameRate, pack(fps, 1)), vOut->SetUINT64(kAspect, pack(1, 1));
+    a.mediaType(&vIn);
+    vIn->SetGUID(kMajor, kVideo), vIn->SetGUID(kSub, kRgb32), vIn->SetUINT32(kInterlace, 2), vIn->SetUINT64(kFrameSize, pack(w, h)), vIn->SetUINT64(kFrameRate, pack(fps, 1)), vIn->SetUINT64(kAspect, pack(1, 1)), vIn->SetUINT32(kStride, w * 4);
+    a.mediaType(&aOut);
+    aOut->SetGUID(kMajor, kAudio), aOut->SetGUID(kSub, kAac), aOut->SetUINT32(kBits, 16), aOut->SetUINT32(kRate, rate), aOut->SetUINT32(kChannels, 1), aOut->SetUINT32(kBytesPerSecond, 12000);
+    a.mediaType(&aIn);
+    aIn->SetGUID(kMajor, kAudio), aIn->SetGUID(kSub, kPcm), aIn->SetUINT32(kBits, 16), aIn->SetUINT32(kRate, rate), aIn->SetUINT32(kChannels, 1), aIn->SetUINT32(kBlockAlign, 2), aIn->SetUINT32(kBytesPerSecond, rate * 2);
+    DWORD vs = 0, as = 0;
+    if (FAILED(writer->AddStream(vOut, &vs)) || FAILED(writer->SetInputMediaType(vs, vIn, nullptr)) || FAILED(writer->AddStream(aOut, &as)) || FAILED(writer->SetInputMediaType(as, aIn, nullptr)) || FAILED(writer->BeginWriting())) return false;
+    auto put = [&](DWORD stream, const std::vector<BYTE>& bytes, LONGLONG at, LONGLONG length) {
+        Ptr<IMFSample> sample;
+        Ptr<IMFMediaBuffer> buffer;
+        BYTE* data = nullptr;
+        if (FAILED(a.sample(&sample)) || FAILED(a.buffer((DWORD)bytes.size(), &buffer)) || FAILED(buffer->Lock(&data, nullptr, nullptr))) return false;
+        memcpy(data, bytes.data(), bytes.size());
+        buffer->Unlock();
+        buffer->SetCurrentLength((DWORD)bytes.size());
+        sample->AddBuffer(buffer);
+        sample->SetSampleTime(at);
+        sample->SetSampleDuration(length);
+        return SUCCEEDED(writer->WriteSample(stream, sample));
+    };
+    const int frames = seconds * fps, perFrame = rate / fps;
+    for (int f = 0; f < frames; ++f) {
+        std::vector<BYTE> picture((size_t)w * h * 4);
+        for (UINT32 y = 0; y < h; ++y)
+            for (UINT32 x = 0; x < w; ++x) {
+                BYTE* p = &picture[((size_t)y * w + x) * 4];
+                p[0] = (BYTE)(x + f * 6), p[1] = (BYTE)(y * 255 / h), p[2] = (BYTE)(f * 255 / frames), p[3] = 255;
+            }
+        std::vector<BYTE> tone((size_t)perFrame * 2);
+        for (int i = 0; i < perFrame; ++i) {
+            short s = (short)(9000 * sin(2 * 3.14159265 * 440 * (f * perFrame + i) / rate));
+            memcpy(&tone[(size_t)i * 2], &s, 2);
+        }
+        LONGLONG at = (LONGLONG)f * 10000000 / fps;
+        if (!put(vs, picture, at, 10000000 / fps) || !put(as, tone, at, (LONGLONG)perFrame * 10000000 / rate)) return false;
+    }
+    return SUCCEEDED(writer->Finalize());
+}
 static void pump() {
     MSG msg;
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
@@ -499,6 +553,40 @@ int wmain(int argc, wchar_t** argv) {
         }
         check(!present(root + L"\\evil.txt") && !present(zdir + L"\\evil.txt") && !present(zdir + L"\\evil"), "zip slip: nothing written outside, no folder left");
         check(!present(zdir + L"\\cut") && readAll(zdir + L"\\fine\\inner\\hello.txt") == "hi", "a damaged ZIP leaves no folder; a good one keeps its sub-folder");
+    }
+    // ---- Video: extract audio, convert to MP4, trim (Media Foundation) ----
+    {
+        std::wstring vdir = root + L"\\video";
+        CreateDirectoryW(vdir.c_str(), nullptr);
+        std::wstring clip = vdir + L"\\v.mp4", broken = vdir + L"\\bad.mp4";
+        bool made = actionslaunch::mediaAvailable() && makeVideo(clip, 2);
+        check(made && actionsmedia::durationMs(clip) > 1700 && actionsmedia::durationMs(clip) < 2500, "fixture: a 2 s H.264 + AAC video written with Media Foundation");
+        writeBytes(broken, "this is not a video at all");
+        auto within = [](long long got, long long want, long long slack) { return got > want - slack && got < want + slack; };
+        {
+            auto pi = start(L"--action video.audio", {clip, broken});
+            check(until([] { return titled(L"Done:"); }, 60000) && titled(L"1 extracted, 1 failed"), "Extract audio: the broken file fails alone");
+            escape();
+            check(exitedClean(pi), "the process ends");
+            check(present(vdir + L"\\v.m4a") && within(actionsmedia::durationMs(vdir + L"\\v.m4a"), 2000, 400) && countMatching(vdir + L"\\.~shellarchy-*") == 0, "the M4A has the length of the video, no temp left");
+        }
+        {
+            auto pi = start(L"--action video.mp4", {clip});
+            check(until([] { return titled(L"Done:"); }, 60000) && titled(L"1 converted, 0 failed"), "Convert to MP4 runs");
+            escape();
+            check(exitedClean(pi), "the process ends");
+            check(present(vdir + L"\\v (2).mp4") && within(actionsmedia::durationMs(vdir + L"\\v (2).mp4"), 2000, 400), "the converted video has the same length, the taken name became (2)");
+        }
+        {
+            WritePrivateProfileStringW(L"actions", L"trim", L"0:00.5-1.5", configFile.c_str());
+            auto pi = start(L"--action video.trim", {clip});
+            check(until([] { return titled(L"The part to keep"); }), "Trim opens its page with a valid range");
+            PostMessageW(actionsWindow(), WM_COMMAND, 7 /*IdStart*/, 0);
+            check(until([] { return titled(L"Done:"); }, 60000) && titled(L"1 trimmed, 0 failed"), "Trim runs");
+            escape();
+            check(exitedClean(pi), "the process ends");
+            check(present(vdir + L"\\v-trim.mp4") && within(actionsmedia::durationMs(vdir + L"\\v-trim.mp4"), 1000, 350), "the trimmed video is about one second long");
+        }
     }
     // ---- Sort into folders (moves files), with Undo ----
     {
