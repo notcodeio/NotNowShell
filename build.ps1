@@ -43,7 +43,11 @@ try {
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
     & $Compiler c++ @common src/snip.cpp -o "$out\ShellarchySnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
-    & $Compiler c++ @common src/actions.cpp -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    # libwebp (third_party/libwebp, BSD-3, docs/THIRD-PARTY.md): the WebP encoder, linked statically into ShellarchyActions.exe only
+    $webp = Get-ChildItem third_party/libwebp/src, third_party/libwebp/sharpyuv -Recurse -Filter *.c | ForEach-Object { $_.FullName }
+    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -Ithird_party/libwebp -- @webp "-femit-bin=$out\libwebp.a"
+    if ($LASTEXITCODE) { throw 'libwebp build failed' }
+    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Actions build failed' }
     & $Compiler c++ @common src/onboarding.cpp -o "$out\ShellarchyOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }

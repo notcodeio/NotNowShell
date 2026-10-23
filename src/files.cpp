@@ -275,7 +275,7 @@ static void openActions(const actions::Action* action) {
     std::wstring folder = exe;
     folder.resize(folder.find_last_of(L"\\/") + 1);
     std::wstring extra = L"--config \"" + configPath + L"\"";
-    if (action) extra += std::wstring(L" --convert ") + (action->ext + 1);
+    if (action) extra += action->op == actions::Op::Convert ? std::wstring(L" --convert ") + (action->ext + 1) : std::wstring(L" --action ") + action->id;
     actionslaunch::launchAsync(folder + L"ShellarchyActions.exe", extra, files); // CreateProcess and the pipe are on a thread
 }
 static void populate() {
@@ -1294,7 +1294,7 @@ static void showMenu(POINT point, bool sorting, bool viewMenu) {
                 for (auto* action : fits) {
                     ui::MenuItem target;
                     target.id = ActionBase + (int)(action - actions::registry().data());
-                    target.label = std::wstring(tr::pick(L"Convert to ", L"Конвертировать в ")) + tr::pick(action->en, action->ru);
+                    target.label = tr::pick(action->en, action->ru);
                     actionsItem.sub.push_back(target);
                 }
                 allItem.id = ActionAll;

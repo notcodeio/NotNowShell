@@ -60,35 +60,50 @@ inline bool readable(FileKind k) {
     return k == FileKind::Png || k == FileKind::Jpeg || k == FileKind::Gif || k == FileKind::Bmp || k == FileKind::Tiff;
 }
 // ---- Action registry ------------------------------------------------------------------------------------------------
+// Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
+// (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
+enum class Op { Convert, Compress, Resize };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
-    const wchar_t* en;
+    const wchar_t* en; // the full label
     const wchar_t* ru;
-    FileKind output;
-    const wchar_t* ext; // with the dot
+    Op op;
+    FileKind output; // Convert only
+    const wchar_t* ext; // Convert only, with the dot
 };
 inline const std::vector<Action>& registry() {
     static const std::vector<Action> all = {
-        {L"convert.png", L"PNG", L"PNG", FileKind::Png, L".png"},
-        {L"convert.jpeg", L"JPEG", L"JPEG", FileKind::Jpeg, L".jpg"},
-        {L"convert.bmp", L"BMP", L"BMP", FileKind::Bmp, L".bmp"},
-        {L"convert.tiff", L"TIFF", L"TIFF", FileKind::Tiff, L".tiff"},
+        {L"convert.png", L"Convert to PNG", L"Конвертировать в PNG", Op::Convert, FileKind::Png, L".png"},
+        {L"convert.jpeg", L"Convert to JPEG", L"Конвертировать в JPEG", Op::Convert, FileKind::Jpeg, L".jpg"},
+        {L"convert.webp", L"Convert to WebP", L"Конвертировать в WebP", Op::Convert, FileKind::WebP, L".webp"},
+        {L"convert.bmp", L"Convert to BMP", L"Конвертировать в BMP", Op::Convert, FileKind::Bmp, L".bmp"},
+        {L"convert.tiff", L"Convert to TIFF", L"Конвертировать в TIFF", Op::Convert, FileKind::Tiff, L".tiff"},
+        {L"compress", L"Compress…", L"Сжать…", Op::Compress, FileKind::Unknown, L""},
+        {L"resize", L"Resize…", L"Изменить размер…", Op::Resize, FileKind::Unknown, L""},
     };
     return all;
 }
 // Only what can really be done to ALL of the selected files: every file must be readable, and a target equal to the kind of
-// all of them is left out (converting PNG to PNG is not an action). An empty selection has no actions.
+// all of them is left out (converting PNG to PNG is not an action). Compress takes JPEG and PNG only. An empty selection has no actions.
 inline std::vector<const Action*> availableActions(const std::vector<FileKind>& kinds) {
     std::vector<const Action*> out;
     if (kinds.empty()) return out;
     for (auto k : kinds)
         if (!readable(k)) return out;
     for (const auto& action : registry()) {
-        bool allSame = true;
-        for (auto k : kinds) allSame = allSame && k == action.output;
-        if (!allSame) out.push_back(&action);
+        bool allSame = true, compressible = true;
+        for (auto k : kinds) {
+            allSame = allSame && k == action.output;
+            compressible = compressible && (k == FileKind::Jpeg || k == FileKind::Png);
+        }
+        if (action.op == Op::Convert ? !allSame : action.op == Op::Compress ? compressible : true) out.push_back(&action);
     }
     return out;
+}
+inline const Action* byId(const std::wstring& id) {
+    for (const auto& action : registry())
+        if (id == action.id) return &action;
+    return nullptr;
 }
 // "jpg", ".JPEG", "tif" -> the convert action with that output (nullptr when none).
 inline const Action* convertByExtension(std::wstring ext) {
@@ -97,8 +112,60 @@ inline const Action* convertByExtension(std::wstring ext) {
     if (ext == L"jpeg") ext = L"jpg";
     if (ext == L"tif") ext = L"tiff";
     for (const auto& action : registry())
-        if (ext == action.ext + 1 || (ext == L"jpg" && action.output == FileKind::Jpeg) || (ext == L"tiff" && action.output == FileKind::Tiff)) return &action;
+        if (action.op == Op::Convert && ext == action.ext + 1) return &action;
     return nullptr;
+}
+// What a file of kind `input` becomes.
+inline FileKind outputKind(const Action& action, FileKind input) {
+    if (action.op == Op::Convert) return action.output;
+    return input == FileKind::Gif ? FileKind::Png : input;
+}
+inline const wchar_t* extensionFor(FileKind kind) {
+    switch (kind) {
+        case FileKind::Jpeg: return L".jpg";
+        case FileKind::Bmp: return L".bmp";
+        case FileKind::Tiff: return L".tiff";
+        case FileKind::WebP: return L".webp";
+        default: return L".png";
+    }
+}
+// ---- Parameters of Compress and Resize -------------------------------------------------------------------------------------
+// Compress: JPEG quality per preset (PNG ignores it: lossless). Resize: the long side in pixels, a negative value is a percentage.
+constexpr int CompressQuality[3] = {90, 80, 65};
+constexpr int ResizeTarget[4] = {1920, 1280, 800, -50};
+// The new size; never larger than the original (the same size means "nothing to do").
+inline void resized(uint32_t w, uint32_t h, int target, uint32_t& outW, uint32_t& outH) {
+    outW = w;
+    outH = h;
+    if (!w || !h || !target) return;
+    double scale = target < 0 ? -target / 100.0 : (double)target / std::max(w, h);
+    if (scale >= 1) return;
+    outW = std::max<uint32_t>(1, (uint32_t)(w * scale + .5));
+    outH = std::max<uint32_t>(1, (uint32_t)(h * scale + .5));
+}
+// "photo" -> "photo-min" / "photo-1920px" / "photo-50%"; Convert changes the extension and keeps the stem.
+inline std::wstring outputStem(const std::wstring& stem, const Action& action, int target) {
+    if (action.op == Op::Compress) return stem + L"-min";
+    if (action.op == Op::Resize) return stem + L"-" + (target < 0 ? std::to_wstring(-target) + L"%" : std::to_wstring(target) + L"px");
+    return stem;
+}
+// "980 B", "12.4 MB" / "12,4 МБ"
+inline std::wstring sizeText(uint64_t bytes, bool russian) {
+    const wchar_t* units[2][4] = {{L"B", L"KB", L"MB", L"GB"}, {L"Б", L"КБ", L"МБ", L"ГБ"}};
+    double value = (double)bytes;
+    int unit = 0;
+    while (value >= 1024 && unit < 3) value /= 1024, ++unit;
+    wchar_t text[32];
+    if (unit == 0 || value >= 100) swprintf(text, 32, L"%.0f %ls", value, units[russian][unit]);
+    else swprintf(text, 32, L"%.1f %ls", value, units[russian][unit]);
+    std::wstring out = text;
+    if (russian) std::replace(out.begin(), out.end(), L'.', L',');
+    return out;
+}
+// The whole selection after the action, from a sample that was really encoded: the same ratio for the rest.
+inline uint64_t estimateTotal(uint64_t sampleBefore, uint64_t sampleAfter, uint64_t totalBefore) {
+    if (!sampleBefore) return totalBefore;
+    return (uint64_t)((double)totalBefore * sampleAfter / sampleBefore + .5);
 }
 // ---- Output names ----------------------------------------------------------------------------------------------------
 // "name.jpg" for n <= 1, "name (2).jpg", "name (3).jpg" ...
@@ -126,9 +193,19 @@ inline bool canMove(JobState from, JobState to) {
 }
 // The pixel estimate before decoding: width x height x 4 bytes x 2.5 (decoded copy, converted copy, encoder state).
 inline uint64_t estimateBytes(uint64_t width, uint64_t height) { return width * height * 4 * 5 / 2; }
-// shortcut: one fixed ceiling per image, no shared memory budget (one worker at a time), upgrade with the worker pool (stage 1).
+// A ceiling per image (a picture over it is refused with a clear error) and a budget shared by all workers.
 constexpr uint64_t MaxImageBytes = 1ull << 30;
 inline bool tooLarge(uint64_t width, uint64_t height) { return !width || !height || estimateBytes(width, height) > MaxImageBytes; }
+// min(25% of the free RAM, 2 GB, [actions] memoryMb when set); at least 64 MB.
+inline uint64_t budgetBytes(uint64_t freeRam, int memoryMb) {
+    uint64_t budget = std::min<uint64_t>(freeRam / 4, 2ull << 30);
+    if (memoryMb > 0) budget = std::min<uint64_t>(budget, (uint64_t)memoryMb << 20);
+    return std::max<uint64_t>(budget, 64ull << 20);
+}
+// A job starts when it fits next to the running ones; one that does not fit even alone runs alone.
+inline bool admit(uint64_t inUse, uint64_t want, uint64_t budget, int running) { return running == 0 || inUse + want <= budget; }
+// min(cores / 2, 4) background workers, at least one, never more than there are files.
+inline int workerCount(unsigned cores, size_t files) { return (int)std::max<size_t>(1, std::min<size_t>({std::max(1u, cores / 2), 4, files})); }
 // ---- The file list over the pipe ---------------------------------------------------------------------------------------
 // UTF-16, every path ended by a NUL.
 inline std::wstring joinList(const std::vector<std::wstring>& paths) {
