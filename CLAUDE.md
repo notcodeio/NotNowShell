@@ -31,6 +31,7 @@ Module internals and past findings are NOT here: `docs/ARCHITECTURE.md` (how eac
 ## Code rules (not visible from the code)
 - A window class registered in a header that several modules include must use the registering module's own `HMODULE` and be unregistered with its last window.
 - Thread-pool work in the launcher goes through `submitPinned`. All work-area writes go through `workarea.hpp`; INI writes through `ConfigTransaction`/`writeConfigValue` (INI is UTF-16LE with BOM).
+- Colours come from the theme (`ui::Style`, `render::color(style.x)`): no new `RGB(`/`ColorF(` literals. `dev/check-hardcoded-colors.ps1` (run by `build.ps1 -Tests`) fails when a file has more than `dev/hardcoded-colors.allow` says; exceptions are listed in `docs/AUDIT-CUSTOMIZATION.md`.
 - Direct2D: layers on `HwndRenderTarget` need `D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE`; use `ui::FadeLayers` for any row stagger; long-lived `ID2D1Bitmap`/device objects must be released in the `EV_GAME` handler; do not keep geometries/stroke styles between paints; surfaces rebuild by `Device::epoch`.
 - Never call synchronous cross-process window APIs from the UI thread (`DeferWindowPos`, sync `SetWindowPos` to another thread's window): use async variants. Never inject into games.
 - Do not shorten the `keepWorkArea` pause (4 writes, ~11 s quiet).

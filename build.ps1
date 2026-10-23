@@ -77,6 +77,9 @@ try {
     Copy-Item "config/themes/*" "$out\themes" -Recurse -Force
     if (!(Test-Path "$out\shellarchy.ini") -and !(Test-Path "$out\aetherui.ini")) { Copy-Item config/shellarchy.ini "$out\shellarchy.ini" }
     if ($Tests) {
+        # Theme coverage: no new hard-coded colours (dev/check-hardcoded-colors.ps1, docs/AUDIT-CUSTOMIZATION.md)
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'dev\check-hardcoded-colors.ps1')
+        if ($LASTEXITCODE) { throw 'Hard-coded colour check failed' }
         & $Compiler c++ @common tests/brand_migration.cpp -o "$out\brand-migration-tests.exe" @libs
         if ($LASTEXITCODE) { throw 'Brand migration test build failed' }
         & "$out\brand-migration-tests.exe"
