@@ -7,6 +7,7 @@
 #include "strings.hpp"
 #include "ui_settings_capture.hpp"
 #include "ui_tiling_preview.hpp"
+#include "version.hpp"
 #include "accessibility_types.hpp"
 #include <commdlg.h>
 #include <cmath>
@@ -14,13 +15,14 @@
 
 namespace preferences {
 // Sections of the settings page. Language (a single choice) lives in Appearance.
-inline constexpr int GroupCount = 7;
+inline constexpr int GroupCount = 8;
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,
                             tr::PrefTray, tr::PrefLauncher};
     return group >= 0 && group < RulesGroup ? labels[group] : tr::ActSettings;
 }
 inline std::wstring groupName(int group) {
+    if (group == AboutGroup) return tr::pick(L"About", L"О программе");
     return group == RulesGroup ? std::wstring(tr::pick(L"Window rules", L"Правила программ")) : std::wstring(tr::get(groupLabel(group)));
 }
 // Labels that exist in one place only (shortcuts of pin/scratchpad and the rule editor) are written with both languages
@@ -145,6 +147,12 @@ inline std::wstring fieldName(const Field& field) {
         {L"@rule/delete", {L"Delete rule", L"Удалить правило"}},
         {L"@rulesaction/add", {L"Add rule", L"Добавить правило"}},
         {L"@rulesaction/test", {L"Check rules: hold here and drag onto a window", L"Проверка правил: зажмите здесь и перетащите на окно"}}};
+    if (field.section == L"@about") {
+        if (field.key == L"version") return tr::pick(L"Version", L"Версия");
+        if (field.key == L"config") return tr::pick(L"Settings file", L"Файл настроек");
+        if (field.key == L"licenses") return tr::pick(L"Third-party licenses (opens the folder)", L"Лицензии сторонних библиотек (откроется папка)");
+        return tr::pick(L"Open the data folder (settings and logs)", L"Открыть папку данных (настройки и журналы)");
+    }
     if (field.section == L"@rules") return field.key; // a rule row is named after the rule
     if (field.section == L"@learning") return tr::pick(L"Learning Shellarchy — watch and try", L"Знакомство с Shellarchy — посмотреть и попробовать");
     if (field.section == L"@safe")
@@ -234,10 +242,12 @@ class Page {
 public:
     // Header and bottom padding in DIP; status messages float above the list instead of owning a footer strip.
     static constexpr int TopDp = 72, FooterDp = 12;
+    // Pages of fields have "Reset"; the rules list and the About page do not.
+    bool resettable() const { return group >= 0 && group != RulesGroup && group != AboutGroup; }
     // The button went down at (x, y): remember what is under it (sliders and window picks have their own feedback).
     void holdAt(int x, int y, const RECT& client) {
         int key = ui::Press::None;
-        if (group >= 0 && group != RulesGroup && y < (int)style.px(64) && x > client.right - (int)style.px(132)) key = PressReset;
+        if (resettable() && y < (int)style.px(64) && x > client.right - (int)style.px(132)) key = PressReset;
         else if (y < (int)style.px(64) && x < (int)style.px(56)) key = PressBack;
         else if (y < client.bottom - (int)style.px(FooterDp) && at(y) >= 0) key = at(y);
         if (key == ui::Press::None) return;
@@ -264,6 +274,7 @@ private:
     std::wstring read(const std::wstring& section, const std::wstring& key, const std::wstring& fallback) const {
         auto found = drafts.find(path(section, key));
         if (found != drafts.end()) return found->second;
+        if (section == L"@about") return aboutValue(key);
         if (section == L"@rules") return ruleSummary(key);
         if (section == L"@rule") return ruleValue(key);
         return ini(host.config, section.c_str(), key.c_str(), fallback.c_str());
@@ -275,6 +286,30 @@ private:
     std::vector<Field> ruleRows;
     Field safeRow{3, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Panel and modules
     Field learningRow{3, L"@learning", L"open", L"", Kind::Action};
+    // The About page: two read-only lines (Text kind, never edited), the language choice (the Appearance field itself) and two buttons.
+    Field aboutVersion{AboutGroup, L"@about", L"version", L"", Kind::Text}, aboutConfig{AboutGroup, L"@about", L"config", L"", Kind::Text};
+    Field aboutLicenses{AboutGroup, L"@about", L"licenses", L"", Kind::Action}, aboutData{AboutGroup, L"@about", L"data", L"", Kind::Action};
+    static std::wstring parentFolder(const std::wstring& file) { return file.substr(0, file.find_last_of(L"\\/")); }
+    std::wstring aboutValue(const std::wstring& key) const {
+        if (key == L"version") return product::Version;
+        return key == L"config" ? std::wstring(host.config) : L"";
+    }
+    // "licenses" sits next to the program in the shipped package; a development build has none.
+    void openAbout(const std::wstring& key) {
+        std::wstring target;
+        if (key == L"data") target = parentFolder(host.config);
+        else {
+            wchar_t module[32768];
+            GetModuleFileNameW(nullptr, module, 32768);
+            target = parentFolder(module) + L"\\licenses";
+            if (GetFileAttributesW(target.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                notice = tr::pick(L"This build has no licenses folder", L"В этой сборке нет папки licenses");
+                noticeBad = true;
+                return;
+            }
+        }
+        run(window, target);
+    }
     bool editor = false;
     int editIndex = -1;                  // index in ruleList, -1 for a new rule
     std::wstring notice;                 // a message that floats above the list (validation, hints, results)
@@ -737,7 +772,7 @@ private:
     }
     void cancelEdit() { captureHook.stop(); editing = capturing = replace = false; buffer.clear(); }
     void requestReset() {
-        if (group < 0 || group == RulesGroup) return;
+        if (!resettable()) return;
         std::vector<ui::MenuItem> items(2);
         items[0].id = 1; items[0].label = tr::get(tr::SmartReset); items[0].danger = true;
         items[0].detail = tr::get(tr::SmartResetHint);
@@ -868,6 +903,14 @@ public:
             for (auto& field : ruleRows) rows.push_back(&field);
             return rows;
         }
+        if (group == AboutGroup) {
+            rows = {&aboutVersion, &aboutConfig};
+            for (auto& field : fields())
+                if (field.section == L"ui" && field.key == L"language") rows.push_back(&field);
+            rows.push_back(&aboutLicenses);
+            rows.push_back(&aboutData);
+            return rows;
+        }
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields())
             if (field.group == group && !(field.section == L"tray" && field.key == L"pinned")) rows.push_back(&field);
@@ -977,6 +1020,12 @@ public:
         if (selected >= (int)rows.size()) return;
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
+        if (field.section == L"@about") {
+            notice.clear(); noticeBad = false;
+            if (activate && field.kind == Kind::Action) openAbout(field.key);
+            changed();
+            return;
+        }
         if (field.section == L"@safe") {
             if (activate) command(host, safemode::active() ? RestartNormal : RestartSafe);
             return;
@@ -1156,11 +1205,11 @@ public:
     }
     void mouse(int x, int y, const RECT& client, bool click) {
         hover = at(y);
-        if (group >= 0 && group != RulesGroup && y < (int)style.px(64) && x > client.right - (int)style.px(132)) hover = -2;
+        if (resettable() && y < (int)style.px(64) && x > client.right - (int)style.px(132)) hover = -2;
         if (y >= client.bottom - (int)style.px(FooterDp)) hover = -1;
         if (!click) { if (hover >= 0 && hover != selected && !editing && !capturing) selected = hover; // one highlight: the pointer moves the selection
             changed(false); return; }
-        if (group >= 0 && group != RulesGroup && y < (int)style.px(64) && x > client.right - (int)style.px(132)) {
+        if (resettable() && y < (int)style.px(64) && x > client.right - (int)style.px(132)) {
             requestReset(); return;
         }
         if (y < (int)style.px(64) && x < (int)style.px(56)) {
@@ -1191,6 +1240,7 @@ public:
     LONG fieldIdentity(const Field& field) const {
         if (field.section == L"@learning") return 6001;
         if (field.section == L"@safe") return 6000;
+        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
                 if (ruleRows[index].section == field.section && ruleRows[index].key == field.key) return 5000 + (LONG)index;
@@ -1220,7 +1270,7 @@ public:
         if (active) {
             add(1, ROLE_SYSTEM_PUSHBUTTON, 0, a11y::Activate,
                 {0, 0, (LONG)style.px(56), (LONG)style.px(64)}, {tr::get(tr::FilesBack), L"", L"", tr::get(tr::FilesBack), L"Alt+Left"});
-            if (group >= 0 && group != RulesGroup)
+            if (resettable())
                 add(2, ROLE_SYSTEM_PUSHBUTTON, 0, a11y::Activate,
                     {client.right - (LONG)style.px(132), 0, client.right, (LONG)style.px(64)},
                     {tr::get(tr::SmartReset), L"", tr::get(tr::SmartResetHint), tr::get(tr::SmartReset), L"Ctrl+R"});
@@ -1260,6 +1310,7 @@ public:
                     detail = std::to_wstring(field.low) + L"…" + std::to_wstring(field.high) + L". " + detail;
                 }
                 if (field.kind == Kind::Action) role = ROLE_SYSTEM_PUSHBUTTON;
+                if (field.section == L"@about" && field.kind != Kind::Action) { role = ROLE_SYSTEM_STATICTEXT; state |= STATE_SYSTEM_READONLY; actions = a11y::Focus; }
                 if (invalid.count(name)) { state |= STATE_SYSTEM_ALERT_HIGH; detail = tr::get(tr::PrefInvalid); }
                 if (failed) detail = tr::get(tr::PrefSaveFailed);
                 add(fieldIdentity(field), role, state, actions, bounds,
@@ -1287,7 +1338,7 @@ public:
         if (request.child == 1 && request.action == a11y::Activate) {
             back(); return TRUE;
         }
-        if (request.child == 2 && group >= 0 && group != RulesGroup && request.action == a11y::Activate) { requestReset(); return TRUE; }
+        if (request.child == 2 && resettable() && request.action == a11y::Activate) { requestReset(); return TRUE; }
         int index = -1;
         auto rows = entries();
         if (group < 0 && request.child >= 1000 && request.child < 1000 + GroupCount) index = request.child - 1000;
@@ -1305,7 +1356,7 @@ public:
             } else adjust(1, true);
             return TRUE;
         }
-        if (request.action != a11y::SetValue || group < 0 || request.length > 4095 || rows[index]->kind == Kind::Action || rows[index]->section == L"@rules") return FALSE;
+        if (request.action != a11y::SetValue || group < 0 || request.length > 4095 || rows[index]->kind == Kind::Action || rows[index]->section == L"@rules" || rows[index]->section == L"@about") return FALSE;
         const auto& field = *rows[index];
         auto value = std::wstring(request.value ? request.value : L"", request.length);
         if (field.kind == Kind::Indicator) {
@@ -1336,6 +1387,7 @@ public:
     std::wstring summaryFor(int index) const {
         static const wchar_t* keys[GroupCount][2] = {{L"appearance", L"palette"}, {L"windows", L"layout"}, {L"keys", L"modifier"},
                                                      {L"appearance", L"panelPosition"}, {nullptr, nullptr}, {nullptr, nullptr}};
+        if (index == AboutGroup) return product::Version;
         if (index < 0 || index >= GroupCount || !keys[index][0]) return L"";
         for (const auto& field : fields())
             if (field.section == keys[index][0] && field.key == keys[index][1]) {
@@ -1355,7 +1407,7 @@ public:
         if (float held = press.of(PressBack); held > .001f)
             ui::pressShade(canvas, ui::pressedBox(D2D1::RectF((float)back.left, style.px(12), (float)back.right, style.px(52)), held, style.s), ui::radius::Row, held);
         canvas.text(L"‹", back, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
-        bool hasReset = group >= 0 && group != RulesGroup;
+        bool hasReset = resettable();
         RECT heading{back.right, 0, client.right - (LONG)style.px(hasReset ? 136 : ui::space::Large), back.bottom};
         canvas.text(group == RulesGroup && editor ? (editIndex >= 0 ? ruleDraft.name : std::wstring(tr::pick(L"New rule", L"Новое правило"))) : groupName(group),
                     heading, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
