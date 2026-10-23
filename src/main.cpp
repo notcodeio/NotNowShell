@@ -584,7 +584,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 7) {
                 if (gameInFront()) { SetTimer(w, 7, 15000, nullptr); return 0; }
                 KillTimer(w, 7);
-                if (onboarding::firstRun(configPath) && GetFileAttributesW((root + L"\\ShellarchyOnboarding.exe").c_str()) != INVALID_FILE_ATTRIBUTES)
+                if (onboarding::enabled(configPath.c_str()) && onboarding::firstRun(configPath) && GetFileAttributesW((root + L"\\ShellarchyOnboarding.exe").c_str()) != INVALID_FILE_ATTRIBUTES)
                     PostMessageW(w, EV_COMMAND, ShowOnboarding, 0);
                 return 0;
             }
@@ -1132,7 +1132,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (auto notice : startupNotices) PostMessageW(controller, EV_TILING_NOTICE, notice.first, notice.second);
     startupNotices.clear();
     PostMessageW(controller, EV_REFRESH, 0, 0);
-    if (!flag(L"--config") && !flag(L"--no-onboarding") && !shellMode && !safeActive && onboarding::firstRun(configPath))
+    if (!flag(L"--config") && !flag(L"--no-onboarding") && !shellMode && !safeActive && onboarding::enabled(configPath.c_str()) && onboarding::firstRun(configPath))
         SetTimer(controller, 7, 1800, nullptr);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {

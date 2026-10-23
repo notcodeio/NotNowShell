@@ -1230,7 +1230,7 @@ public:
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields())
             if (field.group == group && !(field.section == L"tray" && field.key == L"pinned")) rows.push_back(&field);
-        if (group == learningRow.group) rows.push_back(&learningRow);
+        if (group == learningRow.group && read(L"onboarding", L"enabled", L"0") == L"1") rows.push_back(&learningRow);
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
         if (group == 4) {
             auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
