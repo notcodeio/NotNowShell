@@ -48,7 +48,9 @@ struct Content {
     std::vector<std::vector<peek::Span>> spans;
     std::vector<Entry> entries;
 };
-static HWND window, explorerWindow;
+static HWND window, explorerWindow, explorerFocus, ownerFiles; // the file manager window the preview follows (Explorer: top-level and list; Files: its window)
+static bool firstShow = true;
+static void followInFileManager(const std::wstring& path);
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
@@ -99,7 +101,7 @@ static void applyGeometry() {
     float visible = openVisibility();
     frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, panelHeight, panelHeight, dpi), visible, !flyout.on);
 }
-static bool pinned = false, pinHot = false;
+static bool pinned = false, pinHot = false, sizing = false;
 static UINT closeKey = VK_SPACE; // the key of `[keys] peek` closes the window too (when it is a plain key)
 static RECT openRect();
 static RECT pinRect() {
@@ -523,6 +525,7 @@ static void show(const std::wstring& path) {
     player.close();
     mediaPending = mediaFailed = false;
     currentPath = path;
+    followInFileManager(path);
     if (window) SetWindowTextW(window, (std::wstring(L"Shellarchy — ") + peek::leaf(path)).c_str());
     listNeighbours(path);
     scrollLine = scrollRow = 0;
@@ -599,6 +602,16 @@ static int visibleLines() {
     return std::max(1, (int)((bodyRect().bottom - bodyRect().top - 16 * s) / (19 * s)));
 }
 static int visibleRows() { return std::max<int>(1, (int)(bodyRect().bottom - bodyRect().top - px(16)) / px(34)); }
+static void saveAudio() {
+    writeConfigValue(configPath.c_str(), L"peek", L"volume", std::to_wstring((int)lround(player.volume() * 100)).c_str());
+    writeConfigValue(configPath.c_str(), L"peek", L"muted", player.muted() ? L"1" : L"0");
+}
+static void changeVolume(double delta) {
+    player.setVolume(player.volume() + delta);
+    if (player.muted() && delta > 0) player.setMuted(false);
+    saveAudio();
+    InvalidateRect(window, nullptr, FALSE);
+}
 // ---- Player controls ----------------------------------------------------------------------------------------------------
 enum class Part { None, Play, Seek, Mute, Volume };
 static bool audioFile() {
@@ -649,6 +662,7 @@ static void volumeTo(int x) {
     player.setVolume((double)(x - b.volume.left) / std::max<long>(1, b.volume.right - b.volume.left));
     if (player.muted()) player.setMuted(false);
     wake();
+    InvalidateRect(window, nullptr, FALSE);
 }
 static void drawControls(const ui::Canvas& c) {
     float s = style.s;
@@ -799,14 +813,13 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     float footerTop = (float)(r.bottom - px(FooterH));
     ui::divider(c, 0, (float)r.right, footerTop);
     float cy = footerTop + px(FooterH) / 2.f, x = (float)px(Pad), right = (float)(r.right - px(Pad));
-    if (neighbours.size() > 1 && neighbourIndex >= 0) x = hintAt(c, x, right, cy, L"← →", either(L"browse ", L"листать ") + std::to_wstring(neighbourIndex + 1) + either(L" of ", L" из ") + std::to_wstring(neighbours.size()));
     x = hintAt(c, x, right, cy, L"Space", either(L"close", L"закрыть"));
     x = hintAt(c, x, right, cy, L"Enter", either(L"open", L"открыть"));
     x = hintAt(c, x, right, cy, L"Ctrl+C", either(L"path", L"путь"));
-    if (content.kind == Kind::Pdf && content.pages > 1) hintAt(c, x, right, cy, L"↑ ↓", either(L"page ", L"стр. ") + std::to_wstring(content.page + 1) + either(L" of ", L" из ") + std::to_wstring(content.pages));
+    if (content.kind == Kind::Pdf && content.pages > 1) hintAt(c, x, right, cy, L"PgUp PgDn", either(L"page ", L"стр. ") + std::to_wstring(content.page + 1) + either(L" of ", L" из ") + std::to_wstring(content.pages));
     else if (showControls()) hintAt(c, x, right, cy, L"K", either(L"play / pause · J L seek", L"пауза · J L перемотка"));
     else if (!content.pixels.empty() && (content.kind == Kind::Image || content.kind == Kind::Pdf)) hintAt(c, x, right, cy, L"+  −", either(L"zoom", L"масштаб"));
-    else if (!content.lines.empty() || content.kind == Kind::Folder || content.kind == Kind::Archive) hintAt(c, x, right, cy, L"↑ ↓", either(L"scroll", L"прокрутка"));
+    else if (!content.lines.empty() || content.kind == Kind::Folder || content.kind == Kind::Archive) hintAt(c, x, right, cy, L"PgUp PgDn", either(L"scroll", L"прокрутка"));
 }
 static void draw() {
     RECT r;
@@ -846,7 +859,7 @@ static void tick() {
     busy |= ui::approach(openAmount, openHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(contentAmount, 1.f, dt, ui::time::Base);
     busy |= press.step(dt, ui::reducedMotion());
-    applyGeometry();
+    if (!sizing) applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
     if (ui::popupGone(openedAt, closingAt, closing, now)) {
         DestroyWindow(window);
@@ -1003,6 +1016,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 wake();
             } else if (part == Part::Mute) {
                 player.setMuted(!player.muted());
+                saveAudio();
                 InvalidateRect(w, nullptr, FALSE);
             } else if (part == Part::Seek) {
                 seekDrag = true;
@@ -1026,6 +1040,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             bool held = press.held; // ReleaseCapture lets go of the press at once: read it first
             press.up();
+            if (volumeDrag) saveAudio(); // the level is kept for the next preview
             dragging = seekDrag = volumeDrag = false;
             if (GetCapture() == w) ReleaseCapture();
             wake();
@@ -1057,12 +1072,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 case VK_LEFT: step(-1); break;
                 case VK_RIGHT: step(1); break;
                 case VK_UP:
-                    if (showControls()) player.setVolume(player.volume() + .05), InvalidateRect(w, nullptr, FALSE);
-                    else scrollBy(-1);
+                    if (ctrl && showControls()) changeVolume(.05);
+                    else step(-1);
                     break;
                 case VK_DOWN:
-                    if (showControls()) player.setVolume(player.volume() - .05), InvalidateRect(w, nullptr, FALSE);
-                    else scrollBy(1);
+                    if (ctrl && showControls()) changeVolume(-.05);
+                    else step(1);
                     break;
                 case 'K':
                     if (showControls()) player.toggle(), wake();
@@ -1074,7 +1089,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                     if (showControls()) player.seek(player.position() + (GetKeyState(VK_SHIFT) < 0 ? 30 : 5)), wake();
                     break;
                 case 'M':
-                    if (showControls()) player.setMuted(!player.muted()), InvalidateRect(w, nullptr, FALSE);
+                    if (showControls()) player.setMuted(!player.muted()), saveAudio(), InvalidateRect(w, nullptr, FALSE);
                     break;
                 case VK_PRIOR: scrollBy(-(content.lines.empty() ? visibleRows() : visibleLines()) + 1); break;
                 case VK_NEXT: scrollBy((content.lines.empty() ? visibleRows() : visibleLines()) - 1); break;
@@ -1098,6 +1113,59 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 activated = true;
             return 0;
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
+        case WM_NCCALCSIZE:
+            if (a) return 0; // no frame: the whole window is the client area, the thick frame only gives the resize borders
+            break;
+        case WM_NCHITTEST: {
+            POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            RECT r;
+            GetWindowRect(w, &r);
+            int edge = px(6);
+            bool left = p.x < r.left + edge, right = p.x >= r.right - edge, top = p.y < r.top + edge, bottom = p.y >= r.bottom - edge;
+            if (top && left) return HTTOPLEFT;
+            if (top && right) return HTTOPRIGHT;
+            if (bottom && left) return HTBOTTOMLEFT;
+            if (bottom && right) return HTBOTTOMRIGHT;
+            if (left) return HTLEFT;
+            if (right) return HTRIGHT;
+            if (top) return HTTOP;
+            if (bottom) return HTBOTTOM;
+            POINT inside{p.x - r.left, p.y - r.top};
+            auto open = openRect();
+            auto pin = pinRect();
+            if (inside.y < px(HeaderH) && !PtInRect(&open, inside) && !PtInRect(&pin, inside)) return HTCAPTION; // the header drags the window
+            return HTCLIENT;
+        }
+        case WM_NCLBUTTONDBLCLK: return 0; // no maximize by a double click on the header
+        case WM_GETMINMAXINFO: {
+            auto info = (MINMAXINFO*)b;
+            info->ptMinTrackSize.x = px(480);
+            info->ptMinTrackSize.y = px(340);
+            return 0;
+        }
+        case WM_SIZE:
+            if (a != SIZE_MINIMIZED) {
+                panelWidth = LOWORD(b);
+                panelHeight = HIWORD(b);
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        case WM_ENTERSIZEMOVE:
+            sizing = true;
+            return 0;
+        case WM_EXITSIZEMOVE: {
+            sizing = false;
+            RECT r;
+            GetWindowRect(w, &r);
+            placement.x = r.left;
+            placement.y = r.top;
+            panelWidth = r.right - r.left;
+            panelHeight = r.bottom - r.top;
+            frameShown = flyouts::Shown{}; // what was given to Windows is stale now
+            writeConfigValue(configPath.c_str(), L"peek", L"width", std::to_wstring(MulDiv(panelWidth, 96, dpi)).c_str());
+            writeConfigValue(configPath.c_str(), L"peek", L"height", std::to_wstring(MulDiv(panelHeight, 96, dpi)).c_str());
+            return 0;
+        }
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
             player.close();
@@ -1187,6 +1255,89 @@ static std::wstring explorerSelection(HWND top, HWND focus) {
     shell->Release();
     return path;
 }
+// The file manager follows the preview: the item that is shown is selected there, so closing the preview leaves the selection where
+// the user browsed to. Explorer is asked on a thread of its own (a stalled Explorer must not stall the preview).
+static void selectInExplorer(HWND top, HWND focus, std::wstring path) {
+    auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    IShellWindows* shell = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&shell)))) {
+        auto trySelect = [&](IDispatch* dispatch) {
+            IServiceProvider* services = nullptr;
+            bool done = false;
+            if (SUCCEEDED(dispatch->QueryInterface(IID_PPV_ARGS(&services)))) {
+                IShellBrowser* browser = nullptr;
+                if (SUCCEEDED(services->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&browser))) && browser) {
+                    IShellView* view = nullptr;
+                    HWND viewWindow = nullptr;
+                    if (SUCCEEDED(browser->QueryActiveShellView(&view)) && view) {
+                        if (SUCCEEDED(view->GetWindow(&viewWindow)) && viewWindow && (viewWindow == focus || IsChild(viewWindow, focus))) {
+                            PIDLIST_ABSOLUTE full = nullptr;
+                            if (SUCCEEDED(SHParseDisplayName(path.c_str(), nullptr, &full, 0, nullptr)) && full) {
+                                if (auto child = ILFindLastID(full))
+                                    done = SUCCEEDED(view->SelectItem(child, SVSI_SELECT | SVSI_DESELECTOTHERS | SVSI_ENSUREVISIBLE | SVSI_FOCUSED));
+                                CoTaskMemFree(full);
+                            }
+                        }
+                        view->Release();
+                    }
+                    browser->Release();
+                }
+                services->Release();
+            }
+            return done;
+        };
+        wchar_t cls[64]{};
+        GetClassNameW(top, cls, 64);
+        if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")) {
+            VARIANT location, root;
+            VariantInit(&location);
+            VariantInit(&root);
+            location.vt = VT_I4;
+            location.lVal = CSIDL_DESKTOP;
+            long found = 0;
+            IDispatch* dispatch = nullptr;
+            if (SUCCEEDED(shell->FindWindowSW(&location, &root, SWC_DESKTOP, &found, SWFO_NEEDDISPATCH, &dispatch)) && dispatch) {
+                trySelect(dispatch);
+                dispatch->Release();
+            }
+        } else {
+            long count = 0;
+            shell->get_Count(&count);
+            for (long i = 0; i < count; ++i) {
+                VARIANT index;
+                VariantInit(&index);
+                index.vt = VT_I4;
+                index.lVal = i;
+                IDispatch* dispatch = nullptr;
+                if (FAILED(shell->Item(index, &dispatch)) || !dispatch) continue;
+                bool done = false;
+                IWebBrowser2* browser = nullptr;
+                if (SUCCEEDED(dispatch->QueryInterface(IID_PPV_ARGS(&browser)))) {
+                    SHANDLE_PTR handle = 0;
+                    if (SUCCEEDED(browser->get_HWND(&handle)) && (HWND)handle == top) done = trySelect(dispatch);
+                    browser->Release();
+                }
+                dispatch->Release();
+                if (done) break;
+            }
+        }
+        shell->Release();
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+}
+static void followInFileManager(const std::wstring& path) {
+    if (firstShow) {
+        firstShow = false; // the file that was asked for is already the selected one
+        return;
+    }
+    if (ownerFiles && IsWindow(ownerFiles)) {
+        COPYDATASTRUCT data{0x4B454550 /* "PEEK" */, (DWORD)((path.size() + 1) * sizeof(wchar_t)), (PVOID)path.c_str()};
+        DWORD_PTR result = 0;
+        SendMessageTimeoutW(ownerFiles, WM_COPYDATA, (WPARAM)window, (LPARAM)&data, SMTO_ABORTIFHUNG, 300, &result);
+    } else if (explorerWindow && IsWindow(explorerWindow)) {
+        std::thread(selectInExplorer, explorerWindow, explorerFocus ? explorerFocus : explorerWindow, path).detach();
+    }
+}
 static bool sendToOpenWindow(const std::wstring& path) {
     HWND open = nullptr;
     for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, PeekClass, nullptr)) != nullptr;)
@@ -1218,6 +1369,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
             else if (!wcscmp(args[i], L"--path") && i + 1 < argc) file = args[++i];
             else if (!wcscmp(args[i], L"--explorer")) fromExplorer = true;
+            else if (!wcscmp(args[i], L"--owner") && i + 1 < argc) ownerFiles = (HWND)(UINT_PTR)_wcstoui64(args[++i], nullptr, 10);
             else if (!wcscmp(args[i], L"--hwnd") && i + 1 < argc) top = (HWND)(UINT_PTR)_wcstoui64(args[++i], nullptr, 10);
             else if (!wcscmp(args[i], L"--focus") && i + 1 < argc) focus = (HWND)(UINT_PTR)_wcstoui64(args[++i], nullptr, 10);
         }
@@ -1229,6 +1381,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (!top || !IsWindow(top)) return 0;
         file = explorerSelection(top, focus ? focus : top);
         explorerWindow = top;
+        explorerFocus = focus;
     }
     if (file.empty()) {
         if (SUCCEEDED(com)) CoUninitialize();
@@ -1252,7 +1405,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready();
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), PeekClass,
-                             tr::pick(L"Shellarchy — preview", L"Shellarchy — предпросмотр"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+                             tr::pick(L"Shellarchy — preview", L"Shellarchy — предпросмотр"), WS_POPUP | WS_THICKFRAME, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
@@ -1262,6 +1415,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (glassOn) flyout.enable(window, style.bg);
     panelWidth = px(700);
     panelHeight = px(540);
+    {
+        // the size the user last gave the window, and the volume they last chose
+        int savedW = (int)GetPrivateProfileIntW(L"peek", L"width", 700, configPath.c_str()), savedH = (int)GetPrivateProfileIntW(L"peek", L"height", 540, configPath.c_str());
+        panelWidth = px(std::clamp(savedW, 480, 4000));
+        panelHeight = px(std::clamp(savedH, 340, 3000));
+        player.setVolume(GetPrivateProfileIntW(L"peek", L"volume", 80, configPath.c_str()) / 100.0);
+        player.setMuted(GetPrivateProfileIntW(L"peek", L"muted", 0, configPath.c_str()) != 0);
+    }
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
@@ -1269,6 +1430,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // in the middle of the monitor the file manager is on
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(explorerWindow ? explorerWindow : GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY), &mi);
+    panelWidth = std::min<int>(panelWidth, (int)(mi.rcWork.right - mi.rcWork.left) - px(24));
+    panelHeight = std::min<int>(panelHeight, (int)(mi.rcWork.bottom - mi.rcWork.top) - px(24));
     placement.anchoredTop = true;
     placement.x = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - panelWidth) / 2;
     placement.y = mi.rcWork.top + std::max<int>(px(12), ((mi.rcWork.bottom - mi.rcWork.top) - panelHeight) / 2);

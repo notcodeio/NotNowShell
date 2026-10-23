@@ -79,6 +79,9 @@ struct Place {
 struct Hit { RECT box; int command; };
 static std::vector<Tab> tabs(1);
 static std::vector<Place> places;
+static int sidebarScroll = 0;      // pixels the sidebar list is scrolled by (the wheel over it)
+static int sidebarContentEnd = 0;  // pixels: where the list ends, measured by the last paint
+static RECT sidebarView{};         // the visible part of the list, in client pixels
 static std::vector<Hit> hits;
 static std::vector<std::wstring> breadcrumbPaths;
 static size_t activeTab = 0;
@@ -238,7 +241,7 @@ static void openPeek() {
     GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
     std::wstring folder = exe;
     folder.resize(folder.find_last_of(L"\\/") + 1);
-    auto arguments = L"--path \"" + paths.front() + L"\" --config \"" + configPath + L"\"";
+    auto arguments = L"--path \"" + paths.front() + L"\" --owner " + std::to_wstring((unsigned long long)(UINT_PTR)window) + L" --config \"" + configPath + L"\"";
     ShellExecuteW(nullptr, L"open", (folder + L"ShellarchyPeek.exe").c_str(), arguments.c_str(), folder.c_str(), SW_SHOWNORMAL);
 }
 static void populate() {
@@ -898,7 +901,9 @@ static void loadPlaces() {
     wchar_t drives[256]{};
     GetLogicalDriveStringsW(256, drives);
     for (auto drive = drives; *drive; drive += wcslen(drive) + 1) {
-        if (GetDriveTypeW(drive) != DRIVE_FIXED) continue;
+        UINT driveType = GetDriveTypeW(drive);
+        if (driveType != DRIVE_FIXED && driveType != DRIVE_REMOVABLE && driveType != DRIVE_REMOTE) continue; // internal, USB and network disks
+        if (driveType == DRIVE_REMOVABLE && drive[0] <= L'B') continue; // floppy letters
         wchar_t label[256]{};
         GetVolumeInformationW(drive, label, 256, nullptr, nullptr, nullptr, nullptr, 0);
         Place place{std::wstring(label) + (label[0] ? L" (" : L"(") + std::wstring(drive, 2) + L")",
@@ -1234,26 +1239,37 @@ static void paint() {
     hits.push_back({searchBox, FocusSearch});
     ui::divider(canvas, 0, (float)width, (float)px(102));
     canvas.fill(D2D1::RectF(0, (float)px(103), (float)layout.sidebar, (float)layout.bottom), 0, render::color(style.chrome));
-    text(tr::get(tr::FilesFavorites), {px(22), px(116), layout.sidebar, px(148)}, 11, true);
+    // The list scrolls when the window is too short for it (the wheel over the sidebar): the rows are drawn shifted by sidebarScroll
+    // inside a clip, and what is outside the visible part takes no clicks.
+    sidebarView = RECT{0, px(103), layout.sidebar, layout.bottom - px(48)};
+    canvas.rt->PushAxisAlignedClip(render::rect(sidebarView), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    text(tr::get(tr::FilesFavorites), {px(22), px(116) - sidebarScroll, layout.sidebar, px(148) - sidebarScroll}, 11, true);
     int placeY = 155;
     bool driveHeading = false;
+    auto clickable = [&](RECT box) { // the part of a sidebar row that is on screen
+        RECT clipped{};
+        return IntersectRect(&clipped, &box, &sidebarView) ? clipped : RECT{};
+    };
     for (size_t index = 0; index < places.size(); ++index) {
         const auto& place = places[index];
         if (place.drive && !driveHeading) {
             placeY += 14;
-            ui::divider(canvas, (float)px(20), (float)(layout.sidebar - px(20)), (float)px(placeY));
-            text(tr::get(tr::FilesDevices), {px(22), px(placeY + 8), layout.sidebar, px(placeY + 40)}, 11, true);
+            ui::divider(canvas, (float)px(20), (float)(layout.sidebar - px(20)), (float)(px(placeY) - sidebarScroll));
+            text(tr::get(tr::FilesDevices), {px(22), px(placeY + 8) - sidebarScroll, layout.sidebar, px(placeY + 40) - sidebarScroll}, 11, true);
             placeY += 48; driveHeading = true;
         }
         int rowHeight = place.drive ? 66 : 38;
-        if (px(placeY + rowHeight) > layout.bottom - px(48)) break;
-        RECT row{px(10), px(placeY), layout.sidebar - px(10), px(placeY + rowHeight)};
+        RECT row{px(10), px(placeY) - sidebarScroll, layout.sidebar - px(10), px(placeY + rowHeight) - sidebarScroll};
+        if (row.bottom < sidebarView.top || row.top > sidebarView.bottom) { // not on screen
+            placeY += rowHeight;
+            continue;
+        }
         bool selected = !_wcsicmp(place.path.c_str(), directory.c_str());
         ui::State state; state.hot = hoverAmount(PlaceBase + (int)index);
         state.pressed = commandPress.of(PlaceBase + (int)index);
         if (style.clarity && selected) state.hot = 1.f; // a sidebar keeps a grey selection, as in Finder
         ui::row(canvas, render::rect(row), L"", L"", nullptr, selected && !style.clarity, state);
-        hits.push_back({row, PlaceBase + (int)index});
+        hits.push_back({clickable(row), PlaceBase + (int)index});
         fileui::icon(canvas, device, place.icon, {px(20), row.top, px(44), row.top + px(36)}, canvas.fg(.85f));
         text(place.label, {px(54), row.top, row.right - px(4), row.top + px(36)}, 12);
         if (place.drive && place.total) {
@@ -1265,6 +1281,9 @@ static void paint() {
         }
         placeY += rowHeight;
     }
+    canvas.rt->PopAxisAlignedClip();
+    sidebarContentEnd = px(placeY) + px(12);
+    sidebarScroll = std::clamp(sidebarScroll, 0, std::max(0, sidebarContentEnd - (int)sidebarView.bottom));
     { // the recycle bin: a place like the others (selected while shown), with its item count
         RECT binBox{px(10), layout.bottom - px(48), layout.sidebar - px(10), layout.bottom - px(10)};
         hits.push_back({binBox, RecycleView});
@@ -1778,9 +1797,37 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             return 0;
         }
         case WM_CAPTURECHANGED: pressedCommand = 0; commandPress.up(); wake(); InvalidateRect(control, nullptr, FALSE); return 0;
+        case WM_COPYDATA: { // the quick preview moved to another file: select it here (ShellarchyPeek.exe, `--owner`)
+            auto data = (COPYDATASTRUCT*)second;
+            if (data && data->dwData == 0x4B454550 && data->lpData && data->cbData >= sizeof(wchar_t)) {
+                std::wstring path((const wchar_t*)data->lpData, data->cbData / sizeof(wchar_t));
+                while (!path.empty() && path.back() == L'\0') path.pop_back();
+                auto cut = path.find_last_of(L"\\/");
+                if (cut != std::wstring::npos && !_wcsicmp(path.substr(0, cut).c_str(), directory.c_str())) {
+                    auto name = path.substr(cut + 1);
+                    for (size_t i = 0; i < entries.size(); ++i)
+                        if (!_wcsicmp(entries[i].name.c_str(), name.c_str())) {
+                            ListView_SetItemState(list, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+                            ListView_SetItemState(list, (int)i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+                            ListView_EnsureVisible(list, (int)i, FALSE);
+                            break;
+                        }
+                }
+            }
+            return TRUE;
+        }
         case WM_MOUSEWHEEL: {
             POINT point{GET_X_LPARAM(second), GET_Y_LPARAM(second)};
             ScreenToClient(control, &point);
+            if (PtInRect(&sidebarView, point)) {
+                int limit = std::max(0, sidebarContentEnd - (int)sidebarView.bottom);
+                int moved = std::clamp(sidebarScroll - GET_WHEEL_DELTA_WPARAM(first) * px(60) / 120, 0, limit);
+                if (moved != sidebarScroll) {
+                    sidebarScroll = moved;
+                    InvalidateRect(control, nullptr, FALSE);
+                }
+                return 0;
+            }
             if (PtInRect(&previewBounds, point) && preview.kind == filepreview::Kind::Text) {
                 previewScroll = std::clamp(previewScroll - GET_WHEEL_DELTA_WPARAM(first) * px(48) / 120.f, 0.f, previewScrollLimit);
                 InvalidateRect(control, &previewBounds, FALSE);
