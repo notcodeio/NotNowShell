@@ -2,6 +2,7 @@
 // Unit checks for actions_model.hpp (Shellarchy Actions, stage 0).
 #include "../src/actions_model.hpp"
 #include "../src/actions_rename.hpp"
+#include "../src/actions_pdf.hpp"
 #include <set>
 
 template <class Check> void runActionsTests(Check check) {
@@ -22,11 +23,11 @@ template <class Check> void runActionsTests(Check check) {
         for (auto* a : v) s += std::wstring(a->id) + L" ";
         return s;
     };
-    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize rename ", "actions: a PNG selection does not offer PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize rename ", "actions: three PNGs: still no PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize rename ", "actions: a mixed selection offers every target");
-    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize rename ", "actions: a JPEG selection does not offer JPEG");
-    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize rename ", "actions: GIF in the selection: no Compress");
+    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf rename ", "actions: a PNG selection does not offer PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf rename ", "actions: three PNGs: still no PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf rename ", "actions: a mixed selection offers every target");
+    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf rename ", "actions: a JPEG selection does not offer JPEG");
+    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf rename ", "actions: GIF in the selection: no Compress");
     check(byId(L"compress") && byId(L"compress")->op == Op::Compress && !byId(L"nope") && convertByExtension(L"webp") == byId(L"convert.webp") && !convertByExtension(L"min"),
           "actions: lookup by id and by extension");
     check(outputKind(*byId(L"resize"), FileKind::Gif) == FileKind::Png && outputKind(*byId(L"compress"), FileKind::Jpeg) == FileKind::Jpeg && outputKind(*byId(L"convert.webp"), FileKind::Png) == FileKind::WebP &&
@@ -105,7 +106,7 @@ template <class Check> void runActionsTests(Check check) {
               "rename: valid Windows file names");
         check(applyTemplate(L"{name}{x}{n:2}{", L"a", 5) == L"a{x}05{" && applyTemplate(L"{n:0}", L"a", 5) == L"5", "rename: unknown braces stay as typed");
         auto pins = arrange(availableActions({FileKind::Png}), [](const Action& x) { return std::wstring(x.id) == L"compress" ? Pin::Favorite : std::wstring(x.id) == L"convert.jpeg" ? Pin::Hidden : Pin::Normal; });
-        check(pins.size() == 6 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
+        check(pins.size() == 7 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
         HistoryEntry h;
         h.when = 1700000000;
         h.id = L"compress";
@@ -122,6 +123,36 @@ template <class Check> void runActionsTests(Check check) {
             hist = addHistory(hist, h);
         }
         check(hist.size() == HistoryLimit && hist[0].count == 59, "actions: history keeps the last 50, newest first");
+    }
+    {
+        using namespace actionspdf;
+        auto chunk = [](const char* type, std::vector<uint8_t> body) {
+            std::vector<uint8_t> c = {0, 0, 0, (uint8_t)body.size(), (uint8_t)type[0], (uint8_t)type[1], (uint8_t)type[2], (uint8_t)type[3]};
+            c.insert(c.end(), body.begin(), body.end());
+            c.insert(c.end(), {0, 0, 0, 0});
+            return c;
+        };
+        std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+        for (auto part : {chunk("IHDR", {0, 0, 0, 5, 0, 0, 0, 3, 8, 2, 0, 0, 0}), chunk("IDAT", {1, 2}), chunk("IDAT", {3}), chunk("IEND", {})}) png.insert(png.end(), part.begin(), part.end());
+        Image a, b;
+        check(parsePng(png, a) && a.w == 5 && a.h == 3 && !a.jpeg && a.data == std::vector<uint8_t>({1, 2, 3}), "actions pdf: PNG size and joined IDAT data");
+        std::vector<uint8_t> rgba = png;
+        rgba[8 + 8 + 9] = 6; // colour type 6: not RGB
+        std::vector<uint8_t> jpeg = {0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 'J', 'F', 0xFF, 0xC0, 0, 17, 8, 0, 7, 0, 9, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1};
+        check(!parsePng(rgba, a) && !parsePng({1, 2, 3}, a) && parseJpeg(jpeg, b) && b.w == 9 && b.h == 7 && b.jpeg && !parseJpeg({0xFF, 0xD8}, a),
+              "actions pdf: JPEG size from its frame header; other PNG types and junk are refused");
+        std::string out;
+        Writer pdf([&](const void* p, size_t n) { out.append((const char*)p, n); return true; });
+        check(pdf.begin() && pdf.addPage(a) && pdf.addPage(b) && pdf.finish() && pdf.pages() == 2 && pdf.size() == out.size(), "actions pdf: two pages written");
+        bool sound = out.compare(0, 5, "%PDF-") == 0 && out.compare(out.size() - 6, 6, "%%EOF\n") == 0;
+        size_t start = out.rfind("startxref\n"), table = std::strtoull(out.c_str() + start + 10, nullptr, 10);
+        sound = sound && out.compare(table, 4, "xref") == 0;
+        const char* line = out.c_str() + out.find('\n', out.find('\n', table) + 1) + 1 + 20; // skip the free entry
+        for (int id = 1; id <= 8; ++id, line += 20) {
+            size_t at = std::strtoull(line, nullptr, 10);
+            sound = sound && out.compare(at, std::to_string(id).size() + 6, std::to_string(id) + " 0 obj") == 0;
+        }
+        check(sound && out.find("/Count 2") != std::string::npos && out.find("/DCTDecode") != std::string::npos && out.find("/Predictor 15") != std::string::npos, "actions pdf: every xref entry points at its object");
     }
     check(countText(1, true, false) == L"1 image" && countText(20, true, false) == L"20 images" && countText(1, true, true) == L"1 изображение" && countText(3, true, true) == L"3 изображения" &&
               countText(11, true, true) == L"11 изображений" && countText(21, true, true) == L"21 изображение" && countText(2, false, false) == L"2 files",

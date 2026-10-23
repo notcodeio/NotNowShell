@@ -12,6 +12,7 @@
 #include <set>
 #include <functional>
 #include "actions_model.hpp"
+#include "actions_pdf.hpp"
 #include "../third_party/libwebp/src/webp/encode.h"
 #include "strings.hpp"
 namespace actionsimage {
@@ -267,8 +268,8 @@ inline Result encode(const std::wstring& source, const Params& params, const std
         } catch (...) { WebPFree(data); return fail(tr::pick(L"Not enough memory for this image", L"Не хватает памяти для этого изображения")); }
         WebPFree(data);
     } else {
-        bool keepAlpha = (out.kind == FileKind::Png || out.kind == FileKind::Tiff) && alpha; // JPEG / BMP: composited on white
-        int quality = action.op == Op::Compress ? params.compressQuality : action.op == Op::Resize ? std::max(params.jpegQuality, 90) : params.jpegQuality;
+        bool keepAlpha = (out.kind == FileKind::Png || out.kind == FileKind::Tiff) && alpha && action.op != Op::Pdf; // JPEG / BMP / a PDF page: composited on white
+        int quality = action.op == Op::Compress ? params.compressQuality : action.op == Op::Resize ? std::max(params.jpegQuality, 90) : action.op == Op::Pdf ? 92 : params.jpegQuality;
         if (!encodeWic(factory, out.kind, quality, pixels, w, h, keepAlpha, out.bytes, cancel, result)) return result;
     }
     if (action.op == Op::Compress && out.bytes.size() >= out.sourceBytes) {
@@ -280,42 +281,26 @@ inline Result encode(const std::wstring& source, const Params& params, const std
     result.ok = true;
     return result;
 }
-// Runs the action on `source` and writes the result next to it (or into `outFolder`).
-inline Result process(const std::wstring& source, const Params& params, const std::atomic<bool>& cancel, const std::wstring& outFolder = L"", const Reserve& reserve = nullptr) {
-    Encoded encoded;
-    Result result = encode(source, params, cancel, reserve, encoded);
-    if (!result.ok) return result;
-    result.ok = false;
-    // ---- hidden temp file in the target folder, then a move that never replaces ----
+// The target folder without a trailing slash ("D:\" keeps its slash, the rest joins with one).
+inline std::wstring folderFor(const std::wstring& source, const std::wstring& outFolder) {
     std::wstring folder = outFolder.empty() ? parentOf(source) : outFolder;
-    while (folder.size() > 3 && (folder.back() == L'\\' || folder.back() == L'/')) folder.pop_back(); // "D:\" keeps its slash, the rest joins with one
+    while (folder.size() > 3 && (folder.back() == L'\\' || folder.back() == L'/')) folder.pop_back();
+    return folder;
+}
+// A new hidden temp file in the target folder (same disk: the final move is a rename).
+inline HANDLE createTemp(const std::wstring& folder, std::wstring& temp) {
     static std::atomic<unsigned> counter{0};
     wchar_t tag[48];
     swprintf(tag, 48, L"%08lx%08lx%04x", (unsigned long)GetCurrentProcessId(), (unsigned long)GetTickCount64(), (unsigned)counter++);
-    std::wstring temp = folder + L"\\.~shellarchy-" + tag + L".tmp";
-    HANDLE t = CreateFileW(longPath(temp).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_HIDDEN, nullptr);
-    if (t == INVALID_HANDLE_VALUE) return fail(tr::pick(L"Cannot write next to the original (read-only folder?)", L"Не удалось записать рядом с оригиналом (папка только для чтения?)"));
-    bool written = true;
-    const auto* data = encoded.bytes.data();
-    for (size_t at = 0, total = encoded.bytes.size(); written && at < total;) {
-        if (cancel) { written = false; result.cancelled = true; break; }
-        DWORD chunk = (DWORD)std::min<size_t>(1 << 20, total - at), put = 0;
-        written = WriteFile(t, data + at, chunk, &put, nullptr) && put == chunk;
-        at += put;
-    }
-    if (written) written = FlushFileBuffers(t) != 0;
-    DWORD writeError = GetLastError();
-    CloseHandle(t);
-    if (!written) {
-        DeleteFileW(longPath(temp).c_str());
-        if (!result.cancelled) {
-            SetLastError(writeError);
-            result.error = writeError == ERROR_DISK_FULL || writeError == ERROR_HANDLE_DISK_FULL ? tr::pick(L"Disk is full", L"Диск заполнен") : tr::pick(L"Cannot write the result", L"Не удалось записать результат");
-        }
-        return result;
-    }
-    std::wstring stem = actions::outputStem(actions::stemOf(actions::leafOf(source)), *params.action, params.resizeTarget);
-    const wchar_t* ext = actions::extensionFor(encoded.kind);
+    temp = folder + L"\\.~shellarchy-" + tag + L".tmp";
+    return CreateFileW(longPath(temp).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_HIDDEN, nullptr);
+}
+inline const wchar_t* writeError(DWORD code) {
+    return code == ERROR_DISK_FULL || code == ERROR_HANDLE_DISK_FULL ? tr::pick(L"Disk is full", L"Диск заполнен") : tr::pick(L"Cannot write the result", L"Не удалось записать результат");
+}
+// Moves the finished temp file to "stem.ext" ("stem (2).ext"…) without ever replacing a file; the temp file is gone afterwards in every outcome.
+inline Result placeTemp(const std::wstring& temp, const std::wstring& folder, const std::wstring& stem, const wchar_t* ext, const std::atomic<bool>& cancel) {
+    Result result;
     std::set<std::wstring> taken;
     for (int attempt = 0; attempt < 10000; ++attempt) {
         if (cancel) { DeleteFileW(longPath(temp).c_str()); result.cancelled = true; return result; }
@@ -327,8 +312,6 @@ inline Result process(const std::wstring& source, const Params& params, const st
             SetFileAttributesW(longPath(target).c_str(), FILE_ATTRIBUTE_NORMAL);
             result.ok = true;
             result.output = target;
-            result.before = encoded.sourceBytes;
-            result.after = encoded.bytes.size();
             return result;
         }
         DWORD code = GetLastError();
@@ -337,5 +320,104 @@ inline Result process(const std::wstring& source, const Params& params, const st
     }
     DeleteFileW(longPath(temp).c_str());
     return fail(tr::pick(L"Cannot put the result in place", L"Не удалось сохранить результат"));
+}
+// Runs the action on `source` and writes the result next to it (or into `outFolder`).
+inline Result process(const std::wstring& source, const Params& params, const std::atomic<bool>& cancel, const std::wstring& outFolder = L"", const Reserve& reserve = nullptr) {
+    Encoded encoded;
+    Result result = encode(source, params, cancel, reserve, encoded);
+    if (!result.ok) return result;
+    result.ok = false;
+    // ---- hidden temp file in the target folder, then a move that never replaces ----
+    std::wstring folder = folderFor(source, outFolder), temp;
+    HANDLE t = createTemp(folder, temp);
+    if (t == INVALID_HANDLE_VALUE) return fail(tr::pick(L"Cannot write next to the original (read-only folder?)", L"Не удалось записать рядом с оригиналом (папка только для чтения?)"));
+    bool written = true;
+    const auto* data = encoded.bytes.data();
+    for (size_t at = 0, total = encoded.bytes.size(); written && at < total;) {
+        if (cancel) { written = false; result.cancelled = true; break; }
+        DWORD chunk = (DWORD)std::min<size_t>(1 << 20, total - at), put = 0;
+        written = WriteFile(t, data + at, chunk, &put, nullptr) && put == chunk;
+        at += put;
+    }
+    if (written) written = FlushFileBuffers(t) != 0;
+    DWORD code = GetLastError();
+    CloseHandle(t);
+    if (!written) {
+        DeleteFileW(longPath(temp).c_str());
+        if (!result.cancelled) result.error = writeError(code);
+        return result;
+    }
+    std::wstring stem = actions::outputStem(actions::stemOf(actions::leafOf(source)), *params.action, params.resizeTarget);
+    result = placeTemp(temp, folder, stem, actions::extensionFor(encoded.kind), cancel);
+    result.before = encoded.sourceBytes;
+    result.after = encoded.bytes.size();
+    return result;
+}
+// "Combine into PDF": every source becomes a page (in the given order) of ONE PDF named after the first file. A picture that cannot be read
+// is left out and reported in per[i]; per[i].ok means "its page is in the file" (before = source size, after = bytes of the page).
+// shortcut: one picture at a time (the PDF is sequential), pages are the picture size at 96 dpi, JPEGs are re-encoded at 92 (EXIF turn applied);
+// upgrade with page-size choices and a straight JPEG copy when asked.
+inline Result makePdf(const std::vector<std::wstring>& sources, const Params& params, const std::atomic<bool>& cancel, const std::wstring& outFolder, const Reserve& reserve,
+                      const std::function<void()>& release, const std::function<void(size_t)>& onStart, const std::function<void(size_t, const Result&)>& onEnd, std::vector<Result>& per) {
+    Result total;
+    per.assign(sources.size(), Result());
+    if (sources.empty()) return fail(tr::pick(L"No pictures", L"Нет изображений"));
+    std::wstring folder = folderFor(sources[0], outFolder), temp;
+    HANDLE t = createTemp(folder, temp);
+    if (t == INVALID_HANDLE_VALUE) return fail(tr::pick(L"Cannot write next to the original (read-only folder?)", L"Не удалось записать рядом с оригиналом (папка только для чтения?)"));
+    std::string buffer;
+    bool io = true;
+    DWORD code = 0;
+    auto flush = [&] {
+        for (size_t at = 0; at < buffer.size();) {
+            DWORD put = 0;
+            if (!WriteFile(t, buffer.data() + at, (DWORD)std::min<size_t>(1 << 20, buffer.size() - at), &put, nullptr) || !put) { code = GetLastError(); return false; }
+            at += put;
+        }
+        buffer.clear();
+        return true;
+    };
+    actionspdf::Writer pdf([&](const void* p, size_t n) {
+        buffer.append((const char*)p, n);
+        if (buffer.size() >= (1u << 20)) io = flush() && io;
+        return io;
+    });
+    io = pdf.begin();
+    size_t pages = 0;
+    for (size_t i = 0; i < sources.size() && io && !cancel; ++i) {
+        onStart(i);
+        Encoded encoded;
+        Result r = encode(sources[i], params, cancel, reserve, encoded);
+        release();
+        if (r.ok) {
+            actionspdf::Image image;
+            actions::FileKind kind = encoded.kind;
+            uint64_t sourceBytes = encoded.sourceBytes;
+            bool parsed = kind == actions::FileKind::Jpeg ? actionspdf::parseJpeg(std::move(encoded.bytes), image) : actionspdf::parsePng(encoded.bytes, image);
+            if (!parsed) r = fail(tr::pick(L"Cannot read the image", L"Не удалось прочитать изображение"));
+            else {
+                uint64_t from = pdf.size();
+                if (!pdf.addPage(image)) { r = Result(); io = false; }
+                else {
+                    r.before = sourceBytes;
+                    r.after = pdf.size() - from;
+                    ++pages;
+                }
+            }
+        }
+        per[i] = r;
+        onEnd(i, r);
+    }
+    if (io && !cancel && pages) io = pdf.finish() && flush() && FlushFileBuffers(t) != 0;
+    if (!io && !code) code = GetLastError();
+    CloseHandle(t);
+    if (cancel) { DeleteFileW(longPath(temp).c_str()); total.cancelled = true; return total; }
+    if (!io || !pages) {
+        DeleteFileW(longPath(temp).c_str());
+        return fail(!io ? writeError(code) : tr::pick(L"No picture could be added", L"Ни одно изображение не удалось добавить"));
+    }
+    total = placeTemp(temp, folder, actions::stemOf(actions::leafOf(sources[0])), L".pdf", cancel);
+    if (!total.ok) for (auto& r : per) r.ok = false;
+    return total;
 }
 } // namespace actionsimage

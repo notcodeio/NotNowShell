@@ -64,7 +64,7 @@ inline bool readable(FileKind k) {
 // ---- Action registry ------------------------------------------------------------------------------------------------
 // Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
 // (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
-enum class Op { Convert, Compress, Resize, Rename };
+enum class Op { Convert, Compress, Resize, Pdf, Rename };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
     const wchar_t* en; // the full label
@@ -82,6 +82,7 @@ inline const std::vector<Action>& registry() {
         {L"convert.tiff", L"Convert to TIFF", L"Конвертировать в TIFF", Op::Convert, FileKind::Tiff, L".tiff"},
         {L"compress", L"Compress…", L"Сжать…", Op::Compress, FileKind::Unknown, L""},
         {L"resize", L"Resize…", L"Изменить размер…", Op::Resize, FileKind::Unknown, L""},
+        {L"pdf", L"Combine into PDF", L"Собрать в PDF", Op::Pdf, FileKind::Unknown, L".pdf"},
         {L"rename", L"Rename…", L"Переименовать…", Op::Rename, FileKind::Unknown, L""},
     };
     return all;
@@ -123,6 +124,7 @@ inline const Action* convertByExtension(std::wstring ext) {
 // What a file of kind `input` becomes.
 inline FileKind outputKind(const Action& action, FileKind input) {
     if (action.op == Op::Convert) return action.output;
+    if (action.op == Op::Pdf) return input == FileKind::Jpeg ? FileKind::Jpeg : FileKind::Png; // the page picture: a JPEG stays one, the rest is lossless
     return input == FileKind::Gif ? FileKind::Png : input;
 }
 inline const wchar_t* extensionFor(FileKind kind) {

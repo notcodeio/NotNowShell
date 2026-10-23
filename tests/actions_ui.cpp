@@ -370,6 +370,23 @@ int wmain(int argc, wchar_t** argv) {
         escape();
         check(exitedClean(pi), "the process ends");
     }
+    // ---- Combine into PDF: a JPEG, a PNG with alpha and a damaged file -> one PDF with 2 pages, the damaged one fails alone ----
+    {
+        std::wstring folder = root + L"\\pdf";
+        CreateDirectoryW(folder.c_str(), nullptr);
+        std::wstring first = folder + L"\\a first.jpg", second = folder + L"\\b.png", bad = folder + L"\\c.png";
+        check(encode(first, GUID_ContainerFormatJpeg, solid(40, 20, 0xFF3070C0)) && encode(second, GUID_ContainerFormatPng, half), "fixtures for the PDF");
+        writeBytes(bad, "not a picture");
+        auto pi = start(L"--action pdf", {first, second, bad});
+        check(until([] { return titled(L"Done:"); }) && titled(L"2 pages added, 1 failed"), "Combine into PDF: 2 pages, the damaged file fails alone");
+        std::string pdf = readAll(folder + L"\\a first.pdf");
+        check(pdf.compare(0, 5, "%PDF-") == 0 && pdf.find("/Count 2") != std::string::npos && pdf.find("/DCTDecode") != std::string::npos && pdf.find("/FlateDecode") != std::string::npos &&
+                  pdf.size() > 6 && pdf.compare(pdf.size() - 6, 6, "%%EOF\n") == 0,
+              "the PDF is named after the first picture and holds a JPEG page and a Flate page");
+        check(countMatching(folder + L"\\.~shellarchy-*") == 0, "no temp file is left");
+        escape();
+        check(exitedClean(pi), "the process ends");
+    }
     // ---- the window without --convert ----
     {
         std::wstring text = root + L"\\notes.txt";

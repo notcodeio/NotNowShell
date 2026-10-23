@@ -125,7 +125,7 @@ static std::wstring statusText() {
     auto op = chosen ? chosen->op : actions::Op::Convert;
     std::wstring text = cancelled ? tr::pick(L"Cancelled", L"Отменено") : tr::pick(L"Done", L"Готово");
     text += L": " + std::to_wstring(done) +
-            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
+            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
             std::to_wstring(failed) + tr::pick(L" failed", L" с ошибкой");
     if (skipped) text += L", " + std::to_wstring(skipped) + tr::pick(L" skipped", L" пропущено");
     if (stopped) text += L", " + std::to_wstring(stopped) + tr::pick(L" cancelled", L" отменено");
@@ -252,6 +252,85 @@ static void startRun(const actions::Action* action) {
         } catch (...) {
             if (--liveWorkers == 0) PostMessageW(window, WM_FINISHED, 0, 0); // the threads that did start finish the list
         }
+    refreshTitle();
+    InvalidateRect(window, nullptr, FALSE);
+}
+// "Combine into PDF": one worker builds one file from all the jobs (in list order). The pages are in the file when it is placed, so a job
+// becomes Done only then; a picture that cannot be read fails alone.
+static void pdfMain() {
+    using actions::JobState;
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    std::vector<std::wstring> sources;
+    for (const auto& j : jobs) sources.push_back(j.path);
+    uint64_t held = 0;
+    auto reserve = [&held](uint64_t want) {
+        std::unique_lock<std::mutex> guard(budgetLock);
+        budgetWake.wait(guard, [want] { return cancel || actions::admit(inUse, want, budget, running); });
+        if (cancel) return false;
+        inUse += want;
+        held = want;
+        int now = ++running;
+        for (int peak = peakWorkers; now > peak && !peakWorkers.compare_exchange_weak(peak, now);) {}
+        return true;
+    };
+    auto onStart = [](size_t i) {
+        waitWhileGame();
+        {
+            std::lock_guard<std::mutex> guard(lock);
+            setState(jobs[i], JobState::Running);
+        }
+        PostMessageW(window, WM_PROGRESS, 0, 0);
+    };
+    auto onEnd = [](size_t i, const actionsimage::Result& r) {
+        if (!r.ok) {
+            std::lock_guard<std::mutex> guard(lock);
+            jobs[i].message = r.error;
+            setState(jobs[i], r.cancelled ? JobState::Cancelled : JobState::Failed);
+        }
+        PostMessageW(window, WM_PROGRESS, 0, 0);
+    };
+    std::vector<actionsimage::Result> per;
+    auto total = actionsimage::makePdf(sources, params, cancel, outFolder, reserve, [&held] { releaseBudget(held); held = 0; }, onStart, onEnd, per);
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        for (size_t i = 0; i < jobs.size() && i < per.size(); ++i) {
+            auto& job = jobs[i];
+            if (actions::finished(job.state)) continue;
+            if (total.cancelled || cancel) setState(job, JobState::Cancelled);
+            else if (per[i].ok && total.ok) {
+                job.output = total.output;
+                job.warning = per[i].warning;
+                job.before = per[i].before;
+                job.after = per[i].after;
+                setState(job, JobState::Done);
+            } else {
+                job.message = total.error.empty() ? per[i].error : total.error;
+                setState(job, JobState::Failed);
+            }
+        }
+    }
+    if (com) CoUninitialize();
+    if (--liveWorkers == 0) PostMessageW(window, WM_FINISHED, 0, 0);
+}
+static void startPdf(const actions::Action* action) {
+    if (phase == Phase::Running || !action) return;
+    stopEstimate();
+    chosen = action;
+    params.action = action;
+    cancel = false;
+    cancelled = false;
+    phase = Phase::Running;
+    scroll = 0;
+    measureBudget();
+    peakWorkers = 0;
+    liveWorkers = 1;
+    try {
+        workers.emplace_back(pdfMain);
+    } catch (...) {
+        liveWorkers = 0;
+        PostMessageW(window, WM_FINISHED, 0, 0);
+    }
     refreshTitle();
     InvalidateRect(window, nullptr, FALSE);
 }
@@ -580,6 +659,7 @@ static int presetCount() { return chosen && chosen->op == actions::Op::Resize ? 
 // A row of the action list: Convert starts at once, Compress and Resize open their parameters.
 static void choose(const actions::Action* action) {
     if (action->op == actions::Op::Convert) startRun(action);
+    else if (action->op == actions::Op::Pdf) startPdf(action);
     else if (action->op == actions::Op::Rename) openRename();
     else openOptions(action);
 }
