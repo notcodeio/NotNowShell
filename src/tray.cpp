@@ -494,10 +494,7 @@ static bool drawBalloon() {
             balloonGlass.hide();
         glass::decorate(dc, card, glass::Radius * s, theme.bg, s, .22f);
     } else {
-    // Soft shadow: a few widening translucent outlines under the card.
-    for (int k = 4; k >= 1; --k)
-        render::fillRound(dc, D2D1::RectF(card.left - k * 2 * s, card.top - k * s, card.right + k * 2 * s, card.bottom + k * 3 * s),
-                          radius + k * 2 * s, render::color(RGB(0, 0, 0), .05f));
+    // No shadow under the card (owner, 23.10.2026): a flat card with a hairline edge, like the menus.
     render::fillRound(dc, card, radius, render::color(theme.bg, skin::cardAlpha(popupOpacity)));
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);

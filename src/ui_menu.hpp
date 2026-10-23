@@ -116,7 +116,6 @@ inline void paint(Menu& m) {
             m.backdrop.hide();
         glass::decorate(dc, card, glass::Radius * s, m.st.bg, s, .22f);
     } else {
-        shadow(c, card, radius::Card);
         c.fill(card, radius::Card, render::color(m.st.bg, skin::cardAlpha(m.st.popupOpacity)));
         c.stroke(card, radius::Card, c.fg(alpha::Border));
     }
@@ -395,7 +394,7 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     m.parent = parent;
     m.parentRow = parentRow;
     float s = st.s;
-    m.margin = (int)(10 * s + .5f);
+    m.margin = (int)(2 * s + .5f); // no shadow any more: only a hair of room around the card
     int rowHeight = (int)(30 * s + .5f), sepHeight = (int)(9 * s + .5f), padY = (int)(6 * s + .5f);
     bool anyGlyph = false;
     float widest = 0;

@@ -90,6 +90,11 @@ static int sortColumn = 0;
 static bool descending = false;
 static int dpi = 96;
 static int hoverCommand = 0, pressedCommand = 0, hoveredRow = -1;
+// The list scrollbar is our own: the native one is pushed out of sight (the list is wider than what shows) and a thin thumb is drawn instead.
+constexpr int ScrollHot = 899;
+static bool scrollHot = false, scrollDrag = false;
+static int scrollGrab = 0; // where inside the thumb the mouse took it
+static int nativeBarWidth() { return GetSystemMetrics(SM_CXVSCROLL); }
 static ui::Press commandPress; // smooth press (ui::press rule) of the toolbar, sidebar and banner buttons; pressedCommand is the logic
 static std::map<int, float> hoverAmounts;
 static double lastFrame = 0;
@@ -921,14 +926,14 @@ static void arrange() {
     RECT client{};
     GetClientRect(window, &client);
     layout.set(client.right, client.bottom, dpi, details, gridView);
-    MoveWindow(list, layout.list.left, layout.list.top, layout.list.right - layout.list.left,
-               std::max(1L, layout.list.bottom - layout.list.top), TRUE);
+    int shown = (int)(layout.list.right - layout.list.left), listHeight = (int)std::max(1L, layout.list.bottom - layout.list.top);
+    MoveWindow(list, layout.list.left, layout.list.top, shown + nativeBarWidth(), listHeight, TRUE);
+    SetWindowRgn(list, CreateRectRgn(0, 0, shown, listHeight), TRUE); // the native scrollbar lies in the cut-off strip
     MoveWindow(address, layout.address.left, layout.address.top, layout.address.right - layout.address.left,
                layout.address.bottom - layout.address.top, TRUE);
     MoveWindow(search, layout.search.left, layout.search.top, layout.search.right - layout.search.left,
                layout.search.bottom - layout.search.top, TRUE);
-    RECT body{};
-    GetClientRect(list, &body);
+    RECT body{0, 0, shown, listHeight};
     ListView_SetColumnWidth(list, 0, std::max(px(140), (int)body.right - px(254)));
     ListView_SetColumnWidth(list, 1, px(84));
     ListView_SetColumnWidth(list, 2, px(162));
@@ -951,6 +956,31 @@ static void wake() {
     if (!frames.running()) frames.start(window, WM_TIMER, 1);
     frames.enable(true);
 }
+// The thumb and the track of the list scrollbar in list client pixels; false when everything fits.
+static bool scrollGeometry(RECT& track, RECT& thumb) {
+    RECT client{};
+    GetClientRect(list, &client);
+    int width = (int)(layout.list.right - layout.list.left);
+    SCROLLINFO info{sizeof(info), SIF_ALL};
+    if (!GetScrollInfo(list, SB_VERT, &info) || info.nPage == 0 || (int)info.nPage > info.nMax - info.nMin) return false;
+    track = {width - px(12), px(4), width - px(2), client.bottom - px(4)};
+    int span = (int)(track.bottom - track.top), range = info.nMax - info.nMin + 1;
+    int length = std::clamp(span * (int)info.nPage / range, std::min(px(36), span), span);
+    int travel = span - length, room = std::max(1, range - (int)info.nPage);
+    int top = (int)track.top + travel * std::clamp(info.nPos - info.nMin, 0, room) / room;
+    thumb = {track.left, top, track.right, top + length};
+    return true;
+}
+static void paintScrollbar(ui::Canvas& canvas) {
+    RECT track{}, thumb{};
+    if (!scrollGeometry(track, thumb)) return;
+    float hot = std::max(hoverAmount(ScrollHot), scrollDrag ? 1.f : 0.f);
+    float inset = (1.f - hot) * px(2) + px(1); // a hair-thin bar that thickens when the mouse comes near
+    D2D1_RECT_F bar = D2D1::RectF((float)thumb.left + inset, (float)thumb.top, (float)thumb.right - px(1), (float)thumb.bottom);
+    if (hot > 0) canvas.fill(D2D1::RectF((float)track.left + inset, (float)track.top, (float)track.right - px(1), (float)track.bottom),
+                             (bar.right - bar.left) / 2, canvas.fg(.06f * hot));
+    canvas.fill(bar, (bar.right - bar.left) / 2, scrollDrag ? canvas.accent() : canvas.fg(.28f + .3f * hot));
+}
 static void paintList() {
     PAINTSTRUCT paintState{};
     BeginPaint(list, &paintState);
@@ -960,6 +990,7 @@ static void paintList() {
         ui::Canvas canvas{context, device.write, style};
         RECT client{};
         GetClientRect(list, &client);
+        client.right = layout.list.right - layout.list.left; // what shows; the strip beyond it holds the hidden native bar
         int first = ListView_GetTopIndex(list), count = ListView_GetCountPerPage(list) + 2;
         if (gridView) {
             POINT origin{};
@@ -976,7 +1007,7 @@ static void paintList() {
                 ListView_GetItemRect(list, index, &iconBox, LVIR_ICON);
                 int center = (iconBox.left + iconBox.right) / 2;
                 row = {center - px(69), iconBox.top - px(3), center + px(69), iconBox.top + px(115)};
-            } else { row.left = 0; row.right = client.right - px(3); }
+            } else { row.left = 0; row.right = client.right - px(14); }
             const auto& entry = entries[index];
             bool selected = (ListView_GetItemState(list, index, LVIS_SELECTED) & LVIS_SELECTED) != 0;
             ui::State state;
@@ -1039,6 +1070,7 @@ static void paintList() {
         if (entries.empty() && !directory.empty() && !GetPropW(window, L"Shellarchy.Files.Loading"))
             canvas.text(tr::get(tabs[activeTab].query.empty() ? tr::FilesEmpty : tr::FilesNoMatches), client,
                         14, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.6f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        paintScrollbar(canvas);
         listTarget.end();
     }
     EndPaint(list, &paintState);
@@ -1056,7 +1088,41 @@ static LRESULT CALLBACK listProc(HWND control, UINT message, WPARAM first, LPARA
         SetDCBrushColor((HDC)first, style.field);
         return (LRESULT)GetStockObject(DC_BRUSH);
     }
+    if (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK) {
+        RECT track{}, thumb{};
+        POINT point{GET_X_LPARAM(second), GET_Y_LPARAM(second)};
+        if (scrollGeometry(track, thumb) && point.x >= track.left - px(4) && point.x < layout.list.right - layout.list.left) {
+            if (PtInRect(&thumb, point)) {
+                scrollDrag = true;
+                scrollGrab = point.y - (int)thumb.top;
+                SetCapture(control);
+            } else SendMessageW(control, WM_VSCROLL, point.y < thumb.top ? SB_PAGEUP : SB_PAGEDOWN, 0);
+            wake();
+            return 0;
+        }
+    }
+    if (scrollDrag && message == WM_MOUSEMOVE) {
+        RECT track{}, thumb{};
+        SCROLLINFO info{sizeof(info), SIF_ALL};
+        if (scrollGeometry(track, thumb) && GetScrollInfo(control, SB_VERT, &info)) {
+            int travel = std::max(1, (int)(track.bottom - track.top) - (int)(thumb.bottom - thumb.top));
+            int room = std::max(1, info.nMax - info.nMin + 1 - (int)info.nPage);
+            int want = (GET_Y_LPARAM(second) - scrollGrab - (int)track.top) * room / travel;
+            SendMessageW(control, WM_VSCROLL, MAKEWPARAM(SB_THUMBTRACK, std::clamp(want, 0, room)), 0);
+            InvalidateRect(control, nullptr, FALSE);
+        }
+        return 0;
+    }
+    if (scrollDrag && (message == WM_LBUTTONUP || message == WM_CAPTURECHANGED)) {
+        scrollDrag = false;
+        if (message == WM_LBUTTONUP) ReleaseCapture();
+        wake();
+        return 0;
+    }
     if (message == WM_MOUSEMOVE) {
+        RECT track{}, thumb{};
+        bool closeBy = scrollGeometry(track, thumb) && GET_X_LPARAM(second) >= track.left - px(4);
+        if (closeBy != scrollHot) { scrollHot = closeBy; wake(); }
         tooltip.leave();
         LVHITTESTINFO hit{};
         hit.pt = {GET_X_LPARAM(second), GET_Y_LPARAM(second)};
@@ -1065,7 +1131,7 @@ static LRESULT CALLBACK listProc(HWND control, UINT message, WPARAM first, LPARA
         TRACKMOUSEEVENT tracking{sizeof(tracking), TME_LEAVE, control, 0};
         TrackMouseEvent(&tracking);
     }
-    if (message == WM_MOUSELEAVE) { hoveredRow = -1; wake(); }
+    if (message == WM_MOUSELEAVE) { hoveredRow = -1; scrollHot = false; wake(); }
     auto result = CallWindowProcW(originalListProc, control, message, first, second);
     if (message == WM_VSCROLL || message == WM_MOUSEWHEEL || message == WM_KEYDOWN ||
         message == LVM_SETITEMSTATE || message == WM_SETFOCUS || message == WM_KILLFOCUS)
@@ -1796,6 +1862,20 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             InvalidateRect(control, nullptr, FALSE);
             return 0;
         }
+        case WM_XBUTTONUP: // the back and forward buttons of the mouse
+            if (GET_XBUTTON_WPARAM(first) == XBUTTON1) action(Back);
+            else if (GET_XBUTTON_WPARAM(first) == XBUTTON2) action(Forward);
+            return TRUE;
+        case WM_APPCOMMAND: // the same buttons when the control under the pointer turned them into a command (and multimedia keys)
+            if (GET_APPCOMMAND_LPARAM(second) == APPCOMMAND_BROWSER_BACKWARD) {
+                action(Back);
+                return TRUE;
+            }
+            if (GET_APPCOMMAND_LPARAM(second) == APPCOMMAND_BROWSER_FORWARD) {
+                action(Forward);
+                return TRUE;
+            }
+            break;
         case WM_CAPTURECHANGED: pressedCommand = 0; commandPress.up(); wake(); InvalidateRect(control, nullptr, FALSE); return 0;
         case WM_COPYDATA: { // the quick preview moved to another file: select it here (ShellarchyPeek.exe, `--owner`)
             auto data = (COPYDATASTRUCT*)second;
@@ -1875,8 +1955,10 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             bool moving = commandPress.step(elapsed, ui::reducedMotion());
             if (hoverCommand) hoverAmounts.try_emplace(hoverCommand, 0);
             if (hoveredRow >= 0) hoverAmounts.try_emplace(900 + hoveredRow, 0);
+            if (scrollHot) hoverAmounts.try_emplace(ScrollHot, 0);
             for (auto iterator = hoverAmounts.begin(); iterator != hoverAmounts.end();) {
-                bool on = iterator->first == hoverCommand || iterator->first == 900 + hoveredRow;
+                bool on = iterator->first == hoverCommand || iterator->first == 900 + hoveredRow ||
+                          (iterator->first == ScrollHot && scrollHot);
                 moving |= ui::approach(iterator->second, on ? 1.f : 0.f, elapsed, ui::time::Hover);
                 if (!on && !iterator->second) iterator = hoverAmounts.erase(iterator);
                 else ++iterator;

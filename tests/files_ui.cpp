@@ -111,6 +111,12 @@ int wmain() {
                 RECT client{}, childBounds{}, row{};
                 GetClientRect(uiBrowser, &client); GetWindowRect(control, &childBounds);
                 MapWindowPoints(nullptr, uiBrowser, (POINT*)&childBounds, 2);
+                { // the list is wider than what shows: the native scrollbar lies in a strip cut off by the window region
+                    HRGN shown = CreateRectRgn(0, 0, 0, 0);
+                    RECT cut{};
+                    if (GetWindowRgn(control, shown) != ERROR && GetRgnBox(shown, &cut)) childBounds.right = childBounds.left + cut.right;
+                    DeleteObject(shown);
+                }
                 verify(childBounds.left >= 0 && childBounds.right <= client.right && childBounds.bottom <= client.bottom,
                        "list/grid stays inside client bounds at each DPI and width");
                 verify(ListView_GetItemRect(control, 0, &row, LVIR_BOUNDS) != FALSE && row.bottom > row.top,
