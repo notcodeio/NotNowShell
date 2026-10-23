@@ -47,7 +47,34 @@ static std::map<std::wstring, IconSlot> icons;
 static std::mutex iconLock;
 static std::atomic<int> iconJobs{0};
 static render::BitmapOwner bitmapOwner;
+// The icon straight from the program's own resources: unlike the shell's thumbnail cache it never answers with the blank-document icon
+// while the cache is still being filled (seen as a white sheet for a browser's row).
+static bool loadResourceIcon(const std::wstring& path, std::vector<uint8_t>& out) {
+    HICON icon = nullptr;
+    if (PrivateExtractIconsW(path.c_str(), 0, iconSize, iconSize, &icon, nullptr, 1, 0) != 1 || !icon) return false;
+    BITMAPINFO header{};
+    header.bmiHeader = {sizeof(BITMAPINFOHEADER), iconSize, -iconSize, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    auto dc = CreateCompatibleDC(nullptr);
+    HBITMAP section = CreateDIBSection(dc, &header, DIB_RGB_COLORS, &bits, nullptr, 0);
+    bool ok = section && bits;
+    if (ok) {
+        auto old = SelectObject(dc, section);
+        memset(bits, 0, (size_t)iconSize * iconSize * 4);
+        ok = DrawIconEx(dc, 0, 0, icon, iconSize, iconSize, 0, nullptr, DI_NORMAL) != 0;
+        if (ok) out.assign((uint8_t*)bits, (uint8_t*)bits + (size_t)iconSize * iconSize * 4);
+        SelectObject(dc, old);
+    }
+    if (section) DeleteObject(section);
+    DeleteDC(dc);
+    DestroyIcon(icon);
+    if (!ok) return false;
+    bool anyAlpha = false;
+    for (size_t i = 3; i < out.size(); i += 4) anyAlpha |= out[i] != 0;
+    return anyAlpha; // an old icon without alpha channel: the shell path below renders it properly
+}
 static bool loadIconPixels(const std::wstring& path, std::vector<uint8_t>& out) {
+    if (loadResourceIcon(path, out)) return true;
     IShellItemImageFactory* factory = nullptr;
     if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&factory)))) return false;
     HBITMAP bitmap = nullptr;

@@ -17,13 +17,14 @@
 
 namespace preferences {
 // Sections of the settings page. Language (a single choice) lives in Appearance.
-inline constexpr int GroupCount = 10;
+inline constexpr int GroupCount = 11;
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,
                             tr::PrefTray, tr::PrefLauncher};
     return group >= 0 && group < RulesGroup ? labels[group] : tr::ActSettings;
 }
 inline std::wstring groupName(int group) {
+    if (group == PrivacyGroup) return tr::pick(L"Privacy", L"Приватность");
     if (group == AboutGroup) return tr::pick(L"About", L"О программе");
     if (group == ThemesGroup) return tr::pick(L"Themes", L"Темы");
     if (group == ExperimentalGroup) return tr::pick(L"Experimental", L"Экспериментальное");
@@ -101,6 +102,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/snip", {L"Screenshot", L"Снимок экрана"}},
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},
+        {L"notifications/keepHistory", {L"Keep the notification history on disk", L"Хранить историю уведомлений на диске"}},
         {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
         {L"clipboard/limit", {L"Clipboard entries kept", L"Записей в истории буфера"}},
         {L"clipboard/days", {L"Clipboard history age, days (0 = no limit)", L"Хранить историю буфера, дней (0 — без ограничения)"}},
