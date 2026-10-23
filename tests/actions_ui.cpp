@@ -500,6 +500,75 @@ int wmain(int argc, wchar_t** argv) {
         check(!present(root + L"\\evil.txt") && !present(zdir + L"\\evil.txt") && !present(zdir + L"\\evil"), "zip slip: nothing written outside, no folder left");
         check(!present(zdir + L"\\cut") && readAll(zdir + L"\\fine\\inner\\hello.txt") == "hi", "a damaged ZIP leaves no folder; a good one keeps its sub-folder");
     }
+    // ---- 7z / TAR.GZ through the tar.exe of Windows ----
+    if (GetFileAttributesW((std::wstring(_wgetenv(L"SystemRoot")) + L"\\System32\\tar.exe").c_str()) != INVALID_FILE_ATTRIBUTES) {
+        std::wstring tdir = root + L"\\tar";
+        CreateDirectoryW(tdir.c_str(), nullptr);
+        std::string noise;
+        for (int i = 0; i < 200000; ++i) noise.push_back((char)((i * 7919 + (i >> 5)) & 255));
+        std::wstring fa = tdir + L"\\a.txt", fb = tdir + L"\\b.bin", fc = tdir + L"\\-dash @name.txt", fd = tdir + L"\\" + L"中.txt"; // not in the ANSI code page of a Western or Russian system: tar.exe cannot take it
+        writeBytes(fa, "alpha");
+        writeBytes(fb, noise);
+        writeBytes(fc, "dash");
+        writeBytes(fd, "cjk");
+        auto packWith = [&](const wchar_t* action) {
+            auto pi = start(std::wstring(L"--action ") + action, {fa, fb, fc, fd});
+            bool ok = until([] { return titled(L"Done:"); }) && titled(L"3 files added, 1 failed");
+            escape();
+            return ok && exitedClean(pi);
+        };
+        check(packWith(L"pack.7z"), "7z: three files are added, the CJK name fails alone");
+        check(packWith(L"pack.targz"), "TAR.GZ: three files are added");
+        check(present(tdir + L"\\tar.7z") && present(tdir + L"\\tar.tar.gz") && countMatching(tdir + L"\\.~shellarchy-*") == 0, "7z and TAR.GZ are named after the folder, no temp left");
+        {
+            // a 7z ends exactly where its start header says: no zero padding after it
+            auto seven = readAll(tdir + L"\\tar.7z");
+            auto le64 = [&](size_t at) { uint64_t v = 0; for (int i = 7; i >= 0; --i) v = v << 8 | (unsigned char)seven[at + i]; return v; };
+            check(seven.size() > 32 && seven.compare(0, 2, "7z") == 0 && seven.size() == 32 + le64(12) + le64(20), "7z: the file has no padding after its end");
+        }
+        for (const wchar_t* archive : {L"\\tar.7z", L"\\tar.tar.gz"}) {
+            auto pi = start(L"--action archive.extract", {tdir + archive});
+            check(until([] { return titled(L"Done:"); }) && titled(L"1 extracted, 0 failed"), "Extract archive runs");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        bool same = true;
+        for (const wchar_t* folder : {L"\\tar\\", L"\\tar (2)\\"})
+            same = same && readAll(tdir + folder + L"a.txt") == "alpha" && readAll(tdir + folder + L"b.bin") == noise && readAll(tdir + folder + L"-dash @name.txt") == "dash";
+        check(same, "7z and TAR.GZ come back byte for byte (odd names too)");
+        {
+            // the ZIP made above holds a name with an accent; tar.exe gets the archive through stdin and writes the name itself, so it survives
+            auto pi = start(L"--action archive.extract", {root + L"\\zip\\zip.zip"});
+            check(until([] { return titled(L"Done:"); }) && titled(L"1 extracted, 0 failed"), "Extract archive reads a ZIP by stdin");
+            escape();
+            check(exitedClean(pi), "the process ends");
+            check(readAll(root + L"\\zip\\zip (2)\\" + L"ünï.txt") == std::string(100000, 'x'), "an accented name inside the archive is extracted");
+        }
+        // a hand-made ustar archive with one entry of the given name
+        auto ustar = [](const std::string& name, const std::string& data) {
+            std::string h(512, '\0');
+            auto put = [&](size_t at, const std::string& s) { h.replace(at, s.size(), s); };
+            auto octal = [](uint64_t v, int width) { std::string s(width, '0'); for (int i = width - 1; i >= 0; --i, v >>= 3) s[i] = (char)('0' + (v & 7)); return s; };
+            put(0, name), put(100, "0000644"), put(108, "0000000"), put(116, "0000000"), put(124, octal(data.size(), 11)), put(136, octal(0, 11)), put(148, "        "), h[156] = '0', put(257, "ustar"), put(263, "00");
+            unsigned sum = 0;
+            for (unsigned char c : h) sum += c;
+            put(148, octal(sum, 6) + std::string("\0 ", 2));
+            std::string body = data;
+            body.resize((data.size() + 511) / 512 * 512, '\0');
+            return h + body + std::string(1024, '\0');
+        };
+        std::wstring evil = tdir + L"\\evil.tar", fine = tdir + L"\\fine.tar";
+        writeBytes(evil, ustar("../evil-tar.txt", "boom"));
+        writeBytes(fine, ustar("inner/hello.txt", "hi"));
+        {
+            auto pi = start(L"--action archive.extract", {evil, fine});
+            check(until([] { return titled(L"Done:"); }) && titled(L"1 extracted, 1 failed"), "Extract archive: the tar with ../ fails alone");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        check(!present(root + L"\\evil-tar.txt") && !present(tdir + L"\\evil-tar.txt") && !present(tdir + L"\\evil"), "tar slip: nothing written outside, no folder left");
+        check(readAll(tdir + L"\\fine\\inner\\hello.txt") == "hi", "a good tar keeps its sub-folder");
+    }
     // ---- the window without --convert ----
     {
         std::wstring text = root + L"\\notes.txt";

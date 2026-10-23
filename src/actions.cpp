@@ -10,6 +10,7 @@
 #include "actions_rename.hpp"
 #include "actions_pdfjob.hpp"
 #include "actions_zip.hpp"
+#include "actions_tar.hpp"
 #include "explorer_selection.hpp"
 #include "config_transaction.hpp"
 #include "text_field.hpp"
@@ -129,7 +130,7 @@ static std::wstring statusText() {
     auto op = chosen ? chosen->op : actions::Op::Convert;
     std::wstring text = cancelled ? tr::pick(L"Cancelled", L"Отменено") : tr::pick(L"Done", L"Готово");
     text += L": " + std::to_wstring(done) +
-            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
+            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Pack ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Untar ? tr::pick(L" extracted, ", L" распаковано, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
             std::to_wstring(failed) + tr::pick(L" failed", L" с ошибкой");
     if (skipped) text += L", " + std::to_wstring(skipped) + tr::pick(L" skipped", L" пропущено");
     if (stopped) text += L", " + std::to_wstring(stopped) + tr::pick(L" cancelled", L" отменено");
@@ -210,7 +211,7 @@ static void workerMain() {
             return true;
         };
         auto op = params.action->op;
-        auto result = op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
+        auto result = op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Untar ? actionstar::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
         releaseBudget(held);
         {
             std::lock_guard<std::mutex> guard(lock);
@@ -298,6 +299,7 @@ static void pdfMain() {
     std::vector<actionsimage::Result> per;
     auto total = chosen->op == actions::Op::Merge ? actionspdfjob::merge(sources, cancel, outFolder, onStart, onEnd, per)
                                                   : chosen->op == actions::Op::Zip ? actionszip::create(sources, cancel, outFolder, onStart, onEnd, per)
+                                                  : chosen->op == actions::Op::Pack ? actionstar::pack(sources, chosen->ext, cancel, outFolder, onStart, onEnd, per)
                                                   : actionsimage::makePdf(sources, params, cancel, outFolder, reserve, [&held] { releaseBudget(held); held = 0; }, onStart, onEnd, per);
     {
         std::lock_guard<std::mutex> guard(lock);
@@ -683,8 +685,8 @@ static int presetCount() { return chosen && chosen->op == actions::Op::Resize ? 
 // A row of the action list: Convert starts at once, Compress and Resize open their parameters.
 static void choose(const actions::Action* action) {
     if (action->op == actions::Op::Convert) startRun(action);
-    else if (action->op == actions::Op::Pdf || action->op == actions::Op::Merge || action->op == actions::Op::Zip) startPdf(action);
-    else if (action->op == actions::Op::Split || action->op == actions::Op::Unzip) startRun(action);
+    else if (action->op == actions::Op::Pdf || action->op == actions::Op::Merge || action->op == actions::Op::Zip || action->op == actions::Op::Pack) startPdf(action);
+    else if (action->op == actions::Op::Split || action->op == actions::Op::Unzip || action->op == actions::Op::Untar) startRun(action);
     else if (action->op == actions::Op::Extract) openPages();
     else if (action->op == actions::Op::Rename) openRename();
     else openOptions(action);
@@ -782,6 +784,8 @@ static std::wstring presetLabel(int i) {
 static std::wstring runningText() {
     if (chosen->op == actions::Op::Zip) return tr::pick(L"Adding to ZIP", L"Добавление в ZIP");
     if (chosen->op == actions::Op::Unzip) return tr::pick(L"Extracting", L"Распаковка");
+    if (chosen->op == actions::Op::Pack) return tr::pick(L"Adding to archive", L"Добавление в архив");
+    if (chosen->op == actions::Op::Untar) return tr::pick(L"Extracting", L"Распаковка");
     if (chosen->op == actions::Op::Compress) return tr::pick(L"Compressing", L"Сжатие");
     if (chosen->op == actions::Op::Resize) return std::wstring(tr::pick(L"Resizing to ", L"Размер: ")) + presetLabel(std::clamp(preset, 0, 3));
     return std::wstring(tr::pick(L"Converting to ", L"Конвертация в ")) + (chosen->en + 11); // "Convert to PNG" -> "PNG"
@@ -989,7 +993,7 @@ static void draw() {
                 case JobState::Running: state = tr::pick(L"Working…", L"Обработка…"); ink = c.accent(); break;
                 case JobState::Cancelling: state = tr::pick(L"Cancelling…", L"Отмена…"); break;
                 case JobState::Done: state = L"✓ " + std::wstring(tr::pick(L"Done", L"Готово")); ink = c.accent(); line = L"→ " + actions::leafOf(j.output);
-                    if (chosen && (chosen->op == actions::Op::Compress || chosen->op == actions::Op::Resize || chosen->op == actions::Op::Pdf || chosen->op == actions::Op::Zip)) line += L"  ·  " + actions::sizeText(j.before, tr::russian()) + L" → " + actions::sizeText(j.after, tr::russian());
+                    if (chosen && (chosen->op == actions::Op::Compress || chosen->op == actions::Op::Resize || chosen->op == actions::Op::Pdf || chosen->op == actions::Op::Zip || chosen->op == actions::Op::Pack)) line += L"  ·  " + actions::sizeText(j.before, tr::russian()) + L" → " + actions::sizeText(j.after, tr::russian());
                     break;
                 case JobState::Failed: state = tr::pick(L"Failed", L"Ошибка"); ink = render::color(style.danger); line = j.message; break;
                 case JobState::Cancelled: state = tr::pick(L"Cancelled", L"Отменено"); break;
@@ -1124,7 +1128,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             available.clear();
             std::vector<actions::FileKind> kinds;
             for (const auto& j : jobs) kinds.push_back(j.kind);
-            available = actions::arrange(actions::availableActions(kinds), [](const actions::Action& a) { return actions::pinFrom(ini(configPath.c_str(), L"actions", a.id, L"normal")); });
+            available = actions::arrange(actions::availableActions(kinds, !actionslaunch::tarExe().empty()), [](const actions::Action& a) { return actions::pinFrom(ini(configPath.c_str(), L"actions", a.id, L"normal")); });
             phase = Phase::Choose;
             selection = 0;
             refreshTitle();

@@ -23,11 +23,11 @@ template <class Check> void runActionsTests(Check check) {
         for (auto* a : v) s += std::wstring(a->id) + L" ";
         return s;
     };
-    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip rename ", "actions: a PNG selection does not offer PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip rename ", "actions: three PNGs: still no PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip rename ", "actions: a mixed selection offers every target");
-    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf zip rename ", "actions: a JPEG selection does not offer JPEG");
-    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf zip rename ", "actions: GIF in the selection: no Compress");
+    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz rename ", "actions: a PNG selection does not offer PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz rename ", "actions: three PNGs: still no PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz rename ", "actions: a mixed selection offers every target");
+    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz rename ", "actions: a JPEG selection does not offer JPEG");
+    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf zip pack.7z pack.targz rename ", "actions: GIF in the selection: no Compress");
     check(byId(L"compress") && byId(L"compress")->op == Op::Compress && !byId(L"nope") && convertByExtension(L"webp") == byId(L"convert.webp") && !convertByExtension(L"min"),
           "actions: lookup by id and by extension");
     check(outputKind(*byId(L"resize"), FileKind::Gif) == FileKind::Png && outputKind(*byId(L"compress"), FileKind::Jpeg) == FileKind::Jpeg && outputKind(*byId(L"convert.webp"), FileKind::Png) == FileKind::WebP &&
@@ -53,7 +53,7 @@ template <class Check> void runActionsTests(Check check) {
           "actions: memory budget min(25% free, 2 GB, memoryMb)");
     check(admit(0, 5ull << 30, 1ull << 30, 0) && !admit(900, 200, 1000, 1) && admit(700, 300, 1000, 2), "actions: a job waits for the budget, one too large runs alone");
     check(workerCount(16, 200) == 4 && workerCount(4, 200) == 2 && workerCount(1, 200) == 1 && workerCount(16, 2) == 2 && workerCount(16, 0) == 1, "actions: min(cores/2, 4) workers");
-    check(availableActions({}).empty() && ids(availableActions({FileKind::Png, FileKind::Unknown})) == L"zip rename " && ids(availableActions({FileKind::WebP})) == L"zip rename ",
+    check(availableActions({}).empty() && ids(availableActions({FileKind::Png, FileKind::Unknown})) == L"zip pack.7z pack.targz rename " && ids(availableActions({FileKind::WebP})) == L"zip pack.7z pack.targz rename ",
           "actions: nothing for an empty selection; a file that cannot be read only gets Rename");
     check(convertByExtension(L"jpg") && convertByExtension(L".JPEG") == convertByExtension(L"jpg") && convertByExtension(L"tif") == convertByExtension(L"tiff") && convertByExtension(L"png") &&
               convertByExtension(L"bmp") && !convertByExtension(L"gif") && !convertByExtension(L""),
@@ -106,7 +106,7 @@ template <class Check> void runActionsTests(Check check) {
               "rename: valid Windows file names");
         check(applyTemplate(L"{name}{x}{n:2}{", L"a", 5) == L"a{x}05{" && applyTemplate(L"{n:0}", L"a", 5) == L"5", "rename: unknown braces stay as typed");
         auto pins = arrange(availableActions({FileKind::Png}), [](const Action& x) { return std::wstring(x.id) == L"compress" ? Pin::Favorite : std::wstring(x.id) == L"convert.jpeg" ? Pin::Hidden : Pin::Normal; });
-        check(pins.size() == 8 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
+        check(pins.size() == 10 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
         HistoryEntry h;
         h.when = 1700000000;
         h.id = L"compress";
@@ -161,8 +161,8 @@ template <class Check> void runActionsTests(Check check) {
             return s;
         };
         check(detectKind((const unsigned char*)"%PDF-1.7", 8) == FileKind::Pdf && kindFromExtension(L"a.PDF") == FileKind::Pdf && !readable(FileKind::Pdf), "actions pdf: a PDF is recognised and is not a picture");
-        check(ids2(availableActions({FileKind::Pdf})) == L"pdf.extract pdf.split zip rename " && ids2(availableActions({FileKind::Pdf, FileKind::Pdf})) == L"pdf.merge pdf.extract pdf.split zip rename " &&
-                  ids2(availableActions({FileKind::Pdf, FileKind::Png})) == L"zip rename ",
+        check(ids2(availableActions({FileKind::Pdf})) == L"pdf.extract pdf.split zip pack.7z pack.targz rename " && ids2(availableActions({FileKind::Pdf, FileKind::Pdf})) == L"pdf.merge pdf.extract pdf.split zip pack.7z pack.targz rename " &&
+                  ids2(availableActions({FileKind::Pdf, FileKind::Png})) == L"zip pack.7z pack.targz rename ",
               "actions pdf: Merge needs two PDFs; a PDF mixed with a picture only gets Rename");
         auto pages = [](const wchar_t* text, int total) {
             std::vector<int> out;
@@ -184,9 +184,16 @@ template <class Check> void runActionsTests(Check check) {
         };
         check(detectKind((const unsigned char*)"PK\x03\x04xxxx", 8) == FileKind::Zip && detectKind((const unsigned char*)"PK\x05\x06xxxx", 8) == FileKind::Zip && kindFromExtension(L"a.ZIP") == FileKind::Zip,
               "actions zip: a ZIP is recognised by its first bytes");
-        check(ids3(availableActions({FileKind::Zip})) == L"zip zip.extract rename " && ids3(availableActions({FileKind::Zip, FileKind::Zip})) == L"zip zip.extract rename " &&
-                  ids3(availableActions({FileKind::Zip, FileKind::Pdf})) == L"zip rename ",
+        check(ids3(availableActions({FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz rename " && ids3(availableActions({FileKind::Zip, FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz rename " &&
+                  ids3(availableActions({FileKind::Zip, FileKind::Pdf})) == L"zip pack.7z pack.targz rename ",
               "actions zip: Extract needs ZIPs only, Add to ZIP takes any files");
+        check(detectKind((const unsigned char*)"7z\xBC\xAF\x27\x1C\0\4", 8) == FileKind::Archive && detectKind((const unsigned char*)"Rar!\x1A\x07\1\0", 8) == FileKind::Archive && detectKind((const unsigned char*)"\x1F\x8B\x08\0", 4) == FileKind::Archive &&
+                  detectKind((const unsigned char*)"BZh9", 4) == FileKind::Archive && detectKind((const unsigned char*)"BZhx", 4) == FileKind::Unknown && kindFromExtension(L"a.TAR") == FileKind::Archive && kindFromExtension(L"a.tar.gz") == FileKind::Archive &&
+                  kindFromExtension(L"a.7z") == FileKind::Archive,
+              "actions tar: 7z, RAR, gzip, bzip2 by bytes; tar family by extension");
+        check(ids3(availableActions({FileKind::Archive})) == L"zip pack.7z pack.targz archive.extract rename " && ids3(availableActions({FileKind::Archive, FileKind::Zip})) == L"zip pack.7z pack.targz rename " &&
+                  ids3(availableActions({FileKind::Archive}, false)) == L"zip rename " && availableActions({FileKind::Archive}, false).size() == 2,
+              "actions tar: Extract archive needs archives only; without Windows tar.exe the 7z/TAR actions are not offered");
         auto safe = [](const wchar_t* raw) {
             std::wstring out;
             bool folder = false;

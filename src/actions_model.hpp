@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 namespace actions {
-enum class FileKind { Unknown, Png, Jpeg, Gif, Bmp, Tiff, WebP, Pdf, Zip };
+enum class FileKind { Unknown, Png, Jpeg, Gif, Bmp, Tiff, WebP, Pdf, Zip, Archive };
 // The kind of a file from its first bytes (at least 16 are needed for WebP; 12 is enough for the others, 4 for most).
 inline FileKind detectKind(const unsigned char* d, size_t n) {
     auto same = [&](size_t at, const char* text, size_t len) { return at + len <= n && memcmp(d + at, text, len) == 0; };
@@ -26,6 +26,9 @@ inline FileKind detectKind(const unsigned char* d, size_t n) {
     if (n >= 12 && same(0, "RIFF", 4) && same(8, "WEBP", 4)) return FileKind::WebP;
     if (same(0, "%PDF-", 5)) return FileKind::Pdf;
     if (same(0, "PK\x03\x04", 4) || same(0, "PK\x05\x06", 4)) return FileKind::Zip;
+    // 7z, RAR, gzip, xz, zstd; bzip2 needs "BZh" and a level digit. A plain .tar has no magic in the first bytes: it is told by its extension.
+    if (same(0, "7z\xBC\xAF\x27\x1C", 6) || same(0, "Rar!\x1A\x07", 6) || same(0, "\x1F\x8B\x08", 3) || same(0, "\xFD" "7zXZ\0", 6) || same(0, "\x28\xB5\x2F\xFD", 4)) return FileKind::Archive;
+    if (n >= 4 && same(0, "BZh", 3) && d[3] >= '1' && d[3] <= '9') return FileKind::Archive;
     return FileKind::Unknown;
 }
 inline std::wstring lowerAscii(std::wstring value) {
@@ -59,6 +62,8 @@ inline FileKind kindFromExtension(const std::wstring& path) {
     if (e == L".webp") return FileKind::WebP;
     if (e == L".pdf") return FileKind::Pdf;
     if (e == L".zip") return FileKind::Zip;
+    for (auto* a : {L".7z", L".rar", L".tar", L".tgz", L".gz", L".xz", L".bz2", L".zst", L".txz", L".tbz2", L".tbz"})
+        if (e == a) return FileKind::Archive;
     return FileKind::Unknown;
 }
 // shortcut: stage 0 reads only the formats Windows always has a codec for; WebP is recognised but not accepted yet (needs libwebp or the Store
@@ -69,7 +74,7 @@ inline bool readable(FileKind k) {
 // ---- Action registry ------------------------------------------------------------------------------------------------
 // Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
 // (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
-enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Rename };
+enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Pack, Untar, Rename };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
     const wchar_t* en; // the full label
@@ -93,20 +98,25 @@ inline const std::vector<Action>& registry() {
         {L"pdf.split", L"Split into pages", L"Разделить на страницы", Op::Split, FileKind::Unknown, L".pdf"},
         {L"zip", L"Add to ZIP", L"Добавить в ZIP", Op::Zip, FileKind::Unknown, L".zip"},
         {L"zip.extract", L"Extract ZIP", L"Распаковать ZIP", Op::Unzip, FileKind::Unknown, L""},
+        {L"pack.7z", L"Add to 7z", L"Добавить в 7z", Op::Pack, FileKind::Unknown, L".7z"},
+        {L"pack.targz", L"Add to TAR.GZ", L"Добавить в TAR.GZ", Op::Pack, FileKind::Unknown, L".tar.gz"},
+        {L"archive.extract", L"Extract archive", L"Распаковать архив", Op::Untar, FileKind::Unknown, L""},
         {L"rename", L"Rename…", L"Переименовать…", Op::Rename, FileKind::Unknown, L""},
     };
     return all;
 }
 // Only what can really be done to ALL of the selected files: every file must be readable, and a target equal to the kind of
 // all of them is left out (converting PNG to PNG is not an action). Compress takes JPEG and PNG only. An empty selection has no actions.
-inline std::vector<const Action*> availableActions(const std::vector<FileKind>& kinds) {
+inline std::vector<const Action*> availableActions(const std::vector<FileKind>& kinds, bool tarTool = true) {
     std::vector<const Action*> out;
     if (kinds.empty()) return out;
-    bool pictures = true, pdfs = true, zips = true;
-    for (auto k : kinds) pictures = pictures && readable(k), pdfs = pdfs && k == FileKind::Pdf, zips = zips && k == FileKind::Zip;
+    bool pictures = true, pdfs = true, zips = true, archives = true;
+    for (auto k : kinds) pictures = pictures && readable(k), pdfs = pdfs && k == FileKind::Pdf, zips = zips && k == FileKind::Zip, archives = archives && k == FileKind::Archive;
     for (const auto& action : registry()) {
         if (action.op == Op::Zip) { out.push_back(&action); continue; } // any files
         if (action.op == Op::Unzip) { if (zips) out.push_back(&action); continue; }
+        if (action.op == Op::Pack) { if (tarTool) out.push_back(&action); continue; }
+        if (action.op == Op::Untar) { if (tarTool && archives) out.push_back(&action); continue; }
         if (action.op == Op::Rename) { out.push_back(&action); continue; } // any files
         bool pdfAction = action.op == Op::Merge || action.op == Op::Extract || action.op == Op::Split;
         if (pdfAction) { if (pdfs && (action.op != Op::Merge || kinds.size() > 1)) out.push_back(&action); continue; }

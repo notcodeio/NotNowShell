@@ -58,3 +58,13 @@ inline void launchAsync(std::wstring exe, std::wstring extra, std::vector<std::w
     } catch (...) {}
 }
 } // namespace actionslaunch
+namespace actionslaunch {
+// The tar.exe that ships with Windows 10/11 (bsdtar = libarchive): 7z, TAR, TAR.GZ and RAR (read) without a library of ours. Empty when missing.
+inline std::wstring tarExe() {
+    wchar_t dir[MAX_PATH];
+    UINT n = GetSystemDirectoryW(dir, MAX_PATH);
+    if (!n || n >= MAX_PATH) return L"";
+    std::wstring path = std::wstring(dir) + L"\\tar.exe";
+    return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES ? path : L"";
+}
+} // namespace actionslaunch
