@@ -60,3 +60,6 @@ Settings > Themes: Enter or a click on a pack writes its keys into your `shellar
 
 ## Code
 `src/theme_pack.hpp` (scan, parse, validate), `src/theme_preview.hpp` (thumbnails), the Themes page in `src/ui_settings_page.hpp`; tests: `tests/theme_pack_tests.hpp` (format and refusals) and the Themes block of `tests/settings_accessibility.hpp` (apply, undo, broken pack).
+
+## Making a theme in the program
+Settings > Themes > "Create your own theme from the current look…" opens the editor: a small picture of a desktop at the top follows the colours below it, which are the Appearance fields themselves (so the whole shell restyles while you edit; text size and density too). Fill in a name (author and description are optional), tick "Put a copy of the current wallpaper into the theme" if you want the picture in the pack, and press "Save as a theme pack". The pack goes to your themes folder (`<name>\theme.ini` and `preview.png`, drawn by the program), and appears in the list at once. Only what makes the look different is written: the four colours (palette=custom) or the name of the built-in palette, plus every other look key that is not at its default. Copy the folder to share it (or, later, upload it to the Steam Workshop).

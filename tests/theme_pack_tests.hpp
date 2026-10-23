@@ -72,6 +72,8 @@ template <class Check> void runThemePackTests(Check check) {
           "text size, density, danger, warning and the code font are theme keys");
     check(absent(looks[0], L"palette"), "danger and warning alone do not switch to own colours");
     check(looks[1].problem.size() && looks[1].changes.empty(), "a text size of 200 %, an unknown density and a colour name are refused");
+    write(root / L"look" / L"c" / L"theme.ini", "[appearance]\npalette=custom\nbackground=102030\n");
+    check(tp::scan({{root / L"look", true}})[2].problem.empty(), "palette=custom is a valid palette name (what the editor writes)");
     // ---- flat files and encodings
     write(root / L"flat" / L"nord.ini", "[appearance]\nbackground=2E3440\nforeground=D8DEE9\naccent=88C0D0\nmuted=81A1C1\n");
     std::string utf16 = "\xFF\xFE";

@@ -163,7 +163,15 @@ inline std::wstring fieldName(const Field& field) {
         return tr::pick(L"Open the data folder (settings and logs)", L"Открыть папку данных (настройки и журналы)");
     }
     if (field.section == L"@theme") return field.fallback; // a theme row is named after the pack (its name sits in `fallback`)
+    if (field.section == L"@edit") {
+        if (field.key == L"name") return tr::pick(L"Theme name", L"Название темы");
+        if (field.key == L"author") return tr::pick(L"Author (optional)", L"Автор (по желанию)");
+        if (field.key == L"description") return tr::pick(L"Description, one line (optional)", L"Описание, одна строка (по желанию)");
+        if (field.key == L"wallpaper") return tr::pick(L"Put a copy of the current wallpaper into the theme", L"Положить в тему копию текущих обоев");
+        return field.key == L"save" ? tr::pick(L"Save as a theme pack", L"Сохранить как пакет темы") : tr::pick(L"Cancel", L"Отмена");
+    }
     if (field.section == L"@themes") {
+        if (field.key == L"new") return tr::pick(L"Create your own theme from the current look…", L"Создать свою тему из текущего оформления…");
         if (field.key == L"undo") return tr::pick(L"Go back to the look before the themes", L"Вернуть оформление, что было до тем");
         if (field.key == L"default") return tr::pick(L"Default look", L"Оформление по умолчанию");
         return tr::pick(L"Open the themes folder (your own themes go there)", L"Открыть папку тем (сюда класть свои темы)");
@@ -264,6 +272,7 @@ public:
     static constexpr int TopDp = 72, FooterDp = 12;
     // Pages of fields have "Reset"; the rules list and the About page do not.
     bool resettable() const { return group >= 0 && group != RulesGroup && group != AboutGroup && group != ThemesGroup; }
+    int editorExtra() const { return extraTop(); } // height of the theme editor card above the list (0 elsewhere): the host adds it to the window
     // The button went down at (x, y): remember what is under it (sliders and window picks have their own feedback).
     void holdAt(int x, int y, const RECT& client) {
         int key = ui::Press::None;
@@ -295,6 +304,7 @@ private:
         auto found = drafts.find(path(section, key));
         if (found != drafts.end()) return found->second;
         if (section == L"@about") return aboutValue(key);
+        if (section == L"@edit") return key == L"name" ? editName : key == L"author" ? editAuthor : key == L"description" ? editDescription : key == L"wallpaper" ? std::wstring(editWallpaper ? L"1" : L"0") : std::wstring();
         if (section == L"@rules") return ruleSummary(key);
         if (section == L"@rule") return ruleValue(key);
         return ini(host.config, section.c_str(), key.c_str(), fallback.c_str());
@@ -321,6 +331,163 @@ private:
     std::vector<themepack::Change> lookBefore; // the values of the keys a theme can set, taken before the first theme of this visit
     themepreview::Gallery gallery;
     bool previewsPending = false;
+    // ---- Theme editor (ThemesGroup with `themeEditor` on): the Appearance fields edited live (they write the INI, the shell restyles
+    // at once), a mock-desktop card above the list that follows them, name/author/description and "Save as theme pack" (folder with
+    // theme.ini, preview.png and, on request, a copy of the current wallpaper in the user's themes folder).
+    bool themeEditor = false, editWallpaper = false;
+    std::wstring editName, editAuthor, editDescription;
+    Field editNameRow{ThemesGroup, L"@edit", L"name", L"", Kind::Text}, editAuthorRow{ThemesGroup, L"@edit", L"author", L"", Kind::Text},
+        editDescriptionRow{ThemesGroup, L"@edit", L"description", L"", Kind::Text}, editWallpaperRow{ThemesGroup, L"@edit", L"wallpaper", L"", Kind::Toggle},
+        editSaveRow{ThemesGroup, L"@edit", L"save", L"", Kind::Action}, editCancelRow{ThemesGroup, L"@edit", L"cancel", L"", Kind::Action};
+    static const Field* appearanceField(const wchar_t* key) {
+        for (const auto& field : fields())
+            if (field.section == L"appearance" && field.key == key) return &field;
+        return nullptr;
+    }
+    std::wstring wallpaperSource() const {
+        auto path = read(L"wallpapers", L"default", L"");
+        if (path.empty()) return L"";
+        wchar_t expanded[MAX_PATH * 2]{};
+        if (!ExpandEnvironmentStringsW(path.c_str(), expanded, MAX_PATH * 2)) return L"";
+        return themepack::pictureName(expanded) && themepack::fileSizeAtMost(expanded, themepack::MaxWallpaperBytes) ? std::wstring(expanded) : std::wstring();
+    }
+    // The colours the card shows: the four of the INI for own colours, the ones in use for light / material / clarity.
+    themepreview::Mock mockColours() const {
+        auto palette = read(L"appearance", L"palette", L"aether");
+        themepreview::Mock mock{style.bg, style.fg, style.accent, style.muted};
+        if (palette == L"light" || palette == L"material" || palette == L"clarity") return mock;
+        auto hex = [&](const wchar_t* key, COLORREF fallback) {
+            auto text = read(L"appearance", key, L"");
+            if (text.size() != 6 || text.find_first_not_of(L"0123456789abcdefABCDEF") != std::wstring::npos) return fallback;
+            unsigned long rgb = std::wcstoul(text.c_str(), nullptr, 16);
+            return RGB((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+        };
+        return {hex(L"background", mock.bg), hex(L"foreground", mock.fg), hex(L"accent", mock.accent), hex(L"muted", mock.muted)};
+    }
+    int extraTop() const { return group == ThemesGroup && themeEditor ? (int)style.px(150) : 0; }
+    int listTop() const { return top + extraTop(); }
+    void openThemeEditor() {
+        themeEditor = true;
+        editName.clear(); editAuthor.clear(); editDescription.clear();
+        editWallpaper = false;
+        selected = scroll = 0;
+        selection = scrollShown = 0;
+        notice.clear(); noticeBad = false;
+        changed();
+    }
+    void closeThemeEditor() {
+        themeEditor = false;
+        selected = scroll = 0;
+        selection = scrollShown = 0;
+        changed();
+    }
+    void proposeEdit(const Field& field, const std::wstring& value) {
+        auto name = path(field.section, field.key);
+        size_t limit = field.key == L"description" ? 160 : 60;
+        if (field.kind == Kind::Toggle) {
+            editWallpaper = value == L"1";
+            changed();
+            return;
+        }
+        if (value.find_first_of(L"\r\n") != std::wstring::npos || value.size() > limit) {
+            invalid[name] = true; // too long or a line break: shown in red, the text is not taken
+            changed();
+            return;
+        }
+        invalid.erase(name);
+        (field.key == L"name" ? editName : field.key == L"author" ? editAuthor : editDescription) = value;
+        changed();
+    }
+    static std::wstring folderNameFor(std::wstring name) {
+        for (auto& c : name)
+            if (wcschr(L"\\/:*?\"<>|", c) || c < L' ') c = L'-';
+        name = themepack::trim(name);
+        while (!name.empty() && (name.back() == L'.' || name.back() == L' ')) name.pop_back();
+        if (name.size() > 48) name.resize(48);
+        static const wchar_t* reserved[] = {L"con", L"prn", L"aux", L"nul", L"com1", L"com2", L"com3", L"com4", L"lpt1", L"lpt2", L"lpt3"};
+        for (auto word : reserved)
+            if (themepack::lower(name) == word) name += L"-theme";
+        return name.empty() ? std::wstring(L"theme") : name;
+    }
+    static std::string utf8(const std::wstring& text) {
+        int length = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0, nullptr, nullptr);
+        std::string out((size_t)std::max(length, 0), '\0');
+        if (length > 0) WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), out.data(), length, nullptr, nullptr);
+        return out;
+    }
+    // Writes <user themes>\<name>\theme.ini (+ preview.png, + wallpaper copy). Only what makes the look differ is written: the four colours
+    // (palette=custom) or the built-in palette name, and every other look key that is not at its default.
+    void saveTheme() {
+        notice.clear(); noticeBad = false;
+        auto name = themepack::trim(editName);
+        if (name.empty()) {
+            notice = tr::pick(L"Give the theme a name first", L"Сначала дайте теме название");
+            noticeBad = true;
+            selected = 0; scroll = 0; selection = scrollShown = 0;
+            changed();
+            return;
+        }
+        auto palette = read(L"appearance", L"palette", L"aether");
+        bool builtIn = palette == L"light" || palette == L"material" || palette == L"clarity";
+        std::string ini = "[theme]\nname=" + utf8(name) + "\n";
+        if (!themepack::trim(editAuthor).empty()) ini += "author=" + utf8(themepack::trim(editAuthor)) + "\n";
+        if (!themepack::trim(editDescription).empty()) ini += "description=" + utf8(themepack::trim(editDescription)) + "\n";
+        ini += "\n[appearance]\npalette=" + utf8(builtIn ? palette : std::wstring(L"custom")) + "\n";
+        for (const auto& [section, key] : themepack::allowedKeys()) {
+            if (std::wstring(section) != L"appearance" || std::wstring(key) == L"palette") continue;
+            const auto* field = appearanceField(key);
+            if (!field) continue;
+            bool colour = field->key == L"background" || field->key == L"foreground" || field->key == L"accent" || field->key == L"muted";
+            if (colour && builtIn) continue;
+            auto value = read(L"appearance", field->key, field->fallback);
+            if (!colour && value == field->fallback) continue;
+            if (!valid(*field, value)) continue;
+            ini += utf8(field->key) + "=" + utf8(value) + "\n";
+        }
+        std::error_code error;
+        std::filesystem::path root = userThemes(), folder = root / folderNameFor(name);
+        for (int n = 2; std::filesystem::exists(folder, error) && n < 100; ++n) folder = root / (folderNameFor(name) + L"-" + std::to_wstring(n));
+        if (!std::filesystem::create_directories(folder, error) && error) {
+            notice = tr::pick(L"Cannot create the theme folder", L"Не удалось создать папку темы");
+            noticeBad = true;
+            changed();
+            return;
+        }
+        bool wallpaperCopied = false;
+        if (editWallpaper) {
+            auto source = wallpaperSource();
+            if (!source.empty()) {
+                auto target = folder / (L"wallpaper" + themepack::lower(std::filesystem::path(source).extension().wstring()));
+                if (CopyFileW(source.c_str(), target.c_str(), TRUE)) {
+                    wallpaperCopied = true;
+                    ini += "\n[wallpapers]\ndefault=" + utf8(target.filename().wstring()) + "\n";
+                    auto fit = read(L"wallpapers", L"fit", L"fill");
+                    if (fit != L"fill") ini += "fit=" + utf8(fit) + "\n";
+                }
+            }
+        }
+        std::wstring file = (folder / L"theme.ini").wstring();
+        HANDLE handle = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD written = 0;
+        bool wrote = handle != INVALID_HANDLE_VALUE && WriteFile(handle, ini.data(), (DWORD)ini.size(), &written, nullptr) && written == ini.size();
+        if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+        if (!wrote) {
+            std::filesystem::remove_all(folder, error);
+            notice = tr::pick(L"Cannot write theme.ini", L"Не удалось записать theme.ini");
+            noticeBad = true;
+            changed();
+            return;
+        }
+        bool preview = device && device->factories() && themepreview::savePng(device->d2dFactory, folder / L"preview.png", mockColours());
+        reloadThemes();
+        closeThemeEditor();
+        notice = tr::pick(L"Theme saved: ", L"Тема сохранена: ") + folder.filename().wstring() +
+                 (preview ? L"" : tr::pick(L" (no preview picture)", L" (без картинки-превью)")) + (wallpaperCopied ? L"" : L"");
+        for (size_t index = 0; index < packs.size(); ++index)
+            if (packs[index].id == themepack::lower(folder.filename().wstring())) selected = (int)index + 1; // the first row is "Create"
+        ensureVisible();
+        changed();
+    }
     std::wstring exeFolder() const {
         wchar_t module[32768];
         GetModuleFileNameW(nullptr, module, 32768);
@@ -345,6 +512,7 @@ private:
         std::wstring section, key;
         if (selected >= 0 && selected < (int)themeRows.size()) section = themeRows[selected].section, key = themeRows[selected].key;
         themeRows.clear();
+        themeRows.push_back({ThemesGroup, L"@themes", L"new", L"", Kind::Action});
         for (const auto& pack : packs) themeRows.push_back({ThemesGroup, L"@theme", pack.id, pack.shownName(tr::russian()), Kind::Action});
         if (!lookBefore.empty()) themeRows.push_back({ThemesGroup, L"@themes", L"undo", L"", Kind::Action});
         themeRows.push_back({ThemesGroup, L"@themes", L"default", L"", Kind::Action});
@@ -399,6 +567,7 @@ private:
             notice = tr::pick(L"Default look applied", L"Оформление по умолчанию применено");
             return;
         }
+        if (field.section == L"@themes" && field.key == L"new") { openThemeEditor(); return; }
         const auto* pack = packOf(field.key);
         if (!pack) return;
         if (!pack->problem.empty()) {
@@ -804,6 +973,7 @@ private:
     // One level up (Esc, Backspace, Alt+Left, the "‹" button): rule editor -> rule list -> sections -> out of settings.
     // Back on the section list the cursor stays on the section that was open.
     void back() {
+        if (group == ThemesGroup && themeEditor) { closeThemeEditor(); return; }
         if (group == RulesGroup && editor) closeEditor();
         else if (group >= 0) {
             int was = group;
@@ -849,6 +1019,7 @@ private:
     }
     void propose(const Field& field, const std::wstring& value) {
         if (field.section == L"@rule") { proposeRule(field, value); return; }
+        if (field.section == L"@edit") { proposeEdit(field, value); return; }
         auto name = path(field.section, field.key);
         drafts[name] = value;
         bool accepted = valid(field, value);
@@ -916,6 +1087,7 @@ private:
         group = next;
         if (next == RulesGroup) reloadRules();
         else ruleRows.clear();
+        themeEditor = false;
         if (next == ThemesGroup) reloadThemes();
         else { themeRows.clear(); gallery.clear(); }
         selected = scroll = 0;
@@ -928,12 +1100,12 @@ private:
         if (selected >= scroll + visibleRows) scroll = selected - visibleRows + 1;
     }
     int at(int y) const {
-        int index = (int)((y - top) / (float)rowHeight + scrollShown);
-        return y >= top && index >= 0 && index < count() ? index : -1;
+        int index = (int)((y - listTop()) / (float)rowHeight + scrollShown);
+        return y >= listTop() && index >= 0 && index < count() ? index : -1;
     }
     RECT rowBox(int index, const RECT& client) const {
         int inset = (int)style.px(ui::space::Small);
-        int y = top + (int)((index - scrollShown) * rowHeight);
+        int y = listTop() + (int)((index - scrollShown) * rowHeight);
         return {inset, y, client.right - inset, y + rowHeight};
     }
     // Windows' colour dialog for colour fields (typing a hex value still works); comdlg32 is loaded only when needed.
@@ -1022,6 +1194,14 @@ public:
             return rows;
         }
         if (group == ThemesGroup) {
+            if (themeEditor) {
+                rows = {&editNameRow, &editAuthorRow, &editDescriptionRow, &editSaveRow}; // Save sits above the colours: no scrolling to reach it
+                for (auto key : {L"background", L"foreground", L"accent", L"muted", L"danger", L"warning", L"textScale", L"density"})
+                    if (auto field = appearanceField(key)) rows.push_back(field);
+                if (!wallpaperSource().empty()) rows.push_back(&editWallpaperRow);
+                rows.push_back(&editCancelRow);
+                return rows;
+            }
             for (auto& field : themeRows) rows.push_back(&field);
             return rows;
         }
@@ -1155,6 +1335,11 @@ public:
         if (selected >= (int)rows.size()) return;
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
+        if (field.section == L"@edit" && field.kind == Kind::Action) {
+            if (activate) { if (field.key == L"save") saveTheme(); else closeThemeEditor(); }
+            changed();
+            return;
+        }
         if (field.section == L"@theme" || field.section == L"@themes") {
             if (activate) themeActivate(field);
             ensureVisible();
@@ -1385,7 +1570,8 @@ public:
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;
             return 0;
         }
-        if (field.section == L"@themes") return field.key == L"undo" ? 6190 : field.key == L"default" ? 6191 : 6192;
+        if (field.section == L"@edit") return field.key == L"name" ? 6300 : field.key == L"author" ? 6301 : field.key == L"description" ? 6302 : field.key == L"wallpaper" ? 6303 : field.key == L"save" ? 6304 : 6305;
+        if (field.section == L"@themes") return field.key == L"new" ? 6193 : field.key == L"undo" ? 6190 : field.key == L"default" ? 6191 : 6192;
         if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
@@ -1422,10 +1608,10 @@ public:
                     {tr::get(tr::SmartReset), L"", tr::get(tr::SmartResetHint), tr::get(tr::SmartReset), L"Ctrl+R"});
             auto rows = entries();
             for (int index = 0; index < count(); ++index) {
-                RECT bounds{(LONG)style.px(8), top + (index - scroll) * rowHeight, client.right - (LONG)style.px(8),
-                            top + (index - scroll + 1) * rowHeight};
+                RECT bounds{(LONG)style.px(8), listTop() + (index - scroll) * rowHeight, client.right - (LONG)style.px(8),
+                            listTop() + (index - scroll + 1) * rowHeight};
                 LONG state = STATE_SYSTEM_FOCUSABLE;
-                if (bounds.top < top || bounds.bottom > client.bottom - (LONG)style.px(FooterDp)) state |= STATE_SYSTEM_OFFSCREEN;
+                if (bounds.top < listTop() || bounds.bottom > client.bottom - (LONG)style.px(FooterDp)) state |= STATE_SYSTEM_OFFSCREEN;
                 if (group < 0) {
                     add(1000 + index, ROLE_SYSTEM_PUSHBUTTON, state, a11y::Focus | a11y::Activate, bounds,
                         {groupName(index), L"", tr::get(tr::PrefRootHint), tr::get(tr::FilesOpen),
@@ -1545,6 +1731,7 @@ public:
     // One pack of the gallery: thumbnail (its preview.png, else a block of its background), author and description or the problem
     // under the name (the name itself is drawn by the caller), four colour dots and a "✓" at the right end.
     void drawThemeRow(ui::Canvas& canvas, ID2D1RenderTarget* rt, const Field& field, const RECT& box, const RECT& detail, int index) {
+        (void)index;
         const auto* pack = packOf(field.key);
         if (!pack) return;
         auto colour = [&](const wchar_t* key, COLORREF fallback) {
@@ -1570,7 +1757,8 @@ public:
             if (gallery.pending(pack->id, pack->preview)) previewsPending = true;
         }
         std::wstring line;
-        bool applied = index < (int)themeOn.size() && themeOn[index];
+        size_t packIndex = (size_t)(pack - packs.data());
+        bool applied = packIndex < themeOn.size() && themeOn[packIndex]; // the first row of the list is "Create", so the row index is not the pack index
         bool bad = !pack->problem.empty();
         if (bad) line = tr::pick(L"Cannot be applied: ", L"Нельзя применить: ") + pack->problem;
         else {
@@ -1605,7 +1793,7 @@ public:
         canvas.text(L"‹", back, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
         bool hasReset = resettable();
         RECT heading{back.right, 0, client.right - (LONG)style.px(hasReset ? 136 : ui::space::Large), back.bottom};
-        canvas.text(group == RulesGroup && editor ? (editIndex >= 0 ? ruleDraft.name : std::wstring(tr::pick(L"New rule", L"Новое правило"))) : groupName(group),
+        canvas.text(group == RulesGroup && editor ? (editIndex >= 0 ? ruleDraft.name : std::wstring(tr::pick(L"New rule", L"Новое правило"))) : group == ThemesGroup && themeEditor ? std::wstring(tr::pick(L"New theme", L"Новая тема")) : groupName(group),
                     heading, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
         if (hasReset) {
             auto reset = D2D1::RectF(client.right - style.px(128), style.px(16), client.right - style.px(12), style.px(48));
@@ -1615,16 +1803,22 @@ public:
             ui::button(canvas, reset, tr::get(tr::SmartReset), ui::Kind::Normal, resetState);
         }
         ui::divider(canvas, 0, (float)client.right, top - style.px(6));
+        if (group == ThemesGroup && themeEditor) { // the card: a mock desktop in the colours being edited
+            float height = (float)extraTop() - style.px(18), width = height * 16.f / 9.f, left = (client.right - width) / 2.f, cardTop = top + style.px(6);
+            auto card = D2D1::RectF(left, cardTop, left + width, cardTop + height);
+            themepreview::drawMock(rt, card, mockColours());
+            canvas.stroke(card, ui::radius::Row, canvas.fg(ui::alpha::FieldBorder));
+        }
         auto rows = entries();
-        rt->PushAxisAlignedClip(D2D1::RectF(0, top - style.px(5), (float)client.right,
+        rt->PushAxisAlignedClip(D2D1::RectF(0, listTop() - style.px(5), (float)client.right,
                                           client.bottom - style.px(FooterDp)), D2D1_ANTIALIAS_MODE_ALIASED);
         auto highlight = rowBox(0, client);
-        float highlightTop = top + (selection - scrollShown) * rowHeight;
+        float highlightTop = listTop() + (selection - scrollShown) * rowHeight;
         canvas.fill(D2D1::RectF((float)highlight.left, highlightTop + style.px(2), (float)highlight.right, highlightTop + rowHeight - style.px(2)),
                     ui::radius::Row, canvas.accent(ui::alpha::Selection));
         for (int index = 0; index < count(); ++index) {
             auto box = rowBox(index, client);
-            if (box.bottom <= top || box.top >= client.bottom - style.px(FooterDp)) continue;
+            if (box.bottom <= listTop() || box.top >= client.bottom - style.px(FooterDp)) continue;
             ui::State state;
             state.hot = index < (int)hovered.size() ? hovered[index] : 0;
             state.pressed = press.of(index);
@@ -1757,10 +1951,10 @@ public:
         }
         rt->PopAxisAlignedClip();
         if (count() > visibleRows) { // thin scroll thumb, only when the page is longer than the window
-            float track = client.bottom - style.px(FooterDp) - top, size = std::max(style.px(24), track * visibleRows / count());
+            float track = client.bottom - style.px(FooterDp) - listTop(), size = std::max(style.px(24), track * visibleRows / count());
             float offset = (track - size) * std::clamp(scrollShown / std::max(1, count() - visibleRows), 0.f, 1.f);
             float x = client.right - style.px(5);
-            canvas.fill(D2D1::RectF(x, top + offset + style.px(4), x + style.px(2), top + offset + size - style.px(4)),
+            canvas.fill(D2D1::RectF(x, listTop() + offset + style.px(4), x + style.px(2), listTop() + offset + size - style.px(4)),
                         1, canvas.fg(.28f));
         }
         const wchar_t* message = failed ? tr::get(tr::PrefSaveFailed) : (invalid.count(L"modules/launcher") || invalid.count(L"modules/panel")) ? tr::get(tr::PrefLauncherRequired)
