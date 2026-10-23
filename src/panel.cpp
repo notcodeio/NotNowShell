@@ -819,7 +819,7 @@ static void menu(HWND w) {
     }
     if (tilememory::enabled(host.config)) {
         auto saved = item(SaveTilingLayout, tr::LayoutSave);
-        saved.detail = tr::get(tr::LayoutMemoryHint);
+        saved.description = tr::get(tr::LayoutMemoryHint); // a second line: as a right-hand detail the long hint was cut off
         items.insert(items.begin() + 4, std::move(saved));
         items.insert(items.begin() + 5, item(RestoreTilingLayout, tr::LayoutRestore));
     }

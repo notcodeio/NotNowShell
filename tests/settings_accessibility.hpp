@@ -217,6 +217,19 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         accessibilityMenuCheck = {};
         check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the rules page");
     }
+    {   // About page: version, settings file, language and two buttons; no Reset; the two text lines refuse edits
+        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::AboutGroup)) == S_OK && page.group == preferences::AboutGroup,
+              "the About page is reachable");
+        auto rows = page.entries();
+        check(rows.size() == 5 && rows[0]->key == L"version" && rows[1]->key == L"config" && rows[2]->key == L"language" &&
+                  rows[3]->key == L"licenses" && rows[4]->key == L"data", "About lists version, settings file, language and two buttons");
+        check(accessibleText(root, page.fieldIdentity(*rows[0]), true) == product::Version, "About shows the product version");
+        check(accessibleText(root, page.fieldIdentity(*rows[1]), true) == host.config, "About shows the settings file path");
+        check(FAILED(accessibleSet(root, page.fieldIdentity(*rows[0]), L"9.9")) && FAILED(accessibleSet(root, page.fieldIdentity(*rows[1]), L"x")) && ini(host.config, L"ui", L"language") != L"9.9",
+              "the version and path lines cannot be edited");
+        check(!page.resettable(), "the About page has no Reset button");
+        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the About page");
+    }
     BSTR staleName = nullptr;
     check(root->get_accName(accessibleChild(gap), &staleName) == E_INVALIDARG, "retained child id cannot accidentally address a different section field");
     check(SendMessageW(window, a11y::ActionMessage, 999999, 0x1234) == FALSE, "forged action token is rejected without dereferencing message payload");
