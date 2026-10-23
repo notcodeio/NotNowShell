@@ -116,6 +116,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"wallpapers/default", {L"Wallpaper for every workspace (picture file)", L"Обои для всех пространств (файл картинки)"}},
         {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
         {L"wallpapers/liveWallpaper", {L"With Wallpaper Engine", L"Рядом с Wallpaper Engine"}},
+        {L"wallpapers/livePause", {L"Wallpaper Engine behind windows", L"Wallpaper Engine под окнами"}},
         {L"actions/convert.png", {L"Files actions: Convert to PNG", L"Действия с файлами: Конвертировать в PNG"}},
         {L"actions/convert.jpeg", {L"Files actions: Convert to JPEG", L"Действия с файлами: Конвертировать в JPEG"}},
         {L"actions/convert.webp", {L"Files actions: Convert to WebP", L"Действия с файлами: Конвертировать в WebP"}},
@@ -216,6 +217,9 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"launcher" && field.key == L"iconShape")
         return value == L"round" ? tr::pick(L"Round", L"Круглые") : value == L"square" ? tr::pick(L"Square", L"Квадратные")
                : value == L"custom" ? tr::pick(L"Custom", L"Настраиваемые") : tr::pick(L"As they are", L"Как есть");
+    if (field.section == L"wallpapers" && field.key == L"livePause")
+        return value == L"off" ? tr::pick(L"Never pause it", L"Не ставить на паузу")
+                               : tr::pick(L"Pause while windows cover the desktop", L"Пауза, пока окна закрывают рабочий стол");
     if (field.section == L"wallpapers" && field.key == L"liveWallpaper")
         return value == L"off" ? tr::pick(L"Hide mine while it runs", L"Скрыть мои, пока он работает") : tr::pick(L"Below its picture", L"Под его картинкой");
     return field.section == L"windows" && field.key == L"smartInsertion" && value == L"auto"

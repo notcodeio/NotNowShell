@@ -17,6 +17,7 @@
 #include "glass.hpp"
 #include "desktop_icons_shell.hpp"
 #include "wallpaper_host.hpp"
+#include "live_pause.hpp"
 #include "panel_autohide.hpp"
 #include "config_transaction.hpp"
 MODULE_ABI_EXPORT
@@ -67,6 +68,8 @@ static std::vector<Panel*> panels;
 static int current = 0, spaces = 5;
 static bool gameFront = false; // a fullscreen game is in front (EV_GAME): nothing is polled or drawn, the GPU is given back
 static wallpaper::Service wallpapers; // per-workspace wallpapers under the desktop icons (wallpaper_host.hpp)
+static livepause::Service livePause; // Wallpaper Engine is paused while windows cover the desktop (live_pause.hpp)
+static void startLivePause() { livePause.start(host.config, [](const std::wstring& text) { startupLog(host, text.c_str()); }); }
 static bool tiled = true;
 static bool ribbonMode = false; // EV_STATUS bit 1: the ribbon layout is active
 static UINT appbarMsg;
@@ -1316,6 +1319,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         SetWindowPos(desktop, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
     wallpapers.configure(host, std::max(0, (int)(UINT_PTR)GetPropW(host.window, L"Shellarchy.CurrentSpace") - 1));
+    startLivePause();
     EnumDisplayMonitors(nullptr, nullptr, createPanel, 0);
     return !panels.empty();
 }
@@ -1325,6 +1329,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_GAME) {
         gameFront = a != 0;
         wallpapers.pause(gameFront);
+        livePause.game(gameFront);
         if (gameFront) {
             tilingFrame.hide();
             tilingOverlay.end();
@@ -1357,6 +1362,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     if (m == EV_CONFIG) {
         wallpapers.configure(host, current);
+        startLivePause();
         tilingGroups.update(device,host,true);
         tilingFrame.configure(host);
         tilingOverlay.end();
@@ -1418,6 +1424,7 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    livePause.stop();
     wallpapers.stop();
     tilingGroups.destroy();
     tilingOverlay.destroy();

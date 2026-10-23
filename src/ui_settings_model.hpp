@@ -142,6 +142,7 @@ inline const std::vector<Field>& fields() {
         {0, L"wallpapers", L"default", L"", Kind::Text},
         {0, L"wallpapers", L"fit", L"fill", Kind::Choice, 0, 0, {L"fill", L"fit", L"stretch", L"center"}},
         {0, L"wallpapers", L"liveWallpaper", L"below", Kind::Choice, 0, 0, {L"below", L"off"}},
+        {0, L"wallpapers", L"livePause", L"auto", Kind::Choice, 0, 0, {L"auto", L"off"}},
         {0, L"wallpapers", L"1", L"", Kind::Text},
         {0, L"wallpapers", L"2", L"", Kind::Text},
         {0, L"wallpapers", L"3", L"", Kind::Text},
