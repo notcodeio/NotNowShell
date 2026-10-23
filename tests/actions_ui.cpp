@@ -1,0 +1,306 @@
+// ShellarchyActions.exe on a private desktop, fed through the real inherited-pipe launcher (src/actions_launch.hpp):
+//  * --convert jpeg over a folder with a transparent PNG, a Cyrillic name, a damaged PNG and a name that is already taken: results exist and
+//    decode, transparency is white, the taken name becomes "(2)", the damaged file fails without stopping the others, the originals are
+//    byte-identical, no ".~shellarchy-*.tmp" is left, the window reports "Done: N converted, M failed", Esc ends the process;
+//  * a JPEG with EXIF Orientation 6 converted to PNG comes out turned (pixels, not the tag);
+//  * the window without --convert lists actions for pictures and none for a text file;
+//  * Cancel (the window's WM_COMMAND, as the button sends it) in the middle of many large files: the run stops, no temp file remains.
+//   actions-tests.exe <ShellarchyActions.exe>
+#include "suite_lock.hpp"
+#include "../src/common.hpp"
+#include "../src/actions_launch.hpp"
+#include <wincodec.h>
+#include <functional>
+#include <iostream>
+#include <map>
+static int count = 0;
+static void check(bool ok, const char* name) {
+    ++count;
+    std::cout << (ok ? "PASS " : "FAIL ") << name << std::endl;
+    if (!ok) ExitProcess(1);
+}
+static std::wstring exe, deskName, configFile;
+static void pump() {
+    MSG msg;
+    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+}
+static bool until(const std::function<bool()>& condition, int ms = 20000) {
+    for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        pump();
+        if (condition()) return true;
+        Sleep(30);
+    }
+    return condition();
+}
+static HWND actionsWindow() { return FindWindowW(L"Shellarchy.Actions", nullptr); }
+static std::wstring title() {
+    wchar_t text[512]{};
+    if (auto w = actionsWindow()) GetWindowTextW(w, text, 512);
+    return text;
+}
+static bool titled(const wchar_t* part) { return title().find(part) != std::wstring::npos; }
+static PROCESS_INFORMATION start(const std::wstring& extra, const std::vector<std::wstring>& files) {
+    PROCESS_INFORMATION pi{};
+    bool ok = actionslaunch::launch(exe, L"--config \"" + configFile + L"\" " + extra, files, &pi, deskName.data());
+    check(ok, "the launcher starts the tool with the pipe");
+    return pi;
+}
+static bool exitedClean(PROCESS_INFORMATION& pi, int ms = 15000) {
+    bool ended = WaitForSingleObject(pi.hProcess, ms) == WAIT_OBJECT_0;
+    DWORD code = 99;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    return ended && code == 0;
+}
+static void escape() { PostMessageW(actionsWindow(), WM_KEYDOWN, VK_ESCAPE, 0); }
+// ---- files -----------------------------------------------------------------------------------------------------------------------
+static std::string readAll(const std::wstring& path) {
+    std::string data;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return data;
+    char buffer[1 << 16];
+    DWORD got = 0;
+    while (ReadFile(f, buffer, sizeof(buffer), &got, nullptr) && got) data.append(buffer, got);
+    CloseHandle(f);
+    return data;
+}
+static void writeBytes(const std::wstring& path, const std::string& data) {
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DWORD put = 0;
+    WriteFile(f, data.data(), (DWORD)data.size(), &put, nullptr);
+    CloseHandle(f);
+}
+static bool present(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
+static int countMatching(const std::wstring& pattern) {
+    WIN32_FIND_DATAW data;
+    int n = 0;
+    HANDLE h = FindFirstFileW(pattern.c_str(), &data);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do ++n;
+    while (FindNextFileW(h, &data));
+    FindClose(h);
+    return n;
+}
+static void removeAll(const std::wstring& folder) {
+    WIN32_FIND_DATAW data;
+    HANDLE h = FindFirstFileW((folder + L"\\*").c_str(), &data);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (wcscmp(data.cFileName, L".") && wcscmp(data.cFileName, L"..")) {
+                SetFileAttributesW((folder + L"\\" + data.cFileName).c_str(), FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW((folder + L"\\" + data.cFileName).c_str());
+            }
+        } while (FindNextFileW(h, &data));
+        FindClose(h);
+    }
+    RemoveDirectoryW(folder.c_str());
+}
+struct Image {
+    UINT w = 0, h = 0;
+    std::vector<uint32_t> px; // B G R A, straight alpha
+    uint32_t at(UINT x, UINT y) const { return px[(size_t)y * w + x]; }
+};
+static bool decode(const std::wstring& path, Image& out) {
+    IWICImagingFactory* f = nullptr;
+    IWICBitmapDecoder* d = nullptr;
+    IWICBitmapFrameDecode* fr = nullptr;
+    IWICFormatConverter* c = nullptr;
+    bool ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) &&
+              SUCCEEDED(f->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &d)) && SUCCEEDED(d->GetFrame(0, &fr)) &&
+              SUCCEEDED(f->CreateFormatConverter(&c)) && SUCCEEDED(c->Initialize(fr, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) && SUCCEEDED(c->GetSize(&out.w, &out.h));
+    if (ok) {
+        out.px.resize((size_t)out.w * out.h);
+        ok = SUCCEEDED(c->CopyPixels(nullptr, out.w * 4, (UINT)out.px.size() * 4, (BYTE*)out.px.data()));
+    }
+    if (c) c->Release();
+    if (fr) fr->Release();
+    if (d) d->Release();
+    if (f) f->Release();
+    return ok;
+}
+// Writes a picture; JPEG is stored as 24 bit, `orientation` 0 = no EXIF tag.
+static bool encode(const std::wstring& path, const GUID& container, const Image& image, int orientation = 0) {
+    IWICImagingFactory* f = nullptr;
+    IWICStream* s = nullptr;
+    IWICBitmapEncoder* e = nullptr;
+    IWICBitmapFrameEncode* fr = nullptr;
+    IPropertyBag2* bag = nullptr;
+    bool jpeg = IsEqualGUID(container, GUID_ContainerFormatJpeg);
+    bool ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) && SUCCEEDED(f->CreateStream(&s)) &&
+              SUCCEEDED(s->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) && SUCCEEDED(f->CreateEncoder(container, nullptr, &e)) && SUCCEEDED(e->Initialize(s, WICBitmapEncoderNoCache)) &&
+              SUCCEEDED(e->CreateNewFrame(&fr, &bag)) && SUCCEEDED(fr->Initialize(bag)) && SUCCEEDED(fr->SetSize(image.w, image.h));
+    WICPixelFormatGUID format = jpeg ? GUID_WICPixelFormat24bppBGR : GUID_WICPixelFormat32bppBGRA;
+    ok = ok && SUCCEEDED(fr->SetPixelFormat(&format));
+    if (ok && orientation) {
+        IWICMetadataQueryWriter* writer = nullptr;
+        PROPVARIANT v;
+        PropVariantInit(&v);
+        v.vt = VT_UI2;
+        v.uiVal = (USHORT)orientation;
+        ok = SUCCEEDED(fr->GetMetadataQueryWriter(&writer)) && SUCCEEDED(writer->SetMetadataByName(L"/app1/ifd/{ushort=274}", &v));
+        if (writer) writer->Release();
+    }
+    if (ok) {
+        if (jpeg) {
+            std::vector<uint8_t> rgb((size_t)image.w * image.h * 3);
+            for (size_t i = 0; i < image.px.size(); ++i) {
+                rgb[i * 3] = (uint8_t)(image.px[i]);
+                rgb[i * 3 + 1] = (uint8_t)(image.px[i] >> 8);
+                rgb[i * 3 + 2] = (uint8_t)(image.px[i] >> 16);
+            }
+            ok = SUCCEEDED(fr->WritePixels(image.h, image.w * 3, (UINT)rgb.size(), rgb.data()));
+        } else
+            ok = SUCCEEDED(fr->WritePixels(image.h, image.w * 4, (UINT)image.px.size() * 4, (BYTE*)image.px.data()));
+    }
+    ok = ok && SUCCEEDED(fr->Commit()) && SUCCEEDED(e->Commit());
+    if (bag) bag->Release();
+    if (fr) fr->Release();
+    if (e) e->Release();
+    if (s) s->Release();
+    if (f) f->Release();
+    return ok;
+}
+static Image solid(UINT w, UINT h, uint32_t bgra) {
+    Image i;
+    i.w = w;
+    i.h = h;
+    i.px.assign((size_t)w * h, bgra);
+    return i;
+}
+static int channel(uint32_t p, int shift) { return (int)((p >> shift) & 255); }
+int wmain(int argc, wchar_t** argv) {
+    SuiteLock suite;
+    if (argc < 2) return 2;
+    exe = argv[1];
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH, temp);
+    std::wstring id = std::to_wstring(GetCurrentProcessId());
+    std::wstring root = std::wstring(temp) + L"actions-test-" + id, other = std::wstring(temp) + L"actions-cancel-" + id;
+    CreateDirectoryW(root.c_str(), nullptr);
+    CreateDirectoryW(other.c_str(), nullptr);
+    configFile = std::wstring(temp) + L"actions-test-" + id + L".ini";
+    WritePrivateProfileStringW(L"appearance", L"glass", L"0", configFile.c_str());
+    WritePrivateProfileStringW(L"ui", L"language", L"en", configFile.c_str());
+    deskName = L"Shellarchy.ActionsTest." + id;
+    auto desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
+    check(desk && SetThreadDesktop(desk), "private desktop");
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED); // after the desktop switch: an apartment window would pin the thread
+
+    // ---- fixtures ----
+    Image half = solid(16, 16, 0x00FF0000); // transparent (blue channel garbage is hidden by alpha 0)
+    for (UINT y = 0; y < 16; ++y)
+        for (UINT x = 8; x < 16; ++x) half.px[y * 16 + x] = 0xFF0000FF; // opaque blue (B=255)
+    std::wstring alphaPng = root + L"\\alpha.png", cyrillic = root + L"\\тест картинка.png", broken = root + L"\\broken.png", clash = root + L"\\clash.png", clashJpg = root + L"\\clash.jpg";
+    check(encode(alphaPng, GUID_ContainerFormatPng, half), "fixture: PNG with alpha");
+    check(encode(cyrillic, GUID_ContainerFormatPng, solid(32, 32, 0xFF00C800)), "fixture: Cyrillic file name");
+    writeBytes(broken, "this is not a PNG, only text pretending to be one");
+    check(encode(clash, GUID_ContainerFormatPng, solid(8, 8, 0xFF0000FF)), "fixture: PNG whose JPEG name is taken");
+    writeBytes(clashJpg, "an existing file that must survive");
+    std::map<std::wstring, std::string> before;
+    for (auto* p : {&alphaPng, &cyrillic, &broken, &clash, &clashJpg}) before[*p] = readAll(*p);
+
+    // ---- convert to JPEG ----
+    {
+        auto pi = start(L"--convert jpeg", {alphaPng, cyrillic, broken, clash});
+        check(until([] { return titled(L"Done:"); }), "the window reports the result");
+        check(titled(L"3 converted, 1 failed"), "Done: 3 converted, 1 failed (the damaged file does not stop the others)");
+        Image a, b, c;
+        check(decode(root + L"\\alpha.jpg", a) && a.w == 16 && a.h == 16, "alpha.jpg exists and decodes");
+        uint32_t left = a.at(2, 8), right = a.at(13, 8);
+        check(channel(left, 0) > 235 && channel(left, 8) > 235 && channel(left, 16) > 235, "transparent pixels are white in the JPEG");
+        check(channel(right, 0) > 200 && channel(right, 16) < 60, "opaque pixels keep their colour");
+        check(decode(root + L"\\тест картинка.jpg", b) && b.w == 32 && b.h == 32 && channel(b.at(5, 5), 8) > 150 && channel(b.at(5, 5), 16) < 60, "the Cyrillic name converts");
+        check(present(root + L"\\clash (2).jpg") && decode(root + L"\\clash (2).jpg", c) && c.w == 8, "a taken name gets (2)");
+        check(readAll(clashJpg) == before[clashJpg], "the existing file with the taken name is unchanged");
+        check(!present(root + L"\\broken.jpg") && !present(root + L"\\broken (2).jpg"), "the damaged file produced nothing");
+        bool same = true;
+        for (auto& [path, bytes] : before) same = same && readAll(path) == bytes;
+        check(same, "originals are byte-identical");
+        check(countMatching(root + L"\\.~shellarchy-*") == 0, "no temp file is left");
+        escape();
+        check(exitedClean(pi), "Esc closes the window and the process ends");
+    }
+    // ---- --out: another target folder ----
+    {
+        std::wstring outDir = root + L"\\sub folder", a = root + L"\\outsrc.png", b = root + L"\\outclash.png", taken = outDir + L"\\outclash.jpg";
+        CreateDirectoryW(outDir.c_str(), nullptr);
+        check(encode(a, GUID_ContainerFormatPng, solid(8, 8, 0xFF00FF00)) && encode(b, GUID_ContainerFormatPng, solid(8, 8, 0xFF0000FF)), "fixture: pictures for --out");
+        writeBytes(taken, "existing file in the target folder");
+        std::string pngA = readAll(a), pngB = readAll(b);
+        auto pi = start(L"--convert jpeg --out \"" + outDir + L"\"", {a, b});
+        check(until([] { return titled(L"Done:"); }) && titled(L"2 converted, 0 failed"), "--out: both files convert");
+        Image o1, o2;
+        check(decode(outDir + L"\\outsrc.jpg", o1) && decode(outDir + L"\\outclash (2).jpg", o2), "outputs land in the chosen folder, a taken name gets (2)");
+        check(!present(root + L"\\outsrc.jpg") && !present(root + L"\\outclash.jpg") && readAll(taken) == "existing file in the target folder", "nothing next to the originals, the existing file is unchanged");
+        check(readAll(a) == pngA && readAll(b) == pngB && countMatching(outDir + L"\\.~shellarchy-*") == 0, "originals untouched, no temp file");
+        escape();
+        check(exitedClean(pi), "the process ends");
+        for (auto* p : {&a, &b}) DeleteFileW(p->c_str());
+        removeAll(outDir);
+    }
+    // ---- EXIF orientation ----
+    {
+        Image wide = solid(64, 32, 0xFFFF0000); // red left, blue right
+        for (UINT y = 0; y < 32; ++y)
+            for (UINT x = 32; x < 64; ++x) wide.px[y * 64 + x] = 0xFF0000FF;
+        std::wstring rot = root + L"\\rot.jpg";
+        check(encode(rot, GUID_ContainerFormatJpeg, wide, 6), "fixture: JPEG with EXIF orientation 6");
+        auto pi = start(L"--convert png", {rot});
+        check(until([] { return titled(L"Done:"); }) && titled(L"1 converted, 0 failed"), "the JPEG converts to PNG");
+        Image out;
+        check(decode(root + L"\\rot.png", out) && out.w == 32 && out.h == 64, "the orientation is applied: 64x32 becomes 32x64");
+        check(channel(out.at(16, 8), 16) > 180 && channel(out.at(16, 8), 0) < 80 && channel(out.at(16, 56), 0) > 180 && channel(out.at(16, 56), 16) < 80, "rotated clockwise: red on top, blue at the bottom");
+        escape();
+        check(exitedClean(pi), "the process ends");
+    }
+    // ---- the window without --convert ----
+    {
+        std::wstring text = root + L"\\notes.txt";
+        writeBytes(text, "hello");
+        auto pi = start(L"", {alphaPng, cyrillic});
+        check(until([] { return titled(L"Choose an action"); }), "pictures: the window offers actions");
+        escape();
+        check(exitedClean(pi), "Esc closes the idle window");
+        auto pj = start(L"", {text});
+        check(until([] { return titled(L"No actions"); }), "a text file has no actions");
+        escape();
+        check(exitedClean(pj), "... and Esc closes it");
+        check(!present(root + L"\\notes.jpg") && !present(root + L"\\notes.png"), "nothing was converted without a choice");
+    }
+    // ---- Cancel in the middle of many large files ----
+    {
+        Image big;
+        big.w = 4000;
+        big.h = 3000;
+        big.px.resize((size_t)big.w * big.h);
+        for (UINT y = 0; y < big.h; ++y)
+            for (UINT x = 0; x < big.w; ++x) big.px[(size_t)y * big.w + x] = 0xFF000000u | ((x * 7 + y) & 255) << 16 | ((x ^ y) & 255) << 8 | ((x / 16 + y / 16) & 255);
+        std::wstring first = other + L"\\pic00.png";
+        check(encode(first, GUID_ContainerFormatPng, big), "fixture: a large PNG");
+        std::vector<std::wstring> files{first};
+        for (int i = 1; i < 25; ++i) {
+            wchar_t name[32];
+            swprintf(name, 32, L"\\pic%02d.png", i);
+            CopyFileW(first.c_str(), (other + name).c_str(), FALSE);
+            files.push_back(other + name);
+        }
+        auto pi = start(L"--convert jpeg", files);
+        check(until([&] { return countMatching(other + L"\\*.jpg") >= 1; }), "the first file is converted");
+        PostMessageW(actionsWindow(), WM_COMMAND, 2 /*IdCancel*/, 0);
+        check(until([] { return titled(L"Cancelled:"); }), "the window reports the cancellation");
+        int converted = countMatching(other + L"\\*.jpg");
+        check(converted >= 1 && converted < 25, "the run stopped before the end");
+        check(titled((std::to_wstring(converted) + L" converted").c_str()), "the report matches the files that exist");
+        check(countMatching(other + L"\\.~shellarchy-*") == 0, "no temp file remains after Cancel");
+        Image check1;
+        check(decode(other + L"\\pic00.jpg", check1) && check1.w == 4000, "a finished result is complete");
+        escape();
+        check(exitedClean(pi), "Esc closes the window after the cancel");
+    }
+    removeAll(root);
+    removeAll(other);
+    DeleteFileW(configFile.c_str());
+    std::cout << count << " actions checks passed on isolated desktop" << std::endl;
+    return 0;
+}

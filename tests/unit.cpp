@@ -34,6 +34,7 @@
 #include "sysmon_tests.hpp"
 #include "snip_tests.hpp"
 #include "peek_tests.hpp"
+#include "actions_tests.hpp"
 #include "archive_tests.hpp"
 #include "flyout_tests.hpp"
 #include "window_reason_tests.hpp"
@@ -1119,6 +1120,7 @@ int main() {
     runSysmonTests(check);
     runSnipTests(check);
     runPeekTests(check);
+    runActionsTests(check);
     runArchiveTests(check);
     runFlyoutTests(check);
     runWindowReasonTests(check);
