@@ -195,3 +195,12 @@
 - Suite additions: 200 PNGs → WebP in parallel (header, alpha via WIC when the WebP extension is installed, peak 2..4 workers), memoryMb=64 with 2000x2000 pictures (peak 1), fake game pause, Compress with estimate + smaller `-min.jpg` + skip of a file that would grow, a 10000x10000 PNG resized to 1920x1920.
 - Live check 23.10.2026 (real desktop, temp ini): screenshots `docs/shots/actions-1a-{list,compress,resize,files-webp}-ru.png`; Files listed 4 new WebP files ~1 s after the run.
 - Not yet (1б and later): batch rename, drag-drop, history/presets, settings page, WebP/HEIC/AVIF input, metadata/ICC copy, Explorer and launcher entry points.
+
+## Actions (stage 1b, 23.10.2026)
+- Batch rename (`Op::Rename`, `src/actions_rename.hpp`, any files, not only pictures): the Rename page has three fields (`textfield::Field`: template `{name}` `{n}` `{n:3}`, regular expression, replacement) and a live preview "old → new". The regex (ECMAScript, `$1`) runs on the stem first, then the template; the extension is kept with its case. `planRename` marks each file Ok / Same / Empty / Invalid (Windows name rules, device names) / Duplicate (case-insensitive) / Exists (taken by a file outside the batch) / BadPattern; Start works only with zero problems. A name freed by the same batch is allowed.
+- `renameMain` (one thread): a free name is a direct `MoveFileExW` without replace; a chain or swap (a→b, b→a) and case-only changes go through `.~shellarchy-<pid>-<i>.tmp` in the same folder, back to the original on failure or Cancel. A file ends up renamed or untouched.
+- Last template/regex/replacement and the last Compress/Resize preset are remembered in `[actions]` (`renameTemplate`, `renameFind`, `renameReplace`, `preset.compress`, `preset.resize`).
+- Drag and drop: files dropped on the window (`WS_EX_ACCEPTFILES`) join the list (loaded by the same loader thread, duplicates skipped); after a finished run they start a new list. NOT covered by a test (a drop needs a cross-process HDROP); checked by reading only.
+- History: `%APPDATA%\Shellarchy\actions-history` (`SHELLARCHY_ACTIONS_HISTORY` overrides it for tests), UTF-8, 50 lines, newest first; the "History" button in the action list opens a read-only list.
+- Favorites / hidden: `[actions] <action id>=normal|favorite|hidden`, eight Choice rows on the Launcher settings page; `actions::arrange` is used by the Actions window and by the Files menu.
+- Idle: nothing runs between uses (the exe starts on demand and ends with its window).

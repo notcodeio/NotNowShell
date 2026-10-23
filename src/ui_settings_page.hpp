@@ -108,6 +108,14 @@ inline std::wstring fieldName(const Field& field) {
         {L"wallpapers/default", {L"Wallpaper for every workspace (picture file)", L"Обои для всех пространств (файл картинки)"}},
         {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
         {L"wallpapers/liveWallpaper", {L"With Wallpaper Engine", L"Рядом с Wallpaper Engine"}},
+        {L"actions/convert.png", {L"Files actions: Convert to PNG", L"Действия с файлами: Конвертировать в PNG"}},
+        {L"actions/convert.jpeg", {L"Files actions: Convert to JPEG", L"Действия с файлами: Конвертировать в JPEG"}},
+        {L"actions/convert.webp", {L"Files actions: Convert to WebP", L"Действия с файлами: Конвертировать в WebP"}},
+        {L"actions/convert.bmp", {L"Files actions: Convert to BMP", L"Действия с файлами: Конвертировать в BMP"}},
+        {L"actions/convert.tiff", {L"Files actions: Convert to TIFF", L"Действия с файлами: Конвертировать в TIFF"}},
+        {L"actions/compress", {L"Files actions: Compress", L"Действия с файлами: Сжать"}},
+        {L"actions/resize", {L"Files actions: Resize", L"Действия с файлами: Изменить размер"}},
+        {L"actions/rename", {L"Files actions: Rename", L"Действия с файлами: Переименовать"}},
         {L"quick/wifi", {L"Quick settings tile: Wi-Fi", L"Плитка быстрых настроек: Wi-Fi"}},
         {L"quick/bluetooth", {L"Quick settings tile: Bluetooth", L"Плитка быстрых настроек: Bluetooth"}},
         {L"quick/airplane", {L"Quick settings tile: Airplane mode", L"Плитка быстрых настроек: В самолёте"}},
@@ -177,6 +185,8 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
         return value == L"maximized" ? tr::pick(L"While a window is maximized", L"Когда окно развёрнуто")
                : value == L"always"  ? tr::pick(L"Always (shows at the edge or while Win is held)", L"Всегда (появляется у края или по Win)")
                                      : tr::pick(L"Never", L"Никогда");
+    if (field.section == L"actions")
+        return value == L"favorite" ? tr::pick(L"Favorite (first in the list)", L"Избранное (первым в списке)") : value == L"hidden" ? tr::pick(L"Hidden", L"Скрыто") : tr::pick(L"Shown", L"Показывать");
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
     if (field.section == L"wallpapers" && field.key == L"fit")
