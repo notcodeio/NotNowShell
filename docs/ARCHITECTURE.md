@@ -204,3 +204,9 @@
 - History: `%APPDATA%\Shellarchy\actions-history` (`SHELLARCHY_ACTIONS_HISTORY` overrides it for tests), UTF-8, 50 lines, newest first; the "History" button in the action list opens a read-only list.
 - Favorites / hidden: `[actions] <action id>=normal|favorite|hidden`, eight Choice rows on the Launcher settings page; `actions::arrange` is used by the Actions window and by the Files menu.
 - Idle: nothing runs between uses (the exe starts on demand and ends with its window).
+
+## Actions stage 1c (23.10.2026): Explorer, desktop, launcher
+- Hotkey `[keys] actions` (default Mod+Shift+A, gate `[actions] explorer=1`): launcher.cpp id 12, same predicate as Peek's Space (`explorerListFocused`), starts `ShellarchyActions.exe --explorer --hwnd --focus`; the tool reads the whole selection itself (`src/explorer_selection.hpp`, IShellWindows -> IFolderView), drops folders and repeated paths.
+- Launcher: "Actions…" in the context menu of a file result (list sent through the pipe).
+- Classic Explorer menu (`src/actions_verb.hpp`, `[actions] explorerMenu=0` by default): HKCU `SystemFileAssociations\image\shell\ShellarchyActions`, MultiSelectModel=Player, command `"exe" --config "ini" "%1" %*`; synced with every config reload, turning the setting off deletes the key tree. Not a WM_COPYDATA collector: Player passes the whole selection to one process (limit: command-line length). Not verified in a real Explorer right-click yet.
+- Tests: `tests/actions_explorer.cpp` (registry verb on a private HKCU key). Selection reading was checked live against a real Explorer window (one file).

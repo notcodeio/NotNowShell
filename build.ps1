@@ -188,6 +188,10 @@ try {
         if ($LASTEXITCODE) { throw 'Actions test build failed' }
         & "$out\actions-tests.exe" "$out\ShellarchyActions.exe"
         if ($LASTEXITCODE) { throw 'Actions tests failed' }
+        & $Compiler c++ @common tests/actions_explorer.cpp -o "$out\actions-explorer-tests.exe" -municode @libs
+        if ($LASTEXITCODE) { throw 'Actions explorer test build failed' }
+        & "$out\actions-explorer-tests.exe"
+        if ($LASTEXITCODE) { throw 'Actions explorer tests failed' }
         & $Compiler c++ @common tests/game_idle.cpp -o "$out\game-idle-tests.exe" -municode @libs -ldbghelp
         if ($LASTEXITCODE) { throw 'Game idle test build failed' }
         & "$out\game-idle-tests.exe" "$out\Shellarchy.exe"
