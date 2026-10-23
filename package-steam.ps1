@@ -18,5 +18,18 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\shellarchy.ini') -Destin
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\shellarchy.ini') -Destination (Join-Path $content 'shellarchy.example.ini') -Force
 Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'config\themes') -Filter '*.ini' |
     Copy-Item -Destination (Join-Path $content 'themes') -Force
+# Third-party licenses (BSD/Apache/zlib require the notice with a binary release): docs\THIRD-PARTY.md lists what is where.
+$licenses = Join-Path $content 'licenses'
+New-Item -ItemType Directory -Force -Path $licenses | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\THIRD-PARTY.md') -Destination $licenses -Force
+foreach ($entry in @(@('libwebp', @('COPYING', 'PATENTS', 'AUTHORS')), @('qpdf', @('LICENSE.txt', 'NOTICE.md')), @('zlib', @('LICENSE')), @('zxing', @('LICENSE')))) {
+    $target = Join-Path $licenses $entry[0]
+    New-Item -ItemType Directory -Force -Path $target | Out-Null
+    foreach ($name in $entry[1]) {
+        $source = Join-Path $PSScriptRoot "third_party\$($entry[0])\$name"
+        if (!(Test-Path -LiteralPath $source)) { throw "License text missing: $source" }
+        Copy-Item -LiteralPath $source -Destination $target -Force
+    }
+}
 $size = (Get-ChildItem -LiteralPath $content -Recurse -File | Measure-Object Length -Sum).Sum
 Write-Host ("Steam content: {0} ({1:N1} MB)" -f $content, ($size / 1MB))
