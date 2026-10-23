@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 namespace actions {
-enum class FileKind { Unknown, Png, Jpeg, Gif, Bmp, Tiff, WebP, Pdf };
+enum class FileKind { Unknown, Png, Jpeg, Gif, Bmp, Tiff, WebP, Pdf, Zip };
 // The kind of a file from its first bytes (at least 16 are needed for WebP; 12 is enough for the others, 4 for most).
 inline FileKind detectKind(const unsigned char* d, size_t n) {
     auto same = [&](size_t at, const char* text, size_t len) { return at + len <= n && memcmp(d + at, text, len) == 0; };
@@ -25,6 +25,7 @@ inline FileKind detectKind(const unsigned char* d, size_t n) {
     if (same(0, "II*\0", 4) || same(0, "MM\0*", 4)) return FileKind::Tiff;
     if (n >= 12 && same(0, "RIFF", 4) && same(8, "WEBP", 4)) return FileKind::WebP;
     if (same(0, "%PDF-", 5)) return FileKind::Pdf;
+    if (same(0, "PK\x03\x04", 4) || same(0, "PK\x05\x06", 4)) return FileKind::Zip;
     return FileKind::Unknown;
 }
 inline std::wstring lowerAscii(std::wstring value) {
@@ -57,6 +58,7 @@ inline FileKind kindFromExtension(const std::wstring& path) {
     if (e == L".tif" || e == L".tiff") return FileKind::Tiff;
     if (e == L".webp") return FileKind::WebP;
     if (e == L".pdf") return FileKind::Pdf;
+    if (e == L".zip") return FileKind::Zip;
     return FileKind::Unknown;
 }
 // shortcut: stage 0 reads only the formats Windows always has a codec for; WebP is recognised but not accepted yet (needs libwebp or the Store
@@ -67,7 +69,7 @@ inline bool readable(FileKind k) {
 // ---- Action registry ------------------------------------------------------------------------------------------------
 // Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
 // (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
-enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Rename };
+enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Rename };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
     const wchar_t* en; // the full label
@@ -89,6 +91,8 @@ inline const std::vector<Action>& registry() {
         {L"pdf.merge", L"Merge PDFs", L"Объединить PDF", Op::Merge, FileKind::Unknown, L".pdf"},
         {L"pdf.extract", L"Extract pages…", L"Извлечь страницы…", Op::Extract, FileKind::Unknown, L".pdf"},
         {L"pdf.split", L"Split into pages", L"Разделить на страницы", Op::Split, FileKind::Unknown, L".pdf"},
+        {L"zip", L"Add to ZIP", L"Добавить в ZIP", Op::Zip, FileKind::Unknown, L".zip"},
+        {L"zip.extract", L"Extract ZIP", L"Распаковать ZIP", Op::Unzip, FileKind::Unknown, L""},
         {L"rename", L"Rename…", L"Переименовать…", Op::Rename, FileKind::Unknown, L""},
     };
     return all;
@@ -98,9 +102,11 @@ inline const std::vector<Action>& registry() {
 inline std::vector<const Action*> availableActions(const std::vector<FileKind>& kinds) {
     std::vector<const Action*> out;
     if (kinds.empty()) return out;
-    bool pictures = true, pdfs = true;
-    for (auto k : kinds) pictures = pictures && readable(k), pdfs = pdfs && k == FileKind::Pdf;
+    bool pictures = true, pdfs = true, zips = true;
+    for (auto k : kinds) pictures = pictures && readable(k), pdfs = pdfs && k == FileKind::Pdf, zips = zips && k == FileKind::Zip;
     for (const auto& action : registry()) {
+        if (action.op == Op::Zip) { out.push_back(&action); continue; } // any files
+        if (action.op == Op::Unzip) { if (zips) out.push_back(&action); continue; }
         if (action.op == Op::Rename) { out.push_back(&action); continue; } // any files
         bool pdfAction = action.op == Op::Merge || action.op == Op::Extract || action.op == Op::Split;
         if (pdfAction) { if (pdfs && (action.op != Op::Merge || kinds.size() > 1)) out.push_back(&action); continue; }
@@ -142,6 +148,7 @@ inline const wchar_t* extensionFor(FileKind kind) {
         case FileKind::Tiff: return L".tiff";
         case FileKind::WebP: return L".webp";
         case FileKind::Pdf: return L".pdf";
+        case FileKind::Zip: return L".zip";
         default: return L".png";
     }
 }
@@ -225,6 +232,36 @@ inline bool resolvePages(const PageRanges& r, int total, std::vector<int>& pages
     }
     return true;
 }
+// ---- Names inside a ZIP ------------------------------------------------------------------------------------------------------
+// The path of an archive entry made safe to create under a fresh folder: "/" becomes "\", "." parts and empty parts go, a trailing slash marks
+// a folder. Refused (false): an absolute or drive path, "..", a stream (":"), characters Windows forbids, device names (CON, NUL…), a part ending in
+// a dot or a space, a part over 255 characters. This is what stops a "zip slip" archive from writing outside the target folder.
+inline bool safeEntryPath(const std::wstring& raw, std::wstring& out, bool& folder) {
+    out.clear();
+    folder = !raw.empty() && (raw.back() == L'/' || raw.back() == L'\\');
+    if (raw.empty() || raw[0] == L'/' || raw[0] == L'\\' || raw.size() > 30000) return false;
+    size_t at = 0;
+    while (at <= raw.size()) {
+        size_t end = raw.find_first_of(L"/\\", at);
+        if (end == std::wstring::npos) end = raw.size();
+        auto part = raw.substr(at, end - at);
+        at = end + 1;
+        if (part.empty() || part == L".") continue;
+        if (part == L".." || part.size() > 255 || part.back() == L'.' || part.back() == L' ') return false;
+        for (wchar_t c : part)
+            if (c < 32 || wcschr(L"<>:\"|?*", c)) return false;
+        auto stem = lowerAscii(part.substr(0, part.find(L'.')));
+        while (!stem.empty() && stem.back() == L' ') stem.pop_back();
+        bool device = stem == L"con" || stem == L"prn" || stem == L"aux" || stem == L"nul" || stem == L"conin$" || stem == L"conout$";
+        if (stem.size() == 4 && (stem.compare(0, 3, L"com") == 0 || stem.compare(0, 3, L"lpt") == 0) && stem[3] >= L'1' && stem[3] <= L'9') device = true;
+        if (device) return false;
+        if (!out.empty()) out.push_back(L'\\');
+        out += part;
+    }
+    return !out.empty();
+}
+// A huge result from a tiny archive ("zip bomb"): over 1 GB unpacked at more than 1000 times the packed size, or over 16 GB at all.
+inline bool zipBomb(uint64_t packed, uint64_t unpacked) { return unpacked > (16ull << 30) || (unpacked > (1ull << 30) && unpacked / std::max<uint64_t>(1, packed) > 1000); }
 // ---- Output names ----------------------------------------------------------------------------------------------------
 // "name.jpg" for n <= 1, "name (2).jpg", "name (3).jpg" ...
 inline std::wstring candidateName(const std::wstring& stem, const std::wstring& ext, int n) {
