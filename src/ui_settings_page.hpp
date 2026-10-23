@@ -17,7 +17,7 @@
 
 namespace preferences {
 // Sections of the settings page. Language (a single choice) lives in Appearance.
-inline constexpr int GroupCount = 9;
+inline constexpr int GroupCount = 10;
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,
                             tr::PrefTray, tr::PrefLauncher};
@@ -26,6 +26,7 @@ inline tr::Id groupLabel(int group) {
 inline std::wstring groupName(int group) {
     if (group == AboutGroup) return tr::pick(L"About", L"О программе");
     if (group == ThemesGroup) return tr::pick(L"Themes", L"Темы");
+    if (group == ExperimentalGroup) return tr::pick(L"Experimental", L"Экспериментальное");
     return group == RulesGroup ? std::wstring(tr::pick(L"Window rules", L"Правила программ")) : std::wstring(tr::get(groupLabel(group)));
 }
 // Labels that exist in one place only (shortcuts of pin/scratchpad and the rule editor) are written with both languages
@@ -232,6 +233,9 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
                : value == L"custom" ? tr::pick(L"Custom", L"Настраиваемые") : tr::pick(L"As they are", L"Как есть");
     if (field.section == L"appearance" && field.key == L"density")
         return value == L"compact" ? tr::pick(L"Compact", L"Плотные") : value == L"roomy" ? tr::pick(L"Roomy", L"Просторные") : tr::pick(L"Normal", L"Обычные");
+    if (field.section == L"applications" && field.key == L"File Manager")
+        return value == L"ShellarchyFiles.exe" ? tr::pick(L"Shellarchy Files (experimental)", L"Shellarchy Files (экспериментально)")
+                                                : tr::pick(L"Windows Explorer (default)", L"Проводник Windows (по умолчанию)");
     if (field.section == L"wallpapers" && field.key == L"livePause")
         return value == L"off" ? tr::pick(L"Never pause it", L"Не ставить на паузу")
                                : tr::pick(L"Pause while windows cover the desktop", L"Пауза, пока окна закрывают рабочий стол");
@@ -1720,6 +1724,7 @@ public:
     std::wstring summaryFor(int index) const {
         static const wchar_t* keys[GroupCount][2] = {{L"appearance", L"palette"}, {L"windows", L"layout"}, {L"keys", L"modifier"},
                                                      {L"appearance", L"panelPosition"}, {nullptr, nullptr}, {nullptr, nullptr}};
+        if (index == ExperimentalGroup) return !_wcsicmp(read(L"applications", L"File Manager", L"explorer.exe").c_str(), L"ShellarchyFiles.exe") ? L"Files" : L"";
         if (index == AboutGroup) return product::Version;
         if (index < 0 || index >= GroupCount || !keys[index][0]) return L"";
         for (const auto& field : fields())
