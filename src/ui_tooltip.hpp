@@ -236,7 +236,6 @@ class Tooltip {
                 backdrop_.hide();
             glass::decorate(dc, card, glass::Radius * s, style_.bg, s, .22f);
         } else {
-            shadow(c, card, radius::Button);
             c.fill(card, radius::Button, render::color(style_.bg, skin::cardAlpha(style_.popupOpacity)));
             c.stroke(card, radius::Button, c.fg(alpha::Border));
         }

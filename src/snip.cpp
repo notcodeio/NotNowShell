@@ -516,7 +516,6 @@ static void draw() {
         float shownBar = toolbarVisible();
         ui::FadeLayers layers(rt);
         layers.row(shownBar, 0.f, (1.f - shownBar) * 10.f * s, D2D1::RectF(bar.left - 24 * s, bar.top - 24 * s, bar.right + 24 * s, bar.bottom + 24 * s));
-        ui::shadow(c, bar, ui::radius::Card);
         ui::card(c, bar);
         for (auto& b : buttons) {
             auto r = D2D1::RectF((float)(b.r.left + origin.x), (float)(b.r.top + origin.y), (float)(b.r.right + origin.x), (float)(b.r.bottom + origin.y));
