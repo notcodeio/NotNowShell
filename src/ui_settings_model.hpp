@@ -17,10 +17,12 @@ struct Field {
 };
 // A field in this group is a valid setting (themes, reset, validation) that no settings page lists: the colour theme is picked on the Themes page.
 inline constexpr int NoPage = 100;
+inline constexpr int ExperimentalGroup = 8; // unfinished features: Shellarchy Files instead of Explorer, glass blur, saved layouts (ordinary fields of this group)
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
         {NoPage, L"appearance", L"palette", L"aether", Kind::Preset, 0, 0, {L"aether", L"light", L"material", L"clarity"}},
-        {0, L"appearance", L"glass", L"0", Kind::Toggle},
+        {ExperimentalGroup, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"ShellarchyFiles.exe"}},
+        {ExperimentalGroup, L"appearance", L"glass", L"0", Kind::Toggle},
         {0, L"appearance", L"background", L"181B24", Kind::Color},
         {0, L"appearance", L"foreground", L"C6D0F5", Kind::Color},
         {0, L"appearance", L"accent", L"8CAAEE", Kind::Color},
@@ -137,9 +139,8 @@ inline const std::vector<Field>& fields() {
         {5, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
         {5, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
         {5, L"clipboard", L"persist", L"1", Kind::Toggle},
-        {5, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"ShellarchyFiles.exe"}},
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}, // in Appearance: a page of one setting helped nobody
-        {1, L"windows", L"layoutMemory", L"0", Kind::Toggle},
+        {ExperimentalGroup, L"windows", L"layoutMemory", L"0", Kind::Toggle},
         {1, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100},
         {2, L"keys", L"pin", L"Mod+P", Kind::Hotkey},
         {2, L"keys", L"scratchpad", L"Mod+Grave", Kind::Hotkey},
@@ -180,7 +181,7 @@ inline wchar_t listSeparator(const Field& field) {
 }
 inline constexpr int RulesGroup = 6; // the window rules page: rows are built by the page, not listed in fields()
 inline constexpr int ThemesGroup = 7; // the theme gallery: rows are built by the page from the theme packs on disk (theme_pack.hpp)
-inline constexpr int AboutGroup = 8; // the About page: version, language, licenses; rows are built by the page too
+inline constexpr int AboutGroup = 9; // the About page: version, language, licenses; rows are built by the page too
 inline std::vector<std::wstring> listItems(const std::wstring& text, wchar_t separator) {
     std::vector<std::wstring> items;
     for (size_t p = 0; p <= text.size();) {

@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #include "common.hpp"
+#include <tlhelp32.h>
 #include "paths.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
@@ -644,6 +645,18 @@ static void recordHistory() {
     WriteFile(f, bytes.data(), (DWORD)bytes.size(), &put, nullptr);
     CloseHandle(f);
 }
+// Shellarchy Files only when it is the chosen file manager (Settings > Experimental) or when Explorer is not running (hot swap, logon
+// shell: explorer.exe would start a desktop of its own); otherwise the result is shown in Windows Explorer.
+static bool useFilesForFolders() {
+    if (!_wcsicmp(ini(configPath.c_str(), L"applications", L"File Manager", L"explorer.exe").c_str(), L"ShellarchyFiles.exe")) return true;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return false;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    bool explorer = false;
+    for (BOOL ok = Process32FirstW(snapshot, &entry); ok && !explorer; ok = Process32NextW(snapshot, &entry)) explorer = !_wcsicmp(entry.szExeFile, L"explorer.exe");
+    CloseHandle(snapshot);
+    return !explorer;
+}
 // Opens Explorer on the last result (or the first file). A thread: starting a process must not stall the window.
 static void showInFolder() {
     std::wstring path;
@@ -662,7 +675,7 @@ static void showInFolder() {
             files.resize(files.find_last_of(L"\\/") + 1);
             files += L"ShellarchyFiles.exe";
             std::wstring exe, line;
-            if (GetFileAttributesW(files.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            if (useFilesForFolders() && GetFileAttributesW(files.c_str()) != INVALID_FILE_ATTRIBUTES) {
                 // Shellarchy Files opens the folder of the result; no trailing backslash before the closing quote
                 std::wstring folder = path.substr(0, path.find_last_of(L"\\/"));
                 if (folder.size() == 2 && folder[1] == L':') folder += L'\\';
