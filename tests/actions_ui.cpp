@@ -223,6 +223,83 @@ static Image solid(UINT w, UINT h, uint32_t bgra) {
     i.px.assign((size_t)w * h, bgra);
     return i;
 }
+// A picture with printed text (GDI, black on white), for the OCR test.
+static Image textPicture(const wchar_t* line1, const wchar_t* line2) {
+    Image img;
+    img.w = 900;
+    img.h = 260;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = (LONG)img.w;
+    info.bmiHeader.biHeight = -(LONG)img.h;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HDC dc = CreateCompatibleDC(nullptr);
+    HBITMAP bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ old = SelectObject(dc, bitmap);
+    RECT all{0, 0, (LONG)img.w, (LONG)img.h};
+    FillRect(dc, &all, (HBRUSH)GetStockObject(WHITE_BRUSH));
+    HFONT font = CreateFontW(72, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Arial");
+    HGDIOBJ oldFont = SelectObject(dc, font);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(0, 0, 0));
+    TextOutW(dc, 30, 20, line1, (int)wcslen(line1));
+    TextOutW(dc, 30, 140, line2, (int)wcslen(line2));
+    GdiFlush();
+    img.px.assign((uint32_t*)bits, (uint32_t*)bits + (size_t)img.w * img.h);
+    for (auto& p : img.px) p |= 0xFF000000u;
+    SelectObject(dc, oldFont);
+    SelectObject(dc, old);
+    DeleteObject(font);
+    DeleteObject(bitmap);
+    DeleteDC(dc);
+    return img;
+}
+// A QR code (29x29 modules, "https://example.com/shellarchy", made with zxing's writer) drawn at 8 pixels per module with a 4-module quiet zone.
+static Image qrPicture() {
+    static const char* rows[29] = {
+        "11111110001110011110001111111",
+        "10000010100001101000001000001",
+        "10111010111101010000001011101",
+        "10111010110010001101101011101",
+        "10111010000110011111101011101",
+        "10000010001000010000101000001",
+        "11111110101010101010101111111",
+        "00000000100110111011000000000",
+        "10000010110100001100111001110",
+        "10011100011001001111010110110",
+        "11101110101101111000110110000",
+        "01001000101001000011100101000",
+        "10101111110001011000101100001",
+        "10010100100110001011001110011",
+        "00110010111000000010101111100",
+        "00101001000110010000001010101",
+        "10011110110110001101000001100",
+        "11000100100011100001101110111",
+        "11101111011100010011001111001",
+        "10101000100001000011110000000",
+        "10010110101100110101111110111",
+        "00000000101000100010100011000",
+        "11111110001110000111101011100",
+        "10000010010010111001100010001",
+        "10111010010101101001111111000",
+        "10111010011011100111100101110",
+        "10111010010110111010011111110",
+        "10000010000110001010010111101",
+        "11111110100001101101011110100",
+    };
+    Image img;
+    const UINT scale = 8, quiet = 4, modules = 29;
+    img.w = img.h = (modules + 2 * quiet) * scale;
+    img.px.assign((size_t)img.w * img.h, 0xFFFFFFFFu);
+    for (UINT y = 0; y < modules; ++y)
+        for (UINT x = 0; x < modules; ++x)
+            if (rows[y][x] == '1')
+                for (UINT dy = 0; dy < scale; ++dy)
+                    for (UINT dx = 0; dx < scale; ++dx) img.px[(size_t)((y + quiet) * scale + dy) * img.w + (x + quiet) * scale + dx] = 0xFF000000u;
+    return img;
+}
 static int channel(uint32_t p, int shift) { return (int)((p >> shift) & 255); }
 int wmain(int argc, wchar_t** argv) {
     SuiteLock suite;
@@ -553,6 +630,34 @@ int wmain(int argc, wchar_t** argv) {
         }
         check(!present(root + L"\\evil.txt") && !present(zdir + L"\\evil.txt") && !present(zdir + L"\\evil"), "zip slip: nothing written outside, no folder left");
         check(!present(zdir + L"\\cut") && readAll(zdir + L"\\fine\\inner\\hello.txt") == "hi", "a damaged ZIP leaves no folder; a good one keeps its sub-folder");
+    }
+    // ---- Recognize text (Windows.Media.Ocr) ----
+    {
+        std::wstring odir = root + L"\\ocr";
+        CreateDirectoryW(odir.c_str(), nullptr);
+        std::wstring page = odir + L"\\page.png", blank = odir + L"\\blank.png";
+        check(encode(page, GUID_ContainerFormatPng, textPicture(L"Hello World 2024", L"Simple printed text")) && encode(blank, GUID_ContainerFormatPng, solid(300, 100, 0xFFFFFFFF)), "fixtures: a picture with text and a blank one");
+        auto pi = start(L"--action ocr", {page, blank});
+        check(until([] { return titled(L"Done:"); }, 60000) && titled(L"1 recognised, 0 failed, 1 skipped"), "OCR: the text is recognised, the blank picture is skipped");
+        escape();
+        check(exitedClean(pi), "the process ends");
+        auto text = readAll(odir + L"\\page.txt");
+        std::string lower;
+        for (char c : text) lower.push_back((char)tolower((unsigned char)c));
+        check(text.compare(0, 3, "\xEF\xBB\xBF") == 0 && lower.find("hello") != std::string::npos && lower.find("world") != std::string::npos && lower.find("simple") != std::string::npos && !present(odir + L"\\blank.txt"),
+              "page.txt holds the printed words (UTF-8 with BOM), the blank picture made no file");
+    }
+    // ---- Read QR code (zxing-cpp) ----
+    {
+        std::wstring qdir = root + L"\\qr";
+        CreateDirectoryW(qdir.c_str(), nullptr);
+        std::wstring code = qdir + L"\\code.png", none = qdir + L"\\none.png";
+        check(encode(code, GUID_ContainerFormatPng, qrPicture()) && encode(none, GUID_ContainerFormatPng, solid(200, 200, 0xFFFFFFFF)), "fixtures: a QR code picture and a blank one");
+        auto pi = start(L"--action qr", {code, none});
+        check(until([] { return titled(L"Done:"); }, 60000) && titled(L"1 read, 0 failed, 1 skipped"), "QR: the code is read, the blank picture is skipped");
+        escape();
+        check(exitedClean(pi), "the process ends");
+        check(readAll(qdir + L"\\code-qr.txt") == "\xEF\xBB\xBF" "https://example.com/shellarchy\r\n" && !present(qdir + L"\\none-qr.txt"), "code-qr.txt holds the text of the code, nothing is made for the blank picture");
     }
     // ---- Video: extract audio, convert to MP4, trim (Media Foundation) ----
     {

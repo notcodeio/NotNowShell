@@ -79,7 +79,7 @@ inline bool readable(FileKind k) {
 // ---- Action registry ------------------------------------------------------------------------------------------------
 // Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
 // (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
-enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Pack, Untar, Clean, Inspect, Organize, Video, Audio, Trim, Rename };
+enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Pack, Untar, Clean, Inspect, Organize, Video, Audio, Trim, Ocr, Qr, Rename };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
     const wchar_t* en; // the full label
@@ -107,6 +107,8 @@ inline const std::vector<Action>& registry() {
         {L"pack.targz", L"Add to TAR.GZ", L"Добавить в TAR.GZ", Op::Pack, FileKind::Unknown, L".tar.gz"},
         {L"archive.extract", L"Extract archive", L"Распаковать архив", Op::Untar, FileKind::Unknown, L""},
         {L"clean", L"Remove photo metadata", L"Удалить данные из фото", Op::Clean, FileKind::Unknown, L""},
+        {L"ocr", L"Recognize text (OCR)", L"Распознать текст (OCR)", Op::Ocr, FileKind::Unknown, L".txt"},
+        {L"qr", L"Read QR code", L"Прочитать QR-код", Op::Qr, FileKind::Unknown, L".txt"},
         {L"inspect", L"File info and SHA-256", L"Свойства и SHA-256", Op::Inspect, FileKind::Unknown, L""},
         {L"organize", L"Sort into folders…", L"Разложить по папкам…", Op::Organize, FileKind::Unknown, L""},
         {L"video.mp4", L"Convert to MP4 (H.264)", L"Конвертировать в MP4 (H.264)", Op::Video, FileKind::Unknown, L".mp4"},
@@ -132,6 +134,7 @@ inline std::vector<const Action*> availableActions(const std::vector<FileKind>& 
         if (action.op == Op::Video || action.op == Op::Audio || action.op == Op::Trim) { if (mediaTool && videos) out.push_back(&action); continue; }
         if (action.op == Op::Organize) { if (kinds.size() > 1) out.push_back(&action); continue; } // sorting one file is pointless
         if (action.op == Op::Clean) { if (stripable) out.push_back(&action); continue; } // JPEG and PNG only: they are cleaned without re-encoding
+        if (action.op == Op::Ocr || action.op == Op::Qr) { if (pictures) out.push_back(&action); continue; } // any picture Windows can read
         if (action.op == Op::Zip) { out.push_back(&action); continue; } // any files
         if (action.op == Op::Unzip) { if (zips) out.push_back(&action); continue; }
         if (action.op == Op::Pack) { if (tarTool) out.push_back(&action); continue; }

@@ -24,3 +24,14 @@ GPL code is never added; LGPL only as a separate DLL (see the Actions plan).
 - Built by `build.ps1` with `zig build-lib` into `libz.a` (C) and `libqpdf.a` (C++20, together with `src/actions_pdfops.cpp`); no DLL is shipped. Size cost: about 1.5 MB in `ShellarchyActions.exe`.
 - The Apache-2.0 license requires the license text and the NOTICE with a binary release: the Steam package must include `third_party/qpdf/LICENSE.txt` and `NOTICE.md`, and `third_party/zlib/LICENSE` (next to the libwebp texts, or in an "About / licenses" screen).
 - Updating: replace the same folders from a newer tag, keep this table and the commit current.
+
+## zxing-cpp and libzueci (stage 4b)
+| Library | Version | Where | Used in | License | Files |
+|---|---|---|---|---|---|
+| zxing-cpp (Nu-book Inc., Axel Waggershauser and contributors) | 3.1.1 (https://github.com/zxing-cpp/zxing-cpp, commit `2c3dcfeffa7878950a58c1703c86774a428b0c91`) | `third_party/zxing/` | QR code reading ("Read QR code"), linked statically into `ShellarchyActions.exe` only | Apache-2.0 | `third_party/zxing/LICENSE` |
+| libzueci (gitlost, adapted from libzint; shipped inside zxing-cpp) | 1.0.1 | `third_party/zxing/src/libzueci/` | character-set conversion of QR text | BSD-3-Clause | notice in `zueci.h` / `zueci.c` |
+
+- Copied from `core/src` of the commit above: the reader sources and headers only, QR code only (no writers, no other symbologies, no zint). `third_party/zxing/src/Version.h` is written by hand (CMake generates it upstream): readers on, QR on, 1D/Aztec/DataMatrix/MaxiCode/PDF417 off.
+- zxing-cpp is C++20 and the rest of the code C++17, so `build.ps1` builds it apart (like qpdf) into `libzxing.a` together with `src/actions_qr.cpp`, the only file that sees its headers; `libzueci.a` is the C part. No DLL is shipped.
+- The Apache-2.0 license requires the license text (and a NOTICE if there is one; upstream has none) with a binary release: the Steam package must include `third_party/zxing/LICENSE`, and the BSD-3 notice of libzueci (the headers carry it).
+- Updating: replace the same files from a newer commit, keep this table and the commit current.
