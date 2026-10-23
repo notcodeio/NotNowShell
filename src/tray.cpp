@@ -1451,12 +1451,12 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     auto ink = render::color(theme.fg, alpha);
     auto percent = [&](int value, D2D1_COLOR_F color) {
         RECT box{(LONG)(text.x - cell / 2.f), (LONG)(text.y - cell / 2.f), (LONG)(text.x + cell / 2.f), (LONG)(text.y + cell / 2.f)};
-        render::text(dc, device.write, std::to_wstring(value) + L"%", box, fontFace.c_str(), (vertical() ? 10.f : 11.5f) * s,
+        render::text(dc, device.write, std::to_wstring(value) + L"%", box, fontFace.c_str(), ui::font::scaled(vertical() ? 10.f : 11.5f) * s,
                      DWRITE_FONT_WEIGHT_SEMI_BOLD, color, DWRITE_TEXT_ALIGNMENT_CENTER);
     };
     if (i.kind == Indicator::Layout) {
         RECT box{(LONG)(cx - cell / 2.f + 1 * s), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f - 1 * s), (LONG)(cy + cell / 2.f)};
-        render::text(dc, device.write, i.text, box, fontFace.c_str(), 11.5f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink,
+        render::text(dc, device.write, i.text, box, fontFace.c_str(), ui::font::scaled(11.5f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink,
                      DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }

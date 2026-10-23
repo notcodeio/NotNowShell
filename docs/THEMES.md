@@ -43,8 +43,8 @@ glass=0                          ; 0 | 1 (experimental blur, Windows 11)
 danger=EB5C5C                    ; the red of power buttons, errors and a low battery
 warning=FAC24D                   ; the amber of safe mode
 monoFont=Cascadia Mono           ; the code font (empty = automatic); an installed font name
-textScale=100                    ; 85-130: text size of all windows (the panel and tray follow panelHeight)
-density=normal                   ; compact | normal | roomy: height of list rows (launcher, settings, menus, clipboard, Files)
+textScale=100                    ; 85-130: text size of all windows, the panel and the tray
+density=normal                   ; compact | normal | roomy: height of list rows (launcher, settings, menus, clipboard, Files) and the size of the workspace and task cells of the panel
 
 [wallpapers]
 default=wall.jpg                 ; a file inside this folder; no paths, no ..
