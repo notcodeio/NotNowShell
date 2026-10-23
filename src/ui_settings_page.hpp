@@ -17,13 +17,14 @@
 
 namespace preferences {
 // Sections of the settings page. Language (a single choice) lives in Appearance.
-inline constexpr int GroupCount = 11;
+inline constexpr int GroupCount = 12;
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,
                             tr::PrefTray, tr::PrefLauncher};
     return group >= 0 && group < RulesGroup ? labels[group] : tr::ActSettings;
 }
 inline std::wstring groupName(int group) {
+    if (group == FilesGroup) return tr::pick(L"Files and actions", L"Файлы и действия");
     if (group == PrivacyGroup) return tr::pick(L"Privacy", L"Приватность");
     if (group == AboutGroup) return tr::pick(L"About", L"О программе");
     if (group == ThemesGroup) return tr::pick(L"Themes", L"Темы");
@@ -96,12 +97,18 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/peek", {L"Quick preview key", L"Клавиша быстрого предпросмотра"}},
         {L"actions/explorer", {L"Actions hotkey in Windows Explorer and on the desktop", L"Действия по горячей клавише в Проводнике и на рабочем столе"}},
         {L"keys/actions", {L"Actions key (on the selected files)", L"Клавиша «Действия» (для выделенных файлов)"}},
-        {L"actions/explorerMenu", {L"Actions item in the classic Explorer menu (Show more options)", L"Пункт «Действия» в классическом меню Проводника (Показать дополнительные параметры)"}},
+        {L"actions/explorerMenu", {L"Actions item in the classic Explorer menu", L"Пункт «Действия» в классическом меню Проводника"}},
         {L"peek/explorer", {L"Quick preview on Space in Windows Explorer and on the desktop", L"Быстрый предпросмотр по Space в Проводнике и на рабочем столе"}},
         {L"game/keepHooks", {L"Programs whose fullscreen is no game: shortcuts keep working (; between)", L"Программы, полноэкранный режим которых не игра: сочетания работают (через ;)"}},
         {L"keys/snip", {L"Screenshot", L"Снимок экрана"}},
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},
+        {L"actions/jpegQuality", {L"Convert to JPEG: quality, 1-100", L"Конвертация в JPEG: качество, 1–100"}},
+        {L"actions/webpQuality", {L"Convert to WebP: quality, 1-100", L"Конвертация в WebP: качество, 1–100"}},
+        {L"actions/gamePause", {L"Pause file actions while a game is in front", L"Ставить действия с файлами на паузу, пока впереди игра"}},
+        {L"actions/memoryMb", {L"Memory for pictures in work, MB (0 = automatic)", L"Память под картинки в работе, МБ (0 — автоматически)"}},
+        {L"explorer/hideTaskbar", {L"Hide the Windows taskbar while Shellarchy runs", L"Скрывать панель задач Windows, пока работает Shellarchy"}},
+        {L"explorer/startMenu", {L"Keep the Windows Start menu (Win key) with the taskbar hidden", L"Оставить меню «Пуск» Windows (клавиша Win) при скрытой панели задач"}},
         {L"notifications/keepHistory", {L"Keep the notification history on disk", L"Хранить историю уведомлений на диске"}},
         {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
         {L"clipboard/limit", {L"Clipboard entries kept", L"Записей в истории буфера"}},
@@ -222,6 +229,7 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
         return value == L"maximized" ? tr::pick(L"While a window is maximized", L"Когда окно развёрнуто")
                : value == L"always"  ? tr::pick(L"Always (shows at the edge or while Win is held)", L"Всегда (появляется у края или по Win)")
                                      : tr::pick(L"Never", L"Никогда");
+    if (field.section == L"actions" && field.key == L"gamePause") return value == L"off" ? tr::pick(L"Keep working", L"Не ставить на паузу") : tr::pick(L"Pause", L"Ставить на паузу");
     if (field.section == L"actions")
         return value == L"favorite" ? tr::pick(L"Favorite (first in the list)", L"Избранное (первым в списке)") : value == L"hidden" ? tr::pick(L"Hidden", L"Скрыто") : tr::pick(L"Shown", L"Показывать");
     if (field.section == L"windows" && field.key == L"motion")

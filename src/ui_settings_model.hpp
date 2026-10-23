@@ -18,7 +18,8 @@ struct Field {
 // A field in this group is a valid setting (themes, reset, validation) that no settings page lists: the colour theme is picked on the Themes page.
 inline constexpr int NoPage = 100;
 inline constexpr int PrivacyGroup = 8; // what is kept on disk: clipboard and notification history
-inline constexpr int ExperimentalGroup = 9; // unfinished features: Shellarchy Files instead of Explorer, glass blur, saved layouts (ordinary fields of this group)
+inline constexpr int FilesGroup = 9; // quick preview and the file actions
+inline constexpr int ExperimentalGroup = 10; // unfinished features: Shellarchy Files instead of Explorer, glass blur, saved layouts (ordinary fields of this group)
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
         {NoPage, L"appearance", L"palette", L"aether", Kind::Preset, 0, 0, {L"aether", L"light", L"material", L"clarity"}},
@@ -74,12 +75,16 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"shrinkMaster", L"Mod+I", Kind::Hotkey},
         {2, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape", Kind::Hotkey},
         {2, L"keys", L"blocked", L"Win+D;Win+M;Win+Home;Win+Ctrl+D;Win+Ctrl+Left;Win+Ctrl+Right;Win+Ctrl+F4;Win+W;Win+C;Win+G;Win+Z;Win+Q;Win+H;Win+U;Win+Period;Win+Comma", Kind::Text},
-        {2, L"peek", L"enabled", L"1", Kind::Toggle},
-        {2, L"peek", L"explorer", L"1", Kind::Toggle},
-        {2, L"keys", L"peek", L"Space", Kind::Hotkey},
-        {2, L"actions", L"explorer", L"1", Kind::Toggle},
-        {2, L"keys", L"actions", L"Mod+Shift+A", Kind::Hotkey},
-        {2, L"actions", L"explorerMenu", L"0", Kind::Toggle},
+        {FilesGroup, L"peek", L"enabled", L"1", Kind::Toggle},
+        {FilesGroup, L"peek", L"explorer", L"1", Kind::Toggle},
+        {FilesGroup, L"keys", L"peek", L"Space", Kind::Hotkey},
+        {FilesGroup, L"actions", L"explorer", L"1", Kind::Toggle},
+        {FilesGroup, L"keys", L"actions", L"Mod+Shift+A", Kind::Hotkey},
+        {FilesGroup, L"actions", L"explorerMenu", L"0", Kind::Toggle},
+        {FilesGroup, L"actions", L"jpegQuality", L"90", Kind::Number, 1, 100},
+        {FilesGroup, L"actions", L"webpQuality", L"85", Kind::Number, 1, 100},
+        {FilesGroup, L"actions", L"gamePause", L"on", Kind::Choice, 0, 0, {L"on", L"off"}},
+        {FilesGroup, L"actions", L"memoryMb", L"0", Kind::Number, 0, 8192},
         {2, L"keys", L"focusLeft", L"", Kind::Hotkey},
         {2, L"keys", L"focusRight", L"", Kind::Hotkey},
         {2, L"keys", L"focusUp", L"", Kind::Hotkey},
@@ -93,6 +98,8 @@ inline const std::vector<Field>& fields() {
         {3, L"appearance", L"panelHeight", L"42", Kind::Number, 28, 90},
         {3, L"appearance", L"panelMargin", L"8", Kind::Number, 0, 24},
         {3, L"appearance", L"panelRadius", L"8", Kind::Number, 0, 32},
+        {3, L"explorer", L"hideTaskbar", L"1", Kind::Toggle},
+        {3, L"explorer", L"startMenu", L"0", Kind::Toggle},
         {3, L"modules", L"windows", L"1", Kind::Toggle},
         {3, L"modules", L"panel", L"1", Kind::Toggle},
         {3, L"modules", L"launcher", L"1", Kind::Toggle},
@@ -162,14 +169,14 @@ inline const std::vector<Field>& fields() {
         {0, L"wallpapers", L"7", L"", Kind::Text},
         {0, L"wallpapers", L"8", L"", Kind::Text},
         {0, L"wallpapers", L"9", L"", Kind::Text},
-        {5, L"actions", L"convert.png", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {5, L"actions", L"convert.jpeg", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {5, L"actions", L"convert.webp", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {5, L"actions", L"convert.bmp", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {5, L"actions", L"convert.tiff", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {5, L"actions", L"compress", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {5, L"actions", L"resize", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {5, L"actions", L"rename", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}}
+        {FilesGroup, L"actions", L"convert.png", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {FilesGroup, L"actions", L"convert.jpeg", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {FilesGroup, L"actions", L"convert.webp", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {FilesGroup, L"actions", L"convert.bmp", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {FilesGroup, L"actions", L"convert.tiff", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {FilesGroup, L"actions", L"compress", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {FilesGroup, L"actions", L"resize", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {FilesGroup, L"actions", L"rename", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}}
     };
     return values;
 }
@@ -183,7 +190,7 @@ inline wchar_t listSeparator(const Field& field) {
 }
 inline constexpr int RulesGroup = 6; // the window rules page: rows are built by the page, not listed in fields()
 inline constexpr int ThemesGroup = 7; // the theme gallery: rows are built by the page from the theme packs on disk (theme_pack.hpp)
-inline constexpr int AboutGroup = 10; // the About page: version, language, licenses; rows are built by the page too
+inline constexpr int AboutGroup = 11; // the About page: version, language, licenses; rows are built by the page too
 inline std::vector<std::wstring> listItems(const std::wstring& text, wchar_t separator) {
     std::vector<std::wstring> items;
     for (size_t p = 0; p <= text.size();) {
