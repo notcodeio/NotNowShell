@@ -307,7 +307,9 @@ static void cancelNotices(const Icon& icon) {
 }
 // History for the notification centre: every balloon is written to `<ini>.notifications.log` (quick_model.hpp), also
 // while "do not disturb" keeps its card off the screen.
+static bool keepNoticeHistory() { return GetPrivateProfileIntW(L"notifications", L"keepHistory", 1, host.config) != 0; } // off: nothing is written to disk
 static void recordNotice(const Icon& icon, const WireIcon& n) {
+    if (!keepNoticeHistory()) return;
     FILETIME now;
     GetSystemTimeAsFileTime(&now);
     auto line = quick::formatLine(((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime, icon.exe,
@@ -360,7 +362,8 @@ static void receiveToast(IncomingToast* in) {
     std::unique_ptr<IncomingToast> toast(in);
     FILETIME now;
     GetSystemTimeAsFileTime(&now);
-    quick::appendHistory(std::wstring(host.config) + L".notifications.log",
+    if (keepNoticeHistory())
+        quick::appendHistory(std::wstring(host.config) + L".notifications.log",
                          quick::formatLine(((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime, toast->app, toast->title, toast->text));
     if (quietNow() || notices.size() >= 32) return;
     QUERY_USER_NOTIFICATION_STATE state{};
@@ -2259,6 +2262,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
+    if (!GetPrivateProfileIntW(L"notifications", L"keepHistory", 1, h->config)) DeleteFileW((std::wstring(h->config) + L".notifications.log").c_str());
     // Next to Explorer the notification area is only taken over on request: our Shell_TrayWnd then sits above
     // Explorer's, applications find it first and re-add their icons when TaskbarCreated is broadcast.
     takeover = GetPrivateProfileIntW(L"tray", L"takeover", 0, h->config) != 0 && !safemode::active(); // safe mode leaves the notification area to Explorer

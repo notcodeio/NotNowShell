@@ -17,7 +17,8 @@ struct Field {
 };
 // A field in this group is a valid setting (themes, reset, validation) that no settings page lists: the colour theme is picked on the Themes page.
 inline constexpr int NoPage = 100;
-inline constexpr int ExperimentalGroup = 8; // unfinished features: Shellarchy Files instead of Explorer, glass blur, saved layouts (ordinary fields of this group)
+inline constexpr int PrivacyGroup = 8; // what is kept on disk: clipboard and notification history
+inline constexpr int ExperimentalGroup = 9; // unfinished features: Shellarchy Files instead of Explorer, glass blur, saved layouts (ordinary fields of this group)
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
         {NoPage, L"appearance", L"palette", L"aether", Kind::Preset, 0, 0, {L"aether", L"light", L"material", L"clarity"}},
@@ -111,6 +112,7 @@ inline const std::vector<Field>& fields() {
         {4, L"media", L"mode", L"icon", Kind::Choice, 0, 0, {L"icon", L"off"}},
         {4, L"notifications", L"systemToasts", L"1", Kind::Toggle},
         {4, L"notifications", L"hideSystem", L"1", Kind::Toggle},
+        {PrivacyGroup, L"notifications", L"keepHistory", L"1", Kind::Toggle},
         {4, L"quick", L"wifi", L"", Kind::Indicator},
         {4, L"quick", L"bluetooth", L"", Kind::Indicator},
         {4, L"quick", L"airplane", L"", Kind::Indicator},
@@ -135,10 +137,10 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"webSearch", L"https://www.google.com/search?q=%s", Kind::Text},
         {5, L"launcher", L"fileIndexMft", L"0", Kind::Toggle},
         {5, L"launcher", L"fileContentFolders", L"", Kind::Text},
-        {5, L"clipboard", L"enabled", L"1", Kind::Toggle},
-        {5, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
-        {5, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
-        {5, L"clipboard", L"persist", L"1", Kind::Toggle},
+        {PrivacyGroup, L"clipboard", L"enabled", L"1", Kind::Toggle},
+        {PrivacyGroup, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
+        {PrivacyGroup, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
+        {PrivacyGroup, L"clipboard", L"persist", L"1", Kind::Toggle},
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}, // in Appearance: a page of one setting helped nobody
         {ExperimentalGroup, L"windows", L"layoutMemory", L"0", Kind::Toggle},
         {1, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100},
@@ -181,7 +183,7 @@ inline wchar_t listSeparator(const Field& field) {
 }
 inline constexpr int RulesGroup = 6; // the window rules page: rows are built by the page, not listed in fields()
 inline constexpr int ThemesGroup = 7; // the theme gallery: rows are built by the page from the theme packs on disk (theme_pack.hpp)
-inline constexpr int AboutGroup = 9; // the About page: version, language, licenses; rows are built by the page too
+inline constexpr int AboutGroup = 10; // the About page: version, language, licenses; rows are built by the page too
 inline std::vector<std::wstring> listItems(const std::wstring& text, wchar_t separator) {
     std::vector<std::wstring> items;
     for (size_t p = 0; p <= text.size();) {
