@@ -11,6 +11,7 @@
 #include "actions_pdfjob.hpp"
 #include "actions_zip.hpp"
 #include "actions_tar.hpp"
+#include "actions_inspect.hpp"
 #include "explorer_selection.hpp"
 #include "config_transaction.hpp"
 #include "text_field.hpp"
@@ -34,10 +35,10 @@ static std::wstring configPath;
 static const wchar_t* ActionsClass = L"Shellarchy.Actions";
 enum : UINT { WM_LISTED = WM_APP + 1, WM_PROGRESS = WM_APP + 2, WM_FINISHED = WM_APP + 3, WM_ESTIMATE = WM_APP + 4 };
 enum : UINT_PTR { AnimTimer = 1 };
-enum Id { IdClose = 1, IdCancel, IdFolder, IdDone, IdChange, IdReset, IdStart, IdBack, IdHistory, IdField = 50, IdAction = 100, IdPreset = 200 };
+enum Id { IdClose = 1, IdCancel, IdFolder, IdDone, IdChange, IdReset, IdStart, IdBack, IdHistory, IdCopy, IdField = 50, IdAction = 100, IdPreset = 200 };
 enum class Phase { Loading, Choose, Options, Rename, Pages, History, Running, Finished };
 struct Job {
-    std::wstring path, leaf, message, warning, output;
+    std::wstring path, leaf, message, warning, output, detail;
     actions::FileKind kind = actions::FileKind::Unknown;
     actions::JobState state = actions::JobState::Queued;
     uint64_t before = 0, after = 0;
@@ -59,6 +60,8 @@ static render::HwndTarget target;
 static vsync::Pump frames;
 static ui::Press press;
 static int dpi = 96, hotId = 0, selection = 0, scroll = 0;
+static int chooseScroll = 0;
+static bool revealSelection = false;
 static double lastTick = 0;
 static std::vector<Hit> hits;
 static std::mutex lock; // guards job states while the worker runs
@@ -130,7 +133,7 @@ static std::wstring statusText() {
     auto op = chosen ? chosen->op : actions::Op::Convert;
     std::wstring text = cancelled ? tr::pick(L"Cancelled", L"Отменено") : tr::pick(L"Done", L"Готово");
     text += L": " + std::to_wstring(done) +
-            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Pack ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Untar ? tr::pick(L" extracted, ", L" распаковано, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
+            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Pack ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Untar ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Clean ? tr::pick(L" cleaned, ", L" очищено, ") : op == actions::Op::Inspect ? tr::pick(L" checked, ", L" проверено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
             std::to_wstring(failed) + tr::pick(L" failed", L" с ошибкой");
     if (skipped) text += L", " + std::to_wstring(skipped) + tr::pick(L" skipped", L" пропущено");
     if (stopped) text += L", " + std::to_wstring(stopped) + tr::pick(L" cancelled", L" отменено");
@@ -211,7 +214,7 @@ static void workerMain() {
             return true;
         };
         auto op = params.action->op;
-        auto result = op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Untar ? actionstar::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
+        auto result = op == actions::Op::Clean ? actionsinspect::clean(path, cancel, outFolder) : op == actions::Op::Inspect ? actionsinspect::inspect(path, cancel) : op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Untar ? actionstar::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
         releaseBudget(held);
         {
             std::lock_guard<std::mutex> guard(lock);
@@ -221,6 +224,7 @@ static void workerMain() {
             else if (result.ok) {
                 job.output = result.output;
                 job.warning = result.warning;
+                job.detail = result.detail;
                 job.before = result.before;
                 job.after = result.after;
                 setState(job, JobState::Done);
@@ -686,11 +690,12 @@ static int presetCount() { return chosen && chosen->op == actions::Op::Resize ? 
 static void choose(const actions::Action* action) {
     if (action->op == actions::Op::Convert) startRun(action);
     else if (action->op == actions::Op::Pdf || action->op == actions::Op::Merge || action->op == actions::Op::Zip || action->op == actions::Op::Pack) startPdf(action);
-    else if (action->op == actions::Op::Split || action->op == actions::Op::Unzip || action->op == actions::Op::Untar) startRun(action);
+    else if (action->op == actions::Op::Split || action->op == actions::Op::Unzip || action->op == actions::Op::Untar || action->op == actions::Op::Clean || action->op == actions::Op::Inspect) startRun(action);
     else if (action->op == actions::Op::Extract) openPages();
     else if (action->op == actions::Op::Rename) openRename();
     else openOptions(action);
 }
+static void setClipboardText(const std::wstring& text);
 static void activate(int id) {
     bool settings = phase == Phase::Choose || phase == Phase::Options || phase == Phase::Pages;
     if (id == IdChange && settings) pickFolder();
@@ -698,6 +703,15 @@ static void activate(int id) {
     else if (id == IdClose || id == IdDone) PostMessageW(window, WM_CLOSE, 0, 0);
     else if (id == IdCancel) requestCancel();
     else if (id == IdFolder) showInFolder();
+    else if (id == IdCopy && phase == Phase::Finished) {
+        std::wstring report;
+        {
+            std::lock_guard<std::mutex> guard(lock);
+            for (const auto& j : jobs)
+                if (!j.detail.empty()) report += j.detail + L"\r\n";
+        }
+        if (!report.empty()) setClipboardText(report);
+    }
     else if (id == IdStart && phase == Phase::Options) startRun(chosen);
     else if (id == IdStart && phase == Phase::Rename) startRename();
     else if (id == IdStart && phase == Phase::Pages) startPages();
@@ -786,6 +800,8 @@ static std::wstring runningText() {
     if (chosen->op == actions::Op::Unzip) return tr::pick(L"Extracting", L"Распаковка");
     if (chosen->op == actions::Op::Pack) return tr::pick(L"Adding to archive", L"Добавление в архив");
     if (chosen->op == actions::Op::Untar) return tr::pick(L"Extracting", L"Распаковка");
+    if (chosen->op == actions::Op::Clean) return tr::pick(L"Removing metadata", L"Удаление метаданных");
+    if (chosen->op == actions::Op::Inspect) return tr::pick(L"Reading files", L"Чтение файлов");
     if (chosen->op == actions::Op::Compress) return tr::pick(L"Compressing", L"Сжатие");
     if (chosen->op == actions::Op::Resize) return std::wstring(tr::pick(L"Resizing to ", L"Размер: ")) + presetLabel(std::clamp(preset, 0, 3));
     return std::wstring(tr::pick(L"Converting to ", L"Конвертация в ")) + (chosen->en + 11); // "Convert to PNG" -> "PNG"
@@ -953,14 +969,28 @@ static void draw() {
     } else if (phase == Phase::Choose) {
         int rowH = px(44);
         saveRow();
+        int view = body.bottom - body.top, total = (int)available.size() * rowH;
+        if (revealSelection) { // arrow keys: bring the highlighted row into view; the wheel is free to scroll away from it afterwards
+            if (selection * rowH < chooseScroll) chooseScroll = selection * rowH;
+            if ((selection + 1) * rowH > chooseScroll + view) chooseScroll = (selection + 1) * rowH - view;
+            revealSelection = false;
+        }
+        chooseScroll = std::clamp(chooseScroll, 0, std::max(0, total - view));
+        rt->PushAxisAlignedClip(render::rect(body), D2D1_ANTIALIAS_MODE_ALIASED);
         for (size_t i = 0; i < available.size(); ++i) {
-            RECT row{body.left, body.top + (LONG)i * rowH, body.right, body.top + (LONG)(i + 1) * rowH - px(4)};
-            if (row.bottom > body.bottom) break;
-            hits.push_back({row, IdAction + (int)i});
+            RECT row{body.left, body.top + (LONG)i * rowH - chooseScroll, body.right, body.top + (LONG)(i + 1) * rowH - px(4) - chooseScroll};
+            if (row.bottom < body.top || row.top > body.bottom) continue;
+            RECT hit{row.left, std::max(row.top, body.top), row.right, std::min(row.bottom, body.bottom)};
+            hits.push_back({hit, IdAction + (int)i});
             ui::State state;
             state.hot = hotId == IdAction + (int)i ? 1.f : 0.f;
             state.pressed = press.of(IdAction + (int)i);
             ui::row(c, render::rect(row), tr::pick(available[i]->en, available[i]->ru), available[i]->ext, nullptr, (int)i == selection, state);
+        }
+        rt->PopAxisAlignedClip();
+        if (total > view) { // a thin scroll mark: the list is longer than the window
+            float thumb = (float)view * view / total, top = (float)body.top + (float)(view - thumb) * chooseScroll / (float)(total - view);
+            c.fill(D2D1::RectF((float)body.right - 3 * style.s, top, (float)body.right - style.s, top + thumb), 1.5f, c.fg(.28f));
         }
         if (available.empty()) {
             RECT note{body.left, body.top, body.right, body.top + px(60)};
@@ -992,7 +1022,7 @@ static void draw() {
                 case JobState::Queued: state = tr::pick(L"Waiting", L"В очереди"); break;
                 case JobState::Running: state = tr::pick(L"Working…", L"Обработка…"); ink = c.accent(); break;
                 case JobState::Cancelling: state = tr::pick(L"Cancelling…", L"Отмена…"); break;
-                case JobState::Done: state = L"✓ " + std::wstring(tr::pick(L"Done", L"Готово")); ink = c.accent(); line = L"→ " + actions::leafOf(j.output);
+                case JobState::Done: state = L"✓ " + std::wstring(tr::pick(L"Done", L"Готово")); ink = c.accent(); line = chosen && chosen->op == actions::Op::Inspect ? std::wstring() : L"→ " + actions::leafOf(j.output);
                     if (chosen && (chosen->op == actions::Op::Compress || chosen->op == actions::Op::Resize || chosen->op == actions::Op::Pdf || chosen->op == actions::Op::Zip || chosen->op == actions::Op::Pack)) line += L"  ·  " + actions::sizeText(j.before, tr::russian()) + L" → " + actions::sizeText(j.after, tr::russian());
                     break;
                 case JobState::Failed: state = tr::pick(L"Failed", L"Ошибка"); ink = render::color(style.danger); line = j.message; break;
@@ -1025,6 +1055,7 @@ static void draw() {
     } else if (phase == Phase::Finished) {
         drawButton(c, RECT{r.right - pad - px(100), by, r.right - pad, by + bh}, IdDone, tr::pick(L"Close", L"Закрыть"), ui::Kind::Normal);
         drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148), by, r.right - pad - px(112), by + bh}, IdFolder, tr::pick(L"Show in folder", L"Показать в папке"), ui::Kind::Primary);
+        if (chosen && chosen->op == actions::Op::Inspect) drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148) - px(12) - px(148), by, r.right - pad - px(272), by + bh}, IdCopy, tr::pick(L"Copy report", L"Копировать отчёт"), ui::Kind::Normal);
     } else if (phase == Phase::Pages) {
         drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Extract", L"Извлечь"), ui::Kind::Primary, !pagesValid());
         drawButton(c, RECT{r.right - pad - px(150) - px(12) - px(100), by, r.right - pad - px(162), by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
@@ -1242,6 +1273,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 scroll -= GET_WHEEL_DELTA_WPARAM(a) * px(46) / WHEEL_DELTA;
                 scroll = std::max(0, scroll);
                 InvalidateRect(w, nullptr, FALSE);
+            } else if (phase == Phase::Choose) {
+                chooseScroll = std::max(0, chooseScroll - GET_WHEEL_DELTA_WPARAM(a) * px(44) / WHEEL_DELTA);
+                InvalidateRect(w, nullptr, FALSE);
             }
             return 0;
         case WM_CHAR:
@@ -1263,6 +1297,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 if (a == VK_DOWN) selection = std::min(selection + 1, (int)available.size() - 1);
                 else if (a == VK_UP) selection = std::max(selection - 1, 0);
                 else if (a == VK_RETURN) choose(available[selection]);
+                revealSelection = a == VK_DOWN || a == VK_UP;
                 refreshTitle();
                 InvalidateRect(w, nullptr, FALSE);
             } else if (phase == Phase::Options) {

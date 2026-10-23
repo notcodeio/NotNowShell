@@ -500,6 +500,41 @@ int wmain(int argc, wchar_t** argv) {
         check(!present(root + L"\\evil.txt") && !present(zdir + L"\\evil.txt") && !present(zdir + L"\\evil"), "zip slip: nothing written outside, no folder left");
         check(!present(zdir + L"\\cut") && readAll(zdir + L"\\fine\\inner\\hello.txt") == "hi", "a damaged ZIP leaves no folder; a good one keeps its sub-folder");
     }
+    // ---- Remove photo metadata, File info ----
+    {
+        std::wstring mdir = root + L"\\meta";
+        CreateDirectoryW(mdir.c_str(), nullptr);
+        std::wstring jpg = mdir + L"\\p.jpg", png = mdir + L"\\q.png", turned = mdir + L"\\t.jpg", text = mdir + L"\\abc.txt";
+        check(encode(jpg, GUID_ContainerFormatJpeg, solid(40, 30, 0xFF3060A0)) && encode(png, GUID_ContainerFormatPng, solid(40, 30, 0xFF60A030)) && encode(turned, GUID_ContainerFormatJpeg, solid(40, 30, 0xFF3060A0), 6), "fixtures: JPEG, PNG and a turned JPEG");
+        // a comment after SOI in the JPEG, a text chunk after IHDR in the PNG: personal data that must go
+        std::string j = readAll(jpg), q = readAll(png);
+        j.insert(2, std::string("\xFF\xFE\x00\x10", 4) + "secret-comment");
+        q.insert(33, std::string("\0\0\0\x0E", 4) + "tEXt" + "Comment secret" + std::string("\0\0\0\0", 4));
+        writeBytes(jpg, j);
+        writeBytes(png, q);
+        writeBytes(text, "abc");
+        {
+            auto pi = start(L"--action clean", {jpg, png});
+            check(until([] { return titled(L"Done:"); }) && titled(L"2 cleaned, 0 failed"), "Remove metadata: JPEG and PNG are cleaned");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        auto cj = readAll(mdir + L"\\p-clean.jpg"), cq = readAll(mdir + L"\\q-clean.png");
+        check(!cj.empty() && !cq.empty() && cj.find("secret") == std::string::npos && cq.find("secret") == std::string::npos && cj.size() < j.size() && cq.size() < q.size(), "the copies carry no personal data");
+        check(readAll(jpg) == j && readAll(png) == q, "the originals are untouched");
+        {
+            auto pi = start(L"--action clean", {mdir + L"\\p-clean.jpg", turned});
+            check(until([] { return titled(L"Done:"); }) && titled(L"0 cleaned, 0 failed, 2 skipped"), "a clean picture and a picture with only its orientation have nothing to remove");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        {
+            auto pi = start(L"--action inspect", {jpg, text});
+            check(until([] { return titled(L"Done:"); }) && titled(L"2 checked, 0 failed"), "File info reads both files");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+    }
     // ---- 7z / TAR.GZ through the tar.exe of Windows ----
     if (GetFileAttributesW((std::wstring(_wgetenv(L"SystemRoot")) + L"\\System32\\tar.exe").c_str()) != INVALID_FILE_ATTRIBUTES) {
         std::wstring tdir = root + L"\\tar";

@@ -3,6 +3,7 @@
 #include "../src/actions_model.hpp"
 #include "../src/actions_rename.hpp"
 #include "../src/actions_pdf.hpp"
+#include "../src/actions_clean.hpp"
 #include <set>
 
 template <class Check> void runActionsTests(Check check) {
@@ -23,11 +24,11 @@ template <class Check> void runActionsTests(Check check) {
         for (auto* a : v) s += std::wstring(a->id) + L" ";
         return s;
     };
-    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz rename ", "actions: a PNG selection does not offer PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz rename ", "actions: three PNGs: still no PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz rename ", "actions: a mixed selection offers every target");
-    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz rename ", "actions: a JPEG selection does not offer JPEG");
-    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf zip pack.7z pack.targz rename ", "actions: GIF in the selection: no Compress");
+    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: a PNG selection does not offer PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: three PNGs: still no PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: a mixed selection offers every target");
+    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: a JPEG selection does not offer JPEG");
+    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf zip pack.7z pack.targz inspect rename ", "actions: GIF in the selection: no Compress");
     check(byId(L"compress") && byId(L"compress")->op == Op::Compress && !byId(L"nope") && convertByExtension(L"webp") == byId(L"convert.webp") && !convertByExtension(L"min"),
           "actions: lookup by id and by extension");
     check(outputKind(*byId(L"resize"), FileKind::Gif) == FileKind::Png && outputKind(*byId(L"compress"), FileKind::Jpeg) == FileKind::Jpeg && outputKind(*byId(L"convert.webp"), FileKind::Png) == FileKind::WebP &&
@@ -53,7 +54,7 @@ template <class Check> void runActionsTests(Check check) {
           "actions: memory budget min(25% free, 2 GB, memoryMb)");
     check(admit(0, 5ull << 30, 1ull << 30, 0) && !admit(900, 200, 1000, 1) && admit(700, 300, 1000, 2), "actions: a job waits for the budget, one too large runs alone");
     check(workerCount(16, 200) == 4 && workerCount(4, 200) == 2 && workerCount(1, 200) == 1 && workerCount(16, 2) == 2 && workerCount(16, 0) == 1, "actions: min(cores/2, 4) workers");
-    check(availableActions({}).empty() && ids(availableActions({FileKind::Png, FileKind::Unknown})) == L"zip pack.7z pack.targz rename " && ids(availableActions({FileKind::WebP})) == L"zip pack.7z pack.targz rename ",
+    check(availableActions({}).empty() && ids(availableActions({FileKind::Png, FileKind::Unknown})) == L"zip pack.7z pack.targz inspect rename " && ids(availableActions({FileKind::WebP})) == L"zip pack.7z pack.targz inspect rename ",
           "actions: nothing for an empty selection; a file that cannot be read only gets Rename");
     check(convertByExtension(L"jpg") && convertByExtension(L".JPEG") == convertByExtension(L"jpg") && convertByExtension(L"tif") == convertByExtension(L"tiff") && convertByExtension(L"png") &&
               convertByExtension(L"bmp") && !convertByExtension(L"gif") && !convertByExtension(L""),
@@ -106,7 +107,7 @@ template <class Check> void runActionsTests(Check check) {
               "rename: valid Windows file names");
         check(applyTemplate(L"{name}{x}{n:2}{", L"a", 5) == L"a{x}05{" && applyTemplate(L"{n:0}", L"a", 5) == L"5", "rename: unknown braces stay as typed");
         auto pins = arrange(availableActions({FileKind::Png}), [](const Action& x) { return std::wstring(x.id) == L"compress" ? Pin::Favorite : std::wstring(x.id) == L"convert.jpeg" ? Pin::Hidden : Pin::Normal; });
-        check(pins.size() == 10 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
+        check(pins.size() == 12 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
         HistoryEntry h;
         h.when = 1700000000;
         h.id = L"compress";
@@ -161,8 +162,8 @@ template <class Check> void runActionsTests(Check check) {
             return s;
         };
         check(detectKind((const unsigned char*)"%PDF-1.7", 8) == FileKind::Pdf && kindFromExtension(L"a.PDF") == FileKind::Pdf && !readable(FileKind::Pdf), "actions pdf: a PDF is recognised and is not a picture");
-        check(ids2(availableActions({FileKind::Pdf})) == L"pdf.extract pdf.split zip pack.7z pack.targz rename " && ids2(availableActions({FileKind::Pdf, FileKind::Pdf})) == L"pdf.merge pdf.extract pdf.split zip pack.7z pack.targz rename " &&
-                  ids2(availableActions({FileKind::Pdf, FileKind::Png})) == L"zip pack.7z pack.targz rename ",
+        check(ids2(availableActions({FileKind::Pdf})) == L"pdf.extract pdf.split zip pack.7z pack.targz inspect rename " && ids2(availableActions({FileKind::Pdf, FileKind::Pdf})) == L"pdf.merge pdf.extract pdf.split zip pack.7z pack.targz inspect rename " &&
+                  ids2(availableActions({FileKind::Pdf, FileKind::Png})) == L"zip pack.7z pack.targz inspect rename ",
               "actions pdf: Merge needs two PDFs; a PDF mixed with a picture only gets Rename");
         auto pages = [](const wchar_t* text, int total) {
             std::vector<int> out;
@@ -184,15 +185,15 @@ template <class Check> void runActionsTests(Check check) {
         };
         check(detectKind((const unsigned char*)"PK\x03\x04xxxx", 8) == FileKind::Zip && detectKind((const unsigned char*)"PK\x05\x06xxxx", 8) == FileKind::Zip && kindFromExtension(L"a.ZIP") == FileKind::Zip,
               "actions zip: a ZIP is recognised by its first bytes");
-        check(ids3(availableActions({FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz rename " && ids3(availableActions({FileKind::Zip, FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz rename " &&
-                  ids3(availableActions({FileKind::Zip, FileKind::Pdf})) == L"zip pack.7z pack.targz rename ",
+        check(ids3(availableActions({FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz inspect rename " && ids3(availableActions({FileKind::Zip, FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz inspect rename " &&
+                  ids3(availableActions({FileKind::Zip, FileKind::Pdf})) == L"zip pack.7z pack.targz inspect rename ",
               "actions zip: Extract needs ZIPs only, Add to ZIP takes any files");
         check(detectKind((const unsigned char*)"7z\xBC\xAF\x27\x1C\0\4", 8) == FileKind::Archive && detectKind((const unsigned char*)"Rar!\x1A\x07\1\0", 8) == FileKind::Archive && detectKind((const unsigned char*)"\x1F\x8B\x08\0", 4) == FileKind::Archive &&
                   detectKind((const unsigned char*)"BZh9", 4) == FileKind::Archive && detectKind((const unsigned char*)"BZhx", 4) == FileKind::Unknown && kindFromExtension(L"a.TAR") == FileKind::Archive && kindFromExtension(L"a.tar.gz") == FileKind::Archive &&
                   kindFromExtension(L"a.7z") == FileKind::Archive,
               "actions tar: 7z, RAR, gzip, bzip2 by bytes; tar family by extension");
-        check(ids3(availableActions({FileKind::Archive})) == L"zip pack.7z pack.targz archive.extract rename " && ids3(availableActions({FileKind::Archive, FileKind::Zip})) == L"zip pack.7z pack.targz rename " &&
-                  ids3(availableActions({FileKind::Archive}, false)) == L"zip rename " && availableActions({FileKind::Archive}, false).size() == 2,
+        check(ids3(availableActions({FileKind::Archive})) == L"zip pack.7z pack.targz archive.extract inspect rename " && ids3(availableActions({FileKind::Archive, FileKind::Zip})) == L"zip pack.7z pack.targz inspect rename " &&
+                  ids3(availableActions({FileKind::Archive}, false)) == L"zip inspect rename " && availableActions({FileKind::Archive}, false).size() == 3,
               "actions tar: Extract archive needs archives only; without Windows tar.exe the 7z/TAR actions are not offered");
         auto safe = [](const wchar_t* raw) {
             std::wstring out;
@@ -205,6 +206,84 @@ template <class Check> void runActionsTests(Check check) {
                   safe(L"nul") == L"!" && safe(L"dir/COM1.txt") == L"!" && safe(L"a/b.") == L"!" && safe(L"bad|name") == L"!" && safe(L"") == L"!" && safe(L"..\\..\\x") == L"!",
               "actions zip: unsafe entry names are refused (zip slip, drives, streams, device names)");
         check(!zipBomb(1 << 20, 100ull << 20) && !zipBomb(10ull << 20, 5ull << 30) && zipBomb(1 << 20, 2ull << 30) && zipBomb(100ull << 30, 17ull << 30), "actions zip: bomb limits");
+    }
+    {
+        using namespace actionsclean;
+        auto sha = [](const std::string& s) { Sha256 h; h.update(s.data(), s.size()); return h.hex(); };
+        check(sha("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" && sha("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" &&
+                  sha("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+              "actions inspect: SHA-256 known vectors");
+        std::string million(1000000, 'a');
+        Sha256 pieces;
+        for (size_t at = 0; at < million.size(); at += 777) pieces.update(million.data() + at, std::min<size_t>(777, million.size() - at));
+        check(pieces.hex() == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0", "actions inspect: SHA-256 of a million 'a' fed in odd pieces");
+        // a big-endian Exif: Make "Canon", Orientation 6, a GPS IFD with a latitude
+        std::vector<uint8_t> tiff;
+        auto p16 = [&](unsigned v) { tiff.push_back((uint8_t)(v >> 8)), tiff.push_back((uint8_t)v); };
+        auto p32 = [&](uint32_t v) { p16(v >> 16), p16(v & 0xFFFF); };
+        tiff = {'M', 'M'};
+        p16(42), p32(8), p16(3);
+        p16(0x010F), p16(2), p32(6), p32(50);
+        p16(0x0112), p16(3), p32(1), p16(6), p16(0);
+        p16(0x8825), p16(4), p32(1), p32(56);
+        p32(0);
+        for (char c : std::string("Canon")) tiff.push_back((uint8_t)c);
+        tiff.push_back(0);
+        p16(1), p16(2), p16(5), p32(3), p32(0), p32(0);
+        auto exif = readExif(tiff.data(), tiff.size());
+        check(exif.valid && exif.make == "Canon" && exif.orientation == 6 && exif.gps && readExif(tiff.data(), 5).valid == false, "actions clean: Exif make, orientation and GPS are read");
+        // a JPEG: SOI, JFIF, Exif, XMP-like APP1, comment, ICC profile, quantisation table, SOF, scan, end
+        auto seg = [](uint8_t marker, const std::string& body) {
+            std::vector<uint8_t> s{0xFF, marker, (uint8_t)((body.size() + 2) >> 8), (uint8_t)(body.size() + 2)};
+            s.insert(s.end(), body.begin(), body.end());
+            return s;
+        };
+        std::vector<uint8_t> jpeg{0xFF, 0xD8};
+        auto add = [&](const std::vector<uint8_t>& v) { jpeg.insert(jpeg.end(), v.begin(), v.end()); };
+        add(seg(0xE0, std::string("JFIF\0\1\1\0\0\1\0\1\0\0", 14)));
+        add(seg(0xE1, std::string("Exif\0\0", 6) + std::string(tiff.begin(), tiff.end())));
+        add(seg(0xE1, "http://ns.adobe.com/xap/1.0/ <x:xmpmeta/>"));
+        add(seg(0xFE, "made by someone"));
+        add(seg(0xE2, std::string("ICC_PROFILE\0\1\1", 14) + "profile-bytes"));
+        add(seg(0xDB, std::string(65, '\3')));
+        add(seg(0xC0, std::string("\x08\x00\x10\x00\x20\x03\x01\x11\x00\x02\x11\x01\x03\x11\x01", 15)));
+        std::vector<uint8_t> scan{0xFF, 0xDA, 0, 8, 3, 1, 0, 0, 0x3F, 0, 0x12, 0x34, 0xFF, 0x00, 0x56, 0xFF, 0xD9};
+        add(scan);
+        std::vector<uint8_t> clean;
+        Exif found;
+        bool ok = stripJpeg(jpeg, clean, found);
+        Exif again;
+        uint32_t w = 0, h = 0;
+        bool reread = jpegInfo(clean.data(), clean.size(), again, w, h);
+        auto has = [](const std::vector<uint8_t>& v, const std::string& s) { return std::search(v.begin(), v.end(), s.begin(), s.end()) != v.end(); };
+        check(ok && found.gps && found.make == "Canon" && clean.size() < jpeg.size() && !has(clean, "xmpmeta") && !has(clean, "made by someone") && !has(clean, "Canon") && has(clean, "JFIF") && has(clean, "profile-bytes"),
+              "actions clean: a JPEG loses Exif/XMP/comment, keeps JFIF and the colour profile");
+        check(reread && again.valid && again.orientation == 6 && !again.gps && again.make.empty() && w == 32 && h == 16 && std::equal(scan.begin(), scan.end(), clean.end() - scan.size()),
+              "actions clean: only the orientation is written back, the scan is bit-identical, the picture size is read");
+        std::vector<uint8_t> twice;
+        Exif none;
+        check(stripJpeg(clean, twice, none) && twice == clean && !stripJpeg(std::vector<uint8_t>{1, 2, 3, 4, 5}, twice, none), "actions clean: cleaning a clean JPEG changes nothing; a non-JPEG is refused");
+        // a PNG with a text chunk, eXIf and tIME between the real chunks
+        std::vector<uint8_t> png{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+        auto chunk = [&](const char* type, const std::string& body) {
+            uint32_t n = (uint32_t)body.size();
+            for (int i = 3; i >= 0; --i) png.push_back((uint8_t)(n >> (8 * i)));
+            png.insert(png.end(), type, type + 4);
+            png.insert(png.end(), body.begin(), body.end());
+            png.insert(png.end(), {0xAA, 0xBB, 0xCC, 0xDD}); // the CRC is only copied
+        };
+        chunk("IHDR", std::string("\0\0\0\x05\0\0\0\x07\x08\x02\0\0\0", 13));
+        chunk("tEXt", "Author someone");
+        chunk("eXIf", std::string(tiff.begin(), tiff.end()));
+        chunk("tIME", std::string(7, '\1'));
+        chunk("IDAT", "pixels");
+        chunk("IEND", "");
+        std::vector<uint8_t> pngClean;
+        Exif pngFound;
+        uint32_t pw = 0, ph = 0;
+        check(stripPng(png, pngClean, pngFound) && pngFound.gps && !has(pngClean, "someone") && !has(pngClean, "eXIf") && !has(pngClean, "tIME") && has(pngClean, "pixels") && has(pngClean, "IHDR") &&
+                  pngClean.size() < png.size() && pngSize(pngClean.data(), pngClean.size(), pw, ph) && pw == 5 && ph == 7,
+              "actions clean: a PNG loses text, Exif and time chunks and keeps the pixels");
     }
     check(countText(1, true, false) == L"1 image" && countText(20, true, false) == L"20 images" && countText(1, true, true) == L"1 изображение" && countText(3, true, true) == L"3 изображения" &&
               countText(11, true, true) == L"11 изображений" && countText(21, true, true) == L"21 изображение" && countText(2, false, false) == L"2 files",
