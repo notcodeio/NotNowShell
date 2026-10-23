@@ -12,6 +12,7 @@
 #include "actions_zip.hpp"
 #include "actions_tar.hpp"
 #include "actions_inspect.hpp"
+#include "actions_organize.hpp"
 #include "explorer_selection.hpp"
 #include "config_transaction.hpp"
 #include "text_field.hpp"
@@ -35,13 +36,14 @@ static std::wstring configPath;
 static const wchar_t* ActionsClass = L"Shellarchy.Actions";
 enum : UINT { WM_LISTED = WM_APP + 1, WM_PROGRESS = WM_APP + 2, WM_FINISHED = WM_APP + 3, WM_ESTIMATE = WM_APP + 4 };
 enum : UINT_PTR { AnimTimer = 1 };
-enum Id { IdClose = 1, IdCancel, IdFolder, IdDone, IdChange, IdReset, IdStart, IdBack, IdHistory, IdCopy, IdField = 50, IdAction = 100, IdPreset = 200 };
+enum Id { IdClose = 1, IdCancel, IdFolder, IdDone, IdChange, IdReset, IdStart, IdBack, IdHistory, IdCopy, IdUndo, IdField = 50, IdAction = 100, IdPreset = 200 };
 enum class Phase { Loading, Choose, Options, Rename, Pages, History, Running, Finished };
 struct Job {
     std::wstring path, leaf, message, warning, output, detail;
     actions::FileKind kind = actions::FileKind::Unknown;
     actions::JobState state = actions::JobState::Queued;
     uint64_t before = 0, after = 0;
+    uint64_t stamp = 0; // last change, local FILETIME ticks (the preview of Sort into folders)
 };
 // The "before / after" estimate of the Options page, posted by its thread (WM_ESTIMATE, lParam = new Estimate).
 struct Estimate {
@@ -93,6 +95,8 @@ static textfield::Field fields[3]; // Rename: template, find, replace
 static int focus = 0, fieldScroll[3]{};
 static std::vector<actions::RenameEntry> renamePlan;
 static bool appendJobs = false;
+static bool undone = false; // Sort into folders: the files were put back
+static int undoneCount = 0;
 static std::thread loader;
 static std::vector<actions::HistoryEntry> history;
 static int px(int n) { return MulDiv(n, dpi, 96); }
@@ -130,10 +134,11 @@ static std::wstring statusText() {
         if (pausedWorkers > 0) text += tr::pick(L"  ·  paused: a game is running", L"  ·  пауза: запущена игра");
         return text;
     }
+    if (undone) return std::to_wstring(undoneCount) + std::wstring(tr::pick(L" files moved back", L" файлов возвращено на место"));
     auto op = chosen ? chosen->op : actions::Op::Convert;
     std::wstring text = cancelled ? tr::pick(L"Cancelled", L"Отменено") : tr::pick(L"Done", L"Готово");
     text += L": " + std::to_wstring(done) +
-            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Pack ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Untar ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Clean ? tr::pick(L" cleaned, ", L" очищено, ") : op == actions::Op::Inspect ? tr::pick(L" checked, ", L" проверено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
+            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Pack ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Untar ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Clean ? tr::pick(L" cleaned, ", L" очищено, ") : op == actions::Op::Inspect ? tr::pick(L" checked, ", L" проверено, ") : op == actions::Op::Organize ? tr::pick(L" sorted, ", L" разложено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
             std::to_wstring(failed) + tr::pick(L" failed", L" с ошибкой");
     if (skipped) text += L", " + std::to_wstring(skipped) + tr::pick(L" skipped", L" пропущено");
     if (stopped) text += L", " + std::to_wstring(stopped) + tr::pick(L" cancelled", L" отменено");
@@ -214,7 +219,7 @@ static void workerMain() {
             return true;
         };
         auto op = params.action->op;
-        auto result = op == actions::Op::Clean ? actionsinspect::clean(path, cancel, outFolder) : op == actions::Op::Inspect ? actionsinspect::inspect(path, cancel) : op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Untar ? actionstar::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
+        auto result = op == actions::Op::Organize ? actionsorganize::sort(path, params.organizeMode, outFolder, cancel) : op == actions::Op::Clean ? actionsinspect::clean(path, cancel, outFolder) : op == actions::Op::Inspect ? actionsinspect::inspect(path, cancel) : op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Untar ? actionstar::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
         releaseBudget(held);
         {
             std::lock_guard<std::mutex> guard(lock);
@@ -245,11 +250,14 @@ static void startRun(const actions::Action* action) {
     stopEstimate();
     chosen = action;
     params.action = action;
-    if (action->op == actions::Op::Compress || action->op == actions::Op::Resize) writeConfigValue(configPath.c_str(), L"actions", (std::wstring(L"preset.") + action->id).c_str(), std::to_wstring(preset).c_str());
+    if (action->op == actions::Op::Compress || action->op == actions::Op::Resize || action->op == actions::Op::Organize) writeConfigValue(configPath.c_str(), L"actions", (std::wstring(L"preset.") + action->id).c_str(), std::to_wstring(preset).c_str());
+    if (action->op == actions::Op::Organize) params.organizeMode = std::clamp(preset, 0, actions::OrganizeModes - 1);
     if (action->op == actions::Op::Compress) params.compressQuality = actions::CompressQuality[std::clamp(preset, 0, 2)];
     if (action->op == actions::Op::Resize) params.resizeTarget = actions::ResizeTarget[std::clamp(preset, 0, 3)];
     cancel = false;
     cancelled = false;
+    undone = false;
+    undoneCount = 0;
     phase = Phase::Running;
     scroll = 0;
     measureBudget();
@@ -364,7 +372,7 @@ static std::atomic<int> estimatesAlive{0};
 static void startEstimate() {
     stopEstimate();
     estimate.reset();
-    if (!chosen) return;
+    if (!chosen || chosen->op == actions::Op::Organize) return; // its preview is computed from the list, see organizeText
     auto stop = std::make_shared<std::atomic<bool>>(false);
     estimateStop = stop;
     unsigned generation = ++estimateGeneration;
@@ -417,7 +425,7 @@ static void startEstimate() {
 static int presetCount();
 static void openOptions(const actions::Action* action) {
     chosen = action;
-    preset = std::clamp(number(configPath.c_str(), L"actions", (std::wstring(L"preset.") + action->id).c_str(), 1, 0, 3), 0, presetCount() - 1); // the last one used
+    preset = std::clamp(number(configPath.c_str(), L"actions", (std::wstring(L"preset.") + action->id).c_str(), action->op == actions::Op::Organize ? 0 : 1, 0, 3), 0, presetCount() - 1); // the last one used
     phase = Phase::Options;
     startEstimate();
 }
@@ -685,13 +693,14 @@ static void pickFolder() {
     }
     dialog->Release();
 }
-static int presetCount() { return chosen && chosen->op == actions::Op::Resize ? 4 : 3; }
+static int presetCount() { return chosen && chosen->op == actions::Op::Resize ? 4 : 3; } // Organize has 3 as well
 // A row of the action list: Convert starts at once, Compress and Resize open their parameters.
 static void choose(const actions::Action* action) {
     if (action->op == actions::Op::Convert) startRun(action);
     else if (action->op == actions::Op::Pdf || action->op == actions::Op::Merge || action->op == actions::Op::Zip || action->op == actions::Op::Pack) startPdf(action);
     else if (action->op == actions::Op::Split || action->op == actions::Op::Unzip || action->op == actions::Op::Untar || action->op == actions::Op::Clean || action->op == actions::Op::Inspect) startRun(action);
     else if (action->op == actions::Op::Extract) openPages();
+    else if (action->op == actions::Op::Organize) openOptions(action);
     else if (action->op == actions::Op::Rename) openRename();
     else openOptions(action);
 }
@@ -703,6 +712,12 @@ static void activate(int id) {
     else if (id == IdClose || id == IdDone) PostMessageW(window, WM_CLOSE, 0, 0);
     else if (id == IdCancel) requestCancel();
     else if (id == IdFolder) showInFolder();
+    else if (id == IdUndo && phase == Phase::Finished && !undone) {
+        std::lock_guard<std::mutex> guard(lock);
+        for (auto& j : jobs)
+            if (j.state == actions::JobState::Done && actionsorganize::undo(j.path, j.output)) ++undoneCount;
+        undone = true;
+    }
     else if (id == IdCopy && phase == Phase::Finished) {
         std::wstring report;
         {
@@ -764,6 +779,8 @@ static void loaderMain() {
         job.path = p;
         job.leaf = actions::leafOf(p);
         job.kind = actionsimage::sniff(p);
+        WIN32_FILE_ATTRIBUTE_DATA times{};
+        if (GetFileAttributesExW(p.c_str(), GetFileExInfoStandard, &times)) job.stamp = actionsorganize::localTicks(times.ftLastWriteTime);
         if (job.kind == actions::FileKind::Unknown) job.kind = actions::kindFromExtension(p); // a damaged picture stays a picture and fails visibly
         loaded.push_back(std::move(job));
     }
@@ -788,6 +805,10 @@ static void drawButton(const ui::Canvas& c, RECT box, int id, const std::wstring
     ui::button(c, render::rect(box), caption, kind, state);
 }
 static std::wstring presetLabel(int i) {
+    if (chosen && chosen->op == actions::Op::Organize) {
+        const wchar_t* names[3][2] = {{L"By file type", L"По типу файла"}, {L"By month", L"По месяцам"}, {L"By extension", L"По расширению"}};
+        return tr::pick(names[i][0], names[i][1]);
+    }
     if (chosen && chosen->op == actions::Op::Resize) {
         int target = actions::ResizeTarget[i];
         return target < 0 ? std::to_wstring(-target) + L"%" : std::to_wstring(target) + L" px";
@@ -802,12 +823,24 @@ static std::wstring runningText() {
     if (chosen->op == actions::Op::Untar) return tr::pick(L"Extracting", L"Распаковка");
     if (chosen->op == actions::Op::Clean) return tr::pick(L"Removing metadata", L"Удаление метаданных");
     if (chosen->op == actions::Op::Inspect) return tr::pick(L"Reading files", L"Чтение файлов");
+    if (chosen->op == actions::Op::Organize) return tr::pick(L"Sorting into folders", L"Раскладка по папкам");
     if (chosen->op == actions::Op::Compress) return tr::pick(L"Compressing", L"Сжатие");
     if (chosen->op == actions::Op::Resize) return std::wstring(tr::pick(L"Resizing to ", L"Размер: ")) + presetLabel(std::clamp(preset, 0, 3));
     return std::wstring(tr::pick(L"Converting to ", L"Конвертация в ")) + (chosen->en + 11); // "Convert to PNG" -> "PNG"
 }
 // "Before 24.1 MB → after ≈ 6.3 MB (−74%)"
+static std::wstring organizeText() {
+    std::vector<std::wstring> leaves;
+    std::vector<uint64_t> stamps;
+    for (const auto& j : jobs) leaves.push_back(j.leaf), stamps.push_back(j.stamp);
+    auto counts = actions::organizeCounts(std::clamp(preset, 0, actions::OrganizeModes - 1), leaves, stamps, tr::russian());
+    std::wstring text = std::to_wstring(jobs.size()) + tr::pick(L" files → folders: ", L" файлов → папок: ") + std::to_wstring(counts.size()) + L"  (";
+    for (size_t i = 0; i < counts.size() && i < 3; ++i) text += (i ? L", " : L"") + counts[i].folder + L" " + std::to_wstring(counts[i].count);
+    if (counts.size() > 3) text += L"…";
+    return text + L")";
+}
 static std::wstring estimateText() {
+    if (chosen && chosen->op == actions::Op::Organize) return organizeText();
     if (!estimate) return tr::pick(L"Estimating the result size…", L"Оценка размера результата…");
     bool ru = tr::russian();
     if (!estimate->sampled) return tr::pick(L"Cannot estimate: no file could be read", L"Оценить не удалось: файлы не читаются");
@@ -865,7 +898,10 @@ static void draw() {
         body.top += bh + px(16);
         c.text(estimateText(), RECT{body.left, body.top, body.right, body.top + px(26)}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.95f));
         body.top += px(34);
-        std::wstring hint = chosen->op == actions::Op::Compress
+        std::wstring hint = chosen->op == actions::Op::Organize
+                                ? tr::pick(L"The files are MOVED into sub-folders next to them, nothing is overwritten (a taken name becomes “name (2)”). Undo is on the last page.",
+                                           L"Файлы ПЕРЕМЕЩАЮТСЯ в подпапки рядом с ними, ничего не перезаписывается (занятое имя станет «имя (2)»). Отменить можно на последней странице.")
+                            : chosen->op == actions::Op::Compress
                                 ? tr::pick(L"JPEG loses a little quality, PNG is re-packed without loss. A file that would not get smaller is left as it is. The result is saved as “name-min”.",
                                            L"JPEG теряет немного качества, PNG пережимается без потерь. Если файл не станет меньше, он останется как есть. Результат сохраняется как «имя-min».")
                                 : tr::pick(L"By the long side, the proportions are kept. Smaller pictures are not enlarged. The result is saved as “",
@@ -1022,7 +1058,7 @@ static void draw() {
                 case JobState::Queued: state = tr::pick(L"Waiting", L"В очереди"); break;
                 case JobState::Running: state = tr::pick(L"Working…", L"Обработка…"); ink = c.accent(); break;
                 case JobState::Cancelling: state = tr::pick(L"Cancelling…", L"Отмена…"); break;
-                case JobState::Done: state = L"✓ " + std::wstring(tr::pick(L"Done", L"Готово")); ink = c.accent(); line = chosen && chosen->op == actions::Op::Inspect ? std::wstring() : L"→ " + actions::leafOf(j.output);
+                case JobState::Done: state = L"✓ " + std::wstring(tr::pick(L"Done", L"Готово")); ink = c.accent(); line = chosen && chosen->op == actions::Op::Inspect ? std::wstring() : chosen && chosen->op == actions::Op::Organize ? L"→ " + actions::leafOf(actionsimage::parentOf(j.output)) + L"\\" + actions::leafOf(j.output) : L"→ " + actions::leafOf(j.output);
                     if (chosen && (chosen->op == actions::Op::Compress || chosen->op == actions::Op::Resize || chosen->op == actions::Op::Pdf || chosen->op == actions::Op::Zip || chosen->op == actions::Op::Pack)) line += L"  ·  " + actions::sizeText(j.before, tr::russian()) + L" → " + actions::sizeText(j.after, tr::russian());
                     break;
                 case JobState::Failed: state = tr::pick(L"Failed", L"Ошибка"); ink = render::color(style.danger); line = j.message; break;
@@ -1055,6 +1091,7 @@ static void draw() {
     } else if (phase == Phase::Finished) {
         drawButton(c, RECT{r.right - pad - px(100), by, r.right - pad, by + bh}, IdDone, tr::pick(L"Close", L"Закрыть"), ui::Kind::Normal);
         drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148), by, r.right - pad - px(112), by + bh}, IdFolder, tr::pick(L"Show in folder", L"Показать в папке"), ui::Kind::Primary);
+        if (chosen && chosen->op == actions::Op::Organize && !undone && outFolder.empty()) drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148) - px(12) - px(148), by, r.right - pad - px(272), by + bh}, IdUndo, tr::pick(L"Undo", L"Вернуть назад"), ui::Kind::Normal);
         if (chosen && chosen->op == actions::Op::Inspect) drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148) - px(12) - px(148), by, r.right - pad - px(272), by + bh}, IdCopy, tr::pick(L"Copy report", L"Копировать отчёт"), ui::Kind::Normal);
     } else if (phase == Phase::Pages) {
         drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Extract", L"Извлечь"), ui::Kind::Primary, !pagesValid());
@@ -1069,7 +1106,7 @@ static void draw() {
         } else if (phase == Phase::Options) {
         drawButton(c, RECT{r.right - pad - px(120), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Start", L"Начать"), ui::Kind::Primary);
         drawButton(c, RECT{r.right - pad - px(120) - px(12) - px(100), by, r.right - pad - px(132), by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
-        c.text(tr::pick(L"Originals are never changed", L"Оригиналы не меняются"), RECT{pad, by, r.right - pad - px(240), by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+        c.text(chosen && chosen->op == actions::Op::Organize ? tr::pick(L"Files are moved", L"Файлы перемещаются") : tr::pick(L"Originals are never changed", L"Оригиналы не меняются"), RECT{pad, by, r.right - pad - px(240), by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
     } else {
         if (phase == Phase::Choose) drawButton(c, RECT{r.right - pad - px(100), by, r.right - pad, by + bh}, IdHistory, tr::pick(L"History", L"История"), ui::Kind::Normal);
         c.text(tr::pick(L"Originals are never changed", L"Оригиналы не меняются"), RECT{pad, by, r.right - pad - px(112), by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));

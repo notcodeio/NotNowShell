@@ -500,6 +500,53 @@ int wmain(int argc, wchar_t** argv) {
         check(!present(root + L"\\evil.txt") && !present(zdir + L"\\evil.txt") && !present(zdir + L"\\evil"), "zip slip: nothing written outside, no folder left");
         check(!present(zdir + L"\\cut") && readAll(zdir + L"\\fine\\inner\\hello.txt") == "hi", "a damaged ZIP leaves no folder; a good one keeps its sub-folder");
     }
+    // ---- Sort into folders (moves files), with Undo ----
+    {
+        std::wstring odir = root + L"\\org";
+        CreateDirectoryW(odir.c_str(), nullptr);
+        const wchar_t* names[] = {L"a.png", L"b.jpg", L"c.pdf", L"d.txt", L"e.zzz"};
+        std::vector<std::wstring> files;
+        for (auto* n : names) {
+            files.push_back(odir + L"\\" + n);
+            writeBytes(files.back(), std::string("content of ") + std::string(n, n + wcslen(n)));
+        }
+        WritePrivateProfileStringW(L"actions", L"preset.organize", L"0", configFile.c_str());
+        {
+            auto pi = start(L"--action organize", files);
+            check(until([] { return titled(L"5 files → folders: 3"); }), "Sort: the page previews the folders before anything moves");
+            check(present(files[0]), "nothing has moved before Start");
+            PostMessageW(actionsWindow(), WM_COMMAND, 7 /*IdStart*/, 0);
+            check(until([] { return titled(L"Done:"); }) && titled(L"5 sorted, 0 failed"), "Sort: five files are sorted");
+            check(!present(files[0]) && readAll(odir + L"\\Pictures\\a.png") == "content of a.png" && readAll(odir + L"\\Pictures\\b.jpg") == "content of b.jpg" && readAll(odir + L"\\Documents\\c.pdf") == "content of c.pdf" &&
+                      readAll(odir + L"\\Documents\\d.txt") == "content of d.txt" && readAll(odir + L"\\Other\\e.zzz") == "content of e.zzz",
+                  "the files are in the folders of their kind, content intact");
+            PostMessageW(actionsWindow(), WM_COMMAND, 11 /*IdUndo*/, 0);
+            check(until([] { return titled(L"5 files moved back"); }), "Undo reports the files moved back");
+            bool back = true;
+            for (const auto& f : files) back = back && present(f);
+            check(back && readAll(files[3]) == "content of d.txt" && !present(odir + L"\\Pictures") && !present(odir + L"\\Documents") && !present(odir + L"\\Other"), "Undo puts every file back and removes the empty folders");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        {
+            // a taken name is never overwritten; a file already in its folder is skipped
+            CreateDirectoryW((odir + L"\\Pictures").c_str(), nullptr);
+            writeBytes(odir + L"\\Pictures\\a.png", "the other a");
+            auto pi = start(L"--action organize", {files[0], files[1]});
+            check(until([] { return titled(L"2 files → folders: 1"); }), "Sort: preview of the second run");
+            PostMessageW(actionsWindow(), WM_COMMAND, 7, 0);
+            check(until([] { return titled(L"Done:"); }) && titled(L"2 sorted, 0 failed"), "Sort into an existing folder");
+            check(readAll(odir + L"\\Pictures\\a.png") == "the other a" && readAll(odir + L"\\Pictures\\a (2).png") == "content of a.png", "a taken name becomes (2), the other file is untouched");
+            escape();
+            check(exitedClean(pi), "the process ends");
+            auto pj = start(L"--action organize", {odir + L"\\Pictures\\a.png", odir + L"\\Pictures\\b.jpg"});
+            check(until([] { return titled(L"2 files → folders: 1"); }), "Sort: preview of the third run");
+            PostMessageW(actionsWindow(), WM_COMMAND, 7, 0);
+            check(until([] { return titled(L"Done:"); }) && titled(L"0 sorted, 0 failed, 2 skipped"), "files already in their folder are skipped");
+            escape();
+            check(exitedClean(pj), "the process ends");
+        }
+    }
     // ---- Remove photo metadata, File info ----
     {
         std::wstring mdir = root + L"\\meta";
