@@ -384,6 +384,7 @@ static void firstLaunch(const std::wstring& exe, const std::wstring& folder, con
     WritePrivateProfileStringW(L"appearance", L"palette", L"dark", config.c_str());
     WritePrivateProfileStringW(L"explorer", L"hideTaskbar", L"0", config.c_str());
     WritePrivateProfileStringW(L"recovery", L"explorerOnCrash", L"0", config.c_str());
+    WritePrivateProfileStringW(L"onboarding", L"enabled", L"1", config.c_str()); // hidden by default for now
     TestJob job;
     {
         Guide core;

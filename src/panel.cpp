@@ -841,7 +841,8 @@ static void menu(HWND w) {
         MenuItem learning;
         learning.id = ShowOnboarding;
         learning.label = tr::pick(L"Learning Shellarchy", L"Знакомство с Shellarchy");
-        items.insert(items.end() - 3, std::move(learning));
+        if (GetPrivateProfileIntW(L"onboarding", L"enabled", 0, host.config) != 0) // hidden until the course is finished
+            items.insert(items.end() - 3, std::move(learning));
         items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(clipboard));
         items.insert(items.end() - 3, std::move(settings));

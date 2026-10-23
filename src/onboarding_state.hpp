@@ -42,6 +42,8 @@ inline bool store(const std::wstring& config, const Progress& progress) {
     if (!ok) DeleteFileW(temporary.c_str());
     return ok;
 }
+// The first-run course and its menu entries are hidden for now (24.10.2026, owner): `[onboarding] enabled=1` brings them back, `--onboarding` still opens it.
+inline bool enabled(const wchar_t* config) { return GetPrivateProfileIntW(L"onboarding", L"enabled", 0, config) != 0; }
 inline bool firstRun(const std::wstring& config) {
     Progress p;
     auto read = load(config, p);
