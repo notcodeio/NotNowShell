@@ -9,6 +9,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "lzma_decode.hpp"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -465,7 +466,7 @@ inline bool listRar(const Source& src, std::vector<Item>& items) {
     return !items.empty();
 }
 // ---- 7-Zip -----------------------------------------------------------------------------------------------------------------
-// The file list of a 7z file whose header is stored plainly. Most archives compress the header (LZMA): then false, and the preview
+// The file list of a 7z file; the header is read plainly or unpacked from its LZMA form (lzma_decode.hpp). Whatever cannot be read: false, and the preview
 // says so instead of listing.
 inline uint64_t sevenNumber(const std::vector<uint8_t>& b, size_t& p) {
     if (p >= b.size()) return 0;
@@ -483,6 +484,40 @@ inline uint64_t sevenNumber(const std::vector<uint8_t>& b, size_t& p) {
     }
     return value;
 }
+// An encoded header (0x17): a StreamsInfo that says where the packed real header lies and how it is packed. Only the one layout 7-Zip
+// writes for it is understood (one folder, one LZMA coder); anything else leaves `h` as it is and returns false.
+inline bool unpackSevenHeader(const Source& src, std::vector<uint8_t>& h) {
+    size_t p = 1;
+    if (p >= h.size() || h[p++] != 0x06) return false;
+    uint64_t packPos = sevenNumber(h, p), packStreams = sevenNumber(h, p), packSize = 0;
+    if (packStreams != 1 || p >= h.size() || h[p++] != 0x09) return false;
+    packSize = sevenNumber(h, p);
+    if (p >= h.size()) return false;
+    if (h[p] == 0x0A) { // CRC of the packed stream: not checked
+        ++p;
+        if (p >= h.size()) return false;
+        if (!h[p++]) p += (size_t)((packStreams + 7) / 8);
+        p += (size_t)(4 * packStreams);
+    }
+    if (p >= h.size() || h[p++] != 0x00 || p >= h.size() || h[p++] != 0x07 || p >= h.size() || h[p++] != 0x0B) return false;
+    if (sevenNumber(h, p) != 1 || p + 2 >= h.size() || h[p++] != 0 || sevenNumber(h, p) != 1) return false;
+    uint8_t flags = h[p++];
+    static const uint8_t lzmaId[] = {0x03, 0x01, 0x01};
+    if ((flags & 0x1F) != 3 || !(flags & 0x20) || p + 3 > h.size() || memcmp(&h[p], lzmaId, 3) != 0) return false;
+    p += 3;
+    if (sevenNumber(h, p) != 5 || p + 5 >= h.size()) return false;
+    uint8_t props[5];
+    memcpy(props, &h[p], 5);
+    p += 5;
+    if (p >= h.size() || h[p++] != 0x0C) return false;
+    uint64_t unpackSize = sevenNumber(h, p);
+    if (unpackSize == 0 || unpackSize > (8u << 20) || packSize == 0 || packSize > (8u << 20) || 32 + packPos + packSize > src.size) return false;
+    std::vector<uint8_t> packed((size_t)packSize), real;
+    if (!src.at(32 + packPos, packed.data(), packed.size())) return false;
+    if (!lzma::decode(props, packed.data(), packed.size(), (size_t)unpackSize, real)) return false;
+    h = std::move(real);
+    return true;
+}
 inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* compressedHeader = nullptr) {
     items.clear();
     uint8_t start[32];
@@ -493,8 +528,10 @@ inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* comp
     if (size > (8u << 20) || 32 + offset + size > src.size) return false;
     std::vector<uint8_t> h((size_t)size);
     if (!src.at(32 + offset, h.data(), h.size())) return false;
+    for (int layers = 0; layers < 2 && !h.empty() && h[0] == 0x17; ++layers)
+        if (!unpackSevenHeader(src, h)) break;
     size_t p = 0;
-    if (h[p++] != 0x01) { // 0x17 = an encoded (compressed) header
+    if (h.empty() || h[p++] != 0x01) { // 0x17 left: an encoded header that could not be unpacked
         if (compressedHeader) *compressedHeader = true;
         return false;
     }
@@ -507,9 +544,30 @@ inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* comp
         // PackInfo (6), UnpackInfo (7), SubStreamsInfo (8), End (0)
         std::vector<uint64_t> folderOutputs;
         std::vector<uint64_t> streamsPerFolder;
+        std::vector<bool> folderCrc;
+        std::vector<uint64_t> folderUnpack;
+        auto digests = [&](uint64_t n, std::vector<bool>& defined) -> bool { // a digest list: "all defined" byte or a bit mask, then 4 bytes each
+            if (n > (1u << 20) || p >= h.size()) return false;
+            defined.assign((size_t)n, true);
+            if (!h[p++]) {
+                for (uint64_t i = 0; i < n; ++i) {
+                    size_t byte = p + (size_t)(i / 8);
+                    if (byte >= h.size()) return false;
+                    defined[(size_t)i] = (h[byte] & (0x80 >> (i % 8))) != 0;
+                }
+                p += (size_t)((n + 7) / 8);
+            }
+            uint64_t count = 0;
+            for (bool b : defined) count += b;
+            p += (size_t)(4 * count);
+            return p <= h.size();
+        };
         while (p < h.size()) {
             uint8_t id = h[p++];
-            if (id == 0x00) return true;
+            if (id == 0x00) {
+                if (sizes.empty()) sizes = folderUnpack; // no SubStreamsInfo: one file per folder
+                return true;
+            }
             if (id == 0x06) {
                 sevenNumber(h, p);
                 uint64_t packStreams = sevenNumber(h, p);
@@ -564,18 +622,42 @@ inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* comp
                     folderOutputs.push_back(totalOut);
                 }
                 if (p >= h.size() || h[p++] != 0x0C) return false;
-                for (uint64_t f = 0; f < folders; ++f)
-                    for (uint64_t o = 0; o < folderOutputs[(size_t)f]; ++o) sevenNumber(h, p); // unpack sizes (the last one is the folder's)
+                for (uint64_t f = 0; f < folders; ++f) {
+                    uint64_t last = 0;
+                    for (uint64_t o = 0; o < folderOutputs[(size_t)f]; ++o) last = sevenNumber(h, p); // unpack sizes (the last one is the folder's)
+                    folderUnpack.push_back(last);
+                }
                 if (p < h.size() && h[p] == 0x0A) {
                     ++p;
-                    if (p >= h.size()) return false;
-                    if (!h[p++]) p += (size_t)((folders + 7) / 8);
-                    p += (size_t)(4 * folders);
+                    if (!digests(folders, folderCrc)) return false;
                 }
                 if (p >= h.size() || h[p++] != 0x00) return false;
                 streamsPerFolder.assign((size_t)folders, 1);
-            } else if (id == 0x08) {
-                return false; // sizes of the single files: not walked
+            } else if (id == 0x08) { // SubStreamsInfo: walked only to get past it (stream counts, sizes, CRCs)
+                while (p < h.size()) {
+                    uint8_t sub = h[p++];
+                    if (sub == 0x00) break;
+                    if (sub == 0x0D) {
+                        for (auto& s : streamsPerFolder) {
+                            s = sevenNumber(h, p);
+                            if (s > (1u << 20)) return false;
+                        }
+                    } else if (sub == 0x09) {
+                        sizes.clear();
+                        for (size_t f = 0; f < streamsPerFolder.size(); ++f) {
+                            uint64_t sum = 0;
+                            for (uint64_t k = 1; k < streamsPerFolder[f]; ++k) sum += sizes.emplace_back(sevenNumber(h, p));
+                            if (streamsPerFolder[f]) sizes.push_back(f < folderUnpack.size() && folderUnpack[f] >= sum ? folderUnpack[f] - sum : 0);
+                        }
+                    } else if (sub == 0x0A) {
+                        uint64_t n = 0;
+                        for (size_t f = 0; f < streamsPerFolder.size(); ++f)
+                            if (!(streamsPerFolder[f] == 1 && f < folderCrc.size() && folderCrc[f])) n += streamsPerFolder[f];
+                        std::vector<bool> unused;
+                        if (!digests(n, unused)) return false;
+                    } else
+                        return false;
+                }
             } else
                 return false;
         }
@@ -598,6 +680,11 @@ inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* comp
         uint64_t length = sevenNumber(h, p);
         if (p + length > h.size()) break;
         size_t next = p + (size_t)length;
+        if (property == 0x0E || property == 0x0F) { // bit masks: files without a stream; of those, the empty files (the rest are folders)
+            auto& mask = property == 0x0E ? emptyStream : emptyFile;
+            mask.clear();
+            for (size_t b = 0; b < (size_t)length * 8 && mask.size() < MaxItems; ++b) mask.push_back((h[p + b / 8] & (0x80 >> (b % 8))) != 0);
+        }
         if (property == 0x11) { // names, UTF-16
             if (p < next && h[p] == 0) ++p;
             std::wstring name;
@@ -612,14 +699,17 @@ inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* comp
         }
         p = next;
     }
-    for (auto& n : names) {
+    size_t stream = 0, empty = 0;
+    for (size_t i = 0; i < names.size(); ++i) {
         Item item;
-        item.name = n;
+        item.name = names[i];
+        if (i < emptyStream.size() && emptyStream[i]) {
+            item.directory = !(empty < emptyFile.size() && emptyFile[empty]);
+            ++empty;
+        } else if (stream < sizes.size())
+            item.size = sizes[stream++];
         items.push_back(std::move(item));
     }
-    (void)sizes;
-    (void)emptyStream;
-    (void)emptyFile;
     return !items.empty();
 }
 // ---- Text of packed documents ---------------------------------------------------------------------------------------------

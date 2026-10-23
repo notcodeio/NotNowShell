@@ -253,7 +253,7 @@ static bool listArchive(const std::wstring& path, Content& c, std::wstring& note
     else if (ext == L".7z") {
         bool compressedHeader = false;
         ok = archive::listSevenZip(file.source, items, &compressedHeader);
-        if (!ok && compressedHeader) note = either(L"The list of files in this 7-Zip archive is compressed (LZMA): not shown.", L"Список файлов этого 7-Zip архива сжат (LZMA): не показан.");
+        if (!ok && compressedHeader) note = either(L"The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.", L"Список файлов этого 7-Zip архива устроен так, что прочитать его не удалось: не показан.");
     } else if (ext == L".tar") ok = archive::listTar(file.source, items);
     else if (ext == L".gz" || ext == L".tgz") {
         std::vector<uint8_t> packed((size_t)std::min<uint64_t>(file.source.size, 8u << 20)), plain;
