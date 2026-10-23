@@ -1,8 +1,8 @@
 #pragma once
-// Image worker of Shellarchy Actions (WIC): decode one file, apply the EXIF orientation to the pixels, encode PNG / JPEG / BMP / TIFF
-// next to the original. The result is written to a hidden temp file in the TARGET folder and moved into place without
-// MOVEFILE_REPLACE_EXISTING, so an existing file is never overwritten and the original is never touched. Called from one background
-// thread; COM must be initialised by the caller. No window code.
+// Image worker of Shellarchy Actions: decode one file with WIC, apply the EXIF orientation to the pixels, scale it (Resize), encode
+// PNG / JPEG / BMP / TIFF with WIC or WebP with libwebp (third_party/libwebp, BSD-3), next to the original. The result is written to a
+// hidden temp file in the TARGET folder and moved into place without MOVEFILE_REPLACE_EXISTING, so an existing file is never overwritten
+// and the original is never touched. Safe to call from several worker threads at once; COM must be initialised by the caller. No window code.
 #include <windows.h>
 #include <objbase.h>
 #include <wincodec.h>
@@ -10,12 +10,15 @@
 #include <string>
 #include <vector>
 #include <set>
+#include <functional>
 #include "actions_model.hpp"
+#include "../third_party/libwebp/src/webp/encode.h"
 #include "strings.hpp"
 namespace actionsimage {
 struct Result {
     bool ok = false, cancelled = false, skipped = false;
     std::wstring output, error, warning;
+    uint64_t before = 0, after = 0; // file sizes of a finished job
 };
 template <class T> struct Ptr {
     T* p = nullptr;
@@ -100,19 +103,106 @@ inline Result fail(const std::wstring& text) {
     r.error = text;
     return r;
 }
-// Converts `source` to the action's format, next to it. `quality` is for JPEG (1..100).
-// shortcut: first frame only (animated GIF, multi-page TIFF) with a warning, no ICC/metadata copy; upgrade with the stage 1 image worker.
-inline Result convert(const std::wstring& source, const actions::Action& action, int quality, const std::atomic<bool>& cancel, const std::wstring& outFolder = L"") {
+struct Params {
+    const actions::Action* action = nullptr;
+    int jpegQuality = 90; // Convert to JPEG
+    int webpQuality = 85; // Convert to WebP (lossy, transparency kept)
+    int compressQuality = 80; // Compress: JPEG quality (PNG is re-packed losslessly)
+    int resizeTarget = 1920; // Resize: the long side in pixels, negative = percent
+};
+// Blocks until the job's memory estimate fits the shared budget; false = cancelled meanwhile. The caller releases after the job.
+using Reserve = std::function<bool(uint64_t)>;
+struct Encoded {
+    std::vector<uint8_t> bytes;
+    actions::FileKind kind = actions::FileKind::Unknown;
+    uint64_t sourceBytes = 0;
+};
+inline bool setOption(IPropertyBag2* bag, const wchar_t* name, VARTYPE type, float number, unsigned char byte) {
+    PROPBAG2 option{};
+    option.pstrName = (LPOLESTR)name;
+    VARIANT value;
+    VariantInit(&value);
+    value.vt = type;
+    if (type == VT_R4) value.fltVal = number;
+    else value.bVal = byte;
+    return SUCCEEDED(bag->Write(1, &option, &value));
+}
+// WIC encoder for PNG / JPEG / BMP / TIFF into memory.
+inline bool encodeWic(IWICImagingFactory* factory, actions::FileKind kind, int quality, const std::vector<uint8_t>& pixels, UINT w, UINT h, bool keepAlpha, std::vector<uint8_t>& bytes,
+                      const std::atomic<bool>& cancel, Result& result) {
     using actions::FileKind;
+    Ptr<IStream> stream;
+    Ptr<IWICBitmapEncoder> encoder;
+    Ptr<IWICBitmapFrameEncode> out;
+    Ptr<IPropertyBag2> bag;
+    if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, &stream)) || FAILED(factory->CreateEncoder(containerFor(kind), nullptr, &encoder)) ||
+        FAILED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) || FAILED(encoder->CreateNewFrame(&out, &bag))) {
+        result.error = tr::pick(L"Cannot create the encoder", L"Не удалось создать кодировщик");
+        return false;
+    }
+    if (kind == FileKind::Jpeg) setOption(bag, L"ImageQuality", VT_R4, std::clamp(quality, 1, 100) / 100.f, 0);
+    if (kind == FileKind::Png) setOption(bag, L"FilterOption", VT_UI1, 0, WICPngFilterAdaptive); // the best filter per row: smaller files
+    WICPixelFormatGUID format = keepAlpha ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat24bppBGR, asked = format;
+    if (FAILED(out->Initialize(bag)) || FAILED(out->SetSize(w, h)) || FAILED(out->SetPixelFormat(&format)) || !IsEqualGUID(format, asked)) {
+        result.error = tr::pick(L"The format cannot store this image", L"Формат не может хранить это изображение");
+        return false;
+    }
+    constexpr UINT Strip = 64;
+    std::vector<uint8_t> scratch;
+    if (!keepAlpha) scratch.resize((size_t)Strip * w * 3);
+    for (UINT y = 0; y < h; y += Strip) {
+        if (cancel) { result.cancelled = true; return false; }
+        UINT rows = std::min(Strip, h - y);
+        const uint8_t* from = pixels.data() + (size_t)y * w * 4;
+        HRESULT code;
+        if (keepAlpha) code = out->WritePixels(rows, w * 4, rows * w * 4, (BYTE*)from);
+        else {
+            uint8_t* to = scratch.data();
+            for (size_t i = 0, n = (size_t)rows * w; i < n; ++i, from += 4, to += 3) {
+                unsigned a = from[3]; // straight alpha over white
+                to[0] = (uint8_t)((from[0] * a + 255 * (255 - a) + 127) / 255);
+                to[1] = (uint8_t)((from[1] * a + 255 * (255 - a) + 127) / 255);
+                to[2] = (uint8_t)((from[2] * a + 255 * (255 - a) + 127) / 255);
+            }
+            code = out->WritePixels(rows, w * 3, rows * w * 3, scratch.data());
+        }
+        if (FAILED(code)) { result.error = tr::pick(L"Encoding failed", L"Ошибка кодирования"); return false; }
+    }
+    HGLOBAL memory = nullptr;
+    STATSTG stat{};
+    if (FAILED(out->Commit()) || FAILED(encoder->Commit()) || FAILED(GetHGlobalFromStream(stream, &memory)) || FAILED(stream->Stat(&stat, STATFLAG_NONAME))) {
+        result.error = tr::pick(L"Encoding failed", L"Ошибка кодирования");
+        return false;
+    }
+    const uint8_t* data = (const uint8_t*)GlobalLock(memory);
+    if (!data) { result.error = tr::pick(L"Encoding failed", L"Ошибка кодирования"); return false; }
+    try {
+        bytes.assign(data, data + (size_t)stat.cbSize.QuadPart);
+    } catch (...) { result.error = tr::pick(L"Not enough memory for this image", L"Не хватает памяти для этого изображения"); }
+    GlobalUnlock(memory);
+    return result.error.empty();
+}
+// Decodes `source`, applies the action's pixel work (EXIF orientation always, scaling for Resize) and encodes the result into memory.
+// `ok` with empty bytes never happens: a skip (already in this format, already small enough) sets `skipped`.
+// shortcut: first frame only (animated GIF, multi-page TIFF) with a warning, no ICC/metadata copy; upgrade with the image worker of stage 3.
+inline Result encode(const std::wstring& source, const Params& params, const std::atomic<bool>& cancel, const Reserve& reserve, Encoded& out) {
+    using actions::FileKind;
+    using actions::Op;
     Result result;
+    const auto& action = *params.action;
     if (cancel) { result.cancelled = true; return result; }
     HANDLE file = CreateFileW(longPath(source).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (file == INVALID_HANDLE_VALUE) return fail(tr::pick(L"Cannot open the file (in use or no access)", L"Не удалось открыть файл (занят или нет доступа)"));
     struct Closer { HANDLE h; ~Closer() { CloseHandle(h); } } closer{file};
+    LARGE_INTEGER size{};
+    GetFileSizeEx(file, &size);
+    out.sourceBytes = (uint64_t)size.QuadPart;
     FileKind kind = sniff(file);
     if (kind == FileKind::Unknown) kind = actions::kindFromExtension(source); // a damaged picture is then reported as damaged
     if (!actions::readable(kind)) return fail(tr::pick(L"Not a supported image", L"Не поддерживаемое изображение"));
-    if (kind == action.output) { result.skipped = true; result.error = tr::pick(L"Already in this format", L"Уже в этом формате"); return result; }
+    if (action.op == Op::Compress && kind != FileKind::Jpeg && kind != FileKind::Png) return fail(tr::pick(L"Only JPEG and PNG can be compressed", L"Сжать можно только JPEG и PNG"));
+    out.kind = actions::outputKind(action, kind);
+    if (action.op == Op::Convert && kind == out.kind) { result.skipped = true; result.error = tr::pick(L"Already in this format", L"Уже в этом формате"); return result; }
     Ptr<IWICImagingFactory> factory;
     Ptr<IWICBitmapDecoder> decoder;
     Ptr<IWICBitmapFrameDecode> frame;
@@ -124,14 +214,34 @@ inline Result convert(const std::wstring& source, const actions::Action& action,
     if (frames > 1) result.warning = tr::pick(L"only first frame", L"только первый кадр");
     if (FAILED(frame->GetSize(&w, &h)) || !w || !h) return fail(tr::pick(L"Cannot read the image size", L"Не удалось определить размер изображения"));
     if (actions::tooLarge(w, h)) return fail(tr::pick(L"Image is too large (needs more than 1 GB of memory)", L"Изображение слишком большое (нужно больше 1 ГБ памяти)"));
+    if (reserve && !reserve(actions::estimateBytes(w, h))) { result.cancelled = true; return result; } // waits for the shared memory budget
+    if (cancel) { result.cancelled = true; return result; }
     IWICBitmapSource* pixelsFrom = frame;
     Ptr<IWICBitmapFlipRotator> rotator;
     int orientation = orientationOf(frame);
-    if (orientation != 1 && SUCCEEDED(factory->CreateBitmapFlipRotator(&rotator)) && SUCCEEDED(rotator->Initialize(frame, transformFor(orientation)))) pixelsFrom = rotator;
+    if (orientation != 1 && SUCCEEDED(factory->CreateBitmapFlipRotator(&rotator)) && SUCCEEDED(rotator->Initialize(frame, transformFor(orientation)))) {
+        pixelsFrom = rotator;
+        rotator->GetSize(&w, &h);
+    }
+    Ptr<IWICFormatConverter> premultiplied;
+    Ptr<IWICBitmapScaler> scaler;
+    if (action.op == Op::Resize) {
+        uint32_t nw = w, nh = h;
+        actions::resized(w, h, params.resizeTarget, nw, nh);
+        if (nw == w && nh == h) { result.skipped = true; result.error = tr::pick(L"Already this size or smaller", L"Уже такого размера или меньше"); return result; }
+        // scaled with premultiplied alpha: transparent pixels do not bleed their hidden colour into the edges
+        if (FAILED(factory->CreateFormatConverter(&premultiplied)) ||
+            FAILED(premultiplied->Initialize(pixelsFrom, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) ||
+            FAILED(factory->CreateBitmapScaler(&scaler)) || FAILED(scaler->Initialize(premultiplied, nw, nh, WICBitmapInterpolationModeFant)))
+            return fail(tr::pick(L"Cannot scale the image", L"Не удалось изменить размер"));
+        pixelsFrom = scaler;
+    }
     Ptr<IWICFormatConverter> converter;
     if (FAILED(factory->CreateFormatConverter(&converter)) ||
         FAILED(converter->Initialize(pixelsFrom, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) || FAILED(converter->GetSize(&w, &h)))
         return fail(tr::pick(L"Cannot convert the pixels", L"Не удалось преобразовать пиксели"));
+    if (out.kind == FileKind::WebP && (w > WEBP_MAX_DIMENSION || h > WEBP_MAX_DIMENSION))
+        return fail(tr::pick(L"WebP stores at most 16383 pixels per side", L"WebP хранит не больше 16383 пикселей по стороне"));
     std::vector<uint8_t> pixels;
     try {
         pixels.resize((size_t)w * h * 4);
@@ -147,55 +257,35 @@ inline Result convert(const std::wstring& source, const actions::Action& action,
             for (size_t i = 3, n = (size_t)rows * w * 4; i < n; i += 4)
                 if (pixels[(size_t)y * w * 4 + i] != 255) { alpha = true; break; }
     }
-    bool wantsAlpha = (action.output == FileKind::Png || action.output == FileKind::Tiff) && alpha; // JPEG / BMP: composited on white
-    // ---- encode into memory ----
-    Ptr<IStream> stream;
-    Ptr<IWICBitmapEncoder> encoder;
-    Ptr<IWICBitmapFrameEncode> out;
-    Ptr<IPropertyBag2> bag;
-    if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, &stream)) || FAILED(factory->CreateEncoder(containerFor(action.output), nullptr, &encoder)) ||
-        FAILED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) || FAILED(encoder->CreateNewFrame(&out, &bag)))
-        return fail(tr::pick(L"Cannot create the encoder", L"Не удалось создать кодировщик"));
-    if (action.output == FileKind::Jpeg) {
-        PROPBAG2 option{};
-        option.pstrName = (LPOLESTR)L"ImageQuality";
-        VARIANT value;
-        VariantInit(&value);
-        value.vt = VT_R4;
-        value.fltVal = std::clamp(quality, 1, 100) / 100.f;
-        bag->Write(1, &option, &value);
+    if (out.kind == FileKind::WebP) {
+        uint8_t* data = nullptr;
+        size_t n = WebPEncodeBGRA(pixels.data(), (int)w, (int)h, (int)w * 4, (float)std::clamp(params.webpQuality, 1, 100), &data); // an opaque picture gets no alpha plane
+        if (cancel) { WebPFree(data); result.cancelled = true; return result; }
+        if (!n || !data) { WebPFree(data); return fail(tr::pick(L"Encoding failed", L"Ошибка кодирования")); }
+        try {
+            out.bytes.assign(data, data + n);
+        } catch (...) { WebPFree(data); return fail(tr::pick(L"Not enough memory for this image", L"Не хватает памяти для этого изображения")); }
+        WebPFree(data);
+    } else {
+        bool keepAlpha = (out.kind == FileKind::Png || out.kind == FileKind::Tiff) && alpha; // JPEG / BMP: composited on white
+        int quality = action.op == Op::Compress ? params.compressQuality : action.op == Op::Resize ? std::max(params.jpegQuality, 90) : params.jpegQuality;
+        if (!encodeWic(factory, out.kind, quality, pixels, w, h, keepAlpha, out.bytes, cancel, result)) return result;
     }
-    WICPixelFormatGUID format = wantsAlpha ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat24bppBGR, asked = format;
-    if (FAILED(out->Initialize(bag)) || FAILED(out->SetSize(w, h)) || FAILED(out->SetPixelFormat(&format)) || !IsEqualGUID(format, asked))
-        return fail(tr::pick(L"The format cannot store this image", L"Формат не может хранить это изображение"));
-    std::vector<uint8_t> scratch;
-    if (!wantsAlpha) scratch.resize((size_t)Strip * w * 3);
-    for (UINT y = 0; y < h; y += Strip) {
-        if (cancel) { result.cancelled = true; return result; }
-        UINT rows = std::min(Strip, h - y);
-        const uint8_t* from = pixels.data() + (size_t)y * w * 4;
-        HRESULT code;
-        if (wantsAlpha) code = out->WritePixels(rows, w * 4, rows * w * 4, (BYTE*)from);
-        else {
-            uint8_t* to = scratch.data();
-            for (size_t i = 0, n = (size_t)rows * w; i < n; ++i, from += 4, to += 3) {
-                unsigned a = from[3]; // straight alpha over white
-                to[0] = (uint8_t)((from[0] * a + 255 * (255 - a) + 127) / 255);
-                to[1] = (uint8_t)((from[1] * a + 255 * (255 - a) + 127) / 255);
-                to[2] = (uint8_t)((from[2] * a + 255 * (255 - a) + 127) / 255);
-            }
-            code = out->WritePixels(rows, w * 3, rows * w * 3, scratch.data());
-        }
-        if (FAILED(code)) return fail(tr::pick(L"Encoding failed", L"Ошибка кодирования"));
+    if (action.op == Op::Compress && out.bytes.size() >= out.sourceBytes) {
+        out.bytes = {};
+        result.skipped = true;
+        result.error = tr::pick(L"Already compact: left as it is", L"Уже сжато — оставлено как есть");
+        return result;
     }
-    if (FAILED(out->Commit()) || FAILED(encoder->Commit())) return fail(tr::pick(L"Encoding failed", L"Ошибка кодирования"));
-    pixels = {};
-    HGLOBAL memory = nullptr;
-    STATSTG stat{};
-    if (FAILED(GetHGlobalFromStream(stream, &memory)) || FAILED(stream->Stat(&stat, STATFLAG_NONAME))) return fail(tr::pick(L"Encoding failed", L"Ошибка кодирования"));
-    const char* data = (const char*)GlobalLock(memory);
-    if (!data) return fail(tr::pick(L"Encoding failed", L"Ошибка кодирования"));
-    size_t total = (size_t)stat.cbSize.QuadPart;
+    result.ok = true;
+    return result;
+}
+// Runs the action on `source` and writes the result next to it (or into `outFolder`).
+inline Result process(const std::wstring& source, const Params& params, const std::atomic<bool>& cancel, const std::wstring& outFolder = L"", const Reserve& reserve = nullptr) {
+    Encoded encoded;
+    Result result = encode(source, params, cancel, reserve, encoded);
+    if (!result.ok) return result;
+    result.ok = false;
     // ---- hidden temp file in the target folder, then a move that never replaces ----
     std::wstring folder = outFolder.empty() ? parentOf(source) : outFolder;
     while (folder.size() > 3 && (folder.back() == L'\\' || folder.back() == L'/')) folder.pop_back(); // "D:\" keeps its slash, the rest joins with one
@@ -204,18 +294,15 @@ inline Result convert(const std::wstring& source, const actions::Action& action,
     swprintf(tag, 48, L"%08lx%08lx%04x", (unsigned long)GetCurrentProcessId(), (unsigned long)GetTickCount64(), (unsigned)counter++);
     std::wstring temp = folder + L"\\.~shellarchy-" + tag + L".tmp";
     HANDLE t = CreateFileW(longPath(temp).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_HIDDEN, nullptr);
-    if (t == INVALID_HANDLE_VALUE) {
-        GlobalUnlock(memory);
-        return fail(tr::pick(L"Cannot write next to the original (read-only folder?)", L"Не удалось записать рядом с оригиналом (папка только для чтения?)"));
-    }
+    if (t == INVALID_HANDLE_VALUE) return fail(tr::pick(L"Cannot write next to the original (read-only folder?)", L"Не удалось записать рядом с оригиналом (папка только для чтения?)"));
     bool written = true;
-    for (size_t at = 0; written && at < total;) {
+    const auto* data = encoded.bytes.data();
+    for (size_t at = 0, total = encoded.bytes.size(); written && at < total;) {
         if (cancel) { written = false; result.cancelled = true; break; }
         DWORD chunk = (DWORD)std::min<size_t>(1 << 20, total - at), put = 0;
         written = WriteFile(t, data + at, chunk, &put, nullptr) && put == chunk;
         at += put;
     }
-    GlobalUnlock(memory);
     if (written) written = FlushFileBuffers(t) != 0;
     DWORD writeError = GetLastError();
     CloseHandle(t);
@@ -227,16 +314,21 @@ inline Result convert(const std::wstring& source, const actions::Action& action,
         }
         return result;
     }
-    std::wstring stem = actions::stemOf(actions::leafOf(source));
+    std::wstring stem = actions::outputStem(actions::stemOf(actions::leafOf(source)), *params.action, params.resizeTarget);
+    const wchar_t* ext = actions::extensionFor(encoded.kind);
     std::set<std::wstring> taken;
     for (int attempt = 0; attempt < 10000; ++attempt) {
         if (cancel) { DeleteFileW(longPath(temp).c_str()); result.cancelled = true; return result; }
-        auto name = actions::planOutputName(stem, action.ext, [&](const std::wstring& n) { return taken.count(n) || exists(folder + L"\\" + n); });
+        auto name = actions::planOutputName(stem, ext, [&](const std::wstring& n) { return taken.count(n) || exists(folder + L"\\" + n); });
         if (name.empty()) break;
         auto target = folder + L"\\" + name;
         if (MoveFileExW(longPath(temp).c_str(), longPath(target).c_str(), 0)) {
+            // the move keeps the temp file's "hidden" mark: a hidden result would not show up in Files or Explorer
+            SetFileAttributesW(longPath(target).c_str(), FILE_ATTRIBUTE_NORMAL);
             result.ok = true;
             result.output = target;
+            result.before = encoded.sourceBytes;
+            result.after = encoded.bytes.size();
             return result;
         }
         DWORD code = GetLastError();

@@ -218,8 +218,123 @@ int wmain(int argc, wchar_t** argv) {
         for (auto& [path, bytes] : before) same = same && readAll(path) == bytes;
         check(same, "originals are byte-identical");
         check(countMatching(root + L"\\.~shellarchy-*") == 0, "no temp file is left");
+        check(!(GetFileAttributesW((root + L"\\alpha.jpg").c_str()) & FILE_ATTRIBUTE_HIDDEN), "the result is not hidden (Files and Explorer show it at once)");
         escape();
         check(exitedClean(pi), "Esc closes the window and the process ends");
+    }
+    // ---- WebP, 200 files in parallel ----
+    {
+        std::wstring many = root + L"\\many";
+        CreateDirectoryW(many.c_str(), nullptr);
+        std::wstring first = many + L"\\p000.png";
+        check(encode(first, GUID_ContainerFormatPng, half), "fixture: a PNG with alpha for WebP");
+        std::vector<std::wstring> files{first};
+        for (int i = 1; i < 200; ++i) {
+            wchar_t name[32];
+            swprintf(name, 32, L"\\p%03d.png", i);
+            CopyFileW(first.c_str(), (many + name).c_str(), FALSE);
+            files.push_back(many + name);
+        }
+        auto pi = start(L"--convert webp", files);
+        check(until([] { return titled(L"Done:"); }, 60000) && titled(L"200 converted, 0 failed"), "200 files convert to WebP");
+        std::string head = readAll(many + L"\\p123.webp").substr(0, 16);
+        check(countMatching(many + L"\\*.webp") == 200 && head.size() == 16 && head.compare(0, 4, "RIFF") == 0 && head.compare(8, 4, "WEBP") == 0, "every result is a WebP file");
+        Image webp; // Windows decodes WebP only with the WebP Image Extension (preinstalled on Windows 11)
+        if (decode(many + L"\\p000.webp", webp)) check(webp.w == 16 && channel(webp.at(2, 8), 24) < 20 && channel(webp.at(13, 8), 24) > 235 && channel(webp.at(13, 8), 0) > 200, "WebP keeps the transparency");
+        else std::cout << "note: no WebP decoder in Windows, pixels not compared" << std::endl;
+        SYSTEM_INFO info;
+        GetSystemInfo(&info);
+        auto peak = (int)(INT_PTR)GetPropW(actionsWindow(), L"Shellarchy.Actions.Peak");
+        check(info.dwNumberOfProcessors < 4 ? peak >= 1 : peak >= 2 && peak <= 4, "several workers ran at once, never more than 4");
+        check(countMatching(many + L"\\.~shellarchy-*") == 0, "no temp file is left");
+        escape();
+        check(exitedClean(pi), "the process ends");
+        removeAll(many);
+    }
+    // ---- the memory budget: [actions] memoryMb=64 and 2000x2000 pictures (40 MB each by the estimate): one at a time ----
+    {
+        std::wstring budgetDir = root + L"\\budget";
+        CreateDirectoryW(budgetDir.c_str(), nullptr);
+        std::wstring first = budgetDir + L"\\b0.png";
+        check(encode(first, GUID_ContainerFormatPng, solid(2000, 2000, 0xFF336699)), "fixture: 2000x2000 PNG");
+        std::vector<std::wstring> files{first};
+        for (int i = 1; i < 8; ++i) {
+            std::wstring copy = budgetDir + L"\\b" + std::to_wstring(i) + L".png";
+            CopyFileW(first.c_str(), copy.c_str(), FALSE);
+            files.push_back(copy);
+        }
+        WritePrivateProfileStringW(L"actions", L"memoryMb", L"64", configFile.c_str());
+        auto pi = start(L"--convert jpeg", files);
+        check(until([] { return titled(L"Done:"); }, 60000) && titled(L"8 converted, 0 failed"), "budget: all files convert");
+        check((INT_PTR)GetPropW(actionsWindow(), L"Shellarchy.Actions.Peak") == 1, "budget: only one picture at a time fits 64 MB");
+        escape();
+        check(exitedClean(pi), "the process ends");
+        WritePrivateProfileStringW(L"actions", L"memoryMb", nullptr, configFile.c_str());
+        removeAll(budgetDir);
+    }
+    // ---- a game in front pauses the run ([actions] gamePause=on by default) ----
+    {
+        std::wstring flag = root + L"\\game-flag", a = root + L"\\g1.png", b = root + L"\\g2.png";
+        writeBytes(flag, "game");
+        check(encode(a, GUID_ContainerFormatPng, solid(8, 8, 0xFF00FF00)) && encode(b, GUID_ContainerFormatPng, solid(8, 8, 0xFF0000FF)), "fixture: pictures for the game pause");
+        SetEnvironmentVariableW(L"SHELLARCHY_FAKE_GAME", flag.c_str());
+        auto pi = start(L"--convert jpeg", {a, b});
+        SetEnvironmentVariableW(L"SHELLARCHY_FAKE_GAME", nullptr);
+        check(until([] { return titled(L"paused"); }), "the window says it waits for the game");
+        Sleep(1200);
+        check(!present(root + L"\\g1.jpg") && !present(root + L"\\g2.jpg"), "nothing is converted while the game runs");
+        DeleteFileW(flag.c_str());
+        check(until([] { return titled(L"Done:"); }) && titled(L"2 converted, 0 failed") && present(root + L"\\g1.jpg"), "the run goes on when the game ends");
+        escape();
+        check(exitedClean(pi), "the process ends");
+    }
+    // ---- Compress with the "before / after" estimate ----
+    {
+        Image noisy = solid(600, 400, 0);
+        for (size_t i = 0; i < noisy.px.size(); ++i) noisy.px[i] = 0xFF000000u | (uint32_t)((i * 2654435761u) >> 8 & 0xFFFFFF);
+        std::wstring jpeg = root + L"\\photo.jpg";
+        check(encode(jpeg, GUID_ContainerFormatJpeg, noisy), "fixture: JPEG for Compress");
+        std::string original = readAll(jpeg);
+        auto pi = start(L"--action compress", {jpeg});
+        check(until([] { return titled(L"after"); }), "the estimate is shown before the start");
+        check(title().find(L"Before ") != std::wstring::npos, "... as before → after");
+        PostMessageW(actionsWindow(), WM_COMMAND, 200 + 2 /*IdPreset + Smallest*/, 0);
+        PostMessageW(actionsWindow(), WM_COMMAND, 7 /*IdStart*/, 0);
+        check(until([] { return titled(L"Done:"); }) && titled(L"1 compressed, 0 failed"), "Compress runs from its page");
+        Image small;
+        std::string result = readAll(root + L"\\photo-min.jpg");
+        check(!result.empty() && result.size() < original.size() && decode(root + L"\\photo-min.jpg", small) && small.w == 600 && small.h == 400, "photo-min.jpg is smaller, same size in pixels");
+        check(readAll(jpeg) == original && titled(L"saved"), "the original is untouched, the saving is reported");
+        escape();
+        check(exitedClean(pi), "the process ends");
+        // the smallest JPEG compressed again at "High quality" would grow: it is left as it is
+        std::wstring again = root + L"\\photo-min.jpg";
+        auto pj = start(L"--action compress", {again});
+        check(until([] { return titled(L"after"); }), "the estimate for an already small file");
+        PostMessageW(actionsWindow(), WM_COMMAND, 200 /*IdPreset + High quality*/, 0);
+        PostMessageW(actionsWindow(), WM_COMMAND, 7, 0);
+        check(until([] { return titled(L"Done:"); }) && titled(L"0 compressed, 0 failed, 1 skipped") && !present(root + L"\\photo-min-min.jpg"), "a file that would grow is skipped");
+        escape();
+        check(exitedClean(pj), "the process ends");
+    }
+    // ---- Resize a 100-megapixel picture ----
+    {
+        std::wstring huge = root + L"\\huge.png";
+        {
+            Image big = solid(10000, 10000, 0xFF204080);
+            for (UINT x = 5000; x < 10000; ++x) big.px[x] = 0xFFFFFFFF; // a white line on the top right half
+            check(encode(huge, GUID_ContainerFormatPng, big), "fixture: 10000x10000 PNG");
+        }
+        auto pi = start(L"--action resize", {huge});
+        check(until([] { return titled(L"after"); }, 60000), "resize: the estimate is shown");
+        PostMessageW(actionsWindow(), WM_COMMAND, 200 /*1920 px*/, 0);
+        PostMessageW(actionsWindow(), WM_COMMAND, 7, 0);
+        check(until([] { return titled(L"Done:"); }, 90000) && titled(L"1 resized, 0 failed"), "the 100 Mp picture is resized");
+        Image out;
+        check(decode(root + L"\\huge-1920px.png", out) && out.w == 1920 && out.h == 1920 && channel(out.at(100, 100), 0) > 100 && channel(out.at(100, 100), 16) < 60, "huge-1920px.png is 1920x1920 with the right colour");
+        escape();
+        check(exitedClean(pi), "the process ends");
+        DeleteFileW(huge.c_str());
     }
     // ---- --out: another target folder ----
     {
