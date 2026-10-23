@@ -1045,6 +1045,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             int id = hitAt(p);
             if (id != hotId) {
                 hotId = id;
+                if (phase == Phase::Choose && id >= IdAction && id < IdPreset && id - IdAction < (int)available.size()) selection = id - IdAction; // one highlight: the pointer takes the keyboard selection
                 InvalidateRect(w, nullptr, FALSE);
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
