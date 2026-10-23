@@ -13,6 +13,7 @@
 #include "actions_tar.hpp"
 #include "actions_inspect.hpp"
 #include "actions_organize.hpp"
+#include "actions_media.hpp"
 #include "explorer_selection.hpp"
 #include "config_transaction.hpp"
 #include "text_field.hpp"
@@ -127,6 +128,7 @@ static std::wstring statusText() {
     if (phase == Phase::Choose) return available.empty() ? tr::pick(L"No actions for these files", L"Для этих файлов нет действий") : tr::pick(L"Choose an action", L"Выберите действие");
     if (phase == Phase::Options) return estimateText();
     if (phase == Phase::Rename) return renameSummary();
+    if (phase == Phase::Pages && chosen && chosen->op == actions::Op::Trim) return pagesValid() ? tr::pick(L"The part to keep", L"Какой отрезок оставить") : tr::pick(L"Write it like 0:10-0:25 (minutes:seconds)", L"Запишите так: 0:10-0:25 (минуты:секунды)");
     if (phase == Phase::Pages) return pagesValid() ? tr::pick(L"Pages to keep, in this order", L"Страницы по порядку, как записано") : tr::pick(L"Write pages like 1-3, 5, 8-", L"Запишите страницы так: 1-3, 5, 8-");
     if (phase == Phase::History) return tr::pick(L"History", L"История");
     if (phase == Phase::Running) {
@@ -138,7 +140,7 @@ static std::wstring statusText() {
     auto op = chosen ? chosen->op : actions::Op::Convert;
     std::wstring text = cancelled ? tr::pick(L"Cancelled", L"Отменено") : tr::pick(L"Done", L"Готово");
     text += L": " + std::to_wstring(done) +
-            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Pack ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Untar ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Clean ? tr::pick(L" cleaned, ", L" очищено, ") : op == actions::Op::Inspect ? tr::pick(L" checked, ", L" проверено, ") : op == actions::Op::Organize ? tr::pick(L" sorted, ", L" разложено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
+            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : op == actions::Op::Pdf ? tr::pick(L" pages added, ", L" страниц добавлено, ") : op == actions::Op::Merge ? tr::pick(L" PDFs merged, ", L" PDF объединено, ") : op == actions::Op::Extract ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Split ? tr::pick(L" split, ", L" разделено, ") : op == actions::Op::Zip ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Unzip ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Pack ? tr::pick(L" files added, ", L" файлов добавлено, ") : op == actions::Op::Untar ? tr::pick(L" extracted, ", L" распаковано, ") : op == actions::Op::Clean ? tr::pick(L" cleaned, ", L" очищено, ") : op == actions::Op::Inspect ? tr::pick(L" checked, ", L" проверено, ") : op == actions::Op::Organize ? tr::pick(L" sorted, ", L" разложено, ") : op == actions::Op::Audio ? tr::pick(L" extracted, ", L" извлечено, ") : op == actions::Op::Trim ? tr::pick(L" trimmed, ", L" обрезано, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
             std::to_wstring(failed) + tr::pick(L" failed", L" с ошибкой");
     if (skipped) text += L", " + std::to_wstring(skipped) + tr::pick(L" skipped", L" пропущено");
     if (stopped) text += L", " + std::to_wstring(stopped) + tr::pick(L" cancelled", L" отменено");
@@ -219,7 +221,7 @@ static void workerMain() {
             return true;
         };
         auto op = params.action->op;
-        auto result = op == actions::Op::Organize ? actionsorganize::sort(path, params.organizeMode, outFolder, cancel) : op == actions::Op::Clean ? actionsinspect::clean(path, cancel, outFolder) : op == actions::Op::Inspect ? actionsinspect::inspect(path, cancel) : op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Untar ? actionstar::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
+        auto result = op == actions::Op::Video ? actionsmedia::transcode(path, actionsmedia::Mode::Mp4, 0, -1, cancel, outFolder) : op == actions::Op::Audio ? actionsmedia::transcode(path, actionsmedia::Mode::Audio, 0, -1, cancel, outFolder) : op == actions::Op::Trim ? actionsmedia::transcode(path, actionsmedia::Mode::Trim, params.trimStartMs, params.trimEndMs, cancel, outFolder) : op == actions::Op::Organize ? actionsorganize::sort(path, params.organizeMode, outFolder, cancel) : op == actions::Op::Clean ? actionsinspect::clean(path, cancel, outFolder) : op == actions::Op::Inspect ? actionsinspect::inspect(path, cancel) : op == actions::Op::Unzip ? actionszip::extract(path, cancel, outFolder) : op == actions::Op::Untar ? actionstar::extract(path, cancel, outFolder) : op == actions::Op::Extract || op == actions::Op::Split ? actionspdfjob::process(path, params, cancel, outFolder) : actionsimage::process(path, params, cancel, outFolder, reserve);
         releaseBudget(held);
         {
             std::lock_guard<std::mutex> guard(lock);
@@ -478,18 +480,23 @@ static void saveRenameFields() { // the last template is the preset of the next 
 }
 // ---- Extract pages -------------------------------------------------------------------------------------------------------------
 // One text field (fields[0]) with the page list; the same list goes to every selected PDF.
-static bool pagesValid() { return actions::parsePageRanges(fields[0].text).ok; }
-static void openPages() {
-    chosen = actions::byId(L"pdf.extract");
-    fields[0].setText(ini(configPath.c_str(), L"actions", L"pages", L"1"));
+static bool pagesValid() { return chosen && chosen->op == actions::Op::Trim ? actions::parseTimeRange(fields[0].text).ok : actions::parsePageRanges(fields[0].text).ok; }
+static void openPages(const actions::Action* action) {
+    chosen = action;
+    fields[0].setText(ini(configPath.c_str(), L"actions", action->op == actions::Op::Trim ? L"trim" : L"pages", action->op == actions::Op::Trim ? L"0:00-0:10" : L"1"));
     focus = 0;
     fields[0].selectAll(); // typing replaces the remembered list
     phase = Phase::Pages;
 }
 static void startPages() {
     if (phase != Phase::Pages || !pagesValid()) return;
-    writeConfigValue(configPath.c_str(), L"actions", L"pages", fields[0].text.c_str());
-    params.pages = actions::parsePageRanges(fields[0].text);
+    writeConfigValue(configPath.c_str(), L"actions", chosen->op == actions::Op::Trim ? L"trim" : L"pages", fields[0].text.c_str());
+    if (chosen->op == actions::Op::Trim) {
+        auto range = actions::parseTimeRange(fields[0].text);
+        params.trimStartMs = range.startMs;
+        params.trimEndMs = range.endMs;
+    } else
+        params.pages = actions::parsePageRanges(fields[0].text);
     phase = Phase::Options; // startRun refuses nothing here; it switches to Running
     startRun(chosen);
 }
@@ -698,8 +705,8 @@ static int presetCount() { return chosen && chosen->op == actions::Op::Resize ? 
 static void choose(const actions::Action* action) {
     if (action->op == actions::Op::Convert) startRun(action);
     else if (action->op == actions::Op::Pdf || action->op == actions::Op::Merge || action->op == actions::Op::Zip || action->op == actions::Op::Pack) startPdf(action);
-    else if (action->op == actions::Op::Split || action->op == actions::Op::Unzip || action->op == actions::Op::Untar || action->op == actions::Op::Clean || action->op == actions::Op::Inspect) startRun(action);
-    else if (action->op == actions::Op::Extract) openPages();
+    else if (action->op == actions::Op::Split || action->op == actions::Op::Unzip || action->op == actions::Op::Untar || action->op == actions::Op::Clean || action->op == actions::Op::Inspect || action->op == actions::Op::Video || action->op == actions::Op::Audio) startRun(action);
+    else if (action->op == actions::Op::Extract || action->op == actions::Op::Trim) openPages(action);
     else if (action->op == actions::Op::Organize) openOptions(action);
     else if (action->op == actions::Op::Rename) openRename();
     else openOptions(action);
@@ -824,6 +831,9 @@ static std::wstring runningText() {
     if (chosen->op == actions::Op::Clean) return tr::pick(L"Removing metadata", L"Удаление метаданных");
     if (chosen->op == actions::Op::Inspect) return tr::pick(L"Reading files", L"Чтение файлов");
     if (chosen->op == actions::Op::Organize) return tr::pick(L"Sorting into folders", L"Раскладка по папкам");
+    if (chosen->op == actions::Op::Video) return tr::pick(L"Converting to MP4", L"Конвертация в MP4");
+    if (chosen->op == actions::Op::Audio) return tr::pick(L"Extracting audio", L"Извлечение звука");
+    if (chosen->op == actions::Op::Trim) return tr::pick(L"Trimming", L"Обрезка");
     if (chosen->op == actions::Op::Compress) return tr::pick(L"Compressing", L"Сжатие");
     if (chosen->op == actions::Op::Resize) return std::wstring(tr::pick(L"Resizing to ", L"Размер: ")) + presetLabel(std::clamp(preset, 0, 3));
     return std::wstring(tr::pick(L"Converting to ", L"Конвертация в ")) + (chosen->en + 11); // "Convert to PNG" -> "PNG"
@@ -911,7 +921,8 @@ static void draw() {
     } else if (phase == Phase::Pages) {
         saveRow();
         body.top += px(8);
-        c.text(tr::pick(L"Pages  (1-3, 5, 8- means 1 to 3, 5, and 8 to the end)", L"Страницы  (1-3, 5, 8- — с 1 по 3, 5 и с 8 до конца)"), RECT{body.left, body.top, body.right, body.top + px(18)}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+        bool trim = chosen && chosen->op == actions::Op::Trim;
+        c.text(trim ? tr::pick(L"Part  (0:10-0:25; 1:30- to the end; -45 first 45 s)", L"Отрезок  (0:10-0:25; 1:30- до конца; -45 первые 45 с)") : tr::pick(L"Pages  (1-3, 5, 8- means 1 to 3, 5, and 8 to the end)", L"Страницы  (1-3, 5, 8- — с 1 по 3, 5 и с 8 до конца)"), RECT{body.left, body.top, body.right, body.top + px(18)}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
         RECT box{body.left, body.top + px(19), body.right, body.top + px(19 + 32)};
         hits.push_back({box, IdField});
         auto field = render::rect(box);
@@ -931,7 +942,7 @@ static void draw() {
         body.top += px(19 + 32 + 12);
         if (!pagesValid()) c.text(statusText(), RECT{body.left, body.top, body.right, body.top + px(24)}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, pagesValid() ? c.fg(.95f) : render::color(style.danger));
         body.top += px(30);
-        c.paragraph(tr::pick(L"Each selected PDF gets its own result, saved as “name-pages”. A PDF with fewer pages than asked for fails alone; the others are done.",
+        c.paragraph(trim ? tr::pick(L"Each selected video is re-encoded to MP4 (H.264 + AAC) and saved as “name-trim”. Windows must be able to decode the video.", L"Каждое выбранное видео перекодируется в MP4 (H.264 + AAC) и сохраняется как «имя-trim». Windows должна уметь прочитать это видео.") : tr::pick(L"Each selected PDF gets its own result, saved as “name-pages”. A PDF with fewer pages than asked for fails alone; the others are done.",
                              L"Для каждого выбранного PDF получится свой файл «имя-pages». Если в PDF меньше страниц, чем указано, он завершится ошибкой один, остальные будут готовы."),
                     RECT{body.left, body.top, body.right, body.top + px(80)}, ui::font::Caption, c.fg(ui::alpha::Hint));
     } else if (phase == Phase::Rename) {
@@ -1059,7 +1070,7 @@ static void draw() {
                 case JobState::Running: state = tr::pick(L"Working…", L"Обработка…"); ink = c.accent(); break;
                 case JobState::Cancelling: state = tr::pick(L"Cancelling…", L"Отмена…"); break;
                 case JobState::Done: state = L"✓ " + std::wstring(tr::pick(L"Done", L"Готово")); ink = c.accent(); line = chosen && chosen->op == actions::Op::Inspect ? std::wstring() : chosen && chosen->op == actions::Op::Organize ? L"→ " + actions::leafOf(actionsimage::parentOf(j.output)) + L"\\" + actions::leafOf(j.output) : L"→ " + actions::leafOf(j.output);
-                    if (chosen && (chosen->op == actions::Op::Compress || chosen->op == actions::Op::Resize || chosen->op == actions::Op::Pdf || chosen->op == actions::Op::Zip || chosen->op == actions::Op::Pack)) line += L"  ·  " + actions::sizeText(j.before, tr::russian()) + L" → " + actions::sizeText(j.after, tr::russian());
+                    if (chosen && (chosen->op == actions::Op::Compress || chosen->op == actions::Op::Resize || chosen->op == actions::Op::Pdf || chosen->op == actions::Op::Zip || chosen->op == actions::Op::Pack || chosen->op == actions::Op::Video || chosen->op == actions::Op::Audio || chosen->op == actions::Op::Trim)) line += L"  ·  " + actions::sizeText(j.before, tr::russian()) + L" → " + actions::sizeText(j.after, tr::russian());
                     break;
                 case JobState::Failed: state = tr::pick(L"Failed", L"Ошибка"); ink = render::color(style.danger); line = j.message; break;
                 case JobState::Cancelled: state = tr::pick(L"Cancelled", L"Отменено"); break;
@@ -1094,7 +1105,7 @@ static void draw() {
         if (chosen && chosen->op == actions::Op::Organize && !undone && outFolder.empty()) drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148) - px(12) - px(148), by, r.right - pad - px(272), by + bh}, IdUndo, tr::pick(L"Undo", L"Вернуть назад"), ui::Kind::Normal);
         if (chosen && chosen->op == actions::Op::Inspect) drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148) - px(12) - px(148), by, r.right - pad - px(272), by + bh}, IdCopy, tr::pick(L"Copy report", L"Копировать отчёт"), ui::Kind::Normal);
     } else if (phase == Phase::Pages) {
-        drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Extract", L"Извлечь"), ui::Kind::Primary, !pagesValid());
+        drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, chosen && chosen->op == actions::Op::Trim ? tr::pick(L"Trim", L"Обрезать") : tr::pick(L"Extract", L"Извлечь"), ui::Kind::Primary, !pagesValid());
         drawButton(c, RECT{r.right - pad - px(150) - px(12) - px(100), by, r.right - pad - px(162), by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
         c.text(tr::pick(L"Originals are never changed", L"Оригиналы не меняются"), RECT{pad, by, r.right - pad - px(270), by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
     } else if (phase == Phase::Rename) {
@@ -1196,7 +1207,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             available.clear();
             std::vector<actions::FileKind> kinds;
             for (const auto& j : jobs) kinds.push_back(j.kind);
-            available = actions::arrange(actions::availableActions(kinds, !actionslaunch::tarExe().empty()), [](const actions::Action& a) { return actions::pinFrom(ini(configPath.c_str(), L"actions", a.id, L"normal")); });
+            available = actions::arrange(actions::availableActions(kinds, !actionslaunch::tarExe().empty(), actionslaunch::mediaAvailable()), [](const actions::Action& a) { return actions::pinFrom(ini(configPath.c_str(), L"actions", a.id, L"normal")); });
             phase = Phase::Choose;
             selection = 0;
             refreshTitle();

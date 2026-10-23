@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 namespace actions {
-enum class FileKind { Unknown, Png, Jpeg, Gif, Bmp, Tiff, WebP, Pdf, Zip, Archive };
+enum class FileKind { Unknown, Png, Jpeg, Gif, Bmp, Tiff, WebP, Pdf, Zip, Archive, Video };
 // The kind of a file from its first bytes (at least 16 are needed for WebP; 12 is enough for the others, 4 for most).
 inline FileKind detectKind(const unsigned char* d, size_t n) {
     auto same = [&](size_t at, const char* text, size_t len) { return at + len <= n && memcmp(d + at, text, len) == 0; };
@@ -29,6 +29,9 @@ inline FileKind detectKind(const unsigned char* d, size_t n) {
     // 7z, RAR, gzip, xz, zstd; bzip2 needs "BZh" and a level digit. A plain .tar has no magic in the first bytes: it is told by its extension.
     if (same(0, "7z\xBC\xAF\x27\x1C", 6) || same(0, "Rar!\x1A\x07", 6) || same(0, "\x1F\x8B\x08", 3) || same(0, "\xFD" "7zXZ\0", 6) || same(0, "\x28\xB5\x2F\xFD", 4)) return FileKind::Archive;
     if (n >= 4 && same(0, "BZh", 3) && d[3] >= '1' && d[3] <= '9') return FileKind::Archive;
+    // video containers: MP4/MOV ("ftyp" at 4), Matroska/WebM (EBML), ASF/WMV, AVI (RIFF....AVI )
+    bool stillPicture = same(8, "heic", 4) || same(8, "heix", 4) || same(8, "heim", 4) || same(8, "heis", 4) || same(8, "mif1", 4) || same(8, "msf1", 4) || same(8, "avif", 4) || same(8, "avis", 4);
+    if ((same(4, "ftyp", 4) && !stillPicture) || same(0, "\x1A\x45\xDF\xA3", 4) || same(0, "\x30\x26\xB2\x75\x8E\x66\xCF\x11", 8) || (same(0, "RIFF", 4) && same(8, "AVI ", 4))) return FileKind::Video;
     return FileKind::Unknown;
 }
 inline std::wstring lowerAscii(std::wstring value) {
@@ -62,6 +65,8 @@ inline FileKind kindFromExtension(const std::wstring& path) {
     if (e == L".webp") return FileKind::WebP;
     if (e == L".pdf") return FileKind::Pdf;
     if (e == L".zip") return FileKind::Zip;
+    for (auto* a : {L".mp4", L".mov", L".mkv", L".avi", L".wmv", L".webm", L".m4v", L".mpg", L".mpeg", L".ts", L".3gp", L".flv"})
+        if (e == a) return FileKind::Video;
     for (auto* a : {L".7z", L".rar", L".tar", L".tgz", L".gz", L".xz", L".bz2", L".zst", L".txz", L".tbz2", L".tbz"})
         if (e == a) return FileKind::Archive;
     return FileKind::Unknown;
@@ -74,7 +79,7 @@ inline bool readable(FileKind k) {
 // ---- Action registry ------------------------------------------------------------------------------------------------
 // Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
 // (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
-enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Pack, Untar, Clean, Inspect, Organize, Rename };
+enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Pack, Untar, Clean, Inspect, Organize, Video, Audio, Trim, Rename };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
     const wchar_t* en; // the full label
@@ -104,21 +109,27 @@ inline const std::vector<Action>& registry() {
         {L"clean", L"Remove photo metadata", L"Удалить данные из фото", Op::Clean, FileKind::Unknown, L""},
         {L"inspect", L"File info and SHA-256", L"Свойства и SHA-256", Op::Inspect, FileKind::Unknown, L""},
         {L"organize", L"Sort into folders…", L"Разложить по папкам…", Op::Organize, FileKind::Unknown, L""},
+        {L"video.mp4", L"Convert to MP4 (H.264)", L"Конвертировать в MP4 (H.264)", Op::Video, FileKind::Unknown, L".mp4"},
+        {L"video.audio", L"Extract audio (M4A)", L"Извлечь звук (M4A)", Op::Audio, FileKind::Unknown, L".m4a"},
+        {L"video.trim", L"Trim video…", L"Обрезать видео…", Op::Trim, FileKind::Unknown, L".mp4"},
         {L"rename", L"Rename…", L"Переименовать…", Op::Rename, FileKind::Unknown, L""},
     };
     return all;
 }
 // Only what can really be done to ALL of the selected files: every file must be readable, and a target equal to the kind of
 // all of them is left out (converting PNG to PNG is not an action). Compress takes JPEG and PNG only. An empty selection has no actions.
-inline std::vector<const Action*> availableActions(const std::vector<FileKind>& kinds, bool tarTool = true) {
+inline std::vector<const Action*> availableActions(const std::vector<FileKind>& kinds, bool tarTool = true, bool mediaTool = true) {
     std::vector<const Action*> out;
     if (kinds.empty()) return out;
     bool pictures = true, pdfs = true, zips = true, archives = true;
     bool stripable = true;
+    bool videos = true;
     for (auto k : kinds) pictures = pictures && readable(k), pdfs = pdfs && k == FileKind::Pdf, zips = zips && k == FileKind::Zip, archives = archives && k == FileKind::Archive;
     for (auto k : kinds) stripable = stripable && (k == FileKind::Jpeg || k == FileKind::Png);
+    for (auto k : kinds) videos = videos && k == FileKind::Video;
     for (const auto& action : registry()) {
         if (action.op == Op::Inspect) { out.push_back(&action); continue; } // any files
+        if (action.op == Op::Video || action.op == Op::Audio || action.op == Op::Trim) { if (mediaTool && videos) out.push_back(&action); continue; }
         if (action.op == Op::Organize) { if (kinds.size() > 1) out.push_back(&action); continue; } // sorting one file is pointless
         if (action.op == Op::Clean) { if (stripable) out.push_back(&action); continue; } // JPEG and PNG only: they are cleaned without re-encoding
         if (action.op == Op::Zip) { out.push_back(&action); continue; } // any files
@@ -280,6 +291,44 @@ inline bool safeEntryPath(const std::wstring& raw, std::wstring& out, bool& fold
 }
 // A huge result from a tiny archive ("zip bomb"): over 1 GB unpacked at more than 1000 times the packed size, or over 16 GB at all.
 inline bool zipBomb(uint64_t packed, uint64_t unpacked) { return unpacked > (16ull << 30) || (unpacked > (1ull << 30) && unpacked / std::max<uint64_t>(1, packed) > 1000); }
+// ---- Time ranges of "Trim video" ---------------------------------------------------------------------------------------------------
+// "0:10-0:25", "10-25", "1:02:03.5-", "-30": from-to in [[h:]m:]s[.fraction]; no start means 0, no end means the end of the file (endMs -1).
+struct TimeRange {
+    bool ok = false;
+    long long startMs = 0, endMs = -1;
+};
+inline bool parseClock(const std::wstring& text, long long& ms) {
+    if (text.empty() || text.size() > 14) return false;
+    long long total = 0, part = 0, fraction = 0, scale = 1000;
+    int parts = 0;
+    bool digits = false, dot = false;
+    for (wchar_t c : text) {
+        if (c >= L'0' && c <= L'9') {
+            digits = true;
+            if (dot) { scale /= 10; fraction += (c - L'0') * scale; }
+            else part = part * 10 + (c - L'0');
+        } else if (c == L':' && !dot && digits && parts < 2) { total = total * 60 + part; part = 0; ++parts; digits = false; }
+        else if ((c == L'.' || c == L',') && !dot && digits) dot = true;
+        else return false;
+    }
+    if (!digits) return false;
+    ms = ((total * 60 + part) * 1000) + fraction;
+    return true;
+}
+inline TimeRange parseTimeRange(const std::wstring& raw) {
+    TimeRange r;
+    std::wstring text;
+    for (wchar_t c : raw)
+        if (c != L' ' && c != L'\t') text.push_back(c);
+    auto dash = text.find(L'-');
+    if (dash == std::wstring::npos) return r;
+    auto from = text.substr(0, dash), to = text.substr(dash + 1);
+    if (!from.empty() && !parseClock(from, r.startMs)) return TimeRange();
+    if (!to.empty() && !parseClock(to, r.endMs)) return TimeRange();
+    if (from.empty() && to.empty()) return TimeRange();
+    r.ok = r.endMs < 0 || r.endMs > r.startMs;
+    return r;
+}
 // ---- Smart Organizer ---------------------------------------------------------------------------------------------------------------
 // "Sort into folders": the files are moved into sub-folders of the folder they are in (or of the chosen folder). Mode 0: by kind of file (from the
 // extension), 1: by month of the last change ("2024-05"), 2: by extension ("PNG").

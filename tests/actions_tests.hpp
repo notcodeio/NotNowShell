@@ -301,6 +301,29 @@ template <class Check> void runActionsTests(Check check) {
         check(byId(L"organize") && ids(availableActions({FileKind::Png})).find(L"organize") == std::wstring::npos && ids(availableActions({FileKind::Png, FileKind::Png})).find(L"organize") != std::wstring::npos,
               "actions organize: offered for two files or more");
     }
+    {
+        auto range = [](const wchar_t* text) {
+            auto r = parseTimeRange(text);
+            return r.ok ? std::to_wstring(r.startMs) + L"," + std::to_wstring(r.endMs) : std::wstring(L"!");
+        };
+        check(range(L"0:10-0:25") == L"10000,25000" && range(L"10-25") == L"10000,25000" && range(L" 1:02:03.5 - ") == L"3723500,-1" && range(L"-30") == L"0,30000" && range(L"0.5-1,25") == L"500,1250" &&
+                  range(L"1:30-") == L"90000,-1",
+              "actions video: time ranges (minutes:seconds, fractions, open ends)");
+        check(range(L"") == L"!" && range(L"10") == L"!" && range(L"25-10") == L"!" && range(L"5-5") == L"!" && range(L"a-b") == L"!" && range(L"-") == L"!" && range(L"1:2:3:4-9") == L"!" && range(L"1..5-9") == L"!",
+              "actions video: bad ranges are refused");
+        auto kindOf = [](const char* bytes, size_t n) { return detectKind((const unsigned char*)bytes, n); };
+        check(kindOf("\0\0\0\x18" "ftypmp42xxxx", 16) == FileKind::Video && kindOf("\0\0\0\x18" "ftypheic", 16) == FileKind::Unknown && kindOf("\0\0\0\x18" "ftypavif", 16) == FileKind::Unknown &&
+                  kindOf("\x1A\x45\xDF\xA3xxxx", 8) == FileKind::Video && kindOf("RIFF\0\0\0\0AVI LIST", 16) == FileKind::Video && kindFromExtension(L"a.MKV") == FileKind::Video,
+              "actions video: video containers by bytes, HEIC/AVIF pictures are not video");
+        auto ids4 = [](const std::vector<const Action*>& v) {
+            std::wstring s;
+            for (auto* a : v) s += std::wstring(a->id) + L" ";
+            return s;
+        };
+        check(ids4(availableActions({FileKind::Video})) == L"zip pack.7z pack.targz inspect video.mp4 video.audio video.trim rename " && ids4(availableActions({FileKind::Video}, true, false)).find(L"video.") == std::wstring::npos &&
+                  ids4(availableActions({FileKind::Video, FileKind::Png})).find(L"video.") == std::wstring::npos,
+              "actions video: offered for videos only, and only when Media Foundation exists");
+    }
     check(countText(1, true, false) == L"1 image" && countText(20, true, false) == L"20 images" && countText(1, true, true) == L"1 изображение" && countText(3, true, true) == L"3 изображения" &&
               countText(11, true, true) == L"11 изображений" && countText(21, true, true) == L"21 изображение" && countText(2, false, false) == L"2 files",
           "actions: counts in both languages");
