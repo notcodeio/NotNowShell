@@ -18,7 +18,7 @@
 namespace actionsimage {
 struct Result {
     bool ok = false, cancelled = false, skipped = false;
-    std::wstring output, error, warning;
+    std::wstring output, error, warning, detail; // detail: the full report text of "File info"
     uint64_t before = 0, after = 0; // file sizes of a finished job
 };
 template <class T> struct Ptr {

@@ -74,7 +74,7 @@ inline bool readable(FileKind k) {
 // ---- Action registry ------------------------------------------------------------------------------------------------
 // Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
 // (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
-enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Pack, Untar, Rename };
+enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Pack, Untar, Clean, Inspect, Rename };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
     const wchar_t* en; // the full label
@@ -101,6 +101,8 @@ inline const std::vector<Action>& registry() {
         {L"pack.7z", L"Add to 7z", L"Добавить в 7z", Op::Pack, FileKind::Unknown, L".7z"},
         {L"pack.targz", L"Add to TAR.GZ", L"Добавить в TAR.GZ", Op::Pack, FileKind::Unknown, L".tar.gz"},
         {L"archive.extract", L"Extract archive", L"Распаковать архив", Op::Untar, FileKind::Unknown, L""},
+        {L"clean", L"Remove photo metadata", L"Удалить данные из фото", Op::Clean, FileKind::Unknown, L""},
+        {L"inspect", L"File info and SHA-256", L"Свойства и SHA-256", Op::Inspect, FileKind::Unknown, L""},
         {L"rename", L"Rename…", L"Переименовать…", Op::Rename, FileKind::Unknown, L""},
     };
     return all;
@@ -111,8 +113,12 @@ inline std::vector<const Action*> availableActions(const std::vector<FileKind>& 
     std::vector<const Action*> out;
     if (kinds.empty()) return out;
     bool pictures = true, pdfs = true, zips = true, archives = true;
+    bool stripable = true;
     for (auto k : kinds) pictures = pictures && readable(k), pdfs = pdfs && k == FileKind::Pdf, zips = zips && k == FileKind::Zip, archives = archives && k == FileKind::Archive;
+    for (auto k : kinds) stripable = stripable && (k == FileKind::Jpeg || k == FileKind::Png);
     for (const auto& action : registry()) {
+        if (action.op == Op::Inspect) { out.push_back(&action); continue; } // any files
+        if (action.op == Op::Clean) { if (stripable) out.push_back(&action); continue; } // JPEG and PNG only: they are cleaned without re-encoding
         if (action.op == Op::Zip) { out.push_back(&action); continue; } // any files
         if (action.op == Op::Unzip) { if (zips) out.push_back(&action); continue; }
         if (action.op == Op::Pack) { if (tarTool) out.push_back(&action); continue; }
