@@ -230,10 +230,18 @@ static void readNetwork() {
                                       nullptr, (IP_ADAPTER_ADDRESSES*)data.data(), &size);
     }
     if (result == NO_ERROR)
-        for (auto a = (IP_ADAPTER_ADDRESSES*)data.data(); a && wired.size() < MaxWired; a = a->Next) {
-            // Wired links that are up; Wi-Fi has its own section, loopback and tunnels are not connections a user picks.
-            if (a->IfType != IF_TYPE_ETHERNET_CSMACD || a->OperStatus != IfOperStatusUp) continue;
-            wired.push_back({a->FriendlyName ? a->FriendlyName : tr::get(tr::NetAdapter)});
+        // Virtual switches (Hyper-V/WSL/Docker, VMware, VirtualBox) are listed only when no real link is up (a bridged setup).
+        for (bool virtualToo : {false, true}) {
+            if (virtualToo && !wired.empty()) break;
+            for (auto a = (IP_ADAPTER_ADDRESSES*)data.data(); a && wired.size() < MaxWired; a = a->Next) {
+                // Wired links that are up; Wi-Fi has its own section, loopback and tunnels are not connections a user picks.
+                if (a->IfType != IF_TYPE_ETHERNET_CSMACD || a->OperStatus != IfOperStatusUp) continue;
+                std::wstring description = a->Description ? a->Description : L"", name = a->FriendlyName ? a->FriendlyName : L"";
+                bool isVirtual = name.rfind(L"vEthernet", 0) == 0 || description.find(L"Hyper-V") != std::wstring::npos ||
+                                 description.find(L"VMware") != std::wstring::npos || description.find(L"VirtualBox") != std::wstring::npos;
+                if (isVirtual != virtualToo) continue;
+                wired.push_back({a->FriendlyName ? a->FriendlyName : tr::get(tr::NetAdapter)});
+            }
         }
     readWifi();
     if (result != NO_ERROR && !wifiPresent) netError = tr::get(tr::NetUnreadable);
