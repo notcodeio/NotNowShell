@@ -1530,7 +1530,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
             float w = 1.5f * s, bodyW = 17 * s, bodyH = 9.5f * s, x0 = cx - bodyW / 2 - 1 * s, y0 = cy - bodyH / 2;
             bool low = i.level <= 20 && !i.charging;
             ID2D1SolidColorBrush* fill = nullptr;
-            dc->CreateSolidColorBrush(low ? D2D1::ColorF(.92f, .36f, .36f) : render::color(i.charging ? theme.accent : theme.fg, alpha), &fill);
+            dc->CreateSolidColorBrush(low ? render::color(theme.danger) : render::color(i.charging ? theme.accent : theme.fg, alpha), &fill);
             dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0, y0, x0 + bodyW, y0 + bodyH), 2.2f * s, 2.2f * s), brush, w);
             dc->FillRectangle(D2D1::RectF(x0 + bodyW + 1 * s, cy - 2 * s, x0 + bodyW + 3 * s, cy + 2 * s), brush);
             if (fill) {
@@ -1538,7 +1538,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
                 dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0 + 2.5f * s, y0 + 2.5f * s, x0 + 2.5f * s + inner, y0 + bodyH - 2.5f * s), 1 * s, 1 * s), fill);
             }
             render::release(fill);
-            percent(i.level, low ? D2D1::ColorF(.92f, .36f, .36f) : render::color(theme.fg, alpha));
+            percent(i.level, low ? render::color(theme.danger) : render::color(theme.fg, alpha));
         }
     }
     render::release(brush);

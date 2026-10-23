@@ -300,7 +300,8 @@ struct Row {
     std::wstring title;
 };
 static std::vector<Row> rows;
-constexpr int RowH = 52, HeaderH = 30, TitleH = 52, SearchH = 34, FooterH = 44, MaxRows = 8;
+constexpr int RowDip = 52, HeaderH = 30, TitleH = 52, SearchH = 34, FooterH = 44, MaxRows = 8;
+static int rowH() { return ui::density::rows(RowDip); } // [appearance] density
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void applyGeometry() {
     float visible = openVisibility();
@@ -363,12 +364,12 @@ static void relayout(bool keepSelection = true) {
             y += px(HeaderH);
             restHeader = true;
         }
-        rows.push_back({false, (int)pos, y, px(RowH), L""});
-        y += px(RowH);
+        rows.push_back({false, (int)pos, y, px(rowH()), L""});
+        y += px(rowH());
     }
     listTotal = y;
     listTop = px(TitleH + SearchH + 12);
-    listHeight = rows.empty() ? px(104) : std::min(y, px(RowH) * MaxRows);
+    listHeight = rows.empty() ? px(104) : std::min(y, px(rowH()) * MaxRows);
     contentHeight = listTop + listHeight + px(6) + px(FooterH);
     hot.resize(shown.size(), 0.f);
     ensureVisible();
@@ -959,7 +960,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_MOUSEWHEEL: {
             int delta = GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1;
-            scrollY = std::clamp(scrollY + delta * px(RowH), 0, std::max(0, listTotal - listHeight));
+            scrollY = std::clamp(scrollY + delta * px(rowH()), 0, std::max(0, listTotal - listHeight));
             InvalidateRect(w, nullptr, FALSE);
             return 0;
         }
@@ -1038,7 +1039,7 @@ static flyouts::Placement centred() {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
     int workW = mi.rcWork.right - mi.rcWork.left, workH = mi.rcWork.bottom - mi.rcWork.top;
-    int tallest = px(TitleH + SearchH + 12) + px(RowH) * MaxRows + px(6 + FooterH);
+    int tallest = px(TitleH + SearchH + 12) + px(rowH()) * MaxRows + px(6 + FooterH);
     flyouts::Placement p;
     p.anchoredTop = true;
     p.x = mi.rcWork.left + (workW - panelWidth) / 2;

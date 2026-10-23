@@ -63,6 +63,15 @@ template <class Check> void runThemePackTests(Check check) {
     check(by(L"e")->problem.size() && absent(*by(L"e"), L"default"), "a missing wallpaper file is refused");
     check(by(L"f")->problem.size() && by(L"f")->changes.empty(), "a theme that sets nothing allowed cannot be applied");
     check(by(L"g")->problem.size() && by(L"g")->changes.empty(), "an oversized theme.ini is refused");
+    // ---- the look keys beyond colours
+    write(root / L"look" / L"a" / L"theme.ini", "[appearance]\ndanger=CC2222\nwarning=DDAA00\ntextScale=115\ndensity=roomy\nmonoFont=Consolas\n");
+    write(root / L"look" / L"b" / L"theme.ini", "[appearance]\ntextScale=200\ndensity=huge\ndanger=red\n");
+    auto looks = tp::scan({{root / L"look", true}});
+    check(looks.size() == 2 && looks[0].problem.empty() && looks[0].changes.size() == 5 && has(looks[0], L"textScale", L"115") && has(looks[0], L"density", L"roomy") &&
+              has(looks[0], L"monoFont", L"Consolas") && has(looks[0], L"danger", L"CC2222"),
+          "text size, density, danger, warning and the code font are theme keys");
+    check(absent(looks[0], L"palette"), "danger and warning alone do not switch to own colours");
+    check(looks[1].problem.size() && looks[1].changes.empty(), "a text size of 200 %, an unknown density and a colour name are refused");
     // ---- flat files and encodings
     write(root / L"flat" / L"nord.ini", "[appearance]\nbackground=2E3440\nforeground=D8DEE9\naccent=88C0D0\nmuted=81A1C1\n");
     std::string utf16 = "\xFF\xFE";

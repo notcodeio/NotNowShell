@@ -168,8 +168,13 @@ inline COLORREF color(const wchar_t* f, const wchar_t* key, const wchar_t* def) 
     if (v.size() != 6 || *end) x = wcstoul(def, nullptr, 16);
     return RGB((x >> 16) & 255, (x >> 8) & 255, x & 255);
 }
+inline std::wstring monoFontName(const wchar_t* f) { // `[appearance] monoFont=` (empty = Cascadia Mono; Peek falls back to Consolas when it is not installed)
+    auto face = ini(f, L"appearance", L"monoFont", L"");
+    return face.empty() ? L"Cascadia Mono" : face;
+}
 struct Theme {
     COLORREF bg, fg, accent, muted;
+    COLORREF danger = RGB(235, 92, 92), warning = RGB(250, 194, 77); // `danger=` / `warning=` of [appearance]
     HFONT font = nullptr;
     HBRUSH brush = nullptr;
     void init(const wchar_t* f, int dpi = 96, int size = 14) {
@@ -177,6 +182,8 @@ struct Theme {
         fg = color(f, L"foreground", L"C6D0F5");
         accent = color(f, L"accent", L"8CAAEE");
         muted = color(f, L"muted", L"8B91AD");
+        danger = color(f, L"danger", L"EB5C5C");
+        warning = color(f, L"warning", L"FAC24D");
         auto face = ini(f, L"appearance", L"font", L"Segoe UI");
         font = CreateFontW(-MulDiv(size, dpi, 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face.c_str());

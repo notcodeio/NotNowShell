@@ -585,17 +585,22 @@ static COLORREF tokenColor(peek::Token t) {
     }
 }
 static const wchar_t* monoFace(IDWriteFactory* write) {
-    static const wchar_t* chosen = nullptr;
-    if (chosen) return chosen;
+    static std::wstring chosen; // `[appearance] monoFont=` when installed, else Cascadia Mono, else Consolas
+    if (!chosen.empty()) return chosen.c_str();
     chosen = L"Consolas";
     IDWriteFontCollection* fonts = nullptr;
     if (SUCCEEDED(write->GetSystemFontCollection(&fonts, FALSE))) {
-        BOOL found = FALSE;
-        UINT32 index = 0;
-        if (SUCCEEDED(fonts->FindFamilyName(L"Cascadia Mono", &index, &found)) && found) chosen = L"Cascadia Mono";
+        auto installed = [&](const std::wstring& name) {
+            BOOL found = FALSE;
+            UINT32 index = 0;
+            return !name.empty() && SUCCEEDED(fonts->FindFamilyName(name.c_str(), &index, &found)) && found;
+        };
+        auto wanted = ini(configPath.c_str(), L"appearance", L"monoFont", L"");
+        if (installed(wanted)) chosen = wanted;
+        else if (installed(L"Cascadia Mono")) chosen = L"Cascadia Mono";
         fonts->Release();
     }
-    return chosen;
+    return chosen.c_str();
 }
 static int visibleLines() {
     float s = style.s;
