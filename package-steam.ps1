@@ -16,8 +16,7 @@ foreach ($file in @('Shellarchy.exe', 'ShellarchyFiles.exe', 'ShellarchyControl.
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\onboarding') -Destination $content -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\shellarchy.ini') -Destination (Join-Path $content 'shellarchy.ini') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\shellarchy.ini') -Destination (Join-Path $content 'shellarchy.example.ini') -Force
-Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'config\themes') -Filter '*.ini' |
-    Copy-Item -Destination (Join-Path $content 'themes') -Force
+Copy-Item (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $content 'themes') -Recurse -Force
 # Third-party licenses (BSD/Apache/zlib require the notice with a binary release): docs\THIRD-PARTY.md lists what is where.
 $licenses = Join-Path $content 'licenses'
 New-Item -ItemType Directory -Force -Path $licenses | Out-Null

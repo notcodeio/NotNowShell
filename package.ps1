@@ -17,7 +17,8 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\shellarchy.ini') -Destin
 foreach ($file in @('README.md','ROADMAP.md','start-preview.ps1','start-hot-swap.ps1','shell.ps1','check-logon.ps1','measure.ps1','measure-system.ps1','compare-reports.ps1','optimize-windows.ps1')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $package -Force
 }
-Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'config\themes') -Filter '*.ini' | Copy-Item -Destination (Join-Path $package 'config\themes') -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $package 'build\themes') | Out-Null
+Copy-Item (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $package 'build\themes') -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\BRAND-MIGRATION.md') -Destination (Join-Path $package 'docs') -Force
 Compress-Archive -LiteralPath $package -DestinationPath (Join-Path $dist 'Shellarchy-portable-x64.zip') -Force
 Write-Host (Join-Path $dist 'Shellarchy-portable-x64.zip')

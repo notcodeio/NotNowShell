@@ -1,4 +1,6 @@
 #pragma once
+#include <filesystem>
+#include <fstream>
 
 static VARIANT accessibleChild(LONG id) { VARIANT child{}; child.vt = VT_I4; child.lVal = id; return child; }
 static std::wstring accessibleText(IAccessible* object, LONG id, bool value = false) {
@@ -229,6 +231,36 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
               "the version and path lines cannot be edited");
         check(!page.resettable(), "the About page has no Reset button");
         check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the About page");
+    }
+    {   // Themes page: packs from the folder next to the INI, applied through the normal write path, undone, a broken one refused
+        namespace fs = std::filesystem;
+        auto themes = fs::path(host.config).parent_path() / L"themes";
+        std::error_code ignored;
+        fs::remove_all(themes, ignored);
+        auto put = [&](const wchar_t* folder, const char* text) {
+            fs::create_directories(themes / folder);
+            std::ofstream out(themes / folder / L"theme.ini", std::ios::binary);
+            out << text;
+        };
+        put(L"testpack", "[theme]\nname=Test pack\nauthor=tests\n[appearance]\nbackground=102030\nforeground=EEEEEE\naccent=33AAFF\nmuted=8899AA\npanelRadius=3\n");
+        put(L"broken", "[appearance]\naccent=zzzzzz\n");
+        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::ThemesGroup)) == S_OK && page.group == preferences::ThemesGroup, "the Themes page is reachable");
+        auto find = [&](const wchar_t* key) -> LONG {
+            for (auto entry : page.entries()) if (entry->key == key) return page.fieldIdentity(*entry);
+            return 0;
+        };
+        check(find(L"testpack") && find(L"broken") && find(L"default") && find(L"folder") && !find(L"undo"), "packs of the user folder and the buttons are listed, undo only after a theme");
+        check(accessibleText(root, find(L"testpack")) == L"Test pack", "a pack is named after its theme.ini");
+        auto before = ini(host.config, L"appearance", L"panelRadius"), beforeBackground = ini(host.config, L"appearance", L"background");
+        check(root->accDoDefaultAction(accessibleChild(find(L"testpack"))) == S_OK && page.flush() && ini(host.config, L"appearance", L"background") == L"102030" &&
+                  ini(host.config, L"appearance", L"panelRadius") == L"3" && ini(host.config, L"appearance", L"palette") == L"custom", "applying a pack writes its keys and palette=custom");
+        check(find(L"undo") != 0, "undo appears after the first theme");
+        check(root->accDoDefaultAction(accessibleChild(find(L"broken"))) == S_OK && page.flush() && ini(host.config, L"appearance", L"accent") == L"33AAFF", "a broken pack changes nothing");
+        check(root->accDoDefaultAction(accessibleChild(find(L"undo"))) == S_OK && page.flush() && ini(host.config, L"appearance", L"background") == (beforeBackground.empty() ? L"181B24" : beforeBackground) &&
+                  ini(host.config, L"appearance", L"panelRadius") == (before.empty() ? L"8" : before), "undo writes back the values from before the first theme");
+        check(!page.resettable(), "the Themes page has no Reset button");
+        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the Themes page");
+        fs::remove_all(themes, ignored);
     }
     BSTR staleName = nullptr;
     check(root->get_accName(accessibleChild(gap), &staleName) == E_INVALIDARG, "retained child id cannot accidentally address a different section field");
