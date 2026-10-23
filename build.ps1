@@ -72,6 +72,9 @@ try {
         if ($LASTEXITCODE) { throw 'dumpinfo build failed' }
     }
     Copy-Item config/shellarchy.ini "$out\shellarchy.example.ini" -Force
+    # Theme packs (docs/THEMES.md): the gallery in Settings reads <exe folder>\themes
+    New-Item -ItemType Directory -Force -Path "$out\themes" | Out-Null
+    Copy-Item "config/themes/*" "$out\themes" -Recurse -Force
     if (!(Test-Path "$out\shellarchy.ini") -and !(Test-Path "$out\aetherui.ini")) { Copy-Item config/shellarchy.ini "$out\shellarchy.ini" }
     if ($Tests) {
         & $Compiler c++ @common tests/brand_migration.cpp -o "$out\brand-migration-tests.exe" @libs

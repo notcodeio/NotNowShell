@@ -171,7 +171,8 @@ inline wchar_t listSeparator(const Field& field) {
     return 0;
 }
 inline constexpr int RulesGroup = 6; // the window rules page: rows are built by the page, not listed in fields()
-inline constexpr int AboutGroup = 7; // the About page: version, language, licenses; rows are built by the page too
+inline constexpr int ThemesGroup = 7; // the theme gallery: rows are built by the page from the theme packs on disk (theme_pack.hpp)
+inline constexpr int AboutGroup = 8; // the About page: version, language, licenses; rows are built by the page too
 inline std::vector<std::wstring> listItems(const std::wstring& text, wchar_t separator) {
     std::vector<std::wstring> items;
     for (size_t p = 0; p <= text.size();) {

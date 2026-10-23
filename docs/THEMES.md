@@ -1,0 +1,57 @@
+# Theme packs
+
+A theme pack is a folder of plain files. It changes colours, a few looks of the panel and the wallpaper, and nothing else: a theme never contains code and Shellarchy never runs anything from it.
+
+## Where packs live
+- Shipped with the program: `themes\` next to `Shellarchy.exe` (source: `config\themes\`).
+- Yours: `themes\` next to your `shellarchy.ini` (`%APPDATA%\Shellarchy\themes` for the Steam version). Settings > Themes > "Open the themes folder" creates and opens it.
+- A pack in your folder replaces a shipped pack with the same folder name.
+
+## A pack
+```
+themes\
+  my-theme\
+    theme.ini       the theme (required)
+    preview.png     picture for the gallery (optional, at most 2 MB and 4096 px a side, shown at 160x90)
+    wall.jpg        the wallpaper named in theme.ini (optional; .jpg .png .bmp, at most 64 MB)
+```
+A single `name.ini` file in `themes\` (colours only, no folder) also works.
+
+## theme.ini
+```ini
+[theme]
+name=My theme
+name.ru=Моя тема                 ; optional, shown when the interface is Russian
+author=You
+description=One short line
+description.ru=Одна короткая строка
+
+[appearance]
+background=181B24                ; six hex digits RGB
+foreground=C6D0F5
+accent=8CAAEE
+muted=8B91AD
+palette=custom                   ; optional: custom | light | material | clarity | aether (colours without a palette mean custom)
+font=Segoe UI
+panelOpacity=88                  ; 40-100
+popupOpacity=98                  ; 80-100
+panelHeight=42                   ; 28-90
+panelMargin=8                    ; 0-24
+panelRadius=8                    ; 0-32
+panelPosition=top                ; top | bottom | left | right
+glass=0                          ; 0 | 1 (experimental blur, Windows 11)
+
+[wallpapers]
+default=wall.jpg                 ; a file inside this folder; no paths, no ..
+fit=fill                         ; fill | fit | stretch | center
+```
+Every key is optional. Only the keys above are read, each one is checked by the same rules as the Settings window; a value that does not pass makes the pack show "Cannot be applied" in the gallery and nothing from it is written. Text may be UTF-8 (with or without BOM), UTF-16 with BOM, or the ANSI code page; the file may be at most 64 KB. Lines starting with `;` or `#` are comments.
+
+## What applying does
+Settings > Themes: Enter or a click on a pack writes its keys into your `shellarchy.ini` (colours without a palette also set `palette=custom`) and the shell reloads at once. A theme only touches the keys it names, so a colours-only theme keeps your panel size and position. "Go back to the look before the themes" restores the values the keys had when you opened the page; "Default look" sets every key a theme can touch back to the program default (including no wallpaper).
+
+## Preview pictures for the shipped themes
+`dev\build-theme-previews.ps1` draws `preview.png` (a small mock desktop in the pack's colours) for every pack in `config\themes`.
+
+## Code
+`src/theme_pack.hpp` (scan, parse, validate), `src/theme_preview.hpp` (thumbnails), the Themes page in `src/ui_settings_page.hpp`; tests: `tests/theme_pack_tests.hpp` (format and refusals) and the Themes block of `tests/settings_accessibility.hpp` (apply, undo, broken pack).

@@ -8,6 +8,8 @@
 #include "ui_settings_capture.hpp"
 #include "ui_tiling_preview.hpp"
 #include "version.hpp"
+#include "theme_pack.hpp"
+#include "theme_preview.hpp"
 #include "accessibility_types.hpp"
 #include <commdlg.h>
 #include <cmath>
@@ -15,7 +17,7 @@
 
 namespace preferences {
 // Sections of the settings page. Language (a single choice) lives in Appearance.
-inline constexpr int GroupCount = 8;
+inline constexpr int GroupCount = 9;
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,
                             tr::PrefTray, tr::PrefLauncher};
@@ -23,6 +25,7 @@ inline tr::Id groupLabel(int group) {
 }
 inline std::wstring groupName(int group) {
     if (group == AboutGroup) return tr::pick(L"About", L"О программе");
+    if (group == ThemesGroup) return tr::pick(L"Themes", L"Темы");
     return group == RulesGroup ? std::wstring(tr::pick(L"Window rules", L"Правила программ")) : std::wstring(tr::get(groupLabel(group)));
 }
 // Labels that exist in one place only (shortcuts of pin/scratchpad and the rule editor) are written with both languages
@@ -153,6 +156,12 @@ inline std::wstring fieldName(const Field& field) {
         if (field.key == L"licenses") return tr::pick(L"Third-party licenses (opens the folder)", L"Лицензии сторонних библиотек (откроется папка)");
         return tr::pick(L"Open the data folder (settings and logs)", L"Открыть папку данных (настройки и журналы)");
     }
+    if (field.section == L"@theme") return field.fallback; // a theme row is named after the pack (its name sits in `fallback`)
+    if (field.section == L"@themes") {
+        if (field.key == L"undo") return tr::pick(L"Go back to the look before the themes", L"Вернуть оформление, что было до тем");
+        if (field.key == L"default") return tr::pick(L"Default look", L"Оформление по умолчанию");
+        return tr::pick(L"Open the themes folder (your own themes go there)", L"Открыть папку тем (сюда класть свои темы)");
+    }
     if (field.section == L"@rules") return field.key; // a rule row is named after the rule
     if (field.section == L"@learning") return tr::pick(L"Learning Shellarchy — watch and try", L"Знакомство с Shellarchy — посмотреть и попробовать");
     if (field.section == L"@safe")
@@ -243,7 +252,7 @@ public:
     // Header and bottom padding in DIP; status messages float above the list instead of owning a footer strip.
     static constexpr int TopDp = 72, FooterDp = 12;
     // Pages of fields have "Reset"; the rules list and the About page do not.
-    bool resettable() const { return group >= 0 && group != RulesGroup && group != AboutGroup; }
+    bool resettable() const { return group >= 0 && group != RulesGroup && group != AboutGroup && group != ThemesGroup; }
     // The button went down at (x, y): remember what is under it (sliders and window picks have their own feedback).
     void holdAt(int x, int y, const RECT& client) {
         int key = ui::Press::None;
@@ -293,6 +302,102 @@ private:
     std::wstring aboutValue(const std::wstring& key) const {
         if (key == L"version") return product::Version;
         return key == L"config" ? std::wstring(host.config) : L"";
+    }
+    // ---- Themes page (ThemesGroup): the packs found on disk (theme_pack.hpp), applied by writing their keys through `queue`.
+    std::vector<themepack::Pack> packs;
+    std::vector<Field> themeRows; // one Action row per pack (name in `fallback`), then the undo / default / folder buttons
+    std::vector<char> themeOn;    // per pack: every key it sets already has its value
+    std::vector<themepack::Change> lookBefore; // the values of the keys a theme can set, taken before the first theme of this visit
+    themepreview::Gallery gallery;
+    bool previewsPending = false;
+    std::wstring exeFolder() const {
+        wchar_t module[32768];
+        GetModuleFileNameW(nullptr, module, 32768);
+        return parentFolder(module);
+    }
+    std::wstring userThemes() const { return parentFolder(host.config) + L"\\themes"; }
+    const themepack::Pack* packOf(const std::wstring& id) const {
+        for (const auto& pack : packs) if (pack.id == id) return &pack;
+        return nullptr;
+    }
+    bool sameValue(const std::wstring& a, const std::wstring& b) const { return themepack::lower(a) == themepack::lower(b); }
+    void markThemes() {
+        themeOn.assign(packs.size(), 0);
+        for (size_t index = 0; index < packs.size(); ++index) {
+            bool all = packs[index].problem.empty() && !packs[index].changes.empty();
+            for (const auto& change : packs[index].changes)
+                if (all && !sameValue(read(change.section, change.key, L"\x01"), change.value)) all = false;
+            themeOn[index] = all;
+        }
+    }
+    void rebuildRows() {
+        std::wstring section, key;
+        if (selected >= 0 && selected < (int)themeRows.size()) section = themeRows[selected].section, key = themeRows[selected].key;
+        themeRows.clear();
+        for (const auto& pack : packs) themeRows.push_back({ThemesGroup, L"@theme", pack.id, pack.shownName(tr::russian()), Kind::Action});
+        if (!lookBefore.empty()) themeRows.push_back({ThemesGroup, L"@themes", L"undo", L"", Kind::Action});
+        themeRows.push_back({ThemesGroup, L"@themes", L"default", L"", Kind::Action});
+        themeRows.push_back({ThemesGroup, L"@themes", L"folder", L"", Kind::Action});
+        selected = std::clamp(selected, 0, (int)themeRows.size() - 1);
+        for (int index = 0; index < (int)themeRows.size(); ++index)
+            if (themeRows[index].section == section && themeRows[index].key == key) selected = index;
+        markThemes();
+    }
+    void reloadThemes() {
+        std::vector<std::pair<std::filesystem::path, bool>> roots = {{exeFolder() + L"\\themes", false}};
+        if (!sameValue(userThemes(), roots[0].first.wstring())) roots.push_back({userThemes(), true});
+        packs = themepack::scan(roots);
+        bool russian = tr::russian();
+        std::stable_sort(packs.begin(), packs.end(), [&](const themepack::Pack& a, const themepack::Pack& b) {
+            return themepack::lower(a.shownName(russian)) < themepack::lower(b.shownName(russian)); // the order the user reads
+        });
+        gallery.clear();
+        themeRows.clear();
+        rebuildRows();
+    }
+    // Takes the current values of every key a theme can set (once per visit: "go back" returns to the look before the first theme).
+    void rememberLook() {
+        if (!lookBefore.empty()) return;
+        for (const auto& [section, key] : themepack::allowedKeys())
+            if (const auto* field = themepack::fieldFor(section, key)) lookBefore.push_back({section, field->key, read(section, field->key, field->fallback)});
+        rebuildRows();
+    }
+    void applyChanges(const std::vector<themepack::Change>& changes, const std::wstring& origin) {
+        for (const auto& change : changes) queue(change.section, change.key, change.value, origin);
+        markThemes();
+    }
+    void themeActivate(const Field& field) {
+        notice.clear(); noticeBad = false;
+        if (field.section == L"@themes" && field.key == L"folder") {
+            auto folder = userThemes();
+            CreateDirectoryW(folder.c_str(), nullptr);
+            run(window, folder);
+            return;
+        }
+        if (field.section == L"@themes" && field.key == L"undo") {
+            auto back = lookBefore;
+            lookBefore.clear();
+            applyChanges(back, L"theme/undo");
+            rebuildRows();
+            notice = tr::pick(L"The look before the themes is back", L"Прежнее оформление возвращено");
+            return;
+        }
+        if (field.section == L"@themes" && field.key == L"default") {
+            rememberLook();
+            applyChanges(themepack::defaultLook(), L"theme/default");
+            notice = tr::pick(L"Default look applied", L"Оформление по умолчанию применено");
+            return;
+        }
+        const auto* pack = packOf(field.key);
+        if (!pack) return;
+        if (!pack->problem.empty()) {
+            notice = tr::pick(L"This theme cannot be applied: ", L"Эту тему нельзя применить: ") + pack->problem;
+            noticeBad = true;
+            return;
+        }
+        rememberLook();
+        applyChanges(pack->changes, L"theme/" + pack->id);
+        notice = tr::pick(L"Theme applied: ", L"Тема применена: ") + pack->name;
     }
     // "licenses" sits next to the program in the shipped package; a development build has none.
     void openAbout(const std::wstring& key) {
@@ -800,6 +905,8 @@ private:
         group = next;
         if (next == RulesGroup) reloadRules();
         else ruleRows.clear();
+        if (next == ThemesGroup) reloadThemes();
+        else { themeRows.clear(); gallery.clear(); }
         selected = scroll = 0;
         selection = scrollShown = 0;
         transition = 0;
@@ -903,6 +1010,10 @@ public:
             for (auto& field : ruleRows) rows.push_back(&field);
             return rows;
         }
+        if (group == ThemesGroup) {
+            for (auto& field : themeRows) rows.push_back(&field);
+            return rows;
+        }
         if (group == AboutGroup) {
             rows = {&aboutVersion, &aboutConfig};
             for (auto& field : fields())
@@ -936,7 +1047,7 @@ public:
         }
         return read(field.section, field.key, field.fallback);
     }
-    void enter() { active = true; accessPaused = false; returning = false; failed = false; selectGroup(-1); }
+    void enter() { active = true; accessPaused = false; returning = false; failed = false; lookBefore.clear(); selectGroup(-1); }
     void pause() {
         accessPaused = true;
         cancelEdit();
@@ -945,11 +1056,12 @@ public:
         accessibilitySync();
     }
     void resume() { accessPaused = false; accessibilitySync(); }
-    void stop() { accessible.detach(); flush(); cancelEdit(); KillTimer(window, WriteTimer); }
+    void stop() { accessible.detach(); flush(); cancelEdit(); gallery.clear(); KillTimer(window, WriteTimer); }
     void leave() {
         flush();
         cancelEdit();
         drafts.clear(); invalid.clear();
+        gallery.clear(); themeRows.clear();
         active = false; returning = true; transition = 0;
         changed();
     }
@@ -1020,6 +1132,12 @@ public:
         if (selected >= (int)rows.size()) return;
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
+        if (field.section == L"@theme" || field.section == L"@themes") {
+            if (activate) themeActivate(field);
+            ensureVisible();
+            changed();
+            return;
+        }
         if (field.section == L"@about") {
             notice.clear(); noticeBad = false;
             if (activate && field.kind == Kind::Action) openAbout(field.key);
@@ -1240,6 +1358,11 @@ public:
     LONG fieldIdentity(const Field& field) const {
         if (field.section == L"@learning") return 6001;
         if (field.section == L"@safe") return 6000;
+        if (field.section == L"@theme") {
+            for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;
+            return 0;
+        }
+        if (field.section == L"@themes") return field.key == L"undo" ? 6190 : field.key == L"default" ? 6191 : 6192;
         if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
@@ -1396,8 +1519,58 @@ public:
             }
         return L"";
     }
+    // One pack of the gallery: thumbnail (its preview.png, else a block of its background), author and description or the problem
+    // under the name (the name itself is drawn by the caller), four colour dots and a "✓" at the right end.
+    void drawThemeRow(ui::Canvas& canvas, ID2D1RenderTarget* rt, const Field& field, const RECT& box, const RECT& detail, int index) {
+        const auto* pack = packOf(field.key);
+        if (!pack) return;
+        auto colour = [&](const wchar_t* key, COLORREF fallback) {
+            auto text = pack->value(L"appearance", key);
+            if (text.size() != 6 || text.find_first_not_of(L"0123456789abcdefABCDEF") != std::wstring::npos) return fallback;
+            unsigned long rgb = std::wcstoul(text.c_str(), nullptr, 16);
+            return RGB((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+        };
+        auto thumb = D2D1::RectF(box.left + style.px(8), box.top + style.px(6), box.left + style.px(68), box.bottom - style.px(6));
+        int budget = 2;
+        if (auto* picture = gallery.bitmap(rt, pack->id, pack->preview, budget)) {
+            auto size = picture->GetSize();
+            float w = thumb.right - thumb.left, h = thumb.bottom - thumb.top, scale = std::min(w / size.width, h / size.height);
+            float dw = size.width * scale, dh = size.height * scale, x = thumb.left + (w - dw) / 2, y = thumb.top + (h - dh) / 2;
+            auto dest = D2D1::RectF(x, y, x + dw, y + dh);
+            rt->DrawBitmap(picture, dest, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            canvas.stroke(dest, ui::radius::Check, canvas.fg(ui::alpha::FieldBorder));
+        } else {
+            canvas.fill(thumb, ui::radius::Check, render::color(colour(L"background", style.field)));
+            canvas.stroke(thumb, ui::radius::Check, canvas.fg(ui::alpha::FieldBorder));
+            auto bar = D2D1::RectF(thumb.left + style.px(6), thumb.top + style.px(6), thumb.right - style.px(14), thumb.top + style.px(10));
+            canvas.fill(bar, 2, render::color(colour(L"accent", style.accent)));
+            if (gallery.pending(pack->id, pack->preview)) previewsPending = true;
+        }
+        std::wstring line;
+        bool applied = index < (int)themeOn.size() && themeOn[index];
+        bool bad = !pack->problem.empty();
+        if (bad) line = tr::pick(L"Cannot be applied: ", L"Нельзя применить: ") + pack->problem;
+        else {
+            if (applied) line = tr::pick(L"✓ applied", L"✓ применена");
+            auto who = pack->author.empty() ? std::wstring() : pack->author;
+            if (pack->user) who = who.empty() ? std::wstring(tr::pick(L"yours", L"ваша")) : who + L" · " + tr::pick(L"yours", L"ваша");
+            for (const auto& part : {who, pack->shownDescription(tr::russian())})
+                if (!part.empty()) line += (line.empty() ? L"" : L" · ") + part;
+        }
+        canvas.text(line, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, bad ? render::color(style.danger) : applied ? canvas.accent() : canvas.fg(ui::alpha::TextDim));
+        if (bad || pack->value(L"appearance", L"background").empty()) return; // dots only for a pack that names its colours
+        const wchar_t* keys[] = {L"background", L"foreground", L"accent", L"muted"};
+        float side = style.px(14), gap = style.px(6), right = (float)box.right - style.px(ui::space::Large), cy = (box.top + box.bottom) / 2.f;
+        for (int dot = 3; dot >= 0; --dot) {
+            auto rect = D2D1::RectF(right - side, cy - side / 2, right, cy + side / 2);
+            canvas.fill(rect, 7, render::color(colour(keys[dot], style.field)));
+            canvas.stroke(rect, 7, canvas.fg(ui::alpha::FieldBorder));
+            right -= side + gap;
+        }
+    }
     void draw(ID2D1RenderTarget* rt, const RECT& client) {
         ui::Canvas canvas{rt, device->write, style};
+        previewsPending = false;
         if (!cardDrawn) rt->Clear(render::color(style.bg)); // glass launcher: it already drew the card
         float shown = ui::ease(transition);
         rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - shown) * style.px(ui::space::Large), 0));
@@ -1449,15 +1622,21 @@ public:
             ui::row(canvas, render::rect(box), L"", L"", nullptr, false, pressState(index), error);
             if (error) canvas.stroke(render::rect(box), ui::radius::Row, render::color(style.danger));
             bool quiet = false; // toggles and sliders show their state in the control, no second line of text
-            bool plainRow = field.kind == Kind::Toggle || field.kind == Kind::Indicator || field.kind == Kind::Action;
+            bool themeRow = field.section == L"@theme"; // a pack of the gallery: thumbnail, name, author, colour dots
+            bool plainRow = !themeRow && (field.kind == Kind::Toggle || field.kind == Kind::Indicator || field.kind == Kind::Action);
             bool ruleRow = field.section == L"@rules"; // a rule of the list: name, summary, and ↑ ↓ ✕ at the right end
             RECT label{box.left + (LONG)style.px(ui::space::Medium), box.top,
-                       box.right - (LONG)style.px(field.kind == Kind::Indicator || ruleRow ? 144 : 64),
+                       box.right - (LONG)style.px(field.kind == Kind::Indicator || ruleRow ? 144 : themeRow ? 110 : 64),
                        plainRow ? box.bottom : box.top + rowHeight / 2};
-            auto labelInk = field.kind != Kind::Action ? canvas.fg()
+            if (themeRow) label.left += (LONG)style.px(76);
+            auto labelInk = field.kind != Kind::Action || themeRow ? canvas.fg()
                             : field.key == L"delete" ? render::color(style.danger) : canvas.accent();
             canvas.text(fieldName(field), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, labelInk);
-            RECT detail{label.left, label.bottom, box.right - (LONG)style.px(ruleRow ? 144 : ui::space::Large), box.bottom};
+            RECT detail{label.left, label.bottom, box.right - (LONG)style.px(ruleRow ? 144 : themeRow ? 110 : ui::space::Large), box.bottom};
+            if (themeRow) {
+                drawThemeRow(canvas, rt, field, box, detail, index);
+                continue;
+            }
             if (ruleRow) {
                 RECT up{box.right - (LONG)style.px(132), box.top, box.right - (LONG)style.px(92), box.bottom};
                 RECT down{up.right, box.top, box.right - (LONG)style.px(52), box.bottom};
@@ -1579,6 +1758,7 @@ public:
         }
         rt->PopLayer();
         rt->SetTransform(D2D1::Matrix3x2F::Identity());
+        if (previewsPending) InvalidateRect(window, nullptr, FALSE); // more thumbnails to decode: two per frame
     }
 };
 }
