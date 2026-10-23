@@ -1303,6 +1303,7 @@ public:
             if (field.group == group && field.kind != Kind::Indicator)
                 queue(field.section, field.key, field.fallback, origin);
         if (group == 4) queue(L"tray", L"indicators", L"layout,network,sound,battery,files", origin);
+        if (group == 0) queue(L"appearance", L"palette", L"aether", origin); // the colour theme row lives on the Themes page now
         changed();
         return true;
     }

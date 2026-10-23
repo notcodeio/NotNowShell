@@ -15,9 +15,11 @@ struct Field {
     int low = 0, high = 0;
     std::vector<std::wstring> options;
 };
+// A field in this group is a valid setting (themes, reset, validation) that no settings page lists: the colour theme is picked on the Themes page.
+inline constexpr int NoPage = 100;
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
-        {0, L"appearance", L"palette", L"aether", Kind::Preset, 0, 0, {L"aether", L"light", L"material", L"clarity"}},
+        {NoPage, L"appearance", L"palette", L"aether", Kind::Preset, 0, 0, {L"aether", L"light", L"material", L"clarity"}},
         {0, L"appearance", L"glass", L"0", Kind::Toggle},
         {0, L"appearance", L"background", L"181B24", Kind::Color},
         {0, L"appearance", L"foreground", L"C6D0F5", Kind::Color},

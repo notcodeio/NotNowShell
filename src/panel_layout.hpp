@@ -20,6 +20,7 @@ struct Layout {
 // of the embedded tray instead of its width.
 struct Metrics {
     int width = 0, height = 0, dpi = 96, margin = 8, spaces = 5, tasks = 0, tray = 0;
+    int cellPercent = 100; // `[appearance] density`: the size of the workspace and task cells along the bar (86 compact, 100 normal, 114 roomy)
     bool vertical = false;
 };
 enum class Edge { Top, Bottom, Left, Right };
@@ -75,10 +76,11 @@ inline Layout computeVertical(const Metrics& m) {
     int pillLeft = l.bar.left + (barWidth - pill) / 2;
     auto cellAt = [&](int top, int height) { return RECT{pillLeft, top, pillLeft + pill, top + height}; };
     l.logo = cellAt(l.bar.top + pad, pill);
+    int cellLength = std::max(1, pill * m.cellPercent / 100);
     int y = l.logo.bottom + eight;
     for (int i = 0; i < m.spaces; ++i) {
-        l.spaces.push_back(cellAt(y, pill));
-        y += pill + gap;
+        l.spaces.push_back(cellAt(y, cellLength));
+        y += cellLength + gap;
     }
     int bottom = l.bar.bottom - scale(10, m.dpi);
     l.clock = {l.bar.left, bottom - clockHeightVertical(m.dpi), l.bar.right, bottom};
@@ -87,7 +89,7 @@ inline Layout computeVertical(const Metrics& m) {
     l.mode = {l.bar.left + pad / 2, bottom - modeHeight, l.bar.right - pad / 2, bottom};
     int start = y + scale(12, m.dpi), end = l.mode.top - scale(12, m.dpi);
     int available = std::max(0, end - start);
-    int cell = m.tasks ? std::min(pill + gap, available / m.tasks) : 0;
+    int cell = m.tasks ? std::min(cellLength + gap, available / m.tasks) : 0;
     // Task rows span the bar so the whole row is clickable; the icon is centred in it.
     for (int i = 0; i < m.tasks; ++i)
         l.tasks.push_back({l.bar.left, start + i * cell, l.bar.right, start + (i + 1) * cell});
@@ -102,10 +104,11 @@ inline Layout compute(const Metrics& m) {
     int pill = std::min(scale(30, m.dpi), std::max(1, barHeight - 4));
     int pillTop = l.bar.top + (barHeight - pill) / 2;
     l.logo = {l.bar.left + scale(6, m.dpi), pillTop, l.bar.left + scale(6 + 138, m.dpi), pillTop + pill};
+    int cellWidth = std::max(1, pill * m.cellPercent / 100);
     int x = l.logo.right + scale(8, m.dpi);
     for (int i = 0; i < m.spaces; ++i) {
-        l.spaces.push_back({x, pillTop, x + pill, pillTop + pill});
-        x += pill + scale(4, m.dpi);
+        l.spaces.push_back({x, pillTop, x + cellWidth, pillTop + pill});
+        x += cellWidth + scale(4, m.dpi);
     }
     int right = l.bar.right - scale(10, m.dpi);
     l.clock = {right - scale(86, m.dpi), l.bar.top, right, l.bar.bottom};
@@ -115,7 +118,7 @@ inline Layout compute(const Metrics& m) {
     l.mode = {right - scale(64, m.dpi), modeTop, right, modeTop + modeHeight};
     int start = x + scale(12, m.dpi), end = l.mode.left - scale(12, m.dpi);
     int available = std::max(0, end - start);
-    int cell = m.tasks ? std::min(pill + scale(4, m.dpi), available / m.tasks) : 0;
+    int cell = m.tasks ? std::min(cellWidth + scale(4, m.dpi), available / m.tasks) : 0;
     for (int i = 0; i < m.tasks; ++i) l.tasks.push_back({start + i * cell, pillTop, start + (i + 1) * cell, pillTop + pill});
     return l;
 }

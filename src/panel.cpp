@@ -181,6 +181,7 @@ static void loadSettings() {
     panelRadius = number(host.config, L"appearance", L"panelRadius", 8, 0, 20);
     glassOn = glass::active(host.config);
     panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
+    ui::follow(host.config); // text size and density of this module (the bar draws with the kit tokens)
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
     tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
     edge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
@@ -504,6 +505,7 @@ static panel::Layout layoutFor(Panel* p) {
     m.margin = panelMargin;
     m.spaces = spaces;
     m.tasks = (int)p->tasks.size();
+    m.cellPercent = (int)(ui::density::Rows * 100.f + .5f); // [appearance] density: workspace and task cells
     m.tray = trayLength(p);
     m.vertical = panel::isVertical(edge);
     return panel::compute(m);
@@ -575,7 +577,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             InflateRect(&pill, -(LONG)(2 * s), -(LONG)(6 * s));
             pill.left += (LONG)(26 * s);
             render::fillRound(dc, render::rect(pill), ui::radius::Base * s, render::color(t.warning, .22f));
-            render::text(dc, write, L"SAFE MODE", pill, face, 10.f * s, DWRITE_FONT_WEIGHT_BOLD, render::color(t.warning), DWRITE_TEXT_ALIGNMENT_CENTER);
+            render::text(dc, write, L"SAFE MODE", pill, face, ui::font::scaled(10.f) * s, DWRITE_FONT_WEIGHT_BOLD, render::color(t.warning), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else
             render::text(dc, write, L"SHELLARCHY", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
     }
@@ -691,9 +693,9 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     float clockH = (float)(clockPill.bottom - clockPill.top);
     RECT upper{clockPill.left, clockPill.top, clockPill.right, clockPill.top + (LONG)(clockH * .54f)};
     RECT lower{clockPill.left, clockPill.top + (LONG)(clockH * .46f), clockPill.right, clockPill.bottom};
-    render::text(dc, write, clockTime(now), upper, face, (vertical ? 12.f : 13.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+    render::text(dc, write, clockTime(now), upper, face, ui::font::scaled(vertical ? 12.f : 13.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                  render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
-    render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, (vertical ? 10.f : 11.f) * s,
+    render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
                  DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
     p->surface.end();
     return true;

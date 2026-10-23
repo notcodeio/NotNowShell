@@ -397,9 +397,11 @@ int main() {
     }
     for (int dpi : {96, 144, 192})
         for (int tasks : {0, 1, 7, 40})
-            for (int tray : {0, 150}) {
+            for (int tray : {0, 150})
+                for (int cellPercent : {86, 100, 114}) {
                 panel::Metrics metrics;
                 metrics.width = MulDiv(1920, dpi, 96);
+                metrics.cellPercent = cellPercent;
                 metrics.height = MulDiv(58, dpi, 96);
                 metrics.dpi = dpi;
                 metrics.tasks = tasks;
@@ -417,12 +419,14 @@ int main() {
                 ok = ok && metrics.width - panel::trayInset(metrics.margin, dpi) == l.clock.left - panel::scale(8, dpi);
                 if (tray) ok = ok && l.clock.left - l.mode.right >= metrics.tray;
                 check(ok, "floating panel layout keeps every element inside the bar without overlap");
-            }
+                }
     for (int dpi : {96, 144, 192})
         for (int tasks : {0, 1, 7, 60})
             for (int tray : {0, 150})
-                for (int thickness : {44, 58, 106}) {
+                for (int thickness : {44, 58, 106})
+                    for (int cellPercent : {86, 100, 114}) {
                     panel::Metrics metrics;
+                    metrics.cellPercent = cellPercent;
                     metrics.vertical = true;
                     metrics.width = MulDiv(thickness, dpi, 96);
                     metrics.height = MulDiv(1080, dpi, 96);
