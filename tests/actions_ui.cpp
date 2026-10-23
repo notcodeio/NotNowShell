@@ -387,6 +387,62 @@ int wmain(int argc, wchar_t** argv) {
         escape();
         check(exitedClean(pi), "the process ends");
     }
+    // ---- PDF tools: build two PDFs from pictures, then Merge, Extract pages, Split ----
+    {
+        std::wstring folder = root + L"\\pdftools";
+        CreateDirectoryW(folder.c_str(), nullptr);
+        std::vector<std::wstring> pics;
+        for (int i = 0; i < 5; ++i) {
+            pics.push_back(folder + L"\\p" + std::to_wstring(i) + L".png");
+            check(encode(pics.back(), GUID_ContainerFormatPng, solid(30 + i, 20, 0xFF204080 + i * 20)), "fixture: picture for the PDF tools");
+        }
+        auto makePdf = [&](std::vector<std::wstring> files) {
+            auto pi = start(L"--action pdf", files);
+            bool ok = until([] { return titled(L"Done:"); });
+            escape();
+            exitedClean(pi);
+            return ok;
+        };
+        check(makePdf({pics[0], pics[1], pics[2]}) && makePdf({pics[3], pics[4]}), "fixtures: a 3-page and a 2-page PDF");
+        std::wstring three = folder + L"\\p0.pdf", two = folder + L"\\p3.pdf";
+        auto pageCount = [](const std::string& pdf) {
+            int n = 0;
+            for (size_t at = 0; (at = pdf.find("/Type /Page", at)) != std::string::npos; at += 11)
+                if (at + 11 >= pdf.size() || pdf[at + 11] != 's') ++n;
+            return n;
+        };
+        check(pageCount(readAll(three)) == 3 && pageCount(readAll(two)) == 2, "the fixture PDFs hold the right page counts");
+        std::string threeBefore = readAll(three), twoBefore = readAll(two);
+        std::wstring damaged = folder + L"\\broken.pdf";
+        writeBytes(damaged, "%PDF-1.4\nthis is not a PDF at all");
+        {
+            auto pi = start(L"--action pdf.merge", {three, two, damaged});
+            check(until([] { return titled(L"Done:"); }) && titled(L"2 PDFs merged, 1 failed"), "Merge: the damaged PDF fails alone");
+            check(pageCount(readAll(folder + L"\\p0-merged.pdf")) == 5, "the merged PDF has 3 + 2 pages");
+            check(readAll(three) == threeBefore && readAll(two) == twoBefore, "the originals are untouched");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        {
+            WritePrivateProfileStringW(L"actions", L"pages", L"3, 1-2", configFile.c_str());
+            auto pi = start(L"--action pdf.extract", {three, two});
+            check(until([] { return titled(L"Write pages") || titled(L"Pages to keep"); }), "Extract opens its page list");
+            PostMessageW(actionsWindow(), WM_COMMAND, 7 /*IdStart*/, 0);
+            check(until([] { return titled(L"Done:"); }) && titled(L"1 extracted, 1 failed"), "Extract: the PDF with too few pages fails alone");
+            check(pageCount(readAll(folder + L"\\p0-pages.pdf")) == 3 && !present(folder + L"\\p3-pages.pdf"), "pages 3, 1, 2: 3 pages in the result, no file for the short PDF");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+        {
+            auto pi = start(L"--action pdf.split", {three});
+            check(until([] { return titled(L"Done:"); }) && titled(L"1 split, 0 failed"), "Split runs");
+            bool all = true;
+            for (int p = 1; p <= 3; ++p) all = all && pageCount(readAll(folder + L"\\p0-pages\\p0-p" + std::to_wstring(p) + L".pdf")) == 1;
+            check(all && countMatching(folder + L"\\p0-pages\\.~shellarchy-*") == 0, "Split: one page per file in the new folder, no temp left");
+            escape();
+            check(exitedClean(pi), "the process ends");
+        }
+    }
     // ---- the window without --convert ----
     {
         std::wstring text = root + L"\\notes.txt";

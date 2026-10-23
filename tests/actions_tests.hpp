@@ -12,7 +12,7 @@ template <class Check> void runActionsTests(Check check) {
               kind("BM\0\0\0\0\0\0\0\0\0\0\0\0", 14) == FileKind::Bmp && kind("II*\0", 4) == FileKind::Tiff && kind("MM\0*", 4) == FileKind::Tiff &&
               kind("RIFF\0\0\0\0WEBPVP8 ", 16) == FileKind::WebP,
           "actions: file kind by magic bytes");
-    check(kind("RIFF\0\0\0\0WAVEfmt ", 16) == FileKind::Unknown && kind("%PDF-1.7", 8) == FileKind::Unknown && kind("PK\3\4", 4) == FileKind::Unknown && kind("", 0) == FileKind::Unknown &&
+    check(kind("RIFF\0\0\0\0WAVEfmt ", 16) == FileKind::Unknown && kind("PK\3\4", 4) == FileKind::Unknown && kind("", 0) == FileKind::Unknown &&
               kind("\x89PNG", 4) == FileKind::Unknown && detectKind(nullptr, 5) == FileKind::Unknown && kind("BM", 2) == FileKind::Unknown,
           "actions: other, short or truncated data is unknown");
     check(kindFromExtension(L"C:\\x\\A.PNG") == FileKind::Png && kindFromExtension(L"a.jpeg") == FileKind::Jpeg && kindFromExtension(L"a.jpg") == FileKind::Jpeg && kindFromExtension(L"a.tif") == FileKind::Tiff &&
@@ -153,6 +153,28 @@ template <class Check> void runActionsTests(Check check) {
             sound = sound && out.compare(at, std::to_string(id).size() + 6, std::to_string(id) + " 0 obj") == 0;
         }
         check(sound && out.find("/Count 2") != std::string::npos && out.find("/DCTDecode") != std::string::npos && out.find("/Predictor 15") != std::string::npos, "actions pdf: every xref entry points at its object");
+    }
+    {
+        auto ids2 = [](const std::vector<const Action*>& v) {
+            std::wstring s;
+            for (auto* a : v) s += std::wstring(a->id) + L" ";
+            return s;
+        };
+        check(detectKind((const unsigned char*)"%PDF-1.7", 8) == FileKind::Pdf && kindFromExtension(L"a.PDF") == FileKind::Pdf && !readable(FileKind::Pdf), "actions pdf: a PDF is recognised and is not a picture");
+        check(ids2(availableActions({FileKind::Pdf})) == L"pdf.extract pdf.split rename " && ids2(availableActions({FileKind::Pdf, FileKind::Pdf})) == L"pdf.merge pdf.extract pdf.split rename " &&
+                  ids2(availableActions({FileKind::Pdf, FileKind::Png})) == L"rename ",
+              "actions pdf: Merge needs two PDFs; a PDF mixed with a picture only gets Rename");
+        auto pages = [](const wchar_t* text, int total) {
+            std::vector<int> out;
+            std::wstring s;
+            if (resolvePages(parsePageRanges(text), total, out))
+                for (int p : out) s += std::to_wstring(p) + L",";
+            return s;
+        };
+        check(pages(L"1-3, 5", 9) == L"1,2,3,5," && pages(L"8-", 10) == L"8,9,10," && pages(L"2;1 , 2", 3) == L"2,1,2," && pages(L" 7 ", 7) == L"7,", "actions pdf: page lists");
+        check(pages(L"", 5).empty() && pages(L"0", 5).empty() && pages(L"3-1", 5).empty() && pages(L"a", 5).empty() && pages(L"-3", 5).empty() && pages(L"6", 5).empty() && pages(L"4-6", 5).empty() &&
+                  !parsePageRanges(L"1-3,x").ok && parsePageRanges(L"1-").ok,
+              "actions pdf: bad page lists are refused, a list past the last page does not resolve");
     }
     check(countText(1, true, false) == L"1 image" && countText(20, true, false) == L"20 images" && countText(1, true, true) == L"1 изображение" && countText(3, true, true) == L"3 изображения" &&
               countText(11, true, true) == L"11 изображений" && countText(21, true, true) == L"21 изображение" && countText(2, false, false) == L"2 files",

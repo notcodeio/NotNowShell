@@ -10,9 +10,10 @@
 #include <cwchar>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 namespace actions {
-enum class FileKind { Unknown, Png, Jpeg, Gif, Bmp, Tiff, WebP };
+enum class FileKind { Unknown, Png, Jpeg, Gif, Bmp, Tiff, WebP, Pdf };
 // The kind of a file from its first bytes (at least 16 are needed for WebP; 12 is enough for the others, 4 for most).
 inline FileKind detectKind(const unsigned char* d, size_t n) {
     auto same = [&](size_t at, const char* text, size_t len) { return at + len <= n && memcmp(d + at, text, len) == 0; };
@@ -23,6 +24,7 @@ inline FileKind detectKind(const unsigned char* d, size_t n) {
     if (same(0, "BM", 2) && n >= 14) return FileKind::Bmp;
     if (same(0, "II*\0", 4) || same(0, "MM\0*", 4)) return FileKind::Tiff;
     if (n >= 12 && same(0, "RIFF", 4) && same(8, "WEBP", 4)) return FileKind::WebP;
+    if (same(0, "%PDF-", 5)) return FileKind::Pdf;
     return FileKind::Unknown;
 }
 inline std::wstring lowerAscii(std::wstring value) {
@@ -54,6 +56,7 @@ inline FileKind kindFromExtension(const std::wstring& path) {
     if (e == L".bmp" || e == L".dib") return FileKind::Bmp;
     if (e == L".tif" || e == L".tiff") return FileKind::Tiff;
     if (e == L".webp") return FileKind::WebP;
+    if (e == L".pdf") return FileKind::Pdf;
     return FileKind::Unknown;
 }
 // shortcut: stage 0 reads only the formats Windows always has a codec for; WebP is recognised but not accepted yet (needs libwebp or the Store
@@ -64,7 +67,7 @@ inline bool readable(FileKind k) {
 // ---- Action registry ------------------------------------------------------------------------------------------------
 // Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
 // (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
-enum class Op { Convert, Compress, Resize, Pdf, Rename };
+enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Rename };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
     const wchar_t* en; // the full label
@@ -83,6 +86,9 @@ inline const std::vector<Action>& registry() {
         {L"compress", L"Compress…", L"Сжать…", Op::Compress, FileKind::Unknown, L""},
         {L"resize", L"Resize…", L"Изменить размер…", Op::Resize, FileKind::Unknown, L""},
         {L"pdf", L"Combine into PDF", L"Собрать в PDF", Op::Pdf, FileKind::Unknown, L".pdf"},
+        {L"pdf.merge", L"Merge PDFs", L"Объединить PDF", Op::Merge, FileKind::Unknown, L".pdf"},
+        {L"pdf.extract", L"Extract pages…", L"Извлечь страницы…", Op::Extract, FileKind::Unknown, L".pdf"},
+        {L"pdf.split", L"Split into pages", L"Разделить на страницы", Op::Split, FileKind::Unknown, L".pdf"},
         {L"rename", L"Rename…", L"Переименовать…", Op::Rename, FileKind::Unknown, L""},
     };
     return all;
@@ -92,10 +98,12 @@ inline const std::vector<Action>& registry() {
 inline std::vector<const Action*> availableActions(const std::vector<FileKind>& kinds) {
     std::vector<const Action*> out;
     if (kinds.empty()) return out;
-    bool pictures = true;
-    for (auto k : kinds) pictures = pictures && readable(k);
+    bool pictures = true, pdfs = true;
+    for (auto k : kinds) pictures = pictures && readable(k), pdfs = pdfs && k == FileKind::Pdf;
     for (const auto& action : registry()) {
         if (action.op == Op::Rename) { out.push_back(&action); continue; } // any files
+        bool pdfAction = action.op == Op::Merge || action.op == Op::Extract || action.op == Op::Split;
+        if (pdfAction) { if (pdfs && (action.op != Op::Merge || kinds.size() > 1)) out.push_back(&action); continue; }
         if (!pictures) continue;
         bool allSame = true, compressible = true;
         for (auto k : kinds) {
@@ -133,6 +141,7 @@ inline const wchar_t* extensionFor(FileKind kind) {
         case FileKind::Bmp: return L".bmp";
         case FileKind::Tiff: return L".tiff";
         case FileKind::WebP: return L".webp";
+        case FileKind::Pdf: return L".pdf";
         default: return L".png";
     }
 }
@@ -173,6 +182,48 @@ inline std::wstring sizeText(uint64_t bytes, bool russian) {
 inline uint64_t estimateTotal(uint64_t sampleBefore, uint64_t sampleAfter, uint64_t totalBefore) {
     if (!sampleBefore) return totalBefore;
     return (uint64_t)((double)totalBefore * sampleAfter / sampleBefore + .5);
+}
+// ---- Page lists of "Extract pages" -----------------------------------------------------------------------------------------------
+// "1-3, 5, 8-" -> 1..3, 5, 8..last (separators , ; and spaces). A part is {from, to}; to == 0 means "to the last page". Order and repeats are kept.
+struct PageRanges {
+    bool ok = false;
+    std::vector<std::pair<int, int>> parts;
+};
+inline PageRanges parsePageRanges(const std::wstring& text) {
+    PageRanges r;
+    std::wstring token;
+    auto number = [](const std::wstring& s, int& v) {
+        if (s.empty() || s.size() > 6 || s.find_first_not_of(L"0123456789") != std::wstring::npos) return false;
+        v = _wtoi(s.c_str());
+        return v >= 1;
+    };
+    auto flush = [&]() {
+        if (token.empty()) return true;
+        auto dash = token.find(L'-');
+        int a = 0, b = 0;
+        bool ok = dash == std::wstring::npos ? number(token, a) && (b = a) : number(token.substr(0, dash), a) && (dash + 1 == token.size() ? (b = 0, true) : number(token.substr(dash + 1), b) && b >= a);
+        if (ok) r.parts.emplace_back(a, b);
+        token.clear();
+        return ok;
+    };
+    for (wchar_t c : text) {
+        if (c == L',' || c == L';') { if (!flush()) return PageRanges(); }
+        else if (c != L' ' && c != L'\t') token.push_back(c);
+    }
+    if (!flush() || r.parts.empty()) return PageRanges();
+    r.ok = true;
+    return r;
+}
+// The page numbers for a document of `total` pages; false when a part reaches past the last page.
+inline bool resolvePages(const PageRanges& r, int total, std::vector<int>& pages) {
+    pages.clear();
+    if (!r.ok || total < 1) return false;
+    for (auto [a, b] : r.parts) {
+        if (b == 0) b = total;
+        if (a > total || b > total) return false;
+        for (int p = a; p <= b; ++p) pages.push_back(p);
+    }
+    return true;
 }
 // ---- Output names ----------------------------------------------------------------------------------------------------
 // "name.jpg" for n <= 1, "name (2).jpg", "name (3).jpg" ...
