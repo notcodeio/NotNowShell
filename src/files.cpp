@@ -7,6 +7,7 @@
 #include "files_watch.hpp"
 #include "files_recycle.hpp"
 #include "files_dialog.hpp"
+#include "actions_launch.hpp"
 #include <commctrl.h>
 #include <uxtheme.h>
 #include <array>
@@ -120,7 +121,8 @@ enum {
     CopyPath, Properties, // 127, 128
     Restore, DeleteForever, EmptyBin, OpenOrigin, // 129..132 (recycle bin; DeleteForever is also Shift+Del)
     PlaceBase = 200, TabBase = 500, TabCloseBase = 600, CrumbBase = 700,
-    SortBase = 800
+    SortBase = 800,
+    ActionBase = 900, ActionAll = 950 // "Actions": ActionBase + index in actions::registry(), "All actions…"
 };
 static void arrange();
 static void paint();
@@ -248,6 +250,33 @@ static void openPeek() {
     folder.resize(folder.find_last_of(L"\\/") + 1);
     auto arguments = L"--path \"" + paths.front() + L"\" --owner " + std::to_wstring((unsigned long long)(UINT_PTR)window) + L" --config \"" + configPath + L"\"";
     ShellExecuteW(nullptr, L"open", (folder + L"ShellarchyPeek.exe").c_str(), arguments.c_str(), folder.c_str(), SW_SHOWNORMAL);
+}
+// Actions (ShellarchyActions.exe, next to this exe): the selected FILES (a folder in the selection means no actions). The kinds are
+// guessed from the extensions: the menu is built on the UI thread, which does not read files; the tool checks the real bytes.
+static std::vector<std::wstring> selectedFiles() {
+    std::vector<std::wstring> paths;
+    for (int index = -1; (index = ListView_GetNextItem(list, index, LVNI_SELECTED)) != -1;) {
+        if (index >= (int)entries.size() || entries[index].directory()) return {};
+        paths.push_back(pathOf(entries[index]));
+    }
+    return paths;
+}
+static std::vector<const actions::Action*> actionsForSelection() {
+    std::vector<actions::FileKind> kinds;
+    auto files = selectedFiles();
+    for (const auto& file : files) kinds.push_back(actions::kindFromExtension(file));
+    return actions::availableActions(kinds);
+}
+static void openActions(const actions::Action* action) {
+    auto files = selectedFiles();
+    if (files.empty()) return;
+    wchar_t exe[MAX_PATH * 2];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+    std::wstring folder = exe;
+    folder.resize(folder.find_last_of(L"\\/") + 1);
+    std::wstring extra = L"--config \"" + configPath + L"\"";
+    if (action) extra += std::wstring(L" --convert ") + (action->ext + 1);
+    actionslaunch::launchAsync(folder + L"ShellarchyActions.exe", extra, files); // CreateProcess and the pipe are on a thread
 }
 static void populate() {
     auto query = lower(tabs[activeTab].query);
@@ -734,6 +763,8 @@ static void action(int command) {
         refresh();
     }
     if (command == Open) openSelected();
+    if (command == ActionAll) openActions(nullptr);
+    if (command >= ActionBase && command < ActionBase + (int)actions::registry().size()) openActions(&actions::registry()[command - ActionBase]);
     if (command == CopyPath) copyPath();
     if (command == Properties) properties();
     if (command == Copy) copy(false);
@@ -981,6 +1012,62 @@ static void paintScrollbar(ui::Canvas& canvas) {
                              (bar.right - bar.left) / 2, canvas.fg(.06f * hot));
     canvas.fill(bar, (bar.right - bar.left) / 2, scrollDrag ? canvas.accent() : canvas.fg(.28f + .3f * hot));
 }
+// The items that can be on screen, and the box one item is painted (and hit) in.
+static void visibleItems(const RECT& client, int& first, int& count) {
+    first = ListView_GetTopIndex(list);
+    count = ListView_GetCountPerPage(list) + 2;
+    if (gridView) {
+        POINT origin{};
+        ListView_GetOrigin(list, &origin);
+        int columns = std::max(1L, client.right / px(146));
+        first = columns * std::max(0L, origin.y / px(126) - 1);
+        count = columns * (client.bottom / px(126) + 4);
+    }
+}
+static bool itemBox(int index, const RECT& client, RECT& row) {
+    if (!ListView_GetItemRect(list, index, &row, LVIR_BOUNDS)) return false;
+    if (gridView) {
+        RECT iconBox{};
+        ListView_GetItemRect(list, index, &iconBox, LVIR_ICON);
+        int center = (iconBox.left + iconBox.right) / 2;
+        row = {center - px(69), iconBox.top - px(3), center + px(69), iconBox.top + px(115)};
+    } else { row.left = 0; row.right = client.right - px(14); }
+    return true;
+}
+// Rubber-band selection: a press on empty space of the list drags a rectangle, the items it touches are selected live.
+static bool marquee = false;
+static POINT marqueeFrom{}, marqueeTo{};
+static std::vector<int> marqueeBase; // Ctrl: the selection before the drag
+static RECT marqueeRect() {
+    return {std::min(marqueeFrom.x, marqueeTo.x), std::min(marqueeFrom.y, marqueeTo.y), std::max(marqueeFrom.x, marqueeTo.x), std::max(marqueeFrom.y, marqueeTo.y)};
+}
+static RECT shownArea() {
+    RECT client{};
+    GetClientRect(list, &client);
+    client.right = layout.list.right - layout.list.left;
+    return client;
+}
+static bool itemAt(POINT point) {
+    RECT client = shownArea(), row{};
+    int first = 0, count = 0;
+    visibleItems(client, first, count);
+    for (int index = first; index < std::min((int)entries.size(), first + count); ++index)
+        if (itemBox(index, client, row) && PtInRect(&row, point)) return true;
+    return false;
+}
+static void marqueeSelect() {
+    RECT client = shownArea(), row{}, box = marqueeRect(), hit{};
+    box.right++; box.bottom++; // a drag along one line still touches items
+    int first = 0, count = 0;
+    visibleItems(client, first, count);
+    for (int index = first; index < std::min((int)entries.size(), first + count); ++index) {
+        if (!itemBox(index, client, row)) continue;
+        bool want = IntersectRect(&hit, &row, &box) || std::find(marqueeBase.begin(), marqueeBase.end(), index) != marqueeBase.end();
+        if (want != ((ListView_GetItemState(list, index, LVIS_SELECTED) & LVIS_SELECTED) != 0))
+            ListView_SetItemState(list, index, want ? LVIS_SELECTED : 0, LVIS_SELECTED);
+    }
+    InvalidateRect(list, nullptr, FALSE);
+}
 static void paintList() {
     PAINTSTRUCT paintState{};
     BeginPaint(list, &paintState);
@@ -988,26 +1075,12 @@ static void paintList() {
     if (context) {
         context->Clear(render::color(style.bg));
         ui::Canvas canvas{context, device.write, style};
-        RECT client{};
-        GetClientRect(list, &client);
-        client.right = layout.list.right - layout.list.left; // what shows; the strip beyond it holds the hidden native bar
-        int first = ListView_GetTopIndex(list), count = ListView_GetCountPerPage(list) + 2;
-        if (gridView) {
-            POINT origin{};
-            ListView_GetOrigin(list, &origin);
-            int columns = std::max(1L, client.right / px(146));
-            first = columns * std::max(0L, origin.y / px(126) - 1);
-            count = columns * (client.bottom / px(126) + 4);
-        }
+        RECT client = shownArea(); // what shows; the strip beyond it holds the hidden native bar
+        int first = 0, count = 0;
+        visibleItems(client, first, count);
         for (int index = first; index < std::min((int)entries.size(), first + count); ++index) {
             RECT row{};
-            if (!ListView_GetItemRect(list, index, &row, LVIR_BOUNDS)) continue;
-            if (gridView) {
-                RECT iconBox{};
-                ListView_GetItemRect(list, index, &iconBox, LVIR_ICON);
-                int center = (iconBox.left + iconBox.right) / 2;
-                row = {center - px(69), iconBox.top - px(3), center + px(69), iconBox.top + px(115)};
-            } else { row.left = 0; row.right = client.right - px(14); }
+            if (!itemBox(index, client, row)) continue;
             const auto& entry = entries[index];
             bool selected = (ListView_GetItemState(list, index, LVIS_SELECTED) & LVIS_SELECTED) != 0;
             ui::State state;
@@ -1070,6 +1143,12 @@ static void paintList() {
         if (entries.empty() && !directory.empty() && !GetPropW(window, L"Shellarchy.Files.Loading"))
             canvas.text(tr::get(tabs[activeTab].query.empty() ? tr::FilesEmpty : tr::FilesNoMatches), client,
                         14, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.6f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        if (marquee) {
+            RECT box = marqueeRect();
+            auto shape = D2D1::RectF((float)box.left, (float)box.top, (float)box.right + 1, (float)box.bottom + 1);
+            canvas.fill(shape, 2, canvas.accent(.18f));
+            canvas.stroke(shape, 2, canvas.accent(.7f));
+        }
         paintScrollbar(canvas);
         listTarget.end();
     }
@@ -1100,6 +1179,30 @@ static LRESULT CALLBACK listProc(HWND control, UINT message, WPARAM first, LPARA
             wake();
             return 0;
         }
+    }
+    if (message == WM_LBUTTONDOWN && !ListView_GetEditControl(control) && !itemAt({GET_X_LPARAM(second), GET_Y_LPARAM(second)})) {
+        marqueeBase.clear();
+        if (GetKeyState(VK_CONTROL) < 0)
+            for (int at = -1; (at = ListView_GetNextItem(control, at, LVNI_SELECTED)) >= 0;) marqueeBase.push_back(at);
+        else ListView_SetItemState(control, -1, 0, LVIS_SELECTED);
+        marquee = true;
+        marqueeFrom = marqueeTo = {GET_X_LPARAM(second), GET_Y_LPARAM(second)};
+        SetFocus(control);
+        SetCapture(control);
+        InvalidateRect(control, nullptr, FALSE);
+        return 0;
+    }
+    if (marquee && message == WM_MOUSEMOVE) {
+        RECT area = shownArea();
+        marqueeTo = {std::clamp((int)GET_X_LPARAM(second), 0, (int)area.right), std::clamp((int)GET_Y_LPARAM(second), 0, (int)area.bottom)};
+        marqueeSelect();
+        return 0;
+    }
+    if (marquee && (message == WM_LBUTTONUP || message == WM_CAPTURECHANGED)) {
+        marquee = false;
+        if (message == WM_LBUTTONUP) ReleaseCapture();
+        InvalidateRect(control, nullptr, FALSE);
+        return 0;
     }
     if (scrollDrag && message == WM_MOUSEMOVE) {
         RECT track{}, thumb{};
@@ -1186,6 +1289,20 @@ static void showMenu(POINT point, bool sorting, bool viewMenu) {
                      ui::MenuItem::line(),
                      newFolder,
                      propertiesItem};
+            if (auto fits = actionsForSelection(); !fits.empty()) { // "Actions ›": only what fits every selected file
+                ui::MenuItem allItem, actionsItem; // one submenu level: the menu kit supports no deeper nesting
+                for (auto* action : fits) {
+                    ui::MenuItem target;
+                    target.id = ActionBase + (int)(action - actions::registry().data());
+                    target.label = std::wstring(tr::pick(L"Convert to ", L"Конвертировать в ")) + tr::pick(action->en, action->ru);
+                    actionsItem.sub.push_back(target);
+                }
+                allItem.id = ActionAll;
+                allItem.label = tr::pick(L"All actions…", L"Все действия…");
+                actionsItem.label = tr::pick(L"Actions", L"Действия");
+                actionsItem.sub.insert(actionsItem.sub.end(), {ui::MenuItem::line(), allItem});
+                items.insert(items.begin() + 8, actionsItem); // before the separator above "New folder"
+            }
         }
     }
     ui::MenuPlacement placement;

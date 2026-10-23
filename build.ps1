@@ -43,6 +43,8 @@ try {
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
     & $Compiler c++ @common src/snip.cpp -o "$out\ShellarchySnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
+    & $Compiler c++ @common src/actions.cpp -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    if ($LASTEXITCODE) { throw 'Actions build failed' }
     & $Compiler c++ @common src/onboarding.cpp -o "$out\ShellarchyOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\onboarding') -Destination $out -Recurse -Force
@@ -178,6 +180,10 @@ try {
         if ($LASTEXITCODE) { throw 'Quick preview test build failed' }
         & "$out\peek-tests.exe" "$out\ShellarchyPeek.exe"
         if ($LASTEXITCODE) { throw 'Quick preview tests failed' }
+        & $Compiler c++ @common tests/actions_ui.cpp -o "$out\actions-tests.exe" -municode @libs -luuid -lwindowscodecs -loleaut32
+        if ($LASTEXITCODE) { throw 'Actions test build failed' }
+        & "$out\actions-tests.exe" "$out\ShellarchyActions.exe"
+        if ($LASTEXITCODE) { throw 'Actions tests failed' }
         & $Compiler c++ @common tests/game_idle.cpp -o "$out\game-idle-tests.exe" -municode @libs -ldbghelp
         if ($LASTEXITCODE) { throw 'Game idle test build failed' }
         & "$out\game-idle-tests.exe" "$out\Shellarchy.exe"

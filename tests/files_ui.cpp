@@ -135,6 +135,39 @@ int wmain() {
             }
         }
     }
+    { // rubber band: a press on empty space below the items drags a rectangle, the items it touches get selected
+        RECT tall{0, 0, 1320, 2300};
+        SendMessageW(uiBrowser, WM_DPICHANGED, MAKEWPARAM(96, 96), (LPARAM)&tall);
+        auto sweep = [&](POINT from, POINT to) {
+            auto control = GetDlgItem(uiBrowser, 11);
+            ListView_SetItemState(control, -1, 0, LVIS_SELECTED);
+            SendMessageW(control, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(from.x, from.y));
+            SendMessageW(control, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM((from.x + to.x) / 2, (from.y + to.y) / 2));
+            SendMessageW(control, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(to.x, to.y));
+            int live = ListView_GetSelectedCount(control); // selected while the button is still down
+            SendMessageW(control, WM_LBUTTONUP, 0, MAKELPARAM(to.x, to.y));
+            return live == ListView_GetSelectedCount(control) ? live : -1;
+        };
+        for (int command : {ViewList, ViewGrid}) {
+            SendMessageW(uiBrowser, WM_COMMAND, command, 0);
+            auto control = GetDlgItem(uiBrowser, 11);
+            RECT last{}, other{}, view{};
+            GetClientRect(control, &view);
+            ListView_EnsureVisible(control, 0, FALSE);
+            verify(ListView_GetItemRect(control, 44, &last, LVIR_BOUNDS) && last.bottom + 40 < view.bottom, "tall window leaves empty space below the last item");
+            if (command == ViewList) {
+                verify(ListView_GetItemRect(control, 40, &other, LVIR_BOUNDS), "list row 40 located");
+                int picked = sweep({300, last.bottom + 20}, {300, (other.top + other.bottom) / 2});
+                verify(picked == 5 && (ListView_GetItemState(control, 40, LVIS_SELECTED) & LVIS_SELECTED) && !(ListView_GetItemState(control, 39, LVIS_SELECTED) & LVIS_SELECTED),
+                       "list: dragging a rectangle from empty space selects exactly the rows it touches");
+            } else {
+                verify(ListView_GetItemRect(control, 0, &other, LVIR_BOUNDS), "grid tile 0 located");
+                int picked = sweep({view.right - 60, last.bottom + 40}, {(other.left + other.right) / 2, (other.top + other.bottom) / 2});
+                verify(picked == 45, "grid: dragging a rectangle from empty space selects the tiles it touches");
+            }
+            ListView_SetItemState(control, -1, 0, LVIS_SELECTED);
+        }
+    }
     RECT previewSize{0, 0, 1980, 1230};
     SendMessageW(uiBrowser, WM_DPICHANGED, MAKEWPARAM(144, 144), (LPARAM)&previewSize);
     selectFile(L"text.txt", filepreview::Kind::Text);
