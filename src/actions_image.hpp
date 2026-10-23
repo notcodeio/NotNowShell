@@ -111,6 +111,7 @@ struct Params {
     int compressQuality = 80; // Compress: JPEG quality (PNG is re-packed losslessly)
     int resizeTarget = 1920; // Resize: the long side in pixels, negative = percent
     actions::PageRanges pages; // Extract pages
+    int organizeMode = 0; // Sort into folders: 0 by kind, 1 by month, 2 by extension
 };
 // Blocks until the job's memory estimate fits the shared budget; false = cancelled meanwhile. The caller releases after the job.
 using Reserve = std::function<bool(uint64_t)>;

@@ -74,7 +74,7 @@ inline bool readable(FileKind k) {
 // ---- Action registry ------------------------------------------------------------------------------------------------
 // Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
 // (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
-enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Pack, Untar, Clean, Inspect, Rename };
+enum class Op { Convert, Compress, Resize, Pdf, Merge, Extract, Split, Zip, Unzip, Pack, Untar, Clean, Inspect, Organize, Rename };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
     const wchar_t* en; // the full label
@@ -103,6 +103,7 @@ inline const std::vector<Action>& registry() {
         {L"archive.extract", L"Extract archive", L"Распаковать архив", Op::Untar, FileKind::Unknown, L""},
         {L"clean", L"Remove photo metadata", L"Удалить данные из фото", Op::Clean, FileKind::Unknown, L""},
         {L"inspect", L"File info and SHA-256", L"Свойства и SHA-256", Op::Inspect, FileKind::Unknown, L""},
+        {L"organize", L"Sort into folders…", L"Разложить по папкам…", Op::Organize, FileKind::Unknown, L""},
         {L"rename", L"Rename…", L"Переименовать…", Op::Rename, FileKind::Unknown, L""},
     };
     return all;
@@ -118,6 +119,7 @@ inline std::vector<const Action*> availableActions(const std::vector<FileKind>& 
     for (auto k : kinds) stripable = stripable && (k == FileKind::Jpeg || k == FileKind::Png);
     for (const auto& action : registry()) {
         if (action.op == Op::Inspect) { out.push_back(&action); continue; } // any files
+        if (action.op == Op::Organize) { if (kinds.size() > 1) out.push_back(&action); continue; } // sorting one file is pointless
         if (action.op == Op::Clean) { if (stripable) out.push_back(&action); continue; } // JPEG and PNG only: they are cleaned without re-encoding
         if (action.op == Op::Zip) { out.push_back(&action); continue; } // any files
         if (action.op == Op::Unzip) { if (zips) out.push_back(&action); continue; }
@@ -278,6 +280,70 @@ inline bool safeEntryPath(const std::wstring& raw, std::wstring& out, bool& fold
 }
 // A huge result from a tiny archive ("zip bomb"): over 1 GB unpacked at more than 1000 times the packed size, or over 16 GB at all.
 inline bool zipBomb(uint64_t packed, uint64_t unpacked) { return unpacked > (16ull << 30) || (unpacked > (1ull << 30) && unpacked / std::max<uint64_t>(1, packed) > 1000); }
+// ---- Smart Organizer ---------------------------------------------------------------------------------------------------------------
+// "Sort into folders": the files are moved into sub-folders of the folder they are in (or of the chosen folder). Mode 0: by kind of file (from the
+// extension), 1: by month of the last change ("2024-05"), 2: by extension ("PNG").
+constexpr int OrganizeModes = 3;
+inline int categoryOf(const std::wstring& ext) { // ext: lower case, with the dot
+    static const std::vector<std::vector<std::wstring>> lists = {
+        {L".png", L".jpg", L".jpeg", L".jpe", L".jfif", L".gif", L".bmp", L".dib", L".tif", L".tiff", L".webp", L".heic", L".heif", L".avif", L".svg", L".ico", L".psd", L".raw", L".cr2", L".nef", L".arw", L".dng"},
+        {L".mp4", L".mkv", L".avi", L".mov", L".wmv", L".flv", L".webm", L".m4v", L".mpg", L".mpeg"},
+        {L".mp3", L".wav", L".flac", L".ogg", L".m4a", L".aac", L".wma", L".opus", L".mid"},
+        {L".pdf", L".doc", L".docx", L".xls", L".xlsx", L".ppt", L".pptx", L".txt", L".rtf", L".odt", L".ods", L".odp", L".csv", L".md", L".epub", L".fb2", L".djvu"},
+        {L".zip", L".7z", L".rar", L".tar", L".gz", L".tgz", L".xz", L".bz2", L".zst", L".iso"},
+        {L".exe", L".msi", L".bat", L".cmd", L".ps1", L".apk"}};
+    for (size_t i = 0; i < lists.size(); ++i)
+        if (std::find(lists[i].begin(), lists[i].end(), ext) != lists[i].end()) return (int)i;
+    return (int)lists.size(); // other
+}
+inline const wchar_t* categoryName(int c, bool russian) {
+    static const wchar_t* names[7][2] = {{L"Pictures", L"Изображения"}, {L"Video", L"Видео"}, {L"Audio", L"Аудио"}, {L"Documents", L"Документы"}, {L"Archives", L"Архивы"}, {L"Programs", L"Программы"}, {L"Other", L"Прочее"}};
+    return names[std::clamp(c, 0, 6)][russian];
+}
+// Year and month from FILETIME ticks (100 ns since 1601), local time already applied by the caller.
+inline void monthOfTicks(uint64_t ticks, int& year, int& month) {
+    int64_t z = (int64_t)(ticks / 864000000000ull) - 134774 + 719468; // days since 1970, shifted to 0000-03-01
+    int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+    int64_t doe = z - era * 146097, yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365, doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+    month = (int)(mp < 10 ? mp + 3 : mp - 9);
+    year = (int)(yoe + era * 400 + (month <= 2));
+}
+// The sub-folder a file goes to; ticks are only used by mode 1.
+inline std::wstring organizeFolder(int mode, const std::wstring& leaf, uint64_t ticks, bool russian) {
+    if (mode == 1) {
+        int y, m;
+        monthOfTicks(ticks, y, m);
+        wchar_t text[16];
+        swprintf(text, 16, L"%04d-%02d", y, m);
+        return text;
+    }
+    auto ext = extensionOf(leaf);
+    if (mode == 2) {
+        while (!ext.empty() && (ext.back() == L' ' || ext.back() == L'.')) ext.pop_back();
+        if (ext.size() < 2) return russian ? L"Без расширения" : L"No extension";
+        std::wstring up = ext.substr(1);
+        for (auto& c : up)
+            if (c >= L'a' && c <= L'z') c = (wchar_t)(c - L'a' + L'A');
+        return up;
+    }
+    return categoryName(categoryOf(ext), russian);
+}
+struct OrganizeCount {
+    std::wstring folder;
+    int count = 0;
+};
+// The folders a selection would make, biggest first (the preview of the Options page).
+inline std::vector<OrganizeCount> organizeCounts(int mode, const std::vector<std::wstring>& leaves, const std::vector<uint64_t>& ticks, bool russian) {
+    std::vector<OrganizeCount> out;
+    for (size_t i = 0; i < leaves.size(); ++i) {
+        auto folder = organizeFolder(mode, leaves[i], i < ticks.size() ? ticks[i] : 0, russian);
+        auto at = std::find_if(out.begin(), out.end(), [&](const OrganizeCount& o) { return lowerAscii(o.folder) == lowerAscii(folder); });
+        if (at == out.end()) out.push_back({folder, 1});
+        else ++at->count;
+    }
+    std::stable_sort(out.begin(), out.end(), [](const OrganizeCount& a, const OrganizeCount& b) { return a.count > b.count; });
+    return out;
+}
 // ---- Output names ----------------------------------------------------------------------------------------------------
 // "name.jpg" for n <= 1, "name (2).jpg", "name (3).jpg" ...
 inline std::wstring candidateName(const std::wstring& stem, const std::wstring& ext, int n) {

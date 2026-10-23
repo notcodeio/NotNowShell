@@ -25,10 +25,10 @@ template <class Check> void runActionsTests(Check check) {
         return s;
     };
     check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: a PNG selection does not offer PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: three PNGs: still no PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: a mixed selection offers every target");
+    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect organize rename ", "actions: three PNGs: still no PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect organize rename ", "actions: a mixed selection offers every target");
     check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize pdf zip pack.7z pack.targz clean inspect rename ", "actions: a JPEG selection does not offer JPEG");
-    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf zip pack.7z pack.targz inspect rename ", "actions: GIF in the selection: no Compress");
+    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize pdf zip pack.7z pack.targz inspect organize rename ", "actions: GIF in the selection: no Compress");
     check(byId(L"compress") && byId(L"compress")->op == Op::Compress && !byId(L"nope") && convertByExtension(L"webp") == byId(L"convert.webp") && !convertByExtension(L"min"),
           "actions: lookup by id and by extension");
     check(outputKind(*byId(L"resize"), FileKind::Gif) == FileKind::Png && outputKind(*byId(L"compress"), FileKind::Jpeg) == FileKind::Jpeg && outputKind(*byId(L"convert.webp"), FileKind::Png) == FileKind::WebP &&
@@ -54,7 +54,7 @@ template <class Check> void runActionsTests(Check check) {
           "actions: memory budget min(25% free, 2 GB, memoryMb)");
     check(admit(0, 5ull << 30, 1ull << 30, 0) && !admit(900, 200, 1000, 1) && admit(700, 300, 1000, 2), "actions: a job waits for the budget, one too large runs alone");
     check(workerCount(16, 200) == 4 && workerCount(4, 200) == 2 && workerCount(1, 200) == 1 && workerCount(16, 2) == 2 && workerCount(16, 0) == 1, "actions: min(cores/2, 4) workers");
-    check(availableActions({}).empty() && ids(availableActions({FileKind::Png, FileKind::Unknown})) == L"zip pack.7z pack.targz inspect rename " && ids(availableActions({FileKind::WebP})) == L"zip pack.7z pack.targz inspect rename ",
+    check(availableActions({}).empty() && ids(availableActions({FileKind::Png, FileKind::Unknown})) == L"zip pack.7z pack.targz inspect organize rename " && ids(availableActions({FileKind::WebP})) == L"zip pack.7z pack.targz inspect rename ",
           "actions: nothing for an empty selection; a file that cannot be read only gets Rename");
     check(convertByExtension(L"jpg") && convertByExtension(L".JPEG") == convertByExtension(L"jpg") && convertByExtension(L"tif") == convertByExtension(L"tiff") && convertByExtension(L"png") &&
               convertByExtension(L"bmp") && !convertByExtension(L"gif") && !convertByExtension(L""),
@@ -162,8 +162,8 @@ template <class Check> void runActionsTests(Check check) {
             return s;
         };
         check(detectKind((const unsigned char*)"%PDF-1.7", 8) == FileKind::Pdf && kindFromExtension(L"a.PDF") == FileKind::Pdf && !readable(FileKind::Pdf), "actions pdf: a PDF is recognised and is not a picture");
-        check(ids2(availableActions({FileKind::Pdf})) == L"pdf.extract pdf.split zip pack.7z pack.targz inspect rename " && ids2(availableActions({FileKind::Pdf, FileKind::Pdf})) == L"pdf.merge pdf.extract pdf.split zip pack.7z pack.targz inspect rename " &&
-                  ids2(availableActions({FileKind::Pdf, FileKind::Png})) == L"zip pack.7z pack.targz inspect rename ",
+        check(ids2(availableActions({FileKind::Pdf})) == L"pdf.extract pdf.split zip pack.7z pack.targz inspect rename " && ids2(availableActions({FileKind::Pdf, FileKind::Pdf})) == L"pdf.merge pdf.extract pdf.split zip pack.7z pack.targz inspect organize rename " &&
+                  ids2(availableActions({FileKind::Pdf, FileKind::Png})) == L"zip pack.7z pack.targz inspect organize rename ",
               "actions pdf: Merge needs two PDFs; a PDF mixed with a picture only gets Rename");
         auto pages = [](const wchar_t* text, int total) {
             std::vector<int> out;
@@ -185,14 +185,14 @@ template <class Check> void runActionsTests(Check check) {
         };
         check(detectKind((const unsigned char*)"PK\x03\x04xxxx", 8) == FileKind::Zip && detectKind((const unsigned char*)"PK\x05\x06xxxx", 8) == FileKind::Zip && kindFromExtension(L"a.ZIP") == FileKind::Zip,
               "actions zip: a ZIP is recognised by its first bytes");
-        check(ids3(availableActions({FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz inspect rename " && ids3(availableActions({FileKind::Zip, FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz inspect rename " &&
-                  ids3(availableActions({FileKind::Zip, FileKind::Pdf})) == L"zip pack.7z pack.targz inspect rename ",
+        check(ids3(availableActions({FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz inspect rename " && ids3(availableActions({FileKind::Zip, FileKind::Zip})) == L"zip zip.extract pack.7z pack.targz inspect organize rename " &&
+                  ids3(availableActions({FileKind::Zip, FileKind::Pdf})) == L"zip pack.7z pack.targz inspect organize rename ",
               "actions zip: Extract needs ZIPs only, Add to ZIP takes any files");
         check(detectKind((const unsigned char*)"7z\xBC\xAF\x27\x1C\0\4", 8) == FileKind::Archive && detectKind((const unsigned char*)"Rar!\x1A\x07\1\0", 8) == FileKind::Archive && detectKind((const unsigned char*)"\x1F\x8B\x08\0", 4) == FileKind::Archive &&
                   detectKind((const unsigned char*)"BZh9", 4) == FileKind::Archive && detectKind((const unsigned char*)"BZhx", 4) == FileKind::Unknown && kindFromExtension(L"a.TAR") == FileKind::Archive && kindFromExtension(L"a.tar.gz") == FileKind::Archive &&
                   kindFromExtension(L"a.7z") == FileKind::Archive,
               "actions tar: 7z, RAR, gzip, bzip2 by bytes; tar family by extension");
-        check(ids3(availableActions({FileKind::Archive})) == L"zip pack.7z pack.targz archive.extract inspect rename " && ids3(availableActions({FileKind::Archive, FileKind::Zip})) == L"zip pack.7z pack.targz inspect rename " &&
+        check(ids3(availableActions({FileKind::Archive})) == L"zip pack.7z pack.targz archive.extract inspect rename " && ids3(availableActions({FileKind::Archive, FileKind::Zip})) == L"zip pack.7z pack.targz inspect organize rename " &&
                   ids3(availableActions({FileKind::Archive}, false)) == L"zip inspect rename " && availableActions({FileKind::Archive}, false).size() == 3,
               "actions tar: Extract archive needs archives only; without Windows tar.exe the 7z/TAR actions are not offered");
         auto safe = [](const wchar_t* raw) {
@@ -284,6 +284,22 @@ template <class Check> void runActionsTests(Check check) {
         check(stripPng(png, pngClean, pngFound) && pngFound.gps && !has(pngClean, "someone") && !has(pngClean, "eXIf") && !has(pngClean, "tIME") && has(pngClean, "pixels") && has(pngClean, "IHDR") &&
                   pngClean.size() < png.size() && pngSize(pngClean.data(), pngClean.size(), pw, ph) && pw == 5 && ph == 7,
               "actions clean: a PNG loses text, Exif and time chunks and keeps the pixels");
+    }
+    {
+        auto ticks = [](uint64_t unix) { return (unix + 11644473600ull) * 10000000ull; };
+        auto month = [&](uint64_t unix) { return organizeFolder(1, L"x", ticks(unix), false); };
+        check(month(1715904000) == L"2024-05" && month(946684800) == L"2000-01" && month(946598400) == L"1999-12" && month(951782400) == L"2000-02" && month(951868800) == L"2000-03" && month(1709164800) == L"2024-02" &&
+                  month(1709251200) == L"2024-03" && month(1709337600) == L"2024-03",
+              "actions organize: month folders from FILETIME (leap days, year ends)");
+        check(organizeFolder(0, L"a.JPG", 0, false) == L"Pictures" && organizeFolder(0, L"a.mp3", 0, true) == L"Аудио" && organizeFolder(0, L"a.xyz", 0, false) == L"Other" && organizeFolder(0, L"noext", 0, false) == L"Other" &&
+                  organizeFolder(0, L"setup.exe", 0, false) == L"Programs" && organizeFolder(0, L"a.tar.gz", 0, false) == L"Archives" && organizeFolder(2, L"photo.jpeg", 0, false) == L"JPEG" &&
+                  organizeFolder(2, L"README", 0, false) == L"No extension" && organizeFolder(2, L"a. ", 0, true) == L"Без расширения" && organizeFolder(2, L".gitignore", 0, false) == L"No extension",
+              "actions organize: folders by kind and by extension");
+        auto counts = organizeCounts(0, {L"a.png", L"b.jpg", L"c.PDF", L"d.png", L"e.zzz"}, {}, false);
+        check(counts.size() == 3 && counts[0].folder == L"Pictures" && counts[0].count == 3 && counts[1].count == 1 && organizeCounts(2, {L"a.png", L"b.PNG"}, {}, false).size() == 1,
+              "actions organize: the preview counts folders, biggest first, case-insensitively");
+        check(byId(L"organize") && ids(availableActions({FileKind::Png})).find(L"organize") == std::wstring::npos && ids(availableActions({FileKind::Png, FileKind::Png})).find(L"organize") != std::wstring::npos,
+              "actions organize: offered for two files or more");
     }
     check(countText(1, true, false) == L"1 image" && countText(20, true, false) == L"20 images" && countText(1, true, true) == L"1 изображение" && countText(3, true, true) == L"3 изображения" &&
               countText(11, true, true) == L"11 изображений" && countText(21, true, true) == L"21 изображение" && countText(2, false, false) == L"2 files",
