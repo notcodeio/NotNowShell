@@ -147,7 +147,15 @@ inline const std::vector<Field>& fields() {
         {0, L"wallpapers", L"6", L"", Kind::Text},
         {0, L"wallpapers", L"7", L"", Kind::Text},
         {0, L"wallpapers", L"8", L"", Kind::Text},
-        {0, L"wallpapers", L"9", L"", Kind::Text}
+        {0, L"wallpapers", L"9", L"", Kind::Text},
+        {5, L"actions", L"convert.png", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {5, L"actions", L"convert.jpeg", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {5, L"actions", L"convert.webp", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {5, L"actions", L"convert.bmp", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {5, L"actions", L"convert.tiff", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {5, L"actions", L"compress", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {5, L"actions", L"resize", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
+        {5, L"actions", L"rename", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}}
     };
     return values;
 }

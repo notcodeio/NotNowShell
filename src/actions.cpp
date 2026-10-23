@@ -7,9 +7,13 @@
 #include "crash_handler.hpp"
 #include "actions_model.hpp"
 #include "actions_image.hpp"
+#include "actions_rename.hpp"
+#include "config_transaction.hpp"
+#include "text_field.hpp"
 #include <shellapi.h>
 #include <shobjidl.h>
 #include <condition_variable>
+#include <ctime>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -26,8 +30,8 @@ static std::wstring configPath;
 static const wchar_t* ActionsClass = L"Shellarchy.Actions";
 enum : UINT { WM_LISTED = WM_APP + 1, WM_PROGRESS = WM_APP + 2, WM_FINISHED = WM_APP + 3, WM_ESTIMATE = WM_APP + 4 };
 enum : UINT_PTR { AnimTimer = 1 };
-enum Id { IdClose = 1, IdCancel, IdFolder, IdDone, IdChange, IdReset, IdStart, IdBack, IdAction = 100, IdPreset = 200 };
-enum class Phase { Loading, Choose, Options, Running, Finished };
+enum Id { IdClose = 1, IdCancel, IdFolder, IdDone, IdChange, IdReset, IdStart, IdBack, IdHistory, IdField = 50, IdAction = 100, IdPreset = 200 };
+enum class Phase { Loading, Choose, Options, Rename, History, Running, Finished };
 struct Job {
     std::wstring path, leaf, message, warning, output;
     actions::FileKind kind = actions::FileKind::Unknown;
@@ -77,12 +81,19 @@ static std::unique_ptr<Estimate> estimate; // the latest one for the current gen
 static std::wstring outFolder; // empty = next to the originals; set by --out or "Change…" (not persisted)
 static std::vector<std::wstring> listFromArgs;
 static HANDLE listPipe = nullptr;
+static textfield::Field fields[3]; // Rename: template, find, replace
+static int focus = 0, fieldScroll[3]{};
+static std::vector<actions::RenameEntry> renamePlan;
+static bool appendJobs = false;
+static std::thread loader;
+static std::vector<actions::HistoryEntry> history;
 static int px(int n) { return MulDiv(n, dpi, 96); }
 static void wake() {
     if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
     frames.enable(true);
 }
 static std::wstring estimateText();
+static std::wstring renameSummary();
 static std::wstring statusText() {
     using actions::JobState;
     int done = 0, failed = 0, skipped = 0, stopped = 0, total = 0, finishedCount = 0;
@@ -102,6 +113,8 @@ static std::wstring statusText() {
     if (phase == Phase::Loading) return tr::pick(L"Reading the list…", L"Чтение списка…");
     if (phase == Phase::Choose) return available.empty() ? tr::pick(L"No actions for these files", L"Для этих файлов нет действий") : tr::pick(L"Choose an action", L"Выберите действие");
     if (phase == Phase::Options) return estimateText();
+    if (phase == Phase::Rename) return renameSummary();
+    if (phase == Phase::History) return tr::pick(L"History", L"История");
     if (phase == Phase::Running) {
         std::wstring text = std::to_wstring(finishedCount) + L" / " + std::to_wstring(total);
         if (pausedWorkers > 0) text += tr::pick(L"  ·  paused: a game is running", L"  ·  пауза: запущена игра");
@@ -110,7 +123,7 @@ static std::wstring statusText() {
     auto op = chosen ? chosen->op : actions::Op::Convert;
     std::wstring text = cancelled ? tr::pick(L"Cancelled", L"Отменено") : tr::pick(L"Done", L"Готово");
     text += L": " + std::to_wstring(done) +
-            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
+            (op == actions::Op::Compress ? tr::pick(L" compressed, ", L" сжато, ") : op == actions::Op::Rename ? tr::pick(L" renamed, ", L" переименовано, ") : op == actions::Op::Resize ? tr::pick(L" resized, ", L" изменено, ") : tr::pick(L" converted, ", L" сконвертировано, ")) +
             std::to_wstring(failed) + tr::pick(L" failed", L" с ошибкой");
     if (skipped) text += L", " + std::to_wstring(skipped) + tr::pick(L" skipped", L" пропущено");
     if (stopped) text += L", " + std::to_wstring(stopped) + tr::pick(L" cancelled", L" отменено");
@@ -220,6 +233,7 @@ static void startRun(const actions::Action* action) {
     stopEstimate();
     chosen = action;
     params.action = action;
+    if (action->op == actions::Op::Compress || action->op == actions::Op::Resize) writeConfigValue(configPath.c_str(), L"actions", (std::wstring(L"preset.") + action->id).c_str(), std::to_wstring(preset).c_str());
     if (action->op == actions::Op::Compress) params.compressQuality = actions::CompressQuality[std::clamp(preset, 0, 2)];
     if (action->op == actions::Op::Resize) params.resizeTarget = actions::ResizeTarget[std::clamp(preset, 0, 3)];
     cancel = false;
@@ -306,11 +320,201 @@ static void startEstimate() {
         }).detach();
     } catch (...) { --estimatesAlive; }
 }
+static int presetCount();
 static void openOptions(const actions::Action* action) {
     chosen = action;
-    preset = 1;
+    preset = std::clamp(number(configPath.c_str(), L"actions", (std::wstring(L"preset.") + action->id).c_str(), 1, 0, 3), 0, presetCount() - 1); // the last one used
     phase = Phase::Options;
     startEstimate();
+}
+// ---- Rename --------------------------------------------------------------------------------------------------------------------
+static const actions::Action* renameAction() { return actions::byId(L"rename"); }
+static void replan() {
+    actions::RenameSpec spec;
+    spec.tmpl = fields[0].text;
+    spec.find = fields[1].text;
+    spec.replace = fields[2].text;
+    std::vector<std::wstring> paths;
+    for (const auto& j : jobs) paths.push_back(j.path);
+    // shortcut: one attribute query per file on the UI thread while typing; move it to a thread for thousands of files on a network drive
+    renamePlan = actions::planRename(paths, spec, [](const std::wstring& p) { return actionsimage::exists(p); });
+}
+static std::wstring renameSummary() {
+    int ok = 0, bad = 0;
+    for (const auto& e : renamePlan) {
+        ok += e.status == actions::RenameStatus::Ok;
+        bad += actions::renameError(e.status);
+    }
+    if (bad) return std::wstring(tr::pick(L"Problems: ", L"Проблем: ")) + std::to_wstring(bad) + tr::pick(L"  ·  fix them to continue", L"  ·  исправьте, чтобы продолжить");
+    return std::wstring(tr::pick(L"Will be renamed: ", L"Будет переименовано: ")) + std::to_wstring(ok);
+}
+static std::wstring renameProblem(actions::RenameStatus s) {
+    using actions::RenameStatus;
+    switch (s) {
+        case RenameStatus::Same: return tr::pick(L"unchanged", L"без изменений");
+        case RenameStatus::Empty: return tr::pick(L"the name would be empty", L"имя было бы пустым");
+        case RenameStatus::Invalid: return tr::pick(L"not allowed in a Windows file name", L"недопустимо для имени файла Windows");
+        case RenameStatus::Duplicate: return tr::pick(L"the same new name as another file", L"такое же новое имя у другого файла");
+        case RenameStatus::Exists: return tr::pick(L"a file with this name already exists", L"файл с таким именем уже есть");
+        case RenameStatus::BadPattern: return tr::pick(L"the search pattern is not valid", L"шаблон поиска записан неверно");
+        default: return L"";
+    }
+}
+static void openRename() {
+    chosen = renameAction();
+    fields[0].setText(ini(configPath.c_str(), L"actions", L"renameTemplate", L"{name}"));
+    fields[1].setText(ini(configPath.c_str(), L"actions", L"renameFind", L""));
+    fields[2].setText(ini(configPath.c_str(), L"actions", L"renameReplace", L""));
+    focus = 0;
+    phase = Phase::Rename;
+    replan();
+}
+static void saveRenameFields() { // the last template is the preset of the next run
+    writeConfigValue(configPath.c_str(), L"actions", L"renameTemplate", fields[0].text.c_str());
+    writeConfigValue(configPath.c_str(), L"actions", L"renameFind", fields[1].text.c_str());
+    writeConfigValue(configPath.c_str(), L"actions", L"renameReplace", fields[2].text.c_str());
+}
+// Renames in place, never replacing a file. A free name is a direct move; a chain (a to b, b to c) or a case-only change goes through a
+// temp name in the same folder first. A file ends up renamed or untouched; Cancel rolls the temp names back.
+static void renameMain(std::vector<actions::RenameEntry> plan) {
+    using actions::JobState;
+    using actions::RenameStatus;
+    DWORD pid = GetCurrentProcessId();
+    std::vector<std::wstring> sources;
+    for (const auto& e : plan) sources.push_back(actions::lowerAscii(e.from));
+    auto finish = [&](size_t i, JobState state, const std::wstring& output, const wchar_t* en = nullptr, const wchar_t* ru = nullptr) {
+        std::lock_guard<std::mutex> guard(lock);
+        jobs[i].output = output;
+        if (en) jobs[i].message = tr::pick(en, ru);
+        setState(jobs[i], state);
+    };
+    auto move = [](const std::wstring& from, const std::wstring& to) { return MoveFileExW(actionsimage::longPath(from).c_str(), actionsimage::longPath(to).c_str(), 0) != 0; };
+    std::vector<std::pair<size_t, std::wstring>> temps; // entry, temp name
+    for (size_t i = 0; i < plan.size(); ++i) {
+        if (plan[i].status != RenameStatus::Ok) continue;
+        if (cancel) {
+            finish(i, JobState::Cancelled, L"");
+            continue;
+        }
+        {
+            std::lock_guard<std::mutex> guard(lock);
+            setState(jobs[i], JobState::Running);
+        }
+        PostMessageW(window, WM_PROGRESS, 0, 0);
+        auto target = actions::lowerAscii(plan[i].to);
+        bool chain = target == sources[i] || std::find(sources.begin(), sources.end(), target) != sources.end();
+        if (!chain) {
+            if (move(plan[i].from, plan[i].to)) finish(i, JobState::Done, plan[i].to);
+            else finish(i, JobState::Failed, L"", L"Cannot rename: the file is in use or access is denied", L"Не удалось переименовать: файл занят или нет доступа");
+            continue;
+        }
+        auto temp = actions::parentOf(plan[i].from) + L".~shellarchy-" + std::to_wstring(pid) + L"-" + std::to_wstring(i) + L".tmp";
+        if (move(plan[i].from, temp)) temps.emplace_back(i, temp);
+        else finish(i, JobState::Failed, L"", L"Cannot rename: the file is in use or access is denied", L"Не удалось переименовать: файл занят или нет доступа");
+    }
+    if (cancel) {
+        for (auto& [i, temp] : temps) {
+            move(temp, plan[i].from);
+            finish(i, JobState::Cancelled, L"");
+        }
+        temps.clear();
+    }
+    for (auto& [i, temp] : temps) { // not cancellable: a handful of renames
+        if (move(temp, plan[i].to)) finish(i, JobState::Done, plan[i].to);
+        else {
+            move(temp, plan[i].from);
+            finish(i, JobState::Failed, L"", L"Cannot rename: the new name is taken or access is denied", L"Не удалось переименовать: имя занято или нет доступа");
+        }
+    }
+    if (--liveWorkers == 0) PostMessageW(window, WM_FINISHED, 0, 0);
+}
+static void startRename() {
+    if (phase != Phase::Rename || !actions::renameStartable(renamePlan)) return;
+    saveRenameFields();
+    chosen = renameAction();
+    cancel = false;
+    cancelled = false;
+    scroll = 0;
+    peakWorkers = 0;
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        for (size_t i = 0; i < jobs.size() && i < renamePlan.size(); ++i)
+            if (renamePlan[i].status == actions::RenameStatus::Same) {
+                jobs[i].message = renameProblem(actions::RenameStatus::Same);
+                setState(jobs[i], actions::JobState::Skipped);
+            }
+    }
+    phase = Phase::Running;
+    liveWorkers = 1;
+    try {
+        workers.emplace_back(renameMain, renamePlan);
+    } catch (...) {
+        liveWorkers = 0;
+        PostMessageW(window, WM_FINISHED, 0, 0);
+    }
+    refreshTitle();
+    InvalidateRect(window, nullptr, FALSE);
+}
+// ---- History ---------------------------------------------------------------------------------------------------------------------
+// %APPDATA%\Shellarchy\actions-history, UTF-8, one line per run, newest first. Two windows finishing together: the last write wins.
+static std::wstring historyPath() {
+    if (auto fake = _wgetenv(L"SHELLARCHY_ACTIONS_HISTORY")) return fake;
+    auto dir = paths::roamingAppData();
+    if (dir.empty()) return L"";
+    dir += L"\\Shellarchy";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir + L"\\actions-history";
+}
+static std::vector<actions::HistoryEntry> readHistory() {
+    std::vector<actions::HistoryEntry> list;
+    auto path = historyPath();
+    HANDLE f = path.empty() ? INVALID_HANDLE_VALUE : CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return list;
+    std::string bytes(1 << 20, '\0'); // 50 short lines; a larger file is cut
+    DWORD got = 0;
+    ReadFile(f, bytes.data(), (DWORD)bytes.size(), &got, nullptr);
+    CloseHandle(f);
+    int n = MultiByteToWideChar(CP_UTF8, 0, bytes.data(), (int)got, nullptr, 0);
+    std::wstring text(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, bytes.data(), (int)got, text.data(), n);
+    for (size_t at = 0; at < text.size() && list.size() < actions::HistoryLimit;) {
+        auto end = text.find(L'\n', at);
+        auto line = text.substr(at, end == std::wstring::npos ? end : end - at);
+        if (!line.empty() && line.back() == L'\r') line.pop_back();
+        actions::HistoryEntry e;
+        if (actions::parseHistoryLine(line, e)) list.push_back(e);
+        if (end == std::wstring::npos) break;
+        at = end + 1;
+    }
+    return list;
+}
+static void recordHistory() {
+    actions::HistoryEntry e;
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        if (jobs.empty() || !chosen) return;
+        e.count = (int)jobs.size();
+        for (const auto& j : jobs) {
+            e.ok += j.state == actions::JobState::Done;
+            e.failed += j.state == actions::JobState::Failed;
+        }
+        e.first = jobs.front().leaf;
+    }
+    if (!e.ok && !e.failed) return;
+    e.when = (uint64_t)time(nullptr);
+    e.id = chosen->id;
+    auto list = actions::addHistory(readHistory(), e);
+    std::wstring text;
+    for (const auto& h : list) text += actions::historyLine(h) + L"\n";
+    int n = WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0, nullptr, nullptr);
+    std::string bytes(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), bytes.data(), n, nullptr, nullptr);
+    auto path = historyPath();
+    HANDLE f = path.empty() ? INVALID_HANDLE_VALUE : CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD put = 0;
+    WriteFile(f, bytes.data(), (DWORD)bytes.size(), &put, nullptr);
+    CloseHandle(f);
 }
 // Opens Explorer on the last result (or the first file). A thread: starting a process must not stall the window.
 static void showInFolder() {
@@ -374,6 +578,7 @@ static int presetCount() { return chosen && chosen->op == actions::Op::Resize ? 
 // A row of the action list: Convert starts at once, Compress and Resize open their parameters.
 static void choose(const actions::Action* action) {
     if (action->op == actions::Op::Convert) startRun(action);
+    else if (action->op == actions::Op::Rename) openRename();
     else openOptions(action);
 }
 static void activate(int id) {
@@ -384,7 +589,13 @@ static void activate(int id) {
     else if (id == IdCancel) requestCancel();
     else if (id == IdFolder) showInFolder();
     else if (id == IdStart && phase == Phase::Options) startRun(chosen);
-    else if (id == IdBack && phase == Phase::Options) {
+    else if (id == IdStart && phase == Phase::Rename) startRename();
+    else if (id == IdHistory && phase == Phase::Choose) {
+        history = readHistory();
+        scroll = 0;
+        phase = Phase::History;
+    } else if (id >= IdField && id < IdField + 3 && phase == Phase::Rename) focus = id - IdField;
+    else if (id == IdBack && (phase == Phase::Options || phase == Phase::Rename || phase == Phase::History)) {
         stopEstimate();
         phase = Phase::Choose;
     } else if (id >= IdPreset && id < IdPreset + presetCount() && phase == Phase::Options && preset != id - IdPreset) {
@@ -396,7 +607,8 @@ static void activate(int id) {
 }
 // ---- Loading the list (thread) ------------------------------------------------------------------------------------------------
 static void loaderMain() {
-    std::vector<std::wstring> paths = listFromArgs;
+    std::vector<std::wstring> paths = std::move(listFromArgs);
+    listFromArgs.clear();
     if (listPipe) {
         std::string bytes;
         char buffer[1 << 15];
@@ -418,7 +630,12 @@ static void loaderMain() {
     }
     {
         std::lock_guard<std::mutex> guard(lock);
-        jobs = std::move(loaded);
+        if (!appendJobs) jobs = std::move(loaded);
+        else
+            for (auto& job : loaded) { // files dropped on the window join the list once
+                auto key = actions::lowerAscii(job.path);
+                if (std::none_of(jobs.begin(), jobs.end(), [&](const Job& o) { return actions::lowerAscii(o.path) == key; })) jobs.push_back(std::move(job));
+            }
     }
     PostMessageW(window, WM_LISTED, 0, 0);
 }
@@ -509,6 +726,74 @@ static void draw() {
                                            L"По длинной стороне, пропорции сохраняются. Картинки меньше этого размера не увеличиваются. Результат сохраняется как «") +
                                       actions::outputStem(tr::pick(L"name", L"имя"), *chosen, actions::ResizeTarget[std::clamp(preset, 0, 3)]) + tr::pick(L"”.", L"».");
         c.paragraph(hint, RECT{body.left, body.top, body.right, body.top + px(80)}, ui::font::Caption, c.fg(ui::alpha::Hint));
+    } else if (phase == Phase::Rename) {
+        const wchar_t* labels[3][2] = {{L"New name  ({name} old name, {n} or {n:3} counter)", L"Новое имя  ({name} старое имя, {n} или {n:3} счётчик)"},
+                                       {L"Find (regular expression, optional)", L"Найти (регулярное выражение, можно пусто)"},
+                                       {L"Replace with  ($1 is a group)", L"Заменить на  ($1 — группа)"}};
+        float size = 14.f * style.s;
+        for (int i = 0; i < 3; ++i) {
+            c.text(tr::pick(labels[i][0], labels[i][1]), RECT{body.left, body.top, body.right, body.top + px(18)}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+            RECT box{body.left, body.top + px(19), body.right, body.top + px(19 + 32)};
+            hits.push_back({box, IdField + i});
+            auto field = render::rect(box);
+            ui::field(c, field, focus == i);
+            auto& f = fields[i];
+            float textLeft = field.left + px(10), textRight = field.right - px(10), visible = textRight - textLeft;
+            auto before = [&](size_t n) { return n ? ui::measure(c.write, f.text.substr(0, n), style.face, size) : 0.f; };
+            float caretX = before(f.caret);
+            if (caretX - fieldScroll[i] > visible - px(6)) fieldScroll[i] = (int)(caretX - visible + px(6));
+            if (caretX - fieldScroll[i] < 0) fieldScroll[i] = (int)caretX;
+            if (before(f.text.size()) <= visible) fieldScroll[i] = 0;
+            rt->PushAxisAlignedClip(D2D1::RectF(textLeft, field.top + px(3), textRight, field.bottom - px(3)), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            if (f.hasSelection()) c.fill(D2D1::RectF(textLeft - fieldScroll[i] + before(f.begin()), field.top + px(6), textLeft - fieldScroll[i] + before(f.end()), field.bottom - px(6)), 3, c.accent(.4f));
+            c.text(f.text, RECT{(LONG)(textLeft - fieldScroll[i]), box.top, (LONG)(textRight + 4000), box.bottom}, 14.f, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+            if (focus == i) c.line(D2D1::Point2F(textLeft - fieldScroll[i] + caretX, field.top + px(7)), D2D1::Point2F(textLeft - fieldScroll[i] + caretX, field.bottom - px(7)), c.fg(.85f), 1.f * style.s);
+            rt->PopAxisAlignedClip();
+            body.top += px(19 + 32 + 8);
+        }
+        body.top += px(4);
+        ui::divider(c, (float)body.left, (float)body.right, (float)body.top);
+        body.top += px(6);
+        int rowH = px(40);
+        rt->PushAxisAlignedClip(render::rect(body), D2D1_ANTIALIAS_MODE_ALIASED);
+        size_t shown = 0, room = (size_t)std::max(0, (int)(body.bottom - body.top) / rowH), fit = renamePlan.size() <= room ? room : (size_t)std::max(0, (int)(body.bottom - body.top - px(20)) / rowH);
+        for (const auto& e : renamePlan) {
+            RECT row{body.left + px(4), body.top + (LONG)shown * rowH, body.right, body.top + (LONG)(shown + 1) * rowH};
+            if (shown >= fit) break;
+            ++shown;
+            bool bad = actions::renameError(e.status), same = e.status == actions::RenameStatus::Same;
+            c.text(actions::leafOf(e.from), RECT{row.left, row.top + px(2), row.right, row.top + px(21)}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+            std::wstring line = bad || same ? renameProblem(e.status) : L"→ " + actions::leafOf(e.to);
+            if (bad && !e.to.empty() && e.status != actions::RenameStatus::BadPattern) line = L"→ " + actions::leafOf(e.to) + L"  ·  " + line;
+            c.text(line, RECT{row.left, row.top + px(20), row.right, row.top + px(39)}, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, bad ? render::color(style.danger) : same ? c.fg(ui::alpha::Hint) : c.fg(.95f));
+        }
+        if (shown < renamePlan.size())
+            c.text(L"… " + std::to_wstring(renamePlan.size() - shown) + tr::pick(L" more", L" ещё"), RECT{body.left + px(4), body.bottom - px(20), body.right, body.bottom}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+        rt->PopAxisAlignedClip();
+    } else if (phase == Phase::History) {
+        int rowH = px(46), view = body.bottom - body.top, total = (int)history.size() * rowH;
+        scroll = std::clamp(scroll, 0, std::max(0, total - view));
+        if (history.empty()) c.text(tr::pick(L"Nothing yet", L"Пока ничего нет"), body, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        rt->PushAxisAlignedClip(render::rect(body), D2D1_ANTIALIAS_MODE_ALIASED);
+        for (size_t i = 0; i < history.size(); ++i) {
+            int top = body.top + (int)i * rowH - scroll;
+            if (top + rowH < body.top || top > body.bottom) continue;
+            const auto& h = history[i];
+            std::wstring name = h.id;
+            if (auto* action = actions::byId(h.id)) {
+                name = tr::pick(action->en, action->ru);
+                if (!name.empty() && name.back() == L'…') name.pop_back();
+            }
+            time_t when = (time_t)h.when;
+            tm local{};
+            localtime_s(&local, &when);
+            wchar_t stamp[32]{};
+            wcsftime(stamp, 32, L"%d.%m.%Y %H:%M", &local);
+            c.text(name + L"  ·  " + stamp, RECT{body.left + px(8), top + px(3), body.right - px(8), top + px(24)}, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+            std::wstring line = h.first + (h.count > 1 ? L" +" + std::to_wstring(h.count - 1) : L"") + L"  ·  " + std::to_wstring(h.ok) + L" ✓" + (h.failed ? L"  " + std::to_wstring(h.failed) + L" ✗" : L"");
+            c.text(line, RECT{body.left + px(8), top + px(24), body.right - px(8), top + px(42)}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+        }
+        rt->PopAxisAlignedClip();
     } else if (phase == Phase::Choose) {
         int rowH = px(44);
         saveRow();
@@ -584,12 +869,19 @@ static void draw() {
     } else if (phase == Phase::Finished) {
         drawButton(c, RECT{r.right - pad - px(100), by, r.right - pad, by + bh}, IdDone, tr::pick(L"Close", L"Закрыть"), ui::Kind::Normal);
         drawButton(c, RECT{r.right - pad - px(100) - px(12) - px(148), by, r.right - pad - px(112), by + bh}, IdFolder, tr::pick(L"Show in folder", L"Показать в папке"), ui::Kind::Primary);
-    } else if (phase == Phase::Options) {
+    } else if (phase == Phase::Rename) {
+        drawButton(c, RECT{r.right - pad - px(150), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Rename", L"Переименовать"), actions::renameStartable(renamePlan) ? ui::Kind::Primary : ui::Kind::Normal);
+        drawButton(c, RECT{r.right - pad - px(150) - px(12) - px(100), by, r.right - pad - px(162), by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
+        c.text(tr::pick(L"Nothing is overwritten", L"Ничего не перезаписывается"), RECT{pad, by, r.right - pad - px(270), by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+    } else if (phase == Phase::History) {
+        drawButton(c, RECT{r.right - pad - px(100), by, r.right - pad, by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
+        } else if (phase == Phase::Options) {
         drawButton(c, RECT{r.right - pad - px(120), by, r.right - pad, by + bh}, IdStart, tr::pick(L"Start", L"Начать"), ui::Kind::Primary);
         drawButton(c, RECT{r.right - pad - px(120) - px(12) - px(100), by, r.right - pad - px(132), by + bh}, IdBack, tr::pick(L"Back", L"Назад"), ui::Kind::Normal);
         c.text(tr::pick(L"Originals are never changed", L"Оригиналы не меняются"), RECT{pad, by, r.right - pad - px(240), by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
     } else {
-        c.text(tr::pick(L"Originals are never changed", L"Оригиналы не меняются"), RECT{pad, by, r.right - pad, by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+        if (phase == Phase::Choose) drawButton(c, RECT{r.right - pad - px(100), by, r.right - pad, by + bh}, IdHistory, tr::pick(L"History", L"История"), ui::Kind::Normal);
+        c.text(tr::pick(L"Originals are never changed", L"Оригиналы не меняются"), RECT{pad, by, r.right - pad - px(112), by + bh}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
     }
     target.end();
 }
@@ -612,6 +904,50 @@ static void tick() {
 static void applyScale() {
     style.init(configPath.c_str(), dpi);
 }
+static std::wstring clipboardText() {
+    std::wstring text;
+    if (!OpenClipboard(window)) return text;
+    if (auto h = GetClipboardData(CF_UNICODETEXT))
+        if (auto p = (const wchar_t*)GlobalLock(h)) {
+            text = p;
+            GlobalUnlock(h);
+        }
+    CloseClipboard();
+    return text;
+}
+static void setClipboardText(const std::wstring& text) {
+    if (!OpenClipboard(window)) return;
+    EmptyClipboard();
+    if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t))) {
+        if (auto p = (wchar_t*)GlobalLock(h)) {
+            memcpy(p, text.c_str(), (text.size() + 1) * sizeof(wchar_t));
+            GlobalUnlock(h);
+            if (!SetClipboardData(CF_UNICODETEXT, h)) GlobalFree(h);
+        } else
+            GlobalFree(h);
+    }
+    CloseClipboard();
+}
+// Editing keys of the Rename fields (characters arrive as WM_CHAR).
+static void renameKey(UINT key) {
+    auto& f = fields[focus];
+    bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0, changed = false;
+    switch (key) {
+        case VK_TAB: focus = (focus + (shift ? 2 : 1)) % 3; break;
+        case VK_RETURN: startRename(); return;
+        case VK_BACK: changed = f.backspace(ctrl); break;
+        case VK_DELETE: changed = f.del(ctrl); break;
+        case VK_LEFT: f.left(shift, ctrl); break;
+        case VK_RIGHT: f.right(shift, ctrl); break;
+        case VK_HOME: f.home(shift); break;
+        case VK_END: f.finish(shift); break;
+        case 'A': if (ctrl) f.selectAll(); break;
+        case 'C': if (ctrl && f.hasSelection()) setClipboardText(f.selected()); break;
+        case 'X': if (ctrl && f.hasSelection()) { setClipboardText(f.selected()); changed = f.insert(L""); } break;
+        case 'V': if (ctrl) changed = f.insert(clipboardText()); break;
+    }
+    if (changed) replan();
+}
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
         case WM_PAINT: {
@@ -632,14 +968,44 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             available.clear();
             std::vector<actions::FileKind> kinds;
             for (const auto& j : jobs) kinds.push_back(j.kind);
-            available = actions::availableActions(kinds);
+            available = actions::arrange(actions::availableActions(kinds), [](const actions::Action& a) { return actions::pinFrom(ini(configPath.c_str(), L"actions", a.id, L"normal")); });
             phase = Phase::Choose;
             selection = 0;
             refreshTitle();
             InvalidateRect(w, nullptr, FALSE);
             // --convert runs on any picture list (a file that is not a picture fails visibly on its own); --action compress / resize opens its page
-            if (autoAction) choose(autoAction);
+            if (autoAction) {
+                auto first = autoAction;
+                autoAction = nullptr; // once: files dropped later do not start it again
+                choose(first);
+            }
             refreshTitle();
+            return 0;
+        }
+        case WM_DROPFILES: {
+            HDROP drop = (HDROP)a;
+            std::vector<std::wstring> dropped;
+            for (UINT i = 0, n = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0); i < n; ++i) {
+                std::wstring path(DragQueryFileW(drop, i, nullptr, 0) + 1, L' ');
+                path.resize(DragQueryFileW(drop, i, path.data(), (UINT)path.size()));
+                dropped.push_back(path);
+            }
+            DragFinish(drop);
+            if (dropped.empty() || phase == Phase::Loading || phase == Phase::Running) return 0;
+            stopEstimate();
+            appendJobs = phase != Phase::Finished; // after a finished run the dropped files start a new list
+            if (!appendJobs) {
+                std::lock_guard<std::mutex> guard(lock);
+                jobs.clear();
+            }
+            listFromArgs = dropped;
+            phase = Phase::Loading;
+            if (loader.joinable()) loader.join();
+            try {
+                loader = std::thread(loaderMain);
+            } catch (...) { phase = Phase::Choose; }
+            refreshTitle();
+            InvalidateRect(w, nullptr, FALSE);
             return 0;
         }
         case WM_ESTIMATE: {
@@ -657,6 +1023,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             joinWorkers();
             SetPropW(w, L"Shellarchy.Actions.Peak", (HANDLE)(INT_PTR)peakWorkers.load());
             phase = Phase::Finished;
+            recordHistory();
             refreshTitle();
             InvalidateRect(w, nullptr, FALSE);
             if (closeWhenDone) DestroyWindow(w);
@@ -710,14 +1077,23 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_CAPTURECHANGED: press.up(); return 0;
         case WM_MOUSEWHEEL:
-            if (phase == Phase::Running || phase == Phase::Finished) {
+            if (phase == Phase::Running || phase == Phase::Finished || phase == Phase::History) {
                 scroll -= GET_WHEEL_DELTA_WPARAM(a) * px(46) / WHEEL_DELTA;
                 scroll = std::max(0, scroll);
                 InvalidateRect(w, nullptr, FALSE);
             }
             return 0;
+        case WM_CHAR:
+            if (phase == Phase::Rename && a >= 32 && a != 127 && fields[focus].insert(std::wstring(1, (wchar_t)a))) {
+                replan();
+                refreshTitle();
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
         case WM_KEYDOWN:
-            if (a == VK_ESCAPE && phase != Phase::Running) DestroyWindow(w);
+            if (a == VK_ESCAPE && phase == Phase::History) activate(IdBack);
+            else if (a == VK_ESCAPE && phase != Phase::Running) DestroyWindow(w);
+            else if (phase == Phase::Rename) renameKey((UINT)a);
             else if (phase == Phase::Choose && !available.empty()) {
                 if (a == VK_DOWN) selection = std::min(selection + 1, (int)available.size() - 1);
                 else if (a == VK_UP) selection = std::max(selection - 1, 0);
@@ -799,7 +1175,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = ActionsClass;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, ActionsClass, tr::pick(L"Shellarchy Actions", L"Shellarchy — действия"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_ACCEPTFILES, ActionsClass, tr::pick(L"Shellarchy Actions", L"Shellarchy — действия"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
@@ -817,7 +1193,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     refreshTitle();
     ShowWindow(window, SW_SHOW);
     SetForegroundWindow(window);
-    std::thread loader;
     try {
         loader = std::thread(loaderMain);
     } catch (...) { return 1; }

@@ -1,6 +1,7 @@
 #pragma once
 // Unit checks for actions_model.hpp (Shellarchy Actions, stage 0).
 #include "../src/actions_model.hpp"
+#include "../src/actions_rename.hpp"
 #include <set>
 
 template <class Check> void runActionsTests(Check check) {
@@ -21,11 +22,11 @@ template <class Check> void runActionsTests(Check check) {
         for (auto* a : v) s += std::wstring(a->id) + L" ";
         return s;
     };
-    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize ", "actions: a PNG selection does not offer PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize ", "actions: three PNGs: still no PNG");
-    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize ", "actions: a mixed selection offers every target");
-    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize ", "actions: a JPEG selection does not offer JPEG");
-    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize ", "actions: GIF in the selection: no Compress");
+    check(ids(availableActions({FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize rename ", "actions: a PNG selection does not offer PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Png, FileKind::Png})) == L"convert.jpeg convert.webp convert.bmp convert.tiff compress resize rename ", "actions: three PNGs: still no PNG");
+    check(ids(availableActions({FileKind::Png, FileKind::Jpeg})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff compress resize rename ", "actions: a mixed selection offers every target");
+    check(ids(availableActions({FileKind::Jpeg})) == L"convert.png convert.webp convert.bmp convert.tiff compress resize rename ", "actions: a JPEG selection does not offer JPEG");
+    check(ids(availableActions({FileKind::Png, FileKind::Gif})) == L"convert.png convert.jpeg convert.webp convert.bmp convert.tiff resize rename ", "actions: GIF in the selection: no Compress");
     check(byId(L"compress") && byId(L"compress")->op == Op::Compress && !byId(L"nope") && convertByExtension(L"webp") == byId(L"convert.webp") && !convertByExtension(L"min"),
           "actions: lookup by id and by extension");
     check(outputKind(*byId(L"resize"), FileKind::Gif) == FileKind::Png && outputKind(*byId(L"compress"), FileKind::Jpeg) == FileKind::Jpeg && outputKind(*byId(L"convert.webp"), FileKind::Png) == FileKind::WebP &&
@@ -51,8 +52,8 @@ template <class Check> void runActionsTests(Check check) {
           "actions: memory budget min(25% free, 2 GB, memoryMb)");
     check(admit(0, 5ull << 30, 1ull << 30, 0) && !admit(900, 200, 1000, 1) && admit(700, 300, 1000, 2), "actions: a job waits for the budget, one too large runs alone");
     check(workerCount(16, 200) == 4 && workerCount(4, 200) == 2 && workerCount(1, 200) == 1 && workerCount(16, 2) == 2 && workerCount(16, 0) == 1, "actions: min(cores/2, 4) workers");
-    check(availableActions({}).empty() && availableActions({FileKind::Png, FileKind::Unknown}).empty() && availableActions({FileKind::WebP}).empty(),
-          "actions: nothing for an empty selection or a file that cannot be read");
+    check(availableActions({}).empty() && ids(availableActions({FileKind::Png, FileKind::Unknown})) == L"rename " && ids(availableActions({FileKind::WebP})) == L"rename ",
+          "actions: nothing for an empty selection; a file that cannot be read only gets Rename");
     check(convertByExtension(L"jpg") && convertByExtension(L".JPEG") == convertByExtension(L"jpg") && convertByExtension(L"tif") == convertByExtension(L"tiff") && convertByExtension(L"png") &&
               convertByExtension(L"bmp") && !convertByExtension(L"gif") && !convertByExtension(L""),
           "actions: --convert extension names");
@@ -73,6 +74,55 @@ template <class Check> void runActionsTests(Check check) {
     auto blob = joinList({L"C:\\a.png", L"", L"D:\\тест картинка.png"});
     auto back = splitList(blob);
     check(back.size() == 2 && back[0] == L"C:\\a.png" && back[1] == L"D:\\тест картинка.png" && splitList(L"").empty() && splitList(std::wstring(3, L'\0')).empty(), "actions: the pipe list round-trips");
+    {
+        auto none = [](const std::wstring&) { return false; };
+        auto plan = [&](std::vector<std::wstring> p, RenameSpec s, std::function<bool(const std::wstring&)> e = nullptr) { return planRename(p, s, e ? e : none); };
+        RenameSpec s;
+        s.tmpl = L"trip_{n:3}";
+        auto a = plan({L"C:\\p\\a.JPG", L"C:\\p\\b.png"}, s);
+        check(a[0].to == L"C:\\p\\trip_001.JPG" && a[1].to == L"C:\\p\\trip_002.png" && renameStartable(a), "rename: template with a padded counter keeps the extension");
+        s.tmpl = L"{name}-x";
+        s.find = L"(\\d+)";
+        s.replace = L"<$1>";
+        check(plan({L"C:\\p\\img12.png"}, s)[0].status == RenameStatus::Invalid, "rename: a name with < > is refused");
+        s.replace = L"_$1";
+        check(plan({L"C:\\p\\img12.png"}, s)[0].to == L"C:\\p\\img_12-x.png", "rename: regular expression with a group, then the template");
+        s.find = L"(";
+        check(plan({L"C:\\p\\a.png"}, s)[0].status == RenameStatus::BadPattern && !renameStartable(plan({L"C:\\p\\a.png"}, s)), "rename: a broken pattern blocks the start");
+        s = RenameSpec();
+        check(plan({L"C:\\p\\a.png"}, s)[0].status == RenameStatus::Same && !renameStartable(plan({L"C:\\p\\a.png"}, s)), "rename: nothing to change is not startable");
+        s.tmpl = L"same";
+        auto d = plan({L"C:\\p\\a.png", L"C:\\p\\A.PNG"}, s);
+        check(d[0].status == RenameStatus::Ok && d[1].status == RenameStatus::Duplicate && !renameStartable(d), "rename: two files to one name (case-insensitive) is refused");
+        s.tmpl = L"b";
+        auto ex = [](const std::wstring& p) { return p == L"C:\\p\\b.png"; };
+        check(plan({L"C:\\p\\a.png"}, s, ex)[0].status == RenameStatus::Exists, "rename: a name taken by another file is refused");
+        s.tmpl = L"{n}";
+        s.start = 2;
+        auto shift = plan({L"C:\\p\\1.png", L"C:\\p\\2.png"}, s, [](const std::wstring& p) { return p == L"C:\\p\\1.png" || p == L"C:\\p\\2.png"; });
+        check(shift[0].to == L"C:\\p\\2.png" && shift[1].to == L"C:\\p\\3.png" && renameStartable(shift), "rename: a name freed by the same batch is allowed");
+        check(!validFileName(L"a:b") && !validFileName(L"con.txt") && !validFileName(L"x.") && !validFileName(L"") && validFileName(L"com10.txt") && !validFileName(L"LPT1.png") && validFileName(L"фото 1.png"),
+              "rename: valid Windows file names");
+        check(applyTemplate(L"{name}{x}{n:2}{", L"a", 5) == L"a{x}05{" && applyTemplate(L"{n:0}", L"a", 5) == L"5", "rename: unknown braces stay as typed");
+        auto pins = arrange(availableActions({FileKind::Png}), [](const Action& x) { return std::wstring(x.id) == L"compress" ? Pin::Favorite : std::wstring(x.id) == L"convert.jpeg" ? Pin::Hidden : Pin::Normal; });
+        check(pins.size() == 6 && std::wstring(pins[0]->id) == L"compress" && std::wstring(pins[1]->id) == L"convert.webp", "actions: favorites first, hidden left out");
+        HistoryEntry h;
+        h.when = 1700000000;
+        h.id = L"compress";
+        h.count = 20;
+        h.ok = 19;
+        h.failed = 1;
+        h.first = L"фото 1.png";
+        HistoryEntry back;
+        check(parseHistoryLine(historyLine(h), back) && back.id == L"compress" && back.ok == 19 && back.first == h.first && !parseHistoryLine(L"x\ty", back) && !parseHistoryLine(L"", back),
+              "actions: history line round-trips");
+        std::vector<HistoryEntry> hist;
+        for (int i = 0; i < 60; ++i) {
+            h.count = i;
+            hist = addHistory(hist, h);
+        }
+        check(hist.size() == HistoryLimit && hist[0].count == 59, "actions: history keeps the last 50, newest first");
+    }
     check(countText(1, true, false) == L"1 image" && countText(20, true, false) == L"20 images" && countText(1, true, true) == L"1 изображение" && countText(3, true, true) == L"3 изображения" &&
               countText(11, true, true) == L"11 изображений" && countText(21, true, true) == L"21 изображение" && countText(2, false, false) == L"2 files",
           "actions: counts in both languages");

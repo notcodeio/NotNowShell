@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <cwchar>
 #include <functional>
 #include <string>
 #include <vector>
@@ -62,7 +64,7 @@ inline bool readable(FileKind k) {
 // ---- Action registry ------------------------------------------------------------------------------------------------
 // Convert writes `output`; Compress keeps the format (JPEG at a lower quality, PNG re-packed losslessly); Resize keeps the format too
 // (GIF becomes PNG: Windows' GIF encoder would reduce the colours).
-enum class Op { Convert, Compress, Resize };
+enum class Op { Convert, Compress, Resize, Rename };
 struct Action {
     const wchar_t* id; // "convert.jpeg"
     const wchar_t* en; // the full label
@@ -80,6 +82,7 @@ inline const std::vector<Action>& registry() {
         {L"convert.tiff", L"Convert to TIFF", L"Конвертировать в TIFF", Op::Convert, FileKind::Tiff, L".tiff"},
         {L"compress", L"Compress…", L"Сжать…", Op::Compress, FileKind::Unknown, L""},
         {L"resize", L"Resize…", L"Изменить размер…", Op::Resize, FileKind::Unknown, L""},
+        {L"rename", L"Rename…", L"Переименовать…", Op::Rename, FileKind::Unknown, L""},
     };
     return all;
 }
@@ -88,9 +91,11 @@ inline const std::vector<Action>& registry() {
 inline std::vector<const Action*> availableActions(const std::vector<FileKind>& kinds) {
     std::vector<const Action*> out;
     if (kinds.empty()) return out;
-    for (auto k : kinds)
-        if (!readable(k)) return out;
+    bool pictures = true;
+    for (auto k : kinds) pictures = pictures && readable(k);
     for (const auto& action : registry()) {
+        if (action.op == Op::Rename) { out.push_back(&action); continue; } // any files
+        if (!pictures) continue;
         bool allSame = true, compressible = true;
         for (auto k : kinds) {
             allSame = allSame && k == action.output;
@@ -206,6 +211,50 @@ inline uint64_t budgetBytes(uint64_t freeRam, int memoryMb) {
 inline bool admit(uint64_t inUse, uint64_t want, uint64_t budget, int running) { return running == 0 || inUse + want <= budget; }
 // min(cores / 2, 4) background workers, at least one, never more than there are files.
 inline int workerCount(unsigned cores, size_t files) { return (int)std::max<size_t>(1, std::min<size_t>({std::max(1u, cores / 2), 4, files})); }
+// ---- Favorites, hidden actions, history ---------------------------------------------------------------------------------------
+// [actions] <id>=normal|favorite|hidden (settings, Launcher page): favorites go first, hidden ones are not offered in the menus.
+enum class Pin { Normal, Favorite, Hidden };
+inline Pin pinFrom(const std::wstring& value) { return value == L"favorite" ? Pin::Favorite : value == L"hidden" ? Pin::Hidden : Pin::Normal; }
+inline std::vector<const Action*> arrange(const std::vector<const Action*>& list, const std::function<Pin(const Action&)>& pinOf) {
+    std::vector<const Action*> out;
+    for (auto* a : list)
+        if (pinOf(*a) == Pin::Favorite) out.push_back(a);
+    for (auto* a : list)
+        if (pinOf(*a) == Pin::Normal) out.push_back(a);
+    return out;
+}
+// One finished run, kept as a tab-separated line in %APPDATA%\Shellarchy\actions-history (newest first, 50 at most).
+struct HistoryEntry {
+    uint64_t when = 0; // seconds since 1970
+    std::wstring id, first; // action id, name of the first file
+    int count = 0, ok = 0, failed = 0;
+};
+constexpr size_t HistoryLimit = 50;
+inline std::wstring historyLine(const HistoryEntry& e) {
+    return std::to_wstring(e.when) + L"\t" + e.id + L"\t" + std::to_wstring(e.count) + L"\t" + std::to_wstring(e.ok) + L"\t" + std::to_wstring(e.failed) + L"\t" + e.first;
+}
+inline bool parseHistoryLine(const std::wstring& line, HistoryEntry& e) {
+    std::vector<std::wstring> part;
+    for (size_t at = 0; part.size() < 6;) {
+        auto tab = line.find(L'\t', at);
+        if (part.size() == 5 || tab == std::wstring::npos) { part.push_back(line.substr(at)); break; }
+        part.push_back(line.substr(at, tab - at));
+        at = tab + 1;
+    }
+    if (part.size() != 6 || part[1].empty() || part[0].find_first_not_of(L"0123456789") != std::wstring::npos || part[0].empty()) return false;
+    e.when = _wcstoui64(part[0].c_str(), nullptr, 10);
+    e.id = part[1];
+    e.count = _wtoi(part[2].c_str());
+    e.ok = _wtoi(part[3].c_str());
+    e.failed = _wtoi(part[4].c_str());
+    e.first = part[5];
+    return true;
+}
+inline std::vector<HistoryEntry> addHistory(std::vector<HistoryEntry> list, const HistoryEntry& e) {
+    list.insert(list.begin(), e);
+    if (list.size() > HistoryLimit) list.resize(HistoryLimit);
+    return list;
+}
 // ---- The file list over the pipe ---------------------------------------------------------------------------------------
 // UTF-16, every path ended by a NUL.
 inline std::wstring joinList(const std::vector<std::wstring>& paths) {

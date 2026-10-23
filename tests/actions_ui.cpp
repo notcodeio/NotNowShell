@@ -12,6 +12,7 @@
 #include <wincodec.h>
 #include <functional>
 #include <iostream>
+#include <algorithm>
 #include <map>
 static int count = 0;
 static void check(bool ok, const char* name) {
@@ -378,7 +379,7 @@ int wmain(int argc, wchar_t** argv) {
         escape();
         check(exitedClean(pi), "Esc closes the idle window");
         auto pj = start(L"", {text});
-        check(until([] { return titled(L"No actions"); }), "a text file has no actions");
+        check(until([] { return titled(L"Choose an action"); }), "a text file is offered an action list (Rename only)");
         escape();
         check(exitedClean(pj), "... and Esc closes it");
         check(!present(root + L"\\notes.jpg") && !present(root + L"\\notes.png"), "nothing was converted without a choice");
@@ -409,9 +410,62 @@ int wmain(int argc, wchar_t** argv) {
         check(titled((std::to_wstring(converted) + L" converted").c_str()), "the report matches the files that exist");
         check(countMatching(other + L"\\.~shellarchy-*") == 0, "no temp file remains after Cancel");
         Image check1;
-        check(decode(other + L"\\pic00.jpg", check1) && check1.w == 4000, "a finished result is complete");
+        bool complete = false; // several workers: the first finished file is not always pic00
+        for (int i = 0; i < 25 && !complete; ++i) {
+            wchar_t name[32];
+            swprintf(name, 32, L"\\pic%02d.jpg", i);
+            complete = present(other + name) && decode(other + name, check1) && check1.w == 4000;
+        }
+        check(complete, "a finished result is complete");
         escape();
         check(exitedClean(pi), "Esc closes the window after the cancel");
+    }
+    // ---- Rename: a swap that needs temp names, template + regex, a refused clash; History ----
+    {
+        std::wstring dir = root + L"\\ren";
+        CreateDirectoryW(dir.c_str(), nullptr);
+        std::wstring historyFile = root + L"\\history.txt";
+        SetEnvironmentVariableW(L"SHELLARCHY_ACTIONS_HISTORY", historyFile.c_str());
+        writeBytes(dir + L"\\1.txt", "one");
+        writeBytes(dir + L"\\2.txt", "two");
+        writeBytes(dir + L"\\IMG_7.PNG", "picture");
+        writeBytes(dir + L"\\taken.txt", "taken");
+        // 2.txt gets number 1 and 1.txt number 2: both go through temp names
+        WritePrivateProfileStringW(L"actions", L"renameTemplate", L"{n}", configFile.c_str());
+        WritePrivateProfileStringW(L"actions", L"renameFind", L"", configFile.c_str());
+        auto pi = start(L"--action rename", {dir + L"\\2.txt", dir + L"\\1.txt"});
+        check(until([] { return titled(L"Will be renamed: 2"); }), "the Rename page counts what will change");
+        PostMessageW(actionsWindow(), WM_COMMAND, 7 /*IdStart*/, 0);
+        check(until([] { return titled(L"Done:"); }) && titled(L"2 renamed, 0 failed"), "the swap is renamed");
+        check(countMatching(dir + L"\\.~shellarchy-*") == 0, "no temp name is left");
+        check(readAll(dir + L"\\1.txt") == "two" && readAll(dir + L"\\2.txt") == "one", "the two files swapped names, no content lost");
+        escape();
+        check(exitedClean(pi), "the process ends after Rename");
+        // regex + template on a picture with an upper-case extension
+        WritePrivateProfileStringW(L"actions", L"renameTemplate", L"photo_{n:3}_{name}", configFile.c_str());
+        WritePrivateProfileStringW(L"actions", L"renameFind", L"IMG_", configFile.c_str());
+        WritePrivateProfileStringW(L"actions", L"renameReplace", L"", configFile.c_str());
+        pi = start(L"--action rename", {dir + L"\\IMG_7.PNG"});
+        check(until([] { return titled(L"Will be renamed: 1"); }), "regex and template give a valid plan");
+        PostMessageW(actionsWindow(), WM_COMMAND, 7, 0);
+        check(until([] { return titled(L"Done:"); }) && present(dir + L"\\photo_001_7.PNG") && !present(dir + L"\\IMG_7.PNG"), "the new name is photo_001_7.PNG (extension case kept)");
+        escape();
+        check(exitedClean(pi), "the process ends");
+        // a name taken by a file that is not in the batch
+        WritePrivateProfileStringW(L"actions", L"renameTemplate", L"taken", configFile.c_str());
+        WritePrivateProfileStringW(L"actions", L"renameFind", L"", configFile.c_str());
+        pi = start(L"--action rename", {dir + L"\\1.txt"});
+        check(until([] { return titled(L"Problems: 1"); }), "a name taken by another file is reported");
+        PostMessageW(actionsWindow(), WM_COMMAND, 7, 0);
+        Sleep(400);
+        pump();
+        check(titled(L"Problems: 1") && readAll(dir + L"\\1.txt") == "two" && readAll(dir + L"\\taken.txt") == "taken", "Start does nothing while there is a problem; nothing is overwritten");
+        escape();
+        check(exitedClean(pi), "the process ends");
+        // History: one line per finished run, newest first
+        std::string log = readAll(historyFile);
+        check(log.find("rename") != std::string::npos && std::count(log.begin(), log.end(), '\n') == 2, "History has one line per finished run");
+        SetEnvironmentVariableW(L"SHELLARCHY_ACTIONS_HISTORY", nullptr);
     }
     removeAll(root);
     removeAll(other);

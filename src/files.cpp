@@ -265,7 +265,7 @@ static std::vector<const actions::Action*> actionsForSelection() {
     std::vector<actions::FileKind> kinds;
     auto files = selectedFiles();
     for (const auto& file : files) kinds.push_back(actions::kindFromExtension(file));
-    return actions::availableActions(kinds);
+    return actions::arrange(actions::availableActions(kinds), [](const actions::Action& a) { return actions::pinFrom(ini(configPath.c_str(), L"actions", a.id, L"normal")); });
 }
 static void openActions(const actions::Action* action) {
     auto files = selectedFiles();
