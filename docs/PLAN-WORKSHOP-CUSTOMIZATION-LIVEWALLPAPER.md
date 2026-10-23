@@ -64,3 +64,7 @@ Steam Direct (страница Valve): «Steam primarily accepting games»; не
 - Steam Direct и неигровое ПО: https://partner.steamgames.com/steamdirect
 - Реализация Workshop (ISteamUGC): https://partner.steamgames.com/doc/features/workshop/implementation
 - Steamworks SDK Access Agreement: https://partner.steamgames.com/documentation/sdk_access_agreement
+
+## Решения владельца (23.10.2026, вечер)
+- Темы можно публиковать и скачивать (Workshop для тем): раздел 1 остаётся в плане, начнём после ответа Valve и получения AppID.
+- Собственные живые обои (W1–W4 из раздела 3) НЕ делаем. Вместо этого: дружба с Wallpaper Engine, потому что люди будут использовать их вместе. Сделано: пауза Wallpaper Engine под окнами (`src/live_pause.hpp`, `[wallpapers] livePause`), подробности и замеры в docs/ARCHITECTURE.md; раньше уже были: свои обои под его картинкой, цвет темы Material по его обоям.
