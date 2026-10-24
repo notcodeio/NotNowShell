@@ -38,6 +38,8 @@
 #include "peek_tests.hpp"
 #include "actions_tests.hpp"
 #include "archive_tests.hpp"
+#include "codex_regression_tests.hpp"
+#include "config_regression_tests.hpp"
 #include "flyout_tests.hpp"
 #include "window_reason_tests.hpp"
 #include "panel_autohide_tests.hpp"
@@ -55,6 +57,8 @@ static void check(bool condition, const char* message) {
 }
 int main() {
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
+    runCodexConfigRegressions(check);
+    runCodexArchiveRegressions(check);
     for (int id = 0; id < tr::Count; ++id)
         for (bool russian : {false, true})
             check(tr::get((tr::Id)id, russian) && tr::get((tr::Id)id, russian)[0], "every UI string exists in EN and RU");

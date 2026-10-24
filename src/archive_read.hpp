@@ -178,7 +178,7 @@ inline bool inflate(const uint8_t* data, size_t size, size_t limit, std::vector<
 struct Source {
     uint64_t size = 0;
     std::function<bool(uint64_t offset, uint8_t* buffer, size_t count)> read;
-    bool at(uint64_t offset, uint8_t* buffer, size_t count) const { return offset + count <= size && read && read(offset, buffer, count); }
+    bool at(uint64_t offset, uint8_t* buffer, size_t count) const { return offset <= size && count <= size - offset && read && read(offset, buffer, count); }
 };
 struct Item {
     std::wstring name; // with `/` between folders
@@ -302,7 +302,7 @@ inline bool listTar(const Source& src, std::vector<Item>& items) {
     uint64_t at = 0;
     std::string longName;
     int zeroBlocks = 0;
-    while (at + 512 <= src.size && items.size() < MaxItems) {
+    while (at <= src.size && src.size - at >= 512 && items.size() < MaxItems) {
         uint8_t block[512];
         if (!src.at(at, block, 512)) break;
         bool zero = std::all_of(block, block + 512, [](uint8_t b) { return b == 0; });
@@ -323,7 +323,12 @@ inline bool listTar(const Source& src, std::vector<Item>& items) {
             auto prefix = tarString(block + 345, 155);
             if (!prefix.empty()) name = prefix + "/" + name;
         }
-        uint64_t data = at + 512, next = data + ((size + 511) / 512) * 512;
+        uint64_t data = at + 512;
+        // A gzip preview may contain only the beginning of the payload, so its
+        // declared size need not fit src. It must still advance without wrap.
+        uint64_t padding = (512 - size % 512) % 512;
+        if (size > UINT64_MAX - data || padding > UINT64_MAX - data - size) return !items.empty();
+        uint64_t next = data + size + padding;
         if (type == 'L' || type == 'K') { // GNU long name / link name
             if (type == 'L' && size < 4096) {
                 std::vector<uint8_t> text((size_t)size);
@@ -364,20 +369,31 @@ inline bool listTar(const Source& src, std::vector<Item>& items) {
 inline bool gunzip(const uint8_t* data, size_t size, size_t limit, std::vector<uint8_t>& out, std::wstring* originalName = nullptr) {
     if (size < 18 || data[0] != 0x1F || data[1] != 0x8B || data[2] != 8) return false;
     uint8_t flags = data[3];
+    if (flags & 0xE0) return false;
     size_t p = 10;
     if (flags & 4) {
         if (p + 2 > size) return false;
-        p += 2 + u16(data + p);
+        size_t extra = u16(data + p);
+        p += 2;
+        if (extra > size - p) return false;
+        p += extra;
     }
     if (flags & 8) { // original file name
         size_t e = p;
         while (e < size && data[e]) ++e;
+        if (e == size) return false;
         if (originalName) *originalName = decodeName(data + p, e - p);
         p = e + 1;
     }
-    if (flags & 16)
-        while (p < size && data[p]) ++p, p += (p < size && !data[p]) ? 1 : 0;
-    if (flags & 2) p += 2;
+    if (flags & 16) {
+        while (p < size && data[p]) ++p;
+        if (p == size) return false;
+        ++p;
+    }
+    if (flags & 2) {
+        if (size - p < 2) return false;
+        p += 2;
+    }
     if (p >= size) return false;
     return inflate(data + p, size - p, limit, out);
 }
