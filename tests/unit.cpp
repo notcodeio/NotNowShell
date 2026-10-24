@@ -558,6 +558,8 @@ int main() {
                     metrics.tasks = tasks;
                     metrics.tray = MulDiv(tray, dpi, 96);
                     auto l = panel::compute(metrics);
+                    // Impossible all-visible cases now have a 24 dp target and More; covered exhaustively in batch2_layout.
+                    if (l.hiddenTasks || !l.overflow.empty()) continue;
                     auto inside = [&](const RECT& r) {
                         return r.left >= l.bar.left && r.right <= l.bar.right && r.top >= l.bar.top && r.bottom <= l.bar.bottom;
                     };

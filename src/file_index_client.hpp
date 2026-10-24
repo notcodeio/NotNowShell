@@ -1,6 +1,7 @@
 #pragma once
-// Pipe name shared by ShellarchyIndex.exe and the launcher, a blocking query and the helper start-up.
+// Pipe name shared by ShellarchyIndex.exe and the launcher, bounded worker queries and helper start-up.
 #include "file_index.hpp"
+#include "file_index_pipe.hpp"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -30,31 +31,24 @@ inline std::wstring userSid() {
 }
 inline std::wstring pipeName() { return L"\\\\.\\pipe\\Shellarchy.Index." + userSid(); }
 // One request/reply over the message pipe. False: the helper is not running (or did not answer in `timeout` ms).
-inline bool query(const std::wstring& text, int limit, Reply& reply, bool content = false, DWORD timeout = 1500) {
+inline bool query(const std::wstring& text, int limit, Reply& reply, bool content = false, DWORD timeout = 1500,
+                  const std::atomic<unsigned>* generation = nullptr, unsigned expected = 0) {
     auto request = encodeRequest(text, limit, content);
-    std::vector<wchar_t> buffer(1 << 17);
-    DWORD got = 0;
-    if (!CallNamedPipeW(pipeName().c_str(), (void*)request.c_str(), (DWORD)(request.size() * sizeof(wchar_t)), buffer.data(),
-                        (DWORD)(buffer.size() * sizeof(wchar_t)), &got, timeout))
-        return false;
-    return decodeReply(std::wstring(buffer.data(), got / sizeof(wchar_t)), reply);
+    if (request.size() > 1023) return false;
+    PipeDeadline deadline(timeout, generation, expected);
+    std::wstring response;
+    return pipeExchange(pipeName(), request, response, 1 << 17, deadline) && decodeReply(response, reply);
 }
-inline bool status(Reply& reply) {
-    auto request = std::wstring(L"S");
-    std::vector<wchar_t> buffer(256);
-    DWORD got = 0;
-    if (!CallNamedPipeW(pipeName().c_str(), (void*)request.c_str(), (DWORD)(request.size() * sizeof(wchar_t)), buffer.data(),
-                        (DWORD)(buffer.size() * sizeof(wchar_t)), &got, 300))
-        return false;
-    return decodeReply(std::wstring(buffer.data(), got / sizeof(wchar_t)), reply);
+inline bool status(Reply& reply, const std::atomic<unsigned>* generation = nullptr, unsigned expected = 0) {
+    PipeDeadline deadline(300, generation, expected);
+    std::wstring response;
+    return pipeExchange(pipeName(), L"S", response, 256, deadline) && decodeReply(response, reply);
 }
 // Asks a running helper to end (settings changed; the launcher starts a fresh one).
 inline void quit() {
-    auto request = std::wstring(L"X");
-    std::vector<wchar_t> buffer(64);
-    DWORD got = 0;
-    CallNamedPipeW(pipeName().c_str(), (void*)request.c_str(), (DWORD)(request.size() * sizeof(wchar_t)), buffer.data(),
-                   (DWORD)(buffer.size() * sizeof(wchar_t)), &got, 300);
+    PipeDeadline deadline(300);
+    std::wstring response;
+    pipeExchange(pipeName(), L"X", response, 64, deadline);
 }
 // Starts ShellarchyIndex.exe from `directory` (the helper exits by itself when `parent` ends or another copy runs).
 // `elevated` asks Windows for administrator rights (a UAC prompt) so the helper can read the NTFS master file table.
