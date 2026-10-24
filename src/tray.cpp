@@ -876,10 +876,23 @@ static void showTip(const std::wstring& text, int slot) {
     tip.hover(device, tipStyle, text, anchor, side);
 }
 static void closeDrawer();
+// Classes are shared by every running copy. Coordinates, z-order and visibility
+// must all come from the same panel in our process on the target monitor.
+static HWND panelOnMonitor(HMONITOR monitor) {
+    for (HWND w = FindWindowW(L"Shellarchy.Panel", nullptr); w;
+         w = FindWindowExW(nullptr, w, L"Shellarchy.Panel", nullptr)) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid == GetCurrentProcessId() && MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == monitor) return w;
+    }
+    return nullptr;
+}
 static void position() {
     if (!tray) return;
+    HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    HWND ownPanel = panelEnabled ? panelOnMonitor(primary) : nullptr;
     MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
+    GetMonitorInfoW(primary, &mi);
     cell = MulDiv(30, GetDpiForWindow(tray), 96);
     // Indicators come first, then the drawer button when some icons sit in the drawer, then the pinned icons.
     int count = leadCells() + (hasChevron() ? 1 : 0);
@@ -910,28 +923,22 @@ static void position() {
         }
         // The panel may have put the tray elsewhere in the bar (edit mode, `[appearance] panelOrder`): it publishes the
         // screen position of the slot in a window property (panel.cpp publishTray).
-        HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
-        for (HWND panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr); panelWindow;
-             panelWindow = FindWindowExW(nullptr, panelWindow, L"Shellarchy.Panel", nullptr)) {
-            auto at = (ULONG_PTR)GetPropW(panelWindow, L"Shellarchy.TrayAt");
-            if (!at || MonitorFromWindow(panelWindow, MONITOR_DEFAULTTONEAREST) != primary) continue;
+        if (auto at = ownPanel ? (ULONG_PTR)GetPropW(ownPanel, L"Shellarchy.TrayAt") : 0) {
             int w = (int)(target.right - target.left), h = (int)(target.bottom - target.top);
             target.left = (LONG)(UINT)(at & 0xFFFFFFFF);
             target.top = (LONG)(UINT)(at >> 32);
             target.right = target.left + w;
             target.bottom = target.top + h;
-            break;
         }
     }
     // Keep the tray directly above the panel bar, but never above an app's menu that is open over the panel:
     // only reorder when a panel window has ended up above the tray.
     HWND insertAfter = nullptr;
-    for (HWND panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr); panelWindow;
-         panelWindow = FindWindowExW(nullptr, panelWindow, L"Shellarchy.Panel", nullptr)) {
+    if (ownPanel) {
         bool above = false;
-        for (HWND w = GetWindow(tray, GW_HWNDPREV); w && !above; w = GetWindow(w, GW_HWNDPREV)) above = w == panelWindow;
+        for (HWND w = GetWindow(tray, GW_HWNDPREV); w && !above; w = GetWindow(w, GW_HWNDPREV)) above = w == ownPanel;
         if (above) {
-            auto beforePanel = GetWindow(panelWindow, GW_HWNDPREV);
+            auto beforePanel = GetWindow(ownPanel, GW_HWNDPREV);
             insertAfter = beforePanel ? beforePanel : HWND_TOPMOST;
         }
     }
@@ -939,12 +946,11 @@ static void position() {
                  SWP_NOACTIVATE | SWP_NOZORDER);
     if (insertAfter) SetWindowPos(tray, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     // Hidden while a fullscreen game covers the monitor, and whenever the panel it lives in is hidden.
-    bool covered = fullscreenForeground(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY)) != nullptr;
-    if (panelEnabled)
-        if (auto panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr))
-            // Also while the panel is auto-hidden or sliding (panel_autohide.hpp): it posts EV_REFRESH when it is back.
-            covered = covered || !IsWindowVisible(panelWindow) || GetPropW(panelWindow, L"Shellarchy.Concealed") != nullptr ||
-                      GetPropW(panelWindow, L"Shellarchy.PanelEditing") != nullptr; // edit mode: the bar draws a frame in its place
+    bool covered = fullscreenForeground(primary) != nullptr;
+    if (ownPanel)
+        // Also while the panel is auto-hidden, sliding or editing.
+        covered = covered || !IsWindowVisible(ownPanel) || GetPropW(ownPanel, L"Shellarchy.Concealed") != nullptr ||
+                  GetPropW(ownPanel, L"Shellarchy.PanelEditing") != nullptr;
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.
@@ -952,9 +958,7 @@ static void position() {
         lastTray = target;
         lastVisible = count != 0;
         // Repaint the panel right away so its layout follows the new tray width instead of lagging a refresh behind.
-        for (HWND panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr); panelWindow;
-             panelWindow = FindWindowExW(nullptr, panelWindow, L"Shellarchy.Panel", nullptr))
-            InvalidateRect(panelWindow, nullptr, FALSE);
+        if (ownPanel) InvalidateRect(ownPanel, nullptr, FALSE);
         PostMessageW(host.window, EV_REFRESH, 0, 0);
     }
 }
