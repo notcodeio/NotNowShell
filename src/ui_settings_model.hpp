@@ -66,6 +66,7 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"clipboard", L"Mod+V", Kind::Hotkey},
         {2, L"keys", L"run", L"Mod+R", Kind::Hotkey},
         {2, L"keys", L"snip", L"Mod+Shift+S", Kind::Hotkey},
+        {2, L"keys", L"snipKey", L"PrintScreen", Kind::Hotkey},
         {2, L"keys", L"files", L"Mod+E", Kind::Hotkey},
         {2, L"keys", L"tile", L"Mod+T", Kind::Hotkey},
         {2, L"keys", L"float", L"Mod+F", Kind::Hotkey},

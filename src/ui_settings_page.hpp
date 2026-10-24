@@ -95,6 +95,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
         {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
+        {L"keys/snipKey", {L"Screenshot key that works everywhere (games, administrator windows)", L"Клавиша снимка экрана, работает везде (игры, окна администратора)"}},
         {L"keys/run", {L"Run window", L"Окно «Выполнить»"}},
         {L"peek/enabled", {L"Quick preview on Space (Shellarchy Files)", L"Быстрый предпросмотр по Space (Shellarchy Files)"}},
         {L"keys/peek", {L"Quick preview key", L"Клавиша быстрого предпросмотра"}},

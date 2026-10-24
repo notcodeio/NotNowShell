@@ -999,6 +999,10 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     bind(w, 8, config, L"run", L"Mod+R", shell); // the Run window replaces Windows' own
     unbind(w, 9);
     bind(w, 9, config, L"snip", L"Mod+Shift+S", shell); // the screenshot tool replaces the Snipping Tool
+    // The same tool on a key of its own (PrintScreen): an ordinary hotkey, no Win chord and no keyboard hook, so it also works where
+    // the hook is off or blind: a fullscreen game (the hook is removed on purpose) and windows run as administrator.
+    unbind(w, 13);
+    bind(w, 13, config, L"snipKey", L"PrintScreen", shell);
     unbind(w, 10);
     bind(w, 10, config, L"files", L"Mod+E", shell); // Win+E opens the chosen file manager, not Explorer
     bindBlocked(w, config, shell);
@@ -2486,7 +2490,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (a == 5 || a == 7) openFlyout(L"ShellarchyOverview.exe", L"");
             else if (a == 6) openFlyout(L"ShellarchyClip.exe", L"--show");
             else if (a == 8) openFlyout(L"ShellarchyRun.exe", L"");
-            else if (a == 9) openFlyout(L"ShellarchySnip.exe", L"");
+            else if (a == 9 || a == 13) openFlyout(L"ShellarchySnip.exe", L"");
             else if (a == 10) command(host, OpenFiles);
             else if (a == 11) openPeekForExplorer();
             else if (a == 12) openActionsForExplorer();
