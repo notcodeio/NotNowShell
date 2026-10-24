@@ -1139,11 +1139,14 @@ static void menu(HWND w) {
         items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(clipboard));
         items.insert(items.end() - 3, std::move(settings));
-        MenuItem editPanel;
-        editPanel.id = 7010;
-        editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
-        editPanel.description = tr::pick(L"Drag its parts into the order you like", L"Перетащите части панели в нужном порядке");
-        items.insert(items.end() - 3, std::move(editPanel));
+        auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
+        if (panel && panel->direct && device.ready()) {
+            MenuItem editPanel;
+            editPanel.id = 7010;
+            editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
+            editPanel.description = tr::pick(L"Drag its parts into the order you like", L"Перетащите части панели в нужном порядке");
+            items.insert(items.end() - 3, std::move(editPanel));
+        }
         if (!host.shell) { // safe mode is for running next to Explorer
             MenuItem safe;
             safe.id = safemode::active() ? RestartNormal : RestartSafe;
@@ -1160,7 +1163,8 @@ static void menu(HWND w) {
         auto arguments = std::wstring(L"--show --config \"") + host.config + L"\"";
         run(w, L"ShellarchyClip.exe", arguments.c_str());
     } else if (c == 7010) {
-        setEditing(true);
+        auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
+        if (panel && panel->direct && device.ready()) setEditing(true);
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
 }
