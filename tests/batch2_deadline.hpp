@@ -13,8 +13,9 @@ inline Batch2ChildResult batch2Child(const std::wstring& arguments, DWORD deadli
     auto command = L"\"" + std::wstring(exe) + L"\" " + arguments;
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_JOB_MEMORY | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     limits.ProcessMemoryLimit = 256u << 20;
+    limits.JobMemoryLimit = 256u << 20;
     if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) return {};
     STARTUPINFOW si{sizeof(si)};
     HANDLE readLog = nullptr, writeLog = nullptr;
@@ -45,6 +46,9 @@ inline Batch2ChildResult batch2Child(const std::wstring& arguments, DWORD deadli
         CloseHandle(pi.hProcess);
     }
     result.elapsed = GetTickCount64() - start;
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION measured{};
+    if (QueryInformationJobObject(job, JobObjectExtendedLimitInformation, &measured, sizeof(measured), nullptr))
+        result.peakBytes = std::max<SIZE_T>(result.peakBytes, measured.PeakJobMemoryUsed);
     CloseHandle(writeLog);
     char log[8192];
     DWORD read = 0;
