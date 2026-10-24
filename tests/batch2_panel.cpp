@@ -8,7 +8,7 @@ static LRESULT CALLBACK fixtureProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     auto result = proc(w, m, a, b);
     if (m == WM_DESTROY) {
         propsRemoved = !GetPropW(w, L"Shellarchy.TrayAt") && !GetPropW(w, L"Shellarchy.PanelEditing") &&
-                       !GetPropW(w, L"Shellarchy.Concealed");
+                       !GetPropW(w, L"Shellarchy.Concealed") && !GetPropW(w, L"Shellarchy.PanelIconState");
     }
     return result;
 }
