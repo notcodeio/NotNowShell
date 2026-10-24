@@ -1,4 +1,14 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+static bool lowSpace = false;
+static BOOL WINAPI fixtureSpace(LPCWSTR path, PULARGE_INTEGER freeBytes, PULARGE_INTEGER total, PULARGE_INTEGER freeTotal) {
+    if (lowSpace) { if (freeBytes) freeBytes->QuadPart = 1; return TRUE; }
+    return GetDiskFreeSpaceExW(path, freeBytes, total, freeTotal);
+}
+#define GetDiskFreeSpaceExW fixtureSpace
 #include "../src/actions_tar.hpp"
+#undef GetDiskFreeSpaceExW
 #include "archive_tests.hpp"
 #include "batch2_deadline.hpp"
 static bool writeBytes(const std::wstring& path, const std::vector<uint8_t>& bytes) {
@@ -25,7 +35,7 @@ int wmain(int argc, wchar_t** argv) {
         bool all = true;
         for (auto mode : {L"deep", L"normal"
 #ifdef SHELLARCHY_TAR_BUDGETS
-                         , L"count", L"time", L"depth", L"names"
+                         , L"count", L"time", L"depth", L"names", L"bytes", L"disk"
 #endif
                          }) {
             auto result = batch2Child(mode);
@@ -65,6 +75,8 @@ int wmain(int argc, wchar_t** argv) {
     if (!wcscmp(argv[1], L"time")) limits.timeoutMs = 1;
     if (!wcscmp(argv[1], L"depth")) limits.depth = 1;
     if (!wcscmp(argv[1], L"names")) limits.nameBytes = 2;
+    if (!wcscmp(argv[1], L"bytes")) limits.bytes = 1;
+    if (!wcscmp(argv[1], L"disk")) lowSpace = true;
     auto result = actionstar::extract(source, cancel, output, limits);
 #else
     auto result = actionstar::extract(source, cancel, output);
