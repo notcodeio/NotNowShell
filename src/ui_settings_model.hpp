@@ -25,6 +25,7 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"appearance", L"palette", L"aether", Kind::Preset, 0, 0, {L"aether", L"light", L"material", L"clarity"}},
         {ExperimentalGroup, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"ShellarchyFiles.exe"}},
         {ExperimentalGroup, L"appearance", L"glass", L"0", Kind::Toggle},
+        {NoPage, L"appearance", L"panelOrder", L"", Kind::Text}, // the order of the parts of the panel, set by its edit mode and carried by themes
         {0, L"appearance", L"background", L"181B24", Kind::Color},
         {0, L"appearance", L"foreground", L"C6D0F5", Kind::Color},
         {0, L"appearance", L"accent", L"8CAAEE", Kind::Color},
@@ -213,7 +214,26 @@ inline bool integer(const std::wstring& value, int low, int high) {
     }
     return result >= low && result <= high;
 }
+// "logo,spaces,tasks,mode,tray,clock" in any order, each part at most once (panel_layout.hpp reads it; empty = the default order).
+inline bool panelOrderValid(const std::wstring& value) {
+    static const wchar_t* names[] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock"};
+    bool seen[6]{};
+    size_t from = 0;
+    while (from <= value.size() && !value.empty()) {
+        size_t to = value.find(L',', from);
+        if (to == std::wstring::npos) to = value.size();
+        auto word = value.substr(from, to - from);
+        int found = -1;
+        for (int i = 0; i < 6; ++i)
+            if (word == names[i]) found = i;
+        if (found < 0 || seen[found]) return false;
+        seen[found] = true;
+        from = to + 1;
+    }
+    return true;
+}
 inline bool valid(const Field& field, const std::wstring& value) {
+    if (field.section == L"appearance" && field.key == L"panelOrder" && !panelOrderValid(value)) return false;
     if (value.size() > 4095 || value.find_first_of(L"\r\n") != std::wstring::npos ||
         value.find(L'\0') != std::wstring::npos) return false;
     if (field.section == L"modules" && (field.key == L"launcher" || field.key == L"panel") && value != L"1") return false;

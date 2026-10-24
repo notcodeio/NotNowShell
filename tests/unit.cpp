@@ -430,6 +430,9 @@ int main() {
         check(panel::pillSize(MulDiv(90, dpi, 96), dpi) == MulDiv(78, dpi, 96), "thick bar gets bigger cells");
     }
     check(panel::formatOrder(panel::parseOrder(L"")) == L"logo,spaces,tasks,mode,tray,clock", "no panelOrder = the default order");
+    check(preferences::panelOrderValid(L"") && preferences::panelOrderValid(L"clock,logo") && preferences::panelOrderValid(L"logo,spaces,tasks,mode,tray,clock") &&
+              !preferences::panelOrderValid(L"logo,logo") && !preferences::panelOrderValid(L"widget") && !preferences::panelOrderValid(L"logo,") && !preferences::panelOrderValid(L"Logo"),
+          "the settings validator accepts only known panel parts, each once");
     check(panel::formatOrder(panel::parseOrder(L"clock, logo;clock,bogus")) == L"clock,logo,spaces,tasks,mode,tray",
           "panelOrder ignores repeats and unknown names and keeps every part");
     {   // any order of the parts, both directions, edit mode on and off: the parts follow each other inside the bar without overlap

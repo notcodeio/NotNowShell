@@ -178,6 +178,8 @@ inline std::wstring fieldName(const Field& field) {
         if (field.key == L"author") return tr::pick(L"Author (optional)", L"Автор (по желанию)");
         if (field.key == L"description") return tr::pick(L"Description, one line (optional)", L"Описание, одна строка (по желанию)");
         if (field.key == L"wallpaper") return tr::pick(L"Put a copy of the current wallpaper into the theme", L"Положить в тему копию текущих обоев");
+        if (field.key == L"replace") return tr::pick(L"A theme with this name exists: replace it", L"Тема с таким названием есть: заменить её");
+        if (field.key == L"keep") return tr::pick(L"A theme with this name exists: keep both (the new one gets a number)", L"Тема с таким названием есть: оставить обе (новой добавится номер)");
         return field.key == L"save" ? tr::pick(L"Save as a theme pack", L"Сохранить как пакет темы") : tr::pick(L"Cancel", L"Отмена");
     }
     if (field.section == L"@themes") {
@@ -352,7 +354,9 @@ private:
     std::wstring editName, editAuthor, editDescription;
     Field editNameRow{ThemesGroup, L"@edit", L"name", L"", Kind::Text}, editAuthorRow{ThemesGroup, L"@edit", L"author", L"", Kind::Text},
         editDescriptionRow{ThemesGroup, L"@edit", L"description", L"", Kind::Text}, editWallpaperRow{ThemesGroup, L"@edit", L"wallpaper", L"", Kind::Toggle},
-        editSaveRow{ThemesGroup, L"@edit", L"save", L"", Kind::Action}, editCancelRow{ThemesGroup, L"@edit", L"cancel", L"", Kind::Action};
+        editSaveRow{ThemesGroup, L"@edit", L"save", L"", Kind::Action}, editCancelRow{ThemesGroup, L"@edit", L"cancel", L"", Kind::Action},
+        editReplaceRow{ThemesGroup, L"@edit", L"replace", L"", Kind::Action}, editKeepRow{ThemesGroup, L"@edit", L"keep", L"", Kind::Action};
+    bool themeConflict = false; // Save found a pack of the same name: the two rows below Save ask "replace" or "keep both"
     static const Field* appearanceField(const wchar_t* key) {
         for (const auto& field : fields())
             if (field.section == L"appearance" && field.key == key) return &field;
@@ -384,6 +388,7 @@ private:
         themeEditor = true;
         editName.clear(); editAuthor.clear(); editDescription.clear();
         editWallpaper = false;
+        themeConflict = false;
         selected = scroll = 0;
         selection = scrollShown = 0;
         notice.clear(); noticeBad = false;
@@ -391,6 +396,7 @@ private:
     }
     void closeThemeEditor() {
         themeEditor = false;
+        themeConflict = false;
         selected = scroll = 0;
         selection = scrollShown = 0;
         changed();
@@ -398,6 +404,7 @@ private:
     void proposeEdit(const Field& field, const std::wstring& value) {
         auto name = path(field.section, field.key);
         size_t limit = field.key == L"description" ? 160 : 60;
+        themeConflict = false; // any edit asks the question again on the next Save
         if (field.kind == Kind::Toggle) {
             editWallpaper = value == L"1";
             changed();
@@ -431,7 +438,10 @@ private:
     }
     // Writes <user themes>\<name>\theme.ini (+ preview.png, + wallpaper copy). Only what makes the look differ is written: the four colours
     // (palette=custom) or the built-in palette name, and every other look key that is not at its default.
-    void saveTheme() {
+    // `mode`: SaveAsk stops with a question when a pack of this name is already in the user's folder; SaveReplace removes that
+    // folder first; SaveKeepBoth gives the new pack a number.
+    enum SaveMode { SaveAsk, SaveReplace, SaveKeepBoth };
+    void saveTheme(SaveMode mode = SaveAsk) {
         notice.clear(); noticeBad = false;
         auto name = themepack::trim(editName);
         if (name.empty()) {
@@ -460,7 +470,26 @@ private:
         }
         std::error_code error;
         std::filesystem::path root = userThemes(), folder = root / folderNameFor(name);
-        for (int n = 2; std::filesystem::exists(folder, error) && n < 100; ++n) folder = root / (folderNameFor(name) + L"-" + std::to_wstring(n));
+        if (std::filesystem::exists(folder, error)) {
+            if (mode == SaveAsk) {
+                themeConflict = true;
+                notice = tr::pick(L"A theme with this name already exists: replace it or keep both", L"Тема с таким названием уже есть: заменить или оставить обе");
+                selected = 4; scroll = 0; selection = scrollShown = 0; // the first of the two question rows
+                changed();
+                return;
+            }
+            if (mode == SaveReplace) {
+                std::filesystem::remove_all(folder, error); // only <user themes>\<sanitised name>: folderNameFor() leaves no separators or ..
+                if (error) {
+                    notice = tr::pick(L"Cannot replace the old theme (a file in it is in use)", L"Не удалось заменить старую тему (файл занят)");
+                    noticeBad = true;
+                    changed();
+                    return;
+                }
+            } else
+                for (int n = 2; std::filesystem::exists(folder, error) && n < 100; ++n) folder = root / (folderNameFor(name) + L"-" + std::to_wstring(n));
+        }
+        themeConflict = false;
         if (!std::filesystem::create_directories(folder, error) && error) {
             notice = tr::pick(L"Cannot create the theme folder", L"Не удалось создать папку темы");
             noticeBad = true;
@@ -1210,6 +1239,7 @@ public:
         if (group == ThemesGroup) {
             if (themeEditor) {
                 rows = {&editNameRow, &editAuthorRow, &editDescriptionRow, &editSaveRow}; // Save sits above the colours: no scrolling to reach it
+                if (themeConflict) rows.insert(rows.end(), {&editReplaceRow, &editKeepRow});
                 for (auto key : {L"background", L"foreground", L"accent", L"muted", L"danger", L"warning", L"textScale", L"density"})
                     if (auto field = appearanceField(key)) rows.push_back(field);
                 if (!wallpaperSource().empty()) rows.push_back(&editWallpaperRow);
@@ -1351,7 +1381,12 @@ public:
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
         if (field.section == L"@edit" && field.kind == Kind::Action) {
-            if (activate) { if (field.key == L"save") saveTheme(); else closeThemeEditor(); }
+            if (activate) {
+                if (field.key == L"save") saveTheme(SaveAsk);
+                else if (field.key == L"replace") saveTheme(SaveReplace);
+                else if (field.key == L"keep") saveTheme(SaveKeepBoth);
+                else closeThemeEditor();
+            }
             changed();
             return;
         }
@@ -1585,7 +1620,7 @@ public:
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;
             return 0;
         }
-        if (field.section == L"@edit") return field.key == L"name" ? 6300 : field.key == L"author" ? 6301 : field.key == L"description" ? 6302 : field.key == L"wallpaper" ? 6303 : field.key == L"save" ? 6304 : 6305;
+        if (field.section == L"@edit") return field.key == L"name" ? 6300 : field.key == L"author" ? 6301 : field.key == L"description" ? 6302 : field.key == L"wallpaper" ? 6303 : field.key == L"save" ? 6304 : field.key == L"replace" ? 6306 : field.key == L"keep" ? 6307 : 6305;
         if (field.section == L"@themes") return field.key == L"new" ? 6193 : field.key == L"undo" ? 6190 : field.key == L"default" ? 6191 : 6192;
         if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : 6103;
         if (field.group == RulesGroup) {
