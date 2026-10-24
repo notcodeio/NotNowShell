@@ -332,7 +332,9 @@ inline Result extract(const std::wstring& source, const std::atomic<bool>& cance
     if (!ran.started || ran.code != 0) { removeTree(root); return fail(toolError(ran, L"Cannot extract the archive", L"Не удалось распаковать архив")); }
     Tree t;
     measure(root, t, limits, deadline);
-    if (t.limited) { removeTree(root); return limitError(); }
+    ULARGE_INTEGER finalFree{};
+    bool lowDisk = GetDiskFreeSpaceExW(longPath(folder).c_str(), &finalFree, nullptr, nullptr) && finalFree.QuadPart <= (64ull << 20);
+    if (t.limited || lowDisk) { removeTree(root); return limitError(); }
     if (t.link) { removeTree(root); return fail(tr::pick(L"The archive contains links (symlinks): refused, nothing was extracted", L"В архиве есть ссылки (symlink): отказ, ничего не распаковано")); }
     if (!t.files) { removeTree(root); return fail(tr::pick(L"The archive is empty", L"Архив пустой")); }
     result.ok = true;
