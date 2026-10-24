@@ -45,7 +45,7 @@ public static class Batch2Cycles {
         $now=$clock.Elapsed.TotalSeconds; $elapsed=$now-$last
         foreach($p in $selected) {
             $p.Refresh(); if ($p.HasExited) {throw ('Selected process exited: '+$p.Id)}
-            $cpu=$p.TotalProcessorTime.TotalMilliseconds; [ulong]$cycles=0
+            $cpu=$p.TotalProcessorTime.TotalMilliseconds; [uint64]$cycles=0
             $known=[Batch2Cycles]::QueryProcessCycleTime($p.Handle,[ref]$cycles)
             $raw.Add([pscustomobject]@{ElapsedSeconds=$now-$start; Pid=$p.Id; Role=$(if($p.Id -eq $CoreId){'core'}else{'helper'});
                 IntervalSeconds=$elapsed; CpuMilliseconds=$cpu-$previous[$p.Id]; CpuMsPerSecond=($cpu-$previous[$p.Id])/$elapsed;
