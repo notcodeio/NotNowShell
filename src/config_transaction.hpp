@@ -42,6 +42,7 @@ public:
 class ConfigTransaction {
     std::wstring destination, temporary;
     ConfigLock lock;
+    bool directWriteSafe = false; // the live file, not just the staged copy, has a Unicode BOM
 
 public:
     explicit ConfigTransaction(const wchar_t* path)
@@ -53,10 +54,28 @@ public:
     ConfigTransaction& operator=(const ConfigTransaction&) = delete;
     const std::wstring& workingPath() const { return temporary; } // the sibling file all edits go to until commit()
     bool locked() const { return lock.held(); }
+    bool canWriteDirectly() const { return locked() && directWriteSafe; }
     bool begin() {
+        directWriteSafe = false;
         if (!lock.acquire(destination)) return false;
-        iniunicode::ensure(destination); // keeps non-ASCII values intact (see ini_unicode.hpp); inside the lock, it rewrites the file
-        return CopyFileW(destination.c_str(), temporary.c_str(), FALSE) != FALSE;
+        if (!iniunicode::ensure(destination)) return false;
+        bool copied = CopyFileW(destination.c_str(), temporary.c_str(), FALSE) != FALSE;
+        if (!copied && GetLastError() != ERROR_FILE_NOT_FOUND) return false;
+        auto file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, copied ? OPEN_EXISTING : CREATE_ALWAYS,
+                                FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return false;
+        LARGE_INTEGER size{};
+        bool ready = GetFileSizeEx(file, &size) != FALSE;
+        // The profile API would keep a new/empty file ANSI. Seed only the staged
+        // copy, so abandoning the transaction leaves even a missing INI intact.
+        if (ready && size.QuadPart == 0) {
+            const wchar_t bom = 0xFEFF;
+            DWORD written = 0;
+            ready = WriteFile(file, &bom, sizeof(bom), &written, nullptr) && written == sizeof(bom);
+        }
+        CloseHandle(file);
+        directWriteSafe = ready && copied && size.QuadPart > 0;
+        return ready;
     }
     bool write(const wchar_t* section, const wchar_t* key, const std::wstring& value) {
         return WritePrivateProfileStringW(section, key, value.c_str(), temporary.c_str()) != FALSE;
@@ -84,12 +103,12 @@ public:
 };
 // One key, atomically: copy, edit, replace. A value of nullptr deletes the key. When the replacement is impossible
 // (file locked by an editor, read-only) the profile API is used directly so the setting is not lost, still under the
-// lock. Without the lock nothing is written and the result is false.
+// lock, and only when the live file was successfully prepared as Unicode.
 inline bool writeConfigValue(const wchar_t* path, const wchar_t* section, const wchar_t* key, const wchar_t* value) {
     ConfigTransaction transaction(path);
     if (transaction.begin()) {
         bool ok = value ? transaction.write(section, key, value) : transaction.remove(section, key);
         if (ok && transaction.commit()) return true;
     }
-    return transaction.locked() && WritePrivateProfileStringW(section, key, value, path) != FALSE;
+    return transaction.canWriteDirectly() && WritePrivateProfileStringW(section, key, value, path) != FALSE;
 }
