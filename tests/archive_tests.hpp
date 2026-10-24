@@ -177,6 +177,12 @@ template <class Check> void runArchiveTests(Check check) {
     put32(z7, 0); put64(z7, 0); put64(z7, header7.size()); put32(z7, 0);
     z7.insert(z7.end(), header7.begin(), header7.end());
     check(listSevenZip(sourceOf(z7), items) && items.size() == 2 && items[0].name == L"a.txt" && items[1].name == L"b/c.txt", "archive: 7z file list with a plain header");
+    auto short7 = z7;
+    short7.resize(33);
+    std::fill(short7.begin() + 12, short7.begin() + 28, 0);
+    short7[20] = 1;
+    short7[32] = 1;
+    check(!listSevenZip(sourceOf(short7), items) && items.empty(), "archive: a one-byte 7z header is refused before reading its next property");
     auto z7c = z7;
     z7c[32] = 0x17;
     bool compressed = false;

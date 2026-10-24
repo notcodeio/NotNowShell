@@ -679,6 +679,7 @@ inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* comp
         }
         return false;
     };
+    if (p >= h.size()) return false;
     uint8_t id = h[p++];
     if (id == 0x04) {
         if (!skipStreams()) {
