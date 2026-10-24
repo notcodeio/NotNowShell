@@ -20,7 +20,22 @@
 #include "live_pause.hpp"
 #include "panel_autohide.hpp"
 #include "config_transaction.hpp"
+#include <mutex>
 MODULE_ABI_EXPORT
+#define SHELLARCHY_PANEL_ASYNC_ICONS 1
+struct PanelIconAnswer {
+    HWND window = nullptr;
+    DWORD pid = 0, tid = 0;
+    ULONG_PTR token = 0;
+    HICON icon = nullptr;
+    bool executable = false;
+    ~PanelIconAnswer() { if (icon) DestroyIcon(icon); }
+};
+struct PanelIconState {
+    std::atomic<bool> cancelled{false};
+    std::mutex lock;
+    std::vector<std::unique_ptr<PanelIconAnswer>> ready;
+};
 struct Panel {
     HWND w;
     HMONITOR monitor;
@@ -49,9 +64,14 @@ struct Panel {
         ID2D1Bitmap* bitmap = nullptr;
         int size = 0;
         ULONGLONG fetched = 0;
+        DWORD pid = 0, tid = 0;
+        ULONG_PTR token = 0;
+        bool pending = false, executable = false;
     };
     std::map<HWND, TaskIcon> icons;
     render::BitmapOwner iconOwner;
+    std::shared_ptr<PanelIconState> iconState = std::make_shared<PanelIconState>();
+    size_t iconCursor = 0;
     ui::Tooltip tip;
     render::Surface surface;
     bool direct = false;
@@ -129,12 +149,31 @@ static int trayLength(const Panel* p) {
     return liveTrayLength(p);
 }
 // Icon of a window for the vertical panel: its own (WM_GETICON, class icon), else the icon of its executable.
-static HICON windowIcon(HWND w, bool& owned) {
+static std::atomic<bool> iconWorkerBusy{false};
+static std::atomic<ULONG_PTR> iconSequence{0};
+static constexpr UINT PanelIconsReady = WM_APP + 94;
+static const std::wstring& panelIconProperty() {
+    static const auto name = L"Shellarchy.PanelIcon." + std::to_wstring(GetCurrentProcessId()) + L"." +
+                             std::to_wstring((uintptr_t)&host);
+    return name;
+}
+template<class Identity> static bool sameIconWindow(HWND window, const Identity& identity) {
+    DWORD pid = 0;
+    DWORD tid = GetWindowThreadProcessId(window, &pid);
+    return pid && pid == identity.pid && tid == identity.tid && identity.token &&
+           (ULONG_PTR)GetPropW(window, panelIconProperty().c_str()) == identity.token;
+}
+static HICON windowIcon(HWND w, bool& owned, ULONGLONG deadline, const PanelIconState& state) {
     owned = false;
     DWORD_PTR icon = 0;
-    for (WPARAM kind : {(WPARAM)ICON_BIG, (WPARAM)ICON_SMALL2, (WPARAM)ICON_SMALL})
-        if (SendMessageTimeoutW(w, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 30, &icon) && icon)
+    for (WPARAM kind : {(WPARAM)ICON_BIG, (WPARAM)ICON_SMALL2, (WPARAM)ICON_SMALL}) {
+        auto now = GetTickCount64();
+        if (state.cancelled || now >= deadline) return nullptr;
+        if (SendMessageTimeoutW(w, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                                (UINT)std::min<ULONGLONG>(8, deadline - now), &icon) && icon)
             return (HICON)icon;
+    }
+    if (state.cancelled || GetTickCount64() >= deadline) return nullptr;
     if (auto h = (HICON)GetClassLongPtrW(w, GCLP_HICON)) return h;
     if (auto h = (HICON)GetClassLongPtrW(w, GCLP_HICONSM)) return h;
     DWORD pid = 0;
@@ -152,44 +191,139 @@ static HICON windowIcon(HWND w, bool& owned) {
     }
     return nullptr;
 }
-static void dropIcon(Panel::TaskIcon& i) {
+static void dropIcon(Panel::TaskIcon& i, HWND window = nullptr) {
+    if (window && i.token && (ULONG_PTR)GetPropW(window, panelIconProperty().c_str()) == i.token)
+        RemovePropW(window, panelIconProperty().c_str());
     render::release(i.bitmap);
     if (i.owned && i.icon) DestroyIcon(i.icon);
     i = {};
 }
 static void freeIcons(Panel* p) {
-    for (auto& entry : p->icons) dropIcon(entry.second);
+    p->iconState->cancelled = true;
+    {
+        std::lock_guard<std::mutex> lock(p->iconState->lock);
+        p->iconState->ready.clear();
+    }
+    for (auto& entry : p->icons) dropIcon(entry.second, entry.first);
     p->icons.clear();
     p->iconOwner = {};
 }
-// Keeps one icon per listed window (refetched every few seconds: browsers and players change theirs) and forgets the rest.
+static void acceptIcons(Panel* p) {
+    std::vector<std::unique_ptr<PanelIconAnswer>> ready;
+    {
+        std::lock_guard<std::mutex> lock(p->iconState->lock);
+        ready.swap(p->iconState->ready);
+    }
+    for (auto& result : ready) {
+        auto found = p->icons.find(result->window);
+        if (found == p->icons.end() || found->second.token != result->token || !sameIconWindow(result->window, *result)) continue;
+        auto& entry = found->second;
+        entry.pending = false;
+        entry.fetched = GetTickCount64();
+        if (!result->icon) continue; // keep the previous usable icon on a transient failure
+        render::release(entry.bitmap);
+        if (entry.owned && entry.icon) DestroyIcon(entry.icon);
+        entry.icon = result->icon;
+        result->icon = nullptr;
+        entry.owned = true;
+        entry.executable = result->executable;
+        entry.size = 0;
+    }
+}
+struct PanelIconRequest { HWND window; DWORD pid, tid; ULONG_PTR token; };
+struct PanelIconWork {
+    HWND target;
+    std::shared_ptr<PanelIconState> state;
+    std::vector<PanelIconRequest> requests;
+};
+static void CALLBACK fetchPanelIcons(PTP_CALLBACK_INSTANCE, void* context) {
+    std::unique_ptr<PanelIconWork> work((PanelIconWork*)context);
+    auto deadline = GetTickCount64() + 100;
+    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    for (const auto& request : work->requests) {
+        if (work->state->cancelled || GetTickCount64() >= deadline) break;
+        if (!sameIconWindow(request.window, request)) continue;
+        bool owned = false;
+        auto raw = windowIcon(request.window, owned, deadline, *work->state);
+        HICON copy = owned ? raw : raw ? CopyIcon(raw) : nullptr;
+        auto answer = std::make_unique<PanelIconAnswer>();
+        answer->window = request.window;
+        answer->pid = request.pid;
+        answer->tid = request.tid;
+        answer->token = request.token;
+        answer->icon = copy;
+        answer->executable = owned;
+        if (!sameIconWindow(request.window, request)) continue;
+        std::lock_guard<std::mutex> lock(work->state->lock);
+        if (!work->state->cancelled) work->state->ready.push_back(std::move(answer));
+    }
+    if (SUCCEEDED(co)) CoUninitialize();
+    iconWorkerBusy = false;
+    // No heap payload is posted. The state owns replies even if the target dies
+    // before dispatch; the property rejects a recycled panel HWND.
+    if (!work->state->cancelled && GetPropW(work->target, L"Shellarchy.PanelIconState") == work->state.get())
+        PostMessageW(work->target, PanelIconsReady, 0, 0);
+}
+// UI work is bounded by four requests, 64 inspected entries and a 2 ms budget.
+// Only one pinned callback per module may fetch icons; shell icon handlers never
+// execute on the UI thread. Its 100 ms budget is checked between API calls.
 static void syncIcons(Panel* p) {
     auto now = GetTickCount64();
+    acceptIcons(p);
     for (auto it = p->icons.begin(); it != p->icons.end();)
         if (std::find(p->tasks.begin(), p->tasks.end(), it->first) == p->tasks.end()) {
-            dropIcon(it->second);
+            dropIcon(it->second, it->first);
             it = p->icons.erase(it);
         } else
             ++it;
-    for (auto w : p->tasks) {
+    if (gameFront || p->iconState->cancelled || p->tasks.empty() || iconWorkerBusy.exchange(true)) return;
+    auto work = std::make_unique<PanelIconWork>();
+    work->target = p->w;
+    work->state = p->iconState;
+    for (size_t visited = 0; visited < std::min<size_t>(64, p->tasks.size()) && work->requests.size() < 4; ++visited) {
+        if (GetTickCount64() - now >= 2) break;
+        auto w = p->tasks[p->iconCursor++ % p->tasks.size()];
         auto& entry = p->icons[w];
+        if (entry.token && !sameIconWindow(w, entry)) dropIcon(entry, w);
         if (entry.fetched && now - entry.fetched < 4000) continue;
-        if (entry.owned && entry.icon) { // the executable's icon never changes
+        if (entry.executable && entry.icon) { // the executable's icon never changes
             entry.fetched = now;
             continue;
         }
-        bool owned = false;
-        auto icon = windowIcon(w, owned);
-        // A window answering with the same handle keeps its converted bitmap.
-        if (icon && icon == entry.icon) {
-            if (owned) DestroyIcon(icon);
-        } else {
-            dropIcon(entry);
-            entry.icon = icon;
-            entry.owned = owned;
+        if (!entry.token) {
+            entry.tid = GetWindowThreadProcessId(w, &entry.pid);
+            entry.token = ++iconSequence;
+            if (!entry.pid || !SetPropW(w, panelIconProperty().c_str(), (HANDLE)entry.token)) {
+                entry.token = 0;
+                // UIPI can reject a property on an elevated window. Its class
+                // icon needs no asynchronous reply or foreign message handler.
+                auto raw = (HICON)GetClassLongPtrW(w, GCLP_HICON);
+                if (!raw) raw = (HICON)GetClassLongPtrW(w, GCLP_HICONSM);
+                if (auto copy = raw ? CopyIcon(raw) : nullptr) {
+                    render::release(entry.bitmap);
+                    if (entry.owned && entry.icon) DestroyIcon(entry.icon);
+                    entry.icon = copy;
+                    entry.owned = true;
+                    entry.size = 0;
+                }
+                entry.fetched = now;
+                continue;
+            }
         }
-        entry.fetched = now;
+        entry.pending = true;
+        work->requests.push_back({w, entry.pid, entry.tid, entry.token});
     }
+    if (work->requests.empty()) { iconWorkerBusy = false; return; }
+    static TP_CALLBACK_ENVIRON environment = [] {
+        TP_CALLBACK_ENVIRON value;
+        InitializeThreadpoolEnvironment(&value);
+        HMODULE module = nullptr;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&fetchPanelIcons), &module)) SetThreadpoolCallbackLibrary(&value, module);
+        return value;
+    }();
+    if (TrySubmitThreadpoolCallback(fetchPanelIcons, work.get(), &environment)) work.release();
+    else iconWorkerBusy = false;
 }
 static void loadSettings() {
     spaces = number(host.config, L"windows", L"workspaces", 5, 1, 9);
@@ -1189,6 +1323,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->dpi = GetDpiForWindow(w);
             p->theme.init(host.config, p->dpi);
             if (editing) SetPropW(w, L"Shellarchy.PanelEditing", (HANDLE)1);
+            SetPropW(w, L"Shellarchy.PanelIconState", p->iconState.get());
             SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
             SetTimer(w, 5, 5000, nullptr);
             return 0;
@@ -1531,6 +1666,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_DESTROY:
+            RemovePropW(w, L"Shellarchy.PanelIconState");
             RemovePropW(w, L"Shellarchy.TrayAt");
             RemovePropW(w, L"Shellarchy.PanelEditing");
             RemovePropW(w, L"Shellarchy.Concealed");
@@ -1548,6 +1684,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 taskbar::appBarMessage(ABM_REMOVE, &d, nullptr, 300);
                 p->appbar = false;
             }
+            return 0;
+        case PanelIconsReady:
+            acceptIcons(p);
+            if (!gameFront) InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_NCDESTROY:
             SetWindowLongPtrW(w, GWLP_USERDATA, 0);
