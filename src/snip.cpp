@@ -16,7 +16,7 @@
 static std::wstring configPath;
 static const wchar_t* OverlayClass = L"Shellarchy.Snip";
 static const wchar_t* PinClass = L"Shellarchy.SnipPin";
-enum : UINT_PTR { SaveTimer = 1, AnimTimer = 2 };
+enum : UINT_PTR { SaveTimer = 1, AnimTimer = 2, FocusTimer = 3 };
 static HWND overlay;
 static ui::Style style;
 static render::Device device;
@@ -26,6 +26,7 @@ static ID2D1Bitmap* shotBitmap = nullptr;
 static int vx = 0, vy = 0, vw = 0, vh = 0, pinCount = 0;
 static std::vector<uint32_t> shot; // the whole virtual screen, BGRA, alpha 255
 static bool activated = false, closing = false;
+static int reclaimed = 0; // how many times a window of ours took the activation away and the layer asked for it back
 enum class Phase { Idle, Dragging, Selected };
 enum class Tool { Select, Rectangle, Arrow, Blur, Pen };
 static Phase phase = Phase::Idle;
@@ -617,6 +618,26 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             else if (phase == Phase::Selected) act((int)a);
             return 0;
         case WM_TIMER:
+            if (a == FocusTimer) {
+                KillTimer(w, FocusTimer);
+                if (closing) return 0;
+                HWND front = GetForegroundWindow();
+                if (front == w) return 0; // got it back already
+                wchar_t cls[64]{};
+                if (front) GetClassNameW(front, cls, 64);
+                // Nobody (the flyout is still closing) or a window of ours: take the focus back. Anything else (Alt+Tab, another program) ends it.
+                if ((!front || !wcsncmp(cls, L"Shellarchy.", 11)) && reclaimed < 6) {
+                    ++reclaimed;
+                    DWORD frontThread = front ? GetWindowThreadProcessId(front, nullptr) : 0, mine = GetCurrentThreadId();
+                    if (frontThread && frontThread != mine) AttachThreadInput(mine, frontThread, TRUE);
+                    BringWindowToTop(w);
+                    SetForegroundWindow(w);
+                    if (frontThread && frontThread != mine) AttachThreadInput(mine, frontThread, FALSE);
+                    SetTimer(w, FocusTimer, 150, nullptr); // check again that it stayed
+                } else
+                    startClose();
+                return 0;
+            }
             if (a == AnimTimer) {
                 frames.ack();
                 step();
@@ -767,11 +788,16 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_ACTIVATE:
+            // Losing the activation closes the layer (Alt+Tab, another program), but one of our own flyouts or menus that closes
+            // right now hands the focus back to its owner, and that took the layer away at once (quick settings with a menu open
+            // and the notification centre: the hotkey only made them all collapse). So it is decided a moment later, when it is known
+            // who got the focus.
             if (LOWORD(a) == WA_INACTIVE) {
-                if (activated && !closing) startClose();
+                if (activated && !closing) SetTimer(w, FocusTimer, 150, nullptr);
             } else
                 activated = true;
             return 0;
+
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
