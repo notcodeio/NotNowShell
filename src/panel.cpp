@@ -989,8 +989,12 @@ static void editMenu(HWND w, int part) {
                   item(7022, tr::pick(L"75% of the edge", L"75% края экрана")), item(7023, tr::pick(L"50% of the edge", L"50% края экрана"))};
     MenuItem place = item(0, tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
     place.sub = {item(7030, tr::pick(L"At the start", L"В начале")), item(7031, tr::pick(L"In the middle", L"По центру")), item(7032, tr::pick(L"At the end", L"В конце"))};
+    MenuItem corners = item(0, tr::pick(L"Corners", L"Скругление"));
+    corners.sub = {item(7040, tr::pick(L"Square", L"Прямые")), item(7041, tr::pick(L"Soft", L"Мягкие")), item(7042, tr::pick(L"Round", L"Круглые")),
+                   item(7043, tr::pick(L"Capsule", L"Капсула"))};
     items.push_back(length);
     items.push_back(place);
+    items.push_back(corners);
     items.push_back(item(7013, tr::pick(L"Bigger panel", L"Панель крупнее")));
     items.push_back(item(7014, tr::pick(L"Smaller panel", L"Панель мельче")));
     items.push_back(MenuItem::line());
@@ -1023,6 +1027,10 @@ static void editMenu(HWND w, int part) {
     if (c >= 7020 && c <= 7023) {
         write(L"panelLength", c == 7020 ? L"full" : c == 7021 ? L"content" : L"percent");
         if (c >= 7022) write(L"panelLengthPercent", c == 7022 ? L"75" : L"50");
+        command(host, ReloadConfig);
+    }
+    if (c >= 7040 && c <= 7043) { // panelRadius: above half the bar thickness the ends are fully round
+        write(L"panelRadius", c == 7040 ? L"0" : c == 7041 ? L"8" : c == 7042 ? L"20" : L"100");
         command(host, ReloadConfig);
     }
     if (c >= 7030 && c <= 7032) {
