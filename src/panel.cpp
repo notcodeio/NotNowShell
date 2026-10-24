@@ -1188,6 +1188,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_CREATE:
             p->dpi = GetDpiForWindow(w);
             p->theme.init(host.config, p->dpi);
+            if (editing) SetPropW(w, L"Shellarchy.PanelEditing", (HANDLE)1);
             SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
             SetTimer(w, 5, 5000, nullptr);
             return 0;
@@ -1530,6 +1531,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_DESTROY:
+            RemovePropW(w, L"Shellarchy.TrayAt");
+            RemovePropW(w, L"Shellarchy.PanelEditing");
+            RemovePropW(w, L"Shellarchy.Concealed");
             KillTimer(w, 1);
             KillTimer(w, 4);
             KillTimer(w, 5);
@@ -1545,6 +1549,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->appbar = false;
             }
             return 0;
+        case WM_NCDESTROY:
+            SetWindowLongPtrW(w, GWLP_USERDATA, 0);
+            break;
     }
     return DefWindowProcW(w, m, a, b);
 }
