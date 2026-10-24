@@ -5,7 +5,7 @@ $package = Join-Path $dist 'Shellarchy'
 # Start empty: files left by an earlier package (a removed module, a log of a run from dist) must not ship again.
 if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $package 'build'), (Join-Path $package 'config\themes'), (Join-Path $package 'docs') | Out-Null
-foreach ($file in @('ShellarchySession.exe','Shellarchy.exe','ShellarchyFiles.exe','ShellarchyControl.exe','ShellarchyMixer.exe','ShellarchyApps.exe','ShellarchyIndex.exe','ShellarchyQuick.exe','ShellarchyOverview.exe','ShellarchyClip.exe','ShellarchyRun.exe','ShellarchySystem.exe','ShellarchySnip.exe','ShellarchyPeek.exe','ShellarchyActions.exe','ShellarchyOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll')) {
+foreach ($file in @('ShellarchySession.exe','Shellarchy.exe','ShellarchyFiles.exe','ShellarchyControl.exe','ShellarchyMixer.exe','ShellarchyApps.exe','ShellarchyIndex.exe','ShellarchyQuick.exe','ShellarchyOverview.exe','ShellarchyClip.exe','ShellarchyRun.exe','ShellarchyKeys.exe','ShellarchySystem.exe','ShellarchySnip.exe','ShellarchyPeek.exe','ShellarchyActions.exe','ShellarchyOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll')) {
     $source = Join-Path $PSScriptRoot "$BuildDirectory\$file"
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }
     Copy-Item -LiteralPath $source -Destination (Join-Path $package "build\$file") -Force

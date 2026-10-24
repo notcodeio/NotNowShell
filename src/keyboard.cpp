@@ -1,0 +1,455 @@
+#include <winsock2.h>
+#include "common.hpp"
+#include "paths.hpp"
+#include "strings.hpp"
+#include "ui_kit.hpp"
+#include "vsync.hpp"
+#include "flyout_frame.hpp"
+#include "config_transaction.hpp"
+#include "crash_handler.hpp"
+#include "keyboard_model.hpp"
+// The on-screen keyboard (the "Keyboard" tile of quick settings, `ShellarchyKeys.exe`): replaces osk.exe. A card with the five rows of
+// keyboard_model.hpp, RU and EN, one-shot Shift/Ctrl/Alt/Win, Caps, hold-to-repeat on Backspace and the arrows. The window never takes
+// the focus (WS_EX_NOACTIVATE, MA_NOACTIVATE): every key goes to the program the user was typing in, as SendInput. It opens at the bottom
+// of the monitor under the cursor and remembers where it was dragged (`[keyboard] x=`, `y=`, `layout=`). "Minimize" hides it; a second
+// launch (the tile again) brings a hidden one back and closes a visible one.
+static std::wstring configPath;
+static const wchar_t* KeysClass = L"Shellarchy.Keys";
+enum : UINT { WM_RESTORE = WM_APP + 1 };
+enum : UINT_PTR { AnimTimer = 1, RepeatTimer = 2 };
+static HWND window;
+static ui::Style style;
+static render::Device device;
+static render::HwndTarget target;
+static flyouts::Placement placement;
+static flyouts::Shown frameShown;
+static vsync::Pump frames;
+static int dpi = 96, panelWidth = 0, panelHeight = 0;
+static bool closing = false, moving = false, minimized = false;
+static double openedAt = 0, closingAt = 0, lastTick = 0;
+static osk::State state;
+static ui::Press press;
+static int px(int n) { return MulDiv(n, dpi, 96); }
+static double nowMs() { return vsync::nowMs(); }
+constexpr int Pad = 12, HeaderH = 34, HeaderGap = 8, KeyH = 42, Gap = 6, ButtonSide = 30, ChipW = 44;
+// ---- Layout ---------------------------------------------------------------------------------------------------------------
+struct Placed {
+    osk::Key key;
+    RECT box;
+};
+static std::vector<Placed> keys;
+static std::vector<float> hot;
+enum Target { None = -1, Ru = 1000, En, Minimize, Close };
+static int hover = None, pressedTarget = None;
+static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
+static void wake() {
+    if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
+    frames.enable(true);
+}
+static void startClose() {
+    if (closing) return;
+    closing = true;
+    closingAt = nowMs();
+    wake();
+}
+static void relayout() {
+    keys.clear();
+    int rowWidth = panelWidth - 2 * px(Pad);
+    int g = px(Gap);
+    double unit = (rowWidth - (osk::Columns - 1) * (double)g) / osk::Columns;
+    int top = px(Pad + HeaderH + HeaderGap);
+    auto rows = osk::grid(state.lang);
+    for (int r = 0; r < (int)rows.size(); ++r) {
+        int y = top + r * (px(KeyH) + g);
+        for (auto& cell : rows[r]) {
+            int x = px(Pad) + (int)lround(cell.column * (unit + g));
+            int w = (int)lround(cell.key.span * unit + (cell.key.span - 1) * g);
+            int h = px(KeyH), yy = y;
+            if (cell.key.stack) {
+                h = (px(KeyH) - g) / 2;
+                if (cell.key.stack == 2) yy = y + h + g;
+            }
+            keys.push_back({cell.key, RECT{x, yy, x + w, yy + h}});
+        }
+    }
+    hot.assign(keys.size(), 0.f);
+    panelHeight = top + 5 * px(KeyH) + 4 * g + px(Pad);
+}
+struct Header {
+    RECT ru, en, minimize, close;
+};
+static Header header() {
+    int right = panelWidth - px(Pad);
+    int top = px(Pad) + (px(HeaderH) - px(ButtonSide)) / 2, bottom = top + px(ButtonSide);
+    Header h;
+    h.close = {right - px(ButtonSide), top, right, bottom};
+    h.minimize = {h.close.left - px(6) - px(ButtonSide), top, h.close.left - px(6), bottom};
+    int chips = h.minimize.left - px(12);
+    h.en = {chips - px(ChipW), top + px(2), chips, bottom - px(2)};
+    h.ru = {h.en.left - px(ChipW), top + px(2), h.en.left, bottom - px(2)};
+    return h;
+}
+static int hit(int x, int y) {
+    POINT p{x, y};
+    auto h = header();
+    if (PtInRect(&h.ru, p)) return Ru;
+    if (PtInRect(&h.en, p)) return En;
+    if (PtInRect(&h.minimize, p)) return Minimize;
+    if (PtInRect(&h.close, p)) return Close;
+    for (int i = 0; i < (int)keys.size(); ++i)
+        if (PtInRect(&keys[i].box, p)) return i;
+    return None;
+}
+static void applyGeometry() {
+    if (moving || minimized) return;
+    float visible = openVisibility();
+    frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, panelHeight, panelHeight, dpi), visible, true);
+}
+// ---- Sending ----------------------------------------------------------------------------------------------------------------
+static void send(const std::vector<osk::Stroke>& strokes) {
+    std::vector<INPUT> input;
+    for (auto& s : strokes) {
+        INPUT in{};
+        in.type = INPUT_KEYBOARD;
+        if (s.unicode) {
+            in.ki.wScan = (WORD)s.ch;
+            in.ki.dwFlags = KEYEVENTF_UNICODE | (s.up ? KEYEVENTF_KEYUP : 0);
+        } else {
+            in.ki.wVk = s.vk;
+            in.ki.wScan = (WORD)MapVirtualKeyW(s.vk, MAPVK_VK_TO_VSC);
+            in.ki.dwFlags = (s.extended ? KEYEVENTF_EXTENDEDKEY : 0) | (s.up ? KEYEVENTF_KEYUP : 0);
+        }
+        input.push_back(in);
+    }
+    if (!input.empty()) SendInput((UINT)input.size(), input.data(), sizeof(INPUT));
+}
+static void tap(int index) {
+    if (index < 0 || index >= (int)keys.size()) return;
+    send(osk::press(state, keys[index].key));
+    InvalidateRect(window, nullptr, FALSE);
+}
+static void setLanguage(osk::Lang lang) {
+    if (state.lang == lang) return;
+    state.lang = lang;
+    relayout();
+    writeConfigValue(configPath.c_str(), L"keyboard", L"layout", lang == osk::Lang::Ru ? L"ru" : L"en");
+    InvalidateRect(window, nullptr, FALSE);
+}
+static void savePosition() {
+    RECT r;
+    if (!GetWindowRect(window, &r)) return;
+    placement.x = r.left;
+    placement.y = r.bottom;
+    ConfigTransaction tx(configPath.c_str());
+    if (tx.begin() && tx.write(L"keyboard", L"x", std::to_wstring(r.left)) && tx.write(L"keyboard", L"y", std::to_wstring(r.top))) tx.commit();
+}
+// ---- Drawing ----------------------------------------------------------------------------------------------------------------
+static bool iconFontPresent(IDWriteFactory* write) {
+    static int known = -1;
+    if (known < 0) {
+        known = 0;
+        IDWriteFontCollection* fonts = nullptr;
+        BOOL found = FALSE;
+        UINT32 index = 0;
+        if (SUCCEEDED(write->GetSystemFontCollection(&fonts, FALSE))) {
+            if (SUCCEEDED(fonts->FindFamilyName(L"Segoe Fluent Icons", &index, &found)) && found) known = 1;
+            fonts->Release();
+        }
+    }
+    return known == 1;
+}
+static void headerButton(const ui::Canvas& c, const RECT& r, int id, wchar_t glyph, const wchar_t* fallback) {
+    float s = style.s;
+    auto box = ui::pressedBox(render::rect(r), press.of(id), s);
+    float amount = hover == id ? 1.f : 0.f;
+    c.fill(box, ui::radius::Button, c.fg(.06f + .06f * amount));
+    ui::pressShade(c, box, ui::radius::Button, press.of(id));
+    auto ink = render::color(style.muted);
+    if (iconFontPresent(c.write))
+        render::text(c.rt, c.write, std::wstring(1, glyph), r, L"Segoe Fluent Icons", 12.f * s, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+    else
+        c.text(fallback, r, 15.f, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+}
+static void drawContent(ID2D1RenderTarget* rt) {
+    ui::Canvas c{rt, device.write, style};
+    float s = style.s;
+    // title: the diamond of the panel and the name in the accent
+    float cy = (float)(px(Pad) + px(HeaderH) / 2);
+    float cx = (float)px(Pad + 12);
+    ID2D1SolidColorBrush* brush = nullptr;
+    rt->CreateSolidColorBrush(c.accent(), &brush);
+    if (brush) {
+        rt->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)));
+        float outer = 4.6f * s, inner = 2.1f * s;
+        rt->DrawRectangle(D2D1::RectF(cx - outer, cy - outer, cx + outer, cy + outer), brush, 1.6f * s);
+        rt->FillRectangle(D2D1::RectF(cx - inner, cy - inner, cx + inner, cy + inner), brush);
+        rt->SetTransform(D2D1::Matrix3x2F::Identity());
+        render::release(brush);
+    }
+    RECT title{px(Pad + 28), px(Pad), px(Pad + 200), px(Pad + HeaderH)};
+    c.text(tr::pick(L"Keyboard", L"Клавиатура"), title, 14.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent());
+    // RU | EN
+    auto h = header();
+    RECT group{h.ru.left - px(3), h.ru.top - px(3), h.en.right + px(3), h.en.bottom + px(3)};
+    c.fill(render::rect(group), ui::radius::Button + 1, c.fg(.06f));
+    for (auto [r, id, lang, name] : {std::make_tuple(h.ru, (int)Ru, osk::Lang::Ru, L"RU"), std::make_tuple(h.en, (int)En, osk::Lang::En, L"EN")}) {
+        bool on = state.lang == lang;
+        auto box = ui::pressedBox(render::rect(r), press.of(id), s);
+        if (on) c.fill(box, ui::radius::Button, c.accent(.22f));
+        else if (hover == id) c.fill(box, ui::radius::Button, c.fg(.06f));
+        ui::pressShade(c, box, ui::radius::Button, press.of(id));
+        c.text(name, r, 12.f, DWRITE_FONT_WEIGHT_NORMAL, on ? c.accent() : render::color(style.muted), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    headerButton(c, h.minimize, Minimize, 0xE921, L"–");
+    headerButton(c, h.close, Close, 0xE8BB, L"×");
+    // keys
+    for (int i = 0; i < (int)keys.size(); ++i) {
+        auto& k = keys[i].key;
+        bool on = osk::latched(k, state);
+        bool plain = k.kind == osk::Kind::Char || (k.kind == osk::Kind::Special && k.vk == VK_SPACE);
+        bool enter = k.kind == osk::Kind::Special && k.vk == VK_RETURN;
+        float held = press.of(i);
+        auto box = ui::pressedBox(render::rect(keys[i].box), held, s);
+        D2D1_COLOR_F fillColor = on ? c.accent(.22f) : enter ? c.accent(.20f) : c.fg((plain ? .07f : .11f) + .06f * hot[i]);
+        c.fill(box, ui::radius::Button, fillColor);
+        c.stroke(box, ui::radius::Button, on ? c.accent(.5f) : c.fg(.07f));
+        ui::pressShade(c, box, ui::radius::Button, held);
+        std::wstring label = k.kind == osk::Kind::Char ? std::wstring(1, osk::character(k, state)) : std::wstring(k.label);
+        float size = plain ? 15.f : enter ? 13.f : 12.f;
+        D2D1_COLOR_F ink = on || enter ? c.accent() : plain ? c.fg() : render::color(style.muted);
+        if (!label.empty()) c.text(label, keys[i].box, size, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+        if (on) { // latched: the same mark as the current workspace on the panel
+            float mid = (box.left + box.right) / 2, w = 6 * s;
+            c.fill(D2D1::RectF(mid - w, box.bottom - 5 * s, mid + w, box.bottom - 3 * s), 1.f, c.accent());
+        }
+    }
+}
+static void draw() {
+    RECT r;
+    GetClientRect(window, &r);
+    auto rt = target.begin(device, window);
+    if (!rt) return;
+    ui::Canvas c{rt, device.write, style};
+    rt->Clear(render::color(style.bg));
+    ui::card(c, render::rect(r));
+    drawContent(rt);
+    target.end();
+}
+static void step() {
+    double now = nowMs();
+    float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
+    lastTick = now;
+    bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
+    for (int i = 0; i < (int)hot.size(); ++i) busy |= ui::approach(hot[i], hover == i ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= press.step(dt, ui::reducedMotion());
+    applyGeometry();
+    InvalidateRect(window, nullptr, FALSE);
+    if (ui::popupGone(openedAt, closingAt, closing, now)) {
+        DestroyWindow(window);
+        return;
+    }
+    if (!busy) {
+        frames.enable(false);
+        lastTick = 0;
+    }
+}
+// ---- Window -----------------------------------------------------------------------------------------------------------------
+static void setHover(int now) {
+    if (hover == now) return;
+    hover = now;
+    wake();
+}
+static void minimizeWindow() {
+    minimized = true;
+    KillTimer(window, RepeatTimer);
+    ShowWindow(window, SW_HIDE);
+}
+static void restoreWindow() {
+    minimized = false;
+    closing = false;
+    openedAt = nowMs();
+    frameShown = {};
+    applyGeometry();
+    ShowWindow(window, SW_SHOWNA);
+    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    wake();
+}
+static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    switch (message) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            draw();
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_MOUSEACTIVATE: return MA_NOACTIVATE; // typing goes on in the program the keys are for
+        case WM_NCHITTEST: {
+            POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            ScreenToClient(w, &p);
+            if (p.y >= 0 && p.y < px(Pad + HeaderH) && hit(p.x, p.y) == None) return HTCAPTION; // the empty part of the title row moves it
+            return HTCLIENT;
+        }
+        case WM_ENTERSIZEMOVE: moving = true; return 0;
+        case WM_EXITSIZEMOVE:
+            moving = false;
+            savePosition();
+            return 0;
+        case WM_DPICHANGED: {
+            dpi = HIWORD(a);
+            style.init(configPath.c_str(), dpi);
+            panelWidth = std::clamp(px(1000), px(760), px(1000));
+            relayout();
+            frameShown = {};
+            if (auto r = (RECT*)b) SetWindowPos(w, nullptr, r->left, r->top, panelWidth, panelHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        }
+        case WM_TIMER:
+            if (a == AnimTimer) {
+                frames.ack();
+                step();
+            } else if (a == RepeatTimer) {
+                SetTimer(w, RepeatTimer, 40, nullptr);
+                if (pressedTarget >= 0) tap(pressedTarget);
+            }
+            return 0;
+        case WM_RESTORE: restoreWindow(); return 0;
+        case WM_MOUSEMOVE: {
+            setHover(hit(GET_X_LPARAM(b), GET_Y_LPARAM(b)));
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            setHover(None);
+            return 0;
+        case WM_LBUTTONDOWN: {
+            int t = hit(GET_X_LPARAM(b), GET_Y_LPARAM(b));
+            if (t == None) return 0;
+            pressedTarget = t;
+            press.down(t);
+            SetCapture(w);
+            if (t >= 0 && t < (int)keys.size()) {
+                tap(t);
+                if (keys[t].key.repeats) SetTimer(w, RepeatTimer, 450, nullptr);
+            }
+            wake();
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            KillTimer(w, RepeatTimer);
+            int released = hit(GET_X_LPARAM(b), GET_Y_LPARAM(b)), t = pressedTarget;
+            pressedTarget = None;
+            press.up();
+            if (GetCapture() == w) ReleaseCapture();
+            if (t == None || t < (int)keys.size() || released != t) { wake(); return 0; } // a key acted when it went down
+            if (t == Ru) setLanguage(osk::Lang::Ru);
+            else if (t == En) setLanguage(osk::Lang::En);
+            else if (t == Minimize) minimizeWindow();
+            else if (t == Close) startClose();
+            wake();
+            return 0;
+        }
+        case WM_CAPTURECHANGED:
+            KillTimer(w, RepeatTimer);
+            pressedTarget = None;
+            press.up();
+            return 0;
+        case WM_CLOSE: startClose(); return 0;
+        case WM_DESTROY:
+            frames.stop();
+            KillTimer(w, RepeatTimer);
+            render::release(target.target);
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(w, message, a, b);
+}
+// Where it opens: the place it was dragged to if that is still on a screen, else the bottom middle of the work area under the cursor.
+static flyouts::Placement openingPlace(const MONITORINFO& work) {
+    flyouts::Placement p;
+    p.anchoredTop = false;
+    int workW = work.rcWork.right - work.rcWork.left;
+    p.x = work.rcWork.left + (workW - panelWidth) / 2;
+    p.y = work.rcWork.bottom - px(12);
+    auto sx = ini(configPath.c_str(), L"keyboard", L"x", L""), sy = ini(configPath.c_str(), L"keyboard", L"y", L"");
+    if (!sx.empty() && !sy.empty()) {
+        int x = (int)wcstol(sx.c_str(), nullptr, 10), y = (int)wcstol(sy.c_str(), nullptr, 10);
+        RECT r{x, y, x + panelWidth, y + panelHeight};
+        MONITORINFO saved{sizeof(saved)};
+        HMONITOR monitor = MonitorFromRect(&r, MONITOR_DEFAULTTONULL);
+        RECT header{x, y, x + panelWidth, y + px(Pad + HeaderH)};
+        if (monitor && GetMonitorInfoW(monitor, &saved) && MonitorFromRect(&header, MONITOR_DEFAULTTONULL)) {
+            p.x = x;
+            p.y = y + panelHeight;
+        }
+    }
+    return p;
+}
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    crash::install(L"ShellarchyKeys", &configPath);
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    wchar_t path[32768];
+    GetModuleFileNameW(nullptr, path, 32768);
+    configPath = path;
+    configPath.resize(configPath.find_last_of(L"\\/"));
+    configPath += L"\\shellarchy.ini";
+    int argc = 0;
+    auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (args) {
+        for (int i = 1; i < argc; ++i)
+            if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
+        LocalFree(args);
+    }
+    if (!paths::prepareStandalone(configPath)) return 15;
+    crash::testFault();
+    if (auto open = FindWindowW(KeysClass, nullptr)) { // a second launch: a minimized keyboard comes back, an open one closes
+        PostMessageW(open, IsWindowVisible(open) ? WM_CLOSE : WM_RESTORE, 0, 0);
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 0;
+    }
+    tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    target.software = true;
+    WNDCLASSW wc{};
+    wc.hInstance = instance;
+    wc.lpfnWndProc = proc;
+    wc.lpszClassName = KeysClass;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    RegisterClassW(&wc);
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    MONITORINFO work{sizeof(work)};
+    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &work);
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, KeysClass,
+                             tr::pick(L"Shellarchy — keyboard", L"Shellarchy — клавиатура"), WS_POPUP, work.rcWork.left, work.rcWork.top, 100, 100,
+                             nullptr, nullptr, instance, nullptr);
+    if (!window) {
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 1;
+    }
+    dpi = GetDpiForWindow(window);
+    style.init(configPath.c_str(), dpi);
+    panelWidth = std::clamp(MulDiv((int)(work.rcWork.right - work.rcWork.left), 96, dpi) / 2, 760, 1000);
+    panelWidth = px(panelWidth);
+    state.lang = ini(configPath.c_str(), L"keyboard", L"layout", tr::russian() ? L"ru" : L"en") == L"en" ? osk::Lang::En : osk::Lang::Ru;
+    relayout();
+    DWORD corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
+    COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
+    DwmSetWindowAttribute(window, 34, &border, sizeof(border));
+    placement = openingPlace(work);
+    openedAt = nowMs();
+    applyGeometry();
+    ShowWindow(window, SW_SHOWNA);
+    wake();
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}

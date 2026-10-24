@@ -1404,10 +1404,20 @@ static void activate(int id) {
             writeSetting(L"quick", L"focusUntil", focusEnd() > (long long)time(nullptr) ? L"0" : std::to_wstring((long long)time(nullptr) + FocusMinutes * 60).c_str());
             break;
         case TileKeys: {
-            // The classic on-screen keyboard: it opens on every desktop. The touch keyboard host (TabTip.exe) starts but shows
-            // nothing on a PC without a touch screen or the touch keyboard service (checked 24.10.2026).
-            wchar_t system[MAX_PATH]{};
-            launchNow(window, GetSystemDirectoryW(system, MAX_PATH) ? std::wstring(system) + L"\\osk.exe" : std::wstring(L"osk.exe"));
+            // Our own on-screen keyboard (ShellarchyKeys.exe, a second launch closes it or brings a minimized one back); the classic
+            // osk.exe when the program is missing. The touch keyboard host (TabTip.exe) is no way out: it starts but shows nothing on a
+            // PC without a touch screen or the touch keyboard service (checked 24.10.2026).
+            auto arguments = L"--config \"" + configPath + L"\"";
+            wchar_t self[MAX_PATH * 2]{};
+            GetModuleFileNameW(nullptr, self, MAX_PATH * 2);
+            std::wstring folder = self;
+            folder.resize(folder.find_last_of(L"\\/") + 1);
+            if (GetFileAttributesW((folder + L"ShellarchyKeys.exe").c_str()) != INVALID_FILE_ATTRIBUTES) {
+                launchNow(window, folder + L"ShellarchyKeys.exe", arguments.c_str());
+            } else {
+                wchar_t system[MAX_PATH]{};
+                launchNow(window, GetSystemDirectoryW(system, MAX_PATH) ? std::wstring(system) + L"\\osk.exe" : std::wstring(L"osk.exe"));
+            }
             startClose();
             return;
         }
