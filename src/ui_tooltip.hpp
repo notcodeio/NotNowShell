@@ -9,6 +9,16 @@ namespace ui {
 enum class TipSide { Below, Above, Right, Left };
 class Tooltip {
   public:
+    // A timed status label, anchored to its owner; no hover, activation or animation.
+    void notice(render::Device& device, const Style& style, const std::wstring& text, const RECT& anchor, TipSide side, UINT ms) {
+        hideNow();
+        muted_ = false; device_=&device; style_=style; text_=text; anchor_=anchor; side_=side;
+        if (!ensure()) return;
+        pending_=false; want_=visible_=true; shown_=1.f;
+        KillTimer(window_, DelayTimer); KillTimer(window_, PollTimer); frames_.enable(false);
+        place(); ShowWindow(window_,SW_SHOWNOACTIVATE); InvalidateRect(window_,nullptr,FALSE);
+        SetTimer(window_,4,ms,nullptr);
+    }
     // `anchor` is the hovered element in screen pixels; the card opens on `side` of it, centred, kept on the monitor.
     void hover(render::Device& device, const Style& style, const std::wstring& text, const RECT& anchor, TipSide side) {
         if (text.empty()) {
@@ -120,6 +130,7 @@ class Tooltip {
                 return 0;
             }
             case WM_TIMER:
+                if (a==4) { KillTimer(w,4); self->hideNow(); return 0; }
                 if (a == DelayTimer) {
                     KillTimer(w, DelayTimer);
                     if (self->pending_) {

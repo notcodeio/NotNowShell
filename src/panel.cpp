@@ -4,6 +4,7 @@
 #include "glyphs.hpp"
 #include "strings.hpp"
 #include "ui_menu.hpp"
+#include "ui_menu_pages.hpp"
 #include "ui_why_card.hpp"
 #include "ui_tooltip.hpp"
 #include "ui_tiling_feedback.hpp"
@@ -20,7 +21,22 @@
 #include "live_pause.hpp"
 #include "panel_autohide.hpp"
 #include "config_transaction.hpp"
+#include <mutex>
 MODULE_ABI_EXPORT
+#define SHELLARCHY_PANEL_ASYNC_ICONS 1
+struct PanelIconAnswer {
+    HWND window = nullptr;
+    DWORD pid = 0, tid = 0;
+    ULONG_PTR token = 0;
+    HICON icon = nullptr;
+    bool executable = false;
+    ~PanelIconAnswer() { if (icon) DestroyIcon(icon); }
+};
+struct PanelIconState {
+    std::atomic<bool> cancelled{false};
+    std::mutex lock;
+    std::vector<std::unique_ptr<PanelIconAnswer>> ready;
+};
 struct Panel {
     HWND w;
     HMONITOR monitor;
@@ -41,7 +57,8 @@ struct Panel {
     bool dragging = false;
     // Edit mode: a whole part of the bar (panel::Block) held by the pointer, or -1; `donePressed` while the button is held.
     int dragBlock = -1;
-    bool blockMoved = false, donePressed = false;
+    bool blockMoved = false, donePressed = false, editGestureRecorded = false;
+    int overflowPressed = 0;
     // Vertical panels show a window as its icon: handle (owned only when it came from SHGetFileInfo) and D2D bitmap.
     struct TaskIcon {
         HICON icon = nullptr;
@@ -49,10 +66,15 @@ struct Panel {
         ID2D1Bitmap* bitmap = nullptr;
         int size = 0;
         ULONGLONG fetched = 0;
+        DWORD pid = 0, tid = 0;
+        ULONG_PTR token = 0;
+        bool pending = false, executable = false;
     };
     std::map<HWND, TaskIcon> icons;
     render::BitmapOwner iconOwner;
-    ui::Tooltip tip;
+    std::shared_ptr<PanelIconState> iconState = std::make_shared<PanelIconState>();
+    size_t iconCursor = 0;
+    ui::Tooltip tip, saveNotice;
     render::Surface surface;
     bool direct = false;
     ULONGLONG uncoveredSince = 0;
@@ -96,6 +118,8 @@ static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Blo
 static bool lengthContent = false; // [appearance] panelLength=content
 static int lengthPercent = 100, panelAlign = 1; // panelLength=percent with panelLengthPercent; panelAlign start/center/end = 0/1/2
 static bool editing = false; // edit mode: the parts of the bar are dragged around, nothing else reacts
+#define SHELLARCHY_PANEL_SAVE_ERRORS 1
+static ULONGLONG saveFailedUntil = 0;
 static int trayKept = 0; // tray length remembered while edit mode hides the tray window
 static autohide::Mode autoHide = autohide::Mode::Off; // [appearance] panelAutoHide
 static HWND lastForeground = nullptr; // from EV_FOREGROUND: GetForegroundWindow() can be null (switches, private desktops)
@@ -120,7 +144,8 @@ static int liveTrayLength(const Panel* p) {
             break;
         }
     }
-    if (!tray || !IsWindowVisible(tray) || MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
+    if (!tray || (!IsWindowVisible(tray) && !GetPropW(p->w, L"Shellarchy.TrayOverflow")) ||
+        MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
     RECT r;
     GetWindowRect(tray, &r);
     return panel::isVertical(edge) ? r.bottom - r.top : r.right - r.left;
@@ -132,12 +157,31 @@ static int trayLength(const Panel* p) {
     return liveTrayLength(p);
 }
 // Icon of a window for the vertical panel: its own (WM_GETICON, class icon), else the icon of its executable.
-static HICON windowIcon(HWND w, bool& owned) {
+static std::atomic<bool> iconWorkerBusy{false};
+static std::atomic<ULONG_PTR> iconSequence{0};
+static constexpr UINT PanelIconsReady = WM_APP + 94;
+static const std::wstring& panelIconProperty() {
+    static const auto name = L"Shellarchy.PanelIcon." + std::to_wstring(GetCurrentProcessId()) + L"." +
+                             std::to_wstring((uintptr_t)&host);
+    return name;
+}
+template<class Identity> static bool sameIconWindow(HWND window, const Identity& identity) {
+    DWORD pid = 0;
+    DWORD tid = GetWindowThreadProcessId(window, &pid);
+    return pid && pid == identity.pid && tid == identity.tid && identity.token &&
+           (ULONG_PTR)GetPropW(window, panelIconProperty().c_str()) == identity.token;
+}
+static HICON windowIcon(HWND w, bool& owned, ULONGLONG deadline, const PanelIconState& state) {
     owned = false;
     DWORD_PTR icon = 0;
-    for (WPARAM kind : {(WPARAM)ICON_BIG, (WPARAM)ICON_SMALL2, (WPARAM)ICON_SMALL})
-        if (SendMessageTimeoutW(w, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 30, &icon) && icon)
+    for (WPARAM kind : {(WPARAM)ICON_BIG, (WPARAM)ICON_SMALL2, (WPARAM)ICON_SMALL}) {
+        auto now = GetTickCount64();
+        if (state.cancelled || now >= deadline) return nullptr;
+        if (SendMessageTimeoutW(w, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                                (UINT)std::min<ULONGLONG>(8, deadline - now), &icon) && icon)
             return (HICON)icon;
+    }
+    if (state.cancelled || GetTickCount64() >= deadline) return nullptr;
     if (auto h = (HICON)GetClassLongPtrW(w, GCLP_HICON)) return h;
     if (auto h = (HICON)GetClassLongPtrW(w, GCLP_HICONSM)) return h;
     DWORD pid = 0;
@@ -155,44 +199,139 @@ static HICON windowIcon(HWND w, bool& owned) {
     }
     return nullptr;
 }
-static void dropIcon(Panel::TaskIcon& i) {
+static void dropIcon(Panel::TaskIcon& i, HWND window = nullptr) {
+    if (window && i.token && (ULONG_PTR)GetPropW(window, panelIconProperty().c_str()) == i.token)
+        RemovePropW(window, panelIconProperty().c_str());
     render::release(i.bitmap);
     if (i.owned && i.icon) DestroyIcon(i.icon);
     i = {};
 }
 static void freeIcons(Panel* p) {
-    for (auto& entry : p->icons) dropIcon(entry.second);
+    p->iconState->cancelled = true;
+    {
+        std::lock_guard<std::mutex> lock(p->iconState->lock);
+        p->iconState->ready.clear();
+    }
+    for (auto& entry : p->icons) dropIcon(entry.second, entry.first);
     p->icons.clear();
     p->iconOwner = {};
 }
-// Keeps one icon per listed window (refetched every few seconds: browsers and players change theirs) and forgets the rest.
+static void acceptIcons(Panel* p) {
+    std::vector<std::unique_ptr<PanelIconAnswer>> ready;
+    {
+        std::lock_guard<std::mutex> lock(p->iconState->lock);
+        ready.swap(p->iconState->ready);
+    }
+    for (auto& result : ready) {
+        auto found = p->icons.find(result->window);
+        if (found == p->icons.end() || found->second.token != result->token || !sameIconWindow(result->window, *result)) continue;
+        auto& entry = found->second;
+        entry.pending = false;
+        entry.fetched = GetTickCount64();
+        if (!result->icon) continue; // keep the previous usable icon on a transient failure
+        render::release(entry.bitmap);
+        if (entry.owned && entry.icon) DestroyIcon(entry.icon);
+        entry.icon = result->icon;
+        result->icon = nullptr;
+        entry.owned = true;
+        entry.executable = result->executable;
+        entry.size = 0;
+    }
+}
+struct PanelIconRequest { HWND window; DWORD pid, tid; ULONG_PTR token; };
+struct PanelIconWork {
+    HWND target;
+    std::shared_ptr<PanelIconState> state;
+    std::vector<PanelIconRequest> requests;
+};
+static void CALLBACK fetchPanelIcons(PTP_CALLBACK_INSTANCE, void* context) {
+    std::unique_ptr<PanelIconWork> work((PanelIconWork*)context);
+    auto deadline = GetTickCount64() + 100;
+    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    for (const auto& request : work->requests) {
+        if (work->state->cancelled || GetTickCount64() >= deadline) break;
+        if (!sameIconWindow(request.window, request)) continue;
+        bool owned = false;
+        auto raw = windowIcon(request.window, owned, deadline, *work->state);
+        HICON copy = owned ? raw : raw ? CopyIcon(raw) : nullptr;
+        auto answer = std::make_unique<PanelIconAnswer>();
+        answer->window = request.window;
+        answer->pid = request.pid;
+        answer->tid = request.tid;
+        answer->token = request.token;
+        answer->icon = copy;
+        answer->executable = owned;
+        if (!sameIconWindow(request.window, request)) continue;
+        std::lock_guard<std::mutex> lock(work->state->lock);
+        if (!work->state->cancelled) work->state->ready.push_back(std::move(answer));
+    }
+    if (SUCCEEDED(co)) CoUninitialize();
+    iconWorkerBusy = false;
+    // No heap payload is posted. The state owns replies even if the target dies
+    // before dispatch; the property rejects a recycled panel HWND.
+    if (!work->state->cancelled && GetPropW(work->target, L"Shellarchy.PanelIconState") == work->state.get())
+        PostMessageW(work->target, PanelIconsReady, 0, 0);
+}
+// UI work is bounded by four requests, 64 inspected entries and a 2 ms budget.
+// Only one pinned callback per module may fetch icons; shell icon handlers never
+// execute on the UI thread. Its 100 ms budget is checked between API calls.
 static void syncIcons(Panel* p) {
     auto now = GetTickCount64();
+    acceptIcons(p);
     for (auto it = p->icons.begin(); it != p->icons.end();)
         if (std::find(p->tasks.begin(), p->tasks.end(), it->first) == p->tasks.end()) {
-            dropIcon(it->second);
+            dropIcon(it->second, it->first);
             it = p->icons.erase(it);
         } else
             ++it;
-    for (auto w : p->tasks) {
+    if (gameFront || p->iconState->cancelled || p->tasks.empty() || iconWorkerBusy.exchange(true)) return;
+    auto work = std::make_unique<PanelIconWork>();
+    work->target = p->w;
+    work->state = p->iconState;
+    for (size_t visited = 0; visited < std::min<size_t>(64, p->tasks.size()) && work->requests.size() < 4; ++visited) {
+        if (GetTickCount64() - now >= 2) break;
+        auto w = p->tasks[p->iconCursor++ % p->tasks.size()];
         auto& entry = p->icons[w];
+        if (entry.token && !sameIconWindow(w, entry)) dropIcon(entry, w);
         if (entry.fetched && now - entry.fetched < 4000) continue;
-        if (entry.owned && entry.icon) { // the executable's icon never changes
+        if (entry.executable && entry.icon) { // the executable's icon never changes
             entry.fetched = now;
             continue;
         }
-        bool owned = false;
-        auto icon = windowIcon(w, owned);
-        // A window answering with the same handle keeps its converted bitmap.
-        if (icon && icon == entry.icon) {
-            if (owned) DestroyIcon(icon);
-        } else {
-            dropIcon(entry);
-            entry.icon = icon;
-            entry.owned = owned;
+        if (!entry.token) {
+            entry.tid = GetWindowThreadProcessId(w, &entry.pid);
+            entry.token = ++iconSequence;
+            if (!entry.pid || !SetPropW(w, panelIconProperty().c_str(), (HANDLE)entry.token)) {
+                entry.token = 0;
+                // UIPI can reject a property on an elevated window. Its class
+                // icon needs no asynchronous reply or foreign message handler.
+                auto raw = (HICON)GetClassLongPtrW(w, GCLP_HICON);
+                if (!raw) raw = (HICON)GetClassLongPtrW(w, GCLP_HICONSM);
+                if (auto copy = raw ? CopyIcon(raw) : nullptr) {
+                    render::release(entry.bitmap);
+                    if (entry.owned && entry.icon) DestroyIcon(entry.icon);
+                    entry.icon = copy;
+                    entry.owned = true;
+                    entry.size = 0;
+                }
+                entry.fetched = now;
+                continue;
+            }
         }
-        entry.fetched = now;
+        entry.pending = true;
+        work->requests.push_back({w, entry.pid, entry.tid, entry.token});
     }
+    if (work->requests.empty()) { iconWorkerBusy = false; return; }
+    static TP_CALLBACK_ENVIRON environment = [] {
+        TP_CALLBACK_ENVIRON value;
+        InitializeThreadpoolEnvironment(&value);
+        HMODULE module = nullptr;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&fetchPanelIcons), &module)) SetThreadpoolCallbackLibrary(&value, module);
+        return value;
+    }();
+    if (TrySubmitThreadpoolCallback(fetchPanelIcons, work.get(), &environment)) work.release();
+    else iconWorkerBusy = false;
 }
 static void loadSettings() {
     spaces = number(host.config, L"windows", L"workspaces", 5, 1, 9);
@@ -568,14 +707,84 @@ static void repaintAll() {
         InvalidateRect(q->w, nullptr, FALSE);
     }
 }
-static void saveOrder() {
+static bool saveResult(bool ok) {
+    saveFailedUntil = ok ? 0 : GetTickCount64()+5000;
+    if (!ok) startupLog(host,L"panel: could not save appearance settings; keeping the visible draft");
+    for (auto p:panels) {
+        if (ok) p->saveNotice.hideNow();
+        else {
+            RECT anchor; GetWindowRect(p->w,&anchor);
+            ui::Style style; style.init(host.config,p->dpi); style.fg=style.danger;
+            auto side=panel::isVertical(edge) ? (edge==panel::Edge::Left?ui::TipSide::Right:ui::TipSide::Left)
+                                             : (edge==panel::Edge::Bottom?ui::TipSide::Above:ui::TipSide::Below);
+            p->saveNotice.notice(device,style,tr::pick(L"Could not save",L"Не удалось сохранить"),anchor,side,5000);
+        }
+        InvalidateRect(p->w,nullptr,FALSE);
+    }
+    return ok;
+}
+[[maybe_unused]] static bool saveOrder() {
     auto text = panel::formatOrder(blockOrder);
     bool plain = blockOrder == panel::defaultOrder();
-    writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str());
+    return saveResult(writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str()));
+}
+#define SHELLARCHY_PANEL_DRAFT 1
+struct EditSnapshot {
+    struct Tasks { HWND panel; std::vector<HWND> order, tasks; bool custom; };
+    std::vector<panel::Block> order;
+    int height=42;
+    unsigned hidden=0; // the shape of the bar is part of the draft too: hidden parts, length, place, corners
+    bool lengthContent=false;
+    int lengthPercent=100, align=1, radius=8;
+    std::vector<Tasks> tasks;
+};
+static EditSnapshot editOriginal;
+static std::vector<EditSnapshot> editUndo;
+static HWND editPreviousFocus=nullptr;
+static int editSelected=0;
+static bool releasingEditCapture=false;
+static EditSnapshot snapshotEdit() {
+    EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
+    s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius;
+    for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
+    return s;
+}
+static void restoreEdit(const EditSnapshot& s) {
+    bool resized=panelHeight!=s.height;
+    blockOrder=s.order; panelHeight=s.height;
+    partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
+    for(auto p:panels) {
+        auto found=std::find_if(s.tasks.begin(),s.tasks.end(),[&](const auto& t){return t.panel==p->w;});
+        if(found!=s.tasks.end()) {
+            // Keep newly opened windows, drop destroyed ones; never resurrect stale HWNDs.
+            auto live=p->tasks; p->tasks.clear();
+            for(auto w:found->tasks) if(IsWindow(w) && std::find(live.begin(),live.end(),w)!=live.end()) p->tasks.push_back(w);
+            for(auto w:live) if(IsWindow(w) && std::find(p->tasks.begin(),p->tasks.end(),w)==p->tasks.end()) p->tasks.push_back(w);
+            p->customOrder=found->custom; p->order=found->order;
+        }
+        if(resized) place(p);
+    }
+    repaintAll();
+}
+static void rememberEdit() {
+    if(!editing)return;
+    if(editUndo.size()==20) editUndo.erase(editUndo.begin());
+    editUndo.push_back(snapshotEdit());
+}
+static void rememberGesture(Panel* p) { if(editing && !p->editGestureRecorded) { rememberEdit(); p->editGestureRecorded=true; } }
+static void undoEdit() {
+    if(!editing || editUndo.empty())return;
+    auto s=std::move(editUndo.back()); editUndo.pop_back(); restoreEdit(s);
+}
+static void releasePanelCapture(HWND w) {
+    releasingEditCapture=true;
+    if(GetCapture()==w)ReleaseCapture();
+    releasingEditCapture=false;
 }
 static void setEditing(bool on) {
     if (editing == on) return;
     if (on) {
+        editOriginal=snapshotEdit(); editUndo.clear(); editSelected=0; editPreviousFocus=GetForegroundWindow();
         trayKept = 0;
         trayKeptOn = nullptr;
         for (auto p : panels)
@@ -583,11 +792,22 @@ static void setEditing(bool on) {
                 trayKept = length;
                 trayKeptOn = p->monitor;
             }
-    }
+    } else restoreEdit(editOriginal);
     editing = on;
     for (auto p : panels) {
         p->dragBlock = -1;
-        p->donePressed = false;
+        p->donePressed = p->dragging = p->blockMoved = p->editGestureRecorded = false;
+        p->overflowPressed=0;
+        p->dragWindow=nullptr;
+        releasePanelCapture(p->w);
+        auto style=GetWindowLongPtrW(p->w,GWL_EXSTYLE);
+        if(on) {
+            SetPropW(p->w,L"Shellarchy.EditPreviousNoActivate",(HANDLE)(ULONG_PTR)((style&WS_EX_NOACTIVATE)?2:1));
+            SetWindowLongPtrW(p->w,GWL_EXSTYLE,style&~WS_EX_NOACTIVATE);
+        } else {
+            auto previous=(ULONG_PTR)RemovePropW(p->w,L"Shellarchy.EditPreviousNoActivate");
+            if(previous==2) SetWindowLongPtrW(p->w,GWL_EXSTYLE,style|WS_EX_NOACTIVATE);
+        }
         if (on)
             SetPropW(p->w, L"Shellarchy.PanelEditing", (HANDLE)1); // the tray window hides itself meanwhile (tray.cpp)
         else
@@ -595,6 +815,67 @@ static void setEditing(bool on) {
     }
     repaintAll();
     PostMessageW(host.window, EV_REFRESH, 0, 0);
+    if(on && !panels.empty()) { SetForegroundWindow(panels.front()->w); SetFocus(panels.front()->w); }
+    if(!on) {
+        HWND foreground=GetForegroundWindow();
+        bool ours=std::any_of(panels.begin(),panels.end(),[&](auto p){return p->w==foreground;});
+        if(ours && IsWindow(editPreviousFocus)) SetForegroundWindow(editPreviousFocus);
+        editPreviousFocus=nullptr; editUndo.clear();
+    }
+}
+static bool finishEditing() {
+    if(!editing)return false;
+    ConfigTransaction tx(host.config);
+    auto text=panel::formatOrder(blockOrder);
+    // The shape keys are written only when the draft changed them, so an untouched INI stays as it was.
+    bool lengthChanged=lengthContent!=editOriginal.lengthContent || lengthPercent!=editOriginal.lengthPercent;
+    bool ok=tx.begin() && (blockOrder==panel::defaultOrder() ? tx.remove(L"appearance",L"panelOrder") : tx.write(L"appearance",L"panelOrder",text)) &&
+            tx.write(L"appearance",L"panelHeight",std::to_wstring(panelHeight)) &&
+            (partsHidden==editOriginal.hidden || (partsHidden ? tx.write(L"appearance",L"panelHidden",panel::formatMask(partsHidden)) : tx.remove(L"appearance",L"panelHidden"))) &&
+            (!lengthChanged || (tx.write(L"appearance",L"panelLength",lengthContent ? L"content" : lengthPercent<100 ? L"percent" : L"full") &&
+                                (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
+            (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&
+            (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) && tx.commit();
+    if(!saveResult(ok))return false;
+    editOriginal=snapshotEdit(); // End through the same cleanup, accepting this draft instead of restoring the old one.
+    setEditing(false); command(host,ReloadConfig); return true;
+}
+static void resetDraftOrder() {
+    if(blockOrder==panel::defaultOrder() && partsHidden==0)return;
+    rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; repaintAll();
+}
+static void changeDraftHidden(int part) {
+    unsigned next=partsHidden^(1u<<part);
+    if(panel::parseMask(panel::formatMask(next))!=next)return; // the last part on the bar cannot be hidden
+    rememberEdit(); partsHidden=next; repaintAll();
+}
+static void changeDraftLength(bool content,int percent) {
+    if(lengthContent==content && lengthPercent==percent)return;
+    rememberEdit(); lengthContent=content; lengthPercent=percent; repaintAll();
+}
+static void changeDraftAlign(int align) { if(panelAlign==align)return; rememberEdit(); panelAlign=align; repaintAll(); }
+static void changeDraftRadius(int radius) { if(panelRadius==radius)return; rememberEdit(); panelRadius=radius; repaintAll(); }
+static void changeDraftHeight(int delta) {
+    int next=std::clamp(panelHeight+delta,28,90);
+    if(next==panelHeight)return;
+    rememberEdit(); panelHeight=next; for(auto p:panels)place(p); repaintAll();
+}
+static void cancelForDisplayChange() { if(editing)setEditing(false); }
+static bool editKey(HWND,WPARAM key,bool ctrl,bool shift) {
+    if(!editing)return false;
+    if(key==VK_ESCAPE) {setEditing(false);return true;}
+    if(key==VK_RETURN) {finishEditing();return true;}
+    if(ctrl && key=='Z') {undoEdit();return true;}
+    if(key==VK_TAB) {editSelected=(editSelected+(shift?panel::BlockCount-1:1))%panel::BlockCount;repaintAll();return true;}
+    bool vertical=panel::isVertical(edge);
+    int step=key==(vertical?VK_UP:VK_LEFT)?-1:key==(vertical?VK_DOWN:VK_RIGHT)?1:0;
+    if(step) {
+        auto from=std::find(blockOrder.begin(),blockOrder.end(),(panel::Block)editSelected);
+        int index=(int)(from-blockOrder.begin()),next=index+step;
+        if(from!=blockOrder.end() && next>=0 && next<(int)blockOrder.size()) { rememberEdit(); std::swap(blockOrder[index],blockOrder[next]); repaintAll(); }
+        return true;
+    }
+    return false;
 }
 // The tray window sits where this panel's layout puts it (screen position in the property; tray.cpp reads it).
 static void publishTray(Panel* p) {
@@ -607,6 +888,11 @@ static void publishTray(Panel* p) {
             RemovePropW(p->w, L"Shellarchy.TrayOff");
         PostMessageW(host.window, EV_REFRESH, 0, 0);
     }
+    bool overflow = std::find(p->layout.overflow.begin(), p->layout.overflow.end(), panel::Block::Tray) != p->layout.overflow.end();
+    bool wasOverflow = GetPropW(p->w, L"Shellarchy.TrayOverflow") != nullptr;
+    if (overflow) SetPropW(p->w, L"Shellarchy.TrayOverflow", (HANDLE)1);
+    else RemovePropW(p->w, L"Shellarchy.TrayOverflow");
+    if (overflow != wasOverflow) PostMessageW(host.window, EV_REFRESH, 0, 0);
     HANDLE now = nullptr;
     const RECT& t = p->layout.tray;
     if (!editing && t.right > t.left && t.bottom > t.top)
@@ -638,6 +924,7 @@ static void dragBlockTo(Panel* p, POINT pt) {
     auto next = rest;
     next.insert(next.begin() + where, held);
     if (next == blockOrder) return;
+    rememberGesture(p);
     blockOrder = next;
     p->blockMoved = true;
     repaintAll();
@@ -697,7 +984,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (shownPart(panel::Block::Logo)) {
     ID2D1SolidColorBrush* accent = nullptr;
     dc->CreateSolidColorBrush(render::color(safemode::active() ? t.warning : t.accent), &accent);
-    if (accent) {
+    if (accent && l.logo.right>l.logo.left) {
         float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
         dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)));
         float outer = 4.6f * s, inner = 2.1f * s;
@@ -706,7 +993,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         dc->SetTransform(D2D1::Matrix3x2F::Identity());
     }
     render::release(accent);
-    if (!vertical) {
+    if (!vertical && l.logo.right-l.logo.left>panel::scale(30,p->dpi)) {
         RECT word = l.logo;
         word.left += (LONG)(30 * s);
         if (safemode::active()) { // safe mode is always visible: an amber label in place of the wordmark (click: leave safe mode)
@@ -744,7 +1031,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         {
             // A window is its icon: a square tile centred in the row, tinted while it has focus.
             RECT row = l.tasks[i];
-            int side = std::min<int>(row.bottom - row.top, l.spaces.empty() ? 0 : l.spaces[0].right - l.spaces[0].left);
+            int side = std::min<int>(row.bottom-row.top, l.spaces.empty() ? row.right-row.left : l.spaces[0].right-l.spaces[0].left);
             int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2;
             RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
             if (float held = p->press.of(PressTask + (int)i); held > .001f) {
@@ -785,7 +1072,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             continue;
         }
     }
-    if (windowModule && shownPart(panel::Block::Mode)) {
+    if (windowModule && shownPart(panel::Block::Mode) && l.mode.right>l.mode.left) {
         // Tiling state as a glyph (no word to translate or to squeeze into a vertical panel): three tiles while the
         // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
         float modeHeld = p->press.of(PressMode);
@@ -846,7 +1133,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             if (r.right <= r.left || r.bottom <= r.top) continue;
             auto box = render::rect(r);
             box = D2D1::RectF(box.left + 1 * s, box.top + 1 * s, box.right - 1 * s, box.bottom - 1 * s);
-            bool held = p->dragBlock == i;
+            bool held = p->dragBlock == i || editSelected==i;
             render::fillRound(dc, box, ui::radius::Button * s, render::color(t.accent, held ? .24f : .07f));
             render::strokeRound(dc, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), ui::radius::Button * s,
                                 render::color(t.accent, held ? .95f : .45f), 1.f);
@@ -867,6 +1154,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                          DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.bg), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
+    auto button = [&](RECT r, const wchar_t* text) {
+        if (r.right <= r.left) return;
+        render::fillRound(dc, render::rect(r), ui::radius::Button*s, render::color(t.fg,.10f));
+        render::text(dc, write, text, r, face, ui::font::Paragraph*s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                     render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
+    };
+    button(l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"));
+    if (editing) { button(l.cancel, vertical ? L"×" : tr::pick(L"Cancel", L"Отмена")); button(l.reset,L"↺"); }
     p->surface.end();
     return true;
 }
@@ -917,6 +1212,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
         label(dc, l.clock, clockTime(now) + L"\n" + clockDateShort(now), p->theme.fg, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
     else
         label(dc, l.clock, clockDate(now) + L"  " + clockTime(now), p->theme.fg, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    label(dc, l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"), p->theme.fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     BitBlt(target, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
     SelectObject(dc, font);
     SelectObject(dc, old);
@@ -964,10 +1260,6 @@ static std::wstring partName(panel::Block b) {
     }
     return L"";
 }
-static void saveHidden() {
-    auto text = panel::formatMask(partsHidden);
-    writeConfigValue(host.config, L"appearance", L"panelHidden", text.empty() ? nullptr : text.c_str());
-}
 // Right click in edit mode: finish, start over, show or hide the part under the pointer, the shape of the bar (length, place,
 // thickness). `part` is the panel::Block under the pointer or -1.
 static void editMenu(HWND w, int part) {
@@ -978,10 +1270,11 @@ static void editMenu(HWND w, int part) {
         entry.label = label;
         return entry;
     };
-    std::vector<MenuItem> items = {item(7011, tr::pick(L"Done", L"Готово")), MenuItem::line()};
+    std::vector<MenuItem> items = {item(7011, tr::pick(L"Done", L"Готово")), item(7015, tr::pick(L"Cancel", L"Отмена")),
+                                   item(7016, tr::pick(L"Undo · Ctrl+Z", L"Отменить шаг · Ctrl+Z")), MenuItem::line()};
     if (part >= 0) {
         bool hiddenNow = partsHidden & (1u << part);
-        items.push_back(item(7015, (hiddenNow ? tr::pick(L"Show: ", L"Показать: ") : tr::pick(L"Hide: ", L"Скрыть: ")) + partName((panel::Block)part)));
+        items.push_back(item(7018, (hiddenNow ? tr::pick(L"Show: ", L"Показать: ") : tr::pick(L"Hide: ", L"Скрыть: ")) + partName((panel::Block)part)));
         items.push_back(MenuItem::line());
     }
     MenuItem length = item(0, tr::pick(L"Panel length", L"Длина панели"));
@@ -1000,45 +1293,20 @@ static void editMenu(HWND w, int part) {
     items.push_back(MenuItem::line());
     items.push_back(item(7012, tr::pick(L"Default order and all parts shown", L"Порядок по умолчанию, все части видны")));
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
-    auto write = [](const wchar_t* key, const wchar_t* value) { writeConfigValue(host.config, L"appearance", key, value); };
-    if (c == 7011) setEditing(false);
-    if (c == 7012) {
-        blockOrder = panel::defaultOrder();
-        partsHidden = 0;
-        saveOrder();
-        saveHidden();
-        repaintAll();
-        PostMessageW(host.window, EV_REFRESH, 0, 0);
-    }
-    if (c == 7015 && part >= 0) {
-        unsigned next = partsHidden ^ (1u << part);
-        if (panel::parseMask(panel::formatMask(next)) == next) { // the last part on the bar cannot be hidden
-            partsHidden = next;
-            saveHidden();
-            repaintAll();
-            PostMessageW(host.window, EV_REFRESH, 0, 0);
-        }
-    }
-    if (c == 7013 || c == 7014) {
-        int height = std::clamp(panelHeight + (c == 7013 ? 6 : -6), 28, 90); // the range Settings allows
-        write(L"panelHeight", std::to_wstring(height).c_str());
-        command(host, ReloadConfig);
-    }
-    if (c >= 7020 && c <= 7023) {
-        write(L"panelLength", c == 7020 ? L"full" : c == 7021 ? L"content" : L"percent");
-        if (c >= 7022) write(L"panelLengthPercent", c == 7022 ? L"75" : L"50");
-        command(host, ReloadConfig);
-    }
-    if (c >= 7040 && c <= 7043) { // panelRadius: above half the bar thickness the ends are fully round
-        write(L"panelRadius", c == 7040 ? L"0" : c == 7041 ? L"8" : c == 7042 ? L"20" : L"100");
-        command(host, ReloadConfig);
-    }
-    if (c >= 7030 && c <= 7032) {
-        write(L"panelAlign", c == 7030 ? L"start" : c == 7031 ? L"center" : L"end");
-        command(host, ReloadConfig);
+    // Everything below changes the draft only: Done writes it in one transaction, Cancel (or Esc) drops it.
+    if (c == 7011) finishEditing();
+    if (c == 7015) setEditing(false);
+    if (c == 7016) undoEdit();
+    if (c == 7012) resetDraftOrder();
+    if (c == 7018 && part >= 0) changeDraftHidden(part);
+    if (c == 7013 || c == 7014) changeDraftHeight(c == 7013 ? 6 : -6);
+    if (c >= 7020 && c <= 7023) changeDraftLength(c == 7021, c == 7022 ? 75 : c == 7023 ? 50 : 100);
+    if (c >= 7030 && c <= 7032) changeDraftAlign(c == 7030 ? 0 : c == 7031 ? 1 : 2);
+    if (c >= 7040 && c <= 7043) changeDraftRadius(c == 7040 ? 0 : c == 7041 ? 8 : c == 7042 ? 20 : 100);
     }
 }
 static void menu(HWND w) {
+    HWND beforeMenu=GetForegroundWindow();
     using ui::MenuItem;
     auto item = [](int id, tr::Id label, glyphs::Kind glyph = glyphs::Kind::None) {
         MenuItem entry;
@@ -1101,11 +1369,14 @@ static void menu(HWND w) {
         items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(clipboard));
         items.insert(items.end() - 3, std::move(settings));
-        MenuItem editPanel;
-        editPanel.id = 7010;
-        editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
-        editPanel.description = tr::pick(L"Drag its parts into the order you like", L"Перетащите части панели в нужном порядке");
-        items.insert(items.end() - 3, std::move(editPanel));
+        auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
+        if (panel && panel->direct && device.ready()) {
+            MenuItem editPanel;
+            editPanel.id = 7010;
+            editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
+            editPanel.description = tr::pick(L"Drag its parts into the order you like", L"Перетащите части панели в нужном порядке");
+            items.insert(items.end() - 3, std::move(editPanel));
+        }
         if (!host.shell) { // safe mode is for running next to Explorer
             MenuItem safe;
             safe.id = safemode::active() ? RestartNormal : RestartSafe;
@@ -1122,9 +1393,58 @@ static void menu(HWND w) {
         auto arguments = std::wstring(L"--show --config \"") + host.config + L"\"";
         run(w, L"ShellarchyClip.exe", arguments.c_str());
     } else if (c == 7010) {
-        setEditing(true);
+        auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
+        if (panel && panel->direct && device.ready()) {setEditing(true);editPreviousFocus=beforeMenu;}
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
+}
+// Overflow retains the same actions as the visible parts. Snapshot HWNDs; verify again after the popup pumps messages.
+static void moreMenu(Panel* p) {
+    std::vector<ui::MenuItem> items;
+    auto add = [&](int id, const std::wstring& text) { ui::MenuItem item; item.id=id; item.label=text; items.push_back(std::move(item)); };
+    auto tasks = p->tasks;
+    if(editing) {
+        for(auto block:blockOrder) {
+            ui::MenuItem entry;
+            switch(block) {
+                case panel::Block::Logo: entry.label=tr::pick(L"Logo",L"Логотип");break;
+                case panel::Block::Spaces: entry.label=tr::pick(L"Workspaces",L"Рабочие пространства");break;
+                case panel::Block::Tasks: entry.label=tr::pick(L"Windows",L"Окна");break;
+                case panel::Block::Mode: entry.label=tr::pick(L"Tiling",L"Тайлинг");break;
+                case panel::Block::Tray: entry.label=tr::pick(L"Tray",L"Трей");break;
+                case panel::Block::Clock: entry.label=tr::pick(L"Clock",L"Часы");break;
+            }
+            ui::MenuItem select; select.id=9000+(int)block; select.label=tr::pick(L"Select block",L"Выбрать блок");
+            entry.sub={select}; items.push_back(std::move(entry));
+        }
+        int id=ui::popup(device,menuStyle(p->w),p->w,items,menuPlacement(p->w));
+        if(id>=9000 && id<9000+panel::BlockCount && editing) {editSelected=id-9000;SetForegroundWindow(p->w);SetFocus(p->w);repaintAll();}
+        return;
+    }
+    for (size_t i=p->layout.tasks.size();i<tasks.size();++i) add(10000+(int)i,title(tasks[i]));
+    if(!items.empty()) {
+        ui::MenuItem windows;windows.label=tr::pick(L"Windows",L"Окна");
+        windows.sub=ui::menuPages(windows.label,std::move(items));items.clear();items.push_back(std::move(windows));
+    }
+    for (auto block : p->layout.overflow) {
+        if (block==panel::Block::Logo) add(7001,tr::pick(L"Launcher",L"Лаунчер"));
+        if (block==panel::Block::Spaces) for (int i=0;i<spaces;++i) add(8000+i,tr::pick(L"Workspace ",L"Рабочее пространство ")+std::to_wstring(i+1));
+        if (block==panel::Block::Mode) add(7002,tr::pick(L"Toggle tiling",L"Переключить тайлинг"));
+        if (block==panel::Block::Clock) add(7003,tr::pick(L"Calendar and notifications",L"Календарь и уведомления"));
+        if (block==panel::Block::Tray) add(7004,tr::pick(L"Tray",L"Трей"));
+    }
+    int id=ui::popup(device,menuStyle(p->w),p->w,items,menuPlacement(p->w));
+    if (id>=10000 && id-10000<(int)tasks.size()) { if (!editing && IsWindow(tasks[id-10000])) activate(tasks[id-10000]); }
+    else if (id>=8000 && id<8000+spaces) { if (!editing) command(host,Workspace+id-8000); }
+    else if (id==7001 && !editing) command(host,Launch);
+    else if (id==7002 && !editing) command(host,ToggleTile);
+    else if (id==7003 && !editing) run(p->w,L"ShellarchyQuick.exe",(L"--center --config \""+std::wstring(host.config)+L"\"").c_str());
+    else if (id==7004 && !editing) {
+        for (HWND w=nullptr;(w=FindWindowExW(nullptr,w,L"Shell_TrayWnd",nullptr));) {
+            DWORD pid=0; GetWindowThreadProcessId(w,&pid);
+            if (pid==GetCurrentProcessId()) { PostMessageW(w,RegisterWindowMessageW(L"Shellarchy.TrayOverflow.Menu"),(WPARAM)p->w,0); break; }
+        }
+    }
 }
 // "Why is this window here?": the windows module explains one window (window_reason.hpp), shown as a card in the menu style.
 // Actions act on the window; after a rule is written the card opens again, showing the rule it now follows.
@@ -1281,9 +1601,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     switch (m) {
+        case WM_KEYDOWN:
+            if(editKey(w,a,GetKeyState(VK_CONTROL)<0,GetKeyState(VK_SHIFT)<0))return 0;
+            break;
+        case WM_GETDLGCODE: return editing ? DLGC_WANTALLKEYS : 0;
+        case WM_MOUSEACTIVATE: return editing ? MA_ACTIVATE : MA_NOACTIVATE;
         case WM_CREATE:
             p->dpi = GetDpiForWindow(w);
             p->theme.init(host.config, p->dpi);
+            if (editing) SetPropW(w, L"Shellarchy.PanelEditing", (HANDLE)1);
+            SetPropW(w, L"Shellarchy.PanelIconState", p->iconState.get());
             SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
             SetTimer(w, 5, 5000, nullptr);
             return 0;
@@ -1322,6 +1649,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     }
                     size_t index = from - p->tasks.begin();
                     if (best != index) {
+                        rememberGesture(p);
                         p->tasks.erase(from);
                         p->tasks.insert(p->tasks.begin() + best, p->dragWindow);
                         p->order = p->tasks;
@@ -1386,21 +1714,24 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_CANCELMODE:
+            if(editing) {setEditing(false);return 0;}
             if (GetCapture() == w) ReleaseCapture();
             [[fallthrough]];
         case WM_CAPTURECHANGED:
+            if(editing && !releasingEditCapture) {setEditing(false);return 0;}
             if (p->press.held) {
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
             }
             p->modePressed = p->clockPressed = false;
+            p->overflowPressed=0;
             p->dragWindow = nullptr;
             p->dragging = false;
             p->dragBlock = -1;
             p->donePressed = false;
             if (p->blockMoved) { // the order is written once the part is let go (or the capture is lost)
                 p->blockMoved = false;
-                saveOrder();
+                // A draft is persisted only by Done, never by a drop or capture loss.
             }
             InvalidateRect(w, nullptr, FALSE);
             return 0;
@@ -1415,7 +1746,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_LBUTTONDOWN: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
+            p->overflowPressed=PtInRect(&p->layout.more,pt)?1:editing && PtInRect(&p->layout.cancel,pt)?2:editing && PtInRect(&p->layout.reset,pt)?3:0;
+            if(p->overflowPressed) {SetCapture(w);return 0;}
             if (editing) { // nothing is pressed in edit mode: the button, a window icon or a part of the bar is picked up
+                p->editGestureRecorded=false;
                 p->dragging = false;
                 p->dragFrom = pt;
                 if (PtInRect(&p->layout.done, pt)) {
@@ -1518,6 +1852,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_ACTIVATE:
+            if(editing && LOWORD(a)==WA_INACTIVE) PostMessageW(w,WM_APP+95,0,0);
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};
                 d.hWnd = w;
@@ -1543,9 +1878,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MBUTTONUP:
         case WM_RBUTTONUP: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if(m==WM_LBUTTONUP && p->overflowPressed) {
+                int pressed=p->overflowPressed; p->overflowPressed=0; releasePanelCapture(w);
+                if(pressed==1 && PtInRect(&p->layout.more,pt))moreMenu(p);
+                if(pressed==2 && editing && PtInRect(&p->layout.cancel,pt))setEditing(false);
+                if(pressed==3 && editing && PtInRect(&p->layout.reset,pt))resetDraftOrder();
+                return 0;
+            }
             if (m == WM_LBUTTONUP && p->dragWindow) {
                 bool carried = p->dragging;
-                ReleaseCapture(); // WM_CAPTURECHANGED clears the drag state
+                releasePanelCapture(w); // A normal drop keeps the draft; unexpected capture loss cancels it.
                 if (carried) {
                     InvalidateRect(w, nullptr, FALSE);
                     return 0; // a drop is not a click: the window is not activated
@@ -1554,8 +1896,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (editing) {
                 if (m == WM_LBUTTONUP) {
                     bool finish = p->donePressed && PtInRect(&p->layout.done, pt);
-                    if (GetCapture() == w) ReleaseCapture();
-                    if (finish) setEditing(false);
+                    releasePanelCapture(w);
+                    if (finish) finishEditing();
                 } else if (m == WM_RBUTTONUP)
                     {
                         int part = -1;
@@ -1631,6 +1973,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_DESTROY:
+            if(editing)setEditing(false);
+            RemovePropW(w,L"Shellarchy.EditPreviousNoActivate");
+            p->saveNotice.destroy();
+            RemovePropW(w, L"Shellarchy.TrayOverflow");
+            RemovePropW(w, L"Shellarchy.PanelIconState");
+            RemovePropW(w, L"Shellarchy.TrayAt");
+            RemovePropW(w, L"Shellarchy.PanelEditing");
+            RemovePropW(w, L"Shellarchy.Concealed");
             KillTimer(w, 1);
             KillTimer(w, 4);
             KillTimer(w, 5);
@@ -1646,6 +1996,18 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->appbar = false;
             }
             return 0;
+        case PanelIconsReady:
+            acceptIcons(p);
+            if (!gameFront) InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case WM_APP+95: {
+            DWORD pid=0; auto foreground=GetForegroundWindow(); GetWindowThreadProcessId(foreground,&pid);
+            if(editing && pid && pid!=GetCurrentProcessId())setEditing(false);
+            return 0;
+        }
+        case WM_NCDESTROY:
+            SetWindowLongPtrW(w, GWLP_USERDATA, 0);
+            break;
     }
     return DefWindowProcW(w, m, a, b);
 }
@@ -1751,6 +2113,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         else if (a == EVENT_SYSTEM_MOVESIZEEND) tilingOverlay.end();
     }
     if (m == EV_CONFIG) {
+        if(editing)setEditing(false);
         wallpapers.configure(host, current);
         startLivePause();
         tilingGroups.update(device,host,true);
@@ -1772,6 +2135,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (desktop) InvalidateRect(desktop, nullptr, TRUE);
     }
     if (m == EV_DISPLAY) {
+        cancelForDisplayChange();
         tilingGroups.destroy();
         tilingFrame.hide();
         tilingOverlay.end();
@@ -1813,6 +2177,7 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
     return tilingNotice.filter(message);
 }
 extern "C" __declspec(dllexport) void Stop() {
+    if(editing)setEditing(false);
     Activity active(host);
     livePause.stop();
     wallpapers.stop();
