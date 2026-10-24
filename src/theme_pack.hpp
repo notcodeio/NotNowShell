@@ -7,7 +7,7 @@
 // theme.ini:
 //   [theme]       name=, author=, description=, name.ru=, description.ru=   (shown in the gallery; the folder name stands in for a missing name)
 //   [appearance]  palette= background= foreground= accent= muted= font= panelOpacity= popupOpacity= panelHeight= panelMargin=
-//                 panelRadius= panelPosition= glass= panelOrder=logo,spaces,tasks,mode,tray,clock (any order of the six parts)
+//                 panelRadius= panelPosition= glass= panelOrder=logo,spaces,tasks,mode,tray,clock (any order of the six parts) panelHidden=<parts not shown> panelLength=full|content|percent panelLengthPercent= panelAlign=start|center|end
 //   [wallpapers]  default=<file name in the pack folder>  fit=fill|fit|stretch|center
 // Only the keys above are ever written to the user's INI, each one checked by the settings' own validator (preferences::valid);
 // anything else in the file is ignored. Folders searched: the one next to the program (shipped themes) and `themes` next to the
@@ -49,7 +49,8 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"appearance", L"muted"},        {L"appearance", L"font"},         {L"appearance", L"panelOpacity"}, {L"appearance", L"popupOpacity"},
         {L"appearance", L"panelHeight"},  {L"appearance", L"panelMargin"},  {L"appearance", L"panelRadius"}, {L"appearance", L"panelPosition"},
         {L"appearance", L"glass"},        {L"appearance", L"danger"},       {L"appearance", L"warning"},      {L"appearance", L"monoFont"},
-        {L"appearance", L"textScale"},    {L"appearance", L"density"},      {L"appearance", L"panelOrder"},   {L"wallpapers", L"default"},
+        {L"appearance", L"textScale"},    {L"appearance", L"density"},      {L"appearance", L"panelOrder"},   {L"appearance", L"panelHidden"}, {L"appearance", L"panelLength"},
+        {L"appearance", L"panelLengthPercent"}, {L"appearance", L"panelAlign"}, {L"wallpapers", L"default"},
         {L"wallpapers", L"fit"}};
     return keys;
 }

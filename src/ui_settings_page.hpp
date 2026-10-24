@@ -88,6 +88,9 @@ inline std::wstring fieldName(const Field& field) {
     static const std::map<std::wstring, Pair> names = {
         {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
         {L"appearance/panelAutoHide", {L"Hide the panel", L"Скрывать панель"}},
+        {L"appearance/panelLength", {L"Panel length", L"Длина панели"}},
+        {L"appearance/panelLengthPercent", {L"Panel length, % of the edge (for the percent mode)", L"Длина панели, % края экрана (для режима «процент»)"}},
+        {L"appearance/panelAlign", {L"Where a shorter panel sits", L"Где стоит короткая панель"}},
         {L"notifications/systemToasts", {L"Show Windows notifications in Shellarchy's card", L"Показывать уведомления Windows в нашей карточке"}},
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
@@ -227,6 +230,12 @@ inline std::wstring choiceLabel(const std::wstring& value) {
 inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"media" && field.key == L"mode")
         return value == L"off" ? tr::pick(L"Hidden", L"Скрыт") : tr::pick(L"Icon with a player window", L"Значок среди иконок и окно плеера");
+    if (field.section == L"appearance" && field.key == L"panelLength")
+        return value == L"content" ? tr::pick(L"Just what is on it", L"По содержимому")
+               : value == L"percent" ? tr::pick(L"A share of the edge", L"Процент края экрана") : tr::pick(L"The whole edge", L"Весь край экрана");
+    if (field.section == L"appearance" && field.key == L"panelAlign")
+        return value == L"start" ? tr::pick(L"At the start of the edge", L"В начале края")
+               : value == L"end" ? tr::pick(L"At the end of the edge", L"В конце края") : tr::pick(L"In the middle", L"По центру");
     if (field.section == L"appearance" && field.key == L"panelAutoHide") // panel_autohide.hpp
         return value == L"maximized" ? tr::pick(L"While a window is maximized", L"Когда окно развёрнуто")
                : value == L"always"  ? tr::pick(L"Always (shows at the edge or while Win is held)", L"Всегда (появляется у края или по Win)")

@@ -46,6 +46,27 @@ inline std::wstring formatOrder(const std::vector<Block>& order) {
     for (auto b : order) text += (text.empty() ? L"" : L",") + std::wstring(blockName(b));
     return text;
 }
+// A set of parts as a bit mask (`[appearance] panelHidden=` names the parts that are not shown), "" = none.
+inline unsigned parseMask(const std::wstring& text) {
+    unsigned mask = 0;
+    size_t from = 0;
+    while (from <= text.size()) {
+        size_t to = text.find_first_of(L",; ", from);
+        if (to == std::wstring::npos) to = text.size();
+        auto word = text.substr(from, to - from);
+        for (int i = 0; i < BlockCount; ++i)
+            if (!_wcsicmp(word.c_str(), blockName((Block)i))) mask |= 1u << i;
+        from = to + 1;
+    }
+    if ((mask & ((1u << BlockCount) - 1)) == (1u << BlockCount) - 1) return 0; // a bar with nothing on it is never wanted
+    return mask;
+}
+inline std::wstring formatMask(unsigned mask) {
+    std::wstring text;
+    for (int i = 0; i < BlockCount; ++i)
+        if (mask & (1u << i)) text += (text.empty() ? L"" : L",") + std::wstring(blockName((Block)i));
+    return text;
+}
 struct Layout {
     RECT bar{}, logo{}, mode{}, clock{}, tray{}, done{};
     std::vector<RECT> spaces, tasks;
@@ -59,6 +80,12 @@ struct Metrics {
     bool vertical = false;
     std::vector<Block> order; // empty = the default order; a part that is not listed is not placed
     bool editing = false; // edit mode adds the "Done" button at the end of the bar
+    // Length of the bar along the edge: the whole edge (the classic bar), exactly what the parts need ("content"), or a percentage of the
+    // edge. A shorter bar sits at the start, the middle or the end of the edge (align 0, 1, 2); the band the window covers does not change.
+    bool lengthContent = false;
+    int lengthPercent = 100, align = 1;
+    int radius = 0; // corner radius in dp: a round end needs room, so the first and the last part keep away from it
+    unsigned hidden = 0; // parts that are not shown (edit mode still lays them out so they can be brought back)
 };
 enum class Edge { Top, Bottom, Left, Right };
 inline bool isVertical(Edge e) { return e == Edge::Left || e == Edge::Right; }
@@ -122,7 +149,10 @@ inline Layout compute(const Metrics& m) {
     int pillAt = (v ? l.bar.left : l.bar.top) + (across - pill) / 2; // where a pill starts across the bar
     int cell = std::max(1, pill * m.cellPercent / 100);
     int modeAcross = std::min(scale(24, m.dpi), across);
-    int from = (v ? l.bar.top : l.bar.left) + pad, to = (v ? l.bar.bottom : l.bar.right) - scale(10, m.dpi);
+    const int fullFrom = v ? l.bar.top : l.bar.left, fullTo = v ? l.bar.bottom : l.bar.right;
+    int radiusPx = std::min(scale(m.radius, m.dpi), across / 2);
+    int startPad = std::max(pad, radiusPx / 2), endPad = std::max(scale(10, m.dpi), radiusPx / 2);
+    auto skip = [&](Block b) { return (b == Block::Tray && m.tray <= 0) || (!m.editing && (m.hidden & (1u << (int)b))); };
     auto order = m.order.empty() ? defaultOrder() : m.order;
     auto lengthOf = [&](Block b) {
         switch (b) {
@@ -136,17 +166,34 @@ inline Layout compute(const Metrics& m) {
         return 0;
     };
     int shown = 0, fixed = 0;
+    bool tasksShown = false;
     for (auto b : order) {
-        if (b == Block::Tray && m.tray <= 0) continue;
+        if (skip(b)) continue;
         ++shown;
         fixed += lengthOf(b);
+        tasksShown |= b == Block::Tasks;
     }
     int doneLength = m.editing ? (v ? pill : scale(88, m.dpi)) : 0;
     if (doneLength) {
         ++shown;
         fixed += doneLength;
     }
-    int tasksLength = std::max(0, to - from - fixed - std::max(0, shown - 1) * gap);
+    int gaps = std::max(0, shown - 1) * gap;
+    // The length of the bar: what the parts need at the least, what they need to show every window, or a share of the edge.
+    int fullLength = fullTo - fullFrom, least = startPad + fixed + gaps + endPad;
+    int natural = least + (tasksShown ? std::max(m.tasks, m.editing ? 2 : 0) * (cell + small) + scale(8, m.dpi) + small : 0);
+    int wanted = m.lengthContent ? natural : (int)((long long)fullLength * std::clamp(m.lengthPercent, 10, 100) / 100);
+    int barLength = std::clamp(wanted, std::min(least, fullLength), fullLength);
+    int barFrom = fullFrom + (int)((long long)(fullLength - barLength) * std::clamp(m.align, 0, 2) / 2);
+    if (v) {
+        l.bar.top = barFrom;
+        l.bar.bottom = barFrom + barLength;
+    } else {
+        l.bar.left = barFrom;
+        l.bar.right = barFrom + barLength;
+    }
+    int from = barFrom + startPad, to = barFrom + barLength - endPad;
+    int tasksLength = std::max(0, to - from - fixed - gaps);
     auto strip = [&](int at, int length) { // the part across the whole bar
         return v ? RECT{l.bar.left, at, l.bar.right, at + length} : RECT{at, l.bar.top, at + length, l.bar.bottom};
     };
@@ -155,7 +202,7 @@ inline Layout compute(const Metrics& m) {
     };
     int at = from;
     for (auto b : order) {
-        if (b == Block::Tray && m.tray <= 0) continue;
+        if (skip(b)) continue;
         int length = b == Block::Tasks ? tasksLength : lengthOf(b);
         l.block[(int)b] = strip(at, length);
         switch (b) {

@@ -944,7 +944,8 @@ static void position() {
         if (auto panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr))
             // Also while the panel is auto-hidden or sliding (panel_autohide.hpp): it posts EV_REFRESH when it is back.
             covered = covered || !IsWindowVisible(panelWindow) || GetPropW(panelWindow, L"Shellarchy.Concealed") != nullptr ||
-                      GetPropW(panelWindow, L"Shellarchy.PanelEditing") != nullptr; // edit mode: the bar draws a frame in its place
+                      GetPropW(panelWindow, L"Shellarchy.PanelEditing") != nullptr || // edit mode: the bar draws a frame in its place
+                      GetPropW(panelWindow, L"Shellarchy.TrayOff") != nullptr; // the tray is a hidden part of the bar
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.

@@ -92,6 +92,9 @@ static panel::Edge edge = panel::Edge::Top;
 static bool middleClose = false, wheelSwitch = true;
 static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
+static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Block that the bar does not show
+static bool lengthContent = false; // [appearance] panelLength=content
+static int lengthPercent = 100, panelAlign = 1; // panelLength=percent with panelLengthPercent; panelAlign start/center/end = 0/1/2
 static bool editing = false; // edit mode: the parts of the bar are dragged around, nothing else reacts
 static int trayKept = 0; // tray length remembered while edit mode hides the tray window
 static autohide::Mode autoHide = autohide::Mode::Off; // [appearance] panelAutoHide
@@ -196,7 +199,15 @@ static void loadSettings() {
     windowModule = GetPrivateProfileIntW(L"modules", L"windows", 1, host.config) != 0 && !safemode::active(); // safe mode: no tiling
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
-    panelRadius = number(host.config, L"appearance", L"panelRadius", 8, 0, 20);
+    panelRadius = number(host.config, L"appearance", L"panelRadius", 8, 0, 100); // above half the bar thickness it is a capsule
+    partsHidden = panel::parseMask(ini(host.config, L"appearance", L"panelHidden", L""));
+    {
+        auto length = ini(host.config, L"appearance", L"panelLength", L"full");
+        lengthContent = length == L"content";
+        lengthPercent = length == L"percent" ? number(host.config, L"appearance", L"panelLengthPercent", 70, 30, 100) : 100;
+        auto align = ini(host.config, L"appearance", L"panelAlign", L"center");
+        panelAlign = align == L"start" ? 0 : align == L"end" ? 2 : 1;
+    }
     blockOrder = panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L""));
     glassOn = glass::active(host.config);
     panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
@@ -542,6 +553,11 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
     m.vertical = panel::isVertical(edge);
     m.order = order ? *order : blockOrder;
     m.editing = editing;
+    m.hidden = partsHidden;
+    m.lengthContent = lengthContent;
+    m.lengthPercent = lengthPercent;
+    m.align = panelAlign;
+    m.radius = panelRadius;
     return panel::compute(m);
 }
 // ---- Edit mode: the parts of the bar (panel::Block) are dragged into the order the user wants ----
@@ -582,6 +598,15 @@ static void setEditing(bool on) {
 }
 // The tray window sits where this panel's layout puts it (screen position in the property; tray.cpp reads it).
 static void publishTray(Panel* p) {
+    // The tray part is hidden: the tray window is not shown at all (tray.cpp reads this property).
+    bool trayOff = !editing && (partsHidden & (1u << (int)panel::Block::Tray));
+    if ((GetPropW(p->w, L"Shellarchy.TrayOff") != nullptr) != trayOff) {
+        if (trayOff)
+            SetPropW(p->w, L"Shellarchy.TrayOff", (HANDLE)1);
+        else
+            RemovePropW(p->w, L"Shellarchy.TrayOff");
+        PostMessageW(host.window, EV_REFRESH, 0, 0);
+    }
     HANDLE now = nullptr;
     const RECT& t = p->layout.tray;
     if (!editing && t.right > t.left && t.bottom > t.top)
@@ -649,7 +674,11 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     auto face = fontFace.c_str();
     bool vertical = panel::isVertical(edge);
     auto bar = render::rect(l.bar);
-    float radius = (glassOn ? glass::Radius : (float)panelRadius) * s;
+    auto shownPart = [&](panel::Block b) { // a part that is hidden has no room on the bar (edit mode keeps it, dimmed)
+        const RECT& r = l.block[(int)b];
+        return r.right > r.left && r.bottom > r.top;
+    };
+    float radius = std::min((glassOn ? glass::Radius : (float)panelRadius) * s, (vertical ? l.bar.right - l.bar.left : l.bar.bottom - l.bar.top) / 2.f);
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
     if (glassOn) {
         // Blur lives in a companion window under the bar; this window only adds tint, sheen and the lit rim.
@@ -665,6 +694,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                             render::color(t.fg, .08f), 1.f);
     }
     // Logo: a diamond outline with a filled core, then the wordmark.
+    if (shownPart(panel::Block::Logo)) {
     ID2D1SolidColorBrush* accent = nullptr;
     dc->CreateSolidColorBrush(render::color(safemode::active() ? t.warning : t.accent), &accent);
     if (accent) {
@@ -687,6 +717,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::text(dc, write, L"SAFE MODE", pill, face, ui::font::scaled(10.f) * s, DWRITE_FONT_WEIGHT_BOLD, render::color(t.warning), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else
             render::text(dc, write, L"SHELLARCHY", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+    }
     }
     for (size_t i = 0; i < l.spaces.size(); ++i) {
         float held = p->press.of(PressSpace + (int)i);
@@ -754,7 +785,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             continue;
         }
     }
-    if (windowModule) {
+    if (windowModule && shownPart(panel::Block::Mode)) {
         // Tiling state as a glyph (no word to translate or to squeeze into a vertical panel): three tiles while the
         // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
         float modeHeld = p->press.of(PressMode);
@@ -779,6 +810,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::release(ink);
         }
     }
+    if (shownPart(panel::Block::Clock)) {
     SYSTEMTIME now;
     GetLocalTime(&now);
     // The clock is a button: one pill (the same height as the other pills of the bar) holds both lines, centred in it
@@ -806,6 +838,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                  render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
                  DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
     if (editing) {
         // Every part is a frame to grab; the one in the hand is filled. The tray window is hidden, so its frame is labelled.
         for (int i = 0; i < panel::BlockCount; ++i) {
@@ -820,6 +853,12 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             if (i == (int)panel::Block::Tray && !vertical)
                 render::text(dc, write, tr::pick(L"Tray", L"Трей"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
                              render::color(t.accent, .8f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (partsHidden & (1u << i)) { // not shown outside edit mode: veiled, and named so it can be told from the others
+                render::fillRound(dc, box, ui::radius::Button * s, render::color(t.bg, .78f));
+                if (!vertical)
+                    render::text(dc, write, tr::pick(L"hidden", L"скрыто"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
+                                 render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
         }
         if (l.done.right > l.done.left) {
             auto pill = render::rect(l.done);
@@ -914,8 +953,24 @@ static void safeMenu(HWND w) {
     auto c = ui::popup(device, menuStyle(w), w, {leave}, menuPlacement(w));
     if (c) command(host, c);
 }
-// Right click in edit mode: finish, start over, or change the thickness of the bar by a step.
-static void editMenu(HWND w) {
+static std::wstring partName(panel::Block b) {
+    switch (b) {
+        case panel::Block::Logo: return tr::pick(L"Logo", L"Логотип");
+        case panel::Block::Spaces: return tr::pick(L"Workspaces", L"Рабочие столы");
+        case panel::Block::Tasks: return tr::pick(L"Windows", L"Окна");
+        case panel::Block::Mode: return tr::pick(L"Tiling badge", L"Значок тайлинга");
+        case panel::Block::Tray: return tr::pick(L"Tray", L"Трей");
+        case panel::Block::Clock: return tr::pick(L"Clock", L"Часы");
+    }
+    return L"";
+}
+static void saveHidden() {
+    auto text = panel::formatMask(partsHidden);
+    writeConfigValue(host.config, L"appearance", L"panelHidden", text.empty() ? nullptr : text.c_str());
+}
+// Right click in edit mode: finish, start over, show or hide the part under the pointer, the shape of the bar (length, place,
+// thickness). `part` is the panel::Block under the pointer or -1.
+static void editMenu(HWND w, int part) {
     using ui::MenuItem;
     auto item = [](int id, const std::wstring& label) {
         MenuItem entry;
@@ -923,22 +978,55 @@ static void editMenu(HWND w) {
         entry.label = label;
         return entry;
     };
-    auto c = ui::popup(device, menuStyle(w), w,
-                       {item(7011, tr::pick(L"Done", L"Готово")), MenuItem::line(),
-                        item(7012, tr::pick(L"Default order", L"Порядок по умолчанию")),
-                        item(7013, tr::pick(L"Bigger panel", L"Панель крупнее")),
-                        item(7014, tr::pick(L"Smaller panel", L"Панель мельче"))},
-                       menuPlacement(w));
+    std::vector<MenuItem> items = {item(7011, tr::pick(L"Done", L"Готово")), MenuItem::line()};
+    if (part >= 0) {
+        bool hiddenNow = partsHidden & (1u << part);
+        items.push_back(item(7015, (hiddenNow ? tr::pick(L"Show: ", L"Показать: ") : tr::pick(L"Hide: ", L"Скрыть: ")) + partName((panel::Block)part)));
+        items.push_back(MenuItem::line());
+    }
+    MenuItem length = item(0, tr::pick(L"Panel length", L"Длина панели"));
+    length.sub = {item(7020, tr::pick(L"The whole edge", L"Весь край экрана")), item(7021, tr::pick(L"Just what is on it", L"По содержимому")),
+                  item(7022, tr::pick(L"75% of the edge", L"75% края экрана")), item(7023, tr::pick(L"50% of the edge", L"50% края экрана"))};
+    MenuItem place = item(0, tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
+    place.sub = {item(7030, tr::pick(L"At the start", L"В начале")), item(7031, tr::pick(L"In the middle", L"По центру")), item(7032, tr::pick(L"At the end", L"В конце"))};
+    items.push_back(length);
+    items.push_back(place);
+    items.push_back(item(7013, tr::pick(L"Bigger panel", L"Панель крупнее")));
+    items.push_back(item(7014, tr::pick(L"Smaller panel", L"Панель мельче")));
+    items.push_back(MenuItem::line());
+    items.push_back(item(7012, tr::pick(L"Default order and all parts shown", L"Порядок по умолчанию, все части видны")));
+    auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
+    auto write = [](const wchar_t* key, const wchar_t* value) { writeConfigValue(host.config, L"appearance", key, value); };
     if (c == 7011) setEditing(false);
     if (c == 7012) {
         blockOrder = panel::defaultOrder();
+        partsHidden = 0;
         saveOrder();
+        saveHidden();
         repaintAll();
         PostMessageW(host.window, EV_REFRESH, 0, 0);
     }
+    if (c == 7015 && part >= 0) {
+        unsigned next = partsHidden ^ (1u << part);
+        if (panel::parseMask(panel::formatMask(next)) == next) { // the last part on the bar cannot be hidden
+            partsHidden = next;
+            saveHidden();
+            repaintAll();
+            PostMessageW(host.window, EV_REFRESH, 0, 0);
+        }
+    }
     if (c == 7013 || c == 7014) {
         int height = std::clamp(panelHeight + (c == 7013 ? 6 : -6), 28, 90); // the range Settings allows
-        writeConfigValue(host.config, L"appearance", L"panelHeight", std::to_wstring(height).c_str());
+        write(L"panelHeight", std::to_wstring(height).c_str());
+        command(host, ReloadConfig);
+    }
+    if (c >= 7020 && c <= 7023) {
+        write(L"panelLength", c == 7020 ? L"full" : c == 7021 ? L"content" : L"percent");
+        if (c >= 7022) write(L"panelLengthPercent", c == 7022 ? L"75" : L"50");
+        command(host, ReloadConfig);
+    }
+    if (c >= 7030 && c <= 7032) {
+        write(L"panelAlign", c == 7030 ? L"start" : c == 7031 ? L"center" : L"end");
         command(host, ReloadConfig);
     }
 }
@@ -1461,7 +1549,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     if (GetCapture() == w) ReleaseCapture();
                     if (finish) setEditing(false);
                 } else if (m == WM_RBUTTONUP)
-                    editMenu(w);
+                    {
+                        int part = -1;
+                        for (int i = 0; i < panel::BlockCount; ++i)
+                            if (PtInRect(&p->layout.block[i], pt)) part = i;
+                        editMenu(w, part);
+                    }
                 return 0;
             }
             if (p->press.held) {

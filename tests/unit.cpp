@@ -477,6 +477,73 @@ int main() {
         } while (std::next_permutation(order.begin(), order.end()));
         check(permutations == 720 && ok, "every order of the panel parts lays out inside the bar without overlap");
     }
+    {   // length, place, hidden parts and round ends of the bar (both directions): everything stays inside the bar, in the same order
+        bool ok = true;
+        for (bool vertical : {false, true})
+            for (int dpi : {96, 144})
+                for (int tasks : {0, 3, 40})
+                    for (int mode : {0, 1, 2, 3}) { // 0 whole edge, 1 content, 2 percent 60, 3 percent 30
+                        for (int align : {0, 1, 2})
+                            for (unsigned hidden : {0u, 1u << (int)panel::Block::Clock, (1u << (int)panel::Block::Logo) | (1u << (int)panel::Block::Spaces)})
+                                for (int radius : {0, 8, 100})
+                                    for (bool editing : {false, true}) {
+                                        panel::Metrics m;
+                                        m.dpi = dpi;
+                                        m.vertical = vertical;
+                                        m.width = vertical ? MulDiv(58, dpi, 96) : MulDiv(1920, dpi, 96);
+                                        m.height = vertical ? MulDiv(1080, dpi, 96) : MulDiv(58, dpi, 96);
+                                        m.tasks = tasks;
+                                        m.tray = MulDiv(100, dpi, 96);
+                                        m.lengthContent = mode == 1;
+                                        m.lengthPercent = mode == 2 ? 60 : mode == 3 ? 30 : 100;
+                                        m.align = align;
+                                        m.hidden = hidden;
+                                        m.radius = radius;
+                                        m.editing = editing;
+                                        auto l = panel::compute(m);
+                                        auto main = [&](const RECT& r) { return std::make_pair(vertical ? r.top : r.left, vertical ? r.bottom : r.right); };
+                                        auto bar = main(l.bar);
+                                        int edgeLength = (vertical ? m.height : m.width) - 2 * panel::scale(m.margin, dpi);
+                                        int length = bar.second - bar.first;
+                                        int fullFrom = panel::scale(m.margin, dpi);
+                                        ok = ok && length > 0 && length <= edgeLength && bar.first >= fullFrom && bar.second <= fullFrom + edgeLength;
+                                        if (mode == 0) ok = ok && length == edgeLength;
+                                        if (mode >= 1 && length < edgeLength) { // a short bar sits where it was asked to
+                                            if (align == 0) ok = ok && bar.first == fullFrom;
+                                            if (align == 2) ok = ok && bar.second == fullFrom + edgeLength;
+                                            if (align == 1) ok = ok && std::abs((bar.first - fullFrom) - (fullFrom + edgeLength - bar.second)) <= 1;
+                                        }
+                                        for (int b = 0; b < panel::BlockCount; ++b) {
+                                            const RECT& r = l.block[b];
+                                            bool empty = r.right <= r.left || r.bottom <= r.top;
+                                            bool hiddenNow = !editing && (hidden & (1u << b));
+                                            if (hiddenNow) {
+                                                ok = ok && empty;
+                                                continue;
+                                            }
+                                            if (empty) continue;
+                                            auto span = main(r);
+                                            ok = ok && span.first >= bar.first && span.second <= bar.second;
+                                        }
+                                        ok = ok && (hidden == 0 || editing || (l.clock.right <= l.clock.left) == ((hidden & (1u << (int)panel::Block::Clock)) != 0));
+                                    }
+                    }
+        check(ok, "length, alignment, hidden parts and round ends keep every part inside the bar");
+        check(panel::parseMask(L"clock,logo") == ((1u << (int)panel::Block::Clock) | (1u << (int)panel::Block::Logo)) && panel::parseMask(L"") == 0 &&
+                  panel::parseMask(L"logo,spaces,tasks,mode,tray,clock") == 0 && panel::formatMask(panel::parseMask(L"clock;logo")) == L"logo,clock",
+              "the hidden-parts list round-trips and never hides everything");
+        panel::Metrics a, b;
+        a.dpi = b.dpi = 96; a.width = b.width = 1920; a.height = b.height = 58; a.tasks = b.tasks = 4;
+        b.lengthContent = true;
+        auto la = panel::compute(a), lb = panel::compute(b);
+        check(lb.bar.right - lb.bar.left < la.bar.right - la.bar.left && lb.tasks.size() == 4 && lb.tasks[3].right <= lb.block[(int)panel::Block::Tasks].right,
+              "a bar that is as long as its content is shorter than the edge and still holds every window");
+        panel::Metrics c = a;
+        c.radius = 100;
+        c.lengthContent = true;
+        auto lc = panel::compute(c);
+        check(lc.logo.left - lc.bar.left >= (lc.bar.bottom - lc.bar.top) / 4 - 1, "a capsule keeps its first part away from the round end");
+    }
     for (int dpi : {96, 144, 192})
         for (int tasks : {0, 1, 7, 60})
             for (int tray : {0, 150})
