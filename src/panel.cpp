@@ -137,7 +137,8 @@ static int liveTrayLength(const Panel* p) {
             break;
         }
     }
-    if (!tray || !IsWindowVisible(tray) || MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
+    if (!tray || (!IsWindowVisible(tray) && !GetPropW(p->w, L"Shellarchy.TrayOverflow")) ||
+        MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
     RECT r;
     GetWindowRect(tray, &r);
     return panel::isVertical(edge) ? r.bottom - r.top : r.right - r.left;
@@ -716,6 +717,11 @@ static void setEditing(bool on) {
 }
 // The tray window sits where this panel's layout puts it (screen position in the property; tray.cpp reads it).
 static void publishTray(Panel* p) {
+    bool overflow = std::find(p->layout.overflow.begin(), p->layout.overflow.end(), panel::Block::Tray) != p->layout.overflow.end();
+    bool wasOverflow = GetPropW(p->w, L"Shellarchy.TrayOverflow") != nullptr;
+    if (overflow) SetPropW(p->w, L"Shellarchy.TrayOverflow", (HANDLE)1);
+    else RemovePropW(p->w, L"Shellarchy.TrayOverflow");
+    if (overflow != wasOverflow) PostMessageW(host.window, EV_REFRESH, 0, 0);
     HANDLE now = nullptr;
     const RECT& t = p->layout.tray;
     if (!editing && t.right > t.left && t.bottom > t.top)
@@ -962,6 +968,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                          DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.bg), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
+    auto button = [&](RECT r, const wchar_t* text) {
+        if (r.right <= r.left) return;
+        render::fillRound(dc, render::rect(r), ui::radius::Button*s, render::color(t.fg,.10f));
+        render::text(dc, write, text, r, face, ui::font::Paragraph*s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                     render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
+    };
+    button(l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"));
+    if (editing) { button(l.cancel, vertical ? L"×" : tr::pick(L"Cancel", L"Отмена")); button(l.reset,L"↺"); }
     p->surface.end();
     return true;
 }
@@ -1012,6 +1026,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
         label(dc, l.clock, clockTime(now) + L"\n" + clockDateShort(now), p->theme.fg, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
     else
         label(dc, l.clock, clockDate(now) + L"  " + clockTime(now), p->theme.fg, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    label(dc, l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"), p->theme.fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     BitBlt(target, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
     SelectObject(dc, font);
     SelectObject(dc, old);
@@ -1167,6 +1182,32 @@ static void menu(HWND w) {
         if (panel && panel->direct && device.ready()) setEditing(true);
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
+}
+// Overflow retains the same actions as the visible parts. Snapshot HWNDs; verify again after the popup pumps messages.
+static void moreMenu(Panel* p) {
+    std::vector<ui::MenuItem> items;
+    auto add = [&](int id, const std::wstring& text) { ui::MenuItem item; item.id=id; item.label=text; items.push_back(std::move(item)); };
+    auto tasks = p->tasks;
+    for (size_t i=p->layout.tasks.size();i<tasks.size();++i) add(10000+(int)i,title(tasks[i]));
+    for (auto block : p->layout.overflow) {
+        if (block==panel::Block::Logo) add(7001,tr::pick(L"Launcher",L"Лаунчер"));
+        if (block==panel::Block::Spaces) for (int i=0;i<spaces;++i) add(8000+i,tr::pick(L"Workspace ",L"Рабочее пространство ")+std::to_wstring(i+1));
+        if (block==panel::Block::Mode) add(7002,tr::pick(L"Toggle tiling",L"Переключить тайлинг"));
+        if (block==panel::Block::Clock) add(7003,tr::pick(L"Calendar and notifications",L"Календарь и уведомления"));
+        if (block==panel::Block::Tray) add(7004,tr::pick(L"Tray",L"Трей"));
+    }
+    int id=ui::popup(device,menuStyle(p->w),p->w,items,menuPlacement(p->w));
+    if (id>=10000 && id-10000<(int)tasks.size()) { if (!editing && IsWindow(tasks[id-10000])) activate(tasks[id-10000]); }
+    else if (id>=8000 && id<8000+spaces) { if (!editing) command(host,Workspace+id-8000); }
+    else if (id==7001 && !editing) command(host,Launch);
+    else if (id==7002 && !editing) command(host,ToggleTile);
+    else if (id==7003 && !editing) run(p->w,L"ShellarchyQuick.exe",(L"--center --config \""+std::wstring(host.config)+L"\"").c_str());
+    else if (id==7004 && !editing) {
+        for (HWND w=nullptr;(w=FindWindowExW(nullptr,w,L"Shell_TrayWnd",nullptr));) {
+            DWORD pid=0; GetWindowThreadProcessId(w,&pid);
+            if (pid==GetCurrentProcessId()) { PostMessageW(w,RegisterWindowMessageW(L"Shellarchy.TrayOverflow.Menu"),(WPARAM)p->w,0); break; }
+        }
+    }
 }
 // "Why is this window here?": the windows module explains one window (window_reason.hpp), shown as a card in the menu style.
 // Actions act on the window; after a rule is written the card opens again, showing the rule it now follows.
@@ -1459,6 +1500,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_LBUTTONDOWN: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
+            if (PtInRect(&p->layout.more,pt) || (editing && (PtInRect(&p->layout.cancel,pt) || PtInRect(&p->layout.reset,pt)))) return 0;
             if (editing) { // nothing is pressed in edit mode: the button, a window icon or a part of the bar is picked up
                 p->dragging = false;
                 p->dragFrom = pt;
@@ -1587,6 +1629,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MBUTTONUP:
         case WM_RBUTTONUP: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (m==WM_LBUTTONUP && PtInRect(&p->layout.more,pt)) { moreMenu(p); return 0; }
+            if (editing && m==WM_LBUTTONUP && PtInRect(&p->layout.cancel,pt)) { setEditing(false); return 0; }
+            if (editing && m==WM_LBUTTONUP && PtInRect(&p->layout.reset,pt)) { blockOrder=panel::defaultOrder(); saveOrder(); repaintAll(); return 0; }
             if (m == WM_LBUTTONUP && p->dragWindow) {
                 bool carried = p->dragging;
                 ReleaseCapture(); // WM_CAPTURECHANGED clears the drag state
@@ -1670,6 +1715,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_DESTROY:
+            RemovePropW(w, L"Shellarchy.TrayOverflow");
             RemovePropW(w, L"Shellarchy.PanelIconState");
             RemovePropW(w, L"Shellarchy.TrayAt");
             RemovePropW(w, L"Shellarchy.PanelEditing");

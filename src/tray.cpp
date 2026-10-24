@@ -950,6 +950,7 @@ static void position() {
     if (ownPanel)
         // Also while the panel is auto-hidden, sliding or editing.
         covered = covered || !IsWindowVisible(ownPanel) || GetPropW(ownPanel, L"Shellarchy.Concealed") != nullptr ||
+                  GetPropW(ownPanel, L"Shellarchy.TrayOverflow") != nullptr ||
                   GetPropW(ownPanel, L"Shellarchy.PanelEditing") != nullptr;
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
@@ -2088,6 +2089,33 @@ static bool drawTray() {
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == RegisterWindowMessageW(L"Shellarchy.TrayOverflow.Menu")) {
+        DWORD pid=0; GetWindowThreadProcessId((HWND)a,&pid);
+        if (pid!=GetCurrentProcessId() || !GetPropW((HWND)a,L"Shellarchy.TrayOverflow")) return 0;
+        auto snapshot=icons;
+        std::vector<ui::MenuItem> entries;
+        auto add=[&](int id,const std::wstring& text) { ui::MenuItem item; item.id=id; item.label=text; entries.push_back(std::move(item)); };
+        for (int i=0;i<lead();++i) add(100+i,indicators[i].tip);
+        for (size_t i=0;i<snapshot.size();++i) if (!snapshot[i].hidden) {
+            ui::MenuItem entry; entry.label=displayName(snapshot[i]);
+            ui::MenuItem open; open.id=1000+(int)i*2; open.label=tr::pick(L"Open",L"Открыть");
+            ui::MenuItem context; context.id=open.id+1; context.label=tr::pick(L"Context menu",L"Меню значка");
+            entry.sub={open,context}; entries.push_back(std::move(entry));
+        }
+        ui::Style style; style.init(host.config,GetDpiForWindow(w));
+        ui::MenuPlacement where; GetCursorPos(&where.at);
+        int id=ui::popup(device,style,(HWND)a,entries,where);
+        if (id>=100 && id<100+lead()) activateIndicator(id-100,false);
+        if (id>=1000 && (id-1000)/2<(int)snapshot.size()) {
+            auto key=snapshot[(id-1000)/2].key;
+            auto found=std::find_if(icons.begin(),icons.end(),[&](const Icon& icon){return icon.key==key;});
+            if (found!=icons.end() && IsWindow(found->owner)) {
+                callback(*found,WM_MOUSEMOVE);
+                forward(*found,(id-1000)%2 ? WM_RBUTTONUP : WM_LBUTTONUP);
+            }
+        }
+        return 0;
+    }
     if (m == WM_COPYDATA) {
         auto data = (COPYDATASTRUCT*)b;
         if (!data || !data->lpData || data->cbData > 65536) return FALSE;

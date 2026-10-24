@@ -12,6 +12,7 @@
 #endif
 #include <windows.h>
 namespace panel {
+#define SHELLARCHY_PANEL_OVERFLOW 1
 // The parts of the bar the user can put in any order (`[appearance] panelOrder=`, edit mode of the panel).
 enum class Block { Logo, Spaces, Tasks, Mode, Tray, Clock };
 constexpr int BlockCount = 6;
@@ -47,7 +48,9 @@ inline std::wstring formatOrder(const std::vector<Block>& order) {
     return text;
 }
 struct Layout {
-    RECT bar{}, logo{}, mode{}, clock{}, tray{}, done{};
+    RECT bar{}, logo{}, mode{}, clock{}, tray{}, done{}, cancel{}, reset{}, more{};
+    std::vector<Block> overflow;
+    int hiddenTasks = 0;
     std::vector<RECT> spaces, tasks;
     RECT block[BlockCount]{}; // the whole strip of each part across the bar (hit areas of the edit mode); empty = not shown
 };
@@ -112,7 +115,7 @@ inline int pillSize(int thickness, int dpi) {
 // One walk along the bar for both directions: the listed parts follow each other 8 dp apart, the task area takes
 // whatever the others leave. In the default order this is the classic bar (logo, workspaces, windows, tiling badge,
 // tray, clock).
-inline Layout compute(const Metrics& m) {
+inline Layout computeLegacy(const Metrics& m) {
     Layout l;
     const bool v = m.vertical;
     int margin = scale(m.margin, m.dpi), gap = scale(8, m.dpi), small = scale(4, m.dpi), pad = scale(6, m.dpi);
@@ -182,6 +185,95 @@ inline Layout compute(const Metrics& m) {
         at += length + gap;
     }
     if (doneLength) l.done = pillRect(at, doneLength);
+    return l;
+}
+inline Layout compute(const Metrics& m) {
+    auto legacy = computeLegacy(m);
+    const bool v = m.vertical;
+    const int minimum = scale(24, m.dpi), gap = scale(8, m.dpi), small = scale(4, m.dpi);
+    auto length = [v](RECT r) { return v ? r.bottom - r.top : r.right - r.left; };
+    bool fits = !m.editing;
+    for (auto r : legacy.block) {
+        if (r.right <= r.left || r.bottom <= r.top) continue;
+        fits &= r.left >= legacy.bar.left && r.top >= legacy.bar.top && r.right <= legacy.bar.right && r.bottom <= legacy.bar.bottom;
+    }
+    for (auto r : legacy.tasks) fits &= length(r) >= minimum;
+    for (auto r : legacy.spaces) fits &= length(r) >= minimum;
+    if (fits) return legacy; // Preserve every pixel of an ordinary, already usable layout.
+    Layout l;
+    l.bar = legacy.bar;
+    int across = v ? l.bar.right-l.bar.left : l.bar.bottom-l.bar.top;
+    int pill = pillSize(across, m.dpi), pillAt = (v ? l.bar.left : l.bar.top)+(across-pill)/2;
+    int from = (v ? l.bar.top : l.bar.left)+scale(6,m.dpi);
+    int to = (v ? l.bar.bottom : l.bar.right)-scale(10,m.dpi);
+    int available = std::max(0,to-from);
+    auto order = m.order.empty() ? defaultOrder() : m.order;
+    int taskCell = std::max(minimum,pill*m.cellPercent/100+small);
+    int spaceCell = std::max(minimum,pill*m.cellPercent/100);
+    int taskCount = std::clamp(m.tasks,0,100000), spaceCount = std::clamp(m.spaces,0,1000);
+    int logo = v ? pill : scale(138,m.dpi);
+    int sizes[BlockCount]{};
+    bool hidden[BlockCount]{};
+    const int done = m.editing ? scale(v ? 24 : 72,m.dpi) : 0;
+    const int cancel = done, reset = m.editing ? scale(28,m.dpi) : 0;
+    const int more = scale(v ? 24 : 40,m.dpi);
+    auto update = [&] {
+        sizes[(int)Block::Logo] = logo;
+        sizes[(int)Block::Spaces] = spaceCount ? spaceCount*spaceCell+(spaceCount-1)*small : 0;
+        sizes[(int)Block::Tasks] = taskCount ? taskCount*taskCell : 0;
+        sizes[(int)Block::Mode] = scale(v ? 24 : 64,m.dpi);
+        sizes[(int)Block::Clock] = scale(v ? 40 : 86,m.dpi);
+        sizes[(int)Block::Tray] = std::max(0,m.tray);
+    };
+    bool overflow = false;
+    auto total = [&] {
+        update();
+        int sum = 0, count = 0;
+        for (auto b : order) if (!hidden[(int)b] && sizes[(int)b]) { sum += sizes[(int)b]; ++count; }
+        if (m.editing) { sum += done+cancel+reset; count += 3; }
+        if (overflow) { sum += more; ++count; }
+        return sum+std::max(0,count-1)*gap;
+    };
+    // Compression order is intentional: tasks, workspaces, then the wordmark.
+    int deficit = std::max(0,total()-available);
+    if (taskCount) taskCell -= std::min(taskCell-minimum,(deficit+taskCount-1)/taskCount);
+    deficit = std::max(0,total()-available);
+    if (spaceCount) spaceCell -= std::min(spaceCell-minimum,(deficit+spaceCount-1)/spaceCount);
+    deficit = std::max(0,total()-available);
+    logo -= std::min(std::max(0,logo-minimum),deficit);
+    if (total() > available) {
+        overflow = true;
+        int excess = total()-available;
+        if (taskCount) taskCount -= std::min(taskCount,(std::max(0,excess)+taskCell-1)/taskCell);
+        // Whole blocks that cannot be clicked comfortably move into More. The tray is kept last.
+        for (auto b : {Block::Logo,Block::Spaces,Block::Mode,Block::Clock,Block::Tasks,Block::Tray}) {
+            if (total() <= available) break;
+            hidden[(int)b] = true;
+        }
+    }
+    update();
+    if (!overflow && taskCount && !hidden[(int)Block::Tasks]) sizes[(int)Block::Tasks] += std::max(0,available-total());
+    auto strip = [&](int at,int size) { return v ? RECT{l.bar.left,at,l.bar.right,at+size} : RECT{at,l.bar.top,at+size,l.bar.bottom}; };
+    auto cell = [&](int at,int size) { return v ? RECT{pillAt,at,pillAt+pill,at+size} : RECT{at,pillAt,at+size,pillAt+pill}; };
+    int at = from;
+    for (auto b : order) {
+        int n = sizes[(int)b];
+        if (hidden[(int)b]) { if (n) l.overflow.push_back(b); continue; }
+        if (!n) continue;
+        l.block[(int)b] = strip(at,n);
+        switch (b) {
+            case Block::Logo: l.logo=cell(at,n); break;
+            case Block::Spaces: for (int i=0;i<spaceCount;++i) l.spaces.push_back(cell(at+i*(spaceCell+small),spaceCell)); break;
+            case Block::Tasks: for (int i=0;i<taskCount;++i) l.tasks.push_back(cell(at+i*taskCell,taskCell)); break;
+            case Block::Mode: l.mode=cell(at,n); break;
+            case Block::Tray: l.tray=strip(at,n); break;
+            case Block::Clock: l.clock=strip(at,n); break;
+        }
+        at += n+gap;
+    }
+    l.hiddenTasks = std::max(0,m.tasks-(int)l.tasks.size());
+    if (overflow) { l.more=cell(at,more); at+=more+gap; }
+    if (m.editing) { l.done=cell(at,done); at+=done+gap; l.cancel=cell(at,cancel); at+=cancel+gap; l.reset=cell(at,reset); }
     return l;
 }
 } // namespace panel
