@@ -3,7 +3,15 @@ param([string]$BuildDirectory = 'build')
 # The logon-shell entry point and developer scripts are intentionally excluded:
 # the first Steam release runs Shellarchy next to Explorer; hot swap is an experimental launch option.
 $ErrorActionPreference = 'Stop'
+$zueciNotice = Join-Path $PSScriptRoot 'docs\licenses\libzueci-NOTICE.txt'
+if (!(Test-Path -LiteralPath $zueciNotice -PathType Leaf) -or (Get-Item -LiteralPath $zueciNotice).Length -eq 0) { throw 'libzueci notice missing' }
 $content = Join-Path $PSScriptRoot 'dist\steam\content'
+$packageRoot = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\') + '\'
+if (![IO.Path]::GetFullPath($content).StartsWith($packageRoot,[StringComparison]::OrdinalIgnoreCase)) {throw 'Unexpected package target'}
+foreach ($part in @('dist','dist\steam','dist\steam\content')) {
+    $path = Join-Path $PSScriptRoot $part
+    if ((Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint)) {throw 'Package target is a reparse point'}
+}
 if (Test-Path -LiteralPath $content) { Remove-Item -LiteralPath $content -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $content 'themes') | Out-Null
 foreach ($file in @('Shellarchy.exe', 'ShellarchyFiles.exe', 'ShellarchyControl.exe','ShellarchyMixer.exe', 'ShellarchyApps.exe','ShellarchyIndex.exe','ShellarchyQuick.exe','ShellarchyOverview.exe','ShellarchyClip.exe','ShellarchyRun.exe','ShellarchySystem.exe','ShellarchySnip.exe','ShellarchyPeek.exe','ShellarchyActions.exe','ShellarchyOnboarding.exe',
@@ -21,6 +29,7 @@ Copy-Item (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $c
 $licenses = Join-Path $content 'licenses'
 New-Item -ItemType Directory -Force -Path $licenses | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\THIRD-PARTY.md') -Destination $licenses -Force
+Copy-Item -LiteralPath $zueciNotice -Destination $licenses -Force
 foreach ($entry in @(@('libwebp', @('COPYING', 'PATENTS', 'AUTHORS')), @('qpdf', @('LICENSE.txt', 'NOTICE.md')), @('zlib', @('LICENSE')), @('zxing', @('LICENSE')))) {
     $target = Join-Path $licenses $entry[0]
     New-Item -ItemType Directory -Force -Path $target | Out-Null
