@@ -252,7 +252,10 @@ inline Layout compute(const Metrics& m) {
         }
     }
     update();
-    if (!overflow && taskCount && !hidden[(int)Block::Tasks]) sizes[(int)Block::Tasks] += std::max(0,available-total());
+    if (!overflow && !hidden[(int)Block::Tasks] && std::find(order.begin(),order.end(),Block::Tasks)!=order.end()) {
+        int spare=std::max(0,available-total());
+        sizes[(int)Block::Tasks] += taskCount ? spare : std::max(0,spare-gap);
+    }
     auto strip = [&](int at,int size) { return v ? RECT{l.bar.left,at,l.bar.right,at+size} : RECT{at,l.bar.top,at+size,l.bar.bottom}; };
     auto cell = [&](int at,int size) { return v ? RECT{pillAt,at,pillAt+pill,at+size} : RECT{at,pillAt,at+size,pillAt+pill}; };
     int at = from;

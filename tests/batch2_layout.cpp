@@ -40,6 +40,9 @@ int main() {
             ++cases;
         }
     } while (std::next_permutation(order.begin(), order.end()));
-    printf("%s %zu panel layout cases\n", ok ? "PASS" : "FAIL", cases);
+    panel::Metrics compact;compact.vertical=true;compact.width=44;compact.height=1080;compact.cellPercent=86;
+    auto compactLayout=panel::compute(compact);
+    ok &= compactLayout.clock.top-panel::scale(8,96)==compact.height-panel::trayInsetVertical(compact.margin,96);
+    printf("%s %zu panel layout cases plus empty compact task area\n", ok ? "PASS" : "FAIL", cases);
     return ok ? 0 : 1;
 }
