@@ -1038,6 +1038,8 @@ static void fitHeight() {
 static constexpr UINT FilesReady = WM_APP + 77;
 static bool fileSearch = true;
 static std::atomic<unsigned> fileGeneration{0};
+static std::atomic<unsigned> helperGeneration{0};
+static std::mutex fileReplyLock;
 static ULONGLONG helperStarted = 0;
 struct FileReply {
     HWND target = nullptr;
@@ -1045,6 +1047,18 @@ struct FileReply {
     unsigned generation = 0;
     fileindex::Reply reply;
     bool answered = false, content = false;
+};
+static void cancelFileRequests() {
+    std::lock_guard<std::mutex> lock(fileReplyLock);
+    ++fileGeneration;
+    ++helperGeneration;
+    if (!window) return;
+    MSG message;
+    while (PeekMessageW(&message, window, FilesReady, FilesReady, PM_REMOVE)) delete (FileReply*)message.lParam;
+}
+struct HelperRequest {
+    std::wstring config;
+    unsigned generation;
 };
 static constexpr UINT_PTR ContentTimer = 8; // content search starts a moment after the last key
 static std::wstring pendingContent;
@@ -1074,20 +1088,20 @@ static bool submitPinned(PTP_SIMPLE_CALLBACK callback, void* context) {
 static void ensureIndexHelper() {
     if (!fileSearch || GetTickCount64() - helperStarted < 30000) return;
     helperStarted = GetTickCount64();
-    auto config = new std::wstring(host.config);
-    if (GetPrivateProfileIntW(L"launcher", L"fileIndexMft", 0, host.config)) config->insert(0, L"\x01"); // elevated start asked for
+    auto config = new HelperRequest{host.config, helperGeneration.load()};
+    if (GetPrivateProfileIntW(L"launcher", L"fileIndexMft", 0, host.config)) config->config.insert(0, L"\x01"); // elevated start asked for
     if (!submitPinned([](PTP_CALLBACK_INSTANCE, void* context) {
-            std::unique_ptr<std::wstring> config((std::wstring*)context);
-            bool elevated = !config->empty() && (*config)[0] == L'\x01';
-            if (elevated) config->erase(0, 1);
+            std::unique_ptr<HelperRequest> config((HelperRequest*)context);
+            bool elevated = !config->config.empty() && config->config[0] == L'\x01';
+            if (elevated) config->config.erase(0, 1);
             fileindex::Reply status;
-            if (!fileindex::status(status)) {
+            if (!fileindex::status(status, &helperGeneration, config->generation) && helperGeneration == config->generation) {
                 wchar_t path[MAX_PATH];
                 GetModuleFileNameW(nullptr, path, MAX_PATH);
                 std::wstring directory = path;
                 directory.resize(directory.find_last_of(L"\\/"));
                 // Administrator rights read the master file table; declined at the prompt, a normal start follows.
-                if (!(elevated && fileindex::start(directory, *config, true))) fileindex::start(directory, *config);
+                if (!(elevated && fileindex::start(directory, config->config, true))) fileindex::start(directory, config->config);
             }
         }, config))
         delete config;
@@ -1100,8 +1114,11 @@ static void requestFiles(const std::wstring& query, bool content = false) {
     work->generation = ++fileGeneration;
     if (!submitPinned([](PTP_CALLBACK_INSTANCE, void* context) {
             std::unique_ptr<FileReply> work((FileReply*)context);
-            work->answered = fileindex::query(work->query, work->content ? 40 : 60, work->reply, work->content, 1500);
-            if (PostMessageW(work->target, FilesReady, 0, (LPARAM)work.get())) work.release();
+            work->answered = fileindex::query(work->query, work->content ? 40 : 60, work->reply, work->content, 1500,
+                                              &fileGeneration, work->generation);
+            std::lock_guard<std::mutex> lock(fileReplyLock);
+            if (work->generation == fileGeneration && work->target == window &&
+                PostMessageW(work->target, FilesReady, 0, (LPARAM)work.get())) work.release();
         }, work))
         delete work;
 }
@@ -2844,6 +2861,7 @@ static bool createWindow(const wchar_t* config) {
     return true;
 }
 static void destroyWindow() {
+    cancelFileRequests();
     settingsPage.stop();
     unbindAll(window);
     if (glassOn) KillTimer(window, CaretTimer);
@@ -2937,6 +2955,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     else if (m == EV_COMMAND && a == ShowSettings)
         openSettings();
     else if (m == EV_CONFIG) {
+        cancelFileRequests();
         if ((glass::Flyout::want(host.config) && device.ready()) != glassOn) rebuildWindow(); // glass toggled in the preferences: the window kind changes
         fallbackGroups.destroy();
         fallbackFrame.configure(host);
@@ -2993,6 +3012,7 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    cancelFileRequests();
     stopWatch();
     fallbackGroups.destroy();
     fallbackNotice.destroy();

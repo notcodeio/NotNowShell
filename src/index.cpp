@@ -433,31 +433,40 @@ static void serve() {
         !ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &attributes.lpSecurityDescriptor, nullptr))
         return;
     auto name = fileindex::pipeName();
-    for (;;) {
-        HANDLE pipe = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                                       PIPE_UNLIMITED_INSTANCES, 1 << 17, 1 << 12, 0, &attributes);
-        if (pipe == INVALID_HANDLE_VALUE) {
-            Sleep(500);
-            continue;
-        }
-        if (ConnectNamedPipe(pipe, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED) {
-            std::thread([pipe] {
+    // Fixed workers own both their pipe and their client. Silent peers cannot
+    // create detached threads indefinitely or block shutdown in FlushFileBuffers.
+    std::vector<std::thread> clients;
+    for (unsigned i = 0; i < fileindex::PipeClients; ++i)
+        clients.emplace_back([&] {
+            for (;;) {
+                fileindex::PipeHandle pipe(CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+                    PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                    fileindex::PipeClients, 1 << 17, 1 << 12, 0, &attributes));
+                if (pipe.value == INVALID_HANDLE_VALUE) { Sleep(100); continue; }
+                fileindex::PipeDeadline connect(2000);
+                if (!fileindex::pipeConnect(pipe.value, connect)) continue;
+                fileindex::PipeDeadline deadline(1500);
                 wchar_t request[1024];
                 DWORD got = 0;
-                if (ReadFile(pipe, request, sizeof(request) - sizeof(wchar_t), &got, nullptr)) {
+                if (fileindex::pipeTransfer(pipe.value, false, request, sizeof(request) - sizeof(wchar_t), got, deadline) &&
+                    got && got % sizeof(wchar_t) == 0) {
                     std::wstring text(request, got / sizeof(wchar_t));
                     auto reply = handle(text);
                     DWORD written = 0;
-                    WriteFile(pipe, reply.data(), (DWORD)(reply.size() * sizeof(wchar_t)), &written, nullptr);
-                    FlushFileBuffers(pipe);
+                    if (fileindex::pipeTransfer(pipe.value, true, (void*)reply.data(),
+                            (DWORD)(reply.size() * sizeof(wchar_t)), written, deadline)) {
+                        // Wait for the client to close after reading, without an
+                        // unbounded flush that could strand this worker forever.
+                        wchar_t ack;
+                        fileindex::pipeTransfer(pipe.value, false, &ack, sizeof(ack), got, deadline);
+                    }
                     if (text == L"X") ExitProcess(0); // the launcher asks for a restart with new settings
                 }
-                DisconnectNamedPipe(pipe);
-                CloseHandle(pipe);
-            }).detach();
-        } else
-            CloseHandle(pipe);
-    }
+                DisconnectNamedPipe(pipe.value);
+            }
+        });
+    for (auto& client : clients) client.join();
+    LocalFree(attributes.lpSecurityDescriptor);
 }
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argc = 0;
