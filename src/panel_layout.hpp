@@ -12,9 +12,44 @@
 #endif
 #include <windows.h>
 namespace panel {
+// The parts of the bar the user can put in any order (`[appearance] panelOrder=`, edit mode of the panel).
+enum class Block { Logo, Spaces, Tasks, Mode, Tray, Clock };
+constexpr int BlockCount = 6;
+inline const wchar_t* blockName(Block b) {
+    static const wchar_t* names[BlockCount] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock"};
+    return names[(int)b];
+}
+inline std::vector<Block> defaultOrder() {
+    return {Block::Logo, Block::Spaces, Block::Tasks, Block::Mode, Block::Tray, Block::Clock};
+}
+// "logo,spaces,tasks,mode,tray,clock" in the user's order. Unknown names and repeats are ignored; a part the text does
+// not mention (an older INI, a hand edit) goes after the others in its default place, so no part can be lost.
+inline std::vector<Block> parseOrder(const std::wstring& text) {
+    std::vector<Block> order;
+    auto add = [&](Block b) {
+        if (std::find(order.begin(), order.end(), b) == order.end()) order.push_back(b);
+    };
+    size_t from = 0;
+    while (from <= text.size()) {
+        size_t to = text.find_first_of(L",; ", from);
+        if (to == std::wstring::npos) to = text.size();
+        auto word = text.substr(from, to - from);
+        for (int i = 0; i < BlockCount; ++i)
+            if (!_wcsicmp(word.c_str(), blockName((Block)i))) add((Block)i);
+        from = to + 1;
+    }
+    for (auto b : defaultOrder()) add(b);
+    return order;
+}
+inline std::wstring formatOrder(const std::vector<Block>& order) {
+    std::wstring text;
+    for (auto b : order) text += (text.empty() ? L"" : L",") + std::wstring(blockName(b));
+    return text;
+}
 struct Layout {
-    RECT bar{}, logo{}, mode{}, clock{};
+    RECT bar{}, logo{}, mode{}, clock{}, tray{}, done{};
     std::vector<RECT> spaces, tasks;
+    RECT block[BlockCount]{}; // the whole strip of each part across the bar (hit areas of the edit mode); empty = not shown
 };
 // `vertical` is a panel on the left or right edge: the same parts stacked in a column, `tray` is then the height
 // of the embedded tray instead of its width.
@@ -22,6 +57,8 @@ struct Metrics {
     int width = 0, height = 0, dpi = 96, margin = 8, spaces = 5, tasks = 0, tray = 0;
     int cellPercent = 100; // `[appearance] density`: the size of the workspace and task cells along the bar (86 compact, 100 normal, 114 roomy)
     bool vertical = false;
+    std::vector<Block> order; // empty = the default order; a part that is not listed is not placed
+    bool editing = false; // edit mode adds the "Done" button at the end of the bar
 };
 enum class Edge { Top, Bottom, Left, Right };
 inline bool isVertical(Edge e) { return e == Edge::Left || e == Edge::Right; }
@@ -58,68 +95,93 @@ inline RECT without(RECT area, int thickness, Edge edge) {
     return area;
 }
 inline int scale(int value, int dpi) { return MulDiv(value, dpi, 96); }
-// Distance from the monitor's right edge to the right edge of the embedded tray.
+// Distance from the monitor's right edge to the right edge of the embedded tray in the default order.
 // The panel modules (sound, network, ...) live inside the tray window, so the tray ends right before the clock.
 inline int trayInset(int margin, int dpi) { return scale(margin + 10 + 86 + 8, dpi); }
 // Vertical panel: the clock closes the column, the tray slot sits right above it.
 inline int clockHeightVertical(int dpi) { return scale(40, dpi); }
-// Distance from the panel window's end (bottom of the monitor) to the bottom of the embedded tray.
+// Distance from the panel window's end (bottom of the monitor) to the bottom of the embedded tray in the default order.
 inline int trayInsetVertical(int margin, int dpi) {
     return scale(margin + 10 + 8, dpi) + clockHeightVertical(dpi);
 }
-inline Layout computeVertical(const Metrics& m) {
-    Layout l;
-    int margin = scale(m.margin, m.dpi), pad = scale(6, m.dpi), gap = scale(4, m.dpi), eight = scale(8, m.dpi);
-    l.bar = {margin, margin, std::max(margin, m.width - margin), std::max(margin, m.height - margin)};
-    int barWidth = l.bar.right - l.bar.left;
-    int pill = std::min(scale(30, m.dpi), std::max(1, barWidth - 4));
-    int pillLeft = l.bar.left + (barWidth - pill) / 2;
-    auto cellAt = [&](int top, int height) { return RECT{pillLeft, top, pillLeft + pill, top + height}; };
-    l.logo = cellAt(l.bar.top + pad, pill);
-    int cellLength = std::max(1, pill * m.cellPercent / 100);
-    int y = l.logo.bottom + eight;
-    for (int i = 0; i < m.spaces; ++i) {
-        l.spaces.push_back(cellAt(y, cellLength));
-        y += cellLength + gap;
-    }
-    int bottom = l.bar.bottom - scale(10, m.dpi);
-    l.clock = {l.bar.left, bottom - clockHeightVertical(m.dpi), l.bar.right, bottom};
-    bottom = l.clock.top - eight - (m.tray ? m.tray + eight : 0);
-    int modeHeight = std::min(scale(24, m.dpi), barWidth);
-    l.mode = {l.bar.left + pad / 2, bottom - modeHeight, l.bar.right - pad / 2, bottom};
-    int start = y + scale(12, m.dpi), end = l.mode.top - scale(12, m.dpi);
-    int available = std::max(0, end - start);
-    int cell = m.tasks ? std::min(cellLength + gap, available / m.tasks) : 0;
-    // Task rows span the bar so the whole row is clickable; the icon is centred in it.
-    for (int i = 0; i < m.tasks; ++i)
-        l.tasks.push_back({l.bar.left, start + i * cell, l.bar.right, start + (i + 1) * cell});
-    return l;
+// Side of a cell (workspace, window icon) in a bar `thickness` thick: 30 dp up to the default bar, then it grows with the
+// bar (thickness - 12 dp) so a thicker panel gets bigger icons instead of empty space.
+inline int pillSize(int thickness, int dpi) {
+    return std::min(std::max(scale(30, dpi), thickness - scale(12, dpi)), std::max(1, thickness - 4));
 }
+// One walk along the bar for both directions: the listed parts follow each other 8 dp apart, the task area takes
+// whatever the others leave. In the default order this is the classic bar (logo, workspaces, windows, tiling badge,
+// tray, clock).
 inline Layout compute(const Metrics& m) {
-    if (m.vertical) return computeVertical(m);
     Layout l;
-    int margin = scale(m.margin, m.dpi);
+    const bool v = m.vertical;
+    int margin = scale(m.margin, m.dpi), gap = scale(8, m.dpi), small = scale(4, m.dpi), pad = scale(6, m.dpi);
     l.bar = {margin, margin, std::max(margin, m.width - margin), std::max(margin, m.height - margin)};
-    int barHeight = l.bar.bottom - l.bar.top;
-    int pill = std::min(scale(30, m.dpi), std::max(1, barHeight - 4));
-    int pillTop = l.bar.top + (barHeight - pill) / 2;
-    l.logo = {l.bar.left + scale(6, m.dpi), pillTop, l.bar.left + scale(6 + 138, m.dpi), pillTop + pill};
-    int cellWidth = std::max(1, pill * m.cellPercent / 100);
-    int x = l.logo.right + scale(8, m.dpi);
-    for (int i = 0; i < m.spaces; ++i) {
-        l.spaces.push_back({x, pillTop, x + cellWidth, pillTop + pill});
-        x += cellWidth + scale(4, m.dpi);
+    int across = v ? l.bar.right - l.bar.left : l.bar.bottom - l.bar.top; // the bar's thickness
+    int pill = pillSize(across, m.dpi);
+    int pillAt = (v ? l.bar.left : l.bar.top) + (across - pill) / 2; // where a pill starts across the bar
+    int cell = std::max(1, pill * m.cellPercent / 100);
+    int modeAcross = std::min(scale(24, m.dpi), across);
+    int from = (v ? l.bar.top : l.bar.left) + pad, to = (v ? l.bar.bottom : l.bar.right) - scale(10, m.dpi);
+    auto order = m.order.empty() ? defaultOrder() : m.order;
+    auto lengthOf = [&](Block b) {
+        switch (b) {
+            case Block::Logo: return v ? pill : scale(138, m.dpi);
+            case Block::Spaces: return m.spaces * cell + std::max(0, m.spaces - 1) * small;
+            case Block::Mode: return v ? modeAcross : scale(64, m.dpi);
+            case Block::Tray: return m.tray;
+            case Block::Clock: return v ? clockHeightVertical(m.dpi) : scale(86, m.dpi);
+            case Block::Tasks: break;
+        }
+        return 0;
+    };
+    int shown = 0, fixed = 0;
+    for (auto b : order) {
+        if (b == Block::Tray && m.tray <= 0) continue;
+        ++shown;
+        fixed += lengthOf(b);
     }
-    int right = l.bar.right - scale(10, m.dpi);
-    l.clock = {right - scale(86, m.dpi), l.bar.top, right, l.bar.bottom};
-    right = l.clock.left - scale(8, m.dpi) - (m.tray ? m.tray + scale(8, m.dpi) : 0);
-    int modeHeight = std::min(scale(24, m.dpi), barHeight);
-    int modeTop = l.bar.top + (barHeight - modeHeight) / 2;
-    l.mode = {right - scale(64, m.dpi), modeTop, right, modeTop + modeHeight};
-    int start = x + scale(12, m.dpi), end = l.mode.left - scale(12, m.dpi);
-    int available = std::max(0, end - start);
-    int cell = m.tasks ? std::min(cellWidth + scale(4, m.dpi), available / m.tasks) : 0;
-    for (int i = 0; i < m.tasks; ++i) l.tasks.push_back({start + i * cell, pillTop, start + (i + 1) * cell, pillTop + pill});
+    int doneLength = m.editing ? (v ? pill : scale(88, m.dpi)) : 0;
+    if (doneLength) {
+        ++shown;
+        fixed += doneLength;
+    }
+    int tasksLength = std::max(0, to - from - fixed - std::max(0, shown - 1) * gap);
+    auto strip = [&](int at, int length) { // the part across the whole bar
+        return v ? RECT{l.bar.left, at, l.bar.right, at + length} : RECT{at, l.bar.top, at + length, l.bar.bottom};
+    };
+    auto pillRect = [&](int at, int length) {
+        return v ? RECT{pillAt, at, pillAt + pill, at + length} : RECT{at, pillAt, at + length, pillAt + pill};
+    };
+    int at = from;
+    for (auto b : order) {
+        if (b == Block::Tray && m.tray <= 0) continue;
+        int length = b == Block::Tasks ? tasksLength : lengthOf(b);
+        l.block[(int)b] = strip(at, length);
+        switch (b) {
+            case Block::Logo: l.logo = pillRect(at, length); break;
+            case Block::Spaces:
+                for (int i = 0; i < m.spaces; ++i) l.spaces.push_back(pillRect(at + i * (cell + small), cell));
+                break;
+            case Block::Mode:
+                l.mode = v ? RECT{l.bar.left + pad / 2, at, l.bar.right - pad / 2, at + length}
+                           : RECT{at, l.bar.top + (across - modeAcross) / 2, at + length, l.bar.top + (across - modeAcross) / 2 + modeAcross};
+                break;
+            case Block::Tray: l.tray = strip(at, length); break;
+            case Block::Clock: l.clock = strip(at, length); break;
+            case Block::Tasks: {
+                int start = at + scale(8, m.dpi), end = at + length - small;
+                int room = std::max(0, end - start);
+                int step = m.tasks ? std::min(cell + small, room / m.tasks) : 0;
+                for (int i = 0; i < m.tasks; ++i)
+                    l.tasks.push_back(v ? RECT{l.bar.left, start + i * step, l.bar.right, start + (i + 1) * step}
+                                        : RECT{start + i * step, pillAt, start + (i + 1) * step, pillAt + pill});
+                break;
+            }
+        }
+        at += length + gap;
+    }
+    if (doneLength) l.done = pillRect(at, doneLength);
     return l;
 }
 } // namespace panel
