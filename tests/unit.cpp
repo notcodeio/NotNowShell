@@ -420,6 +420,56 @@ int main() {
                 if (tray) ok = ok && l.clock.left - l.mode.right >= metrics.tray;
                 check(ok, "floating panel layout keeps every element inside the bar without overlap");
                 }
+    for (int dpi : {96, 144, 192}) { // a thicker bar grows its cells; up to the default 42 dp bar they stay 30 dp
+        check(panel::pillSize(MulDiv(42, dpi, 96), dpi) == MulDiv(30, dpi, 96), "default bar keeps 30 dp cells");
+        check(panel::pillSize(MulDiv(28, dpi, 96), dpi) == MulDiv(28, dpi, 96) - 4, "thin bar keeps its margin around the cells");
+        check(panel::pillSize(MulDiv(90, dpi, 96), dpi) == MulDiv(78, dpi, 96), "thick bar gets bigger cells");
+    }
+    check(panel::formatOrder(panel::parseOrder(L"")) == L"logo,spaces,tasks,mode,tray,clock", "no panelOrder = the default order");
+    check(panel::formatOrder(panel::parseOrder(L"clock, logo;clock,bogus")) == L"clock,logo,spaces,tasks,mode,tray",
+          "panelOrder ignores repeats and unknown names and keeps every part");
+    {   // any order of the parts, both directions, edit mode on and off: the parts follow each other inside the bar without overlap
+        std::vector<panel::Block> order = panel::defaultOrder();
+        std::sort(order.begin(), order.end());
+        bool ok = true;
+        int permutations = 0;
+        do {
+            ++permutations;
+            for (bool vertical : {false, true})
+                for (bool editing : {false, true})
+                    for (int tray : {0, 150}) {
+                        panel::Metrics metrics;
+                        metrics.dpi = 144;
+                        metrics.vertical = vertical;
+                        metrics.width = vertical ? MulDiv(58, 144, 96) : MulDiv(1920, 144, 96);
+                        metrics.height = vertical ? MulDiv(1080, 144, 96) : MulDiv(58, 144, 96);
+                        metrics.tasks = 6;
+                        metrics.tray = MulDiv(tray, 144, 96);
+                        metrics.order = order;
+                        metrics.editing = editing;
+                        auto l = panel::compute(metrics);
+                        long previousEnd = -1;
+                        for (auto b : order) {
+                            const RECT& r = l.block[(int)b];
+                            if (b == panel::Block::Tray && !tray) {
+                                ok = ok && r.right == r.left;
+                                continue;
+                            }
+                            long start = vertical ? r.top : r.left, end = vertical ? r.bottom : r.right;
+                            ok = ok && r.left >= l.bar.left && r.right <= l.bar.right && r.top >= l.bar.top && r.bottom <= l.bar.bottom &&
+                                 start >= previousEnd && end >= start;
+                            previousEnd = end;
+                        }
+                        ok = ok && (editing == (l.done.right > l.done.left)) && (int)l.tasks.size() == 6 && (int)l.spaces.size() == 5;
+                        if (editing) ok = ok && (vertical ? l.done.top : l.done.left) >= previousEnd;
+                        for (auto& t : l.tasks) {
+                            const RECT& area = l.block[(int)panel::Block::Tasks];
+                            ok = ok && t.left >= area.left && t.right <= area.right && t.top >= area.top && t.bottom <= area.bottom;
+                        }
+                    }
+        } while (std::next_permutation(order.begin(), order.end()));
+        check(permutations == 720 && ok, "every order of the panel parts lays out inside the bar without overlap");
+    }
     for (int dpi : {96, 144, 192})
         for (int tasks : {0, 1, 7, 60})
             for (int tray : {0, 150})

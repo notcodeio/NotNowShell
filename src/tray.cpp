@@ -908,6 +908,20 @@ static void position() {
             target.right = target.left + width;
             target.bottom = target.top + bar;
         }
+        // The panel may have put the tray elsewhere in the bar (edit mode, `[appearance] panelOrder`): it publishes the
+        // screen position of the slot in a window property (panel.cpp publishTray).
+        HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+        for (HWND panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr); panelWindow;
+             panelWindow = FindWindowExW(nullptr, panelWindow, L"Shellarchy.Panel", nullptr)) {
+            auto at = (ULONG_PTR)GetPropW(panelWindow, L"Shellarchy.TrayAt");
+            if (!at || MonitorFromWindow(panelWindow, MONITOR_DEFAULTTONEAREST) != primary) continue;
+            int w = (int)(target.right - target.left), h = (int)(target.bottom - target.top);
+            target.left = (LONG)(UINT)(at & 0xFFFFFFFF);
+            target.top = (LONG)(UINT)(at >> 32);
+            target.right = target.left + w;
+            target.bottom = target.top + h;
+            break;
+        }
     }
     // Keep the tray directly above the panel bar, but never above an app's menu that is open over the panel:
     // only reorder when a panel window has ended up above the tray.
@@ -929,7 +943,8 @@ static void position() {
     if (panelEnabled)
         if (auto panelWindow = FindWindowW(L"Shellarchy.Panel", nullptr))
             // Also while the panel is auto-hidden or sliding (panel_autohide.hpp): it posts EV_REFRESH when it is back.
-            covered = covered || !IsWindowVisible(panelWindow) || GetPropW(panelWindow, L"Shellarchy.Concealed") != nullptr;
+            covered = covered || !IsWindowVisible(panelWindow) || GetPropW(panelWindow, L"Shellarchy.Concealed") != nullptr ||
+                      GetPropW(panelWindow, L"Shellarchy.PanelEditing") != nullptr; // edit mode: the bar draws a frame in its place
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.

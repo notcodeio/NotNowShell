@@ -33,6 +33,15 @@ struct Panel {
     UINT appbarEdge = 0; // edge the appbar is registered for; a change needs ABM_REMOVE + ABM_NEW
     std::vector<HWND> tasks;
     std::vector<RECT> taskRects;
+    // The user's order of the window icons: set by dragging an icon, kept (new windows go to the end) until the panel closes.
+    std::vector<HWND> order;
+    bool customOrder = false;
+    HWND dragWindow = nullptr; // the icon under the pressed button; `dragging` once the pointer moved past the threshold
+    POINT dragFrom{};
+    bool dragging = false;
+    // Edit mode: a whole part of the bar (panel::Block) held by the pointer, or -1; `donePressed` while the button is held.
+    int dragBlock = -1;
+    bool blockMoved = false, donePressed = false;
     // Vertical panels show a window as its icon: handle (owned only when it came from SHGetFileInfo) and D2D bitmap.
     struct TaskIcon {
         HICON icon = nullptr;
@@ -82,6 +91,9 @@ static WPARAM occupiedSpaces = 0;
 static panel::Edge edge = panel::Edge::Top;
 static bool middleClose = false, wheelSwitch = true;
 static bool reserveWorkArea = false;
+static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
+static bool editing = false; // edit mode: the parts of the bar are dragged around, nothing else reacts
+static int trayKept = 0; // tray length remembered while edit mode hides the tray window
 static autohide::Mode autoHide = autohide::Mode::Off; // [appearance] panelAutoHide
 static HWND lastForeground = nullptr; // from EV_FOREGROUND: GetForegroundWindow() can be null (switches, private desktops)
 static std::wstring fontFace = L"Segoe UI";
@@ -93,7 +105,7 @@ static ui::TilingGroups tilingGroups;
 static Theme desktopTheme;
 static int desktopDpi = 0;
 // Length (width, or height on a left/right panel) of Shellarchy's own tray when it is embedded in this panel's band.
-static int trayLength(const Panel* p) {
+static int liveTrayLength(const Panel* p) {
     // Not the first Shell_TrayWnd in z-order: Explorer raises its own hidden taskbar on Win+D and similar, and the mode
     // badge then lost its place next to the tray until the next conceal pass sank it again.
     HWND tray = nullptr;
@@ -109,6 +121,12 @@ static int trayLength(const Panel* p) {
     RECT r;
     GetWindowRect(tray, &r);
     return panel::isVertical(edge) ? r.bottom - r.top : r.right - r.left;
+}
+// Edit mode hides the tray window (its icons would take the pointer from the bar), so its length is kept from before.
+static HMONITOR trayKeptOn = nullptr;
+static int trayLength(const Panel* p) {
+    if (editing) return p->monitor == trayKeptOn ? trayKept : 0;
+    return liveTrayLength(p);
 }
 // Icon of a window for the vertical panel: its own (WM_GETICON, class icon), else the icon of its executable.
 static HICON windowIcon(HWND w, bool& owned) {
@@ -179,6 +197,7 @@ static void loadSettings() {
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
     panelRadius = number(host.config, L"appearance", L"panelRadius", 8, 0, 20);
+    blockOrder = panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L""));
     glassOn = glass::active(host.config);
     panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     ui::follow(host.config); // text size and density of this module (the bar draws with the kit tokens)
@@ -343,6 +362,10 @@ static bool ourPopupInFront() {
 }
 static void autoHideTick(Panel* p) {
     if (autoHide == autohide::Mode::Off) return;
+    if (editing) { // editing the bar: it stays in view
+        setConcealed(p, false);
+        return;
+    }
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(p->monitor, &mi)) return;
     if (fullscreenForeground(p->monitor)) return; // a game: refresh() hides the panel on its own terms
@@ -481,6 +504,14 @@ static void refresh(Panel* p) {
     }
     p->tasks.clear();
     EnumWindows(collect, (LPARAM)p);
+    if (p->customOrder) {
+        std::vector<HWND> sorted;
+        for (auto w : p->order)
+            if (std::find(p->tasks.begin(), p->tasks.end(), w) != p->tasks.end()) sorted.push_back(w);
+        for (auto w : p->tasks)
+            if (std::find(sorted.begin(), sorted.end(), w) == sorted.end()) sorted.push_back(w);
+        p->tasks = p->order = sorted;
+    }
     syncIcons(p);
     InvalidateRect(p->w, nullptr, FALSE);
 }
@@ -495,7 +526,8 @@ static int pressKeyAt(const Panel* p, POINT pt) {
         if (PtInRect(&p->taskRects[i], pt)) return PressTask + (int)i;
     return ui::Press::None;
 }
-static panel::Layout layoutFor(Panel* p) {
+// `order`: the order to lay out (edit mode asks what the bar would look like without the part being dragged).
+static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order = nullptr) {
     RECT r;
     GetClientRect(p->w, &r);
     panel::Metrics m;
@@ -508,7 +540,82 @@ static panel::Layout layoutFor(Panel* p) {
     m.cellPercent = (int)(ui::density::Rows * 100.f + .5f); // [appearance] density: workspace and task cells
     m.tray = trayLength(p);
     m.vertical = panel::isVertical(edge);
+    m.order = order ? *order : blockOrder;
+    m.editing = editing;
     return panel::compute(m);
+}
+// ---- Edit mode: the parts of the bar (panel::Block) are dragged into the order the user wants ----
+static void repaintAll() {
+    for (auto q : panels) {
+        q->layout = layoutFor(q);
+        q->taskRects = q->layout.tasks;
+        InvalidateRect(q->w, nullptr, FALSE);
+    }
+}
+static void saveOrder() {
+    auto text = panel::formatOrder(blockOrder);
+    bool plain = blockOrder == panel::defaultOrder();
+    writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str());
+}
+static void setEditing(bool on) {
+    if (editing == on) return;
+    if (on) {
+        trayKept = 0;
+        trayKeptOn = nullptr;
+        for (auto p : panels)
+            if (int length = liveTrayLength(p)) {
+                trayKept = length;
+                trayKeptOn = p->monitor;
+            }
+    }
+    editing = on;
+    for (auto p : panels) {
+        p->dragBlock = -1;
+        p->donePressed = false;
+        if (on)
+            SetPropW(p->w, L"Shellarchy.PanelEditing", (HANDLE)1); // the tray window hides itself meanwhile (tray.cpp)
+        else
+            RemovePropW(p->w, L"Shellarchy.PanelEditing");
+    }
+    repaintAll();
+    PostMessageW(host.window, EV_REFRESH, 0, 0);
+}
+// The tray window sits where this panel's layout puts it (screen position in the property; tray.cpp reads it).
+static void publishTray(Panel* p) {
+    HANDLE now = nullptr;
+    const RECT& t = p->layout.tray;
+    if (!editing && t.right > t.left && t.bottom > t.top)
+        now = (HANDLE)(((ULONG_PTR)(UINT)(p->bandRect.top + t.top) << 32) | (ULONG_PTR)(UINT)(p->bandRect.left + t.left));
+    if (GetPropW(p->w, L"Shellarchy.TrayAt") == now) return;
+    if (now)
+        SetPropW(p->w, L"Shellarchy.TrayAt", now);
+    else
+        RemovePropW(p->w, L"Shellarchy.TrayAt");
+    PostMessageW(host.window, EV_REFRESH, 0, 0);
+}
+// The held part follows the pointer: it goes where the pointer is among the other parts. Decided on the bar laid out
+// without it, so the answer depends on the pointer alone (a wide task area would otherwise throw it back and forth).
+static void dragBlockTo(Panel* p, POINT pt) {
+    auto held = (panel::Block)p->dragBlock;
+    std::vector<panel::Block> rest;
+    for (auto b : blockOrder)
+        if (b != held) rest.push_back(b);
+    auto probe = layoutFor(p, &rest);
+    bool vertical = panel::isVertical(edge);
+    long at = vertical ? pt.y : pt.x;
+    size_t where = 0;
+    for (size_t i = 0; i < rest.size(); ++i) {
+        const RECT& r = probe.block[(int)rest[i]];
+        if (r.right <= r.left || r.bottom <= r.top) continue; // not shown (no tray)
+        long centre = vertical ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2;
+        if (centre < at) where = i + 1;
+    }
+    auto next = rest;
+    next.insert(next.begin() + where, held);
+    if (next == blockOrder) return;
+    blockOrder = next;
+    p->blockMoved = true;
+    repaintAll();
 }
 static std::wstring clockTime(const SYSTEMTIME& now) {
     wchar_t text[16];
@@ -617,7 +724,9 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 // Focus is the tinted tile alone: the accent dot under an element means "current desktop".
                 render::fillRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.accent, .16f));
             }
-            int size = std::max(16, (int)(20 * s + .5f));
+            if (p->dragging && p->tasks[i] == p->dragWindow) // the icon being carried
+                render::fillRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.fg, .14f));
+            int size = std::max(16, side * 2 / 3); // 20 dp in the default 30 dp tile; grows with a thicker panel
             auto found = p->icons.find(p->tasks[i]);
             ID2D1Bitmap* bitmap = nullptr;
             if (found != p->icons.end()) {
@@ -697,6 +806,28 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                  render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
                  DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
+    if (editing) {
+        // Every part is a frame to grab; the one in the hand is filled. The tray window is hidden, so its frame is labelled.
+        for (int i = 0; i < panel::BlockCount; ++i) {
+            RECT r = l.block[i];
+            if (r.right <= r.left || r.bottom <= r.top) continue;
+            auto box = render::rect(r);
+            box = D2D1::RectF(box.left + 1 * s, box.top + 1 * s, box.right - 1 * s, box.bottom - 1 * s);
+            bool held = p->dragBlock == i;
+            render::fillRound(dc, box, ui::radius::Button * s, render::color(t.accent, held ? .24f : .07f));
+            render::strokeRound(dc, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), ui::radius::Button * s,
+                                render::color(t.accent, held ? .95f : .45f), 1.f);
+            if (i == (int)panel::Block::Tray && !vertical)
+                render::text(dc, write, tr::pick(L"Tray", L"Трей"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
+                             render::color(t.accent, .8f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+        if (l.done.right > l.done.left) {
+            auto pill = render::rect(l.done);
+            render::fillRound(dc, pill, ui::radius::Button * s, render::color(t.accent, p->donePressed ? .75f : .95f));
+            render::text(dc, write, vertical ? tr::pick(L"OK", L"ОК") : tr::pick(L"Done", L"Готово"), l.done, face, ui::font::Paragraph * s,
+                         DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.bg), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+    }
     p->surface.end();
     return true;
 }
@@ -783,6 +914,34 @@ static void safeMenu(HWND w) {
     auto c = ui::popup(device, menuStyle(w), w, {leave}, menuPlacement(w));
     if (c) command(host, c);
 }
+// Right click in edit mode: finish, start over, or change the thickness of the bar by a step.
+static void editMenu(HWND w) {
+    using ui::MenuItem;
+    auto item = [](int id, const std::wstring& label) {
+        MenuItem entry;
+        entry.id = id;
+        entry.label = label;
+        return entry;
+    };
+    auto c = ui::popup(device, menuStyle(w), w,
+                       {item(7011, tr::pick(L"Done", L"Готово")), MenuItem::line(),
+                        item(7012, tr::pick(L"Default order", L"Порядок по умолчанию")),
+                        item(7013, tr::pick(L"Bigger panel", L"Панель крупнее")),
+                        item(7014, tr::pick(L"Smaller panel", L"Панель мельче"))},
+                       menuPlacement(w));
+    if (c == 7011) setEditing(false);
+    if (c == 7012) {
+        blockOrder = panel::defaultOrder();
+        saveOrder();
+        repaintAll();
+        PostMessageW(host.window, EV_REFRESH, 0, 0);
+    }
+    if (c == 7013 || c == 7014) {
+        int height = std::clamp(panelHeight + (c == 7013 ? 6 : -6), 28, 90); // the range Settings allows
+        writeConfigValue(host.config, L"appearance", L"panelHeight", std::to_wstring(height).c_str());
+        command(host, ReloadConfig);
+    }
+}
 static void menu(HWND w) {
     using ui::MenuItem;
     auto item = [](int id, tr::Id label, glyphs::Kind glyph = glyphs::Kind::None) {
@@ -846,6 +1005,11 @@ static void menu(HWND w) {
         items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(clipboard));
         items.insert(items.end() - 3, std::move(settings));
+        MenuItem editPanel;
+        editPanel.id = 7010;
+        editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
+        editPanel.description = tr::pick(L"Drag its parts into the order you like", L"Перетащите части панели в нужном порядке");
+        items.insert(items.end() - 3, std::move(editPanel));
         if (!host.shell) { // safe mode is for running next to Explorer
             MenuItem safe;
             safe.id = safemode::active() ? RestartNormal : RestartSafe;
@@ -861,6 +1025,8 @@ static void menu(HWND w) {
     } else if (c == 7003) {
         auto arguments = std::wstring(L"--show --config \"") + host.config + L"\"";
         run(w, L"ShellarchyClip.exe", arguments.c_str());
+    } else if (c == 7010) {
+        setEditing(true);
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
 }
@@ -1032,6 +1198,59 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             // Tooltip: the title of the window under the pointer (the row of a vertical panel shows only an icon).
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
+            if (p->dragWindow) { // an icon is held: past the threshold it follows the pointer by swapping places with its neighbours
+                if (!(a & MK_LBUTTON)) {
+                    ReleaseCapture();
+                    return 0;
+                }
+                int threshold = MulDiv(5, p->dpi, 96);
+                if (!p->dragging && (abs(pt.x - p->dragFrom.x) > threshold || abs(pt.y - p->dragFrom.y) > threshold)) {
+                    p->dragging = true;
+                    p->press.up();
+                    p->tip.hideNow();
+                    SetTimer(w, 6, 15, nullptr);
+                }
+                auto from = std::find(p->tasks.begin(), p->tasks.end(), p->dragWindow);
+                if (p->dragging && from != p->tasks.end() && !p->taskRects.empty()) {
+                    bool vertical = panel::isVertical(edge);
+                    long at = vertical ? pt.y : pt.x;
+                    size_t best = 0;
+                    long bestDistance = LONG_MAX;
+                    for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i) {
+                        const RECT& r = p->taskRects[i];
+                        long distance = labs(at - (vertical ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2));
+                        if (distance < bestDistance) {
+                            bestDistance = distance;
+                            best = i;
+                        }
+                    }
+                    size_t index = from - p->tasks.begin();
+                    if (best != index) {
+                        p->tasks.erase(from);
+                        p->tasks.insert(p->tasks.begin() + best, p->dragWindow);
+                        p->order = p->tasks;
+                        p->customOrder = true;
+                        p->layout = layoutFor(p);
+                        p->taskRects = p->layout.tasks;
+                        InvalidateRect(w, nullptr, FALSE);
+                    }
+                }
+                return 0;
+            }
+            if (p->dragBlock >= 0) { // edit mode: a whole part of the bar is held
+                if (!(a & MK_LBUTTON)) {
+                    ReleaseCapture();
+                    return 0;
+                }
+                int threshold = MulDiv(5, p->dpi, 96);
+                if (!p->dragging && (abs(pt.x - p->dragFrom.x) > threshold || abs(pt.y - p->dragFrom.y) > threshold)) p->dragging = true;
+                if (p->dragging) dragBlockTo(p, pt);
+                return 0;
+            }
+            if (editing) {
+                p->tip.leave();
+                return 0;
+            }
             int target = -1;
             for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
                 if (PtInRect(&p->taskRects[i], pt)) target = (int)i;
@@ -1070,6 +1289,17 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             TrackMouseEvent(&track);
             return 0;
         }
+        case WM_CAPTURECHANGED:
+            p->dragWindow = nullptr;
+            p->dragging = false;
+            p->dragBlock = -1;
+            p->donePressed = false;
+            if (p->blockMoved) { // the order is written once the part is let go (or the capture is lost)
+                p->blockMoved = false;
+                saveOrder();
+            }
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
         case WM_MOUSELEAVE:
             p->tip.leave();
             if (p->modeHot || p->modePressed || p->clockOver || p->clockPressed || p->press.active()) {
@@ -1081,9 +1311,39 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_LBUTTONDOWN: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
+            if (editing) { // nothing is pressed in edit mode: the button, a window icon or a part of the bar is picked up
+                p->dragging = false;
+                p->dragFrom = pt;
+                if (PtInRect(&p->layout.done, pt)) {
+                    p->donePressed = true;
+                    SetCapture(w);
+                    InvalidateRect(w, nullptr, FALSE);
+                    return 0;
+                }
+                for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
+                    if (PtInRect(&p->taskRects[i], pt)) {
+                        p->dragWindow = p->tasks[i];
+                        SetCapture(w);
+                        return 0;
+                    }
+                for (int i = 0; i < panel::BlockCount; ++i)
+                    if (PtInRect(&p->layout.block[i], pt)) {
+                        p->dragBlock = i;
+                        p->blockMoved = false;
+                        SetCapture(w);
+                        break;
+                    }
+                return 0;
+            }
             if (int key = pressKeyAt(p, pt); key != ui::Press::None) {
                 p->press.down(key);
                 SetTimer(w, 6, 15, nullptr);
+                if (key >= PressTask && key - PressTask < (int)p->tasks.size()) { // maybe the start of a drag
+                    p->dragWindow = p->tasks[key - PressTask];
+                    p->dragFrom = pt;
+                    p->dragging = false;
+                    SetCapture(w);
+                }
             }
             if (windowModule && PtInRect(&p->layout.mode, pt)) {
                 p->modePressed = true; // pressed look until the button comes up
@@ -1169,6 +1429,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             GetClientRect(w, &r);
             p->layout = layoutFor(p);
             p->taskRects = p->layout.tasks;
+            publishTray(p);
             if (!drawDirect(p, p->layout)) drawGdi(p, target, r, p->layout);
             EndPaint(w, &ps);
             return 0;
@@ -1178,6 +1439,23 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MBUTTONUP:
         case WM_RBUTTONUP: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (m == WM_LBUTTONUP && p->dragWindow) {
+                bool carried = p->dragging;
+                ReleaseCapture(); // WM_CAPTURECHANGED clears the drag state
+                if (carried) {
+                    InvalidateRect(w, nullptr, FALSE);
+                    return 0; // a drop is not a click: the window is not activated
+                }
+            }
+            if (editing) {
+                if (m == WM_LBUTTONUP) {
+                    bool finish = p->donePressed && PtInRect(&p->layout.done, pt);
+                    if (GetCapture() == w) ReleaseCapture();
+                    if (finish) setEditing(false);
+                } else if (m == WM_RBUTTONUP)
+                    editMenu(w);
+                return 0;
+            }
             if (p->press.held) {
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
