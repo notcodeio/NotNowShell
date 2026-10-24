@@ -72,7 +72,7 @@ struct Panel {
     render::BitmapOwner iconOwner;
     std::shared_ptr<PanelIconState> iconState = std::make_shared<PanelIconState>();
     size_t iconCursor = 0;
-    ui::Tooltip tip;
+    ui::Tooltip tip, saveNotice;
     render::Surface surface;
     bool direct = false;
     ULONGLONG uncoveredSince = 0;
@@ -113,6 +113,8 @@ static bool middleClose = false, wheelSwitch = true;
 static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
 static bool editing = false; // edit mode: the parts of the bar are dragged around, nothing else reacts
+#define SHELLARCHY_PANEL_SAVE_ERRORS 1
+static ULONGLONG saveFailedUntil = 0;
 static int trayKept = 0; // tray length remembered while edit mode hides the tray window
 static autohide::Mode autoHide = autohide::Mode::Off; // [appearance] panelAutoHide
 static HWND lastForeground = nullptr; // from EV_FOREGROUND: GetForegroundWindow() can be null (switches, private desktops)
@@ -687,10 +689,26 @@ static void repaintAll() {
         InvalidateRect(q->w, nullptr, FALSE);
     }
 }
-static void saveOrder() {
+static bool saveResult(bool ok) {
+    saveFailedUntil = ok ? 0 : GetTickCount64()+5000;
+    if (!ok) startupLog(host,L"panel: could not save appearance settings; keeping the visible draft");
+    for (auto p:panels) {
+        if (ok) p->saveNotice.hideNow();
+        else {
+            RECT anchor; GetWindowRect(p->w,&anchor);
+            ui::Style style; style.init(host.config,p->dpi); style.fg=style.danger;
+            auto side=panel::isVertical(edge) ? (edge==panel::Edge::Left?ui::TipSide::Right:ui::TipSide::Left)
+                                             : (edge==panel::Edge::Bottom?ui::TipSide::Above:ui::TipSide::Below);
+            p->saveNotice.notice(device,style,tr::pick(L"Could not save",L"Не удалось сохранить"),anchor,side,5000);
+        }
+        InvalidateRect(p->w,nullptr,FALSE);
+    }
+    return ok;
+}
+static bool saveOrder() {
     auto text = panel::formatOrder(blockOrder);
     bool plain = blockOrder == panel::defaultOrder();
-    writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str());
+    return saveResult(writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str()));
 }
 static void setEditing(bool on) {
     if (editing == on) return;
@@ -1087,8 +1105,9 @@ static void editMenu(HWND w) {
     }
     if (c == 7013 || c == 7014) {
         int height = std::clamp(panelHeight + (c == 7013 ? 6 : -6), 28, 90); // the range Settings allows
-        writeConfigValue(host.config, L"appearance", L"panelHeight", std::to_wstring(height).c_str());
-        command(host, ReloadConfig);
+        panelHeight=height;
+        if (saveResult(writeConfigValue(host.config, L"appearance", L"panelHeight", std::to_wstring(height).c_str()))) command(host, ReloadConfig);
+        else { for(auto p:panels) place(p); repaintAll(); }
     }
 }
 static void menu(HWND w) {
@@ -1715,6 +1734,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_DESTROY:
+            p->saveNotice.destroy();
             RemovePropW(w, L"Shellarchy.TrayOverflow");
             RemovePropW(w, L"Shellarchy.PanelIconState");
             RemovePropW(w, L"Shellarchy.TrayAt");
