@@ -4,6 +4,7 @@
 #include "glyphs.hpp"
 #include "strings.hpp"
 #include "ui_menu.hpp"
+#include "ui_menu_pages.hpp"
 #include "ui_why_card.hpp"
 #include "ui_tooltip.hpp"
 #include "ui_tiling_feedback.hpp"
@@ -57,6 +58,7 @@ struct Panel {
     // Edit mode: a whole part of the bar (panel::Block) held by the pointer, or -1; `donePressed` while the button is held.
     int dragBlock = -1;
     bool blockMoved = false, donePressed = false, editGestureRecorded = false;
+    int overflowPressed = 0;
     // Vertical panels show a window as its icon: handle (owned only when it came from SHGetFileInfo) and D2D bitmap.
     struct TaskIcon {
         HICON icon = nullptr;
@@ -705,7 +707,7 @@ static bool saveResult(bool ok) {
     }
     return ok;
 }
-static bool saveOrder() {
+[[maybe_unused]] static bool saveOrder() {
     auto text = panel::formatOrder(blockOrder);
     bool plain = blockOrder == panel::defaultOrder();
     return saveResult(writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str()));
@@ -774,6 +776,7 @@ static void setEditing(bool on) {
     for (auto p : panels) {
         p->dragBlock = -1;
         p->donePressed = p->dragging = p->blockMoved = p->editGestureRecorded = false;
+        p->overflowPressed=0;
         p->dragWindow=nullptr;
         releasePanelCapture(p->w);
         auto style=GetWindowLongPtrW(p->w,GWL_EXSTYLE);
@@ -928,7 +931,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     // Logo: a diamond outline with a filled core, then the wordmark.
     ID2D1SolidColorBrush* accent = nullptr;
     dc->CreateSolidColorBrush(render::color(safemode::active() ? t.warning : t.accent), &accent);
-    if (accent) {
+    if (accent && l.logo.right>l.logo.left) {
         float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
         dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)));
         float outer = 4.6f * s, inner = 2.1f * s;
@@ -937,7 +940,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         dc->SetTransform(D2D1::Matrix3x2F::Identity());
     }
     render::release(accent);
-    if (!vertical) {
+    if (!vertical && l.logo.right-l.logo.left>panel::scale(30,p->dpi)) {
         RECT word = l.logo;
         word.left += (LONG)(30 * s);
         if (safemode::active()) { // safe mode is always visible: an amber label in place of the wordmark (click: leave safe mode)
@@ -974,7 +977,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         {
             // A window is its icon: a square tile centred in the row, tinted while it has focus.
             RECT row = l.tasks[i];
-            int side = std::min<int>(row.bottom - row.top, l.spaces.empty() ? 0 : l.spaces[0].right - l.spaces[0].left);
+            int side = std::min<int>(row.bottom-row.top, l.spaces.empty() ? row.right-row.left : l.spaces[0].right-l.spaces[0].left);
             int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2;
             RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
             if (float held = p->press.of(PressTask + (int)i); held > .001f) {
@@ -1015,7 +1018,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             continue;
         }
     }
-    if (windowModule) {
+    if (windowModule && l.mode.right>l.mode.left) {
         // Tiling state as a glyph (no word to translate or to squeeze into a vertical panel): three tiles while the
         // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
         float modeHeld = p->press.of(PressMode);
@@ -1211,6 +1214,7 @@ static void editMenu(HWND w) {
     }
 }
 static void menu(HWND w) {
+    HWND beforeMenu=GetForegroundWindow();
     using ui::MenuItem;
     auto item = [](int id, tr::Id label, glyphs::Kind glyph = glyphs::Kind::None) {
         MenuItem entry;
@@ -1298,7 +1302,7 @@ static void menu(HWND w) {
         run(w, L"ShellarchyClip.exe", arguments.c_str());
     } else if (c == 7010) {
         auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
-        if (panel && panel->direct && device.ready()) setEditing(true);
+        if (panel && panel->direct && device.ready()) {setEditing(true);editPreviousFocus=beforeMenu;}
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
 }
@@ -1307,7 +1311,29 @@ static void moreMenu(Panel* p) {
     std::vector<ui::MenuItem> items;
     auto add = [&](int id, const std::wstring& text) { ui::MenuItem item; item.id=id; item.label=text; items.push_back(std::move(item)); };
     auto tasks = p->tasks;
+    if(editing) {
+        for(auto block:blockOrder) {
+            ui::MenuItem entry;
+            switch(block) {
+                case panel::Block::Logo: entry.label=tr::pick(L"Logo",L"Логотип");break;
+                case panel::Block::Spaces: entry.label=tr::pick(L"Workspaces",L"Рабочие пространства");break;
+                case panel::Block::Tasks: entry.label=tr::pick(L"Windows",L"Окна");break;
+                case panel::Block::Mode: entry.label=tr::pick(L"Tiling",L"Тайлинг");break;
+                case panel::Block::Tray: entry.label=tr::pick(L"Tray",L"Трей");break;
+                case panel::Block::Clock: entry.label=tr::pick(L"Clock",L"Часы");break;
+            }
+            ui::MenuItem select; select.id=9000+(int)block; select.label=tr::pick(L"Select block",L"Выбрать блок");
+            entry.sub={select}; items.push_back(std::move(entry));
+        }
+        int id=ui::popup(device,menuStyle(p->w),p->w,items,menuPlacement(p->w));
+        if(id>=9000 && id<9000+panel::BlockCount && editing) {editSelected=id-9000;SetForegroundWindow(p->w);SetFocus(p->w);repaintAll();}
+        return;
+    }
     for (size_t i=p->layout.tasks.size();i<tasks.size();++i) add(10000+(int)i,title(tasks[i]));
+    if(!items.empty()) {
+        ui::MenuItem windows;windows.label=tr::pick(L"Windows",L"Окна");
+        windows.sub=ui::menuPages(windows.label,std::move(items));items.clear();items.push_back(std::move(windows));
+    }
     for (auto block : p->layout.overflow) {
         if (block==panel::Block::Logo) add(7001,tr::pick(L"Launcher",L"Лаунчер"));
         if (block==panel::Block::Spaces) for (int i=0;i<spaces;++i) add(8000+i,tr::pick(L"Workspace ",L"Рабочее пространство ")+std::to_wstring(i+1));
@@ -1606,6 +1632,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 SetTimer(w, 6, 15, nullptr);
             }
             p->modePressed = p->clockPressed = false;
+            p->overflowPressed=0;
             p->dragWindow = nullptr;
             p->dragging = false;
             p->dragBlock = -1;
@@ -1627,7 +1654,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_LBUTTONDOWN: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
-            if (PtInRect(&p->layout.more,pt) || (editing && (PtInRect(&p->layout.cancel,pt) || PtInRect(&p->layout.reset,pt)))) return 0;
+            p->overflowPressed=PtInRect(&p->layout.more,pt)?1:editing && PtInRect(&p->layout.cancel,pt)?2:editing && PtInRect(&p->layout.reset,pt)?3:0;
+            if(p->overflowPressed) {SetCapture(w);return 0;}
             if (editing) { // nothing is pressed in edit mode: the button, a window icon or a part of the bar is picked up
                 p->editGestureRecorded=false;
                 p->dragging = false;
@@ -1758,9 +1786,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MBUTTONUP:
         case WM_RBUTTONUP: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
-            if (m==WM_LBUTTONUP && PtInRect(&p->layout.more,pt)) { moreMenu(p); return 0; }
-            if (editing && m==WM_LBUTTONUP && PtInRect(&p->layout.cancel,pt)) { setEditing(false); return 0; }
-            if (editing && m==WM_LBUTTONUP && PtInRect(&p->layout.reset,pt)) { resetDraftOrder(); return 0; }
+            if(m==WM_LBUTTONUP && p->overflowPressed) {
+                int pressed=p->overflowPressed; p->overflowPressed=0; releasePanelCapture(w);
+                if(pressed==1 && PtInRect(&p->layout.more,pt))moreMenu(p);
+                if(pressed==2 && editing && PtInRect(&p->layout.cancel,pt))setEditing(false);
+                if(pressed==3 && editing && PtInRect(&p->layout.reset,pt))resetDraftOrder();
+                return 0;
+            }
             if (m == WM_LBUTTONUP && p->dragWindow) {
                 bool carried = p->dragging;
                 releasePanelCapture(w); // A normal drop keeps the draft; unexpected capture loss cancels it.
