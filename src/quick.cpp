@@ -1404,9 +1404,10 @@ static void activate(int id) {
             writeSetting(L"quick", L"focusUntil", focusEnd() > (long long)time(nullptr) ? L"0" : std::to_wstring((long long)time(nullptr) + FocusMinutes * 60).c_str());
             break;
         case TileKeys: {
-            // The touch keyboard host; the on-screen keyboard of the classic desktop when it is not installed.
-            const wchar_t* tab = L"C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe";
-            launchNow(window, GetFileAttributesW(tab) != INVALID_FILE_ATTRIBUTES ? tab : L"osk.exe");
+            // The classic on-screen keyboard: it opens on every desktop. The touch keyboard host (TabTip.exe) starts but shows
+            // nothing on a PC without a touch screen or the touch keyboard service (checked 24.10.2026).
+            wchar_t system[MAX_PATH]{};
+            launchNow(window, GetSystemDirectoryW(system, MAX_PATH) ? std::wstring(system) + L"\\osk.exe" : std::wstring(L"osk.exe"));
             startClose();
             return;
         }
