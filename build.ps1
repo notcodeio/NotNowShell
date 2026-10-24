@@ -53,6 +53,8 @@ try {
     if ($LASTEXITCODE) { throw 'Window overview build failed' }
     & $Compiler c++ @common src/run.cpp -o "$out\ShellarchyRun.exe" -municode '-Wl,--subsystem,windows' @libs -lcomdlg32 -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Run window build failed' }
+    & $Compiler c++ @common src/keyboard.cpp -o "$out\ShellarchyKeys.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    if ($LASTEXITCODE) { throw 'On-screen keyboard build failed' }
     & $Compiler c++ @common src/system.cpp -o "$out\ShellarchySystem.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'System load build failed' }
     & $Compiler c++ @common src/peek.cpp -o "$out\ShellarchyPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmf

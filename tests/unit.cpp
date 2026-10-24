@@ -35,6 +35,7 @@
 #include "run_model_tests.hpp"
 #include "sysmon_tests.hpp"
 #include "snip_tests.hpp"
+#include "keyboard_tests.hpp"
 #include "peek_tests.hpp"
 #include "actions_tests.hpp"
 #include "archive_tests.hpp"
@@ -1253,6 +1254,7 @@ int main() {
     runRunModelTests(check);
     runSysmonTests(check);
     runSnipTests(check);
+    runKeyboardTests(check);
     runPeekTests(check);
     runActionsTests(check);
     runArchiveTests(check);
