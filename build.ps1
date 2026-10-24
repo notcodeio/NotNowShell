@@ -243,11 +243,13 @@ try {
             if ($LASTEXITCODE) { throw 'Clipboard test build failed' }
         } -Produces "$out\files-clipboard-tests.exe"
         if ($ElevateClipboardTests) {
+            Invoke-TestStep 'Elevated clipboard tests failed' {
             $clipboardLog = Join-Path $out 'files-clipboard-test.log'
             $clipboardProcess = Start-Process -FilePath "$out\files-clipboard-tests.exe" -ArgumentList ('"'+$out+'\ShellarchyFiles.exe"'),('"'+$clipboardLog+'"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
             if ($clipboardProcess.ExitCode) { throw "Clipboard tests failed: $($clipboardProcess.ExitCode)" }
             Get-Content -LiteralPath $clipboardLog
             if (Select-String -LiteralPath $clipboardLog -Pattern '^SKIP' -Quiet) { throw 'Elevated clipboard test did not execute' }
+            } -Requires @("$out\files-clipboard-tests.exe","$out\ShellarchyFiles.exe")
         } else {
             Invoke-TestStep 'Clipboard tests failed' {
                 & "$out\files-clipboard-tests.exe" "$out\ShellarchyFiles.exe"
