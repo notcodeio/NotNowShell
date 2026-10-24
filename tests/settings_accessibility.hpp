@@ -276,6 +276,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
             char head[8]{};
             png.read(head, 8);
             check(png.gcount() == 8 && (unsigned char)head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G', "preview.png is a PNG picture");
+            png.close(); // an open file cannot be deleted: "Replace" removes the whole folder
             auto packs = themepack::scan({{themes, true}});
             const themepack::Pack* mine = nullptr;
             for (auto& pack : packs) if (pack.id == L"my editor theme") mine = &pack;
@@ -283,6 +284,30 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
                       mine->value(L"appearance", L"background") == L"102030" && mine->value(L"appearance", L"accent") == L"FF8800" && mine->value(L"appearance", L"palette") == L"custom",
                   "the saved pack loads back with its name, colours and preview");
             check(page.entries()[0]->key == L"new", "after Save the editor is closed and the list shows the new pack");
+            // The same name again asks; "keep both" numbers the new pack; "replace" overwrites; the order of the panel travels with the pack.
+            WritePrivateProfileStringW(L"appearance", L"panelOrder", L"clock,logo,spaces,tasks,mode,tray", host.config);
+            auto saveUnder = [&](const wchar_t* name) { return entry(6193) && accessibleSet(root, 6300, name) == S_OK && entry(6304); };
+            size_t count = folders();
+            check(saveUnder(L"My editor theme") && folders() == count && page.entries().size() > 6 && page.entries()[4]->key == L"replace" && page.entries()[5]->key == L"keep",
+                  "Save under a name that is taken asks: nothing is written, Replace and Keep both appear");
+            check(entry(6307) && folders() == count + 1 && fs::exists(themes / L"My editor theme-2" / L"theme.ini", ignored) && page.entries()[0]->key == L"new",
+                  "Keep both saves the new pack under a numbered name");
+            check(saveUnder(L"My editor theme") && entry(6306) && folders() == count + 1 && page.entries()[0]->key == L"new", "Replace overwrites the old pack without a new folder");
+            auto again = themepack::scan({{themes, true}});
+            const themepack::Pack* replaced = nullptr;
+            for (auto& pack : again) if (pack.id == L"my editor theme") replaced = &pack;
+            check(replaced && replaced->problem.empty() && replaced->value(L"appearance", L"panelOrder") == L"clock,logo,spaces,tasks,mode,tray",
+                  "the saved pack carries the order of the panel parts");
+            put(L"badorder", "[appearance]\npanelOrder=logo,logo\n");
+            put(L"unknownpart", "[appearance]\npanelOrder=logo,widget\n");
+            put(L"goodorder", "[appearance]\npanelOrder=tray,clock\n");
+            bool refused = false, taken = false;
+            for (auto& pack : themepack::scan({{themes, true}})) {
+                if (pack.id == L"badorder" || pack.id == L"unknownpart") refused |= !pack.problem.empty();
+                if (pack.id == L"goodorder") taken = pack.problem.empty() && pack.value(L"appearance", L"panelOrder") == L"tray,clock";
+            }
+            check(refused && taken, "a pack with a repeated or unknown panel part is refused, a short list is taken");
+            WritePrivateProfileStringW(L"appearance", L"panelOrder", nullptr, host.config);
         }
         check(!page.resettable(), "the Themes page has no Reset button");
         check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the Themes page");
