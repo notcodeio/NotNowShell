@@ -98,7 +98,11 @@ inline const std::vector<Field>& fields() {
         {3, L"appearance", L"panelPosition", L"top", Kind::Choice, 0, 0, {L"top", L"bottom", L"left", L"right"}},
         {3, L"appearance", L"panelHeight", L"42", Kind::Number, 28, 90},
         {3, L"appearance", L"panelMargin", L"8", Kind::Number, 0, 24},
-        {3, L"appearance", L"panelRadius", L"8", Kind::Number, 0, 32},
+        {3, L"appearance", L"panelRadius", L"8", Kind::Number, 0, 100}, // above half the bar thickness it is a full capsule
+        {3, L"appearance", L"panelLength", L"full", Kind::Choice, 0, 0, {L"full", L"content", L"percent"}},
+        {3, L"appearance", L"panelLengthPercent", L"70", Kind::Number, 30, 100},
+        {3, L"appearance", L"panelAlign", L"center", Kind::Choice, 0, 0, {L"start", L"center", L"end"}},
+        {NoPage, L"appearance", L"panelHidden", L"", Kind::Text}, // parts of the panel that are not shown (panel edit mode), carried by themes
         {3, L"explorer", L"hideTaskbar", L"1", Kind::Toggle},
         {3, L"explorer", L"startMenu", L"0", Kind::Toggle},
         {3, L"modules", L"windows", L"1", Kind::Toggle},
@@ -233,7 +237,7 @@ inline bool panelOrderValid(const std::wstring& value) {
     return true;
 }
 inline bool valid(const Field& field, const std::wstring& value) {
-    if (field.section == L"appearance" && field.key == L"panelOrder" && !panelOrderValid(value)) return false;
+    if (field.section == L"appearance" && (field.key == L"panelOrder" || field.key == L"panelHidden") && !panelOrderValid(value)) return false;
     if (value.size() > 4095 || value.find_first_of(L"\r\n") != std::wstring::npos ||
         value.find(L'\0') != std::wstring::npos) return false;
     if (field.section == L"modules" && (field.key == L"launcher" || field.key == L"panel") && value != L"1") return false;
