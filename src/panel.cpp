@@ -1289,7 +1289,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             TrackMouseEvent(&track);
             return 0;
         }
+        case WM_CANCELMODE:
+            if (GetCapture() == w) ReleaseCapture();
+            [[fallthrough]];
         case WM_CAPTURECHANGED:
+            if (p->press.held) {
+                p->press.up();
+                SetTimer(w, 6, 15, nullptr);
+            }
+            p->modePressed = p->clockPressed = false;
             p->dragWindow = nullptr;
             p->dragging = false;
             p->dragBlock = -1;
@@ -1461,7 +1469,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 SetTimer(w, 6, 15, nullptr);
             }
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
-            for (size_t i = 0; i < p->taskRects.size(); ++i)
+            for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
                 if (PtInRect(&p->taskRects[i], pt)) {
                     if (m == WM_RBUTTONUP)
                         taskMenu(w, p->tasks[i]);
