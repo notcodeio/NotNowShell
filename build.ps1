@@ -1,4 +1,4 @@
-﻿param([string]$Compiler = "$PSScriptRoot\tools\compiler\ziglang\zig.exe", [switch]$Tests,[switch]$DebugInfo,[string]$OutputDirectory='build',[switch]$ElevateClipboardTests,[switch]$Performance,[switch]$Applications,[string]$Browser='',[ValidateRange(3,20)][int]$ApplicationWindows=3,[ValidateRange(1,120)][int]$ApplicationIdleSeconds=30)
+﻿param([string]$Compiler = "$PSScriptRoot\tools\compiler\ziglang\zig.exe", [switch]$Tests,[switch]$ContinueOnFailure,[switch]$DebugInfo,[string]$OutputDirectory='build',[switch]$ElevateClipboardTests,[switch]$Performance,[switch]$Applications,[string]$Browser='',[ValidateRange(3,20)][int]$ApplicationWindows=3,[ValidateRange(1,120)][int]$ApplicationIdleSeconds=30)
 $ErrorActionPreference = 'Stop'
 if (!(Test-Path -LiteralPath $Compiler)) { throw 'Compiler missing. Run ./setup-toolchain.ps1 or pass -Compiler with the path to zig.exe.' }
 if ($Applications -and (!(Test-Path -LiteralPath $Browser -PathType Leaf))) { throw 'Pass -Browser with an explicitly selected installed Chromium browser executable.' }
@@ -8,6 +8,22 @@ $common = @('-std=c++17', '-O2', '-Wall', '-Wextra', '-Wno-missing-field-initial
 # -DebugInfo: the same code plus a .pdb next to every exe/dll (the exe itself is not changed), so a crash dump of this build can be read with dev/dumpinfo.cpp
 if ($DebugInfo) { $common += '-g' }
 $libs = @('-luser32', '-lgdi32', '-lshell32', '-lole32', '-ldwmapi', '-ladvapi32', '-lcomctl32')
+$testFailures = [Collections.Generic.List[string]]::new()
+$failedArtifacts = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+function Invoke-TestStep {
+    param([string]$Name, [scriptblock]$Action, [string]$Produces='', [string[]]$Requires=@())
+    try {
+        $unavailable = @($Requires | Where-Object { $failedArtifacts.Contains($_) })
+        if ($unavailable.Count) { throw ("dependency failed: " + ($unavailable -join ', ')) }
+        & $Action
+    } catch {
+        if (!$ContinueOnFailure) { throw }
+        $testFailures.Add($Name)
+        if ($Produces) { [void]$failedArtifacts.Add($Produces) }
+        Write-Host ("TESTFAIL: " + $Name)
+        Write-Host $_.Exception.Message
+    }
+}
 Push-Location $PSScriptRoot
 try {
     & $Compiler c++ @common src/main.cpp -o "$out\Shellarchy.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32 -lwindowscodecs
@@ -78,80 +94,154 @@ try {
     if (!(Test-Path "$out\shellarchy.ini") -and !(Test-Path "$out\aetherui.ini")) { Copy-Item config/shellarchy.ini "$out\shellarchy.ini" }
     if ($Tests) {
         # Theme coverage: no new hard-coded colours (dev/check-hardcoded-colors.ps1, docs/AUDIT-CUSTOMIZATION.md)
-        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'dev\check-hardcoded-colors.ps1')
-        if ($LASTEXITCODE) { throw 'Hard-coded colour check failed' }
-        & $Compiler c++ @common tests/brand_migration.cpp -o "$out\brand-migration-tests.exe" @libs
-        if ($LASTEXITCODE) { throw 'Brand migration test build failed' }
-        & "$out\brand-migration-tests.exe"
-        if ($LASTEXITCODE) { throw 'Brand migration tests failed' }
-        & $Compiler c++ @common tests/brand_legacy_module.cpp -shared -o "$out\brand-legacy-module.dll"
-        if ($LASTEXITCODE) { throw 'Legacy ABI fixture build failed' }
-        & $Compiler c++ @common tests/brand_upgrade.cpp -o "$out\brand-upgrade-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Brand upgrade test build failed' }
-        & "$out\brand-upgrade-tests.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'Brand upgrade tests failed' }
-        & $Compiler c++ @common tests/onboarding.cpp -o "$out\onboarding-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Learning centre test build failed' }
-        & "$out\onboarding-tests.exe" "$out\ShellarchyOnboarding.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'Learning centre tests failed' }
-        & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -ldwmapi
-        if ($LASTEXITCODE) { throw 'Test build failed' }
-        & "$out\unit-tests.exe"
-        if ($LASTEXITCODE) { throw 'Tests failed' }
-        & $Compiler c++ @common tests/tiling.cpp -o "$out\tiling-tests.exe" @libs
-        if ($LASTEXITCODE) { throw 'Tiling test build failed' }
-        & "$out\tiling-tests.exe"
-        if ($LASTEXITCODE) { throw 'Tiling tests failed' }
-        & $Compiler c++ @common tests/tiling_memory.cpp -o "$out\tiling-memory-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Layout memory test build failed' }
-        & "$out\tiling-memory-tests.exe"
-        if ($LASTEXITCODE) { throw 'Layout memory tests failed' }
-        & $Compiler c++ @common tests/skin.cpp -o "$out\skin-tests.exe" @libs
-        if ($LASTEXITCODE) { throw 'Skin test build failed' }
-        & "$out\skin-tests.exe"
-        if ($LASTEXITCODE) { throw 'Skin tests failed' }
-        & $Compiler c++ @common tests/desktop_icons.cpp -o "$out\desktop-icons-tests.exe" @libs
-        if ($LASTEXITCODE) { throw 'Desktop icon test build failed' }
-        & "$out\desktop-icons-tests.exe"
-        if ($LASTEXITCODE) { throw 'Desktop icon tests failed' }
-        & $Compiler c++ @common tests/tiling_ribbon.cpp -o "$out\tiling-ribbon-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Ribbon test build failed' }
-        & "$out\tiling-ribbon-tests.exe"
-        if ($LASTEXITCODE) { throw 'Ribbon tests failed' }
-        & $Compiler c++ @common tests/tiling_groups.cpp -o "$out\tiling-group-tests.exe"
-        if ($LASTEXITCODE) { throw 'Tiling group model build failed' }
-        & "$out\tiling-group-tests.exe"
-        if ($LASTEXITCODE) { throw 'Tiling group model tests failed' }
-        & $Compiler c++ @common tests/tiling_groups_native.cpp -o "$out\tiling-group-native-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Native group test build failed' }
-        & "$out\tiling-group-native-tests.exe"
-        if ($LASTEXITCODE) { throw 'Native group tests failed' }
-        & $Compiler c++ @common tests/tiling_groups_ui.cpp -o "$out\tiling-group-ui-tests.exe" -municode @libs -luuid -loleacc -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
-        if ($LASTEXITCODE) { throw 'Group UI test build failed' }
-        & "$out\tiling-group-ui-tests.exe"
-        if ($LASTEXITCODE) { throw 'Group UI tests failed' }
-        & $Compiler c++ @common tests/menu_ui.cpp -o "$out\menu-ui-tests.exe" -municode @libs -luuid -loleacc -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
-        if ($LASTEXITCODE) { throw 'Popup menu test build failed' }
-        & "$out\menu-ui-tests.exe"
-        if ($LASTEXITCODE) { throw 'Popup menu tests failed' }
-        & $Compiler c++ @common tests/tiling_ui.cpp -o "$out\tiling-ui-tests.exe" @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleacc -loleaut32
-        if ($LASTEXITCODE) { throw 'Tiling feedback UI test build failed' }
-        & "$out\tiling-ui-tests.exe"
-        if ($LASTEXITCODE) { throw 'Tiling feedback UI tests failed' }
-        & $Compiler c++ @common tests/integration.cpp -o "$out\integration-tests.exe" -municode @libs -limm32 -luuid -loleacc -loleaut32
-        if ($LASTEXITCODE) { throw 'Integration test build failed' }
-        & "$out\integration-tests.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'Integration tests failed' }
-        & $Compiler c++ @common tests/ui_freeze.cpp -o "$out\ui-freeze-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'UI freeze test build failed' }
-        & "$out\ui-freeze-tests.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'UI freeze tests failed' }
-        & $Compiler c++ @common tests/audio.cpp -o "$out\audio-tests.exe" @libs -luuid -lversion
-        if ($LASTEXITCODE) { throw 'Audio test build failed' }
-        & "$out\audio-tests.exe"
-        if ($LASTEXITCODE) { throw 'Audio tests failed' }
-        & $Compiler c++ @common tests/files_clipboard.cpp -o "$out\files-clipboard-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Clipboard test build failed' }
+        Invoke-TestStep 'Hard-coded colour check failed' {
+            & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'dev\check-hardcoded-colors.ps1')
+            if ($LASTEXITCODE) { throw 'Hard-coded colour check failed' }
+        }
+        Invoke-TestStep 'Brand migration test build failed' {
+            & $Compiler c++ @common tests/brand_migration.cpp -o "$out\brand-migration-tests.exe" @libs
+            if ($LASTEXITCODE) { throw 'Brand migration test build failed' }
+        } -Produces "$out\brand-migration-tests.exe"
+        Invoke-TestStep 'Brand migration tests failed' {
+            & "$out\brand-migration-tests.exe"
+            if ($LASTEXITCODE) { throw 'Brand migration tests failed' }
+        } -Requires @("$out\brand-migration-tests.exe")
+        Invoke-TestStep 'Legacy ABI fixture build failed' {
+            & $Compiler c++ @common tests/brand_legacy_module.cpp -shared -o "$out\brand-legacy-module.dll"
+            if ($LASTEXITCODE) { throw 'Legacy ABI fixture build failed' }
+        } -Produces "$out\brand-legacy-module.dll"
+        Invoke-TestStep 'Brand upgrade test build failed' {
+            & $Compiler c++ @common tests/brand_upgrade.cpp -o "$out\brand-upgrade-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Brand upgrade test build failed' }
+        } -Produces "$out\brand-upgrade-tests.exe"
+        Invoke-TestStep 'Brand upgrade tests failed' {
+            & "$out\brand-upgrade-tests.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'Brand upgrade tests failed' }
+        } -Requires @("$out\brand-upgrade-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Learning centre test build failed' {
+            & $Compiler c++ @common tests/onboarding.cpp -o "$out\onboarding-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Learning centre test build failed' }
+        } -Produces "$out\onboarding-tests.exe"
+        Invoke-TestStep 'Learning centre tests failed' {
+            & "$out\onboarding-tests.exe" "$out\ShellarchyOnboarding.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'Learning centre tests failed' }
+        } -Requires @("$out\onboarding-tests.exe","$out\ShellarchyOnboarding.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Test build failed' {
+            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -ldwmapi
+            if ($LASTEXITCODE) { throw 'Test build failed' }
+        } -Produces "$out\unit-tests.exe"
+        Invoke-TestStep 'Tests failed' {
+            & "$out\unit-tests.exe"
+            if ($LASTEXITCODE) { throw 'Tests failed' }
+        } -Requires @("$out\unit-tests.exe")
+        Invoke-TestStep 'Tiling test build failed' {
+            & $Compiler c++ @common tests/tiling.cpp -o "$out\tiling-tests.exe" @libs
+            if ($LASTEXITCODE) { throw 'Tiling test build failed' }
+        } -Produces "$out\tiling-tests.exe"
+        Invoke-TestStep 'Tiling tests failed' {
+            & "$out\tiling-tests.exe"
+            if ($LASTEXITCODE) { throw 'Tiling tests failed' }
+        } -Requires @("$out\tiling-tests.exe")
+        Invoke-TestStep 'Layout memory test build failed' {
+            & $Compiler c++ @common tests/tiling_memory.cpp -o "$out\tiling-memory-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Layout memory test build failed' }
+        } -Produces "$out\tiling-memory-tests.exe"
+        Invoke-TestStep 'Layout memory tests failed' {
+            & "$out\tiling-memory-tests.exe"
+            if ($LASTEXITCODE) { throw 'Layout memory tests failed' }
+        } -Requires @("$out\tiling-memory-tests.exe")
+        Invoke-TestStep 'Skin test build failed' {
+            & $Compiler c++ @common tests/skin.cpp -o "$out\skin-tests.exe" @libs
+            if ($LASTEXITCODE) { throw 'Skin test build failed' }
+        } -Produces "$out\skin-tests.exe"
+        Invoke-TestStep 'Skin tests failed' {
+            & "$out\skin-tests.exe"
+            if ($LASTEXITCODE) { throw 'Skin tests failed' }
+        } -Requires @("$out\skin-tests.exe")
+        Invoke-TestStep 'Desktop icon test build failed' {
+            & $Compiler c++ @common tests/desktop_icons.cpp -o "$out\desktop-icons-tests.exe" @libs
+            if ($LASTEXITCODE) { throw 'Desktop icon test build failed' }
+        } -Produces "$out\desktop-icons-tests.exe"
+        Invoke-TestStep 'Desktop icon tests failed' {
+            & "$out\desktop-icons-tests.exe"
+            if ($LASTEXITCODE) { throw 'Desktop icon tests failed' }
+        } -Requires @("$out\desktop-icons-tests.exe")
+        Invoke-TestStep 'Ribbon test build failed' {
+            & $Compiler c++ @common tests/tiling_ribbon.cpp -o "$out\tiling-ribbon-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Ribbon test build failed' }
+        } -Produces "$out\tiling-ribbon-tests.exe"
+        Invoke-TestStep 'Ribbon tests failed' {
+            & "$out\tiling-ribbon-tests.exe"
+            if ($LASTEXITCODE) { throw 'Ribbon tests failed' }
+        } -Requires @("$out\tiling-ribbon-tests.exe")
+        Invoke-TestStep 'Tiling group model build failed' {
+            & $Compiler c++ @common tests/tiling_groups.cpp -o "$out\tiling-group-tests.exe"
+            if ($LASTEXITCODE) { throw 'Tiling group model build failed' }
+        } -Produces "$out\tiling-group-tests.exe"
+        Invoke-TestStep 'Tiling group model tests failed' {
+            & "$out\tiling-group-tests.exe"
+            if ($LASTEXITCODE) { throw 'Tiling group model tests failed' }
+        } -Requires @("$out\tiling-group-tests.exe")
+        Invoke-TestStep 'Native group test build failed' {
+            & $Compiler c++ @common tests/tiling_groups_native.cpp -o "$out\tiling-group-native-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Native group test build failed' }
+        } -Produces "$out\tiling-group-native-tests.exe"
+        Invoke-TestStep 'Native group tests failed' {
+            & "$out\tiling-group-native-tests.exe"
+            if ($LASTEXITCODE) { throw 'Native group tests failed' }
+        } -Requires @("$out\tiling-group-native-tests.exe")
+        Invoke-TestStep 'Group UI test build failed' {
+            & $Compiler c++ @common tests/tiling_groups_ui.cpp -o "$out\tiling-group-ui-tests.exe" -municode @libs -luuid -loleacc -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+            if ($LASTEXITCODE) { throw 'Group UI test build failed' }
+        } -Produces "$out\tiling-group-ui-tests.exe"
+        Invoke-TestStep 'Group UI tests failed' {
+            & "$out\tiling-group-ui-tests.exe"
+            if ($LASTEXITCODE) { throw 'Group UI tests failed' }
+        } -Requires @("$out\tiling-group-ui-tests.exe")
+        Invoke-TestStep 'Popup menu test build failed' {
+            & $Compiler c++ @common tests/menu_ui.cpp -o "$out\menu-ui-tests.exe" -municode @libs -luuid -loleacc -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+            if ($LASTEXITCODE) { throw 'Popup menu test build failed' }
+        } -Produces "$out\menu-ui-tests.exe"
+        Invoke-TestStep 'Popup menu tests failed' {
+            & "$out\menu-ui-tests.exe"
+            if ($LASTEXITCODE) { throw 'Popup menu tests failed' }
+        } -Requires @("$out\menu-ui-tests.exe")
+        Invoke-TestStep 'Tiling feedback UI test build failed' {
+            & $Compiler c++ @common tests/tiling_ui.cpp -o "$out\tiling-ui-tests.exe" @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleacc -loleaut32
+            if ($LASTEXITCODE) { throw 'Tiling feedback UI test build failed' }
+        } -Produces "$out\tiling-ui-tests.exe"
+        Invoke-TestStep 'Tiling feedback UI tests failed' {
+            & "$out\tiling-ui-tests.exe"
+            if ($LASTEXITCODE) { throw 'Tiling feedback UI tests failed' }
+        } -Requires @("$out\tiling-ui-tests.exe")
+        Invoke-TestStep 'Integration test build failed' {
+            & $Compiler c++ @common tests/integration.cpp -o "$out\integration-tests.exe" -municode @libs -limm32 -luuid -loleacc -loleaut32
+            if ($LASTEXITCODE) { throw 'Integration test build failed' }
+        } -Produces "$out\integration-tests.exe"
+        Invoke-TestStep 'Integration tests failed' {
+            & "$out\integration-tests.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'Integration tests failed' }
+        } -Requires @("$out\integration-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'UI freeze test build failed' {
+            & $Compiler c++ @common tests/ui_freeze.cpp -o "$out\ui-freeze-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'UI freeze test build failed' }
+        } -Produces "$out\ui-freeze-tests.exe"
+        Invoke-TestStep 'UI freeze tests failed' {
+            & "$out\ui-freeze-tests.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'UI freeze tests failed' }
+        } -Requires @("$out\ui-freeze-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Audio test build failed' {
+            & $Compiler c++ @common tests/audio.cpp -o "$out\audio-tests.exe" @libs -luuid -lversion
+            if ($LASTEXITCODE) { throw 'Audio test build failed' }
+        } -Produces "$out\audio-tests.exe"
+        Invoke-TestStep 'Audio tests failed' {
+            & "$out\audio-tests.exe"
+            if ($LASTEXITCODE) { throw 'Audio tests failed' }
+        } -Requires @("$out\audio-tests.exe")
+        Invoke-TestStep 'Clipboard test build failed' {
+            & $Compiler c++ @common tests/files_clipboard.cpp -o "$out\files-clipboard-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Clipboard test build failed' }
+        } -Produces "$out\files-clipboard-tests.exe"
         if ($ElevateClipboardTests) {
             $clipboardLog = Join-Path $out 'files-clipboard-test.log'
             $clipboardProcess = Start-Process -FilePath "$out\files-clipboard-tests.exe" -ArgumentList ('"'+$out+'\ShellarchyFiles.exe"'),('"'+$clipboardLog+'"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
@@ -159,66 +249,120 @@ try {
             Get-Content -LiteralPath $clipboardLog
             if (Select-String -LiteralPath $clipboardLog -Pattern '^SKIP' -Quiet) { throw 'Elevated clipboard test did not execute' }
         } else {
-            & "$out\files-clipboard-tests.exe" "$out\ShellarchyFiles.exe"
-            if ($LASTEXITCODE) { throw 'Clipboard tests failed' }
+            Invoke-TestStep 'Clipboard tests failed' {
+                & "$out\files-clipboard-tests.exe" "$out\ShellarchyFiles.exe"
+                if ($LASTEXITCODE) { throw 'Clipboard tests failed' }
+            } -Requires @("$out\files-clipboard-tests.exe","$out\ShellarchyFiles.exe")
         }
-        & $Compiler c++ @common tests/files_ui.cpp -o "$out\files-ui-tests.exe" -municode @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
-        if ($LASTEXITCODE) { throw 'Files UI test build failed' }
-        & "$out\files-ui-tests.exe"
-        if ($LASTEXITCODE) { throw 'Files UI tests failed' }
+        Invoke-TestStep 'Files UI test build failed' {
+            & $Compiler c++ @common tests/files_ui.cpp -o "$out\files-ui-tests.exe" -municode @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+            if ($LASTEXITCODE) { throw 'Files UI test build failed' }
+        } -Produces "$out\files-ui-tests.exe"
+        Invoke-TestStep 'Files UI tests failed' {
+            & "$out\files-ui-tests.exe"
+            if ($LASTEXITCODE) { throw 'Files UI tests failed' }
+        } -Requires @("$out\files-ui-tests.exe")
         # Manual QA helper: three plain windows for trying layouts by hand (not run automatically).
-        & $Compiler c++ @common tests/live-fixtures.cpp -o "$out\live-fixtures.exe" -municode '-Wl,--subsystem,windows' @libs
-        if ($LASTEXITCODE) { throw 'Live fixture build failed' }
-        & $Compiler c++ @common tests/hot_swap.cpp -o "$out\hot-swap-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Hot swap test build failed' }
-        & "$out\hot-swap-tests.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'Hot swap precondition tests failed' }
-        & $Compiler c++ @common tests/recovery.cpp -o "$out\recovery-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Crash recovery test build failed' }
-        & "$out\recovery-tests.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'Crash recovery tests failed' }
-        & $Compiler c++ @common tests/resilience.cpp -o "$out\resilience-tests.exe" -municode @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
-        if ($LASTEXITCODE) { throw 'Resilience test build failed' }
-        & "$out\resilience-tests.exe"
-        if ($LASTEXITCODE) { throw 'Resilience tests failed' }
+        Invoke-TestStep 'Live fixture build failed' {
+            & $Compiler c++ @common tests/live-fixtures.cpp -o "$out\live-fixtures.exe" -municode '-Wl,--subsystem,windows' @libs
+            if ($LASTEXITCODE) { throw 'Live fixture build failed' }
+        } -Produces "$out\live-fixtures.exe"
+        Invoke-TestStep 'Hot swap test build failed' {
+            & $Compiler c++ @common tests/hot_swap.cpp -o "$out\hot-swap-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Hot swap test build failed' }
+        } -Produces "$out\hot-swap-tests.exe"
+        Invoke-TestStep 'Hot swap precondition tests failed' {
+            & "$out\hot-swap-tests.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'Hot swap precondition tests failed' }
+        } -Requires @("$out\hot-swap-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Crash recovery test build failed' {
+            & $Compiler c++ @common tests/recovery.cpp -o "$out\recovery-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Crash recovery test build failed' }
+        } -Produces "$out\recovery-tests.exe"
+        Invoke-TestStep 'Crash recovery tests failed' {
+            & "$out\recovery-tests.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'Crash recovery tests failed' }
+        } -Requires @("$out\recovery-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Resilience test build failed' {
+            & $Compiler c++ @common tests/resilience.cpp -o "$out\resilience-tests.exe" -municode @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+            if ($LASTEXITCODE) { throw 'Resilience test build failed' }
+        } -Produces "$out\resilience-tests.exe"
+        Invoke-TestStep 'Resilience tests failed' {
+            & "$out\resilience-tests.exe"
+            if ($LASTEXITCODE) { throw 'Resilience tests failed' }
+        } -Requires @("$out\resilience-tests.exe")
         foreach ($tip in @('tip-a', 'tip-b')) {
-            & $Compiler c++ @common tests/tooltip_module.cpp -shared -o "$out\$tip.dll" @libs -luxtheme -lwindowscodecs -luuid -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
-            if ($LASTEXITCODE) { throw 'Tooltip stand-in module build failed' }
+            Invoke-TestStep 'Tooltip stand-in module build failed' {
+                & $Compiler c++ @common tests/tooltip_module.cpp -shared -o "$out\$tip.dll" @libs -luxtheme -lwindowscodecs -luuid -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+                if ($LASTEXITCODE) { throw 'Tooltip stand-in module build failed' }
+            } -Produces "$out\$tip.dll"
         }
-        & $Compiler c++ @common tests/crash.cpp -o "$out\crash-tests.exe" -municode @libs -ldbghelp
-        if ($LASTEXITCODE) { throw 'Crash test build failed' }
-        & "$out\crash-tests.exe" $out
-        if ($LASTEXITCODE) { throw 'Crash tests failed' }
-        & $Compiler c++ @common tests/safe_mode.cpp -o "$out\safe-mode-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Safe mode test build failed' }
-        & "$out\safe-mode-tests.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'Safe mode tests failed' }
-        & $Compiler c++ @common tests/glass.cpp -o "$out\glass-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Glass test build failed' }
-        & "$out\glass-tests.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'Glass tests failed' }
-        & $Compiler c++ @common tests/panel_autohide.cpp -o "$out\panel-autohide-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Panel auto-hide test build failed' }
-        & "$out\panel-autohide-tests.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'Panel auto-hide tests failed' }
-        & $Compiler c++ @common tests/peek_ui.cpp -o "$out\peek-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Quick preview test build failed' }
-        & "$out\peek-tests.exe" "$out\ShellarchyPeek.exe"
-        if ($LASTEXITCODE) { throw 'Quick preview tests failed' }
-        & $Compiler c++ @common tests/actions_ui.cpp -o "$out\actions-tests.exe" -municode @libs -luuid -lwindowscodecs -loleaut32
-        if ($LASTEXITCODE) { throw 'Actions test build failed' }
-        & "$out\actions-tests.exe" "$out\ShellarchyActions.exe"
-        if ($LASTEXITCODE) { throw 'Actions tests failed' }
-        & $Compiler c++ @common tests/actions_explorer.cpp -o "$out\actions-explorer-tests.exe" -municode @libs
-        if ($LASTEXITCODE) { throw 'Actions explorer test build failed' }
-        & "$out\actions-explorer-tests.exe"
-        if ($LASTEXITCODE) { throw 'Actions explorer tests failed' }
-        & $Compiler c++ @common tests/game_idle.cpp -o "$out\game-idle-tests.exe" -municode @libs -ldbghelp
-        if ($LASTEXITCODE) { throw 'Game idle test build failed' }
-        & "$out\game-idle-tests.exe" "$out\Shellarchy.exe"
-        if ($LASTEXITCODE) { throw 'Game idle tests failed' }
-        & (Join-Path $PSScriptRoot 'tests\optimizer.ps1') -BuildDirectory $OutputDirectory
-        & (Join-Path $PSScriptRoot 'tests\shell.ps1') -BuildDirectory $OutputDirectory
+        Invoke-TestStep 'Crash test build failed' {
+            & $Compiler c++ @common tests/crash.cpp -o "$out\crash-tests.exe" -municode @libs -ldbghelp
+            if ($LASTEXITCODE) { throw 'Crash test build failed' }
+        } -Produces "$out\crash-tests.exe"
+        Invoke-TestStep 'Crash tests failed' {
+            & "$out\crash-tests.exe" $out
+            if ($LASTEXITCODE) { throw 'Crash tests failed' }
+        } -Requires @("$out\crash-tests.exe")
+        Invoke-TestStep 'Safe mode test build failed' {
+            & $Compiler c++ @common tests/safe_mode.cpp -o "$out\safe-mode-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Safe mode test build failed' }
+        } -Produces "$out\safe-mode-tests.exe"
+        Invoke-TestStep 'Safe mode tests failed' {
+            & "$out\safe-mode-tests.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'Safe mode tests failed' }
+        } -Requires @("$out\safe-mode-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Glass test build failed' {
+            & $Compiler c++ @common tests/glass.cpp -o "$out\glass-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Glass test build failed' }
+        } -Produces "$out\glass-tests.exe"
+        Invoke-TestStep 'Glass tests failed' {
+            & "$out\glass-tests.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'Glass tests failed' }
+        } -Requires @("$out\glass-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Panel auto-hide test build failed' {
+            & $Compiler c++ @common tests/panel_autohide.cpp -o "$out\panel-autohide-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Panel auto-hide test build failed' }
+        } -Produces "$out\panel-autohide-tests.exe"
+        Invoke-TestStep 'Panel auto-hide tests failed' {
+            & "$out\panel-autohide-tests.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'Panel auto-hide tests failed' }
+        } -Requires @("$out\panel-autohide-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Quick preview test build failed' {
+            & $Compiler c++ @common tests/peek_ui.cpp -o "$out\peek-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Quick preview test build failed' }
+        } -Produces "$out\peek-tests.exe"
+        Invoke-TestStep 'Quick preview tests failed' {
+            & "$out\peek-tests.exe" "$out\ShellarchyPeek.exe"
+            if ($LASTEXITCODE) { throw 'Quick preview tests failed' }
+        } -Requires @("$out\peek-tests.exe","$out\ShellarchyPeek.exe")
+        Invoke-TestStep 'Actions test build failed' {
+            & $Compiler c++ @common tests/actions_ui.cpp -o "$out\actions-tests.exe" -municode @libs -luuid -lwindowscodecs -loleaut32
+            if ($LASTEXITCODE) { throw 'Actions test build failed' }
+        } -Produces "$out\actions-tests.exe"
+        Invoke-TestStep 'Actions tests failed' {
+            & "$out\actions-tests.exe" "$out\ShellarchyActions.exe"
+            if ($LASTEXITCODE) { throw 'Actions tests failed' }
+        } -Requires @("$out\actions-tests.exe","$out\ShellarchyActions.exe")
+        Invoke-TestStep 'Actions explorer test build failed' {
+            & $Compiler c++ @common tests/actions_explorer.cpp -o "$out\actions-explorer-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Actions explorer test build failed' }
+        } -Produces "$out\actions-explorer-tests.exe"
+        Invoke-TestStep 'Actions explorer tests failed' {
+            & "$out\actions-explorer-tests.exe"
+            if ($LASTEXITCODE) { throw 'Actions explorer tests failed' }
+        } -Requires @("$out\actions-explorer-tests.exe")
+        Invoke-TestStep 'Game idle test build failed' {
+            & $Compiler c++ @common tests/game_idle.cpp -o "$out\game-idle-tests.exe" -municode @libs -ldbghelp
+            if ($LASTEXITCODE) { throw 'Game idle test build failed' }
+        } -Produces "$out\game-idle-tests.exe"
+        Invoke-TestStep 'Game idle tests failed' {
+            & "$out\game-idle-tests.exe" "$out\Shellarchy.exe"
+            if ($LASTEXITCODE) { throw 'Game idle tests failed' }
+        } -Requires @("$out\game-idle-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'optimizer' { & (Join-Path $PSScriptRoot 'tests\optimizer.ps1') -BuildDirectory $OutputDirectory }
+        Invoke-TestStep 'shell' { & (Join-Path $PSScriptRoot 'tests\shell.ps1') -BuildDirectory $OutputDirectory }
     }
     if ($Applications) {
         & $Compiler c++ @common tests/tiling_applications.cpp -o "$out\tiling-application-tests.exe" -municode @libs -limm32
@@ -237,4 +381,8 @@ try {
         }
     }
 } finally { Pop-Location }
+if ($testFailures.Count) {
+    Write-Host ("Failed test steps: " + ($testFailures -join '; '))
+    exit 1
+}
 Write-Host "Built: $out\Shellarchy.exe"
