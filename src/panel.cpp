@@ -56,7 +56,7 @@ struct Panel {
     bool dragging = false;
     // Edit mode: a whole part of the bar (panel::Block) held by the pointer, or -1; `donePressed` while the button is held.
     int dragBlock = -1;
-    bool blockMoved = false, donePressed = false;
+    bool blockMoved = false, donePressed = false, editGestureRecorded = false;
     // Vertical panels show a window as its icon: handle (owned only when it came from SHGetFileInfo) and D2D bitmap.
     struct TaskIcon {
         HICON icon = nullptr;
@@ -710,9 +710,58 @@ static bool saveOrder() {
     bool plain = blockOrder == panel::defaultOrder();
     return saveResult(writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str()));
 }
+#define SHELLARCHY_PANEL_DRAFT 1
+struct EditSnapshot {
+    struct Tasks { HWND panel; std::vector<HWND> order, tasks; bool custom; };
+    std::vector<panel::Block> order;
+    int height=42;
+    std::vector<Tasks> tasks;
+};
+static EditSnapshot editOriginal;
+static std::vector<EditSnapshot> editUndo;
+static HWND editPreviousFocus=nullptr;
+static int editSelected=0;
+static bool releasingEditCapture=false;
+static EditSnapshot snapshotEdit() {
+    EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
+    for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
+    return s;
+}
+static void restoreEdit(const EditSnapshot& s) {
+    bool resized=panelHeight!=s.height;
+    blockOrder=s.order; panelHeight=s.height;
+    for(auto p:panels) {
+        auto found=std::find_if(s.tasks.begin(),s.tasks.end(),[&](const auto& t){return t.panel==p->w;});
+        if(found!=s.tasks.end()) {
+            // Keep newly opened windows, drop destroyed ones; never resurrect stale HWNDs.
+            auto live=p->tasks; p->tasks.clear();
+            for(auto w:found->tasks) if(IsWindow(w) && std::find(live.begin(),live.end(),w)!=live.end()) p->tasks.push_back(w);
+            for(auto w:live) if(IsWindow(w) && std::find(p->tasks.begin(),p->tasks.end(),w)==p->tasks.end()) p->tasks.push_back(w);
+            p->customOrder=found->custom; p->order=found->order;
+        }
+        if(resized) place(p);
+    }
+    repaintAll();
+}
+static void rememberEdit() {
+    if(!editing)return;
+    if(editUndo.size()==20) editUndo.erase(editUndo.begin());
+    editUndo.push_back(snapshotEdit());
+}
+static void rememberGesture(Panel* p) { if(editing && !p->editGestureRecorded) { rememberEdit(); p->editGestureRecorded=true; } }
+static void undoEdit() {
+    if(!editing || editUndo.empty())return;
+    auto s=std::move(editUndo.back()); editUndo.pop_back(); restoreEdit(s);
+}
+static void releasePanelCapture(HWND w) {
+    releasingEditCapture=true;
+    if(GetCapture()==w)ReleaseCapture();
+    releasingEditCapture=false;
+}
 static void setEditing(bool on) {
     if (editing == on) return;
     if (on) {
+        editOriginal=snapshotEdit(); editUndo.clear(); editSelected=0; editPreviousFocus=GetForegroundWindow();
         trayKept = 0;
         trayKeptOn = nullptr;
         for (auto p : panels)
@@ -720,11 +769,21 @@ static void setEditing(bool on) {
                 trayKept = length;
                 trayKeptOn = p->monitor;
             }
-    }
+    } else restoreEdit(editOriginal);
     editing = on;
     for (auto p : panels) {
         p->dragBlock = -1;
-        p->donePressed = false;
+        p->donePressed = p->dragging = p->blockMoved = p->editGestureRecorded = false;
+        p->dragWindow=nullptr;
+        releasePanelCapture(p->w);
+        auto style=GetWindowLongPtrW(p->w,GWL_EXSTYLE);
+        if(on) {
+            SetPropW(p->w,L"Shellarchy.EditPreviousNoActivate",(HANDLE)(ULONG_PTR)((style&WS_EX_NOACTIVATE)?2:1));
+            SetWindowLongPtrW(p->w,GWL_EXSTYLE,style&~WS_EX_NOACTIVATE);
+        } else {
+            auto previous=(ULONG_PTR)RemovePropW(p->w,L"Shellarchy.EditPreviousNoActivate");
+            if(previous==2) SetWindowLongPtrW(p->w,GWL_EXSTYLE,style|WS_EX_NOACTIVATE);
+        }
         if (on)
             SetPropW(p->w, L"Shellarchy.PanelEditing", (HANDLE)1); // the tray window hides itself meanwhile (tray.cpp)
         else
@@ -732,6 +791,49 @@ static void setEditing(bool on) {
     }
     repaintAll();
     PostMessageW(host.window, EV_REFRESH, 0, 0);
+    if(on && !panels.empty()) { SetForegroundWindow(panels.front()->w); SetFocus(panels.front()->w); }
+    if(!on) {
+        HWND foreground=GetForegroundWindow();
+        bool ours=std::any_of(panels.begin(),panels.end(),[&](auto p){return p->w==foreground;});
+        if(ours && IsWindow(editPreviousFocus)) SetForegroundWindow(editPreviousFocus);
+        editPreviousFocus=nullptr; editUndo.clear();
+    }
+}
+static bool finishEditing() {
+    if(!editing)return false;
+    ConfigTransaction tx(host.config);
+    auto text=panel::formatOrder(blockOrder);
+    bool ok=tx.begin() && (blockOrder==panel::defaultOrder() ? tx.remove(L"appearance",L"panelOrder") : tx.write(L"appearance",L"panelOrder",text)) &&
+            tx.write(L"appearance",L"panelHeight",std::to_wstring(panelHeight)) && tx.commit();
+    if(!saveResult(ok))return false;
+    editOriginal=snapshotEdit(); // End through the same cleanup, accepting this draft instead of restoring the old one.
+    setEditing(false); command(host,ReloadConfig); return true;
+}
+static void resetDraftOrder() {
+    if(blockOrder==panel::defaultOrder())return;
+    rememberEdit(); blockOrder=panel::defaultOrder(); repaintAll();
+}
+static void changeDraftHeight(int delta) {
+    int next=std::clamp(panelHeight+delta,28,90);
+    if(next==panelHeight)return;
+    rememberEdit(); panelHeight=next; for(auto p:panels)place(p); repaintAll();
+}
+static void cancelForDisplayChange() { if(editing)setEditing(false); }
+static bool editKey(HWND,WPARAM key,bool ctrl,bool shift) {
+    if(!editing)return false;
+    if(key==VK_ESCAPE) {setEditing(false);return true;}
+    if(key==VK_RETURN) {finishEditing();return true;}
+    if(ctrl && key=='Z') {undoEdit();return true;}
+    if(key==VK_TAB) {editSelected=(editSelected+(shift?panel::BlockCount-1:1))%panel::BlockCount;repaintAll();return true;}
+    bool vertical=panel::isVertical(edge);
+    int step=key==(vertical?VK_UP:VK_LEFT)?-1:key==(vertical?VK_DOWN:VK_RIGHT)?1:0;
+    if(step) {
+        auto from=std::find(blockOrder.begin(),blockOrder.end(),(panel::Block)editSelected);
+        int index=(int)(from-blockOrder.begin()),next=index+step;
+        if(from!=blockOrder.end() && next>=0 && next<(int)blockOrder.size()) { rememberEdit(); std::swap(blockOrder[index],blockOrder[next]); repaintAll(); }
+        return true;
+    }
+    return false;
 }
 // The tray window sits where this panel's layout puts it (screen position in the property; tray.cpp reads it).
 static void publishTray(Panel* p) {
@@ -771,6 +873,7 @@ static void dragBlockTo(Panel* p, POINT pt) {
     auto next = rest;
     next.insert(next.begin() + where, held);
     if (next == blockOrder) return;
+    rememberGesture(p);
     blockOrder = next;
     p->blockMoved = true;
     repaintAll();
@@ -971,7 +1074,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             if (r.right <= r.left || r.bottom <= r.top) continue;
             auto box = render::rect(r);
             box = D2D1::RectF(box.left + 1 * s, box.top + 1 * s, box.right - 1 * s, box.bottom - 1 * s);
-            bool held = p->dragBlock == i;
+            bool held = p->dragBlock == i || editSelected==i;
             render::fillRound(dc, box, ui::radius::Button * s, render::color(t.accent, held ? .24f : .07f));
             render::strokeRound(dc, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), ui::radius::Button * s,
                                 render::color(t.accent, held ? .95f : .45f), 1.f);
@@ -1091,23 +1194,20 @@ static void editMenu(HWND w) {
         return entry;
     };
     auto c = ui::popup(device, menuStyle(w), w,
-                       {item(7011, tr::pick(L"Done", L"Готово")), MenuItem::line(),
+                       {item(7011, tr::pick(L"Done", L"Готово")), item(7015,tr::pick(L"Cancel",L"Отмена")),
+                        item(7016,tr::pick(L"Undo · Ctrl+Z",L"Отменить шаг · Ctrl+Z")), MenuItem::line(),
                         item(7012, tr::pick(L"Default order", L"Порядок по умолчанию")),
                         item(7013, tr::pick(L"Bigger panel", L"Панель крупнее")),
                         item(7014, tr::pick(L"Smaller panel", L"Панель мельче"))},
                        menuPlacement(w));
-    if (c == 7011) setEditing(false);
+    if (c == 7011) finishEditing();
+    if (c == 7015) setEditing(false);
+    if (c == 7016) undoEdit();
     if (c == 7012) {
-        blockOrder = panel::defaultOrder();
-        saveOrder();
-        repaintAll();
-        PostMessageW(host.window, EV_REFRESH, 0, 0);
+        resetDraftOrder();
     }
     if (c == 7013 || c == 7014) {
-        int height = std::clamp(panelHeight + (c == 7013 ? 6 : -6), 28, 90); // the range Settings allows
-        panelHeight=height;
-        if (saveResult(writeConfigValue(host.config, L"appearance", L"panelHeight", std::to_wstring(height).c_str()))) command(host, ReloadConfig);
-        else { for(auto p:panels) place(p); repaintAll(); }
+        changeDraftHeight(c==7013?6:-6);
     }
 }
 static void menu(HWND w) {
@@ -1383,6 +1483,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     switch (m) {
+        case WM_KEYDOWN:
+            if(editKey(w,a,GetKeyState(VK_CONTROL)<0,GetKeyState(VK_SHIFT)<0))return 0;
+            break;
+        case WM_GETDLGCODE: return editing ? DLGC_WANTALLKEYS : 0;
+        case WM_MOUSEACTIVATE: return editing ? MA_ACTIVATE : MA_NOACTIVATE;
         case WM_CREATE:
             p->dpi = GetDpiForWindow(w);
             p->theme.init(host.config, p->dpi);
@@ -1426,6 +1531,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     }
                     size_t index = from - p->tasks.begin();
                     if (best != index) {
+                        rememberGesture(p);
                         p->tasks.erase(from);
                         p->tasks.insert(p->tasks.begin() + best, p->dragWindow);
                         p->order = p->tasks;
@@ -1490,9 +1596,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_CANCELMODE:
+            if(editing) {setEditing(false);return 0;}
             if (GetCapture() == w) ReleaseCapture();
             [[fallthrough]];
         case WM_CAPTURECHANGED:
+            if(editing && !releasingEditCapture) {setEditing(false);return 0;}
             if (p->press.held) {
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
@@ -1504,7 +1612,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->donePressed = false;
             if (p->blockMoved) { // the order is written once the part is let go (or the capture is lost)
                 p->blockMoved = false;
-                saveOrder();
+                // A draft is persisted only by Done, never by a drop or capture loss.
             }
             InvalidateRect(w, nullptr, FALSE);
             return 0;
@@ -1521,6 +1629,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
             if (PtInRect(&p->layout.more,pt) || (editing && (PtInRect(&p->layout.cancel,pt) || PtInRect(&p->layout.reset,pt)))) return 0;
             if (editing) { // nothing is pressed in edit mode: the button, a window icon or a part of the bar is picked up
+                p->editGestureRecorded=false;
                 p->dragging = false;
                 p->dragFrom = pt;
                 if (PtInRect(&p->layout.done, pt)) {
@@ -1623,6 +1732,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_ACTIVATE:
+            if(editing && LOWORD(a)==WA_INACTIVE) PostMessageW(w,WM_APP+95,0,0);
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};
                 d.hWnd = w;
@@ -1650,10 +1760,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (m==WM_LBUTTONUP && PtInRect(&p->layout.more,pt)) { moreMenu(p); return 0; }
             if (editing && m==WM_LBUTTONUP && PtInRect(&p->layout.cancel,pt)) { setEditing(false); return 0; }
-            if (editing && m==WM_LBUTTONUP && PtInRect(&p->layout.reset,pt)) { blockOrder=panel::defaultOrder(); saveOrder(); repaintAll(); return 0; }
+            if (editing && m==WM_LBUTTONUP && PtInRect(&p->layout.reset,pt)) { resetDraftOrder(); return 0; }
             if (m == WM_LBUTTONUP && p->dragWindow) {
                 bool carried = p->dragging;
-                ReleaseCapture(); // WM_CAPTURECHANGED clears the drag state
+                releasePanelCapture(w); // A normal drop keeps the draft; unexpected capture loss cancels it.
                 if (carried) {
                     InvalidateRect(w, nullptr, FALSE);
                     return 0; // a drop is not a click: the window is not activated
@@ -1662,8 +1772,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (editing) {
                 if (m == WM_LBUTTONUP) {
                     bool finish = p->donePressed && PtInRect(&p->layout.done, pt);
-                    if (GetCapture() == w) ReleaseCapture();
-                    if (finish) setEditing(false);
+                    releasePanelCapture(w);
+                    if (finish) finishEditing();
                 } else if (m == WM_RBUTTONUP)
                     editMenu(w);
                 return 0;
@@ -1734,6 +1844,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_DESTROY:
+            if(editing)setEditing(false);
+            RemovePropW(w,L"Shellarchy.EditPreviousNoActivate");
             p->saveNotice.destroy();
             RemovePropW(w, L"Shellarchy.TrayOverflow");
             RemovePropW(w, L"Shellarchy.PanelIconState");
@@ -1759,6 +1871,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             acceptIcons(p);
             if (!gameFront) InvalidateRect(w, nullptr, FALSE);
             return 0;
+        case WM_APP+95: {
+            DWORD pid=0; auto foreground=GetForegroundWindow(); GetWindowThreadProcessId(foreground,&pid);
+            if(editing && pid && pid!=GetCurrentProcessId())setEditing(false);
+            return 0;
+        }
         case WM_NCDESTROY:
             SetWindowLongPtrW(w, GWLP_USERDATA, 0);
             break;
@@ -1867,6 +1984,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         else if (a == EVENT_SYSTEM_MOVESIZEEND) tilingOverlay.end();
     }
     if (m == EV_CONFIG) {
+        if(editing)setEditing(false);
         wallpapers.configure(host, current);
         startLivePause();
         tilingGroups.update(device,host,true);
@@ -1888,6 +2006,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (desktop) InvalidateRect(desktop, nullptr, TRUE);
     }
     if (m == EV_DISPLAY) {
+        cancelForDisplayChange();
         tilingGroups.destroy();
         tilingFrame.hide();
         tilingOverlay.end();
@@ -1929,6 +2048,7 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
     return tilingNotice.filter(message);
 }
 extern "C" __declspec(dllexport) void Stop() {
+    if(editing)setEditing(false);
     Activity active(host);
     livePause.stop();
     wallpapers.stop();
