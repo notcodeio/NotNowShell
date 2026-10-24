@@ -1303,7 +1303,6 @@ static void editMenu(HWND w, int part) {
     if (c >= 7020 && c <= 7023) changeDraftLength(c == 7021, c == 7022 ? 75 : c == 7023 ? 50 : 100);
     if (c >= 7030 && c <= 7032) changeDraftAlign(c == 7030 ? 0 : c == 7031 ? 1 : 2);
     if (c >= 7040 && c <= 7043) changeDraftRadius(c == 7040 ? 0 : c == 7041 ? 8 : c == 7042 ? 20 : 100);
-    }
 }
 static void menu(HWND w) {
     HWND beforeMenu=GetForegroundWindow();

@@ -265,6 +265,7 @@ inline Layout compute(const Metrics& m) {
     const int done = m.editing ? scale(v ? 24 : 72,m.dpi) : 0;
     const int cancel = done, reset = m.editing ? scale(28,m.dpi) : 0;
     const int more = scale(v ? 24 : 40,m.dpi);
+    auto masked = [&](Block b) { return !m.editing && (m.hidden & (1u << (int)b)); }; // parts the user hid: no room, not in More
     auto update = [&] {
         sizes[(int)Block::Logo] = logo;
         sizes[(int)Block::Spaces] = spaceCount ? spaceCount*spaceCell+(spaceCount-1)*small : 0;
@@ -275,7 +276,6 @@ inline Layout compute(const Metrics& m) {
         for (int i = 0; i < BlockCount; ++i)
             if (masked((Block)i)) sizes[i] = 0;
     };
-    auto masked = [&](Block b) { return !m.editing && (m.hidden & (1u << (int)b)); }; // parts the user hid: no room, not in More
     bool overflow = false;
     auto total = [&] {
         update();
