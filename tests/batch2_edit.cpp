@@ -61,6 +61,18 @@ int main() {
     check(blockOrder==previousOrder,"Ctrl Z restores previous block order");
     resetDraftOrder(); undoEdit(); check(blockOrder==previousOrder,"default order is an undoable draft step");
     setEditing(false); check((GetWindowLongPtrW(p.w,GWL_EXSTYLE)&WS_EX_NOACTIVATE)!=0,"normal panel restores no-activate style");
+    auto first=CreateWindowExW(0,L"STATIC",L"A",WS_POPUP,0,0,10,10,nullptr,nullptr,wc.hInstance,nullptr);
+    auto second=CreateWindowExW(0,L"STATIC",L"B",WS_POPUP,0,0,10,10,nullptr,nullptr,wc.hInstance,nullptr);
+    p.tasks={first,second};p.order=p.tasks;p.customOrder=true;
+    setEditing(true);rememberEdit();std::swap(p.tasks[0],p.tasks[1]);p.order=p.tasks;undoEdit();
+    check(p.tasks==std::vector<HWND>{first,second},"Undo restores transient task icon order");
+    rememberEdit();std::swap(p.tasks[0],p.tasks[1]);p.order=p.tasks;setEditing(false);
+    check(p.tasks==std::vector<HWND>{first,second} && bytes(name)==original,"Cancel restores transient tasks without writing INI");
+    setEditing(true);auto r=p.layout.cancel;auto at=MAKELPARAM((r.left+r.right)/2,(r.top+r.bottom)/2);
+    SendMessageW(p.w,WM_LBUTTONUP,0,at);check(editing,"stray release does not activate Cancel");
+    SendMessageW(p.w,WM_LBUTTONDOWN,MK_LBUTTON,at);SendMessageW(p.w,WM_LBUTTONUP,0,at);
+    check(!editing && bytes(name)==original,"pressed Cancel button cancels the draft");
+    p.tasks.clear();p.order.clear();DestroyWindow(first);DestroyWindow(second);
     panels.clear(); DestroyWindow(p.w); p.theme.free(); device.reset(); UnregisterClassW(wc.lpszClassName,wc.hInstance);
     DeleteFileW(name); SetThreadDesktop(originalDesktop); CloseDesktop(desk);
     printf("%d/%d batch2 editor checks passed\n",passed,passed+failed); return failed?1:0;
