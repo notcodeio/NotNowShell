@@ -3,18 +3,30 @@
 // small stream (the compressed header of a 7z file) into memory, so the whole output doubles as the dictionary.
 #include <cstdint>
 #include <vector>
+#include <chrono>
 namespace lzma {
+struct Limits {
+    size_t outputBytes = 8u << 20, probabilityBytes = 8u << 20;
+    uint64_t operations = 256u << 20;
+    uint32_t timeoutMs = 1500;
+};
 // `props` = the 5 property bytes of the coder (lc/lp/pb and the dictionary size, which is not needed here), `in` = the packed stream,
 // `outSize` = the unpacked size the container states. False on any corruption.
-inline bool decode(const uint8_t* props, const uint8_t* in, size_t inSize, size_t outSize, std::vector<uint8_t>& out) {
-    if (inSize < 5 || props[0] >= 9 * 5 * 5) return false;
+inline bool decode(const uint8_t* props, const uint8_t* in, size_t inSize, size_t outSize, std::vector<uint8_t>& out,
+                   const Limits& limits = {}) {
+    out.clear();
+    if (!props || !in || inSize < 5 || props[0] >= 9 * 5 * 5 || outSize > limits.outputBytes ||
+        !limits.operations || !limits.timeoutMs) return false;
     unsigned d = props[0], lc = d % 9, lp = (d / 9) % 5, pb = d / 45;
+    if (((size_t)0x300 << (lc + lp)) > limits.probabilityBytes / sizeof(uint16_t)) return false;
     if (in[0] != 0) return false;
     out.assign(outSize, 0);
     size_t ip = 5;
     uint32_t range = 0xFFFFFFFFu, code = 0;
     for (int i = 1; i < 5; ++i) code = (code << 8) | in[i];
     bool bad = false;
+    uint64_t operations = 0;
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(limits.timeoutMs);
     auto normalize = [&] {
         if (range < (1u << 24)) {
             range <<= 8;
@@ -23,6 +35,10 @@ inline bool decode(const uint8_t* props, const uint8_t* in, size_t inSize, size_
         }
     };
     auto bit = [&](uint16_t& p) -> unsigned {
+        if (++operations > limits.operations || (!(operations & 4095) && std::chrono::steady_clock::now() >= deadline)) {
+            bad = true;
+            return 0;
+        }
         uint32_t bound = (range >> 11) * p;
         unsigned result;
         if (code < bound) {
@@ -41,6 +57,10 @@ inline bool decode(const uint8_t* props, const uint8_t* in, size_t inSize, size_
     auto direct = [&](unsigned count) -> uint32_t {
         uint32_t result = 0;
         while (count--) {
+            if (++operations > limits.operations || (!(operations & 4095) && std::chrono::steady_clock::now() >= deadline)) {
+                bad = true;
+                return 0;
+            }
             range >>= 1;
             code -= range;
             uint32_t t = 0u - (code >> 31);

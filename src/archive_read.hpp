@@ -484,70 +484,135 @@ inline bool listRar(const Source& src, std::vector<Item>& items) {
 // ---- 7-Zip -----------------------------------------------------------------------------------------------------------------
 // The file list of a 7z file; the header is read plainly or unpacked from its LZMA form (lzma_decode.hpp). Whatever cannot be read: false, and the preview
 // says so instead of listing.
-inline uint64_t sevenNumber(const std::vector<uint8_t>& b, size_t& p) {
-    if (p >= b.size()) return 0;
-    uint8_t first = b[p++], mask = 0x80;
-    uint64_t value = 0;
-    for (int i = 0; i < 8; ++i) {
-        if (!(first & mask)) {
-            uint64_t high = first & (mask - 1u);
-            value += high << (8 * i);
-            return value;
-        }
-        if (p >= b.size()) return value;
-        value |= (uint64_t)b[p++] << (8 * i);
-        mask >>= 1;
+#define SHELLARCHY_SEVEN_BUDGETS 1
+struct SevenLimits {
+    size_t headerBytes = 8u << 20, nameBytes = 8u << 20, memoryBytes = 64u << 20;
+    size_t items = MaxItems, streams = 65536;
+    uint64_t operations = 16u << 20;
+    DWORD timeoutMs = 1500;
+};
+struct SevenBudget {
+    const SevenLimits& limits;
+    ULONGLONG deadline;
+    uint64_t operations = 0, streams = 0, names = 0, memory = 0;
+    bool good = true;
+    explicit SevenBudget(const SevenLimits& value) : limits(value), deadline(GetTickCount64() + value.timeoutMs) {
+        good = value.streams <= (1u << 20) && value.items <= MaxItems && value.headerBytes <= (8u << 20) &&
+               value.nameBytes <= (8u << 20) && value.memoryBytes <= (128u << 20);
     }
-    return value;
-}
+    bool step(uint64_t n = 1) {
+        if (!good || n > limits.operations - std::min(limits.operations, operations) || GetTickCount64() >= deadline)
+            return good = false;
+        operations += n;
+        return true;
+    }
+    bool useStreams(uint64_t n) {
+        if (n > limits.streams || n > (uint64_t)limits.streams * 4 - std::min<uint64_t>((uint64_t)limits.streams * 4, streams))
+            return good = false;
+        streams += n;
+        return step();
+    }
+    bool name(uint64_t bytes) {
+        if (bytes > limits.nameBytes - std::min<uint64_t>(limits.nameBytes, names)) return good = false;
+        names += bytes;
+        return step();
+    }
+    bool allocate(uint64_t bytes) {
+        if (bytes > limits.memoryBytes - std::min<uint64_t>(limits.memoryBytes, memory)) return good = false;
+        memory += bytes;
+        return step();
+    }
+};
+struct SevenReader {
+    const std::vector<uint8_t>& bytes;
+    SevenBudget& budget;
+    size_t p = 0;
+    bool good = true;
+    bool ok() const { return good && budget.good; }
+    uint8_t byte() {
+        if (!ok() || !budget.step() || p >= bytes.size()) { good = false; p = bytes.size(); return 0; }
+        return bytes[p++];
+    }
+    bool skip(uint64_t n) {
+        if (!ok() || !budget.step() || p > bytes.size() || n > bytes.size() - p) {
+            good = false; p = bytes.size(); return false;
+        }
+        p += (size_t)n;
+        return true;
+    }
+    uint64_t number() {
+        uint8_t first = byte(), mask = 0x80;
+        uint64_t value = 0;
+        for (int i = 0; i < 8 && ok(); ++i) {
+            if (!(first & mask)) return value | (uint64_t)(first & (mask - 1u)) << (8 * i);
+            value |= (uint64_t)byte() << (8 * i);
+            mask >>= 1;
+        }
+        return value;
+    }
+};
 // An encoded header (0x17): a StreamsInfo that says where the packed real header lies and how it is packed. Only the one layout 7-Zip
 // writes for it is understood (one folder, one LZMA coder); anything else leaves `h` as it is and returns false.
-inline bool unpackSevenHeader(const Source& src, std::vector<uint8_t>& h) {
-    size_t p = 1;
-    if (p >= h.size() || h[p++] != 0x06) return false;
-    uint64_t packPos = sevenNumber(h, p), packStreams = sevenNumber(h, p), packSize = 0;
-    if (packStreams != 1 || p >= h.size() || h[p++] != 0x09) return false;
-    packSize = sevenNumber(h, p);
+inline bool unpackSevenHeader(const Source& src, std::vector<uint8_t>& h, SevenBudget& budget) {
+    SevenReader r{h, budget};
+    r.p = 1;
+    size_t& p = r.p;
+    if (p >= h.size() || r.byte() != 0x06) return false;
+    uint64_t packPos = r.number(), packStreams = r.number(), packSize = 0;
+    if (packStreams != 1 || p >= h.size() || r.byte() != 0x09) return false;
+    packSize = r.number();
     if (p >= h.size()) return false;
     if (h[p] == 0x0A) { // CRC of the packed stream: not checked
         ++p;
         if (p >= h.size()) return false;
-        if (!h[p++]) p += (size_t)((packStreams + 7) / 8);
-        p += (size_t)(4 * packStreams);
+        if (!r.byte()) r.skip((packStreams + 7) / 8);
+        r.skip(4 * packStreams);
     }
-    if (p >= h.size() || h[p++] != 0x00 || p >= h.size() || h[p++] != 0x07 || p >= h.size() || h[p++] != 0x0B) return false;
-    if (sevenNumber(h, p) != 1 || p + 2 >= h.size() || h[p++] != 0 || sevenNumber(h, p) != 1) return false;
-    uint8_t flags = h[p++];
+    if (p >= h.size() || r.byte() != 0x00 || p >= h.size() || r.byte() != 0x07 || p >= h.size() || r.byte() != 0x0B) return false;
+    if (r.number() != 1 || p + 2 >= h.size() || r.byte() != 0 || r.number() != 1) return false;
+    uint8_t flags = r.byte();
     static const uint8_t lzmaId[] = {0x03, 0x01, 0x01};
     if ((flags & 0x1F) != 3 || !(flags & 0x20) || p + 3 > h.size() || memcmp(&h[p], lzmaId, 3) != 0) return false;
-    p += 3;
-    if (sevenNumber(h, p) != 5 || p + 5 >= h.size()) return false;
+    r.skip(3);
+    if (r.number() != 5 || p + 5 >= h.size()) return false;
     uint8_t props[5];
     memcpy(props, &h[p], 5);
-    p += 5;
-    if (p >= h.size() || h[p++] != 0x0C) return false;
-    uint64_t unpackSize = sevenNumber(h, p);
-    if (unpackSize == 0 || unpackSize > (8u << 20) || packSize == 0 || packSize > (8u << 20) || 32 + packPos + packSize > src.size) return false;
+    r.skip(5);
+    if (p >= h.size() || r.byte() != 0x0C) return false;
+    uint64_t unpackSize = r.number();
+    if (!r.ok() || unpackSize == 0 || unpackSize > budget.limits.headerBytes || packSize == 0 ||
+        packSize > budget.limits.headerBytes || src.size < 32 || packPos > src.size - 32 || packSize > src.size - 32 - packPos ||
+        !budget.allocate(packSize) || !budget.allocate(unpackSize)) return false;
     std::vector<uint8_t> packed((size_t)packSize), real;
     if (!src.at(32 + packPos, packed.data(), packed.size())) return false;
-    if (!lzma::decode(props, packed.data(), packed.size(), (size_t)unpackSize, real)) return false;
+    lzma::Limits decodeLimits;
+    decodeLimits.outputBytes = budget.limits.headerBytes;
+    auto now = GetTickCount64();
+    if (now >= budget.deadline) return false;
+    decodeLimits.timeoutMs = (uint32_t)(budget.deadline - now);
+    if (!lzma::decode(props, packed.data(), packed.size(), (size_t)unpackSize, real, decodeLimits) || !budget.step()) return false;
     h = std::move(real);
     return true;
 }
-inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* compressedHeader = nullptr) {
+inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* compressedHeader = nullptr,
+                         const SevenLimits& limits = {}) {
     items.clear();
+    SevenBudget budget(limits);
+    if (!budget.step()) return false;
     uint8_t start[32];
     if (compressedHeader) *compressedHeader = false;
     if (!src.at(0, start, 32) || memcmp(start, "7z\xBC\xAF\x27\x1C", 6) != 0) return false;
     uint64_t offset = u64(start + 12), size = u64(start + 20);
     if (size == 0) return true; // an empty archive
-    if (size > (8u << 20) || 32 + offset + size > src.size) return false;
+    if (src.size < 32 || size > limits.headerBytes || offset > src.size - 32 || size > src.size - 32 - offset ||
+        !budget.allocate(size)) return false;
     std::vector<uint8_t> h((size_t)size);
     if (!src.at(32 + offset, h.data(), h.size())) return false;
     for (int layers = 0; layers < 2 && !h.empty() && h[0] == 0x17; ++layers)
-        if (!unpackSevenHeader(src, h)) break;
-    size_t p = 0;
-    if (h.empty() || h[p++] != 0x01) { // 0x17 left: an encoded header that could not be unpacked
+        if (!unpackSevenHeader(src, h, budget)) break;
+    SevenReader r{h, budget};
+    size_t& p = r.p;
+    if (h.empty() || r.byte() != 0x01) { // 0x17 left: an encoded header that could not be unpacked
         if (compressedHeader) *compressedHeader = true;
         return false;
     }
@@ -563,107 +628,117 @@ inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* comp
         std::vector<bool> folderCrc;
         std::vector<uint64_t> folderUnpack;
         auto digests = [&](uint64_t n, std::vector<bool>& defined) -> bool { // a digest list: "all defined" byte or a bit mask, then 4 bytes each
-            if (n > (1u << 20) || p >= h.size()) return false;
+            if (n > limits.streams || !budget.useStreams(n) || !budget.step(n) || p >= h.size()) return false;
             defined.assign((size_t)n, true);
-            if (!h[p++]) {
+            if (!r.byte()) {
                 for (uint64_t i = 0; i < n; ++i) {
                     size_t byte = p + (size_t)(i / 8);
                     if (byte >= h.size()) return false;
                     defined[(size_t)i] = (h[byte] & (0x80 >> (i % 8))) != 0;
                 }
-                p += (size_t)((n + 7) / 8);
+                r.skip((n + 7) / 8);
             }
             uint64_t count = 0;
             for (bool b : defined) count += b;
-            p += (size_t)(4 * count);
-            return p <= h.size();
+            r.skip(4 * count);
+            return r.ok() && p <= h.size();
         };
-        while (p < h.size()) {
-            uint8_t id = h[p++];
+        while (r.ok() && p < h.size()) {
+            uint8_t id = r.byte();
             if (id == 0x00) {
                 if (sizes.empty()) sizes = folderUnpack; // no SubStreamsInfo: one file per folder
                 return true;
             }
             if (id == 0x06) {
-                sevenNumber(h, p);
-                uint64_t packStreams = sevenNumber(h, p);
-                if (packStreams > 65536) return false;
-                while (p < h.size()) {
-                    uint8_t sub = h[p++];
+                r.number();
+                uint64_t packStreams = r.number();
+                if (!r.ok() || !budget.useStreams(packStreams)) return false;
+                while (r.ok() && p < h.size()) {
+                    uint8_t sub = r.byte();
                     if (sub == 0x00) break;
                     if (sub == 0x09)
-                        for (uint64_t i = 0; i < packStreams; ++i) sevenNumber(h, p);
+                        for (uint64_t i = 0; i < packStreams; ++i) r.number();
                     else if (sub == 0x0A) {
                         if (p >= h.size()) return false;
-                        if (!h[p++]) p += (size_t)((packStreams + 7) / 8); // not all defined
-                        p += (size_t)(4 * packStreams);
+                        if (!r.byte()) r.skip((packStreams + 7) / 8); // not all defined
+                        r.skip(4 * packStreams);
                     } else
                         return false;
                 }
             } else if (id == 0x07) {
-                if (p >= h.size() || h[p++] != 0x0B) return false;
-                uint64_t folders = sevenNumber(h, p);
-                if (folders > 65536) return false;
-                if (p >= h.size() || h[p++] != 0) return false; // external
-                for (uint64_t f = 0; f < folders; ++f) {
-                    uint64_t coders = sevenNumber(h, p);
-                    if (coders > 32) return false;
+                if (p >= h.size() || r.byte() != 0x0B) return false;
+                uint64_t folders = r.number();
+                if (!r.ok() || !budget.useStreams(folders)) return false;
+                if (p >= h.size() || r.byte() != 0) return false; // external
+                for (uint64_t f = 0; f < folders && r.ok(); ++f) {
+                    uint64_t coders = r.number();
+                    if (!r.ok() || !coders || coders > 32) return false;
                     uint64_t totalOut = 0, totalIn = 0;
-                    for (uint64_t c = 0; c < coders; ++c) {
+                    for (uint64_t c = 0; c < coders && r.ok(); ++c) {
                         if (p >= h.size()) return false;
-                        uint8_t flags = h[p++];
+                        uint8_t flags = r.byte();
                         size_t idSize = flags & 0x0F;
-                        p += idSize;
+                        if (!idSize || !r.skip(idSize)) return false;
                         uint64_t in = 1, out = 1;
                         if (flags & 0x10) {
-                            in = sevenNumber(h, p);
-                            out = sevenNumber(h, p);
-                            if (in > 32 || out > 32) return false;
+                            in = r.number();
+                            out = r.number();
+                            if (!in || !out || in > 32 || out > 32) return false;
                         }
                         totalIn += in;
                         totalOut += out;
                         if (flags & 0x20) {
-                            uint64_t props = sevenNumber(h, p);
-                            p += (size_t)props;
+                            uint64_t props = r.number();
+                            if (!r.skip(props)) return false;
                         }
                     }
                     uint64_t bind = totalOut ? totalOut - 1 : 0;
                     for (uint64_t b = 0; b < bind; ++b) {
-                        sevenNumber(h, p);
-                        sevenNumber(h, p);
+                        r.number();
+                        r.number();
                     }
-                    uint64_t packed = totalIn > bind ? totalIn - bind : 1;
+                    if (totalIn <= bind || !budget.useStreams(totalOut)) return false;
+                    uint64_t packed = totalIn - bind;
                     if (packed > 1)
-                        for (uint64_t k = 0; k < packed; ++k) sevenNumber(h, p);
+                        for (uint64_t k = 0; k < packed; ++k) r.number();
                     folderOutputs.push_back(totalOut);
                 }
-                if (p >= h.size() || h[p++] != 0x0C) return false;
-                for (uint64_t f = 0; f < folders; ++f) {
+                if (p >= h.size() || r.byte() != 0x0C) return false;
+                for (uint64_t f = 0; f < folders && r.ok(); ++f) {
                     uint64_t last = 0;
-                    for (uint64_t o = 0; o < folderOutputs[(size_t)f]; ++o) last = sevenNumber(h, p); // unpack sizes (the last one is the folder's)
+                    for (uint64_t o = 0; o < folderOutputs[(size_t)f]; ++o) last = r.number(); // unpack sizes (the last one is the folder's)
                     folderUnpack.push_back(last);
                 }
                 if (p < h.size() && h[p] == 0x0A) {
                     ++p;
                     if (!digests(folders, folderCrc)) return false;
                 }
-                if (p >= h.size() || h[p++] != 0x00) return false;
+                if (p >= h.size() || r.byte() != 0x00) return false;
                 streamsPerFolder.assign((size_t)folders, 1);
             } else if (id == 0x08) { // SubStreamsInfo: walked only to get past it (stream counts, sizes, CRCs)
-                while (p < h.size()) {
-                    uint8_t sub = h[p++];
+                while (r.ok() && p < h.size()) {
+                    uint8_t sub = r.byte();
                     if (sub == 0x00) break;
                     if (sub == 0x0D) {
                         for (auto& s : streamsPerFolder) {
-                            s = sevenNumber(h, p);
-                            if (s > (1u << 20)) return false;
+                            s = r.number();
+                            if (!r.ok() || !budget.useStreams(s)) return false;
                         }
                     } else if (sub == 0x09) {
                         sizes.clear();
                         for (size_t f = 0; f < streamsPerFolder.size(); ++f) {
                             uint64_t sum = 0;
-                            for (uint64_t k = 1; k < streamsPerFolder[f]; ++k) sum += sizes.emplace_back(sevenNumber(h, p));
-                            if (streamsPerFolder[f]) sizes.push_back(f < folderUnpack.size() && folderUnpack[f] >= sum ? folderUnpack[f] - sum : 0);
+                            for (uint64_t k = 1; k < streamsPerFolder[f] && r.ok(); ++k) {
+                                auto value = r.number();
+                                if (f >= folderUnpack.size() || !r.ok() || value > UINT64_MAX - sum ||
+                                    sum + value > folderUnpack[f]) return false;
+                                sizes.push_back(value);
+                                sum += value;
+                            }
+                            if (streamsPerFolder[f]) {
+                                if (f >= folderUnpack.size() || folderUnpack[f] < sum) return false;
+                                sizes.push_back(folderUnpack[f] - sum);
+                            }
                         }
                     } else if (sub == 0x0A) {
                         uint64_t n = 0;
@@ -680,53 +755,64 @@ inline bool listSevenZip(const Source& src, std::vector<Item>& items, bool* comp
         return false;
     };
     if (p >= h.size()) return false;
-    uint8_t id = h[p++];
+    uint8_t id = r.byte();
     if (id == 0x04) {
-        if (!skipStreams()) {
-            if (p >= h.size()) return false;
-        }
+        if (!skipStreams() || !r.ok()) return false;
         if (p >= h.size()) return false;
-        id = h[p++];
+        id = r.byte();
     }
     if (id != 0x05) return false;
-    uint64_t count = sevenNumber(h, p);
-    if (count > MaxItems) count = MaxItems;
-    while (p < h.size()) {
-        uint8_t property = h[p++];
-        if (property == 0x00) break;
-        uint64_t length = sevenNumber(h, p);
-        if (p + length > h.size()) break;
+    uint64_t count = r.number();
+    if (!r.ok() || count > limits.items || count > MaxItems) return false;
+    bool filesEnded = false;
+    while (r.ok() && p < h.size()) {
+        uint8_t property = r.byte();
+        if (property == 0x00) { filesEnded = true; break; }
+        uint64_t length = r.number();
+        if (!r.ok() || p > h.size() || length > h.size() - p) return false;
         size_t next = p + (size_t)length;
         if (property == 0x0E || property == 0x0F) { // bit masks: files without a stream; of those, the empty files (the rest are folders)
+            uint64_t bits = property == 0x0E ? count : (uint64_t)std::count(emptyStream.begin(), emptyStream.end(), true);
+            if (length != (bits + 7) / 8 || !budget.step(bits)) return false;
             auto& mask = property == 0x0E ? emptyStream : emptyFile;
             mask.clear();
-            for (size_t b = 0; b < (size_t)length * 8 && mask.size() < MaxItems; ++b) mask.push_back((h[p + b / 8] & (0x80 >> (b % 8))) != 0);
+            for (size_t b = 0; b < (size_t)length * 8 && mask.size() < count; ++b) mask.push_back((h[p + b / 8] & (0x80 >> (b % 8))) != 0);
         }
         if (property == 0x11) { // names, UTF-16
-            if (p < next && h[p] == 0) ++p;
+            if (p >= next || r.byte() != 0 || (next - p) % 2) return false;
             std::wstring name;
             for (; p + 1 < next; p += 2) {
+                if (!budget.name(2)) return false;
                 wchar_t c = (wchar_t)(h[p] | (h[p + 1] << 8));
                 if (c == 0) {
-                    names.push_back(name);
+                    if (names.size() >= count) return false;
+                    names.push_back(std::move(name));
                     name.clear();
                 } else
                     name += c == L'\\' ? L'/' : c;
             }
+            if (!name.empty() || names.size() != count) return false;
         }
-        p = next;
+        if (!r.skip(next - p)) return false;
     }
+    if (!filesEnded || !r.ok() || names.size() != count || p >= h.size() || r.byte() != 0 || !r.ok()) return false;
+    std::vector<Item> result;
+    if (!budget.allocate(count * sizeof(Item))) return false;
+    result.reserve((size_t)count);
     size_t stream = 0, empty = 0;
     for (size_t i = 0; i < names.size(); ++i) {
+        if (!budget.step()) return false;
         Item item;
-        item.name = names[i];
+        item.name = std::move(names[i]);
         if (i < emptyStream.size() && emptyStream[i]) {
             item.directory = !(empty < emptyFile.size() && emptyFile[empty]);
             ++empty;
         } else if (stream < sizes.size())
             item.size = sizes[stream++];
-        items.push_back(std::move(item));
+        result.push_back(std::move(item));
     }
+    if (!r.ok() || !budget.step()) return false;
+    items = std::move(result);
     return !items.empty();
 }
 // ---- Text of packed documents ---------------------------------------------------------------------------------------------
