@@ -1440,6 +1440,13 @@ static void dropFloating(Client& client, POINT point) {
     refresh();
 }
 static void dragEvent(DWORD event, HWND w) {
+    if (event == EVENT_SYSTEM_MOVESIZESTART) { // why a drag does or does not get a preview: one line per drag in the log
+        auto probe = find(w);
+        wchar_t line[200];
+        swprintf(line, 200, L"drag start: managed=%d floating=%d source=%d smartFloating=%d tiling=%d zoomed=%d", probe != nullptr, probe ? probe->floating : -1,
+                 probe ? probe->floatSource : -1, probe ? probe->smartFloating : -1, (int)tiling, (int)IsZoomed(w));
+        startupLog(host, line);
+    }
     if (auto floater = find(w); floater && tiling && floatMayTile(*floater)) { // the layout is left alone while a floating window is carried
         if (event == EVENT_SYSTEM_MOVESIZESTART) floatDrag = w;
         else if (event == EVENT_SYSTEM_MOVESIZEEND && floatDrag == w) { floatDrag = nullptr; { POINT cursor{}; GetCursorPos(&cursor); dropFloating(*floater, cursor); } }
