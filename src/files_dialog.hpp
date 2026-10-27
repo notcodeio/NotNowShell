@@ -316,7 +316,7 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
     RECT area{};
     if (!owner || !GetWindowRect(owner, &area)) SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0); // no owner (a worker thread): the work area
     int x = (area.left + area.right - width) / 2, y = (area.top + area.bottom - height) / 2 - (int)(40 * s);
-    auto window = CreateWindowExW(WS_EX_LAYERED | WS_EX_DLGMODALFRAME, type.lpszClassName, spec.title.c_str(),
+    auto window = CreateWindowExW(WS_EX_LAYERED, type.lpszClassName, spec.title.c_str(),
                                   WS_POPUP | WS_CLIPCHILDREN, x, y, width, height, owner, nullptr, instance, nullptr);
     if (!window) { if (registered) UnregisterClassW(type.lpszClassName, instance); return false; }
     d.window = window;
@@ -344,8 +344,9 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
     EnableWindow(d.nativeButtons[0], d.valid);
     DWORD rounding = 2;
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &rounding, sizeof(rounding));
-    COLORREF border = ui::blend(st.bg, st.fg, (int)(ui::alpha::Border * 200));
-    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+    COLORREF border = ui::blend(st.bg, st.fg, (int)(ui::alpha::Border * 100)); // the hairline every other window has
+    if (st.glass) glass::noBorder(window); // glass: the card draws its own edge (no second, brighter system line)
+    else DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     SetLayeredWindowAttributes(window, 0, ui::reducedMotion() ? 255 : 0, LWA_ALPHA);
     if (ui::reducedMotion()) d.open = 1.f;
     EnableWindow(owner, FALSE);
