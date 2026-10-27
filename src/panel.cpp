@@ -2540,8 +2540,8 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_GROUPS)tilingGroups.update(device,host);
     if (m == EV_DRAG) {
         if(a==EVENT_SYSTEM_MOVESIZESTART)tilingGroups.destroy();
-        if (a == EVENT_SYSTEM_MOVESIZESTART && tiled && ini(host.config, L"windows", L"layout") == L"smart")
-            tilingOverlay.start(device, host, (HWND)b);
+        if (a == EVENT_SYSTEM_MOVESIZESTART && tiled && GetPrivateProfileIntW(L"windows", L"dragPreview", 1, host.config) != 0)
+            tilingOverlay.start(device, host, (HWND)b); // every layout: the target of the drop is shown while the window is carried
         else if (a == EVENT_SYSTEM_MOVESIZEEND) tilingOverlay.end();
     }
     if (m == EV_CONFIG) {
