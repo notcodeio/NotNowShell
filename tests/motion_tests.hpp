@@ -99,6 +99,27 @@ template <class Check> void runMotionTests(Check check) {
               tileDuration(300) < TileMaxMs,
           "glide duration grows with the distance within 120..180 ms");
     check(blendEdges(a, b, 0.f) == a && blendEdges(a, b, 1.f) == b && blendEdges(a, b, .5f).left == 100, "edges blend linearly");
+    // A reversal changes only the target, never the displayed coordinate at that moment.
+    for (float part : {.25f,.5f,.75f}) {
+        DirectedSlide slide;
+        slide.begin(0.f,1.f,0,Close);
+        double at = part * Close * 1000;
+        float visible = slide.value(at);
+        slide.begin(visible,0.f,at,Open);
+        check(std::fabs(slide.value(at)-visible)<.000001f,"panel reversal preserves its displayed offset exactly");
+        check(slide.value(at+1)<=visible && slide.value(at+1000)==0.f,"reversed panel moves towards the new endpoint");
+        float redirected=slide.value(at+4);
+        slide.begin(redirected,1.f,at+4,Close);
+        check(std::fabs(slide.value(at+4)-redirected)<.000001f,"a second reversal remains continuous");
+    }
+    DirectedSlide instantSlide;
+    instantSlide.begin(.5f,0.f,100,0);
+    check(instantSlide.value(100)==0.f&&!instantSlide.moving(100),"zero-duration panel slide reaches the exact endpoint");
+    TileMotion cohort;
+    TilePolicy wholeLayout;
+    bool together=true;
+    for(uintptr_t id=1;id<=20;++id)together&=cohort.begin(id,a,b,0,wholeLayout);
+    check(together&&cohort.count()==20,"the default animation budget includes all twenty layout windows");
     TileMotion tiles;
     TilePolicy policy;
     check(tiles.begin(1, a, b, 0, policy) && tiles.active(1) && tiles.count() == 1, "a glide starts");

@@ -1,7 +1,7 @@
 // Panel auto-hide on a private desktop with a real core (panel_autohide.hpp, owner decision 21.10.2026):
 //  * always: the panel slides away, tiles use the whole monitor (no band);
-//  * maximized: the panel stays while nothing is maximized; maximizing the tiled fixture makes it a normal window over
-//    the whole monitor and the panel slides away; maximizing it again returns it to its tile and the panel comes back;
+//  * maximized: the panel stays while nothing is maximized; native maximize keeps WS_MAXIMIZE while the panel slides
+//    away; native restore returns to the tile, without a fake FullTile state or a change to the work area;
 //  * off: the panel never hides.
 // Revealing at the edge or with Win needs the real pointer and keyboard; that part is the pure state machine
 // (tests/panel_autohide_tests.hpp) and the live check.
@@ -36,6 +36,11 @@ static RECT frame(HWND w) {
 }
 static bool panelShown(HWND panel) { return panel && IsWindowVisible(panel) && !GetPropW(panel, L"Shellarchy.Concealed"); }
 static bool panelHidden(HWND panel) { return panel && !IsWindowVisible(panel) && GetPropW(panel, L"Shellarchy.Concealed"); }
+static RECT inputBounds(HWND window) {
+    RECT bounds{};auto region=CreateRectRgn(0,0,0,0);
+    if(GetWindowRgn(window,region)!=ERROR)GetRgnBox(region,&bounds);
+    DeleteObject(region);return bounds;
+}
 // Brings the fixture to the front. A private desktop receives no input, so GetForegroundWindow() is null in the core
 // and the EVENT_SYSTEM_FOREGROUND that a real desktop always sends was missing in about 1 of 6 runs: the core is told
 // what its WinEvent hook would have reported (main.cpp posts the same EV_FOREGROUND).
@@ -55,6 +60,10 @@ int wmain(int argc, wchar_t** argv) {
     // The work area and Explorer's taskbar are session-wide: the core writes them into files instead (workarea.hpp).
     SetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", (base + L".work.ini").c_str());
     SetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", (base + L".taskbar.ini").c_str());
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_SNAP", (base + L".snap.ini").c_str());
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_FOREGROUND", L"AutoHideTestFixture");
+    wchar_t self[32768]{}; GetModuleFileNameW(nullptr,self,32768);
+    const wchar_t* image=wcsrchr(self,L'\\'); image=image?image+1:self;
     auto original = GetThreadDesktop(GetCurrentThreadId());
     auto name = L"Shellarchy.AutoHide.Test." + std::to_wstring(GetCurrentProcessId());
     auto desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
@@ -65,16 +74,20 @@ int wmain(int argc, wchar_t** argv) {
     wc.lpszClassName = L"AutoHideTestFixture";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
+    wc.lpszClassName=L"ForegroundStaging";
+    RegisterClassW(&wc);
+    wc.lpszClassName=L"AutoHideTestFixture";
     auto monitor = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(monitor, &mi);
     for (const wchar_t* mode : {L"always", L"maximized", L"off"}) {
-        for (auto file : {config, base + L".work.ini", base + L".taskbar.ini"}) DeleteFileW(file.c_str());
+        for (auto file : {config, base + L".work.ini", base + L".taskbar.ini",base+L".snap.ini"}) DeleteFileW(file.c_str());
         auto put = [&](const wchar_t* section, const wchar_t* key, const wchar_t* value) { WritePrivateProfileStringW(section, key, value, config.c_str()); };
         put(L"modules", L"windows", L"1");
         put(L"modules", L"panel", L"1");
         put(L"modules", L"launcher", L"0");
         put(L"modules", L"tray", L"0");
+        put(L"wallpapers",L"livePause",L"off");
         put(L"keys", L"emergency", L"Ctrl+Alt+Shift+F10");
         put(L"recovery", L"explorerOnCrash", L"0");
         put(L"windows", L"tiling", L"1");
@@ -84,6 +97,7 @@ int wmain(int argc, wchar_t** argv) {
         put(L"windows", L"floatClasses", L"");
         put(L"appearance", L"panelPosition", L"top");
         put(L"appearance", L"panelAutoHide", mode);
+        put(L"game",L"keepHooks",image); // behaves like a browser/player, not a game
         std::string tag = std::string("[") + (mode[0] == L'a' ? "always" : mode[0] == L'm' ? "maximized" : "off") + "] ";
         auto say = [&](const char* text) { return tag + text; };
         STARTUPINFOW si{sizeof(si)};
@@ -118,25 +132,51 @@ int wmain(int argc, wchar_t** argv) {
             pump();
             check(panelShown(panel), say("nothing maximized: panel stays").c_str());
             check(tile.top >= mi.rcMonitor.top + bandHeight, say("tiles keep the panel band").c_str());
+            auto maximizedAt=GetTickCount64();
             ShowWindow(fixture, SW_MAXIMIZE);
             front(fixture);
-            RECT full{};
             check(until([&] {
-                      full = frame(fixture);
-                      return !IsZoomed(fixture) && EqualRect(&full, &mi.rcMonitor) && GetPropW(fixture, L"Shellarchy.FullTile");
+                      return IsZoomed(fixture) && !GetPropW(fixture, L"Shellarchy.FullTile");
                   }, 5000),
-                  say("maximize turns the tile into a normal window over the whole monitor").c_str());
+                  say("maximize keeps native WS_MAXIMIZE and creates no fake full-monitor state").c_str());
             check(until([&] { return panelHidden(panel); }, 5000), say("full-monitor window in front: panel slides away").c_str());
+            check(GetTickCount64()-maximizedAt<650,say("initial maximize hides without the old 800 ms leave wait").c_str());
+            auto staging=CreateWindowExW(WS_EX_TOOLWINDOW,L"ForegroundStaging",L"",WS_POPUP|WS_VISIBLE,0,0,1,1,
+                                         nullptr,nullptr,wc.hInstance,nullptr);
+            auto coreWindow=FindWindowW(L"Shellarchy.Controller",nullptr);
+            PostMessageW(coreWindow,EV_FOREGROUND,0,(LPARAM)staging);Sleep(350);pump();
+            check(panelHidden(panel),say("foreground staging keeps panel hidden over native maximize").c_str());
+            DestroyWindow(staging);
+            auto dialog=CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"Owned dialog",WS_POPUP|WS_CAPTION|WS_VISIBLE,
+                                        200,250,300,200,fixture,nullptr,wc.hInstance,nullptr);
+            PostMessageW(coreWindow,EV_FOREGROUND,0,(LPARAM)dialog);Sleep(350);pump();
+            check(panelHidden(panel),say("owned dialog keeps its maximized application context").c_str());
+            DestroyWindow(dialog);front(fixture);
+            WINDOWPLACEMENT originalPlacement{sizeof(originalPlacement)};GetWindowPlacement(fixture,&originalPlacement);
+            RECT nativeMax{};GetWindowRect(fixture,&nativeMax);
+            auto restoreAt=[&](const RECT& expected){WINDOWPLACEMENT p{sizeof(p)};GetWindowPlacement(fixture,&p);
+                RECT r{};GetWindowRect(fixture,&r);return IsZoomed(fixture)&&EqualRect(&r,&nativeMax)&&EqualRect(&p.rcNormalPosition,&expected);};
+            auto changedPlacement=originalPlacement.rcNormalPosition;
+            int inset=MulDiv(18,GetDpiForWindow(fixture),96)-MulDiv(10,GetDpiForWindow(fixture),96);
+            InflateRect(&changedPlacement,-inset,-inset);
+            put(L"windows",L"gap",L"18");PostMessageW(coreWindow,EV_COMMAND,ReloadConfig,0);
+            check(until([&]{return restoreAt(changedPlacement);}),say("config reload updates the normal restore tile without resizing native maximize").c_str());
+            put(L"windows",L"gap",L"10");PostMessageW(coreWindow,EV_COMMAND,ReloadConfig,0);
+            check(until([&]{return restoreAt(originalPlacement.rcNormalPosition)&&panelHidden(panel);}),say("returning the gap restores its normal target while the panel remains hidden").c_str());
+            for(int layout=0;layout<7;++layout){
+                PostMessageW(coreWindow,EV_COMMAND,LayoutMaster+layout,0);Sleep(250);pump();
+                check(IsZoomed(fixture),say("switching layout never restores a natively maximized window").c_str());
+            }
+            PostMessageW(coreWindow,EV_COMMAND,LayoutMaster,0);Sleep(250);pump();
             Sleep(1500); // the tiler must leave it there (no ping-pong between the tile and the monitor)
             pump();
-            full = frame(fixture);
-            check(!IsZoomed(fixture) && EqualRect(&full, &mi.rcMonitor) && panelHidden(panel), say("it stays over the whole monitor").c_str());
-            ShowWindow(fixture, SW_MAXIMIZE); // the caption's maximize button or a double click on the title
+            check(IsZoomed(fixture) && panelHidden(panel), say("native maximize is retained while the panel is hidden").c_str());
+            ShowWindow(fixture, SW_RESTORE); // native caption restore or a title double click
             check(until([&] {
                       auto r = frame(fixture);
                       return !IsZoomed(fixture) && EqualRect(&r, &tile) && !GetPropW(fixture, L"Shellarchy.FullTile");
                   }, 5000),
-                  say("a second maximize returns the window to its tile").c_str());
+                  say("native restore returns the window to its tile").c_str());
             check(until([&] { return panelShown(panel); }, 5000), say("back in its tile: panel comes back").c_str());
         } else {
             ShowWindow(fixture, SW_MAXIMIZE);
@@ -144,7 +184,52 @@ int wmain(int argc, wchar_t** argv) {
             Sleep(1500);
             pump();
             check(panelShown(panel), say("auto-hide off: panel stays even over a maximized window").c_str());
+            RECT client{};GetClientRect(panel,&client);
+            put(L"appearance",L"panelLength",L"percent");put(L"appearance",L"panelLengthPercent",L"30");
+            put(L"appearance",L"panelAlign",L"center");put(L"appearance",L"glass",L"1");
+            PostMessageW(FindWindowW(L"Shellarchy.Controller",nullptr),EV_COMMAND,ReloadConfig,0);
+            check(until([&]{auto r=inputBounds(panel);return r.left>client.right/10&&r.right-r.left<client.right*8/10;}),
+                  say("compact panel has a native input region matching its visible length").c_str());
+            auto compact=inputBounds(panel);auto region=CreateRectRgn(0,0,0,0);GetWindowRgn(panel,region);
+            int middle=(compact.top+compact.bottom)/2;
+            check(!PtInRegion(region,1,middle)&&!PtInRegion(region,client.right-2,middle)&&PtInRegion(region,(compact.left+compact.right)/2,middle),
+                  say("empty panel margins are excluded while visible controls retain mouse input").c_str());DeleteObject(region);
+            put(L"appearance",L"panelLengthPercent",L"70");PostMessageW(FindWindowW(L"Shellarchy.Controller",nullptr),EV_COMMAND,ReloadConfig,0);
+            check(until([&]{auto r=inputBounds(panel);return r.right-r.left>compact.right-compact.left;}),
+                  say("resizing the panel immediately updates its native input region").c_str());
+            auto centered=inputBounds(panel);put(L"appearance",L"panelAlign",L"start");
+            PostMessageW(FindWindowW(L"Shellarchy.Controller",nullptr),EV_COMMAND,ReloadConfig,0);
+            check(until([&]{return inputBounds(panel).left<centered.left;}),say("panel alignment moves the input region with the bar").c_str());
+            put(L"appearance",L"panelLength",L"full");put(L"appearance",L"panelAlign",L"center");put(L"appearance",L"glass",L"0");
+            PostMessageW(FindWindowW(L"Shellarchy.Controller",nullptr),EV_COMMAND,ReloadConfig,0);
+            check(until([&]{auto r=inputBounds(panel);return r.right-r.left>client.right*9/10;}),
+                  say("returning to full length restores the complete visible bar input").c_str());
         }
+        // A browser/HTML video can remove its caption in an HWND that still carries our FullTile marker.
+        auto style=GetWindowLongPtrW(fixture,GWL_STYLE);auto previous=frame(fixture);
+        SetPropW(fixture,L"Shellarchy.FullTile",(HANDLE)1);
+        SetWindowLongPtrW(fixture,GWL_STYLE,WS_POPUP|WS_VISIBLE);
+        SetWindowPos(fixture,HWND_TOP,mi.rcMonitor.left,mi.rcMonitor.top,mi.rcMonitor.right-mi.rcMonitor.left,
+                     mi.rcMonitor.bottom-mi.rcMonitor.top,SWP_FRAMECHANGED|SWP_NOACTIVATE);
+        front(fixture);
+        check(until([&]{return !IsWindowVisible(panel);},3000),say("browser-like fullscreen hides the panel, including auto-hide off").c_str());
+        RECT fullscreenBounds{};GetWindowRect(fixture,&fullscreenBounds);
+        check(panelHidden(panel),say("fullscreen leaves no visible panel HWND to intercept window input").c_str());
+        auto activeCore=FindWindowW(L"Shellarchy.Controller",nullptr);
+        check(activeCore&&!GetPropW(activeCore,GameProperty),say("browser-like fullscreen keeps hooks and does not enter game mode").c_str());
+        auto videoDialog=CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"Video owned dialog",WS_POPUP|WS_CAPTION|WS_VISIBLE,
+                                         200,250,300,200,fixture,nullptr,wc.hInstance,nullptr);
+        PostMessageW(activeCore,EV_FOREGROUND,0,(LPARAM)videoDialog);Sleep(600);pump();
+        check(!IsWindowVisible(panel),say("an owned dialog over fullscreen media does not reveal the panel").c_str());
+        RECT afterDialog{};GetWindowRect(fixture,&afterDialog);
+        check(EqualRect(&fullscreenBounds,&afterDialog),say("fullscreen hide and dialog never resize the covered application").c_str());
+        DestroyWindow(videoDialog);front(fixture);
+        RemovePropW(fixture,L"Shellarchy.FullTile");
+        SetWindowLongPtrW(fixture,GWL_STYLE,style);
+        SetWindowPos(fixture,HWND_TOP,previous.left,previous.top,previous.right-previous.left,previous.bottom-previous.top,
+                     SWP_FRAMECHANGED|SWP_NOACTIVATE);
+        front(fixture);
+        if(mode[0]==L'o')check(until([&]{return panelShown(panel);},3000),say("panel returns after browser-like fullscreen").c_str());
         DestroyWindow(fixture);
         pump();
         auto controller = FindWindowW(L"Shellarchy.Controller", nullptr);
@@ -154,7 +239,7 @@ int wmain(int argc, wchar_t** argv) {
         CloseHandle(pi.hProcess);
         Sleep(500);
     }
-    for (auto file : {config, base + L".work.ini", base + L".taskbar.ini"}) DeleteFileW(file.c_str());
+    for (auto file : {config, base + L".work.ini", base + L".taskbar.ini", base+L".snap.ini"}) DeleteFileW(file.c_str());
     SetThreadDesktop(original);
     CloseDesktop(desk);
     std::cout << count << " panel auto-hide checks passed on isolated desktop" << std::endl;

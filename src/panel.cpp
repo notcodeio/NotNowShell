@@ -20,6 +20,9 @@
 #include "wallpaper_host.hpp"
 #include "live_pause.hpp"
 #include "panel_autohide.hpp"
+#include "vsync.hpp"
+#include "task_notifications.hpp"
+#include "foreground_context.hpp"
 #include "config_transaction.hpp"
 #include <mutex>
 MODULE_ABI_EXPORT
@@ -37,6 +40,23 @@ struct PanelIconState {
     std::mutex lock;
     std::vector<std::unique_ptr<PanelIconAnswer>> ready;
 };
+struct PanelInputShape {
+    HWND window = nullptr;
+    RECT bounds{};
+    int radius = -1;
+    void apply(HWND target, const RECT& rectangle, int round) {
+        if (!target || (window == target && radius == round && EqualRect(&bounds, &rectangle))) return;
+        auto region = round > 0 ? CreateRoundRectRgn(rectangle.left, rectangle.top, rectangle.right + 1, rectangle.bottom + 1, 2 * round, 2 * round)
+                                : CreateRectRgn(rectangle.left, rectangle.top, rectangle.right, rectangle.bottom);
+        if (!region) return;
+        // Cache before the call: SetWindowRgn can cause a synchronous window-position notification.
+        window = target; bounds = rectangle; radius = round;
+        if (!SetWindowRgn(target, region, FALSE)) {
+            DeleteObject(region);
+            window = nullptr;
+        } // after success Windows owns the HRGN
+    }
+};
 struct Panel {
     HWND w;
     HMONITOR monitor;
@@ -46,6 +66,7 @@ struct Panel {
     bool workReserved = false; // overlay mode with our own taskbar: the band was cut out of the work area
     RECT journaledWork{}; // the cut last written to the recovery journal
     glass::Backdrop backdrop; // blur under the bar while [appearance] glass is on
+    PanelInputShape inputShape, backdropInputShape;
     UINT appbarEdge = 0; // edge the appbar is registered for; a change needs ABM_REMOVE + ABM_NEW
     std::vector<HWND> tasks;
     std::vector<RECT> taskRects;
@@ -64,6 +85,9 @@ struct Panel {
         HICON icon = nullptr;
         bool owned = false;
         ID2D1Bitmap* bitmap = nullptr;
+        ID2D1Bitmap* overlayBitmap = nullptr;
+        uint64_t overlayRevision = 0;
+        int overlaySize = 0;
         int size = 0;
         ULONGLONG fetched = 0;
         DWORD pid = 0, tid = 0;
@@ -78,6 +102,7 @@ struct Panel {
     render::Surface surface;
     bool direct = false;
     ULONGLONG uncoveredSince = 0;
+    UINT autoHideInterval = 0;
     panel::Layout layout;
     bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
     bool clockOver = false, clockPressed = false; // the clock opens the notification centre
@@ -86,20 +111,19 @@ struct Panel {
     int hoverKey = ui::Press::None;
     std::map<int, float> hoverAmounts;
     ULONGLONG easeAt = 0; // tick of the last timer-6 step
-    // Auto-hide (panel_autohide.hpp): `concealed` is the goal, `slide` the progress 0 (in place) .. 1 (outside the
-    // monitor), stepped by timer 8; timer 7 polls the pointer and the foreground while the mode can hide the panel.
+    // `slide` is the displayed offset (0 in place, 1 outside), not a linear progress that changes meaning on reversal.
     RECT bandRect{};
     autohide::State hide;
     bool concealed = false;
     float slide = 0.f;
-    ULONGLONG slideAt = 0;
-    HWND fitted = nullptr; // the maximized window the tiler was last asked about, and when (nudgeTiler)
-    ULONGLONG fitAt = 0;
+    motion::DirectedSlide slideMotion;
+    vsync::Pump slidePump;
 };
 static Host host;
 static std::vector<Panel*> panels;
+static tasknotify::Store taskNotifications;
 static int current = 0, spaces = 5;
-static bool gameFront = false; // a fullscreen game is in front (EV_GAME): nothing is polled or drawn, the GPU is given back
+static bool gameFront = false; // GPU is parked on game entry; a low-rate edge poll still permits an explicit panel reveal
 static wallpaper::Service wallpapers; // per-workspace wallpapers under the desktop icons (wallpaper_host.hpp)
 static livepause::Service livePause; // Wallpaper Engine is paused while windows cover the desktop (live_pause.hpp)
 static void startLivePause() { livePause.start(host.config, [](const std::wstring& text) { startupLog(host, text.c_str()); }); }
@@ -124,7 +148,7 @@ static bool editing = false; // edit mode: the parts of the bar are dragged arou
 static ULONGLONG saveFailedUntil = 0;
 static int trayKept = 0; // tray length remembered while edit mode hides the tray window
 static autohide::Mode autoHide = autohide::Mode::Off; // [appearance] panelAutoHide
-static HWND lastForeground = nullptr; // from EV_FOREGROUND: GetForegroundWindow() can be null (switches, private desktops)
+static foregroundcontext::State applicationFront;
 static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
 static ui::TilingOverlay tilingOverlay;
@@ -205,6 +229,7 @@ static void dropIcon(Panel::TaskIcon& i, HWND window = nullptr) {
     if (window && i.token && (ULONG_PTR)GetPropW(window, panelIconProperty().c_str()) == i.token)
         RemovePropW(window, panelIconProperty().c_str());
     render::release(i.bitmap);
+    render::release(i.overlayBitmap);
     if (i.owned && i.icon) DestroyIcon(i.icon);
     i = {};
 }
@@ -392,7 +417,7 @@ static void keepWorkArea(Panel* p) {
     workarea::Monitor mi;
     if (!workarea::info(p->monitor, mi)) return;
     // Auto-hide "always" keeps no band: the whole monitor (an Explorer taskbar strip left in it is taken back too).
-    RECT work = autohide::reservesBand(autoHide) ? panel::without(mi.bounds, p->height, edge) : mi.bounds;
+    RECT work = autohide::reservesWorkArea(autoHide) ? panel::without(mi.bounds, p->height, edge) : mi.bounds;
     p->workReserved = true;
     if (EqualRect(&mi.work, &work)) return;
     // Something keeps resetting it: Explorer settles for a few seconds after start (taskbar auto-hide): pause between bursts instead of writing every tick.
@@ -422,6 +447,17 @@ static void keepWorkArea(Panel* p) {
 }
 // ---- Auto-hide (panel_autohide.hpp) ----
 constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8;
+static void refresh(Panel* p);
+static void updatePanelLayout(Panel* p);
+static void autoHideArm(Panel* p);
+static HWND coveredApplication(Panel* p) {
+    if(auto w=coveringForeground(p->monitor))return w;
+    return coveringWindow(applicationFront.observe(GetForegroundWindow()),p->monitor);
+}
+static void pauseSlide(Panel* p) {
+    p->slidePump.enable(false);
+    KillTimer(p->w, SlideTimer);
+}
 // The band moved outwards by `out` of its thickness (0 = in place); by default where the slide stands now.
 static RECT slideRect(const Panel* p, float out = -1.f) {
     RECT r = p->bandRect;
@@ -436,7 +472,7 @@ static RECT slideRect(const Panel* p, float out = -1.f) {
 }
 static void finishSlide(Panel* p) {
     p->slide = p->concealed ? 1.f : 0.f;
-    KillTimer(p->w, SlideTimer);
+    pauseSlide(p);
     auto r = slideRect(p);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     if (p->concealed) {
@@ -448,18 +484,15 @@ static void finishSlide(Panel* p) {
     }
 }
 // Starts sliding the panel out (concealed) or in. The tray hides at once and returns after the slide (tray.cpp).
-static void setConcealed(Panel* p, bool concealed) {
-    if (p->concealed == concealed) return;
+static void setConcealed(Panel* p, bool concealed, bool immediate = false) {
+    if (p->concealed == concealed) { if (immediate) finishSlide(p); return; }
     p->concealed = concealed;
     startupLog(host, (std::wstring(concealed ? L"panel auto-hide out at " : L"panel auto-hide in at ") + stamp()).c_str());
     SetPropW(p->w, L"Shellarchy.Concealed", (HANDLE)1);
     if (concealed) PostMessageW(host.window, EV_REFRESH, 0, 0);
+    if (immediate) { finishSlide(p); return; }
+    if(concealed&&!IsWindowVisible(p->w)){finishSlide(p);return;}
     if (!concealed && !IsWindowVisible(p->w)) {
-        if (fullscreenForeground(p->monitor)) { // a game took the monitor meanwhile: refresh() shows it later
-            p->slide = 0.f;
-            RemovePropW(p->w, L"Shellarchy.Concealed");
-            return;
-        }
         auto r = slideRect(p);
         SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
@@ -467,34 +500,21 @@ static void setConcealed(Panel* p, bool concealed) {
         finishSlide(p);
         return;
     }
-    p->slideAt = GetTickCount64();
-    SetTimer(p->w, SlideTimer, 15, nullptr);
+    p->slideMotion.begin(p->slide, concealed ? 1.f : 0.f, vsync::nowMs(), concealed ? motion::Close : motion::Open);
+    if (!p->slideMotion.moving(vsync::nowMs())) { finishSlide(p); return; }
+    if (p->slidePump.start(p->w, WM_TIMER, SlideTimer)) p->slidePump.enable(true);
+    else SetTimer(p->w, SlideTimer, 15, nullptr);
 }
 static void stepSlide(Panel* p) {
-    ULONGLONG now = GetTickCount64();
-    float dt = std::min(.05f, (now - p->slideAt) / 1000.f);
-    p->slideAt = now;
-    // `slide` is the linear progress; the bar is drawn on the popup curve (ease-out both ways, motion.hpp): leaving
-    // takes Close, arriving takes Open, and a reversed slide continues from where it stands.
-    p->slide = p->concealed ? std::min(1.f, p->slide + dt / motion::Close) : std::max(0.f, p->slide - dt / motion::Open);
-    if (p->slide <= 0.f || p->slide >= 1.f) {
+    double now = vsync::nowMs();
+    if (!p->slideMotion.moving(now) || motion::reducedMotion()) {
         finishSlide(p);
         return;
     }
-    float out = p->concealed ? motion::ease(p->slide) : 1.f - motion::ease(1.f - p->slide);
-    auto r = slideRect(p, out);
+    p->slide = p->slideMotion.value(now);
+    auto r = slideRect(p);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     InvalidateRect(p->w, nullptr, FALSE); // the glass backdrop follows the bar when it is drawn
-}
-// "Maximized" mode: a maximize of a tiled window is turned by the windows module into a normal window over the whole
-// monitor (property Shellarchy.FullTile; Windows never lets a maximized window grow past the work area, which holds our
-// band). Nothing reports a maximize to the tiler at once (no location-change hook), so the panel, which polls anyway in
-// this mode, asks for a layout pass when it sees one; at most every 250 ms.
-static void nudgeTiler(Panel* p, HWND fg) {
-    if (fg == p->fitted && GetTickCount64() - p->fitAt < 250) return;
-    p->fitted = fg;
-    p->fitAt = GetTickCount64();
-    PostMessageW(host.window, EV_REFRESH, 0, 0);
 }
 // True when this thread's desktop is the one receiving input (true when that cannot be told).
 static bool onInputDesktop() {
@@ -513,23 +533,28 @@ static bool ourPopupInFront() {
     return !wcsncmp(cls, L"Shellarchy.", std::size(L"Shellarchy.") - 1) || !wcscmp(cls, L"Shell_TrayWnd");
 }
 static void autoHideTick(Panel* p) {
-    if (autoHide == autohide::Mode::Off) return;
-    if (editing) { // editing the bar: it stays in view
+    auto now = GetTickCount64();
+    bool fullscreen = coveredApplication(p) != nullptr;
+    if (fullscreen) p->uncoveredSince = 0;
+    else if (p->hide.fullscreen) {
+        // Retain fullscreen policy through brief foreground/geometry hand-offs, without blocking an edge reveal.
+        if (!p->uncoveredSince) p->uncoveredSince = now;
+        fullscreen = now - p->uncoveredSince < 400;
+    }
+    bool enteredFullscreen = fullscreen && !p->hide.fullscreen;
+    if (editing && !fullscreen) { // editing the bar: it stays in view
         setConcealed(p, false);
         return;
     }
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(p->monitor, &mi)) return;
-    if (fullscreenForeground(p->monitor)) return; // a game: refresh() hides the panel on its own terms
-    auto fg = GetForegroundWindow();
-    if (!fg && IsWindow(lastForeground) && IsWindowVisible(lastForeground)) fg = lastForeground;
+    auto fg = applicationFront.observe(GetForegroundWindow());
     autohide::Input in;
     in.mode = autoHide;
-    in.now = GetTickCount64();
+    in.now = now;
+    in.fullscreenInFront = fullscreen;
     bool here = fg && !IsIconic(fg) && MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) == p->monitor;
-    // A real maximize leaves the band visible (the window ends under it), so only our full-monitor tile hides the panel.
-    in.maximizedInFront = here && GetPropW(fg, L"Shellarchy.FullTile") != nullptr;
-    if (autoHide == autohide::Mode::Maximized && here && IsZoomed(fg) && GetPropW(fg, L"Shellarchy.Managed")) nudgeTiler(p, fg);
+    in.maximizedInFront = here && IsZoomed(fg);
     POINT pt{};
     // Off the input desktop (tests on a private desktop) the cursor reads as 0,0 — the very corner that counts as the
     // edge: there is no pointer for this panel then.
@@ -542,28 +567,22 @@ static void autoHideTick(Panel* p) {
                                   : edge == panel::Edge::Bottom ? pt.y >= m.bottom - s && pt.y < m.bottom
                                   : edge == panel::Edge::Left   ? pt.x >= m.left && pt.x < m.left + s
                                                                 : pt.x >= m.right - s && pt.x < m.right);
-    in.pointerOverPanel = pointer && PtInRect(&p->bandRect, pt) != 0;
+    RECT actual{};GetWindowRect(p->w,&actual);
+    POINT local{pt.x-actual.left,pt.y-actual.top};
+    in.pointerOverPanel = pointer && IsWindowVisible(p->w) && PtInRect(&p->layout.bar, local) != 0;
     in.winHeld = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
     in.popupOpen = ourPopupInFront();
     bool shown = autohide::step(p->hide, in);
-    setConcealed(p, !shown);
+    setConcealed(p, !shown, enteredFullscreen);
+    autoHideArm(p);
 }
-// Timer 7 runs only while a mode can hide the panel; turning the mode off brings the bar back at once.
+// Fullscreen needs edge polling even in Off mode. No input window is left behind to catch the edge.
 static void autoHideArm(Panel* p) {
-    if (autoHide != autohide::Mode::Off) {
-        SetTimer(p->w, AutoHideTimer, 50, nullptr);
-        return;
-    }
-    KillTimer(p->w, AutoHideTimer);
-    p->hide = {};
-    if (p->concealed) {
-        p->concealed = false;
-        p->slide = 0.f;
-        RemovePropW(p->w, L"Shellarchy.Concealed");
-        auto r = slideRect(p);
-        SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        PostMessageW(host.window, EV_REFRESH, 0, 0);
-    }
+    UINT interval = autoHide != autohide::Mode::Off || p->hide.fullscreen ? (gameFront ? 100 : 50) : 0;
+    if (interval == p->autoHideInterval) return;
+    p->autoHideInterval = interval;
+    if (interval) SetTimer(p->w, AutoHideTimer, interval, nullptr);
+    else KillTimer(p->w, AutoHideTimer);
 }
 static void place(Panel* p) {
     MONITORINFO mi{sizeof(mi)};
@@ -584,7 +603,7 @@ static void place(Panel* p) {
         p->appbar = false;
     }
     bool ownTaskbar = ownTaskbarMode();
-    bool reserve = autohide::reservesBand(autoHide); // "always": the panel floats over the windows, no appbar
+    bool reserve = autohide::reservesWorkArea(autoHide); // auto-hide overlays native maximize, with no appbar resize
     if (p->appbar && (ownTaskbar || !reserve)) {
         taskbar::appBarMessage(ABM_REMOVE, &a);
         p->appbar = false;
@@ -604,6 +623,7 @@ static void place(Panel* p) {
     p->bandRect = r;
     r = slideRect(p);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
+    updatePanelLayout(p);
     autoHideArm(p);
     keepWorkArea(p); // restored in releaseWorkArea
     // Icons the user left in the strip the panel now covers move out of it once (the work area alone does not move them).
@@ -626,33 +646,24 @@ static BOOL CALLBACK collect(HWND w, LPARAM arg) {
     if (appWindow(w) && MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == p->monitor) p->tasks.push_back(w);
     return TRUE;
 }
-static void refresh(Panel* p) {
-    // Step aside for fullscreen games and video like the Windows taskbar does. Hiding is immediate, coming
-    // back waits until the foreground has stayed uncovered for a moment: a game that flaps between covered and
-    // uncovered (overlays, launchers) would otherwise make a topmost window pop over it and flash the screen.
-    bool covered = fullscreenForeground(p->monitor) != nullptr;
-    bool visible = IsWindowVisible(p->w) != 0;
-    if (covered) {
-        p->uncoveredSince = 0;
-        if (visible) {
-            startupLog(host, (L"panel hide (covered) at " + stamp()).c_str());
-            ShowWindow(p->w, SW_HIDE);
-            p->backdrop.hide();
-        }
-        return;
+static void publishTaskIndicators(Panel* p) {
+    UINT_PTR attention=0, overlays=0;
+    for(auto w:p->tasks) if(auto state=taskNotifications.get(w)) {
+        attention+=state->attention; overlays+=state->overlay!=nullptr;
     }
-    if (!visible && !p->concealed) { // an auto-hidden panel comes back through setConcealed(), not here
-        auto now = GetTickCount64();
-        if (!p->uncoveredSince) p->uncoveredSince = now;
-        if (now - p->uncoveredSince < 400) {
-            SetTimer(p->w, 2, 450, nullptr);
-            return;
-        }
-        p->uncoveredSince = 0;
-        ShowWindow(p->w, SW_SHOWNOACTIVATE);
-        SetWindowPos(p->w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        startupLog(host, (L"panel show at " + stamp()).c_str());
-        PostMessageW(host.window, EV_REFRESH, 0, 0);
+    SetPropW(p->w,L"Shellarchy.TaskAttention",(HANDLE)attention);
+    SetPropW(p->w,L"Shellarchy.TaskOverlays",(HANDLE)overlays);
+}
+static void refresh(Panel* p) {
+    taskNotifications.prune();
+    // Fullscreen shares the normal hide/reveal state machine. Hide immediately on entry, then permit an explicit
+    // edge reveal over the application; never resize it or keep an invisible full-width input surface above it.
+    autoHideTick(p);
+    if (p->hide.fullscreen) {
+        tilingFrame.hide();
+        tilingOverlay.end();
+        tilingGroups.destroy();
+        if (!p->hide.shown) return;
     }
     p->tasks.clear();
     EnumWindows(collect, (LPARAM)p);
@@ -665,6 +676,8 @@ static void refresh(Panel* p) {
         p->tasks = p->order = sorted;
     }
     syncIcons(p);
+    publishTaskIndicators(p);
+    updatePanelLayout(p);
     InvalidateRect(p->w, nullptr, FALSE);
 }
 constexpr int PressClock = 1, PressMode = 2, PressMore = 3, PressCancel = 4, PressReset = 5, PressDone = 6, PressSpace = 100, PressTask = 1000;
@@ -705,11 +718,20 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
     m.radius = panelRadius;
     return panel::compute(m);
 }
+static int panelInputRadius(const Panel* p, const RECT& bar) {
+    int half=std::max(0L,std::min(bar.right-bar.left,bar.bottom-bar.top)/2);
+    return p->direct ? std::min(half,MulDiv(glassOn ? (int)glass::Radius : panelRadius,p->dpi,96)) : 0;
+}
+static void updatePanelLayout(Panel* p) {
+    p->layout = layoutFor(p);
+    p->taskRects = p->layout.tasks;
+    // Alpha-only margins still receive mouse input across processes. A native region excludes those pixels.
+    p->inputShape.apply(p->w,p->layout.bar,panelInputRadius(p,p->layout.bar));
+}
 // ---- Edit mode: the parts of the bar (panel::Block) are dragged into the order the user wants ----
 static void repaintAll() {
     for (auto q : panels) {
-        q->layout = layoutFor(q);
-        q->taskRects = q->layout.tasks;
+        updatePanelLayout(q);
         InvalidateRect(q->w, nullptr, FALSE);
     }
 }
@@ -957,7 +979,10 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (!p->surface.ok() && !p->surface.attach(device, p->w)) return false;
     auto dc = p->surface.begin();
     if (dc && !p->iconOwner.is(dc)) { // bitmaps belong to the device context that made them
-        for (auto& entry : p->icons) render::release(entry.second.bitmap);
+        for (auto& entry : p->icons) {
+            render::release(entry.second.bitmap);
+            render::release(entry.second.overlayBitmap);
+        }
         p->iconOwner.take(dc);
     }
     if (!dc) return false;
@@ -979,6 +1004,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         GetWindowRect(p->w, &window);
         RECT shape{window.left + (LONG)l.bar.left, window.top + (LONG)l.bar.top, window.left + (LONG)l.bar.right, window.top + (LONG)l.bar.bottom};
         p->backdrop.place(p->w, shape, t.bg);
+        p->backdropInputShape.apply(p->backdrop.window,RECT{0,0,shape.right-shape.left,shape.bottom-shape.top},panelInputRadius(p,l.bar));
         glass::decorate(dc, bar, radius, t.bg, s, .18f * panelOpacity / 88.f);
     } else {
         p->backdrop.hide();
@@ -1077,6 +1103,23 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             if (GetPropW(p->tasks[i], L"Shellarchy.Pinned")) { // a pinned window: small accent dot on the corner of its tile
                 float r = 2.6f * s, px = tile.right - 4 * s, py = tile.top + 4 * s;
                 render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r, render::color(t.accent));
+            }
+            if (auto state = taskNotifications.get(p->tasks[i])) {
+                if (state->attention && !focused) {
+                    render::strokeRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.warning, .9f), 1.5f * s);
+                    float r = 3.f * s, px = tile.left + 5.f * s, py = tile.bottom - 5.f * s;
+                    render::fillRound(dc, D2D1::RectF(px-r,py-r,px+r,py+r),r,render::color(t.warning));
+                }
+                if (state->overlay) {
+                    auto& entry = p->icons[p->tasks[i]];
+                    int badge = std::max(10, (int)(12 * s));
+                    if (!entry.overlayBitmap || entry.overlayRevision != state->revision || entry.overlaySize != badge) {
+                        render::release(entry.overlayBitmap);
+                        entry.overlayBitmap = render::iconBitmap(dc, state->overlay, badge, render::rgbOf(t.bg), render::rgbOf(t.warning));
+                        entry.overlayRevision = state->revision; entry.overlaySize = badge;
+                    }
+                    if (entry.overlayBitmap) dc->DrawBitmap(entry.overlayBitmap, D2D1::RectF(tile.right-badge,tile.bottom-badge,(float)tile.right,(float)tile.bottom),1.f,D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                }
             }
             continue;
         }
@@ -1208,6 +1251,14 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
                 auto accent = CreateSolidBrush(p->theme.accent);
                 FillRect(dc, &dot, accent);
                 DeleteObject(accent);
+            }
+            if (auto state = taskNotifications.get(p->tasks[i])) {
+                int badge = std::max(10, MulDiv(12,p->dpi,96));
+                if (state->overlay) DrawIconEx(dc,row.right-badge,row.bottom-badge,state->overlay,badge,badge,0,nullptr,DI_NORMAL);
+                if (state->attention && p->tasks[i] != foreground) {
+                    RECT dot{row.left+2,row.bottom-8,row.left+8,row.bottom-2};
+                    auto warning = CreateSolidBrush(p->theme.warning); FillRect(dc,&dot,warning); DeleteObject(warning);
+                }
             }
             continue;
         }
@@ -1669,8 +1720,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         p->tasks.insert(p->tasks.begin() + best, p->dragWindow);
                         p->order = p->tasks;
                         p->customOrder = true;
-                        p->layout = layoutFor(p);
-                        p->taskRects = p->layout.tasks;
+                        updatePanelLayout(p);
                         InvalidateRect(w, nullptr, FALSE);
                     }
                 }
@@ -1836,6 +1886,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == SlideTimer) {
+                p->slidePump.ack();
                 stepSlide(p);
                 return 0;
             }
@@ -1886,14 +1937,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             auto target = BeginPaint(w, &ps);
             RECT r;
             GetClientRect(w, &r);
-            p->layout = layoutFor(p);
-            p->taskRects = p->layout.tasks;
+            updatePanelLayout(p);
             publishTray(p);
             if (!drawDirect(p, p->layout)) drawGdi(p, target, r, p->layout);
             EndPaint(w, &ps);
             return 0;
         }
-        case WM_SIZE: InvalidateRect(w, nullptr, FALSE); return 0;
+        case WM_SIZE: updatePanelLayout(p); InvalidateRect(w, nullptr, FALSE); return 0;
         case WM_LBUTTONUP:
         case WM_MBUTTONUP:
         case WM_RBUTTONUP: {
@@ -1994,6 +2044,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_DESTROY:
+            p->slidePump.stop();
+            KillTimer(w, SlideTimer);
+            KillTimer(w, AutoHideTimer);
             if(editing)setEditing(false);
             RemovePropW(w,L"Shellarchy.EditPreviousNoActivate");
             p->saveNotice.destroy();
@@ -2002,6 +2055,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             RemovePropW(w, L"Shellarchy.TrayAt");
             RemovePropW(w, L"Shellarchy.PanelEditing");
             RemovePropW(w, L"Shellarchy.Concealed");
+            RemovePropW(w, L"Shellarchy.TaskAttention");
+            RemovePropW(w, L"Shellarchy.TaskOverlays");
             KillTimer(w, 1);
             KillTimer(w, 4);
             KillTimer(w, 5);
@@ -2098,7 +2153,13 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
-    if (m == EV_FOREGROUND) lastForeground = (HWND)b;
+    if (m == tasknotify::shellMessage() || m == tasknotify::OverlayMessage) {
+        if (m == tasknotify::OverlayMessage) taskNotifications.setOverlay((HWND)a,(HICON)b);
+        else taskNotifications.shell(a,(HWND)b,GetForegroundWindow());
+        for (auto p : panels) { publishTaskIndicators(p); InvalidateRect(p->w,nullptr,FALSE); }
+        return;
+    }
+    if (m == EV_FOREGROUND) { applicationFront.observe((HWND)b); taskNotifications.attention((HWND)b,false); }
     if (m == EV_GAME) {
         gameFront = a != 0;
         wallpapers.pause(gameFront);
@@ -2108,12 +2169,14 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             tilingOverlay.end();
             tilingNotice.hide();
             for (auto p : panels) {
+                pauseSlide(p);
                 for (auto& entry : p->icons) {
                     render::release(entry.second.bitmap);
+                    render::release(entry.second.overlayBitmap);
                     entry.second.size = 0;
                 }
                 p->iconOwner = {};
-                KillTimer(p->w, AutoHideTimer); // auto-hide polls nothing while the game holds the monitor
+                autoHideTick(p); // retain edge reveal over games, at the lower game polling rate
             }
             auto left = render::park(device);
             startupLog(host, (L"panel: GPU given back, references left " + std::to_wstring(left)).c_str());
@@ -2125,7 +2188,12 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         return;
     }
     if (m == EV_TILING_NOTICE) tilingNotice.show(device, host, a, (HWND)b);
-    if (m == EV_TILING_FRAME) tilingFrame.update(a != 0, (HWND)b);
+    if (m == EV_TILING_FRAME) {
+        auto monitor=b?MonitorFromWindow((HWND)b,MONITOR_DEFAULTTONULL):nullptr;
+        auto front=applicationFront.observe(GetForegroundWindow());
+        bool maximized=front&&IsZoomed(front)&&MonitorFromWindow(front,MONITOR_DEFAULTTONULL)==monitor;
+        tilingFrame.update(a!=0 && !maximized && !(monitor&&(coveringForeground(monitor)||coveringWindow(front,monitor))),(HWND)b);
+    }
     if (m == EV_GROUPS)tilingGroups.update(device,host);
     if (m == EV_DRAG) {
         if(a==EVENT_SYSTEM_MOVESIZESTART)tilingGroups.destroy();
@@ -2148,6 +2216,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             p->theme.init(host.config, p->dpi);
             for (auto& entry : p->icons) { // recoloured against the bar: new palette, new bitmaps
                 render::release(entry.second.bitmap);
+                render::release(entry.second.overlayBitmap);
                 entry.second.size = 0;
             }
             place(p);
@@ -2213,6 +2282,8 @@ extern "C" __declspec(dllexport) void Stop() {
         delete p;
     }
     panels.clear();
+    taskNotifications.clear();
+    applicationFront.clear();
     if (desktop) DestroyWindow(desktop);
     UnregisterClassW(L"Shellarchy.Panel", GetModuleHandleW(nullptr));
     UnregisterClassW(L"Progman", GetModuleHandleW(nullptr));

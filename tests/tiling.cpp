@@ -55,6 +55,44 @@ static void resizeClient(HWND window, int widthDelta, int heightDelta) {
 #include "tiling_compatibility.hpp"
 #include "tiling_smart.hpp"
 #include "tiling_motion.hpp"
+static void runNativeRestoreTargetTests(HWND window) {
+    auto savedMode=mode;
+    auto savedAutoHide=panelAutoHide;
+    auto currentBounds=[&]{ return bounds(window); };
+    auto normalPlacement=[&]{ WINDOWPLACEMENT p{sizeof(p)};GetWindowPlacement(window,&p);return p; };
+    auto workspace=[&](RECT outer){MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST),&mi);
+        return framebounds::workspacePosition(outer,mi.rcMonitor,mi.rcWork,false);};
+    for(auto conceal:{autohide::Mode::Off,autohide::Mode::Maximized,autohide::Mode::Always}) {
+        panelAutoHide=conceal;
+        mode=layout::Mode::Monocle;refresh();pump();auto monocle=currentBounds();
+        mode=layout::Mode::Columns;refresh();pump();auto columns=currentBounds();
+        ShowWindow(window,SW_MAXIMIZE);refresh();pump();auto maximized=currentBounds();
+        mode=layout::Mode::Monocle;refresh();pump();auto retained=currentBounds(),stored=normalPlacement().rcNormalPosition;
+        auto expected=workspace(monocle);
+        check(IsZoomed(window)&&EqualRect(&maximized,&retained),"changing the restore tile never resizes native maximize in any panel mode");
+        check(EqualRect(&stored,&expected),"classic layout stores its current tile in Windows normal placement before Restore");
+        ShowWindow(window,SW_RESTORE);auto restored=currentBounds();
+        check(EqualRect(&restored,&monocle),"classic native Restore lands directly in the new layout without a second glide");
+        refresh();pump();
+        auto normalInsets=find(window)->frameInsets.get();
+        RECT visible{columns.left+normalInsets.left,columns.top+normalInsets.top,columns.right-normalInsets.right,columns.bottom-normalInsets.bottom};
+        ShowWindow(window,SW_MAXIMIZE);refresh();pump();
+        smart::position(*find(window),{visible.left,visible.top,visible.right-visible.left,visible.bottom-visible.top});pump();
+        stored=normalPlacement().rcNormalPosition;expected=workspace(columns);
+        check(IsZoomed(window)&&EqualRect(&stored,&expected),"shared Smart Ribbon Groups position path updates only the native restore target");
+        ShowWindow(window,SW_RESTORE);restored=currentBounds();
+        check(EqualRect(&restored,&columns),"shared position path restores directly to its new tile in every panel mode");
+        refresh();pump();
+    }
+    ShowWindow(window,SW_MAXIMIZE);refresh();pump();
+    auto applicationPlacement=normalPlacement();applicationPlacement.rcNormalPosition.right-=17;
+    SetWindowPlacement(window,&applicationPlacement);pump();
+    for(int i=0;i<5;++i){refresh();pump();}
+    auto preserved=normalPlacement();
+    check(EqualRect(&applicationPlacement.rcNormalPosition,&preserved.rcNormalPosition),
+          "repeated refresh does not fight an application's own restore placement for the same tile goal");
+    ShowWindow(window,SW_RESTORE);mode=savedMode;panelAutoHide=savedAutoHide;refresh();pump();
+}
 int main() {
     tiling_test::run();
     scene_test::run();
@@ -87,6 +125,7 @@ int main() {
           "impossible columns temporarily use full-area monocle");
 
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp): the Win32 half below shares the machine
+    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_FOREGROUND",L"Shellarchy.TilingFixture");
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto originalDesktop = GetThreadDesktop(GetCurrentThreadId());
     auto name = L"Shellarchy.TilingTests." + std::to_wstring(GetCurrentProcessId());
@@ -192,6 +231,20 @@ int main() {
     RECT tileAfter{};
     GetWindowRect(first, &tileAfter);
     check(!IsZoomed(first) && EqualRect(&tileBefore, &tileAfter) != 0, "restored client returns to its own tile");
+    runNativeRestoreTargetTests(first);
+    int nativeDragRatio=ratio;
+    ShowWindow(first,SW_MAXIMIZE);refresh();pump();
+    dragEvent(EVENT_SYSTEM_MOVESIZESTART,first);
+    ShowWindow(first,SW_RESTORE);
+    SetWindowPos(first,nullptr,tileBefore.left+60,tileBefore.top+40,tileBefore.right-tileBefore.left,
+                 tileBefore.bottom-tileBefore.top,SWP_NOACTIVATE|SWP_NOZORDER);
+    dragEvent(EVENT_SYSTEM_MOVESIZEEND,first);pump();
+    check(ratio==nativeDragRatio&&!IsZoomed(first),"dragging a native maximized window out is a move, not a master-ratio resize");
+    dragEvent(EVENT_SYSTEM_MOVESIZESTART,first);
+    ShowWindow(first,SW_MAXIMIZE);
+    dragEvent(EVENT_SYSTEM_MOVESIZEEND,first);pump();
+    check(ratio==nativeDragRatio&&IsZoomed(first),"dropping on the native maximize edge keeps native maximize without changing the tiling ratio");
+    ShowWindow(first,SW_RESTORE);refresh();pump();
     clients.front().placed = false; // as if it had opened maximized
     ShowWindow(first, SW_MAXIMIZE);
     refresh();

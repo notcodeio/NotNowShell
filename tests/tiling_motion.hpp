@@ -82,7 +82,18 @@ static void runTilingMotionTests() {
     lefts.clear();
     runGlides(a, lefts);
     // small moves and motion=off while a glide runs
+    tileMotionLimit = 0;
+    check(placeTile(a, home) && !tileGlide.active((uintptr_t)a), "zero limit replaces the previous glide with a direct move");
+    pump();
     tileMotionLimit = motion::DefaultLimit;
+    check(placeTile(a, distant) && tileGlide.active((uintptr_t)a), "restoring the limit starts a new glide after a direct move");
+    Sleep(40);
+    tileMotionTick();
+    pump();
+    check(bounds(a).left > home.left && bounds(a).left < distant.left,
+          "a direct move leaves no stale pending geometry that suppresses the next glide");
+    lefts.clear();
+    runGlides(a, lefts);
     RECT nudge = distant;
     nudge.left += 1;
     nudge.right += 1;
@@ -136,6 +147,21 @@ static void runTilingMotionTests() {
         if (width > narrow.right - narrow.left && width < settled.right - settled.left) grew = true;
     check(grew, "the layout glide resizes through intermediate sizes");
     check(tileRunsTotal >= 1, "finished glide runs are logged");
+    auto enteringFullscreen = createClient();
+    check(placeTile(enteringFullscreen,distant),"a window can start a glide before maximizing");
+    ShowWindow(enteringFullscreen,SW_MAXIMIZE);
+    tileMotionTick();pump();
+    check(!tileGlide.active((uintptr_t)enteringFullscreen),"maximizing cancels an in-flight tile so old geometry cannot fight the fullscreen transition");
+    clients.erase(std::remove_if(clients.begin(),clients.end(),[&](const auto& client){return client.w==enteringFullscreen;}),clients.end());
+    DestroyWindow(enteringFullscreen);
+    auto refusing = createClient();
+    SetPropW(refusing,L"Audit.RefuseGeometry",(HANDLE)1);
+    check(placeTile(refusing,distant),"a refusing native window accepts asynchronous placement requests");
+    lefts.clear();
+    runGlides(refusing,lefts);
+    check(tileGlide.empty() && tileLastRun.moves<=2,"a refused intermediate rectangle is not queued once per frame; final target is still sent");
+    RemovePropW(refusing,L"Audit.RefuseGeometry");
+    DestroyWindow(refusing);
     clients.clear();
     DestroyWindow(a);
     DestroyWindow(b);

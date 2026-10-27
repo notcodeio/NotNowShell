@@ -1,0 +1,78 @@
+#pragma once
+// UI-thread task state. Overlay icons are supplied by the application (ITaskbarList3); attention comes from
+// SHELLHOOK/FlashWindowEx. Neither signal is an invented unread-message count. Handles are copied and bounded.
+#include <windows.h>
+#include <map>
+#include <cstdint>
+
+namespace tasknotify {
+constexpr UINT OverlayMessage = WM_USER + 79; // Explorer-compatible TaskbandHWND protocol
+inline UINT shellMessage() { static UINT id = RegisterWindowMessageW(L"SHELLHOOK"); return id; }
+struct Entry {
+    DWORD pid = 0, tid = 0;
+    HICON overlay = nullptr;
+    bool attention = false;
+    uint64_t revision = 0;
+};
+class Store {
+    std::map<HWND, Entry> entries;
+    uint64_t sequence = 0;
+    Entry* touch(HWND w) {
+        DWORD pid = 0;
+        auto tid = GetWindowThreadProcessId(w, &pid);
+        if (!tid || !pid) return nullptr;
+        auto found = entries.find(w);
+        if (found != entries.end() && (found->second.pid != pid || found->second.tid != tid)) erase(w);
+        if (entries.find(w) == entries.end() && entries.size() >= 4096) {
+            prune();
+            if (entries.size() >= 4096) return nullptr;
+        }
+        auto& entry = entries[w]; entry.pid = pid; entry.tid = tid;
+        return &entry;
+    }
+  public:
+    Store() = default;
+    Store(const Store&) = delete;
+    Store& operator=(const Store&) = delete;
+    ~Store() { clear(); }
+    const Entry* get(HWND w) const {
+        auto it = entries.find(w);
+        DWORD pid = 0; auto tid = GetWindowThreadProcessId(w, &pid);
+        return it != entries.end() && it->second.pid == pid && it->second.tid == tid ? &it->second : nullptr;
+    }
+    bool setOverlay(HWND w, HICON borrowed) {
+        auto entry = touch(w);
+        if (!entry) return false;
+        HICON copy = borrowed ? CopyIcon(borrowed) : nullptr;
+        if (borrowed && !copy) return false;
+        if (entry->overlay) DestroyIcon(entry->overlay);
+        entry->overlay = copy; entry->revision = ++sequence;
+        return true;
+    }
+    void attention(HWND w, bool on) {
+        if (!on && entries.find(w) == entries.end()) return;
+        if (auto entry = touch(w)) entry->attention = on;
+    }
+    void erase(HWND w) {
+        auto it = entries.find(w);
+        if (it == entries.end()) return;
+        if (it->second.overlay) DestroyIcon(it->second.overlay);
+        entries.erase(it);
+    }
+    void prune() {
+        for (auto it = entries.begin(); it != entries.end();) {
+            DWORD pid = 0; auto tid = GetWindowThreadProcessId(it->first, &pid);
+            if (!tid || pid != it->second.pid || tid != it->second.tid) {
+                if (it->second.overlay) DestroyIcon(it->second.overlay);
+                it = entries.erase(it);
+            } else ++it;
+        }
+    }
+    void shell(WPARAM event, HWND w, HWND foreground) {
+        if (event == HSHELL_WINDOWDESTROYED) erase(w);
+        else if (event == HSHELL_FLASH && w != foreground) attention(w, true);
+        else if (event == HSHELL_WINDOWACTIVATED || event == HSHELL_RUDEAPPACTIVATED) attention(w, false);
+    }
+    void clear() { for (auto& pair : entries) if (pair.second.overlay) DestroyIcon(pair.second.overlay); entries.clear(); }
+};
+} // namespace tasknotify

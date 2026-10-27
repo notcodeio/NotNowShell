@@ -44,6 +44,8 @@
 #include "flyout_tests.hpp"
 #include "window_reason_tests.hpp"
 #include "panel_autohide_tests.hpp"
+#include "task_notifications_tests.hpp"
+#include "frame_bounds_tests.hpp"
 #include "fullscreen_shift_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
@@ -1245,6 +1247,10 @@ int main() {
               "the scratchpad and pin commands are plain core commands");
     }
     runMotionTests(check);
+    for (auto& field : preferences::fields()) if (field.section == L"windows" && field.key == L"motionLimit")
+        check(field.fallback == std::to_wstring(motion::DefaultLimit) && preferences::valid(field,L"64") &&
+                  preferences::valid(field,L"128") && !preferences::valid(field,L"129"),
+              "gliding preferences agree with the runtime cohort budget and upper bound");
     runMediaTests(check);
     runSafeModeTests(check);
     runSnapTests(check);
@@ -1261,6 +1267,8 @@ int main() {
     runFlyoutTests(check);
     runWindowReasonTests(check);
     runPanelAutoHideTests(check);
+    runTaskNotificationTests(check);
+    runFrameBoundsTests(check);
     runFullscreenShiftTests(check);
     std::cout << checks << " checks passed\n";
 }

@@ -311,14 +311,20 @@ inline HWND foregroundWindow() {
         GetEnvironmentVariableW(L"SHELLARCHY_FAKE_FOREGROUND", value, 128);
         return std::wstring(value);
     }();
-    return fake.empty() ? GetForegroundWindow() : FindWindowW(fake.c_str(), nullptr);
+    if (fake.empty()) return GetForegroundWindow();
+    // Browsers have several top-level widgets with one class, including hidden helper windows.
+    for (HWND w=nullptr;(w=FindWindowExW(nullptr,w,fake.c_str(),nullptr));)
+        if (IsWindowVisible(w) && !IsIconic(w)) return w;
+    return nullptr;
 }
 // The foreground window when it covers `monitor` like a fullscreen game or
 // video: borderless or exclusive, not maximized. Shell surfaces are ignored.
-inline HWND fullscreenForeground(HMONITOR monitor) {
-    auto w = foregroundWindow();
-    if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w)) return nullptr;
-    if (GetPropW(w, L"Shellarchy.FullTile")) return nullptr; // our "maximized over the whole monitor" tile is no game (windows.cpp)
+inline HWND coveringWindow(HWND w, HMONITOR monitor) {
+    if (!w || !IsWindowVisible(w) || IsIconic(w)) return nullptr;
+    // A browser can enter video fullscreen in the same HWND that was our FullTile. Its caption disappears,
+    // so the old FullTile marker (or WS_MAXIMIZE) must not exempt the video from hiding the panel.
+    bool caption = (GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION) != 0;
+    if (caption && (IsZoomed(w) || GetPropW(w, L"Shellarchy.FullTile"))) return nullptr;
     // A full-screen layer of ours in another process (the screenshot tool, the overview) is no game either: while it was taken
     // for one the keyboard hooks were off and a tap on Win opened the Start menu over it.
     if (GetPropW(w, L"Shellarchy.Overlay")) return nullptr;
@@ -332,10 +338,19 @@ inline HWND fullscreenForeground(HMONITOR monitor) {
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(monitor, &mi)) return nullptr;
     RECT r{};
-    if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r)))) GetWindowRect(w, &r);
+    // Borderless media uses its outer bounds; DWM's extended bounds can lag the native fullscreen transition.
+    if (!caption || FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r)))) GetWindowRect(w, &r);
     bool covers = r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right &&
                   r.bottom >= mi.rcMonitor.bottom;
-    return covers && !shellSurfaceProcess(pid) && !keepHooksProcess(pid) ? w : nullptr;
+    return covers && !shellSurfaceProcess(pid) ? w : nullptr;
+}
+inline HWND coveringForeground(HMONITOR monitor) { return coveringWindow(foregroundWindow(),monitor); }
+// Geometry and game policy are separate: browsers/players still cover the panel, but retain their shell shortcuts.
+inline HWND fullscreenForeground(HMONITOR monitor) {
+    auto w = coveringForeground(monitor);
+    DWORD pid = 0;
+    if (w) GetWindowThreadProcessId(w, &pid);
+    return w && !keepHooksProcess(pid) ? w : nullptr;
 }
 // True while a fullscreen game or video is in front: shell hotkeys must not touch windows then.
 inline bool gameInFront() {
