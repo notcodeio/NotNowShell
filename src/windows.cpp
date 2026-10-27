@@ -1358,7 +1358,93 @@ static void action(int c, HWND target = nullptr) {
         focusWindow(list[i]);
     }
 }
+// ---- A floating window dragged to an edge of the screen joins the layout ----------------------------------------------------
+// Only a window the user (or a rule) made floating can come back this way; a dialog, a fixed-size window or a game never.
+static HWND floatDrag = nullptr;
+static bool floatMayTile(const Client& c) {
+    return c.floating && !c.scratchpad && !c.pinned && (c.floatSource == whyhere::SourceUser || c.floatSource == whyhere::SourceRule);
+}
+// 0 = not at an edge; else 1 left, 2 right, 3 top, 4 bottom of the work area of the monitor under the pointer.
+static int edgeZone(POINT p, HMONITOR& monitor, RECT& area) {
+    monitor = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+    UINT dpi = monitorDpi(monitor);
+    area = workArea(monitor, dpi);
+    int band = MulDiv(40, dpi, 96);
+    if (p.x < area.left + band) return 1;
+    if (p.x >= area.right - band) return 2;
+    if (p.y < area.top + band) return 3;
+    if (p.y >= area.bottom - band) return 4;
+    return 0;
+}
+// The tiled windows of `monitor` in layout order (what tileMonitor lays out), as indices into `clients`.
+static std::vector<size_t> tiledOn(HMONITOR monitor) {
+    std::vector<size_t> list;
+    for (size_t i = 0; i < clients.size(); ++i) {
+        auto& c = clients[i];
+        if (c.space == current && !c.floating && !c.smartFloating && !c.hidden && !IsIconic(c.w) && IsWindowVisible(c.w) && monitorFor(c) == monitor)
+            list.push_back(i);
+    }
+    return list;
+}
+// What a floating window dragged to an edge gets: in the classic layouts the slot it would take (first for the left and top
+// edge, last for the right and bottom), in the others the half of the screen at that edge (the layout places it there).
+static BOOL floatTilePreview(HWND window, POINT point, TilingPreview& result) {
+    result = TilingPreview{};
+    auto client = find(window);
+    if (!tiling || floatDrag != window || !client || !floatMayTile(*client)) return FALSE;
+    HMONITOR monitor = nullptr;
+    RECT area{};
+    int zone = edgeZone(point, monitor, area);
+    if (!zone) return FALSE;
+    RECT slot = area;
+    if (!smartTiling && !ribbonTiling && !groupTiling) {
+        UINT dpi = monitorDpi(monitor);
+        auto count = tiledOn(monitor).size();
+        std::vector<layout::Size> minimums(count + 1, layout::Size{1, 1});
+        auto rects = layout::constrained(layout::Rect{area.left, area.top, area.right - area.left, area.bottom - area.top}, MulDiv(gap, dpi, 96), ratio, mode, minimums);
+        size_t index = zone == 1 || zone == 3 ? 0 : count;
+        if (index >= rects.size()) return FALSE;
+        slot = {rects[index].x, rects[index].y, rects[index].x + rects[index].w, rects[index].y + rects[index].h};
+    } else {
+        if (zone == 1) slot.right = (area.left + area.right) / 2;
+        else if (zone == 2) slot.left = (area.left + area.right) / 2;
+        else if (zone == 3) slot.bottom = (area.top + area.bottom) / 2;
+        else slot.top = (area.top + area.bottom) / 2;
+    }
+    result.zone = tiletree::DropZone::None;
+    result.bounds = slot;
+    result.allowed = TRUE;
+    return TRUE;
+}
+static void dropFloating(Client& client, POINT point) {
+    HMONITOR monitor = nullptr;
+    RECT area{};
+    int zone = edgeZone(point, monitor, area);
+    if (!zone) return;
+    HWND w = client.w;
+    client.floating = false;
+    client.floatSource = whyhere::SourceNone;
+    client.monitorOverride = monitor;
+    client.positionedAt = 0;
+    client.positionAttempts = 0;
+    if (!smartTiling && !ribbonTiling && !groupTiling) { // classic: the window takes the first or the last slot of the monitor
+        auto list = tiledOn(monitor);
+        auto self = std::find_if(clients.begin(), clients.end(), [&](const Client& c) { return c.w == w; });
+        if (!list.empty() && self != clients.end()) {
+            size_t from = self - clients.begin();
+            size_t to = zone == 1 || zone == 3 ? list.front() : list.back();
+            if (from < to) std::rotate(clients.begin() + from, clients.begin() + from + 1, clients.begin() + to + 1);
+            else if (from > to) std::rotate(clients.begin() + to, clients.begin() + from, clients.begin() + from + 1);
+        }
+    }
+    refresh();
+}
 static void dragEvent(DWORD event, HWND w) {
+    if (auto floater = find(w); floater && tiling && floatMayTile(*floater)) { // the layout is left alone while a floating window is carried
+        if (event == EVENT_SYSTEM_MOVESIZESTART) floatDrag = w;
+        else if (event == EVENT_SYSTEM_MOVESIZEEND && floatDrag == w) { floatDrag = nullptr; { POINT cursor{}; GetCursorPos(&cursor); dropFloating(*floater, cursor); } }
+        return;
+    }
     if (event == EVENT_SYSTEM_MOVESIZEEND && dragging != w) return;
     if (event == EVENT_SYSTEM_MOVESIZEEND) dragging = nullptr;
     auto client = find(w);
@@ -1789,6 +1875,7 @@ static BOOL swapPreview(HWND window, POINT point, TilingPreview& result) {
 extern "C" __declspec(dllexport) BOOL QueryTilingPreview(HWND window, POINT point, TilingPreview* preview) {
     Activity active(host);
     if (!preview || preview->size != sizeof(TilingPreview)) return FALSE;
+    if (floatDrag == window) return floatTilePreview(window, point, *preview);
     if (smartTiling) return smart::preview(window, point, *preview);
     return swapPreview(window, point, *preview);
 }

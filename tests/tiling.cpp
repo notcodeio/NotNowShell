@@ -243,6 +243,47 @@ int main() {
         check(!QueryTilingPreview(first, nowhere, &shown), "classic layout: a drag over no tile previews nothing");
         dragEvent(EVENT_SYSTEM_MOVESIZEEND, first);
         pump();
+        // a floating window carried to an edge of the screen is previewed in the slot it would take; away from the edges nothing
+        auto floater = createClient();
+        find(floater)->floating = true;
+        find(floater)->floatSource = whyhere::SourceUser;
+        auto screen = workArea(MonitorFromWindow(first, MONITOR_DEFAULTTONEAREST), monitorDpi(MonitorFromWindow(first, MONITOR_DEFAULTTONEAREST)));
+        POINT atLeft{screen.left + 4, (screen.top + screen.bottom) / 2}, atRight{screen.right - 4, (screen.top + screen.bottom) / 2}, middle{(screen.left + screen.right) / 2, (screen.top + screen.bottom) / 2};
+        dragEvent(EVENT_SYSTEM_MOVESIZESTART, floater);
+        TilingPreview join, other2;
+        check(QueryTilingPreview(floater, atLeft, &join) && join.allowed && join.zone == tiletree::DropZone::None && join.bounds.left < screen.left + 80 &&
+                  join.bounds.right <= screen.right && join.bounds.right > join.bounds.left,
+              "floating window at the left edge: preview of the first slot of the layout");
+        check(QueryTilingPreview(floater, atRight, &other2) && other2.allowed && other2.bounds.right > screen.right - 80 && other2.bounds.left > join.bounds.left,
+              "floating window at the right edge: preview of the last slot");
+        check(!QueryTilingPreview(floater, middle, &join), "floating window away from the edges: no preview, it stays floating");
+        check(!QueryTilingPreview(first, atLeft, &join), "a tiled window is not given the join preview");
+        find(floater)->floatSource = whyhere::SourceFrame;
+        dragEvent(EVENT_SYSTEM_MOVESIZEEND, floater);
+        dragEvent(EVENT_SYSTEM_MOVESIZESTART, floater);
+        check(!QueryTilingPreview(floater, atLeft, &join), "a fixed-size or excluded window never joins the layout");
+        dragEvent(EVENT_SYSTEM_MOVESIZEEND, floater);
+        {   // the drop: let go at the left edge and the window is a tiled one, first in the layout; elsewhere it stays floating
+            auto joiner = createClient();
+            find(joiner)->floating = true;
+            find(joiner)->floatSource = whyhere::SourceUser;
+            dropFloating(*find(joiner), middle);
+            check(find(joiner)->floating, "let go away from the edges: the window stays floating");
+            {
+                dropFloating(*find(joiner), atLeft);
+                pump();
+                check(!find(joiner)->floating && find(joiner)->floatSource == whyhere::SourceNone, "let go at an edge: the floating window joins the layout");
+                size_t at = 0;
+                for (size_t i = 0; i < clients.size(); ++i) if (clients[i].w == joiner) at = i;
+                bool firstTiled = true;
+                for (size_t i = 0; i < at; ++i) if (!clients[i].floating && clients[i].space == current && IsWindowVisible(clients[i].w)) firstTiled = false;
+                check(firstTiled, "at the left edge it takes the first slot of the layout");
+            }
+            DestroyWindow(joiner);
+            clients.erase(std::remove_if(clients.begin(), clients.end(), [&](const Client& c) { return c.w == joiner; }), clients.end());
+        }
+        DestroyWindow(floater);
+        clients.erase(std::remove_if(clients.begin(), clients.end(), [&](const Client& c) { return c.w == floater; }), clients.end());
     }
     runNativeRestoreTargetTests(first);
     int nativeDragRatio=ratio;

@@ -11,6 +11,7 @@ inline tr::Id dropLabel(tiletree::DropZone zone) {
         case tiletree::DropZone::Top: return tr::SettingsTop;
         case tiletree::DropZone::Bottom: return tr::SettingsBottom;
         case tiletree::DropZone::Fill: return tr::SmartFill;
+        case tiletree::DropZone::None: return tr::TileHere; // a floating window dragged to an edge joins the layout
         default: return tr::SmartSwap;
     }
 }
@@ -94,7 +95,7 @@ class TilingOverlay {
             RECT caption{(LONG)pill.left, (LONG)pill.top, (LONG)pill.right, (LONG)pill.bottom};
             canvas.text(text, caption, font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                         render::color(ink, shown), DWRITE_TEXT_ALIGNMENT_CENTER);
-            if (preview_.zone != tiletree::DropZone::Fill && client.right >= style_.px(300) && client.bottom >= style_.px(180)) {
+            if (preview_.zone != tiletree::DropZone::Fill && target.right > target.left && client.right >= style_.px(300) && client.bottom >= style_.px(180)) { // the hint explains the zone markers: only where there are some
                 auto hintWidth = std::min((float)client.right - style_.px(20),
                                           measure(device_->write, tr::get(tr::SmartDropHint), style_.face,
                                                    font::Small * style_.s) + style_.px(24));
