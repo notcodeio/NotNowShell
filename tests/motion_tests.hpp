@@ -126,6 +126,7 @@ template <class Check> void runMotionTests(Check check) {
     check(tiles.headingTo(1, b) && !tiles.headingTo(1, a), "the glide knows its target");
     auto early = tiles.sample(10);
     check(early.size() == 1 && !early[0].done && early[0].at.left > 0 && early[0].at.left < 200, "a glide in progress is between the rectangles");
+    check(early[0].to == b, "every frame carries the target (a window that cannot follow resizes once and only moves)");
     auto mid = tiles.sample(tileDuration(200) / 2);
     check(mid.size() == 1 && mid[0].at.left > 100 && mid[0].at.left < 200, "the curve is ahead of linear at half time");
     auto end = tiles.sample(tileDuration(200) + 1);

@@ -58,6 +58,8 @@ struct Client {
     std::wstring ruleStamp;                // its values then (ruleStamp()): a changed rule acts again on open windows
     RECT motionQueued{};
     bool motionPending = false; // at most one intermediate async placement outstanding in the application's thread
+    int motionSkips = 0;          // ticks in a row that skipped this window because its last placement was not applied yet
+    bool motionSizeFirst = false; // it cannot keep up with a resize every frame: this glide gives it the final size once and only moves it
     framebounds::Cache frameInsets;
     bool nativeMaximized = false;
     RECT restoreTarget{};
@@ -668,6 +670,7 @@ static bool placeTile(HWND w, const RECT& expected) {
     policy.enabled = tileMotionOn && !motion::reducedMotion() && !tileInputBusy(w) && !IsHungAppWindow(w) && IsWindowVisible(w) && !IsZoomed(w);
     policy.limit = tileMotionLimit;
     if (tileGlide.begin((uintptr_t)w, edgesOf(now), target, tileNowMs(), policy)) {
+        if (auto client = find(w)) { client->motionSkips = 0; client->motionSizeFirst = false; }
         if (tilePump.start(sink, WM_TIMER, TileTimer)) tilePump.enable(true);
         else SetTimer(sink, TileTimer, 15, nullptr); // allocation/thread failure: retain a bounded fallback
         if (!tileOverlaysHidden && host.window) {
@@ -719,9 +722,19 @@ static void tileMotionTick() {
             if (GetWindowRect(w,&actual) && EqualRect(&actual,&client->motionQueued)) client->motionPending = false;
             // A slow resize must not accumulate dozens of obsolete rectangles at a high refresh rate.
             // The exact final target is always queued, even while an intermediate move is still pending.
-            if (client->motionPending && !f.done) continue;
+            if (client->motionPending && !f.done) {
+                // Two skipped ticks in a row: the window (or the machine) cannot lay out a new size every frame. Resizing it
+                // once and only moving it from now on keeps the glide even; a window that keeps up still morphs.
+                if (++client->motionSkips >= 2) client->motionSizeFirst = true;
+                continue;
+            }
         }
-        if (SetWindowPos(w, nullptr, f.at.left, f.at.top, f.at.right - f.at.left, f.at.bottom - f.at.top,
+        if (client) client->motionSkips = 0;
+        if (client && client->motionSizeFirst && !f.done) {
+            target.right = target.left + (f.to.right - f.to.left);
+            target.bottom = target.top + (f.to.bottom - f.to.top);
+        }
+        if (SetWindowPos(w, nullptr, target.left, target.top, target.right - target.left, target.bottom - target.top,
                          SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS | SWP_DEFERERASE)) {
             if (client) { client->motionQueued = target; client->motionPending = true; }
             ++moved;
