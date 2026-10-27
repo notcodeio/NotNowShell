@@ -1,0 +1,55 @@
+#pragma once
+#include "../src/device_battery.hpp"
+template<class Check> void runDeviceBatteryTests(Check check) {
+    using namespace battery;
+    // HID++ question and answer (frames of a real keyboard behind a Bolt receiver)
+    unsigned char arg[2] = {0x10, 0x04};
+    auto ask = hidppRequest(2, 0, 0, 0x0A, arg, 2);
+    check(ask.size() == 20 && ask[0] == 0x11 && ask[1] == 2 && ask[2] == 0 && ask[3] == 0x0A && ask[4] == 0x10 && ask[5] == 0x04 && ask[6] == 0, "battery: a HID++ long question has the device, feature, function and software id in place");
+    unsigned char reply[20]{0x11, 2, 0, 0x0A, 9, 0, 0};
+    unsigned char payload[16]{};
+    check(hidppAnswer(reply, 2, 0, 0, 0x0A, payload) && payload[0] == 9, "battery: the answer to this very question is taken");
+    check(!hidppAnswer(reply, 3, 0, 0, 0x0A, payload) && !hidppAnswer(reply, 2, 1, 0, 0x0A, payload) && !hidppAnswer(reply, 2, 0, 1, 0x0A, payload) && !hidppAnswer(reply, 2, 0, 0, 0x0B, payload),
+          "battery: another device, feature, function or an old answer with another software id is not taken");
+    unsigned char shortReport[20]{0x10, 2, 0, 0x0A};
+    check(!hidppAnswer(shortReport, 2, 0, 0, 0x0A, payload), "battery: a short report is not an answer");
+    check(chargingFromStatus(1) && chargingFromStatus(4) && !chargingFromStatus(0) && !chargingFromStatus(5), "battery: charging states of HID++");
+    check(kindFromHidppType(0) == Kind::Keyboard && kindFromHidppType(3) == Kind::Mouse && kindFromHidppType(4) == Kind::Mouse && kindFromHidppType(8) == Kind::Headset && kindFromHidppType(7) == Kind::Other, "battery: HID++ device types map to what the card shows");
+    // Compx (LAMZU): the real answer of a Maya at 70 % on a cable-free receiver
+    auto compx = compxRequest();
+    check(compx.size() == 17 && compx[0] == 8 && compx[1] == 4 && compx[16] == 0x49, "battery: the Compx question is report 8, command 4 with the checksum 0x49");
+    unsigned char answer[17]{0x08, 0x04, 0, 0, 0, 0x02, 0x46, 0x00, 0x0F, 0x9C, 0, 0, 0, 0, 0, 0, 0x56};
+    int percent = 0, charging = -1, millivolts = 0;
+    check(compxAnswer(answer, percent, charging, millivolts) && percent == 70 && charging == 0 && millivolts == 3996, "battery: Compx answer: 70 percent, not charging, 3996 mV");
+    answer[16] = 0x57;
+    check(!compxAnswer(answer, percent, charging, millivolts), "battery: a Compx report with a wrong checksum is refused");
+    answer[16] = 0x56;
+    answer[1] = 5;
+    check(!compxAnswer(answer, percent, charging, millivolts), "battery: another command's report is refused");
+    unsigned char charger[17]{0x08, 0x04, 0, 0, 0, 0x02, 100, 0x02, 0x10, 0x68};
+    unsigned sum = 0;
+    for (int i = 0; i < 16; ++i) sum += charger[i];
+    charger[16] = (unsigned char)((0x55 - sum) & 0xFF);
+    check(compxAnswer(charger, percent, charging, millivolts) && percent == 100 && charging == 1, "battery: Compx 'full on the charger' counts as charging");
+    check(percentFromXInputLevel(0) < percentFromXInputLevel(1) && percentFromXInputLevel(1) < percentFromXInputLevel(2) && percentFromXInputLevel(3) == 100, "battery: controller levels grow from empty to full");
+    {   // memory of devices that sleep
+        Device mouse; mouse.name = L"Maya"; mouse.kind = Kind::Mouse; mouse.percent = 70; mouse.charging = 0;
+        Device board; board.name = L"Клавиатура MX"; board.kind = Kind::Keyboard; board.percent = 15; board.charging = 0;
+        long long now = 1000000000LL;
+        auto remembered = parseRemembered(formatRemembered({{board, now - 7200}, {mouse, now - 100}}));
+        check(remembered.size() == 2 && remembered[0].device.name == board.name && remembered[0].device.percent == 15 && remembered[0].seen == now - 7200, "battery: the memory file keeps names (also Cyrillic), values and times");
+        check(parseRemembered("\n\tbad\n\t\t\t\t\nname\t1\t50\t0\t5\n").size() == 1, "battery: damaged lines of the memory file are skipped");
+        std::string updated;
+        auto shown = merge({mouse}, formatRemembered({{board, now - 7200}}), now, updated);
+        check(shown.size() == 2 && shown[0].kind == Kind::Keyboard && shown[0].ageSeconds == 7200 && shown[0].percent == 15 && shown[1].ageSeconds == 0, "battery: a sleeping keyboard is listed with its last value and its age, an answering mouse is current");
+        check(parseRemembered(updated).size() == 2, "battery: the memory keeps both after a run");
+        shown = merge({mouse}, formatRemembered({{board, now - ForgetAfterSeconds - 5}}), now, updated);
+        check(shown.size() == 1 && parseRemembered(updated).size() == 1, "battery: a device not seen for three days is forgotten");
+        Device again = board; again.percent = 90;
+        shown = merge({again}, formatRemembered({{board, now - 50}}), now, updated);
+        check(shown.size() == 1 && shown[0].percent == 90 && shown[0].ageSeconds == 0, "battery: a device that answers again replaces its old value");
+        shown = merge({}, formatRemembered({{board, now + 500}}), now, updated);
+        check(shown.empty(), "battery: a value from the future (a clock that was set back) is not trusted");
+    }
+    check(rank(Kind::Keyboard) < rank(Kind::Mouse) && rank(Kind::Mouse) < rank(Kind::Gamepad) && rank(Kind::Gamepad) < rank(Kind::Headset) && rank(Kind::Headset) < rank(Kind::Other), "battery: keyboards, then mice, controllers, headsets");
+}

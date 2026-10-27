@@ -133,7 +133,9 @@ class TilingOverlay {
         if (message == WM_ERASEBKGND) return 1;
         if (message == WM_TIMER && first == 1) {
             self->frames_.ack();
+            double began = vsync::nowMs();
             self->tick();
+            self->slow("tick", began);
             if (self->open_ < 1) {
                 double now = vsync::nowMs();
                 approach(self->open_, 1, (float)std::min((now - self->animationAt_) / 1000.0, .05), time::Open);
@@ -144,9 +146,11 @@ class TilingOverlay {
         }
         if (message == WM_PAINT) {
             PAINTSTRUCT painting{};
+            double began = vsync::nowMs();
             auto target = BeginPaint(window, &painting);
             self->paint(target);
             EndPaint(window, &painting);
+            self->slow("paint", began);
             return 0;
         }
         if (message == WM_DPICHANGED) {
@@ -154,6 +158,15 @@ class TilingOverlay {
             return 0;
         }
         return DefWindowProcW(window, message, first, second);
+    }
+
+    // A step of the overlay that takes long makes the pointer show the busy ring over it: one log line each time.
+    void slow(const char* what, double began) {
+        double spent = vsync::nowMs() - began;
+        if (spent < 8) return;
+        wchar_t line[120];
+        swprintf(line, 120, L"drop overlay: %hs took %.1f ms", what, spent);
+        startupLog(host_, line);
     }
 
 public:
