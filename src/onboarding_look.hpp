@@ -1,7 +1,7 @@
 #pragma once
 // Look of the learning centre: one centred column, a big heading, one sentence, a large stage with the teaching
-// desktop, the keys under it and a single filled pill for the way forward. The palette is its own (light or dark like
-// the theme), so the window reads like a product page rather than a tool window. Pure geometry and small drawing
+// desktop, the keys under it and a primary button for the way forward. Colours and controls follow the shell's theme;
+// the learning page keeps its larger composition. Pure geometry and small drawing
 // helpers; the window logic stays in onboarding.cpp.
 #include "onboarding_scene.hpp"
 #include <vector>
@@ -111,7 +111,7 @@ inline void wrap(const ui::Canvas& c, const std::wstring& value, const RECT& r, 
                  D2D1_COLOR_F fill, DWRITE_TEXT_ALIGNMENT align, bool middle = false) {
     IDWriteTextFormat* format = nullptr;
     if (FAILED(c.write->CreateTextFormat(c.st.face.c_str(), nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
-                                         DWRITE_FONT_STRETCH_NORMAL, size * c.st.s, L"", &format)))
+                                         DWRITE_FONT_STRETCH_NORMAL, ui::font::scaled(size) * c.st.s, L"", &format)))
         return;
     format->SetTextAlignment(align);
     format->SetParagraphAlignment(middle ? DWRITE_PARAGRAPH_ALIGNMENT_CENTER : DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
@@ -197,7 +197,7 @@ inline void drawKeys(const ui::Canvas& c, const RECT& r, const std::wstring& val
     auto runs = keyRuns(value);
     if (runs.empty()) return;
     const auto& st = c.st;
-    float size = 15.f;
+    float size = ui::font::Heading;
     int h = (int)(40 * st.s), pad = (int)(12 * st.s), gap = (int)(6 * st.s);
     std::vector<int> widths;
     int total = 0;

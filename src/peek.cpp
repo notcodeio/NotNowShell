@@ -3,6 +3,7 @@
 #include "paths.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
+#include "ui_slider.hpp"
 #include "vsync.hpp"
 #include "peek_model.hpp"
 #include "files_preview.hpp"
@@ -65,6 +66,9 @@ static int dpi = 96, panelWidth = 0, panelHeight = 0;
 static bool closing = false, activated = false, openHot = false, playHot = false;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static float openAmount = 0.f, contentAmount = 1.f;
+static float pinAmount = 0, playAmount = 0, muteAmount = 0;
+static bool muteHot = false, seekHot = false, volumeHot = false;
+static ui::SliderState seekState, volumeState;
 static Content content;
 static peekmedia::Player player;
 static bool mediaPending = false, mediaFailed = false, seekDrag = false, volumeDrag = false;
@@ -675,29 +679,29 @@ static void drawControls(const ui::Canvas& c) {
     c.fill(render::rect(b.whole), 12, render::color(style.bg, .92f));
     c.stroke(render::rect(b.whole), 12, c.fg(ui::alpha::Border));
     float cy = (b.whole.top + b.whole.bottom) / 2.f;
-    auto play = render::rect(b.play);
-    c.fill(play, 16, c.accent(playHot ? 1.f : .9f));
+    auto play = ui::pressedBox(render::rect(b.play), press.of(3), s);
+    c.fill(play, ui::radius::Button, c.accent(.9f + .1f * playAmount));
+    ui::pressShade(c, play, ui::radius::Button, press.of(3));
     icon(c, player.playing() ? 0xE769 : 0xE768, (play.left + play.right) / 2, cy, 14 * s, c.onAccent());
     double total = player.duration(), now = player.position();
     RECT time{(LONG)(b.play.right + px(10)), (LONG)(cy - px(10)), (LONG)(b.seek.left - px(4)), (LONG)(cy + px(10))};
     c.text(clock(now), time, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.8f));
     auto track = D2D1::RectF((float)b.seek.left, cy - 2 * s, (float)b.seek.right, cy + 2 * s);
-    c.fill(track, 2, c.fg(.16f));
     float done = total > 0 ? (float)std::clamp(now / total, 0.0, 1.0) : 0.f;
-    if (done > 0) c.fill(D2D1::RectF(track.left, track.top, track.left + (track.right - track.left) * done, track.bottom), 2, c.accent());
-    float kx = track.left + (track.right - track.left) * done;
-    c.fill(D2D1::RectF(kx - 6 * s, cy - 6 * s, kx + 6 * s, cy + 6 * s), 6, c.accent());
+    seekState.disabled = total <= 0;
+    ui::slider(c, track, done, seekState);
     if (total > 0) {
         RECT length{(LONG)(b.seek.right + px(12)), (LONG)(cy - px(10)), (LONG)(b.mute.left - px(4)), (LONG)(cy + px(10))};
         c.text(clock(total), length, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
     }
     float level = player.muted() ? 0.f : (float)player.volume();
+    auto mute = ui::pressedBox(render::rect(b.mute), press.of(4), s);
+    c.fill(mute, ui::radius::Button, c.fg(ui::alpha::Hover * muteAmount));
+    ui::pressShade(c, mute, ui::radius::Button, press.of(4));
     icon(c, level <= 0.f ? 0xE74F : level < .4f ? 0xE993 : 0xE767, (b.mute.left + b.mute.right) / 2.f, cy, 15 * s, c.fg(.85f));
     auto vt = D2D1::RectF((float)b.volume.left, cy - 2 * s, (float)b.volume.right, cy + 2 * s);
-    c.fill(vt, 2, c.fg(.16f));
-    if (level > 0) c.fill(D2D1::RectF(vt.left, vt.top, vt.left + (vt.right - vt.left) * level, vt.bottom), 2, c.accent());
-    float vx = vt.left + (vt.right - vt.left) * level;
-    c.fill(D2D1::RectF(vx - 5 * s, cy - 5 * s, vx + 5 * s, cy + 5 * s), 5, c.fg(.9f));
+    volumeState.muted = player.muted() ? 1.f : 0.f;
+    ui::slider(c, vt, level, volumeState);
 }
 static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
     float s = style.s;
@@ -804,7 +808,9 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     auto pin = pinRect();
     RECT name{(LONG)(tile.right + px(12)), px(11), pin.left - px(8), px(34)};
     RECT meta{(LONG)(tile.right + px(12)), px(33), pin.left - px(8), px(HeaderH) - px(6)};
-    if (pinned || pinHot) c.fill(render::rect(pin), ui::radius::Base, pinned ? c.accent(.22f) : c.fg(.08f));
+    auto pinBox = ui::pressedBox(render::rect(pin), press.of(2), s);
+    c.fill(pinBox, ui::radius::Button, pinned ? c.accent(.22f + .08f * pinAmount) : c.fg(ui::alpha::Hover * pinAmount));
+    ui::pressShade(c, pinBox, ui::radius::Button, press.of(2));
     icon(c, pinned ? (wchar_t)0xE77A : (wchar_t)0xE718, (pin.left + pin.right) / 2.f, (pin.top + pin.bottom) / 2.f, 15 * s, pinned ? c.accent() : c.fg(.7f));
     c.text(content.name.empty() ? peek::leaf(currentPath) : content.name, name, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     c.text(content.meta, meta, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
@@ -862,6 +868,11 @@ static void tick() {
         busy |= player.playing() || seekDrag;
     }
     busy |= ui::approach(openAmount, openHot ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(pinAmount, pinHot ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(playAmount, playHot ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(muteAmount, muteHot ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= seekState.animate(dt, seekHot, seekDrag);
+    busy |= volumeState.animate(dt, volumeHot, volumeDrag);
     busy |= ui::approach(contentAmount, 1.f, dt, ui::time::Base);
     busy |= press.step(dt, ui::reducedMotion());
     if (!sizing) applyGeometry();
@@ -980,12 +991,17 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             bool overPin = PtInRect(&pinBox, p) != 0;
             if (overPin != pinHot) {
                 pinHot = overPin;
-                InvalidateRect(w, nullptr, FALSE);
+                wake();
             }
             bool overPlay = partAt(p) == Part::Play;
             if (overPlay != playHot) {
                 playHot = overPlay;
-                InvalidateRect(w, nullptr, FALSE);
+                wake();
+            }
+            bool overMute = partAt(p) == Part::Mute, overSeek = partAt(p) == Part::Seek, overVolume = partAt(p) == Part::Volume;
+            if (muteHot != overMute || seekHot != overSeek || volumeHot != overVolume) {
+                muteHot = overMute; seekHot = overSeek; volumeHot = overVolume;
+                wake();
             }
             if (seekDrag) seekTo(p.x);
             if (volumeDrag) volumeTo(p.x);
@@ -1000,7 +1016,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSELEAVE:
-            openHot = false;
+            openHot = pinHot = playHot = false;
+            muteHot = seekHot = volumeHot = false;
             press.up();
             wake();
             return 0;
@@ -1010,19 +1027,21 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             auto part = partAt(p);
             auto pinBox = pinRect();
             if (PtInRect(&pinBox, p)) {
-                setPinned(!pinned);
-                InvalidateRect(w, nullptr, FALSE);
+                press.down(2);
+                SetCapture(w);
+                wake();
             } else if (PtInRect(&open, p)) {
                 press.down(1);
                 SetCapture(w);
                 wake();
             } else if (part == Part::Play) {
-                player.toggle();
+                press.down(3);
+                SetCapture(w);
                 wake();
             } else if (part == Part::Mute) {
-                player.setMuted(!player.muted());
-                saveAudio();
-                InvalidateRect(w, nullptr, FALSE);
+                press.down(4);
+                SetCapture(w);
+                wake();
             } else if (part == Part::Seek) {
                 seekDrag = true;
                 SetCapture(w);
@@ -1044,18 +1063,25 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_LBUTTONUP: {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             bool held = press.held; // ReleaseCapture lets go of the press at once: read it first
+            int key = press.key;
             press.up();
             if (volumeDrag) saveAudio(); // the level is kept for the next preview
             dragging = seekDrag = volumeDrag = false;
             if (GetCapture() == w) ReleaseCapture();
             wake();
             auto open = openRect();
-            if (held && PtInRect(&open, p)) openCurrent();
+            auto pin = pinRect();
+            if (held && key == 1 && PtInRect(&open, p)) openCurrent();
+            if (held && key == 2 && PtInRect(&pin, p)) setPinned(!pinned);
+            if (held && key == 3 && partAt(p) == Part::Play) player.toggle();
+            if (held && key == 4 && partAt(p) == Part::Mute) { player.setMuted(!player.muted()); saveAudio(); }
             return 0;
         }
         case WM_CAPTURECHANGED:
             press.up();
-            dragging = false;
+            if (volumeDrag) saveAudio();
+            dragging = seekDrag = volumeDrag = false;
+            wake();
             return 0;
         case WM_MOUSEWHEEL: {
             int delta = GET_WHEEL_DELTA_WPARAM(a);

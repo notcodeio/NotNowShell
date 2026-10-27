@@ -5,6 +5,8 @@
 #include "motion.hpp"
 #include "render.hpp"
 #include "glass.hpp"
+#include "vsync.hpp"
+#include <commctrl.h>
 
 namespace ui {
 // ---- Tokens ---------------------------------------------------------------------------------------------------
@@ -216,6 +218,72 @@ struct State {
     float press() const { return disabled ? 0.f : std::max(pressed, down ? 1.f : 0.f); }
 };
 using Press = motion::Press;
+// Keep the real BUTTON (keyboard, focus and accessibility) while animating its owner-drawn appearance.
+struct NativeButton {
+    static constexpr UINT Frame = WM_APP + 0x32a;
+    HWND window = nullptr;
+    vsync::Pump frames;
+    State state;
+    bool hover = false, held = false;
+    double last = 0;
+    static constexpr const wchar_t* Property = L"Shellarchy.UI.ButtonMotion";
+    static NativeButton* get(HWND w) { return (NativeButton*)GetPropW(w, Property); }
+    void wake() {
+        if (!frames.running()) frames.start(window, Frame, 0);
+        if (!last) last = vsync::nowMs();
+        frames.enable(true);
+    }
+    static State read(HWND window, bool focus, bool disabled) {
+        State result;
+        if (auto motion = get(window)) result = motion->state;
+        else result.down = (SendMessageW(window, BM_GETSTATE, 0, 0) & BST_PUSHED) != 0;
+        result.focus = focus; result.disabled = disabled;
+        return result;
+    }
+    static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b, UINT_PTR id, DWORD_PTR data) {
+        auto self = reinterpret_cast<NativeButton*>(data);
+        if (message == Frame) {
+            self->frames.ack();
+            double now = vsync::nowMs();
+            float dt = (float)std::clamp((now - self->last) / 1000.0, 0.0, .05);
+            self->last = now;
+            bool moving = approach(self->state.hot, self->hover ? 1.f : 0.f, dt, time::Hover);
+            moving |= approach(self->state.pressed, self->held ? 1.f : 0.f, dt, time::Press);
+            InvalidateRect(w, nullptr, FALSE);
+            if (!moving) { self->frames.enable(false); self->last = 0; }
+            return 0;
+        }
+        if (message == WM_NCDESTROY) {
+            self->frames.stop();
+            RemovePropW(w, Property);
+            RemoveWindowSubclass(w, proc, id);
+            delete self;
+            return DefSubclassProc(w, message, a, b);
+        }
+        LRESULT result = DefSubclassProc(w, message, a, b);
+        if (get(w) != self) return result; // BN_CLICKED can destroy the control in its parent's handler
+        if (message == WM_MOUSEMOVE) {
+            self->hover = true;
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+        }
+        if (message == WM_MOUSELEAVE || message == WM_ENABLE || message == WM_KILLFOCUS) self->hover = false;
+        if (message == WM_MOUSEMOVE || message == WM_MOUSELEAVE || message == BM_SETSTATE || message == WM_LBUTTONDOWN ||
+            message == WM_LBUTTONUP || message == WM_KEYDOWN || message == WM_KEYUP || message == WM_CAPTURECHANGED || message == WM_ENABLE || message == WM_KILLFOCUS) {
+            self->held = IsWindowEnabled(w) && (SendMessageW(w, BM_GETSTATE, 0, 0) & BST_PUSHED);
+            self->wake();
+        }
+        return result;
+    }
+    static void attach(HWND window) {
+        if (!window || get(window)) return;
+        auto self = new NativeButton;
+        self->window = window;
+        if (!SetPropW(window, Property, self) || !SetWindowSubclass(window, proc, reinterpret_cast<UINT_PTR>(&proc), reinterpret_cast<DWORD_PTR>(self))) {
+            RemovePropW(window, Property); delete self;
+        }
+    }
+};
 // The box of an element held down: smaller by the press rule (ui::press::Scale of its smaller side, at most 4 px).
 inline D2D1_RECT_F pressedBox(const D2D1_RECT_F& box, float amount, float scale) {
     float inset = motion::pressInset(box.right - box.left, box.bottom - box.top, amount, scale);
@@ -259,10 +327,13 @@ inline void button(const Canvas& c, const D2D1_RECT_F& full, const std::wstring&
         c.stroke(D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), radius::Button,
                  render::color(soft ? st.accent : st.fg, .9f), 1.5f);
     RECT t{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
-    auto ink = tinted ? render::color(st.danger, state.disabled ? .35f : 1.f)
-               : kind == Kind::Normal ? render::color(st.fg, state.disabled ? .35f : 1.f)
-                                      : render::color(st.bg);
-    c.text(caption, t, font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+    auto ink = state.disabled ? render::color(st.fg, st.contrast ? 1.f : .45f)
+               : tinted ? render::color(st.danger)
+               : kind == Kind::Normal ? render::color(st.fg)
+                                      : render::color(skin::onAccent(fill));
+    // Token sizes already include textScale. Style::text is only for callers drawing literal sizes (Files).
+    render::text(c.rt, c.write, caption, t, st.face.c_str(), font::Text * st.s,
+                 DWRITE_FONT_WEIGHT_SEMI_BOLD, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 // Check box with its caption; `box` is the whole control, the square sits at its left edge.
 inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& caption, bool on, const State& state) {
@@ -420,11 +491,8 @@ inline bool drawOwnerButton(render::Device& device, const Style& st, const DRAWI
     }
     wchar_t caption[128];
     GetWindowTextW(d->hwndItem, caption, 128);
-    State state;
-    state.hot = hot ? 1.f : 0.f;
-    state.down = (d->itemState & ODS_SELECTED) != 0;
-    state.focus = (d->itemState & ODS_FOCUS) != 0;
-    state.disabled = (d->itemState & ODS_DISABLED) != 0;
+    State state = NativeButton::read(d->hwndItem, (d->itemState & ODS_FOCUS) != 0, (d->itemState & ODS_DISABLED) != 0);
+    if (!NativeButton::get(d->hwndItem)) state.hot = hot ? 1.f : 0.f;
     auto box = D2D1::RectF(0.f, 0.f, (float)(r.right - r.left), (float)(r.bottom - r.top));
     rt->BeginDraw();
     rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);

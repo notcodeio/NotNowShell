@@ -25,6 +25,7 @@
 #include <condition_variable>
 #include <ctime>
 #include <memory>
+#include <map>
 #include <mutex>
 #include <thread>
 // Shellarchy Actions (ShellarchyActions.exe): actions on pictures: convert to PNG / JPEG / WebP / BMP / TIFF, compress, resize.
@@ -65,6 +66,10 @@ static render::Device device;
 static render::HwndTarget target;
 static vsync::Pump frames;
 static ui::Press press;
+static std::map<int, float> hoverAmounts;
+static float popupProgress = 0;
+static bool closing = false;
+static RECT popupRest{};
 static int dpi = 96, hotId = 0, selection = 0, scroll = 0;
 static int chooseScroll = 0;
 static bool revealSelection = false;
@@ -109,6 +114,13 @@ static void wake() {
     frames.enable(true);
 }
 static std::wstring estimateText();
+static void startClose() {
+    if (closing) return;
+    if (popupProgress >= 1) GetWindowRect(window, &popupRest);
+    closing = true;
+    press.up();
+    wake();
+}
 static std::wstring renameSummary();
 static bool pagesValid();
 static std::wstring statusText() {
@@ -821,7 +833,7 @@ static void loaderMain() {
 static void drawButton(const ui::Canvas& c, RECT box, int id, const std::wstring& caption, ui::Kind kind, bool disabled = false) {
     hits.push_back({box, id});
     ui::State state;
-    state.hot = hotId == id ? 1.f : 0.f;
+    state.hot = hoverAmounts[id];
     state.disabled = disabled;
     state.pressed = press.of(id);
     ui::button(c, render::rect(box), caption, kind, state);
@@ -900,9 +912,10 @@ static void draw() {
     c.text(subtitle, sub, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, phase == Phase::Finished ? c.accent() : c.fg(ui::alpha::Hint));
     RECT closeBox{r.right - px(48), px(14), r.right - px(16), px(46)};
     hits.push_back({closeBox, IdClose});
-    float closeHot = hotId == IdClose ? 1.f : 0.f;
-    if (closeHot > 0) c.fill(render::rect(closeBox), ui::radius::Button, c.fg(ui::alpha::Hover));
-    c.text(L"×", closeBox, 20, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    ui::State closeState;
+    closeState.hot = hoverAmounts[IdClose];
+    closeState.pressed = press.of(IdClose);
+    ui::button(c, render::rect(closeBox), L"×", ui::Kind::Normal, closeState);
     ui::divider(c, (float)pad, (float)(r.right - pad), (float)headerH - 1);
     RECT body{pad, headerH + px(8), r.right - pad, r.bottom - footerH};
     auto saveRow = [&] { // "Save to: …  [Reset] [Change…]"
@@ -945,7 +958,7 @@ static void draw() {
         auto field = render::rect(box);
         ui::field(c, field, true);
         auto& f = fields[0];
-        float size = 14.f * style.s, textLeft = field.left + px(10), textRight = field.right - px(10), visible = textRight - textLeft;
+        float size = ui::font::Text * style.s, textLeft = field.left + px(10), textRight = field.right - px(10), visible = textRight - textLeft;
         auto before = [&](size_t n) { return n ? ui::measure(c.write, f.text.substr(0, n), style.face, size) : 0.f; };
         float caretX = before(f.caret);
         if (caretX - fieldScroll[0] > visible - px(6)) fieldScroll[0] = (int)(caretX - visible + px(6));
@@ -953,7 +966,7 @@ static void draw() {
         if (before(f.text.size()) <= visible) fieldScroll[0] = 0;
         rt->PushAxisAlignedClip(D2D1::RectF(textLeft, field.top + px(3), textRight, field.bottom - px(3)), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         if (f.hasSelection()) c.fill(D2D1::RectF(textLeft - fieldScroll[0] + before(f.begin()), field.top + px(6), textLeft - fieldScroll[0] + before(f.end()), field.bottom - px(6)), 3, c.accent(.4f));
-        c.text(f.text, RECT{(LONG)(textLeft - fieldScroll[0]), box.top, (LONG)(textRight + 4000), box.bottom}, 14.f, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+        c.text(f.text, RECT{(LONG)(textLeft - fieldScroll[0]), box.top, (LONG)(textRight + 4000), box.bottom}, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
         c.line(D2D1::Point2F(textLeft - fieldScroll[0] + caretX, field.top + px(7)), D2D1::Point2F(textLeft - fieldScroll[0] + caretX, field.bottom - px(7)), c.fg(.85f), 1.f * style.s);
         rt->PopAxisAlignedClip();
         body.top += px(19 + 32 + 12);
@@ -966,7 +979,7 @@ static void draw() {
         const wchar_t* labels[3][2] = {{L"New name  ({name} old name, {n} or {n:3} counter)", L"Новое имя  ({name} старое имя, {n} или {n:3} счётчик)"},
                                        {L"Find (regular expression, optional)", L"Найти (регулярное выражение, можно пусто)"},
                                        {L"Replace with  ($1 is a group)", L"Заменить на  ($1 — группа)"}};
-        float size = 14.f * style.s;
+        float size = ui::font::Text * style.s;
         for (int i = 0; i < 3; ++i) {
             c.text(tr::pick(labels[i][0], labels[i][1]), RECT{body.left, body.top, body.right, body.top + px(18)}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
             RECT box{body.left, body.top + px(19), body.right, body.top + px(19 + 32)};
@@ -982,7 +995,7 @@ static void draw() {
             if (before(f.text.size()) <= visible) fieldScroll[i] = 0;
             rt->PushAxisAlignedClip(D2D1::RectF(textLeft, field.top + px(3), textRight, field.bottom - px(3)), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
             if (f.hasSelection()) c.fill(D2D1::RectF(textLeft - fieldScroll[i] + before(f.begin()), field.top + px(6), textLeft - fieldScroll[i] + before(f.end()), field.bottom - px(6)), 3, c.accent(.4f));
-            c.text(f.text, RECT{(LONG)(textLeft - fieldScroll[i]), box.top, (LONG)(textRight + 4000), box.bottom}, 14.f, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+            c.text(f.text, RECT{(LONG)(textLeft - fieldScroll[i]), box.top, (LONG)(textRight + 4000), box.bottom}, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
             if (focus == i) c.line(D2D1::Point2F(textLeft - fieldScroll[i] + caretX, field.top + px(7)), D2D1::Point2F(textLeft - fieldScroll[i] + caretX, field.bottom - px(7)), c.fg(.85f), 1.f * style.s);
             rt->PopAxisAlignedClip();
             body.top += px(19 + 32 + 8);
@@ -1047,9 +1060,21 @@ static void draw() {
             RECT hit{row.left, std::max(row.top, body.top), row.right, std::min(row.bottom, body.bottom)};
             hits.push_back({hit, IdAction + (int)i});
             ui::State state;
-            state.hot = hotId == IdAction + (int)i ? 1.f : 0.f;
+            state.hot = hoverAmounts[IdAction + (int)i];
             state.pressed = press.of(IdAction + (int)i);
-            ui::row(c, render::rect(row), tr::pick(available[i]->en, available[i]->ru), available[i]->ext, nullptr, (int)i == selection, state);
+            if (style.clarity) {
+                // Pointer and keyboard selection share the same animated amount; the row's boolean selected
+                // shortcut would otherwise make its solid accent appear instantly on every mouse move.
+                auto box = ui::pressedBox(render::rect(row), state.pressed, style.s);
+                c.fill(box, ui::radius::Row, c.accent(state.hot));
+                auto rowStyle = style;
+                rowStyle.fg = ui::blend(style.fg, style.onAccent, (int)(100 * state.hot));
+                ui::Canvas rowCanvas{rt, device.write, rowStyle};
+                state.hot = 0;
+                ui::row(rowCanvas, render::rect(row), tr::pick(available[i]->en, available[i]->ru), available[i]->ext, nullptr, false, state);
+            } else
+                ui::row(c, render::rect(row), tr::pick(available[i]->en, available[i]->ru), available[i]->ext, nullptr, false, state);
+            if (hoverAmounts[IdAction + (int)i] != ((int)i == selection ? 1.f : 0.f)) wake();
         }
         rt->PopAxisAlignedClip();
         if (total > view) { // a thin scroll mark: the list is longer than the window
@@ -1151,6 +1176,16 @@ static void tick() {
     float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
     lastTick = now;
     bool busy = press.step(dt, ui::reducedMotion());
+    for (auto& item : hoverAmounts)
+        busy |= ui::approach(item.second, item.first == hotId || (phase == Phase::Choose && item.first == IdAction + selection) ? 1.f : 0.f, dt, ui::time::Hover);
+    if (popupProgress < 1 || closing) {
+        busy |= motion::popupStep(popupProgress, !closing, dt, ui::reducedMotion());
+        float visible = ui::ease(popupProgress);
+        SetLayeredWindowAttributes(window, 0, (BYTE)(255 * visible), LWA_ALPHA);
+        SetWindowPos(window, nullptr, popupRest.left, popupRest.top + (int)ui::popupOffset(visible, style.s), 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        if (closing && popupProgress == 0) { DestroyWindow(window); return; }
+    }
     InvalidateRect(window, nullptr, FALSE);
     if (!busy) {
         frames.enable(false);
@@ -1205,6 +1240,10 @@ static void renameKey(UINT key) {
     if (changed && phase == Phase::Rename) replan();
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    if (closing && (message == WM_COMMAND || message == WM_LBUTTONDOWN || message == WM_LBUTTONUP || message == WM_KEYDOWN || message == WM_CHAR || message == WM_DROPFILES)) {
+        if (message == WM_DROPFILES) DragFinish((HDROP)a);
+        return 0;
+    }
     switch (message) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
@@ -1282,7 +1321,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             recordHistory();
             refreshTitle();
             InvalidateRect(w, nullptr, FALSE);
-            if (closeWhenDone) DestroyWindow(w);
+            if (closeWhenDone) startClose();
             return 0;
         case WM_COMMAND: // the same ids as the buttons: tests post IdCancel, IdPreset + n, IdStart
             activate(LOWORD(a));
@@ -1300,6 +1339,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             int id = hitAt(p);
             if (id != hotId) {
                 hotId = id;
+                hoverAmounts[id];
+                wake();
                 if (phase == Phase::Choose && id >= IdAction && id < IdPreset && id - IdAction < (int)available.size()) selection = id - IdAction; // one highlight: the pointer takes the keyboard selection
                 InvalidateRect(w, nullptr, FALSE);
             }
@@ -1332,7 +1373,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (held && id && id == key) activate(id);
             return 0;
         }
-        case WM_CAPTURECHANGED: press.up(); return 0;
+        case WM_CAPTURECHANGED: press.up(); wake(); return 0;
         case WM_MOUSEWHEEL:
             if (phase == Phase::Running || phase == Phase::Finished || phase == Phase::History) {
                 scroll -= GET_WHEEL_DELTA_WPARAM(a) * px(46) / WHEEL_DELTA;
@@ -1352,7 +1393,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_KEYDOWN:
             if (a == VK_ESCAPE && phase == Phase::History) activate(IdBack);
-            else if (a == VK_ESCAPE && phase != Phase::Running) DestroyWindow(w);
+            else if (a == VK_ESCAPE && phase != Phase::Running) startClose();
             else if (phase == Phase::Rename || phase == Phase::Pages) {
                 renameKey((UINT)a);
                 refreshTitle();
@@ -1386,7 +1427,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 closeWhenDone = true;
                 requestCancel();
             } else
-                DestroyWindow(w);
+                startClose();
             return 0;
         case WM_DESTROY:
             cancel = true;
@@ -1442,7 +1483,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = ActionsClass;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_ACCEPTFILES, ActionsClass, tr::pick(L"Shellarchy Actions", L"Shellarchy — действия"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+    window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_ACCEPTFILES, ActionsClass, tr::pick(L"Shellarchy Actions", L"Shellarchy — действия"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
@@ -1455,10 +1496,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     DwmSetWindowAttribute(window, 34, &border, sizeof(border));
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY), &mi);
-    int width = std::min<int>(px(480), (int)(mi.rcWork.right - mi.rcWork.left) - px(24)), height = std::min<int>(px(540), (int)(mi.rcWork.bottom - mi.rcWork.top) - px(24));
+    float textRoom = std::max(1.f, ui::font::Percent / 100.f);
+    int width = std::min<int>(px((int)std::ceil(480 * textRoom)), (int)(mi.rcWork.right - mi.rcWork.left) - px(24));
+    int height = std::min<int>(px((int)std::ceil(540 * textRoom)), (int)(mi.rcWork.bottom - mi.rcWork.top) - px(24));
     SetWindowPos(window, HWND_TOPMOST, mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - width) / 2, mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - height) / 2, width, height, SWP_NOACTIVATE);
     refreshTitle();
+    GetWindowRect(window, &popupRest);
+    SetLayeredWindowAttributes(window, 0, ui::reducedMotion() ? 255 : 0, LWA_ALPHA);
     ShowWindow(window, SW_SHOW);
+    wake();
     SetForegroundWindow(window);
     try {
         loader = std::thread(loaderMain);

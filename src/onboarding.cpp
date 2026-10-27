@@ -45,6 +45,7 @@ render::HwndTarget target;
 ID2D1Bitmap* poster = nullptr;
 render::BitmapOwner posterOwner;
 HFONT controlFont = nullptr;
+HBRUSH controlBrush = nullptr;
 RECT preview{};
 bool practice = false, saveFailed = false, dragging = false, playing = false, loading = false;
 bool videoStarted = false;
@@ -52,16 +53,9 @@ int dragKind = 0;
 POINT dragOffset{};
 ULONGLONG playRequested = 0, keyFlashAt = 0;
 onboarding::look::Frame frame;
-// The window has its own palette (light or dark like the theme), see onboarding_look.hpp.
+// The learning layout follows the same palette and contrast settings as the shell.
 ui::Style paintStyle() {
-    ui::Style a = style;
-    bool light = skin::isLight(style.bg);
-    a.bg = a.chrome = light ? RGB(245, 245, 247) : RGB(0, 0, 0);
-    a.fg = light ? RGB(29, 29, 31) : RGB(245, 245, 247);
-    a.accent = light ? RGB(0, 113, 227) : RGB(41, 151, 255);
-    a.muted = light ? RGB(110, 110, 115) : RGB(161, 161, 166);
-    a.field = light ? RGB(255, 255, 255) : RGB(28, 28, 30);
-    return a;
+    return style;
 }
 int page() {
     return progress.page;
@@ -453,10 +447,17 @@ void command(int id) {
 }
 void centerActions() { // centre the visible buttons of the modes row and of the exercise row (their number differs per
                        // lesson)
+    auto widthFor = [&](int id, const RECT& bounds) {
+        return std::max((int)(bounds.right - bounds.left),
+                        (int)std::ceil(ui::measure(device.write, title(buttons[id]), style.face, ui::font::Text * style.s) + 32 * style.s));
+    };
     auto row = [&](std::vector<std::pair<int, RECT>> items) {
         std::vector<std::pair<int, RECT>> shown;
-        for (auto& item : items)
-            if (IsWindowVisible(buttons[item.first])) shown.push_back(item);
+        for (auto item : items)
+            if (IsWindowVisible(buttons[item.first])) {
+                item.second.right = item.second.left + widthFor(item.first, item.second);
+                shown.push_back(item);
+            }
         if (shown.empty()) return;
         int gap = px(8), total = -gap;
         for (auto& item : shown) total += item.second.right - item.second.left + gap;
@@ -469,6 +470,13 @@ void centerActions() { // centre the visible buttons of the modes row and of the
     };
     row({{Demo, frame.demo}, {Practice, frame.practice}, {Play, frame.play}, {Repeat, frame.repeat}});
     row({{FirstAction, frame.act[0]}, {SecondAction, frame.act[1]}, {ThirdAction, frame.act[2]}});
+    row({{OpenPreferences, frame.prefs}, {Restart, frame.restart}});
+    int backWidth = widthFor(Previous, frame.back), laterWidth = widthFor(Later, frame.later);
+    place(Previous, frame.back.left, frame.back.top, backWidth, frame.back.bottom - frame.back.top);
+    place(Later, frame.back.left + backWidth + px(8), frame.later.top, laterWidth, frame.later.bottom - frame.later.top);
+    int nextWidth = widthFor(Next, frame.next), skipWidth = widthFor(Skip, frame.skip);
+    place(Next, (frame.next.left + frame.next.right - nextWidth) / 2, frame.next.top, nextWidth, frame.next.bottom - frame.next.top);
+    place(Skip, frame.skip.right - skipWidth, frame.skip.top, skipWidth, frame.skip.bottom - frame.skip.top);
 }
 onboarding::look::Flow measureFlow(const RECT& client) {
     onboarding::look::Flow flow;
@@ -476,10 +484,10 @@ onboarding::look::Flow measureFlow(const RECT& client) {
     int headingW = 0, bodyW = 0;
     onboarding::look::columnWidths(client, style.s, headingW, bodyW);
     flow.headingH = onboarding::look::textHeight(device.write, style.face, onboarding::heading(page()), headingW,
-                                                 onboarding::look::headingSize(client.right, style.s) * style.s,
+                                                 ui::font::scaled(onboarding::look::headingSize(client.right, style.s)) * style.s,
                                                  DWRITE_FONT_WEIGHT_SEMI_BOLD);
     flow.bodyH = onboarding::look::textHeight(device.write, style.face, onboarding::explanation(page()), bodyW,
-                                              16.f * style.s, DWRITE_FONT_WEIGHT_NORMAL);
+                                              ui::font::scaled(16.f) * style.s, DWRITE_FONT_WEIGHT_NORMAL);
     return flow;
 }
 void arrange() {
@@ -662,39 +670,10 @@ void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus = false, 
     ui::Style ps = paintStyle();
     ui::Canvas c{rt, device.write, ps};
     c.fill(render::rect(bounds), 0, render::color(ps.bg));
-    ui::State state;
-    state.down = down;
-    state.focus = focus;
-    state.disabled = !IsWindowEnabled(buttons[id]);
+    ui::State state = ui::NativeButton::read(buttons[id], focus, !IsWindowEnabled(buttons[id]));
+    (void)down;
     bool selected = (id == Demo && !practice) || (id == Practice && practice);
-    // one filled pill (the way forward), quiet pills for exercise actions, text links for everything else
-    auto box = render::rect(bounds);
-    float h = box.bottom - box.top, rad = h / 2 / ps.s;
-    bool primary = id == Next,
-         pill = id == FirstAction || id == SecondAction || id == ThirdAction || id == OpenPreferences || id == Restart,
-         segment = id == Demo || id == Practice;
-    float fade = state.disabled ? .4f : 1.f;
-    D2D1_COLOR_F ink = render::color(ps.accent, fade);
-    if (primary) {
-        c.fill(box, rad,
-               render::color(state.down ? ui::blend(ps.accent, RGB(0, 0, 0), 20) : ps.accent,
-                             state.disabled ? .35f : 1.f));
-        ink = render::color(RGB(255, 255, 255), state.disabled ? .8f : 1.f);
-    } else if (pill) {
-        c.fill(box, rad, render::color(ui::blend(ps.bg, ps.fg, state.down ? 22 : 14), fade));
-        ink = render::color(ps.fg, fade);
-    } else if (segment) {
-        if (selected) c.fill(box, rad, render::color(ui::blend(ps.bg, ps.fg, 13)));
-        ink = render::color(selected ? ps.fg : ps.muted);
-    } else if (state.down)
-        ink = render::color(ui::blend(ps.accent, ps.bg, 40), fade);
-    if (state.focus)
-        c.stroke(D2D1::RectF(box.left + 1, box.top + 1, box.right - 1, box.bottom - 1), rad,
-                 render::color(ps.accent, .9f), 1.5f);
-    RECT t{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
-    c.text(title(buttons[id]), t, 14,
-           primary || (segment && selected) ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, ink,
-           DWRITE_TEXT_ALIGNMENT_CENTER);
+    ui::button(c, render::rect(bounds), title(buttons[id]), id == Next || selected ? ui::Kind::Primary : ui::Kind::Normal, state);
 }
 bool captureUi() {
     if (captureDirectory.empty()) return false;
@@ -837,6 +816,10 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             break;
         }
         case WM_ERASEBKGND: return 1;
+        case WM_CTLCOLOREDIT:
+            SetTextColor((HDC)a, style.fg);
+            SetBkColor((HDC)a, style.field);
+            return (LRESULT)controlBrush;
         case WM_DRAWITEM: {
             auto draw = (DRAWITEMSTRUCT*)b;
             auto& buttonTarget = buttonTargets[draw->CtlID];
@@ -858,7 +841,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             style.init(config.c_str(), HIWORD(a));
             if (controlFont) DeleteObject(controlFont);
             controlFont =
-                CreateFontW(-px(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                CreateFontW(-px(ui::font::Text), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                             CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
             SendMessageW(searchBox, WM_SETFONT, (WPARAM)controlFont, TRUE);
             auto rect = (RECT*)b;
@@ -1138,12 +1121,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     applyChrome();
     videoWindow = CreateWindowExW(0, L"Shellarchy.Onboarding.Video", L"", WS_CHILD, 0, 0, 1, 1, window, nullptr,
                                   instance, nullptr);
-    searchBox = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 1, 1,
+    controlBrush = CreateSolidBrush(style.field);
+    searchBox = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 1, 1,
                                 window, (HMENU)Search, instance, nullptr);
     SendMessageW(searchBox, EM_SETLIMITTEXT, 100, 0);
     SendMessageW(searchBox, EM_SETCUEBANNER, TRUE, (LPARAM)pick(L"Type Notes…", L"Введите «Заметки»…"));
     oldEdit = (WNDPROC)SetWindowLongPtrW(searchBox, GWLP_WNDPROC, (LONG_PTR)editProc);
-    controlFont = CreateFontW(-px(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+    controlFont = CreateFontW(-px(ui::font::Text), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
     SendMessageW(searchBox, WM_SETFONT, (WPARAM)controlFont, TRUE);
     loading = true;
@@ -1154,6 +1138,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         buttons[id] = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 1, 1,
                                       window, (HMENU)(INT_PTR)id, instance, nullptr);
     loading = false;
+    for (auto& button : buttons) ui::NativeButton::attach(button.second);
     MONITORINFO monitor{sizeof(monitor)};
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor);
     RECT bounds{0, 0, px(1180), px(960)};
@@ -1199,6 +1184,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (auto& entry : buttonTargets) render::release(entry.second.target);
     device.reset();
     if (controlFont) DeleteObject(controlFont);
+    if (controlBrush) DeleteObject(controlBrush);
     if (parent) CloseHandle(parent);
     CloseHandle(mutex);
     CoUninitialize();

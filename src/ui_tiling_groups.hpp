@@ -3,6 +3,7 @@
 #include "strings.hpp"
 #include "tiling_group_ui_types.hpp"
 #include <memory>
+#include <map>
 
 namespace ui {
 class TilingGroups {
@@ -48,7 +49,8 @@ class TilingGroups {
         a11y::Bridge accessible;
         HFONT font = nullptr;
         bool direct = false, busy = false, motion = false;
-        float hover = 1;
+        std::map<LONG, float> hovers;
+        Press press;
         double hoverAt = 0;
         vsync::Pump frames; // hover fade at the display refresh rate
         static constexpr LONG Previous = INT_MAX-3, Next = INT_MAX-2, More = INT_MAX-1;
@@ -72,7 +74,7 @@ class TilingGroups {
                 style.accent = GetSysColor(COLOR_HIGHLIGHT); style.muted = style.fg;
             }
             if (font) DeleteObject(font);
-            font = CreateFontW(-MulDiv(12,dpi,96),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
+            font = CreateFontW(-(int)style.px(font::Caption),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
                                OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,style.face.c_str());
         }
         void layout() {
@@ -191,9 +193,10 @@ class TilingGroups {
             return false;
         }
         void wake() {
-            hover=motion?0.f:1.f;
-            hoverAt=vsync::nowMs();
-            if(motion){if(!frames.running())frames.start(window,WM_TIMER,1);frames.enable(true);}
+            hovers[hot];
+            if(!hoverAt)hoverAt=vsync::nowMs();
+            if(!frames.running())frames.start(window,WM_TIMER,1);
+            frames.enable(true);
             InvalidateRect(window,nullptr,FALSE);
         }
         void paint(HDC fallback) {
@@ -207,7 +210,10 @@ class TilingGroups {
                 bool highlighted=id==hot||id==focused;
                 if(context) {
                     Canvas canvas{context,owner->device_->write,style};
-                    if(active||highlighted)canvas.fill(render::rect(box),radius::Chip,active?canvas.accent(.18f):canvas.fg(.08f*ease(hover)));
+                    auto backing=pressedBox(render::rect(box),press.of((int)id),style.s);
+                    float hover=hovers[id];
+                    if(active||hover>0)canvas.fill(backing,radius::Chip,active?canvas.accent(.18f):canvas.fg(alpha::Hover*ease(hover)));
+                    pressShade(canvas,backing,radius::Chip,press.of((int)id));
                     RECT caption=box;InflateRect(&caption,-(int)style.px(6),0);
                     canvas.text(text,caption,font::Caption,active?DWRITE_FONT_WEIGHT_SEMI_BOLD:DWRITE_FONT_WEIGHT_NORMAL,
                         active?canvas.accent():canvas.fg(available?.9f:.4f));
@@ -247,10 +253,30 @@ class TilingGroups {
         if(message==WM_MOUSEACTIVATE)return MA_NOACTIVATE;
         if(message==WM_CLOSE){if(auto tab=strip->selected())strip->activateTab(*tab);return 0;}
         if(message==WM_PAINT){PAINTSTRUCT paint;auto dc=BeginPaint(window,&paint);strip->paint(dc);EndPaint(window,&paint);return 0;}
-        if(message==WM_TIMER&&first==1){strip->frames.ack();double now=vsync::nowMs();strip->hover=std::min(1.f,strip->hover+(float)std::min(now-strip->hoverAt,50.0)/100.f);strip->hoverAt=now;if(strip->hover>=1)strip->frames.enable(false);InvalidateRect(window,nullptr,FALSE);return 0;}
+        if(message==WM_TIMER&&first==1){
+            strip->frames.ack();double now=vsync::nowMs();
+            float dt=(float)std::clamp((now-strip->hoverAt)/1000,0.0,.05);strip->hoverAt=now;
+            bool moving=strip->press.step(dt,!strip->motion||reducedMotion());
+            for(auto& item:strip->hovers) {
+                float goal=item.first==strip->hot?1.f:0.f;
+                if(!strip->motion)item.second=goal;
+                else moving|=approach(item.second,goal,dt,time::Hover);
+            }
+            if(!moving){strip->frames.enable(false);strip->hoverAt=0;}
+            InvalidateRect(window,nullptr,FALSE);return 0;
+        }
         if(message==WM_MOUSEMOVE){LONG id=strip->hit({GET_X_LPARAM(second),GET_Y_LPARAM(second)});if(id!=strip->hot){strip->hot=id;strip->wake();}TRACKMOUSEEVENT track{sizeof(track),TME_LEAVE,window,0};TrackMouseEvent(&track);return 0;}
         if(message==WM_MOUSELEAVE){strip->hot=0;strip->wake();return 0;}
-        if(message==WM_LBUTTONUP){strip->invoke(strip->hit({GET_X_LPARAM(second),GET_Y_LPARAM(second)}));strip->publish();strip->wake();return 0;}
+        if(message==WM_LBUTTONDOWN){auto id=strip->hit({GET_X_LPARAM(second),GET_Y_LPARAM(second)});if(id){strip->press.down((int)id);SetCapture(window);strip->wake();}return 0;}
+        if(message==WM_LBUTTONUP){
+            auto id=strip->hit({GET_X_LPARAM(second),GET_Y_LPARAM(second)});
+            // Release-only messages remain the established automation entry point; an actual tracked press
+            // still has to end on the same tab, and a cancelled press must not activate its neighbour.
+            bool invoke=strip->press.key==Press::None||(strip->press.held&&strip->press.key==id);
+            strip->press.up();if(GetCapture()==window)ReleaseCapture();
+            if(invoke)strip->invoke(id);strip->publish();strip->wake();return 0;
+        }
+        if(message==WM_CAPTURECHANGED){strip->press.up();strip->wake();return 0;}
         if(message==WM_RBUTTONUP){strip->menu(false,strip->hit({GET_X_LPARAM(second),GET_Y_LPARAM(second)}));return 0;}
         if(message==WM_CONTEXTMENU){strip->menu(false);return 0;}
         if(message==WM_MOUSEWHEEL){if(auto tab=strip->selected())strip->request(GET_WHEEL_DELTA_WPARAM(first)>0?GroupPrevious:GroupNext,*tab);return 0;}

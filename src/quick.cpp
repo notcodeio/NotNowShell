@@ -864,7 +864,7 @@ static void drawTile(const ui::Canvas& c, int id, const D2D1_RECT_F& slot, float
     }
     RECT label{(LONG)box.left + px(48), (LONG)box.top + px(10), (LONG)box.right - px(8), (LONG)cy + px(2)};
     RECT state{(LONG)box.left + px(48), (LONG)cy, (LONG)box.right - px(8), (LONG)box.bottom - px(8)};
-    c.text(t.label, label, 13.f, DWRITE_FONT_WEIGHT_MEDIUM, t.available ? c.fg(.95f) : c.fg(.4f));
+    c.text(t.label, label, ui::font::Paragraph, DWRITE_FONT_WEIGHT_MEDIUM, t.available ? c.fg(.95f) : c.fg(.4f));
     c.text(t.state, state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
            t.on && !style.clarity ? c.accent(.9f) : c.fg(t.available ? ui::alpha::TextDim : .3f));
 }
@@ -1051,7 +1051,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
         } else if (item.id == MonthTitle) {
             std::wstring title = monthName(calendarMonth) + L" " + std::to_wstring(calendarYear);
             if (!title.empty()) title[0] = (wchar_t)towupper(title[0]);
-            c.text(title, item.box, 15.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.7f + .3f * amount), DWRITE_TEXT_ALIGNMENT_CENTER);
+            c.text(title, item.box, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.7f + .3f * amount), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id >= DayBase && item.id < DayBase + 42) {
             int index = item.id - DayBase;
             const auto& cell = cells[index];
@@ -1829,6 +1829,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     style.init(configPath.c_str(), dpi);
     if (glassOn) flyout.enable(window, style.bg);
     panelWidth = mode == 1 ? px(360) : mode == 3 ? px(400) : px(380);
+    if (mode == 1 && ui::font::Percent > 100) {
+        MONITORINFO monitor{sizeof(monitor)};
+        auto screen = anchored ? MonitorFromPoint(POINT{anchorX, anchorY}, MONITOR_DEFAULTTONEAREST)
+                               : MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTONEAREST);
+        GetMonitorInfoW(screen, &monitor);
+        panelWidth = std::min(px((int)std::ceil(360 * ui::font::Percent / 100)),
+                              std::max(px(240), (int)(monitor.rcWork.right - monitor.rcWork.left) - px(24)));
+    }
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));

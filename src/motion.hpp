@@ -36,6 +36,11 @@ inline float ease(float t) {
     return 1.f - (1.f - t) * (1.f - t) * (1.f - t);
 }
 inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
+// A bounded stagger: even an arbitrarily long list finishes within its parent's opening.
+inline float staggerProgress(float progress, int index) {
+    float delay = std::min(.4f, std::max(0, index) * .035f);
+    return std::clamp((progress - delay) / (1.f - delay), 0.f, 1.f);
+}
 // ---- Press ----------------------------------------------------------------------------------------------------
 // One rule for every clickable element: while the button is held the element shrinks by Scale and a dark layer of
 // strength Dark lies over its backing; pressing and letting go both take PressTime (reduced motion: instant).

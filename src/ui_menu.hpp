@@ -50,6 +50,7 @@ struct Menu {
     bool closing = false; // dismissed without a choice: the card fades out before the window goes
     bool done = false, closeAll = false, childOpen = false, indent = false, nested = false;
     bool anchorBottom = false, anchorRight = false; // corner of the card the animation grows from
+    bool horizontal = false;
     double last = 0;
     vsync::Pump frames; // animation ticks at the display refresh rate (a 15 ms timer is capped at 64 Hz)
     // Submenus open on hover. A nested menu knows its parent and the row it came from: pointing at another row of
@@ -101,7 +102,9 @@ inline void paint(Menu& m) {
     float s = m.st.s, shown = ease(m.open);
     auto card = render::rect(m.card);
     // The card fades in while sliding the shared distance from the edge it hangs from (below the anchor: from above).
-    dc->SetTransform(D2D1::Matrix3x2F::Translation(0, (m.anchorBottom ? 1.f : -1.f) * popupOffset(shown, s)));
+    float offset = popupOffset(shown, s);
+    dc->SetTransform(D2D1::Matrix3x2F::Translation(m.horizontal ? (m.anchorRight ? offset : -offset) : 0,
+                                                m.horizontal ? 0 : (m.anchorBottom ? offset : -offset)));
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                          D2D1::IdentityMatrix(), shown),
                   nullptr);
@@ -456,6 +459,8 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     m.card = {m.margin, m.margin, m.margin + cardW, m.margin + cardH};
     m.anchorBottom = !where.hasBeside && top + cardH <= where.at.y + 1 + gap;
     m.anchorRight = !where.hasBeside && x + cardW <= where.at.x + 1 + gap;
+    m.horizontal = where.hasBeside || (where.hasAvoid && where.avoid.right - where.avoid.left < where.avoid.bottom - where.avoid.top);
+    if (where.hasBeside) m.anchorRight = x < where.parent.left;
     m.window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP, L"Shellarchy.Menu", L"Shellarchy Menu",
                                WS_POPUP, x - m.margin, top - m.margin, cardW + 2 * m.margin, cardH + 2 * m.margin, owner, nullptr,
                                instance, nullptr);

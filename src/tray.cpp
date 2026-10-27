@@ -13,6 +13,7 @@
 #include "ui_tooltip.hpp"
 #include "ui_menu.hpp"
 #include "ui_menu_pages.hpp"
+#include "files_dialog.hpp"
 #include "strings.hpp"
 #include <winsock2.h>
 #include <iphlpapi.h>
@@ -82,6 +83,15 @@ static render::BitmapOwner bitmapOwner;
 static std::wstring fontFace = L"Segoe UI";
 static int hover = -1;
 static int pressedSlot = -1; // slot under a held mouse button: drawn pressed
+static ui::Press stripPress, drawerPress;
+static std::map<std::wstring, int> iconMotionIds;
+static int iconMotionId(const Icon& icon) {
+    auto found = iconMotionIds.find(icon.key);
+    if (found != iconMotionIds.end()) return found->second;
+    int id = (int)iconMotionIds.size() + 1;
+    iconMotionIds[icon.key] = id;
+    return id;
+}
 static bool closeHover = false;
 static bool takeover = false;
 // Tray drawer: icons that are not pinned live in a popup opened by a chevron on the panel (like a Linux tray).
@@ -131,7 +141,7 @@ static void loadLayout() {
     collapse = GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0;
     pinned = traylayout::parse(ini(host.config, L"tray", L"pinned", L""));
     order = traylayout::parse(ini(host.config, L"tray", L"order", L""));
-    popupOpacity = number(host.config, L"appearance", L"popupOpacity", 98, 80, 100);
+    popupOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"popupOpacity", 98, 80, 100);
     glassOn = glass::active(host.config);
     if (!glassOn) drawerGlass.hide(), balloonGlass.hide();
     // [trayNames] holds "exe#id=Custom name" lines.
@@ -1098,91 +1108,30 @@ static void moveIcon(const Icon& icon, int delta) {
     position();
     if (drawer && IsWindowVisible(drawer)) InvalidateRect(drawer, nullptr, FALSE);
 }
-// Alt+middle click renames an icon: a small box with one edit field; Enter saves (empty restores the tooltip), Esc cancels.
-static HWND renameBox = nullptr, renameEdit = nullptr;
+// Renaming uses the same modal card as settings and Files; an empty name restores the application's tooltip.
 static HWND editor = nullptr; // the icon editor (below); renaming from it returns the focus to it
 static bool editorClass = false;
-static std::wstring renameKey;
-static WNDPROC renameBase = nullptr;
-static void closeRename(bool commit) {
-    if (!renameBox) return;
-    if (commit) {
-        auto value = title(renameEdit);
+static bool renaming = false;
+static HINSTANCE editorInstance = nullptr;
+static void openRename(const Icon& icon) {
+    const auto key = icon.key; // the modal loop may reorder/remove the original icon
+    auto value = displayName(icon);
+    ui::Style st; st.init(host.config, GetDpiForWindow(editor ? editor : tray));
+    filesdialog::Spec spec{tr::pick(L"Icon name", L"Имя значка"),
+                          tr::pick(L"Leave empty to restore the application's name.", L"Оставьте пустым, чтобы вернуть имя приложения."),
+                          tr::pick(L"Save", L"Сохранить"), tr::get(tr::Cancel), nullptr, &value};
+    renaming = true;
+    bool accepted = filesdialog::ask(device, st, editor ? editor : tray, spec);
+    renaming = false;
+    if (accepted) {
         while (!value.empty() && iswspace(value.back())) value.pop_back();
         while (!value.empty() && iswspace(value.front())) value.erase(value.begin());
-        // An INI key cannot carry '=' (an exe name may): such an icon is renamed for this session only.
-        if (renameKey.find_first_of(L"=[];") == std::wstring::npos)
-            writeConfigValue(host.config, L"trayNames", renameKey.c_str(), value.empty() ? nullptr : value.c_str());
-        if (value.empty())
-            names.erase(renameKey);
-        else
-            names[renameKey] = value;
+        if (key.find_first_of(L"=[];") == std::wstring::npos)
+            writeConfigValue(host.config, L"trayNames", key.c_str(), value.empty() ? nullptr : value.c_str());
+        if (value.empty()) names.erase(key); else names[key] = value;
     }
-    auto box = renameBox;
-    renameBox = renameEdit = nullptr;
-    DestroyWindow(box);
-    if (editor) {
-        SetForegroundWindow(editor);
-        InvalidateRect(editor, nullptr, FALSE);
-    }
-}
-static LRESULT CALLBACK renameEditProc(HWND w, UINT m, WPARAM a, LPARAM b) {
-    Activity active(host);
-    if (m == WM_KEYDOWN && (a == VK_RETURN || a == VK_ESCAPE)) {
-        closeRename(a == VK_RETURN);
-        return 0;
-    }
-    if (m == WM_CHAR && (a == VK_RETURN || a == VK_ESCAPE)) return 0;
-    // Clicking elsewhere cancels; closing is posted so the edit is not destroyed inside its own focus change.
-    if (m == WM_KILLFOCUS && renameBox) PostMessageW(renameBox, WM_APP, 0, 0);
-    return CallWindowProcW(renameBase, w, m, a, b);
-}
-static LRESULT CALLBACK renameProc(HWND w, UINT m, WPARAM a, LPARAM b) {
-    Activity active(host);
-    if (m == WM_APP) {
-        if (w == renameBox) closeRename(false);
-        return 0;
-    }
-    if (m == WM_CTLCOLOREDIT) {
-        SetTextColor((HDC)a, theme.fg);
-        SetBkColor((HDC)a, theme.bg);
-        return (LRESULT)theme.brush;
-    }
-    if (m == WM_ERASEBKGND) {
-        RECT r;
-        GetClientRect(w, &r);
-        FillRect((HDC)a, &r, theme.brush);
-        return 1;
-    }
-    return DefWindowProcW(w, m, a, b);
-}
-static void openRename(const Icon& icon) {
-    closeRename(false);
-    POINT pt;
-    GetCursorPos(&pt);
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi);
-    UINT dpi = GetDpiForWindow(tray);
-    int width = MulDiv(260, dpi, 96), height = MulDiv(36, dpi, 96), pad = MulDiv(6, dpi, 96);
-    int x = std::clamp((int)pt.x - width / 2, (int)mi.rcWork.left, (int)mi.rcWork.right - width);
-    int y = pt.y > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2 ? (int)pt.y - height - MulDiv(24, dpi, 96)
-                                                                : (int)pt.y + MulDiv(24, dpi, 96);
-    renameKey = icon.key;
-    renameBox = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"Shellarchy.TrayRename", L"", WS_POPUP | WS_BORDER, x, y,
-                                width, height, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-    if (!renameBox) return;
-    renameEdit = CreateWindowExW(0, L"EDIT", displayName(icon).c_str(), WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, pad,
-                                 (height - MulDiv(20, dpi, 96)) / 2 - 1, width - 2 * pad - 2, MulDiv(20, dpi, 96), renameBox,
-                                 nullptr, GetModuleHandleW(nullptr), nullptr);
-    SendMessageW(renameEdit, WM_SETFONT, (WPARAM)theme.font, TRUE);
-    SendMessageW(renameEdit, EM_SETLIMITTEXT, 64, 0);
-    auto previous = (WNDPROC)SetWindowLongPtrW(renameEdit, GWLP_WNDPROC, (LONG_PTR)renameEditProc);
-    if (!renameBase) renameBase = previous;
-    ShowWindow(renameBox, SW_SHOW);
-    AllowSetForegroundWindow(ASFW_ANY);
-    SetForegroundWindow(renameBox);
-    SetFocus(renameEdit);
-    SendMessageW(renameEdit, EM_SETSEL, 0, -1);
+    if (editor) { SetForegroundWindow(editor); InvalidateRect(editor, nullptr, FALSE); }
+    InvalidateRect(tray, nullptr, FALSE);
 }
 // Click with a modifier on an icon: Ctrl reorders, Alt+middle renames. True when the click was consumed.
 static bool modifierClick(Icon& icon, UINT m) {
@@ -1281,6 +1230,8 @@ static bool drawDrawer() {
     auto list = drawerIcons();
     auto d = drawerMetrics((int)list.size());
     float s = d.s, margin = d.margin, pad = d.pad;
+    ui::Style drawStyle; drawStyle.init(host.config, GetDpiForWindow(drawer));
+    ui::Canvas canvas{dc, device.write, drawStyle};
     RECT r;
     GetClientRect(drawer, &r);
     float radius = ui::radius::Card * s;
@@ -1322,12 +1273,15 @@ static bool drawDrawer() {
     for (size_t k = 0; k < list.size(); ++k) {
         float x = margin + pad + (k % d.columns) * (float)cell, y = margin + pad + (k / d.columns) * (float)cell;
         // Icons pop in one after another; the hovered one swells a little.
-        float entrance = ui::ease((drawerT - .08f * (float)k) / .55f), amount = k < 256 ? drawerAmt[k] : 0.f;
+        float entrance = ui::ease(motion::staggerProgress(drawerT, k)), amount = k < 256 ? drawerAmt[k] : 0.f;
+        float held = drawerPress.of(iconMotionId(*list[k]));
+        auto backing = ui::pressedBox(D2D1::RectF(x + 2 * s, y + 2 * s, x + cell - 2 * s, y + cell - 2 * s), held, s);
         if (amount > .01f)
-            render::fillRound(dc, D2D1::RectF(x + 2 * s, y + 2 * s, x + cell - 2 * s, y + cell - 2 * s), ui::radius::Base * s,
+            render::fillRound(dc, backing, ui::radius::Base * s,
                               render::color(theme.fg, .12f * amount));
+        ui::pressShade(canvas, backing, ui::radius::Button, held);
         if (auto bitmap = iconBitmap(dc, *list[k], size)) {
-            float scale = (.55f + .45f * entrance) * (1.f + .12f * amount), half = size * scale / 2;
+            float scale = (.55f + .45f * entrance) * (1.f + .12f * amount) * (1 - ui::press::Scale * held), half = size * scale / 2;
             float cx = x + cell / 2.f, cy = y + cell / 2.f + (1 - entrance) * 6 * s;
             dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), entrance,
                            D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
@@ -1373,6 +1327,7 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSELEAVE:
+            drawerPress.up(); kick();
             if (drawerHover >= 0) {
                 drawerHover = -1;
                 kick();
@@ -1384,6 +1339,7 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (!drawerOpen) return 0;
             int index = drawerHit(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             auto list = drawerIcons();
+            if (index >= 0 && index < (int)list.size()) { drawerPress.down(iconMotionId(*list[index])); kick(); }
             if (index >= 0 && index < (int)list.size() && !modifierClick(*list[index], m)) forward(*list[index], m);
             return 0;
         }
@@ -1391,6 +1347,7 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_RBUTTONUP:
         case WM_MBUTTONUP: {
             if (!drawerOpen) return 0;
+            drawerPress.up(); kick();
             int index = drawerHit(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             auto list = drawerIcons();
             if (index >= 0 && index < (int)list.size()) {
@@ -1429,6 +1386,8 @@ static void stepAnimations() {
     float dt = (float)std::min(100.0, now - lastTick) / 1000.f;
     lastTick = now;
     bool active = false;
+    active |= stripPress.step(dt, ui::reducedMotion());
+    active |= drawerPress.step(dt, ui::reducedMotion());
     // Hover glows use the kit's shared curve and speed, like every other window (ui::approach; reduced motion is instant).
     for (int j = 0; j < 260; ++j) active |= ui::approach(slotAmt[j], j == hover ? 1.f : 0.f, dt, ui::time::Hover);
     for (int k = 0; k < 256; ++k) active |= ui::approach(drawerAmt[k], k == drawerHover ? 1.f : 0.f, dt, ui::time::Hover);
@@ -1455,7 +1414,7 @@ static void stepAnimations() {
     }
     for (auto& i : icons)
         if (i.appear < 1.f) {
-            i.appear = std::min(1.f, i.appear + dt / .24f);
+            i.appear = ui::reducedMotion() ? 1.f : std::min(1.f, i.appear + dt / ui::time::Slow);
             active = true;
         }
     InvalidateRect(tray, nullptr, FALSE);
@@ -1651,6 +1610,28 @@ static void activateIndicator(int slot, bool middle) {
 // icon within its strip, the switch moves it between the panel and the drawer, the pencil renames it.
 // Keyboard: Up/Down select, Ctrl+Up/Down move, Space panel/drawer, F2 rename, Esc close.
 static render::Surface editorSurface;
+static vsync::Pump editorFrames;
+static ui::Press editorPress;
+static float editorOpen = 0;
+static bool editorClosing = false;
+static double editorLast = 0;
+static std::map<std::pair<std::wstring, int>, float> editorHovers;
+static std::map<std::pair<std::wstring, int>, int> editorIds;
+static std::pair<std::wstring, int> editorHot;
+static int editorId(const std::wstring& key, int part) {
+    auto item = std::make_pair(key, part);
+    auto found = editorIds.find(item);
+    if (found != editorIds.end()) return found->second;
+    int id = (int)editorIds.size() + 1;
+    editorIds[item] = id;
+    return id;
+}
+static void wakeEditor() {
+    if (!editor) return;
+    if (!editorLast) editorLast = vsync::nowMs();
+    if (!editorFrames.running()) editorFrames.start(editor, WM_TIMER, 9001);
+    editorFrames.enable(true);
+}
 static int editorSel = 0, editorHover = -1, editorHoverPart = -1;
 static std::vector<std::wstring> editorKeys; // icon keys in row order, rebuilt on every paint
 enum EditorPart { PartRow = 0, PartUp, PartDown, PartPin, PartRename };
@@ -1721,7 +1702,13 @@ static void drawEditor() {
     ui::Style st;
     st.init(host.config, GetDpiForWindow(editor));
     ui::Canvas c{dc, device.write, st};
-    dc->Clear(render::color(theme.bg, skin::cardAlpha(popupOpacity)));
+    dc->Clear(render::color(theme.bg, 0));
+    float visible = ui::ease(editorOpen), offset = ui::popupOffset(visible, s);
+    dc->SetTransform(D2D1::Matrix3x2F::Translation(vertical() ? (panelEdge == panel::Edge::Left ? -offset : offset) : 0,
+                                                vertical() ? 0 : panelEdge == panel::Edge::Bottom ? offset : -offset));
+    dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                       D2D1::IdentityMatrix(), visible), nullptr);
+    ui::card(c, render::rect(r), L"", skin::cardAlpha(st.popupOpacity));
     auto list = editorIcons();
     editorKeys.clear();
     RECT title{(LONG)(16 * s), (LONG)(8 * s), r.right - (LONG)(16 * s), (LONG)(32 * s)};
@@ -1743,8 +1730,12 @@ static void drawEditor() {
         float top = m.header + k * m.row;
         if (top > r.bottom - m.footer) break;
         auto box = D2D1::RectF(6 * s, top + 2 * s, r.right - 6 * s, top + m.row - 2 * s);
-        bool selected = (int)k == editorSel, hot = (int)k == editorHover;
-        if (selected || hot) c.fill(box, ui::radius::Row, c.fg(selected ? .10f : .06f));
+        bool selected = (int)k == editorSel;
+        float rowHot = editorHovers[{icon.key, PartRow}];
+        float held = editorPress.of(editorId(icon.key, PartRow));
+        box = ui::pressedBox(box, held, s);
+        if (selected || rowHot > 0) c.fill(box, ui::radius::Row, c.fg(selected ? .10f : ui::alpha::Hover * rowHot));
+        ui::pressShade(c, box, ui::radius::Row, held);
         if (auto bitmap = iconBitmap(dc, icon, size)) {
             float cy = top + m.row / 2;
             dc->DrawBitmap(bitmap, D2D1::RectF(16 * s, cy - size / 2.f, 16 * s + size, cy + size / 2.f), 1.f,
@@ -1758,17 +1749,18 @@ static void drawEditor() {
         c.text(icon.exe, exe, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
         auto button = [&](int part, const wchar_t* glyph) {
             auto b = editorPart((int)k, part);
-            bool over = hot && editorHoverPart == part;
-            if (over) c.fill(b, ui::radius::Button, c.fg(.12f));
-            RECT g{(LONG)b.left, (LONG)b.top, (LONG)b.right, (LONG)b.bottom};
-            c.text(glyph, g, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(over ? 1.f : .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            ui::State state;
+            state.hot = editorHovers[{icon.key, part}];
+            state.pressed = editorPress.of(editorId(icon.key, part));
+            ui::button(c, b, glyph, ui::Kind::Normal, state);
         };
         button(PartUp, L"↑");
         button(PartDown, L"↓");
         button(PartRename, L"✎");
         if (collapse) {
             ui::State state;
-            state.hot = hot && editorHoverPart == PartPin ? 1.f : 0.f;
+            state.hot = editorHovers[{icon.key, PartPin}];
+            state.pressed = editorPress.of(editorId(icon.key, PartPin));
             ui::toggle(c, editorPart((int)k, PartPin), !inDrawerIcon(icon), state);
         }
     }
@@ -1777,6 +1769,8 @@ static void drawEditor() {
     c.text(collapse ? tr::pick(L"Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close", L"Ctrl+↑↓ порядок · Пробел панель/ящик · F2 имя · Esc закрыть")
                     : tr::pick(L"Ctrl+↑↓ order · F2 rename · Esc close", L"Ctrl+↑↓ порядок · F2 имя · Esc закрыть"),
            foot, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint));
+    dc->PopLayer();
+    dc->SetTransform(D2D1::Matrix3x2F::Identity());
     editorSurface.end();
     if (!editorSurface.ok()) dropBitmaps();
 }
@@ -1800,16 +1794,38 @@ static void editorApply(int row, int part) {
     editorResize();
     InvalidateRect(editor, nullptr, FALSE);
 }
-static void closeEditor() {
+static void destroyEditor() {
     if (!editor) return;
+    editorFrames.stop();
     auto window = editor;
     editor = nullptr;
     editorSurface.detach();
     DestroyWindow(window);
 }
+static void closeEditor() {
+    if (!editor || editorClosing) return;
+    editorClosing = true;
+    editorPress.up();
+    wakeEditor();
+}
 static LRESULT CALLBACK editorProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (editorClosing && (m == WM_LBUTTONDOWN || m == WM_LBUTTONUP || m == WM_LBUTTONDBLCLK || m == WM_KEYDOWN)) return 0;
     switch (m) {
+        case WM_TIMER:
+            if (a == 9001) {
+                editorFrames.ack();
+                double now = vsync::nowMs();
+                float dt = (float)std::clamp((now - editorLast) / 1000, 0.0, .05);
+                editorLast = now;
+                bool moving = motion::popupStep(editorOpen, !editorClosing, dt, ui::reducedMotion());
+                moving |= editorPress.step(dt, ui::reducedMotion());
+                for (auto& item : editorHovers) moving |= ui::approach(item.second, item.first == editorHot ? 1.f : 0.f, dt, ui::time::Hover);
+                if (editorClosing && editorOpen == 0) { destroyEditor(); return 0; }
+                InvalidateRect(w, nullptr, FALSE);
+                if (!moving) { editorFrames.enable(false); editorLast = 0; }
+            }
+            return 0;
         case WM_PAINT: {
             PAINTSTRUCT ps;
             BeginPaint(w, &ps);
@@ -1824,7 +1840,10 @@ static LRESULT CALLBACK editorProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (row != editorHover || part != editorHoverPart) {
                 editorHover = row;
                 editorHoverPart = part;
-                InvalidateRect(w, nullptr, FALSE);
+                auto icon = editorIcon(row);
+                editorHot = {icon ? icon->key : L"", part};
+                editorHovers[editorHot];
+                wakeEditor();
             }
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
             TrackMouseEvent(&track);
@@ -1832,12 +1851,22 @@ static LRESULT CALLBACK editorProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             editorHover = editorHoverPart = -1;
-            InvalidateRect(w, nullptr, FALSE);
+            editorHot = {};
+            wakeEditor();
             return 0;
+        case WM_LBUTTONDOWN: {
+            int row, part; editorHit(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);
+            if (auto icon = editorIcon(row)) { editorPress.down(editorId(icon->key, part)); SetCapture(w); wakeEditor(); }
+            return 0;
+        }
+        case WM_CAPTURECHANGED: editorPress.up(); wakeEditor(); return 0;
         case WM_LBUTTONUP: {
             int row, part;
             editorHit(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);
-            if (row < 0) return 0;
+            auto icon = editorIcon(row);
+            bool apply = icon && editorPress.held && editorPress.key == editorId(icon->key, part);
+            editorPress.up(); if (GetCapture() == w) ReleaseCapture(); wakeEditor();
+            if (!apply) return 0;
             editorSel = row;
             if (part > PartRow) editorApply(row, part);
             InvalidateRect(w, nullptr, FALSE);
@@ -1863,7 +1892,7 @@ static LRESULT CALLBACK editorProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_ACTIVATE:
             // Losing the focus closes the editor, except to its own rename box.
-            if (LOWORD(a) == WA_INACTIVE && !renameBox && (HWND)b != renameBox) PostMessageW(w, WM_CLOSE, 0, 0);
+            if (LOWORD(a) == WA_INACTIVE && !renaming) PostMessageW(w, WM_CLOSE, 0, 0);
             return 0;
         case WM_CLOSE: closeEditor(); return 0;
     }
@@ -1872,14 +1901,17 @@ static LRESULT CALLBACK editorProc(HWND w, UINT m, WPARAM a, LPARAM b) {
 static void openEditor() {
     if (!trayDirect) return; // the editor draws with the tray's Direct2D device
     if (editor) {
+        if (editorClosing) { editorClosing = false; wakeEditor(); }
         SetForegroundWindow(editor);
         return;
     }
     closeDrawer();
     tip.hideNow();
     if (!editorClass) {
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          reinterpret_cast<LPCWSTR>(&editorProc), &editorInstance);
         WNDCLASSW wc{};
-        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.hInstance = editorInstance;
         wc.lpfnWndProc = editorProc;
         wc.lpszClassName = L"Shellarchy.TrayEditor";
         wc.style = CS_DBLCLKS;
@@ -1888,14 +1920,20 @@ static void openEditor() {
     }
     editor = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, L"Shellarchy.TrayEditor",
                              tr::pick(L"Tray icons", L"Значки трея"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
-                             GetModuleHandleW(nullptr), nullptr);
+                             editorInstance, nullptr);
     if (!editor) return;
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(editor, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     editorSel = 0;
+    editorOpen = ui::reducedMotion() ? 1.f : 0.f;
+    editorClosing = false;
+    editorLast = 0;
+    editorPress = {};
+    editorHovers.clear(); editorIds.clear(); editorHot = {};
     editorHover = editorHoverPart = -1;
     editorResize();
     ShowWindow(editor, SW_SHOW);
+    wakeEditor();
     AllowSetForegroundWindow(ASFW_ANY);
     SetForegroundWindow(editor);
     SetFocus(editor);
@@ -2029,6 +2067,8 @@ static bool drawTray() {
     RECT r;
     GetClientRect(tray, &r);
     float s = GetDpiForWindow(tray) / 96.f;
+    ui::Style drawStyle; drawStyle.init(host.config, GetDpiForWindow(tray));
+    ui::Canvas canvas{dc, device.write, drawStyle};
     float slotHalf = (cell - 4 * s) / 2;
     // Every slot is a square around its centre; along the long axis they are `cell` apart (a row, or a column on a left/right panel).
     auto squareAt = [&](int slot, float inset = 0) {
@@ -2042,18 +2082,21 @@ static bool drawTray() {
         float start = (float)slotStart(k), length = (float)slotLength(k);
         auto pill = vertical() ? D2D1::RectF(c.x - slotHalf, start + 2 * s, c.x + slotHalf, start + length - 2 * s)
                                : D2D1::RectF(start + 2 * s, c.y - slotHalf, start + length - 2 * s, c.y + slotHalf);
+        float held = stripPress.of(-k - 1);
+        pill = ui::pressedBox(pill, held, s);
         drawIndicator(dc, indicators[k], c, t, pill, s, slotAmt[k]);
-        if (k == pressedSlot) render::fillRound(dc, pill, ui::radius::Button * s, render::color(theme.fg, .10f));
+        ui::pressShade(canvas, pill, ui::radius::Button, held);
     }
     j = lead();
     if (hasChevron()) {
         // Slot 0 opens the drawer: four rounded tiles that spread, turn into a diamond and take the accent colour while it is open.
         auto center = slotCenter(lead(), r);
         float cx = center.x, cy = center.y, open = ui::ease(drawerT), amount = slotAmt[lead()], emphasis = std::max(amount, open);
-        auto slotRect = squareAt(lead());
+        float held = stripPress.of(-lead() - 1);
+        auto slotRect = ui::pressedBox(squareAt(lead()), held, s);
         if (amount > .01f) render::fillRound(dc, slotRect, ui::radius::Button * s, render::color(theme.fg, .10f * amount * (1 - open)));
         if (open > .01f) render::fillRound(dc, slotRect, ui::radius::Button * s, render::color(theme.accent, .20f * open));
-        if (lead() == pressedSlot) render::fillRound(dc, slotRect, ui::radius::Button * s, render::color(theme.fg, .10f));
+        ui::pressShade(canvas, slotRect, ui::radius::Button, held);
         auto base = render::color(theme.fg, .65f + .25f * amount), lit = render::color(theme.accent);
         auto mix = [&](float a, float b) { return a + (b - a) * open; };
         auto fill = D2D1::ColorF(mix(base.r, lit.r), mix(base.g, lit.g), mix(base.b, lit.b), mix(base.a, 1.f));
@@ -2075,10 +2118,12 @@ static bool drawTray() {
         if (i.hidden || inDrawerIcon(i)) continue;
         float amount = j < 260 ? slotAmt[j] : 0.f, entrance = ui::ease(i.appear);
         auto center = slotCenter(j, r);
-        if (amount > .01f) render::fillRound(dc, squareAt(j), ui::radius::Button * s, render::color(theme.fg, .12f * amount));
-        if (j == pressedSlot) render::fillRound(dc, squareAt(j), ui::radius::Button * s, render::color(theme.fg, .10f));
+        float held = stripPress.of(iconMotionId(i));
+        auto backing = ui::pressedBox(squareAt(j), held, s);
+        if (amount > .01f) render::fillRound(dc, backing, ui::radius::Button * s, render::color(theme.fg, .12f * amount));
+        ui::pressShade(canvas, backing, ui::radius::Button, held);
         if (auto bitmap = iconBitmap(dc, i, size)) {
-            float scale = (.55f + .45f * entrance) * (1.f + .12f * amount), half = size * scale / 2;
+            float scale = (.55f + .45f * entrance) * (1.f + .12f * amount) * (1 - ui::press::Scale * held), half = size * scale / 2;
             float x = center.x, y = center.y - (1 - entrance) * 4 * s;
             dc->DrawBitmap(bitmap, D2D1::RectF(x - half, y - half, x + half, y + half), entrance,
                            D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
@@ -2179,6 +2224,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_ERASEBKGND: return 1;
         case WM_MOUSELEAVE:
             tip.leave();
+            stripPress.up(); kick();
             tipMuted = -1;
             if (pressedSlot >= 0) {
                 pressedSlot = -1;
@@ -2232,6 +2278,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             int pressedNow = m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN ? slotAt(along(b)) : -1;
             if (pressedNow != pressedSlot) {
                 pressedSlot = pressedNow;
+                if (pressedNow >= 0) { auto icon = at(along(b)); stripPress.down(icon ? iconMotionId(*icon) : -pressedNow - 1); }
+                else stripPress.up();
+                kick();
                 InvalidateRect(w, nullptr, FALSE);
             }
             int x = along(b);
@@ -2351,9 +2400,6 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     balloon = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName, L"",
                               WS_POPUP | (balloonDirect ? 0 : WS_BORDER), 0, 0, 380, 180, nullptr, nullptr, wc.hInstance,
                               nullptr);
-    wc.lpszClassName = L"Shellarchy.TrayRename";
-    wc.lpfnWndProc = renameProc;
-    RegisterClassW(&wc);
     wc.lpszClassName = L"Shellarchy.TrayDrawer";
     wc.lpfnWndProc = drawerProc;
     RegisterClassW(&wc);
@@ -2434,9 +2480,8 @@ extern "C" __declspec(dllexport) void Stop() {
     icons.clear();
     if (tray) {
         hideDrawerNow();
-        closeRename(false);
-        closeEditor();
-        if (editorClass) UnregisterClassW(L"Shellarchy.TrayEditor", GetModuleHandleW(nullptr));
+        destroyEditor();
+        if (editorClass) UnregisterClassW(L"Shellarchy.TrayEditor", editorInstance);
         editorClass = false;
         animRunning = false;
         pump.stop();
@@ -2454,7 +2499,6 @@ extern "C" __declspec(dllexport) void Stop() {
         UnregisterClassW(L"TrayNotifyWnd", GetModuleHandleW(nullptr));
         UnregisterClassW(L"Shellarchy.Notification", GetModuleHandleW(nullptr));
         UnregisterClassW(L"Shellarchy.TrayDrawer", GetModuleHandleW(nullptr));
-        UnregisterClassW(L"Shellarchy.TrayRename", GetModuleHandleW(nullptr));
         if (takeover) {
             // Our tray window is gone: applications register with Explorer's taskbar again.
             PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
