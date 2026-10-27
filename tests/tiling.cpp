@@ -231,6 +231,19 @@ int main() {
     RECT tileAfter{};
     GetWindowRect(first, &tileAfter);
     check(!IsZoomed(first) && EqualRect(&tileBefore, &tileAfter) != 0, "restored client returns to its own tile");
+    {   // the classic layouts show the tile a drop would swap with, while the window is still being carried
+        dragEvent(EVENT_SYSTEM_MOVESIZESTART, first);
+        RECT other{};
+        GetWindowRect(legacy, &other);
+        POINT inside{(other.left + other.right) / 2, (other.top + other.bottom) / 2}, nowhere{-9000, -9000};
+        TilingPreview shown;
+        check(!smartTiling && QueryTilingPreview(first, inside, &shown) && shown.allowed && shown.zone == tiletree::DropZone::Swap &&
+                  shown.bounds.left >= other.left - 20 && shown.bounds.right <= other.right + 20 && shown.bounds.top >= other.top - 20 && shown.bounds.bottom <= other.bottom + 20,
+              "classic layout: a drag over another tile previews that tile as the swap target");
+        check(!QueryTilingPreview(first, nowhere, &shown), "classic layout: a drag over no tile previews nothing");
+        dragEvent(EVENT_SYSTEM_MOVESIZEEND, first);
+        pump();
+    }
     runNativeRestoreTargetTests(first);
     int nativeDragRatio=ratio;
     ShowWindow(first,SW_MAXIMIZE);refresh();pump();
