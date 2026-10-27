@@ -679,7 +679,7 @@ class Service {
         }
         if (live != liveRunning_) {
             liveRunning_ = live;
-            log(live ? L"Wallpaper Engine is running" : L"Wallpaper Engine ended");
+            log(live ? L"A live-wallpaper program is running" : L"The live-wallpaper program ended");
             for (auto& w : wins_) SetWindowPos(w.hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             kick();
         }
