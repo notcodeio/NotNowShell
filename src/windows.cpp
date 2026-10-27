@@ -4,6 +4,9 @@
 #include <unordered_map>
 #include "layout.hpp"
 #include "motion.hpp"
+#include "vsync.hpp"
+#include "frame_bounds.hpp"
+#include "foreground_context.hpp"
 #include "rules_store.hpp"
 #include "scratchpad.hpp"
 #include "window_reason.hpp"
@@ -37,10 +40,6 @@ struct Client {
     // The tiler has placed this window in a tile at least once. A later maximize is then the user's: the window stays
     // maximized over the other tiles (its slot is kept) and is fitted under the panel once (`zoomFitted`).
     bool placed = false, zoomFitted = false;
-    // "Hide the panel while a window is maximized" (panel_autohide.hpp): a maximize of a placed window turns it into a
-    // normal window over the whole monitor (property Shellarchy.FullTile); its slot is kept, a second maximize returns it.
-    bool fullTile = false;
-    ULONGLONG fullTileAt = 0; // last toggle: the placement is asynchronous, a maximize seen right after is the old one
     std::wstring preferredMonitor;
     bool monitorMovePending = false;
     tiletree::WindowId insertionAnchor = 0;
@@ -57,9 +56,16 @@ struct Client {
     int floatSource = whyhere::SourceNone; // why `floating` is on (window_reason.hpp), for "Why is this window here?"
     std::wstring ruleName;                 // the rule that acted when the window appeared
     std::wstring ruleStamp;                // its values then (ruleStamp()): a changed rule acts again on open windows
+    RECT motionQueued{};
+    bool motionPending = false; // at most one intermediate async placement outstanding in the application's thread
+    framebounds::Cache frameInsets;
+    bool nativeMaximized = false;
+    RECT restoreTarget{};
+    bool restoreTargetWritten = false;
 };
 static Host host;
 static HWND sink;
+static foregroundcontext::State applicationFront;
 static std::vector<Client> clients;
 static int current = 0, spaces = 5, gap = 10, ratio = 58;
 static bool tiling = true, arranging = false;
@@ -81,6 +87,7 @@ static bool panelEnabled = true;
 static panel::Edge panelEdge = panel::Edge::Top;
 static int panelHeight = 42, panelMargin = 8;
 static autohide::Mode panelAutoHide = autohide::Mode::Off; // [appearance] panelAutoHide: "always" reserves no band
+static bool panelOwnsWorkArea = false;
 static std::wstring includeProcesses, excludeProcesses;
 // Game mode: windows of processes started by game launchers float by default.
 static bool gameFloat = true;
@@ -111,6 +118,7 @@ static RECT dragBefore{};
 static RECT visibleDragBefore{};
 static HMONITOR dragMonitor = nullptr;
 static bool dragSplit = false;
+static bool dragWasMaximized = false;
 static HMONITOR dragOverride = nullptr;
 static std::wstring dragPreference;
 static tiletree::WindowId dragGeneration = 0;
@@ -233,7 +241,7 @@ static RECT workArea(HMONITOR monitor, UINT dpi) {
     if (!GetMonitorInfoW(monitor, &info)) return {};
     auto area = info.rcWork;
     bool band = panelEnabled && autohide::reservesBand(panelAutoHide); // an always-hidden panel floats over the tiles
-    if (host.shell) {
+    if (host.shell || panelOwnsWorkArea) {
         area = info.rcMonitor;
         if (band) area = panel::without(area, MulDiv(panelHeight + 2 * panelMargin, dpi, 96), panelEdge);
     } else if (band) {
@@ -245,60 +253,51 @@ static RECT workArea(HMONITOR monitor, UINT dpi) {
     }
     return area;
 }
-// A tiled window the user maximized (owner decision 21.10.2026): it stays maximized over the other tiles and keeps its
-// slot, so restoring it lands back in its tile (the normal placement is still that tile) and nothing else moves. Returns
-// false for a window that was never placed (it opened maximized): that one is restored into the layout as before.
-// Windows maximizes into its own work area, which can still include our panel band when Explorer resets it: the window is
-// fitted to the tiling area once per maximize, never again (an application that clamps itself back would otherwise ping-pong).
-static bool fullTileMode() { return panelEnabled && panelAutoHide == autohide::Mode::Maximized; }
-// Windows keeps a maximized window inside its work area, which holds our panel band (checked on Windows 11: neither
-// SetWindowPos nor WM_GETMINMAXINFO lets it grow), so the "maximized" auto-hide mode cannot use a real maximize. The
-// window becomes a normal one over the whole monitor instead; the restore rectangle is set to the monitor so the
-// change from maximized is one small step, and the layout pass then fits its frame exactly (fullTileRect).
-static void toggleFullTile(Client& client) {
-    WINDOWPLACEMENT placement{sizeof(placement)};
-    if (!GetWindowPlacement(client.w, &placement)) return;
-    placement.showCmd = SW_SHOWNORMAL;
-    placement.flags = WPF_ASYNCWINDOWPLACEMENT;
-    client.fullTile = !client.fullTile;
-    if (client.fullTile) {
-        MONITORINFO mi{sizeof(mi)};
-        GetMonitorInfoW(MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST), &mi);
-        RECT r = mi.rcMonitor; // the restore rectangle is in workspace coordinates (relative to the work area)
-        OffsetRect(&r, -(mi.rcWork.left - mi.rcMonitor.left), -(mi.rcWork.top - mi.rcMonitor.top));
-        placement.rcNormalPosition = r;
-        SetPropW(client.w, L"Shellarchy.FullTile", (HANDLE)1);
+static RECT visibleTarget(Client& client,const RECT& outer,const RECT& visibleTarget) {
+    auto style=GetWindowLongPtrW(client.w,GWL_STYLE),ex=GetWindowLongPtrW(client.w,GWL_EXSTYLE);
+    auto dpi=GetDpiForWindow(client.w);
+    if(!client.frameInsets.matches(style,ex,dpi)) {
+        client.frameInsets.clear();
+        RECT visible{};
+        if(SUCCEEDED(DwmGetWindowAttribute(client.w,DWMWA_EXTENDED_FRAME_BOUNDS,&visible,sizeof(visible))))
+            client.frameInsets.capture(outer,visible,style,ex,dpi);
     }
-    // Leaving: the property stays until the layout pass has put the window back in its tile (releaseFullTile). Without
-    // it a normal window as large as the monitor counts as a fullscreen game, and the tiler leaves such a monitor alone.
-    startupLog(host, client.fullTile ? L"window over the whole monitor (maximize while the panel auto-hides)" : L"window back in its tile");
-    SetWindowPlacement(client.w, &placement);
-    SetTimer(sink, 2, 60, nullptr);
+    return client.frameInsets.get().outside(visibleTarget);
 }
-static layout::Rect fullTileRect(const Client& client) {
+static void updateRestoreTarget(Client& client, const RECT& visible) {
+    auto style = GetWindowLongPtrW(client.w, GWL_STYLE), ex = GetWindowLongPtrW(client.w, GWL_EXSTYLE);
+    RECT outer{};
+    if (!client.frameInsets.normalTarget(visible, style, ex, GetDpiForWindow(client.w), outer)) return;
+    auto monitor = MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST);
+    if (MonitorFromRect(&outer, MONITOR_DEFAULTTONEAREST) != monitor) return; // cross-display moves use the existing path
     MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST), &mi);
-    return {mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top};
+    if (!GetMonitorInfoW(monitor, &mi)) return;
+    auto normal = framebounds::workspacePosition(outer, mi.rcMonitor, mi.rcWork, (ex & WS_EX_TOOLWINDOW) != 0);
+    if (client.restoreTargetWritten && EqualRect(&normal, &client.restoreTarget)) return;
+    // At most one request for this goal in a maximize cycle, even if the application rejects/changes its placement.
+    client.restoreTarget = normal;
+    client.restoreTargetWritten = true;
+    WINDOWPLACEMENT placement{sizeof(placement)};
+    if (!GetWindowPlacement(client.w, &placement) || placement.showCmd != SW_SHOWMAXIMIZED ||
+        EqualRect(&normal, &placement.rcNormalPosition)) return;
+    placement.rcNormalPosition = normal;
+    placement.flags |= WPF_ASYNCWINDOWPLACEMENT;
+    // Preserve the state at delivery time: an async request must not re-maximize a window the user just restored.
+    placement.showCmd = SW_SHOWNA;
+    if (!SetWindowPlacement(client.w, &placement)) startupLog(host, L"Tiling: could not update the native restore target.");
 }
-static void clearFullTile(Client& client) { client.fullTile = false; } // the property goes in releaseFullTile
-// Called by the layout pass for every window it places: a window that left the full-monitor state loses the property
-// now, in the same pass that moves it back into its tile (it has already passed the "game in front" check).
-static void releaseFullTile(Client& client) {
-    if (!client.fullTile && GetPropW(client.w, L"Shellarchy.FullTile")) RemovePropW(client.w, L"Shellarchy.FullTile");
-}
-static bool keepUserMaximized(Client& client) {
+// Already tiled windows keep native maximize; new windows that opened maximized follow the initial-tiling rule.
+// The next tile is stored in Windows' normal placement, so Restore needs no second animation after a layout change.
+static bool keepUserMaximized(Client& client, const RECT& nextTile) {
     if (!client.placed || !IsZoomed(client.w)) return false;
+    if (!client.nativeMaximized) client.restoreTargetWritten = false;
+    client.nativeMaximized = true;
+    updateRestoreTarget(client, nextTile);
     client.positionAttempts = 0;
     client.positionedAt = 0;
-    if (fullTileMode()) { // maximize = over the whole monitor, a second maximize = back to the tile
-        auto now = GetTickCount64();
-        if (!client.fullTileAt || now - client.fullTileAt > 500) {
-            client.fullTileAt = now;
-            toggleFullTile(client);
-        } else
-            SetTimer(sink, 2, 100, nullptr);
-        return true;
-    }
+    // Native maximize/restore owns its animation and normal placement. Auto-hide modes keep a fixed full work area;
+    // only the panel moves, so there is no restore-to-monitor followed by another maximize/tile pass.
+    if (panelAutoHide != autohide::Mode::Off) return true;
     if (client.zoomFitted) return true;
     client.zoomFitted = true;
     auto monitor = MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST);
@@ -636,6 +635,7 @@ static int tileFramesTotal = 0, tileRunsTotal = 0; // since start, published for
 static bool tileMotionOn = true;
 static bool tileOverlaysHidden = false; // the active-window frame waits while windows glide, then fades in on the settled window
 static int tileMotionLimit = motion::DefaultLimit;
+static vsync::Pump tilePump;
 constexpr UINT_PTR TileTimer = 4;
 static double tileNowMs() {
     static LARGE_INTEGER frequency{};
@@ -668,7 +668,8 @@ static bool placeTile(HWND w, const RECT& expected) {
     policy.enabled = tileMotionOn && !motion::reducedMotion() && !tileInputBusy(w) && !IsHungAppWindow(w) && IsWindowVisible(w) && !IsZoomed(w);
     policy.limit = tileMotionLimit;
     if (tileGlide.begin((uintptr_t)w, edgesOf(now), target, tileNowMs(), policy)) {
-        SetTimer(sink, TileTimer, 15, nullptr);
+        if (tilePump.start(sink, WM_TIMER, TileTimer)) tilePump.enable(true);
+        else SetTimer(sink, TileTimer, 15, nullptr); // allocation/thread failure: retain a bounded fallback
         if (!tileOverlaysHidden && host.window) {
             tileOverlaysHidden = true;
             PostMessageW(host.window, EV_TILING_FRAME, 0, 0);
@@ -676,20 +677,31 @@ static bool placeTile(HWND w, const RECT& expected) {
         publishTileMotion();
         return true;
     }
+    // A direct placement replaces the old glide's queued geometry (limit/off/tiny move). Otherwise that stale
+    // rectangle could suppress every intermediate frame when animation is enabled again.
+    if (auto client = find(w)) client->motionPending = false;
     return SetWindowPos(w, nullptr, expected.left, expected.top, expected.right - expected.left, expected.bottom - expected.top,
                         SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS) != FALSE;
 }
 // One frame of every glide (asynchronous SetWindowPos per window, see below).
 static void tileMotionTick() {
     double begun = tileNowMs();
+    auto front = applicationFront.observe(foregroundWindow());
+    auto coveredMonitor = front ? MonitorFromWindow(front,MONITOR_DEFAULTTONULL) : nullptr;
+    if (coveredMonitor && !coveringWindow(front,coveredMonitor)) coveredMonitor = nullptr;
     auto frames = tileGlide.sample(begun);
     frames.erase(std::remove_if(frames.begin(), frames.end(), [&](const motion::TileFrame& f) {
                      HWND w = (HWND)f.id;
                      // A window that became floating, pinned, hidden or left this workspace while gliding is not ours to move any more.
                      auto client = IsWindow(w) ? find(w) : nullptr;
                      bool gone = !client || client->floating || client->smartFloating || client->pinned || client->hidden || client->space != current ||
-                                 !IsWindowVisible(w) || IsIconic(w) || tileInputBusy(w) || motion::reducedMotion() || !tileMotionOn;
-                     if (gone) tileGlide.cancel(f.id);
+                                 !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w) ||
+                                 (coveredMonitor && MonitorFromWindow(w,MONITOR_DEFAULTTONULL)==coveredMonitor) ||
+                                 tileInputBusy(w) || motion::reducedMotion() || !tileMotionOn;
+                     if (gone) {
+                         tileGlide.cancel(f.id);
+                         if (client) client->motionPending = false;
+                     }
                      return gone;
                  }), frames.end());
     int moved = 0;
@@ -701,9 +713,19 @@ static void tileMotionTick() {
     for (const auto& f : frames) {
         HWND w = (HWND)f.id;
         if (IsHungAppWindow(w) && !f.done) continue;
-        SetWindowPos(w, nullptr, f.at.left, f.at.top, f.at.right - f.at.left, f.at.bottom - f.at.top,
-                     SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
-        ++moved;
+        auto client = find(w);
+        RECT actual{}, target{f.at.left,f.at.top,f.at.right,f.at.bottom};
+        if (client && client->motionPending) {
+            if (GetWindowRect(w,&actual) && EqualRect(&actual,&client->motionQueued)) client->motionPending = false;
+            // A slow resize must not accumulate dozens of obsolete rectangles at a high refresh rate.
+            // The exact final target is always queued, even while an intermediate move is still pending.
+            if (client->motionPending && !f.done) continue;
+        }
+        if (SetWindowPos(w, nullptr, f.at.left, f.at.top, f.at.right - f.at.left, f.at.bottom - f.at.top,
+                         SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS)) {
+            if (client) { client->motionQueued = target; client->motionPending = true; }
+            ++moved;
+        }
     }
     double spent = tileNowMs() - begun;
     if (moved) {
@@ -711,10 +733,11 @@ static void tileMotionTick() {
         ++tileFramesTotal;
     }
     if (tileGlide.empty()) {
+        tilePump.enable(false);
         KillTimer(sink, TileTimer);
         if (tileOverlaysHidden && host.window) { // overlays that follow windows are placed again on the settled layout
             tileOverlaysHidden = false;
-            PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, (LPARAM)GetForegroundWindow());
+            PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling && !coveredMonitor, (LPARAM)GetForegroundWindow());
             if (groupTiling) PostMessageW(host.window, EV_GROUPS, 0, 0);
         }
         if (tileCost.frames) {
@@ -739,7 +762,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     GetMonitorInfoW(monitor, &mi);
     if (dragging && (monitor == dragMonitor || MonitorFromWindow(dragging, MONITOR_DEFAULTTONEAREST) == monitor)) return TRUE;
     // Leave the monitor alone while a fullscreen game or video is in front.
-    if (fullscreenForeground(monitor)) return TRUE;
+    if (coveringForeground(monitor)) return TRUE;
     std::vector<Client*> group;
     for (auto& c : clients)
         if (c.smartFloating && c.deferReason == 2 && !smartTiling && !ribbonTiling && !groupTiling && !IsZoomed(c.w)) {
@@ -789,9 +812,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         group[i]->overlapping = rects.size() > 1 && rects[0].x == rects[1].x && rects[0].y == rects[1].y;
         auto w = group[i]->w;
         auto a = rects[i];
-        if (keepUserMaximized(*group[i])) continue;
-        if (group[i]->fullTile) a = fullTileRect(*group[i]); // keeps its slot in `rects`, covers the monitor
-        releaseFullTile(*group[i]);
+        if (keepUserMaximized(*group[i], RECT{a.x,a.y,a.x+a.w,a.y+a.h})) continue;
         if (IsZoomed(w)) {
             // Same bounded retry as smart::position(): three restores, 250 ms apart, then the window floats. Posting
             // EV_REFRESH here instead spins the UI thread for as long as the window ignores SW_RESTORE.
@@ -815,13 +836,11 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         group[i]->positionedAt = 0;
         group[i]->placed = true;
         group[i]->zoomFitted = false;
-        RECT outer{}, visible{};
+        group[i]->nativeMaximized = false;
+        RECT outer{};
         GetWindowRect(w, &outer);
-        visible = outer;
-        DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible));
-        int x = a.x - (visible.left - outer.left), y = a.y - (visible.top - outer.top);
-        int width = a.w + (outer.right - outer.left) - (visible.right - visible.left),
-            height = a.h + (outer.bottom - outer.top) - (visible.bottom - visible.top);
+        auto target=visibleTarget(*group[i],outer,RECT{a.x,a.y,a.x+a.w,a.y+a.h});
+        int x=target.left,y=target.top,width=target.right-target.left,height=target.bottom-target.top;
         if (outer.left == x && outer.top == y && outer.right - outer.left == width &&
             outer.bottom - outer.top == height)
             continue;
@@ -1335,6 +1354,7 @@ static void dragEvent(DWORD event, HWND w) {
     }
     if (event == EVENT_SYSTEM_MOVESIZEEND && client->generation != dragGeneration) { dragGeneration = 0; return; }
     if (event == EVENT_SYSTEM_MOVESIZESTART) {
+        dragWasMaximized = IsZoomed(w) || client->nativeMaximized;
         dragOverride = client->monitorOverride;
         dragPreference = client->preferredMonitor;
         client->monitorOverride = nullptr;
@@ -1350,6 +1370,12 @@ static void dragEvent(DWORD event, HWND w) {
         return;
     }
     if (event != EVENT_SYSTEM_MOVESIZEEND) return;
+    if (IsZoomed(w)) {
+        // Dropping on the native maximize edge is not a master-column resize or a tile swap.
+        dragGeneration = 0;
+        refresh();
+        return;
+    }
     RECT after;
     GetWindowRect(w, &after);
     // Measure the visible frame, as tileMonitor() lays out visible frames;
@@ -1357,8 +1383,8 @@ static void dragEvent(DWORD event, HWND w) {
     RECT visibleAfter = after;
     DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &visibleAfter, sizeof(visibleAfter));
     dragging = nullptr;
-    bool resized = after.right - after.left != dragBefore.right - dragBefore.left ||
-                   after.bottom - after.top != dragBefore.bottom - dragBefore.top;
+    bool resized = !dragWasMaximized && (after.right - after.left != dragBefore.right - dragBefore.left ||
+                   after.bottom - after.top != dragBefore.bottom - dragBefore.top);
     if (EqualRect(&after, &dragBefore)) {
         client->monitorOverride = dragOverride;
         client->preferredMonitor = dragPreference;
@@ -1367,7 +1393,7 @@ static void dragEvent(DWORD event, HWND w) {
         return;
     }
     auto mon = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
-    bool widthChanged = visibleAfter.right - visibleAfter.left != visibleDragBefore.right - visibleDragBefore.left;
+    bool widthChanged = !dragWasMaximized && visibleAfter.right - visibleAfter.left != visibleDragBefore.right - visibleDragBefore.left;
     client->minimumChecked = 0;
     if (groupTiling) {
         grouped::finishDrag(*client, visibleDragBefore, visibleAfter, resized, mon);
@@ -1443,6 +1469,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     if (m == WM_TIMER && a == TileTimer) {
+        tilePump.ack();
         tileMotionTick();
         return 0;
     }
@@ -1508,8 +1535,8 @@ static void configure() {
     spaces = number(h->config, L"windows", L"workspaces", 5, 1, 9);
     gap = number(h->config, L"windows", L"gap", 10, 0, 100);
     tileMotionOn = ini(h->config, L"windows", L"motion", L"system") != L"off";
-    tileMotionLimit = number(h->config, L"windows", L"motionLimit", motion::DefaultLimit, 0, 16);
-    if (!tileMotionOn) tileGlide.clear();
+    tileMotionLimit = number(h->config, L"windows", L"motionLimit", motion::DefaultLimit, 0, 128);
+    if (!tileMotionOn) { tileGlide.clear(); tilePump.enable(false); KillTimer(sink, TileTimer); }
     ratio = number(h->config, L"windows", L"masterPercent", 58, 20, 80);
     tiling = GetPrivateProfileIntW(L"windows", L"tiling", 1, h->config) != 0;
     auto configured = ini(h->config, L"windows", L"layout", L"master");
@@ -1550,8 +1577,9 @@ static void configure() {
     panelMargin = number(h->config, L"appearance", L"panelMargin", 8, 0, 24);
     panelEdge = panel::parseEdge(ini(h->config, L"appearance", L"panelPosition", L"top"));
     panelAutoHide = safemode::active() ? autohide::Mode::Off : autohide::parse(ini(h->config, L"appearance", L"panelAutoHide", L"off"));
-    if (!fullTileMode())
-        for (auto& c : clients) clearFullTile(c); // the mode was switched off: back to the tiles on the next pass
+    panelOwnsWorkArea = panelEnabled && !safemode::active() &&
+                       GetPrivateProfileIntW(L"tray",L"takeover",0,h->config)!=0 &&
+                       GetPrivateProfileIntW(L"explorer",L"hideTaskbar",0,h->config)!=0;
     current = std::min(current, spaces - 1);
     for (auto& c : clients) c.space = std::min(c.space, spaces - 1);
 }
@@ -1648,6 +1676,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_MINIMIZE) ribbon::nativeState((HWND)b, (DWORD)a);
     if (m == EV_MINIMIZE) grouped::nativeState((HWND)b, (DWORD)a);
     if (m == EV_FOREGROUND) {
+        applicationFront.observe((HWND)b);
         if (IsWindow((HWND)b)) trace(L"win foreground", (HWND)b);
         ribbon::foreground((HWND)b);
         grouped::foreground((HWND)b);
@@ -1661,7 +1690,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_DISPLAY) {
         ++displayEpoch;
         monitorRegistry.invalidate();
-        for (auto& client : clients) client.minimumChecked = 0;
+        for (auto& client : clients) { client.minimumChecked = 0; client.frameInsets.clear(); client.restoreTargetWritten = false; }
     }
     if (m == EV_REFRESH || m == EV_DISPLAY)
         refresh();
@@ -1672,7 +1701,11 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     else if (m == EV_CONFIG) {
         ++displayEpoch;
         unbindAll(sink);
-        for (auto& client : clients) client.minimumChecked = 0;
+        for (auto& client : clients) {
+            client.minimumChecked = 0;
+            // A maximized DWM frame cannot replace its normal-frame insets. Style/DPI checks still reject stale data.
+            if (!IsZoomed(client.w)) client.frameInsets.clear();
+        }
         configure();
         reapplyRules();
         bindKeys();
@@ -1698,7 +1731,9 @@ extern "C" __declspec(dllexport) BOOL QueryTilingGroups(groupui::Snapshot* snaps
     }
     for (const auto& state : grouped::states) if (state.space == current) {
         auto monitor = monitorRegistry.resolve(state.monitor);
-        if (!monitor || fullscreenForeground(monitor)) continue;
+        if (!monitor || coveringForeground(monitor)) continue;
+        auto front=applicationFront.observe(foregroundWindow());
+        if(coveringWindow(front,monitor)||(front&&IsZoomed(front)&&MonitorFromWindow(front,MONITOR_DEFAULTTONULL)==monitor))continue;
         for (const auto& placement : state.last.visible) if (placement.slot.group) {
             auto selected = smart::clientFor(placement.slot.window);
             auto shows = [](const Client* client) {
@@ -1752,6 +1787,10 @@ extern "C" __declspec(dllexport) BOOL ExecuteGroupCommand(const groupui::Request
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    tilePump.stop();
+    KillTimer(sink, TileTimer);
+    tileGlide.clear();
+    applicationFront.clear();
     ribbonwheel::stop();
     PostMessageW(host.window, EV_TILING_FRAME, 0, 0);
     PostMessageW(host.window, EV_GROUPS, 0, 0);

@@ -348,6 +348,16 @@ static void reload() {
     PostMessageW(controller, EV_REFRESH, 0, 0);
 }
 static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LONG, DWORD, DWORD) {
+    if (event == EVENT_OBJECT_LOCATIONCHANGE) {
+        // Fullscreen video changes geometry without changing foreground. Avoid feeding ordinary animated tiles
+        // back into the layout on every frame; remember the borderless candidate so its exit is reported too.
+        static HWND candidate = nullptr;
+        if (!w || object != OBJID_WINDOW || w != foregroundWindow()) return;
+        bool borderless = !(GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION) || IsZoomed(w);
+        bool relevant = borderless || w == candidate;
+        candidate = borderless ? w : nullptr;
+        if (!relevant) return;
+    }
     if (event == EVENT_SYSTEM_FOREGROUND && w) PostMessageW(controller, EV_FOREGROUND, 0, (LPARAM)w);
     if ((event == EVENT_SYSTEM_MINIMIZESTART || event == EVENT_SYSTEM_MINIMIZEEND) && w) {
         PostMessageW(controller, EV_MINIMIZE, event, (LPARAM)w); return;
@@ -368,7 +378,7 @@ static DWORD WINAPI eventLoop(void* ready) {
     PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // creates the queue before the hooks exist
     // Slot 1 (foreground) always stays: it is what tells the core that a game came and went. The others only matter for the
     // tiling and the panel, which sleep while a game is in front, so they are taken off then (WM_APP + 1 to this thread).
-    HWINEVENTHOOK hooks[5] = {};
+    HWINEVENTHOOK hooks[6] = {};
     auto hook = [&](int slot, bool on) {
         if (!on) {
             if (hooks[slot]) UnhookWinEvent(hooks[slot]);
@@ -381,19 +391,20 @@ static DWORD WINAPI eventLoop(void* ready) {
             case 1: hooks[1] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT); break;
             case 2: hooks[2] = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
             case 3: hooks[3] = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
-            default: hooks[4] = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
+            case 4: hooks[4] = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
+            default: hooks[5] = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
         }
     };
-    for (int slot = 0; slot < 5; ++slot) hook(slot, true);
+    for (int slot = 0; slot < 6; ++slot) hook(slot, true);
     SetEvent((HANDLE)ready);
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         if (!message.hwnd && message.message == WM_APP + 1) {
-            for (int slot : {0, 2, 3, 4}) hook(slot, message.wParam == 0);
+            for (int slot : {0, 2, 3, 4, 5}) hook(slot, message.wParam == 0);
             continue;
         }
         DispatchMessageW(&message);
     }
-    for (int slot = 0; slot < 5; ++slot) hook(slot, false);
+    for (int slot = 0; slot < 6; ++slot) hook(slot, false);
     return 0;
 }
 // The event thread only posts to the controller and never waits for the UI thread, so joining it cannot deadlock.
@@ -534,13 +545,29 @@ static bool reseatShiftedFullscreen(HWND w) {
     return true;
 }
 static void watchGame() {
+    static HWND previousCover = nullptr;
+    auto front = foregroundWindow();
+    auto covered = front ? coveringForeground(MonitorFromWindow(front, MONITOR_DEFAULTTONULL)) : nullptr;
+    if (covered != previousCover) {
+        previousCover = covered;
+        PostMessageW(controller, EV_REFRESH, 0, 0);
+    }
     if (!sessionEnding && reseatShiftedFullscreen(foregroundWindow())) SetTimer(controller, 8, 150, nullptr);
     bool game = !sessionEnding && GetSystemMetrics(SM_CMONITORS) == 1 && gameInFront();
     if (game != gameMode) setGame(game);
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == shellMessage && shellMessage) {
+        for (auto& module : modules)
+            if (module.name == L"panel" && module.event) module.event(m, a, b);
         PostMessageW(w, EV_REFRESH, 0, 0);
+        return 0;
+    }
+    // ITaskbarList3 addresses TaskbandHWND on our own tray. The icon is borrowed for this synchronous call:
+    // the panel copies it before returning, without redirecting or changing Explorer's taskband.
+    if (m == WM_USER + 79) {
+        for (auto& module : modules)
+            if (module.name == L"panel" && module.event) module.event(m, a, b);
         return 0;
     }
     switch (m) {

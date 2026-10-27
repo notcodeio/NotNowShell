@@ -3,7 +3,7 @@
 //  * Popups: one curve (ease-out cubic) in both directions; opening takes Open, closing takes Close. Closing a popup
 //    that is still opening starts from the amount already reached, so a quick open/close never jumps.
 //  * Tiling: windows glide to a new layout in 120..180 ms along the same curve; a new target given mid-flight continues
-//    from the position reached; only a few windows move at once.
+//    from the position reached; the default budget includes a whole ordinary layout.
 // ui_kit.hpp re-exports the constants as ui::time / ui::popup, tile_motion glue lives in windows.cpp.
 #include <algorithm>
 #include <cmath>
@@ -127,9 +127,25 @@ inline bool popupStep(float& progress, bool open, float dt, bool reduced = false
     return progress != goal;
 }
 
+// A directed slide always starts at the last displayed value, including reversals. Reusing a linear progress
+// with a different easing formula on reversal changes the displayed coordinate before any time has passed.
+struct DirectedSlide {
+    float from = 0.f, to = 0.f;
+    double started = 0, duration = 0;
+    void begin(float current, float target, double now, float seconds) {
+        from = current; to = target; started = now;
+        duration = std::abs(to - from) * std::max(0.f, seconds) * 1000.0;
+    }
+    bool moving(double now) const { return duration > 0 && now - started < duration; }
+    float value(double now) const {
+        if (!moving(now)) return to;
+        return lerp(from, to, ease((float)std::clamp((now - started) / duration, 0.0, 1.0)));
+    }
+};
+
 // ---- Tiling ---------------------------------------------------------------------------------------------------
 constexpr double TileMinMs = 120, TileMaxMs = 180;
-constexpr int DefaultLimit = 4;     // windows that may glide at once; more windows jump
+constexpr int DefaultLimit = 64;    // animate a whole layout; an explicit lower motionLimit remains supported
 constexpr int NoticeablePx = 3;     // a move shorter than this on every edge is not worth animating
 struct Edges {
     int left = 0, top = 0, right = 0, bottom = 0;

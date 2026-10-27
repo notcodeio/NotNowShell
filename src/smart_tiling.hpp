@@ -145,9 +145,7 @@ inline void externalMoves(const std::vector<monitorid::Entry>& previous) {
 
 inline void position(Client& client, layout::Rect target) {
     if (!valid(client)) return;
-    if (keepUserMaximized(client)) return; // windows.cpp: a tiled window the user maximized keeps its slot
-    if (client.fullTile) target = fullTileRect(client); // the auto-hide "maximized" mode: over the whole monitor
-    releaseFullTile(client);
+    if (keepUserMaximized(client, RECT{target.x,target.y,target.x+target.w,target.y+target.h})) return;
     if (IsZoomed(client.w)) {
         auto now = GetTickCount64();
         if (!client.positionedAt || now - client.positionedAt >= 250) {
@@ -166,11 +164,8 @@ inline void position(Client& client, layout::Rect target) {
     if (!GetWindowRect(client.w, &outer)) return;
     client.placed = true;
     client.zoomFitted = false;
-    RECT visible = outer;
-    DwmGetWindowAttribute(client.w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible));
-    RECT expected{target.x - (visible.left - outer.left), target.y - (visible.top - outer.top),
-                  target.x + target.w + outer.right - visible.right,
-                  target.y + target.h + outer.bottom - visible.bottom};
+    client.nativeMaximized = false;
+    RECT expected=visibleTarget(client,outer,RECT{target.x,target.y,target.x+target.w,target.y+target.h});
     if (EqualRect(&outer, &expected)) {
         client.monitorMovePending = false;
         client.positionedAt = 0;

@@ -161,7 +161,7 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"scratchpad", L"Mod+Grave", Kind::Hotkey},
         {2, L"keys", L"scratchpad2", L"", Kind::Hotkey},
         {2, L"keys", L"scratchpad3", L"", Kind::Hotkey},
-        {1, L"windows", L"motionLimit", L"4", Kind::Number, 0, 16},
+        {1, L"windows", L"motionLimit", L"64", Kind::Number, 0, 128},
         {0, L"wallpapers", L"default", L"", Kind::Text},
         {0, L"wallpapers", L"fit", L"fill", Kind::Choice, 0, 0, {L"fill", L"fit", L"stretch", L"center"}},
         {0, L"wallpapers", L"liveWallpaper", L"below", Kind::Choice, 0, 0, {L"below", L"off"}},

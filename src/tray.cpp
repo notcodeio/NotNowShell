@@ -257,7 +257,7 @@ static void showNotice() {
     while (!notices.empty() && !notices.front().toast && !IsWindow(notices.front().source.owner)) notices.erase(notices.begin());
     if (notices.empty()) return;
     // Keep notifications queued while a fullscreen game or video is in front.
-    if (fullscreenForeground(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY))) return;
+    if (coveringForeground(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY))) return;
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY), &mi);
     // The window is the card plus a transparent margin that holds its shadow.
@@ -957,7 +957,7 @@ static void position() {
                  SWP_NOACTIVATE | SWP_NOZORDER);
     if (insertAfter) SetWindowPos(tray, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     // Hidden while a fullscreen game covers the monitor, and whenever the panel it lives in is hidden.
-    bool covered = fullscreenForeground(primary) != nullptr;
+    bool covered = coveringForeground(primary) != nullptr;
     if (ownPanel)
         // Also while the panel is auto-hidden, sliding or editing, and when the tray is overflowed or a hidden part of the bar.
         covered = covered || !IsWindowVisible(ownPanel) || GetPropW(ownPanel, L"Shellarchy.Concealed") != nullptr ||
@@ -1371,7 +1371,7 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 GetWindowRect(tray, &bar);
                 bool pressed = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
                 if ((pressed && !PtInRect(&mine, pt) && !PtInRect(&bar, pt)) ||
-                    fullscreenForeground(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY)))
+                    coveringForeground(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY)))
                     closeDrawer();
                 return 0;
             }
@@ -2407,6 +2407,9 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         drawer = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName, L"",
                                  WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, wc.hInstance, nullptr);
     ChangeWindowMessageFilterEx(tray, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
+    // Only our own window is changed. ITaskbarList3 sends overlays to this controller, while Explorer keeps
+    // its original TaskbandHWND for when the takeover ends. The panel copies borrowed icons synchronously.
+    if (takeover || host.shell) SetPropW(tray, L"TaskbandHWND", host.window);
     if (takeover) {
         journal::setTrayTaken(journal::path(host.config), true); // before the takeover: a crash owes applications a TaskbarCreated
         // Applications address the first window of class Shell_TrayWnd in z-order: keep ours ahead of Explorer's. The move is asynchronous: a synchronous one blocks the UI thread while Explorer does not pump.

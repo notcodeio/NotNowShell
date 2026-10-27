@@ -9,6 +9,8 @@ template <class Check> void runPanelAutoHideTests(Check check) {
           "auto-hide: modes parse, anything unknown is off");
     check(reservesBand(Mode::Off) && reservesBand(Mode::Maximized) && !reservesBand(Mode::Always),
           "auto-hide: only the always mode gives the band back to the windows");
+    check(reservesWorkArea(Mode::Off)&&!reservesWorkArea(Mode::Maximized)&&!reservesWorkArea(Mode::Always),
+          "native work area reserves only an always-visible panel; auto-hide never resizes a maximized app");
     Input in;
     State s;
     in.mode = Mode::Off;
@@ -17,11 +19,7 @@ template <class Check> void runPanelAutoHideTests(Check check) {
     in.mode = Mode::Maximized;
     check(step(s, in), "maximized mode without a maximized window: shown");
     in.maximizedInFront = true;
-    check(step(s, in), "a window was just maximized: the panel stays for the leave delay");
-    in.now += LeaveDelay - 1;
-    check(step(s, in), "still shown just before the leave delay");
-    in.now += 1;
-    check(!step(s, in), "hidden once the leave delay passed");
+    check(!step(s, in), "initial maximize hides on the first event, without the pointer leave delay");
     in.pointerAtEdge = true;
     in.now += 10;
     check(!step(s, in), "pointer at the edge: not shown before the reveal delay");
@@ -67,4 +65,35 @@ template <class Check> void runPanelAutoHideTests(Check check) {
     in.mode = Mode::Off;
     in.now += 10;
     check(step(s, in), "switching auto-hide off shows the panel at once");
+    for (auto mode : {Mode::Off, Mode::Maximized, Mode::Always}) {
+        State full;
+        Input video;
+        video.mode = mode;
+        video.now = 1000;
+        video.pointerOverPanel = video.popupOpen = true;
+        video.fullscreenInFront = true;
+        check(!step(full, video), "fullscreen entry hides even a previously hovered panel or open popup");
+        video.pointerOverPanel = video.popupOpen = false;
+        video.pointerAtEdge = true;
+        video.now += 10;
+        check(!step(full, video), "fullscreen starts a fresh edge hold, including auto-hide off");
+        video.now += RevealDelay;
+        check(step(full, video), "fullscreen permits a deliberate edge reveal in every mode");
+        video.pointerAtEdge = false;
+        video.pointerOverPanel = true;
+        video.now += 1000;
+        check(step(full, video), "fullscreen refresh keeps the user-revealed panel under the pointer");
+        video.pointerOverPanel = false;
+        video.popupOpen = true;
+        video.now += 1000;
+        check(step(full, video), "fullscreen panel stays while its own menu is open");
+        video.popupOpen = false;
+        video.now += 10;
+        step(full, video);
+        video.now += LeaveDelay;
+        check(!step(full, video), "fullscreen panel hides again after the pointer leaves");
+        video.fullscreenInFront = false;
+        video.now += 10;
+        check(step(full, video) == (mode != Mode::Always), "leaving fullscreen resumes the configured ordinary policy");
+    }
 }
