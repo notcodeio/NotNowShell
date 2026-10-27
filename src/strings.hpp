@@ -235,6 +235,7 @@ enum Id {
     TaskWinNumbers,
     DragPreview,
     TileHere,
+    QuickDevices,
     Count
 };
 inline const wchar_t* get(Id id, bool russian) {
@@ -426,7 +427,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Choose a window to group", L"Choose its destination",
                                        L"Shellarchy Files", L"Windows Explorer",
                                        L"Middle click pins to the panel", L"Search apps, files and commands", L"Nothing found",
-                                       L"Enter runs the text as a command", L"Nothing selected", L"Move to Recycle bin", L"Click on the active task minimizes it", L"Window previews on hover", L"One button per program", L"Panel shows the windows of every workspace", L"Win+1…9 press the panel buttons (off: workspaces)", L"Show where a dragged window will land", L"Tile here"};
+                                       L"Enter runs the text as a command", L"Nothing selected", L"Move to Recycle bin", L"Click on the active task minimizes it", L"Window previews on hover", L"One button per program", L"Panel shows the windows of every workspace", L"Win+1…9 press the panel buttons (off: workspaces)", L"Show where a dragged window will land", L"Tile here", L"Show the charge of keyboard, mouse and gamepad"};
     static const wchar_t* ru[Count] = {L"Все",
                                        L"Программы",
                                        L"Игры",
@@ -615,7 +616,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Выберите окно для объединения", L"Выберите, с каким окном объединить",
                                        L"Файлы Shellarchy", L"Проводник Windows",
                                        L"Средняя кнопка — на панель", L"Найти программу, файл или команду", L"Ничего не найдено",
-                                       L"Enter — запустить текст как команду", L"Ничего не выбрано", L"Переместить в корзину", L"Клик по активному окну сворачивает его", L"Предпросмотр окон при наведении", L"Одна кнопка на программу", L"Панель показывает окна всех рабочих столов", L"Win+1…9 нажимают кнопки панели (выкл.: рабочие столы)", L"Показывать, куда встанет перетаскиваемое окно", L"В раскладку"};
+                                       L"Enter — запустить текст как команду", L"Ничего не выбрано", L"Переместить в корзину", L"Клик по активному окну сворачивает его", L"Предпросмотр окон при наведении", L"Одна кнопка на программу", L"Панель показывает окна всех рабочих столов", L"Win+1…9 нажимают кнопки панели (выкл.: рабочие столы)", L"Показывать, куда встанет перетаскиваемое окно", L"В раскладку", L"Показывать заряд клавиатуры, мыши и геймпада"};
     return id >= 0 && id < Count ? (russian ? ru : en)[id] : L"";
 }
 inline int& forced() { // 0 = follow Windows, 1 = English, 2 = Russian

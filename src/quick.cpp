@@ -13,6 +13,7 @@
 #include "night_light.hpp"
 #include "radios.hpp"
 #include "flyout_frame.hpp"
+#include "device_battery.hpp"
 #include <highlevelmonitorconfigurationapi.h>
 #include <physicalmonitorenumerationapi.h>
 #include <powrprof.h>
@@ -46,6 +47,7 @@ static vsync::Pump frames;
 constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
 constexpr UINT MediaReady = WM_APP + 3;
 constexpr UINT WifiReady = WM_APP + 4, WifiSettings = WM_APP + 5; // the Wi-Fi worker read the state / could not switch it
+constexpr UINT DevicesReady = WM_APP + 10; // the worker read the charge of the keyboard, mouse and controllers
 constexpr UINT VolumeReady = WM_APP + 6; // wParam: the request count the volume worker's reading follows
 static media::Service mediaService; // the "Now playing" card of the notification centre (media.hpp)
 static media::Snapshot mediaNow;
@@ -76,6 +78,14 @@ static const wchar_t* const sliderNames[] = {L"volume", L"brightness"};
 static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power", L"project", L"focus", L"keyboard"};
 constexpr int TileCount = 9; // TileWifi .. TileKeys
 static unsigned shownSliders = 3;
+// ---- Devices: the charge of the wireless keyboard, mouse and controllers (device_battery.hpp), read on a worker thread ----------
+constexpr int DeviceBase = 500, MaxDevices = 6, DeviceRowHeight = 34;
+static std::vector<battery::Device> deviceList;
+static std::mutex deviceMutex;
+static std::atomic<bool> deviceBusy{false};
+static bool devicesOn = true; // [quick] devices=1
+static int deviceRows = 0;
+static double deviceReadAt = -1e9;
 static std::vector<int> tileOrder; // tile ids in the order the user keeps them; a tile that is not here is hidden
 static int tileDragging = 0, pressId = 0; // tile being dragged to a new place; item pressed (a tile acts on release)
 static POINT pressAt{}, dragAt{};
@@ -310,6 +320,7 @@ static void readShown() {
         return quick::shown::mask(present ? text : L"", present, names, count);
     };
     shownSliders = read(L"sliders", sliderNames, 2);
+    devicesOn = GetPrivateProfileIntW(L"quick", L"devices", 1, configPath.c_str()) != 0;
     {
         wchar_t text[256]{};
         const wchar_t* missing = L"\x1";
@@ -501,7 +512,30 @@ static void returnFocus() {
     SetForegroundWindow(window);
     if (GetForegroundWindow() != window) startClose();
 }
-// ---- Layout ---------------------------------------------------------------------------------------------------------------------
+static std::wstring deviceMemoryFile() {
+    wchar_t base[MAX_PATH]{};
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH)) return L"";
+    std::wstring dir = std::wstring(base) + L"\\Shellarchy";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir + L"\\device-battery.txt";
+}
+static void startDeviceRead() {
+    if (!devicesOn || mode != 1 || deviceBusy.exchange(true)) return;
+    deviceReadAt = nowMs();
+    HWND target = window;
+    auto file = deviceMemoryFile();
+    std::thread([target, file] {
+        auto list = file.empty() ? battery::read() : battery::readRemembering(file);
+        {
+            std::lock_guard<std::mutex> lock(deviceMutex);
+            deviceList = list;
+        }
+        deviceBusy = false;
+        PostMessageW(target, DevicesReady, 0, 0);
+    }).detach();
+}
+// ---- Layout --
+//-------------------------------------------------------------------------------------------------------------------
 static RECT sliderTrack(const RECT& row) {
     int cy = (row.top + row.bottom) / 2;
     return RECT{row.left + px(48), cy - px(3), row.right - px(88), cy + px(3)};
@@ -522,8 +556,22 @@ static void layoutQuick() {
         items.push_back({RECT{px(8) + px(40), y, w - px(8), y + px(52)}, BrightnessSlider});
         y += px(52);
     }
+    deviceRows = 0;
+    if (devicesOn) {
+        std::lock_guard<std::mutex> lock(deviceMutex);
+        deviceRows = (int)std::min<size_t>(MaxDevices, deviceList.size());
+    }
+    if (deviceRows) { // a card under the sliders: one row per device that tells its charge
+        y += px(4) + px(6);
+        for (int i = 0; i < deviceRows; ++i) {
+            items.push_back({RECT{px(8), y, w - px(8), y + px(DeviceRowHeight)}, DeviceBase + i});
+            y += px(DeviceRowHeight);
+        }
+        y += px(6);
+    }
     if (y > px(52)) y += px(6);
-    int tileW = (w - px(16) - px(8)) / 2, tileH = px(60), placed = 0;
+    int tileW
+ = (w - px(16) - px(8)) / 2, tileH = px(60), placed = 0;
     for (int id : tileOrder) {
         int col = placed % 2, row = placed / 2;
         int left = px(8) + col * (tileW + px(8)), top = y + row * (tileH + px(8));
@@ -604,7 +652,7 @@ static int groupOf(const Item& item) {
     int id = item.id;
     if (mode == 1) {
         if (id == VolumeMute || id == VolumeSlider || id == VolumeDevice) return 0;
-        if (id == BrightnessSlider) return 1;
+        if (id == BrightnessSlider || (id >= DeviceBase && id < DeviceBase + MaxDevices)) return 1;
         if (id >= TileWifi && id < TileWifi + TileCount) {
             auto at = std::find(tileOrder.begin(), tileOrder.end(), id);
             return std::min(MaxGroups - 2, 2 + (int)(at - tileOrder.begin()) / 2);
@@ -913,8 +961,49 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
                 auto shifted = glide == slide.end() ? slot : D2D1::RectF(slot.left + glide->second.x, slot.top + glide->second.y, slot.right + glide->second.x, slot.bottom + glide->second.y);
                 drawTile(c, item.id, shifted, amount, held);
             } // the dragged one is drawn last, over the others
+        } else if (item.id >= DeviceBase && item.id < DeviceBase + MaxDevices) {
+            int index = item.id - DeviceBase;
+            battery::Device d;
+            {
+                std::lock_guard<std::mutex> lock(deviceMutex);
+                if (index < (int)deviceList.size()) d = deviceList[index];
+            }
+            if (index == 0) { // the card behind every row, as quiet as the tiles
+                auto card = D2D1::RectF((float)item.box.left, (float)item.box.top - px(6), (float)item.box.right, (float)item.box.top + deviceRows * px(DeviceRowHeight) + px(6));
+                c.fill(card, ui::radius::Button, c.fg(.06f));
+                c.stroke(card, ui::radius::Button, c.fg(.07f));
+            }
+            bool stale = d.ageSeconds > 0;
+            float fade = stale ? .55f : 1.f;
+            bool low = d.percent >= 0 && d.percent <= 20 && d.charging != 1;
+            auto tone = low ? render::color(style.warning, fade) : c.accent(fade);
+            if (iconFontPresent(c.write)) {
+                wchar_t code = d.kind == battery::Kind::Keyboard ? 0xE765 : d.kind == battery::Kind::Mouse ? 0xE962 : d.kind == battery::Kind::Gamepad ? 0xE7FC : d.kind == battery::Kind::Headset ? 0xE95B : 0xE772;
+                RECT iconBox{item.box.left + px(10), item.box.top, item.box.left + px(38), item.box.bottom};
+                render::text(c.rt, c.write, std::wstring(1, code), iconBox, L"Segoe Fluent Icons", 16 * s, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.8f * fade), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            RECT percentBox{item.box.right - px(56), item.box.top, item.box.right - px(12), item.box.bottom};
+            c.text(d.percent >= 0 ? std::to_wstring(d.percent) + L" %" : std::wstring(L"?"), percentBox, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, low ? tone : c.fg(.85f * fade), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            float barRight = (float)item.box.right - px(62), barLeft = barRight - 64 * s, mid = cy;
+            c.fill(D2D1::RectF(barLeft, mid - 3 * s, barRight, mid + 3 * s), 3 * s, c.fg(.14f * fade));
+            if (d.percent > 0) c.fill(D2D1::RectF(barLeft, mid - 3 * s, barLeft + (barRight - barLeft) * std::min(100, d.percent) / 100.f, mid + 3 * s), 3 * s, tone);
+            if (d.charging == 1 && iconFontPresent(c.write)) {
+                RECT boltBox{(LONG)barLeft - px(18), item.box.top, (LONG)barLeft - px(2), item.box.bottom};
+                render::text(c.rt, c.write, std::wstring(1, (wchar_t)0xE945), boltBox, L"Segoe Fluent Icons", 11 * s, DWRITE_FONT_WEIGHT_NORMAL, tone, DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            std::wstring label = d.name;
+            if (stale) { // the device sleeps: its last value, and how old it is
+                long long minutes = d.ageSeconds / 60;
+                std::wstring age = minutes < 60 ? std::to_wstring(std::max(1LL, minutes)) + tr::pick(L" min", L" мин")
+                                   : minutes < 24 * 60 ? std::to_wstring(minutes / 60) + tr::pick(L" h", L" ч")
+                                                       : std::to_wstring(minutes / (24 * 60)) + tr::pick(L" d", L" дн");
+                label += L"  ·  " + age;
+            }
+            RECT nameBox{item.box.left + px(44), item.box.top, (LONG)barLeft - px(22), item.box.bottom};
+            c.text(label, nameBox, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f * fade));
         } else if (item.id == VolumeDevice) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+
             ui::pressShade(c, box, ui::radius::Base, held);
             ui::chevron(c, (box.left + box.right) / 2, cy, true, c.fg(.55f + .4f * amount));
         } else if (item.id == Customize) {
@@ -1517,6 +1606,7 @@ static void onData() {
         refreshWifi();
         readSettings();
         readPowerMode();
+        if (devicesOn && nowMs() - deviceReadAt > 30000) startDeviceRead(); // a sleeping keyboard may have woken up
         relayout();
     } else {
         readSettings();
@@ -1557,6 +1647,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_ERASEBKGND: return 1;
+        case DevicesReady:
+            if (mode == 1) relayout();
+            return 0;
         case WM_APP + 9: // automation: activate an item by id (the tests and scripts drive the flyouts without a pointer)
             onActivate((int)a);
             return 0;
@@ -1860,6 +1953,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     place();
     openedAt = nowMs();
     applyGeometry();
+    startDeviceRead();
     ShowWindow(window, SW_SHOWNA);
     SetForegroundWindow(window);
     SetTimer(window, DataTimer, mode == 1 ? 2000 : 1000, nullptr);
