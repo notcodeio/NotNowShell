@@ -833,6 +833,8 @@ inline bool launchNow(HWND owner, const std::wstring& target, const wchar_t* arg
     if (error) *error = GetLastError();
     return false;
 }
+// A module with the Direct2D kit sets this to show the failure in its own card; without it a system box is shown.
+inline bool (*launchFailureNotice)(const std::wstring& text) = nullptr;
 struct LaunchJob {
     HWND owner;
     std::wstring target, arguments;
@@ -854,7 +856,8 @@ inline DWORD WINAPI launchWorker(void* value) {
         auto controller = FindWindowW(L"Shellarchy.Controller", nullptr);
         if (controller && GetWindowThreadProcessId(controller, &controllerProcess) && controllerProcess == GetCurrentProcessId())
             PostMessageW(controller, EV_LAUNCH_FAILED, error ? error : ERROR_GEN_FAILURE, 0);
-        MessageBoxW(nullptr, (tr::pick(L"Could not launch: ", L"Не удалось запустить: ") + job->target).c_str(), L"Shellarchy", MB_OK | MB_ICONERROR | MB_TOPMOST);
+        auto text = tr::pick(L"Could not launch: ", L"Не удалось запустить: ") + job->target;
+        if (!launchFailureNotice || !launchFailureNotice(text)) MessageBoxW(nullptr, text.c_str(), L"Shellarchy", MB_OK | MB_ICONERROR | MB_TOPMOST);
     }
     HMODULE self = job->self;
     job.reset();

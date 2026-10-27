@@ -13,6 +13,8 @@ struct Spec {
     std::wstring title, text, confirm, cancel;
     std::wstring* color = nullptr; // optional colour editor; committed only by the affirmative answer
     std::wstring* input = nullptr;
+    bool primary = false; // the confirm button is the accent one (a plain notice or question), not the red irreversible one
+    // An empty `cancel` makes a one-button notice.
 };
 struct State {
     const Spec* spec = nullptr;
@@ -161,7 +163,7 @@ inline LRESULT CALLBACK proc(HWND window, UINT message, WPARAM first, LPARAM sec
         case WM_ERASEBKGND: return 1;
         case WM_DRAWITEM: {
             auto item = reinterpret_cast<DRAWITEMSTRUCT*>(second);
-            auto kind = item->CtlID == IDCANCEL ? ui::Kind::Normal : (d->spec->color || d->spec->input) ? ui::Kind::Primary : ui::Kind::Destructive;
+            auto kind = item->CtlID == IDCANCEL ? ui::Kind::Normal : (d->spec->color || d->spec->input || d->spec->primary) ? ui::Kind::Primary : ui::Kind::Destructive;
             return ui::drawOwnerButton(*d->device, d->st, item, kind, false, d->st.bg);
         }
         case WM_CTLCOLOREDIT: {
@@ -189,8 +191,10 @@ inline LRESULT CALLBACK proc(HWND window, UINT message, WPARAM first, LPARAM sec
             if (first == VK_ESCAPE) finish(*d, false);
             if (first == VK_RETURN || first == VK_SPACE) finish(*d, d->focus == 0);
             if (first == VK_TAB || first == VK_LEFT || first == VK_RIGHT) {
-                d->focus = 1 - d->focus;
+                if (d->nativeButtons[1]) {
+                    d->focus = 1 - d->focus;
                 SetFocus(d->nativeButtons[d->focus]);
+                }
             }
             return 0;
         case WM_MOUSEMOVE: {
@@ -301,13 +305,16 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
     }
     int buttonHeight = (int)(34 * s + .5f), buttonTop = pad + d.titleHeight + (int)(8 * s) + d.textHeight + (int)(20 * s);
     int height = buttonTop + buttonHeight + pad;
-    int cancelWidth = (int)(std::max(96 * s, ui::measure(device.write, spec.cancel, st.face, ui::font::Text * s) + 36 * s) + .5f);
+    const bool single = spec.cancel.empty();
+    d.focus = single ? 0 : 1;
+    int cancelWidth = single ? 0 : (int)(std::max(96 * s, ui::measure(device.write, spec.cancel, st.face, ui::font::Text * s) + 36 * s) + .5f);
     int confirmWidth = (int)(std::max(120 * s, ui::measure(device.write, spec.confirm, st.face, ui::font::Text * s) + 36 * s) + .5f);
     d.buttons[1] = {width - pad - cancelWidth, buttonTop, width - pad, buttonTop + buttonHeight};
-    d.buttons[0] = {d.buttons[1].left - (int)(10 * s) - confirmWidth, buttonTop, d.buttons[1].left - (int)(10 * s),
+    const int gap = single ? 0 : (int)(10 * s);
+    d.buttons[0] = {d.buttons[1].left - gap - confirmWidth, buttonTop, d.buttons[1].left - gap,
                     buttonTop + buttonHeight};
     RECT area{};
-    GetWindowRect(owner, &area);
+    if (!owner || !GetWindowRect(owner, &area)) SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0); // no owner (a worker thread): the work area
     int x = (area.left + area.right - width) / 2, y = (area.top + area.bottom - height) / 2 - (int)(40 * s);
     auto window = CreateWindowExW(WS_EX_LAYERED | WS_EX_DLGMODALFRAME, type.lpszClassName, spec.title.c_str(),
                                   WS_POPUP | WS_CLIPCHILDREN, x, y, width, height, owner, nullptr, instance, nullptr);
@@ -327,7 +334,7 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
         SendMessageW(d.edit, WM_SETFONT, (WPARAM)d.editFont, FALSE);
         SendMessageW(d.edit, EM_SETLIMITTEXT, spec.color ? 6 : 64, 0);
     }
-    for (int index = 0; index < 2; ++index) {
+    for (int index = 0; index < (single ? 1 : 2); ++index) {
         auto& box = d.buttons[index];
         d.nativeButtons[index] = CreateWindowW(L"BUTTON", (index ? spec.cancel : spec.confirm).c_str(),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, box.left, box.top, box.right - box.left, box.bottom - box.top,
@@ -344,7 +351,7 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
     EnableWindow(owner, FALSE);
     ShowWindow(window, SW_SHOW);
     SetForegroundWindow(window);
-    SetFocus(d.nativeButtons[1]);
+    SetFocus(d.nativeButtons[single ? 0 : 1]);
     // A picked colour is edited, not replaced: no system-blue selection over it.
     if (d.edit) { SetFocus(d.edit); SendMessageW(d.edit, EM_SETSEL, d.spec->color ? (WPARAM)d.hex.size() : 0, -1); }
     wake(window, d);

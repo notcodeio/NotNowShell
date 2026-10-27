@@ -6,6 +6,7 @@
 #include "strings.hpp"
 #include "glyphs.hpp"
 #include "ui_menu.hpp"
+#include "ui_notice.hpp"
 #include "vsync.hpp"
 #include "ui_settings_page.hpp"
 #include "ui_tiling_feedback.hpp"
@@ -2912,9 +2913,13 @@ static void rebuildWindow() {
         showQuery(true);
     }
 }
+static bool launchNotice(const std::wstring& text) {
+    return ui::notice(host.config, nullptr, text, tr::pick(L"OK", L"ОК")), true;
+}
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
+    launchFailureNotice = launchNotice;
     fallbackFrame.configure(host);
     maxResults = number(h->config, L"launcher", L"maxResults", 9, 3, 15);
     updateHotkeyLabel();

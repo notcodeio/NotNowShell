@@ -2,6 +2,7 @@
 #include "paths.hpp"
 #include "ui_files.hpp"
 #include "ui_menu.hpp"
+#include "ui_notice.hpp"
 #include "ui_tooltip.hpp"
 #include "files_preview.hpp"
 #include "files_watch.hpp"
@@ -2138,6 +2139,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     if (!initialFolder.empty()) initial = initialFolder;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     if (!device.factories()) { CoUninitialize(); return 2; }
+    launchFailureNotice = [](const std::wstring& text) { return ui::notice(configPath.c_str(), nullptr, text, tr::pick(L"OK", L"ОК")), true; };
     SHSetInstanceExplorer(&processReference);
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&controls);
