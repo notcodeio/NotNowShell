@@ -30,6 +30,12 @@ static double openedAt = 0, closingAt = 0, lastTick = 0;
 static osk::State state;
 static ui::Press press;
 static int px(int n) { return MulDiv(n, dpi, 96); }
+// The keyboard scales as a whole (keys, text, header): `zoom` is the width against the default width, the shape never changes.
+static int baseDp = 1000;
+static double zoom = 1.0;
+constexpr double MinZoom = .6, MaxZoom = 2.0;
+static int baseHeight = 0; // at zoom 1, in pixels of the current dpi
+static int sc(int n) { return (int)lround(px(n) * zoom); }
 static double nowMs() { return vsync::nowMs(); }
 constexpr int Pad = 12, HeaderH = 34, HeaderGap = 8, KeyH = 42, Gap = 6, ButtonSide = 30, ChipW = 44;
 // ---- Layout ---------------------------------------------------------------------------------------------------------------
@@ -54,39 +60,39 @@ static void startClose() {
 }
 static void relayout() {
     keys.clear();
-    int rowWidth = panelWidth - 2 * px(Pad);
-    int g = px(Gap);
+    int rowWidth = panelWidth - 2 * sc(Pad);
+    int g = sc(Gap);
     double unit = (rowWidth - (osk::Columns - 1) * (double)g) / osk::Columns;
-    int top = px(Pad + HeaderH + HeaderGap);
+    int top = sc(Pad + HeaderH + HeaderGap);
     auto rows = osk::grid(state.lang);
     for (int r = 0; r < (int)rows.size(); ++r) {
-        int y = top + r * (px(KeyH) + g);
+        int y = top + r * (sc(KeyH) + g);
         for (auto& cell : rows[r]) {
-            int x = px(Pad) + (int)lround(cell.column * (unit + g));
+            int x = sc(Pad) + (int)lround(cell.column * (unit + g));
             int w = (int)lround(cell.key.span * unit + (cell.key.span - 1) * g);
-            int h = px(KeyH), yy = y;
+            int h = sc(KeyH), yy = y;
             if (cell.key.stack) {
-                h = (px(KeyH) - g) / 2;
+                h = (sc(KeyH) - g) / 2;
                 if (cell.key.stack == 2) yy = y + h + g;
             }
             keys.push_back({cell.key, RECT{x, yy, x + w, yy + h}});
         }
     }
     hot.assign(keys.size(), 0.f);
-    panelHeight = top + 5 * px(KeyH) + 4 * g + px(Pad);
+    panelHeight = top + 5 * sc(KeyH) + 4 * g + sc(Pad);
 }
 struct Header {
     RECT ru, en, minimize, close;
 };
 static Header header() {
-    int right = panelWidth - px(Pad);
-    int top = px(Pad) + (px(HeaderH) - px(ButtonSide)) / 2, bottom = top + px(ButtonSide);
+    int right = panelWidth - sc(Pad);
+    int top = sc(Pad) + (sc(HeaderH) - sc(ButtonSide)) / 2, bottom = top + sc(ButtonSide);
     Header h;
-    h.close = {right - px(ButtonSide), top, right, bottom};
-    h.minimize = {h.close.left - px(6) - px(ButtonSide), top, h.close.left - px(6), bottom};
-    int chips = h.minimize.left - px(12);
-    h.en = {chips - px(ChipW), top + px(2), chips, bottom - px(2)};
-    h.ru = {h.en.left - px(ChipW), top + px(2), h.en.left, bottom - px(2)};
+    h.close = {right - sc(ButtonSide), top, right, bottom};
+    h.minimize = {h.close.left - sc(6) - sc(ButtonSide), top, h.close.left - sc(6), bottom};
+    int chips = h.minimize.left - sc(12);
+    h.en = {chips - sc(ChipW), top + sc(2), chips, bottom - sc(2)};
+    h.ru = {h.en.left - sc(ChipW), top + sc(2), h.en.left, bottom - sc(2)};
     return h;
 }
 static int hit(int x, int y) {
@@ -141,7 +147,9 @@ static void savePosition() {
     placement.x = r.left;
     placement.y = r.bottom;
     ConfigTransaction tx(configPath.c_str());
-    if (tx.begin() && tx.write(L"keyboard", L"x", std::to_wstring(r.left)) && tx.write(L"keyboard", L"y", std::to_wstring(r.top))) tx.commit();
+    if (tx.begin() && tx.write(L"keyboard", L"x", std::to_wstring(r.left)) && tx.write(L"keyboard", L"y", std::to_wstring(r.top)) &&
+        tx.write(L"keyboard", L"scale", std::to_wstring((int)lround(zoom * 100))))
+        tx.commit();
 }
 // ---- Drawing ----------------------------------------------------------------------------------------------------------------
 static bool iconFontPresent(IDWriteFactory* write) {
@@ -159,7 +167,7 @@ static bool iconFontPresent(IDWriteFactory* write) {
     return known == 1;
 }
 static void headerButton(const ui::Canvas& c, const RECT& r, int id, wchar_t glyph, const wchar_t* fallback) {
-    float s = style.s;
+    float s = style.s * (float)zoom;
     auto box = ui::pressedBox(render::rect(r), press.of(id), s);
     float amount = hover == id ? 1.f : 0.f;
     c.fill(box, ui::radius::Button, c.fg(.06f + .06f * amount));
@@ -168,14 +176,14 @@ static void headerButton(const ui::Canvas& c, const RECT& r, int id, wchar_t gly
     if (iconFontPresent(c.write))
         render::text(c.rt, c.write, std::wstring(1, glyph), r, L"Segoe Fluent Icons", 12.f * s, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
     else
-        c.text(fallback, r, 15.f, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+        c.text(fallback, r, 15.f * (float)zoom, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 static void drawContent(ID2D1RenderTarget* rt) {
     ui::Canvas c{rt, device.write, style};
-    float s = style.s;
+    float s = style.s * (float)zoom;
     // title: the diamond of the panel and the name in the accent
-    float cy = (float)(px(Pad) + px(HeaderH) / 2);
-    float cx = (float)px(Pad + 12);
+    float cy = (float)(sc(Pad) + sc(HeaderH) / 2);
+    float cx = (float)sc(Pad + 12);
     ID2D1SolidColorBrush* brush = nullptr;
     rt->CreateSolidColorBrush(c.accent(), &brush);
     if (brush) {
@@ -186,11 +194,11 @@ static void drawContent(ID2D1RenderTarget* rt) {
         rt->SetTransform(D2D1::Matrix3x2F::Identity());
         render::release(brush);
     }
-    RECT title{px(Pad + 28), px(Pad), px(Pad + 200), px(Pad + HeaderH)};
-    c.text(tr::pick(L"Keyboard", L"Клавиатура"), title, 14.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent());
+    RECT title{sc(Pad + 28), sc(Pad), sc(Pad + 200), sc(Pad + HeaderH)};
+    c.text(tr::pick(L"Keyboard", L"Клавиатура"), title, 14.f * (float)zoom, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent());
     // RU | EN
     auto h = header();
-    RECT group{h.ru.left - px(3), h.ru.top - px(3), h.en.right + px(3), h.en.bottom + px(3)};
+    RECT group{h.ru.left - sc(3), h.ru.top - sc(3), h.en.right + sc(3), h.en.bottom + sc(3)};
     c.fill(render::rect(group), ui::radius::Button + 1, c.fg(.06f));
     for (auto [r, id, lang, name] : {std::make_tuple(h.ru, (int)Ru, osk::Lang::Ru, L"RU"), std::make_tuple(h.en, (int)En, osk::Lang::En, L"EN")}) {
         bool on = state.lang == lang;
@@ -198,10 +206,17 @@ static void drawContent(ID2D1RenderTarget* rt) {
         if (on) c.fill(box, ui::radius::Button, c.accent(.22f));
         else if (hover == id) c.fill(box, ui::radius::Button, c.fg(.06f));
         ui::pressShade(c, box, ui::radius::Button, press.of(id));
-        c.text(name, r, 12.f, DWRITE_FONT_WEIGHT_NORMAL, on ? c.accent() : render::color(style.muted), DWRITE_TEXT_ALIGNMENT_CENTER);
+        c.text(name, r, 12.f * (float)zoom, DWRITE_FONT_WEIGHT_NORMAL, on ? c.accent() : render::color(style.muted), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     headerButton(c, h.minimize, Minimize, 0xE921, L"–");
     headerButton(c, h.close, Close, 0xE8BB, L"×");
+    { // the corner that resizes (all edges do): three short strokes, as on any resizable window
+        RECT cr;
+        GetClientRect(window, &cr);
+        float gx = (float)cr.right - 5 * s, gy = (float)cr.bottom - 5 * s;
+        for (int i = 1; i <= 3; ++i)
+            c.line(D2D1::Point2F(gx - i * 3.5f * s, gy), D2D1::Point2F(gx, gy - i * 3.5f * s), c.fg(.22f), std::max(1.f, s * .8f));
+    }
     // keys
     for (int i = 0; i < (int)keys.size(); ++i) {
         auto& k = keys[i].key;
@@ -215,7 +230,7 @@ static void drawContent(ID2D1RenderTarget* rt) {
         c.stroke(box, ui::radius::Button, on ? c.accent(.5f) : c.fg(.07f));
         ui::pressShade(c, box, ui::radius::Button, held);
         std::wstring label = k.kind == osk::Kind::Char ? std::wstring(1, osk::character(k, state)) : std::wstring(k.label);
-        float size = plain ? 15.f : enter ? 13.f : 12.f;
+        float size = (plain ? 15.f : enter ? 13.f : 12.f) * (float)zoom;
         D2D1_COLOR_F ink = on || enter ? c.accent() : plain ? c.fg() : render::color(style.muted);
         if (!label.empty()) c.text(label, keys[i].box, size, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
         if (on) { // latched: the same mark as the current workspace on the panel
@@ -285,21 +300,58 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_ERASEBKGND: return 1;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE; // typing goes on in the program the keys are for
+        case WM_NCCALCSIZE:
+            if (a) return 0; // the whole window is client; the thick frame only gives the resize borders
+            break;
         case WM_NCHITTEST: {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            RECT wr;
+            GetWindowRect(w, &wr);
+            int edge = px(6);
+            bool left = p.x < wr.left + edge, right = p.x >= wr.right - edge, top = p.y < wr.top + edge, bottom = p.y >= wr.bottom - edge;
+            if (top && left) return HTTOPLEFT;
+            if (top && right) return HTTOPRIGHT;
+            if (bottom && left) return HTBOTTOMLEFT;
+            if (bottom && right) return HTBOTTOMRIGHT;
+            if (left) return HTLEFT;
+            if (right) return HTRIGHT;
+            if (top) return HTTOP;
+            if (bottom) return HTBOTTOM;
             ScreenToClient(w, &p);
-            if (p.y >= 0 && p.y < px(Pad + HeaderH) && hit(p.x, p.y) == None) return HTCAPTION; // the empty part of the title row moves it
+            if (p.y >= 0 && p.y < sc(Pad + HeaderH) && hit(p.x, p.y) == None) return HTCAPTION; // the empty part of the title row moves it
             return HTCLIENT;
+        }
+        case WM_GETMINMAXINFO: {
+            auto info = (MINMAXINFO*)b;
+            info->ptMinTrackSize.x = (int)lround(px(baseDp) * MinZoom);
+            info->ptMinTrackSize.y = (int)lround(baseHeight * MinZoom);
+            return 0;
+        }
+        case WM_SIZING: { // the shape stays: the width (or, on the top and bottom edges, the height) sets the size of the whole keyboard
+            auto r = (RECT*)b;
+            MONITORINFO mi{sizeof(mi)};
+            GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi);
+            double wanted = (a == WMSZ_TOP || a == WMSZ_BOTTOM) ? (r->bottom - r->top) * (double)px(baseDp) / std::max(1, baseHeight) : (double)(r->right - r->left);
+            double most = std::min(px(baseDp) * MaxZoom, (double)(mi.rcWork.right - mi.rcWork.left));
+            panelWidth = (int)lround(std::clamp(wanted, px(baseDp) * MinZoom, most));
+            zoom = panelWidth / (double)px(baseDp);
+            relayout();
+            bool atLeft = a == WMSZ_LEFT || a == WMSZ_TOPLEFT || a == WMSZ_BOTTOMLEFT, atTop = a == WMSZ_TOP || a == WMSZ_TOPLEFT || a == WMSZ_TOPRIGHT;
+            if (atLeft) r->left = r->right - panelWidth; else r->right = r->left + panelWidth;
+            if (atTop) r->top = r->bottom - panelHeight; else r->bottom = r->top + panelHeight;
+            InvalidateRect(w, nullptr, FALSE);
+            return TRUE;
         }
         case WM_ENTERSIZEMOVE: moving = true; return 0;
         case WM_EXITSIZEMOVE:
             moving = false;
+            frameShown = {}; // what was given to Windows is stale now
             savePosition();
             return 0;
         case WM_DPICHANGED: {
             dpi = HIWORD(a);
             style.init(configPath.c_str(), dpi);
-            panelWidth = std::clamp(px(1000), px(760), px(1000));
+            panelWidth = (int)lround(px(baseDp) * zoom);
             relayout();
             frameShown = {};
             if (auto r = (RECT*)b) SetWindowPos(w, nullptr, r->left, r->top, panelWidth, panelHeight, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -424,7 +476,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     MONITORINFO work{sizeof(work)};
     GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &work);
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, KeysClass,
-                             tr::pick(L"Shellarchy — keyboard", L"Shellarchy — клавиатура"), WS_POPUP, work.rcWork.left, work.rcWork.top, 100, 100,
+                             tr::pick(L"Shellarchy — keyboard", L"Shellarchy — клавиатура"), WS_POPUP | WS_THICKFRAME, work.rcWork.left, work.rcWork.top, 100, 100,
                              nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
@@ -432,8 +484,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
-    panelWidth = std::clamp(MulDiv((int)(work.rcWork.right - work.rcWork.left), 96, dpi) / 2, 760, 1000);
-    panelWidth = px(panelWidth);
+    baseDp = std::clamp(MulDiv((int)(work.rcWork.right - work.rcWork.left), 96, dpi) / 2, 760, 1000);
+    zoom = 1.0;
+    panelWidth = px(baseDp);
+    relayout();
+    baseHeight = panelHeight; // the shape every size keeps
+    // The size the user gave it last time (percent of the default width), never wider than the screen.
+    zoom = std::clamp(wcstol(ini(configPath.c_str(), L"keyboard", L"scale", L"100").c_str(), nullptr, 10) / 100.0, MinZoom, MaxZoom);
+    zoom = std::min(zoom, (work.rcWork.right - work.rcWork.left) / (double)px(baseDp));
+    panelWidth = (int)lround(px(baseDp) * zoom);
     state.lang = ini(configPath.c_str(), L"keyboard", L"layout", tr::russian() ? L"ru" : L"en") == L"en" ? osk::Lang::En : osk::Lang::Ru;
     relayout();
     DWORD corner = 2; // DWMWCP_ROUND
