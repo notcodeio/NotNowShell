@@ -176,6 +176,7 @@ struct TileFrame {
     uintptr_t id;
     Edges at;
     bool done;
+    Edges to; // where the glide ends (a window that cannot follow every resize jumps to this size once)
 };
 class TileMotion {
   public:
@@ -213,10 +214,10 @@ class TileMotion {
         for (auto it = tracks_.begin(); it != tracks_.end();) {
             float t = it->ms > 0 ? (float)std::clamp((now - it->start) / it->ms, 0.0, 1.0) : 1.f;
             if (t >= 1.f) {
-                frames.push_back({it->id, it->to, true});
+                frames.push_back({it->id, it->to, true, it->to});
                 it = tracks_.erase(it);
             } else {
-                frames.push_back({it->id, blendEdges(it->from, it->to, ease(t)), false});
+                frames.push_back({it->id, blendEdges(it->from, it->to, ease(t)), false, it->to});
                 ++it;
             }
         }
