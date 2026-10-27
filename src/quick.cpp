@@ -1606,7 +1606,14 @@ static void onData() {
         refreshWifi();
         readSettings();
         readPowerMode();
-        if (devicesOn && nowMs() - deviceReadAt > 30000) startDeviceRead(); // a sleeping keyboard may have woken up
+        if (devicesOn) { // a sleeping keyboard may have woken up: asked again soon while one is missing, else now and then
+            bool sleeping = false;
+            {
+                std::lock_guard<std::mutex> lock(deviceMutex);
+                for (auto& d : deviceList) sleeping = sleeping || d.ageSeconds > 0;
+            }
+            if (nowMs() - deviceReadAt > (sleeping ? 5000 : 30000)) startDeviceRead();
+        }
         relayout();
     } else {
         readSettings();

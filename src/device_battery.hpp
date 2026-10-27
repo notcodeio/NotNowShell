@@ -204,6 +204,7 @@ inline void readLogitech(const Interface& face, std::vector<Device>& found) {
     // Devices of a receiver are numbered 1..6; a device that talks to the computer itself answers as 0xFF. All of them are asked
     // at once (IRoot.GetProtocolVersion) and only those that answer are questioned further: an empty slot costs nothing.
     std::vector<int> present;
+    for (int round = 0; round < 2 && present.empty(); ++round) { // a keyboard that has just woken up misses the first ping
     for (int device : {1, 2, 3, 4, 5, 6, 0xFF}) {
         auto ping = hidppRequest(device, 0, 1, 0x0F);
         OVERLAPPED write{};
@@ -230,6 +231,7 @@ inline void readLogitech(const Interface& face, std::vector<Device>& found) {
         CloseHandle(read.hEvent);
         if (!got) break;
         if (in[0] == 0x11 && in[2] == 0 && in[3] == ((1 << 4) | 0x0F) && std::find(present.begin(), present.end(), (int)in[1]) == present.end()) present.push_back(in[1]);
+    }
     }
     for (int device : present) {
         unsigned char data[16]{};
