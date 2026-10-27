@@ -1,0 +1,170 @@
+#pragma once
+// Programs pinned to the panel (`[panel] pinned=` in the INI): the target of every pin is what launches it, either the path
+// of an executable or "shell:AppsFolder\<application id>" for Store apps. A running window belongs to a pin when it comes
+// from the same executable or has the same application id. The pure parts (list format, classification) are tested in
+// tests/panel_pins_tests.hpp; the window and COM parts are below `namespace pins::shell`.
+#include <windows.h>
+#include <shobjidl.h>
+#include <shlobj.h>
+#include <propsys.h>
+#include <algorithm>
+#include <cwctype>
+#include <string>
+#include <vector>
+
+namespace pins {
+struct Pin {
+    std::wstring target; // what ShellExecute starts
+    std::wstring exe;    // lower-case path of the executable ("" for a Store app)
+    std::wstring aumid;  // application id ("" for a plain executable)
+};
+inline std::wstring lower(std::wstring text) {
+    std::transform(text.begin(), text.end(), text.begin(), [](wchar_t c) { return (wchar_t)towlower(c); });
+    return text;
+}
+constexpr const wchar_t* AppsFolder = L"shell:AppsFolder\\";
+inline Pin classify(const std::wstring& target) {
+    Pin pin;
+    pin.target = target;
+    if (target.size() > wcslen(AppsFolder) && !_wcsnicmp(target.c_str(), AppsFolder, wcslen(AppsFolder)))
+        pin.aumid = target.substr(wcslen(AppsFolder));
+    else
+        pin.exe = lower(target);
+    return pin;
+}
+// "|" cannot be part of a Windows path: it separates the pins in the INI value. Empty parts and repeats are dropped.
+inline std::vector<Pin> parse(const std::wstring& text) {
+    std::vector<Pin> list;
+    size_t at = 0;
+    while (at <= text.size()) {
+        size_t bar = text.find(L'|', at);
+        if (bar == std::wstring::npos) bar = text.size();
+        auto part = text.substr(at, bar - at);
+        while (!part.empty() && iswspace(part.front())) part.erase(part.begin());
+        while (!part.empty() && iswspace(part.back())) part.pop_back();
+        if (!part.empty()) {
+            auto pin = classify(part);
+            bool known = std::any_of(list.begin(), list.end(), [&](const Pin& other) { return lower(other.target) == lower(pin.target); });
+            if (!known) list.push_back(pin);
+        }
+        at = bar + 1;
+    }
+    return list;
+}
+inline std::wstring format(const std::vector<Pin>& list) {
+    std::wstring text;
+    for (auto& pin : list) text += (text.empty() ? L"" : L"|") + pin.target;
+    return text;
+}
+inline int indexOf(const std::vector<Pin>& list, const std::wstring& target) {
+    auto wanted = lower(target);
+    for (size_t i = 0; i < list.size(); ++i)
+        if (lower(list[i].target) == wanted) return (int)i;
+    return -1;
+}
+// Does a program with this image path and application id belong to the pin?
+inline bool matches(const Pin& pin, const std::wstring& imageLower, const std::wstring& aumid) {
+    if (!pin.aumid.empty()) return !aumid.empty() && lower(aumid) == lower(pin.aumid);
+    return !imageLower.empty() && imageLower == pin.exe;
+}
+// The target to pin for a running program: Store apps by their application id, everything else by the executable.
+inline std::wstring targetFor(const std::wstring& image, const std::wstring& aumid) {
+    bool store = !aumid.empty() && aumid.find(L'!') != std::wstring::npos; // "PackageFamily!App"
+    if (store) return std::wstring(AppsFolder) + aumid;
+    return image;
+}
+} // namespace pins
+
+namespace pins::shell {
+inline std::wstring imageOf(HWND w) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    std::wstring image;
+    if (auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        wchar_t path[MAX_PATH]{};
+        DWORD size = MAX_PATH;
+        if (QueryFullProcessImageNameW(process, 0, path, &size)) image = path;
+        CloseHandle(process);
+    }
+    return image;
+}
+inline std::wstring aumidOf(HWND w) {
+    std::wstring id;
+    IPropertyStore* store = nullptr;
+    if (SUCCEEDED(SHGetPropertyStoreForWindow(w, IID_PPV_ARGS(&store))) && store) {
+        const PROPERTYKEY key{{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
+        PROPVARIANT value;
+        PropVariantInit(&value);
+        if (SUCCEEDED(store->GetValue(key, &value)) && value.vt == VT_LPWSTR && value.pwszVal) id = value.pwszVal;
+        PropVariantClear(&value);
+        store->Release();
+    }
+    return id;
+}
+// Name and icon of a target as the shell shows them (an .exe path or shell:AppsFolder\...).
+inline std::wstring displayName(const std::wstring& target) {
+    std::wstring name;
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(SHCreateItemFromParsingName(target.c_str(), nullptr, IID_PPV_ARGS(&item))) && item) {
+        PWSTR text = nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &text)) && text) { name = text; CoTaskMemFree(text); }
+        item->Release();
+    }
+    if (name.empty()) {
+        auto slash = target.find_last_of(L"\\/");
+        name = slash == std::wstring::npos ? target : target.substr(slash + 1);
+    }
+    return name;
+}
+inline HICON iconOf(const std::wstring& target, int size) {
+    HICON icon = nullptr;
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(SHCreateItemFromParsingName(target.c_str(), nullptr, IID_PPV_ARGS(&item))) && item) {
+        IShellItemImageFactory* factory = nullptr;
+        if (SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&factory))) && factory) {
+            HBITMAP bitmap = nullptr;
+            if (SUCCEEDED(factory->GetImage({size, size}, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &bitmap)) && bitmap) {
+                ICONINFO info{TRUE, 0, 0, nullptr, bitmap};
+                info.hbmMask = CreateBitmap(size, size, 1, 1, nullptr); // all-zero mask: the colour bitmap's alpha does the work
+                BITMAP measured{};
+                GetObjectW(bitmap, sizeof(measured), &measured);
+                if (info.hbmMask && measured.bmWidth > 0) icon = CreateIconIndirect(&info);
+                if (info.hbmMask) DeleteObject(info.hbmMask);
+                DeleteObject(bitmap);
+            }
+            factory->Release();
+        }
+        item->Release();
+    }
+    return icon;
+}
+struct Recent {
+    std::wstring name, path;
+};
+// The recent documents of a program that names itself (explicit application id), newest first.
+inline std::vector<Recent> recentOf(const std::wstring& aumid, UINT maximum = 8) {
+    std::vector<Recent> list;
+    if (aumid.empty()) return list;
+    IApplicationDocumentLists* lists = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_ApplicationDocumentLists, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&lists))) || !lists) return list;
+    lists->SetAppID(aumid.c_str());
+    IObjectArray* array = nullptr;
+    if (SUCCEEDED(lists->GetList(ADLT_RECENT, maximum, IID_PPV_ARGS(&array))) && array) {
+        UINT count = 0;
+        array->GetCount(&count);
+        for (UINT i = 0; i < count && list.size() < maximum; ++i) {
+            IShellItem* item = nullptr;
+            if (FAILED(array->GetAt(i, IID_PPV_ARGS(&item))) || !item) continue;
+            Recent entry;
+            PWSTR text = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &text)) && text) { entry.name = text; CoTaskMemFree(text); }
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &text)) && text) { entry.path = text; CoTaskMemFree(text); }
+            item->Release();
+            if (!entry.name.empty() && !entry.path.empty()) list.push_back(entry);
+        }
+        array->Release();
+    }
+    lists->Release();
+    return list;
+}
+} // namespace pins::shell

@@ -65,7 +65,7 @@ inline tr::Id fieldLabel(const Field& field) {
         {L"appearance/panelMargin", tr::PrefMargin}, {L"appearance/panelRadius", tr::PrefRadius},
         {L"modules/windows", tr::SettingsWindowsModule}, {L"modules/panel", tr::SettingsPanelModule},
         {L"modules/launcher", tr::SettingsLauncherModule}, {L"modules/tray", tr::SettingsTrayModule},
-        {L"mouse/workspaceWheel", tr::SettingsWheel}, {L"mouse/taskMiddleClose", tr::SettingsMiddle},
+        {L"mouse/workspaceWheel", tr::SettingsWheel}, {L"mouse/taskMiddleClose", tr::SettingsMiddle}, {L"mouse/taskClickMinimize", tr::TaskClickMinimize}, {L"mouse/taskPreview", tr::TaskPreview}, {L"mouse/taskGroup", tr::TaskGroup}, {L"mouse/taskAllSpaces", tr::TaskAllSpaces}, {L"keys/winNumbersTasks", tr::TaskWinNumbers},
         {L"tray/collapse", tr::PrefCollapse}, {L"tray/takeover", tr::PrefTakeover},
         {L"tray/pinned", tr::PrefPinned}, {L"tray/layout", tr::PrefKeyboard},
         {L"tray/network", tr::MenuNetwork}, {L"tray/sound", tr::MenuSound},

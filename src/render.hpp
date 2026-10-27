@@ -529,8 +529,8 @@ inline void strokeRound(ID2D1RenderTarget* dc, const D2D1_RECT_F& r, float radiu
 // kind of icon it is. Null when GDI or Direct2D refuse. The bitmap belongs to `dc`'s device.
 // With `background` (0xRRGGBB of the bar the icon sits on) a colourless icon that would vanish there is recoloured
 // (iconpixels::adaptToBackground) with `foreground`.
-inline ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, HICON icon, int size, uint32_t background = 0xFFFFFFFFu, uint32_t foreground = 0) {
-    if (!dc || !icon || size <= 0) return nullptr;
+inline bool iconPixelData(HICON icon, int size, uint32_t background, uint32_t foreground, std::vector<uint8_t>& pixels) {
+    if (!icon || size <= 0) return false;
     BITMAPINFO info{};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
     size_t count = (size_t)size * size;
@@ -553,14 +553,28 @@ inline ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, HICON icon, int size, uin
         DeleteObject(dib);
     }
     if (memory) DeleteDC(memory);
-    if (!ok) return nullptr;
-    std::vector<uint8_t> pixels(count * 4);
+    if (!ok) return false;
+    pixels.assign(count * 4, 0);
     iconpixels::resolve(pass[0].data(), pass[1].data(), pixels.data(), count);
     if (background != 0xFFFFFFFFu) iconpixels::adaptToBackground(pixels.data(), count, background, foreground);
+    return true;
+}
+inline ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, HICON icon, int size, uint32_t background = 0xFFFFFFFFu, uint32_t foreground = 0) {
+    std::vector<uint8_t> pixels;
+    if (!dc || !iconPixelData(icon, size, background, foreground, pixels)) return nullptr;
     ID2D1Bitmap1* bitmap = nullptr;
     auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
                                          D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
     if (FAILED(dc->CreateBitmap(D2D1::SizeU(size, size), pixels.data(), size * 4, props, &bitmap))) return nullptr;
+    return bitmap;
+}
+// The same bitmap for a plain render target (the window-bound targets of the dialogs and previews).
+inline ID2D1Bitmap* iconBitmapOn(ID2D1RenderTarget* rt, HICON icon, int size, uint32_t background = 0xFFFFFFFFu, uint32_t foreground = 0) {
+    std::vector<uint8_t> pixels;
+    if (!rt || !iconPixelData(icon, size, background, foreground, pixels)) return nullptr;
+    ID2D1Bitmap* bitmap = nullptr;
+    auto props = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (FAILED(rt->CreateBitmap(D2D1::SizeU(size, size), pixels.data(), size * 4, props, &bitmap))) return nullptr;
     return bitmap;
 }
 } // namespace render

@@ -1233,6 +1233,7 @@ static void ruleFromWindow(HWND w) {
     refresh();
 }
 static void bindKeys();
+static bool winNumbersTasks = false;
 static void action(int c, HWND target = nullptr) {
     if (!target && gameInFront()) return; // keyboard shortcuts never reach into a fullscreen game
     if (groupTiling && c >= GroupBegin && c <= GroupSelect) {
@@ -1497,6 +1498,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     if (m == WM_HOTKEY) {
+        // [keys] winNumbersTasks=1: the number chords press the panel buttons (Windows' habit) instead of switching workspaces.
+        if (winNumbersTasks && (int)a >= Workspace && (int)a < Workspace + spaces && !gameInFront()) {
+            PostMessageW(host.window, EV_COMMAND, ActivateTask + ((int)a - Workspace), 0);
+            return 0;
+        }
         action((int)a);
         return 0;
     }
@@ -1583,6 +1589,7 @@ static void configure() {
     floatClasses = ini(h->config, L"windows", L"floatClasses", L"ConsoleWindowClass;TaskManagerWindow");
     gameFloat = GetPrivateProfileIntW(L"windows", L"gameFloat", 1, h->config) != 0;
     UnfocusedGraceMs = (ULONGLONG)number(h->config, L"windows", L"unfocusedGraceMs", 4000, 0, 60000);
+    winNumbersTasks = GetPrivateProfileIntW(L"keys", L"winNumbersTasks", 0, h->config) != 0;
     gameLaunchers = ini(h->config, L"windows", L"gameLaunchers", game::defaultLaunchers);
     gameHelpers = ini(h->config, L"windows", L"gameHelpers", game::defaultHelpers);
     panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, h->config) != 0;

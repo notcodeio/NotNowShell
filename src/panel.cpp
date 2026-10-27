@@ -7,6 +7,9 @@
 #include "ui_menu_pages.hpp"
 #include "ui_why_card.hpp"
 #include "ui_tooltip.hpp"
+#include "ui_task_preview.hpp"
+#include "panel_pins.hpp"
+#include <propsys.h>
 #include "ui_tiling_feedback.hpp"
 #include "ui_tiling_frame.hpp"
 #include "ui_tiling_groups.hpp"
@@ -99,6 +102,11 @@ struct Panel {
     std::shared_ptr<PanelIconState> iconState = std::make_shared<PanelIconState>();
     size_t iconCursor = 0;
     ui::Tooltip tip, saveNotice;
+    ui::TaskPreview preview;                          // thumbnails of the windows behind a task button
+    std::map<HWND, std::vector<HWND>> members;         // task button (its first window) -> every window of the button
+    std::map<HWND, int> pinOf;                         // task button -> index of the program pinned there
+    std::vector<HWND> proxies;                         // one hidden window per pin whose program is not running
+    std::vector<std::wstring> proxyTarget;             // the pin each proxy was made for (pins shift when one is removed)
     render::Surface surface;
     bool direct = false;
     ULONGLONG uncoveredSince = 0;
@@ -137,7 +145,10 @@ static int panelHeight = 42, panelMargin = 8, panelRadius = 8, panelOpacity = 88
 static bool glassOn = false; // [appearance] glass=1 (experimental): the bar blurs what lies behind it
 static WPARAM occupiedSpaces = 0;
 static panel::Edge edge = panel::Edge::Top;
-static bool middleClose = false, wheelSwitch = true;
+static std::vector<pins::Pin> pinList; // [panel] pinned=
+static bool allSpaces = false; // [mouse] taskAllSpaces: the buttons of every workspace, not only the shown one
+static HWND pendingActivate = nullptr;
+static bool middleClose = false, wheelSwitch = true, clickMinimize = true, previewOn = true, groupOn = true;
 static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
 static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Block that the bar does not show
@@ -384,6 +395,11 @@ static void loadSettings() {
     reserveWorkArea = GetPrivateProfileIntW(L"appearance", L"reserveWorkArea", 0, host.config) != 0;
     autoHide = safemode::active() ? autohide::Mode::Off : autohide::parse(ini(host.config, L"appearance", L"panelAutoHide", L"off"));
     middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
+    clickMinimize = GetPrivateProfileIntW(L"mouse", L"taskClickMinimize", 1, host.config) != 0;
+    previewOn = GetPrivateProfileIntW(L"mouse", L"taskPreview", 1, host.config) != 0;
+    pinList = pins::parse(ini(host.config, L"panel", L"pinned", L""));
+    allSpaces = GetPrivateProfileIntW(L"mouse", L"taskAllSpaces", 0, host.config) != 0;
+    groupOn = GetPrivateProfileIntW(L"mouse", L"taskGroup", 1, host.config) != 0;
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
     desktopTheme.free();
     desktopDpi = 0;
@@ -487,6 +503,7 @@ static void finishSlide(Panel* p) {
 static void setConcealed(Panel* p, bool concealed, bool immediate = false) {
     if (p->concealed == concealed) { if (immediate) finishSlide(p); return; }
     p->concealed = concealed;
+    if (concealed) p->preview.hideNow();
     startupLog(host, (std::wstring(concealed ? L"panel auto-hide out at " : L"panel auto-hide in at ") + stamp()).c_str());
     SetPropW(p->w, L"Shellarchy.Concealed", (HANDLE)1);
     if (concealed) PostMessageW(host.window, EV_REFRESH, 0, 0);
@@ -641,9 +658,136 @@ static void releaseWorkArea(const Panel* p) {
     if (journal::originalOf(file, mi.device, bounds, original) && bounds == journal::box(mi.bounds)) target = journal::rect(original);
     if (workarea::set(mi, target, true)) journal::clearCutFile(file, mi.device);
 }
+// Windows of one program share a button: by the application's own id when it has one (Store apps), else by its executable.
+static std::wstring groupKey(HWND w) {
+    auto id = pins::shell::aumidOf(w);
+    if (!id.empty()) return L"id:" + id;
+    auto image = pins::shell::imageOf(w);
+    return image.empty() ? L"win:" + std::to_wstring((UINT_PTR)w) : L"exe:" + pins::lower(image); // unknown program: its own button
+}
+// ---- Pinned programs ----------------------------------------------------------------------------------------------------
+// A pin whose program is not running is a hidden proxy window: the bar treats it like any other task (icon, title, order),
+// a click starts the program instead of activating a window.
+static LRESULT CALLBACK pinProxyProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    if (m == WM_GETICON) return (LRESULT)GetPropW(w, L"Shellarchy.PinIcon");
+    if (m == WM_DESTROY) {
+        if (auto icon = (HICON)GetPropW(w, L"Shellarchy.PinIcon")) DestroyIcon(icon);
+        RemovePropW(w, L"Shellarchy.PinIcon");
+        RemovePropW(w, L"Shellarchy.PinIndex");
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+static HINSTANCE pinInstance() {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&pinProxyProc, &module);
+    return module;
+}
+static bool isPinProxy(HWND w) { return IsWindow(w) && GetPropW(w, L"Shellarchy.PinIndex") != nullptr; }
+static int pinIndexOfProxy(HWND w) { return (int)(INT_PTR)GetPropW(w, L"Shellarchy.PinIndex") - 1; }
+static HWND pinProxy(Panel* p, int index) {
+    if ((int)p->proxies.size() <= index) { p->proxies.resize(index + 1, nullptr); p->proxyTarget.resize(index + 1); }
+    auto& proxy = p->proxies[index];
+    if (proxy && IsWindow(proxy) && pinIndexOfProxy(proxy) == index && p->proxyTarget[index] == pinList[index].target) return proxy;
+    if (proxy && IsWindow(proxy)) DestroyWindow(proxy);
+    p->proxyTarget[index] = pinList[index].target;
+    auto instance = pinInstance();
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = pinProxyProc;
+    wc.hInstance = instance;
+    wc.lpszClassName = L"Shellarchy.PinProxy";
+    RegisterClassW(&wc);
+    auto name = pins::shell::displayName(pinList[index].target);
+    proxy = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
+    if (proxy) {
+        SetPropW(proxy, L"Shellarchy.PinIndex", (HANDLE)(INT_PTR)(index + 1));
+        if (auto icon = pins::shell::iconOf(pinList[index].target, 32)) SetPropW(proxy, L"Shellarchy.PinIcon", icon);
+    }
+    return proxy;
+}
+static void dropProxies(Panel* p, size_t keep) {
+    for (size_t i = 0; i < p->proxies.size(); ++i)
+        if (p->proxies[i] && (i >= keep || !IsWindow(p->proxies[i]) || p->proxyTarget[i] != pinList[i].target)) {
+            if (IsWindow(p->proxies[i])) DestroyWindow(p->proxies[i]);
+            p->proxies[i] = nullptr;
+        }
+}
+static void launchPin(int index) {
+    if (index >= 0 && index < (int)pinList.size()) run(nullptr, pinList[index].target);
+}
+static bool savePins() { return writeConfigValue(host.config, L"panel", L"pinned", pins::format(pinList).empty() ? nullptr : pins::format(pinList).c_str()); }
+// One button per program: the first window of a program (in the order of the bar) stands for all of them.
+static void groupTasks(Panel* p) {
+    p->members.clear();
+    p->pinOf.clear();
+    std::vector<HWND> buttons;
+    if (!groupOn) {
+        for (auto w : p->tasks) { p->members[w] = {w}; buttons.push_back(w); }
+    } else {
+        std::map<std::wstring, HWND> first;
+        for (auto w : p->tasks) {
+            auto key = groupKey(w);
+            auto found = first.find(key);
+            if (found == first.end()) {
+                first[key] = w;
+                buttons.push_back(w);
+                p->members[w] = {w};
+            } else
+                p->members[found->second].push_back(w);
+        }
+    }
+    // Pinned programs come first, in the order they were pinned: the running one takes its place, the others stand as a proxy.
+    std::vector<HWND> ordered;
+    std::vector<bool> used(buttons.size(), false);
+    for (int i = 0; i < (int)pinList.size(); ++i) {
+        int found = -1;
+        for (size_t b = 0; b < buttons.size() && found < 0; ++b)
+            if (!used[b] && pins::matches(pinList[i], pins::lower(pins::shell::imageOf(buttons[b])), pins::shell::aumidOf(buttons[b]))) found = (int)b;
+        if (found >= 0) {
+            used[found] = true;
+            ordered.push_back(buttons[found]);
+            p->pinOf[buttons[found]] = i;
+        } else if (auto proxy = pinProxy(p, i)) {
+            ordered.push_back(proxy);
+            p->members[proxy] = {proxy};
+            p->pinOf[proxy] = i;
+        }
+    }
+    dropProxies(p, pinList.size());
+    for (size_t b = 0; b < buttons.size(); ++b)
+        if (!used[b]) ordered.push_back(buttons[b]);
+    p->tasks = ordered;
+}
+static const std::vector<HWND>& windowsOf(Panel* p, HWND button) {
+    static const std::vector<HWND> none;
+    auto found = p->members.find(button);
+    if (found != p->members.end()) return found->second;
+    static std::vector<HWND> one;
+    one = {button};
+    return one;
+}
+static bool isForegroundRoot(HWND w) { return GetAncestor(GetForegroundWindow(), GA_ROOT) == w; }
+static bool buttonFocused(Panel* p, HWND button) {
+    for (auto w : windowsOf(p, button)) if (isForegroundRoot(w)) return true;
+    return false;
+}
+// Attention, overlay and progress of a button: those of its windows (one of each kind is shown).
+static const tasknotify::Entry* groupEntry(Panel* p, HWND button) {
+    static tasknotify::Entry combined;
+    combined = {};
+    bool any = false;
+    for (auto w : windowsOf(p, button))
+        if (auto e = taskNotifications.get(w)) {
+            any = true;
+            combined.attention = combined.attention || e->attention;
+            if (!combined.overlay && e->overlay) { combined.overlay = e->overlay; combined.revision = e->revision; }
+            if (!combined.progress && e->progress) { combined.progress = e->progress; combined.value = e->value; }
+        }
+    return any ? &combined : nullptr;
+}
 static BOOL CALLBACK collect(HWND w, LPARAM arg) {
     auto p = (Panel*)arg;
-    if (appWindow(w) && MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == p->monitor) p->tasks.push_back(w);
+    bool listed = appWindow(w) || (allSpaces && GetPropW(w, L"Shellarchy.Hidden") && appWindow(w, true));
+    if (listed && MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == p->monitor) p->tasks.push_back(w);
     return TRUE;
 }
 static void publishTaskIndicators(Panel* p) {
@@ -675,6 +819,7 @@ static void refresh(Panel* p) {
             if (std::find(sorted.begin(), sorted.end(), w) == sorted.end()) sorted.push_back(w);
         p->tasks = p->order = sorted;
     }
+    groupTasks(p);
     syncIcons(p);
     publishTaskIndicators(p);
     updatePanelLayout(p);
@@ -1059,9 +1204,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                      active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
                      active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
-    auto foreground = GetForegroundWindow();
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
-        bool focused = p->tasks[i] == foreground;
+        bool focused = buttonFocused(p, p->tasks[i]);
         {
             // A window is its icon: a square tile centred in the row, tinted while it has focus.
             RECT row = l.tasks[i];
@@ -1093,22 +1237,42 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             }
             if (bitmap) {
                 float half = size / 2.f * (1 - ui::press::Scale * held);
-                dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), focused ? 1.f : .8f,
+                bool elsewhere = GetPropW(p->tasks[i], L"Shellarchy.Hidden") && !IsWindowVisible(p->tasks[i]); // another workspace
+                dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), isPinProxy(p->tasks[i]) || elsewhere ? .5f : focused ? 1.f : .8f,
                                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
             } else {
                 auto name = title(p->tasks[i]);
                 render::text(dc, write, name.empty() ? L"?" : name.substr(0, 1), tile, face, ui::font::Title * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                              focused ? render::color(t.fg) : render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
+            if (auto count = windowsOf(p, p->tasks[i]).size(); count > 1) { // several windows share this button: how many
+                float bw = 13 * s, bh = 12 * s, bx = (float)tile.left + 2 * s, by = (float)tile.top + 2 * s;
+                render::fillRound(dc, D2D1::RectF(bx, by, bx + bw, by + bh), bh / 2, render::color(t.accent, .9f));
+                RECT cell{(LONG)bx, (LONG)by, (LONG)(bx + bw), (LONG)(by + bh)};
+                render::text(dc, write, std::to_wstring(std::min<size_t>(count, 9)), cell, face, 9.f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(t.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
             if (GetPropW(p->tasks[i], L"Shellarchy.Pinned")) { // a pinned window: small accent dot on the corner of its tile
                 float r = 2.6f * s, px = tile.right - 4 * s, py = tile.top + 4 * s;
                 render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r, render::color(t.accent));
             }
-            if (auto state = taskNotifications.get(p->tasks[i])) {
+            if (auto state = groupEntry(p, p->tasks[i])) {
                 if (state->attention && !focused) {
                     render::strokeRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.warning, .9f), 1.5f * s);
                     float r = 3.f * s, px = tile.left + 5.f * s, py = tile.bottom - 5.f * s;
                     render::fillRound(dc, D2D1::RectF(px-r,py-r,px+r,py+r),r,render::color(t.warning));
+                }
+                if (state->progress) { // the application's own progress, a thin bar along the bottom of the tile
+                    float inset = 5 * s, bar = std::max(2.f, 3 * s), y = tile.bottom - 3 * s - bar;
+                    D2D1_RECT_F track{(float)tile.left + inset, y, (float)tile.right - inset, y + bar};
+                    render::fillRound(dc, track, bar / 2, render::color(t.fg, .22f));
+                    auto tone = state->progress == tasknotify::Error ? t.danger : state->progress == tasknotify::Paused ? t.warning : t.accent;
+                    float width = track.right - track.left, from = track.left, to = track.left;
+                    if (state->progress == tasknotify::Indeterminate) { // a short piece sliding to and fro
+                        double phase = fmod(vsync::nowMs() / 1100.0, 1.0);
+                        float centre = (float)(.5 - .5 * cos(phase * 6.2831853)), piece = width * .35f;
+                        from = track.left + (width - piece) * centre; to = from + piece;
+                    } else to = track.left + width * state->value;
+                    if (to > from) render::fillRound(dc, D2D1::RectF(from, track.top, to, track.bottom), bar / 2, render::color(tone));
                 }
                 if (state->overlay) {
                     auto& entry = p->icons[p->tasks[i]];
@@ -1252,7 +1416,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
                 FillRect(dc, &dot, accent);
                 DeleteObject(accent);
             }
-            if (auto state = taskNotifications.get(p->tasks[i])) {
+            if (auto state = groupEntry(p, p->tasks[i])) {
                 int badge = std::max(10, MulDiv(12,p->dpi,96));
                 if (state->overlay) DrawIconEx(dc,row.right-badge,row.bottom-badge,state->overlay,badge,badge,0,nullptr,DI_NORMAL);
                 if (state->attention && p->tasks[i] != foreground) {
@@ -1525,7 +1689,111 @@ static void whyHere(HWND w, HWND task) {
         break;
     }
 }
+// A button of another workspace (taskAllSpaces): go to its workspace first, the window is shown there and gets the focus.
+static void activateTask(HWND w) {
+    if (GetPropW(w, L"Shellarchy.Hidden") && !IsWindowVisible(w)) {
+        int space = (int)(UINT_PTR)GetPropW(w, L"Shellarchy.Workspace") - 1;
+        if (space >= 0) command(host, Workspace + space);
+        pendingActivate = w;
+        if (!panels.empty()) SetTimer(panels.front()->w, 10, 180, nullptr);
+    } else
+        activate(w);
+}
+static void minimizeTask(HWND task) {
+    if (GetPropW(task, L"Shellarchy.RibbonParked")) command(host, MinimizeManaged, (LPARAM)task);
+    else ShowWindowAsync(task, SW_MINIMIZE);
+}
+// The window behind a task button is the active one (the panel never takes the focus by a click).
+static bool isActiveTask(HWND task) {
+    return !IsIconic(task) && GetAncestor(GetForegroundWindow(), GA_ROOT) == task;
+}
+// Middle click without the "close" option: a new window of the same program, like the Windows taskbar.
+static void newInstanceOf(HWND task) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(task, &pid);
+    auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return;
+    wchar_t path[MAX_PATH]{};
+    DWORD size = MAX_PATH;
+    bool ok = QueryFullProcessImageNameW(process, 0, path, &size) != 0;
+    CloseHandle(process);
+    // Store apps live behind ApplicationFrameHost: the frame is not the program.
+    auto slash = wcsrchr(path, L'\\');
+    if (ok && _wcsicmp(slash ? slash + 1 : path, L"ApplicationFrameHost.exe")) run(nullptr, path);
+}
+static Panel* panelOf(HWND bar) {
+    for (auto p : panels) if (p->w == bar) return p;
+    return nullptr;
+}
+static void refreshPanels() {
+    for (auto p : panels) refresh(p);
+}
+static void pinProgram(HWND task) {
+    auto target = pins::targetFor(pins::shell::imageOf(task), pins::shell::aumidOf(task));
+    if (target.empty() || pins::indexOf(pinList, target) >= 0) return;
+    pinList.push_back(pins::classify(target));
+    savePins();
+    refreshPanels();
+}
+static void unpinProgram(int index) {
+    if (index < 0 || index >= (int)pinList.size()) return;
+    pinList.erase(pinList.begin() + index);
+    savePins();
+    refreshPanels();
+}
+// The recent documents of a program (only those that name themselves to the shell), as menu rows 3000...
+static void addRecent(std::vector<ui::MenuItem>& items, const std::wstring& aumid, std::vector<pins::shell::Recent>& recent) {
+    recent = pins::shell::recentOf(aumid);
+    if (recent.empty()) return;
+    ui::MenuItem group;
+    group.label = tr::pick(L"Recent", L"Недавние");
+    for (size_t i = 0; i < recent.size(); ++i) {
+        ui::MenuItem entry;
+        entry.id = 3000 + (int)i;
+        entry.label = recent[i].name;
+        group.sub.push_back(entry);
+    }
+    items.push_back(group);
+}
+// A pin whose program is not running: open it, take it off the bar, its recent documents.
+static void pinMenu(HWND w, HWND task) {
+    int index = pinIndexOfProxy(task);
+    if (index < 0 || index >= (int)pinList.size()) return;
+    using ui::MenuItem;
+    MenuItem open, unpin;
+    open.id = 1;
+    open.label = tr::pick(L"Open", L"Открыть");
+    unpin.id = 2;
+    unpin.label = tr::pick(L"Unpin from panel", L"Открепить от панели");
+    std::vector<MenuItem> items = {open};
+    std::vector<pins::shell::Recent> recent;
+    addRecent(items, pinList[index].aumid, recent);
+    items.push_back(MenuItem::line());
+    items.push_back(unpin);
+    int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
+    if (c == 1) launchPin(index);
+    if (c == 2) unpinProgram(index);
+    if (c >= 3000 && c < 3000 + (int)recent.size()) run(nullptr, recent[c - 3000].path);
+}
+// Win+N (with [keys] winNumbersTasks=1): the Nth button of the bar under the pointer. A pin that is not running starts; a
+// program with several windows goes to the next window at every press; the only window of the shown program minimizes.
+static void activateNumber(int n) {
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    auto monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+    Panel* bar = panels.empty() ? nullptr : panels.front();
+    for (auto p : panels) if (p->monitor == monitor) bar = p;
+    if (!bar || n < 0 || n >= (int)bar->tasks.size()) return;
+    HWND button = bar->tasks[n];
+    if (isPinProxy(button)) { launchPin(pinIndexOfProxy(button)); return; }
+    auto members = windowsOf(bar, button);
+    if (members.size() == 1 && clickMinimize && isActiveTask(button)) { minimizeTask(button); return; }
+    size_t next = 0;
+    for (size_t i = 0; i < members.size(); ++i) if (isForegroundRoot(members[i])) next = i + 1;
+    activateTask(members[next % members.size()]);
+}
 static void taskMenu(HWND w, HWND task) {
+    if (isPinProxy(task)) { pinMenu(w, task); return; }
     auto groupSourceGeneration=(std::uint64_t)(UINT_PTR)GetPropW(task,L"Shellarchy.Generation");
     using ui::MenuItem;
     auto item = [](int id, tr::Id label) {
@@ -1567,13 +1835,28 @@ static void taskMenu(HWND w, HWND task) {
         items.push_back(item(5, tr::SmartUndo));
     }
     if(ini(host.config,L"windows",L"layout")==L"groups")items.push_back(item(6,tr::GroupJoinWith));
+    int pinned = -1;
+    if (auto bar = panelOf(w))
+        if (auto found = bar->pinOf.find(task); found != bar->pinOf.end()) pinned = found->second;
+    MenuItem fresh, keep;
+    fresh.id = 20;
+    fresh.label = tr::pick(L"New window", L"Новое окно");
+    keep.id = 21;
+    keep.label = pinned >= 0 ? tr::pick(L"Unpin from panel", L"Открепить от панели") : tr::pick(L"Pin to panel", L"Закрепить на панели");
+    items.insert(items.begin(), fresh);
+    items.push_back(MenuItem::line());
+    std::vector<pins::shell::Recent> recent;
+    addRecent(items, pins::shell::aumidOf(task), recent);
+    items.push_back(keep);
     items.push_back(MenuItem::line());
     items.push_back(close);
     int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
-    if (c == 1) activate(task);
+    if (c == 20) { if (pinned >= 0) launchPin(pinned); else newInstanceOf(task); }
+    if (c == 21) { if (pinned >= 0) unpinProgram(pinned); else pinProgram(task); }
+    if (c >= 3000 && c < 3000 + (int)recent.size()) run(nullptr, recent[c - 3000].path);
+    if (c == 1) activateTask(task);
     if (c == 2) {
-        if (GetPropW(task, L"Shellarchy.RibbonParked")) command(host, MinimizeManaged, (LPARAM)task);
-        else ShowWindowAsync(task, SW_MINIMIZE);
+        minimizeTask(task);
     }
     if (c == 3) PostMessageW(task, WM_CLOSE, 0, 0);
     if (c == 4) command(host, ToggleFloat, (LPARAM)task);
@@ -1771,9 +2054,20 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                                     : overClock ? tr::pick(L"Calendar and notifications", L"Календарь и уведомления")
                                     : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Тайлинг включён. Нажмите, чтобы приостановить")
                                             : tr::pick(L"Windows are free. Click to tile them", L"Окна свободны. Нажмите, чтобы разложить");
-                p->tip.hover(device, style, text, anchor, side);
-            } else
+                if (target >= 0 && previewOn && !editing && !p->dragging) {
+                    p->tip.leave();
+                    std::vector<ui::TaskPreview::Item> items;
+                    for (auto member : windowsOf(p, p->tasks[target])) items.push_back({member, title(member), isForegroundRoot(member)});
+                    p->preview.hover(device, style, items, anchor, side);
+                } else {
+                    p->preview.leave();
+                    p->tip.hover(device, style, text, anchor, side);
+                }
+            } else {
                 p->tip.leave();
+                p->preview.leave();
+            }
+
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
             TrackMouseEvent(&track);
             return 0;
@@ -1802,6 +2096,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_MOUSELEAVE:
             p->hoverKey = ui::Press::None;
+            p->preview.leave();
             SetTimer(w, 6, 15, nullptr);
             p->tip.leave();
             if (p->modeHot || p->modePressed || p->clockOver || p->clockPressed || p->press.active()) {
@@ -1863,6 +2158,18 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_TIMER:
+            if (a == 9) { InvalidateRect(w, nullptr, FALSE); return 0; } // indeterminate task progress
+            if (a == 10) { // the workspace of a window from another workspace has been shown: bring it up
+                static int tries = 0;
+                KillTimer(w, 10);
+                auto target = pendingActivate;
+                if (target && IsWindow(target)) {
+                    if (IsWindowVisible(target)) { pendingActivate = nullptr; tries = 0; activate(target); }
+                    else if (++tries < 6) SetTimer(w, 10, 120, nullptr);
+                    else { pendingActivate = nullptr; tries = 0; }
+                }
+                return 0;
+            }
             if (a == 6) { // eased hover of the clock and the tiling badge
                 bool busy = false;
                 // The kit's shared hover speed, independent of the timer rate; instant with reduced motion.
@@ -1989,8 +2296,32 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         taskMenu(w, p->tasks[i]);
                     else if (m == WM_MBUTTONUP) {
                         if (middleClose) PostMessageW(p->tasks[i], WM_CLOSE, 0, 0);
-                    } else
-                        activate(p->tasks[i]);
+                        else if (auto pinned = p->pinOf.find(p->tasks[i]); pinned != p->pinOf.end()) launchPin(pinned->second);
+                        else newInstanceOf(p->tasks[i]);
+                    } else if (isPinProxy(p->tasks[i])) {
+                        p->preview.hideNow();
+                        launchPin(pinIndexOfProxy(p->tasks[i]));
+                    } else if (previewOn && windowsOf(p, p->tasks[i]).size() > 1) {
+                        // Several windows behind one button: the click opens the thumbnails (a choice, as in Windows).
+                        RECT window{}, anchor = p->taskRects[i];
+                        GetWindowRect(w, &window);
+                        OffsetRect(&anchor, window.left, window.top);
+                        ui::Style style;
+                        style.init(host.config, p->dpi);
+                        auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
+                                                            : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
+                        std::vector<ui::TaskPreview::Item> items;
+                        for (auto member : windowsOf(p, p->tasks[i])) items.push_back({member, title(member), isForegroundRoot(member)});
+                        p->tip.hideNow();
+                        p->preview.open(device, style, items, anchor, side);
+                    } else if (clickMinimize && isActiveTask(p->tasks[i])) {
+                        p->preview.hideNow();
+                        minimizeTask(p->tasks[i]);
+                    } else {
+                        p->preview.hideNow();
+                        activateTask(p->tasks[i]);
+                    }
+
                     return 0;
                 }
             if (m == WM_RBUTTONUP) {
@@ -2045,8 +2376,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_DESTROY:
             p->slidePump.stop();
+            p->preview.destroy();
+            dropProxies(p, 0);
             KillTimer(w, SlideTimer);
             KillTimer(w, AutoHideTimer);
+            KillTimer(w, 9);
             if(editing)setEditing(false);
             RemovePropW(w,L"Shellarchy.EditPreviousNoActivate");
             p->saveNotice.destroy();
@@ -2123,6 +2457,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     host = *h;
     loadSettings();
     tilingFrame.configure(host);
+    ui::taskActivate = activateTask; // thumbnails activate windows of other workspaces too
     appbarMsg = RegisterWindowMessageW(L"Shellarchy.Appbar");
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
@@ -2153,10 +2488,18 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
-    if (m == tasknotify::shellMessage() || m == tasknotify::OverlayMessage) {
+    if (m == EV_COMMAND && (int)a >= ActivateTask && (int)a < ActivateTask + 9) {
+        activateNumber((int)a - ActivateTask);
+        return;
+    }
+    if (m == tasknotify::shellMessage() || m == tasknotify::OverlayMessage || m == tasknotify::ProgressValueMessage || m == tasknotify::ProgressStateMessage) {
         if (m == tasknotify::OverlayMessage) taskNotifications.setOverlay((HWND)a,(HICON)b);
+        else if (m == tasknotify::ProgressStateMessage) taskNotifications.setProgressState((HWND)a,(int)b);
+        else if (m == tasknotify::ProgressValueMessage) taskNotifications.setProgressValue((HWND)a,(UINT_PTR)b);
         else taskNotifications.shell(a,(HWND)b,GetForegroundWindow());
         for (auto p : panels) { publishTaskIndicators(p); InvalidateRect(p->w,nullptr,FALSE); }
+        // an indeterminate bar moves: a light timer repaints while one exists
+        for (auto p : panels) { if (taskNotifications.anyIndeterminate()) SetTimer(p->w, 9, 33, nullptr); else KillTimer(p->w, 9); }
         return;
     }
     if (m == EV_FOREGROUND) { applicationFront.observe((HWND)b); taskNotifications.attention((HWND)b,false); }

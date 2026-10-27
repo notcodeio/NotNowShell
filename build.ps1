@@ -216,6 +216,14 @@ try {
             & "$out\tiling-ui-tests.exe"
             if ($LASTEXITCODE) { throw 'Tiling feedback UI tests failed' }
         } -Requires @("$out\tiling-ui-tests.exe")
+        Invoke-TestStep 'Panel task test build failed' {
+            & $Compiler c++ @common tests/panel_tasks.cpp -o "$out\panel-tasks-tests.exe" @libs -luuid -luxtheme -lwindowscodecs -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+            if ($LASTEXITCODE) { throw 'Panel task test build failed' }
+        } -Produces "$out\panel-tasks-tests.exe"
+        Invoke-TestStep 'Panel task tests failed' {
+            & "$out\panel-tasks-tests.exe"
+            if ($LASTEXITCODE) { throw 'Panel task tests failed' }
+        } -Requires @("$out\panel-tasks-tests.exe")
         Invoke-TestStep 'Integration test build failed' {
             & $Compiler c++ @common tests/integration.cpp -o "$out\integration-tests.exe" -municode @libs -limm32 -luuid -loleacc -loleaut32
             if ($LASTEXITCODE) { throw 'Integration test build failed' }
