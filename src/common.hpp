@@ -90,7 +90,8 @@ enum Command {
     Quit = 300,
     RestoreExplorer = 301,
     RestartSafe = 302,   // restart this core in safe mode (safe_mode.hpp)
-    RestartNormal = 303  // restart it normally
+    RestartNormal = 303, // restart it normally
+    ActivateTask = 310   // 310..318: the panel button N (Win+N when [keys] winNumbersTasks=1); the panel handles it
 };
 struct Host {
     HWND window;
@@ -214,8 +215,9 @@ inline std::wstring title(HWND w) {
     GetWindowTextW(w, b, 512);
     return b;
 }
-inline bool appWindow(HWND w) {
-    if (!IsWindowVisible(w) || GetAncestor(w, GA_ROOT) != w || !GetWindowTextLengthW(w)) return false;
+// `allowHidden`: a window the tiler hid for another workspace still counts (the panel lists it with [mouse] taskAllSpaces=1).
+inline bool appWindow(HWND w, bool allowHidden = false) {
+    if ((!allowHidden && !IsWindowVisible(w)) || GetAncestor(w, GA_ROOT) != w || !GetWindowTextLengthW(w)) return false;
     DWORD pid;
     GetWindowThreadProcessId(w, &pid);
     if (pid == GetCurrentProcessId()) return false;

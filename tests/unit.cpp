@@ -45,6 +45,7 @@
 #include "window_reason_tests.hpp"
 #include "panel_autohide_tests.hpp"
 #include "task_notifications_tests.hpp"
+#include "panel_pins_tests.hpp"
 #include "frame_bounds_tests.hpp"
 #include "fullscreen_shift_tests.hpp"
 #include "../src/recovery_journal.hpp"
@@ -1268,6 +1269,7 @@ int main() {
     runWindowReasonTests(check);
     runPanelAutoHideTests(check);
     runTaskNotificationTests(check);
+    runPanelPinsTests(check);
     runFrameBoundsTests(check);
     runFullscreenShiftTests(check);
     std::cout << checks << " checks passed\n";

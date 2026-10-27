@@ -28,4 +28,21 @@ template<class Check> void runTaskNotificationTests(Check check) {
     DestroyWindow(window);state.prune();
     check(!state.get(window),"missed destroy events are removed by native identity pruning");
     check(!state.setOverlay(nullptr,nullptr),"invalid overlay targets are rejected");
+    {   // ITaskbarList3 progress: state and value arrive as separate messages (values scaled to 65535, as measured)
+        auto w2=CreateWindowExW(WS_EX_TOOLWINDOW,L"STATIC",L"Progress fixture",WS_POPUP,0,0,20,20,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+        tasknotify::Store p;
+        p.setProgressState(w2,tasknotify::NoProgress);
+        check(!p.get(w2),"clearing progress of a window that has none creates no state");
+        p.setProgressState(w2,tasknotify::Normal);p.setProgressValue(w2,0x4ccc);
+        check(p.get(w2)&&p.get(w2)->progress==tasknotify::Normal&&p.get(w2)->value>.29f&&p.get(w2)->value<.31f,"30 percent of progress is kept as 0.3");
+        p.setProgressState(w2,tasknotify::Indeterminate);
+        check(p.anyIndeterminate(),"an indeterminate bar asks for animation frames");
+        p.setProgressState(w2,tasknotify::Error);
+        check(!p.anyIndeterminate()&&p.get(w2)->progress==tasknotify::Error&&p.get(w2)->value>.29f,"the error state keeps the value");
+        p.setProgressValue(w2,0xFFFFFF);
+        check(p.get(w2)->value==1.f,"a value above the scale is clamped");
+        p.setProgressState(w2,tasknotify::NoProgress);
+        check(p.get(w2)->progress==tasknotify::NoProgress&&p.get(w2)->value==0.f,"no-progress clears the bar");
+        DestroyWindow(w2);
+    }
 }

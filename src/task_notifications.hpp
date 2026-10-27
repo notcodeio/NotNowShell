@@ -2,16 +2,21 @@
 // UI-thread task state. Overlay icons are supplied by the application (ITaskbarList3); attention comes from
 // SHELLHOOK/FlashWindowEx. Neither signal is an invented unread-message count. Handles are copied and bounded.
 #include <windows.h>
+#include <algorithm>
 #include <map>
 #include <cstdint>
 
 namespace tasknotify {
 constexpr UINT OverlayMessage = WM_USER + 79; // Explorer-compatible TaskbandHWND protocol
+constexpr UINT ProgressValueMessage = WM_USER + 64, ProgressStateMessage = WM_USER + 65; // ITaskbarList3::SetProgressValue / SetProgressState
+enum Progress { NoProgress = 0, Indeterminate = 1, Normal = 2, Error = 4, Paused = 8 };
 inline UINT shellMessage() { static UINT id = RegisterWindowMessageW(L"SHELLHOOK"); return id; }
 struct Entry {
     DWORD pid = 0, tid = 0;
     HICON overlay = nullptr;
     bool attention = false;
+    int progress = NoProgress; // the application's own progress on its button (copy of TBPFLAG)
+    float value = 0.f;         // 0..1, meaningful for Normal, Error and Paused
     uint64_t revision = 0;
 };
 class Store {
@@ -48,6 +53,18 @@ class Store {
         if (entry->overlay) DestroyIcon(entry->overlay);
         entry->overlay = copy; entry->revision = ++sequence;
         return true;
+    }
+    // wParam of ProgressStateMessage is the window, lParam the TBPFLAG; ProgressValueMessage carries value * 65535.
+    void setProgressState(HWND w, int state) {
+        if (state == NoProgress && entries.find(w) == entries.end()) return;
+        if (auto entry = touch(w)) { entry->progress = state; if (!state) entry->value = 0.f; entry->revision = ++sequence; }
+    }
+    void setProgressValue(HWND w, UINT_PTR scaled) {
+        if (auto entry = touch(w)) { entry->value = std::min(1.f, (float)scaled / 65535.f); if (entry->progress == NoProgress) entry->progress = Normal; }
+    }
+    bool anyIndeterminate() const {
+        for (auto& pair : entries) if (pair.second.progress == Indeterminate) return true;
+        return false;
     }
     void attention(HWND w, bool on) {
         if (!on && entries.find(w) == entries.end()) return;

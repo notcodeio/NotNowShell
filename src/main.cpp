@@ -584,7 +584,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     // ITaskbarList3 addresses TaskbandHWND on our own tray. The icon is borrowed for this synchronous call:
     // the panel copies it before returning, without redirecting or changing Explorer's taskband.
-    if (m == WM_USER + 79) {
+    if (m == WM_USER + 79 || m == WM_USER + 64 || m == WM_USER + 65) { // overlay icon, progress value, progress state
         for (auto& module : modules)
             if (module.name == L"panel" && module.event) module.event(m, a, b);
         return 0;

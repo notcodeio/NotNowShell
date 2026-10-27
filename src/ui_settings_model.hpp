@@ -112,6 +112,12 @@ inline const std::vector<Field>& fields() {
         {3, L"modules", L"tray", L"1", Kind::Toggle},
         {3, L"mouse", L"workspaceWheel", L"1", Kind::Toggle},
         {3, L"mouse", L"taskMiddleClose", L"0", Kind::Toggle},
+        {3, L"mouse", L"taskClickMinimize", L"1", Kind::Toggle},
+        {3, L"mouse", L"taskPreview", L"1", Kind::Toggle},
+        {3, L"mouse", L"taskGroup", L"1", Kind::Toggle},
+        {3, L"mouse", L"taskAllSpaces", L"0", Kind::Toggle},
+        {3, L"keys", L"winNumbersTasks", L"0", Kind::Toggle},
+        {NoPage, L"panel", L"pinned", L"", Kind::Text}, // programs pinned to the panel (panel_pins.hpp)
         {4, L"tray", L"collapse", L"1", Kind::Toggle},
         {4, L"tray", L"takeover", L"1", Kind::Toggle},
         {4, L"tray", L"pinned", L"", Kind::Text},
