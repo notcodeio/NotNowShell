@@ -117,6 +117,9 @@ class Pump {
     State* state = nullptr;
     static DWORD WINAPI run(void* value) {
         auto pump = (State*)value;
+        // The thread only waits for a vblank and posts one message: above normal, so a busy machine (a game, a build) does not
+        // delay the frame message and turn an even animation into an uneven one.
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
         HMONITOR monitor = nullptr;
         IDXGIOutput* output = nullptr;
         double period = 1000.0 / 60.0, lookedUp = 0;
