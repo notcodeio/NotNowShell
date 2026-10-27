@@ -137,6 +137,8 @@ inline void paint(HWND window, State& d) {
         GetClientRect(window, &client);
         ui::Canvas canvas{context, d.device->write, d.st};
         context->Clear(render::color(d.st.bg));
+        if (d.st.glass) // the same sheen and hairline as every glass card; the window stays opaque because its controls are native
+            glass::decorate(context, D2D1::RectF(0, 0, (float)client.right, (float)client.bottom), glass::Radius * d.st.s, d.st.bg, d.st.s, 0.f);
         float s = d.st.s;
         int pad = (int)(22 * s + .5f);
         canvas.text(d.spec->title, {pad, pad, client.right - pad, pad + d.titleHeight}, ui::font::Heading + 1,
@@ -343,7 +345,8 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
     ShowWindow(window, SW_SHOW);
     SetForegroundWindow(window);
     SetFocus(d.nativeButtons[1]);
-    if (d.edit) { SetFocus(d.edit); SendMessageW(d.edit, EM_SETSEL, 0, -1); }
+    // A picked colour is edited, not replaced: no system-blue selection over it.
+    if (d.edit) { SetFocus(d.edit); SendMessageW(d.edit, EM_SETSEL, d.spec->color ? (WPARAM)d.hex.size() : 0, -1); }
     wake(window, d);
     MSG message{};
     while (!d.done) {
