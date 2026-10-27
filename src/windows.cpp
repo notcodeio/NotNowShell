@@ -722,7 +722,7 @@ static void tileMotionTick() {
             if (client->motionPending && !f.done) continue;
         }
         if (SetWindowPos(w, nullptr, f.at.left, f.at.top, f.at.right - f.at.left, f.at.bottom - f.at.top,
-                         SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS)) {
+                         SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS | SWP_DEFERERASE)) {
             if (client) { client->motionQueued = target; client->motionPending = true; }
             ++moved;
         }

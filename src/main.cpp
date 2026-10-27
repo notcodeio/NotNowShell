@@ -556,6 +556,25 @@ static void watchGame() {
     bool game = !sessionEnding && GetSystemMetrics(SM_CMONITORS) == 1 && gameInFront();
     if (game != gameMode) setGame(game);
 }
+// Refresh requests of the WinEvent hooks come in bursts (a window being created fires several events): after the first one
+// is served, the rest within BatchMs are folded into one more refresh.
+constexpr UINT BatchMs = 16;
+static double lastRefreshMs = -1000;
+static double qpcMs() {
+    static LARGE_INTEGER frequency{};
+    if (!frequency.QuadPart) QueryPerformanceFrequency(&frequency);
+    LARGE_INTEGER counter;
+    QueryPerformanceCounter(&counter);
+    return counter.QuadPart * 1000.0 / frequency.QuadPart;
+}
+static void refreshModules() {
+    watchGame(); // may put the modules to sleep (after one last refresh)
+    if (gameMode)
+        refreshMissed = true;
+    else
+        for (auto& x : modules)
+            if (x.event) x.event(EV_REFRESH, 0, 0);
+}
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == shellMessage && shellMessage) {
         for (auto& module : modules)
@@ -598,13 +617,20 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case EV_REFRESH:
             (a ? lazyRefreshPosted : urgentRefreshPosted) = false; // the event thread may post the next one
+            // Leading edge: the first urgent request after a quiet moment is served at once (a 16 ms WM_TIMER fires 16..31 ms
+            // later, which is a visible delay before a layout starts to move); requests that follow within BatchMs are batched.
+            if (!pending && !a && qpcMs() - lastRefreshMs >= BatchMs) {
+                lastRefreshMs = qpcMs();
+                refreshModules();
+                return 0;
+            }
             if (!pending) {
                 pending = true;
                 pendingLazy = a != 0;
-                SetTimer(w, 1, pendingLazy ? 150 : 16, nullptr);
+                SetTimer(w, 1, pendingLazy ? 150 : BatchMs, nullptr);
             } else if (pendingLazy && !a) { // an urgent request shortens a waiting title-change batch
                 pendingLazy = false;
-                SetTimer(w, 1, 16, nullptr);
+                SetTimer(w, 1, BatchMs, nullptr);
             }
             return 0;
         case WM_TIMER:
@@ -649,12 +675,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 1) {
                 KillTimer(w, 1);
                 pending = false;
-                watchGame(); // may put the modules to sleep (after one last refresh)
-                if (gameMode)
-                    refreshMissed = true;
-                else
-                    for (auto& x : modules)
-                        if (x.event) x.event(EV_REFRESH, 0, 0);
+                lastRefreshMs = qpcMs();
+                refreshModules();
             }
             return 0;
         case EV_COMMAND:
