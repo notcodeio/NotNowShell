@@ -524,7 +524,7 @@ static void draw() {
         }
     } else {
         RECT head{px(16), y + px(10), r.right - px(16), y + px(34)};
-        c.text(powerHeadline, head, 16, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+        c.text(powerHeadline, head, ui::font::scaled(16), DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
         if (batteryPercent >= 0) {
             RECT detail{px(16), y + px(34), r.right - px(16), y + px(56)};
             c.text(powerDetail, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));

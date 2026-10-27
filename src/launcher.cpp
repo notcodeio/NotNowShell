@@ -1635,7 +1635,7 @@ static bool drawDirect() {
         auto chip = tabRect(i);
         bool on = i == tab;
         if (i == 0) // the pill glides between tabs
-            render::fillRound(rt, D2D1::RectF(tabX, (float)chip.top, tabX + tabW, (float)chip.bottom),
+            render::fillRound(rt, ui::pressedBox(D2D1::RectF(tabX, (float)chip.top, tabX + tabW, (float)chip.bottom), press.of(tab), s),
                               ui::radius::Chip * s, render::color(theme.accent, .18f));
         shadeAt(press.of(i), ui::pressedBox(render::rect(chip), press.of(i), s), ui::radius::Chip * s);
         if (i == renameTab) // the name is being typed: the chip becomes an input
@@ -1689,7 +1689,7 @@ static bool drawDirect() {
     rt->PushAxisAlignedClip(D2D1::RectF(0, (float)top, (float)r.right, (float)listBottom), D2D1_ANTIALIAS_MODE_ALIASED);
     float barTop = top + selY - scrolled;
     if (!results.empty()) // the selection bar glides between rows
-        render::fillRound(rt, D2D1::RectF(8 * s, barTop, r.right - 8 * s, barTop + row), ui::radius::Row * s,
+        render::fillRound(rt, ui::pressedBox(D2D1::RectF(8 * s, barTop, r.right - 8 * s, barTop + row), press.of(PressResult + selected), s), ui::radius::Row * s,
                           render::color(theme.accent, clarityLook ? 1.f : .14f));
     for (size_t i = 0; i < results.size(); ++i) {
         auto& app = entry(results[i]);
@@ -2844,7 +2844,7 @@ static bool createWindow(const wchar_t* config) {
     theme.init(config, dpi, (int)(18 * number(config, L"appearance", L"textScale", 100, 85, 130) / 100.f + .5f));
     themeChanged(config);
     row = MulDiv(ui::density::rows(56), dpi, 96); // density may have changed with the theme
-    launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
+    launcherOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
     loadIconShape();
     settingsPage.init(host, window, device, animKick);
     if (glassOn) {
@@ -2973,7 +2973,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         theme.init(host.config, dpi, (int)(18 * number(host.config, L"appearance", L"textScale", 100, 85, 130) / 100.f + .5f));
         themeChanged(host.config);
         row = MulDiv(ui::density::rows(56), dpi, 96);
-        launcherOpacity = number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
+        launcherOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
         loadIconShape();
         settingsPage.refresh();
         if (IsWindowVisible(window) && wantShown) applyWindowAnim(); // a new opacity applies at once, not on the next open
@@ -3044,6 +3044,8 @@ extern "C" __declspec(dllexport) void Stop() {
     device.reset();
     device.failed = false;
     theme.free();
+    // Icon workers can keep this DLL resident after Stop. Its cleared cache must be rebuilt on the next Start/open.
+    indexed = false;
     apps.clear();
     hits.clear();
     results.clear();

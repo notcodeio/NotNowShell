@@ -257,7 +257,7 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     float textLeft = field.left + px(34), textRight = field.right - px(96);
     RECT label{(LONG)(field.right - px(92)), (LONG)field.top, (LONG)(field.right - px(12)), (LONG)field.bottom};
     c.text(tr::pick(L"Run", L"Выполнить"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f), DWRITE_TEXT_ALIGNMENT_TRAILING);
-    float size = 15.f * s;
+    float size = ui::font::Heading * s;
     auto before = [&](size_t n) { return query.text.empty() ? 0.f : ui::measure(c.write, query.text.substr(0, n), style.face, size); };
     float caretX = before(query.caret), visible = textRight - textLeft;
     if (caretX - scrollX > visible - px(6)) scrollX = (int)(caretX - visible + px(6));
@@ -267,16 +267,16 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     RECT text{(LONG)(textLeft - scrollX), (LONG)field.top, (LONG)(textRight + 4000), (LONG)field.bottom};
     if (query.text.empty()) {
         RECT hintBox{(LONG)textLeft, (LONG)field.top, (LONG)textRight, (LONG)field.bottom};
-        c.text(tr::pick(L"Type a program, folder, document or link", L"Программа, папка, документ или ссылка"), hintBox, 15.f, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.45f));
+        c.text(tr::pick(L"Type a program, folder, document or link", L"Программа, папка, документ или ссылка"), hintBox, ui::font::Heading, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.45f));
     } else {
         if (query.hasSelection())
             c.fill(D2D1::RectF(textLeft - scrollX + before(query.begin()), field.top + px(9), textLeft - scrollX + before(query.end()), field.bottom - px(9)), 3, c.accent(.4f));
-        c.text(query.text, text, 15.f, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+        c.text(query.text, text, ui::font::Heading, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
         // the rest of the selected suggestion, dim after the text (Tab takes it)
         if (selected >= 0 && selected < (int)items.size() && !query.hasSelection() && query.caret == query.text.size() &&
             items[selected].fill.size() > query.text.size() && runcmd::startsWith(items[selected].fill, query.text)) {
             RECT rest{(LONG)(textLeft - scrollX + before(query.text.size())), (LONG)field.top, (LONG)(textRight + 4000), (LONG)field.bottom};
-            c.text(items[selected].fill.substr(query.text.size()), rest, 15.f, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.32f));
+            c.text(items[selected].fill.substr(query.text.size()), rest, ui::font::Heading, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.32f));
         }
     }
     if (caretOn && !closing) c.line(D2D1::Point2F(textLeft - scrollX + caretX, field.top + px(11)), D2D1::Point2F(textLeft - scrollX + caretX, field.bottom - px(11)), c.fg(.85f), 1.f * s);
@@ -483,7 +483,7 @@ static size_t caretAt(int x) {
     size_t at = 0;
     if (!device.write) return query.text.size();
     for (size_t i = 0; i <= query.text.size(); i = textfield::next(query.text, i)) {
-        float w = i ? ui::measure(device.write, query.text.substr(0, i), style.face, 15.f * style.s) : 0.f;
+        float w = i ? ui::measure(device.write, query.text.substr(0, i), style.face, ui::font::Heading * style.s) : 0.f;
         if (fabsf(left + w - x) < best) {
             best = fabsf(left + w - x);
             at = i;

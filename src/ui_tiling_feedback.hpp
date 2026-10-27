@@ -240,10 +240,26 @@ class TilingNotice {
     Host host_{};
     Style style_;
     render::Device* device_ = nullptr;
-    render::Surface surface_;
+    render::HwndTarget surface_;
     HFONT font_ = nullptr, titleFont_ = nullptr;
     HBRUSH background_ = nullptr;
     bool direct_ = false;
+    vsync::Pump frames_;
+    float open_ = 0;
+    double last_ = 0;
+    RECT rest_{};
+    bool closing_ = false;
+    static HMODULE module() {
+        HMODULE result = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          reinterpret_cast<LPCWSTR>(&proc), &result);
+        return result;
+    }
+    void wake() {
+        if (!frames_.running()) frames_.start(window_, WM_TIMER, 2);
+        last_ = vsync::nowMs();
+        frames_.enable(true);
+    }
 
     bool validTarget() const {
         if (reason_ >= 3 && reason_ <= 14 && !target_ && !generation_) return true;
@@ -267,6 +283,7 @@ class TilingNotice {
             return (LRESULT)self->background_;
         }
         if (message == WM_COMMAND && HIWORD(first) == BN_CLICKED) {
+            if (self->closing_) return 0;
             int action = LOWORD(first);
             if (action == 1 && self->reason_ <= 2 && self->validTarget())
                 command(self->host_, RetryTiling, (LPARAM)self->target_);
@@ -275,6 +292,20 @@ class TilingNotice {
             return 0;
         }
         if (message == WM_CLOSE) { self->hide(); return 0; }
+        if (message == WM_TIMER && first == 2) {
+            self->frames_.ack();
+            double now = vsync::nowMs();
+            float dt = (float)std::clamp((now - self->last_) / 1000, 0.0, .05);
+            self->last_ = now;
+            bool moving = motion::popupStep(self->open_, !self->closing_, dt, reducedMotion());
+            float visible = ease(self->open_);
+            SetLayeredWindowAttributes(window, 0, (BYTE)(255 * visible), LWA_ALPHA);
+            SetWindowPos(window, nullptr, self->rest_.left, self->rest_.top + (int)popupOffset(visible, self->style_.s),
+                         0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            if (self->closing_ && self->open_ == 0) ShowWindow(window, SW_HIDE);
+            if (!moving) self->frames_.enable(false);
+            return 0;
+        }
         if (message == WM_TIMER && first == 1) {
             POINT point{};
             RECT bounds{};
@@ -287,6 +318,7 @@ class TilingNotice {
         if (message == WM_DRAWITEM) {
             auto item = (DRAWITEMSTRUCT*)second;
             if (item->CtlType != ODT_BUTTON) return FALSE;
+            if (drawOwnerButton(*self->device_, self->style_, item, item->CtlID == 1 ? Kind::Primary : Kind::Normal, false, self->style_.bg)) return TRUE;
             bool primary = item->CtlID == 1;
             FillRect(item->hDC, &item->rcItem, self->background_);
             auto ink = primary ? self->style_.accent : blend(self->style_.bg, self->style_.fg, 10);
@@ -320,7 +352,7 @@ class TilingNotice {
             auto fallback = BeginPaint(window, &painting);
             RECT client{};
             GetClientRect(window, &client);
-            auto context = self->direct_ ? self->surface_.begin() : nullptr;
+            auto context = self->surface_.begin(*self->device_, window);
             if (context) {
                 Canvas canvas{context, self->device_->write, self->style_};
                 canvas.fill(render::rect(client), radius::Card, render::color(self->style_.bg));
@@ -344,7 +376,7 @@ public:
         host_ = host;
         device_ = &device;
         WNDCLASSW definition{};
-        definition.hInstance = GetModuleHandleW(nullptr);
+        definition.hInstance = module();
         definition.lpfnWndProc = proc;
         definition.lpszClassName = className_.c_str();
         definition.hCursor = LoadCursorW(nullptr, IDC_ARROW);
@@ -353,7 +385,7 @@ public:
             tr::SmartUndoConflict, tr::LayoutSaved, tr::LayoutRestored, tr::LayoutWriteFailed, tr::LayoutMatchFailed,
             tr::LayoutFitFailed, tr::LayoutUnavailable, tr::RibbonUnavailable, tr::GroupUnavailable, tr::GroupRejected};
         auto text = tr::get(messages[reason_ - 1]);
-        window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+        window_ = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
                                      WS_EX_CONTROLPARENT,
                                   definition.lpszClassName, text, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1, 1,
                                   nullptr, nullptr, definition.hInstance, this);
@@ -364,9 +396,9 @@ public:
         auto dpi = GetDpiForWindow(window_);
         style_.init(host.config, dpi);
         background_ = CreateSolidBrush(style_.bg);
-        font_ = CreateFontW(-MulDiv(13, dpi, 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+        font_ = CreateFontW(-(int)style_.px(font::Paragraph), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style_.face.c_str());
-        titleFont_ = CreateFontW(-MulDiv(14, dpi, 96), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+        titleFont_ = CreateFontW(-(int)style_.px(font::Title), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                                  OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style_.face.c_str());
         int width = std::min(MulDiv(440, dpi, 96), (int)(monitor.rcWork.right - monitor.rcWork.left) - MulDiv(24, dpi, 96));
         int height = MulDiv(206, dpi, 96);
@@ -375,6 +407,7 @@ public:
             auto child = CreateWindowExW(0, type, caption, WS_CHILD | WS_VISIBLE | style, left, top, extent, band,
                                           window_, (HMENU)(INT_PTR)id, definition.hInstance, nullptr);
             SendMessageW(child, WM_SETFONT, (WPARAM)(id == 10 ? titleFont_ : font_), TRUE);
+            if (id >= 1 && id <= 3) NativeButton::attach(child);
         };
         control(L"STATIC", tr::get(reason_ == 4 ? tr::PrefKeys : reason_ >= 13 || ini(host.config, L"windows", L"layout") == L"groups" ? tr::GroupsLayout : reason_ == 12 || ini(host.config, L"windows", L"layout") == L"ribbon" ?
             tr::RibbonLayout : tr::MenuLayoutSmart), SS_LEFT, 10, padding, padding, width - 2 * padding, MulDiv(24, dpi, 96));
@@ -382,20 +415,26 @@ public:
         int spacing = MulDiv(8, dpi, 96), buttonWidth = (width - 2 * padding - 2 * spacing) / 3;
         for (int index = 0; index < 3; ++index) {
             auto caption = index == 0 ? tr::get(reason_ >= 3 ? tr::SmartAcknowledge : tr::SmartRetry) :
-                           index == 1 ? tr::get(tr::ActSettings) : tr::get(tr::TaskClose);
+                           index == 1 ? tr::pick(L"Settings", L"Настройки") : tr::get(tr::TaskClose);
             control(L"BUTTON", caption, BS_OWNERDRAW | WS_TABSTOP, index + 1,
                      padding + index * (buttonWidth + spacing), MulDiv(152, dpi, 96), buttonWidth, MulDiv(34, dpi, 96));
         }
-        direct_ = surface_.attach(device, window_, FALSE);
+        direct_ = false;
+        surface_.software = true;
         if (!direct_) {
             SetWindowLongPtrW(window_, GWL_EXSTYLE, GetWindowLongPtrW(window_, GWL_EXSTYLE) & ~WS_EX_NOREDIRECTIONBITMAP);
             SetWindowRgn(window_, CreateRoundRectRgn(0, 0, width + 1, height + 1, MulDiv((int)(2 * ui::radius::Card), dpi, 96), MulDiv((int)(2 * ui::radius::Card), dpi, 96)), FALSE); // the card drawn in it
         }
         SetPropW(window_, L"Shellarchy.TilingNoticeReason", (HANDLE)(UINT_PTR)reason_);
         SetPropW(window_, L"Shellarchy.TilingNoticeTarget", target_);
+        closing_ = false;
+        open_ = reducedMotion() ? 1.f : 0.f;
+        rest_ = {monitor.rcWork.right - width - padding, monitor.rcWork.bottom - height - padding, 0, 0};
+        SetLayeredWindowAttributes(window_, 0, reducedMotion() ? 255 : 0, LWA_ALPHA);
         SetWindowPos(window_, HWND_TOPMOST, monitor.rcWork.right - width - padding,
                      monitor.rcWork.bottom - height - padding, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         SetTimer(window_, 1, 12000, nullptr);
+        wake();
         NotifyWinEvent(EVENT_SYSTEM_ALERT, window_, OBJID_CLIENT, CHILDID_SELF);
     }
 
@@ -410,12 +449,12 @@ public:
     }
 
     void hide() {
-        if (window_) { KillTimer(window_, 1); ShowWindow(window_, SW_HIDE); }
+        if (window_ && IsWindowVisible(window_) && !closing_) { KillTimer(window_, 1); closing_ = true; wake(); }
     }
 
     void destroy() {
-        hide();
-        surface_.detach();
+        frames_.stop();
+        surface_.drop();
         if (window_) DestroyWindow(window_);
         window_ = nullptr;
         if (font_) DeleteObject(font_);
@@ -423,7 +462,7 @@ public:
         if (background_) DeleteObject(background_);
         font_ = titleFont_ = nullptr;
         background_ = nullptr;
-        UnregisterClassW(className_.c_str(), GetModuleHandleW(nullptr));
+        UnregisterClassW(className_.c_str(), module());
     }
 };
 }

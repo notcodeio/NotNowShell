@@ -11,6 +11,7 @@
 #include "theme_pack.hpp"
 #include "theme_preview.hpp"
 #include "accessibility_types.hpp"
+#include "files_dialog.hpp"
 #include <commdlg.h>
 #include <cmath>
 #include <map>
@@ -1161,33 +1162,18 @@ private:
         int y = listTop() + (int)((index - scrollShown) * rowHeight);
         return {inset, y, client.right - inset, y + rowHeight};
     }
-    // Windows' colour dialog for colour fields (typing a hex value still works); comdlg32 is loaded only when needed.
+    // Theme-aware colour editor; no system common-dialog chrome over the settings page.
     bool pickColor(const Field& field) {
-        using Choose = BOOL(WINAPI*)(LPCHOOSECOLORW);
-        static auto choose = (Choose)GetProcAddress(LoadLibraryExW(L"comdlg32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "ChooseColorW");
-        if (!choose) return false;
-        auto hex = [](const std::wstring& text, COLORREF fallback) {
-            if (text.size() != 6 || text.find_first_not_of(L"0123456789abcdefABCDEF") != std::wstring::npos) return fallback;
-            unsigned long rgb = std::wcstoul(text.c_str(), nullptr, 16);
-            return RGB((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
-        };
-        static COLORREF custom[16]{};
-        const wchar_t* palette[] = {L"background", L"foreground", L"accent", L"muted"};
-        for (int index = 0; index < 4; ++index) custom[index] = hex(read(L"appearance", palette[index], L""), RGB(0, 0, 0));
-        CHOOSECOLORW dialog{};
-        dialog.lStructSize = sizeof(dialog);
-        dialog.hwndOwner = window;
-        dialog.rgbResult = hex(value(field), RGB(128, 128, 128));
-        dialog.lpCustColors = custom;
-        dialog.Flags = CC_RGBINIT | CC_FULLOPEN | CC_ANYCOLOR;
-        popupOpen = true; // the dialog takes the focus: the launcher stays open
-        BOOL chosen = choose(&dialog);
+        auto text = value(field);
+        filesdialog::Spec dialog{fieldName(field), tr::pick(L"Choose a colour or enter six hex digits.", L"Выберите цвет или введите шесть цифр hex."),
+                                tr::pick(L"Apply", L"Применить"), tr::get(tr::Cancel), &text};
+        popupOpen = true;
+        bool chosen = filesdialog::ask(*device, style, window, dialog);
         popupOpen = false;
-        if (chosen) {
-            wchar_t text[8];
-            swprintf(text, 8, L"%02X%02X%02X", GetRValue(dialog.rgbResult), GetGValue(dialog.rgbResult), GetBValue(dialog.rgbResult));
-            propose(field, text);
-        }
+        if (chosen) propose(field, text);
+        SetForegroundWindow(window);
+        SetFocus(window);
+        changed();
         return true;
     }
     void editSelected() {

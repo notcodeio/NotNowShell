@@ -8,6 +8,7 @@
 
 static int checks = 0;
 static int lastCommand = 0;
+static int commandCount = 0;
 static HWND lastTarget = nullptr;
 static bool demonstration = false;
 static bool frameDemonstration = false;
@@ -26,6 +27,7 @@ static LRESULT CALLBACK fixture(HWND window, UINT message, WPARAM first, LPARAM 
     if (message == a11y::ActionMessage && accessibilityPage) return accessibilityPage->accessibilityAction(first, second);
     if (message == WM_APP + 81 && accessibilityMenuCheck) { accessibilityMenuCheck(); return 0; }
     if (message == EV_COMMAND) {
+        ++commandCount;
         lastCommand = (int)first;
         lastTarget = (HWND)second;
         if (demonstration) PostQuitMessage(0);
@@ -64,6 +66,14 @@ static void pump() {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+}
+static bool noticeClosed(HWND window) {
+    auto deadline = GetTickCount64() + 1000;
+    while (IsWindowVisible(window) && GetTickCount64() < deadline) {
+        pump();
+        Sleep(5);
+    }
+    return !IsWindowVisible(window);
 }
 
 static std::wstring text(HWND window) {
@@ -391,7 +401,7 @@ int main(int argc, char** argv) {
                     lastCommand = 0;
                     SendMessageW(GetDlgItem(card, 1), BM_CLICK, 0, 0);
                     pump();
-                    check(!IsWindowVisible(card), "primary action dismisses notification");
+                    check(noticeClosed(card), "primary action dismisses notification after its close animation");
                     check(reason >= 3 ? !lastCommand : lastCommand == RetryTiling && lastTarget == source,
                           "retry has dedicated idempotent command, rejected move only acknowledges");
                 }
@@ -400,7 +410,11 @@ int main(int argc, char** argv) {
                 lastCommand = 0;
                 SendMessageW(GetDlgItem(card, 2), BM_CLICK, 0, 0);
                 pump();
-                check(lastCommand == ShowSettings && !IsWindowVisible(card), "settings action requests launcher preferences");
+                auto acceptedCommands = commandCount;
+                SendMessageW(GetDlgItem(card, 2), BM_CLICK, 0, 0);
+                pump();
+                check(commandCount == acceptedCommands, "closing notification ignores repeated action");
+                check(lastCommand == ShowSettings && noticeClosed(card), "settings action requests launcher preferences");
                 notice.show(renderer, host, (123 << 8) | 1, source);
                 card = FindWindowW(L"Shellarchy.TilingNotice", nullptr);
                 MSG escape{};
@@ -409,7 +423,7 @@ int main(int argc, char** argv) {
                 escape.hwnd = source;
                 check(!notice.filter(&escape) && IsWindowVisible(card), "notification ignores keys addressed to other windows");
                 escape.hwnd = GetDlgItem(card, 1);
-                check(notice.filter(&escape) && !IsWindowVisible(card), "targeted Escape dismisses notification only");
+                check(notice.filter(&escape) && noticeClosed(card), "targeted Escape dismisses notification only after its close animation");
                 notice.show(renderer, host, (123 << 8) | 1, source);
                 card = FindWindowW(L"Shellarchy.TilingNotice", nullptr);
                 lastCommand = 0;

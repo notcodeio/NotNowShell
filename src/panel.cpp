@@ -83,6 +83,8 @@ struct Panel {
     bool clockOver = false, clockPressed = false; // the clock opens the notification centre
     ui::Press press; // the held element (PressClock, PressMode, PressSpace + i, PressTask + i): the ui::press rule, drawn by timer 6
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
+    int hoverKey = ui::Press::None;
+    std::map<int, float> hoverAmounts;
     ULONGLONG easeAt = 0; // tick of the last timer-6 step
     // Auto-hide (panel_autohide.hpp): `concealed` is the goal, `slide` the progress 0 (in place) .. 1 (outside the
     // monitor), stepped by timer 8; timer 7 polls the pointer and the foreground while the mode can hide the panel.
@@ -349,7 +351,7 @@ static void loadSettings() {
     }
     blockOrder = panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L""));
     glassOn = glass::active(host.config);
-    panelOpacity = number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
+    panelOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     ui::follow(host.config); // text size and density of this module (the bar draws with the kit tokens)
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
     tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
@@ -665,9 +667,13 @@ static void refresh(Panel* p) {
     syncIcons(p);
     InvalidateRect(p->w, nullptr, FALSE);
 }
-constexpr int PressClock = 1, PressMode = 2, PressSpace = 100, PressTask = 1000;
+constexpr int PressClock = 1, PressMode = 2, PressMore = 3, PressCancel = 4, PressReset = 5, PressDone = 6, PressSpace = 100, PressTask = 1000;
 // What lies under `pt` for the press rule (None: nothing that reacts).
 static int pressKeyAt(const Panel* p, POINT pt) {
+    if (PtInRect(&p->layout.more, pt)) return PressMore;
+    if (editing && PtInRect(&p->layout.cancel, pt)) return PressCancel;
+    if (editing && PtInRect(&p->layout.reset, pt)) return PressReset;
+    if (editing && PtInRect(&p->layout.done, pt)) return PressDone;
     if (windowModule && PtInRect(&p->layout.mode, pt)) return PressMode;
     if (PtInRect(&p->layout.clock, pt)) return PressClock;
     for (size_t i = 0; i < p->layout.spaces.size(); ++i)
@@ -1009,8 +1015,9 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     for (size_t i = 0; i < l.spaces.size(); ++i) {
         float held = p->press.of(PressSpace + (int)i);
         auto cell = ui::pressedBox(render::rect(l.spaces[i]), held, s);
-        if (held > .001f) render::fillRound(dc, cell, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
         bool active = (int)i == current;
+        float hot = p->hoverAmounts[PressSpace + (int)i];
+        if (hot > 0) render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
         if (active) {
             render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .18f));
             float cx = (cell.left + cell.right) / 2;
@@ -1021,6 +1028,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::fillRound(dc, D2D1::RectF(cx - 2 * s, cell.bottom - 6 * s, cx + 2 * s, cell.bottom - 2 * s), 2 * s,
                               render::color(t.fg, .55f));
         }
+        if (held > .001f) render::fillRound(dc, cell, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
         render::text(dc, write, std::to_wstring(i + 1), l.spaces[i], face, ui::font::Paragraph * s,
                      active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
                      active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -1034,16 +1042,17 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             int side = std::min<int>(row.bottom-row.top, l.spaces.empty() ? row.right-row.left : l.spaces[0].right-l.spaces[0].left);
             int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2;
             RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
-            if (float held = p->press.of(PressTask + (int)i); held > .001f) {
-                auto pressed = ui::pressedBox(render::rect(tile), held, s);
-                render::fillRound(dc, pressed, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
-            }
+            float held = p->press.of(PressTask + (int)i);
+            auto pressed = ui::pressedBox(render::rect(tile), held, s);
+            float hot = p->hoverAmounts[PressTask + (int)i];
+            if (hot > 0) render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
             if (focused) {
                 // Focus is the tinted tile alone: the accent dot under an element means "current desktop".
-                render::fillRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.accent, .16f));
+                render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.accent, .16f));
             }
             if (p->dragging && p->tasks[i] == p->dragWindow) // the icon being carried
-                render::fillRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.fg, .14f));
+                render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.fg, .14f));
+            if (held > .001f) render::fillRound(dc, pressed, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
             int size = std::max(16, side * 2 / 3); // 20 dp in the default 30 dp tile; grows with a thicker panel
             auto found = p->icons.find(p->tasks[i]);
             ID2D1Bitmap* bitmap = nullptr;
@@ -1057,7 +1066,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 bitmap = entry.bitmap;
             }
             if (bitmap) {
-                float half = size / 2.f;
+                float half = size / 2.f * (1 - ui::press::Scale * held);
                 dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), focused ? 1.f : .8f,
                                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
             } else {
@@ -1147,21 +1156,20 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                                  render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
         }
-        if (l.done.right > l.done.left) {
-            auto pill = render::rect(l.done);
-            render::fillRound(dc, pill, ui::radius::Button * s, render::color(t.accent, p->donePressed ? .75f : .95f));
-            render::text(dc, write, vertical ? tr::pick(L"OK", L"ОК") : tr::pick(L"Done", L"Готово"), l.done, face, ui::font::Paragraph * s,
-                         DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.bg), DWRITE_TEXT_ALIGNMENT_CENTER);
-        }
     }
-    auto button = [&](RECT r, const wchar_t* text) {
+    ui::Style buttonStyle; buttonStyle.init(host.config, p->dpi);
+    ui::Canvas buttons{dc, write, buttonStyle};
+    auto button = [&](RECT r, const wchar_t* text, int key, bool primary = false) {
         if (r.right <= r.left) return;
-        render::fillRound(dc, render::rect(r), ui::radius::Button*s, render::color(t.fg,.10f));
-        render::text(dc, write, text, r, face, ui::font::Paragraph*s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                     render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
+        ui::State state; state.hot = p->hoverAmounts[key]; state.pressed = p->press.of(key);
+        ui::button(buttons, render::rect(r), text, primary ? ui::Kind::Primary : ui::Kind::Normal, state);
     };
-    button(l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"));
-    if (editing) { button(l.cancel, vertical ? L"×" : tr::pick(L"Cancel", L"Отмена")); button(l.reset,L"↺"); }
+    button(l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"), PressMore);
+    if (editing) {
+        button(l.cancel, vertical ? L"×" : tr::pick(L"Cancel", L"Отмена"), PressCancel);
+        button(l.reset, L"↺", PressReset);
+        button(l.done, vertical ? tr::pick(L"OK", L"ОК") : tr::pick(L"Done", L"Готово"), PressDone, true);
+    }
     p->surface.end();
     return true;
 }
@@ -1619,6 +1627,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSEMOVE: {
             // Tooltip: the title of the window under the pointer (the row of a vertical panel shows only an icon).
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            int hovered = pressKeyAt(p, pt);
+            if (hovered != p->hoverKey) {
+                p->hoverKey = hovered;
+                p->hoverAmounts[hovered];
+                SetTimer(w, 6, 15, nullptr);
+            }
+            TRACKMOUSEEVENT hoverTrack{sizeof(hoverTrack), TME_LEAVE, w, 0};
+            TrackMouseEvent(&hoverTrack);
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
             if (p->dragWindow) { // an icon is held: past the threshold it follows the pointer by swapping places with its neighbours
                 if (!(a & MK_LBUTTON)) {
@@ -1735,6 +1751,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_MOUSELEAVE:
+            p->hoverKey = ui::Press::None;
+            SetTimer(w, 6, 15, nullptr);
             p->tip.leave();
             if (p->modeHot || p->modePressed || p->clockOver || p->clockPressed || p->press.active()) {
                 p->modeHot = p->modePressed = p->clockOver = p->clockPressed = false;
@@ -1746,13 +1764,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
             p->overflowPressed=PtInRect(&p->layout.more,pt)?1:editing && PtInRect(&p->layout.cancel,pt)?2:editing && PtInRect(&p->layout.reset,pt)?3:0;
-            if(p->overflowPressed) {SetCapture(w);return 0;}
+            if(p->overflowPressed) {p->press.down(pressKeyAt(p,pt));SetTimer(w,6,15,nullptr);SetCapture(w);return 0;}
             if (editing) { // nothing is pressed in edit mode: the button, a window icon or a part of the bar is picked up
                 p->editGestureRecorded=false;
                 p->dragging = false;
                 p->dragFrom = pt;
                 if (PtInRect(&p->layout.done, pt)) {
                     p->donePressed = true;
+                    p->press.down(PressDone);
+                    SetTimer(w, 6, 15, nullptr);
                     SetCapture(w);
                     InvalidateRect(w, nullptr, FALSE);
                     return 0;
@@ -1802,6 +1822,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 auto ease = [&](float& value, bool on) { busy |= ui::approach(value, on ? 1.f : 0.f, dt, ui::time::Hover); };
                 ease(p->clockAmount, p->clockOver);
                 ease(p->modeAmount, p->modeHot);
+                for (auto& item : p->hoverAmounts) ease(item.second, item.first == p->hoverKey);
                 busy |= p->press.step(dt, ui::reducedMotion());
                 if (!busy) {
                     KillTimer(w, 6);
@@ -1878,6 +1899,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_RBUTTONUP: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if(m==WM_LBUTTONUP && p->overflowPressed) {
+                p->press.up(); SetTimer(w,6,15,nullptr);
                 int pressed=p->overflowPressed; p->overflowPressed=0; releasePanelCapture(w);
                 if(pressed==1 && PtInRect(&p->layout.more,pt))moreMenu(p);
                 if(pressed==2 && editing && PtInRect(&p->layout.cancel,pt))setEditing(false);

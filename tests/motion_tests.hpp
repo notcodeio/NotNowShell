@@ -9,6 +9,19 @@ template <class Check> void runMotionTests(Check check) {
     // ---- curve and speeds
     check(ease(0.f) == 0.f && ease(1.f) == 1.f && ease(-1.f) == 0.f && ease(2.f) == 1.f, "motion curve is clamped to 0..1");
     check(ease(.5f) > .5f && ease(.2f) < ease(.4f), "motion curve eases out and rises");
+    for (int count : {1, 6, 12, 13, 14, 20, 256}) {
+        bool complete = true, monotone = true;
+        for (int index = 0; index < count; ++index) {
+            complete &= staggerProgress(0, index) == 0 && staggerProgress(1, index) == 1;
+            float previous = 0;
+            for (int frame = 0; frame <= 100; ++frame) {
+                float current = staggerProgress(frame / 100.f, index);
+                monotone &= current >= previous && current <= 1;
+                previous = current;
+            }
+        }
+        check(complete && monotone, "every staggered item appears completely, including long drawers");
+    }
     check(Open > Close && Open == Base && Fast <= Base && Base <= Slow, "popups open slower than they close");
     check(Slide >= 6.f && Slide <= 10.f, "popup slide is within 6..10 px");
     check(TileMinMs >= 120 && TileMaxMs <= 180, "tiling glide is 120..180 ms");

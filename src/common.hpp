@@ -184,6 +184,13 @@ struct Theme {
         muted = color(f, L"muted", L"8B91AD");
         danger = color(f, L"danger", L"EB5C5C");
         warning = color(f, L"warning", L"FAC24D");
+        HIGHCONTRASTW contrast{sizeof(contrast)};
+        if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) && (contrast.dwFlags & HCF_HIGHCONTRASTON)) {
+            bg = GetSysColor(COLOR_WINDOW);
+            fg = GetSysColor(COLOR_WINDOWTEXT);
+            accent = GetSysColor(COLOR_HOTLIGHT);
+            muted = GetSysColor(COLOR_GRAYTEXT);
+        }
         auto face = ini(f, L"appearance", L"font", L"Segoe UI");
         font = CreateFontW(-MulDiv(size, dpi, 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face.c_str());
