@@ -26,6 +26,8 @@
 #include <thread>
 #include "media.hpp"
 #include "sysmon.hpp"
+#include "device_battery.hpp"
+#include <set>
 #include "toast_model.hpp"
 #include "toast_source.hpp"
 MODULE_ABI_EXPORT
@@ -642,7 +644,7 @@ static bool hasChevron() {
 // shows them itself. They are slots before the drawer button; `[tray] indicators=` picks them and their order.
 // Sound and battery are two cells wide (icon, then the percentage).
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media, System } kind;
+    enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media, System, Devices } kind;
     std::wstring text, tip;
     int level = 0;         // battery or sound percent
     bool charging = false; // battery: on mains power
@@ -652,7 +654,7 @@ struct Indicator {
     bool playing = false;  // media: a track is playing (the glyph is "pause"), else "play"
     int cpu = 0, memory = 0, gpu = 0; // system: load in percent (three mini bars)
     bool gpuKnown = false;
-    int cells() const { return kind == Battery || kind == Sound ? 2 : 1; }
+    int cells() const { return kind == Battery || kind == Sound || kind == Devices ? 2 : 1; }
     bool same(const Indicator& o) const {
         return kind == o.kind && text == o.text && tip == o.tip && level == o.level && charging == o.charging &&
                link == o.link && muted == o.muted && known == o.known && playing == o.playing && cpu == o.cpu && memory == o.memory &&
@@ -663,6 +665,7 @@ static media::Service mediaService; // polls the system media sessions while the
 static sysmon::Sampler systemSampler; // CPU / memory / GPU load while the `system` module is on (sysmon.hpp)
 constexpr UINT MediaMsg = WM_APP + 32;
 static std::vector<Indicator> indicators;
+static std::vector<battery::Device> deviceList; // the charge of the wireless keyboard, mouse and controllers (UI thread; filled by deviceWorker's messages)
 static std::vector<Indicator::Kind> wantedIndicators;
 static void loadIndicators() {
     wantedIndicators.clear();
@@ -692,6 +695,7 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::Quick);
         else if (name == L"system")
             wantedIndicators.push_back(Indicator::System);
+    if (GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Devices); // shown only while a device is low
     // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is ShellarchyQuick --media.
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
 }
@@ -799,8 +803,17 @@ static bool refreshIndicators() {
             i.gpu = load.gpu;
             i.gpuKnown = load.gpuKnown;
             i.tip = sysmon::tipText(load, tr::russian());
+        } else if (kind == Indicator::Devices) {
+            const battery::Device* lowest = nullptr; // the emptiest device that is not on a charger
+            for (auto& d : deviceList)
+                if (battery::isLow(d) && (!lowest || d.percent < lowest->percent)) lowest = &d;
+            if (!lowest) continue;
+            i.level = lowest->percent;
+            i.text = lowest->name;
+            i.tip = lowest->name + L" " + std::to_wstring(lowest->percent) + L"%" + tr::pick(L", charge it", L", пора зарядить");
         } else if (kind == Indicator::Media) {
             auto now = mediaService.snapshot();
+
             if (!now.present()) continue; // nothing is playing anywhere: the module is not shown
             i.playing = now.playing();
             i.tip = media::headline(now) + (now.app.empty() || now.title.empty() ? L"" : L"  ·  " + now.app);
@@ -1450,6 +1463,13 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
                      i.playing ? render::color(theme.accent, .75f + .25f * amount) : ink, DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
+    if (i.kind == Indicator::Devices) { // a keyboard glyph and the percentage in the warning colour: some device needs charging
+        RECT box{(LONG)(cx - cell / 2.f), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f), (LONG)(cy + cell / 2.f)};
+        render::text(dc, device.write, std::wstring(1, (wchar_t)0xE765), box, L"Segoe Fluent Icons", 16.f * s, DWRITE_FONT_WEIGHT_NORMAL,
+                     render::color(theme.danger), DWRITE_TEXT_ALIGNMENT_CENTER);
+        percent(i.level, render::color(theme.danger));
+        return;
+    }
     if (i.kind == Indicator::System) { // three mini meters side by side: processor, memory, graphics card
         float barW = 4.f * s, gap = 3.f * s, barH = 16.f * s, total = 3 * barW + 2 * gap, left = cx - total / 2.f, bottom = cy + barH / 2.f;
         int levels[3] = {i.cpu, i.memory, i.gpuKnown ? i.gpu : -1};
@@ -1543,7 +1563,57 @@ static void syncIndicators() {
         SetTimer(tray, IndicatorTimer, 1000, nullptr);
     position();
 }
+// ---- Charge of the wireless devices: read every two minutes on a worker; the panel shows a low one and says it once ----------
+// The quick settings read the same devices (device_battery.hpp) and share the file that remembers sleeping ones. A device at
+// 15 % or less that is not charging gets one notice; it may speak again after a charge above 30 %.
+constexpr UINT DevicesMsg = WM_APP + 33;
+static std::thread deviceThread;
+static HANDLE deviceStop = nullptr;
+static std::set<std::wstring> deviceWarned;
+static std::wstring deviceMemoryFile() {
+    wchar_t base[MAX_PATH]{};
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH)) return L"";
+    std::wstring dir = std::wstring(base) + L"\\Shellarchy";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir + L"\\device-battery.txt";
+}
+static void deviceWorker(HWND target, std::wstring config) {
+    auto file = deviceMemoryFile();
+    DWORD wait = 3000; // the first read soon after the start
+    while (WaitForSingleObject(deviceStop, wait) == WAIT_TIMEOUT) {
+        wait = 120000;
+        if (!GetPrivateProfileIntW(L"quick", L"devices", 1, config.c_str())) continue;
+        auto* list = new std::vector<battery::Device>(file.empty() ? battery::read() : battery::readRemembering(file));
+        if (!PostMessageW(target, DevicesMsg, 0, (LPARAM)list)) delete list;
+    }
+}
+static void receiveDevices(std::vector<battery::Device>* in) {
+    std::unique_ptr<std::vector<battery::Device>> list(in);
+    deviceList = *list;
+    for (auto& d : deviceList) {
+        if (d.percent > 30 || d.charging == 1) deviceWarned.erase(d.name);
+        if (d.ageSeconds == 0 && battery::isLow(d) && deviceWarned.insert(d.name).second)
+            receiveToast(new IncomingToast{L"Shellarchy", L"", d.name + L" " + std::to_wstring(d.percent) + L"%",
+                                           tr::pick(L"The battery is low: time to charge it.", L"Батарея садится: пора зарядить.")});
+    }
+    if (refreshIndicators()) {
+        position();
+        kick();
+    }
+}
+static void startDevices() {
+    if (deviceThread.joinable() || safemode::active() || !realDesktop()) return;
+    deviceStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    deviceThread = std::thread(deviceWorker, tray, std::wstring(host.config));
+}
+static void stopDevices() {
+    if (deviceStop) SetEvent(deviceStop);
+    if (deviceThread.joinable()) deviceThread.join();
+    if (deviceStop) CloseHandle(deviceStop);
+    deviceStop = nullptr;
+}
 static void activateIndicator(int slot, bool middle) {
+
     if (slot < 0 || slot >= lead()) return;
     const auto& i = indicators[slot];
     if (!middle) { // opening something: no stale tooltip and no second popup next to it
@@ -1596,7 +1666,7 @@ static void activateIndicator(int slot, bool middle) {
             run(tray, L"ShellarchySystem.exe", arguments.c_str());
             return;
         }
-        if (i.kind == Indicator::Quick) { // its own flyout: toggles tiles and sliders, not a card of the core
+        if (i.kind == Indicator::Quick || i.kind == Indicator::Devices) { // its own flyout (the cards of the devices are in it): toggles tiles and sliders, not a card of the core
             auto arguments = L"--quick --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
             run(tray, L"ShellarchyQuick.exe", arguments.c_str());
             return;
@@ -1996,7 +2066,7 @@ static void indicatorMenu(int slot) {
     } else if (kind == Indicator::System) {
         items.push_back(item(OpenCard, tr::pick(L"System load", L"Нагрузка системы")));
         items.push_back(item(OpenTaskManager, tr::pick(L"Task Manager", L"Диспетчер задач")));
-    } else if (kind == Indicator::Quick) {
+    } else if (kind == Indicator::Quick || kind == Indicator::Devices) {
         items.push_back(item(OpenCard, tr::pick(L"Quick settings", L"Быстрые настройки")));
     } else if (kind == Indicator::Media) {
         auto now = mediaService.snapshot();
@@ -2322,6 +2392,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             break;
         }
         case ToastMsg: receiveToast((IncomingToast*)b); return 0;
+        case DevicesMsg: receiveDevices((std::vector<battery::Device>*)b); return 0;
         case MediaMsg:
             if (refreshIndicators()) {
                 position();
@@ -2420,6 +2491,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     syncIndicators();
     PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0); // posted: a hung window cannot stall the shell
     startToasts();
+    startDevices();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
@@ -2473,6 +2545,7 @@ extern "C" __declspec(dllexport) void Stop() {
     mediaService.stop();
     systemSampler.stop();
     stopToasts();
+    stopDevices();
     if (noticeVisible && !notices.empty() && !notices.front().toast) callback(notices.front().source, NIN_BALLOONHIDE);
     notices.clear();
     noticeVisible = false;
