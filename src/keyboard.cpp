@@ -11,13 +11,15 @@
 // The on-screen keyboard (the "Keyboard" tile of quick settings, `ShellarchyKeys.exe`): replaces osk.exe. A card with the five rows of
 // keyboard_model.hpp, RU and EN, one-shot Shift/Ctrl/Alt/Win, Caps, hold-to-repeat on Backspace and the arrows. The window never takes
 // the focus (WS_EX_NOACTIVATE, MA_NOACTIVATE): every key goes to the program the user was typing in, as SendInput. It opens at the bottom
-// of the monitor under the cursor and remembers where it was dragged (`[keyboard] x=`, `y=`, `layout=`). "Minimize" hides it; a second
-// launch (the tile again) brings a hidden one back and closes a visible one.
+// of the monitor under the cursor and remembers where it was dragged (`[keyboard] x=`, `y=`, `layout=`). "Minimize" leaves a button for it on the panel (the window becomes an ordinary minimized
+// application: no tool-window and no-activate styles meanwhile); a click on it, or a second launch (the tile again), brings it back, and a
+// second launch closes a visible one. The cross closes it for good.
 static std::wstring configPath;
 static const wchar_t* KeysClass = L"Shellarchy.Keys";
 enum : UINT { WM_RESTORE = WM_APP + 1 };
 enum : UINT_PTR { AnimTimer = 1, RepeatTimer = 2 };
 static HWND window;
+static HWND returnTo; // the program that had the focus when the keyboard was minimized: it gets the focus back on restore
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
@@ -277,16 +279,27 @@ static void setHover(int now) {
 static void minimizeWindow() {
     minimized = true;
     KillTimer(window, RepeatTimer);
+    returnTo = GetForegroundWindow();
+    if (returnTo == window) returnTo = nullptr;
     ShowWindow(window, SW_HIDE);
+    auto ex = GetWindowLongPtrW(window, GWL_EXSTYLE); // a listed application meanwhile, so the panel shows a button
+    SetWindowLongPtrW(window, GWL_EXSTYLE, (ex & ~(LONG_PTR)(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) | WS_EX_APPWINDOW);
+    ShowWindow(window, SW_SHOWMINNOACTIVE);
 }
 static void restoreWindow() {
+    bool wasMinimized = minimized;
     minimized = false;
+    if (IsIconic(window)) ShowWindow(window, SW_SHOWNOACTIVATE); // a second launch: not yet restored by the panel
+    ShowWindow(window, SW_HIDE); // the styles go back while it is hidden, so the panel button goes too
+    auto ex = GetWindowLongPtrW(window, GWL_EXSTYLE);
+    SetWindowLongPtrW(window, GWL_EXSTYLE, (ex & ~(LONG_PTR)WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
     closing = false;
     openedAt = nowMs();
     frameShown = {};
     applyGeometry();
     ShowWindow(window, SW_SHOWNA);
     SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (wasMinimized && returnTo && IsWindow(returnTo)) SetForegroundWindow(returnTo); // the panel button activated us: typing goes on where it was
     wake();
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
@@ -368,6 +381,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_RESTORE: restoreWindow(); return 0;
+        case WM_SIZE:
+            if (minimized && a == SIZE_RESTORED) PostMessageW(w, WM_RESTORE, 0, 0); // the panel button restored it
+            break;
         case WM_MOUSEMOVE: {
             setHover(hit(GET_X_LPARAM(b), GET_Y_LPARAM(b)));
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
@@ -459,7 +475,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (!paths::prepareStandalone(configPath)) return 15;
     crash::testFault();
     if (auto open = FindWindowW(KeysClass, nullptr)) { // a second launch: a minimized keyboard comes back, an open one closes
-        PostMessageW(open, IsWindowVisible(open) ? WM_CLOSE : WM_RESTORE, 0, 0);
+        PostMessageW(open, IsWindowVisible(open) && !IsIconic(open) ? WM_CLOSE : WM_RESTORE, 0, 0);
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
