@@ -440,7 +440,22 @@ inline std::vector<Device> merge(const std::vector<Device>& live, const std::str
     std::stable_sort(result.begin(), result.end(), [](const Device& a, const Device& b) { return rank(a.kind) < rank(b.kind); });
     return result;
 }
+// Low enough to warn: 15 % or less and not on a charger.
+inline bool isLow(const Device& d) { return d.percent >= 0 && d.percent <= 15 && d.charging != 1; }
+// What the memory file holds, without touching any device: the card can show it at once while the first live read runs.
+inline std::vector<Device> readMemory(const std::wstring& file) {
+    std::string memory;
+    if (HANDLE f = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr); f != INVALID_HANDLE_VALUE) {
+        char buffer[8192];
+        DWORD got = 0;
+        if (ReadFile(f, buffer, sizeof(buffer), &got, nullptr)) memory.assign(buffer, got);
+        CloseHandle(f);
+    }
+    std::string unused;
+    return merge({}, memory, unixNow(), unused);
+}
 inline std::vector<Device> readRemembering(const std::wstring& file) {
+
     std::string memory;
     if (HANDLE f = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr); f != INVALID_HANDLE_VALUE) {
         char buffer[8192];

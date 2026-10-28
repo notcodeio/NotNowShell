@@ -1954,6 +1954,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         readPowerMode();
     }
     readSettings();
+    if (mode == 1 && devicesOn) { // the remembered charge is on the card at once; the live read follows and corrects it
+        auto file = deviceMemoryFile();
+        if (!file.empty()) deviceList = battery::readMemory(file);
+    }
     if (mode == 2) readNotices();
     relayout();
     heightShown = ui::reducedMotion() ? (float)contentHeight : (float)std::min(contentHeight, mode == 1 ? px(52 + 52) : px(72 + 34));

@@ -50,6 +50,11 @@ template<class Check> void runDeviceBatteryTests(Check check) {
         check(shown.size() == 1 && shown[0].percent == 90 && shown[0].ageSeconds == 0, "battery: a device that answers again replaces its old value");
         shown = merge({}, formatRemembered({{board, now + 500}}), now, updated);
         check(shown.empty(), "battery: a value from the future (a clock that was set back) is not trusted");
+        check(isLow(board) && !isLow(mouse), "battery: 15 % without a charger is low, 70 % is not");
+        Device charging = board; charging.charging = 1;
+        Device unknown = board; unknown.percent = -1;
+        Device edge = board; edge.percent = 16;
+        check(!isLow(charging) && !isLow(unknown) && !isLow(edge), "battery: a charging device, an unknown value and 16 % are not low");
     }
     check(rank(Kind::Keyboard) < rank(Kind::Mouse) && rank(Kind::Mouse) < rank(Kind::Gamepad) && rank(Kind::Gamepad) < rank(Kind::Headset) && rank(Kind::Headset) < rank(Kind::Other), "battery: keyboards, then mice, controllers, headsets");
 }
