@@ -15,6 +15,7 @@
 #include "tiling_memory_options.hpp"
 #include "file_index_client.hpp"
 #include "launcher_query.hpp"
+#include "launcher_smart.hpp"
 #include "glass.hpp"
 #include "text_field.hpp"
 #include "night_light.hpp"
@@ -39,7 +40,7 @@ struct App {
     bool pinned = false; // [launcher] pinned: listed first while nothing is typed
     bool hidden = false; // [launcher] hidden: left out of the list, still found by search (to show it again)
     bool file = false, dir = false; // a hit from the file index (target = full path)
-    int special = 0; // 1: calculator / unit result (target = text to copy), 2: web search (target = URL)
+    int special = 0; // 1: calculator / unit / percentage / date / emoji result (target = text to copy), 2: web search (target = URL), 4: save a note (target = its text), 5: open the notes file, 6: an emoji (target = the glyph to copy, drawn in the round icon)
     std::wstring detail; // second line instead of the kind (file hits: the folder)
 };
 // Built-in tabs and the user's own (`[launcher] tabs=`, members in `[launcherTabs]`).
@@ -1158,21 +1159,39 @@ static void filter(bool keepSelection) {
         if (!web.target.empty()) specials.push_back(std::move(web));
     } else if (calculatorOn && tabKind() == CatAll) {
         double value = 0;
-        std::wstring converted;
-        App row;
-        row.special = 1;
-        if (lq::convert(raw, converted)) {
-            row.name = L"= " + converted;
-            row.target = converted;
-        } else if (lq::Calculator::evaluate(raw, value)) {
-            row.target = lq::formatNumber(value);
-            row.name = L"= " + row.target;
-        }
-        if (row.special && !row.target.empty()) {
+        std::wstring converted, answer, note, emojiWords;
+        SYSTEMTIME clock;
+        GetLocalTime(&clock);
+        lq::Civil now{clock.wYear, clock.wMonth, clock.wDay, clock.wHour, clock.wMinute};
+        auto add = [&](int kind, std::wstring name, std::wstring target, std::wstring detail) {
+            App row;
+            row.special = kind;
+            row.name = std::move(name);
+            row.target = std::move(target);
             row.folded = searchFold(row.name);
-            row.detail = tr::pick(L"Calculator · Enter copies the result", L"Калькулятор · Enter копирует результат");
+            row.detail = std::move(detail);
             specials.push_back(std::move(row));
+        };
+        auto copies = [](const wchar_t* en, const wchar_t* ru) { return std::wstring(tr::pick(en, ru)) + tr::pick(L" · Enter copies the result", L" · Enter копирует результат"); };
+        if (lq::convert(raw, converted)) add(1, L"= " + converted, converted, copies(L"Calculator", L"Калькулятор"));
+        else if (lq::percent(raw, answer)) add(1, L"= " + answer, answer, copies(L"Percentage", L"Проценты"));
+        else if (lq::whenIs(raw, now, tr::russian(), answer)) add(1, answer, answer, copies(L"Date", L"Дата"));
+        else if (lq::Calculator::evaluate(raw, value)) {
+            answer = lq::formatNumber(value);
+            add(1, L"= " + answer, answer, copies(L"Calculator", L"Калькулятор"));
         }
+        if (lq::emojiQuery(raw, emojiWords))
+            for (auto* e : lq::emojiFind(emojiWords)) {
+                std::wstring label; // the first key word in the script of the interface
+                for (auto& w : lq::words(e->keys))
+                    if ((w[0] >= 0x400 && w[0] < 0x500) == tr::russian()) { label = w; break; }
+                add(6, label, e->glyph, copies(L"Emoji", L"Эмодзи"));
+            }
+        if (lq::noteText(raw, note))
+            add(4, std::wstring(tr::pick(L"Save note: ", L"Сохранить заметку: ")) + note, note,
+                tr::pick(L"Notes · Enter adds it to the notes file in Documents", L"Заметки · Enter добавляет в файл заметок в «Документах»"));
+        else if (lq::notesOpen(raw))
+            add(5, tr::pick(L"Open the notes file", L"Открыть файл заметок"), L"", tr::pick(L"Notes · Enter opens it", L"Заметки · Enter открывает файл"));
     }
     while (!fileText.empty() && iswspace(fileText.back())) fileText.pop_back();
     auto query = searchFold(only ? std::wstring() : raw);
@@ -1305,11 +1324,42 @@ static void copyText(const std::wstring& text) {
     }
     CloseClipboard();
 }
+// The notes file: one line per note, "[date time] text", in the user's Documents folder (the "note ..." row of the search box).
+static std::wstring notesPath() {
+    PWSTR folder = nullptr;
+    std::wstring path;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &folder)) && folder) path = std::wstring(folder) + L"\\Shellarchy-notes.txt";
+    CoTaskMemFree(folder);
+    return path;
+}
+static void saveNote(const std::wstring& text) {
+    auto path = notesPath();
+    if (path.empty()) return;
+    SYSTEMTIME clock;
+    GetLocalTime(&clock);
+    auto line = lq::noteLine({clock.wYear, clock.wMonth, clock.wDay, clock.wHour, clock.wMinute}, text);
+    std::string utf8((size_t)WideCharToMultiByte(CP_UTF8, 0, line.c_str(), (int)line.size(), nullptr, 0, nullptr, nullptr), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, line.c_str(), (int)line.size(), utf8.data(), (int)utf8.size(), nullptr, nullptr);
+    HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size{};
+    GetFileSizeEx(file, &size);
+    DWORD put = 0;
+    if (!size.QuadPart) WriteFile(file, "\xEF\xBB\xBF", 3, &put, nullptr); // a new file: UTF-8 with a BOM, so Notepad reads Cyrillic
+    WriteFile(file, utf8.data(), (DWORD)utf8.size(), &put, nullptr);
+    CloseHandle(file);
+}
 static void execute() {
     if (!results.empty() && entry(results[selected]).special) {
         auto row = entry(results[selected]); // a copy
         if (row.special == 3) return; // a status row
-        if (row.special == 1) copyText(row.target);
+        if (row.special == 1 || row.special == 6) copyText(row.target);
+        else if (row.special == 4) saveNote(row.target);
+        else if (row.special == 5) {
+            auto path = notesPath();
+            if (!path.empty() && GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) saveNote(L"");
+            if (!path.empty()) run(window, path);
+        }
         else run(window, row.target);
         hideWindow();
         return;
@@ -1461,7 +1511,9 @@ static std::wstring hintText() {
         if (row.file)
             return tr::pick(L"Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close",
                             L"Enter открыть · Ctrl+Enter папка · Alt+Enter путь · Esc закрыть");
-        if (row.special == 1) return tr::pick(L"Enter copies the result · Esc close", L"Enter копирует результат · Esc закрыть");
+        if (row.special == 1 || row.special == 6) return tr::pick(L"Enter copies the result · Esc close", L"Enter копирует результат · Esc закрыть");
+        if (row.special == 4) return tr::pick(L"Enter saves the note · Esc close", L"Enter сохраняет заметку · Esc закрыть");
+        if (row.special == 5) return tr::pick(L"Enter opens the notes file · Esc close", L"Enter открывает файл заметок · Esc закрыть");
         if (row.file && !row.detail.empty() && !row.dir && hitsQuery.size() && hitsQuery[0] == L'\x01')
             return tr::pick(L"Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close", L"Enter открыть · Ctrl+Enter папка · Alt+Enter путь · Esc закрыть");
     }
@@ -1700,7 +1752,7 @@ static bool drawDirect() {
         lit = clarityLook ? std::clamp((std::min((float)line.bottom, barTop + row) - std::max((float)line.top, barTop)) / row, 0.f, 1.f) : 0.f;
         if (!app.special) requestIcon(app.target);
         bool action = app.special || app.target.rfind(L"action:", 0) == 0;
-        icon(line, app.special == 1 ? L"=" : app.special == 2 ? L"↗" : app.special == 3 ? L"…" : app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action,
+        icon(line, app.special == 1 ? L"=" : app.special == 2 ? L"↗" : app.special == 3 ? L"…" : app.special == 6 ? app.target : app.special >= 4 ? L"✎" : app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action,
              app.special ? std::wstring() : app.target);
         int textLeft = line.left + (LONG)(62 * s), textRight = line.right - (LONG)(16 * s);
         int middle = (line.top + line.bottom) / 2;

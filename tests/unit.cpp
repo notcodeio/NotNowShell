@@ -22,6 +22,7 @@
 #include "../src/mixer_model.hpp"
 #include "../src/file_index.hpp"
 #include "../src/launcher_query.hpp"
+#include "../src/launcher_smart.hpp"
 #include "../src/quick_model.hpp"
 #include "../src/clip_model.hpp"
 #include "../src/toast_model.hpp"
@@ -913,7 +914,33 @@ int main() {
         check(!lq::convert(L"5 kg to m", out) && !lq::convert(L"5 km", out) && !lq::convert(L"abc to d", out), "mixed or incomplete conversions are refused");
         check(lq::urlEncode(L"a \x0431&c") == L"a+%D0%B1%26c", "URL encoding is UTF-8 percent encoding");
         check(lq::webUrl(L"https://x/?q=%s&l=1", L"a b") == L"https://x/?q=a+b&l=1" && lq::webUrl(L"https://x", L"a").empty(), "web search URL");
-    }    {
+    }
+    {   // the smart line: percentages, dates in words, emoji, notes
+        std::wstring out;
+        check(lq::percent(L"15% от 2400", out) && out == L"360" && lq::percent(L"15% of 200", out) && out == L"30", "percent: N% of M, Russian and English");
+        check(lq::percent(L"2400 + 15%", out) && out == L"2760" && lq::percent(L"200 - 10%", out) && out == L"180" && lq::percent(L"200 * 50%", out) && out == L"100", "percent: add, subtract and take a percentage");
+        check(!lq::percent(L"50%", out) && !lq::percent(L"10 % 3", out) && !lq::percent(L"abc", out) && !lq::percent(L"% от 5", out), "percent: incomplete phrases are left to the calculator");
+        lq::Civil now{2026, 10, 28, 19, 40}; // a Wednesday
+        check(lq::weekday(now) == 3, "smart: 28 October 2026 is a Wednesday");
+        check(lq::whenIs(L"через 3 дня", now, true, out) && out == L"суббота, 31 октября 2026", "date: in 3 days, Russian");
+        check(lq::whenIs(L"in 5 days", now, false, out) && out == L"Monday, November 2, 2026", "date: in 5 days, English");
+        check(lq::whenIs(L"1 month ago", now, false, out) && out == L"Monday, September 28, 2026", "date: a month ago");
+        check(lq::whenIs(L"завтра", now, true, out) && out == L"четверг, 29 октября 2026" && lq::whenIs(L"вчера", now, true, out) && out == L"вторник, 27 октября 2026", "date: tomorrow and yesterday");
+        check(lq::whenIs(L"через 90 минут", now, true, out) && out == L"21:10, среда, 28 октября 2026", "date: minutes carry the time of day");
+        check(lq::whenIs(L"через 2 года", now, true, out) && out.find(L"2028") != std::wstring::npos, "date: years");
+        auto january = lq::shifted({2026, 1, 31, 0, 0}, 1, 'm');
+        check(january.month == 2 && january.day == 28 && lq::shifted({2026, 12, 15, 0, 0}, 2, 'm').year == 2027 && lq::shifted({2026, 1, 15, 0, 0}, -2, 'm').year == 2025, "date: months keep the day or the end of a shorter month, across years");
+        check(!lq::whenIs(L"через много дней", now, true, out) && !lq::whenIs(L"in 3 apples", now, false, out) && !lq::whenIs(L"hello", now, false, out), "date: other text is not a date");
+        check(lq::daysFromCivil(1970, 1, 1) == 0 && lq::civilFromDays(lq::daysFromCivil(2024, 2, 29)).day == 29, "date: day numbers round-trip");
+        std::wstring query;
+        check(lq::emojiQuery(L"emoji heart", query) && query == L"heart" && lq::emojiQuery(L"эмодзи сердце", query) && query == L"сердце" && lq::emojiQuery(L":rocket", query) && !lq::emojiQuery(L"emoji ", query) && !lq::emojiQuery(L"hello", query), "emoji: the prefixes that start a search");
+        auto rocket = lq::emojiFind(L"rocket");
+        check(rocket.size() == 1 && std::wstring(rocket[0]->glyph) == L"\U0001F680" && !lq::emojiFind(L"сердце").empty() && lq::emojiFind(L"zzzz").empty() && lq::emojiFind(L"heart", 2).size() == 2, "emoji: words match key prefixes in both languages");
+        check(lq::noteText(L"note buy milk", out) && out == L"buy milk" && lq::noteText(L"Заметка  позвонить маме ", out) && out == L"позвонить маме" && !lq::noteText(L"note ", out) && !lq::noteText(L"notebook", out), "notes: the prefix and the text");
+        check(lq::notesOpen(L"notes") && lq::notesOpen(L" Заметки ") && !lq::notesOpen(L"notes 1"), "notes: the bare word opens the file");
+        check(lq::noteLine(now, L"x") == L"[2026-10-28 19:40] x\r\n", "notes: a line is stamped with the minute");
+    }
+    {
         using namespace quick;
         check(cal::weekday(2026, 10, 19) == 0 && cal::weekday(2026, 10, 18) == 6 && cal::weekday(2000, 1, 1) == 5, "weekday: Monday is 0");
         check(cal::daysIn(2024, 2) == 29 && cal::daysIn(2026, 2) == 28 && cal::daysIn(1900, 2) == 28 && cal::daysIn(2000, 2) == 29 && cal::daysIn(2026, 12) == 31,
