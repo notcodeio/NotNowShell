@@ -1585,8 +1585,8 @@ static void menu(HWND w) {
         settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
         MenuItem learning;
         learning.id = ShowOnboarding;
-        learning.label = tr::pick(L"Learning Shellarchy", L"Знакомство с Shellarchy");
-        if (GetPrivateProfileIntW(L"onboarding", L"enabled", 0, host.config) != 0) // hidden until the course is finished
+        learning.label = tr::pick(L"Show the guide", L"Показать обучение");
+        if (GetPrivateProfileIntW(L"onboarding", L"enabled", 0, host.config) != 0) // hidden unless the guide is switched on
             items.insert(items.end() - 3, std::move(learning));
         items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(clipboard));

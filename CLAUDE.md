@@ -5,7 +5,7 @@ Module internals and past findings are NOT here: `docs/ARCHITECTURE.md` (how eac
 
 ## Owner decisions
 - Rename to Shellarchy (22.10.2026): work directly on `main` in `C:/dev/AetherUI` (the directory is not renamed). Build/test in a temporary source copy under `%TEMP%`; no new `build-*` folders in the repo, no changes to the owner's `build/` INI. Contract: `docs/BRAND-MIGRATION.md`. The old logon runtime stays until a deliberate `shell.ps1` Enable; a normal core start must not change the Shell policy. Entries in docs dated before 22.10.2026 are inherited history; old measurements do not certify the new build.
-- Onboarding: build `ShellarchyOnboarding.exe` from source, preserve legacy Aether-onboarding progress; regenerate media with `dev/build-onboarding-media.ps1`, never by recording the owner's screen.
+- Onboarding: `ShellarchyOnboarding.exe` is a reference guide window built from source (`docs/ARCHITECTURE.md`, "Guide window"); old Aether-onboarding progress is still read. No video for now; future clips are recorded on a test stand, never the owner's screen.
 - Release = overlay next to Explorer (`Shellarchy.exe --user-config`); hot swap / logon shell is experimental and later. Explorer stays the default file manager; without Explorer as shell, Shellarchy Files is always used.
 - Owner allows the agent to test on the real desktop, also elevated, without asking (20.10.2026). Conditions: `AGENTS.md` section 3.
 - Win+Shift+S is ours (`ShellarchySnip.exe`, `[keys] snip=`): the keyboard hook takes it from the Windows Snipping Tool. Do not give it back as a side effect.

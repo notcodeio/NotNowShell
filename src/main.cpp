@@ -55,6 +55,12 @@ static bool pending = false, pendingLazy = false, shellMode = false;
 static bool hotSwapMode = false, sessionEnding = false;
 static std::wstring configPath;
 static std::wstring root;
+// The guide opens by itself at sign-in: the first time, and once after an update that has news. Hidden unless `[onboarding] enabled=1`.
+static bool guideDue() {
+    return onboarding::enabled(configPath.c_str()) &&
+           onboarding::due(configPath, onboarding::latestRelease(onboarding::parseNews(onboarding::readText(onboarding::newsPath(root))))) !=
+               onboarding::Due::No;
+}
 static Host host;
 static bool initialized = false;
 static UINT_PTR configRevision = 0;
@@ -637,7 +643,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 7) {
                 if (gameInFront()) { SetTimer(w, 7, 15000, nullptr); return 0; }
                 KillTimer(w, 7);
-                if (onboarding::enabled(configPath.c_str()) && onboarding::firstRun(configPath) && GetFileAttributesW((root + L"\\ShellarchyOnboarding.exe").c_str()) != INVALID_FILE_ATTRIBUTES)
+                if (guideDue() && GetFileAttributesW((root + L"\\ShellarchyOnboarding.exe").c_str()) != INVALID_FILE_ATTRIBUTES)
                     PostMessageW(w, EV_COMMAND, ShowOnboarding, 0);
                 return 0;
             }
@@ -683,14 +689,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (!initialized && a != Quit && a != RestoreExplorer) {
                 startupCommands.push_back({a, b});
                 return 0;
-            }
-            if (a == Launch || a == ToggleFloat || a == GrowMaster || a == ShrinkMaster || a == Workspace || a == Workspace + 1 || a == MoveWorkspace + 1) {
-                auto foreground = GetAncestor(foregroundWindow(), GA_ROOT);
-                wchar_t cls[64]{};
-                if (foreground && GetClassNameW(foreground, cls, 64) && !wcscmp(cls, onboarding::WindowClass)) {
-                    PostMessageW(foreground, onboarding::TutorialAction, a, 0);
-                    return 0;
-                }
             }
             if (a == ShowOnboarding) {
                 if (auto existing = FindWindowW(onboarding::WindowClass, nullptr)) {
@@ -1181,23 +1179,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (auto notice : startupNotices) PostMessageW(controller, EV_TILING_NOTICE, notice.first, notice.second);
     startupNotices.clear();
     PostMessageW(controller, EV_REFRESH, 0, 0);
-    if (!flag(L"--config") && !flag(L"--no-onboarding") && !shellMode && !safeActive && onboarding::enabled(configPath.c_str()) && onboarding::firstRun(configPath))
+    if (!flag(L"--config") && !flag(L"--no-onboarding") && !shellMode && !safeActive && guideDue())
         SetTimer(controller, 7, 1800, nullptr);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == WM_HOTKEY) {
-            auto foreground = GetAncestor(foregroundWindow(), GA_ROOT);
-            wchar_t foregroundClass[64]{}, sourceClass[64]{};
-            if (foreground && GetClassNameW(foreground, foregroundClass, 64) && !wcscmp(foregroundClass, onboarding::WindowClass)) {
-                GetClassNameW(msg.hwnd, sourceClass, 64);
-                if (!wcscmp(sourceClass, L"Shellarchy.Windows")) {
-                    PostMessageW(foreground, onboarding::TutorialAction, msg.wParam, 0); continue;
-                }
-                if (!wcscmp(sourceClass, L"Shellarchy.Launcher") && msg.wParam == 1) {
-                    PostMessageW(foreground, onboarding::TutorialAction, Launch, 0); continue;
-                }
-            }
-        }
         bool handled = false;
         for (auto& m : modules)
             if (m.filter && m.filter(&msg)) {
