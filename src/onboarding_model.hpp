@@ -170,10 +170,17 @@ inline bool matches(const Section& s, std::wstring query) {
         if (lower(text).find(query) != std::wstring::npos) return true;
     return false;
 }
+// What the key really is: Windows keeps Win+L for itself (it locks the PC), so the core binds Ctrl+Alt+L instead (bind() in common.hpp).
+inline std::wstring effectiveKey(std::wstring text) {
+    std::wstring plain;
+    for (auto c : text)
+        if (!iswspace(c)) plain += (wchar_t)towlower(c);
+    return plain == L"win+l" ? std::wstring(L"Ctrl+Alt+L") : text;
+}
 inline std::wstring keyText(const wchar_t* config, const Key& key, BOOL shell) {
-    auto text = hotkeyText(config, key.key, key.fallback, shell);
+    auto text = effectiveKey(hotkeyText(config, key.key, key.fallback, shell));
     if (key.key2) {
-        auto second = hotkeyText(config, key.key2, key.fallback2, shell);
+        auto second = effectiveKey(hotkeyText(config, key.key2, key.fallback2, shell));
         auto last = text.rfind(L'+');
         // "Win+J / Win+K" reads better as "Win+J / K"
         if (last != std::wstring::npos && second.compare(0, last + 1, text, 0, last + 1) == 0) second.erase(0, last + 1);

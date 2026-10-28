@@ -1030,7 +1030,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = BodyClass;
     RegisterClassW(&wc);
     // The native caption keeps the window familiar, movable and resizable; its colours follow the theme (applyChrome).
-    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOOLWINDOW, onboarding::WindowClass, pick(L"Shellarchy · getting started", L"Shellarchy · первые шаги").c_str(),
+    window = CreateWindowExW(WS_EX_APPWINDOW, onboarding::WindowClass, pick(L"Shellarchy · getting started", L"Shellarchy · первые шаги").c_str(),
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 1040, 820, nullptr, nullptr, instance, nullptr);
     if (!window) {
         CloseHandle(mutex);

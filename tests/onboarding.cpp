@@ -77,6 +77,7 @@ static void pages(const std::wstring& exeFolder) {
     }
     auto tiling = sectionOf(pageOfId(L"tiling"));
     check(matches(*tiling, L"Tiling") && matches(*tiling, L"тайлинг") && matches(*tiling, L"  ") && !matches(*tiling, L"launcher"), "search finds a page in both languages");
+    check(effectiveKey(L"Win+L") == L"Ctrl+Alt+L" && effectiveKey(L"Win + l") == L"Ctrl+Alt+L" && effectiveKey(L"Win+T") == L"Win+T" && effectiveKey(L"Ctrl+Alt+L") == L"Ctrl+Alt+L", "Win+L is shown as the Ctrl+Alt+L the core really binds");
     // a setting written from the window goes to the INI through the shared model, validated
     auto config = tempFile(L"settings.ini");
     DeleteFileW(config.c_str());
