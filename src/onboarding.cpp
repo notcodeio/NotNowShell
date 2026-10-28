@@ -1,679 +1,663 @@
-// First-run learning centre: shipped local media + an isolated teaching desktop.
-// Practice uses the production layout solver. It does not move/hide/launch real user windows or write shell settings.
-#include "onboarding_scene.hpp"
-#include "onboarding_look.hpp"
+// The guide: a list of pages on the left, the chosen page on the right (what it is, the keys, a picture, and the settings of
+// that feature, which change right here). Nothing is rehearsed on a teaching desktop; settings go through the same model
+// and the same INI write as the settings window.
+#include "onboarding_art.hpp"
 #include "onboarding_state.hpp"
 #include "onboarding_media.hpp"
 #include "paths.hpp"
+#include "ui_menu.hpp"
+#include "vsync.hpp"
 #include <commctrl.h>
 #include <uxtheme.h>
 #include <map>
 
 namespace {
-using onboarding::Action;
-enum Button {
-    Previous = 10,
-    Next,
-    Skip,
-    Later,
-    Demo,
-    Practice,
-    Play,
-    Repeat,
-    FirstAction,
-    SecondAction,
-    ThirdAction,
-    OpenPreferences,
-    Restart,
-    LessonBase = 100,
-    Search = 200
-};
-HWND window = nullptr, videoWindow = nullptr, searchBox = nullptr;
-WNDPROC oldEdit = nullptr;
+using namespace onboarding;
+enum Id { FooterAll = 10, FooterNext = 11, FooterClose = 12, AllSettings = 13, NavBase = 100, Search = 200, SettingBase = 300 };
+constexpr int MaxSettings = 8;
+constexpr UINT FrameMessage = WM_APP + 60, CaptureMessage = WM_APP + 92, SettingMessage = WM_APP + 94;
+constexpr const wchar_t *NavClass = L"Shellarchy.Onboarding.Nav", *BodyClass = L"Shellarchy.Onboarding.Body";
+
+HWND window = nullptr, navView = nullptr, bodyView = nullptr, searchBox = nullptr;
 std::map<int, HWND> buttons;
 std::map<int, render::HwndTarget> buttonTargets;
-std::wstring config, root;
-std::wstring captureDirectory; // explicit QA option; never captures the user's screen
+std::wstring config, root, captureDirectory, query;
 BOOL shell = FALSE;
 HANDLE parent = nullptr;
-onboarding::Progress progress;
-onboarding::Desktop desktop;
-onboarding::Video video;
+Progress progress;
+std::vector<Release> releases;
+int latestNews = 0;
 ui::Style style;
 render::Device device;
-render::HwndTarget target;
-ID2D1Bitmap* poster = nullptr;
-render::BitmapOwner posterOwner;
+render::HwndTarget mainTarget, navTarget, bodyTarget;
 HFONT controlFont = nullptr;
 HBRUSH controlBrush = nullptr;
-RECT preview{};
-bool practice = false, saveFailed = false, dragging = false, playing = false, loading = false;
-bool videoStarted = false;
-int dragKind = 0;
-POINT dragOffset{};
-ULONGLONG playRequested = 0, keyFlashAt = 0;
-onboarding::look::Frame frame;
-// The learning layout follows the same palette and contrast settings as the shell.
-ui::Style paintStyle() {
-    return style;
+vsync::Pump frames;
+double lastFrame = 0;
+float fade = 1.f; // the page that was just opened fades in (reduced motion: shown at once)
+int page = WelcomePage, navScroll = 0, bodyScroll = 0, navContent = 0, bodyContent = 0, saves = 0;
+bool saveFailed = false, iconsKnown = false;
+std::wstring iconFace = L"Segoe Fluent Icons";
+unsigned visited = 0;
+std::vector<const preferences::Field*> fields; // the settings of the open page, in row order
+std::vector<std::wstring> values;
+std::vector<RECT> controlRects; // content coordinates of the controls, from the last layout
+struct NavEntry {
+    int page; // -1: a group heading
+    std::wstring text;
+    int y, h;
+};
+std::vector<NavEntry> nav;
+
+int px(float value) { return (int)lroundf(value * style.s); }
+std::wstring pick(const wchar_t* en, const wchar_t* ru) { return tr::pick(en, ru); }
+RECT shifted(RECT r, int dy) {
+    OffsetRect(&r, 0, dy);
+    return r;
 }
-int page() {
-    return progress.page;
-}
-int px(float value) {
-    return (int)lroundf(value * style.s);
-}
-void arrange();
-void centerActions();
-void refresh();
-void choosePage(int);
-void action(Action, int = 0, bool = false);
-const wchar_t* pick(const wchar_t* en, const wchar_t* ru) {
-    return tr::pick(en, ru);
-}
-void save() {
-    saveFailed = !onboarding::store(config, progress);
-}
-bool lesson() {
-    return page() >= 1 && page() <= (int)onboarding::Lessons;
-}
-bool hasVideo() {
-    return page() >= 1 && page() <= 4;
-}
-bool russian() {
-    return std::wstring(tr::pick(L"en", L"ru")) == L"ru";
-}
+int navWidth() { return px(240); }
+int footerHeight() { return px(60); }
+bool isSetting(int id) { return id >= SettingBase && id < SettingBase + MaxSettings; }
+bool unreadNews() { return progress.news < latestNews; }
+
 void applyChrome() { // title bar in the page colours (dark mode, caption/text/border colours: Windows 11)
-    auto ps = paintStyle();
-    BOOL dark = !skin::isLight(ps.bg);
-    COLORREF caption = ps.bg, ink = ps.fg, border = ps.bg;
+    BOOL dark = !skin::isLight(style.bg);
+    COLORREF caption = style.chrome, ink = style.fg, border = style.chrome;
     DwmSetWindowAttribute(window, 20, &dark, sizeof(dark));
     DwmSetWindowAttribute(window, 35, &caption, sizeof(caption));
     DwmSetWindowAttribute(window, 36, &ink, sizeof(ink));
     DwmSetWindowAttribute(window, 34, &border, sizeof(border));
 }
-std::wstring asset(const wchar_t* extension) {
-    return root + L"\\onboarding\\" + (russian() ? L"ru" : L"en") + L"\\" + onboarding::mediaStem(page()) + extension;
-}
-void invalidatePoster() {
-    render::release(poster);
-    posterOwner = {};
-}
-void stopVideo() {
-    KillTimer(window, 2);
-    video.close();
-    playing = false;
-    if (videoWindow) ShowWindow(videoWindow, SW_HIDE);
-}
-void text(int id, const wchar_t* value) {
-    SetWindowTextW(buttons[id], value);
-}
-void show(int id, bool visible) {
-    ShowWindow(buttons[id], visible ? SW_SHOWNA : SW_HIDE);
-}
-void enabled(int id, bool on) {
-    EnableWindow(buttons[id], on);
-}
-void place(int id, int x, int y, int w, int h) {
-    SetWindowPos(buttons[id], nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
-}
-bool notesMatch() {
-    wchar_t value[128]{};
-    GetWindowTextW(searchBox, value, 128);
-    std::wstring q = value;
-    if (!q.empty()) CharLowerBuffW(q.data(), (DWORD)q.size());
-    while (!q.empty() && iswspace(q.back())) q.pop_back();
-    while (!q.empty() && iswspace(q.front())) q.erase(q.begin());
-    return !q.empty() && (std::wstring(L"notes").find(q) != std::wstring::npos ||
-                          std::wstring(L"заметки").find(q) != std::wstring::npos);
-}
-std::wstring shortcut() {
-    if (page() == 1) return hotkeyText(config.c_str(), L"launcher", L"Mod+Space", shell);
-    if (page() == 2)
-        return hotkeyText(config.c_str(), L"growMaster", L"Mod+O", shell) + L" / " +
-               hotkeyText(config.c_str(), L"shrinkMaster", L"Mod+I", shell);
-    if (page() == 3) return hotkeyText(config.c_str(), L"float", L"Mod+F", shell);
-    if (page() == 4)
-        return hotkeyText(config.c_str(), L"move2", L"Mod+Shift+2", shell) + L" → " +
-               hotkeyText(config.c_str(), L"workspace2", L"Mod+2", shell);
-    if (page() == 5) return hotkeyText(config.c_str(), L"settings", L"Mod+S", shell);
-    if (page() == 6) return hotkeyText(config.c_str(), L"emergency", L"Ctrl+Alt+Shift+Escape", shell);
-    return L"";
-}
-std::wstring task() {
-    if (!practice)
-        return hasVideo()
-                   ? pick(L"Watch the clip, then select Practice. The clip is a recording of this teaching desktop.",
-                          L"Посмотрите ролик и перейдите к практике. На видео — запись этого учебного рабочего стола.")
-                   : pick(L"Look at the example, then try the action in Practice.",
-                          L"Рассмотрите пример, затем попробуйте действие в практике.");
-    if (progress.done(page()))
-        return pick(L"Done! You can repeat the exercise or continue to the next lesson.",
-                    L"Получилось! Можно повторить упражнение или перейти к следующему уроку.");
-    switch (page()) {
-        case 1:
-            return !desktop.launcher
-                       ? pick(L"Open the teaching launcher using the button or the Shellarchy logo in the preview.",
-                              L"Откройте учебный лаунчер кнопкой или нажмите логотип Shellarchy в примере.")
-                       : pick(L"Type Notes in the search field, then press Enter or Open Notes.",
-                              L"Введите «Заметки» в поле поиска, затем нажмите Enter или «Открыть заметки».");
-        case 2:
-            return desktop.windows < 2
-                       ? pick(L"Add a second window. Shellarchy will share the available space between them.",
-                              L"Добавьте второе окно. Shellarchy разделит между ними доступное место.")
-                       : pick(L"Drag the bright divider between the windows, or use Narrower / Wider.",
-                              L"Потяните яркий разделитель между окнами или нажмите «Уже» / «Шире».");
-        case 3:
-            return !desktop.floating ? pick(L"Make Notes a floating window.", L"Сделайте «Заметки» плавающим окном.")
-                   : !desktop.moved
-                       ? pick(
-                             L"Drag the Notes title bar, or use Move. Then return it to tiling.",
-                             L"Перетащите заголовок «Заметок» или нажмите «Переместить». Затем верните окно в тайлинг.")
-                       : pick(L"Return Notes to tiling. A floating window can always rejoin the layout.",
-                              L"Верните «Заметки» в тайлинг. Плавающее окно всегда можно вернуть в раскладку.");
-        case 4:
-            return desktop.notesWorkspace == 1
-                       ? pick(L"Move Notes to space 2. Moving a window does not delete or close it.",
-                              L"Перенесите «Заметки» в пространство 2. Перенос не удаляет и не закрывает окно.")
-                   : desktop.workspace == 1 && !(desktop.tasks & 2)
-                       ? pick(L"Select space 2 in the preview or press Go to 2.",
-                              L"Выберите пространство 2 в примере или нажмите «Перейти в 2».")
-                       : pick(L"Return to space 1. Your browser is waiting there.",
-                              L"Вернитесь в пространство 1. Там вас ждёт браузер.");
-        case 5:
-            return pick(L"Choose a teaching theme. Your real appearance settings will not change.",
-                        L"Выберите учебную тему. Настоящее оформление не изменится.");
-        case 6:
-            return !desktop.exitMenu
-                       ? pick(
-                             L"Open the teaching panel menu. Do not press the emergency shortcut during this exercise.",
-                             L"Откройте учебное меню панели. Аварийное сочетание во время упражнения нажимать не "
-                             L"нужно.")
-                       : pick(L"Choose Exit Shellarchy in the preview or use Rehearse exit. Only the preview will "
-                              L"change.",
-                              L"Выберите «Выйти из Shellarchy» в примере или «Проверить выход». Изменится только "
-                              L"учебный пример.");
-    }
-    return L"";
-}
-void refresh() {
-    bool learn = lesson();
-    text(Previous, pick(L"Back", L"Назад"));
-    enabled(Previous, page() > 0);
-    text(Next, page() == 0                        ? pick(L"Let's try it", L"Попробовать")
-               : page() == onboarding::FinishPage ? pick(L"Start using Shellarchy", L"Начать работу")
-                                                  : pick(L"Next lesson", L"Следующий урок"));
-    enabled(Next, !learn || progress.covered(page()));
-    text(Skip, pick(L"Skip this lesson", L"Пропустить урок"));
-    show(Skip, learn);
-    text(Later, pick(L"Continue later", L"Продолжить позже"));
-    text(Demo, pick(L"Demonstration", L"Демонстрация"));
-    text(Practice, pick(L"Practice", L"Практика"));
-    show(Demo, learn);
-    show(Practice, learn);
-    show(Play, learn && !practice && hasVideo());
-    show(Repeat, learn && (practice || hasVideo()));
-    text(Play, playing ? pick(L"Pause", L"Пауза") : pick(L"Play video", L"Смотреть видео"));
-    text(Repeat, practice ? pick(L"Try again", L"Заново") : pick(L"Replay", L"Сначала"));
-    show(OpenPreferences, page() == onboarding::FinishPage);
-    text(OpenPreferences, pick(L"Open Preferences", L"Открыть настройки"));
-    show(Restart, page() == onboarding::FinishPage);
-    text(Restart, pick(L"Repeat the course", L"Пройти ещё раз"));
-    for (int i = 1; i <= (int)onboarding::Lessons; ++i) {
-        std::wstring label = progress.done(i) ? L"✓ " : progress.covered(i) ? L"– " : std::to_wstring(i) + L"  ";
-        label += onboarding::lessonName(i);
-        SetWindowTextW(buttons[LessonBase + i], label.c_str());
-        show(LessonBase + i, false);
-    }
-    for (int id : {FirstAction, SecondAction, ThirdAction}) show(id, false);
-    if (learn && practice) {
-        show(FirstAction, true);
-        enabled(FirstAction, true);
-        enabled(SecondAction, true);
-        enabled(ThirdAction, true);
-        switch (page()) {
-            case 1:
-                text(FirstAction, desktop.launcher ? pick(L"Open Notes", L"Открыть заметки")
-                                                   : pick(L"Open launcher", L"Открыть лаунчер"));
-                enabled(FirstAction, !desktop.launcher || notesMatch());
-                break;
-            case 2:
-                text(FirstAction, pick(L"Add second window", L"Добавить второе окно"));
-                enabled(FirstAction, desktop.windows < 2);
-                show(SecondAction, true);
-                text(SecondAction, pick(L"Narrower", L"Уже"));
-                enabled(SecondAction, desktop.windows == 2);
-                show(ThirdAction, true);
-                text(ThirdAction, pick(L"Wider", L"Шире"));
-                enabled(ThirdAction, desktop.windows == 2);
-                break;
-            case 3:
-                text(FirstAction, pick(L"Float Notes", L"Плавающее окно"));
-                enabled(FirstAction, !desktop.floating);
-                show(SecondAction, true);
-                text(SecondAction, pick(L"Move", L"Переместить"));
-                enabled(SecondAction, desktop.floating);
-                show(ThirdAction, true);
-                text(ThirdAction, pick(L"Return to tiling", L"Вернуть в тайлинг"));
-                enabled(ThirdAction, desktop.floating && desktop.moved);
-                break;
-            case 4:
-                text(FirstAction, pick(L"Move Notes to 2", L"Перенести в 2"));
-                enabled(FirstAction, desktop.notesWorkspace == 1);
-                show(SecondAction, true);
-                text(SecondAction, pick(L"Go to 2", L"Перейти в 2"));
-                show(ThirdAction, true);
-                text(ThirdAction, pick(L"Back to 1", L"Вернуться в 1"));
-                break;
-            case 5:
-                text(FirstAction, pick(L"Dark preview", L"Тёмный пример"));
-                show(SecondAction, true);
-                text(SecondAction, pick(L"Light preview", L"Светлый пример"));
-                break;
-            case 6:
-                text(FirstAction, pick(L"Open panel menu", L"Меню панели"));
-                enabled(FirstAction, !desktop.restored);
-                show(SecondAction, true);
-                text(SecondAction, pick(L"Rehearse exit", L"Проверить выход"));
-                enabled(SecondAction, desktop.exitMenu);
-                break;
+void findIcons() {
+    iconsKnown = false;
+    IDWriteFontCollection* fonts = nullptr;
+    if (!device.factories() || FAILED(device.write->GetSystemFontCollection(&fonts, FALSE)) || !fonts) return;
+    UINT32 index = 0;
+    BOOL found = FALSE;
+    for (const wchar_t* face : {L"Segoe Fluent Icons", L"Segoe MDL2 Assets"}) {
+        found = FALSE;
+        if (SUCCEEDED(fonts->FindFamilyName(face, &index, &found)) && found) {
+            iconFace = face;
+            iconsKnown = true;
+            break;
         }
     }
-    centerActions();
-    ShowWindow(searchBox, practice && page() == 1 && desktop.launcher ? SW_SHOWNA : SW_HIDE);
-    SetPropW(window, L"Shellarchy.Onboarding.Page", (HANDLE)(UINT_PTR)(page() + 1));
-    SetPropW(window, L"Shellarchy.Onboarding.Completed", (HANDLE)(UINT_PTR)progress.completed);
-    SetPropW(window, L"Shellarchy.Onboarding.Practice", (HANDLE)(UINT_PTR)practice);
-    SetPropW(window, L"Shellarchy.Onboarding.VideoState", (HANDLE)(UINT_PTR)video.state());
-    SetPropW(window, L"Shellarchy.Onboarding.VideoFailed", (HANDLE)(UINT_PTR)video.failed);
-    SetPropW(window, L"Shellarchy.Onboarding.VideoError", (HANDLE)(INT_PTR)video.lastError);
-    InvalidateRect(window, nullptr, FALSE);
-    for (auto& button : buttons) InvalidateRect(button.second, nullptr, FALSE);
+    render::release(fonts);
 }
-void choosePage(int next) {
-    stopVideo();
-    practice = false;
-    dragging = false;
-    ReleaseCapture();
-    video.failed = false;
-    video.lastError = S_OK;
-    progress.page = std::clamp(next, 0, onboarding::FinishPage);
-    desktop = {};
-    if (page() == 3) desktop.windows = 2;
-    SetWindowTextW(searchBox, L"");
-    invalidatePoster();
-    save();
-    arrange();
-    refresh();
-    SetFocus(buttons[!lesson() ? Next : hasVideo() ? Play : Practice]);
+void glyph(const ui::Canvas& c, const std::wstring& code, const RECT& box, float size, D2D1_COLOR_F ink) {
+    if (iconsKnown) render::text(c.rt, c.write, code, box, iconFace.c_str(), size * c.st.s, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
-void action(Action a, int value,
-            bool quiet) { // quiet: a drag in progress, only the stage is redrawn (no flicker of the buttons)
-    if (!practice || !lesson()) return;
-    if (!quiet) {
-        keyFlashAt = GetTickCount64();
-        SetTimer(window, 3, 40, nullptr);
-    }
-    auto tasks = desktop.tasks;
-    bool finished = desktop.perform(page(), a, value);
-    if (finished) {
-        progress.complete(page());
-        save();
-    }
-    if (!quiet || finished || desktop.tasks != tasks)
-        refresh();
-    else
-        InvalidateRect(window, &frame.stageFrame, FALSE);
-    if (a == Action::OpenLauncher && desktop.launcher) SetFocus(searchBox);
+std::wstring settingTitle(const preferences::Field& f) { return preferences::fieldName(f); }
+std::wstring shown(const preferences::Field& f, const std::wstring& value) {
+    if (f.kind == preferences::Kind::Choice || f.kind == preferences::Kind::Preset) return preferences::choiceLabel(f, value);
+    return value;
 }
-void performButton(int id) {
-    switch (id) {
-        case FirstAction:
-            if (page() == 1) {
-                if (!desktop.launcher)
-                    action(Action::OpenLauncher);
-                else if (notesMatch())
-                    action(Action::LaunchNotes);
+void loadValues() {
+    fields.clear();
+    values.clear();
+    if (auto s = sectionOf(page))
+        for (auto& setting : s->fields)
+            if (auto f = fieldOf(setting)) {
+                fields.push_back(f);
+                values.push_back(valueOf(config.c_str(), *f));
             }
-            if (page() == 2) action(Action::AddWindow);
-            if (page() == 3) action(Action::FloatWindow);
-            if (page() == 4) action(Action::MoveToSecond);
-            if (page() == 5) action(Action::ChooseTheme, 0);
-            if (page() == 6) action(Action::OpenExitMenu);
-            break;
-        case SecondAction:
-            if (page() == 2) action(Action::ResizeSplit, desktop.ratio - 6);
-            if (page() == 3) action(Action::MoveWindow);
-            if (page() == 4) action(Action::VisitSecond);
-            if (page() == 5) action(Action::ChooseTheme, 1);
-            if (page() == 6) action(Action::RestoreDesktop);
-            break;
-        case ThirdAction:
-            if (page() == 2) action(Action::ResizeSplit, desktop.ratio + 6);
-            if (page() == 3) action(Action::TileWindow);
-            if (page() == 4) action(Action::ReturnFirst);
-            break;
-    }
 }
-void playVideo(bool rewind = false) {
-    if (!hasVideo() || practice) return;
-    bool fresh = !video.exists();
-    if (fresh) videoStarted = false;
-    if (fresh && !video.open(asset(L".mp4"), videoWindow)) {
-        refresh();
-        return;
-    }
-    if (rewind || video.fraction() > .98) video.seek(0);
-    if (playing && !rewind) {
-        video.pause();
-        playing = false;
-        playRequested = 0;
-    } else {
-        playing = fresh || video.play();
-        playRequested = GetTickCount64();
-        if (playing) ShowWindow(videoWindow, SW_SHOWNA);
-    }
-    SetTimer(window, 2, 200, nullptr);
-    refresh();
+void notifyCore() {
+    if (auto core = FindWindowW(L"Shellarchy.Controller", nullptr)) PostMessageW(core, EV_COMMAND, ReloadConfig, 0);
 }
-void command(int id) {
-    if (loading) return;
-    if (id > LessonBase && id <= LessonBase + (int)onboarding::Lessons) {
-        choosePage(id - LessonBase);
-        return;
-    }
-    switch (id) {
-        case Previous: choosePage(page() - 1); break;
-        case Next:
-            if (page() == onboarding::FinishPage) {
-                if ((progress.completed | progress.skipped) != onboarding::AllLessons) {
-                    for (int i = 1; i <= (int)onboarding::Lessons; ++i)
-                        if (!progress.covered(i)) {
-                            choosePage(i);
-                            return;
-                        }
+void publish() {
+    SetPropW(window, L"Shellarchy.Onboarding.Page", (HANDLE)(UINT_PTR)(page + 1));
+    SetPropW(window, L"Shellarchy.Onboarding.Visited", (HANDLE)(UINT_PTR)visited);
+    SetPropW(window, L"Shellarchy.Onboarding.Settings", (HANDLE)(UINT_PTR)fields.size());
+    SetPropW(window, L"Shellarchy.Onboarding.Saves", (HANDLE)(UINT_PTR)saves);
+    SetPropW(window, L"Shellarchy.Onboarding.Failed", (HANDLE)(UINT_PTR)saveFailed);
+    SetPropW(window, L"Shellarchy.Onboarding.News", (HANDLE)(UINT_PTR)progress.news);
+}
+void store() { onboarding::store(config, progress); }
+
+// ---- the page ---------------------------------------------------------------------------------------------------------
+struct Out {
+    int height = 0;
+    std::vector<RECT> controls;
+};
+RECT bodyClient() {
+    RECT r{};
+    if (bodyView) GetClientRect(bodyView, &r);
+    return r;
+}
+std::wstring newsTitle(const NewsItem& item) { return std::wstring(tr::pick(L"en", L"ru")) == L"ru" && !item.titleRu.empty() ? item.titleRu : item.titleEn; }
+std::wstring newsText(const NewsItem& item) { return std::wstring(tr::pick(L"en", L"ru")) == L"ru" && !item.titleRu.empty() ? item.textRu : item.textEn; }
+// Lays the open page out and, when `c` is given, draws it (scrolled by bodyScroll). One code path, so the controls sit
+// exactly where the text says they do.
+Out flow(const ui::Canvas* c) {
+    using namespace look;
+    Out out;
+    int W = bodyClient().right, m = px(24), cw = std::min(W - 2 * m, px(760)), x0 = (W - cw) / 2, y = px(22), dy = -bodyScroll;
+    auto height = [&](const std::wstring& t, int w, float size, DWRITE_FONT_WEIGHT wt) {
+        return textHeight(device.write, style.face, t, w, size * style.s, wt);
+    };
+    auto para = [&](const std::wstring& t, int x, int w, float size, DWRITE_FONT_WEIGHT wt, float alpha) {
+        int h = height(t, w, size, wt);
+        if (c) wrap(*c, t, shifted(RECT{x, y, x + w, y + h}, dy), size, wt, c->fg(alpha));
+        y += h;
+        return h;
+    };
+    auto caption = [&](const std::wstring& t) {
+        if (c) c->text(t, shifted(RECT{x0 + px(4), y, x0 + cw, y + px(16)}, dy), ui::font::Label, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg(.6f));
+        y += px(24);
+    };
+    auto art = [&](Art kind) {
+        RECT card{x0, y, x0 + cw, y + px(176)};
+        if (c) {
+            RECT at = shifted(card, dy);
+            ui::card(*c, render::rect(at));
+            art::draw(*c, at, kind);
+        }
+        y += px(176) + px(16);
+    };
+    auto heading = [&](const std::wstring& t) {
+        float size = ui::font::scaled(28);
+        int h = height(t, cw, size, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        if (c) wrap(*c, t, shifted(RECT{x0, y, x0 + cw, y + h}, dy), size, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
+        y += h + px(12);
+    };
+    struct Row {
+        std::wstring label, keys;
+        int h;
+        bool bullet;
+    };
+    auto rows = [&](const std::vector<Row>& list, int pad) {
+        int total = 0;
+        for (auto& r : list) total += r.h;
+        RECT card{x0, y, x0 + cw, y + total};
+        if (c) ui::card(*c, render::rect(shifted(card, dy)));
+        int top = y;
+        for (size_t i = 0; i < list.size(); ++i) {
+            auto& r = list[i];
+            if (c) {
+                if (i) ui::divider(*c, (float)(x0 + pad), (float)(x0 + cw - pad), (float)(top + dy));
+                int capsW = r.keys.empty() ? 0 : keysWidth(device.write, style, r.keys), left = x0 + pad + (r.bullet ? px(16) : 0);
+                if (r.bullet) c->fill(render::rect(shifted(RECT{x0 + pad + px(2), top + r.h / 2 - px(3), x0 + pad + px(8), top + r.h / 2 + px(3)}, dy)), 3.f, c->accent());
+                wrap(*c, r.label, shifted(RECT{left, top, x0 + cw - pad - capsW - (capsW ? px(12) : 0), top + r.h}, dy), ui::font::Text,
+                     DWRITE_FONT_WEIGHT_NORMAL, c->fg(r.bullet ? .8f : .95f), DWRITE_TEXT_ALIGNMENT_LEADING, true);
+                if (capsW) drawKeys(*c, shifted(RECT{x0 + cw - pad - capsW, top, x0 + cw - pad, top + r.h}, dy), r.keys);
+            }
+            top += r.h;
+        }
+        y += total + px(18);
+    };
+
+    if (page == WelcomePage) {
+        heading(pick(L"Welcome to Shellarchy", L"Добро пожаловать в Shellarchy"));
+        para(pick(L"Shellarchy keeps your windows in order, puts programs, files and settings one key press away, and stays out of your way. This guide is a short tour of what it can do.",
+                  L"Shellarchy наводит порядок в окнах, держит программы, файлы и настройки на расстоянии одной клавиши и не мешает работать. Это короткий обзор того, что он умеет."),
+             x0, cw, ui::font::Paragraph + 1, DWRITE_FONT_WEIGHT_NORMAL, .8f);
+        y += px(10);
+        para(pick(L"Pick any topic on the left. Each page says what the feature is, which keys to press and which settings you can change right here. Nothing in the guide touches your files or windows. You can open it again from the panel menu or from the settings.",
+                  L"Выберите любую тему слева. На странице написано, что это за возможность, какие клавиши нажимать и какие настройки можно поменять прямо здесь. Ничего в обучении не трогает ваши файлы и окна. Открыть его снова можно из меню панели или из настроек."),
+             x0, cw, ui::font::Paragraph + 1, DWRITE_FONT_WEIGHT_NORMAL, .8f);
+        y += px(22);
+        art(Art::Welcome);
+    } else if (page == NewsPage) {
+        heading(pick(L"What's new", L"Что нового"));
+        art(Art::News);
+        if (releases.empty()) {
+            std::vector<Row> none = {{pick(L"Nothing new yet.", L"Пока ничего нового нет."), L"", px(52), false}};
+            rows(none, px(16));
+        }
+        std::vector<const Release*> order;
+        for (auto& r : releases) order.push_back(&r);
+        std::sort(order.begin(), order.end(), [](auto a, auto b) { return a->id > b->id; });
+        for (auto r : order) {
+            caption(pick(L"VERSION ", L"ВЕРСИЯ ") + r->version);
+            int pad = px(16), w = cw - 2 * pad, total = 0;
+            std::vector<std::pair<int, int>> heights;
+            for (auto& item : r->items) {
+                int th = height(newsTitle(item), w, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD),
+                    xh = newsText(item).empty() ? 0 : height(newsText(item), w, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL);
+                heights.push_back({th, xh});
+                total += th + xh + 2 * px(12) + (xh ? px(2) : 0);
+            }
+            RECT card{x0, y, x0 + cw, y + total};
+            if (c) ui::card(*c, render::rect(shifted(card, dy)));
+            int top = y;
+            for (size_t i = 0; i < r->items.size(); ++i) {
+                int rowH = heights[i].first + heights[i].second + 2 * px(12) + (heights[i].second ? px(2) : 0);
+                if (c) {
+                    if (i) ui::divider(*c, (float)(x0 + pad), (float)(x0 + cw - pad), (float)(top + dy));
+                    wrap(*c, newsTitle(r->items[i]), shifted(RECT{x0 + pad, top + px(12), x0 + cw - pad, top + px(12) + heights[i].first}, dy), ui::font::Text,
+                         DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
+                    if (heights[i].second)
+                        wrap(*c, newsText(r->items[i]), shifted(RECT{x0 + pad, top + px(14) + heights[i].first, x0 + cw - pad, top + rowH - px(12)}, dy),
+                             ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c->fg(ui::alpha::Hint));
                 }
-                progress.finished = true;
-                save();
-                DestroyWindow(window);
-            } else if (progress.advance())
-                choosePage(page());
-            break;
-        case Skip:
-            progress.skip();
-            save();
-            if (progress.advance()) choosePage(page());
-            break;
-        case Later:
-            save();
-            DestroyWindow(window);
-            break;
-        case Demo:
-            practice = false;
-            stopVideo();
-            arrange();
-            refresh();
-            break;
-        case Practice:
-            practice = true;
-            stopVideo();
-            arrange();
-            refresh();
-            SetFocus(buttons[FirstAction]);
-            break;
-        case Play: playVideo(); break;
-        case Repeat:
-            if (practice) {
-                desktop = {};
-                if (page() == 3) desktop.windows = 2;
-                SetWindowTextW(searchBox, L"");
-                refresh();
-            } else
-                playVideo(true);
-            break;
-        case Restart:
-            progress = {};
-            progress.seen = true;
-            choosePage(0);
-            break;
-        case OpenPreferences:
-            if (auto core = FindWindowW(L"Shellarchy.Controller", nullptr))
-                PostMessageW(core, EV_COMMAND, ShowSettings, 0);
-            break;
-        case FirstAction:
-        case SecondAction:
-        case ThirdAction: performButton(id); break;
-    }
-}
-void centerActions() { // centre the visible buttons of the modes row and of the exercise row (their number differs per
-                       // lesson)
-    auto widthFor = [&](int id, const RECT& bounds) {
-        return std::max((int)(bounds.right - bounds.left),
-                        (int)std::ceil(ui::measure(device.write, title(buttons[id]), style.face, ui::font::Text * style.s) + 32 * style.s));
-    };
-    auto row = [&](std::vector<std::pair<int, RECT>> items) {
-        std::vector<std::pair<int, RECT>> shown;
-        for (auto item : items)
-            if (IsWindowVisible(buttons[item.first])) {
-                item.second.right = item.second.left + widthFor(item.first, item.second);
-                shown.push_back(item);
+                top += rowH;
             }
-        if (shown.empty()) return;
-        int gap = px(8), total = -gap;
-        for (auto& item : shown) total += item.second.right - item.second.left + gap;
-        int x = (frame.stageFrame.left + frame.stageFrame.right) / 2 - total / 2;
-        for (auto& item : shown) {
-            int w = item.second.right - item.second.left;
-            place(item.first, x, item.second.top, w, item.second.bottom - item.second.top);
-            x += w + gap;
+            y += total + px(18);
         }
-    };
-    row({{Demo, frame.demo}, {Practice, frame.practice}, {Play, frame.play}, {Repeat, frame.repeat}});
-    row({{FirstAction, frame.act[0]}, {SecondAction, frame.act[1]}, {ThirdAction, frame.act[2]}});
-    row({{OpenPreferences, frame.prefs}, {Restart, frame.restart}});
-    int backWidth = widthFor(Previous, frame.back), laterWidth = widthFor(Later, frame.later);
-    place(Previous, frame.back.left, frame.back.top, backWidth, frame.back.bottom - frame.back.top);
-    place(Later, frame.back.left + backWidth + px(8), frame.later.top, laterWidth, frame.later.bottom - frame.later.top);
-    int nextWidth = widthFor(Next, frame.next), skipWidth = widthFor(Skip, frame.skip);
-    place(Next, (frame.next.left + frame.next.right - nextWidth) / 2, frame.next.top, nextWidth, frame.next.bottom - frame.next.top);
-    place(Skip, frame.skip.right - skipWidth, frame.skip.top, skipWidth, frame.skip.bottom - frame.skip.top);
+    } else if (auto s = sectionOf(page)) {
+        int icon = px(44), titleH = (int)(ui::font::scaled(21) * style.s * 1.35f), givesH = (int)(ui::font::Text * style.s * 1.45f), block = std::max(icon, titleH + givesH);
+        if (c) {
+            RECT plate = shifted(RECT{x0, y, x0 + icon, y + icon}, dy);
+            COLORREF fill = plaque(style, page);
+            c->fill(render::rect(plate), 11.f, render::color(fill));
+            if (iconsKnown) glyph(*c, s->glyph, plate, 22, render::color(skin::onAccent(fill)));
+            else c->text(pick(s->name.en, s->name.ru).substr(0, 1), plate, ui::font::scaled(20), DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(fill)), DWRITE_TEXT_ALIGNMENT_CENTER);
+            c->text(pick(s->name), shifted(RECT{x0 + icon + px(14), y, x0 + cw, y + titleH}, dy), ui::font::scaled(21), DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
+            c->text(pick(s->gives), shifted(RECT{x0 + icon + px(14), y + titleH, x0 + cw, y + titleH + givesH}, dy), ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.7f));
+        }
+        y += block + px(16);
+        art(s->art);
+        para(pick(s->what), x0 + px(4), cw - px(8), ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, .8f);
+        y += px(20);
+        int pad = px(16);
+        std::vector<Row> list;
+        for (auto& key : s->keys) {
+            auto label = pick(key.en, key.ru);
+            auto caps = keyText(config.c_str(), key, shell);
+            int labelW = cw - 2 * pad - keysWidth(device.write, style, caps) - px(12);
+            list.push_back({label, caps, std::max(px(48), height(label, labelW, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL) + px(20)), false});
+        }
+        for (auto& g : s->gestures) {
+            auto label = pick(g);
+            list.push_back({label, L"", std::max(px(48), height(label, cw - 2 * pad - px(16), ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL) + px(20)), true});
+        }
+        if (!list.empty()) {
+            caption(s->keys.empty() ? pick(L"GESTURES", L"ЖЕСТЫ") : pick(L"KEYS", L"КЛАВИШИ"));
+            rows(list, pad);
+        }
+        if (!fields.empty()) {
+            caption(pick(L"SETTINGS", L"НАСТРОЙКИ"));
+            struct Setting {
+                int h, cw, ch;
+            };
+            int total = 0;
+            std::vector<Setting> sizes;
+            for (size_t i = 0; i < fields.size(); ++i) {
+                bool toggle = fields[i]->kind == preferences::Kind::Toggle;
+                int ctlW = toggle ? px(44) : fields[i]->kind == preferences::Kind::Number ? px(150) : px(220), ctlH = toggle ? px(24) : px(34);
+                int textW = cw - 2 * pad - ctlW - px(20);
+                int h = height(settingTitle(*fields[i]), textW, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL) +
+                        height(pick(s->fields[i].hintEn, s->fields[i].hintRu), textW, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL) + px(24);
+                sizes.push_back({std::max(h, px(60)), ctlW, ctlH});
+                total += sizes.back().h;
+            }
+            RECT card{x0, y, x0 + cw, y + total};
+            if (c) ui::card(*c, render::rect(shifted(card, dy)));
+            int top = y;
+            for (size_t i = 0; i < fields.size(); ++i) {
+                int textW = cw - 2 * pad - sizes[i].cw - px(20);
+                if (c) {
+                    if (i) ui::divider(*c, (float)(x0 + pad), (float)(x0 + cw - pad), (float)(top + dy));
+                    int th = height(settingTitle(*fields[i]), textW, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL);
+                    wrap(*c, settingTitle(*fields[i]), shifted(RECT{x0 + pad, top + px(12), x0 + pad + textW, top + px(12) + th}, dy), ui::font::Text,
+                         DWRITE_FONT_WEIGHT_NORMAL, c->fg(.95f));
+                    wrap(*c, pick(s->fields[i].hintEn, s->fields[i].hintRu), shifted(RECT{x0 + pad, top + px(14) + th, x0 + pad + textW, top + sizes[i].h - px(8)}, dy),
+                         ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, c->fg(ui::alpha::Hint));
+                }
+                int cy = top + (sizes[i].h - sizes[i].ch) / 2;
+                out.controls.push_back(RECT{x0 + cw - pad - sizes[i].cw, cy, x0 + cw - pad, cy + sizes[i].ch});
+                top += sizes[i].h;
+            }
+            y += total + px(18);
+        }
+    }
+    out.height = y + px(6);
+    return out;
 }
-onboarding::look::Flow measureFlow(const RECT& client) {
-    onboarding::look::Flow flow;
-    if (!device.factories() || !device.write) return flow;
-    int headingW = 0, bodyW = 0;
-    onboarding::look::columnWidths(client, style.s, headingW, bodyW);
-    flow.headingH = onboarding::look::textHeight(device.write, style.face, onboarding::heading(page()), headingW,
-                                                 ui::font::scaled(onboarding::look::headingSize(client.right, style.s)) * style.s,
-                                                 DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    flow.bodyH = onboarding::look::textHeight(device.write, style.face, onboarding::explanation(page()), bodyW,
-                                              ui::font::scaled(16.f) * style.s, DWRITE_FONT_WEIGHT_NORMAL);
-    return flow;
+
+// ---- layout of the window ---------------------------------------------------------------------------------------------
+RECT searchRect() {
+    int editH = (int)(ui::font::Text * style.s * 1.45f);
+    return RECT{px(12), px(12), navWidth() - px(12), px(12) + std::max(px(32), editH + px(12))};
+}
+void placeButton(int id, int x, int y, int w, int h, bool visible) {
+    SetWindowPos(buttons[id], nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+}
+int clampScroll(int value, int content, int view) { return std::clamp(value, 0, std::max(0, content - view)); }
+void placeNav() {
+    RECT r{};
+    GetClientRect(navView, &r);
+    navScroll = clampScroll(navScroll, navContent, r.bottom);
+    std::vector<bool> shownPage(pageCount(), false);
+    for (auto& e : nav)
+        if (e.page >= 0) {
+            shownPage[e.page] = true;
+            placeButton(NavBase + e.page, px(8), e.y - navScroll, r.right - px(16), e.h, true);
+        }
+    for (int p = 0; p < pageCount(); ++p)
+        if (!shownPage[p]) placeButton(NavBase + p, 0, 0, 1, 1, false);
+    InvalidateRect(navView, nullptr, FALSE);
+}
+void rebuildNav() {
+    nav.clear();
+    int y = px(4), itemH = px(36);
+    bool filtering = false;
+    for (auto ch : query) filtering |= !iswspace(ch);
+    auto item = [&](int p) {
+        nav.push_back({p, pageName(p), y, itemH});
+        y += itemH + px(2);
+    };
+    if (!filtering) {
+        item(WelcomePage);
+        item(NewsPage);
+    }
+    bool any = false;
+    for (int g = 0; g < 3; ++g) {
+        bool first = true;
+        for (size_t i = 0; i < sections().size(); ++i)
+            if (sections()[i].group == g && matches(sections()[i], query)) {
+                if (first) {
+                    y += px(first && (!nav.empty()) ? 12 : 0);
+                    nav.push_back({-1, groupName(g), y, px(24)});
+                    y += px(26);
+                    first = false;
+                }
+                item(FirstSection + (int)i);
+                any = true;
+            }
+    }
+    if (filtering && !any) nav.push_back({-1, pick(L"Nothing found", L"Ничего не найдено"), y, px(24)}), y += px(26);
+    navContent = y + px(6);
+    placeNav();
+}
+void placeBody() {
+    RECT r = bodyClient();
+    bodyScroll = clampScroll(bodyScroll, bodyContent, r.bottom);
+    for (int j = 0; j < MaxSettings; ++j) {
+        bool on = j < (int)fields.size() && j < (int)controlRects.size();
+        if (on) {
+            RECT b = shifted(controlRects[j], -bodyScroll);
+            placeButton(SettingBase + j, b.left, b.top, b.right - b.left, b.bottom - b.top, true);
+        } else
+            placeButton(SettingBase + j, 0, 0, 1, 1, false);
+    }
+    InvalidateRect(bodyView, nullptr, FALSE);
+}
+void layoutBody() {
+    auto out = flow(nullptr);
+    bodyContent = out.height;
+    controlRects = out.controls;
+    placeBody();
+}
+void updateFooter() {
+    RECT r{};
+    GetClientRect(window, &r);
+    auto sec = sectionOf(page);
+    std::wstring next, all = pick(L"All settings of this section…", L"Все настройки раздела…");
+    if (!sec) next = pick(L"Start", L"Начать");
+    else if (page + 1 < pageCount()) next = pick(L"Next: ", L"Дальше: ") + pageName(page + 1);
+    else next = pick(L"Done", L"Готово");
+    SetWindowTextW(buttons[FooterNext], next.c_str());
+    SetWindowTextW(buttons[FooterAll], all.c_str());
+    SetWindowTextW(buttons[FooterClose], pick(L"Close", L"Закрыть").c_str());
+    int h = px(36), y = r.bottom - footerHeight() + (footerHeight() - h) / 2, right = r.right - px(24), gap = px(8);
+    auto width = [&](int id) { return std::max(px(96), (int)ceilf(ui::measure(device.write, title(buttons[id]), style.face, ui::font::Text * style.s)) + px(36)); };
+    int w = width(FooterNext);
+    placeButton(FooterNext, right - w, y, w, h, true);
+    right -= w + gap;
+    int second = sec ? FooterAll : FooterClose;
+    w = width(second);
+    placeButton(second, right - w, y, w, h, true);
+    placeButton(sec ? FooterClose : FooterAll, 0, 0, 1, 1, false);
 }
 void arrange() {
     if (!window) return;
-    RECT client{};
-    GetClientRect(window, &client);
-    frame = onboarding::look::arrange(client, style.s, lesson(), page() == onboarding::FinishPage, measureFlow(client));
-    preview = frame.stage;
-    auto put = [&](int id, const RECT& r) {
-        place(id, r.left, r.top, r.right - r.left, r.bottom - r.top);
-    };
-    for (int i = 1; i <= (int)onboarding::Lessons; ++i)
-        place(LessonBase + i, 0, 0, 1, 1); // the steps in the header/footer replace the list
-    put(Demo, frame.demo);
-    put(Practice, frame.practice);
-    put(Play, frame.play);
-    put(Repeat, frame.repeat);
-    put(FirstAction, frame.act[0]);
-    put(SecondAction, frame.act[1]);
-    put(ThirdAction, frame.act[2]);
-    put(Later, frame.later);
-    put(Previous, frame.back);
-    put(Skip, frame.skip);
-    put(Next, frame.next);
-    put(OpenPreferences, frame.prefs);
-    put(Restart, frame.restart);
-    centerActions();
-    // Native EDIT for real IME, selection, accessibility and keyboard behavior in the teaching launcher.
-    float sx = (preview.right - preview.left) / 960.f, sy = (preview.bottom - preview.top) / 480.f;
-    SetWindowPos(searchBox, nullptr, preview.left + (int)(272 * sx), preview.top + (int)(118 * sy), (int)(410 * sx),
-                 (int)(40 * sy), SWP_NOZORDER | SWP_NOACTIVATE);
-    SetWindowPos(videoWindow, nullptr, preview.left, preview.top, preview.right - preview.left,
-                 preview.bottom - preview.top, SWP_NOZORDER | SWP_NOACTIVATE);
-    video.update();
-}
-void drawPreview(ID2D1RenderTarget* rt) {
-    if (!posterOwner.is(rt)) {
-        invalidatePoster();
-        poster = onboarding::loadPoster(rt, asset(L".png"));
-        posterOwner.take(rt);
-    }
-    if (practice || !poster) {
-        auto transform =
-            D2D1::Matrix3x2F::Scale((preview.right - preview.left) / 960.f, (preview.bottom - preview.top) / 480.f) *
-            D2D1::Matrix3x2F::Translation((float)preview.left, (float)preview.top);
-        rt->SetTransform(transform);
-        // scene clears the whole target only for an off-screen export. Clip and a compatible target keep chrome intact.
-        ID2D1BitmapRenderTarget* canvas = nullptr;
-        if (SUCCEEDED(rt->CreateCompatibleRenderTarget(D2D1::SizeF(960, 480), &canvas))) {
-            canvas->BeginDraw();
-            onboarding::scene(canvas, device.write, practice ? desktop : onboarding::demonstration(page(), .6), page());
-            if (SUCCEEDED(canvas->EndDraw())) {
-                ID2D1Bitmap* b = nullptr;
-                canvas->GetBitmap(&b);
-                if (b) {
-                    rt->DrawBitmap(b, D2D1::RectF(0, 0, 960, 480));
-                    b->Release();
-                }
-            }
-            canvas->Release();
-        }
-        rt->SetTransform(D2D1::Matrix3x2F::Identity());
-    } else
-        rt->DrawBitmap(poster, render::rect(preview));
-}
-void paintTo(ID2D1RenderTarget* rt) {
-    using namespace onboarding::look;
     RECT r{};
     GetClientRect(window, &r);
-    ui::Style ps = paintStyle();
-    ui::Canvas c{rt, device.write, ps};
-    rt->Clear(render::color(ps.bg));
-    auto align = DWRITE_TEXT_ALIGNMENT_CENTER;
-    COLORREF keyFill = ps.field, keyLine = ui::blend(ps.bg, ps.fg, 22);
-    // stage: a dark device frame; the teaching desktop is cut to the same rounded shape (no square corners inside the
-    // frame)
-    COLORREF frameInk = skin::isLight(ps.bg) ? RGB(29, 29, 31) : RGB(28, 28, 30);
-    c.fill(render::rect(frame.stageFrame), 18, render::color(frameInk));
-    ID2D1RoundedRectangleGeometry* mask = nullptr;
-    ID2D1Layer* layer = nullptr;
-    if (device.d2dFactory &&
-        SUCCEEDED(device.d2dFactory->CreateRoundedRectangleGeometry(
-            D2D1::RoundedRect(render::rect(preview), (float)px(10), (float)px(10)), &mask)) &&
-        SUCCEEDED(rt->CreateLayer(nullptr, &layer)))
-        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), mask, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                            D2D1::IdentityMatrix(), 1.f, nullptr,
-                                            D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE),
-                      layer);
-    else {
-        render::release(mask);
-        render::release(layer);
-        mask = nullptr;
-        layer = nullptr;
+    int navW = navWidth(), bottom = px(56);
+    auto s = searchRect();
+    int editH = (int)(ui::font::Text * style.s * 1.45f);
+    SetWindowPos(searchBox, nullptr, s.left + px(10), s.top + (s.bottom - s.top - editH) / 2, s.right - s.left - px(20), editH, SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(navView, nullptr, 0, s.bottom + px(8), navW, std::max(10L, r.bottom - (s.bottom + px(8)) - bottom), SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(bodyView, nullptr, navW, 0, std::max(10L, r.right - navW), std::max(10L, r.bottom - footerHeight()), SWP_NOZORDER | SWP_NOACTIVATE);
+    placeButton(AllSettings, px(12), r.bottom - bottom + px(10), navW - px(24), px(36), true);
+    rebuildNav();
+    layoutBody();
+    updateFooter();
+    InvalidateRect(window, nullptr, FALSE);
+}
+void startFade() {
+    if (ui::reducedMotion()) {
+        fade = 1.f;
+        return;
     }
-    drawPreview(rt);
-    if (layer) {
-        rt->PopLayer();
-        render::release(layer);
-        render::release(mask);
+    fade = 0.f;
+    lastFrame = 0;
+    if (!frames.running()) frames.start(window, FrameMessage, 0);
+    frames.enable(true);
+}
+void showPage(int next) {
+    next = std::clamp(next, 0, pageCount() - 1);
+    page = next;
+    if (page >= FirstSection) visited |= 1u << (page - FirstSection);
+    if (page == NewsPage && progress.news != latestNews) {
+        progress.news = latestNews;
+        store();
     }
-    bool inLesson = lesson();
-    // steps: dots at the bottom
-    for (int i = 0; i < 6; ++i) {
-        bool current = page() == i + 1, done = progress.done(i + 1);
-        const RECT& s = frame.steps[i];
-        float cx = (s.left + s.right) / 2.f, cy = (s.top + s.bottom) / 2.f, rad = (s.right - s.left) / 2.f;
-        ID2D1SolidColorBrush* b = nullptr;
-        rt->CreateSolidColorBrush(render::color(ps.fg, current ? .95f : done ? .45f : .2f), &b);
-        if (b) {
-            rt->FillEllipse(D2D1::Ellipse({cx, cy}, rad, rad), b);
-            b->Release();
+    bodyScroll = 0;
+    loadValues();
+    for (size_t j = 0; j < fields.size(); ++j) {
+        auto label = settingTitle(*fields[j]) + L": " + (fields[j]->kind == preferences::Kind::Toggle ? (values[j] == L"1" ? pick(L"on", L"включено") : pick(L"off", L"выключено")) : shown(*fields[j], values[j]));
+        SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
+    }
+    SetWindowTextW(bodyView, (pageName(page) + L". " + (sectionOf(page) ? pick(sectionOf(page)->gives) : std::wstring())).c_str());
+    startFade();
+    rebuildNav();
+    layoutBody();
+    updateFooter();
+    publish();
+    InvalidateRect(window, nullptr, FALSE);
+    for (int j = 0; j < MaxSettings; ++j) InvalidateRect(buttons[SettingBase + j], nullptr, FALSE);
+}
+void ensureVisible(HWND control) {
+    RECT view = bodyClient(), at{};
+    GetWindowRect(control, &at);
+    MapWindowPoints(nullptr, bodyView, (POINT*)&at, 2);
+    int margin = px(16);
+    if (at.top < margin) bodyScroll -= margin - at.top;
+    else if (at.bottom > view.bottom - margin) bodyScroll += at.bottom - (view.bottom - margin);
+    else return;
+    placeBody();
+}
+
+// ---- settings ---------------------------------------------------------------------------------------------------------
+void writeSetting(size_t j, const std::wstring& value) {
+    if (j >= fields.size() || value == values[j]) return;
+    if (onboarding::apply(config.c_str(), *fields[j], value)) {
+        values[j] = value;
+        saveFailed = false;
+        ++saves;
+        notifyCore();
+        auto label = settingTitle(*fields[j]) + L": " + (fields[j]->kind == preferences::Kind::Toggle ? (value == L"1" ? pick(L"on", L"включено") : pick(L"off", L"выключено")) : shown(*fields[j], value));
+        SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
+    } else
+        saveFailed = true;
+    publish();
+    InvalidateRect(buttons[SettingBase + (int)j], nullptr, FALSE);
+    InvalidateRect(window, nullptr, FALSE);
+}
+// `arg`: number: +1 / -1; choice: option index + 1 (0 opens the list, which is what a click does).
+void activate(int id, int arg) {
+    size_t j = id - SettingBase;
+    if (j >= fields.size()) return;
+    auto& f = *fields[j];
+    if (f.kind == preferences::Kind::Toggle)
+        writeSetting(j, values[j] == L"1" ? L"0" : L"1");
+    else if (f.kind == preferences::Kind::Number) {
+        if (arg) writeSetting(j, stepped(f, values[j], arg > 0 ? 1 : -1));
+    } else if (f.kind == preferences::Kind::Choice || f.kind == preferences::Kind::Preset) {
+        if (arg > 0 && arg <= (int)f.options.size()) {
+            writeSetting(j, f.options[arg - 1]);
+            return;
         }
+        if (arg) return;
+        std::vector<ui::MenuItem> items;
+        for (size_t i = 0; i < f.options.size(); ++i) {
+            ui::MenuItem item;
+            item.id = (int)i + 1;
+            item.label = preferences::choiceLabel(f, f.options[i]);
+            if (f.options[i] == values[j]) item.detail = L"✓";
+            items.push_back(item);
+        }
+        RECT at{};
+        GetWindowRect(buttons[id], &at);
+        ui::MenuPlacement where;
+        where.at = POINT{at.left, at.bottom + px(4)};
+        int chosen = ui::popup(device, style, window, items, where);
+        if (chosen > 0 && chosen <= (int)f.options.size()) writeSetting(j, f.options[chosen - 1]);
     }
-    // words
-    std::wstring eyebrow =
-        inLesson ? pick(L"Lesson ", L"Урок ") + std::to_wstring(page()) : onboarding::lessonName(page());
-    wrap(c, eyebrow, frame.eyebrow, 14, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(ps.accent), align, true);
-    wrap(c, onboarding::heading(page()), frame.heading, headingSize(r.right, style.s), DWRITE_FONT_WEIGHT_SEMI_BOLD,
-         render::color(ps.fg), align, true);
-    wrap(c, onboarding::explanation(page()), frame.body, 16, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f), align);
-    if (inLesson) {
-        std::wstring line = std::wstring(onboarding::look::before(page())) + L"  →  " + onboarding::look::after(page());
-        wrap(c, line, frame.relate, 13, DWRITE_FONT_WEIGHT_NORMAL, render::color(ps.muted), align, true);
-        auto key = shortcut();
-        bool flash = GetTickCount64() - keyFlashAt < 160;
-        if (!key.empty()) drawKeys(c, frame.keys, key, !progress.done(page()), flash, keyFill, ps.fg, keyLine);
-        wrap(c, task(), frame.task, 14, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.85f), align);
-        std::wstring status;
-        COLORREF ink = ps.muted;
-        bool bold = false;
-        if (saveFailed) {
-            status = pick(L"Progress could not be saved. Check access to the settings folder.",
-                          L"Не удалось сохранить прогресс. Проверьте доступ к папке настроек.");
-            ink = ps.danger;
-        } else if (progress.done(page())) {
-            status = pick(L"✓ Exercise complete", L"✓ Упражнение выполнено");
-            ink = RGB(36, 138, 61);
-            bold = true;
-        } else if (!practice && ui::reducedMotion())
-            status = pick(L"Animations are off. Use the still image or start the video yourself.",
-                          L"Анимации отключены. Используйте изображение или включите видео сами.");
-        else if (video.failed && !practice)
-            status = pick(L"Video unavailable — the image and Practice are still available.",
-                          L"Видео недоступно — изображение и практика продолжают работать.");
-        else if (page() == 6)
-            status = pick(L"Emergency exit (reference only, no need to press it)",
-                          L"Аварийный выход (памятка, нажимать не нужно)");
-        if (!status.empty())
-            wrap(c, status, frame.status, 13, bold ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
-                 render::color(ink), align, true);
-    } else if (page() == 0) {
-        wrap(c, pick(L"Watch → Try → Keep the skill", L"Посмотреть → Попробовать → Запомнить"), frame.keys, 18,
-             DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(ps.fg), align, true);
-        wrap(c,
-             pick(L"No setup required. Pause whenever you like.",
-                  L"Никакой подготовки. Можно остановиться в любой момент."),
-             frame.task, 14, DWRITE_FONT_WEIGHT_NORMAL, render::color(ps.muted), align);
-    } else {
-        unsigned count = 0;
-        for (int i = 1; i <= (int)onboarding::Lessons; ++i)
-            if (progress.done(i)) ++count;
-        wrap(c,
-             std::to_wstring(count) + pick(L" of 6 exercises completed. Skipped lessons stay available.",
-                                           L" из 6 упражнений выполнено. Пропущенные уроки остаются доступны."),
-             frame.keys, 14, DWRITE_FONT_WEIGHT_NORMAL, render::color(ps.muted), align, true);
+}
+void openSettings(int group) {
+    if (auto core = FindWindowW(L"Shellarchy.Controller", nullptr)) PostMessageW(core, EV_COMMAND, ShowSettings, group >= 0 ? group + 1 : 0);
+}
+void command(int id) {
+    if (id >= NavBase && id < NavBase + pageCount()) {
+        showPage(id - NavBase);
+        return;
     }
-    if (saveFailed && !inLesson)
-        wrap(c,
-             pick(L"Progress could not be saved. Check access to the settings folder.",
-                  L"Не удалось сохранить прогресс. Проверьте доступ к папке настроек."),
-             frame.status, 13, DWRITE_FONT_WEIGHT_NORMAL, render::color(ps.danger), align, true);
+    if (isSetting(id)) {
+        int arg = 0;
+        size_t j = id - SettingBase;
+        if (j < fields.size() && fields[j]->kind == preferences::Kind::Number) { // a click on the left or right part of the stepper
+            POINT at{};
+            RECT r{};
+            GetCursorPos(&at);
+            GetWindowRect(buttons[id], &r);
+            arg = at.x < r.left + (r.right - r.left) / 3 ? -1 : at.x > r.right - (r.right - r.left) / 3 ? 1 : 0;
+        }
+        activate(id, arg);
+        return;
+    }
+    switch (id) {
+        case FooterNext:
+            if (!sectionOf(page)) showPage(FirstSection);
+            else if (page + 1 < pageCount()) showPage(page + 1);
+            else DestroyWindow(window);
+            break;
+        case FooterClose: DestroyWindow(window); break;
+        case FooterAll:
+            if (auto s = sectionOf(page)) openSettings(s->settings);
+            break;
+        case AllSettings: openSettings(-1); break;
+    }
 }
-void paint() {
-    auto rt = target.begin(device, window);
-    if (!rt) return;
-    paintTo(rt);
-    target.end();
+
+// ---- painting ---------------------------------------------------------------------------------------------------------
+void drawScrollbar(const ui::Canvas& c, const RECT& view, int scroll, int content) {
+    if (content <= view.bottom) return;
+    float track = (float)view.bottom - 2 * px(4), thumb = std::max((float)px(24), track * view.bottom / content);
+    float top = px(4) + (track - thumb) * scroll / std::max(1, content - (int)view.bottom);
+    c.fill(D2D1::RectF((float)view.right - px(6), top, (float)view.right - px(2), top + thumb), 2.f, c.fg(.28f));
 }
-void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus = false, bool down = false) {
-    ui::Style ps = paintStyle();
-    ui::Canvas c{rt, device.write, ps};
-    c.fill(render::rect(bounds), 0, render::color(ps.bg));
-    ui::State state = ui::NativeButton::read(buttons[id], focus, !IsWindowEnabled(buttons[id]));
-    (void)down;
-    bool selected = (id == Demo && !practice) || (id == Practice && practice);
-    ui::button(c, render::rect(bounds), title(buttons[id]), id == Next || selected ? ui::Kind::Primary : ui::Kind::Normal, state);
+void drawNavButton(const ui::Canvas& c, int p, D2D1_RECT_F full, const ui::State& state) {
+    auto box = ui::pressedBox(full, state.press(), style.s);
+    bool active = p == page;
+    float amount = std::max(state.hot, active ? 1.f : 0.f);
+    if (amount > .01f) c.fill(box, ui::radius::Row, c.fg(ui::alpha::Selection * amount));
+    if (active) c.stroke(box, ui::radius::Row, c.accent(.55f));
+    ui::pressShade(c, box, ui::radius::Row, state.press());
+    float pad = px(8), side = px(24);
+    RECT plate{(LONG)(box.left + pad), (LONG)((box.top + box.bottom - side) / 2), (LONG)(box.left + pad + side), (LONG)((box.top + box.bottom + side) / 2)};
+    COLORREF fill = look::plaque(style, p);
+    c.fill(render::rect(plate), 7.f, render::color(fill));
+    std::wstring code = p == WelcomePage ? L"\uE80F" : p == NewsPage ? L"\uE789" : sectionOf(p)->glyph;
+    if (iconsKnown) glyph(c, code, plate, 13, render::color(skin::onAccent(fill)));
+    else c.text(pageName(p).substr(0, 1), plate, ui::font::Label, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(fill)), DWRITE_TEXT_ALIGNMENT_CENTER);
+    bool tick = p >= FirstSection && (visited & (1u << (p - FirstSection)));
+    RECT text{plate.right + px(9), (LONG)box.top, (LONG)(box.right - px(26)), (LONG)box.bottom};
+    c.text(pageName(p), text, ui::font::Text, active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+    RECT mark{(LONG)(box.right - px(28)), (LONG)box.top, (LONG)(box.right - px(8)), (LONG)box.bottom};
+    COLORREF ok = style.contrast ? style.fg : style.switchOn;
+    if (tick) {
+        if (iconsKnown) glyph(c, L"\uE73E", mark, 12, render::color(ok));
+        else {
+            float cx = (mark.left + mark.right) / 2.f, cy = (mark.top + mark.bottom) / 2.f;
+            c.line(D2D1::Point2F(cx - 4 * style.s, cy), D2D1::Point2F(cx - 1 * style.s, cy + 3 * style.s), render::color(ok), 1.8f * style.s);
+            c.line(D2D1::Point2F(cx - 1 * style.s, cy + 3 * style.s), D2D1::Point2F(cx + 4 * style.s, cy - 3 * style.s), render::color(ok), 1.8f * style.s);
+        }
+    } else if (p == NewsPage && unreadNews())
+        render::fillRound(c.rt, D2D1::RectF(mark.left + px(8), (float)(mark.top + mark.bottom) / 2 - px(4), mark.left + px(16), (float)(mark.top + mark.bottom) / 2 + px(4)), px(4), c.accent());
+    if (state.focus) c.stroke(box, ui::radius::Row, render::color(style.accent, .9f), 1.5f);
+}
+void drawSetting(const ui::Canvas& c, size_t j, D2D1_RECT_F box, const ui::State& state) {
+    if (j >= fields.size()) return;
+    auto& f = *fields[j];
+    if (f.kind == preferences::Kind::Toggle) {
+        ui::toggle(c, box, values[j] == L"1", state);
+        return;
+    }
+    auto edge = state.focus ? c.accent(.9f) : c.fg(ui::alpha::FieldBorder + .1f * state.hot);
+    c.fill(box, ui::radius::Field, render::color(style.field));
+    c.stroke(box, ui::radius::Field, edge, state.focus ? 1.5f : 1.f);
+    float cy = (box.top + box.bottom) / 2, pad = px(14);
+    if (f.kind == preferences::Kind::Number) {
+        int low = f.low, high = f.high, now = _wtoi(values[j].c_str());
+        ui::chevron(c, box.left + pad, cy, false, c.fg(now > low ? .8f : .25f));
+        ui::chevron(c, box.right - pad, cy, true, c.fg(now < high ? .8f : .25f));
+        c.text(values[j], RECT{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        return;
+    }
+    c.text(shown(f, values[j]), RECT{(LONG)(box.left + px(12)), (LONG)box.top, (LONG)(box.right - px(32)), (LONG)box.bottom}, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg());
+    float cx = box.right - px(16), a = 3.5f * style.s; // a small down chevron
+    c.line(D2D1::Point2F(cx - a, cy - a * .5f), D2D1::Point2F(cx, cy + a * .5f), c.fg(.7f), 1.5f * style.s);
+    c.line(D2D1::Point2F(cx, cy + a * .5f), D2D1::Point2F(cx + a, cy - a * .5f), c.fg(.7f), 1.5f * style.s);
+}
+void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus) {
+    ui::Canvas c{rt, device.write, style};
+    HWND h = buttons[id];
+    ui::State state = ui::NativeButton::read(h, focus, !IsWindowEnabled(h));
+    auto box = render::rect(bounds);
+    c.fill(box, 0, render::color(style.chrome)); // the colour behind the control
+    ui::FadeLayers layers(rt);
+    if (isSetting(id) && fade < .999f) layers.row(fade, 0, 0); // row() also sets the transform: only when there is something to fade
+    if (id >= NavBase && id < NavBase + pageCount()) drawNavButton(c, id - NavBase, box, state);
+    else if (isSetting(id)) drawSetting(c, id - SettingBase, box, state);
+    else ui::button(c, box, title(h), id == FooterNext ? ui::Kind::Primary : ui::Kind::Normal, state);
+    layers.end();
+}
+void paintNav(ID2D1RenderTarget* rt) {
+    RECT r{};
+    GetClientRect(navView, &r);
+    ui::Canvas c{rt, device.write, style};
+    rt->Clear(render::color(style.chrome));
+    for (auto& e : nav)
+        if (e.page < 0)
+            c.text(e.text, RECT{px(18), e.y - navScroll, r.right - px(10), e.y - navScroll + e.h}, ui::font::Label, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.5f));
+    drawScrollbar(c, r, navScroll, navContent);
+}
+void paintBody(ID2D1RenderTarget* rt) {
+    ui::Canvas c{rt, device.write, style};
+    rt->Clear(render::color(style.chrome));
+    ui::FadeLayers layers(rt);
+    if (fade < .999f) layers.row(fade, 0, 0);
+    flow(&c);
+    layers.end();
+    drawScrollbar(c, bodyClient(), bodyScroll, bodyContent);
+}
+void paintMain(ID2D1RenderTarget* rt) {
+    RECT r{};
+    GetClientRect(window, &r);
+    ui::Canvas c{rt, device.write, style};
+    rt->Clear(render::color(style.chrome));
+    auto s = searchRect();
+    ui::field(c, render::rect(s), GetFocus() == searchBox);
+    c.fill(D2D1::RectF((float)navWidth() - 1, 0, (float)navWidth(), (float)r.bottom), 0, c.fg(ui::alpha::Border));
+    int base = r.bottom - footerHeight(), left = navWidth() + px(24);
+    ui::divider(c, (float)navWidth(), (float)r.right, (float)base);
+    std::wstring note;
+    D2D1_COLOR_F ink = c.fg(ui::alpha::Hint);
+    if (saveFailed) {
+        note = pick(L"Could not save the setting. Check access to the settings folder.", L"Не удалось сохранить настройку. Проверьте доступ к папке настроек.");
+        ink = render::color(style.danger);
+    } else if (!fields.empty())
+        note = pick(L"Changes apply at once.", L"Изменения применяются сразу.");
+    if (!note.empty()) {
+        RECT other{};
+        GetWindowRect(buttons[sectionOf(page) ? FooterAll : FooterClose], &other);
+        MapWindowPoints(nullptr, window, (POINT*)&other, 2);
+        c.text(note, RECT{left, base, other.left - px(12), r.bottom}, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, ink);
+    }
 }
 bool captureUi() {
     if (captureDirectory.empty()) return false;
@@ -682,336 +666,249 @@ bool captureUi() {
     IWICImagingFactory* factory = nullptr;
     IWICBitmap* bitmap = nullptr;
     ID2D1RenderTarget* rt = nullptr;
-    bool ok = device.factories() && SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                                               IID_PPV_ARGS(&factory)));
-    if (ok)
-        ok = SUCCEEDED(factory->CreateBitmap(client.right, client.bottom, GUID_WICPixelFormat32bppPBGRA,
-                                             WICBitmapCacheOnLoad, &bitmap));
-    auto props = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-        96, 96);
+    bool ok = device.factories() && SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)));
+    if (ok) ok = SUCCEEDED(factory->CreateBitmap(client.right, client.bottom, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bitmap));
+    auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
     if (ok) ok = SUCCEEDED(device.d2dFactory->CreateWicBitmapRenderTarget(bitmap, props, &rt));
     if (ok) {
-        invalidatePoster();
+        float savedFade = fade;
+        fade = 1.f;
         rt->BeginDraw();
-        paintTo(rt);
-        for (const auto& button : buttons)
+        paintMain(rt);
+        auto view = [&](HWND v, void (*paint)(ID2D1RenderTarget*)) {
+            RECT at{};
+            GetWindowRect(v, &at);
+            MapWindowPoints(nullptr, window, (POINT*)&at, 2);
+            rt->SetTransform(D2D1::Matrix3x2F::Translation((float)at.left, (float)at.top));
+            rt->PushAxisAlignedClip(D2D1::RectF(0, 0, (float)(at.right - at.left), (float)(at.bottom - at.top)), D2D1_ANTIALIAS_MODE_ALIASED);
+            paint(rt);
+            rt->PopAxisAlignedClip();
+            rt->SetTransform(D2D1::Matrix3x2F::Identity());
+        };
+        view(navView, paintNav);
+        view(bodyView, paintBody);
+        for (auto& button : buttons)
             if (IsWindowVisible(button.second)) {
                 RECT at{};
                 GetWindowRect(button.second, &at);
                 MapWindowPoints(nullptr, window, (POINT*)&at, 2);
-                drawButton(rt, button.first, at);
+                RECT clip{};
+                GetWindowRect(GetParent(button.second), &clip);
+                MapWindowPoints(nullptr, window, (POINT*)&clip, 2);
+                rt->PushAxisAlignedClip(render::rect(clip), D2D1_ANTIALIAS_MODE_ALIASED);
+                rt->SetTransform(D2D1::Matrix3x2F::Translation((float)at.left, (float)at.top));
+                drawButton(rt, button.first, RECT{0, 0, at.right - at.left, at.bottom - at.top}, false);
+                rt->SetTransform(D2D1::Matrix3x2F::Identity());
+                rt->PopAxisAlignedClip();
             }
         ok = SUCCEEDED(rt->EndDraw());
-        invalidatePoster();
-        if (ok)
-            ok = onboarding::png(factory, bitmap,
-                                 captureDirectory + L"\\onboarding-" + (russian() ? L"ru-" : L"en-") +
-                                     std::to_wstring(page()) + (practice ? L"-practice" : L"-demo") + L".png");
+        fade = savedFade;
+        if (ok) {
+            std::wstring id = sectionOf(page) ? sectionOf(page)->id : page == NewsPage ? L"news" : L"welcome";
+            ok = onboarding::png(factory, bitmap, captureDirectory + L"\\guide-" + tr::pick(L"en-", L"ru-") + id + L".png");
+        }
     }
     render::release(rt);
     render::release(bitmap);
     render::release(factory);
     return ok;
 }
-LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
-    if (m == WM_KEYDOWN && a == VK_RETURN) {
-        command(FirstAction);
-        return 0;
-    }
-    if (m == WM_CHAR && a == VK_RETURN) return 0;
-    return CallWindowProcW(oldEdit, w, m, a, b);
+
+// ---- windows ----------------------------------------------------------------------------------------------------------
+LRESULT drawItem(LPARAM b) {
+    auto draw = (DRAWITEMSTRUCT*)b;
+    auto& buttonTarget = buttonTargets[draw->CtlID];
+    buttonTarget.software = true;
+    auto rt = buttonTarget.begin(device, draw->hwndItem);
+    if (!rt) return TRUE;
+    rt->PushAxisAlignedClip(render::rect(draw->rcItem), D2D1_ANTIALIAS_MODE_ALIASED);
+    drawButton(rt, (int)draw->CtlID, draw->rcItem, (draw->itemState & ODS_FOCUS) != 0);
+    rt->PopAxisAlignedClip();
+    buttonTarget.end();
+    return TRUE;
 }
-LRESULT CALLBACK videoProc(HWND w, UINT m, WPARAM a, LPARAM b) {
-    if (m == WM_PAINT) {
-        PAINTSTRUCT ps;
-        BeginPaint(w, &ps);
-        video.update();
-        EndPaint(w, &ps);
-        return 0;
-    }
-    if (m == WM_ERASEBKGND) return 1;
-    if (m == WM_SIZE) {
-        video.update();
-        return 0;
-    }
-    return DefWindowProcW(w, m, a, b);
-}
-bool teachingCommand(int c) {
-    if (!practice) return false;
-    if (page() == 1 && c == Launch) {
-        action(Action::OpenLauncher);
-        return true;
-    }
-    if (page() == 2 && (c == GrowMaster || c == ShrinkMaster)) {
-        action(Action::ResizeSplit, desktop.ratio + (c == GrowMaster ? 6 : -6));
-        return true;
-    }
-    if (page() == 3 && c == ToggleFloat) {
-        action(desktop.floating ? Action::TileWindow : Action::FloatWindow);
-        return true;
-    }
-    if (page() == 4 && c == MoveWorkspace + 1) {
-        action(Action::MoveToSecond);
-        return true;
-    }
-    if (page() == 4 && c == Workspace + 1) {
-        action(Action::VisitSecond);
-        return true;
-    }
-    if (page() == 4 && c == Workspace) {
-        action(Action::ReturnFirst);
-        return true;
-    }
-    return false;
-}
-// The drawn keys can be clicked as well: a click does what pressing the chord does in the teaching desktop.
-RECT keysHit() {
-    int cx = (frame.keys.left + frame.keys.right) / 2;
-    return RECT{cx - px(260), frame.keys.top, cx + px(260), frame.keys.bottom};
-}
-bool pressKeys(int x) {
-    if (!practice || !lesson()) return false;
-    bool right = x > (frame.keys.left + frame.keys.right) / 2;
-    switch (page()) {
-        case 1: return teachingCommand(Launch);
-        case 2: return teachingCommand(right ? ShrinkMaster : GrowMaster);
-        case 3: return teachingCommand(ToggleFloat);
-        case 4:
-            return right ? teachingCommand(desktop.workspace == 1 ? Workspace + 1 : Workspace)
-                         : teachingCommand(MoveWorkspace + 1);
-    }
-    return false;
-}
-LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
+// Both child views forward what their buttons send to the same handlers.
+LRESULT common(UINT m, WPARAM a, LPARAM b, bool& handled) {
+    handled = true;
     switch (m) {
+        case WM_DRAWITEM: return drawItem(b);
         case WM_COMMAND:
-            if (LOWORD(a) == Search && HIWORD(a) == EN_CHANGE) {
-                refresh();
-                return 0;
-            }
             if (HIWORD(a) == BN_CLICKED) {
                 command(LOWORD(a));
                 return 0;
             }
-            break;
-        case onboarding::TutorialAction: teachingCommand((int)a); return 0;
-        case WM_APP + 92: return captureUi();
+            if (HIWORD(a) == BN_SETFOCUS && isSetting(LOWORD(a))) ensureVisible((HWND)b);
+            return 0;
+        case WM_ERASEBKGND: return 1;
+    }
+    handled = false;
+    return 0;
+}
+void scrollBy(int& scroll, int content, HWND view, int delta, void (*place)()) {
+    RECT r{};
+    GetClientRect(view, &r);
+    int before = scroll;
+    scroll = clampScroll(scroll + delta, content, r.bottom);
+    if (scroll != before) place();
+}
+LRESULT CALLBACK navProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    bool handled = false;
+    auto result = common(m, a, b, handled);
+    if (handled) return result;
+    switch (m) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
             BeginPaint(w, &ps);
-            paint();
+            if (auto rt = navTarget.begin(device, w)) {
+                paintNav(rt);
+                navTarget.end();
+            }
             EndPaint(w, &ps);
             return 0;
         }
-        case WM_SETCURSOR: {
-            POINT at{};
-            GetCursorPos(&at);
-            ScreenToClient(w, &at);
-            RECT keysRect = keysHit();
-            if (LOWORD(b) == HTCLIENT && practice && lesson() && page() <= 4 && PtInRect(&keysRect, at)) {
-                SetCursor(LoadCursorW(nullptr, IDC_HAND));
-                return TRUE;
+        case WM_MOUSEWHEEL: scrollBy(navScroll, navContent, w, -GET_WHEEL_DELTA_WPARAM(a) * px(60) / WHEEL_DELTA, placeNav); return 0;
+        case WM_SIZE: InvalidateRect(w, nullptr, FALSE); break;
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+LRESULT CALLBACK bodyProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    bool handled = false;
+    auto result = common(m, a, b, handled);
+    if (handled) return result;
+    switch (m) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            if (auto rt = bodyTarget.begin(device, w)) {
+                paintBody(rt);
+                bodyTarget.end();
             }
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_MOUSEWHEEL: scrollBy(bodyScroll, bodyContent, w, -GET_WHEEL_DELTA_WPARAM(a) * px(60) / WHEEL_DELTA, placeBody); return 0;
+        case WM_SIZE:
+            if (window) layoutBody();
             break;
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    bool handled = false;
+    if (m == WM_COMMAND && LOWORD(a) == Search) {
+        if (HIWORD(a) == EN_CHANGE) {
+            wchar_t value[128]{};
+            GetWindowTextW(searchBox, value, 128);
+            query = value;
+            navScroll = 0;
+            rebuildNav();
+        }
+        return 0;
+    }
+    if (m != WM_ERASEBKGND) {
+        auto result = common(m, a, b, handled);
+        if (handled) return result;
+    }
+    switch (m) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            if (auto rt = mainTarget.begin(device, w)) {
+                paintMain(rt);
+                mainTarget.end();
+            }
+            EndPaint(w, &ps);
+            return 0;
         }
         case WM_ERASEBKGND: return 1;
+        case CaptureMessage: return captureUi();
+        case SettingMessage: activate((int)a, (int)b); return 0;
+        case FrameMessage: {
+            frames.ack();
+            double now = vsync::nowMs();
+            float dt = (float)std::clamp((now - (lastFrame ? lastFrame : now)) / 1000.0, 0.0, .05);
+            lastFrame = now;
+            bool moving = ui::approach(fade, 1.f, dt, ui::time::Open);
+            InvalidateRect(bodyView, nullptr, FALSE);
+            for (int j = 0; j < (int)fields.size(); ++j) InvalidateRect(buttons[SettingBase + j], nullptr, FALSE);
+            if (!moving) {
+                frames.enable(false);
+                lastFrame = 0;
+            }
+            return 0;
+        }
         case WM_CTLCOLOREDIT:
             SetTextColor((HDC)a, style.fg);
             SetBkColor((HDC)a, style.field);
             return (LRESULT)controlBrush;
-        case WM_DRAWITEM: {
-            auto draw = (DRAWITEMSTRUCT*)b;
-            auto& buttonTarget = buttonTargets[draw->CtlID];
-            buttonTarget.software = true;
-            auto rt = buttonTarget.begin(device, draw->hwndItem);
-            if (!rt) return TRUE;
-            rt->PushAxisAlignedClip(render::rect(draw->rcItem), D2D1_ANTIALIAS_MODE_ALIASED);
-            drawButton(rt, (int)draw->CtlID, draw->rcItem, (draw->itemState & ODS_FOCUS) != 0,
-                       (draw->itemState & ODS_SELECTED) != 0);
-            rt->PopAxisAlignedClip();
-            buttonTarget.end();
-            return TRUE;
-        }
         case WM_SIZE:
             arrange();
-            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case WM_SETTINGCHANGE:
+        case WM_THEMECHANGED:
+            style.init(config.c_str(), GetDpiForWindow(w));
+            applyChrome();
+            if (controlBrush) DeleteObject(controlBrush);
+            controlBrush = CreateSolidBrush(style.field);
+            arrange();
             return 0;
         case WM_DPICHANGED: {
             style.init(config.c_str(), HIWORD(a));
             if (controlFont) DeleteObject(controlFont);
-            controlFont =
-                CreateFontW(-px(ui::font::Text), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
+            controlFont = CreateFontW(-px(ui::font::Text), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                      CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
             SendMessageW(searchBox, WM_SETFONT, (WPARAM)controlFont, TRUE);
             auto rect = (RECT*)b;
-            SetWindowPos(w, nullptr, rect->left, rect->top, rect->right - rect->left, rect->bottom - rect->top,
-                         SWP_NOZORDER | SWP_NOACTIVATE);
-            invalidatePoster();
+            SetWindowPos(w, nullptr, rect->left, rect->top, rect->right - rect->left, rect->bottom - rect->top, SWP_NOZORDER | SWP_NOACTIVATE);
             arrange();
-            refresh();
             return 0;
         }
         case WM_GETMINMAXINFO: {
             auto limits = (MINMAXINFO*)b;
-            limits->ptMinTrackSize = {px(800), px(650)};
+            limits->ptMinTrackSize = {px(900), px(600)};
             return 0;
         }
         case WM_TIMER:
-            if (a == 1 && parent && WaitForSingleObject(parent, 0) != WAIT_TIMEOUT) {
-                DestroyWindow(w);
-                return 0;
-            }
-            if (a == 3) {
-                InvalidateRect(w, nullptr, FALSE);
-                if (GetTickCount64() - keyFlashAt > 200) KillTimer(w, 3);
-                return 0;
-            }
-            if (a == 2) {
-                auto current = video.state();
-                SetPropW(w, L"Shellarchy.Onboarding.VideoState", (HANDLE)(UINT_PTR)current);
-                SetPropW(w, L"Shellarchy.Onboarding.VideoPosition", (HANDLE)(UINT_PTR)(video.fraction() * 1000));
-                if (current == MFP_MEDIAPLAYER_STATE_PLAYING) videoStarted = true;
-                if (current != MFP_MEDIAPLAYER_STATE_PLAYING && GetTickCount64() - playRequested > 2500) {
-                    if (!videoStarted && playing) {
-                        video.failed = true;
-                        video.lastError = E_FAIL;
-                        stopVideo();
-                    }
-                    playing = false;
-                    KillTimer(w, 2);
-                    refresh();
-                }
-                return 0;
-            }
-            break;
-        case WM_ACTIVATE:
-            if (LOWORD(a) == WA_INACTIVE && playing) {
-                video.pause();
-                playing = false;
-                KillTimer(w, 2);
-                refresh();
-            }
+            if (a == 1 && parent && WaitForSingleObject(parent, 0) != WAIT_TIMEOUT) DestroyWindow(w);
             return 0;
-        case WM_SHOWWINDOW:
-            if (!a) stopVideo();
-            break;
-        case WM_LBUTTONDOWN: {
-            {
-                RECT keysRect = keysHit();
-                POINT at{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
-                if (practice && lesson() && page() <= 4 && PtInRect(&keysRect, at)) {
-                    pressKeys(at.x);
-                    return 0;
-                }
-            }
-            for (int i = 0; i < 6; ++i) {
-                RECT hit = frame.steps[i];
-                InflateRect(&hit, px(5), px(7));
-                if (PtInRect(&hit, {GET_X_LPARAM(b), GET_Y_LPARAM(b)})) {
-                    choosePage(i + 1);
-                    return 0;
-                }
-            }
-            if (!practice || !PtInRect(&preview, {GET_X_LPARAM(b), GET_Y_LPARAM(b)})) break;
-            float x = (GET_X_LPARAM(b) - preview.left) * 960.f / (preview.right - preview.left),
-                  y = (GET_Y_LPARAM(b) - preview.top) * 480.f / (preview.bottom - preview.top);
-            if (page() == 1 && y < 58 && x < 150) action(Action::OpenLauncher);
-            if (page() == 4 && y < 58 && x >= 158 && x < 242)
-                action(x < 200 ? Action::ReturnFirst : Action::VisitSecond);
-            if (page() == 6 && y < 58 && x < 150)
-                action(Action::OpenExitMenu);
-            else if (page() == 6 && desktop.exitMenu && x < 350 && y > 166 && y < 214)
-                action(Action::RestoreDesktop);
-            if (page() == 2 && desktop.windows == 2) {
-                auto tiles = layout::tile({14, 68, 932, 392}, 2, 10, desktop.ratio);
-                if (std::abs(x - (tiles[0].x + tiles[0].w + 5)) <= 16 && y >= 78 && y <= 450) {
-                    dragKind = 2;
-                    dragging = true;
-                    SetCapture(w);
-                }
-            }
-            if (page() == 3 && desktop.floating && x >= desktop.floatX && x < desktop.floatX + 412 &&
-                y >= desktop.floatY && y < desktop.floatY + 38) {
-                dragOffset = {(LONG)(x - desktop.floatX), (LONG)(y - desktop.floatY)};
-                dragKind = 3;
-                dragging = true;
-                SetCapture(w);
-            }
-            return 0;
-        }
-        case WM_MOUSEMOVE:
-            if (dragging && dragKind == 2)
-                action(
-                    Action::ResizeSplit,
-                    (int)(((GET_X_LPARAM(b) - preview.left) * 960. / (preview.right - preview.left) - 29) * 100 / 902),
-                    true);
-            if (dragging && dragKind == 3) {
-                bool wasMoved = desktop.moved;
-                desktop.moveFloating(
-                    (int)((GET_X_LPARAM(b) - preview.left) * 960. / (preview.right - preview.left)) - dragOffset.x,
-                    (int)((GET_Y_LPARAM(b) - preview.top) * 480. / (preview.bottom - preview.top)) - dragOffset.y);
-                if (desktop.moved != wasMoved)
-                    refresh();
-                else
-                    InvalidateRect(window, &frame.stageFrame, FALSE);
-            }
-            return 0;
-        case WM_LBUTTONUP:
-            if (dragging) {
-                dragging = false;
-                ReleaseCapture();
-            }
-            return 0;
-        case WM_CAPTURECHANGED: dragging = false; return 0;
-        case WM_CLOSE:
-            save();
-            DestroyWindow(w);
-            return 0;
-        case WM_DESTROY:
-            stopVideo();
-            PostQuitMessage(0);
-            return 0;
+        case WM_CLOSE: DestroyWindow(w); return 0;
+        case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(w, m, a, b);
 }
-// Deterministic native render export, used only by dev/build-onboarding-media.ps1. No screen capture/user content.
-int exportLessons(const std::wstring& directory) {
-    CreateDirectoryW(directory.c_str(), nullptr);
-    IWICImagingFactory* factory = nullptr;
-    IWICBitmap* bitmap = nullptr;
-    ID2D1RenderTarget* rt = nullptr;
-    bool ok = device.factories() && SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                                               IID_PPV_ARGS(&factory)));
-    if (ok)
-        ok = SUCCEEDED(factory->CreateBitmap(960, 480, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bitmap));
-    auto props = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-        96, 96);
-    if (ok) ok = SUCCEEDED(device.d2dFactory->CreateWicBitmapRenderTarget(bitmap, props, &rt));
-    for (int step = 0; ok && step <= onboarding::FinishPage; ++step) {
-        rt->BeginDraw();
-        onboarding::scene(rt, device.write, onboarding::demonstration(step, .65), step, .65);
-        ok = SUCCEEDED(rt->EndDraw());
-        if (ok) ok = onboarding::png(factory, bitmap, directory + L"\\" + onboarding::mediaStem(step) + L".png");
-        if (step < 1 || step > 4) continue;
-        auto frames = directory + L"\\" + onboarding::mediaStem(step);
-        CreateDirectoryW(frames.c_str(), nullptr);
-        for (int frame = 0; ok && frame < 144; ++frame) {
-            double fraction = frame / 143.;
-            wchar_t name[32];
-            swprintf(name, 32, L"\\%04d.png", frame);
-            rt->BeginDraw();
-            onboarding::scene(rt, device.write, onboarding::demonstration(step, fraction), step, fraction);
-            ok = SUCCEEDED(rt->EndDraw());
-            if (ok) ok = onboarding::png(factory, bitmap, frames + name);
+HWND makeButton(HWND owner, int id, HINSTANCE instance) {
+    auto h = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | BS_OWNERDRAW | BS_NOTIFY, 0, 0, 1, 1, owner, (HMENU)(INT_PTR)id, instance, nullptr);
+    ui::NativeButton::attach(h);
+    buttons[id] = h;
+    return h;
+}
+// Arrow keys: up and down walk the page list, left and right change a number.
+bool arrowKey(const MSG& msg) {
+    int id = GetDlgCtrlID(msg.hwnd);
+    auto it = buttons.find(id);
+    if (it == buttons.end() || it->second != msg.hwnd) return false;
+    if (id >= NavBase && id < NavBase + pageCount() && (msg.wParam == VK_UP || msg.wParam == VK_DOWN)) {
+        std::vector<int> order;
+        for (auto& e : nav)
+            if (e.page >= 0) order.push_back(NavBase + e.page);
+        auto at = std::find(order.begin(), order.end(), id);
+        if (at == order.end()) return true;
+        int target = msg.wParam == VK_UP ? (at == order.begin() ? *at : *(at - 1)) : (at + 1 == order.end() ? *at : *(at + 1));
+        SetFocus(buttons[target]);
+        return true;
+    }
+    if (isSetting(id) && (size_t)(id - SettingBase) < fields.size()) {
+        auto& f = *fields[id - SettingBase];
+        if (f.kind == preferences::Kind::Number && (msg.wParam == VK_LEFT || msg.wParam == VK_DOWN || msg.wParam == VK_RIGHT || msg.wParam == VK_UP)) {
+            activate(id, msg.wParam == VK_LEFT || msg.wParam == VK_DOWN ? -1 : 1);
+            return true;
+        }
+        if (f.kind == preferences::Kind::Choice && msg.wParam == VK_DOWN) {
+            activate(id, 0);
+            return true;
         }
     }
-    render::release(rt);
-    render::release(bitmap);
-    render::release(factory);
-    device.reset();
-    return ok ? 0 : 4;
+    return false;
 }
 } // namespace
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
@@ -1025,15 +922,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     config = root + L"\\shellarchy.ini";
     int argc = 0;
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    std::wstring exportDirectory, language;
+    std::wstring language, startPage;
     DWORD parentId = 0;
     for (int i = 1; argv && i < argc; ++i) {
         if (!wcscmp(argv[i], L"--config") && i + 1 < argc)
             config = argv[++i];
-        else if (!wcscmp(argv[i], L"--export-lessons") && i + 1 < argc)
-            exportDirectory = argv[++i];
         else if (!wcscmp(argv[i], L"--language") && i + 1 < argc)
             language = argv[++i];
+        else if (!wcscmp(argv[i], L"--page") && i + 1 < argc)
+            startPage = argv[++i];
         else if (!wcscmp(argv[i], L"--capture-directory") && i + 1 < argc)
             captureDirectory = argv[++i];
         else if (!wcscmp(argv[i], L"--parent") && i + 1 < argc)
@@ -1043,11 +940,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     if (argv) LocalFree(argv);
     tr::setLanguage(language.empty() ? ini(config.c_str(), L"ui", L"language", L"auto") : language);
-    if (!exportDirectory.empty()) {
-        int result = exportLessons(exportDirectory);
-        CoUninitialize();
-        return result;
-    }
     if (!paths::prepareStandalone(config)) {
         CoUninitialize();
         return 15;
@@ -1059,11 +951,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             return 3;
         }
     }
-    // One guide per desktop. A second invocation resumes/focuses it instead of launching a competing state writer.
+    // One guide per desktop. A second invocation focuses it instead of launching a competing state writer.
     wchar_t desktopName[256]{};
     DWORD desktopBytes = 0;
-    GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopName, sizeof(desktopName),
-                              &desktopBytes);
+    GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopName, sizeof(desktopName), &desktopBytes);
     auto mutexName = L"Local\\Shellarchy.Onboarding." + std::wstring(desktopName);
     HANDLE mutex = CreateMutexW(nullptr, FALSE, mutexName.c_str());
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -1091,10 +982,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         CoUninitialize();
         return 14;
     }
-    onboarding::load(config, progress);
+    releases = parseNews(readText(newsPath(root)));
+    latestNews = latestRelease(releases);
+    auto read = load(config, progress);
+    bool firstTime = read == Load::Missing || (read == Load::Ok && !progress.seen);
+    if (firstTime || read == Load::Invalid) progress.news = latestNews; // a new user has nothing "new"; a damaged file never repeats old news
     progress.seen = true;
+    store();
     style.init(config.c_str(), 96);
-    target.software = true;
+    mainTarget.software = navTarget.software = bodyTarget.software = true;
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&controls);
     WNDCLASSW wc{};
@@ -1103,14 +999,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = onboarding::WindowClass;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    wc.lpfnWndProc = videoProc;
-    wc.lpszClassName = L"Shellarchy.Onboarding.Video";
+    wc.lpfnWndProc = navProc;
+    wc.lpszClassName = NavClass;
     RegisterClassW(&wc);
-    // Native caption/system menu keep the learning window familiar, movable and resizable for Windows newcomers.
-    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOOLWINDOW, onboarding::WindowClass,
-                             pick(L"Shellarchy — getting started", L"Shellarchy — первые шаги"),
-                             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 1040, 820, nullptr,
-                             nullptr, instance, nullptr);
+    wc.lpfnWndProc = bodyProc;
+    wc.lpszClassName = BodyClass;
+    RegisterClassW(&wc);
+    // The native caption keeps the window familiar, movable and resizable; its colours follow the theme (applyChrome).
+    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOOLWINDOW, onboarding::WindowClass, pick(L"Shellarchy · getting started", L"Shellarchy · первые шаги").c_str(),
+                             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 1040, 820, nullptr, nullptr, instance, nullptr);
     if (!window) {
         CloseHandle(mutex);
         if (parent) CloseHandle(parent);
@@ -1118,69 +1015,74 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return 4;
     }
     style.init(config.c_str(), GetDpiForWindow(window));
+    device.factories();
+    findIcons();
     applyChrome();
-    videoWindow = CreateWindowExW(0, L"Shellarchy.Onboarding.Video", L"", WS_CHILD, 0, 0, 1, 1, window, nullptr,
-                                  instance, nullptr);
     controlBrush = CreateSolidBrush(style.field);
-    searchBox = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 1, 1,
-                                window, (HMENU)Search, instance, nullptr);
-    SendMessageW(searchBox, EM_SETLIMITTEXT, 100, 0);
-    SendMessageW(searchBox, EM_SETCUEBANNER, TRUE, (LPARAM)pick(L"Type Notes…", L"Введите «Заметки»…"));
-    oldEdit = (WNDPROC)SetWindowLongPtrW(searchBox, GWLP_WNDPROC, (LONG_PTR)editProc);
-    controlFont = CreateFontW(-px(ui::font::Text), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                              CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
+    searchBox = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 1, 1, window, (HMENU)Search, instance, nullptr);
+    SendMessageW(searchBox, EM_SETLIMITTEXT, 60, 0);
+    SendMessageW(searchBox, EM_SETCUEBANNER, TRUE, (LPARAM)pick(L"Find a feature", L"Найти возможность").c_str());
+    controlFont = CreateFontW(-px(ui::font::Text), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                              CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
     SendMessageW(searchBox, WM_SETFONT, (WPARAM)controlFont, TRUE);
-    loading = true;
-    std::vector<int> ids = {Previous,    Next,         Skip,        Later,           Demo,   Practice, Play, Repeat,
-                            FirstAction, SecondAction, ThirdAction, OpenPreferences, Restart};
-    for (int i = 1; i <= (int)onboarding::Lessons; ++i) ids.push_back(LessonBase + i);
-    for (int id : ids)
-        buttons[id] = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 1, 1,
-                                      window, (HMENU)(INT_PTR)id, instance, nullptr);
-    loading = false;
-    for (auto& button : buttons) ui::NativeButton::attach(button.second);
+    navView = CreateWindowExW(WS_EX_CONTROLPARENT, NavClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 1, 1, window, nullptr, instance, nullptr);
+    bodyView = CreateWindowExW(WS_EX_CONTROLPARENT, BodyClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 1, 1, window, nullptr, instance, nullptr);
+    for (int p = 0; p < pageCount(); ++p) makeButton(navView, NavBase + p, instance);
+    for (int j = 0; j < MaxSettings; ++j) makeButton(bodyView, SettingBase + j, instance);
+    for (int id : {FooterAll, FooterNext, FooterClose, AllSettings}) makeButton(window, id, instance);
+    SetWindowTextW(buttons[AllSettings], pick(L"All settings", L"Все настройки").c_str());
     MONITORINFO monitor{sizeof(monitor)};
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor);
-    RECT bounds{0, 0, px(1180), px(960)};
+    RECT bounds{0, 0, px(1140), px(800)};
     AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, WS_EX_APPWINDOW);
-    int width = std::min(bounds.right - bounds.left, monitor.rcWork.right - monitor.rcWork.left - px(24));
-    int height = std::min(bounds.bottom - bounds.top, monitor.rcWork.bottom - monitor.rcWork.top - px(24));
+    int width = std::min((int)(bounds.right - bounds.left), (int)(monitor.rcWork.right - monitor.rcWork.left) - px(24));
+    int height = std::min((int)(bounds.bottom - bounds.top), (int)(monitor.rcWork.bottom - monitor.rcWork.top) - px(24));
     SetWindowPos(window, nullptr, monitor.rcWork.left + (monitor.rcWork.right - monitor.rcWork.left - width) / 2,
-                 monitor.rcWork.top + (monitor.rcWork.bottom - monitor.rcWork.top - height) / 2, width, height,
-                 SWP_NOZORDER | SWP_NOACTIVATE);
-    choosePage(progress.finished ? onboarding::FinishPage : progress.page);
+                 monitor.rcWork.top + (monitor.rcWork.bottom - monitor.rcWork.top - height) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+    int first = startPage.empty() ? -1 : pageOfId(startPage);
+    if (first < 0) first = !firstTime && read == Load::Ok && progress.news < latestNews ? NewsPage : WelcomePage;
+    if (first == NewsPage || first >= FirstSection) { /* opened by name or by an update */ }
+    arrange();
+    showPage(first);
     if (parent) SetTimer(window, 1, 1000, nullptr);
     ShowWindow(window, SW_SHOWNORMAL);
     UpdateWindow(window);
     SetPropW(window, L"Shellarchy.Onboarding.Ready", (HANDLE)1);
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
-            PostMessageW(window, WM_CLOSE, 0, 0);
-            continue;
-        }
-        if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN) {
-            if (msg.hwnd == searchBox) {
-                command(FirstAction);
+        if (msg.message == WM_KEYDOWN) {
+            if (msg.wParam == VK_ESCAPE) {
+                if (msg.hwnd == searchBox && !query.empty()) SetWindowTextW(searchBox, L"");
+                else PostMessageW(window, WM_CLOSE, 0, 0);
                 continue;
             }
-            bool clicked = false;
-            for (const auto& button : buttons)
-                if (msg.hwnd == button.second && IsWindowEnabled(button.second)) {
-                    command(button.first);
-                    clicked = true;
-                    break;
+            if (msg.wParam == VK_RETURN) {
+                if (msg.hwnd == searchBox) {
+                    for (auto& e : nav)
+                        if (e.page >= FirstSection) {
+                            showPage(e.page);
+                            SetFocus(buttons[NavBase + e.page]);
+                            break;
+                        }
+                    continue;
                 }
-            if (clicked) continue;
+                auto it = buttons.find(GetDlgCtrlID(msg.hwnd));
+                if (it != buttons.end() && it->second == msg.hwnd && IsWindowEnabled(msg.hwnd)) {
+                    command(it->first);
+                    continue;
+                }
+            }
+            if (arrowKey(msg)) continue;
         }
         if (!IsDialogMessageW(window, &msg)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
     }
-    stopVideo();
-    invalidatePoster();
-    render::release(target.target);
+    frames.stop();
+    render::release(mainTarget.target);
+    render::release(navTarget.target);
+    render::release(bodyTarget.target);
     for (auto& entry : buttonTargets) render::release(entry.second.target);
     device.reset();
     if (controlFont) DeleteObject(controlFont);

@@ -107,7 +107,7 @@ static void loadIconShape() {
     auto shape = ini(host.config, L"launcher", L"iconShape", L"original");
     iconCorner = shape == L"round" ? .5f : shape == L"square" ? 0.f : shape == L"custom" ? number(host.config, L"launcher", L"iconRadius", 25, 0, 50) / 100.f : -1.f;
 }
-static void openSettings();
+static void openSettings(int group = -1);
 // Quick settings, notification centre and the window overview are their own processes; a second launch closes the flyout.
 static void openFlyout(const wchar_t* exe, const wchar_t* option) {
     auto arguments = std::wstring(option) + (*option ? L" " : L"") + L"--config \"" + host.config + L"\"";
@@ -1429,12 +1429,12 @@ static void open(bool force = false) {
     SetForegroundWindow(window);
     focusQuery();
 }
-static void openSettings() {
+static void openSettings(int group) {
     if (!device.factories()) {
         run(window, L"notepad.exe", (L"\"" + std::wstring(host.config) + L"\"").c_str());
         return;
     }
-    settingsPage.enter();
+    settingsPage.enter(group);
     open(true);
     showQuery(false);
     SetFocus(window);
@@ -2962,7 +2962,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_COMMAND && a == Launch)
         open();
     else if (m == EV_COMMAND && a == ShowSettings)
-        openSettings();
+        openSettings(b > 0 && b <= 12 ? (int)b - 1 : -1); // the learning window opens the page of its section
     else if (m == EV_CONFIG) {
         cancelFileRequests();
         if ((glass::Flyout::want(host.config) && device.ready()) != glassOn) rebuildWindow(); // glass toggled in the preferences: the window kind changes

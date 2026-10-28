@@ -1,0 +1,18 @@
+# What's new, shown once after an update by the guide (ShellarchyOnboarding.exe). Plain text, UTF-8, no code.
+# A release starts with "release <number> <version>". The number only ever grows: the guide opens the news page again
+# when the newest number is higher than the one the user has read. Then pairs of lines, English first:
+#   en Title | one or two sentences
+#   ru Заголовок | одно-два предложения
+# Write in plain words, a verb first for actions, no "please" and no "successfully".
+
+release 1 0.9.0
+en A guide to every feature | This window: what each feature is, which keys to press and the settings that matter, all on one page.
+ru Обучение по каждой возможности | Это окно: что за возможность, какие клавиши нажимать и какие настройки важны, всё на одной странице.
+en Window previews on the panel | Point at a program button to see a live preview of its window. Several windows of one program can share a button.
+ru Предпросмотр окон на панели | Наведите курсор на кнопку программы, и появится живой предпросмотр её окна. Несколько окон одной программы могут делить одну кнопку.
+en Floating windows join the layout | Drag a floating window to a screen edge and it takes a place in the layout there.
+ru Плавающие окна встают в раскладку | Перетащите плавающее окно к краю экрана, и оно займёт место в раскладке.
+en Highlight while dragging | In every layout a highlight shows which window a dropped one would swap places with.
+ru Подсветка при перетаскивании | В любой раскладке подсветка показывает, с каким окном поменяется местами отпущенное окно.
+en On-screen keyboard | A small keyboard with English and Russian layouts. It never takes the focus from the program you type in, and you can resize it by its edges.
+ru Экранная клавиатура | Небольшая клавиатура с английской и русской раскладками. Она не забирает фокус у программы, в которую вы печатаете, а размер можно менять за края.

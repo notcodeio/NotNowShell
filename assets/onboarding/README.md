@@ -1,12 +1,8 @@
-# Local learning media
+# Guide assets
 
-Original Shellarchy teaching scenes, authored from `src/onboarding_scene.hpp` and `onboarding_model.hpp`.
-They depict the interactive teaching desktop, not the user's real applications or a captured Windows session.
+The guide window (`ShellarchyOnboarding.exe`, `src/onboarding.cpp`) draws its pictures itself from the theme's colours
+(`src/onboarding_art.hpp`), so no image or video files are shipped for now. Real clips (6-10 s, silent, looped) are made later by
+recording the live shell on a separate test stand, never the owner's screen; they are not in this folder yet.
 
-- Four silent MP4 clips per language (launcher, tiling, floating, workspaces), 960×480 / 24 fps / six seconds.
-- Eight PNG posters per language, including static appearance and recovery examples.
-- Frames are rendered by the native Shellarchy helper through Direct2D/WIC; videos encoded by authoring-only ffmpeg/libx264.
-- No third-party wallpaper, stock footage, user document, application recording, runtime encoder or font binary is included.
-- Text uses the Windows-installed Segoe UI font at authoring time. Fonts themselves are not redistributed.
-
-Regenerate with `dev/build-onboarding-media.ps1`. Runtime playback is local and optional; the Practice renderer remains usable without media services.
+- `whatsnew.txt`: the text of the "What's new" page (English and Russian, one file, format described at its top).
+  The build and the packaging scripts copy this folder next to the exe as `onboarding\`.
