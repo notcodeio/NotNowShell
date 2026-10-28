@@ -609,7 +609,7 @@ void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus) {
     HWND h = buttons[id];
     ui::State state = ui::NativeButton::read(h, focus, !IsWindowEnabled(h));
     auto box = render::rect(bounds);
-    c.fill(box, 0, render::color(style.chrome)); // the colour behind the control
+    c.fill(box, 0, render::color(isSetting(id) ? style.bg : style.chrome)); // the colour behind the control: a setting sits on a card, the rest on the window (a different one shows as a box around it)
     ui::FadeLayers layers(rt);
     if (isSetting(id) && fade < .999f) layers.row(fade, 0, 0); // row() also sets the transform: only when there is something to fade
     if (id >= NavBase && id < NavBase + pageCount()) drawNavButton(c, id - NavBase, box, state);
