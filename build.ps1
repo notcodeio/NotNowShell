@@ -26,7 +26,7 @@ function Invoke-TestStep {
 }
 Push-Location $PSScriptRoot
 try {
-    & $Compiler c++ @common src/main.cpp -o "$out\Shellarchy.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32 -lwindowscodecs
+    & $Compiler c++ @common src/main.cpp assets/icons/Shellarchy.rc -o "$out\Shellarchy.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32 -lwindowscodecs
     if ($LASTEXITCODE) { throw 'Core build failed' }
     & $Compiler c++ @common src/session.cpp -o "$out\ShellarchySession.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
     if ($LASTEXITCODE) { throw 'Session entrypoint build failed' }
@@ -37,30 +37,30 @@ try {
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
         if ($LASTEXITCODE) { throw "Module build failed: $module" }
     }
-    & $Compiler c++ @common src/files.cpp -o "$out\ShellarchyFiles.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/files.cpp assets/icons/ShellarchyFiles.rc -o "$out\ShellarchyFiles.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'File manager build failed' }
-    & $Compiler c++ @common src/control.cpp -o "$out\ShellarchyControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/control.cpp assets/icons/ShellarchyControl.rc -o "$out\ShellarchyControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'System controls build failed' }
-    & $Compiler c++ @common src/mixer.cpp -o "$out\ShellarchyMixer.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lversion -loleacc -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/mixer.cpp assets/icons/ShellarchyMixer.rc -o "$out\ShellarchyMixer.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lversion -loleacc -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Volume mixer build failed' }
-    & $Compiler c++ @common src/apps.cpp -o "$out\ShellarchyApps.exe" -municode '-Wl,--subsystem,windows' @libs -luuid
+    & $Compiler c++ @common src/apps.cpp assets/icons/ShellarchyApps.rc -o "$out\ShellarchyApps.exe" -municode '-Wl,--subsystem,windows' @libs -luuid
     if ($LASTEXITCODE) { throw 'Store helper build failed' }
     & $Compiler c++ @common src/index.cpp -o "$out\ShellarchyIndex.exe" -municode '-Wl,--subsystem,windows' @libs
     if ($LASTEXITCODE) { throw 'File index helper build failed' }
-    & $Compiler c++ @common src/quick.cpp -o "$out\ShellarchyQuick.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lpowrprof -ldxva2 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lsetupapi -lhid
+    & $Compiler c++ @common src/quick.cpp assets/icons/ShellarchyQuick.rc -o "$out\ShellarchyQuick.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lpowrprof -ldxva2 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lsetupapi -lhid
     if ($LASTEXITCODE) { throw 'Quick settings build failed' }
-    & $Compiler c++ @common src/overview.cpp -o "$out\ShellarchyOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
-    & $Compiler c++ @common src/clip.cpp -o "$out\ShellarchyClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/overview.cpp assets/icons/ShellarchyOverview.rc -o "$out\ShellarchyOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/clip.cpp assets/icons/ShellarchyClip.rc -o "$out\ShellarchyClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Window overview build failed' }
-    & $Compiler c++ @common src/run.cpp -o "$out\ShellarchyRun.exe" -municode '-Wl,--subsystem,windows' @libs -lcomdlg32 -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/run.cpp assets/icons/ShellarchyRun.rc -o "$out\ShellarchyRun.exe" -municode '-Wl,--subsystem,windows' @libs -lcomdlg32 -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Run window build failed' }
-    & $Compiler c++ @common src/keyboard.cpp -o "$out\ShellarchyKeys.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/keyboard.cpp assets/icons/ShellarchyKeys.rc -o "$out\ShellarchyKeys.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'On-screen keyboard build failed' }
-    & $Compiler c++ @common src/system.cpp -o "$out\ShellarchySystem.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/system.cpp assets/icons/ShellarchySystem.rc -o "$out\ShellarchySystem.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'System load build failed' }
-    & $Compiler c++ @common src/peek.cpp -o "$out\ShellarchyPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmf
+    & $Compiler c++ @common src/peek.cpp assets/icons/ShellarchyPeek.rc -o "$out\ShellarchyPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmf
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
-    & $Compiler c++ @common src/snip.cpp -o "$out\ShellarchySnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/snip.cpp assets/icons/ShellarchySnip.rc -o "$out\ShellarchySnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
     # libwebp (third_party/libwebp, BSD-3, docs/THIRD-PARTY.md): the WebP encoder, linked statically into ShellarchyActions.exe only
     $webp = Get-ChildItem third_party/libwebp/src, third_party/libwebp/sharpyuv -Recurse -Filter *.c | ForEach-Object { $_.FullName }
@@ -81,9 +81,9 @@ try {
     $zxing = (Get-ChildItem third_party/zxing/src -Recurse -Filter *.cpp | ForEach-Object { $_.FullName }) + (Resolve-Path src/actions_qr.cpp).Path
     & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -lc++ -cflags -std=c++20 -O2 -w -DZXING_INTERNAL -Ithird_party/zxing/src -DNOMINMAX -DWIN32_LEAN_AND_MEAN -- @zxing "-femit-bin=$out\libzxing.a"
     if ($LASTEXITCODE) { throw 'zxing build failed' }
-    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" "$out\libqpdf.a" "$out\libz.a" "$out\libzxing.a" "$out\libzueci.a" -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" "$out\libqpdf.a" "$out\libz.a" "$out\libzxing.a" "$out\libzueci.a" assets/icons/ShellarchyActions.rc -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Actions build failed' }
-    & $Compiler c++ @common src/onboarding.cpp -o "$out\ShellarchyOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/onboarding.cpp assets/icons/ShellarchyOnboarding.rc -o "$out\ShellarchyOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\onboarding') -Destination $out -Recurse -Force
     if ($DebugInfo) {
