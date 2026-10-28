@@ -60,7 +60,7 @@ try {
     if ($LASTEXITCODE) { throw 'System load build failed' }
     & $Compiler c++ @common src/peek.cpp assets/icons/ShellarchyPeek.rc -o "$out\ShellarchyPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmf
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
-    & $Compiler c++ @common src/snip.cpp assets/icons/ShellarchySnip.rc -o "$out\ShellarchySnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/snip.cpp assets/icons/ShellarchySnip.rc -o "$out\ShellarchySnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
     # libwebp (third_party/libwebp, BSD-3, docs/THIRD-PARTY.md): the WebP encoder, linked statically into ShellarchyActions.exe only
     $webp = Get-ChildItem third_party/libwebp/src, third_party/libwebp/sharpyuv -Recurse -Filter *.c | ForEach-Object { $_.FullName }
@@ -130,7 +130,7 @@ try {
             if ($LASTEXITCODE) { throw 'Learning centre tests failed' }
         } -Requires @("$out\onboarding-tests.exe","$out\ShellarchyOnboarding.exe","$out\Shellarchy.exe")
         Invoke-TestStep 'Test build failed' {
-            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -ldwmapi
+            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -ldwmapi -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
             if ($LASTEXITCODE) { throw 'Test build failed' }
         } -Produces "$out\unit-tests.exe"
         Invoke-TestStep 'Tests failed' {

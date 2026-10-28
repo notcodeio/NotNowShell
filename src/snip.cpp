@@ -5,6 +5,7 @@
 #include "ui_kit.hpp"
 #include "vsync.hpp"
 #include "snip_model.hpp"
+#include "record.hpp"
 #include "crash_handler.hpp"
 #include <shellapi.h>
 #include <shlobj.h>
@@ -388,7 +389,7 @@ static bool pinSelection() {
     return true;
 }
 // ---- Toolbar --------------------------------------------------------------------------------------------------------------
-enum Button { BRectangle = 1, BArrow, BBlur, BPen, BPin = 10, BSave, BCopy };
+enum Button { BRectangle = 1, BArrow, BBlur, BPen, BPin = 10, BSave, BCopy, BGif, BVideo };
 struct Btn {
     int id;
     std::wstring label;
@@ -404,7 +405,8 @@ static std::vector<Btn> toolbar(SIZE& size) {
     std::vector<Def> defs = {{BRectangle, tr::pick(L"Frame", L"Рамка"), false}, {BArrow, tr::pick(L"Arrow", L"Стрелка"), false},
                              {BBlur, tr::pick(L"Blur", L"Размыть"), false}, {BPen, tr::pick(L"Pen", L"Перо"), false},
                              {BPin, tr::pick(L"Pin", L"Закрепить"), true}, {BSave, tr::pick(L"Save", L"Сохранить"), false},
-                             {BCopy, tr::pick(L"Copy", L"Копировать"), false}};
+                             {BCopy, tr::pick(L"Copy", L"Копировать"), false},
+                             {BGif, L"GIF", true}, {BVideo, tr::pick(L"Video", L"Видео"), false}};
     std::vector<Btn> out;
     float pad = (float)px(8), x = pad, height = (float)px(44);
     for (auto& d : defs) {
@@ -542,6 +544,261 @@ static void draw() {
 }
 // ---- Input ----------------------------------------------------------------------------------------------------------------
 static void invalidate() { InvalidateRect(overlay, nullptr, FALSE); }
+// ---- Recording ------------------------------------------------------------------------------------------------------------
+// The "GIF" and "Video" buttons: the dim layer goes away, a 3 s countdown runs in a small pill and an outline marks the region, then
+// record.hpp captures until the pill is clicked (or Win+Shift+S is pressed again). Both windows are excluded from the capture.
+static const wchar_t* RecClass = L"Shellarchy.SnipRec";
+static const wchar_t* RecFrameClass = L"Shellarchy.SnipRecFrame";
+enum class RecState { Countdown, Recording, Saving, Saved, Failed };
+constexpr UINT_PTR RecTimer = 7;
+constexpr UINT RecDone = WM_APP + 20, RecStopRequest = WM_APP + 21;
+static HWND recPill = nullptr, recFrame = nullptr;
+static render::HwndTarget recTarget;
+static rec::Recorder recorder;
+static RecState recState = RecState::Countdown;
+static RECT recRegion{}; // screen coordinates
+static rec::Format recFormat = rec::Format::Mp4;
+static std::wstring recFile;
+static ULONGLONG recStateAt = 0;
+static bool recPending = false, recHover = false, recSound = true, recMic = false; // [snip] recordSound / recordMic, read when the button is pressed
+static std::wstring recordingFolder() {
+    PWSTR videos = nullptr;
+    std::wstring folder;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Videos, 0, nullptr, &videos))) folder = videos;
+    CoTaskMemFree(videos);
+    if (folder.empty()) return folder;
+    folder += L"\\Recordings";
+    SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr);
+    return folder;
+}
+static void leaveIfIdle() {
+    if (pinCount == 0 && !overlay && !recPill) PostQuitMessage(0);
+}
+static void closeRecording() {
+    KillTimer(recPill, RecTimer);
+    if (recFrame) DestroyWindow(recFrame);
+    if (recPill) DestroyWindow(recPill);
+    recFrame = recPill = nullptr;
+    --pinCount;
+    leaveIfIdle();
+}
+static void beginSaving() {
+    if (recState != RecState::Recording) return;
+    recState = RecState::Saving;
+    HWND pill = recPill;
+    std::thread([pill] {
+        bool ok = recorder.stop(); // finishes the file: a second or two for a long video
+        PostMessageW(pill, RecDone, ok, 0);
+    }).detach();
+    InvalidateRect(recPill, nullptr, FALSE);
+}
+static void recClicked() {
+    switch (recState) {
+        case RecState::Countdown:
+        case RecState::Failed: closeRecording(); break;
+        case RecState::Recording: beginSaving(); break;
+        case RecState::Saved: {
+            auto arguments = L"/select,\"" + recFile + L"\"";
+            ShellExecuteW(nullptr, L"open", L"explorer.exe", arguments.c_str(), nullptr, SW_SHOWNORMAL);
+            closeRecording();
+            break;
+        }
+        case RecState::Saving: break;
+    }
+}
+static void drawRec() {
+    RECT client;
+    GetClientRect(recPill, &client);
+    auto rt = recTarget.begin(device, recPill);
+    if (!rt) return;
+    rt->SetDpi(96.f, 96.f);
+    ui::Canvas c{rt, device.write, style};
+    float s = style.s, W = (float)client.right, H = (float)client.bottom;
+    c.fill(D2D1::RectF(0.f, 0.f, W, H), 0, render::color(style.bg));
+    c.stroke(D2D1::RectF(.5f, .5f, W - .5f, H - .5f), 0, c.fg(ui::alpha::Border));
+    ULONGLONG now = GetTickCount64();
+    std::wstring label, button;
+    bool dot = false, soundIcons = false;
+    switch (recState) {
+        case RecState::Countdown:
+            label = std::wstring(tr::pick(L"Recording starts in ", L"Запись начнётся через ")) + std::to_wstring(std::max(1LL, 3 - (long long)(now - recStateAt) / 1000));
+            button = tr::pick(L"Cancel", L"Отмена");
+            break;
+        case RecState::Recording:
+            label = rec::clockText(recorder.seconds());
+            soundIcons = recFormat == rec::Format::Mp4;
+            button = tr::pick(L"Stop", L"Стоп");
+            dot = true;
+            break;
+        case RecState::Saving: label = tr::pick(L"Saving…", L"Сохранение…"); break;
+        case RecState::Saved:
+            label = tr::pick(L"Saved", L"Сохранено");
+            button = tr::pick(L"Show", L"Показать");
+            break;
+        case RecState::Failed:
+            label = recFormat == rec::Format::Mp4 ? tr::pick(L"No video encoder — try GIF", L"Нет видеокодека, попробуйте GIF") : tr::pick(L"Could not record", L"Не удалось записать");
+            button = tr::pick(L"Close", L"Закрыть");
+            break;
+    }
+    float left = (float)px(16);
+    if (dot) {
+        float blink = .55f + .45f * std::fabs(std::sin((float)(now % 1000) / 1000.f * 3.14159f)), r = 5.f * s;
+        c.fill(D2D1::RectF(left, H / 2 - r, left + 2 * r, H / 2 + r), r / s, render::color(style.danger, blink));
+        left += 2 * r + (float)px(10);
+    }
+    float buttonW = button.empty() ? 0.f : ui::measure(device.write, button, style.face, ui::font::Text * s) + (float)px(28);
+    if (!button.empty()) {
+        auto box = D2D1::RectF(W - (float)px(8) - buttonW, (float)px(8), W - (float)px(8), H - (float)px(8));
+        c.fill(box, ui::radius::Button, c.accent(recHover ? .38f : .22f));
+        RECT r{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
+        c.text(button, r, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.95f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    RECT text{(LONG)left, 0, (LONG)(W - px(8) - buttonW - px(8)), (LONG)H};
+    c.text(label, text, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.92f));
+    if (soundIcons) { // what goes into the file: the sound of the system (speaker) and the microphone
+        float x = left + ui::measure(device.write, label, style.face, ui::font::Text * s) + (float)px(14);
+        for (auto [on, glyph] : {std::pair<bool, wchar_t>{recSound, 0xE767}, std::pair<bool, wchar_t>{recMic, 0xE720}}) {
+            if (!on) continue;
+            RECT icon{(LONG)x, 0, (LONG)(x + px(22)), (LONG)H};
+            render::text(rt, device.write, std::wstring(1, glyph), icon, L"Segoe Fluent Icons", 15.f * s, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            x += (float)px(24);
+        }
+    }
+    recTarget.end();
+}
+static LRESULT CALLBACK recProc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    switch (message) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            drawRec();
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_MOUSEMOVE:
+            if (!recHover) {
+                recHover = true;
+                TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+                TrackMouseEvent(&track);
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        case WM_MOUSELEAVE:
+            recHover = false;
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case WM_LBUTTONUP: recClicked(); return 0;
+        case RecStopRequest: // the chord pressed again
+            if (recState == RecState::Recording) beginSaving();
+            else if (recState == RecState::Countdown) closeRecording();
+            return 0;
+        case RecDone:
+            recState = a ? RecState::Saved : RecState::Failed;
+            recStateAt = GetTickCount64();
+            if (!a) recFile.clear();
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case WM_TIMER: {
+            ULONGLONG now = GetTickCount64();
+            if (recState == RecState::Countdown && now - recStateAt >= 3000) {
+                if (recorder.start(recRegion, recFormat, recFile, recSound, recMic)) {
+                    recState = RecState::Recording;
+                    recStateAt = now;
+                    if (recFrame) InvalidateRect(recFrame, nullptr, TRUE);
+                } else
+                    recState = RecState::Failed;
+            } else if (recState == RecState::Recording && recorder.finished()) {
+                beginSaving(); // the GIF time limit or an encoder error
+            } else if (recState == RecState::Saved && now - recStateAt > 7000) {
+                closeRecording();
+                return 0;
+            }
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        }
+        case WM_DESTROY:
+            recTarget.drop();
+            return 0;
+    }
+    return DefWindowProcW(w, message, a, b);
+}
+static LRESULT CALLBACK recFrameProc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    if (message == WM_ERASEBKGND) {
+        RECT r;
+        GetClientRect(w, &r);
+        HBRUSH brush = CreateSolidBrush(recState == RecState::Recording ? style.danger : style.accent);
+        FillRect((HDC)a, &r, brush);
+        DeleteObject(brush);
+        return 1;
+    }
+    if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    return DefWindowProcW(w, message, a, b);
+}
+static void excludeFromCapture(HWND w) { // WDA_EXCLUDEFROMCAPTURE (Windows 10 2004+); SHELLARCHY_RECORD_SHOW_UI lets a test screenshot see the windows
+    if (!GetEnvironmentVariableW(L"SHELLARCHY_RECORD_SHOW_UI", nullptr, 0)) SetWindowDisplayAffinity(w, 0x11);
+}
+static void startRecordingWindows() {
+    auto folder = recordingFolder();
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    recFile = folder.empty() ? L"" : folder + L"\\" + rec::fileName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, recFormat);
+    HINSTANCE instance = GetModuleHandleW(nullptr);
+    int border = std::max(2, px(3));
+    RECT outer{recRegion.left - border, recRegion.top - border, recRegion.right + border, recRegion.bottom + border};
+    int ow = outer.right - outer.left, oh = outer.bottom - outer.top;
+    recFrame = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT, RecFrameClass, L"", WS_POPUP, outer.left, outer.top, ow, oh,
+                               nullptr, nullptr, instance, nullptr);
+    if (recFrame) {
+        SetLayeredWindowAttributes(recFrame, 0, 255, LWA_ALPHA);
+        HRGN ring = CreateRectRgn(0, 0, ow, oh), hole = CreateRectRgn(border, border, ow - border, oh - border);
+        CombineRgn(ring, ring, hole, RGN_DIFF);
+        SetWindowRgn(recFrame, ring, FALSE); // the window owns the region now
+        DeleteObject(hole);
+        excludeFromCapture(recFrame);
+    }
+    int pw = px(330), ph = px(52);
+    int x = std::clamp((int)((recRegion.left + recRegion.right) / 2 - pw / 2), vx + px(8), vx + vw - pw - px(8));
+    int y = recRegion.bottom + border + px(10);
+    if (y + ph > vy + vh - px(8)) y = recRegion.top - border - px(10) - ph; // no room below: above
+    if (y < vy + px(8)) y = recRegion.bottom - ph - px(16); // the region fills the screen: inside, at the bottom
+    recTarget.software = true;
+    recPill = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, RecClass, tr::pick(L"Shellarchy — recording", L"Shellarchy — запись экрана"), WS_POPUP, x, y, pw, ph,
+                              nullptr, nullptr, instance, nullptr);
+    if (!recPill || recFile.empty()) {
+        if (recPill) DestroyWindow(recPill);
+        if (recFrame) DestroyWindow(recFrame);
+        recPill = recFrame = nullptr;
+        --pinCount;
+        leaveIfIdle();
+        return;
+    }
+    DWORD corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(recPill, 33, &corner, sizeof(corner));
+    excludeFromCapture(recPill);
+    recState = RecState::Countdown;
+    recStateAt = GetTickCount64();
+    recHover = false;
+    if (recFrame) ShowWindow(recFrame, SW_SHOWNA);
+    ShowWindow(recPill, SW_SHOWNA);
+    SetTimer(recPill, RecTimer, 100, nullptr);
+}
+static void beginRecording(rec::Format format) {
+    if (snip::width(sel) < 16 || snip::height(sel) < 16) {
+        toast = tr::pick(L"Select a larger area to record", L"Выделите область побольше");
+        SetTimer(overlay, SaveTimer, 1800, nullptr);
+        invalidate();
+        return;
+    }
+    recRegion = RECT{sel.left + vx, sel.top + vy, sel.right + vx, sel.bottom + vy};
+    recFormat = format;
+    recSound = GetPrivateProfileIntW(L"snip", L"recordSound", 1, configPath.c_str()) != 0;
+    recMic = GetPrivateProfileIntW(L"snip", L"recordMic", 0, configPath.c_str()) != 0;
+    recPending = true;
+    ++pinCount; // the process lives on while the pill does
+    startClose();
+}
 static void act(int id) {
     if (id >= BRectangle && id <= BPen) {
         Tool picked = id == BRectangle ? Tool::Rectangle : id == BArrow ? Tool::Arrow : id == BBlur ? Tool::Blur : Tool::Pen;
@@ -563,6 +820,8 @@ static void act(int id) {
         }
     } else if (id == BCopy) {
         if (copyToClipboard()) startClose();
+    } else if (id == BGif || id == BVideo) {
+        beginRecording(id == BGif ? rec::Format::Gif : rec::Format::Mp4);
     }
 }
 static void selectMonitorAtCursor() {
@@ -807,6 +1066,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             for (auto& m : marks) render::release(m.bitmap);
             render::release(target.target);
             overlay = nullptr;
+            if (recPending) { // the Gif / Video button: the layer is gone, the recording windows take over
+                recPending = false;
+                startRecordingWindows();
+            }
             if (pinCount == 0) PostQuitMessage(0);
             return 0;
     }
@@ -830,6 +1093,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     if (!paths::prepareStandalone(configPath)) return 15;
     crash::testFault();
+    if (auto recording = FindWindowW(RecClass, nullptr)) { // a second launch while recording stops it
+        PostMessageW(recording, RecStopRequest, 0, 0);
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 0;
+    }
     if (auto open = FindWindowW(OverlayClass, nullptr)) { // a second launch closes the layer
         PostMessageW(open, WM_CLOSE, 0, 0);
         if (SUCCEEDED(com)) CoUninitialize();
@@ -853,6 +1121,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     pc.lpszClassName = PinClass;
     pc.hCursor = LoadCursorW(nullptr, IDC_SIZEALL);
     RegisterClassW(&pc);
+    WNDCLASSW rc{};
+    rc.hInstance = instance;
+    rc.lpfnWndProc = recProc;
+    rc.lpszClassName = RecClass;
+    rc.hCursor = LoadCursorW(nullptr, IDC_HAND);
+    RegisterClassW(&rc);
+    WNDCLASSW fc{};
+    fc.hInstance = instance;
+    fc.lpfnWndProc = recFrameProc;
+    fc.lpszClassName = RecFrameClass;
+    RegisterClassW(&fc);
     overlay = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, OverlayClass, tr::pick(L"Shellarchy — screenshot", L"Shellarchy — снимок экрана"), WS_POPUP, vx, vy, vw, vh,
                               nullptr, nullptr, instance, nullptr);
     if (!overlay) {

@@ -134,6 +134,8 @@ inline const std::vector<Field>& fields() {
         {4, L"notifications", L"hideSystem", L"1", Kind::Toggle},
         {PrivacyGroup, L"notifications", L"keepHistory", L"1", Kind::Toggle},
         {4, L"quick", L"devices", L"1", Kind::Toggle},
+        {4, L"snip", L"recordSound", L"1", Kind::Toggle},
+        {4, L"snip", L"recordMic", L"0", Kind::Toggle},
         {4, L"quick", L"wifi", L"", Kind::Indicator},
         {4, L"quick", L"bluetooth", L"", Kind::Indicator},
         {4, L"quick", L"airplane", L"", Kind::Indicator},
