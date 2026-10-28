@@ -328,6 +328,7 @@ void placeNav() {
     for (int p = 0; p < pageCount(); ++p)
         if (!shownPage[p]) placeButton(NavBase + p, 0, 0, 1, 1, false);
     InvalidateRect(navView, nullptr, FALSE);
+    for (int p = 0; p < pageCount(); ++p) InvalidateRect(buttons[NavBase + p], nullptr, FALSE); // the buttons repaint themselves: the selection and ticks live there
 }
 void rebuildNav() {
     nav.clear();
@@ -802,6 +803,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             query = value;
             navScroll = 0;
             rebuildNav();
+            InvalidateRect(window, nullptr, FALSE);
         }
         return 0;
     }
@@ -876,9 +878,31 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, m, a, b);
 }
+// A BUTTON erases itself white before WM_DRAWITEM; moved while scrolling that shows as a flash.
+LRESULT CALLBACK noErase(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR, DWORD_PTR) {
+    return m == WM_ERASEBKGND ? 1 : DefSubclassProc(w, m, a, b);
+}
+// The cue text of the search box: the system one (EM_SETCUEBANNER) needs a manifest this exe does not have.
+LRESULT CALLBACK searchProc(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR, DWORD_PTR) {
+    LRESULT result = DefSubclassProc(w, m, a, b);
+    if (m == WM_SETFOCUS || m == WM_KILLFOCUS) InvalidateRect(w, nullptr, TRUE);
+    if (m == WM_PAINT && !GetWindowTextLengthW(w) && GetFocus() != w) {
+        HDC dc = GetDC(w);
+        RECT r{};
+        GetClientRect(w, &r);
+        SelectObject(dc, controlFont);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, ui::blend(style.field, style.fg, 50));
+        auto cue = pick(L"Find a feature", L"Найти возможность");
+        DrawTextW(dc, cue.c_str(), -1, &r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+        ReleaseDC(w, dc);
+    }
+    return result;
+}
 HWND makeButton(HWND owner, int id, HINSTANCE instance) {
     auto h = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | BS_OWNERDRAW | BS_NOTIFY, 0, 0, 1, 1, owner, (HMENU)(INT_PTR)id, instance, nullptr);
     ui::NativeButton::attach(h);
+    SetWindowSubclass(h, noErase, 2, 0);
     buttons[id] = h;
     return h;
 }
@@ -1021,7 +1045,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     controlBrush = CreateSolidBrush(style.field);
     searchBox = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 1, 1, window, (HMENU)Search, instance, nullptr);
     SendMessageW(searchBox, EM_SETLIMITTEXT, 60, 0);
-    SendMessageW(searchBox, EM_SETCUEBANNER, TRUE, (LPARAM)pick(L"Find a feature", L"Найти возможность").c_str());
+    SetWindowSubclass(searchBox, searchProc, 3, 0);
     controlFont = CreateFontW(-px(ui::font::Text), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                               CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
     SendMessageW(searchBox, WM_SETFONT, (WPARAM)controlFont, TRUE);
