@@ -96,6 +96,8 @@ inline std::wstring fieldName(const Field& field) {
         {L"peek/explorer", {L"Quick preview on Space in Windows Explorer and on the desktop", L"Быстрый предпросмотр по Space в Проводнике и на рабочем столе"}},
         {L"game/keepHooks", {L"Programs whose fullscreen is no game: shortcuts keep working (; between)", L"Программы, полноэкранный режим которых не игра: сочетания работают (через ;)"}},
         {L"keys/snip", {L"Screenshot", L"Снимок экрана"}},
+        {L"snip/recordSound", {L"Record the sound of the system with screen video", L"Записывать звук системы вместе с видео экрана"}},
+        {L"snip/recordMic", {L"Record the microphone with screen video", L"Записывать микрофон вместе с видео экрана"}},
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},
         {L"actions/jpegQuality", {L"Convert to JPEG: quality, 1-100", L"Конвертация в JPEG: качество, 1–100"}},
