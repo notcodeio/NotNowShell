@@ -7,6 +7,7 @@
 #include "../src/scratchpad.hpp"
 #include "../src/common.hpp"
 #include "../src/files_model.hpp"
+#include "../src/files_dnd.hpp"
 #include "../src/history.hpp"
 #include "../src/store_apps.hpp"
 #include "../src/config_transaction.hpp"
@@ -211,6 +212,19 @@ int main() {
     check(files::validLeaf(L"Пример.txt") && !files::validLeaf(L"..") && !files::validLeaf(L"a/b") &&
               !files::validLeaf(L"trailing."),
           "file rename boundaries");
+    // Drag and drop of files: the effect follows Ctrl/Shift, then the drive; only what the source allows is offered.
+    {
+        using namespace files::dnd;
+        check(chooseEffect(0, DROPEFFECT_COPY | DROPEFFECT_MOVE, true) == DROPEFFECT_MOVE, "a drag on the same drive moves");
+        check(chooseEffect(0, DROPEFFECT_COPY | DROPEFFECT_MOVE, false) == DROPEFFECT_COPY, "a drag to another drive copies");
+        check(chooseEffect(MK_CONTROL, DROPEFFECT_COPY | DROPEFFECT_MOVE, true) == DROPEFFECT_COPY, "Ctrl copies on the same drive");
+        check(chooseEffect(MK_SHIFT, DROPEFFECT_COPY | DROPEFFECT_MOVE, false) == DROPEFFECT_MOVE, "Shift moves to another drive");
+        check(chooseEffect(0, DROPEFFECT_COPY, true) == DROPEFFECT_COPY && chooseEffect(0, 0, true) == DROPEFFECT_NONE,
+              "an effect the source does not allow is not chosen");
+        check(sameVolume(L"C:\\a\\b.txt", L"c:\\x") && !sameVolume(L"C:\\a", L"D:\\a") && !sameVolume(L"\\\\server\\share\\f", L"C:\\a"),
+              "same drive is told by the letter, a network path is another volume");
+        check(parentOf(L"C:\\a\\b.txt") == L"C:\\a" && parentOf(L"nofolder").empty(), "the parent folder of a path");
+    }
     auto packed = files::doubleNull({L"C:\\one.txt", L"C:\\two.txt"});
     check(packed.size() > 2 && packed.back() == 0 && packed[packed.size() - 2] == 0,
           "shell file list double terminator");
