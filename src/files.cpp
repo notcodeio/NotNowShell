@@ -8,12 +8,14 @@
 #include "files_watch.hpp"
 #include "files_recycle.hpp"
 #include "files_dialog.hpp"
+#include "files_dnd.hpp"
 #include "actions_launch.hpp"
 #include <commctrl.h>
 #include <uxtheme.h>
 #include <array>
 #include <cstring>
 #include <map>
+#include <memory>
 static HWND window, address, list, search;
 static Theme theme;
 static ui::Style style;
@@ -32,7 +34,8 @@ static bool previewStarted = false;
 static HIMAGELIST gridImages = nullptr;
 static bool gridView = false;
 constexpr UINT PreviewReady = WM_APP + 84, ListReady = WM_APP + 85, DirChanged = WM_APP + 86, DirGone = WM_APP + 87;
-constexpr UINT ThemeChanged = WM_APP + 88, ThemeGone = WM_APP + 89, BinChanged = WM_APP + 90, BinCount = WM_APP + 91;
+constexpr UINT ThemeChanged = WM_APP + 88, ThemeGone = WM_APP + 89, BinChanged = WM_APP + 90, BinCount = WM_APP + 91,
+               DropReady = WM_APP + 92;
 // The recycle bin is a place of its own (`recycle::Location` as the path); its contents come from the shell.
 static ULONG binNotify = 0;
 static ULONGLONG binItems = 0, binBytes = 0;
@@ -92,6 +95,12 @@ static int sortColumn = 0;
 static bool descending = false;
 static int dpi = 96;
 static int hoverCommand = 0, pressedCommand = 0, hoveredRow = -1;
+static int dropRow = -1, dropCommand = 0; // the folder row / the sidebar place (a command id) a drag is over
+struct DropJob {
+    std::vector<std::wstring> paths;
+    std::wstring folder;
+    bool move;
+};
 // The list scrollbar is our own: the native one is pushed out of sight (the list is wider than what shows) and a thin thumb is drawn instead.
 constexpr int ScrollHot = 899;
 static bool scrollHot = false, scrollDrag = false;
@@ -1085,7 +1094,7 @@ static void paintList() {
             const auto& entry = entries[index];
             bool selected = (ListView_GetItemState(list, index, LVIS_SELECTED) & LVIS_SELECTED) != 0;
             ui::State state;
-            state.hot = hoverAmount(900 + index);
+            state.hot = index == dropRow ? 1.f : hoverAmount(900 + index);
             auto box = render::rect(row);
             box.top += px(2); box.bottom -= px(2);
             // clarity: a selected list row is a solid accent bar (lit); a selected grid tile keeps a tint and its outline
@@ -1449,7 +1458,7 @@ static void paint() {
             continue;
         }
         bool selected = !_wcsicmp(place.path.c_str(), directory.c_str());
-        ui::State state; state.hot = hoverAmount(PlaceBase + (int)index);
+        ui::State state; state.hot = dropCommand == PlaceBase + (int)index ? 1.f : hoverAmount(PlaceBase + (int)index);
         state.pressed = commandPress.of(PlaceBase + (int)index);
         if (style.clarity && selected) state.hot = 1.f; // a sidebar keeps a grey selection, as in Finder
         ui::row(canvas, render::rect(row), L"", L"", nullptr, selected && !style.clarity, state);
@@ -1472,7 +1481,7 @@ static void paint() {
         RECT binBox{px(10), layout.bottom - px(48), layout.sidebar - px(10), layout.bottom - px(10)};
         hits.push_back({binBox, RecycleView});
         ui::State state;
-        state.hot = hoverAmount(RecycleView);
+        state.hot = dropCommand == RecycleView ? 1.f : hoverAmount(RecycleView);
         state.pressed = commandPress.of(RecycleView);
         if (style.clarity && inBin()) state.hot = 1.f;
         ui::row(canvas, render::rect(binBox), L"", L"", nullptr, inBin() && !style.clarity, state);
@@ -1754,6 +1763,24 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             }
             return 0;
         }
+        case DropReady: {
+            std::unique_ptr<DropJob> job((DropJob*)second);
+            if (job->folder == files::dnd::BinTarget) { // dropped on the bin: the same move to the bin as the Del key
+                auto from = files::doubleNull(job->paths);
+                SHFILEOPSTRUCTW op{};
+                op.hwnd = control;
+                op.wFunc = FO_DELETE;
+                op.pFrom = from.data();
+                op.fFlags = FOF_ALLOWUNDO;
+                int code = SHFileOperationW(&op);
+                if (code && !op.fAnyOperationsAborted) error(tr::get(tr::FilesDeleteError), code);
+            } else {
+                auto result = files::transfer(control, job->paths, job->folder, job->move);
+                if (result.code && !result.cancelled) error(tr::get(tr::FilesPasteError), result.code);
+            }
+            refresh(false);
+            return 0;
+        }
         case ListReady: {
             std::unique_ptr<files::ListJob> job((files::ListJob*)second);
             if (job) applyList(*job);
@@ -1875,6 +1902,11 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             if (info->hwndFrom != list) break;
             if (info->code == LVN_ITEMCHANGED) { updateDetails(); return 0; }
             if (info->code == NM_DBLCLK) { openSelected(); return 0; }
+            if (info->code == LVN_BEGINDRAG) { // the selection leaves for Explorer, a browser, a mail client...
+                auto paths = selected();
+                if (!inBin() && !paths.empty() && files::dnd::drag(paths)) refresh(false);
+                return 0;
+            }
             if (info->code == LVN_BEGINLABELEDITW) {
                 auto edit = ListView_GetEditControl(list);
                 SetWindowTheme(edit, skin::isLight(style.bg) ? L"CFD" : L"DarkMode_CFD", nullptr);
@@ -2096,6 +2128,8 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
         case WM_ACTIVATE: frameless(control); if (LOWORD(first) == WA_INACTIVE) tooltip.leave(); break;
         case WM_SHOWWINDOW: case WM_DISPLAYCHANGE: case WM_DWMCOMPOSITIONCHANGED: frameless(control); break;
         case WM_DESTROY:
+            RevokeDragDrop(list);
+            RevokeDragDrop(control);
             ++files::listGeneration; // running listings stop early
             watcher.stop(500);
             configWatch.stop(500);
@@ -2108,6 +2142,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             MSG stale{};
             while (PeekMessageW(&stale, control, ListReady, ListReady, PM_REMOVE)) delete (files::ListJob*)stale.lParam;
             while (PeekMessageW(&stale, control, DirGone, DirGone, PM_REMOVE)) delete (std::wstring*)stale.lParam;
+            while (PeekMessageW(&stale, control, DropReady, DropReady, PM_REMOVE)) delete (DropJob*)stale.lParam;
             while (PeekMessageW(&stale, control, ThemeGone, ThemeGone, PM_REMOVE)) delete (std::wstring*)stale.lParam;
             while (PeekMessageW(&stale, control, BinCount, BinCount, PM_REMOVE)) delete[] (ULONGLONG*)stale.lParam;
             PostQuitMessage(0);
@@ -2118,7 +2153,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
 }
 static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"") {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    OleInitialize(nullptr); // COM for this thread plus the drag and drop of files
     wchar_t executable[32768]{}, profile[32768]{};
     GetModuleFileNameW(nullptr, executable, 32768);
     configPath = executable;
@@ -2138,7 +2173,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     if (!paths::prepareStandalone(configPath)) return 15;
     if (!initialFolder.empty()) initial = initialFolder;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
-    if (!device.factories()) { CoUninitialize(); return 2; }
+    if (!device.factories()) { OleUninitialize(); return 2; }
     launchFailureNotice = [](const std::wstring& text) { return ui::notice(configPath.c_str(), nullptr, text, tr::pick(L"OK", L"ОК")), true; };
     SHSetInstanceExplorer(&processReference);
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
@@ -2162,7 +2197,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
                              std::min<int>(px(1320), monitor.rcWork.right - monitor.rcWork.left - px(48)),
                              std::min<int>(px(820), monitor.rcWork.bottom - monitor.rcWork.top - px(48)),
                              nullptr, nullptr, instance, nullptr);
-    if (!window) { device.reset(); theme.free(); CoUninitialize(); return 1; }
+    if (!window) { device.reset(); theme.free(); OleUninitialize(); return 1; }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi); style.text = ui::font::Percent / 100.f; // Files draws with literal sizes: textScale applies here
     theme.free(); theme.init(configPath.c_str(), dpi);
@@ -2197,6 +2232,39 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
         ListView_InsertColumn(list, column, &descriptor);
     }
     originalListProc = (WNDPROC)SetWindowLongPtrW(list, GWLP_WNDPROC, (LONG_PTR)listProc);
+    {
+        auto dropTarget = new files::dnd::Target; // files dragged in from any program: into the open folder, or into the folder row under the pointer
+        dropTarget->where = [](POINT screen) -> std::wstring {
+            auto mark = [](int row, int command) { // what lights up under the pointer
+                if (row != dropRow || command != dropCommand) { dropRow = row; dropCommand = command; InvalidateRect(list, nullptr, FALSE); InvalidateRect(window, nullptr, FALSE); }
+            };
+            POINT inWindow = screen;
+            ScreenToClient(window, &inWindow);
+            int command = hitCommand(inWindow);
+            if (command == RecycleView) { mark(-1, command); return files::dnd::BinTarget; } // dropped on the bin: moved to the bin
+            if (command >= PlaceBase && command < PlaceBase + (int)places.size() && !inBin()) {
+                mark(-1, command);
+                return places[command - PlaceBase].path;
+            }
+            if (inBin() || directory.empty()) { mark(-1, 0); return L""; }
+            POINT at = screen;
+            ScreenToClient(list, &at);
+            RECT client = shownArea(), row{};
+            int first = 0, count = 0, over = -1;
+            visibleItems(client, first, count);
+            for (int index = first; index < std::min((int)entries.size(), first + count) && over < 0; ++index)
+                if (itemBox(index, client, row) && PtInRect(&row, at) && entries[index].directory()) over = index;
+            mark(over, 0);
+            return over >= 0 ? directory + L"\\" + entries[over].name : directory;
+        };
+        dropTarget->left = [] { if (dropRow >= 0 || dropCommand) { dropRow = -1; dropCommand = 0; InvalidateRect(list, nullptr, FALSE); InvalidateRect(window, nullptr, FALSE); } };
+        dropTarget->dropped = [](const std::vector<std::wstring>& paths, const std::wstring& folder, bool move) {
+            PostMessageW(window, DropReady, 0, (LPARAM)new DropJob{paths, folder, move});
+        };
+        RegisterDragDrop(window, dropTarget);
+        RegisterDragDrop(list, dropTarget); // a child window is its own drop target
+        dropTarget->Release();
+    }
     previewStarted = previewWorker.start(window, PreviewReady);
     setView(false);
     SetPropW(window, L"Shellarchy.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
@@ -2285,7 +2353,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     if (gridImages) ImageList_Destroy(gridImages);
     render::release(previewBitmap); render::release(previewText);
     render::release(listTarget.target); render::release(target.target); device.reset(); theme.free();
-    CoUninitialize();
+    OleUninitialize();
     return 0;
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
