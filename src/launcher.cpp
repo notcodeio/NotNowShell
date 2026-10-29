@@ -110,8 +110,11 @@ static void loadIconShape() {
 }
 static void openSettings(int group = -1);
 // Quick settings, notification centre and the window overview are their own processes; a second launch closes the flyout.
-static void openFlyout(const wchar_t* exe, const wchar_t* option) {
+// `kind`: the panel element the flyout hangs on (a hotkey opens it where a click on that element would).
+static void openFlyout(const wchar_t* exe, const wchar_t* option, FlyoutKind kind = (FlyoutKind)0) {
     auto arguments = std::wstring(option) + (*option ? L" " : L"") + L"--config \"" + host.config + L"\"";
+    POINT anchor{};
+    if (kind && flyoutAnchor(kind, anchor)) arguments += L" --anchor " + std::to_wstring(anchor.x) + L" " + std::to_wstring(anchor.y);
     run(window, exe, arguments.c_str());
 }
 // The clipboard history watcher (ShellarchyClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
@@ -2538,10 +2541,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_HOTKEY:
             if (a == 2) openSettings();
-            else if (a == 3) openFlyout(L"ShellarchyQuick.exe", L"--quick");
-            else if (a == 4) openFlyout(L"ShellarchyQuick.exe", L"--center");
+            else if (a == 3) openFlyout(L"ShellarchyQuick.exe", L"--quick", FlyoutQuick);
+            else if (a == 4) openFlyout(L"ShellarchyQuick.exe", L"--center", FlyoutClock);
             else if (a == 5 || a == 7) openFlyout(L"ShellarchyOverview.exe", L"");
-            else if (a == 6) openFlyout(L"ShellarchyClip.exe", L"--show");
+            else if (a == 6) openFlyout(L"ShellarchyClip.exe", L"--show"); // stands in the middle of the screen by design (clip.cpp centred())
             else if (a == 8) openFlyout(L"ShellarchyRun.exe", L"");
             else if (a == 9 || a == 13) openFlyout(L"ShellarchySnip.exe", L"");
             else if (a == 10) command(host, OpenFiles);

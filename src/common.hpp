@@ -365,6 +365,43 @@ inline void activate(HWND w) {
     if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
     SetForegroundWindow(w);
 }
+// Where a flyout belongs: the panel element that opens it with a click (the clock for the calendar, the quick-settings module,
+// the tray). A hotkey asks the same element, so the flyout stands in the same place however it was opened. The panel and the
+// tray answer this message with the screen point where the flyout hangs (packed, see packAnchor), 0 for "not mine".
+enum FlyoutKind { FlyoutClock = 1, FlyoutQuick = 2, FlyoutTray = 3, FlyoutSound = 4, FlyoutNetwork = 5, FlyoutPower = 6 };
+inline UINT flyoutAnchorMessage() {
+    static const UINT message = RegisterWindowMessageW(L"Shellarchy.FlyoutAnchor");
+    return message;
+}
+inline LRESULT packAnchor(POINT p) { return ((LRESULT)1 << 62) | ((LRESULT)(unsigned short)(short)p.x << 16) | (LRESULT)(unsigned short)(short)p.y; }
+inline bool unpackAnchor(LRESULT r, POINT& p) {
+    if (!((r >> 62) & 1)) return false;
+    p.x = (short)((r >> 16) & 0xFFFF);
+    p.y = (short)(r & 0xFFFF);
+    return true;
+}
+// The anchor of `kind` on the panel of the monitor under the cursor (else the first one that answers); false: open the old way.
+inline bool flyoutAnchor(FlyoutKind kind, POINT& out) {
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    auto here = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+    bool found = false;
+    for (auto cls : {kind == FlyoutClock ? L"Shellarchy.Panel" : L"Shell_TrayWnd"})
+        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, cls, nullptr)) != nullptr;) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(w, &pid);
+            DWORD_PTR answer = 0;
+            POINT at{};
+            if (pid != GetCurrentProcessId() ||
+                !SendMessageTimeoutW(w, flyoutAnchorMessage(), (WPARAM)kind, 0, SMTO_ABORTIFHUNG, 200, &answer) ||
+                !unpackAnchor((LRESULT)answer, at))
+                continue;
+            bool onThisMonitor = MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST) == here;
+            if (!found || onThisMonitor) { out = at; found = true; }
+            if (onThisMonitor) return true;
+        }
+    return found;
+}
 inline bool borderlessFullscreen(HWND window, bool includeHidden = false) {
     if ((!includeHidden && !IsWindowVisible(window)) || IsIconic(window) || IsZoomed(window) ||
         (GetWindowLongPtrW(window, GWL_STYLE) & WS_CAPTION)) return false;

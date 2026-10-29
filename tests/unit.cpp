@@ -212,6 +212,14 @@ int main() {
     check(files::validLeaf(L"Пример.txt") && !files::validLeaf(L"..") && !files::validLeaf(L"a/b") &&
               !files::validLeaf(L"trailing."),
           "file rename boundaries");
+    // A flyout anchor travels as one message result: any screen point (negative on a monitor left of the main one) survives.
+    {
+        POINT back{};
+        check(unpackAnchor(packAnchor({3768, 1241}), back) && back.x == 3768 && back.y == 1241, "an anchor round-trips");
+        check(unpackAnchor(packAnchor({-1920, -40}), back) && back.x == -1920 && back.y == -40, "a negative anchor round-trips");
+        check(!unpackAnchor(0, back), "0 means no answer, even for the point 0,0");
+        check(unpackAnchor(packAnchor({0, 0}), back) && back.x == 0 && back.y == 0, "the point 0,0 is an answer");
+    }
     // Drag and drop of files: the effect follows Ctrl/Shift, then the drive; only what the source allows is offered.
     {
         using namespace files::dnd;
