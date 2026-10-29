@@ -121,22 +121,15 @@ inline bool set(int flags, bool wait = false) {
 // Explorer's taskbar windows (the primary and one per extra monitor); Shellarchy's own tray window has the same
 // class in takeover/shell mode but belongs to another process and is skipped.
 inline std::vector<HWND> windows() {
-    struct Search {
-        std::vector<HWND> list;
-    } search;
-    EnumWindows(
-        [](HWND window, LPARAM value) -> BOOL {
-            wchar_t cls[64]{};
-            GetClassNameW(window, cls, 64);
-            if (wcscmp(cls, L"Shell_TrayWnd") && wcscmp(cls, L"Shell_SecondaryTrayWnd")) return TRUE;
+    std::vector<HWND> list;
+    // FindWindowEx filters by class inside the window manager; EnumWindows + GetClassName asked every top-level window each second.
+    for (auto cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"})
+        for (HWND window = nullptr; (window = FindWindowExW(nullptr, window, cls, nullptr)) != nullptr;)
             if (auto process = hotSwap::explorerForWindow(window)) {
                 CloseHandle(process);
-                ((Search*)value)->list.push_back(window);
+                list.push_back(window);
             }
-            return TRUE;
-        },
-        (LPARAM)&search);
-    return search.list;
+    return list;
 }
 // Removes the taskbar from the screen: hidden and sunk below everything, so a window of Shellarchy with the same
 // class is the one applications find. Explorer shows it again now and then; callers repeat this on a timer.

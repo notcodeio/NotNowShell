@@ -1236,6 +1236,16 @@ static void toggleDrawer() {
     else
         openDrawer();
 }
+// The style of the two animated surfaces: read from the INI once, again after EV_CONFIG, a system setting change or a new DPI
+// (Style::init is ~25 INI reads: per frame it was the biggest idle cost of the core).
+static bool drawStyleStale = true;
+static const ui::Style& drawStyleFor(HWND w) {
+    static ui::Style style;
+    static int dpi = 0;
+    int now = (int)GetDpiForWindow(w);
+    if (drawStyleStale || now != dpi) { style.init(host.config, now); dpi = now; drawStyleStale = false; }
+    return style;
+}
 static bool drawDrawer() {
     if (!trayDirect || drawerT <= 0.001f) return false;
     auto dc = acquire(drawerSurface, drawer);
@@ -1243,7 +1253,7 @@ static bool drawDrawer() {
     auto list = drawerIcons();
     auto d = drawerMetrics((int)list.size());
     float s = d.s, margin = d.margin, pad = d.pad;
-    ui::Style drawStyle; drawStyle.init(host.config, GetDpiForWindow(drawer));
+    ui::Style drawStyle = drawStyleFor(drawer);
     ui::Canvas canvas{dc, device.write, drawStyle};
     RECT r;
     GetClientRect(drawer, &r);
@@ -2137,7 +2147,7 @@ static bool drawTray() {
     RECT r;
     GetClientRect(tray, &r);
     float s = GetDpiForWindow(tray) / 96.f;
-    ui::Style drawStyle; drawStyle.init(host.config, GetDpiForWindow(tray));
+    ui::Style drawStyle = drawStyleFor(tray);
     ui::Canvas canvas{dc, device.write, drawStyle};
     float slotHalf = (cell - 4 * s) / 2;
     // Every slot is a square around its centre; along the long axis they are `cell` apart (a row, or a column on a left/right panel).
@@ -2421,8 +2431,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             break;
+        case WM_SYSCOLORCHANGE:
+        case WM_THEMECHANGED:
         case WM_DISPLAYCHANGE:
         case WM_SETTINGCHANGE:
+            drawStyleStale = true;
             if (!gameFront) position();
             return 0;
         case WM_CLOSE: return 0;
@@ -2518,6 +2531,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
     if (m == EV_CONFIG && tray) {
         loadLayout();
         sortIcons();
+        drawStyleStale = true;
         theme.free();
         theme.init(host.config);
         dropBitmaps(); // icons are recoloured against the bar: a new palette needs new bitmaps

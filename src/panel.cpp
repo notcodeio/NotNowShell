@@ -110,6 +110,8 @@ struct Panel {
     render::Surface surface;
     bool direct = false;
     ULONGLONG uncoveredSince = 0;
+    ULONGLONG coverAt = 0; // the covering-window check costs ~0.3 ms (cross-process window calls): redone at most every 150 ms, at once on a foreground change
+    bool covered = false;
     UINT autoHideInterval = 0;
     panel::Layout layout;
     bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
@@ -551,7 +553,8 @@ static bool ourPopupInFront() {
 }
 static void autoHideTick(Panel* p) {
     auto now = GetTickCount64();
-    bool fullscreen = coveredApplication(p) != nullptr;
+    if (now - p->coverAt >= 150) { p->covered = coveredApplication(p) != nullptr; p->coverAt = now; }
+    bool fullscreen = p->covered;
     if (fullscreen) p->uncoveredSince = 0;
     else if (p->hide.fullscreen) {
         // Retain fullscreen policy through brief foreground/geometry hand-offs, without blocking an edge reveal.
@@ -2502,7 +2505,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         for (auto p : panels) { if (taskNotifications.anyIndeterminate()) SetTimer(p->w, 9, 33, nullptr); else KillTimer(p->w, 9); }
         return;
     }
-    if (m == EV_FOREGROUND) { applicationFront.observe((HWND)b); taskNotifications.attention((HWND)b,false); }
+    if (m == EV_FOREGROUND) { for (auto q : panels) q->coverAt = 0; applicationFront.observe((HWND)b); taskNotifications.attention((HWND)b,false); }
     if (m == EV_GAME) {
         gameFront = a != 0;
         wallpapers.pause(gameFront);
