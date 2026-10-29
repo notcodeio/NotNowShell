@@ -466,6 +466,7 @@ static void keepWorkArea(Panel* p) {
 // ---- Auto-hide (panel_autohide.hpp) ----
 constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8;
 static void refresh(Panel* p);
+static void openFlyoutAt(HWND owner, const wchar_t* exe, const wchar_t* option, FlyoutKind kind);
 static void updatePanelLayout(Panel* p);
 static void autoHideArm(Panel* p);
 static HWND coveredApplication(Panel* p) {
@@ -1612,11 +1613,9 @@ static void menu(HWND w) {
     }
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 7001 || c == 7002) {
-        auto arguments = std::wstring(c == 7001 ? L"--quick" : L"--center") + L" --config \"" + host.config + L"\"";
-        run(w, L"ShellarchyQuick.exe", arguments.c_str());
+        openFlyoutAt(w, L"ShellarchyQuick.exe", c == 7001 ? L"--quick" : L"--center", c == 7001 ? FlyoutQuick : FlyoutClock);
     } else if (c == 7003) {
-        auto arguments = std::wstring(L"--show --config \"") + host.config + L"\"";
-        run(w, L"ShellarchyClip.exe", arguments.c_str());
+        openFlyoutAt(w, L"ShellarchyClip.exe", L"--show", (FlyoutKind)0); // centred by design
     } else if (c == 7010) {
         auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
         if (panel && panel->direct && device.ready()) {setEditing(true);editPreviousFocus=beforeMenu;}
@@ -1663,7 +1662,7 @@ static void moreMenu(Panel* p) {
     else if (id>=8000 && id<8000+spaces) { if (!editing) command(host,Workspace+id-8000); }
     else if (id==7001 && !editing) command(host,Launch);
     else if (id==7002 && !editing) command(host,ToggleTile);
-    else if (id==7003 && !editing) run(p->w,L"ShellarchyQuick.exe",(L"--center --config \""+std::wstring(host.config)+L"\"").c_str());
+    else if (id==7003 && !editing) openFlyoutAt(p->w,L"ShellarchyQuick.exe",L"--center",FlyoutClock);
     else if (id==7004 && !editing) {
         for (HWND w=nullptr;(w=FindWindowExW(nullptr,w,L"Shell_TrayWnd",nullptr));) {
             DWORD pid=0; GetWindowThreadProcessId(w,&pid);
@@ -1931,9 +1930,35 @@ static LRESULT CALLBACK desktopProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, m, a, b);
 }
+// The point under (or beside) the clock where the calendar hangs; false when this panel shows no clock.
+static bool clockAnchor(Panel* p, POINT& at) {
+    if (!p || p->layout.clock.right <= p->layout.clock.left) return false;
+    RECT band{};
+    GetWindowRect(p->w, &band);
+    POINT middle{(p->layout.clock.left + p->layout.clock.right) / 2, (p->layout.clock.top + p->layout.clock.bottom) / 2};
+    if (panel::isVertical(edge)) {
+        at.x = edge == panel::Edge::Left ? band.right : band.left;
+        at.y = band.top + middle.y;
+    } else {
+        at.x = band.left + middle.x;
+        at.y = edge == panel::Edge::Bottom ? band.top : band.bottom;
+    }
+    return true;
+}
+// A flyout process (quick settings, calendar, clipboard) opened from the panel's own menus stands where its element is, as after a click.
+static void openFlyoutAt(HWND owner, const wchar_t* exe, const wchar_t* option, FlyoutKind kind) {
+    auto arguments = std::wstring(option) + L" --config \"" + host.config + L"\"";
+    POINT at{};
+    if (kind && flyoutAnchor(kind, at)) arguments += L" --anchor " + std::to_wstring(at.x) + L" " + std::to_wstring(at.y);
+    run(owner, exe, arguments.c_str());
+}
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     auto p = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
+    if (m == flyoutAnchorMessage()) {
+        POINT at{};
+        return a == FlyoutClock && clockAnchor(p, at) ? packAnchor(at) : 0;
+    }
     if (m == WM_NCCREATE) {
         p = (Panel*)((CREATESTRUCTW*)b)->lpCreateParams;
         SetWindowLongPtrW(w, GWLP_USERDATA, (LONG_PTR)p);
@@ -2350,19 +2375,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->clockPressed = false;
                 InvalidateRect(w, nullptr, FALSE);
                 // The clock opens the notification centre and calendar under it (a second click closes it).
-                RECT band{};
-                GetWindowRect(w, &band);
-                POINT middle{(p->layout.clock.left + p->layout.clock.right) / 2, (p->layout.clock.top + p->layout.clock.bottom) / 2};
-                int x, y;
-                if (panel::isVertical(edge)) {
-                    x = edge == panel::Edge::Left ? band.right : band.left;
-                    y = band.top + middle.y;
-                } else {
-                    x = band.left + middle.x;
-                    y = edge == panel::Edge::Bottom ? band.top : band.bottom;
-                }
-                auto arguments = L"--center --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
-                run(w, L"ShellarchyQuick.exe", arguments.c_str());
+                openFlyoutAt(w, L"ShellarchyQuick.exe", L"--center", FlyoutClock);
                 return 0;
             }
             if (PtInRect(&p->layout.logo, pt)) command(host, Launch);

@@ -1622,6 +1622,13 @@ static void stopDevices() {
     if (deviceStop) CloseHandle(deviceStop);
     deviceStop = nullptr;
 }
+// The screen point where a flyout hangs when it belongs to the tray position `along` (pixels from the tray's start): the open side of the bar.
+static POINT flyoutPoint(int along) {
+    RECT window{};
+    GetWindowRect(tray, &window);
+    if (vertical()) return {panelEdge == panel::Edge::Left ? window.right : window.left, window.top + along};
+    return {window.left + along, panelEdge == panel::Edge::Bottom ? window.top : window.bottom};
+}
 static void activateIndicator(int slot, bool middle) {
 
     if (slot < 0 || slot >= lead()) return;
@@ -1656,16 +1663,8 @@ static void activateIndicator(int slot, bool middle) {
         command(host, OpenFiles);
     else {
         // The mixer, network and power flyouts open next to the module: pass where its open side is on screen.
-        RECT window{};
-        GetWindowRect(tray, &window);
-        int along = slotStart(slot) + slotLength(slot) / 2, x, y;
-        if (vertical()) {
-            x = panelEdge == panel::Edge::Left ? window.right : window.left;
-            y = window.top + along;
-        } else {
-            x = window.left + along;
-            y = panelEdge == panel::Edge::Bottom ? window.top : window.bottom;
-        }
+        auto anchor = flyoutPoint(slotStart(slot) + slotLength(slot) / 2);
+        int x = anchor.x, y = anchor.y;
         if (i.kind == Indicator::Media) { // the player flyout: cover, title, progress and the buttons
             auto arguments = L"--media --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
             run(tray, L"ShellarchyQuick.exe", arguments.c_str());
@@ -2216,6 +2215,16 @@ static bool drawTray() {
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == flyoutAnchorMessage()) { // a hotkey asks where the quick-settings module (or the tray as a whole) is
+        RECT window{};
+        GetWindowRect(w, &window);
+        int along = (vertical() ? window.bottom - window.top : window.right - window.left) / 2;
+        int want = a == FlyoutQuick ? Indicator::Quick : a == FlyoutSound ? Indicator::Sound : a == FlyoutNetwork ? Indicator::Network
+                 : a == FlyoutPower ? Indicator::Battery : -1;
+        for (int k = 0; k < lead() && want >= 0; ++k)
+            if (indicators[k].kind == want) along = slotStart(k) + slotLength(k) / 2;
+        return want >= 0 || a == FlyoutTray ? packAnchor(flyoutPoint(along)) : 0;
+    }
     if (m == RegisterWindowMessageW(L"Shellarchy.TrayOverflow.Menu")) {
         DWORD pid=0; GetWindowThreadProcessId((HWND)a,&pid);
         if (pid!=GetCurrentProcessId() || !GetPropW((HWND)a,L"Shellarchy.TrayOverflow")) return 0;

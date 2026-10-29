@@ -727,7 +727,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 else {
                     auto arguments = L"--config \"" + configPath + L"\"";
                     // The panel button passes its screen position (packed signed words) so the mixer opens under it.
+                    POINT where{};
                     if (b) arguments += L" --anchor " + std::to_wstring((short)LOWORD(b)) + L" " + std::to_wstring((short)HIWORD(b));
+                    else if (flyoutAnchor(FlyoutSound, where)) arguments += L" --anchor " + std::to_wstring(where.x) + L" " + std::to_wstring(where.y);
                     run(w, L"ShellarchyMixer.exe", arguments.c_str());
                 }
                 return 0;
@@ -739,7 +741,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     return 0;
                 }
                 auto args = std::wstring(a == OpenNetwork ? L"--network" : L"--power") + L" --config \"" + configPath + L"\"";
+                POINT where{};
                 if (b) args += L" --anchor " + std::to_wstring((short)LOWORD(b)) + L" " + std::to_wstring((short)HIWORD(b));
+                else if (flyoutAnchor(a == OpenNetwork ? FlyoutNetwork : FlyoutPower, where)) args += L" --anchor " + std::to_wstring(where.x) + L" " + std::to_wstring(where.y);
                 run(w, L"ShellarchyControl.exe", args.c_str());
                 return 0;
             }
