@@ -56,5 +56,31 @@ template<class Check> void runDeviceBatteryTests(Check check) {
         Device edge = board; edge.percent = 16;
         check(!isLow(charging) && !isLow(unknown) && !isLow(edge), "battery: a charging device, an unknown value and 16 % are not low");
     }
+    {   // one keyboard read under several names (seen on a K270: "Wireless Keyboar", "Logitech", the full name) is one entry
+        long long now = 1000000000LL;
+        auto board = [](const wchar_t* name, Kind kind, int percent) { Device d; d.name = name; d.kind = kind; d.percent = percent; d.charging = 0; return d; };
+        std::vector<Remembered> old = {{board(L"Logitech", Kind::Other, 20), now - 3 * 3600}, {board(L"Wireless Keyboar", Kind::Keyboard, 20), now - 6 * 3600},
+                                       {board(L"Wireless Keyboard K270", Kind::Keyboard, 20), now - 8 * 3600}, {board(L"Logitech", Kind::Other, 20), now - 4 * 3600}};
+        std::string updated;
+        auto shown = merge({}, formatRemembered(old), now, updated);
+        check(shown.size() == 1 && shown[0].name == L"Wireless Keyboard K270" && shown[0].kind == Kind::Keyboard && shown[0].ageSeconds == 3 * 3600,
+              "battery: name variants of one sleeping keyboard collapse into one entry with the full name and the newest age");
+        check(parseRemembered(updated).size() == 1, "battery: the memory file is cleaned of the variants");
+        Device mouse = board(L"Logitech MX Master", Kind::Mouse, 55);
+        shown = merge({}, formatRemembered({{board(L"Wireless Keyboard K270", Kind::Keyboard, 20), now - 100}, {mouse, now - 200}}), now, updated);
+        check(shown.size() == 2, "battery: a keyboard and a mouse stay two devices");
+        Device live = board(L"Logitech", Kind::Other, 20);
+        shown = merge({live}, formatRemembered({{board(L"Wireless Keyboard K270", Kind::Keyboard, 20), now - 100}}), now, updated);
+        check(shown.size() == 1 && shown[0].name == L"Wireless Keyboard K270" && shown[0].kind == Kind::Keyboard && shown[0].ageSeconds == 0,
+              "battery: a live reading that could not get the name takes the remembered one");
+        Device first = board(L"Logitech", Kind::Keyboard, 20), second = board(L"Logitech", Kind::Keyboard, 20);
+        first.key = L"hidpp:a#1"; second.key = L"hidpp:a#2";
+        shown = merge({first, second}, "", now, updated);
+        check(shown.size() == 2, "battery: two devices with different keys are never merged, even with the same name and value");
+        Remembered keyed{first, now - 500};
+        Device renamed = first; renamed.name = L"MX Keys"; renamed.key = first.key;
+        shown = merge({}, formatRemembered({keyed, {renamed, now - 900}}), now, updated);
+        check(shown.size() == 1 && parseRemembered(updated)[0].device.key == first.key, "battery: the key survives the memory file and joins variants");
+    }
     check(rank(Kind::Keyboard) < rank(Kind::Mouse) && rank(Kind::Mouse) < rank(Kind::Gamepad) && rank(Kind::Gamepad) < rank(Kind::Headset) && rank(Kind::Headset) < rank(Kind::Other), "battery: keyboards, then mice, controllers, headsets");
 }

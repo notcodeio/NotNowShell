@@ -11,7 +11,7 @@
 #include <vector>
 #include <functional>
 namespace files::dnd {
-class Source : public IDropSource {
+class Source final : public IDropSource {
     LONG refs = 1;
 
   public:
@@ -96,7 +96,7 @@ inline std::vector<std::wstring> pathsOf(IDataObject* object) {
     ReleaseStgMedium(&medium);
     return paths;
 }
-class Target : public IDropTarget {
+class Target final : public IDropTarget {
     LONG refs = 1;
     std::vector<std::wstring> held; // what is being dragged (read at DragEnter: the volume decides copy or move)
     std::wstring folder;

@@ -17,6 +17,8 @@
 #include <hidpi.h>
 #include <algorithm>
 #include <cstring>
+#include <cwchar>
+#include <cwctype>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,7 @@ struct Device {
     int percent = -1;  // 0..100, -1 unknown
     int charging = -1; // 1 charging, 0 not, -1 unknown
     long long ageSeconds = 0; // > 0: not read just now (the device sleeps), this is the last value it gave
+    std::wstring key;         // the same hardware under every reading (receiver + slot), "" when a source has none: names alone are not stable
 };
 // ---- Pure parts -------------------------------------------------------------------------------------------------------------
 // HID++ 2.0 long report (20 bytes): 0x11, device index, feature index, function << 4 | software id, parameters.
@@ -259,16 +262,21 @@ inline void readLogitech(const Interface& face, std::vector<Device>& found) {
             if (hidpp(handle, device, nameIndex, 2, nullptr, 0, type)) kind = type[0];
             if (hidpp(handle, device, nameIndex, 0, nullptr, 0, count) && count[0]) {
                 std::string text;
-                for (int offset = 0; offset < count[0] && offset < 48; offset += 16) {
-                    unsigned char arg = (unsigned char)offset, part[16]{};
-                    if (!hidpp(handle, device, nameIndex, 1, &arg, 1, part)) break;
-                    for (int k = 0; k < 16 && offset + k < count[0]; ++k) text += (char)part[k];
+                for (int attempt = 0; attempt < 2 && (int)text.size() < std::min<int>(count[0], 48); ++attempt) { // a chunk that did not answer is asked once more: a cut name ("Wireless Keyboar") became a second device
+                    text.clear();
+                    for (int offset = 0; offset < count[0] && offset < 48; offset += 16) {
+                        unsigned char arg = (unsigned char)offset, part[16]{};
+                        if (!hidpp(handle, device, nameIndex, 1, &arg, 1, part)) break;
+                        for (int k = 0; k < 16 && offset + k < count[0]; ++k) text += (char)part[k];
+                    }
                 }
                 entry.name.assign(text.begin(), text.end());
             }
         }
         entry.kind = kindFromHidppType(kind);
         if (entry.name.empty()) entry.name = L"Logitech";
+        entry.key = L"hidpp:" + face.path + L"#" + std::to_wstring(device);
+        std::transform(entry.key.begin(), entry.key.end(), entry.key.begin(), towlower);
         found.push_back(entry);
     }
     CloseHandle(handle);
@@ -403,13 +411,14 @@ inline std::vector<Remembered> parseRemembered(const std::string& text) {
             if (tab == std::string::npos) break;
             from = tab + 1;
         }
-        if (part.size() != 5 || part[0].empty()) continue;
+        if ((part.size() != 5 && part.size() != 6) || part[0].empty()) continue;
         Remembered item;
         item.device.name = fromUtf8(part[0]);
         item.device.kind = (Kind)std::clamp(atoi(part[1].c_str()), 0, 4);
         item.device.percent = std::clamp(atoi(part[2].c_str()), 0, 100);
         item.device.charging = std::clamp(atoi(part[3].c_str()), -1, 1);
         item.seen = atoll(part[4].c_str());
+        if (part.size() == 6) item.device.key = fromUtf8(part[5]);
         list.push_back(item);
     }
     return list;
@@ -418,19 +427,53 @@ inline std::string formatRemembered(const std::vector<Remembered>& list) {
     std::string text;
     for (const auto& item : list)
         text += toUtf8(item.device.name) + "\t" + std::to_string((int)item.device.kind) + "\t" + std::to_string(item.device.percent) + "\t" +
-                std::to_string(item.device.charging) + "\t" + std::to_string(item.seen) + "\n";
+                std::to_string(item.device.charging) + "\t" + std::to_string(item.seen) + "\t" + toUtf8(item.device.key) + "\n";
     return text;
 }
+// Is `b` the hardware `a` was read from? Receivers and sources give a `key`; without one the names decide, and the names of one
+// device are not stable (a cut name "Wireless Keyboar", the fallback "Logitech"): one name that begins the other, or the generic
+// "Logitech" with the same value, is the same device.
+inline bool sameDevice(const Device& a, const Device& b) {
+    if (!a.key.empty() && !b.key.empty()) return a.key == b.key;
+    if (a.kind != b.kind && a.kind != Kind::Other && b.kind != Kind::Other) return false;
+    if (a.name == b.name) return true;
+    auto begins = [](const std::wstring& shorter, const std::wstring& longer) {
+        return shorter.size() >= 3 && longer.size() >= shorter.size() && !_wcsnicmp(longer.c_str(), shorter.c_str(), shorter.size());
+    };
+    if (begins(a.name, b.name) || begins(b.name, a.name)) return true;
+    return (a.name == L"Logitech" || b.name == L"Logitech") && a.percent == b.percent && a.charging == b.charging;
+}
+// The fuller of two names of one device: the generic fallback gives way, a cut name gives way to the one it begins.
+inline void keepBetterName(Device& into, const Device& other) {
+    bool generic = into.name == L"Logitech" || into.name.empty();
+    bool cut = other.name.size() > into.name.size() && !_wcsnicmp(other.name.c_str(), into.name.c_str(), into.name.size());
+    if ((generic && other.name != L"Logitech" && !other.name.empty()) || cut) into.name = other.name;
+    if (into.kind == Kind::Other) into.kind = other.kind;
+}
 // The devices that answer now, plus the sleeping ones seen within three days (with `ageSeconds`). `memory` is the previous file
-// content; the new content is returned in `updated`.
+// content; the new content is returned in `updated`. One piece of hardware is listed once however many names it was read under.
 inline std::vector<Device> merge(const std::vector<Device>& live, const std::string& memory, long long now, std::string& updated) {
     auto previous = parseRemembered(memory);
+    std::stable_sort(previous.begin(), previous.end(), [](const Remembered& a, const Remembered& b) { return a.seen > b.seen; }); // newest first
     std::vector<Remembered> next;
     std::vector<Device> result = live;
-    for (const auto& device : live) next.push_back({device, now});
+    for (auto& device : result) {
+        for (const auto& old : previous)
+            if (sameDevice(device, old.device)) keepBetterName(device, old.device);
+        next.push_back({device, now});
+    }
+    std::vector<Remembered> sleepers;
     for (const auto& old : previous) {
-        bool answered = std::any_of(live.begin(), live.end(), [&](const Device& d) { return d.name == old.device.name && d.kind == old.device.kind; });
-        if (answered || now - old.seen > ForgetAfterSeconds || old.seen > now) continue;
+        if (now - old.seen > ForgetAfterSeconds || old.seen > now) continue;
+        if (std::any_of(live.begin(), live.end(), [&](const Device& d) { return sameDevice(d, old.device); })) continue;
+        auto twin = std::find_if(sleepers.begin(), sleepers.end(), [&](const Remembered& k) { return sameDevice(k.device, old.device); });
+        if (twin != sleepers.end()) { // an older reading of a device already kept (newest first): only its better name survives
+            keepBetterName(twin->device, old.device);
+            continue;
+        }
+        sleepers.push_back(old);
+    }
+    for (const auto& old : sleepers) {
         Device sleeping = old.device;
         sleeping.ageSeconds = std::max(1LL, now - old.seen);
         result.push_back(sleeping);
