@@ -326,6 +326,14 @@ try {
             & "$out\safe-mode-tests.exe" "$out\Shellarchy.exe"
             if ($LASTEXITCODE) { throw 'Safe mode tests failed' }
         } -Requires @("$out\safe-mode-tests.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Session test build failed' {
+            & $Compiler c++ @common tests/session.cpp -o "$out\session-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Session test build failed' }
+        } -Produces "$out\session-tests.exe"
+        Invoke-TestStep 'Session tests failed' {
+            & "$out\session-tests.exe" $out
+            if ($LASTEXITCODE) { throw 'Session tests failed' }
+        } -Requires @("$out\session-tests.exe","$out\ShellarchySession.exe")
         Invoke-TestStep 'Glass test build failed' {
             & $Compiler c++ @common tests/glass.cpp -o "$out\glass-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'Glass test build failed' }
