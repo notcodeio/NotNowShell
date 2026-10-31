@@ -1008,6 +1008,8 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     // the hook is off or blind: a fullscreen game (the hook is removed on purpose) and windows run as administrator.
     unbind(w, 13);
     bind(w, 13, config, L"snipKey", L"PrintScreen", shell);
+    unbind(w, 14);
+    bind(w, 14, config, L"terminal", L"Mod+Enter", shell); // NotNow Terminal
     unbind(w, 10);
     bind(w, 10, config, L"files", L"Mod+E", shell); // Win+E opens the chosen file manager, not Explorer
     bindBlocked(w, config, shell);
@@ -1995,17 +1997,26 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     return result;
 }
 // Footer gear: the two settings places, named by what they configure.
-// Footer terminal button: `[launcher] terminal=` (a program name or path), else Windows Terminal, else PowerShell.
-// Click (and Ctrl+Shift+T) opens it as the user; the right-click menu also runs it as administrator (the UAC prompt;
-// "No" there is the user's answer, not a failure).
+// Footer terminal button and `[keys] terminal=`: `[launcher] terminal=` (a program name or path), else NotNow Terminal when it sits next to
+// the core, else Windows Terminal, else PowerShell. Click (and Ctrl+Shift+T) opens it as the user; the right-click menu also runs it
+// as administrator (the UAC prompt; "No" there is the user's answer, not a failure).
 static std::wstring terminalProgram() {
     auto configured = ini(host.config, L"launcher", L"terminal", L"");
     if (!configured.empty()) return configured;
+    wchar_t self[MAX_PATH];
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    std::wstring ours = self;
+    ours.resize(ours.find_last_of(L"\\/") + 1);
+    ours += L"NotNowTerminal.exe";
+    if (GetFileAttributesW(ours.c_str()) != INVALID_FILE_ATTRIBUTES) return ours;
     wchar_t found[MAX_PATH];
     return SearchPathW(nullptr, L"wt.exe", nullptr, MAX_PATH, found, nullptr) ? L"wt.exe" : L"powershell.exe";
 }
 static void openTerminal(bool administrator) {
-    run(window, terminalProgram(), nullptr, administrator ? L"runas" : L"open");
+    auto program = terminalProgram();
+    auto arguments = L"--config \"" + std::wstring(host.config) + L"\""; // only NotNow Terminal reads it; other programs get none
+    bool ours = program.size() >= 18 && !_wcsicmp(program.c_str() + program.size() - 18, L"NotNowTerminal.exe");
+    run(window, program, ours ? arguments.c_str() : nullptr, administrator ? L"runas" : L"open");
     hideWindow();
 }
 static void terminalMenu(const RECT& button) {
@@ -2547,6 +2558,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (a == 6) openFlyout(L"NotNowClip.exe", L"--show"); // stands in the middle of the screen by design (clip.cpp centred())
             else if (a == 8) openFlyout(L"NotNowRun.exe", L"");
             else if (a == 9 || a == 13) openFlyout(L"NotNowSnip.exe", L"");
+            else if (a == 14) openTerminal(false);
             else if (a == 10) command(host, OpenFiles);
             else if (a == 11) openPeekForExplorer();
             else if (a == 12) openActionsForExplorer();
