@@ -34,11 +34,11 @@ struct Request {
 using QueryFn = BOOL (*)(Snapshot*);
 using ExecuteFn = BOOL (*)(const Request*);
 inline bool query(Snapshot& snapshot) {
-    auto function = (QueryFn)GetProcAddress(GetModuleHandleW(nullptr),"ShellarchyQueryGroups");
+    auto function = (QueryFn)GetProcAddress(GetModuleHandleW(nullptr),"NotNowQueryGroups");
     return function && function(&snapshot);
 }
 inline bool execute(const Request& request) {
-    auto function = (ExecuteFn)GetProcAddress(GetModuleHandleW(nullptr),"ShellarchyGroupCommand");
+    auto function = (ExecuteFn)GetProcAddress(GetModuleHandleW(nullptr),"NotNowGroupCommand");
     return function && function(&request);
 }
 }

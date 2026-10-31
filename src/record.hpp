@@ -1,5 +1,5 @@
 #pragma once
-// Screen recording of a rectangle (ShellarchySnip.exe, the "GIF" and "Video" buttons of the screenshot toolbar): a capture loop on its
+// Screen recording of a rectangle (NotNowSnip.exe, the "GIF" and "Video" buttons of the screenshot toolbar): a capture loop on its
 // own thread (GDI BitBlt with the mouse pointer drawn in) feeding one of two encoders that Windows already has, so nothing is
 // bundled: an H.264 MP4 through Media Foundation (IMFSinkWriter; the colour conversion is done by the sink writer) or a GIF through
 // WIC (a palette of its own for every frame). The pure helpers are tested in tests/record_tests.hpp; the encoders are fed
@@ -35,10 +35,10 @@ inline unsigned bitrate(int w, int h, int fps) { // bits per second: about 0.1 b
     double bits = (double)w * h * fps * 0.10;
     return (unsigned)std::llround(std::clamp(bits, 1.5e6, 20e6));
 }
-// "Shellarchy-2026-10-22-193005.mp4"
+// "NotNow-2026-10-22-193005.mp4"
 inline std::wstring fileName(int year, int month, int day, int hour, int minute, int second, Format format) {
     wchar_t text[64];
-    swprintf(text, 64, L"Shellarchy-%04d-%02d-%02d-%02d%02d%02d.%ls", year, month, day, hour, minute, second, format == Format::Gif ? L"gif" : L"mp4");
+    swprintf(text, 64, L"NotNow-%04d-%02d-%02d-%02d%02d%02d.%ls", year, month, day, hour, minute, second, format == Format::Gif ? L"gif" : L"mp4");
     return text;
 }
 inline std::wstring clockText(long long seconds) { // 0:07, 12:30, 1:02:03

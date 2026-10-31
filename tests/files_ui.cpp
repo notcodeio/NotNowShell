@@ -79,13 +79,13 @@ int wmain() {
                "grid scrolling fixture written");
     uiFixture = root;
     auto originalDesktop = GetThreadDesktop(GetCurrentThreadId());
-    auto desktopName = L"Shellarchy.Files.UiTest." + std::to_wstring(GetCurrentProcessId());
+    auto desktopName = L"NotNow.Files.UiTest." + std::to_wstring(GetCurrentProcessId());
     uiDesktop = CreateDesktopW(desktopName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     verify(uiDesktop && SetThreadDesktop(uiDesktop), "Files UI tests isolated from interactive desktop");
     uiThread = CreateThread(nullptr, 0, openUi, nullptr, 0, nullptr);
     verify(uiThread != nullptr, "real Files UI thread started");
     verify(eventually([] {
-               uiBrowser = FindWindowW(L"Shellarchy.Files", nullptr);
+               uiBrowser = FindWindowW(L"NotNow.Files", nullptr);
                return uiBrowser && SendMessageW(GetDlgItem(uiBrowser, 11), LVM_GETITEMCOUNT, 0, 0) == 45;
            }), "real Files UI populated isolated fixture");
     auto selectFile = [&](const wchar_t* name, filepreview::Kind expected) {
@@ -97,14 +97,14 @@ int wmain() {
         verify(index >= 0, "preview entry located through native list semantics");
         ListView_SetItemState(control, -1, 0, LVIS_SELECTED);
         ListView_SetItemState(control, index, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-        verify(eventually([&] { return (UINT_PTR)GetPropW(uiBrowser, L"Shellarchy.Files.Preview") == (UINT_PTR)expected; }),
+        verify(eventually([&] { return (UINT_PTR)GetPropW(uiBrowser, L"NotNow.Files.Preview") == (UINT_PTR)expected; }),
                "asynchronous preview completed with expected type");
     };
     for (int scale : {96, 144, 192, 120}) {
         for (int logicalWidth : {1320, 860}) {
             RECT bounds{0, 0, MulDiv(logicalWidth, scale, 96), MulDiv(820, scale, 96)};
             SendMessageW(uiBrowser, WM_DPICHANGED, MAKEWPARAM(scale, scale), (LPARAM)&bounds);
-            verify((UINT_PTR)GetPropW(uiBrowser, L"Shellarchy.Files.Dpi") == (UINT_PTR)scale, "Files accepts DPI transition");
+            verify((UINT_PTR)GetPropW(uiBrowser, L"NotNow.Files.Dpi") == (UINT_PTR)scale, "Files accepts DPI transition");
             for (int command : {ViewGrid, ViewList}) {
                 SendMessageW(uiBrowser, WM_COMMAND, command, 0);
                 auto control = GetDlgItem(uiBrowser, 11);
@@ -191,7 +191,7 @@ int wmain() {
     auto count = [&] { return (int)SendMessageW(control, LVM_GETITEMCOUNT, 0, 0); };
     auto settled = [&] {
         SendMessageW(uiBrowser, WM_NULL, 0, 0);
-        return !GetPropW(uiBrowser, L"Shellarchy.Files.Loading");
+        return !GetPropW(uiBrowser, L"NotNow.Files.Loading");
     };
     auto itemName = [&](int index) {
         wchar_t name[MAX_PATH]{};
@@ -244,7 +244,7 @@ int wmain() {
     verify(settled() && count() == 47, "hidden file stays out of the list");
     selectOnly(L"item-7.txt");
     SendMessageW(uiBrowser, WM_COMMAND, ShowHidden, 0);
-    verify(eventually([&] { return settled() && count() == 48; }) && GetPropW(uiBrowser, L"Shellarchy.Files.Hidden"),
+    verify(eventually([&] { return settled() && count() == 48; }) && GetPropW(uiBrowser, L"NotNow.Files.Hidden"),
            "Ctrl+H command shows hidden files");
     verify(itemName(ListView_GetNextItem(control, -1, LVNI_SELECTED)) == L"item-7.txt", "Ctrl+H keeps the selection");
     SendMessageW(uiBrowser, WM_COMMAND, ShowHidden, 0);
@@ -307,7 +307,7 @@ int wmain() {
                 return (int)index;
         return -1;
     };
-    auto dialog = [&] { return FindWindowW(L"Shellarchy.FilesDialog", nullptr); };
+    auto dialog = [&] { return FindWindowW(L"NotNow.FilesDialog", nullptr); };
     uiCleanup = [root, binFile] { // whatever happened: this test's file leaves the user's bin
         HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
         std::vector<files::Entry> inside;

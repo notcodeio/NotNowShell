@@ -14,7 +14,7 @@ int main() {
             m.height = panel::scale(vertical ? width : 58, dpi);
             m.dpi = dpi; m.tasks = tasks; m.tray = panel::scale(tray, dpi); m.order = order; m.editing = edit; m.vertical = vertical;
             auto l = panel::compute(m);
-#ifdef SHELLARCHY_PANEL_OVERFLOW
+#ifdef NOTNOW_PANEL_OVERFLOW
             auto old=panel::computeLegacy(m);
             bool usable=!edit;
             for (auto r:old.block) usable &= inside(r,old.bar);
@@ -29,7 +29,7 @@ int main() {
             std::vector<RECT> boxes;
             for (auto r : l.block) if (nonempty(r)) boxes.push_back(r);
             if (edit) boxes.push_back(l.done);
-#ifdef SHELLARCHY_PANEL_OVERFLOW
+#ifdef NOTNOW_PANEL_OVERFLOW
             if (edit) { boxes.push_back(l.cancel); boxes.push_back(l.reset); }
             if (nonempty(l.more)) boxes.push_back(l.more);
 #endif

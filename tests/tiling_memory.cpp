@@ -85,7 +85,7 @@ static void memoryNativeTests() {
     WritePrivateProfileStringW(L"modules", L"panel", L"0", runtime.config.c_str());
     WritePrivateProfileStringW(L"keys", L"modifier", L"ctrlalt", runtime.config.c_str());
     runtime.original = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"Shellarchy.MemoryTests." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"NotNow.MemoryTests." + std::to_wstring(GetCurrentProcessId());
     runtime.desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(runtime.desktop && SetThreadDesktop(runtime.desktop), "isolated desktop created");
     for (auto windowClass : {L"Memory.Controller", L"Memory.A", L"Memory.B", L"Memory.C"}) {

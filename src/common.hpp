@@ -46,8 +46,8 @@ constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = W
                // is in front nothing is polled, redrawn or refreshed, and the GPU device is given back; EV_REFRESH follows on return.
                EV_GAME = WM_APP + 25;
 // Property of the controller window while a fullscreen game is in front (set by the core before EV_GAME is sent).
-inline constexpr wchar_t GameProperty[] = L"Shellarchy.GameFront";
-// Sent to the windows module's sink window (the handle is the property `Shellarchy.WhySink` of the controller): wParam = the window, lParam = a
+inline constexpr wchar_t GameProperty[] = L"NotNow.GameFront";
+// Sent to the windows module's sink window (the handle is the property `NotNow.WhySink` of the controller): wParam = the window, lParam = a
 // whyhere::Facts to fill (window_reason.hpp). Answered synchronously on the sink's thread.
 constexpr UINT MSG_EXPLAIN_WINDOW = WM_APP + 93;
 enum Command {
@@ -266,7 +266,7 @@ inline bool shellSurfaceProcess(DWORD pid) {
 // reload, because every module DLL has its own copy of this header.
 inline const wchar_t* DefaultKeepHooks =
     L"brave.exe;chrome.exe;msedge.exe;firefox.exe;opera.exe;vivaldi.exe;browser.exe;vlc.exe;mpv.exe;mpc-hc64.exe;mpc-hc.exe;potplayermini64.exe;potplayermini.exe;video.ui.exe;kodi.exe";
-inline const wchar_t* KeepHooksVariable = L"SHELLARCHY_KEEPHOOKS";
+inline const wchar_t* KeepHooksVariable = L"NOTNOW_KEEPHOOKS";
 inline bool listedProcess(const std::wstring& list, const wchar_t* name) {
     if (!name || !*name) return false;
     size_t at = 0;
@@ -306,11 +306,11 @@ inline bool keepHooksProcess(DWORD pid) {
     return listed;
 }
 // The foreground window. Only the input desktop has one, so a test on a private desktop names the class of a window that plays
-// it (SHELLARCHY_FAKE_FOREGROUND, read once; the same kind of seam as the fake work-area and taskbar stores).
+// it (NOTNOW_FAKE_FOREGROUND, read once; the same kind of seam as the fake work-area and taskbar stores).
 inline HWND foregroundWindow() {
     static const std::wstring fake = [] {
         wchar_t value[128]{};
-        GetEnvironmentVariableW(L"SHELLARCHY_FAKE_FOREGROUND", value, 128);
+        GetEnvironmentVariableW(L"NOTNOW_FAKE_FOREGROUND", value, 128);
         return std::wstring(value);
     }();
     if (fake.empty()) return GetForegroundWindow();
@@ -326,10 +326,10 @@ inline HWND coveringWindow(HWND w, HMONITOR monitor) {
     // A browser can enter video fullscreen in the same HWND that was our FullTile. Its caption disappears,
     // so the old FullTile marker (or WS_MAXIMIZE) must not exempt the video from hiding the panel.
     bool caption = (GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION) != 0;
-    if (caption && (IsZoomed(w) || GetPropW(w, L"Shellarchy.FullTile"))) return nullptr;
+    if (caption && (IsZoomed(w) || GetPropW(w, L"NotNow.FullTile"))) return nullptr;
     // A full-screen layer of ours in another process (the screenshot tool, the overview) is no game either: while it was taken
     // for one the keyboard hooks were off and a tap on Win opened the Start menu over it.
-    if (GetPropW(w, L"Shellarchy.Overlay")) return nullptr;
+    if (GetPropW(w, L"NotNow.Overlay")) return nullptr;
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     if (pid == GetCurrentProcessId()) return nullptr;
@@ -370,7 +370,7 @@ inline void activate(HWND w) {
 // tray answer this message with the screen point where the flyout hangs (packed, see packAnchor), 0 for "not mine".
 enum FlyoutKind { FlyoutClock = 1, FlyoutQuick = 2, FlyoutTray = 3, FlyoutSound = 4, FlyoutNetwork = 5, FlyoutPower = 6 };
 inline UINT flyoutAnchorMessage() {
-    static const UINT message = RegisterWindowMessageW(L"Shellarchy.FlyoutAnchor");
+    static const UINT message = RegisterWindowMessageW(L"NotNow.FlyoutAnchor");
     return message;
 }
 inline LRESULT packAnchor(POINT p) { return ((LRESULT)1 << 62) | ((LRESULT)(unsigned short)(short)p.x << 16) | (LRESULT)(unsigned short)(short)p.y; }
@@ -386,7 +386,7 @@ inline bool flyoutAnchor(FlyoutKind kind, POINT& out) {
     GetCursorPos(&cursor);
     auto here = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
     bool found = false;
-    for (auto cls : {kind == FlyoutClock ? L"Shellarchy.Panel" : L"Shell_TrayWnd"})
+    for (auto cls : {kind == FlyoutClock ? L"NotNow.Panel" : L"Shell_TrayWnd"})
         for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, cls, nullptr)) != nullptr;) {
             DWORD pid = 0;
             GetWindowThreadProcessId(w, &pid);
@@ -414,12 +414,12 @@ inline bool borderlessFullscreen(HWND window, bool includeHidden = false) {
 }
 inline void restorePlacement(HWND window, WINDOWPLACEMENT placement) {
     if (borderlessFullscreen(window, true)) return;
-    auto parked = GetPropW(window, L"Shellarchy.RibbonParked");
-    if (IsIconic(window) && (!parked || parked != GetPropW(window, L"Shellarchy.Managed"))) placement.showCmd = SW_SHOWMINIMIZED;
+    auto parked = GetPropW(window, L"NotNow.RibbonParked");
+    if (IsIconic(window) && (!parked || parked != GetPropW(window, L"NotNow.Managed"))) placement.showCmd = SW_SHOWMINIMIZED;
     placement.flags |= WPF_ASYNCWINDOWPLACEMENT;
     SetWindowPlacement(window, &placement);
 }
-// "Mod" is the main shell modifier: Win when Shellarchy replaces Explorer (shell or hot-swap mode, where Explorer
+// "Mod" is the main shell modifier: Win when NotNow Shell replaces Explorer (shell or hot-swap mode, where Explorer
 // no longer owns Win shortcuts), or when `[keys] modifier=win` asks for Win next to Explorer (the shortcuts are
 // then caught by a low-level hook, see winkeys). Ctrl+Alt otherwise.
 inline UINT shellModifier(BOOL shell) {
@@ -758,16 +758,16 @@ inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const 
     // Win chords that stay reserved by Windows or another app are taken with the hook too.
     if (vk && win && !lockChord && hooks && winkeys::add(w, id, mods, vk)) {
         Host logHost{w, file, FALSE};
-        startupLog(logHost, (L"Shellarchy: hotkey " + s + L" is caught with a keyboard hook").c_str());
+        startupLog(logHost, (L"NotNow Shell: hotkey " + s + L" is caught with a keyboard hook").c_str());
         return true;
     }
     // Chords that cannot be had at all (Win+L): fall back to Ctrl+Alt.
     if ((shell || win) && parseHotkey(s, mods, vk, MOD_CONTROL | MOD_ALT) && RegisterHotKey(w, id, mods, vk)) {
         Host logHost{w, file, FALSE};
-        startupLog(logHost, (L"Shellarchy: hotkey " + s + L" uses Ctrl+Alt instead of Win").c_str());
+        startupLog(logHost, (L"NotNow Shell: hotkey " + s + L" uses Ctrl+Alt instead of Win").c_str());
         return true;
     }
-    std::wstring message = L"Shellarchy: cannot register hotkey " + s + L"\n";
+    std::wstring message = L"NotNow Shell: cannot register hotkey " + s + L"\n";
     OutputDebugStringW(message.c_str());
     Host logHost{w, file, FALSE};
     startupLog(logHost, message.c_str());
@@ -892,11 +892,11 @@ inline DWORD WINAPI launchWorker(void* value) {
         // Only the error code crosses to the controller (a pointer would be meaningless in another process: Files and
         // the mixer use run() too); the box is shown here, off the shared UI thread.
         DWORD controllerProcess = 0;
-        auto controller = FindWindowW(L"Shellarchy.Controller", nullptr);
+        auto controller = FindWindowW(L"NotNow.Controller", nullptr);
         if (controller && GetWindowThreadProcessId(controller, &controllerProcess) && controllerProcess == GetCurrentProcessId())
             PostMessageW(controller, EV_LAUNCH_FAILED, error ? error : ERROR_GEN_FAILURE, 0);
         auto text = tr::pick(L"Could not launch: ", L"Не удалось запустить: ") + job->target;
-        if (!launchFailureNotice || !launchFailureNotice(text)) MessageBoxW(nullptr, text.c_str(), L"Shellarchy", MB_OK | MB_ICONERROR | MB_TOPMOST);
+        if (!launchFailureNotice || !launchFailureNotice(text)) MessageBoxW(nullptr, text.c_str(), L"NotNow Shell", MB_OK | MB_ICONERROR | MB_TOPMOST);
     }
     HMODULE self = job->self;
     job.reset();
@@ -920,18 +920,18 @@ inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments
     CloseHandle(thread);
     return true;
 }
-inline const wchar_t* recoveryKeys[] = {L"Shellarchy.X", L"Shellarchy.Y", L"Shellarchy.W", L"Shellarchy.H", L"Shellarchy.Show"};
+inline const wchar_t* recoveryKeys[] = {L"NotNow.X", L"NotNow.Y", L"NotNow.W", L"NotNow.H", L"NotNow.Show"};
 inline void remember(HWND w, const WINDOWPLACEMENT& p) {
     auto r = p.rcNormalPosition;
     int values[] = {r.left, r.top, r.right - r.left, r.bottom - r.top, (int)p.showCmd};
     for (int i = 0; i < 5; ++i) SetPropW(w, recoveryKeys[i], (HANDLE)(INT_PTR)(values[i] + 1));
-    SetPropW(w, L"Shellarchy.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId());
+    SetPropW(w, L"NotNow.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId());
 }
 inline void forget(HWND w) {
     for (auto key : recoveryKeys) RemovePropW(w, key);
-    RemovePropW(w, L"Shellarchy.Managed");
-    RemovePropW(w, L"Shellarchy.Generation");
-    RemovePropW(w, L"Shellarchy.Floating");
-    RemovePropW(w, L"Shellarchy.Hidden");
-    RemovePropW(w, L"Shellarchy.RibbonParked");
+    RemovePropW(w, L"NotNow.Managed");
+    RemovePropW(w, L"NotNow.Generation");
+    RemovePropW(w, L"NotNow.Floating");
+    RemovePropW(w, L"NotNow.Hidden");
+    RemovePropW(w, L"NotNow.RibbonParked");
 }

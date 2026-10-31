@@ -1,5 +1,5 @@
 #pragma once
-// Pure logic of the quick settings panel and the notification centre (ShellarchyQuick.exe): calendar grid, the notification
+// Pure logic of the quick settings panel and the notification centre (NotNowQuick.exe): calendar grid, the notification
 // history file, night light colour maths. No Win32 calls except the UTF-8 conversion, so the unit tests cover it.
 #include <algorithm>
 #include <cmath>

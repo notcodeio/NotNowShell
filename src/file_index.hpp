@@ -1,5 +1,5 @@
 #pragma once
-// In-memory file name index used by ShellarchyIndex.exe: a flat table of entries (name, parent, flags) over one string
+// In-memory file name index used by NotNowIndex.exe: a flat table of entries (name, parent, flags) over one string
 // pool, searched with plain case-insensitive substring tests like Everything does. No Win32 calls here, so the whole
 // thing is unit-tested. Not thread safe: the owner locks.
 #include <algorithm>
@@ -285,7 +285,7 @@ size_t addMftVolume(Index& index, const std::wstring& root, uint64_t rootFrn, co
     }
     return added;
 }
-// Wire format between ShellarchyIndex.exe and the launcher (one pipe message each way, UTF-16):
+// Wire format between NotNowIndex.exe and the launcher (one pipe message each way, UTF-16):
 //   request : "Q\t<limit>\t<query>" names, "C\t<limit>\t<query>" file contents, "S" status only, "X" end the helper
 //   response: "R\t<state>\t<count>\n" then one "D\t<path>[\t<detail>]" or "F\t<path>[\t<detail>]" line per hit
 //   state: 0 off, 1 building, 2 ready

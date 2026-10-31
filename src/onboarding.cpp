@@ -16,7 +16,7 @@ using namespace onboarding;
 enum Id { FooterAll = 10, FooterNext = 11, FooterClose = 12, AllSettings = 13, NavBase = 100, Search = 200, SettingBase = 300 };
 constexpr int MaxSettings = 8;
 constexpr UINT FrameMessage = WM_APP + 60, CaptureMessage = WM_APP + 92, SettingMessage = WM_APP + 94;
-constexpr const wchar_t *NavClass = L"Shellarchy.Onboarding.Nav", *BodyClass = L"Shellarchy.Onboarding.Body";
+constexpr const wchar_t *NavClass = L"NotNow.Onboarding.Nav", *BodyClass = L"NotNow.Onboarding.Body";
 
 HWND window = nullptr, navView = nullptr, bodyView = nullptr, searchBox = nullptr;
 std::map<int, HWND> buttons;
@@ -103,15 +103,15 @@ void loadValues() {
             }
 }
 void notifyCore() {
-    if (auto core = FindWindowW(L"Shellarchy.Controller", nullptr)) PostMessageW(core, EV_COMMAND, ReloadConfig, 0);
+    if (auto core = FindWindowW(L"NotNow.Controller", nullptr)) PostMessageW(core, EV_COMMAND, ReloadConfig, 0);
 }
 void publish() {
-    SetPropW(window, L"Shellarchy.Onboarding.Page", (HANDLE)(UINT_PTR)(page + 1));
-    SetPropW(window, L"Shellarchy.Onboarding.Visited", (HANDLE)(UINT_PTR)visited);
-    SetPropW(window, L"Shellarchy.Onboarding.Settings", (HANDLE)(UINT_PTR)fields.size());
-    SetPropW(window, L"Shellarchy.Onboarding.Saves", (HANDLE)(UINT_PTR)saves);
-    SetPropW(window, L"Shellarchy.Onboarding.Failed", (HANDLE)(UINT_PTR)saveFailed);
-    SetPropW(window, L"Shellarchy.Onboarding.News", (HANDLE)(UINT_PTR)progress.news);
+    SetPropW(window, L"NotNow.Onboarding.Page", (HANDLE)(UINT_PTR)(page + 1));
+    SetPropW(window, L"NotNow.Onboarding.Visited", (HANDLE)(UINT_PTR)visited);
+    SetPropW(window, L"NotNow.Onboarding.Settings", (HANDLE)(UINT_PTR)fields.size());
+    SetPropW(window, L"NotNow.Onboarding.Saves", (HANDLE)(UINT_PTR)saves);
+    SetPropW(window, L"NotNow.Onboarding.Failed", (HANDLE)(UINT_PTR)saveFailed);
+    SetPropW(window, L"NotNow.Onboarding.News", (HANDLE)(UINT_PTR)progress.news);
 }
 void store() { onboarding::store(config, progress); }
 
@@ -188,9 +188,9 @@ Out flow(const ui::Canvas* c) {
     };
 
     if (page == WelcomePage) {
-        heading(pick(L"Welcome to Shellarchy", L"Добро пожаловать в Shellarchy"));
-        para(pick(L"Shellarchy keeps your windows in order, puts programs, files and settings one key press away, and stays out of your way. This guide is a short tour of what it can do.",
-                  L"Shellarchy наводит порядок в окнах, держит программы, файлы и настройки на расстоянии одной клавиши и не мешает работать. Это короткий обзор того, что он умеет."),
+        heading(pick(L"Welcome to NotNow Shell", L"Добро пожаловать в NotNow Shell"));
+        para(pick(L"NotNow Shell keeps your windows in order, puts programs, files and settings one key press away, and stays out of your way. This guide is a short tour of what it can do.",
+                  L"NotNow Shell наводит порядок в окнах, держит программы, файлы и настройки на расстоянии одной клавиши и не мешает работать. Это короткий обзор того, что он умеет."),
              x0, cw, ui::font::Paragraph + 1, DWRITE_FONT_WEIGHT_NORMAL, .8f);
         y += px(10);
         para(pick(L"Pick any topic on the left. Each page says what the feature is, which keys to press and which settings you can change right here. Nothing in the guide touches your files or windows. You can open it again from the panel menu or from the settings.",
@@ -510,7 +510,7 @@ void activate(int id, int arg) {
     }
 }
 void openSettings(int group) {
-    if (auto core = FindWindowW(L"Shellarchy.Controller", nullptr)) PostMessageW(core, EV_COMMAND, ShowSettings, group >= 0 ? group + 1 : 0);
+    if (auto core = FindWindowW(L"NotNow.Controller", nullptr)) PostMessageW(core, EV_COMMAND, ShowSettings, group >= 0 ? group + 1 : 0);
 }
 void command(int id) {
     if (id >= NavBase && id < NavBase + pageCount()) {
@@ -943,7 +943,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     GetModuleFileNameW(nullptr, self, 32768);
     root = self;
     root.resize(root.find_last_of(L"\\/"));
-    config = root + L"\\shellarchy.ini";
+    config = root + L"\\notnow.ini";
     int argc = 0;
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     std::wstring language, startPage;
@@ -979,7 +979,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wchar_t desktopName[256]{};
     DWORD desktopBytes = 0;
     GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopName, sizeof(desktopName), &desktopBytes);
-    auto mutexName = L"Local\\Shellarchy.Onboarding." + std::wstring(desktopName);
+    auto mutexName = L"Local\\NotNow.Onboarding." + std::wstring(desktopName);
     HANDLE mutex = CreateMutexW(nullptr, FALSE, mutexName.c_str());
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
         if (auto existing = FindWindowW(onboarding::WindowClass, nullptr)) {
@@ -1030,7 +1030,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = BodyClass;
     RegisterClassW(&wc);
     // The native caption keeps the window familiar, movable and resizable; its colours follow the theme (applyChrome).
-    window = CreateWindowExW(WS_EX_APPWINDOW, onboarding::WindowClass, pick(L"Shellarchy · getting started", L"Shellarchy · первые шаги").c_str(),
+    window = CreateWindowExW(WS_EX_APPWINDOW, onboarding::WindowClass, pick(L"NotNow Shell · getting started", L"NotNow Shell · первые шаги").c_str(),
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 1040, 820, nullptr, nullptr, instance, nullptr);
     if (!window) {
         CloseHandle(mutex);
@@ -1071,7 +1071,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (parent) SetTimer(window, 1, 1000, nullptr);
     ShowWindow(window, SW_SHOWNORMAL);
     UpdateWindow(window);
-    SetPropW(window, L"Shellarchy.Onboarding.Ready", (HANDLE)1);
+    SetPropW(window, L"NotNow.Onboarding.Ready", (HANDLE)1);
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (msg.message == WM_KEYDOWN) {

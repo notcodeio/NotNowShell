@@ -1,8 +1,8 @@
 #pragma once
 // Own crash handler (21.10.2026). Until now a crash left only what Windows Error Reporting kept in
-// %LOCALAPPDATA%\CrashDumps: no module names for the DLLs of the core, nothing in Shellarchy's own log, and nothing at all when
+// %LOCALAPPDATA%\CrashDumps: no module names for the DLLs of the core, nothing in NotNow Shell's own log, and nothing at all when
 // WER's dump collection is off (Steam players). `crash::install()` sets an unhandled-exception filter that
-//   * writes a minidump to %LOCALAPPDATA%\Shellarchy\crashes\<program>-<date>-<time>-<pid>.dmp (the newest `Keep` stay),
+//   * writes a minidump to %LOCALAPPDATA%\NotNow\crashes\<program>-<date>-<time>-<pid>.dmp (the newest `Keep` stay),
 //   * adds a line "crash: code 0x... at 0x... (module+0xoffset), thread N, dump <path>" to `<ini>.log`,
 // then ends the process quietly (no Windows error dialog, no second 35 MB dump from WER; when our own dump could not be
 // written the exception goes on to WER as before). The dump is written by a fresh thread:
@@ -10,7 +10,7 @@
 // a crash happens. An address in no module (a DLL that was unloaded while one of its windows lived on: the crashes of
 // 19-21.10.2026) is named as such; the dump's unloaded-module list still has the name.
 // Read dumps with dev/dumpinfo.cpp and a build made with `./build.ps1 -DebugInfo` (the .pdb files are the symbols).
-// Tests: SHELLARCHY_CRASH_DIR replaces the folder; SHELLARCHY_CRASH_TEST=1 (only together with that variable) makes
+// Tests: NOTNOW_CRASH_DIR replaces the folder; NOTNOW_CRASH_TEST=1 (only together with that variable) makes
 // `testFault()` crash the process on purpose.
 #include <windows.h>
 #include <algorithm>
@@ -32,17 +32,17 @@ inline State& state() {
 }
 inline std::wstring folder() {
     wchar_t buffer[MAX_PATH]{};
-    if (GetEnvironmentVariableW(L"SHELLARCHY_CRASH_DIR", buffer, MAX_PATH) && buffer[0]) return buffer;
+    if (GetEnvironmentVariableW(L"NOTNOW_CRASH_DIR", buffer, MAX_PATH) && buffer[0]) return buffer;
     DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buffer, MAX_PATH);
     if (!n || n >= MAX_PATH) return L"";
-    return std::wstring(buffer) + L"\\Shellarchy\\crashes";
+    return std::wstring(buffer) + L"\\NotNow\\crashes";
 }
 inline bool makeFolders(const std::wstring& path) {
     for (size_t at = path.find(L'\\', 3); at != std::wstring::npos; at = path.find(L'\\', at + 1))
         CreateDirectoryW(path.substr(0, at).c_str(), nullptr);
     return CreateDirectoryW(path.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS;
 }
-// "Shellarchy.exe+0x1234", or the address alone when no loaded module holds it.
+// "NotNow.exe+0x1234", or the address alone when no loaded module holds it.
 inline std::wstring describe(const void* address) {
     HMODULE module = nullptr;
     wchar_t text[64]{};
@@ -159,7 +159,7 @@ inline void install(const wchar_t* program, const std::wstring* config) {
 // For the tests: crashes on purpose when both variables are set (never in a normal start).
 inline void testFault() {
     wchar_t value[8]{}, dir[8]{};
-    if (GetEnvironmentVariableW(L"SHELLARCHY_CRASH_TEST", value, 8) && value[0] == L'1' && GetEnvironmentVariableW(L"SHELLARCHY_CRASH_DIR", dir, 8))
+    if (GetEnvironmentVariableW(L"NOTNOW_CRASH_TEST", value, 8) && value[0] == L'1' && GetEnvironmentVariableW(L"NOTNOW_CRASH_DIR", dir, 8))
         *(volatile int*)nullptr = 1;
 }
 } // namespace crash

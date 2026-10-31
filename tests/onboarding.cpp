@@ -32,16 +32,16 @@ static void state() {
     check(parse(serialize(p), read) && read.seen && read.news == 7, "progress with a read release round trip");
     // the old lesson course: anyone with a trace of it has seen the guide
     check(parse("Aether-onboarding 1\n1 1 7 63 0\n", read) && read.seen && read.news == 0, "finished legacy progress counts as seen");
-    check(parse("Shellarchy-onboarding 1\n1 0 3 5 0\n", read) && read.seen, "partial legacy progress counts as seen");
-    check(parse("Shellarchy-onboarding 1\n0 0 0 0 0\n", read) && !read.seen, "an untouched legacy file does not count");
-    for (const char* bytes : {"", "Shellarchy-onboarding 3\n1 0\n", "Shellarchy-onboarding 2\n2 0\n", "Shellarchy-onboarding 2\n1 -1\n",
-                              "Shellarchy-onboarding 2\n1 0 trailing", "Shellarchy-onboarding 1\n1 0 8 0 0\n", "Shellarchy-onboarding 1\n1 0 1 64 0\n",
-                              "Shellarchy-onboarding 1\n1 0 1 1 1\n", "torn"})
+    check(parse("NotNow-onboarding 1\n1 0 3 5 0\n", read) && read.seen, "partial legacy progress counts as seen");
+    check(parse("NotNow-onboarding 1\n0 0 0 0 0\n", read) && !read.seen, "an untouched legacy file does not count");
+    for (const char* bytes : {"", "NotNow-onboarding 3\n1 0\n", "NotNow-onboarding 2\n2 0\n", "NotNow-onboarding 2\n1 -1\n",
+                              "NotNow-onboarding 2\n1 0 trailing", "NotNow-onboarding 1\n1 0 8 0 0\n", "NotNow-onboarding 1\n1 0 1 64 0\n",
+                              "NotNow-onboarding 1\n1 0 1 1 1\n", "torn"})
         check(!parse(bytes, read), "invalid, future or torn progress is rejected");
     auto config = tempFile(L"state.ini");
     DeleteFileW(progressPath(config).c_str());
     check(due(config, 1) == Due::Welcome, "no file: the welcome page is due");
-    writeBytes(progressPath(config), "Shellarchy-onboarding 1\n1 1 7 63 0\n");
+    writeBytes(progressPath(config), "NotNow-onboarding 1\n1 1 7 63 0\n");
     check(due(config, 0) == Due::No, "an old finished course with no news is not shown again");
     check(due(config, 1) == Due::News, "an old finished course sees the news once");
     Progress loaded;
@@ -132,7 +132,7 @@ static void click(HWND w, int id) {
     send(w, WM_COMMAND, MAKEWPARAM(id, BN_CLICKED), 0);
 }
 static UINT_PTR prop(HWND w, const wchar_t* name) {
-    return (UINT_PTR)GetPropW(w, (std::wstring(L"Shellarchy.Onboarding.") + name).c_str());
+    return (UINT_PTR)GetPropW(w, (std::wstring(L"NotNow.Onboarding.") + name).c_str());
 }
 static void start(Guide& g, const std::wstring& exe, const std::wstring& config, const wchar_t* language, const std::wstring& shots, const std::wstring& desk,
                   const wchar_t* extra = L"") {
@@ -300,14 +300,14 @@ struct TestJob {
 static void startCore(Guide& core, TestJob& job, const std::wstring& exe, const std::wstring& args, const std::wstring& desk) {
     STARTUPINFOW si{sizeof(si)};
     si.lpDesktop = (LPWSTR)desk.c_str();
-    auto line = L"\"" + exe + L"\" " + args + L" --autostart-key Software\\Shellarchy.Tests\\Onboarding." + std::to_wstring(GetCurrentProcessId());
+    auto line = L"\"" + exe + L"\" " + args + L" --autostart-key Software\\NotNow.Tests\\Onboarding." + std::to_wstring(GetCurrentProcessId());
     check(CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, nullptr, &si, &core.process) != FALSE, "isolated first-run core starts");
     check(AssignProcessToJobObject(job.handle, core.process.hProcess) != FALSE, "cleanup job contains only this test core and descendants");
     ResumeThread(core.process.hThread);
     check(until(
               [&] {
-                  core.window = FindWindowW(L"Shellarchy.Controller", nullptr);
-                  return core.window && GetPropW(core.window, L"Shellarchy.ConfigRevision");
+                  core.window = FindWindowW(L"NotNow.Controller", nullptr);
+                  return core.window && GetPropW(core.window, L"NotNow.ConfigRevision");
               },
               12000),
           "first-run core reaches ready state");
@@ -316,13 +316,13 @@ static void firstLaunch(const std::wstring& exe, const std::wstring& folder, con
     using namespace onboarding;
     auto profile = folder + L"\\profile";
     CreateDirectoryW(profile.c_str(), nullptr);
-    CreateDirectoryW((profile + L"\\Shellarchy").c_str(), nullptr);
+    CreateDirectoryW((profile + L"\\NotNow").c_str(), nullptr);
     SetEnvironmentVariableW(L"APPDATA", profile.c_str());
     SetEnvironmentVariableW(L"LOCALAPPDATA", profile.c_str());
-    SetEnvironmentVariableW(L"SHELLARCHY_SAFE", nullptr);
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", (folder + L"\\workarea.ini").c_str());
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", (folder + L"\\taskbar.ini").c_str());
-    auto config = profile + L"\\Shellarchy\\shellarchy.ini";
+    SetEnvironmentVariableW(L"NOTNOW_SAFE", nullptr);
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_WORKAREA", (folder + L"\\workarea.ini").c_str());
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_TASKBAR", (folder + L"\\taskbar.ini").c_str());
+    auto config = profile + L"\\NotNow\\notnow.ini";
     for (auto name : {L"windows", L"panel", L"launcher", L"tray"}) WritePrivateProfileStringW(L"modules", name, L"0", config.c_str());
     WritePrivateProfileStringW(L"keys", L"emergency", L"Ctrl+Alt+Shift+F6", config.c_str());
     WritePrivateProfileStringW(L"appearance", L"palette", L"dark", config.c_str());
@@ -342,8 +342,8 @@ static void firstLaunch(const std::wstring& exe, const std::wstring& folder, con
                   9000),
               "first ordinary launch automatically opens the guide");
         click(guide, 12);
-        check(until([&] { return !IsWindow(guide); }), "closing the guide leaves Shellarchy running");
-        check(WaitForSingleObject(core.process.hProcess, 0) == WAIT_TIMEOUT, "dismissing the first-run guide keeps Shellarchy running");
+        check(until([&] { return !IsWindow(guide); }), "closing the guide leaves NotNow Shell running");
+        check(WaitForSingleObject(core.process.hProcess, 0) == WAIT_TIMEOUT, "dismissing the first-run guide keeps NotNow Shell running");
     }
     {
         Guide core;
@@ -380,13 +380,13 @@ int wmain(int argc, wchar_t** argv) {
     SuiteLock suiteLock;
     HDESK original = GetThreadDesktop(GetCurrentThreadId()), desktop = nullptr;
     try {
-        if (argc < 2) throw std::runtime_error("pass the built ShellarchyOnboarding.exe");
+        if (argc < 2) throw std::runtime_error("pass the built NotNowOnboarding.exe");
         std::wstring exe = argv[1], exeFolder = exe.substr(0, exe.find_last_of(L"\\/"));
         state();
         news();
         pages(exeFolder);
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        auto name = L"Shellarchy.Onboarding.Test." + std::to_wstring(GetCurrentProcessId());
+        auto name = L"NotNow.Onboarding.Test." + std::to_wstring(GetCurrentProcessId());
         desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
         check(desktop && SetThreadDesktop(desktop), "UI tests use private desktop without switching user desktop");
         std::wstring folder = exeFolder + L"\\onboarding-test-" + std::to_wstring(GetCurrentProcessId());

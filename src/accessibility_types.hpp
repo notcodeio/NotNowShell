@@ -52,11 +52,11 @@ public:
     void attach(HWND window) {
         detach();
         auto core = GetModuleHandleW(nullptr);
-        auto attach = (AttachFn)GetProcAddress(core, "ShellarchyAccessAttach");
-        update_ = (UpdateFn)GetProcAddress(core, "ShellarchyAccessUpdate");
-        object_ = (ObjectFn)GetProcAddress(core, "ShellarchyAccessObject");
-        request_ = (RequestFn)GetProcAddress(core, "ShellarchyAccessRequest");
-        detach_ = (DetachFn)GetProcAddress(core, "ShellarchyAccessDetach");
+        auto attach = (AttachFn)GetProcAddress(core, "NotNowAccessAttach");
+        update_ = (UpdateFn)GetProcAddress(core, "NotNowAccessUpdate");
+        object_ = (ObjectFn)GetProcAddress(core, "NotNowAccessObject");
+        request_ = (RequestFn)GetProcAddress(core, "NotNowAccessRequest");
+        detach_ = (DetachFn)GetProcAddress(core, "NotNowAccessDetach");
         window_ = window;
         if (attach && update_ && object_ && request_ && detach_) cookie_ = attach(window);
     }

@@ -93,9 +93,9 @@ static std::wstring webPattern = L"https://www.google.com/search?q=%s";
 static std::wstring hitsQuery;
 static int maxResults = 9, dpi = 96;
 static render::Device device;
-static ui::TilingNotice fallbackNotice{L"Shellarchy.LauncherTilingNotice"};
-static ui::TilingFrame fallbackFrame{L"Shellarchy.LauncherTilingFrame"};
-static ui::TilingGroups fallbackGroups{L"Shellarchy.LauncherGroupTabs"};
+static ui::TilingNotice fallbackNotice{L"NotNow.LauncherTilingNotice"};
+static ui::TilingFrame fallbackFrame{L"NotNow.LauncherTilingFrame"};
+static ui::TilingGroups fallbackGroups{L"NotNow.LauncherGroupTabs"};
 static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
 static std::wstring monoFont = L"Cascadia Mono"; // [appearance] monoFont: the hotkey badge
@@ -117,15 +117,15 @@ static void openFlyout(const wchar_t* exe, const wchar_t* option, FlyoutKind kin
     if (kind && flyoutAnchor(kind, anchor)) arguments += L" --anchor " + std::to_wstring(anchor.x) + L" " + std::to_wstring(anchor.y);
     run(window, exe, arguments.c_str());
 }
-// The clipboard history watcher (ShellarchyClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
+// The clipboard history watcher (NotNowClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
 static void startClipboardWatcher() {
     if (!GetPrivateProfileIntW(L"clipboard", L"enabled", 1, host.config)) return;
-    if (FindWindowExW(HWND_MESSAGE, nullptr, L"Shellarchy.ClipWatch", nullptr)) return;
+    if (FindWindowExW(HWND_MESSAGE, nullptr, L"NotNow.ClipWatch", nullptr)) return;
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(nullptr, path, MAX_PATH);
     std::wstring directory = path;
     directory.resize(directory.find_last_of(L"\\/"));
-    auto exe = directory + L"\\ShellarchyClip.exe";
+    auto exe = directory + L"\\NotNowClip.exe";
     auto line = L"\"" + exe + L"\" --watch --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + host.config + L"\"";
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
@@ -186,7 +186,7 @@ static RECT powerRect(const RECT& client) {
     int top = client.bottom - footerHeight() + (footerHeight() - side) / 2;
     return RECT{right - side, top, right, top + side};
 }
-// Gear button left of the power button: Shellarchy settings and Windows settings in one place.
+// Gear button left of the power button: NotNow Shell settings and Windows settings in one place.
 static float gearHot = 0;
 static bool gearOver = false;
 static RECT gearRect(const RECT& client) {
@@ -269,7 +269,7 @@ static void loadTabs() {
     for (size_t i = 0; i < tabs.size(); ++i)
         if (tabs[i].label == selectedLabel) tab = (int)i;
 }
-static bool systemRow(const App& app) { // Shellarchy's own actions and Windows settings
+static bool systemRow(const App& app) { // NotNow Shell's own actions and Windows settings
     return app.target.rfind(L"action:", 0) == 0 || app.target.rfind(L"ms-settings:", 0) == 0;
 }
 static std::wstring emptyTabText() {
@@ -524,7 +524,7 @@ static void beginStore() {
     GetModuleFileNameW(nullptr, path, 32768);
     std::wstring helper = path;
     helper.resize(helper.find_last_of(L"\\/"));
-    helper += L"\\ShellarchyApps.exe";
+    helper += L"\\NotNowApps.exe";
     storeOutput = std::wstring(host.config) + L".store-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
     auto args = L"\"" + helper + L"\" --index \"" + storeOutput + L"\"";
     PROCESS_INFORMATION child{};
@@ -668,7 +668,7 @@ static void compose() {
         if (pos != std::wstring::npos) {
             auto target = s.substr(pos + 1);
             if (s.substr(0, pos) == L"File Manager") // Explorer cannot be started as a plain app when it is not the shell
-                if (target.empty() || (host.shell && !_wcsicmp(target.c_str(), L"explorer.exe"))) target = L"ShellarchyFiles.exe";
+                if (target.empty() || (host.shell && !_wcsicmp(target.c_str(), L"explorer.exe"))) target = L"NotNowFiles.exe";
             if (!target.empty()) {
                 apps.push_back({s.substr(0, pos), target});
                 apps.back().custom = s.substr(0, pos) != L"File Manager"; // that key is also the file manager setting
@@ -681,7 +681,7 @@ static void compose() {
             app.name = tr::get(tr::WinSettings);
             app.alias = tr::get(tr::WinSettings, !tr::russian());
         }
-    // Shellarchy's own actions: shown in the UI language, still found by their name in the other one.
+    // NotNow Shell's own actions: shown in the UI language, still found by their name in the other one.
     const struct {
         const wchar_t* target;
         tr::Id id;
@@ -915,7 +915,7 @@ static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, const std::wstring& target
                          &icon.bitmap);
     return icon.bitmap;
 }
-// Space on a file in Windows Explorer or on the desktop opens the quick preview (ShellarchyPeek.exe --explorer). The keyboard hook
+// Space on a file in Windows Explorer or on the desktop opens the quick preview (NotNowPeek.exe --explorer). The keyboard hook
 // asks this on its own thread, so it only looks at classes: the foreground window is a file manager window, the focus is its file
 // list (not a rename box, the address bar or the search box), and no other key came just before (typing to find a file).
 static std::atomic<UINT_PTR> peekTop{0}, peekFocus{0};
@@ -940,7 +940,7 @@ static bool peekSpaceWanted() {
     if (peekPlain && GetTickCount64() - winkeys::previousKeyAt() < 700) return false;
     return explorerListFocused();
 }
-// The Actions chord ([keys] actions) on the selection in Explorer / on the desktop: ShellarchyActions.exe reads the selection itself.
+// The Actions chord ([keys] actions) on the selection in Explorer / on the desktop: NotNowActions.exe reads the selection itself.
 static void bindActions(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 12);
     if (shell || safemode::active() || GetPrivateProfileIntW(L"actions", L"explorer", 1, config) == 0) return;
@@ -952,7 +952,7 @@ static void openActionsForExplorer() {
     if (!peekTop) return;
     auto arguments = L"--explorer --hwnd " + std::to_wstring((unsigned long long)peekTop.load()) + L" --focus " + std::to_wstring((unsigned long long)peekFocus.load()) +
                      L" --config \"" + std::wstring(host.config) + L"\"";
-    run(window, L"ShellarchyActions.exe", arguments.c_str());
+    run(window, L"NotNowActions.exe", arguments.c_str());
 }
 // The classic Explorer menu item follows [actions] explorerMenu (off by default).
 static void syncActionsVerb(const wchar_t* config) {
@@ -960,8 +960,8 @@ static void syncActionsVerb(const wchar_t* config) {
     GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
     std::wstring folder = exe;
     folder.resize(folder.find_last_of(L"\\/") + 1);
-    actionsverb::sync(actionsverb::ProductRoot, GetPrivateProfileIntW(L"actions", L"explorerMenu", 0, config) != 0, folder + L"ShellarchyActions.exe", config,
-                      tr::pick(L"Shellarchy Actions…", L"Shellarchy — действия…"));
+    actionsverb::sync(actionsverb::ProductRoot, GetPrivateProfileIntW(L"actions", L"explorerMenu", 0, config) != 0, folder + L"NotNowActions.exe", config,
+                      tr::pick(L"NotNow Actions…", L"NotNow Shell — действия…"));
 }
 static void bindPeek(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 11);
@@ -975,7 +975,7 @@ static void openPeekForExplorer() {
     if (!peekTop) return;
     auto arguments = L"--explorer --hwnd " + std::to_wstring((unsigned long long)peekTop.load()) + L" --focus " + std::to_wstring((unsigned long long)peekFocus.load()) +
                      L" --config \"" + std::wstring(host.config) + L"\"";
-    run(window, L"ShellarchyPeek.exe", arguments.c_str());
+    run(window, L"NotNowPeek.exe", arguments.c_str());
 }
 static std::wstring hotkeyLabel;
 static void updateHotkeyLabel() { hotkeyLabel = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell); }
@@ -998,7 +998,7 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
         bool covered = parseHotkey(ini(config, L"keys", L"overview", L"Mod+Tab"), mods, vk, modifierFor(config, shell)) && vk == VK_TAB &&
                        (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;
         if (!covered && !(shell ? RegisterHotKey(w, 7, MOD_WIN | MOD_NOREPEAT, VK_TAB) : winkeys::add(w, 7, MOD_WIN, VK_TAB)))
-            startupLog(Host{w, config, FALSE}, L"Shellarchy: Win+Tab could not be taken from Task View");
+            startupLog(Host{w, config, FALSE}, L"NotNow Shell: Win+Tab could not be taken from Task View");
     }
     unbind(w, 8);
     bind(w, 8, config, L"run", L"Mod+R", shell); // the Run window replaces Windows' own
@@ -1043,7 +1043,7 @@ static void fitHeight() {
     SetWindowPos(window, nullptr, settingsPage.active ? baseX : r.left, r.top, width, height,
                  SWP_NOZORDER | SWP_NOACTIVATE);
 }
-// ---- File search: ShellarchyIndex.exe answers over a pipe; replies arrive asynchronously ---------------------------------
+// ---- File search: NotNowIndex.exe answers over a pipe; replies arrive asynchronously ---------------------------------
 static constexpr UINT FilesReady = WM_APP + 77;
 static bool fileSearch = true;
 static std::atomic<unsigned> fileGeneration{0};
@@ -1276,7 +1276,7 @@ static void filter(bool keepSelection) {
         if (startPage && !apps[i].pinned && !apps[i].last) continue;
         auto s = appMatch(apps[i].folded, query);
         if (!apps[i].aliasFolded.empty()) s = std::max(s, appMatch(apps[i].aliasFolded, query));
-        // Programs and games come before Shellarchy's own actions that match equally well.
+        // Programs and games come before NotNow Shell's own actions that match equally well.
         if (s >= 0 && !browsing && apps[i].target.rfind(L"action:", 0) == 0) s = std::max(0, s - 150);
         if (s >= 0) scored.push_back({s, i});
     }
@@ -1310,8 +1310,8 @@ static void filter(bool keepSelection) {
 }
 static void revealFile(const std::wstring& path) {
     auto folder = path.substr(0, path.find_last_of(L'\\'));
-    // Without Explorer as the shell explorer.exe would start a new desktop: Shellarchy Files opens the folder then.
-    if (host.shell) run(window, L"ShellarchyFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + folder + L"\"").c_str());
+    // Without Explorer as the shell explorer.exe would start a new desktop: NotNow Files opens the folder then.
+    if (host.shell) run(window, L"NotNowFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + folder + L"\"").c_str());
     else run(window, L"explorer.exe", (L"/select,\"" + path + L"\"").c_str());
 }
 static void copyText(const std::wstring& text) {
@@ -1331,7 +1331,7 @@ static void copyText(const std::wstring& text) {
 static std::wstring notesPath() {
     PWSTR folder = nullptr;
     std::wstring path;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &folder)) && folder) path = std::wstring(folder) + L"\\Shellarchy-notes.txt";
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &folder)) && folder) path = std::wstring(folder) + L"\\NotNow-notes.txt";
     CoTaskMemFree(folder);
     return path;
 }
@@ -1376,7 +1376,7 @@ static void execute() {
         if (alt) copyText(hit.target);
         else if (ctrl) revealFile(hit.target);
         else if (hit.dir && host.shell)
-            run(window, L"ShellarchyFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + hit.target + L"\"").c_str());
+            run(window, L"NotNowFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + hit.target + L"\"").c_str());
         else
             run(window, hit.target); // worker thread; a failure comes back as EV_LAUNCH_FAILED
         hideWindow();
@@ -1407,9 +1407,9 @@ static void execute() {
             if (action) launched = PostMessageW(host.window, EV_COMMAND, action, 0) != 0;
         } else if (target.rfind(L"store:", 0) == 0) {
             auto activation = L"--activate \"" + target.substr(6) + L"\" --language " + (tr::russian() ? L"ru" : L"en");
-            launched = run(window, L"ShellarchyApps.exe", activation.c_str());
+            launched = run(window, L"NotNowApps.exe", activation.c_str());
         } else
-            launched = run(window, target, target == L"ShellarchyFiles.exe" ? arguments.c_str() : nullptr);
+            launched = run(window, target, target == L"NotNowFiles.exe" ? arguments.c_str() : nullptr);
         if (launched && GetPrivateProfileIntW(L"launcher", L"history", 1, host.config)) {
             history::record(recent, target);
             history::save(std::wstring(host.config) + L".history.ini", recent);
@@ -1734,7 +1734,7 @@ static bool drawDirect() {
         float tile = iconCorner >= 0 ? iconCorner * size : ui::radius::Button * s; // the tiles without an icon follow the same shape
         render::fillRound(rt, box, tile, litInk(action ? render::color(theme.accent, .12f) : render::color(theme.fg, .05f)));
         render::strokeRound(rt, box, tile, litInk(render::color(theme.fg, .10f)), 1.f);
-        // Shellarchy's own actions get a vector glyph instead of a letter.
+        // NotNow Shell's own actions get a vector glyph instead of a letter.
         if ((action || system) && glyphs::draw(rt, device.d2dFactory, glyphs::kindOf(appTarget), box, s,
                                                  litInk(action ? render::color(theme.accent) : render::color(theme.fg, .85f))))
             return;
@@ -2054,7 +2054,7 @@ static void settingsMenu(const RECT& button) {
     where.aboveRight = true;
     bool own = GetPrivateProfileIntW(L"modules", L"settings", 1, host.config) != 0;
     std::vector<ui::MenuItem> items;
-    if (own) items.push_back(item(1, tr::pick(L"Shellarchy settings (panel, windows, keys)", L"Настройки оболочки (панель, окна, клавиши)")));
+    if (own) items.push_back(item(1, tr::pick(L"NotNow Shell settings (panel, windows, keys)", L"Настройки оболочки (панель, окна, клавиши)")));
     items.push_back(item(2, tr::pick(L"Windows settings (network, display, accounts)", L"Параметры Windows (сеть, экран, учётные записи)")));
     menuOpen = true;
     animKick();
@@ -2110,7 +2110,7 @@ static void powerMenu(const RECT& button) {
     }
     static const wchar_t* names[] = {L"", L"lock", L"sleep", L"signout", L"restart", L"shutdown"};
     auto arguments = std::wstring(L"--power-action ") + names[id] + L" --config \"" + host.config + L"\"";
-    run(nullptr, L"ShellarchyControl.exe", arguments.c_str());
+    run(nullptr, L"NotNowControl.exe", arguments.c_str());
     hideWindow();
 }
 // ---- Own entries: add, pin, hide, remove -------------------------------------------------------------------------------
@@ -2385,7 +2385,7 @@ static void appMenu(size_t index, POINT at) {
         GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
         std::wstring folder = exe;
         folder.resize(folder.find_last_of(L"\\/") + 1);
-        actionslaunch::launchAsync(folder + L"ShellarchyActions.exe", L"--config \"" + std::wstring(host.config) + L"\"", {app.target});
+        actionslaunch::launchAsync(folder + L"NotNowActions.exe", L"--config \"" + std::wstring(host.config) + L"\"", {app.target});
         hideWindow();
     } else if (id == CopyPath) {
         copyText(app.target);
@@ -2541,12 +2541,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_HOTKEY:
             if (a == 2) openSettings();
-            else if (a == 3) openFlyout(L"ShellarchyQuick.exe", L"--quick", FlyoutQuick);
-            else if (a == 4) openFlyout(L"ShellarchyQuick.exe", L"--center", FlyoutClock);
-            else if (a == 5 || a == 7) openFlyout(L"ShellarchyOverview.exe", L"");
-            else if (a == 6) openFlyout(L"ShellarchyClip.exe", L"--show"); // stands in the middle of the screen by design (clip.cpp centred())
-            else if (a == 8) openFlyout(L"ShellarchyRun.exe", L"");
-            else if (a == 9 || a == 13) openFlyout(L"ShellarchySnip.exe", L"");
+            else if (a == 3) openFlyout(L"NotNowQuick.exe", L"--quick", FlyoutQuick);
+            else if (a == 4) openFlyout(L"NotNowQuick.exe", L"--center", FlyoutClock);
+            else if (a == 5 || a == 7) openFlyout(L"NotNowOverview.exe", L"");
+            else if (a == 6) openFlyout(L"NotNowClip.exe", L"--show"); // stands in the middle of the screen by design (clip.cpp centred())
+            else if (a == 8) openFlyout(L"NotNowRun.exe", L"");
+            else if (a == 9 || a == 13) openFlyout(L"NotNowSnip.exe", L"");
             else if (a == 10) command(host, OpenFiles);
             else if (a == 11) openPeekForExplorer();
             else if (a == 12) openActionsForExplorer();
@@ -2881,7 +2881,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
 static bool createWindow(const wchar_t* config) {
     auto instance = GetModuleHandleW(nullptr);
     glassOn = glass::Flyout::want(config) && device.ready(); // glass: composition window with its own search box
-    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), L"Shellarchy.Launcher", L"Shellarchy Launcher",
+    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), L"NotNow.Launcher", L"NotNow Shell Launcher",
                              WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, instance, nullptr);
     if (!window) return false;
     loadTabs();
@@ -2982,14 +2982,14 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"Shellarchy.Launcher";
+    wc.lpszClassName = L"NotNow.Launcher";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     startupLog(host, L"Launcher: creating window");
     if (!createWindow(h->config)) return FALSE;
     startWatch(); // installs and uninstalls refresh the list
     if (!bindKeys(window, h->config, h->shell))
-        OutputDebugStringW(L"Shellarchy: launcher hotkey unavailable; open it from the panel.\n");
+        OutputDebugStringW(L"NotNow Shell: launcher hotkey unavailable; open it from the panel.\n");
     applyNightLight();
     startClipboardWatcher();
     return TRUE;
@@ -3113,5 +3113,5 @@ extern "C" __declspec(dllexport) void Stop() {
     shortcuts.clear();
     storeApps.clear();
     scanFound.clear();
-    UnregisterClassW(L"Shellarchy.Launcher", GetModuleHandleW(nullptr));
+    UnregisterClassW(L"NotNow.Launcher", GetModuleHandleW(nullptr));
 }

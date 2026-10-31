@@ -484,7 +484,7 @@ inline bool listRar(const Source& src, std::vector<Item>& items) {
 // ---- 7-Zip -----------------------------------------------------------------------------------------------------------------
 // The file list of a 7z file; the header is read plainly or unpacked from its LZMA form (lzma_decode.hpp). Whatever cannot be read: false, and the preview
 // says so instead of listing.
-#define SHELLARCHY_SEVEN_BUDGETS 1
+#define NOTNOW_SEVEN_BUDGETS 1
 struct SevenLimits {
     size_t headerBytes = 8u << 20, nameBytes = 8u << 20, memoryBytes = 64u << 20;
     size_t items = MaxItems, streams = 65536;

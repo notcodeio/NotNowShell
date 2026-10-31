@@ -70,7 +70,7 @@ static void checkTilingCompatibility(HWND first, HWND second, HMONITOR monitor) 
     SetWindowPlacement(second, &secondPlacement);
     refresh();
     pump();
-    auto probe = CreateWindowExW(WS_EX_TOOLWINDOW, L"Shellarchy.TilingFixture", L"Recovery compatibility",
+    auto probe = CreateWindowExW(WS_EX_TOOLWINDOW, L"NotNow.TilingFixture", L"Recovery compatibility",
                                   WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 500, 400, nullptr, nullptr,
                                   GetModuleHandleW(nullptr), nullptr);
     check(probe != nullptr, "recovery compatibility fixture created");
@@ -89,7 +89,7 @@ static void checkTilingCompatibility(HWND first, HWND second, HMONITOR monitor) 
     remember(probe, original);
     recovery::restore(probe, GetCurrentProcessId());
     preserved = bounds(probe);
-    check(EqualRect(&fullscreenBounds, &preserved) && !GetPropW(probe, L"Shellarchy.Managed"),
+    check(EqualRect(&fullscreenBounds, &preserved) && !GetPropW(probe, L"NotNow.Managed"),
           "watchdog restoration releases fullscreen ownership without forcing normal geometry");
     SetWindowLongPtrW(probe, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
     SetWindowPlacement(probe, &original);

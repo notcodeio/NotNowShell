@@ -2,7 +2,7 @@
 // A fixture process plays the game: a borderless window as large as the monitor, in its own process (`--fixture`). The core
 // (windows, panel, tray, launcher) runs next to it with fake work-area/taskbar stores, so nothing of the machine's state is touched.
 // CPU time of the core process (all threads) is read over a window of seconds; the table of threads shows where it goes.
-//   game-idle-tests.exe <Shellarchy.exe> [--seconds N] [--breakdown]
+//   game-idle-tests.exe <NotNow.exe> [--seconds N] [--breakdown]
 // `--report` measures without the limits. Checks: with the game in front the core spends less than `GameLimitMs` ms of CPU per second; without a game it stays below a
 // loose ceiling (the number is printed, the docs record the baseline). `--breakdown` also repeats the game run with one source
 // of work switched off at a time (INI keys) to see what each one costs.
@@ -32,7 +32,7 @@ static int fixtureMain(bool shifted) {
     SetProcessDPIAware();
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"Shellarchy.GameFixture";
+    wc.lpszClassName = L"NotNow.GameFixture";
     wc.lpfnWndProc = [](HWND w, UINT m, WPARAM a, LPARAM b) -> LRESULT {
         if (m == WM_DESTROY) PostQuitMessage(0);
         return DefWindowProcW(w, m, a, b);
@@ -51,7 +51,7 @@ static int fixtureMain(bool shifted) {
     if (!w) return 3;
     // Where it was created, for the harness: by the time it finds the window the core may already have moved it back (the
     // check read GetWindowRect and failed whenever the core was the faster one).
-    SetPropW(w, L"Shellarchy.Fixture.Top", (HANDLE)(INT_PTR)(at.y - mi.rcMonitor.top + 1));
+    SetPropW(w, L"NotNow.Fixture.Top", (HANDLE)(INT_PTR)(at.y - mi.rcMonitor.top + 1));
     SetForegroundWindow(w);
     MSG msg;
     for (ULONGLONG end = GetTickCount64() + 600000; GetTickCount64() < end;) {
@@ -109,8 +109,8 @@ static void writeConfig(const std::wstring& path, const Overrides& overrides) {
     put(L"windows", L"tiling", L"1");
     for (auto& [section, key, value] : overrides) put(section, key, value);
 }
-static HWND controller() { return FindWindowW(L"Shellarchy.Controller", nullptr); }
-static HWND panelWindow() { return FindWindowW(L"Shellarchy.Panel", nullptr); }
+static HWND controller() { return FindWindowW(L"NotNow.Controller", nullptr); }
+static HWND panelWindow() { return FindWindowW(L"NotNow.Panel", nullptr); }
 static int processesOf(const std::wstring& image) {
     int found = 0;
     auto snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -306,7 +306,7 @@ struct Run {
 };
 // Starts a core with `overrides`, measures it without a game and then with the fixture in front.
 static Run run(const char* label, const Overrides& overrides, int seconds, bool withoutGame) {
-    auto config = directory + L"\\shellarchy.ini";
+    auto config = directory + L"\\notnow.ini";
     writeConfig(config, overrides);
     auto m = primary();
     seed(m);
@@ -325,7 +325,7 @@ static Run run(const char* label, const Overrides& overrides, int seconds, bool 
     Sleep(4000);
     result.game = measure(core.hProcess, core.dwProcessId, seconds);
     show((std::string(label) + " / game").c_str(), result.game);
-    PostMessageW(FindWindowW(L"Shellarchy.GameFixture", nullptr), WM_CLOSE, 0, 0);
+    PostMessageW(FindWindowW(L"NotNow.GameFixture", nullptr), WM_CLOSE, 0, 0);
     check(!panelWanted || until([&] { return panelWindow() && IsWindowVisible(panelWindow()); }, 15000), "the panel comes back when the game ends");
     kill(fixture);
     kill(core);
@@ -335,7 +335,7 @@ static Run run(const char* label, const Overrides& overrides, int seconds, bool 
 // A game restored from minimized one panel band lower (fullscreen_shift.hpp, seen live with Dota 2): the core moves it back
 // over the monitor and then sleeps as for any game. The fixture window is created where Windows puts such a game back.
 static void shiftedRestore() {
-    auto config = directory + L"\\shellarchy.ini";
+    auto config = directory + L"\\notnow.ini";
     writeConfig(config, {});
     seed(primary());
     auto core = spawn(exe, L"--config \"" + config + L"\"");
@@ -346,10 +346,10 @@ static void shiftedRestore() {
           "shifted game: the top panel cut its band out of the work area");
     auto fixture = spawn(self, L"--fixture --shifted");
     HWND game = nullptr;
-    check(until([&] { return (game = FindWindowW(L"Shellarchy.GameFixture", nullptr)) != nullptr; }), "shifted game: the fixture is up");
+    check(until([&] { return (game = FindWindowW(L"NotNow.GameFixture", nullptr)) != nullptr; }), "shifted game: the fixture is up");
     RECT r{};
     INT_PTR created = 0; // the fixture's creation top, as an offset from the monitor top + 1 (0 = not set yet)
-    check(until([&] { return (created = (INT_PTR)GetPropW(game, L"Shellarchy.Fixture.Top")) != 0; }, 5000) &&
+    check(until([&] { return (created = (INT_PTR)GetPropW(game, L"NotNow.Fixture.Top")) != 0; }, 5000) &&
               now.bounds.top + created - 1 == now.work.top,
           "shifted game: the fixture starts one panel band lower");
     check(until([&] { return GetWindowRect(game, &r) && r.left == now.bounds.left && r.top == now.bounds.top; }, 10000),
@@ -357,7 +357,7 @@ static void shiftedRestore() {
     check(r.right - r.left == now.bounds.right - now.bounds.left && r.bottom - r.top == now.bounds.bottom - now.bounds.top,
           "shifted game: its size is left as it was");
     check(until([&] { return panelWindow() && !IsWindowVisible(panelWindow()); }, 15000), "shifted game: then the panel hides for it");
-    check(until([&] { return GetPropW(controller(), L"Shellarchy.GameFront") != nullptr; }, 15000),
+    check(until([&] { return GetPropW(controller(), L"NotNow.GameFront") != nullptr; }, 15000),
           "shifted game: and the core sleeps as for any game");
     PostMessageW(game, WM_CLOSE, 0, 0);
     check(until([&] { return panelWindow() && IsWindowVisible(panelWindow()); }, 15000), "shifted game: the panel comes back when it ends");
@@ -368,7 +368,7 @@ static void shiftedRestore() {
 // `[game] keepHooks=`: browser/video fullscreen hides the panel but is no game: shortcuts and background work stay enabled.
 // The fixture is a child process of this test exe, so the list names it.
 static void keepHooksFullscreen() {
-    auto config = directory + L"\\shellarchy.ini";
+    auto config = directory + L"\\notnow.ini";
     auto image = self.substr(self.find_last_of(L"\\/") + 1);
     writeConfig(config, {{L"game", L"keepHooks", image.c_str()}});
     seed(primary());
@@ -376,9 +376,9 @@ static void keepHooksFullscreen() {
     check(until([&] { return controller() && panelWindow() && IsWindowVisible(panelWindow()); }), "keepHooks: the core is up");
     auto fixture = spawn(self, L"--fixture");
     HWND game = nullptr;
-    check(until([&] { return (game = FindWindowW(L"Shellarchy.GameFixture", nullptr)) != nullptr; }), "keepHooks: the fullscreen fixture is up");
+    check(until([&] { return (game = FindWindowW(L"NotNow.GameFixture", nullptr)) != nullptr; }), "keepHooks: the fullscreen fixture is up");
     Sleep(8000); // longer than the core needs to notice a game (the foreground event, then a 1 s poll)
-    check(GetPropW(controller(), L"Shellarchy.GameFront") == nullptr, "keepHooks: a fullscreen window of a listed program does not start game mode");
+    check(GetPropW(controller(), L"NotNow.GameFront") == nullptr, "keepHooks: a fullscreen window of a listed program does not start game mode");
     check(panelWindow() && !IsWindowVisible(panelWindow()), "keepHooks: media fullscreen hides the panel without starting game mode");
     PostMessageW(game, WM_CLOSE, 0, 0);
     kill(fixture);
@@ -423,17 +423,17 @@ int wmain(int argc, wchar_t** argv) {
     GetTempPathW(MAX_PATH, temp);
     directory = std::wstring(temp) + L"aui-gameidle-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(directory.c_str(), nullptr);
-    CreateDirectoryW((directory + L"\\Shellarchy").c_str(), nullptr);
+    CreateDirectoryW((directory + L"\\NotNow").c_str(), nullptr);
     workStore = directory + L"\\fake-work.ini";
     taskbarStore = directory + L"\\fake-taskbar.ini";
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", workStore.c_str());
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", taskbarStore.c_str());
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_WORKAREA", workStore.c_str());
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_TASKBAR", taskbarStore.c_str());
     SetEnvironmentVariableW(L"LOCALAPPDATA", directory.c_str());
     SetEnvironmentVariableW(L"APPDATA", directory.c_str());
-    SetEnvironmentVariableW(L"SHELLARCHY_SAFE", nullptr);
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_FOREGROUND", L"Shellarchy.GameFixture"); // a private desktop has no foreground window of its own
+    SetEnvironmentVariableW(L"NOTNOW_SAFE", nullptr);
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_FOREGROUND", L"NotNow.GameFixture"); // a private desktop has no foreground window of its own
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    deskName = L"Shellarchy.GameIdle." + std::to_wstring(GetCurrentProcessId());
+    deskName = L"NotNow.GameIdle." + std::to_wstring(GetCurrentProcessId());
     desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");
     check(processesOf(exe) == 0 || true, "baseline");

@@ -1,5 +1,5 @@
 #pragma once
-// Pure part of the Run window (ShellarchyRun.exe, Win+R): what a typed line means, the history of started commands and the
+// Pure part of the Run window (NotNowRun.exe, Win+R): what a typed line means, the history of started commands and the
 // list of suggestions under the field. No window, registry or file access here: the exe gives programs and directory
 // listings in (unit-tested in tests/unit.cpp).
 #include <algorithm>

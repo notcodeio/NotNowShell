@@ -1,5 +1,5 @@
 #pragma once
-// Image worker of Shellarchy Actions: decode one file with WIC, apply the EXIF orientation to the pixels, scale it (Resize), encode
+// Image worker of NotNow Actions: decode one file with WIC, apply the EXIF orientation to the pixels, scale it (Resize), encode
 // PNG / JPEG / BMP / TIFF with WIC or WebP with libwebp (third_party/libwebp, BSD-3), next to the original. The result is written to a
 // hidden temp file in the TARGET folder and moved into place without MOVEFILE_REPLACE_EXISTING, so an existing file is never overwritten
 // and the original is never touched. Safe to call from several worker threads at once; COM must be initialised by the caller. No window code.
@@ -295,7 +295,7 @@ inline HANDLE createTemp(const std::wstring& folder, std::wstring& temp) {
     static std::atomic<unsigned> counter{0};
     wchar_t tag[48];
     swprintf(tag, 48, L"%08lx%08lx%04x", (unsigned long)GetCurrentProcessId(), (unsigned long)GetTickCount64(), (unsigned)counter++);
-    temp = folder + L"\\.~shellarchy-" + tag + L".tmp";
+    temp = folder + L"\\.~notnow-" + tag + L".tmp";
     return CreateFileW(longPath(temp).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_HIDDEN, nullptr);
 }
 inline const wchar_t* writeError(DWORD code) {

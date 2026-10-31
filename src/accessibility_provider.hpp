@@ -231,7 +231,7 @@ inline Provider* find(HWND window, UINT_PTR cookie) {
 }
 }
 
-extern "C" __declspec(dllexport) UINT_PTR ShellarchyAccessAttach(HWND window) {
+extern "C" __declspec(dllexport) UINT_PTR NotNowAccessAttach(HWND window) {
     ULONG_PTR apartment = 0;
     DWORD process = 0;
     if (GetWindowThreadProcessId(window, &process) != GetCurrentThreadId() || process != GetCurrentProcessId() ||
@@ -246,12 +246,12 @@ extern "C" __declspec(dllexport) UINT_PTR ShellarchyAccessAttach(HWND window) {
     auto cookie = ++a11y::nextCookie;
     a11y::providers.emplace(window, new a11y::Provider(window, cookie)); return cookie;
 }
-extern "C" __declspec(dllexport) void ShellarchyAccessDetach(HWND window, UINT_PTR cookie) {
+extern "C" __declspec(dllexport) void NotNowAccessDetach(HWND window, UINT_PTR cookie) {
     auto provider = a11y::find(window, cookie);
     if (!provider) return;
     a11y::providers.erase(window); provider->connected = false; provider->nodes.clear(); provider->Release();
 }
-extern "C" __declspec(dllexport) BOOL ShellarchyAccessUpdate(HWND window, UINT_PTR cookie, const a11y::View* view) {
+extern "C" __declspec(dllexport) BOOL NotNowAccessUpdate(HWND window, UINT_PTR cookie, const a11y::View* view) {
     auto provider = a11y::find(window, cookie);
     if (!provider || !view || view->size != sizeof(a11y::View) || view->count > 256 || (view->count && !view->items)) return FALSE;
     std::vector<a11y::Node> nodes;
@@ -287,11 +287,11 @@ extern "C" __declspec(dllexport) BOOL ShellarchyAccessUpdate(HWND window, UINT_P
     provider->Release();
     return TRUE;
 }
-extern "C" __declspec(dllexport) LRESULT ShellarchyAccessObject(HWND window, UINT_PTR cookie, WPARAM first, LPARAM second) {
+extern "C" __declspec(dllexport) LRESULT NotNowAccessObject(HWND window, UINT_PTR cookie, WPARAM first, LPARAM second) {
     auto provider = a11y::find(window, cookie);
     return provider && (LONG)second == OBJID_CLIENT ? LresultFromObject(IID_IAccessible, first, provider) : 0;
 }
-extern "C" __declspec(dllexport) BOOL ShellarchyAccessRequest(HWND window, UINT_PTR cookie, UINT_PTR token, a11y::Request* result) {
+extern "C" __declspec(dllexport) BOOL NotNowAccessRequest(HWND window, UINT_PTR cookie, UINT_PTR token, a11y::Request* result) {
     if (!result || result->size != sizeof(a11y::Request) || !a11y::find(window, cookie)) return FALSE;
     auto request = a11y::actions.find(token);
     if (request == a11y::actions.end() || request->second.window != window || request->second.cookie != cookie) return FALSE;

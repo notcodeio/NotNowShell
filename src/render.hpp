@@ -1,6 +1,6 @@
 #pragma once
 // Direct2D + DirectWrite drawing presented through DirectComposition.
-// Each Shellarchy surface window (WS_EX_NOREDIRECTIONBITMAP) owns a composition
+// Each NotNow Shell surface window (WS_EX_NOREDIRECTIONBITMAP) owns a composition
 // swap chain with per-pixel alpha, so rounded and translucent shapes need no
 // layered-window tricks. One D3D11/D2D device is shared by all surfaces of a
 // module. Any failure leaves `ok()` false and the caller falls back to GDI.
@@ -121,7 +121,7 @@ struct Device {
     }
     // The core's slot, or null in a process that does not offer one.
     static rendershare::Slot* slot() {
-        static auto get = (rendershare::SlotFn)GetProcAddress(GetModuleHandleW(nullptr), "ShellarchyDeviceShare");
+        static auto get = (rendershare::SlotFn)GetProcAddress(GetModuleHandleW(nullptr), "NotNowDeviceShare");
         return get ? get() : nullptr;
     }
     // Takes the device every module of the core draws with (made here when there is none yet, or when the one there was

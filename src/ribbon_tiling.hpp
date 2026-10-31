@@ -35,7 +35,7 @@ inline void clearParking(Client& client) {
     client.ribbonGoal = 0;
     client.ribbonAttempts = 0;
     client.ribbonAt = 0;
-    RemovePropW(client.w, L"Shellarchy.RibbonParked");
+    RemovePropW(client.w, L"NotNow.RibbonParked");
 }
 inline bool transition(Client& client, bool park) {
     if (!valid(client)) return false;
@@ -72,7 +72,7 @@ inline bool transition(Client& client, bool park) {
         return false;
     }
     if (park && !client.ribbonParked) {
-        if (!SetPropW(client.w, L"Shellarchy.RibbonParked", (HANDLE)(UINT_PTR)GetCurrentProcessId())) {
+        if (!SetPropW(client.w, L"NotNow.RibbonParked", (HANDLE)(UINT_PTR)GetCurrentProcessId())) {
             client.ribbonFailed = true; client.ribbonGoal = 0; failed(client); return false;
         }
         client.ribbonParked = true;

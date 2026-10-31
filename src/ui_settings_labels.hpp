@@ -1,6 +1,6 @@
 #pragma once
 // Names of the settings fields, groups and choices (EN/RU). One place, shared by the settings page (launcher.dll) and the
-// learning window (ShellarchyOnboarding.exe), so a setting reads the same wherever it is shown.
+// learning window (NotNowOnboarding.exe), so a setting reads the same wherever it is shown.
 #include "ui_settings_model.hpp"
 #include "strings.hpp"
 #include "safe_mode.hpp"
@@ -82,13 +82,13 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/panelLength", {L"Panel length", L"Длина панели"}},
         {L"appearance/panelLengthPercent", {L"Panel length, % of the edge (for the percent mode)", L"Длина панели, % края экрана (для режима «процент»)"}},
         {L"appearance/panelAlign", {L"Where a shorter panel sits", L"Где стоит короткая панель"}},
-        {L"notifications/systemToasts", {L"Show Windows notifications in Shellarchy's card", L"Показывать уведомления Windows в нашей карточке"}},
+        {L"notifications/systemToasts", {L"Show Windows notifications in NotNow Shell's card", L"Показывать уведомления Windows в нашей карточке"}},
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
         {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
         {L"keys/snipKey", {L"Screenshot key that works everywhere (games, administrator windows)", L"Клавиша снимка экрана, работает везде (игры, окна администратора)"}},
         {L"keys/run", {L"Run window", L"Окно «Выполнить»"}},
-        {L"peek/enabled", {L"Quick preview on Space (Shellarchy Files)", L"Быстрый предпросмотр по Space (Shellarchy Files)"}},
+        {L"peek/enabled", {L"Quick preview on Space (NotNow Files)", L"Быстрый предпросмотр по Space (NotNow Files)"}},
         {L"keys/peek", {L"Quick preview key", L"Клавиша быстрого предпросмотра"}},
         {L"actions/explorer", {L"Actions hotkey in Windows Explorer and on the desktop", L"Действия по горячей клавише в Проводнике и на рабочем столе"}},
         {L"keys/actions", {L"Actions key (on the selected files)", L"Клавиша «Действия» (для выделенных файлов)"}},
@@ -104,7 +104,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"actions/webpQuality", {L"Convert to WebP: quality, 1-100", L"Конвертация в WebP: качество, 1–100"}},
         {L"actions/gamePause", {L"Pause file actions while a game is in front", L"Ставить действия с файлами на паузу, пока впереди игра"}},
         {L"actions/memoryMb", {L"Memory for pictures in work, MB (0 = automatic)", L"Память под картинки в работе, МБ (0 — автоматически)"}},
-        {L"explorer/hideTaskbar", {L"Hide the Windows taskbar while Shellarchy runs", L"Скрывать панель задач Windows, пока работает Shellarchy"}},
+        {L"explorer/hideTaskbar", {L"Hide the Windows taskbar while NotNow Shell runs", L"Скрывать панель задач Windows, пока работает NotNow Shell"}},
         {L"explorer/startMenu", {L"Keep the Windows Start menu (Win key) with the taskbar hidden", L"Оставить меню «Пуск» Windows (клавиша Win) при скрытой панели задач"}},
         {L"notifications/keepHistory", {L"Keep the notification history on disk", L"Хранить историю уведомлений на диске"}},
         {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
@@ -113,12 +113,12 @@ inline std::wstring fieldName(const Field& field) {
         {L"clipboard/persist", {L"Keep the clipboard history after a restart", L"Сохранять историю буфера после перезапуска"}},
         {L"launcher/iconShape", {L"Application icon shape", L"Форма значков приложений"}},
         {L"launcher/iconRadius", {L"Corner radius for custom icons, % of the size (0 square, 50 circle)", L"Скругление «настраиваемых» значков, % размера (0 — квадрат, 50 — круг)"}},
-        {L"keys/blocked", {L"Windows shortcuts Shellarchy swallows (; between, empty = none)", L"Сочетания Windows, которые Shellarchy глушит (через ;, пусто — не глушить)"}},
+        {L"keys/blocked", {L"Windows shortcuts NotNow Shell swallows (; between, empty = none)", L"Сочетания Windows, которые NotNow Shell глушит (через ;, пусто — не глушить)"}},
         {L"keys/pin", {L"Pin window on top", L"Закрепить окно поверх всех"}},
         {L"keys/scratchpad", {L"Scratchpad", L"Плавающая консоль (scratchpad)"}},
         {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},
         {L"keys/scratchpad3", {L"Scratchpad 3", L"Плавающая консоль 3"}},
-        {L"windows/disableSnap", {L"Turn off Windows Snap and Task View while Shellarchy runs", L"Отключить Snap и Task View Windows, пока работает Shellarchy"}},
+        {L"windows/disableSnap", {L"Turn off Windows Snap and Task View while NotNow Shell runs", L"Отключить Snap и Task View Windows, пока работает NotNow Shell"}},
         {L"windows/motionLimit", {L"Windows gliding at once (0 = off, more jump)", L"Окон скользит одновременно (0 — выкл., больше — прыжок)"}},
         {L"wallpapers/default", {L"Wallpaper for every workspace (picture file)", L"Обои для всех пространств (файл картинки)"}},
         {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
@@ -209,12 +209,12 @@ inline std::wstring choiceLabel(const std::wstring& value) {
         {L"columns", tr::MenuLayoutColumns}, {L"monocle", tr::MenuLayoutMonocle}, {L"top", tr::SettingsTop},
         {L"bottom", tr::SettingsBottom}, {L"left", tr::SettingsLeft}, {L"right", tr::SettingsRight},
         {L"auto", tr::PrefAuto}, {L"en", tr::PrefEnglish}, {L"ru", tr::PrefRussian},
-        {L"ShellarchyFiles.exe", tr::FilesManagerAether}, {L"explorer.exe", tr::FilesManagerExplorer}
+        {L"NotNowFiles.exe", tr::FilesManagerAether}, {L"explorer.exe", tr::FilesManagerExplorer}
     };
     auto found = labels.find(value);
     if (found != labels.end()) return tr::get(found->second);
-    if (value == L"aether") return L"Shellarchy Dark";
-    if (value == L"light") return L"Shellarchy Light";
+    if (value == L"aether") return L"NotNow Shell Dark";
+    if (value == L"light") return L"NotNow Shell Light";
     if (value == L"material") return L"Material";
     if (value == L"ctrlalt") return L"Ctrl+Alt";
     if (value == L"clarity") return L"Liquid";
@@ -249,7 +249,7 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"appearance" && field.key == L"density")
         return value == L"compact" ? tr::pick(L"Compact", L"Плотные") : value == L"roomy" ? tr::pick(L"Roomy", L"Просторные") : tr::pick(L"Normal", L"Обычные");
     if (field.section == L"applications" && field.key == L"File Manager")
-        return value == L"ShellarchyFiles.exe" ? tr::pick(L"Shellarchy Files (experimental)", L"Shellarchy Files (экспериментально)")
+        return value == L"NotNowFiles.exe" ? tr::pick(L"NotNow Files (experimental)", L"NotNow Files (экспериментально)")
                                                 : tr::pick(L"Windows Explorer (default)", L"Проводник Windows (по умолчанию)");
     if (field.section == L"wallpapers" && field.key == L"livePause")
         return value == L"off" ? tr::pick(L"Never pause it", L"Не ставить на паузу")

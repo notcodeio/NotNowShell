@@ -26,8 +26,8 @@ class TilingFrame {
     vsync::Pump frames_; // fade-in ticks at the display refresh rate
     bool validTarget() const {
         if (!target_ || !IsWindow(target_) || !IsWindowVisible(target_) || IsIconic(target_) || IsZoomed(target_) ||
-            borderlessFullscreen(target_) || GetPropW(target_, L"Shellarchy.Floating") || GetPropW(target_, L"Shellarchy.Hidden")) return false;
-        return generation_ && (std::uint64_t)(UINT_PTR)GetPropW(target_, L"Shellarchy.Generation") == generation_;
+            borderlessFullscreen(target_) || GetPropW(target_, L"NotNow.Floating") || GetPropW(target_, L"NotNow.Hidden")) return false;
+        return generation_ && (std::uint64_t)(UINT_PTR)GetPropW(target_, L"NotNow.Generation") == generation_;
     }
     bool region() {
         RECT bounds{};
@@ -41,7 +41,7 @@ class TilingFrame {
                        SetWindowRgn(window_, outer, TRUE);
         if (!success && outer) DeleteObject(outer);
         if (inner) DeleteObject(inner);
-        SetPropW(window_, L"Shellarchy.Frame.Width", (HANDLE)(UINT_PTR)width);
+        SetPropW(window_, L"NotNow.Frame.Width", (HANDLE)(UINT_PTR)width);
         return success;
     }
     static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM first, LPARAM second) {
@@ -69,7 +69,7 @@ class TilingFrame {
         return DefWindowProcW(window, message, first, second);
     }
 public:
-    explicit TilingFrame(std::wstring className = L"Shellarchy.TilingFrame") : className_(std::move(className)) {}
+    explicit TilingFrame(std::wstring className = L"NotNow.TilingFrame") : className_(std::move(className)) {}
     void configure(const Host& host) {
         host_ = host;
         enabled_ = GetPrivateProfileIntW(L"windows", L"activeBorder", 1, host.config) != 0;
@@ -80,7 +80,7 @@ public:
     }
     void update(bool smartEnabled, HWND foreground) {
         if (!enabled_ || !smartEnabled) { hide(); return; }
-        auto generation = (std::uint64_t)(UINT_PTR)GetPropW(foreground, L"Shellarchy.Generation");
+        auto generation = (std::uint64_t)(UINT_PTR)GetPropW(foreground, L"NotNow.Generation");
         bool changed = target_ != foreground || generation_ != generation;
         target_ = foreground;
         generation_ = generation;
@@ -121,8 +121,8 @@ public:
             frames_.enable(false);
             SetLayeredWindowAttributes(window_, 0, 255, LWA_ALPHA);
         }
-        SetPropW(window_, L"Shellarchy.Frame.Animating", (HANDLE)(UINT_PTR)(animate && vsync::nowMs() - started_ < 100));
-        SetPropW(window_, L"Shellarchy.Frame.Target", target_);
+        SetPropW(window_, L"NotNow.Frame.Animating", (HANDLE)(UINT_PTR)(animate && vsync::nowMs() - started_ < 100));
+        SetPropW(window_, L"NotNow.Frame.Target", target_);
         RECT current{};
         GetWindowRect(window_, &current);
         bool moved = !EqualRect(&current, &bounds);
@@ -147,7 +147,7 @@ public:
         SetLayeredWindowAttributes(window_, 0, (BYTE)(std::min(100.0, elapsed) * 255 / 100), LWA_ALPHA);
         if (elapsed >= 100) {
             frames_.enable(false);
-            RemovePropW(window_, L"Shellarchy.Frame.Animating");
+            RemovePropW(window_, L"NotNow.Frame.Animating");
         }
     }
     void hide() {
@@ -155,8 +155,8 @@ public:
             if (IsWindowVisible(window_)) trace(L"frame hide");
             frames_.enable(false);
             ShowWindow(window_, SW_HIDE);
-            RemovePropW(window_, L"Shellarchy.Frame.Animating");
-            RemovePropW(window_, L"Shellarchy.Frame.Target");
+            RemovePropW(window_, L"NotNow.Frame.Animating");
+            RemovePropW(window_, L"NotNow.Frame.Target");
         }
         target_ = nullptr;
         generation_ = 0;

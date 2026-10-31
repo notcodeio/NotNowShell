@@ -253,7 +253,7 @@ static void runSmartTilingTests(HWND first, HWND second) {
     auto oldGeneration = find(first)->generation;
     auto savedPlacement = find(first)->original;
     dragEvent(EVENT_SYSTEM_MOVESIZESTART, first);
-    RemovePropW(first, L"Shellarchy.Generation");
+    RemovePropW(first, L"NotNow.Generation");
     check(!valid(clients.front()), "removed lifetime marker invalidates same-PID HWND");
     refresh();
     check(!dragging, "replacement lifetime terminates stale drag freeze before its end event");

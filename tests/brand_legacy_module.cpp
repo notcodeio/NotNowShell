@@ -5,7 +5,7 @@ extern "C" __declspec(dllexport) unsigned AbiVersion() {
 }
 extern "C" __declspec(dllexport) BOOL Start(const void*) {
     wchar_t path[32768]{};
-    if (GetEnvironmentVariableW(L"SHELLARCHY_BAD_MODULE_CALLED", path, 32768)) {
+    if (GetEnvironmentVariableW(L"NOTNOW_BAD_MODULE_CALLED", path, 32768)) {
         auto file = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
         if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
     }

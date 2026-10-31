@@ -11,7 +11,7 @@
 //   [wallpapers]  default=<file name in the pack folder>  fit=fill|fit|stretch|center
 // Only the keys above are ever written to the user's INI, each one checked by the settings' own validator (preferences::valid);
 // anything else in the file is ignored. Folders searched: the one next to the program (shipped themes) and `themes` next to the
-// user's INI (%APPDATA%\Shellarchy\themes with --user-config); a user pack hides a shipped one with the same folder name.
+// user's INI (%APPDATA%\NotNow\themes with --user-config); a user pack hides a shipped one with the same folder name.
 #include <windows.h>
 #include <algorithm>
 #include <cstdint>

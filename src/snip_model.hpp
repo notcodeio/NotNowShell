@@ -1,5 +1,5 @@
 #pragma once
-// Pure part of the screenshot tool (ShellarchySnip.exe, Win+Shift+S): the selection rectangle (dragging, handles, moving,
+// Pure part of the screenshot tool (NotNowSnip.exe, Win+Shift+S): the selection rectangle (dragging, handles, moving,
 // the place of the toolbar), the arrow head, the mosaic that hides a part of the picture, the file name. No window, no
 // capture: unit-tested in tests/unit.cpp. Pixels are 32-bit BGRA, row after row from the top.
 #ifndef NOMINMAX
@@ -119,10 +119,10 @@ inline std::vector<uint32_t> crop(const std::vector<uint32_t>& pixels, int w, in
         std::copy_n(pixels.begin() + (size_t)y * w + region.left, width(region), out.begin() + (size_t)(y - region.top) * width(region));
     return out;
 }
-// "Shellarchy-2026-10-22-193005.png"
+// "NotNow-2026-10-22-193005.png"
 inline std::wstring fileName(int year, int month, int day, int hour, int minute, int second) {
     wchar_t text[64];
-    swprintf(text, 64, L"Shellarchy-%04d-%02d-%02d-%02d%02d%02d.png", year, month, day, hour, minute, second);
+    swprintf(text, 64, L"NotNow-%04d-%02d-%02d-%02d%02d%02d.png", year, month, day, hour, minute, second);
     return text;
 }
 } // namespace snip

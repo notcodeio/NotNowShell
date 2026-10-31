@@ -7,14 +7,14 @@ int main() {
     auto locked=CreateFileW(name,GENERIC_READ,0,nullptr,OPEN_EXISTING,0,nullptr);
     blockOrder=panel::parseOrder(L"clock,logo,spaces,tasks,mode,tray"); auto desired=blockOrder;
     saveOrder();
-#ifdef SHELLARCHY_PANEL_SAVE_ERRORS
+#ifdef NOTNOW_PANEL_SAVE_ERRORS
     bool ok=seeded && saveFailedUntil>GetTickCount64() && blockOrder==desired;
 #else
     bool ok=false;
 #endif
     CloseHandle(locked);
     saveOrder();
-#ifdef SHELLARCHY_PANEL_SAVE_ERRORS
+#ifdef NOTNOW_PANEL_SAVE_ERRORS
     ok &= !saveFailedUntil && blockOrder==desired && ini(name,L"appearance",L"panelOrder")==panel::formatOrder(desired);
 #endif
     DeleteFileW(name);

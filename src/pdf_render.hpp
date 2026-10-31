@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cmath>
-#define SHELLARCHY_PDF_BUDGETS 1
+#define NOTNOW_PDF_BUDGETS 1
 
 namespace pdfrender {
 using radios::slot;

@@ -42,9 +42,9 @@ int wmain(int argc,wchar_t**argv) {
     host.config=iniPath;host.shell=TRUE;panelOpacity=100;
     {ConfigTransaction tx(iniPath);tx.begin();tx.write(L"ui",L"language",L"ru");tx.commit();}
     tr::setLanguage(L"ru");canvasTheme.init(iniPath,144);device.ready();
-    auto instance=GetModuleHandleW(nullptr);WNDCLASSW wc{};wc.hInstance=instance;wc.lpfnWndProc=canvasProc;wc.lpszClassName=L"Shellarchy.Batch2.Canvas";RegisterClassW(&wc);
+    auto instance=GetModuleHandleW(nullptr);WNDCLASSW wc{};wc.hInstance=instance;wc.lpfnWndProc=canvasProc;wc.lpszClassName=L"NotNow.Batch2.Canvas";RegisterClassW(&wc);
     HWND canvas=CreateWindowExW(WS_EX_TOPMOST|WS_EX_NOACTIVATE,wc.lpszClassName,L"",WS_POPUP,120,250,1640,260,nullptr,nullptr,instance,nullptr);
-    wc.lpfnWndProc=shotProc;wc.lpszClassName=L"Shellarchy.Batch2.VisualPanel";RegisterClassW(&wc);
+    wc.lpfnWndProc=shotProc;wc.lpszClassName=L"NotNow.Batch2.VisualPanel";RegisterClassW(&wc);
     Panel p{};p.direct=true;p.monitor=MonitorFromWindow(canvas,MONITOR_DEFAULTTONEAREST);
     HWND window=CreateWindowExW(WS_EX_TOPMOST|WS_EX_NOREDIRECTIONBITMAP|WS_EX_NOACTIVATE,wc.lpszClassName,L"",WS_POPUP,140,270,1600,87,canvas,nullptr,instance,&p);
     KillTimer(window,5);panels.push_back(&p);
@@ -70,7 +70,7 @@ int wmain(int argc,wchar_t**argv) {
     ok &= refused && capture(canvas,std::wstring(argv[1])+L"\\save-error.png");CloseHandle(blocked);
     setEditing(false);p.saveNotice.destroy();auto tasks=p.tasks;panels.clear();DestroyWindow(window);p.theme.free();
     for(auto task:tasks)DestroyWindow(task);DestroyWindow(canvas);canvasTheme.free();device.reset();
-    UnregisterClassW(L"Shellarchy.Batch2.VisualPanel",instance);UnregisterClassW(L"Shellarchy.Batch2.Canvas",instance);
+    UnregisterClassW(L"NotNow.Batch2.VisualPanel",instance);UnregisterClassW(L"NotNow.Batch2.Canvas",instance);
     DeleteFileW(iniPath);DeleteFileW((std::wstring(iniPath)+L".log").c_str());CoUninitialize();
     SystemParametersInfoW(SPI_GETWORKAREA,0,&workAfter,0);
     ok &= EqualRect(&workBefore,&workAfter) && trayWasVisible==IsWindowVisible(explorerTray);

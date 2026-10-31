@@ -17,7 +17,7 @@ static std::vector<HWND> menus() { // open menu windows of this thread, parent f
     EnumThreadWindows(GetCurrentThreadId(), [](HWND window, LPARAM list) {
         wchar_t name[64]{};
         GetClassNameW(window, name, 64);
-        if (!wcscmp(name, L"Shellarchy.Menu") && GetWindowLongPtrW(window, GWLP_USERDATA))
+        if (!wcscmp(name, L"NotNow.Menu") && GetWindowLongPtrW(window, GWLP_USERDATA))
             ((std::vector<HWND>*)list)->push_back(window);
         return TRUE;
     }, (LPARAM)&found);
@@ -82,7 +82,7 @@ static std::vector<ui::MenuItem> layoutMenu() {
 constexpr int LayoutRow = 2;
 static void run() {
     HDESK original = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"Shellarchy.MenuUI." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"NotNow.MenuUI." + std::to_wstring(GetCurrentProcessId());
     HDESK desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desktop && SetThreadDesktop(desktop), "isolated menu desktop");
     struct Restore {
@@ -98,7 +98,7 @@ static void run() {
                                  definition.hInstance, nullptr);
     render::Device device;
     ui::Style style;
-    style.init(L"C:\\nonexistent\\shellarchy-menu-test.ini", 96);
+    style.init(L"C:\\nonexistent\\notnow-menu-test.ini", 96);
     check(device.ready(), "Direct2D device for the menu");
     auto items = layoutMenu();
     HWND parent = nullptr, child = nullptr;
@@ -204,14 +204,14 @@ static int show() {
                                  definition.hInstance, nullptr);
     render::Device device;
     ui::Style style;
-    style.init(L"C:\\nonexistent\\shellarchy-menu-test.ini", GetDpiForWindow(owner));
+    style.init(L"C:\\nonexistent\\notnow-menu-test.ini", GetDpiForWindow(owner));
     style.bg = RGB(243, 243, 246);
     style.fg = RGB(28, 28, 32);
     style.accent = RGB(47, 111, 224);
     auto item = [](int id, const wchar_t* label) { ui::MenuItem i; i.id = id; i.label = label; return i; };
     std::vector<ui::MenuItem> items{item(1, L"Запустить приложение"), item(2, L"Приостановить тайлинг"), item(0, L"Раскладка"),
                                     item(4, L"Отменить изменение раскладки"), item(5, L"Сохранить раскладку пространства"),
-                                    item(6, L"Восстановить раскладку пространства"), item(7, L"Знакомство с Shellarchy")};
+                                    item(6, L"Восстановить раскладку пространства"), item(7, L"Знакомство с NotNow Shell")};
     items[2].sub = {item(31, L"Главное окно и стопка"), item(32, L"Сетка"), item(33, L"Колонки"), item(34, L"Одно окно"),
                     item(35, L"Умная раскладка")};
     ui::MenuPlacement where;

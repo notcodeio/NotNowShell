@@ -34,7 +34,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc == 1) {
         bool all = true;
         for (auto mode : {L"deep", L"normal"
-#ifdef SHELLARCHY_TAR_BUDGETS
+#ifdef NOTNOW_TAR_BUDGETS
                          , L"count", L"time", L"depth", L"names", L"bytes", L"disk"
 #endif
                          }) {
@@ -69,7 +69,7 @@ int wmain(int argc, wchar_t** argv) {
     bytes.resize(bytes.size() + 1024, 0);
     if (!writeBytes(source, bytes)) return 2;
     std::atomic<bool> cancel{false};
-#ifdef SHELLARCHY_TAR_BUDGETS
+#ifdef NOTNOW_TAR_BUDGETS
     actionstar::Limits limits;
     if (!wcscmp(argv[1], L"count")) limits.entries = 1;
     if (!wcscmp(argv[1], L"time")) limits.timeoutMs = 1;

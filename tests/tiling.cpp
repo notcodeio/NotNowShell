@@ -31,7 +31,7 @@ static LRESULT CALLBACK fixture(HWND window, UINT message, WPARAM first, LPARAM 
     return result;
 }
 static HWND createClient() {
-    auto window = CreateWindowExW(0, L"Shellarchy.TilingFixture", L"Tiling fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+    auto window = CreateWindowExW(0, L"NotNow.TilingFixture", L"Tiling fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                                   100, 100, 600, 400, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     check(window != nullptr, "fixture created");
     WINDOWPLACEMENT placement{sizeof(placement)};
@@ -125,16 +125,16 @@ int main() {
           "impossible columns temporarily use full-area monocle");
 
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp): the Win32 half below shares the machine
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_FOREGROUND",L"Shellarchy.TilingFixture");
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_FOREGROUND",L"NotNow.TilingFixture");
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto originalDesktop = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"Shellarchy.TilingTests." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"NotNow.TilingTests." + std::to_wstring(GetCurrentProcessId());
     auto desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desktop && SetThreadDesktop(desktop), "isolated tiling desktop created");
     WNDCLASSW windowClass{};
     windowClass.lpfnWndProc = fixture;
     windowClass.hInstance = GetModuleHandleW(nullptr);
-    windowClass.lpszClassName = L"Shellarchy.TilingFixture";
+    windowClass.lpszClassName = L"NotNow.TilingFixture";
     check(RegisterClassW(&windowClass) != 0, "fixture class registered");
     wchar_t temporaryPath[MAX_PATH]{}, config[MAX_PATH]{};
     GetTempPathW(MAX_PATH, temporaryPath);

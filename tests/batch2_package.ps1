@@ -1,12 +1,12 @@
 $ErrorActionPreference='Stop'
-$root=Join-Path $env:TEMP ('shellarchy-package-fixture-'+[Guid]::NewGuid().ToString('N'))
+$root=Join-Path $env:TEMP ('notnow-package-fixture-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\package-steam.ps1') -Destination $root
 $source=Get-Content -LiteralPath (Join-Path $root 'package-steam.ps1') -Raw
 $names=[regex]::Matches($source,"'([A-Za-z0-9-]+\.(exe|dll))'") | ForEach-Object {$_.Groups[1].Value} | Select-Object -Unique
 New-Item -ItemType Directory -Path (Join-Path $root 'build'),(Join-Path $root 'assets\onboarding'),(Join-Path $root 'config\themes'),(Join-Path $root 'docs') -Force | Out-Null
 foreach($name in $names) {[IO.File]::WriteAllBytes((Join-Path $root ('build\'+$name)),[byte[]]@(0))}
-[IO.File]::WriteAllText((Join-Path $root 'config\shellarchy.ini'),'fixture')
+[IO.File]::WriteAllText((Join-Path $root 'config\notnow.ini'),'fixture')
 [IO.File]::WriteAllText((Join-Path $root 'config\themes\fixture.ini'),'fixture')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\docs\THIRD-PARTY.md') -Destination (Join-Path $root 'docs')
 foreach($entry in @(@('libwebp',@('COPYING','PATENTS','AUTHORS')),@('qpdf',@('LICENSE.txt','NOTICE.md')),@('zlib',@('LICENSE')),@('zxing',@('LICENSE')))) {

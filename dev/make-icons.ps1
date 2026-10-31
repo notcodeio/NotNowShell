@@ -8,21 +8,21 @@ New-Item -ItemType Directory $out -Force | Out-Null
 $out = (Resolve-Path $out).Path
 # name, glyph (hex code point, 0 = the brand diamond), top colour, bottom colour
 $apps = @(
-  @('Shellarchy',           0,      '7C6CF0', '4B3FB5'),
-  @('ShellarchyFiles',      0xE8B7, 'F2B24A', 'D9822B'),
-  @('ShellarchyKeys',       0xE765, '6F86B0', '46577F'),
-  @('ShellarchyQuick',      0xE9E9, '3CC9B5', '1E8F8F'),
-  @('ShellarchyMixer',      0xE767, 'F06FA0', 'C23B7A'),
-  @('ShellarchyOnboarding', 0xE897, '55B6F2', '2D84C8'),
-  @('ShellarchyOverview',   0xE7C4, 'A06BF0', '6B3FC2'),
-  @('ShellarchyPeek',       0xE7B3, '5FCB7B', '2E9A52'),
-  @('ShellarchyRun',        0xE768, 'F2765A', 'C94A32'),
-  @('ShellarchySnip',       0xE8C6, 'EF5B6B', 'B02848'),
-  @('ShellarchySystem',     0xE9D9, '6C86A8', '3F5575'),
-  @('ShellarchyClip',       0xE77F, 'B5CF4A', '7E9A25'),
-  @('ShellarchyActions',    0xE945, '4A7DFF', '2748C8'),
-  @('ShellarchyApps',       0xE71D, '5DD0A0', '2E9C74'),
-  @('ShellarchyControl',    0xE713, '8C93A3', '5B6272')
+  @('NotNow',           0,      '7C6CF0', '4B3FB5'),
+  @('NotNowFiles',      0xE8B7, 'F2B24A', 'D9822B'),
+  @('NotNowKeys',       0xE765, '6F86B0', '46577F'),
+  @('NotNowQuick',      0xE9E9, '3CC9B5', '1E8F8F'),
+  @('NotNowMixer',      0xE767, 'F06FA0', 'C23B7A'),
+  @('NotNowOnboarding', 0xE897, '55B6F2', '2D84C8'),
+  @('NotNowOverview',   0xE7C4, 'A06BF0', '6B3FC2'),
+  @('NotNowPeek',       0xE7B3, '5FCB7B', '2E9A52'),
+  @('NotNowRun',        0xE768, 'F2765A', 'C94A32'),
+  @('NotNowSnip',       0xE8C6, 'EF5B6B', 'B02848'),
+  @('NotNowSystem',     0xE9D9, '6C86A8', '3F5575'),
+  @('NotNowClip',       0xE77F, 'B5CF4A', '7E9A25'),
+  @('NotNowActions',    0xE945, '4A7DFF', '2748C8'),
+  @('NotNowApps',       0xE71D, '5DD0A0', '2E9C74'),
+  @('NotNowControl',    0xE713, '8C93A3', '5B6272')
 )
 function Rgb($hex, $a = 255) { [System.Drawing.Color]::FromArgb($a, [Convert]::ToInt32($hex.Substring(0, 2), 16), [Convert]::ToInt32($hex.Substring(2, 2), 16), [Convert]::ToInt32($hex.Substring(4, 2), 16)) }
 function Tile([int]$size, $glyph, $top, $bottom) {
@@ -80,7 +80,7 @@ foreach ($a in $apps) {
   foreach ($s in 16, 24, 32, 48, 64, 256) {
     $bmp = Tile $s $a[1] $a[2] $a[3]
     $ms = New-Object System.IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $frames[$s] = $ms.ToArray()
-    if ($s -eq 256) { $col = $n % 5; $row = [Math]::Floor($n / 5); $sg.DrawImage($bmp, 24 + $col * 252, 20 + $row * 180, 128, 128); $sg.DrawString(([string]($name -replace '^Shellarchy', '')), $label, [System.Drawing.Brushes]::White, 24 + $col * 252, 152 + $row * 180) }
+    if ($s -eq 256) { $col = $n % 5; $row = [Math]::Floor($n / 5); $sg.DrawImage($bmp, 24 + $col * 252, 20 + $row * 180, 128, 128); $sg.DrawString(([string]($name -replace '^NotNow', '')), $label, [System.Drawing.Brushes]::White, 24 + $col * 252, 152 + $row * 180) }
     if ($s -eq 32) { $sg.DrawImage($bmp, 170 + ($n % 5) * 252, 20 + [Math]::Floor($n / 5) * 180, 32, 32) }
     if ($s -eq 16) { $sg.DrawImage($bmp, 170 + ($n % 5) * 252, 70 + [Math]::Floor($n / 5) * 180, 16, 16) }
     $bmp.Dispose()

@@ -1,5 +1,5 @@
 #pragma once
-// Motion rules shared by every Shellarchy window, as pure arithmetic (no Win32, unit-tested in tests/unit.cpp).
+// Motion rules shared by every NotNow Shell window, as pure arithmetic (no Win32, unit-tested in tests/unit.cpp).
 //  * Popups: one curve (ease-out cubic) in both directions; opening takes Open, closing takes Close. Closing a popup
 //    that is still opening starts from the amount already reached, so a quick open/close never jumps.
 //  * Tiling: windows glide to a new layout in 120..180 ms along the same curve; a new target given mid-flight continues

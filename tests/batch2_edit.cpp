@@ -13,19 +13,19 @@ static std::vector<char> bytes(const wchar_t* name) {
     if(h==INVALID_HANDLE_VALUE)return {}; DWORD size=GetFileSize(h,nullptr),got=0; std::vector<char> b(size); ReadFile(h,b.data(),size,&got,nullptr); CloseHandle(h); return b;
 }
 int main() {
-#ifndef SHELLARCHY_PANEL_DRAFT
+#ifndef NOTNOW_PANEL_DRAFT
     printf("FAIL panel has no cancellable draft\n"); return 1;
 #else
     SuiteLock lock;
     auto originalDesktop=GetThreadDesktop(GetCurrentThreadId());
-    auto desktopName=L"Shellarchy.Batch2.Edit."+std::to_wstring(GetCurrentProcessId());
+    auto desktopName=L"NotNow.Batch2.Edit."+std::to_wstring(GetCurrentProcessId());
     auto desk=CreateDesktopW(desktopName.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
     if(!desk || !SetThreadDesktop(desk))return 2;
     wchar_t temp[MAX_PATH],name[MAX_PATH]; GetTempPathW(MAX_PATH,temp); GetTempFileNameW(temp,L"B2E",0,name);
     host.config=name; host.shell=TRUE;
     { ConfigTransaction tx(name); tx.begin(); tx.write(L"appearance",L"panelHeight",L"42"); tx.commit(); }
     auto original=bytes(name);
-    WNDCLASSW wc{}; wc.hInstance=GetModuleHandleW(nullptr); wc.lpfnWndProc=proc; wc.lpszClassName=L"Shellarchy.Batch2.Edit"; RegisterClassW(&wc);
+    WNDCLASSW wc{}; wc.hInstance=GetModuleHandleW(nullptr); wc.lpfnWndProc=proc; wc.lpszClassName=L"NotNow.Batch2.Edit"; RegisterClassW(&wc);
     Panel p{}; p.monitor=MonitorFromPoint({0,0},MONITOR_DEFAULTTOPRIMARY);
     CreateWindowExW(WS_EX_NOACTIVATE,wc.lpszClassName,L"",WS_POPUP,0,0,960,58,nullptr,nullptr,wc.hInstance,&p);
     panels.push_back(&p); auto baseline=blockOrder;

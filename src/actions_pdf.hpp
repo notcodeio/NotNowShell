@@ -1,5 +1,5 @@
 #pragma once
-// PDF writer of Shellarchy Actions ("Combine into PDF"): one picture per page, written page by page to a sink so a big batch never sits in
+// PDF writer of NotNow Actions ("Combine into PDF"): one picture per page, written page by page to a sink so a big batch never sits in
 // memory. A JPEG is stored as is (DCTDecode); anything else arrives as an opaque 8-bit RGB PNG whose zlib stream is stored as is (FlateDecode
 // with PNG predictors), so no compressor is needed here. Pure code: unit-tested in tests/actions_tests.hpp.
 #include <algorithm>

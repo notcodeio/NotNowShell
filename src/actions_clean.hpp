@@ -1,5 +1,5 @@
 #pragma once
-// Pure part of "File info" and "Remove photo metadata" (Shellarchy Actions): SHA-256, a reader for the few EXIF tags people care about (camera,
+// Pure part of "File info" and "Remove photo metadata" (NotNow Actions): SHA-256, a reader for the few EXIF tags people care about (camera,
 // date, GPS, orientation) and byte-level strippers for JPEG and PNG that never re-encode the picture (no quality loss). No window, no file access:
 // unit-tested in tests/actions_tests.hpp.
 #include <algorithm>

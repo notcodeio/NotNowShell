@@ -4,9 +4,9 @@
 namespace brandmigration {
 inline std::wstring ownExecutable(const std::wstring& name) {
     for (auto suffix : {L"", L"Session", L"Files", L"Control", L"Mixer", L"Apps", L"Index", L"Quick", L"Clip",
-                        L"Overview", L"Onboarding"}) {
+                        L"Overview", L"Onboarding", L"Actions", L"Keys", L"Peek", L"Run", L"Snip", L"System"}) {
         auto old = std::wstring(LegacyName) + suffix + L".exe";
-        if (!_wcsicmp(name.c_str(), old.c_str())) return std::wstring(L"Shellarchy") + suffix + L".exe";
+        if (!_wcsicmp(name.c_str(), old.c_str())) return std::wstring(L"NotNow") + suffix + L".exe";
     }
     return {};
 }
@@ -51,7 +51,8 @@ inline bool settings(const std::wstring& path, const fs::path& installRoot) {
         bool commands =
             name == L"applications" || name == L"scratchpad" || name == L"scratchpad2" || name == L"scratchpad3";
         bool rule = name.compare(0, 5, L"rule:") == 0;
-        if (!commands && !rule) continue;
+        bool theme = name == L"appearance";
+        if (!commands && !rule && !theme) continue;
         wchar_t rows[65536]{};
         auto length = GetPrivateProfileSectionW(section, rows, 65536, path.c_str());
         if (length >= 65534) return false;
@@ -60,6 +61,7 @@ inline bool settings(const std::wstring& path, const fs::path& installRoot) {
             auto eq = line.find(L'=');
             if (eq == std::wstring::npos) continue;
             auto key = line.substr(0, eq), value = line.substr(eq + 1), updated = value;
+            if (theme && key == L"palette" && !_wcsicmp(value.c_str(), L"shellarchy-dark")) updated = L"notnow-dark"; // the theme folder was renamed
             if (commands && (name == L"applications" || key == L"command")) updated = ownCommand(value, installRoot);
             if (rule && key == L"process") {
                 auto exe = ownExecutable(value);
@@ -68,13 +70,13 @@ inline bool settings(const std::wstring& path, const fs::path& installRoot) {
             if (rule && key == L"class") {
                 auto prefix = std::wstring(LegacyName) + L".";
                 if (!_wcsnicmp(value.c_str(), prefix.c_str(), prefix.size()))
-                    updated = L"Shellarchy." + value.substr(prefix.size());
+                    updated = L"NotNow." + value.substr(prefix.size());
             }
             if (updated != value) changes.push_back({name, key, updated});
         }
     }
     if (changes.empty()) return true;
-    auto backup = path + L".before-shellarchy-settings.bak";
+    auto backup = path + L".before-notnow-settings.bak";
     if (!present(backup) && !atomicCopy(path, backup)) return false;
     ConfigTransaction transaction(path.c_str());
     if (!transaction.begin()) return false;

@@ -1,5 +1,5 @@
 #pragma once
-// Pure part of the quick preview (ShellarchyPeek.exe, Space on a file): what kind of preview a file gets, the texts of its
+// Pure part of the quick preview (NotNowPeek.exe, Space on a file): what kind of preview a file gets, the texts of its
 // header, light syntax colouring of text and code, the order of the files next to it, the fit of a picture. No window and no
 // file access here: unit-tested in tests/unit.cpp. Written from scratch on top of the Windows APIs only.
 #include <algorithm>

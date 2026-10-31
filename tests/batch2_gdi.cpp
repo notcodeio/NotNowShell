@@ -15,7 +15,7 @@ static int fixturePopup(render::Device&, const Style&, HWND, const std::vector<M
 int main() {
     SuiteLock lock;
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"Shellarchy.Batch2.GDI." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"NotNow.Batch2.GDI." + std::to_wstring(GetCurrentProcessId());
     HDESK desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     if (!desk || !SetThreadDesktop(desk)) return 2;
     host.shell = TRUE;
@@ -23,7 +23,7 @@ int main() {
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"Shellarchy.Batch2.GDI.Panel";
+    wc.lpszClassName = L"NotNow.Batch2.GDI.Panel";
     RegisterClassW(&wc);
     Panel p{};
     p.direct = false;

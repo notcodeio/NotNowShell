@@ -2,14 +2,14 @@
 // Night light by the Magnification API (MagSetFullscreenColorEffect): a colour matrix applied by the compositor to every
 // monitor. The old gamma ramp (SetDeviceGammaRamp) was accepted and read back by the NVIDIA driver on the owner's PC but changed
 // nothing on screen. The effect lives exactly as long as the process that set it, so a small hidden helper
-// (`ShellarchyQuick.exe --night-hold`, message window `Shellarchy.NightLight`, one per user) keeps it: `apply()` starts the helper
+// (`NotNowQuick.exe --night-hold`, message window `NotNow.NightLight`, one per user) keeps it: `apply()` starts the helper
 // or tells the running one to read the settings again, and closes it when the light goes off. Ending the helper (or its crash)
 // gives the colours back by itself.
 #include "quick_model.hpp"
 #include <algorithm>
 #include <string>
 namespace nightlight {
-constexpr const wchar_t* HelperClass = L"Shellarchy.NightLight";
+constexpr const wchar_t* HelperClass = L"NotNow.NightLight";
 constexpr UINT ReloadMessage = WM_APP + 1;
 struct ColorEffect {
     float transform[5][5];
@@ -50,7 +50,7 @@ inline bool apply(const wchar_t* config, bool on) {
         return true;
     }
     auto directory = pathOfThisModule();
-    auto exe = directory + L"\\ShellarchyQuick.exe";
+    auto exe = directory + L"\\NotNowQuick.exe";
     auto line = L"\"" + exe + L"\" --night-hold --config \"" + config + L"\"";
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
@@ -71,7 +71,7 @@ struct Hold {
     // The helper belongs to the running core: it follows the core that exists now and ends with the last one. No core at all
     // (a standalone flyout, tests) = it runs until it is told to close.
     void follow() {
-        HWND controller = FindWindowW(L"Shellarchy.Controller", nullptr);
+        HWND controller = FindWindowW(L"NotNow.Controller", nullptr);
         DWORD pid = 0;
         if (controller) GetWindowThreadProcessId(controller, &pid);
         if (!pid || pid == parentPid) return;

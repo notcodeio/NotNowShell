@@ -1,4 +1,4 @@
-// qpdf side of Shellarchy Actions (see actions_pdfops.hpp). Compiled as C++20 into a static library by build.ps1.
+// qpdf side of NotNow Actions (see actions_pdfops.hpp). Compiled as C++20 into a static library by build.ps1.
 #include "actions_pdfops.hpp"
 #include <windows.h>
 #include <qpdf/QPDF.hh>
@@ -44,7 +44,7 @@ Error save(const std::vector<std::pair<const Doc*, int>>& pages, FILE* out) {
             helper.addPage(doc->pages[number - 1], false); // a foreign page is copied with everything it needs
         }
         QPDFWriter writer(target);
-        writer.setOutputFile("Shellarchy", out, false);
+        writer.setOutputFile("NotNow Shell", out, false);
         writer.setCompressStreams(true);
         writer.setObjectStreamMode(qpdf_o_disable); // plain objects: readable by any tool, and our pages hold no object-stream-worthy structure
         writer.write();

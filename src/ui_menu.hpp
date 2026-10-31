@@ -1,5 +1,5 @@
 #pragma once
-// Shellarchy popup menu: a Direct2D window that replaces TrackPopupMenu for the panel and task menus.
+// NotNow Shell popup menu: a Direct2D window that replaces TrackPopupMenu for the panel and task menus.
 // Rows with a glyph, a right-aligned detail (hotkey), separators, one level of submenus, keyboard control
 // (arrows, Home/End, Enter, Space, Right/Left, Esc), dismissal by a click outside, placement beside the panel
 // bar on any edge. `popup()` runs its own message loop and returns the chosen id (0 = nothing chosen), like
@@ -75,7 +75,7 @@ inline void accessibilitySync(Menu& menu) {
     }
     a11y::View view;
     view.active = !menu.done && !menu.childOpen; view.role = ROLE_SYSTEM_MENUPOPUP;
-    view.name = L"Shellarchy"; view.items = items.data(); view.count = (UINT)items.size(); view.focus = menu.sel + 1;
+    view.name = L"NotNow Shell"; view.items = items.data(); view.count = (UINT)items.size(); view.focus = menu.sel + 1;
     menu.accessible.update(view);
 }
 inline void step(Menu& m, int direction) {
@@ -374,7 +374,7 @@ inline bool registerClass(HINSTANCE instance) {
     WNDCLASSW wc{};
     wc.lpfnWndProc = proc;
     wc.hInstance = instance;
-    wc.lpszClassName = L"Shellarchy.Menu";
+    wc.lpszClassName = L"NotNow.Menu";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     if(RegisterClassW(&wc))return true;
     WNDCLASSW existing{};
@@ -387,7 +387,7 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     if(!instance||!registerClass(instance))return -1;
     struct Registration {
         HINSTANCE instance;
-        ~Registration(){UnregisterClassW(L"Shellarchy.Menu",instance);}
+        ~Registration(){UnregisterClassW(L"NotNow.Menu",instance);}
     } registration{instance};
     Menu m;
     m.items = &items;
@@ -461,7 +461,7 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     m.anchorRight = !where.hasBeside && x + cardW <= where.at.x + 1 + gap;
     m.horizontal = where.hasBeside || (where.hasAvoid && where.avoid.right - where.avoid.left < where.avoid.bottom - where.avoid.top);
     if (where.hasBeside) m.anchorRight = x < where.parent.left;
-    m.window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP, L"Shellarchy.Menu", L"Shellarchy Menu",
+    m.window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.Menu", L"NotNow Shell Menu",
                                WS_POPUP, x - m.margin, top - m.margin, cardW + 2 * m.margin, cardH + 2 * m.margin, owner, nullptr,
                                instance, nullptr);
     if (!m.window) return -1;

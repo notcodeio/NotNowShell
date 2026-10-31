@@ -1,6 +1,6 @@
-﻿param([ValidateSet('Status','Plan','Enable','Restore')][string]$Action = 'Status',[string]$BuildDirectory='build',[string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'Shellarchy'),[string]$RegistryRoot='Software',[switch]$Force,[switch]$Elevate,[string]$ExpectedUserSid='')
+﻿param([ValidateSet('Status','Plan','Enable','Restore')][string]$Action = 'Status',[string]$BuildDirectory='build',[string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'NotNow'),[string]$RegistryRoot='Software',[switch]$Force,[switch]$Elevate,[string]$ExpectedUserSid='')
 $ErrorActionPreference = 'Stop'
-if($RegistryRoot -ne 'Software' -and $RegistryRoot -notlike 'Software\Shellarchy.Tests\*'){throw 'RegistryRoot is reserved for isolated tests'}
+if($RegistryRoot -ne 'Software' -and $RegistryRoot -notlike 'Software\NotNow.Tests\*'){throw 'RegistryRoot is reserved for isolated tests'}
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
 if($ExpectedUserSid -and $identity.User.Value -ne $ExpectedUserSid){throw 'Elevation changed the user account. Refusing to modify another user shell.'}
 if($Elevate -and $RegistryRoot -eq 'Software' -and $Action -in @('Enable','Restore')){
@@ -15,13 +15,13 @@ if($Elevate -and $RegistryRoot -eq 'Software' -and $Action -in @('Enable','Resto
 $key = "HKCU:\$RegistryRoot\Microsoft\Windows\CurrentVersion\Policies\System"
 $stateDir = $StateDirectory
 $backup = Join-Path $stateDir 'shell-policy-backup.json'
-$legacyBackup=Join-Path $env:LOCALAPPDATA 'AetherUI\shell-policy-backup.json'
-$useLegacyBackup=!$PSBoundParameters.ContainsKey('StateDirectory') -and !(Test-Path -LiteralPath $backup) -and (Test-Path -LiteralPath $legacyBackup)
+$legacyBackup=@('Shellarchy','AetherUI') | ForEach-Object {Join-Path $env:LOCALAPPDATA "$_\shell-policy-backup.json"} | Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1
+$useLegacyBackup=!$PSBoundParameters.ContainsKey('StateDirectory') -and !(Test-Path -LiteralPath $backup) -and $legacyBackup
 if($useLegacyBackup -and $Action -in @('Status','Restore')){$backup=$legacyBackup;$stateDir=[IO.Path]::GetDirectoryName($backup)}
 $buildRoot = [IO.Path]::GetFullPath($(if([IO.Path]::IsPathRooted($BuildDirectory)){$BuildDirectory}else{Join-Path $PSScriptRoot $BuildDirectory}))
-$exe = Join-Path $buildRoot 'ShellarchySession.exe'
+$exe = Join-Path $buildRoot 'NotNowSession.exe'
 # Custom User Interface stores an executable filename, not a command line.
-# ShellarchySession owns the arguments passed to the actual core.
+# NotNowSession owns the arguments passed to the actual core.
 $selectedCommand=$exe
 function Read-Shell {
     $entry=Get-Item -LiteralPath $key -ErrorAction SilentlyContinue
@@ -40,12 +40,12 @@ if ($Action -eq 'Status') {
     return
 }
 if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
-    foreach ($name in @('ShellarchySession.exe','Shellarchy.exe','ShellarchyFiles.exe','ShellarchyControl.exe','ShellarchyMixer.exe','ShellarchyApps.exe','ShellarchyIndex.exe','ShellarchyQuick.exe','ShellarchyOverview.exe','ShellarchyClip.exe','ShellarchyRun.exe','ShellarchySystem.exe','ShellarchySnip.exe','ShellarchyPeek.exe','ShellarchyOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll','shellarchy.ini')) {
+    foreach ($name in @('NotNowSession.exe','NotNow.exe','NotNowFiles.exe','NotNowControl.exe','NotNowMixer.exe','NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe','NotNowRun.exe','NotNowSystem.exe','NotNowSnip.exe','NotNowPeek.exe','NotNowOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll','notnow.ini')) {
         if (!(Test-Path -LiteralPath (Join-Path $buildRoot $name) -PathType Leaf)) { throw "Runtime file missing: $name. Build the selected directory first." }
     }
     if ($Action -eq 'Plan') {
         Write-Host "Policy executable: $exe"
-        Write-Host "Configuration: $(Join-Path $buildRoot 'shellarchy.ini')"
+        Write-Host "Configuration: $(Join-Path $buildRoot 'notnow.ini')"
         Write-Host "Recovery backup: $backup"
         Write-Host 'All runtime files exist. Plan only: no registry, sign-in, or desktop changes.'
         Write-Host 'Runtime behavior and resource savings still require actual verification.'
@@ -62,7 +62,7 @@ if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
         $saved=Get-Content -LiteralPath $backup -Raw | ConvertFrom-Json
         if($saved.active -ne $false -and !(Same-Shell $current $saved)){
             if($saved.installedCommand -ceq $selectedCommand -and $current.kind -eq 'String' -and $current.value -ceq $selectedCommand){Write-Host 'Selected shell already enabled; original backup preserved.';return}
-            $legacySelected=$current.kind -eq 'String' -and $current.value -ceq $saved.installedCommand -and [IO.Path]::GetFileName($saved.installedCommand) -ieq 'AetherUISession.exe'
+            $legacySelected=$current.kind -eq 'String' -and $current.value -ceq $saved.installedCommand -and [IO.Path]::GetFileName($saved.installedCommand) -in @('ShellarchySession.exe','AetherUISession.exe')
             $pendingUpgrade=$saved.previousInstalledCommand -and $current.kind -eq 'String' -and $current.value -ceq $saved.previousInstalledCommand -and $saved.installedCommand -ceq $selectedCommand
             if($legacySelected -or $pendingUpgrade){
                 if($legacySelected){
@@ -71,7 +71,7 @@ if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
                     Save-State $saved
                 }
                 New-ItemProperty -LiteralPath $key -Name Shell -Value $selectedCommand -PropertyType String -Force | Out-Null
-                Write-Host 'Shellarchy selected; original pre-install shell backup preserved.'
+                Write-Host 'NotNow selected; original pre-install shell backup preserved.'
                 return
             }
             throw 'Active backup or subsequent Shell change detected. Restore before selecting another build. Original backup preserved.'
@@ -81,7 +81,7 @@ if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
     Save-State @{existed=$current.existed;value=$current.value;kind=$current.kind;installedCommand=$selectedCommand;active=$true;registryPath=$key}
     New-Item -Path $key -Force | Out-Null
     New-ItemProperty -LiteralPath $key -Name Shell -Value $selectedCommand -PropertyType String -Force | Out-Null
-    Write-Host 'Shellarchy selected for this user at next sign-in. The current desktop is unchanged.'
+    Write-Host 'NotNow selected for this user at next sign-in. The current desktop is unchanged.'
     Write-Host 'To undo: ./shell.ps1 -Action Restore'
 } else {
     if (!(Test-Path -LiteralPath $backup)) { throw 'No saved shell setting exists; nothing changed' }

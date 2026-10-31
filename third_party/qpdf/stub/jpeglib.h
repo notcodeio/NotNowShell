@@ -1,4 +1,4 @@
-// Shellarchy: qpdf's Pl_DCT.hh only needs these names. JPEG image streams are never decoded or encoded (page copying only), see Pl_DCT_stub.cc.
+// NotNow: qpdf's Pl_DCT.hh only needs these names. JPEG image streams are never decoded or encoded (page copying only), see Pl_DCT_stub.cc.
 #pragma once
 struct jpeg_compress_struct;
 typedef unsigned int JDIMENSION;

@@ -1,5 +1,5 @@
 #pragma once
-// The on-screen keyboard (ShellarchyKeys.exe), pure part: the two layouts (RU and EN, five rows on a 60-column grid), what a key
+// The on-screen keyboard (NotNowKeys.exe), pure part: the two layouts (RU and EN, five rows on a 60-column grid), what a key
 // press sends and how the one-shot modifiers behave. Nothing here talks to Windows except the VK_* names; tests/keyboard_tests.hpp
 // covers it, src/keyboard.cpp draws it and calls SendInput with the strokes.
 //   - A letter or a sign is typed as the character itself (KEYEVENTF_UNICODE): the layout of the keyboard shown does not depend on

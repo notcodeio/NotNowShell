@@ -8,10 +8,10 @@
 #include "flyout_frame.hpp"
 #include "crash_handler.hpp"
 #include <shellapi.h>
-// The system load flyout (`ShellarchySystem.exe --anchor x y`, opened by a click on the CPU / memory / GPU module of the panel):
+// The system load flyout (`NotNowSystem.exe --anchor x y`, opened by a click on the CPU / memory / GPU module of the panel):
 // three meters and a button that starts the system Task Manager (Ctrl+Shift+Esc stays Windows' own). A second launch closes it.
 static std::wstring configPath;
-static const wchar_t* SystemClass = L"Shellarchy.System";
+static const wchar_t* SystemClass = L"NotNow.System";
 enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
 static HWND window;
 static ui::Style style;
@@ -215,14 +215,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     return DefWindowProcW(w, message, a, b);
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    crash::install(L"ShellarchySystem", &configPath);
+    crash::install(L"NotNowSystem", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     wchar_t path[32768];
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args) {
@@ -253,7 +253,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready();
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), SystemClass,
-                             tr::pick(L"Shellarchy — system", L"Shellarchy — система"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+                             tr::pick(L"NotNow Shell — system", L"NotNow Shell — система"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;

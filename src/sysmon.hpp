@@ -1,7 +1,7 @@
 #pragma once
 // Reads the system load once a second on a worker thread of its own (processor times, memory, GPU engines through the
 // performance counters, loaded at run time so a PC without them just shows no GPU). Used by the tray module and the
-// ShellarchySystem.exe flyout. A paused sampler sleeps until it is resumed (a fullscreen game is in front).
+// NotNowSystem.exe flyout. A paused sampler sleeps until it is resumed (a fullscreen game is in front).
 #include "sysmon_model.hpp"
 #ifndef NOMINMAX
 #define NOMINMAX

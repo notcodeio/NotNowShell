@@ -1,5 +1,5 @@
 #pragma once
-// Wallpaper Engine next to Shellarchy: pauses the live wallpaper while tiled windows hide it.
+// Wallpaper Engine next to NotNow Shell: pauses the live wallpaper while tiled windows hide it.
 //  * Wallpaper Engine pauses itself only for a MAXIMIZED or fullscreen window (its "playbackmaximized/fullscreen" rules); tiled
 //    windows with gaps are neither, so a video or scene wallpaper kept rendering (about 11 % of a GPU engine on the owner's PC
 //    for a 1080p video) behind two or three tiles that cover the whole screen.

@@ -130,7 +130,7 @@ static void nativeTests() {
     WritePrivateProfileStringW(L"modules",L"panel",L"0",runtime.config.c_str());
     WritePrivateProfileStringW(L"keys",L"modifier",L"ctrlalt",runtime.config.c_str());
     runtime.original = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"Shellarchy.RibbonTests." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"NotNow.RibbonTests." + std::to_wstring(GetCurrentProcessId());
     runtime.desktop = CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
     check(runtime.desktop && SetThreadDesktop(runtime.desktop), "isolated ribbon desktop");
     WNDCLASSW definition{}; definition.lpfnWndProc = DefWindowProcW; definition.hInstance = GetModuleHandleW(nullptr);
@@ -148,7 +148,7 @@ static void nativeTests() {
     auto stable = [&] { return !ribbon::pending() && std::all_of(clients.begin(),clients.end(),[](const auto& client){return !client.positionedAt;}); };
     check(until(stable), "native viewport converges without permanent timer");
     check(!IsIconic(first) && !IsIconic(second) && IsIconic(third) && IsIconic(fourth), "two columns visible, others natively minimized");
-    for (auto window : {third,fourth}) check(IsWindowVisible(window) && GetPropW(window,L"Shellarchy.RibbonParked") &&
+    for (auto window : {third,fourth}) check(IsWindowVisible(window) && GetPropW(window,L"NotNow.RibbonParked") &&
         !(GetWindowLongPtrW(window,GWL_EXSTYLE)&WS_EX_TOOLWINDOW), "parked windows retain normal task visibility and ownership marker");
     auto moves = smart::repositionCount; auto shows = showCalls;
     auto selectedBeforeAck=ribbon::stateFor(monitorFor(*find(third))).model.selected;
@@ -201,7 +201,7 @@ static void nativeTests() {
     for (auto window : {first,second,third,fourth}) if (find(window)->ribbonParked) {manuallyMinimized=window;break;}
     check(manuallyMinimized != nullptr,"find owned parking for explicit user minimize");
     action(MinimizeManaged,manuallyMinimized);
-    check(IsIconic(manuallyMinimized) && !find(manuallyMinimized)->ribbonParked && !GetPropW(manuallyMinimized,L"Shellarchy.RibbonParked"),
+    check(IsIconic(manuallyMinimized) && !find(manuallyMinimized)->ribbonParked && !GetPropW(manuallyMinimized,L"NotNow.RibbonParked"),
           "explicit user minimize relinquishes manager ownership");
     action(ToggleTile);
     check(until([&]{for(const auto& client:clients) if(client.ribbonParked)return false;return true;}), "pause restores only manager-minimized windows");
@@ -239,7 +239,7 @@ static void nativeTests() {
     action(LayoutRibbon); refresh(); check(until(stable),"final ribbon viewport settles");
     Stop(); runtime.started=false;
     for(auto window:{first,second,third,fourth}) {
-        check(until([&] { return !GetPropW(window,L"Shellarchy.RibbonParked") &&
+        check(until([&] { return !GetPropW(window,L"NotNow.RibbonParked") &&
             (window==manuallyMinimized ? IsIconic(window) : !IsIconic(window)); }),
             "stop releases owned minimization and preserves user state");
     }

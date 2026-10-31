@@ -1,5 +1,5 @@
 #pragma once
-// PDF jobs of Shellarchy Actions: Merge PDFs, Extract pages, Split into pages (qpdf through actions_pdfops.hpp). Like the image worker, every
+// PDF jobs of NotNow Actions: Merge PDFs, Extract pages, Split into pages (qpdf through actions_pdfops.hpp). Like the image worker, every
 // result goes to a hidden temp file in the target folder and is moved into place without replacing anything. No window code.
 #include <fcntl.h>
 #include <io.h>

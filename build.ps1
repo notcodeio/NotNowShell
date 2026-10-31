@@ -26,9 +26,9 @@ function Invoke-TestStep {
 }
 Push-Location $PSScriptRoot
 try {
-    & $Compiler c++ @common src/main.cpp assets/icons/Shellarchy.rc -o "$out\Shellarchy.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32 -lwindowscodecs
+    & $Compiler c++ @common src/main.cpp assets/icons/NotNow.rc -o "$out\NotNow.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -loleaut32 -lwindowscodecs
     if ($LASTEXITCODE) { throw 'Core build failed' }
-    & $Compiler c++ @common src/session.cpp -o "$out\ShellarchySession.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
+    & $Compiler c++ @common src/session.cpp -o "$out\NotNowSession.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
     if ($LASTEXITCODE) { throw 'Session entrypoint build failed' }
     foreach ($module in @('windows', 'panel', 'launcher', 'tray')) {
         # Everything with its own UI draws with Direct2D; the windows (tiling) module stays free of D2D/D3D imports.
@@ -37,36 +37,36 @@ try {
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
         if ($LASTEXITCODE) { throw "Module build failed: $module" }
     }
-    & $Compiler c++ @common src/files.cpp assets/icons/ShellarchyFiles.rc -o "$out\ShellarchyFiles.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/files.cpp assets/icons/NotNowFiles.rc -o "$out\NotNowFiles.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'File manager build failed' }
-    & $Compiler c++ @common src/control.cpp assets/icons/ShellarchyControl.rc -o "$out\ShellarchyControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/control.cpp assets/icons/NotNowControl.rc -o "$out\NotNowControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'System controls build failed' }
-    & $Compiler c++ @common src/mixer.cpp assets/icons/ShellarchyMixer.rc -o "$out\ShellarchyMixer.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lversion -loleacc -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/mixer.cpp assets/icons/NotNowMixer.rc -o "$out\NotNowMixer.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lversion -loleacc -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Volume mixer build failed' }
-    & $Compiler c++ @common src/apps.cpp assets/icons/ShellarchyApps.rc -o "$out\ShellarchyApps.exe" -municode '-Wl,--subsystem,windows' @libs -luuid
+    & $Compiler c++ @common src/apps.cpp assets/icons/NotNowApps.rc -o "$out\NotNowApps.exe" -municode '-Wl,--subsystem,windows' @libs -luuid
     if ($LASTEXITCODE) { throw 'Store helper build failed' }
-    & $Compiler c++ @common src/index.cpp -o "$out\ShellarchyIndex.exe" -municode '-Wl,--subsystem,windows' @libs
+    & $Compiler c++ @common src/index.cpp -o "$out\NotNowIndex.exe" -municode '-Wl,--subsystem,windows' @libs
     if ($LASTEXITCODE) { throw 'File index helper build failed' }
-    & $Compiler c++ @common src/quick.cpp assets/icons/ShellarchyQuick.rc -o "$out\ShellarchyQuick.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lpowrprof -ldxva2 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lsetupapi -lhid
+    & $Compiler c++ @common src/quick.cpp assets/icons/NotNowQuick.rc -o "$out\NotNowQuick.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lpowrprof -ldxva2 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lsetupapi -lhid
     if ($LASTEXITCODE) { throw 'Quick settings build failed' }
-    & $Compiler c++ @common src/overview.cpp assets/icons/ShellarchyOverview.rc -o "$out\ShellarchyOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
-    & $Compiler c++ @common src/clip.cpp assets/icons/ShellarchyClip.rc -o "$out\ShellarchyClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/overview.cpp assets/icons/NotNowOverview.rc -o "$out\NotNowOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/clip.cpp assets/icons/NotNowClip.rc -o "$out\NotNowClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Window overview build failed' }
-    & $Compiler c++ @common src/run.cpp assets/icons/ShellarchyRun.rc -o "$out\ShellarchyRun.exe" -municode '-Wl,--subsystem,windows' @libs -lcomdlg32 -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/run.cpp assets/icons/NotNowRun.rc -o "$out\NotNowRun.exe" -municode '-Wl,--subsystem,windows' @libs -lcomdlg32 -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Run window build failed' }
-    & $Compiler c++ @common src/keyboard.cpp assets/icons/ShellarchyKeys.rc -o "$out\ShellarchyKeys.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/keyboard.cpp assets/icons/NotNowKeys.rc -o "$out\NotNowKeys.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'On-screen keyboard build failed' }
-    & $Compiler c++ @common src/system.cpp assets/icons/ShellarchySystem.rc -o "$out\ShellarchySystem.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/system.cpp assets/icons/NotNowSystem.rc -o "$out\NotNowSystem.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'System load build failed' }
-    & $Compiler c++ @common src/peek.cpp assets/icons/ShellarchyPeek.rc -o "$out\ShellarchyPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmf
+    & $Compiler c++ @common src/peek.cpp assets/icons/NotNowPeek.rc -o "$out\NotNowPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmf
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
-    & $Compiler c++ @common src/snip.cpp assets/icons/ShellarchySnip.rc -o "$out\ShellarchySnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
+    & $Compiler c++ @common src/snip.cpp assets/icons/NotNowSnip.rc -o "$out\NotNowSnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
-    # libwebp (third_party/libwebp, BSD-3, docs/THIRD-PARTY.md): the WebP encoder, linked statically into ShellarchyActions.exe only
+    # libwebp (third_party/libwebp, BSD-3, docs/THIRD-PARTY.md): the WebP encoder, linked statically into NotNowActions.exe only
     $webp = Get-ChildItem third_party/libwebp/src, third_party/libwebp/sharpyuv -Recurse -Filter *.c | ForEach-Object { $_.FullName }
     & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -Ithird_party/libwebp -- @webp "-femit-bin=$out\libwebp.a"
     if ($LASTEXITCODE) { throw 'libwebp build failed' }
-    # qpdf (third_party/qpdf, Apache-2.0) + zlib: PDF page operations, linked statically into ShellarchyActions.exe only. qpdf is C++20, the rest of the code C++17,
+    # qpdf (third_party/qpdf, Apache-2.0) + zlib: PDF page operations, linked statically into NotNowActions.exe only. qpdf is C++20, the rest of the code C++17,
     # so it is built apart; src/actions_pdfops.cpp is the only file that sees its headers. JPEG data is never processed (stub instead of libjpeg).
     $zlib = (Get-ChildItem third_party/zlib -Filter *.c | ForEach-Object { $_.FullName }) + (Get-ChildItem third_party/qpdf/libqpdf -Filter *.c | ForEach-Object { $_.FullName })
     & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -Ithird_party/zlib -- @zlib "-femit-bin=$out\libz.a"
@@ -81,20 +81,20 @@ try {
     $zxing = (Get-ChildItem third_party/zxing/src -Recurse -Filter *.cpp | ForEach-Object { $_.FullName }) + (Resolve-Path src/actions_qr.cpp).Path
     & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -lc++ -cflags -std=c++20 -O2 -w -DZXING_INTERNAL -Ithird_party/zxing/src -DNOMINMAX -DWIN32_LEAN_AND_MEAN -- @zxing "-femit-bin=$out\libzxing.a"
     if ($LASTEXITCODE) { throw 'zxing build failed' }
-    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" "$out\libqpdf.a" "$out\libz.a" "$out\libzxing.a" "$out\libzueci.a" assets/icons/ShellarchyActions.rc -o "$out\ShellarchyActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" "$out\libqpdf.a" "$out\libz.a" "$out\libzxing.a" "$out\libzueci.a" assets/icons/NotNowActions.rc -o "$out\NotNowActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Actions build failed' }
-    & $Compiler c++ @common src/onboarding.cpp assets/icons/ShellarchyOnboarding.rc -o "$out\ShellarchyOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+    & $Compiler c++ @common src/onboarding.cpp assets/icons/NotNowOnboarding.rc -o "$out\NotNowOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\onboarding') -Destination $out -Recurse -Force
     if ($DebugInfo) {
         & $Compiler c++ -std=c++17 -O2 -DUNICODE -D_UNICODE -target x86_64-windows-gnu dev/dumpinfo.cpp -o "$out\dumpinfo.exe" -municode -ldbghelp
         if ($LASTEXITCODE) { throw 'dumpinfo build failed' }
     }
-    Copy-Item config/shellarchy.ini "$out\shellarchy.example.ini" -Force
+    Copy-Item config/notnow.ini "$out\notnow.example.ini" -Force
     # Theme packs (docs/THEMES.md): the gallery in Settings reads <exe folder>\themes
     New-Item -ItemType Directory -Force -Path "$out\themes" | Out-Null
     Copy-Item "config/themes/*" "$out\themes" -Recurse -Force
-    if (!(Test-Path "$out\shellarchy.ini") -and !(Test-Path "$out\aetherui.ini")) { Copy-Item config/shellarchy.ini "$out\shellarchy.ini" }
+    if (!(Test-Path "$out\notnow.ini") -and !(Test-Path "$out\aetherui.ini")) { Copy-Item config/notnow.ini "$out\notnow.ini" }
     if ($Tests) {
         # Theme coverage: no new hard-coded colours (dev/check-hardcoded-colors.ps1, docs/AUDIT-CUSTOMIZATION.md)
         Invoke-TestStep 'Hard-coded colour check failed' {
@@ -118,17 +118,17 @@ try {
             if ($LASTEXITCODE) { throw 'Brand upgrade test build failed' }
         } -Produces "$out\brand-upgrade-tests.exe"
         Invoke-TestStep 'Brand upgrade tests failed' {
-            & "$out\brand-upgrade-tests.exe" "$out\Shellarchy.exe"
+            & "$out\brand-upgrade-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Brand upgrade tests failed' }
-        } -Requires @("$out\brand-upgrade-tests.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\brand-upgrade-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'Learning centre test build failed' {
             & $Compiler c++ @common tests/onboarding.cpp -o "$out\onboarding-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'Learning centre test build failed' }
         } -Produces "$out\onboarding-tests.exe"
         Invoke-TestStep 'Learning centre tests failed' {
-            & "$out\onboarding-tests.exe" "$out\ShellarchyOnboarding.exe" "$out\Shellarchy.exe"
+            & "$out\onboarding-tests.exe" "$out\NotNowOnboarding.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Learning centre tests failed' }
-        } -Requires @("$out\onboarding-tests.exe","$out\ShellarchyOnboarding.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\onboarding-tests.exe","$out\NotNowOnboarding.exe","$out\NotNow.exe")
         Invoke-TestStep 'Test build failed' {
             & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -ldwmapi -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
             if ($LASTEXITCODE) { throw 'Test build failed' }
@@ -230,17 +230,17 @@ try {
             if ($LASTEXITCODE) { throw 'Integration test build failed' }
         } -Produces "$out\integration-tests.exe"
         Invoke-TestStep 'Integration tests failed' {
-            & "$out\integration-tests.exe" "$out\Shellarchy.exe"
+            & "$out\integration-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Integration tests failed' }
-        } -Requires @("$out\integration-tests.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\integration-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'UI freeze test build failed' {
             & $Compiler c++ @common tests/ui_freeze.cpp -o "$out\ui-freeze-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'UI freeze test build failed' }
         } -Produces "$out\ui-freeze-tests.exe"
         Invoke-TestStep 'UI freeze tests failed' {
-            & "$out\ui-freeze-tests.exe" "$out\Shellarchy.exe"
+            & "$out\ui-freeze-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'UI freeze tests failed' }
-        } -Requires @("$out\ui-freeze-tests.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\ui-freeze-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'Audio test build failed' {
             & $Compiler c++ @common tests/audio.cpp -o "$out\audio-tests.exe" @libs -luuid -lversion
             if ($LASTEXITCODE) { throw 'Audio test build failed' }
@@ -256,16 +256,16 @@ try {
         if ($ElevateClipboardTests) {
             Invoke-TestStep 'Elevated clipboard tests failed' {
             $clipboardLog = Join-Path $out 'files-clipboard-test.log'
-            $clipboardProcess = Start-Process -FilePath "$out\files-clipboard-tests.exe" -ArgumentList ('"'+$out+'\ShellarchyFiles.exe"'),('"'+$clipboardLog+'"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
+            $clipboardProcess = Start-Process -FilePath "$out\files-clipboard-tests.exe" -ArgumentList ('"'+$out+'\NotNowFiles.exe"'),('"'+$clipboardLog+'"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
             if ($clipboardProcess.ExitCode) { throw "Clipboard tests failed: $($clipboardProcess.ExitCode)" }
             Get-Content -LiteralPath $clipboardLog
             if (Select-String -LiteralPath $clipboardLog -Pattern '^SKIP' -Quiet) { throw 'Elevated clipboard test did not execute' }
-            } -Requires @("$out\files-clipboard-tests.exe","$out\ShellarchyFiles.exe")
+            } -Requires @("$out\files-clipboard-tests.exe","$out\NotNowFiles.exe")
         } else {
             Invoke-TestStep 'Clipboard tests failed' {
-                & "$out\files-clipboard-tests.exe" "$out\ShellarchyFiles.exe"
+                & "$out\files-clipboard-tests.exe" "$out\NotNowFiles.exe"
                 if ($LASTEXITCODE) { throw 'Clipboard tests failed' }
-            } -Requires @("$out\files-clipboard-tests.exe","$out\ShellarchyFiles.exe")
+            } -Requires @("$out\files-clipboard-tests.exe","$out\NotNowFiles.exe")
         }
         Invoke-TestStep 'Files UI test build failed' {
             & $Compiler c++ @common tests/files_ui.cpp -o "$out\files-ui-tests.exe" -municode @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
@@ -285,17 +285,17 @@ try {
             if ($LASTEXITCODE) { throw 'Hot swap test build failed' }
         } -Produces "$out\hot-swap-tests.exe"
         Invoke-TestStep 'Hot swap precondition tests failed' {
-            & "$out\hot-swap-tests.exe" "$out\Shellarchy.exe"
+            & "$out\hot-swap-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Hot swap precondition tests failed' }
-        } -Requires @("$out\hot-swap-tests.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\hot-swap-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'Crash recovery test build failed' {
             & $Compiler c++ @common tests/recovery.cpp -o "$out\recovery-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'Crash recovery test build failed' }
         } -Produces "$out\recovery-tests.exe"
         Invoke-TestStep 'Crash recovery tests failed' {
-            & "$out\recovery-tests.exe" "$out\Shellarchy.exe"
+            & "$out\recovery-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Crash recovery tests failed' }
-        } -Requires @("$out\recovery-tests.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\recovery-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'Resilience test build failed' {
             & $Compiler c++ @common tests/resilience.cpp -o "$out\resilience-tests.exe" -municode @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
             if ($LASTEXITCODE) { throw 'Resilience test build failed' }
@@ -323,41 +323,41 @@ try {
             if ($LASTEXITCODE) { throw 'Safe mode test build failed' }
         } -Produces "$out\safe-mode-tests.exe"
         Invoke-TestStep 'Safe mode tests failed' {
-            & "$out\safe-mode-tests.exe" "$out\Shellarchy.exe"
+            & "$out\safe-mode-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Safe mode tests failed' }
-        } -Requires @("$out\safe-mode-tests.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\safe-mode-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'Glass test build failed' {
             & $Compiler c++ @common tests/glass.cpp -o "$out\glass-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'Glass test build failed' }
         } -Produces "$out\glass-tests.exe"
         Invoke-TestStep 'Glass tests failed' {
-            & "$out\glass-tests.exe" "$out\Shellarchy.exe"
+            & "$out\glass-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Glass tests failed' }
-        } -Requires @("$out\glass-tests.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\glass-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'Panel auto-hide test build failed' {
             & $Compiler c++ @common tests/panel_autohide.cpp -o "$out\panel-autohide-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'Panel auto-hide test build failed' }
         } -Produces "$out\panel-autohide-tests.exe"
         Invoke-TestStep 'Panel auto-hide tests failed' {
-            & "$out\panel-autohide-tests.exe" "$out\Shellarchy.exe"
+            & "$out\panel-autohide-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Panel auto-hide tests failed' }
-        } -Requires @("$out\panel-autohide-tests.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\panel-autohide-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'Quick preview test build failed' {
             & $Compiler c++ @common tests/peek_ui.cpp -o "$out\peek-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'Quick preview test build failed' }
         } -Produces "$out\peek-tests.exe"
         Invoke-TestStep 'Quick preview tests failed' {
-            & "$out\peek-tests.exe" "$out\ShellarchyPeek.exe"
+            & "$out\peek-tests.exe" "$out\NotNowPeek.exe"
             if ($LASTEXITCODE) { throw 'Quick preview tests failed' }
-        } -Requires @("$out\peek-tests.exe","$out\ShellarchyPeek.exe")
+        } -Requires @("$out\peek-tests.exe","$out\NotNowPeek.exe")
         Invoke-TestStep 'Actions test build failed' {
             & $Compiler c++ @common tests/actions_ui.cpp -o "$out\actions-tests.exe" -municode @libs -luuid -lwindowscodecs -loleaut32
             if ($LASTEXITCODE) { throw 'Actions test build failed' }
         } -Produces "$out\actions-tests.exe"
         Invoke-TestStep 'Actions tests failed' {
-            & "$out\actions-tests.exe" "$out\ShellarchyActions.exe"
+            & "$out\actions-tests.exe" "$out\NotNowActions.exe"
             if ($LASTEXITCODE) { throw 'Actions tests failed' }
-        } -Requires @("$out\actions-tests.exe","$out\ShellarchyActions.exe")
+        } -Requires @("$out\actions-tests.exe","$out\NotNowActions.exe")
         Invoke-TestStep 'Actions explorer test build failed' {
             & $Compiler c++ @common tests/actions_explorer.cpp -o "$out\actions-explorer-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'Actions explorer test build failed' }
@@ -371,23 +371,23 @@ try {
             if ($LASTEXITCODE) { throw 'Game idle test build failed' }
         } -Produces "$out\game-idle-tests.exe"
         Invoke-TestStep 'Game idle tests failed' {
-            & "$out\game-idle-tests.exe" "$out\Shellarchy.exe"
+            & "$out\game-idle-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Game idle tests failed' }
-        } -Requires @("$out\game-idle-tests.exe","$out\Shellarchy.exe")
+        } -Requires @("$out\game-idle-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'optimizer' { & (Join-Path $PSScriptRoot 'tests\optimizer.ps1') -BuildDirectory $OutputDirectory }
         Invoke-TestStep 'shell' { & (Join-Path $PSScriptRoot 'tests\shell.ps1') -BuildDirectory $OutputDirectory }
     }
     if ($Applications) {
         & $Compiler c++ @common tests/tiling_applications.cpp -o "$out\tiling-application-tests.exe" -municode @libs -limm32
         if ($LASTEXITCODE) { throw 'Application compatibility harness build failed' }
-        & "$out\tiling-application-tests.exe" "$out\Shellarchy.exe" ([IO.Path]::GetFullPath($Browser)) $ApplicationWindows $ApplicationIdleSeconds "$out\ShellarchyFiles.exe" | Tee-Object -FilePath "$out\tiling-applications-tests.log"
+        & "$out\tiling-application-tests.exe" "$out\NotNow.exe" ([IO.Path]::GetFullPath($Browser)) $ApplicationWindows $ApplicationIdleSeconds "$out\NotNowFiles.exe" | Tee-Object -FilePath "$out\tiling-applications-tests.log"
         if ($LASTEXITCODE) { throw 'Real application compatibility checks failed' }
     }
     if ($Performance) {
         & $Compiler c++ @common tests/tiling_performance.cpp -o "$out\tiling-performance.exe" -municode @libs -limm32 -lpsapi
         if ($LASTEXITCODE) { throw 'Performance benchmark build failed' }
         foreach ($benchmarkProfile in @('windows', 'full-ui')) {
-            $arguments = @("$out\Shellarchy.exe")
+            $arguments = @("$out\NotNow.exe")
             if ($benchmarkProfile -eq 'full-ui') { $arguments += '--full-ui' }
             & "$out\tiling-performance.exe" @arguments | Tee-Object -FilePath "$out\tiling-performance-$benchmarkProfile.log"
             if ($LASTEXITCODE) { throw "Performance correctness checks failed: $benchmarkProfile" }
@@ -398,4 +398,4 @@ if ($testFailures.Count) {
     Write-Host ("Failed test steps: " + ($testFailures -join '; '))
     exit 1
 }
-Write-Host "Built: $out\Shellarchy.exe"
+Write-Host "Built: $out\NotNow.exe"

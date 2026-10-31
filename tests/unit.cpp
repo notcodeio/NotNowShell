@@ -170,7 +170,7 @@ int main() {
     check(monocle.size() == 5, "monocle count");
     for (auto r : monocle) check(r.x == 10 && r.y == 10 && r.w == 1900 && r.h == 1060, "monocle fills work area");
     check(wildcard(L"*.EXE", L"notepad.exe"), "process wildcard case insensitive");
-    check(wildcard(L"Shell?rchy.*", L"Shellarchy.Fixture"), "class wildcard");
+    check(wildcard(L"NotN?w.*", L"NotNow.Fixture"), "class wildcard");
     check(!wildcard(L"notepad.exe", L"notepad.exe.other"), "exact rule boundary");
     check(wildcard(L"*a*b*c*", L"aaaabxxxbc"), "multiple wildcard retry");
     check(matchesProcessList(L" notepad.exe ; test-*.exe ", L"TEST-fixture.exe") &&
@@ -189,7 +189,7 @@ int main() {
     check(parseHotkey(L"Win+Ctrl+Home", mods, key) && key == VK_HOME && (mods & MOD_WIN) && (mods & MOD_CONTROL), "Home is a hotkey name");
     check(parseHotkey(L"Win+Comma", mods, key) && key == VK_OEM_COMMA, "Comma is a hotkey name");
     {
-        auto blockedIni = std::wstring(_wgetenv(L"TEMP")) + L"\\shellarchy-blocked-unit.ini";
+        auto blockedIni = std::wstring(_wgetenv(L"TEMP")) + L"\\notnow-blocked-unit.ini";
         DeleteFileW(blockedIni.c_str());
         auto has = [](const std::vector<std::pair<UINT, UINT>>& list, UINT m, UINT k) {
             return std::find(list.begin(), list.end(), std::make_pair(m, k)) != list.end();
@@ -389,7 +389,7 @@ int main() {
                           {310, {300, L"Game-Win64-Shipping.exe"}},
                           {400, {100, L"notepad.exe"}},
                           {500, {500, L"self-parent.exe"}},
-                          {600, {200, L"Shellarchy.exe"}},
+                          {600, {200, L"NotNow.exe"}},
                           {610, {600, L"notepad.exe"}},
                           {620, {600, L"explorer.exe"}},
                           {630, {620, L"code.exe"}}};
@@ -402,8 +402,8 @@ int main() {
                   !game::launchedBy(999, table, launchers, helpers),
               "ordinary, self-parented and unknown processes are not games");
         check(!game::launchedBy(610, table, launchers, helpers, 600) && !game::launchedBy(630, table, launchers, helpers, 600),
-              "apps started from Shellarchy launched by Steam are not games");
-        check(game::launchedBy(310, table, launchers, helpers, 600), "games stay detected when Shellarchy runs from Steam");
+              "apps started from NotNow Shell launched by Steam are not games");
+        check(game::launchedBy(310, table, launchers, helpers, 600), "games stay detected when NotNow Shell runs from Steam");
     }
     {
         wchar_t base[MAX_PATH];
@@ -412,20 +412,20 @@ int main() {
         std::wstring install = std::wstring(base) + L"-install", user = std::wstring(base) + L"-user";
         check(CreateDirectoryW(install.c_str(), nullptr) && CreateDirectoryW(user.c_str(), nullptr),
               "user config fixture folders created");
-        WritePrivateProfileStringW(L"windows", L"gap", L"10", (install + L"\\shellarchy.ini").c_str());
+        WritePrivateProfileStringW(L"windows", L"gap", L"10", (install + L"\\notnow.ini").c_str());
         auto config = paths::userConfig(install, user);
-        check(config == user + L"\\Shellarchy\\shellarchy.ini" && ini(config.c_str(), L"windows", L"gap") == L"10",
+        check(config == user + L"\\NotNow\\notnow.ini" && ini(config.c_str(), L"windows", L"gap") == L"10",
               "first run seeds per-user configuration from shipped defaults");
         WritePrivateProfileStringW(L"windows", L"gap", L"25", config.c_str());
-        WritePrivateProfileStringW(L"windows", L"gap", L"12", (install + L"\\shellarchy.ini").c_str());
+        WritePrivateProfileStringW(L"windows", L"gap", L"12", (install + L"\\notnow.ini").c_str());
         check(ini(paths::userConfig(install, user).c_str(), L"windows", L"gap") == L"25",
               "updated shipped defaults never overwrite user settings");
-        check(paths::userConfig(install, L"") == install + L"\\shellarchy.ini", "missing APPDATA falls back to install");
+        check(paths::userConfig(install, L"") == install + L"\\notnow.ini", "missing APPDATA falls back to install");
         WritePrivateProfileStringW(nullptr, nullptr, nullptr, config.c_str());
         DeleteFileW(config.c_str());
-        RemoveDirectoryW((user + L"\\Shellarchy").c_str());
+        RemoveDirectoryW((user + L"\\NotNow").c_str());
         RemoveDirectoryW(user.c_str());
-        DeleteFileW((install + L"\\shellarchy.ini").c_str());
+        DeleteFileW((install + L"\\notnow.ini").c_str());
         check(RemoveDirectoryW(install.c_str()) != 0, "user config fixture removed");
     }
     for (int dpi : {96, 144, 192})
@@ -698,10 +698,10 @@ int main() {
     {
         wchar_t temp[MAX_PATH]{};
         GetTempPathW(MAX_PATH, temp);
-        auto file = std::wstring(temp) + L"shellarchy-modifier-test.ini";
+        auto file = std::wstring(temp) + L"notnow-modifier-test.ini";
         DeleteFileW(file.c_str());
         check(modifierFor(file.c_str(), FALSE) == (MOD_CONTROL | MOD_ALT), "Mod defaults to Ctrl+Alt next to Explorer");
-        check(modifierFor(file.c_str(), TRUE) == MOD_WIN, "Mod is Win when Shellarchy is the shell");
+        check(modifierFor(file.c_str(), TRUE) == MOD_WIN, "Mod is Win when NotNow Shell is the shell");
         WritePrivateProfileStringW(L"keys", L"modifier", L"win", file.c_str());
         check(modifierFor(file.c_str(), FALSE) == MOD_WIN, "[keys] modifier=win makes Mod the Win key next to Explorer");
         WritePrivateProfileStringW(L"keys", L"modifier", L"ctrlalt", file.c_str());
@@ -768,7 +768,7 @@ int main() {
     check(tr::get(tr::MixerEmpty, false)[0] && tr::get(tr::MixerTitle, true)[0],
           "mixer strings exist in both languages");
     {
-        check(autostart::command(L"C:\\Games\\Shellarchy\\Shellarchy.exe", true, L"") == L"\"C:\\Games\\Shellarchy\\Shellarchy.exe\" --user-config",
+        check(autostart::command(L"C:\\Games\\NotNow\\NotNow.exe", true, L"") == L"\"C:\\Games\\NotNow\\NotNow.exe\" --user-config",
               "autostart command line quotes the executable and keeps --user-config");
         check(autostart::command(L"C:\\A\\a.exe", false, L"D:\\my.ini") == L"\"C:\\A\\a.exe\" --config \"D:\\my.ini\"",
               "autostart command line carries an explicit config");
@@ -783,7 +783,7 @@ int main() {
         }
         wchar_t folder[MAX_PATH]{};
         GetTempPathW(MAX_PATH, folder);
-        auto path = std::wstring(folder) + L"shellarchy-unit-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+        auto path = std::wstring(folder) + L"notnow-unit-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
         auto cleanup = [&] { for (auto suffix : {L"", L".ansi.bak", L".unicode.tmp", L".log", L".log.1"}) DeleteFileW((path + suffix).c_str()); };
         cleanup();
         auto file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -1106,7 +1106,7 @@ int main() {
         edited[edited.find("3840")] = '9';
         State x;
         check(!parse(edited, x) && !parse("", x) && !parse("garbage\ncheck=0000000000000000\n", x), "edited, empty and foreign files are rejected");
-        auto body = std::string("Shellarchy-journal 1\npid=7\nfuture=thing\n");
+        auto body = std::string("NotNow-journal 1\npid=7\nfuture=thing\n");
         check(parse(body + "check=" + hex(hash(body)) + "\n", x) && x.pid == 7 && !needsRestore(x), "unknown keys of a newer version are ignored");
         check(needsRestore(s) && !needsRestore(State{}), "a journal with nothing changed needs no restore");
         State only;
@@ -1152,7 +1152,7 @@ int main() {
                   !fillsBand({0, 0, 3840, 500}, {0, 0, 3840, 58}) && !fillsBand({0, 0, 0, 0}, {0, 0, 3840, 58}),
               "an appbar window fills the band, an ordinary window does not");
         check(narrow(L"\\\\.\\DISPLAY1") == "\\\\.\\DISPLAY1" && narrow(L"a|b=c d") == "a_b_c_d", "device names are made safe for the file");
-        check(journal::path(L"C:\\x\\shellarchy.ini") == L"C:\\x\\shellarchy.ini.recovery", "journal sits next to the ini");
+        check(journal::path(L"C:\\x\\notnow.ini") == L"C:\\x\\notnow.ini.recovery", "journal sits next to the ini");
         // files: atomic replace, torn temporary file ignored, owner detection
         wchar_t temp[MAX_PATH]{};
         GetTempPathW(MAX_PATH, temp);
@@ -1173,7 +1173,7 @@ int main() {
         check(read(file, loaded) == Load::Ok && loaded.taskbarChanged && loaded.trayTaken, "flags are persisted");
         HANDLE torn = CreateFileW((file + L".tmp").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         DWORD wrote = 0;
-        WriteFile(torn, "Shellarchy-journal 1\npid=9\ntask", 29, &wrote, nullptr);
+        WriteFile(torn, "NotNow-journal 1\npid=9\ntask", 29, &wrote, nullptr);
         CloseHandle(torn);
         check(read(file, loaded) == Load::Ok && loaded.pid == GetCurrentProcessId(), "a torn temporary file does not disturb the journal");
         State dead = loaded;

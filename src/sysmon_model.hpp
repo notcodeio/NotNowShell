@@ -1,5 +1,5 @@
 #pragma once
-// Pure part of the system load module (CPU / memory / GPU in the panel and the ShellarchySystem.exe flyout): percentages from
+// Pure part of the system load module (CPU / memory / GPU in the panel and the NotNowSystem.exe flyout): percentages from
 // raw counters, the GPU figure from the per-process engine counters, the short history for the graphs, text. No Windows
 // calls here (unit-tested in tests/unit.cpp).
 #include <algorithm>

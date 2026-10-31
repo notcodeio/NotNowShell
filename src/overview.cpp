@@ -8,7 +8,7 @@
 // monitor under the pointer. Click a window to go to it (its workspace is shown first), click a panel to switch to that
 // workspace, drag a window onto another panel to move it, middle click (or the cross) closes a window, 1-9 jump to a
 // workspace, arrows and Enter work as well, Esc closes. Windows of other workspaces are hidden by the tiling module: they
-// show their icon instead of a thumbnail. Reads `Shellarchy.Workspace` of each window and `Shellarchy.CurrentSpace` of the
+// show their icon instead of a thumbnail. Reads `NotNow.Workspace` of each window and `NotNow.CurrentSpace` of the
 // controller window; sends the workspace commands to the controller.
 static HWND window, controller;
 static ui::Style style;
@@ -110,7 +110,7 @@ static BOOL CALLBACK collect(HWND w, LPARAM) {
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     if (pid == GetCurrentProcessId()) return TRUE;
-    UINT_PTR managed = (UINT_PTR)GetPropW(w, L"Shellarchy.Managed");
+    UINT_PTR managed = (UINT_PTR)GetPropW(w, L"NotNow.Managed");
     if (!managed && !appWindow(w)) return TRUE;
     if (managed) { // the tiling module owns it: hidden windows of other workspaces are still its windows
         auto ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
@@ -118,7 +118,7 @@ static BOOL CALLBACK collect(HWND w, LPARAM) {
     }
     Card c;
     c.w = w;
-    UINT_PTR space = (UINT_PTR)GetPropW(w, L"Shellarchy.Workspace");
+    UINT_PTR space = (UINT_PTR)GetPropW(w, L"NotNow.Workspace");
     c.space = space ? (int)space - 1 : current;
     if (c.space < 0 || c.space >= spaces) c.space = std::clamp(c.space, 0, spaces - 1);
     wchar_t text[256]{};
@@ -519,7 +519,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args) {
@@ -527,7 +527,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
         LocalFree(args);
     }
-    if (auto open = FindWindowW(L"Shellarchy.Overview", nullptr)) { // a second launch closes it
+    if (auto open = FindWindowW(L"NotNow.Overview", nullptr)) { // a second launch closes it
         if (!paths::prepareStandalone(configPath)) return 15;
         PostMessageW(open, WM_CLOSE, 0, 0);
         if (SUCCEEDED(com)) CoUninitialize();
@@ -536,8 +536,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (!paths::prepareStandalone(configPath)) return 15;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     spaces = number(configPath.c_str(), L"windows", L"workspaces", 5, 1, 9);
-    controller = FindWindowW(L"Shellarchy.Controller", nullptr);
-    if (controller) current = std::clamp((int)(UINT_PTR)GetPropW(controller, L"Shellarchy.CurrentSpace") - 1, 0, spaces - 1);
+    controller = FindWindowW(L"NotNow.Controller", nullptr);
+    if (controller) current = std::clamp((int)(UINT_PTR)GetPropW(controller, L"NotNow.CurrentSpace") - 1, 0, spaces - 1);
     POINT cursor{};
     GetCursorPos(&cursor);
     MONITORINFO mi{sizeof(mi)};
@@ -546,10 +546,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"Shellarchy.Overview";
+    wc.lpszClassName = L"NotNow.Overview";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, tr::pick(L"Shellarchy — overview", L"Shellarchy — обзор окон"), WS_POPUP,
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, tr::pick(L"NotNow Shell — overview", L"NotNow Shell — обзор окон"), WS_POPUP,
                              screen.left, screen.top, screen.right - screen.left, screen.bottom - screen.top, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
@@ -559,7 +559,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     style.init(configPath.c_str(), dpi);
     snapshot();
     openedAt = nowMs();
-    SetPropW(window, L"Shellarchy.Overlay", (HANDLE)1); // no fullscreen game: the keyboard hooks stay on (common.hpp)
+    SetPropW(window, L"NotNow.Overlay", (HANDLE)1); // no fullscreen game: the keyboard hooks stay on (common.hpp)
     ShowWindow(window, SW_SHOW);
     SetForegroundWindow(window);
     SetFocus(window);

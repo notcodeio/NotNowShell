@@ -1,14 +1,14 @@
 // Regressions for the crashes in the WER dumps of 19-21.10.2026, and the crash handler itself.
 //   C1  a tooltip window outlived the DLL whose window procedure its class pointed to: every module registered the class
-//       "Shellarchy.Tooltip" under the exe's instance, the first one (tray.dll) won, and the panel's tooltip kept calling into
-//       tray.dll after the core unloaded it (4 of 5 Shellarchy.exe dumps, executing an unloaded tray.dll; the fifth
+//       "NotNow.Tooltip" under the exe's instance, the first one (tray.dll) won, and the panel's tooltip kept calling into
+//       tray.dll after the core unloaded it (4 of 5 NotNow.exe dumps, executing an unloaded tray.dll; the fifth
 //       is the same call wrapped in 0xC000041D). Two stand-in modules (tooltip_module.cpp) are loaded like the core loads
 //       its modules, the first is unloaded, the second one's card must still answer.
-//   C2  ShellarchyClip.exe dereferenced a null `list` when the history shrank (Clear, a store rewritten by the watcher) while a row
-//       was selected: relayout() read the old selection first (ShellarchyClip.exe.16788.dmp).
+//   C2  NotNowClip.exe dereferenced a null `list` when the history shrank (Clear, a store rewritten by the watcher) while a row
+//       was selected: relayout() read the old selection first (NotNowClip.exe.16788.dmp).
 //   C3  crash_handler.hpp: both programs write a minidump + a log line with the module, keep the newest five.
 // Everything runs on a private desktop and in a private TEMP folder.
-//   crash-tests.exe <build folder with Shellarchy.exe, ShellarchyClip.exe, tip-a.dll, tip-b.dll>
+//   crash-tests.exe <build folder with NotNow.exe, NotNowClip.exe, tip-a.dll, tip-b.dll>
 #include <windows.h>
 #include <dbghelp.h>
 #include "../src/clip_model.hpp"
@@ -52,7 +52,7 @@ static std::vector<HWND> cards() {
                       [](HWND w, LPARAM out) -> BOOL {
                           wchar_t name[64]{};
                           GetClassNameW(w, name, 64);
-                          if (!wcscmp(name, L"Shellarchy.Tooltip")) ((std::vector<HWND>*)out)->push_back(w);
+                          if (!wcscmp(name, L"NotNow.Tooltip")) ((std::vector<HWND>*)out)->push_back(w);
                           return TRUE;
                       },
                       (LPARAM)&found);
@@ -141,10 +141,10 @@ static void clipSurvives(int mode) {
     WritePrivateProfileStringW(L"clipboard", L"enabled", L"0", ini.c_str()); // no watcher process
     write(ini + L".clipboard", clip::serialize(history()));
     PROCESS_INFORMATION pi{};
-    check(run(L"ShellarchyClip.exe", L"--show --config \"" + ini + L"\"", pi), "C2: the clipboard window starts");
+    check(run(L"NotNowClip.exe", L"--show --config \"" + ini + L"\"", pi), "C2: the clipboard window starts");
     child = pi.hProcess;
     HWND window = nullptr;
-    check(until([&] { return (window = FindWindowW(L"Shellarchy.Clip", nullptr)) != nullptr; }), "C2: the clipboard window appears");
+    check(until([&] { return (window = FindWindowW(L"NotNow.Clip", nullptr)) != nullptr; }), "C2: the clipboard window appears");
     Sleep(600);
     if (mode == 0) PostMessageW(window, WM_APP + 10, 0, 0);
     else write(ini + L".clipboard", clip::serialize(std::vector<clip::Entry>()));
@@ -204,8 +204,8 @@ static void crashHandler(const wchar_t* exe, const wchar_t* program, const wchar
     auto ini = temp + L"\\crash-" + program + L".ini";
     DeleteFileW(ini.c_str());
     DeleteFileW((ini + L".log").c_str());
-    SetEnvironmentVariableW(L"SHELLARCHY_CRASH_DIR", dir.c_str());
-    SetEnvironmentVariableW(L"SHELLARCHY_CRASH_TEST", L"1");
+    SetEnvironmentVariableW(L"NOTNOW_CRASH_DIR", dir.c_str());
+    SetEnvironmentVariableW(L"NOTNOW_CRASH_TEST", L"1");
     for (int i = 0; i < 7; ++i) {
         PROCESS_INFORMATION pi{};
         check(run(exe, std::wstring(extraArgs) + L"--config \"" + ini + L"\"", pi), "C3: the program starts");
@@ -217,8 +217,8 @@ static void crashHandler(const wchar_t* exe, const wchar_t* program, const wchar
         CloseHandle(pi.hProcess);
         Sleep(1100); // dump names carry the second
     }
-    SetEnvironmentVariableW(L"SHELLARCHY_CRASH_DIR", nullptr);
-    SetEnvironmentVariableW(L"SHELLARCHY_CRASH_TEST", nullptr);
+    SetEnvironmentVariableW(L"NOTNOW_CRASH_DIR", nullptr);
+    SetEnvironmentVariableW(L"NOTNOW_CRASH_TEST", nullptr);
     auto found = dumps(dir, program);
     check(found.size() == (size_t)5, "C3: only the newest five dumps stay");
     std::sort(found.begin(), found.end());
@@ -248,13 +248,13 @@ int wmain(int argc, wchar_t** argv) {
     bool only1 = argc > 2 && !wcscmp(argv[2], L"clip-store"); // debugging aid: just the store-rewrite case
     if (!only1) tooltipModules();
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    deskName = L"Shellarchy.Crash.Test." + std::to_wstring(GetCurrentProcessId());
+    deskName = L"NotNow.Crash.Test." + std::to_wstring(GetCurrentProcessId());
     desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk != nullptr && SetThreadDesktop(desk), "private desktop");
     if (!only1) clipSurvives(0);
     clipSurvives(1);
-    if (!only1) crashHandler(L"ShellarchyClip.exe", L"ShellarchyClip", L"--show ");
-    if (!only1) crashHandler(L"Shellarchy.exe", L"Shellarchy", L"");
+    if (!only1) crashHandler(L"NotNowClip.exe", L"NotNowClip", L"--show ");
+    if (!only1) crashHandler(L"NotNow.exe", L"NotNow", L"");
     CloseDesktop(desk);
     (void)original;
     std::cout << count << " crash checks passed" << std::endl;

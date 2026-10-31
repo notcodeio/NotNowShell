@@ -1,5 +1,5 @@
 #pragma once
-// ZIP jobs of Shellarchy Actions: "Add to ZIP" (one archive from the selected files) and "Extract ZIP" (into a new folder next to the archive).
+// ZIP jobs of NotNow Actions: "Add to ZIP" (one archive from the selected files) and "Extract ZIP" (into a new folder next to the archive).
 // zlib (third_party/zlib) does the deflate/inflate; the container is written and read here. Like every worker, the archive goes to a hidden
 // temp file and is moved into place without replacing anything; extraction goes into a NEW folder and is rolled back completely on error or
 // cancel. Extraction refuses unsafe paths (actions::safeEntryPath), passwords, bombs (actions::zipBomb) and lying size fields. No window code.

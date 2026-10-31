@@ -8,14 +8,14 @@
 #include "config_transaction.hpp"
 #include "crash_handler.hpp"
 #include "keyboard_model.hpp"
-// The on-screen keyboard (the "Keyboard" tile of quick settings, `ShellarchyKeys.exe`): replaces osk.exe. A card with the five rows of
+// The on-screen keyboard (the "Keyboard" tile of quick settings, `NotNowKeys.exe`): replaces osk.exe. A card with the five rows of
 // keyboard_model.hpp, RU and EN, one-shot Shift/Ctrl/Alt/Win, Caps, hold-to-repeat on Backspace and the arrows. The window never takes
 // the focus (WS_EX_NOACTIVATE, MA_NOACTIVATE): every key goes to the program the user was typing in, as SendInput. It opens at the bottom
 // of the monitor under the cursor and remembers where it was dragged (`[keyboard] x=`, `y=`, `layout=`). "Minimize" leaves a button for it on the panel (the window becomes an ordinary minimized
 // application: no tool-window and no-activate styles meanwhile); a click on it, or a second launch (the tile again), brings it back, and a
 // second launch closes a visible one. The cross closes it for good.
 static std::wstring configPath;
-static const wchar_t* KeysClass = L"Shellarchy.Keys";
+static const wchar_t* KeysClass = L"NotNow.Keys";
 enum : UINT { WM_RESTORE = WM_APP + 1 };
 enum : UINT_PTR { AnimTimer = 1, RepeatTimer = 2 };
 static HWND window;
@@ -457,14 +457,14 @@ static flyouts::Placement openingPlace(const MONITORINFO& work) {
     return p;
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    crash::install(L"ShellarchyKeys", &configPath);
+    crash::install(L"NotNowKeys", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     wchar_t path[32768];
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args) {
@@ -492,7 +492,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     MONITORINFO work{sizeof(work)};
     GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &work);
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, KeysClass,
-                             tr::pick(L"Shellarchy — keyboard", L"Shellarchy — клавиатура"), WS_POPUP | WS_THICKFRAME, work.rcWork.left, work.rcWork.top, 100, 100,
+                             tr::pick(L"NotNow Shell — keyboard", L"NotNow Shell — клавиатура"), WS_POPUP | WS_THICKFRAME, work.rcWork.left, work.rcWork.top, 100, 100,
                              nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();

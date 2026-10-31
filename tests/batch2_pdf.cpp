@@ -60,7 +60,7 @@ int wmain(int argc, wchar_t** argv) {
         auto child = batch2Child(L"--preflight");
         printf("PDF preflight child: exit=%lu elapsed=%llu ms peak=%zu bytes\n", child.code, child.elapsed, child.peakBytes);
         bool ok = child.exited && child.code == 0 && child.peakBytes <= (256u << 20);
-#ifdef SHELLARCHY_PDF_BUDGETS
+#ifdef NOTNOW_PDF_BUDGETS
         wchar_t temp[MAX_PATH]{}, file[MAX_PATH]{};
         GetTempPathW(MAX_PATH, temp);
         GetTempFileNameW(temp, L"SP2", 0, file);
@@ -104,7 +104,7 @@ int wmain(int argc, wchar_t** argv) {
     pdfrender::render(doc, 0, 1700, pixels, width, height);
     int checks = 1, failed = rasterCalls != 0;
     if (failed) printf("FAIL huge PDF rejected before rasterization\n");
-#ifdef SHELLARCHY_PDF_BUDGETS
+#ifdef NOTNOW_PDF_BUDGETS
     pdfrender::Limits tiny;
     tiny.memoryBytes = 16;
     pageWidth = 600;

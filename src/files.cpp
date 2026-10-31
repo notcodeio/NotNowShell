@@ -249,7 +249,7 @@ static recycle::Items selectedItems() {
         if (index < (int)entries.size() && !entries[index].item.empty()) names.push_back(entries[index].item);
     return names;
 }
-// Space: the quick preview of the selected item (ShellarchyPeek.exe, next to this exe); `[peek] enabled=0` keeps the old
+// Space: the quick preview of the selected item (NotNowPeek.exe, next to this exe); `[peek] enabled=0` keeps the old
 // meaning, the preview pane. The preview window takes the focus; Space or Esc there brings it back to the list.
 static void openPeek() {
     auto paths = selected();
@@ -259,9 +259,9 @@ static void openPeek() {
     std::wstring folder = exe;
     folder.resize(folder.find_last_of(L"\\/") + 1);
     auto arguments = L"--path \"" + paths.front() + L"\" --owner " + std::to_wstring((unsigned long long)(UINT_PTR)window) + L" --config \"" + configPath + L"\"";
-    ShellExecuteW(nullptr, L"open", (folder + L"ShellarchyPeek.exe").c_str(), arguments.c_str(), folder.c_str(), SW_SHOWNORMAL);
+    ShellExecuteW(nullptr, L"open", (folder + L"NotNowPeek.exe").c_str(), arguments.c_str(), folder.c_str(), SW_SHOWNORMAL);
 }
-// Actions (ShellarchyActions.exe, next to this exe): the selected FILES (a folder in the selection means no actions). The kinds are
+// Actions (NotNowActions.exe, next to this exe): the selected FILES (a folder in the selection means no actions). The kinds are
 // guessed from the extensions: the menu is built on the UI thread, which does not read files; the tool checks the real bytes.
 static std::vector<std::wstring> selectedFiles() {
     std::vector<std::wstring> paths;
@@ -286,7 +286,7 @@ static void openActions(const actions::Action* action) {
     folder.resize(folder.find_last_of(L"\\/") + 1);
     std::wstring extra = L"--config \"" + configPath + L"\"";
     if (action) extra += action->op == actions::Op::Convert ? std::wstring(L" --convert ") + (action->ext + 1) : std::wstring(L" --action ") + action->id;
-    actionslaunch::launchAsync(folder + L"ShellarchyActions.exe", extra, files); // CreateProcess and the pipe are on a thread
+    actionslaunch::launchAsync(folder + L"NotNowActions.exe", extra, files); // CreateProcess and the pipe are on a thread
 }
 static void populate() {
     auto query = lower(tabs[activeTab].query);
@@ -326,12 +326,12 @@ static bool samePath(const std::wstring& left, const std::wstring& right) {
 }
 static void showAddress(const std::wstring& path) {
     SetWindowTextW(address, path.c_str());
-    SetWindowTextW(window, (L"Shellarchy Files — " + path).c_str());
+    SetWindowTextW(window, (L"NotNow Files — " + path).c_str());
 }
 static void settle() {
     KillTimer(window, LoadingTimer);
     loadingShown = false;
-    RemovePropW(window, L"Shellarchy.Files.Loading");
+    RemovePropW(window, L"NotNow.Files.Loading");
 }
 // The recycle bin's listing, same contract as files::listWorker (COM for the shell on this thread).
 static DWORD WINAPI binWorker(void* parameter) {
@@ -395,7 +395,7 @@ static void navigate(std::wstring path, Visit visit, View view, bool focus, bool
     pending = std::move(next);
     unsigned generation = ++files::listGeneration;
     showAddress(path);
-    SetPropW(window, L"Shellarchy.Files.Loading", (HANDLE)1);
+    SetPropW(window, L"NotNow.Files.Loading", (HANDLE)1);
     SetTimer(window, LoadingTimer, 200, nullptr);
     if (!files::startList(window, ListReady, path, hidden, generation, recycle::is(path) ? binWorker : files::listWorker)) {
         auto job = new files::ListJob;
@@ -769,7 +769,7 @@ static void action(int command) {
     }
     if (command == ShowHidden) {
         hidden = !hidden;
-        SetPropW(window, L"Shellarchy.Files.Hidden", (HANDLE)(UINT_PTR)hidden);
+        SetPropW(window, L"NotNow.Files.Hidden", (HANDLE)(UINT_PTR)hidden);
         refresh();
     }
     if (command == Open) openSelected();
@@ -837,8 +837,8 @@ static void action(int command) {
         else {
             tabs.erase(tabs.begin() + closing);
             if (activeTab > closing) --activeTab;
-            SetPropW(window, L"Shellarchy.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
-            SetPropW(window, L"Shellarchy.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
+            SetPropW(window, L"NotNow.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
+            SetPropW(window, L"NotNow.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
             InvalidateRect(window, nullptr, FALSE);
         }
         return;
@@ -871,9 +871,9 @@ static void action(int command) {
         showMenu(point, command == Sort, command == More);
     }
     InvalidateRect(window, nullptr, FALSE);
-    SetPropW(window, L"Shellarchy.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
-    SetPropW(window, L"Shellarchy.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
-    SetPropW(window, L"Shellarchy.Files.Details", (HANDLE)(UINT_PTR)details);
+    SetPropW(window, L"NotNow.Files.Tabs", (HANDLE)(UINT_PTR)tabs.size());
+    SetPropW(window, L"NotNow.Files.ActiveTab", (HANDLE)(UINT_PTR)(activeTab + 1));
+    SetPropW(window, L"NotNow.Files.Details", (HANDLE)(UINT_PTR)details);
 }
 static void updateDetails() {
     if (refreshing) return;
@@ -889,7 +889,7 @@ static void updateDetails() {
         render::release(previewText);
         previewScroll = previewScrollLimit = 0;
         previewWorker.request(path);
-        SetPropW(window, L"Shellarchy.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
+        SetPropW(window, L"NotNow.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
     }
     InvalidateRect(window, nullptr, FALSE);
 }
@@ -919,7 +919,7 @@ static void setView(bool grid) {
     SendMessageW(list, WM_SETFONT, (WPARAM)theme.font, TRUE);
     SetWindowPos(list, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     if (grid) ListView_Arrange(list, LVA_DEFAULT);
-    SetPropW(window, L"Shellarchy.Files.Grid", (HANDLE)(UINT_PTR)grid);
+    SetPropW(window, L"NotNow.Files.Grid", (HANDLE)(UINT_PTR)grid);
     arrange();
 }
 static std::wstring leaf(const std::wstring& path) {
@@ -1150,7 +1150,7 @@ static void paintList() {
             if ((ListView_GetItemState(list, index, LVIS_FOCUSED) & LVIS_FOCUSED) && GetFocus() == list)
                 canvas.stroke(box, ui::radius::Row, lit ? canvas.onAccent(.6f) : canvas.accent(.45f));
         }
-        if (entries.empty() && !directory.empty() && !GetPropW(window, L"Shellarchy.Files.Loading"))
+        if (entries.empty() && !directory.empty() && !GetPropW(window, L"NotNow.Files.Loading"))
             canvas.text(tr::get(tabs[activeTab].query.empty() ? tr::FilesEmpty : tr::FilesNoMatches), client,
                         14, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(.6f), DWRITE_TEXT_ALIGNMENT_CENTER);
         if (marquee) {
@@ -1739,7 +1739,7 @@ static void reloadTheme() {
     applyChrome();
     render::release(previewText);
     setView(gridView); // the grid's image list and the font of the list
-    SetPropW(window, L"Shellarchy.Files.ThemeBackground", (HANDLE)(UINT_PTR)(style.bg + 1));
+    SetPropW(window, L"NotNow.Files.ThemeBackground", (HANDLE)(UINT_PTR)(style.bg + 1));
     RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
 static void watchTheme() {
@@ -1758,7 +1758,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                 render::release(previewBitmap);
                 render::release(previewText);
                 previewScroll = 0;
-                SetPropW(control, L"Shellarchy.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
+                SetPropW(control, L"NotNow.Files.Preview", (HANDLE)(UINT_PTR)preview.kind);
                 InvalidateRect(control, nullptr, FALSE);
             }
             return 0;
@@ -1798,7 +1798,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             if (first != watcher.current()) return 0;
             watcher.stop();
             KillTimer(control, RefreshTimer);
-            if (survivor && !survivor->empty() && !GetPropW(control, L"Shellarchy.Files.Loading")) {
+            if (survivor && !survivor->empty() && !GetPropW(control, L"NotNow.Files.Loading")) {
                 navigate(*survivor, Visit::Stay, {}, false);
                 banner = tr::pick(L"The folder was removed or renamed", L"Папка была удалена или переименована");
                 bannerPaths.clear();
@@ -1819,7 +1819,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                 binItems = result[0];
                 binBytes = result[1];
                 binKnown = true;
-                SetPropW(control, L"Shellarchy.Files.BinItems", (HANDLE)(UINT_PTR)(binItems + 1));
+                SetPropW(control, L"NotNow.Files.BinItems", (HANDLE)(UINT_PTR)(binItems + 1));
                 InvalidateRect(control, nullptr, FALSE);
             }
             return 0;
@@ -1871,7 +1871,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                          SWP_NOZORDER | SWP_NOACTIVATE);
             arrange();
             setView(gridView);
-            SetPropW(control, L"Shellarchy.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
+            SetPropW(control, L"NotNow.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
             return 0;
         }
         case WM_MEASUREITEM: ((MEASUREITEMSTRUCT*)second)->itemHeight = px(ui::density::rows(38)); return TRUE;
@@ -2027,7 +2027,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
             }
             break;
         case WM_CAPTURECHANGED: pressedCommand = 0; commandPress.up(); wake(); InvalidateRect(control, nullptr, FALSE); return 0;
-        case WM_COPYDATA: { // the quick preview moved to another file: select it here (ShellarchyPeek.exe, `--owner`)
+        case WM_COPYDATA: { // the quick preview moved to another file: select it here (NotNowPeek.exe, `--owner`)
             auto data = (COPYDATASTRUCT*)second;
             if (data && data->dwData == 0x4B454550 && data->lpData && data->cbData >= sizeof(wchar_t)) {
                 std::wstring path((const wchar_t*)data->lpData, data->cbData / sizeof(wchar_t));
@@ -2089,7 +2089,7 @@ static LRESULT CALLBACK proc(HWND control, UINT message, WPARAM first, LPARAM se
                 KillTimer(control, RefreshTimer);
                 // Do not pull the list from under the user: an open name editor, a rubber-band selection, an open
                 // menu or the delete question wait; a navigation in flight brings fresh contents anyway.
-                if (GetPropW(control, L"Shellarchy.Files.Loading")) { changeFirst = 0; return 0; }
+                if (GetPropW(control, L"NotNow.Files.Loading")) { changeFirst = 0; return 0; }
                 if (ListView_GetEditControl(list) || GetCapture() == list || menuOpen || !bannerPaths.empty()) {
                     SetTimer(control, RefreshTimer, 250, nullptr);
                     return 0;
@@ -2158,7 +2158,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     GetModuleFileNameW(nullptr, executable, 32768);
     configPath = executable;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     GetEnvironmentVariableW(L"USERPROFILE", profile, 32768);
     std::wstring initial = profile;
     profileFolder = profile;
@@ -2184,7 +2184,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     WNDCLASSW windowClass{};
     windowClass.hInstance = instance;
     windowClass.lpfnWndProc = proc;
-    windowClass.lpszClassName = L"Shellarchy.Files";
+    windowClass.lpszClassName = L"NotNow.Files";
     windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     windowClass.style = CS_DBLCLKS;
     windowClass.hbrBackground = CreateSolidBrush(color(configPath.c_str(), L"background", L"181B24")); // never a flash of the wrong colour behind unpainted areas
@@ -2192,7 +2192,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     MONITORINFO monitor{sizeof(monitor)};
     POINT pointer{}; GetCursorPos(&pointer);
     GetMonitorInfoW(MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST), &monitor);
-    window = CreateWindowExW(0, windowClass.lpszClassName, L"Shellarchy Files", WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN, // WS_POPUP: an overlapped window always gets WS_CAPTION from the system, and DWM then paints a title row over the custom one
+    window = CreateWindowExW(0, windowClass.lpszClassName, L"NotNow Files", WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN, // WS_POPUP: an overlapped window always gets WS_CAPTION from the system, and DWM then paints a title row over the custom one
                              monitor.rcWork.left + px(24), monitor.rcWork.top + px(24),
                              std::min<int>(px(1320), monitor.rcWork.right - monitor.rcWork.left - px(48)),
                              std::min<int>(px(820), monitor.rcWork.bottom - monitor.rcWork.top - px(48)),
@@ -2267,7 +2267,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     }
     previewStarted = previewWorker.start(window, PreviewReady);
     setView(false);
-    SetPropW(window, L"Shellarchy.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
+    SetPropW(window, L"NotNow.Files.Dpi", (HANDLE)(UINT_PTR)dpi);
     loadPlaces();
     arrange();
     watchTheme();
@@ -2281,9 +2281,9 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
         if (PeekMessageW(&ready, window, ListReady, ListReady, PM_REMOVE)) { DispatchMessageW(&ready); continue; }
         MsgWaitForMultipleObjects(0, nullptr, FALSE, (DWORD)std::max<LONGLONG>(1, deadline - GetTickCount64()), QS_POSTMESSAGE);
     }
-    SetPropW(window, L"Shellarchy.Files.Tabs", (HANDLE)1);
-    SetPropW(window, L"Shellarchy.Files.ActiveTab", (HANDLE)1);
-    SetPropW(window, L"Shellarchy.Files.Details", (HANDLE)1);
+    SetPropW(window, L"NotNow.Files.Tabs", (HANDLE)1);
+    SetPropW(window, L"NotNow.Files.ActiveTab", (HANDLE)1);
+    SetPropW(window, L"NotNow.Files.Details", (HANDLE)1);
     ShowWindow(window, SW_SHOWNORMAL);
     RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
     cloak = FALSE;

@@ -1,5 +1,5 @@
 #pragma once
-// Video / audio jobs of Shellarchy Actions on Windows' own Media Foundation (no codec library of ours, no new license): "Convert to MP4 (H.264 + AAC)",
+// Video / audio jobs of NotNow Actions on Windows' own Media Foundation (no codec library of ours, no new license): "Convert to MP4 (H.264 + AAC)",
 // "Extract audio (M4A)" and "Trim video" are one pipeline: Source Reader (decode) -> Sink Writer (encode). Media Foundation is LOADED AT RUN TIME
 // (LoadLibrary): Windows N editions without the Media Feature Pack lack it, and a static import would stop the whole exe from starting there.
 // The result goes to a hidden temp file with the right extension (the sink picks its container by it) and is moved into place without replacing

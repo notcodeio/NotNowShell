@@ -22,7 +22,7 @@ public:
         unsigned long long h = 1469598103934665603ull; // FNV-1a of the lower-case full path
         for (auto c : name) h = (h ^ (unsigned)towlower(c)) * 1099511628211ull;
         wchar_t id[64];
-        swprintf(id, 64, L"Local\\Shellarchy.Config.%016llx", h);
+        swprintf(id, 64, L"Local\\NotNow.Config.%016llx", h);
         if (!mutex) mutex = CreateMutexW(nullptr, FALSE, id);
         if (!mutex) return false;
         auto r = WaitForSingleObject(mutex, wait);

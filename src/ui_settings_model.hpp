@@ -19,11 +19,11 @@ struct Field {
 inline constexpr int NoPage = 100;
 inline constexpr int PrivacyGroup = 8; // what is kept on disk: clipboard and notification history
 inline constexpr int FilesGroup = 9; // quick preview and the file actions
-inline constexpr int ExperimentalGroup = 10; // unfinished features: Shellarchy Files instead of Explorer, glass blur, saved layouts (ordinary fields of this group)
+inline constexpr int ExperimentalGroup = 10; // unfinished features: NotNow Files instead of Explorer, glass blur, saved layouts (ordinary fields of this group)
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
         {NoPage, L"appearance", L"palette", L"aether", Kind::Preset, 0, 0, {L"aether", L"light", L"material", L"clarity"}},
-        {ExperimentalGroup, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"ShellarchyFiles.exe"}},
+        {ExperimentalGroup, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"NotNowFiles.exe"}},
         {ExperimentalGroup, L"appearance", L"glass", L"0", Kind::Toggle},
         {NoPage, L"appearance", L"panelOrder", L"", Kind::Text}, // the order of the parts of the panel, set by its edit mode and carried by themes
         {0, L"appearance", L"background", L"181B24", Kind::Color},

@@ -1,12 +1,12 @@
 #pragma once
-// Safe mode: Shellarchy next to Explorer without anything that can lock the desktop up (no keyboard or mouse hooks, Explorer's
+// Safe mode: NotNow Shell next to Explorer without anything that can lock the desktop up (no keyboard or mouse hooks, Explorer's
 // taskbar untouched, no tray takeover, no work-area cut, no tiling, no moved desktop icons). The pure decision ("which mode
 // does this start use?") and the crash history live here and are unit-tested; the core (main.cpp) and the modules apply it.
 //
 // Ways in: `--safe`, Shift held during the first moments of the start, the panel/preferences "restart in safe mode" entry, or
 // an automatic offer after CrashLimit crashes within CrashWindowSeconds. The offer is made only for a normal start (no
 // explicit `--config`, which is what developers and tests use), so test runs that kill the core never hit a prompt.
-// Modules are DLLs inside the core process and read the mode from the environment variable the core sets (SHELLARCHY_SAFE=1):
+// Modules are DLLs inside the core process and read the mode from the environment variable the core sets (NOTNOW_SAFE=1):
 // no change to the module ABI.
 #include <windows.h>
 #include <algorithm>
@@ -57,7 +57,7 @@ struct Session {
     unsigned long long created = 0; // creation time of that process, so a reused pid is told apart
 };
 inline std::string serialize(const Session& session) {
-    std::string text = "Shellarchy-session 1\n";
+    std::string text = "NotNow-session 1\n";
     for (auto when : session.history.crashes) text += "crash " + std::to_string(when) + "\n";
     if (session.pid) text += "running " + std::to_string(session.pid) + " " + std::to_string(session.created) + "\n";
     return text;
@@ -94,7 +94,7 @@ inline Session parse(const std::string& text) {
 // --- system side ---
 inline bool active() {
     wchar_t value[8]{};
-    return GetEnvironmentVariableW(L"SHELLARCHY_SAFE", value, 8) > 0 && value[0] == L'1';
+    return GetEnvironmentVariableW(L"NOTNOW_SAFE", value, 8) > 0 && value[0] == L'1';
 }
 inline unsigned long long nowSeconds() {
     FILETIME ft;

@@ -34,14 +34,14 @@ function Read-DesktopState {
  return "$($area.left),$($area.top),$($area.right),$($area.bottom);$($bars -join ';')"
 }
 $initialState = Read-DesktopState
-tasklist /FI 'IMAGENAME eq Shellarchy.exe'
+tasklist /FI 'IMAGENAME eq NotNow.exe'
 $helper = Start-Process -FilePath (Join-Path $panelOutput 'panel-regressions.exe') -ArgumentList 'live' -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $panelOutput 'live-panel.log')
 $helperHandle = $helper.Handle
 foreach ($stage in @(1,2)) {
  $timer = [Diagnostics.Stopwatch]::StartNew()
  do {
-  $window = [CodexPanelLive]::FindWindow('Shellarchy.CodexLivePanel',[NullString]::Value)
-  $actual = if ($window -ne [IntPtr]::Zero) { [CodexPanelLive]::GetProp($window,'Shellarchy.CodexLiveStage').ToInt64() } else { 0 }
+  $window = [CodexPanelLive]::FindWindow('NotNow.CodexLivePanel',[NullString]::Value)
+  $actual = if ($window -ne [IntPtr]::Zero) { [CodexPanelLive]::GetProp($window,'NotNow.CodexLiveStage').ToInt64() } else { 0 }
   if ($actual -eq $stage) { break }
   Start-Sleep -Milliseconds 30
  } while ($timer.ElapsedMilliseconds -lt 9000 -and !$helper.HasExited)

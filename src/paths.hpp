@@ -24,16 +24,16 @@ inline std::wstring migrateConfig(const std::wstring& target) {
     auto file = std::filesystem::absolute(target, ec);
     if (ec) { migrationError = L"Cannot resolve configuration path"; return {}; }
     auto name = file.filename().wstring();
-    if (_wcsicmp(name.c_str(), brandmigration::LegacyIni) && _wcsicmp(name.c_str(), L"shellarchy.ini")) return target;
+    if (_wcsicmp(name.c_str(), brandmigration::LegacyIni) && _wcsicmp(name.c_str(), L"notnow.ini")) return target;
     auto oldFile = file.parent_path() / brandmigration::LegacyIni;
-    auto newFile = file.parent_path() / L"shellarchy.ini";
+    auto newFile = file.parent_path() / L"notnow.ini";
     auto result = brandmigration::config(oldFile.wstring(), newFile.wstring());
     if (!result.ok) { migrationError = result.error; return {}; }
     recordMigration(result, newFile.wstring());
     return newFile.wstring();
 }
 inline std::wstring defaultConfig(const std::wstring& installRoot) {
-    return migrateConfig(installRoot + L"\\shellarchy.ini");
+    return migrateConfig(installRoot + L"\\notnow.ini");
 }
 inline bool prepareStandalone(std::wstring& config) {
     if (legacyrecovery::activeHelper()) return false;
@@ -44,16 +44,16 @@ inline bool prepareStandalone(std::wstring& config) {
 }
 // Per-user configuration for installs whose folder is managed by someone else
 // (Steam overwrites files in the app folder on update and "verify files").
-// The shipped shellarchy.ini only seeds the user copy and is never modified.
+// The shipped notnow.ini only seeds the user copy and is never modified.
 inline std::wstring userConfig(const std::wstring& installRoot, const std::wstring& userRoot) {
     if (userRoot.empty()) return defaultConfig(installRoot);
-    auto folder = userRoot + L"\\Shellarchy";
+    auto folder = userRoot + L"\\NotNow";
     auto moved = brandmigration::config(userRoot + L"\\" + brandmigration::LegacyName + L"\\" + brandmigration::LegacyIni,
-                                       folder + L"\\shellarchy.ini");
+                                       folder + L"\\notnow.ini");
     if (!moved.ok) { migrationError = moved.error; return {}; }
-    recordMigration(moved, folder + L"\\shellarchy.ini");
+    recordMigration(moved, folder + L"\\notnow.ini");
     if (!brandmigration::directories(folder)) { migrationError = L"Cannot create per-user configuration directory"; return {}; }
-    auto config = folder + L"\\shellarchy.ini";
+    auto config = folder + L"\\notnow.ini";
     if (!brandmigration::present(config)) {
         auto seed = defaultConfig(installRoot);
         if (seed.empty() || !brandmigration::atomicCopy(seed, config)) {

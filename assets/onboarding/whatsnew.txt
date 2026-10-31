@@ -1,4 +1,4 @@
-# What's new, shown once after an update by the guide (ShellarchyOnboarding.exe). Plain text, UTF-8, no code.
+# What's new, shown once after an update by the guide (NotNowOnboarding.exe). Plain text, UTF-8, no code.
 # A release starts with "release <number> <version>". The number only ever grows: the guide opens the news page again
 # when the newest number is higher than the one the user has read. Then pairs of lines, English first:
 #   en Title | one or two sentences

@@ -6,7 +6,7 @@
 template <class Check> void runThemePackTests(Check check) {
     namespace fs = std::filesystem;
     namespace tp = themepack;
-    auto root = fs::temp_directory_path() / (L"shellarchy-themepack-" + std::to_wstring(GetCurrentProcessId()));
+    auto root = fs::temp_directory_path() / (L"notnow-themepack-" + std::to_wstring(GetCurrentProcessId()));
     std::error_code error;
     fs::remove_all(root, error);
     auto write = [](const fs::path& file, const std::string& bytes) {
@@ -27,7 +27,7 @@ template <class Check> void runThemePackTests(Check check) {
     // ---- a full pack: UTF-8 text, a wallpaper and a preview next to theme.ini
     auto shipped = root / L"shipped", user = root / L"user";
     write(shipped / L"dawn" / L"theme.ini",
-          "[theme]\nname=Dawn\nauthor=Shellarchy\n[appearance]\nbackground=101820\nforeground=F2F2F2\naccent=FFB347\nmuted=8899AA\npanelOpacity=80\n");
+          "[theme]\nname=Dawn\nauthor=NotNow\n[appearance]\nbackground=101820\nforeground=F2F2F2\naccent=FFB347\nmuted=8899AA\npanelOpacity=80\n");
     write(user / L"dawn" / L"theme.ini", "\xEF\xBB\xBF[theme]\nname=\xD0\xA0\xD0\xB0\xD1\x81\xD1\x81\xD0\xB2\xD0\xB5\xD1\x82\nauthor=me\n; a comment\n[Appearance]\nBackground = 112233\nforeground=EEEEEE\naccent=00AAFF\nmuted=778899\nfont=Segoe UI\n[wallpapers]\ndefault=wall.png\nfit=fit\n");
     write(user / L"dawn" / L"wall.png", std::string(100, 'x'));
     write(user / L"dawn" / L"preview.png", std::string(100, 'y'));

@@ -1,10 +1,10 @@
 # Theme packs
 
-A theme pack is a folder of plain files. It changes colours, a few looks of the panel and the wallpaper, and nothing else: a theme never contains code and Shellarchy never runs anything from it.
+A theme pack is a folder of plain files. It changes colours, a few looks of the panel and the wallpaper, and nothing else: a theme never contains code and NotNow Shell never runs anything from it.
 
 ## Where packs live
-- Shipped with the program: `themes\` next to `Shellarchy.exe` (source: `config\themes\`).
-- Yours: `themes\` next to your `shellarchy.ini` (`%APPDATA%\Shellarchy\themes` for the Steam version). Settings > Themes > "Open the themes folder" creates and opens it.
+- Shipped with the program: `themes\` next to `NotNow.exe` (source: `config\themes\`).
+- Yours: `themes\` next to your `notnow.ini` (`%APPDATA%\NotNow\themes` for the Steam version). Settings > Themes > "Open the themes folder" creates and opens it.
 - A pack in your folder replaces a shipped pack with the same folder name.
 
 ## A pack
@@ -54,7 +54,7 @@ fit=fill                         ; fill | fit | stretch | center
 Every key is optional. Only the keys above are read, each one is checked by the same rules as the Settings window; a value that does not pass makes the pack show "Cannot be applied" in the gallery and nothing from it is written. Text may be UTF-8 (with or without BOM), UTF-16 with BOM, or the ANSI code page; the file may be at most 64 KB. Lines starting with `;` or `#` are comments.
 
 ## What applying does
-Settings > Themes: Enter or a click on a pack writes its keys into your `shellarchy.ini` (colours without a palette also set `palette=custom`) and the shell reloads at once. A theme only touches the keys it names, so a colours-only theme keeps your panel size and position. "Go back to the look before the themes" restores the values the keys had when you opened the page; "Default look" sets every key a theme can touch back to the program default (including no wallpaper).
+Settings > Themes: Enter or a click on a pack writes its keys into your `notnow.ini` (colours without a palette also set `palette=custom`) and the shell reloads at once. A theme only touches the keys it names, so a colours-only theme keeps your panel size and position. "Go back to the look before the themes" restores the values the keys had when you opened the page; "Default look" sets every key a theme can touch back to the program default (including no wallpaper).
 
 ## Preview pictures for the shipped themes
 `dev\build-theme-previews.ps1` draws `preview.png` (a small mock desktop in the pack's colours) for every pack in `config\themes`.

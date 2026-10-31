@@ -1,12 +1,12 @@
 // Safe mode, end to end, on a private desktop. Nothing here touches the machine's real state: the work area and Explorer's
-// taskbar flags live in files (SHELLARCHY_FAKE_WORKAREA / SHELLARCHY_FAKE_TASKBAR), the desktop-icon state and the per-user config
+// taskbar flags live in files (NOTNOW_FAKE_WORKAREA / NOTNOW_FAKE_TASKBAR), the desktop-icon state and the per-user config
 // (APPDATA) in a private folder. What is checked:
 //   * `--safe` leaves Explorer's taskbar, the work area and the notification area alone, loads no tiling module and starts
 //     fewer threads than a normal start (the keyboard-hook threads are the difference);
 //   * the restart commands switch between the two modes;
 //   * a normal start (no explicit --config) counts crashes and offers safe mode after three, answered by No, by Yes or by time.
 // Shift held at start is not tested: synthetic key input must not touch the user's desktop.
-//   safe-mode-tests.exe <Shellarchy.exe>
+//   safe-mode-tests.exe <NotNow.exe>
 #include "suite_lock.hpp"
 #include "../src/safe_mode.hpp"
 #include "../src/workarea.hpp"
@@ -64,7 +64,7 @@ static void setFlags(int value) {
 static RECT beside(const workarea::Monitor& m, int bottomTaken) {
     return {m.bounds.left, m.bounds.top, m.bounds.right, m.bounds.bottom - bottomTaken};
 }
-// Windows' Snap switches live in SHELLARCHY_FAKE_SNAP; "-" = the key is absent.
+// Windows' Snap switches live in NOTNOW_FAKE_SNAP; "-" = the key is absent.
 static std::wstring snapStore;
 static std::wstring snapIs() {
     std::wstring text;
@@ -103,7 +103,7 @@ static PROCESS_INFORMATION spawn(const std::wstring& arguments) {
     STARTUPINFOW si{sizeof(si)};
     si.lpDesktop = deskName.data();
     PROCESS_INFORMATION pi{};
-    auto command = L"\"" + exe + L"\" " + arguments + L" --autostart-key Software\\Shellarchy.Tests\\SafeMode." + std::to_wstring(GetCurrentProcessId());
+    auto command = L"\"" + exe + L"\" " + arguments + L" --autostart-key Software\\NotNow.Tests\\SafeMode." + std::to_wstring(GetCurrentProcessId());
     auto folder = exe.substr(0, exe.find_last_of(L"\\/"));
     if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, folder.c_str(), &si, &pi)) {
         std::cout << "FAIL cannot start " << std::string(arguments.begin(), arguments.end()) << std::endl;
@@ -145,7 +145,7 @@ static int threadsOf(DWORD pid) {
     return found;
 }
 static HWND controller() {
-    return FindWindowW(L"Shellarchy.Controller", nullptr);
+    return FindWindowW(L"NotNow.Controller", nullptr);
 }
 static DWORD controllerPid() {
     DWORD pid = 0;
@@ -154,10 +154,10 @@ static DWORD controllerPid() {
 }
 static bool safeProp() {
     auto w = controller();
-    return w && GetPropW(w, L"Shellarchy.SafeMode") != nullptr;
+    return w && GetPropW(w, L"NotNow.SafeMode") != nullptr;
 }
 static bool panelUp() {
-    return FindWindowW(L"Shellarchy.Panel", nullptr) != nullptr;
+    return FindWindowW(L"NotNow.Panel", nullptr) != nullptr;
 }
 static HWND dialog() {
     HWND found = nullptr;
@@ -167,7 +167,7 @@ static HWND dialog() {
             wchar_t cls[16]{}, title[16]{};
             GetClassNameW(w, cls, 16);
             GetWindowTextW(w, title, 16);
-            if (!wcscmp(cls, L"#32770") && !wcscmp(title, L"Shellarchy")) *(HWND*)l = w;
+            if (!wcscmp(cls, L"#32770") && !wcscmp(title, L"NotNow Shell")) *(HWND*)l = w;
             return TRUE;
         },
         (LPARAM)&found);
@@ -187,19 +187,19 @@ int wmain(int argc, wchar_t** argv) {
     GetTempPathW(MAX_PATH, temp);
     directory = std::wstring(temp) + L"aui-safe-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(directory.c_str(), nullptr);
-    CreateDirectoryW((directory + L"\\Shellarchy").c_str(), nullptr);
-    config = directory + L"\\shellarchy.ini";
+    CreateDirectoryW((directory + L"\\NotNow").c_str(), nullptr);
+    config = directory + L"\\notnow.ini";
     workStore = directory + L"\\fake-work.ini";
     taskbarStore = directory + L"\\fake-taskbar.ini";
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", workStore.c_str());
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", taskbarStore.c_str());
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_WORKAREA", workStore.c_str());
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_TASKBAR", taskbarStore.c_str());
     snapStore = directory + L"\\fake-snap.ini";
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_SNAP", snapStore.c_str());
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_SNAP", snapStore.c_str());
     SetEnvironmentVariableW(L"LOCALAPPDATA", directory.c_str()); // desktop-icon state: never the user's
     SetEnvironmentVariableW(L"APPDATA", directory.c_str());      // --user-config: the config of a "normal" start lives here
-    SetEnvironmentVariableW(L"SHELLARCHY_SAFE", nullptr);
+    SetEnvironmentVariableW(L"NOTNOW_SAFE", nullptr);
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    deskName = L"Shellarchy.SafeMode." + std::to_wstring(GetCurrentProcessId());
+    deskName = L"NotNow.SafeMode." + std::to_wstring(GetCurrentProcessId());
     desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");
     auto m = primary();
@@ -214,7 +214,7 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] { return panelUp() && flags() == 3 && primary().work.top > m.bounds.top && FindWindowW(L"Shell_TrayWnd", nullptr); }),
           "a normal start hides the taskbar, cuts the work area and takes over the tray");
     check(until([&] { return snapIs() == L"0 0 0 0 "; }), "a normal start turns Windows' Snap off (disableSnap=1)");
-    check(!safeProp() && FindWindowW(L"Shellarchy.Windows", nullptr), "a normal start is not safe and has the tiling module");
+    check(!safeProp() && FindWindowW(L"NotNow.Windows", nullptr), "a normal start is not safe and has the tiling module");
     Sleep(500);
     int normalThreads = threadsOf(pi.dwProcessId);
     kill(pi);
@@ -231,7 +231,7 @@ int wmain(int argc, wchar_t** argv) {
     check(snapIs() == L"1 - 1 - ", "safe mode leaves Windows' Snap alone");
     check(sameRect(primary().work, beside(m, 48)), "safe mode does not cut the work area");
     check(!FindWindowW(L"Shell_TrayWnd", nullptr), "safe mode ignores the tray takeover");
-    check(!FindWindowW(L"Shellarchy.Windows", nullptr), "safe mode loads no tiling module");
+    check(!FindWindowW(L"NotNow.Windows", nullptr), "safe mode loads no tiling module");
     int safeThreads = threadsOf(pi.dwProcessId);
     std::cout << "threads: normal " << normalThreads << ", safe " << safeThreads << std::endl;
     check(safeThreads + 2 <= normalThreads, "safe mode runs without the keyboard-hook threads (start menu and Win chords)");
@@ -255,7 +255,7 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] { return processesOf(exe) == baseline; }, 10000), "no process left after the restarts");
 
     // --- 4. a normal start counts crashes and offers safe mode (APPDATA is private; --user-config is the normal way) ---
-    auto userConfig = directory + L"\\Shellarchy\\shellarchy.ini";
+    auto userConfig = directory + L"\\NotNow\\notnow.ini";
     auto session = userConfig + L".session";
     writeConfig(userConfig);
     seed(m, 2);
@@ -309,7 +309,7 @@ int wmain(int argc, wchar_t** argv) {
     kill(pi);
     check(until([&] { return flags() == 2; }), "taskbar restored at the end");
     check(sameRect(realWork(), real), "the machine's real work area never changed (end)");
-    check(until([&] { return processesOf(exe) == baseline; }, 10000), "no Shellarchy process is left behind");
+    check(until([&] { return processesOf(exe) == baseline; }, 10000), "no NotNow Shell process is left behind");
 
     SetThreadDesktop(original);
     CloseDesktop(desk);
