@@ -6,7 +6,7 @@
 #include <ctime>
 #include "boot_log.hpp"
 #include "startup_apps.hpp"
-// The logon entry point (Policies\System\Shell points here). It starts the core with --shell, runs the sign-in programs
+// The logon entry point (HKCU Winlogon\Shell points here). It starts the core with --shell, runs the sign-in programs
 // Explorer would have started, and is the safety net: three failed starts within ten minutes (or Shift held at sign-in, or a
 // missing core) hand this and every later sign-in to Explorer until `shell.ps1 -Action Enable` clears session-tripped.txt.
 static constexpr int FailureLimit = 3, FailureWindowSeconds = 600, StableSeconds = 60, AutostartDelayMs = 3000;

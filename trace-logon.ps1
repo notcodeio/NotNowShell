@@ -32,7 +32,7 @@ if($Action -eq 'SmokeTest'){
     & $PSCommandPath -Action Start -Seconds 5 -StateDirectory $StateDirectory
     try {
         # Deliberately issue only reads, providing a recognizable trace marker.
-        Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' -Name Shell -ErrorAction SilentlyContinue | Out-Null
+        Get-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name Shell -ErrorAction SilentlyContinue | Out-Null
         $probe=Start-Process "$env:WINDIR\System32\whoami.exe" -WindowStyle Hidden -Wait -PassThru
         if($probe.ExitCode){throw 'Trace marker process failed.'}
         Start-Sleep -Seconds 7
