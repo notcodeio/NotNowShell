@@ -1,8 +1,20 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <string>
+#include <vector>
 #include <cstdio>
+#include <ctime>
 #include "boot_log.hpp"
+#include "startup_apps.hpp"
+// The logon entry point (Policies\System\Shell points here). It starts the core with --shell, runs the sign-in programs
+// Explorer would have started, and is the safety net: three failed starts within ten minutes (or Shift held at sign-in, or a
+// missing core) hand this and every later sign-in to Explorer until `shell.ps1 -Action Enable` clears session-tripped.txt.
+static constexpr int FailureLimit = 3, FailureWindowSeconds = 600, StableSeconds = 60, AutostartDelayMs = 3000;
+static std::wstring stateDirectory() {
+    wchar_t local[32768]{};
+    GetEnvironmentVariableW(L"LOCALAPPDATA", local, 32768);
+    return std::wstring(local) + L"\\NotNow";
+}
 static void log(const std::wstring& path, const wchar_t* event, DWORD detail) {
     auto file = _wfopen(path.c_str(), L"a");
     if (!file) return;
@@ -12,6 +24,20 @@ static void log(const std::wstring& path, const wchar_t* event, DWORD detail) {
              time.wMinute, time.wSecond, GetCurrentProcessId(), event, detail);
     fclose(file);
 }
+static std::vector<long long> failures(const std::wstring& path) {
+    std::vector<long long> result;
+    if (auto file = _wfopen(path.c_str(), L"r")) {
+        long long value;
+        while (fwscanf(file, L"%lld", &value) == 1) result.push_back(value);
+        fclose(file);
+    }
+    return result;
+}
+// Explorer is started only when nobody else did (the core's watcher may have): a second explorer.exe would open a folder window.
+static void explorer() {
+    Sleep(2000);
+    if (!FindWindowW(L"Shell_TrayWnd", nullptr)) ShellExecuteW(nullptr, L"open", L"explorer.exe", nullptr, nullptr, SW_SHOWNORMAL);
+}
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     writeBootEarly();
     wchar_t path[32768];
@@ -19,29 +45,58 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     std::wstring root = path;
     root.resize(root.find_last_of(L"\\/"));
     auto report = root + L"\\session-start.log";
+    auto state = stateDirectory(), failureFile = state + L"\\session-failures.txt", trippedFile = state + L"\\session-tripped.txt";
     log(report, L"entry", 0);
     auto core = root + L"\\NotNow.exe", command = L"\"" + core + L"\" --shell";
+    auto now = (long long)time(nullptr);
+    std::vector<long long> recent;
+    for (auto stamp : failures(failureFile))
+        if (now - stamp < FailureWindowSeconds) recent.push_back(stamp);
+    bool tripped = GetFileAttributesW(trippedFile.c_str()) != INVALID_FILE_ATTRIBUTES;
+    if (!tripped && (int)recent.size() >= FailureLimit) {
+        if (auto file = _wfopen(trippedFile.c_str(), L"w")) fclose(file);
+        tripped = true;
+        log(report, L"tripped", (DWORD)recent.size());
+    }
+    if (tripped || (GetAsyncKeyState(VK_SHIFT) & 0x8000) ||
+        GetFileAttributesW(core.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        log(report, L"explorerInstead", tripped);
+        explorer();
+        return 0;
+    }
+    auto fail = [&](DWORD code) {
+        if (auto file = _wfopen(failureFile.c_str(), L"a")) {
+            fwprintf(file, L"%lld\n", now);
+            fclose(file);
+        }
+        log(report, L"failure", code);
+        explorer();
+    };
     STARTUPINFOW startup{sizeof(startup)};
     PROCESS_INFORMATION process{};
     if (!CreateProcessW(core.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &startup,
                         &process)) {
         auto error = GetLastError();
         log(report, L"CreateProcessError", error);
-        ShellExecuteW(nullptr, L"open", L"explorer.exe", nullptr, nullptr, SW_SHOWNORMAL);
+        fail(error);
         return (int)error;
     }
     log(report, L"corePID", process.dwProcessId);
     CloseHandle(process.hThread);
-    // Stay only through early startup. The core's independent watcher owns
-    // long-term recovery, so this entrypoint is not another resident service.
-    auto state = WaitForSingleObject(process.hProcess, 3000);
-    if (state == WAIT_OBJECT_0) {
-        DWORD code = 0;
+    // Stay while the start is young: an early nonzero exit is a failure, a core that lives StableSeconds clears the count.
+    // After that the core's own watcher owns recovery, so this process is not a resident service.
+    DWORD code = 0, wait = WaitForSingleObject(process.hProcess, AutostartDelayMs);
+    if (wait == WAIT_TIMEOUT) {
+        log(report, L"startupRunning", 0);
+        log(report, L"autostarted", startupapps::runAll(L"NotNow"));
+        wait = WaitForSingleObject(process.hProcess, (StableSeconds * 1000) - AutostartDelayMs);
+    }
+    if (wait == WAIT_OBJECT_0) {
         GetExitCodeProcess(process.hProcess, &code);
         log(report, L"earlyExit", code);
-        if (code) ShellExecuteW(nullptr, L"open", L"explorer.exe", nullptr, nullptr, SW_SHOWNORMAL);
+        if (code) fail(code);
     } else
-        log(report, L"startupRunning", 0);
+        DeleteFileW(failureFile.c_str());
     CloseHandle(process.hProcess);
     return 0;
 }
