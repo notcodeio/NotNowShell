@@ -1,5 +1,5 @@
 #pragma once
-// Journal of the system state Shellarchy changes and must give back: Explorer's taskbar state (auto-hide), the work area
+// Journal of the system state NotNow Shell changes and must give back: Explorer's taskbar state (auto-hide), the work area
 // of a monitor cut by our own panel, and the Shell_TrayWnd takeover (applications need a TaskbarCreated broadcast to
 // come back to Explorer's tray). The file is written BEFORE the change and removed once everything is back.
 // Whoever finds it with a dead owner (the recovery watcher after a crash, the next start after a power loss) restores
@@ -78,7 +78,7 @@ inline bool parseBox(const std::string& text, Box& out) {
     return true;
 }
 inline std::string serialize(const State& s) {
-    std::string text = "Shellarchy-journal 1\n";
+    std::string text = "NotNow-journal 1\n";
     text += "pid=" + std::to_string(s.pid) + "\n";
     text += "started=" + std::to_string(s.started) + "\n";
     text += "taskbar=" + std::to_string(s.taskbar) + "\n";
@@ -94,7 +94,7 @@ inline std::string serialize(const State& s) {
 }
 // False for anything that is not a complete journal (empty, torn, edited, foreign).
 inline bool parse(const std::string& text, State& out) {
-    const std::string header = "Shellarchy-journal 1\n", legacyHeader = "AetherUI-journal 1\n", tail = "check=";
+    const std::string header = "NotNow-journal 1\n", legacyHeader = "Shellarchy-journal 1\n", tail = "check=";
     auto at = text.rfind("\n" + tail);
     bool legacy = text.compare(0, legacyHeader.size(), legacyHeader) == 0;
     if (at == std::string::npos || (!legacy && text.compare(0, header.size(), header) != 0)) return false;
@@ -274,7 +274,7 @@ struct Lock {
         for (auto& c : lower) c = (wchar_t)towlower(c);
         std::string bytes((const char*)lower.data(), lower.size() * sizeof(wchar_t));
         auto digest = hex(hash(bytes));
-        auto name = L"Local\\Shellarchy.Journal." + std::wstring(digest.begin(), digest.end());
+        auto name = L"Local\\NotNow.Journal." + std::wstring(digest.begin(), digest.end());
         mutex = CreateMutexW(nullptr, FALSE, name.c_str());
         if (mutex) {
             auto r = WaitForSingleObject(mutex, 3000); // a stuck holder must not stop a recovery: go on without the lock

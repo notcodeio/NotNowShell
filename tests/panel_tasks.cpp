@@ -4,7 +4,7 @@
 static int checks = 0, failed = 0;
 static void check(bool ok, const char* text) { ++checks; if (!ok) { ++failed; printf("FAIL %s\n", text); } }
 static HWND makeWindow(const wchar_t* title) {
-    return CreateWindowExW(0, L"Shellarchy.PanelTasksFixture", title, WS_OVERLAPPEDWINDOW, 0, 0, 200, 150, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    return CreateWindowExW(0, L"NotNow.PanelTasksFixture", title, WS_OVERLAPPEDWINDOW, 0, 0, 200, 150, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
 }
 // The application id the shell reads from a window (System.AppUserModel.ID).
 static bool setAppId(HWND w, const wchar_t* id) {
@@ -23,7 +23,7 @@ int main() {
     SuiteLock lock;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"Shellarchy.PanelTasks." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"NotNow.PanelTasks." + std::to_wstring(GetCurrentProcessId());
     HDESK desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     if (!desk || !SetThreadDesktop(desk)) { printf("no desktop %lu\n", GetLastError()); return 2; }
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); // after SetThreadDesktop: COM makes a window, and a thread with windows cannot move
@@ -33,12 +33,12 @@ int main() {
     WNDCLASSW fixture{};
     fixture.hInstance = GetModuleHandleW(nullptr);
     fixture.lpfnWndProc = DefWindowProcW;
-    fixture.lpszClassName = L"Shellarchy.PanelTasksFixture";
+    fixture.lpszClassName = L"NotNow.PanelTasksFixture";
     RegisterClassW(&fixture);
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"Shellarchy.Panel";
+    wc.lpszClassName = L"NotNow.Panel";
     RegisterClassW(&wc);
     createPanel(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), nullptr, nullptr, 0);
     if (panels.empty()) { printf("no panel\n"); return 2; }

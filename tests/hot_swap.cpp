@@ -13,10 +13,10 @@ int wmain(int argc, wchar_t** argv) {
     if (argc > 1) {
         wchar_t temp[MAX_PATH]{};
         GetTempPathW(MAX_PATH, temp);
-        auto config = std::wstring(temp) + L"Shellarchy.HotSwap." + std::to_wstring(GetCurrentProcessId()) + L".ini";
+        auto config = std::wstring(temp) + L"NotNow.HotSwap." + std::to_wstring(GetCurrentProcessId()) + L".ini";
         check(WritePrivateProfileStringW(L"modules", L"panel", L"0", config.c_str()) != 0,
               "hot swap refusal fixture configured without panel");
-        auto desktopName = L"Shellarchy.HotSwap.Test." + std::to_wstring(GetCurrentProcessId());
+        auto desktopName = L"NotNow.HotSwap.Test." + std::to_wstring(GetCurrentProcessId());
         auto desktop = CreateDesktopW(desktopName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
         check(desktop != nullptr, "hot swap refusal uses a private desktop");
         STARTUPINFOW startup{sizeof(startup)};

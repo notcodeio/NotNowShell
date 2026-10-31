@@ -1,5 +1,5 @@
 #pragma once
-// Pure logic of the clipboard history (ShellarchyClip.exe): entries, de-duplication, pinning, limits, search, the file format.
+// Pure logic of the clipboard history (NotNowClip.exe): entries, de-duplication, pinning, limits, search, the file format.
 // No clipboard or window calls, so the unit tests cover it. An entry is text, a list of files or an image (a bitmap file
 // kept next to the history; the entry only names it).
 #include <algorithm>

@@ -1,4 +1,4 @@
-// Shellarchy: replaces qpdf's Pl_DCT.cc (needs libjpeg). Page operations never decode image data; asking for DCT work is an error.
+// NotNow: replaces qpdf's Pl_DCT.cc (needs libjpeg). Page operations never decode image data; asking for DCT work is an error.
 #include <qpdf/Pl_DCT.hh>
 #include <stdexcept>
 class Pl_DCT::Members {};

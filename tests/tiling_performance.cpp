@@ -114,8 +114,8 @@ struct Environment {
                 std::cerr << "fixture=" << index << " actual=" << actual.left << ',' << actual.top << ','
                           << actual.right << ',' << actual.bottom << " expected=" << target.left << ','
                           << target.top << ',' << target.right << ',' << target.bottom
-                          << " floating=" << bool(GetPropW(windows[index], L"Shellarchy.Floating"))
-                          << " managed=" << bool(GetPropW(windows[index], L"Shellarchy.Managed"))
+                          << " floating=" << bool(GetPropW(windows[index], L"NotNow.Floating"))
+                          << " managed=" << bool(GetPropW(windows[index], L"NotNow.Managed"))
                           << " visible=" << IsWindowVisible(windows[index]) << " iconic=" << IsIconic(windows[index])
                           << std::endl;
             }
@@ -228,14 +228,14 @@ static void run(const std::wstring& executable, bool fullUi) {
     write(L"recovery", L"explorerOnCrash", L"0");
     write(L"launcher", L"storeApps", L"0");
     environment.original = GetThreadDesktop(GetCurrentThreadId());
-    auto desktopName = L"Shellarchy.Performance." + std::to_wstring(GetCurrentProcessId());
+    auto desktopName = L"NotNow.Performance." + std::to_wstring(GetCurrentProcessId());
     environment.desktop = CreateDesktopW(desktopName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     require(environment.desktop && SetThreadDesktop(environment.desktop), "create private benchmark desktop");
     require(ImmDisableIME(DWORD(-1)) != 0, "avoid shared IME lock in fixture process");
     WNDCLASSW windowClass{};
     windowClass.lpfnWndProc = fixture;
     windowClass.hInstance = GetModuleHandleW(nullptr);
-    windowClass.lpszClassName = L"Shellarchy.PerformanceFixture";
+    windowClass.lpszClassName = L"NotNow.PerformanceFixture";
     require(RegisterClassW(&windowClass) != 0, "register benchmark fixture");
     STARTUPINFOW startup{sizeof(startup)};
     startup.lpDesktop = desktopName.data();
@@ -243,12 +243,12 @@ static void run(const std::wstring& executable, bool fullUi) {
     require(CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr,
                            root.c_str(), &startup, &environment.child) != 0, "start real core on private desktop");
     require(until([&] {
-        environment.controller = FindWindowW(L"Shellarchy.Controller", nullptr);
-        return environment.controller && GetPropW(environment.controller, L"Shellarchy.ConfigRevision") &&
-               FindWindowW(L"Shellarchy.Windows", nullptr) && (!fullUi || FindWindowW(L"Shellarchy.Launcher", nullptr));
+        environment.controller = FindWindowW(L"NotNow.Controller", nullptr);
+        return environment.controller && GetPropW(environment.controller, L"NotNow.ConfigRevision") &&
+               FindWindowW(L"NotNow.Windows", nullptr) && (!fullUi || FindWindowW(L"NotNow.Launcher", nullptr));
     }, 45000), "wait for initialized core and selected modules");
     require(until([&] {
-        auto recovery = FindWindowW(L"Shellarchy.Recovery", nullptr);
+        auto recovery = FindWindowW(L"NotNow.Recovery", nullptr);
         DWORD process = 0;
         if (recovery) GetWindowThreadProcessId(recovery, &process);
         if (process) environment.watcher = OpenProcess(SYNCHRONIZE, FALSE, process);
@@ -284,7 +284,7 @@ static void run(const std::wstring& executable, bool fullUi) {
             PostMessageW(environment.controller, EV_REFRESH, 0, 0);
             require(until([&] {
                 for (auto window : environment.windows)
-                    if (!GetPropW(window, L"Shellarchy.Managed") || GetPropW(window, L"Shellarchy.Floating")) return false;
+                    if (!GetPropW(window, L"NotNow.Managed") || GetPropW(window, L"NotNow.Floating")) return false;
                 return true;
             }), "all benchmark windows managed without floating fallback");
             wait(600);

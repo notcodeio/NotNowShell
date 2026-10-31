@@ -8,9 +8,9 @@ param(
 $ErrorActionPreference='Stop'
 # No starts, stops, keys, cache flushes or changes to Windows settings. Only explicitly selected PIDs are sampled.
 $buildPath=(Resolve-Path -LiteralPath $BuildDirectory).Path
-$exe=Join-Path $buildPath 'Shellarchy.exe'
-if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {throw 'Shellarchy.exe missing'}
-if (!$OutputDirectory) {$OutputDirectory=Join-Path $env:TEMP ('shellarchy-measure-'+[Guid]::NewGuid().ToString('N'))}
+$exe=Join-Path $buildPath 'NotNow.exe'
+if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {throw 'NotNow.exe missing'}
+if (!$OutputDirectory) {$OutputDirectory=Join-Path $env:TEMP ('notnow-measure-'+[Guid]::NewGuid().ToString('N'))}
 if (Test-Path -LiteralPath $OutputDirectory) {throw 'Choose a new output folder; old measurements are never overwritten'}
 New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
 $hashes=@(Get-ChildItem -LiteralPath $buildPath -File | Where-Object {$_.Extension -in '.exe','.dll'} | Sort-Object Name | ForEach-Object {

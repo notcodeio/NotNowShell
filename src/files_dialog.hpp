@@ -2,12 +2,12 @@
 #include "ui_kit.hpp"
 #include "vsync.hpp"
 
-// The modal question of Shellarchy Files for what cannot be undone (empty the recycle bin, delete permanently).
+// The modal question of NotNow Files for what cannot be undone (empty the recycle bin, delete permanently).
 // A card centred over Files: title, text, a destructive button and Cancel. Files is disabled while it is open (a
 // real modal loop, like a system dialog), Enter presses the focused button (Cancel first: an irreversible action
 // is never one stray Enter away), Tab/arrows move the focus, Esc cancels, the card can be dragged by its body.
 // Opens with the popup rule (fade + 8 px slide, ui::time::Open; instant with reduced motion).
-// Tests: class "Shellarchy.FilesDialog", WM_COMMAND IDOK / IDCANCEL answer it.
+// Tests: class "NotNow.FilesDialog", WM_COMMAND IDOK / IDCANCEL answer it.
 namespace filesdialog {
 struct Spec {
     std::wstring title, text, confirm, cancel;
@@ -265,7 +265,7 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
     WNDCLASSW type{};
     type.lpfnWndProc = proc;
     type.hInstance = instance;
-    type.lpszClassName = L"Shellarchy.FilesDialog";
+    type.lpszClassName = L"NotNow.FilesDialog";
     type.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     bool registered = RegisterClassW(&type) != 0;
     State d;

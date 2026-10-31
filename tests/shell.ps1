@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $scriptPath=Join-Path $PSScriptRoot '..\shell.ps1'
 $testId=[string]$PID+'-'+[Guid]::NewGuid().ToString('N')
-$scope='Software\Shellarchy.Tests\Shell'+$testId
+$scope='Software\NotNow.Tests\Shell'+$testId
 $state=[IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot,'..',$BuildDirectory,"shell-test-$testId"))
 $path="$scope\Microsoft\Windows\CurrentVersion\Policies\System"
 $root=[Microsoft.Win32.Registry]::CurrentUser
@@ -13,7 +13,7 @@ function Invoke-Shell($action,[switch]$Force){& $scriptPath -Action $action -Bui
 try{
     Invoke-Shell Plan;Check (!(Test-Path -LiteralPath $state)) 'Plan creates no backup directory'
     Invoke-Shell Enable
-    $key=$root.OpenSubKey($path);$installed=$key.GetValue('Shell');$key.Dispose();Check ([IO.Path]::IsPathRooted($installed) -and [IO.File]::Exists($installed) -and $installed -like '*ShellarchySession.exe') 'CustomShell stores existing executable filename without command-line quoting'
+    $key=$root.OpenSubKey($path);$installed=$key.GetValue('Shell');$key.Dispose();Check ([IO.Path]::IsPathRooted($installed) -and [IO.File]::Exists($installed) -and $installed -like '*NotNowSession.exe') 'CustomShell stores existing executable filename without command-line quoting'
     $backup=Join-Path $state 'shell-policy-backup.json';$first=[IO.File]::ReadAllText($backup)
     Invoke-Shell Enable;Check ([IO.File]::ReadAllText($backup) -ceq $first) 'Repeated Enable preserves original backup'
     $key=$root.CreateSubKey($path);$key.SetValue('Shell','another-shell.exe');$key.Dispose()
@@ -44,8 +44,8 @@ try{
     $legacyBytes=[IO.File]::ReadAllText($legacyBackup)
     $key=$root.CreateSubKey($path);$key.SetValue('Shell',$oldSession,[Microsoft.Win32.RegistryValueKind]::String);$key.Dispose()
     & $scriptPath -Action Enable -BuildDirectory $BuildDirectory -RegistryRoot $scope
-    Check ((Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Shellarchy\shell-policy-backup.json')) -and [IO.File]::ReadAllText($legacyBackup) -ceq $legacyBytes) 'Enable finds legacy default backup before first core migration and preserves it'
+    Check ((Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'NotNow\shell-policy-backup.json')) -and [IO.File]::ReadAllText($legacyBackup) -ceq $legacyBytes) 'Enable finds legacy default backup before first core migration and preserves it'
     & $scriptPath -Action Restore -BuildDirectory $BuildDirectory -RegistryRoot $scope
     $key=$root.OpenSubKey($path);Check (@($key.GetValueNames()) -notcontains 'Shell') 'Default-path Restore uses preserved pre-brand policy';$key.Dispose()
     Write-Host "$checks shell checks passed in isolated registry scope"
-}finally{$env:LOCALAPPDATA=$originalLocalAppData;if($scope -like 'Software\Shellarchy.Tests\Shell*'){$root.DeleteSubKeyTree($scope,$false)};$root.Dispose()}
+}finally{$env:LOCALAPPDATA=$originalLocalAppData;if($scope -like 'Software\NotNow.Tests\Shell*'){$root.DeleteSubKeyTree($scope,$false)};$root.Dispose()}

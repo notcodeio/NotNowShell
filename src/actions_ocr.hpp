@@ -1,5 +1,5 @@
 #pragma once
-// "Recognize text (OCR)" of Shellarchy Actions on Windows.Media.Ocr (part of Windows 10/11; the languages are the ones installed for the user's profile
+// "Recognize text (OCR)" of NotNow Actions on Windows.Media.Ocr (part of Windows 10/11; the languages are the ones installed for the user's profile
 // plus English/Russian when present). No SDK projection: the WinRT interfaces are called by vtable slot like pdf_render.hpp does (the slot numbers were
 // read from the Windows metadata). The picture is decoded with WIC (EXIF turn applied), scaled down to the engine's limit, handed over as a
 // SoftwareBitmap, and the recognised text is written to "name.txt" (UTF-8 with BOM, so Notepad shows it right) through the hidden temp file.

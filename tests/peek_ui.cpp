@@ -1,9 +1,9 @@
-// The quick preview window (ShellarchyPeek.exe) on a private desktop, with fixture files:
+// The quick preview window (NotNowPeek.exe) on a private desktop, with fixture files:
 //  * it opens on a file and names it in the window title; Right / Left step through the files next to it (folders first, wrapping);
 //  * a second start with the same file closes the window, with another file switches to it (the second process ends at once);
 //  * Space closes the window and the process ends; an unavailable file is shown with a message, not a crash; a start from Explorer
 //    that names no window does nothing.
-//   peek-tests.exe <ShellarchyPeek.exe>
+//   peek-tests.exe <NotNowPeek.exe>
 #include "suite_lock.hpp"
 #include "../src/common.hpp"
 #include <functional>
@@ -29,13 +29,13 @@ static bool until(const std::function<bool()>& condition, int ms = 8000) {
     return condition();
 }
 static std::wstring exe, directory, deskName;
-static HWND peek() { return FindWindowW(L"Shellarchy.Peek", nullptr); }
+static HWND peek() { return FindWindowW(L"NotNow.Peek", nullptr); }
 static int peekCount() {
     int n = 0;
     EnumWindows([](HWND w, LPARAM p) -> BOOL {
         wchar_t cls[64]{};
         GetClassNameW(w, cls, 64);
-        if (!wcscmp(cls, L"Shellarchy.Peek")) ++*(int*)p;
+        if (!wcscmp(cls, L"NotNow.Peek")) ++*(int*)p;
         return TRUE;
     }, (LPARAM)&n);
     return n;
@@ -79,7 +79,7 @@ int wmain(int argc, wchar_t** argv) {
     writeFile(directory + L"\\c.txt", "gamma\n");
     auto ini = std::wstring(temp) + L"peek-test-" + std::to_wstring(GetCurrentProcessId()) + L".ini"; // not inside the folder that is browsed
     WritePrivateProfileStringW(L"appearance", L"glass", L"0", ini.c_str());
-    deskName = L"Shellarchy.PeekTest." + std::to_wstring(GetCurrentProcessId());
+    deskName = L"NotNow.PeekTest." + std::to_wstring(GetCurrentProcessId());
     auto desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");
     auto config = L"--config \"" + ini + L"\" ";
@@ -133,17 +133,17 @@ int wmain(int argc, wchar_t** argv) {
     auto pinnedOne = spawn(config + L"--path \"" + directory + L"\\a.txt\"");
     check(until([] { return peek() != nullptr && titled(L"a.txt"); }), "pin: the preview opens");
     key('P');
-    check(until([] { return GetPropW(peek(), L"Shellarchy.PeekPinned") != nullptr; }), "pin: P pins the window");
+    check(until([] { return GetPropW(peek(), L"NotNow.PeekPinned") != nullptr; }), "pin: P pins the window");
     auto second = spawn(config + L"--path \"" + directory + L"\\b.txt\"");
     check(until([] { return peekCount() == 2; }), "pin: another file opens a second window");
     check(!ended(second, 500), "pin: the second process keeps running");
     key('P');
-    check(until([] { return GetPropW(peek(), L"Shellarchy.PeekPinned") == nullptr || peekCount() == 2; }), "pin: still two windows");
+    check(until([] { return GetPropW(peek(), L"NotNow.PeekPinned") == nullptr || peekCount() == 2; }), "pin: still two windows");
     for (int i = 0; i < 4 && peekCount() > 0; ++i) {
         EnumWindows([](HWND w, LPARAM) -> BOOL {
             wchar_t cls[64]{};
             GetClassNameW(w, cls, 64);
-            if (!wcscmp(cls, L"Shellarchy.Peek")) PostMessageW(w, WM_KEYDOWN, VK_ESCAPE, 0);
+            if (!wcscmp(cls, L"NotNow.Peek")) PostMessageW(w, WM_KEYDOWN, VK_ESCAPE, 0);
             return TRUE;
         }, 0);
         Sleep(400);

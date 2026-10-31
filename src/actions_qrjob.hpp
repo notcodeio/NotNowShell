@@ -1,5 +1,5 @@
 #pragma once
-// "Read QR code" job of Shellarchy Actions: the picture is decoded with WIC (actionsocr::load), zxing-cpp (actions_qr.hpp) reads every QR code in it,
+// "Read QR code" job of NotNow Actions: the picture is decoded with WIC (actionsocr::load), zxing-cpp (actions_qr.hpp) reads every QR code in it,
 // the texts go to "name-qr.txt" (UTF-8 with BOM, one per line) and into the report that "Copy text" puts on the clipboard.
 #include "actions_ocr.hpp"
 #include "actions_qr.hpp"

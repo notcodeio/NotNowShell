@@ -13,12 +13,12 @@ static render::Device* graphics=nullptr;
 static Host service{};
 static bool demonstration=false;
 static std::function<void()> popupCheck;
-extern "C" __declspec(dllexport) BOOL ShellarchyQueryGroups(groupui::Snapshot* result) {
+extern "C" __declspec(dllexport) BOOL NotNowQueryGroups(groupui::Snapshot* result) {
     if(!result||result->size!=sizeof(*result)||!data)return FALSE;
     *result=*data;return TRUE;
 }
-extern "C" __declspec(dllexport) BOOL ShellarchyGroupCommand(const groupui::Request* request) {
-    if(!request||!IsWindow(request->source)||(std::uint64_t)(UINT_PTR)GetPropW(request->source,L"Shellarchy.Generation")!=request->generation)return FALSE;
+extern "C" __declspec(dllexport) BOOL NotNowGroupCommand(const groupui::Request* request) {
+    if(!request||!IsWindow(request->source)||(std::uint64_t)(UINT_PTR)GetPropW(request->source,L"NotNow.Generation")!=request->generation)return FALSE;
     lastRequest=*request;
     if(request->operation==GroupSelect) {
         data->cards[0].selected=request->source;
@@ -54,17 +54,17 @@ static VARIANT child(LONG id) {VARIANT value{};value.vt=VT_I4;value.lVal=id;retu
 static void run(bool show) {
     Runtime runtime;
     wchar_t path[32768]{};GetModuleFileNameW(nullptr,path,32768);
-    runtime.config=path;runtime.config=runtime.config.substr(0,runtime.config.find_last_of(L"\\/"))+L"\\shellarchy.ini";
+    runtime.config=path;runtime.config=runtime.config.substr(0,runtime.config.find_last_of(L"\\/"))+L"\\notnow.ini";
     if(!show) {
         runtime.original=GetThreadDesktop(GetCurrentThreadId());
-        auto name=L"Shellarchy.GroupUI."+std::to_wstring(GetCurrentProcessId());
+        auto name=L"NotNow.GroupUI."+std::to_wstring(GetCurrentProcessId());
         runtime.desktop=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
         check(runtime.desktop&&SetThreadDesktop(runtime.desktop),"isolated group strip desktop");
     }
     check(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"group UI accessibility apartment");
     WNDCLASSW definition{};definition.hInstance=GetModuleHandleW(nullptr);definition.lpfnWndProc=controllerProc;definition.lpszClassName=L"GroupUI.Fixture";
     check(RegisterClassW(&definition)!=0,"register group UI fixture");
-    auto controller=CreateWindowExW(show?WS_EX_APPWINDOW|WS_EX_NOACTIVATE:WS_EX_TOOLWINDOW,definition.lpszClassName,L"Shellarchy · Groups preview",
+    auto controller=CreateWindowExW(show?WS_EX_APPWINDOW|WS_EX_NOACTIVATE:WS_EX_TOOLWINDOW,definition.lpszClassName,L"NotNow Shell · Groups preview",
         show?WS_OVERLAPPEDWINDOW:WS_POPUP,0,0,1,1,nullptr,nullptr,definition.hInstance,nullptr);
     runtime.windows.push_back(controller);
     service={controller,runtime.config.c_str(),FALSE};renderer=&runtime.groups;graphics=&runtime.device;
@@ -76,12 +76,12 @@ static void run(bool show) {
     int left=info.rcWork.left+(info.rcWork.right-info.rcWork.left-width)/2;
     int top=info.rcWork.top+120;
     for(UINT index=0;index<data->members;++index) {
-        auto title=std::wstring(index==0?L"Files · Проект Shellarchy":index==1?L"Редактор · tiling_groups.cpp":index==2?L"Браузер · Документация":L"Терминал · Проверки");
+        auto title=std::wstring(index==0?L"Files · Проект NotNow Shell":index==1?L"Редактор · tiling_groups.cpp":index==2?L"Браузер · Документация":L"Терминал · Проверки");
         if(!show)title+=L" #"+std::to_wstring(index);
         auto window=CreateWindowExW(WS_EX_TOOLWINDOW,definition.lpszClassName,title.c_str(),WS_OVERLAPPEDWINDOW,
             left,top+42,width,520,nullptr,nullptr,definition.hInstance,nullptr);
         check(window!=nullptr,"create generation-tagged UI fixture");runtime.windows.push_back(window);
-        SetPropW(window,L"Shellarchy.Generation",(HANDLE)(UINT_PTR)(index+100));
+        SetPropW(window,L"NotNow.Generation",(HANDLE)(UINT_PTR)(index+100));
         auto& member=data->windows[index];member.window=window;member.monitor=monitor;member.generation=index+100;member.available=TRUE;
         wcsncpy(member.title,title.c_str(),159);data->choices[index]=member;
     }
@@ -91,7 +91,7 @@ static void run(bool show) {
         if(show&&!russian)continue;
         tr::setLanguage(russian?L"ru":L"en");
         runtime.groups.update(runtime.device,service,true);pump();
-        auto strip=FindWindowW(L"Shellarchy.GroupTabs",nullptr);
+        auto strip=FindWindowW(L"NotNow.GroupTabs",nullptr);
         check(strip&&IsWindowVisible(strip),"actual Direct2D or fallback group strip appears");
         IAccessible* accessible=nullptr;
         check(SUCCEEDED(AccessibleObjectFromWindow(strip,OBJID_CLIENT,IID_IAccessible,(void**)&accessible))&&accessible,
@@ -130,7 +130,7 @@ static void run(bool show) {
         data->windows[0]=old;++data->members;++data->cards[0].count;
         data->cards[0].header.right=data->cards[0].header.left+80;
         runtime.groups.update(runtime.device,service);pump();
-        strip=FindWindowW(L"Shellarchy.GroupTabs",nullptr);
+        strip=FindWindowW(L"NotNow.GroupTabs",nullptr);
         RECT bounds{};GetWindowRect(strip,&bounds);
         check(bounds.right-bounds.left==80,"narrow group header stays within allocated geometry");
         runtime.groups.destroy();data->cards[0].header.right=data->cards[0].header.left+width;
@@ -143,7 +143,7 @@ static void run(bool show) {
         int pageChecks=0;
         popupCheck=[&] {
             check(++pageChecks<=20,"paged tab menu has bounded navigation");
-            auto menu=FindWindowW(L"Shellarchy.Menu",nullptr);
+            auto menu=FindWindowW(L"NotNow.Menu",nullptr);
             IAccessible* accessible=nullptr;
             check(menu&&SUCCEEDED(AccessibleObjectFromWindow(menu,OBJID_CLIENT,IID_IAccessible,(void**)&accessible)),"paged tab menu exposes actual kit accessibility");
             LONG count=0;accessible->get_accChildCount(&count);
@@ -159,17 +159,17 @@ static void run(bool show) {
             accessible->Release();
             if(!desired)PostMessageW(controller,WM_APP+81,0,0);
         };
-        auto strip=FindWindowW(L"Shellarchy.GroupTabs",nullptr);RECT client{};GetClientRect(strip,&client);
+        auto strip=FindWindowW(L"NotNow.GroupTabs",nullptr);RECT client{};GetClientRect(strip,&client);
         PostMessageW(controller,WM_APP+81,0,0);
         SendMessageW(strip,WM_LBUTTONUP,0,MAKELPARAM(client.right-8,client.bottom/2));
         check(until([]{return lastRequest.operation==GroupSelect&&lastRequest.generation==data->windows[data->members-1].generation;}),
               "last overflow tab is selected through real paged menu");popupCheck={};runtime.groups.destroy();
         WNDCLASSW registered{};
-        check(!GetClassInfoW(GetModuleHandleW(nullptr),L"Shellarchy.Menu",&registered),"completed paged popup releases callback class registration");
-        ui::TilingGroups fallback{L"Shellarchy.LauncherGroupTabs"};fallback.update(runtime.device,service);pump();
-        check(FindWindowW(L"Shellarchy.LauncherGroupTabs",nullptr)!=nullptr,"launcher fallback owns independent registered strip class");fallback.destroy();
+        check(!GetClassInfoW(GetModuleHandleW(nullptr),L"NotNow.Menu",&registered),"completed paged popup releases callback class registration");
+        ui::TilingGroups fallback{L"NotNow.LauncherGroupTabs"};fallback.update(runtime.device,service);pump();
+        check(FindWindowW(L"NotNow.LauncherGroupTabs",nullptr)!=nullptr,"launcher fallback owns independent registered strip class");fallback.destroy();
         runtime.groups.update(runtime.device,service);pump();data->count=0;runtime.groups.update(runtime.device,service);
-        check(!FindWindowW(L"Shellarchy.GroupTabs",nullptr),"empty scene removes all strips without background timer");
+        check(!FindWindowW(L"NotNow.GroupTabs",nullptr),"empty scene removes all strips without background timer");
     }
     runtime.groups.destroy();data.reset();CoUninitialize();
 }

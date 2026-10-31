@@ -50,7 +50,7 @@ static DWORD exitCode(PROCESS_INFORMATION pi) {
 }
 static bool ready(const wchar_t* cls) {
     auto w = FindWindowW(cls, nullptr);
-    return w && GetPropW(w, L"Shellarchy.ConfigRevision");
+    return w && GetPropW(w, L"NotNow.ConfigRevision");
 }
 static void closeCore(PROCESS_INFORMATION pi, const wchar_t* cls, const wchar_t* watcher) {
     auto window = FindWindowW(cls, nullptr);
@@ -121,7 +121,7 @@ static int runLegacyFixture() {
     RegisterClassW(&wc);
     auto controller = CreateWindowW(wc.lpszClassName, L"legacy protocol fixture", 0, 0, 0, 0, 0, nullptr, nullptr,
                                     wc.hInstance, nullptr);
-    wc.lpszClassName = L"AetherUI.Recovery";
+    wc.lpszClassName = L"Shellarchy.Recovery";
     RegisterClassW(&wc);
     auto recovery = CreateWindowW(wc.lpszClassName, L"legacy recovery fixture", 0, 0, 0, 0, 0, nullptr, nullptr,
                                   wc.hInstance, nullptr);
@@ -147,11 +147,11 @@ int wmain(int argc, wchar_t** argv) {
     fs::path newExe = fs::absolute(argv[1]), oldExe = fs::absolute(legacyFixture ? argv[0] : argv[2]);
     wchar_t temp[32768];
     check(GetTempPathW(32768, temp), "temporary root");
-    fs::path root = fs::path(temp) / (L"shellarchy-upgrade-" + std::to_wstring(GetCurrentProcessId()));
+    fs::path root = fs::path(temp) / (L"notnow-upgrade-" + std::to_wstring(GetCurrentProcessId()));
     check(!bm::present(root) && bm::directories(root), "unique upgrade root");
     auto work = (root / L"work.ini").wstring(), task = (root / L"task.ini").wstring(),
          snap = (root / L"snap.ini").wstring();
-    for (auto prefix : {L"AETHERUI_", L"SHELLARCHY_"}) {
+    for (auto prefix : {L"SHELLARCHY_", L"NOTNOW_"}) {
         check(SetEnvironmentVariableW((std::wstring(prefix) + L"FAKE_WORKAREA").c_str(), work.c_str()),
               "fake work area inherited");
         check(SetEnvironmentVariableW((std::wstring(prefix) + L"FAKE_TASKBAR").c_str(), task.c_str()),
@@ -163,13 +163,13 @@ int wmain(int argc, wchar_t** argv) {
     check(SetEnvironmentVariableW(L"LOCALAPPDATA", local.c_str()) &&
               SetEnvironmentVariableW(L"APPDATA", roaming.c_str()),
           "private APPDATA and LOCALAPPDATA inherited");
-    desktop = L"Shellarchy.Upgrade." + std::to_wstring(GetCurrentProcessId());
+    desktop = L"NotNow.Upgrade." + std::to_wstring(GetCurrentProcessId());
     auto before = GetThreadDesktop(GetCurrentThreadId());
     auto desk = CreateDesktopW(desktop.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "isolated upgrade desktop");
     check(workarea::set(monitor, monitor.work, false) && taskbar::set(2, false), "fake system initial state");
     {
-        auto oldConfig = root / L"portable" / bm::LegacyIni, newConfig = root / L"portable" / L"shellarchy.ini";
+        auto oldConfig = root / L"portable" / bm::LegacyIni, newConfig = root / L"portable" / L"notnow.ini";
         config(oldConfig);
         check(bm::writeText(oldConfig.wstring() + L".history.ini", L"recent applications"), "portable history fixture");
         legacyJournal(oldConfig.wstring() + L".recovery", monitor);
@@ -178,7 +178,7 @@ int wmain(int argc, wchar_t** argv) {
         check(workarea::set(monitor, cut, false) && taskbar::set(3, false),
               "simulate the old crashed shell with hidden taskbar");
         auto pi = spawn(newExe, L"--config " + bm::quoteArgument(oldConfig.wstring()));
-        check(until([] { return ready(L"Shellarchy.Controller"); }), "new core starts from legacy portable config");
+        check(until([] { return ready(L"NotNow.Controller"); }), "new core starts from legacy portable config");
         check(bm::present(newConfig) && !bm::present(oldConfig), "core resolves renamed portable config");
         check(GetPrivateProfileIntW(L"taskbar", L"flags", 99, task.c_str()) == 2,
               "legacy recovery restores fake taskbar before startup");
@@ -187,7 +187,7 @@ int wmain(int argc, wchar_t** argv) {
         check(GetPrivateProfileIntW(L"modules", L"panel", 99, newConfig.c_str()) == 0,
               "startup does not seed over migrated settings");
         check(bm::present(newConfig.wstring() + L".history.ini"), "core migrates portable companions");
-        closeCore(pi, L"Shellarchy.Controller", L"Shellarchy.Recovery");
+        closeCore(pi, L"NotNow.Controller", L"NotNow.Recovery");
     }
     {
         auto oldConfig = root / L"old-running.ini";
@@ -195,25 +195,25 @@ int wmain(int argc, wchar_t** argv) {
         auto old = spawn(oldExe, (legacyFixture ? L"--legacy-fixture --config " : L"--config ") +
                                      bm::quoteArgument(oldConfig.wstring()));
         check(until([] {
-                  return FindWindowW(L"AetherUI.Controller", nullptr) && FindWindowW(L"AetherUI.Recovery", nullptr);
+                  return FindWindowW(L"Shellarchy.Controller", nullptr) && FindWindowW(L"Shellarchy.Recovery", nullptr);
               }),
               "actual old core and watchdog run");
         auto attempted = spawn(newExe, L"--config " + bm::quoteArgument(oldConfig.wstring()));
         check(exitCode(attempted) == 14, "new core refuses an actual running old core");
-        closeCore(old, L"AetherUI.Controller", L"AetherUI.Recovery");
+        closeCore(old, L"Shellarchy.Controller", L"Shellarchy.Recovery");
         auto next = spawn(newExe, L"--config " + bm::quoteArgument(oldConfig.wstring()));
-        check(until([] { return ready(L"Shellarchy.Controller"); }), "new core starts after old owner exits");
+        check(until([] { return ready(L"NotNow.Controller"); }), "new core starts after old owner exits");
         auto backwards = spawn(oldExe, (legacyFixture ? L"--legacy-fixture --config " : L"--config ") +
                                            bm::quoteArgument(oldConfig.wstring()));
         check(exitCode(backwards) == 1, "actual old core refuses the new core's shared legacy guard");
-        closeCore(next, L"Shellarchy.Controller", L"Shellarchy.Recovery");
+        closeCore(next, L"NotNow.Controller", L"NotNow.Recovery");
     }
     {
         auto oldConfig = fs::path(roaming) / bm::LegacyName / bm::LegacyIni;
         config(oldConfig);
         check(bm::writeText(fs::path(local) / bm::LegacyName / L"desktop-icons.ini", L"nudge done"),
               "legacy LOCALAPPDATA fixture");
-        auto keyPath = L"Software\\Shellarchy.Tests\\Upgrade." + std::to_wstring(GetCurrentProcessId());
+        auto keyPath = L"Software\\NotNow.Tests\\Upgrade." + std::to_wstring(GetCurrentProcessId());
         HKEY key = nullptr;
         check(RegCreateKeyExW(HKEY_CURRENT_USER, keyPath.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &key,
                               nullptr) == ERROR_SUCCESS,
@@ -223,27 +223,27 @@ int wmain(int argc, wchar_t** argv) {
                              DWORD((command.size() + 1) * 2)) == ERROR_SUCCESS,
               "legacy Run entry fixture");
         auto pi = spawn(newExe, L"--user-config --autostart-key " + bm::quoteArgument(keyPath));
-        check(until([] { return ready(L"Shellarchy.Controller"); }),
+        check(until([] { return ready(L"NotNow.Controller"); }),
               "normal per-user start migrates before seeding defaults");
-        check(bm::present(fs::path(roaming) / L"Shellarchy" / L"shellarchy.ini"), "APPDATA configuration relocated");
-        check(bm::present(fs::path(local) / L"Shellarchy" / L"desktop-icons.ini"), "LOCALAPPDATA state relocated");
+        check(bm::present(fs::path(roaming) / L"NotNow" / L"notnow.ini"), "APPDATA configuration relocated");
+        check(bm::present(fs::path(local) / L"NotNow" / L"desktop-icons.ini"), "LOCALAPPDATA state relocated");
         bm::RegistryValue legacy, current;
         check(bm::registryValue(key, bm::LegacyName, legacy) && !legacy.present &&
-                  bm::registryValue(key, L"Shellarchy", current) && current.present,
+                  bm::registryValue(key, L"NotNow", current) && current.present,
               "core migrates Run only inside selected test key");
-        closeCore(pi, L"Shellarchy.Controller", L"Shellarchy.Recovery");
+        closeCore(pi, L"NotNow.Controller", L"NotNow.Recovery");
         RegCloseKey(key);
         check(RegDeleteTreeW(HKEY_CURRENT_USER, keyPath.c_str()) == ERROR_SUCCESS, "isolated Run key removed");
     }
     {
-        auto mixed = root / L"mixed", mixedExe = mixed / L"Shellarchy.exe", mixedConfig = mixed / L"test.ini";
+        auto mixed = root / L"mixed", mixedExe = mixed / L"NotNow.exe", mixedConfig = mixed / L"test.ini";
         check(bm::atomicCopy(newExe, mixedExe), "mixed installation contains new core");
         auto oldDll =
             legacyFixture ? newExe.parent_path() / L"brand-legacy-module.dll" : oldExe.parent_path() / L"windows.dll";
         check(bm::atomicCopy(oldDll, mixed / L"windows.dll"), "mixed installation contains old ABI DLL");
         config(mixedConfig, true);
         auto marker = (mixed / L"old-module-started").wstring();
-        check(SetEnvironmentVariableW(L"SHELLARCHY_BAD_MODULE_CALLED", marker.c_str()),
+        check(SetEnvironmentVariableW(L"NOTNOW_BAD_MODULE_CALLED", marker.c_str()),
               "old module Start trap installed");
         auto pi = spawn(mixedExe, L"--config " + bm::quoteArgument(mixedConfig.wstring()));
         check(until([&] {
@@ -266,7 +266,7 @@ int wmain(int argc, wchar_t** argv) {
               }),
               "mixed ABI error is dismissible and exits within bounded time");
         check(exitCode(pi) == 5 && !bm::present(marker), "old DLL is rejected before Start runs");
-        check(until([] { return !FindWindowW(L"Shellarchy.Recovery", nullptr); }),
+        check(until([] { return !FindWindowW(L"NotNow.Recovery", nullptr); }),
               "mixed-install watcher restores before exit");
         check(GetPrivateProfileIntW(L"taskbar", L"flags", 99, task.c_str()) == 2 &&
                   journal::box(workarea::all().front().work) == journal::box(monitor.work),
@@ -276,7 +276,7 @@ int wmain(int argc, wchar_t** argv) {
     CloseDesktop(desk);
     for (auto handle : children) CloseHandle(handle);
     check(fs::equivalent(root.parent_path(), fs::path(temp)) &&
-              root.filename().wstring().find(L"shellarchy-upgrade-") == 0,
+              root.filename().wstring().find(L"notnow-upgrade-") == 0,
           "cleanup stays inside private temporary root");
     std::error_code ec;
     // A vanished watchdog window precedes process/image teardown on Windows.

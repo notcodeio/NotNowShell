@@ -50,8 +50,8 @@ static LRESULT CALLBACK fixture(HWND window, UINT message, WPARAM first, LPARAM 
             SetBkMode(context, TRANSPARENT);
             SetTextColor(context, RGB(198, 208, 245));
             DrawTextW(context, frameDemonstration ?
-                       L"Рамка активного окна Shellarchy\n\nНастоящий прозрачный слой: не меняет приложение,\nне перехватывает клики и не получает фокус.\n\nОкна пользователя и его INI не изменяются." :
-                       L"Тестовый стенд обратной связи Shellarchy\n\nПодсветка и уведомление — настоящие компоненты.\nОкна пользователя и его INI не изменяются.",
+                       L"Рамка активного окна NotNow\n\nНастоящий прозрачный слой: не меняет приложение,\nне перехватывает клики и не получает фокус.\n\nОкна пользователя и его INI не изменяются." :
+                       L"Тестовый стенд обратной связи NotNow\n\nПодсветка и уведомление — настоящие компоненты.\nОкна пользователя и его INI не изменяются.",
                        -1, &bounds, DT_LEFT | DT_TOP | DT_WORDBREAK);
         }
         EndPaint(window, &painting);
@@ -139,14 +139,14 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
     page.adjust(0, true);
     page.key('A', 0);
     check(page.flush() && ini(host.config, L"keys", L"focusLeft") == L"Ctrl+Alt+Left" &&
-              GetPropW(window, L"Shellarchy.SettingsInvalid"), "ordinary typing key rejected without overwriting binding");
+              GetPropW(window, L"NotNow.SettingsInvalid"), "ordinary typing key rejected without overwriting binding");
     page.adjust(0, true);
     page.key(VK_BACK, 0);
     check(page.flush() && ini(host.config, L"keys", L"focusLeft").empty(), "optional shortcut can be cleared");
     page.adjust(0, true);
     page.key(VK_SPACE, MOD_CONTROL | MOD_ALT);
     check(page.flush() && ini(host.config, L"keys", L"focusLeft").empty() &&
-              GetPropW(window, L"Shellarchy.SettingsInvalid"), "duplicate launcher chord rejected");
+              GetPropW(window, L"NotNow.SettingsInvalid"), "duplicate launcher chord rejected");
     check(page.resetSection() && page.flush(), "key reset clears invalid drafts and optional bindings");
     page.group = 4;
     WritePrivateProfileStringW(L"tray", L"indicators", L"files", host.config);
@@ -182,10 +182,10 @@ static void frameChecks(const Host& host, HWND source, HWND controller) {
     auto originalStyle = GetWindowLongPtrW(source, GWL_STYLE);
     auto foreground = GetForegroundWindow();
     frame.update(true, source);
-    auto border = FindWindowW(L"Shellarchy.TilingFrame", nullptr);
+    auto border = FindWindowW(L"NotNow.TilingFrame", nullptr);
     check(border && IsWindowVisible(border), "active frame appears for managed lifetime");
     check(GetForegroundWindow() == foreground &&
-              (HWND)GetPropW(border, L"Shellarchy.Frame.Target") == source, "frame identifies target without stealing focus");
+              (HWND)GetPropW(border, L"NotNow.Frame.Target") == source, "frame identifies target without stealing focus");
     check(GetWindowLongPtrW(border, GWL_EXSTYLE) & WS_EX_NOACTIVATE &&
               GetWindowLongPtrW(border, GWL_EXSTYLE) & WS_EX_TRANSPARENT &&
               SendMessageW(border, WM_NCHITTEST, 0, 0) == HTTRANSPARENT, "frame is nonactivating and click through");
@@ -201,7 +201,7 @@ static void frameChecks(const Host& host, HWND source, HWND controller) {
     BYTE opacity = 0;
     DWORD flags = 0;
     GetLayeredWindowAttributes(border, nullptr, &opacity, &flags);
-    check(opacity == 255 && !GetPropW(border, L"Shellarchy.Frame.Animating"), "motion off presents immediately without animation timer");
+    check(opacity == 255 && !GetPropW(border, L"NotNow.Frame.Animating"), "motion off presents immediately without animation timer");
     auto resources = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
     frameProcedure = (WNDPROC)SetWindowLongPtrW(border, GWLP_WNDPROC, (LONG_PTR)countFramePositions);
     frameRepositions = 0;
@@ -214,24 +214,24 @@ static void frameChecks(const Host& host, HWND source, HWND controller) {
         WritePrivateProfileStringW(L"windows", L"borderWidth", configured.c_str(), host.config);
         frame.configure(host);
         frame.update(true, source);
-        check((UINT_PTR)GetPropW(border, L"Shellarchy.Frame.Width") == (UINT)MulDiv(width, GetDpiForWindow(border), 96),
+        check((UINT_PTR)GetPropW(border, L"NotNow.Frame.Width") == (UINT)MulDiv(width, GetDpiForWindow(border), 96),
               "configured border width scales in overlay DPI, not target application DPI");
     }
-    SetPropW(source, L"Shellarchy.Floating", (HANDLE)1);
+    SetPropW(source, L"NotNow.Floating", (HANDLE)1);
     frame.update(true, source);
     check(!IsWindowVisible(border), "floating window has no tiled frame");
-    RemovePropW(source, L"Shellarchy.Floating");
+    RemovePropW(source, L"NotNow.Floating");
     frame.update(true, source);
-    SetPropW(source, L"Shellarchy.Generation", (HANDLE)124);
+    SetPropW(source, L"NotNow.Generation", (HANDLE)124);
     frame.tick(GetTickCount64() + 1000);
     check(!IsWindowVisible(border), "fade tick cannot follow a replacement lifetime");
-    SetPropW(source, L"Shellarchy.Generation", (HANDLE)123);
+    SetPropW(source, L"NotNow.Generation", (HANDLE)123);
     WritePrivateProfileStringW(L"windows", L"motion", L"system", host.config);
     frame.configure(host);
     frame.update(true, source);
     frame.tick(GetTickCount64() + 1000);
     GetLayeredWindowAttributes(border, nullptr, &opacity, &flags);
-    check(opacity == 255 && !GetPropW(border, L"Shellarchy.Frame.Animating"), "system fade finishes and releases timer");
+    check(opacity == 255 && !GetPropW(border, L"NotNow.Frame.Animating"), "system fade finishes and releases timer");
     frame.update(true, controller);
     check(!IsWindowVisible(border), "unmanaged dialog or foreground hides old frame");
     frame.update(true, source);
@@ -258,7 +258,7 @@ static void frameChecks(const Host& host, HWND source, HWND controller) {
     check(!IsWindowVisible(border), "live border preference disables layer");
     frame.destroy();
     GetWindowRect(source, &bounds);
-    check(!FindWindowW(L"Shellarchy.TilingFrame", nullptr) && EqualRect(&bounds, &original) &&
+    check(!FindWindowW(L"NotNow.TilingFrame", nullptr) && EqualRect(&bounds, &original) &&
               GetWindowLongPtrW(source, GWL_STYLE) == originalStyle, "frame release leaves application geometry and style unchanged");
     WritePrivateProfileStringW(L"windows", L"activeBorder", nullptr, host.config);
     WritePrivateProfileStringW(L"windows", L"motion", nullptr, host.config);
@@ -274,7 +274,7 @@ int main(int argc, char** argv) {
     auto originalDesktop = GetThreadDesktop(GetCurrentThreadId());
     HDESK desktop = nullptr;
     if (!demonstration) {
-        auto name = L"Shellarchy.TilingFeedback." + std::to_wstring(GetCurrentProcessId());
+        auto name = L"NotNow.TilingFeedback." + std::to_wstring(GetCurrentProcessId());
         desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
         check(desktop && SetThreadDesktop(desktop), "UI tests isolated from interactive desktop");
     }
@@ -286,7 +286,7 @@ int main(int argc, char** argv) {
     check(GetTempFileNameW(root.c_str(), L"aui", 0, config) != 0, "private feedback configuration created beside test binary");
     WritePrivateProfileStringW(L"appearance", L"background", L"181B24", config);
     if (demonstration) {
-        auto working = root + L"\\shellarchy.ini";
+        auto working = root + L"\\notnow.ini";
         for (auto key : {L"background", L"foreground", L"accent", L"muted", L"font"}) {
             auto value = ini(working.c_str(), L"appearance", key);
             if (!value.empty()) WritePrivateProfileStringW(L"appearance", key, value.c_str(), config);
@@ -295,18 +295,18 @@ int main(int argc, char** argv) {
     WNDCLASSW definition{};
     definition.hInstance = GetModuleHandleW(nullptr);
     definition.lpfnWndProc = fixture;
-    definition.lpszClassName = L"Shellarchy.TilingFeedbackFixture";
+    definition.lpszClassName = L"NotNow.TilingFeedbackFixture";
     definition.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     check(RegisterClassW(&definition) != 0, "feedback fixture class registered");
     auto controller = CreateWindowExW(WS_EX_TOOLWINDOW, definition.lpszClassName, L"Feedback controller", WS_POPUP,
                                       0, 0, 1, 1, nullptr, nullptr, definition.hInstance, nullptr);
     auto source = CreateWindowExW(demonstration ? WS_EX_APPWINDOW | WS_EX_NOACTIVATE : WS_EX_TOOLWINDOW,
-                                  definition.lpszClassName, L"Shellarchy · Стенд обратной связи",
+                                  definition.lpszClassName, L"NotNow Shell · Стенд обратной связи",
                                   WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
                                   120, 180, 820, 500, nullptr, nullptr, definition.hInstance, nullptr);
     check(controller && source, "native feedback fixtures created");
     Host host{controller, config, FALSE};
-    SetPropW(source, L"Shellarchy.Generation", (HANDLE)123);
+    SetPropW(source, L"NotNow.Generation", (HANDLE)123);
     render::Device device;
     ui::TilingNotice notice;
     ui::TilingOverlay overlay;
@@ -315,12 +315,12 @@ int main(int argc, char** argv) {
     if (demonstration) {
         tr::forced() = 2;
         notice.show(device, host, undoDemonstration ? 5 : (123 << 8) | 1, undoDemonstration ? nullptr : source);
-        auto noticeWindow = FindWindowW(L"Shellarchy.TilingNotice", nullptr);
+        auto noticeWindow = FindWindowW(L"NotNow.TilingNotice", nullptr);
         SetWindowLongPtrW(noticeWindow, GWL_EXSTYLE,
                           (GetWindowLongPtrW(noticeWindow, GWL_EXSTYLE) & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW);
         KillTimer(noticeWindow, 1);
         overlay.start(device, host, source);
-        auto overlayWindow = FindWindowW(L"Shellarchy.TilingDrop", nullptr);
+        auto overlayWindow = FindWindowW(L"NotNow.TilingDrop", nullptr);
         SetWindowLongPtrW(overlayWindow, GWL_EXSTYLE,
                           (GetWindowLongPtrW(overlayWindow, GWL_EXSTYLE) & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW);
         KillTimer(overlayWindow, 1);
@@ -340,7 +340,7 @@ int main(int argc, char** argv) {
             overlay.destroy();
             demoFrame.configure(host);
             demoFrame.update(true, source);
-            auto frameWindow = FindWindowW(L"Shellarchy.TilingFrame", nullptr);
+            auto frameWindow = FindWindowW(L"NotNow.TilingFrame", nullptr);
             SetWindowLongPtrW(frameWindow, GWLP_HWNDPARENT, (LONG_PTR)source);
             SetWindowLongPtrW(frameWindow, GWL_EXSTYLE,
                               GetWindowLongPtrW(frameWindow, GWL_EXSTYLE) | WS_EX_APPWINDOW);
@@ -365,12 +365,12 @@ int main(int argc, char** argv) {
                 for (int reason : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}) {
                     auto foreground = GetForegroundWindow();
                     notice.show(renderer, host, reason >= 3 ? reason : (123 << 8) | reason, reason >= 3 ? nullptr : source);
-                    auto card = FindWindowW(L"Shellarchy.TilingNotice", nullptr);
+                    auto card = FindWindowW(L"NotNow.TilingNotice", nullptr);
                     check(IsWindowVisible(card), "notification visible without modal loop");
                     check(GetForegroundWindow() == foreground, "notification does not steal application focus");
                     check(!(GetWindowLongPtrW(card, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP),
                           "native accessible controls retain redirected GDI content");
-                    check((UINT_PTR)GetPropW(card, L"Shellarchy.TilingNoticeReason") == (UINT)reason,
+                    check((UINT_PTR)GetPropW(card, L"NotNow.TilingNoticeReason") == (UINT)reason,
                           "notification exposes correct failure reason");
                     check(!text(card).empty() && !text(GetDlgItem(card, 11)).empty(), "notification body exposed through native accessibility");
                     auto body = GetDlgItem(card, 11);
@@ -406,7 +406,7 @@ int main(int argc, char** argv) {
                           "retry has dedicated idempotent command, rejected move only acknowledges");
                 }
                 notice.show(renderer, host, (123 << 8) | 1, source);
-                auto card = FindWindowW(L"Shellarchy.TilingNotice", nullptr);
+                auto card = FindWindowW(L"NotNow.TilingNotice", nullptr);
                 lastCommand = 0;
                 SendMessageW(GetDlgItem(card, 2), BM_CLICK, 0, 0);
                 pump();
@@ -416,7 +416,7 @@ int main(int argc, char** argv) {
                 check(commandCount == acceptedCommands, "closing notification ignores repeated action");
                 check(lastCommand == ShowSettings && noticeClosed(card), "settings action requests launcher preferences");
                 notice.show(renderer, host, (123 << 8) | 1, source);
-                card = FindWindowW(L"Shellarchy.TilingNotice", nullptr);
+                card = FindWindowW(L"NotNow.TilingNotice", nullptr);
                 MSG escape{};
                 escape.message = WM_KEYDOWN;
                 escape.wParam = VK_ESCAPE;
@@ -425,19 +425,19 @@ int main(int argc, char** argv) {
                 escape.hwnd = GetDlgItem(card, 1);
                 check(notice.filter(&escape) && noticeClosed(card), "targeted Escape dismisses notification only after its close animation");
                 notice.show(renderer, host, (123 << 8) | 1, source);
-                card = FindWindowW(L"Shellarchy.TilingNotice", nullptr);
+                card = FindWindowW(L"NotNow.TilingNotice", nullptr);
                 lastCommand = 0;
-                SetPropW(source, L"Shellarchy.Generation", (HANDLE)124);
+                SetPropW(source, L"NotNow.Generation", (HANDLE)124);
                 SendMessageW(GetDlgItem(card, 1), BM_CLICK, 0, 0);
                 pump();
                 check(!lastCommand, "stale retry cannot operate on a replacement lifetime");
                 notice.show(renderer, host, (123 << 8) | 1, source);
-                check(!FindWindowW(L"Shellarchy.TilingNotice", nullptr), "stale notification packet cannot reopen on replacement");
-                SetPropW(source, L"Shellarchy.Generation", (HANDLE)123);
+                check(!FindWindowW(L"NotNow.TilingNotice", nullptr), "stale notification packet cannot reopen on replacement");
+                SetPropW(source, L"NotNow.Generation", (HANDLE)123);
             }
             notice.destroy();
             overlay.start(renderer, host, source);
-            auto drop = FindWindowW(L"Shellarchy.TilingDrop", nullptr);
+            auto drop = FindWindowW(L"NotNow.TilingDrop", nullptr);
             check(drop != nullptr, "drop surface created");
             KillTimer(drop, 1);
             for (int dpi : {96, 120, 144, 192}) {
@@ -459,7 +459,7 @@ int main(int argc, char** argv) {
                     check(SendMessageW(drop, WM_NCHITTEST, 0, 0) == HTTRANSPARENT &&
                               GetWindowLongPtrW(drop, GWL_EXSTYLE) & WS_EX_NOACTIVATE,
                           "drop surface neither intercepts drag nor activates");
-                    check((UINT_PTR)GetPropW(drop, L"Shellarchy.Drop.Zone") == (UINT)zone && !text(drop).empty(),
+                    check((UINT_PTR)GetPropW(drop, L"NotNow.Drop.Zone") == (UINT)zone && !text(drop).empty(),
                           "drop zone and label available for inspection");
                 }
             }
@@ -467,15 +467,15 @@ int main(int argc, char** argv) {
             rejected.bounds = {100, 100, 500, 400};
             overlay.present(rejected);
             check(text(drop) == tr::get(tr::SmartCannotFit) &&
-                      (UINT_PTR)GetPropW(drop, L"Shellarchy.Drop.Allowed") == 2,
+                      (UINT_PTR)GetPropW(drop, L"NotNow.Drop.Allowed") == 2,
                   "infeasible drop has a visible explanatory state");
             overlay.end();
             check(!IsWindowVisible(drop), "drop disappears at drag end");
             overlay.start(renderer, host, source);
-            SetPropW(source, L"Shellarchy.Generation", (HANDLE)124);
+            SetPropW(source, L"NotNow.Generation", (HANDLE)124);
             overlay.tick();
             check(!IsWindowVisible(drop), "drop stops when dragged lifetime is replaced");
-            SetPropW(source, L"Shellarchy.Generation", (HANDLE)123);
+            SetPropW(source, L"NotNow.Generation", (HANDLE)123);
             overlay.destroy();
             alternative.reset();
         }

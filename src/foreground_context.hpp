@@ -19,7 +19,7 @@ class State {
         wchar_t cls[128]{};GetClassNameW(candidate,cls,128);
         if(!wcscmp(cls,L"ForegroundStaging")||!wcscmp(cls,L"XamlExplorerHostIslandWindow"))return retained();
         DWORD p=0;GetWindowThreadProcessId(candidate,&p);
-        if(p==GetCurrentProcessId()&&((!wcsncmp(cls,L"Shellarchy.",10)&&(GetWindowLongPtrW(candidate,GWL_EXSTYLE)&WS_EX_TOOLWINDOW))||!wcscmp(cls,L"Shell_TrayWnd")))return retained();
+        if(p==GetCurrentProcessId()&&((!wcsncmp(cls,L"NotNow Shell.",10)&&(GetWindowLongPtrW(candidate,GWL_EXSTYLE)&WS_EX_TOOLWINDOW))||!wcscmp(cls,L"Shell_TrayWnd")))return retained();
         if(!wcscmp(cls,L"Progman")||!wcscmp(cls,L"WorkerW")){clear();return nullptr;}
         auto root=GetAncestor(candidate,GA_ROOTOWNER);
         if(!root||!IsWindowVisible(root))root=candidate;

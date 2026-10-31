@@ -38,8 +38,8 @@ inline Table snapshot() {
     return table;
 }
 // True when an ancestor of `pid` is a launcher and `pid` itself is not a helper.
-// The walk stops at `shell` (Shellarchy itself): when Shellarchy is started from
-// Steam, everything launched from Shellarchy also descends from steam.exe.
+// The walk stops at `shell` (NotNow Shell itself): when NotNow Shell is started from
+// Steam, everything launched from NotNow Shell also descends from steam.exe.
 inline bool launchedBy(DWORD pid, const Table& table, const std::wstring& launchers, const std::wstring& helpers,
                        DWORD shell = 0) {
     auto self = table.find(pid);

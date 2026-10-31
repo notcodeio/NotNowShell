@@ -1,5 +1,5 @@
 #pragma once
-// Vector glyphs for Shellarchy's own launcher actions (folder, speaker, wifi, power, gear), drawn with
+// Vector glyphs for NotNow Shell's own launcher actions (folder, speaker, wifi, power, gear), drawn with
 // Direct2D strokes so they stay sharp at any DPI and take the theme colour.
 #include "render.hpp"
 #include <cmath>

@@ -24,7 +24,7 @@ struct Scene {
     void accentBox(float x, float y, float w, float h, float rad, float alpha) const {
         c.fill(r(x, y, w, h), rad, c.accent(alpha));
     }
-    // A window: a title strip and a few lines of "content"; `hot` is the place Shellarchy points at.
+    // A window: a title strip and a few lines of "content"; `hot` is the place NotNow Shell points at.
     void window(float x, float y, float w, float h, bool hot = false, int lines = 3) const {
         if (hot) {
             accentBox(x, y, w, h, 6, .16f);

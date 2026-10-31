@@ -50,7 +50,7 @@ int main(int argc, char**) {
     auto tooMany = names(1, 2), original = tooMany;
     check(!archive::listSevenZip(archive_test::sourceOf(tooMany), items) && items.empty(), "7z names cannot exceed declared file count");
     check(tooMany == original, "7z source is unchanged");
-#ifdef SHELLARCHY_SEVEN_BUDGETS
+#ifdef NOTNOW_SEVEN_BUDGETS
     auto ordinary = names(2, 2);
     check(archive::listSevenZip(archive_test::sourceOf(ordinary), items) && items.size() == 2, "ordinary 7z still lists its names");
     for (const auto& bytes : {names(archive::MaxItems + 1, 1), names(2, 1), seven({1, 5, 0xff}), seven({1})})

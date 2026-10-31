@@ -7,8 +7,8 @@ static void check(bool ok, const char* text) { ++checks; if (!ok) { ++failed; pr
 static LRESULT CALLBACK fixtureProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     auto result = proc(w, m, a, b);
     if (m == WM_DESTROY) {
-        propsRemoved = !GetPropW(w, L"Shellarchy.TrayAt") && !GetPropW(w, L"Shellarchy.PanelEditing") &&
-                       !GetPropW(w, L"Shellarchy.Concealed") && !GetPropW(w, L"Shellarchy.PanelIconState");
+        propsRemoved = !GetPropW(w, L"NotNow.TrayAt") && !GetPropW(w, L"NotNow.PanelEditing") &&
+                       !GetPropW(w, L"NotNow.Concealed") && !GetPropW(w, L"NotNow.PanelIconState");
     }
     return result;
 }
@@ -16,7 +16,7 @@ int main() {
     SuiteLock lock;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"Shellarchy.Batch2.Panel." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"NotNow.Batch2.Panel." + std::to_wstring(GetCurrentProcessId());
     HDESK desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     if (!desk || !SetThreadDesktop(desk)) return 2;
     host.shell = TRUE;
@@ -26,17 +26,17 @@ int main() {
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = fixtureProc;
-    wc.lpszClassName = L"Shellarchy.Panel";
+    wc.lpszClassName = L"NotNow.Panel";
     RegisterClassW(&wc);
     auto monitor = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     createPanel(monitor, nullptr, nullptr, 0);
     check(panels.size() == 1, "panel created during editing");
     if (panels.empty()) return 2;
     auto p = panels.front();
-    check(GetPropW(p->w, L"Shellarchy.PanelEditing") != nullptr, "new panel inherits editing property");
-    SetPropW(p->w, L"Shellarchy.TrayAt", (HANDLE)1);
-    SetPropW(p->w, L"Shellarchy.PanelEditing", (HANDLE)1);
-    SetPropW(p->w, L"Shellarchy.Concealed", (HANDLE)1);
+    check(GetPropW(p->w, L"NotNow.PanelEditing") != nullptr, "new panel inherits editing property");
+    SetPropW(p->w, L"NotNow.TrayAt", (HANDLE)1);
+    SetPropW(p->w, L"NotNow.PanelEditing", (HANDLE)1);
+    SetPropW(p->w, L"NotNow.Concealed", (HANDLE)1);
     DestroyWindow(p->w);
     check(propsRemoved, "panel properties removed while window still exists at WM_DESTROY");
     p->theme.free();

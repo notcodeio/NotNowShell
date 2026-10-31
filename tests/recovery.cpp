@@ -1,7 +1,7 @@
 // Crash recovery, end to end, on a private desktop. Nothing here touches the machine's real state: the work area and
-// Explorer's taskbar flags live in files (SHELLARCHY_FAKE_WORKAREA / SHELLARCHY_FAKE_TASKBAR), the desktop-icon state in a
-// private LOCALAPPDATA, Windows' Snap switches in SHELLARCHY_FAKE_SNAP. The test also checks that the real work area of the primary monitor never changed.
-//   recovery-tests.exe <Shellarchy.exe> [cycles]
+// Explorer's taskbar flags live in files (NOTNOW_FAKE_WORKAREA / NOTNOW_FAKE_TASKBAR), the desktop-icon state in a
+// private LOCALAPPDATA, Windows' Snap switches in NOTNOW_FAKE_SNAP. The test also checks that the real work area of the primary monitor never changed.
+//   recovery-tests.exe <NotNow.exe> [cycles]
 #include "suite_lock.hpp"
 #include "../src/recovery_journal.hpp"
 #include "../src/workarea.hpp"
@@ -174,31 +174,31 @@ static DWORD deadProcess(ULONGLONG* started) {
 int wmain(int argc, wchar_t** argv) {
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     if (argc < 2) return 2;
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // the same coordinates as Shellarchy.exe sees
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // the same coordinates as NotNow.exe sees
     exe = argv[1];
     int cycles = argc > 2 ? _wtoi(argv[2]) : 20;
     wchar_t temp[MAX_PATH]{};
     GetTempPathW(MAX_PATH, temp);
     directory = std::wstring(temp) + L"aui-recovery-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(directory.c_str(), nullptr);
-    config = directory + L"\\shellarchy.ini";
+    config = directory + L"\\notnow.ini";
     workStore = directory + L"\\fake-work.ini";
     taskbarStore = directory + L"\\fake-taskbar.ini";
     snapStore = directory + L"\\fake-snap.ini";
     journalFile = journal::path(config);
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", workStore.c_str());
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", taskbarStore.c_str());
-    SetEnvironmentVariableW(L"SHELLARCHY_FAKE_SNAP", snapStore.c_str());
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_WORKAREA", workStore.c_str());
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_TASKBAR", taskbarStore.c_str());
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_SNAP", snapStore.c_str());
     SetEnvironmentVariableW(L"LOCALAPPDATA", directory.c_str()); // desktop-icon state: never the user's
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    deskName = L"Shellarchy.Recovery." + std::to_wstring(GetCurrentProcessId());
+    deskName = L"NotNow.Recovery." + std::to_wstring(GetCurrentProcessId());
     desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");
     taskbarMessage = RegisterWindowMessageW(L"TaskbarCreated");
     WNDCLASSW wc{};
     wc.lpfnWndProc = listener;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"Shellarchy.RecoveryListener";
+    wc.lpszClassName = L"NotNow.RecoveryListener";
     RegisterClassW(&wc);
     auto window = CreateWindowExW(0, wc.lpszClassName, L"listener", WS_OVERLAPPEDWINDOW, 0, 0, 10, 10, nullptr, nullptr, wc.hInstance, nullptr);
     check(window != nullptr, "TaskbarCreated listener window");
@@ -238,7 +238,7 @@ int wmain(int argc, wchar_t** argv) {
         check(sameRect(realWork(), real), "the machine's real work area never changed");
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
-        check(until([&] { return processesOf(exe) == baseline; }, 10000), "no Shellarchy process is left behind");
+        check(until([&] { return processesOf(exe) == baseline; }, 10000), "no NotNow Shell process is left behind");
     }
 
     // --- 2. nobody watched: a dirty journal is healed by --recover and by the next start, twice is harmless ---
@@ -264,7 +264,7 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] {
               journal::State x;
               return journal::read(journalFile, x) == journal::Load::Ok && x.pid == pi.dwProcessId && sameRect(primary().work, beside(m, 48)) && flags() == 2 &&
-                     FindWindowW(L"Shellarchy.Panel", nullptr); // modules load after the watcher is up
+                     FindWindowW(L"NotNow.Panel", nullptr); // modules load after the watcher is up
           }),
           "the next start healed the dirty journal before doing anything of its own");
     TerminateProcess(pi.hProcess, 99);
@@ -298,7 +298,7 @@ int wmain(int argc, wchar_t** argv) {
     workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
     HANDLE torn = CreateFileW(journalFile.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     DWORD wrote = 0;
-    WriteFile(torn, "Shellarchy-journal 1\npid=12\nmoni", 30, &wrote, nullptr);
+    WriteFile(torn, "NotNow-journal 1\npid=12\nmoni", 30, &wrote, nullptr);
     CloseHandle(torn);
     check(runToEnd(L"--recover --config \"" + config + L"\"") == 0 && sameRect(primary().work, full) && loadOf() == journal::Load::Missing,
           "a torn journal is dropped and the cut strip (auto-hidden taskbar, no appbar) becomes the whole monitor");
@@ -307,7 +307,7 @@ int wmain(int argc, wchar_t** argv) {
     check(runToEnd(L"--recover --config \"" + config + L"\"") == 1 && primary().work.top == m.bounds.top + 58, "with a visible Windows taskbar the strip is not guessed away");
     seed(m, 3);
     workarea::set(m, {m.bounds.left, m.bounds.top + 58, m.bounds.right, m.bounds.bottom}, false);
-    HWND bar = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"Shellarchy.RecoveryListener", L"foreign appbar", WS_POPUP | WS_VISIBLE, m.bounds.left, m.bounds.top,
+    HWND bar = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"NotNow.RecoveryListener", L"foreign appbar", WS_POPUP | WS_VISIBLE, m.bounds.left, m.bounds.top,
                                m.bounds.right - m.bounds.left, 58, nullptr, nullptr, wc.hInstance, nullptr);
     // The test process is another process than the one that heals: its window in the strip is a foreign appbar.
     check(bar && runToEnd(L"--recover --config \"" + config + L"\"") == 1 && primary().work.top == m.bounds.top + 58, "another program's appbar window keeps its strip");

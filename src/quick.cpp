@@ -515,7 +515,7 @@ static void returnFocus() {
 static std::wstring deviceMemoryFile() {
     wchar_t base[MAX_PATH]{};
     if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH)) return L"";
-    std::wstring dir = std::wstring(base) + L"\\Shellarchy";
+    std::wstring dir = std::wstring(base) + L"\\NotNow";
     CreateDirectoryW(dir.c_str(), nullptr);
     return dir + L"\\device-battery.txt";
 }
@@ -584,7 +584,7 @@ static void layoutQuick() {
     items.push_back({RECT{0, y, w, y + px(40)}, OpenSettings});
     contentHeight = y + px(40);
     hot.resize(items.size(), 0.f);
-    SetPropW(window, L"Shellarchy.Quick.Items", (HANDLE)(INT_PTR)items.size());
+    SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
     // A tile that lands in another slot (drag, hide, show) glides there from where it was.
     for (auto& item : items) {
         if (item.id < TileWifi || item.id >= TileWifi + TileCount) continue;
@@ -631,8 +631,8 @@ static void layoutCenter() {
     y += (notices.empty() ? px(64) : shown * noticeRowHeight()) + px(8);
     contentHeight = y;
     hot.resize(items.size(), 0.f);
-    SetPropW(window, L"Shellarchy.Quick.Items", (HANDLE)(INT_PTR)items.size());
-    SetPropW(window, L"Shellarchy.Quick.Notices", (HANDLE)(INT_PTR)notices.size());
+    SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
+    SetPropW(window, L"NotNow.Quick.Notices", (HANDLE)(INT_PTR)notices.size());
 }
 // The player flyout (`--media`): the card and its three buttons; the buttons come first, the first item under the pointer wins.
 static void layoutMedia() {
@@ -645,7 +645,7 @@ static void layoutMedia() {
     items.push_back({RECT{margin, margin, w - margin, margin + cover}, MediaCard});
     contentHeight = margin + cover + px(52);
     hot.resize(items.size(), 0.f);
-    SetPropW(window, L"Shellarchy.Quick.Items", (HANDLE)(INT_PTR)items.size());
+    SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
 }
 // Rows that belong together come in together (the calendar is one group, not 42 steps).
 static int groupOf(const Item& item) {
@@ -1493,7 +1493,7 @@ static void activate(int id) {
             writeSetting(L"quick", L"focusUntil", focusEnd() > (long long)time(nullptr) ? L"0" : std::to_wstring((long long)time(nullptr) + FocusMinutes * 60).c_str());
             break;
         case TileKeys: {
-            // Our own on-screen keyboard (ShellarchyKeys.exe, a second launch closes it or brings a minimized one back); the classic
+            // Our own on-screen keyboard (NotNowKeys.exe, a second launch closes it or brings a minimized one back); the classic
             // osk.exe when the program is missing. The touch keyboard host (TabTip.exe) is no way out: it starts but shows nothing on a
             // PC without a touch screen or the touch keyboard service (checked 24.10.2026).
             auto arguments = L"--config \"" + configPath + L"\"";
@@ -1501,8 +1501,8 @@ static void activate(int id) {
             GetModuleFileNameW(nullptr, self, MAX_PATH * 2);
             std::wstring folder = self;
             folder.resize(folder.find_last_of(L"\\/") + 1);
-            if (GetFileAttributesW((folder + L"ShellarchyKeys.exe").c_str()) != INVALID_FILE_ATTRIBUTES) {
-                launchNow(window, folder + L"ShellarchyKeys.exe", arguments.c_str());
+            if (GetFileAttributesW((folder + L"NotNowKeys.exe").c_str()) != INVALID_FILE_ATTRIBUTES) {
+                launchNow(window, folder + L"NotNowKeys.exe", arguments.c_str());
             } else {
                 wchar_t system[MAX_PATH]{};
                 launchNow(window, GetSystemDirectoryW(system, MAX_PATH) ? std::wstring(system) + L"\\osk.exe" : std::wstring(L"osk.exe"));
@@ -1641,7 +1641,7 @@ static void closeOnOutsidePress() {
     if (!GetCursorPos(&at) || !GetWindowRect(window, &box) || PtInRect(&box, at)) return;
     wchar_t name[64]{};
     if (HWND under = GetAncestor(WindowFromPoint(at), GA_ROOT)) GetClassNameW(under, name, 64);
-    if (!wcscmp(name, L"Shellarchy.Panel") || !wcscmp(name, L"Shell_TrayWnd")) return;
+    if (!wcscmp(name, L"NotNow.Panel") || !wcscmp(name, L"Shell_TrayWnd")) return;
     startClose();
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
@@ -1867,7 +1867,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     bool nightOnly = false, nightHold = false;
@@ -1898,14 +1898,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
-    const wchar_t* className = mode == 1 ? L"Shellarchy.Quick" : mode == 2 ? L"Shellarchy.Center" : L"Shellarchy.Player";
+    const wchar_t* className = mode == 1 ? L"NotNow.Quick" : mode == 2 ? L"NotNow.Center" : L"NotNow.Player";
     // A second launch of the same flyout closes it; the other flyout is replaced.
     if (auto open = FindWindowW(className, nullptr)) {
         PostMessageW(open, WM_CLOSE, 0, 0);
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
-    for (const wchar_t* other : {L"Shellarchy.Quick", L"Shellarchy.Center", L"Shellarchy.Player"})
+    for (const wchar_t* other : {L"NotNow.Quick", L"NotNow.Center", L"NotNow.Player"})
         if (wcscmp(other, className) && FindWindowW(other, nullptr)) PostMessageW(FindWindowW(other, nullptr), WM_CLOSE, 0, 0);
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     target.software = true;
@@ -1917,9 +1917,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), className,
-                             mode == 1 ? tr::pick(L"Shellarchy — quick settings", L"Shellarchy — быстрые настройки")
-                             : mode == 3 ? tr::pick(L"Shellarchy — now playing", L"Shellarchy — сейчас играет")
-                                       : tr::pick(L"Shellarchy — notifications", L"Shellarchy — уведомления"),
+                             mode == 1 ? tr::pick(L"NotNow Shell — quick settings", L"NotNow Shell — быстрые настройки")
+                             : mode == 3 ? tr::pick(L"NotNow Shell — now playing", L"NotNow Shell — сейчас играет")
+                                       : tr::pick(L"NotNow Shell — notifications", L"NotNow Shell — уведомления"),
                              WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();

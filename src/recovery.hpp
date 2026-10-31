@@ -15,7 +15,7 @@ inline void ready() {
     }
 }
 inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
-    if ((UINT_PTR)GetPropW(w, L"Shellarchy.Managed") != (UINT_PTR)pid) return TRUE;
+    if ((UINT_PTR)GetPropW(w, L"NotNow.Managed") != (UINT_PTR)pid) return TRUE;
     WINDOWPLACEMENT p{sizeof(p)};
     if (GetWindowPlacement(w, &p)) {
         int v[5];
@@ -26,7 +26,7 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
             restorePlacement(w, p);
         }
     }
-    if (GetPropW(w, L"Shellarchy.Hidden")) ShowWindowAsync(w, SW_SHOWNA);
+    if (GetPropW(w, L"NotNow.Hidden")) ShowWindowAsync(w, SW_SHOWNA);
     forget(w);
     return TRUE;
 }
@@ -40,7 +40,7 @@ inline BOOL CALLBACK find(HWND w, LPARAM value) {
     GetWindowThreadProcessId(w, &pid);
     wchar_t cls[64];
     GetClassNameW(w, cls, 64);
-    if (pid == p->pid && !wcscmp(cls, L"Shellarchy.Controller")) {
+    if (pid == p->pid && !wcscmp(cls, L"NotNow.Controller")) {
         p->window = w;
         return FALSE;
     }
@@ -73,9 +73,9 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = DefWindowProcW;
-    wc.lpszClassName = L"Shellarchy.Recovery";
+    wc.lpszClassName = L"NotNow.Recovery";
     RegisterClassW(&wc);
-    auto window = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"Shellarchy Recovery", WS_POPUP, 0, 0, 0, 0,
+    auto window = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"NotNow Shell Recovery", WS_POPUP, 0, 0, 0, 0,
                                   nullptr, nullptr, wc.hInstance, nullptr);
     bool bound = false;
     for (int attempt = 0; window && attempt < 30 && !bound; ++attempt) {
@@ -89,7 +89,7 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     }
     auto running = OpenEventW(SYNCHRONIZE, FALSE, (readyName + L".Running").c_str());
     auto swappedSignal =
-        hotSwapMode ? OpenEventW(SYNCHRONIZE, FALSE, (L"Local\\Shellarchy.HotSwap.Armed." + std::to_wstring(pid)).c_str())
+        hotSwapMode ? OpenEventW(SYNCHRONIZE, FALSE, (L"Local\\NotNow.HotSwap.Armed." + std::to_wstring(pid)).c_str())
                     : nullptr;
     auto ready = OpenEventW(EVENT_MODIFY_STATE, FALSE, readyName.c_str());
     if (ready) {
@@ -154,7 +154,7 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
 inline bool start(const wchar_t* executable, bool explorer, int timeoutSeconds,
                   UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT, UINT key = VK_ESCAPE, bool hotSwapMode = false, int taskbarState = -1,
                   const std::wstring& journalFile = L"") {
-    auto readyName = L"Local\\Shellarchy.Recovery.Ready." + std::to_wstring(GetCurrentProcessId());
+    auto readyName = L"Local\\NotNow.Recovery.Ready." + std::to_wstring(GetCurrentProcessId());
     auto ready = CreateEventW(nullptr, TRUE, FALSE, readyName.c_str());
     if (!ready) return false;
     runningSignal = CreateEventW(nullptr, TRUE, FALSE, (readyName + L".Running").c_str());
@@ -164,7 +164,7 @@ inline bool start(const wchar_t* executable, bool explorer, int timeoutSeconds,
     }
     if (hotSwapMode) {
         hotSwapSignal = CreateEventW(
-            nullptr, TRUE, FALSE, (L"Local\\Shellarchy.HotSwap.Armed." + std::to_wstring(GetCurrentProcessId())).c_str());
+            nullptr, TRUE, FALSE, (L"Local\\NotNow.HotSwap.Armed." + std::to_wstring(GetCurrentProcessId())).c_str());
         if (!hotSwapSignal) {
             CloseHandle(ready);
             CloseHandle(runningSignal);

@@ -9,12 +9,12 @@ inline bool notice(const wchar_t* config, HWND owner, const std::wstring& text, 
     if (device.factories()) {
         Style st;
         st.init(config ? config : L"", GetDpiForSystem());
-        filesdialog::Spec spec{L"Shellarchy", text, confirm, cancel};
+        filesdialog::Spec spec{L"NotNow Shell", text, confirm, cancel};
         spec.primary = true;
         bool answer = filesdialog::ask(device, st, owner, spec);
         device.reset();
         return answer;
     }
-    return MessageBoxW(owner, text.c_str(), L"Shellarchy", cancel.empty() ? MB_OK | MB_ICONERROR : MB_YESNO | MB_ICONQUESTION) == IDYES;
+    return MessageBoxW(owner, text.c_str(), L"NotNow Shell", cancel.empty() ? MB_OK | MB_ICONERROR : MB_YESNO | MB_ICONQUESTION) == IDYES;
 }
 } // namespace ui

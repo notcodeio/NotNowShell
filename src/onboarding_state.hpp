@@ -12,14 +12,14 @@ struct Progress {
     int news = 0; // the newest release whose page was opened
 };
 inline std::string serialize(const Progress& p) {
-    return "Shellarchy-onboarding 2\n" + std::to_string(p.seen) + " " + std::to_string(p.news) + "\n";
+    return "NotNow-onboarding 2\n" + std::to_string(p.seen) + " " + std::to_string(p.news) + "\n";
 }
 inline bool parse(const std::string& bytes, Progress& result) {
     if (bytes.size() > 4096) return false;
     std::istringstream input(bytes);
     std::string header, extra;
     int version = 0;
-    if (!(input >> header >> version) || (header != "Shellarchy-onboarding" && header != "Aether-onboarding")) return false;
+    if (!(input >> header >> version) || (header != "NotNow-onboarding" && header != "Shellarchy-onboarding" && header != "Aether-onboarding")) return false;
     Progress p;
     if (version == 2) {
         int seen = 0;
@@ -111,5 +111,5 @@ inline Due due(const std::wstring& config, int latestNews) {
     if (read == Load::Missing || (read == Load::Ok && !p.seen)) return Due::Welcome;
     return read == Load::Ok && p.news < latestNews ? Due::News : Due::No;
 }
-constexpr const wchar_t* WindowClass = L"Shellarchy.Onboarding";
+constexpr const wchar_t* WindowClass = L"NotNow.Onboarding";
 } // namespace onboarding

@@ -1,11 +1,11 @@
 ﻿param([switch]$Tiling,[switch]$ResetSettings,[string]$BuildDirectory='build')
 $ErrorActionPreference = 'Stop'
 $buildRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot $BuildDirectory))
-$exe = Join-Path $buildRoot 'Shellarchy.exe'
+$exe = Join-Path $buildRoot 'NotNow.exe'
 if (!(Test-Path -LiteralPath $exe)) { throw 'Run ./build.ps1 first' }
 $settings = Join-Path $buildRoot 'preview.ini'
 # Preserve changes made through the preview's native settings window.
-$source = if ((Test-Path -LiteralPath $settings) -and !$ResetSettings) { $settings } else { Join-Path $buildRoot 'shellarchy.ini' }
+$source = if ((Test-Path -LiteralPath $settings) -and !$ResetSettings) { $settings } else { Join-Path $buildRoot 'notnow.ini' }
 $text = Get-Content -LiteralPath $source -Raw
 $tilingValue = if ($Tiling) { '1' } else { '0' }
 if ($text -match '(?m)^tiling=\d+\s*$') { $text = $text -replace '(?m)^tiling=\d+\s*$', ('tiling=' + $tilingValue) }

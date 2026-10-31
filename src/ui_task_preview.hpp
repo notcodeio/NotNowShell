@@ -72,7 +72,7 @@ class TaskPreview {
             target_.drop();
             SetWindowLongPtrW(window_, GWLP_USERDATA, 0);
             DestroyWindow(window_);
-            if (--live() == 0) UnregisterClassW(L"Shellarchy.TaskPreview", classInstance());
+            if (--live() == 0) UnregisterClassW(L"NotNow.TaskPreview", classInstance());
         }
         window_ = nullptr;
         visible_ = want_ = pending_ = false;
@@ -118,7 +118,7 @@ class TaskPreview {
         WNDCLASSW wc{};
         wc.lpfnWndProc = proc;
         wc.hInstance = instance;
-        wc.lpszClassName = L"Shellarchy.TaskPreview";
+        wc.lpszClassName = L"NotNow.TaskPreview";
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
         window_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_LAYERED, wc.lpszClassName, L"", WS_POPUP, 0, 0, 10, 10,

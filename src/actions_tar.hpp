@@ -1,5 +1,5 @@
 #pragma once
-// 7z / TAR jobs of Shellarchy Actions on top of the tar.exe that ships with Windows (bsdtar = libarchive; actionslaunch::tarExe()): "Add to 7z",
+// 7z / TAR jobs of NotNow Actions on top of the tar.exe that ships with Windows (bsdtar = libarchive; actionslaunch::tarExe()): "Add to 7z",
 // "Add to TAR.GZ" and "Extract archive" (7z, RAR, TAR, TAR.GZ/XZ/BZ2/ZST). No library of ours, no new license. The tool runs as a child process with an
 // argument line we build (names are quoted, never run through a shell), at below-normal priority, without a window. Packing writes a hidden temp file
 // that is moved into place without replacing anything; extraction goes into a NEW folder that is removed completely on error, cancel or when it grows
@@ -10,7 +10,7 @@
 #include "actions_zip.hpp"
 #include "actions_launch.hpp"
 #include <unordered_set>
-#define SHELLARCHY_TAR_BUDGETS 1
+#define NOTNOW_TAR_BUDGETS 1
 namespace actionstar {
 using actionsimage::Result;
 using actionsimage::fail;

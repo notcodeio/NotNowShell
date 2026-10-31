@@ -20,7 +20,7 @@
 // closes the window. History: `<ini>.run-history`.
 static std::wstring configPath;
 static std::wstring historyPath() { return configPath + L".run-history"; }
-static const wchar_t* RunClass = L"Shellarchy.Run";
+static const wchar_t* RunClass = L"NotNow.Run";
 enum : UINT { WM_LAUNCHED = WM_APP + 2, WM_PROGRAMS = WM_APP + 3 };
 enum : UINT_PTR { AnimTimer = 1, CaretTimer = 2 };
 static HWND window;
@@ -673,14 +673,14 @@ static flyouts::Placement centred() {
     return p;
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    crash::install(L"ShellarchyRun", &configPath);
+    crash::install(L"NotNowRun", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     wchar_t path[32768];
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args) {
@@ -706,7 +706,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready();
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), RunClass,
-                             tr::pick(L"Shellarchy — Run", L"Shellarchy — Выполнить"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+                             tr::pick(L"NotNow Shell — Run", L"NotNow Shell — Выполнить"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;

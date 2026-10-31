@@ -1,4 +1,4 @@
-// Written by hand instead of CMake's Version.h.in (Shellarchy builds zxing-cpp without CMake): readers only, QR codes only.
+// Written by hand instead of CMake's Version.h.in (NotNow builds zxing-cpp without CMake): readers only, QR codes only.
 #pragma once
 
 #define ZXING_READERS

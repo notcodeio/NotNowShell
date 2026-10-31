@@ -52,7 +52,7 @@ inline bool samePath(const std::wstring& left, const std::wstring& right) {
 // A failed delete rolls the new value back. A process killed after writing it resumes the exact pending command.
 inline Result autostart(const std::wstring& keyPath, const std::wstring& executable, const std::wstring& oldConfig,
                         const std::wstring& newConfig, bool disable = false) {
-    Lock lock(L"Local\\Shellarchy.Autostart." + digest(keyPath));
+    Lock lock(L"Local\\NotNow.Autostart." + digest(keyPath));
     if (!lock.held) return failure(L"Autostart migration is busy");
     HKEY key = nullptr;
     auto opened = RegOpenKeyExW(HKEY_CURRENT_USER, keyPath.c_str(), 0,
@@ -66,7 +66,7 @@ inline Result autostart(const std::wstring& keyPath, const std::wstring& executa
         }
     } close{key};
     RegistryValue old, current;
-    if (!registryValue(key, LegacyName, old) || !registryValue(key, L"Shellarchy", current))
+    if (!registryValue(key, LegacyName, old) || !registryValue(key, L"NotNow", current))
         return failure(L"Cannot read autostart values");
     if (!old.present) return {};
     if (old.type != REG_SZ && old.type != REG_EXPAND_SZ) return failure(L"Unsupported legacy autostart value type");
@@ -97,7 +97,7 @@ inline Result autostart(const std::wstring& keyPath, const std::wstring& executa
     LocalFree(args);
     if (!present(executable) && !disable) return failure(L"New autostart executable is missing");
     HKEY backup = nullptr;
-    if (RegCreateKeyExW(key, L"ShellarchyMigration", 0, nullptr, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &backup,
+    if (RegCreateKeyExW(key, L"NotNowMigration", 0, nullptr, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &backup,
                         nullptr) != ERROR_SUCCESS)
         return failure(L"Cannot back up autostart");
     Close closeBackup{backup};
@@ -117,14 +117,14 @@ inline Result autostart(const std::wstring& keyPath, const std::wstring& executa
     if (publish) {
         if (wanted.present && (!setValue(backup, L"Pending", wanted) || RegFlushKey(backup) != ERROR_SUCCESS))
             return failure(L"Cannot prepare autostart migration");
-        if (!setValue(key, L"Shellarchy", wanted) || RegFlushKey(key) != ERROR_SUCCESS) {
-            setValue(key, L"Shellarchy", current);
+        if (!setValue(key, L"NotNow", wanted) || RegFlushKey(key) != ERROR_SUCCESS) {
+            setValue(key, L"NotNow", current);
             return failure(L"Cannot publish new autostart value");
         }
     }
     if (RegDeleteValueW(key, LegacyName) != ERROR_SUCCESS || RegFlushKey(key) != ERROR_SUCCESS) {
         setValue(key, LegacyName, old);
-        if (publish) setValue(key, L"Shellarchy", current);
+        if (publish) setValue(key, L"NotNow", current);
         RegFlushKey(key);
         return failure(L"Cannot retire legacy autostart value");
     }

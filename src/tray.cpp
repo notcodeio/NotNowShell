@@ -454,7 +454,7 @@ static void toastWorker(HWND target, std::wstring config) {
     source.close();
 }
 static bool realDesktop() { // tests run cores on private desktops or with fake stores: they must never take the user's toasts
-    if (GetEnvironmentVariableW(L"SHELLARCHY_FAKE_WORKAREA", nullptr, 0) || GetEnvironmentVariableW(L"SHELLARCHY_FAKE_TASKBAR", nullptr, 0)) return false;
+    if (GetEnvironmentVariableW(L"NOTNOW_FAKE_WORKAREA", nullptr, 0) || GetEnvironmentVariableW(L"NOTNOW_FAKE_TASKBAR", nullptr, 0)) return false;
     wchar_t name[64]{};
     DWORD n = 0;
     return GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, name, sizeof(name), &n) && !_wcsicmp(name, L"Default");
@@ -696,7 +696,7 @@ static void loadIndicators() {
         else if (name == L"system")
             wantedIndicators.push_back(Indicator::System);
     if (GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Devices); // shown only while a device is low
-    // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is ShellarchyQuick --media.
+    // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is NotNowQuick --media.
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
 }
 // Master volume behind the sound module. COM is initialised lazily on the tray (UI) thread.
@@ -903,8 +903,8 @@ static void closeDrawer();
 // Classes are shared by every running copy. Coordinates, z-order and visibility
 // must all come from the same panel in our process on the target monitor.
 static HWND panelOnMonitor(HMONITOR monitor) {
-    for (HWND w = FindWindowW(L"Shellarchy.Panel", nullptr); w;
-         w = FindWindowExW(nullptr, w, L"Shellarchy.Panel", nullptr)) {
+    for (HWND w = FindWindowW(L"NotNow.Panel", nullptr); w;
+         w = FindWindowExW(nullptr, w, L"NotNow.Panel", nullptr)) {
         DWORD pid = 0;
         GetWindowThreadProcessId(w, &pid);
         if (pid == GetCurrentProcessId() && MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == monitor) return w;
@@ -947,7 +947,7 @@ static void position() {
         }
         // The panel may have put the tray elsewhere in the bar (edit mode, `[appearance] panelOrder`): it publishes the
         // screen position of the slot in a window property (panel.cpp publishTray).
-        if (auto at = ownPanel ? (ULONG_PTR)GetPropW(ownPanel, L"Shellarchy.TrayAt") : 0) {
+        if (auto at = ownPanel ? (ULONG_PTR)GetPropW(ownPanel, L"NotNow.TrayAt") : 0) {
             int w = (int)(target.right - target.left), h = (int)(target.bottom - target.top);
             target.left = (LONG)(UINT)(at & 0xFFFFFFFF);
             target.top = (LONG)(UINT)(at >> 32);
@@ -973,10 +973,10 @@ static void position() {
     bool covered = coveringForeground(primary) != nullptr;
     if (ownPanel)
         // Also while the panel is auto-hidden, sliding or editing, and when the tray is overflowed or a hidden part of the bar.
-        covered = covered || !IsWindowVisible(ownPanel) || GetPropW(ownPanel, L"Shellarchy.Concealed") != nullptr ||
-                  GetPropW(ownPanel, L"Shellarchy.TrayOverflow") != nullptr ||
-                  GetPropW(ownPanel, L"Shellarchy.PanelEditing") != nullptr ||
-                  GetPropW(ownPanel, L"Shellarchy.TrayOff") != nullptr;
+        covered = covered || !IsWindowVisible(ownPanel) || GetPropW(ownPanel, L"NotNow.Concealed") != nullptr ||
+                  GetPropW(ownPanel, L"NotNow.TrayOverflow") != nullptr ||
+                  GetPropW(ownPanel, L"NotNow.PanelEditing") != nullptr ||
+                  GetPropW(ownPanel, L"NotNow.TrayOff") != nullptr;
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
     InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.
@@ -1030,7 +1030,7 @@ static bool receive(DWORD message, const WireIcon& n) {
     }
     if (message != NIM_ADD && message != NIM_MODIFY) return false;
     // The sender picks the message posted to its window on a click. System messages (WM_CLOSE, WM_SYSCOMMAND, ...)
-    // are not callbacks: refusing everything below WM_USER stops an icon from steering Shellarchy into other windows.
+    // are not callbacks: refusing everything below WM_USER stops an icon from steering NotNow Shell into other windows.
     if (n.flags & NIF_MESSAGE) it->callback = n.callback >= WM_USER ? n.callback : 0;
     if (n.flags & NIF_ICON) {
         if (it->image) DestroyIcon(it->image);
@@ -1583,7 +1583,7 @@ static std::set<std::wstring> deviceWarned;
 static std::wstring deviceMemoryFile() {
     wchar_t base[MAX_PATH]{};
     if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH)) return L"";
-    std::wstring dir = std::wstring(base) + L"\\Shellarchy";
+    std::wstring dir = std::wstring(base) + L"\\NotNow";
     CreateDirectoryW(dir.c_str(), nullptr);
     return dir + L"\\device-battery.txt";
 }
@@ -1603,7 +1603,7 @@ static void receiveDevices(std::vector<battery::Device>* in) {
     for (auto& d : deviceList) {
         if (d.percent > 30 || d.charging == 1) deviceWarned.erase(d.name);
         if (d.ageSeconds == 0 && battery::isLow(d) && deviceWarned.insert(d.name).second)
-            receiveToast(new IncomingToast{L"Shellarchy", L"", d.name + L" " + std::to_wstring(d.percent) + L"%",
+            receiveToast(new IncomingToast{L"NotNow Shell", L"", d.name + L" " + std::to_wstring(d.percent) + L"%",
                                            tr::pick(L"The battery is low: time to charge it.", L"Батарея садится: пора зарядить.")});
     }
     if (refreshIndicators()) {
@@ -1667,17 +1667,17 @@ static void activateIndicator(int slot, bool middle) {
         int x = anchor.x, y = anchor.y;
         if (i.kind == Indicator::Media) { // the player flyout: cover, title, progress and the buttons
             auto arguments = L"--media --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
-            run(tray, L"ShellarchyQuick.exe", arguments.c_str());
+            run(tray, L"NotNowQuick.exe", arguments.c_str());
             return;
         }
         if (i.kind == Indicator::System) { // the load flyout: meters and a button for the Task Manager
             auto arguments = L"--config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
-            run(tray, L"ShellarchySystem.exe", arguments.c_str());
+            run(tray, L"NotNowSystem.exe", arguments.c_str());
             return;
         }
         if (i.kind == Indicator::Quick || i.kind == Indicator::Devices) { // its own flyout (the cards of the devices are in it): toggles tiles and sliders, not a card of the core
             auto arguments = L"--quick --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
-            run(tray, L"ShellarchyQuick.exe", arguments.c_str());
+            run(tray, L"NotNowQuick.exe", arguments.c_str());
             return;
         }
         command(host, i.kind == Indicator::Sound ? OpenSound : i.kind == Indicator::Network ? OpenNetwork : OpenPower,
@@ -1992,12 +1992,12 @@ static void openEditor() {
         WNDCLASSW wc{};
         wc.hInstance = editorInstance;
         wc.lpfnWndProc = editorProc;
-        wc.lpszClassName = L"Shellarchy.TrayEditor";
+        wc.lpszClassName = L"NotNow.TrayEditor";
         wc.style = CS_DBLCLKS;
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         editorClass = RegisterClassW(&wc) != 0;
     }
-    editor = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, L"Shellarchy.TrayEditor",
+    editor = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.TrayEditor",
                              tr::pick(L"Tray icons", L"Значки трея"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
                              editorInstance, nullptr);
     if (!editor) return;
@@ -2225,9 +2225,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (indicators[k].kind == want) along = slotStart(k) + slotLength(k) / 2;
         return want >= 0 || a == FlyoutTray ? packAnchor(flyoutPoint(along)) : 0;
     }
-    if (m == RegisterWindowMessageW(L"Shellarchy.TrayOverflow.Menu")) {
+    if (m == RegisterWindowMessageW(L"NotNow.TrayOverflow.Menu")) {
         DWORD pid=0; GetWindowThreadProcessId((HWND)a,&pid);
-        if (pid!=GetCurrentProcessId() || !GetPropW((HWND)a,L"Shellarchy.TrayOverflow")) return 0;
+        if (pid!=GetCurrentProcessId() || !GetPropW((HWND)a,L"NotNow.TrayOverflow")) return 0;
         auto snapshot=icons;
         std::vector<ui::MenuItem> entries;
         auto add=[&](int id,const std::wstring& text) { ui::MenuItem item; item.id=id; item.label=text; entries.push_back(std::move(item)); };
@@ -2478,7 +2478,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     trayDirect = balloonDirect = device.ready();
     DWORD composition = trayDirect ? WS_EX_NOREDIRECTIONBITMAP : 0;
     tray = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName,
-                           L"Shellarchy Tray", WS_POPUP, 0, 0, 30, 30, nullptr, nullptr, wc.hInstance, nullptr);
+                           L"NotNow Shell Tray", WS_POPUP, 0, 0, 30, 30, nullptr, nullptr, wc.hInstance, nullptr);
     if (!tray) {
         startupLog(host, (L"Tray: CreateWindow failed error=" + std::to_wstring(GetLastError())).c_str());
         return FALSE;
@@ -2487,13 +2487,13 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.lpszClassName = L"TrayNotifyWnd";
     RegisterClassW(&wc);
     notify = CreateWindowExW(0, wc.lpszClassName, L"", WS_CHILD, 0, 0, 1, 1, tray, nullptr, wc.hInstance, nullptr);
-    wc.lpszClassName = L"Shellarchy.Notification";
+    wc.lpszClassName = L"NotNow.Notification";
     wc.lpfnWndProc = balloonProc;
     RegisterClassW(&wc);
     balloon = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName, L"",
                               WS_POPUP | (balloonDirect ? 0 : WS_BORDER), 0, 0, 380, 180, nullptr, nullptr, wc.hInstance,
                               nullptr);
-    wc.lpszClassName = L"Shellarchy.TrayDrawer";
+    wc.lpszClassName = L"NotNow.TrayDrawer";
     wc.lpfnWndProc = drawerProc;
     RegisterClassW(&wc);
     if (trayDirect)
@@ -2580,7 +2580,7 @@ extern "C" __declspec(dllexport) void Stop() {
     if (tray) {
         hideDrawerNow();
         destroyEditor();
-        if (editorClass) UnregisterClassW(L"Shellarchy.TrayEditor", editorInstance);
+        if (editorClass) UnregisterClassW(L"NotNow.TrayEditor", editorInstance);
         editorClass = false;
         animRunning = false;
         pump.stop();
@@ -2596,8 +2596,8 @@ extern "C" __declspec(dllexport) void Stop() {
         tray = notify = nullptr;
         UnregisterClassW(L"Shell_TrayWnd", GetModuleHandleW(nullptr));
         UnregisterClassW(L"TrayNotifyWnd", GetModuleHandleW(nullptr));
-        UnregisterClassW(L"Shellarchy.Notification", GetModuleHandleW(nullptr));
-        UnregisterClassW(L"Shellarchy.TrayDrawer", GetModuleHandleW(nullptr));
+        UnregisterClassW(L"NotNow.Notification", GetModuleHandleW(nullptr));
+        UnregisterClassW(L"NotNow.TrayDrawer", GetModuleHandleW(nullptr));
         if (takeover) {
             // Our tray window is gone: applications register with Explorer's taskbar again.
             PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);

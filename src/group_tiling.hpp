@@ -72,7 +72,7 @@ inline void select(HWND window, bool restoreMinimized) {
     bool claimed = restoreMinimized && IsIconic(window) && !client->ribbonParked;
     if (claimed) {
         if (!state.board.model().groupFor(client->generation) ||
-            !SetPropW(window,L"Shellarchy.RibbonParked",(HANDLE)(UINT_PTR)GetCurrentProcessId())) return;
+            !SetPropW(window,L"NotNow.RibbonParked",(HANDLE)(UINT_PTR)GetCurrentProcessId())) return;
         client->ribbonParked = true;
         client->ribbonGoal = 0;
         client->ribbonFailed = false;

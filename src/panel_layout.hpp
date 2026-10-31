@@ -12,7 +12,7 @@
 #endif
 #include <windows.h>
 namespace panel {
-#define SHELLARCHY_PANEL_OVERFLOW 1
+#define NOTNOW_PANEL_OVERFLOW 1
 // The parts of the bar the user can put in any order (`[appearance] panelOrder=`, edit mode of the panel).
 enum class Block { Logo, Spaces, Tasks, Mode, Tray, Clock };
 constexpr int BlockCount = 6;

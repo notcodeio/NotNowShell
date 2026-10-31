@@ -17,13 +17,13 @@
 
 namespace brandmigration {
 namespace fs = std::filesystem;
-inline constexpr wchar_t LegacyName[] = L"AetherUI";
-inline constexpr wchar_t LegacyIni[] = L"aetherui.ini";
-inline constexpr wchar_t LegacyExecutable[] = L"AetherUI.exe";
-inline constexpr wchar_t LegacyController[] = L"AetherUI.Controller";
-inline constexpr wchar_t LegacyShellMutex[] = L"Local\\AetherUI.Shell.";
-inline constexpr wchar_t LegacyOnboardingMutex[] = L"Local\\AetherUI.Onboarding.";
-inline constexpr char LegacyJournalHeader[] = "AetherUI-journal 1\n";
+inline constexpr wchar_t LegacyName[] = L"Shellarchy";
+inline constexpr wchar_t LegacyIni[] = L"shellarchy.ini";
+inline constexpr wchar_t LegacyExecutable[] = L"Shellarchy.exe";
+inline constexpr wchar_t LegacyController[] = L"Shellarchy.Controller";
+inline constexpr wchar_t LegacyShellMutex[] = L"Local\\Shellarchy.Shell.";
+inline constexpr wchar_t LegacyOnboardingMutex[] = L"Local\\Shellarchy.Onboarding.";
+inline constexpr char LegacyJournalHeader[] = "Shellarchy-journal 1\n";
 // The core publishes all data first, then the Run value, and only then retires original files. A failed registry
 // transaction therefore leaves a complete old installation as well as the resumable new one.
 inline bool deferRetirement = false;
@@ -159,13 +159,13 @@ struct Entry {
     bool directory = false, keep = false;
 };
 inline std::wstring manifest(const std::vector<Entry>& entries) {
-    std::wstring text = L"Shellarchy migration 1\n";
+    std::wstring text = L"NotNow migration 1\n";
     for (const auto& e : entries)
         text += (e.directory ? L"d" : e.keep ? L"k" : L"f") + std::wstring(L"\t") + e.from + L"\t" + e.to + L"\n";
     return text;
 }
 inline bool parse(const std::wstring& text, std::vector<Entry>& entries) {
-    const std::wstring header = L"Shellarchy migration 1\n";
+    const std::wstring header = L"NotNow migration 1\n";
     if (text.compare(0, header.size(), header)) return false;
     size_t at = header.size();
     while (at < text.size()) {
@@ -204,8 +204,8 @@ inline bool add(std::vector<Entry>& entries, const fs::path& sourceRoot, const f
 // `stopAfter` is an injected crash boundary for tests: an unfinished manifest remains resumable.
 inline Result transfer(const fs::path& source, const fs::path& target, const std::wstring& kind,
                        const std::vector<std::pair<std::wstring, std::wstring>>& roots, int stopAfter = -1) {
-    auto root = target / (L".shellarchy-migration-" + digest(source.wstring() + L"|" + kind));
-    Lock lock(L"Local\\Shellarchy.Migration." + digest(root.wstring()));
+    auto root = target / (L".notnow-migration-" + digest(source.wstring() + L"|" + kind));
+    Lock lock(L"Local\\NotNow.Migration." + digest(root.wstring()));
     if (!lock.held) return failure(L"Migration is busy: " + root.wstring());
     if (!safe(source) || !safe(target) || !safe(root)) return failure(L"Migration refuses a reparse point");
     std::vector<Entry> entries;
@@ -284,7 +284,7 @@ inline Result config(const std::wstring& oldFile, const std::wstring& newFile, i
     fs::path from(oldFile), to(newFile);
     wchar_t full[32768]{};
     auto length = GetFullPathNameW(oldFile.c_str(), 32768, full, nullptr);
-    Lock legacyWriter(L"Local\\AetherUI.Config." + digest(length && length < 32768 ? std::wstring(full) : oldFile));
+    Lock legacyWriter(L"Local\\Shellarchy.Config." + digest(length && length < 32768 ? std::wstring(full) : oldFile));
     if (!legacyWriter.held) return failure(L"Legacy configuration writer is busy");
     // A live owner (even on another desktop) must keep its files and recovery identity.
     journal::State state;
@@ -295,8 +295,8 @@ inline Result config(const std::wstring& oldFile, const std::wstring& newFile, i
         return failure(L"Both recovery journals exist; recover the legacy configuration first with --recover --config");
     auto migrationRoot =
         to.parent_path() /
-        (L".shellarchy-migration-" + digest(from.parent_path().wstring() + L"|config:" + from.filename().wstring()));
-    auto example = to.parent_path() / L"shellarchy.example.ini";
+        (L".notnow-migration-" + digest(from.parent_path().wstring() + L"|config:" + from.filename().wstring()));
+    auto example = to.parent_path() / L"notnow.example.ini";
     // New package defaults must not hide old user settings. Do this under the legacy writer lock and only before
     // preparing the manifest: an identical old/default config must also survive the later retirement phase.
     if (!present(migrationRoot / L"manifest") && present(from) && present(to) && present(example) &&
@@ -323,7 +323,7 @@ inline Result config(const std::wstring& oldFile, const std::wstring& newFile, i
 }
 inline Result localData(const std::wstring& localRoot) {
     if (localRoot.empty()) return {};
-    fs::path oldRoot = fs::path(localRoot) / L"AetherUI", newRoot = fs::path(localRoot) / L"Shellarchy";
+    fs::path oldRoot = fs::path(localRoot) / L"Shellarchy", newRoot = fs::path(localRoot) / L"NotNow";
     std::vector<std::pair<std::wstring, std::wstring>> roots;
     if (present(oldRoot)) {
         std::error_code ec;
@@ -338,7 +338,7 @@ inline Result localData(const std::wstring& localRoot) {
             // runtimes/archives.
             if (!_wcsicmp(name.c_str(), L"archive") || !_wcsnicmp(name.c_str(), L"runtime-", 8) || ext == L".exe" ||
                 ext == L".dll" || ext == L".pdb" ||
-                name.compare(0, std::wstring(L".shellarchy-migration-").size(), L".shellarchy-migration-") == 0)
+                name.compare(0, std::wstring(L".notnow-migration-").size(), L".notnow-migration-") == 0)
                 continue;
             roots.push_back({name, name});
         }

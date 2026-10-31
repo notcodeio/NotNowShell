@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <string>
 #include <vector>
-#define SHELLARCHY_INDEX_DEADLINES 1
+#define NOTNOW_INDEX_DEADLINES 1
 namespace fileindex {
 constexpr unsigned PipeClients = 4;
 // The same deadline spans connect, write and read; cancellation is polled only

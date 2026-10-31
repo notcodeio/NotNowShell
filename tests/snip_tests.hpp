@@ -61,5 +61,5 @@ template <class Check> void runSnipTests(Check check) {
     auto part = crop(before, 4, 4, RECT{1, 1, 3, 3});
     check(part.size() == 4 && part[0] == 0xFF000000u && part[1] == 0xFFFFFFFFu, "snip: crop copies the region");
     check(crop(before, 4, 4, RECT{3, 3, 9, 9}).size() == 1 && crop(before, 4, 4, RECT{5, 5, 9, 9}).empty(), "snip: crop stays inside the picture");
-    check(fileName(2026, 10, 22, 19, 30, 5) == L"Shellarchy-2026-10-22-193005.png", "snip: file name");
+    check(fileName(2026, 10, 22, 19, 30, 5) == L"NotNow-2026-10-22-193005.png", "snip: file name");
 }

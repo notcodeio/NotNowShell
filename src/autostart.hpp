@@ -1,11 +1,11 @@
 #pragma once
-// Start Shellarchy at sign-in through the per-user Run key (no administrator rights, no shell replacement).
+// Start NotNow Shell at sign-in through the per-user Run key (no administrator rights, no shell replacement).
 // The registry key is a parameter so tests and `--autostart-key` can use a throw-away key.
 #include "common.hpp"
 namespace autostart {
 inline const wchar_t* defaultKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-inline const wchar_t* valueName = L"Shellarchy";
-// "C:\path\Shellarchy.exe" --user-config --config "C:\custom.ini" (the options of the current launch that matter at sign-in).
+inline const wchar_t* valueName = L"NotNow";
+// "C:\path\NotNow.exe" --user-config --config "C:\custom.ini" (the options of the current launch that matter at sign-in).
 inline std::wstring command(const std::wstring& executable, bool userConfig, const std::wstring& configOverride) {
     std::wstring text = L"\"" + executable + L"\"";
     if (userConfig) text += L" --user-config";

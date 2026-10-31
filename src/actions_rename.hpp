@@ -1,5 +1,5 @@
 #pragma once
-// Batch rename of Shellarchy Actions: the new name of every file from a template and an optional regular expression, checked before
+// Batch rename of NotNow Actions: the new name of every file from a template and an optional regular expression, checked before
 // anything is touched. Pure logic (the caller says which files exist); unit-tested in tests/actions_tests.hpp.
 //   template: {name} = the old name without extension, {n} = the counter, {n:3} = the counter padded to 3 digits. The extension is kept.
 //   find / replace: an ECMAScript regular expression applied to the old name first ("$1" works in the replacement).

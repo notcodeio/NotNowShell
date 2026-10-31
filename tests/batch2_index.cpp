@@ -9,7 +9,7 @@
 static std::wstring testPipe;
 static HANDLE WINAPI isolatedCreate(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES security,
                                     DWORD disposition, DWORD flags, HANDLE model) {
-    if (std::wstring(name).find(L"\\\\.\\pipe\\Shellarchy.Index.") == 0) name = testPipe.c_str();
+    if (std::wstring(name).find(L"\\\\.\\pipe\\NotNow.Index.") == 0) name = testPipe.c_str();
     return CreateFileW(name, access, share, security, disposition, flags, model);
 }
 static BOOL WINAPI isolatedCall(LPCWSTR, LPVOID request, DWORD length, LPVOID reply, DWORD capacity, LPDWORD got, DWORD timeout) {
@@ -29,7 +29,7 @@ static unsigned threads() {
     return n;
 }
 int main() {
-    testPipe = L"\\\\.\\pipe\\Shellarchy.Batch2.Index." + std::to_wstring(GetCurrentProcessId());
+    testPipe = L"\\\\.\\pipe\\NotNow.Batch2.Index." + std::to_wstring(GetCurrentProcessId());
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     std::atomic<unsigned> accepted{0};
@@ -92,7 +92,7 @@ int main() {
     check(accepted > 0, "silent test server was connected");
     check(elapsed <= 2000, "whole transaction deadline releases client within 2 seconds");
     check(heartbeat <= 100, "UI heartbeat stays within 100 ms");
-#ifdef SHELLARCHY_INDEX_DEADLINES
+#ifdef NOTNOW_INDEX_DEADLINES
     DWORD handlesBefore = 0, handlesAfter = 0;
     GetProcessHandleCount(GetCurrentProcess(), &handlesBefore);
     unsigned threadsBefore = threads();

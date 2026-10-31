@@ -1,5 +1,5 @@
 #pragma once
-// "Sort into folders" job of Shellarchy Actions (the folder choice is pure, in actions_model.hpp): MOVES a file into a sub-folder of its own folder
+// "Sort into folders" job of NotNow Actions (the folder choice is pure, in actions_model.hpp): MOVES a file into a sub-folder of its own folder
 // (or of the chosen folder) and never overwrites: a taken name becomes "name (2)". The move is a rename on one disk; across disks Windows copies and
 // deletes. Undo puts the files back only where the old name is still free. No window code.
 #include "actions_image.hpp"

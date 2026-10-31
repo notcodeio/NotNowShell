@@ -21,15 +21,15 @@
 #include <mutex>
 #include <thread>
 // Quick preview (Space on a file; `[peek]` in the INI). One exe, one window, written on top of Windows APIs only:
-//   ShellarchyPeek.exe --path <file or folder>                      the Space key of ShellarchyFiles
-//   ShellarchyPeek.exe --explorer --hwnd <window> --focus <control>  the Space key in Windows Explorer / on the desktop (the launcher
+//   NotNowPeek.exe --path <file or folder>                      the Space key of NotNowFiles
+//   NotNowPeek.exe --explorer --hwnd <window> --focus <control>  the Space key in Windows Explorer / on the desktop (the launcher
 //                                                                   module's keyboard hook starts it; the selected item is asked
 //                                                                   from the shell window it names)
 // Pictures (WIC), text and code (first 64 KB, light colouring), folders (their content), and everything else (PDF, video, Office,
 // archives ...) as the picture the Windows shell makes for the file. Left / Right step through the files next to it, Enter opens
 // it, Space or Esc leaves. A second start with the same file closes the window, with another one switches to it.
 static std::wstring configPath;
-static const wchar_t* PeekClass = L"Shellarchy.Peek";
+static const wchar_t* PeekClass = L"NotNow.Peek";
 enum : UINT { WM_LOADED = WM_APP + 4, WM_MEDIA = WM_APP + 5 };
 enum : UINT_PTR { AnimTimer = 1 };
 using peek::Kind;
@@ -115,8 +115,8 @@ static RECT pinRect() {
 }
 static void setPinned(bool on) {
     pinned = on;
-    if (on) SetPropW(window, L"Shellarchy.PeekPinned", (HANDLE)1);
-    else RemovePropW(window, L"Shellarchy.PeekPinned");
+    if (on) SetPropW(window, L"NotNow.PeekPinned", (HANDLE)1);
+    else RemovePropW(window, L"NotNow.PeekPinned");
 }
 static RECT bodyRect() { return RECT{0, px(HeaderH), panelWidth, panelHeight - px(FooterH)}; }
 static RECT openRect() {
@@ -530,7 +530,7 @@ static void show(const std::wstring& path) {
     mediaPending = mediaFailed = false;
     currentPath = path;
     followInFileManager(path);
-    if (window) SetWindowTextW(window, (std::wstring(L"Shellarchy — ") + peek::leaf(path)).c_str());
+    if (window) SetWindowTextW(window, (std::wstring(L"NotNow Shell — ") + peek::leaf(path)).c_str());
     listNeighbours(path);
     scrollLine = scrollRow = 0;
     pdfPage = 0;
@@ -1372,7 +1372,7 @@ static void followInFileManager(const std::wstring& path) {
 static bool sendToOpenWindow(const std::wstring& path) {
     HWND open = nullptr;
     for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, PeekClass, nullptr)) != nullptr;)
-        if (!GetPropW(w, L"Shellarchy.PeekPinned")) {
+        if (!GetPropW(w, L"NotNow.PeekPinned")) {
             open = w;
             break;
         }
@@ -1382,14 +1382,14 @@ static bool sendToOpenWindow(const std::wstring& path) {
     return true;
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    crash::install(L"ShellarchyPeek", &configPath);
+    crash::install(L"NotNowPeek", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     wchar_t path[32768];
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     std::wstring file;
     bool fromExplorer = false;
     HWND top = nullptr, focus = nullptr;
@@ -1436,7 +1436,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready();
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), PeekClass,
-                             tr::pick(L"Shellarchy — preview", L"Shellarchy — предпросмотр"), WS_POPUP | WS_THICKFRAME, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+                             tr::pick(L"NotNow Shell — preview", L"NotNow Shell — предпросмотр"), WS_POPUP | WS_THICKFRAME, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;

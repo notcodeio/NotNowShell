@@ -15,8 +15,8 @@
 // (Enter, Ctrl+C), save it as a PNG (Ctrl+S) or pin it above all windows. Esc or a right click leaves. A second launch closes
 // the layer; pinned pictures keep the process alive until they are closed (Esc, right click or a double click on them).
 static std::wstring configPath;
-static const wchar_t* OverlayClass = L"Shellarchy.Snip";
-static const wchar_t* PinClass = L"Shellarchy.SnipPin";
+static const wchar_t* OverlayClass = L"NotNow.Snip";
+static const wchar_t* PinClass = L"NotNow.SnipPin";
 enum : UINT_PTR { SaveTimer = 1, AnimTimer = 2, FocusTimer = 3 };
 static HWND overlay;
 static ui::Style style;
@@ -372,7 +372,7 @@ static bool pinSelection() {
     memcpy(bits, pixels.data(), pixels.size() * 4);
     auto pin = new Pin{dib, w, h};
     RECT r = snip::clampTo(sel, bounds());
-    HWND window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, PinClass, tr::pick(L"Shellarchy — pinned picture", L"Shellarchy — закреплённый снимок"), WS_POPUP,
+    HWND window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, PinClass, tr::pick(L"NotNow Shell — pinned picture", L"NotNow Shell — закреплённый снимок"), WS_POPUP,
                                   vx + r.left, vy + r.top, w, h, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!window) {
         DeleteObject(dib);
@@ -547,8 +547,8 @@ static void invalidate() { InvalidateRect(overlay, nullptr, FALSE); }
 // ---- Recording ------------------------------------------------------------------------------------------------------------
 // The "GIF" and "Video" buttons: the dim layer goes away, a 3 s countdown runs in a small pill and an outline marks the region, then
 // record.hpp captures until the pill is clicked (or Win+Shift+S is pressed again). Both windows are excluded from the capture.
-static const wchar_t* RecClass = L"Shellarchy.SnipRec";
-static const wchar_t* RecFrameClass = L"Shellarchy.SnipRecFrame";
+static const wchar_t* RecClass = L"NotNow.SnipRec";
+static const wchar_t* RecFrameClass = L"NotNow.SnipRecFrame";
 enum class RecState { Countdown, Recording, Saving, Saved, Failed };
 constexpr UINT_PTR RecTimer = 7;
 constexpr UINT RecDone = WM_APP + 20, RecStopRequest = WM_APP + 21;
@@ -736,8 +736,8 @@ static LRESULT CALLBACK recFrameProc(HWND w, UINT message, WPARAM a, LPARAM b) {
     if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
     return DefWindowProcW(w, message, a, b);
 }
-static void excludeFromCapture(HWND w) { // WDA_EXCLUDEFROMCAPTURE (Windows 10 2004+); SHELLARCHY_RECORD_SHOW_UI lets a test screenshot see the windows
-    if (!GetEnvironmentVariableW(L"SHELLARCHY_RECORD_SHOW_UI", nullptr, 0)) SetWindowDisplayAffinity(w, 0x11);
+static void excludeFromCapture(HWND w) { // WDA_EXCLUDEFROMCAPTURE (Windows 10 2004+); NOTNOW_RECORD_SHOW_UI lets a test screenshot see the windows
+    if (!GetEnvironmentVariableW(L"NOTNOW_RECORD_SHOW_UI", nullptr, 0)) SetWindowDisplayAffinity(w, 0x11);
 }
 static void startRecordingWindows() {
     auto folder = recordingFolder();
@@ -764,7 +764,7 @@ static void startRecordingWindows() {
     if (y + ph > vy + vh - px(8)) y = recRegion.top - border - px(10) - ph; // no room below: above
     if (y < vy + px(8)) y = recRegion.bottom - ph - px(16); // the region fills the screen: inside, at the bottom
     recTarget.software = true;
-    recPill = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, RecClass, tr::pick(L"Shellarchy — recording", L"Shellarchy — запись экрана"), WS_POPUP, x, y, pw, ph,
+    recPill = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, RecClass, tr::pick(L"NotNow Shell — recording", L"NotNow Shell — запись экрана"), WS_POPUP, x, y, pw, ph,
                               nullptr, nullptr, instance, nullptr);
     if (!recPill || recFile.empty()) {
         if (recPill) DestroyWindow(recPill);
@@ -885,7 +885,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 wchar_t cls[64]{};
                 if (front) GetClassNameW(front, cls, 64);
                 // Nobody (the flyout is still closing) or a window of ours: take the focus back. Anything else (Alt+Tab, another program) ends it.
-                if ((!front || !wcsncmp(cls, L"Shellarchy.", 11)) && reclaimed < 6) {
+                if ((!front || !wcsncmp(cls, L"NotNow Shell.", 11)) && reclaimed < 6) {
                     ++reclaimed;
                     DWORD frontThread = front ? GetWindowThreadProcessId(front, nullptr) : 0, mine = GetCurrentThreadId();
                     if (frontThread && frontThread != mine) AttachThreadInput(mine, frontThread, TRUE);
@@ -1076,14 +1076,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     return DefWindowProcW(w, message, a, b);
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    crash::install(L"ShellarchySnip", &configPath);
+    crash::install(L"NotNowSnip", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     wchar_t path[32768];
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args) {
@@ -1132,13 +1132,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     fc.lpfnWndProc = recFrameProc;
     fc.lpszClassName = RecFrameClass;
     RegisterClassW(&fc);
-    overlay = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, OverlayClass, tr::pick(L"Shellarchy — screenshot", L"Shellarchy — снимок экрана"), WS_POPUP, vx, vy, vw, vh,
+    overlay = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, OverlayClass, tr::pick(L"NotNow Shell — screenshot", L"NotNow Shell — снимок экрана"), WS_POPUP, vx, vy, vw, vh,
                               nullptr, nullptr, instance, nullptr);
     if (!overlay) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
     }
-    SetPropW(overlay, L"Shellarchy.Overlay", (HANDLE)1); // not a fullscreen game: the keyboard hooks stay on (common.hpp)
+    SetPropW(overlay, L"NotNow.Overlay", (HANDLE)1); // not a fullscreen game: the keyboard hooks stay on (common.hpp)
     style.init(configPath.c_str(), GetDpiForWindow(overlay));
     ShowWindow(overlay, SW_SHOW);
     SetForegroundWindow(overlay);

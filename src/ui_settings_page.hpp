@@ -69,11 +69,11 @@ public:
 private:
     static std::wstring path(const std::wstring& section, const std::wstring& key) { return section + L"/" + key; }
     void changed(bool publish = true) {
-        SetPropW(window, L"Shellarchy.SettingsMode", (HANDLE)(UINT_PTR)(active ? 1 : 0));
-        SetPropW(window, L"Shellarchy.SettingsPage", (HANDLE)(UINT_PTR)(group + 2));
-        SetPropW(window, L"Shellarchy.SettingsSelected", (HANDLE)(UINT_PTR)(selected + 1));
-        SetPropW(window, L"Shellarchy.SettingsInvalid", (HANDLE)(UINT_PTR)(!invalid.empty() || failed));
-        SetPropW(window, L"Shellarchy.SettingsPending", (HANDLE)(UINT_PTR)pending.size());
+        SetPropW(window, L"NotNow.SettingsMode", (HANDLE)(UINT_PTR)(active ? 1 : 0));
+        SetPropW(window, L"NotNow.SettingsPage", (HANDLE)(UINT_PTR)(group + 2));
+        SetPropW(window, L"NotNow.SettingsSelected", (HANDLE)(UINT_PTR)(selected + 1));
+        SetPropW(window, L"NotNow.SettingsInvalid", (HANDLE)(UINT_PTR)(!invalid.empty() || failed));
+        SetPropW(window, L"NotNow.SettingsPending", (HANDLE)(UINT_PTR)pending.size());
         if (publish) accessibilitySync();
         if (wake) wake();
         InvalidateRect(window, nullptr, FALSE);
@@ -1516,7 +1516,7 @@ public:
     std::wstring summaryFor(int index) const {
         static const wchar_t* keys[GroupCount][2] = {{L"appearance", L"palette"}, {L"windows", L"layout"}, {L"keys", L"modifier"},
                                                      {L"appearance", L"panelPosition"}, {nullptr, nullptr}, {nullptr, nullptr}};
-        if (index == ExperimentalGroup) return !_wcsicmp(read(L"applications", L"File Manager", L"explorer.exe").c_str(), L"ShellarchyFiles.exe") ? L"Files" : L"";
+        if (index == ExperimentalGroup) return !_wcsicmp(read(L"applications", L"File Manager", L"explorer.exe").c_str(), L"NotNowFiles.exe") ? L"Files" : L"";
         if (index == AboutGroup) return product::Version;
         if (index < 0 || index >= GroupCount || !keys[index][0]) return L"";
         for (const auto& field : fields())

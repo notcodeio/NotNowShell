@@ -1,5 +1,5 @@
 #pragma once
-// Pure part of Shellarchy Actions (ShellarchyActions.exe, "Actions" in the Files context menu): what a file is (by its first bytes),
+// Pure part of NotNow Actions (NotNowActions.exe, "Actions" in the Files context menu): what a file is (by its first bytes),
 // which actions apply to a selection, how the result is named, the state of one job, the list handed over a pipe. No window and no
 // file access here: unit-tested in tests/unit.cpp (tests/actions_tests.hpp).
 #include <algorithm>
@@ -447,7 +447,7 @@ inline std::vector<const Action*> arrange(const std::vector<const Action*>& list
         if (pinOf(*a) == Pin::Normal) out.push_back(a);
     return out;
 }
-// One finished run, kept as a tab-separated line in %APPDATA%\Shellarchy\actions-history (newest first, 50 at most).
+// One finished run, kept as a tab-separated line in %APPDATA%\NotNow\actions-history (newest first, 50 at most).
 struct HistoryEntry {
     uint64_t when = 0; // seconds since 1970
     std::wstring id, first; // action id, name of the first file

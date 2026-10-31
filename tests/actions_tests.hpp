@@ -1,5 +1,5 @@
 #pragma once
-// Unit checks for actions_model.hpp (Shellarchy Actions, stage 0).
+// Unit checks for actions_model.hpp (NotNow Actions, stage 0).
 #include "../src/actions_model.hpp"
 #include "../src/actions_rename.hpp"
 #include "../src/actions_pdf.hpp"

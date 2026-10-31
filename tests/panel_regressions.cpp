@@ -20,11 +20,11 @@ static int liveCheck() {
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = fixtureProc;
-    wc.lpszClassName = L"Shellarchy.CodexLivePanel";
+    wc.lpszClassName = L"NotNow.CodexLivePanel";
     if (!RegisterClassW(&wc)) return 2;
     bool direct = device.ready();
     HWND w = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (direct ? WS_EX_NOREDIRECTIONBITMAP : 0),
-                             wc.lpszClassName, L"Shellarchy review fixture", WS_POPUP, 450, 350, 1500, 87,
+                             wc.lpszClassName, L"NotNow Shell review fixture", WS_POPUP, 450, 350, 1500, 87,
                              nullptr, nullptr, wc.hInstance, nullptr);
     if (!w) return 2;
     Panel p{};
@@ -46,16 +46,16 @@ static int liveCheck() {
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
         auto elapsed = GetTickCount64() - start;
-        if (elapsed >= 500 && !cancelled) SetPropW(w, L"Shellarchy.CodexLiveStage", (HANDLE)1);
+        if (elapsed >= 500 && !cancelled) SetPropW(w, L"NotNow.CodexLiveStage", (HANDLE)1);
         if (elapsed >= 3200 && !cancelled) {
             SendMessageW(w, WM_CANCELMODE, 0, 0);
             cancelled = true;
         }
-        if (elapsed >= 3700) SetPropW(w, L"Shellarchy.CodexLiveStage", (HANDLE)2);
+        if (elapsed >= 3700) SetPropW(w, L"NotNow.CodexLiveStage", (HANDLE)2);
         Sleep(10);
     }
     bool released = !p.press.held && !p.dragWindow && !p.press.active();
-    RemovePropW(w, L"Shellarchy.CodexLiveStage");
+    RemovePropW(w, L"NotNow.CodexLiveStage");
     if (GetCapture() == w) ReleaseCapture();
     KillTimer(w, 6);
     p.surface.detach();
@@ -74,12 +74,12 @@ int main(int argc, char** argv) {
     SetProcessDPIAware();
     host.shell = TRUE;
     host.config = L"";
-    appbarMsg = RegisterWindowMessageW(L"Shellarchy.CodexRegression.Appbar");
+    appbarMsg = RegisterWindowMessageW(L"NotNow.CodexRegression.Appbar");
     if (argc > 1 && !strcmp(argv[1], "live")) return liveCheck();
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = DefWindowProcW;
-    wc.lpszClassName = L"Shellarchy.CodexRegression";
+    wc.lpszClassName = L"NotNow.CodexRegression";
     if (!RegisterClassW(&wc)) return 2;
     HWND w = CreateWindowExW(0, wc.lpszClassName, L"", WS_POPUP, 0, 0, 800, 60, nullptr, nullptr, wc.hInstance, nullptr);
     if (!w) return 2;

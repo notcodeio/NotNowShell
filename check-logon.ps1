@@ -12,13 +12,13 @@ $events=@(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-TerminalSer
         [pscustomobject]@{Time=$_.TimeCreated.ToUniversalTime().ToString('o');SessionId=[string]$data.SessionID;User=[string]$data.User}
     }
 })
-$processes=@(Get-Process -Name explorer,Shellarchy,ShellarchySession,AetherUI,AetherUISession -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session | ForEach-Object {
+$processes=@(Get-Process -Name explorer,NotNow,NotNowSession,AetherUI,AetherUISession -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session | ForEach-Object {
     [pscustomobject]@{Name=$_.ProcessName;PID=$_.Id;StartedUTC=$_.StartTime.ToUniversalTime().ToString('o')}
 })
 $log=Join-Path $saved.Runtime 'session-start.log'
 $logItem=Get-Item -LiteralPath $log -ErrorAction SilentlyContinue
 $readErrors=@($eventErrors | Where-Object FullyQualifiedErrorId -NotLike 'NoMatchingEventsFound*' | ForEach-Object ToString)
-$status=if($readErrors.Count){'LogonEvidenceUnavailable'}elseif(!$events.Count){'NoConfirmedLogonAfterPolicyUpdate'}elseif(@($processes | Where-Object Name -In @('Shellarchy','AetherUI')).Count){'CoreRunningAfterLogonNeedsShellVerification'}else{'ConfirmedLogonCoreNotRunning'}
+$status=if($readErrors.Count){'LogonEvidenceUnavailable'}elseif(!$events.Count){'NoConfirmedLogonAfterPolicyUpdate'}elseif(@($processes | Where-Object Name -In @('NotNow','AetherUI')).Count){'CoreRunningAfterLogonNeedsShellVerification'}else{'ConfirmedLogonCoreNotRunning'}
 [pscustomobject]@{
     Status=$status
     SessionId=$session

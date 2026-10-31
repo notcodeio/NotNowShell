@@ -28,17 +28,17 @@
 #include <map>
 #include <mutex>
 #include <thread>
-// Shellarchy Actions (ShellarchyActions.exe): actions on pictures: convert to PNG / JPEG / WebP / BMP / TIFF, compress, resize.
-//   ShellarchyActions.exe [--config <ini>] [--convert <ext> | --action <id>] [--out <folder>] --list-pipe <handle>   list from an inherited pipe
-//   ShellarchyActions.exe [--config <ini>] [--convert <ext> | --action <id>] <file> <file> ...                     (by hand)
+// NotNow Actions (NotNowActions.exe): actions on pictures: convert to PNG / JPEG / WebP / BMP / TIFF, compress, resize.
+//   NotNowActions.exe [--config <ini>] [--convert <ext> | --action <id>] [--out <folder>] --list-pipe <handle>   list from an inherited pipe
+//   NotNowActions.exe [--config <ini>] [--convert <ext> | --action <id>] <file> <file> ...                     (by hand)
 // Without an action the window lists the actions that fit ALL the files; --convert starts at once, --action compress / resize opens its
 // parameters (preset + "before / after" estimate from a really encoded sample). min(cores/2, 4) background-priority workers share a memory
 // budget (actions_model.hpp) and pause while a game is in front ([actions] gamePause=on). Results go next to the originals, which are never
 // touched. The window shows a status per file, then "Done: N converted, M failed" and "Show in folder". Esc closes it when idle.
-// Test hooks: SHELLARCHY_FAKE_GAME=<path> (a game is "in front" while that file exists); the window property Shellarchy.Actions.Peak holds the
+// Test hooks: NOTNOW_FAKE_GAME=<path> (a game is "in front" while that file exists); the window property NotNow.Actions.Peak holds the
 // most workers that ran at once.
 static std::wstring configPath;
-static const wchar_t* ActionsClass = L"Shellarchy.Actions";
+static const wchar_t* ActionsClass = L"NotNow.Actions";
 enum : UINT { WM_LISTED = WM_APP + 1, WM_PROGRESS = WM_APP + 2, WM_FINISHED = WM_APP + 3, WM_ESTIMATE = WM_APP + 4 };
 enum : UINT_PTR { AnimTimer = 1 };
 enum Id { IdClose = 1, IdCancel, IdFolder, IdDone, IdChange, IdReset, IdStart, IdBack, IdHistory, IdCopy, IdUndo, IdField = 50, IdAction = 100, IdPreset = 200 };
@@ -163,17 +163,17 @@ static std::wstring statusText() {
     return text;
 }
 static void refreshTitle() {
-    auto title = std::wstring(tr::pick(L"Shellarchy Actions", L"Shellarchy — действия")) + L" — " + statusText();
+    auto title = std::wstring(tr::pick(L"NotNow Actions", L"NotNow Shell — действия")) + L" — " + statusText();
     SetWindowTextW(window, title.c_str());
 }
 // ---- Worker ---------------------------------------------------------------------------------------------------------------
 static void setState(Job& job, actions::JobState state) {
     if (job.state == state || actions::canMove(job.state, state)) job.state = state;
 }
-// A fullscreen game in front: the Shellarchy core says so (its controller's property), or Windows does (Direct3D full screen).
+// A fullscreen game in front: the NotNow Shell core says so (its controller's property), or Windows does (Direct3D full screen).
 static bool gameFront() {
     if (!fakeGame.empty()) return GetFileAttributesW(fakeGame.c_str()) != INVALID_FILE_ATTRIBUTES;
-    if (auto core = FindWindowW(L"Shellarchy.Controller", nullptr); core && GetPropW(core, GameProperty)) return true;
+    if (auto core = FindWindowW(L"NotNow.Controller", nullptr); core && GetPropW(core, GameProperty)) return true;
     QUERY_USER_NOTIFICATION_STATE state{};
     return SUCCEEDED(SHQueryUserNotificationState(&state)) && state == QUNS_RUNNING_D3D_FULL_SCREEN;
 }
@@ -549,7 +549,7 @@ static void renameMain(std::vector<actions::RenameEntry> plan) {
             else finish(i, JobState::Failed, L"", L"Cannot rename: the file is in use or access is denied", L"Не удалось переименовать: файл занят или нет доступа");
             continue;
         }
-        auto temp = actions::parentOf(plan[i].from) + L".~shellarchy-" + std::to_wstring(pid) + L"-" + std::to_wstring(i) + L".tmp";
+        auto temp = actions::parentOf(plan[i].from) + L".~notnow-" + std::to_wstring(pid) + L"-" + std::to_wstring(i) + L".tmp";
         if (move(plan[i].from, temp)) temps.emplace_back(i, temp);
         else finish(i, JobState::Failed, L"", L"Cannot rename: the file is in use or access is denied", L"Не удалось переименовать: файл занят или нет доступа");
     }
@@ -597,12 +597,12 @@ static void startRename() {
     InvalidateRect(window, nullptr, FALSE);
 }
 // ---- History ---------------------------------------------------------------------------------------------------------------------
-// %APPDATA%\Shellarchy\actions-history, UTF-8, one line per run, newest first. Two windows finishing together: the last write wins.
+// %APPDATA%\NotNow\actions-history, UTF-8, one line per run, newest first. Two windows finishing together: the last write wins.
 static std::wstring historyPath() {
-    if (auto fake = _wgetenv(L"SHELLARCHY_ACTIONS_HISTORY")) return fake;
+    if (auto fake = _wgetenv(L"NOTNOW_ACTIONS_HISTORY")) return fake;
     auto dir = paths::roamingAppData();
     if (dir.empty()) return L"";
-    dir += L"\\Shellarchy";
+    dir += L"\\NotNow";
     CreateDirectoryW(dir.c_str(), nullptr);
     return dir + L"\\actions-history";
 }
@@ -657,10 +657,10 @@ static void recordHistory() {
     WriteFile(f, bytes.data(), (DWORD)bytes.size(), &put, nullptr);
     CloseHandle(f);
 }
-// Shellarchy Files only when it is the chosen file manager (Settings > Experimental) or when Explorer is not running (hot swap, logon
+// NotNow Files only when it is the chosen file manager (Settings > Experimental) or when Explorer is not running (hot swap, logon
 // shell: explorer.exe would start a desktop of its own); otherwise the result is shown in Windows Explorer.
 static bool useFilesForFolders() {
-    if (!_wcsicmp(ini(configPath.c_str(), L"applications", L"File Manager", L"explorer.exe").c_str(), L"ShellarchyFiles.exe")) return true;
+    if (!_wcsicmp(ini(configPath.c_str(), L"applications", L"File Manager", L"explorer.exe").c_str(), L"NotNowFiles.exe")) return true;
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) return false;
     PROCESSENTRY32W entry{sizeof(entry)};
@@ -685,10 +685,10 @@ static void showInFolder() {
             GetModuleFileNameW(nullptr, self, 32768);
             std::wstring files = self;
             files.resize(files.find_last_of(L"\\/") + 1);
-            files += L"ShellarchyFiles.exe";
+            files += L"NotNowFiles.exe";
             std::wstring exe, line;
             if (useFilesForFolders() && GetFileAttributesW(files.c_str()) != INVALID_FILE_ATTRIBUTES) {
-                // Shellarchy Files opens the folder of the result; no trailing backslash before the closing quote
+                // NotNow Files opens the folder of the result; no trailing backslash before the closing quote
                 std::wstring folder = path.substr(0, path.find_last_of(L"\\/"));
                 if (folder.size() == 2 && folder[1] == L':') folder += L'\\';
                 exe = files;
@@ -1316,7 +1316,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_FINISHED:
             joinWorkers();
-            SetPropW(w, L"Shellarchy.Actions.Peak", (HANDLE)(INT_PTR)peakWorkers.load());
+            SetPropW(w, L"NotNow.Actions.Peak", (HANDLE)(INT_PTR)peakWorkers.load());
             phase = Phase::Finished;
             recordHistory();
             refreshTitle();
@@ -1443,14 +1443,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     return DefWindowProcW(w, message, a, b);
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    crash::install(L"ShellarchyActions", &configPath);
+    crash::install(L"NotNowActions", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     wchar_t path[32768];
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     std::wstring convert, actionId;
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -1473,7 +1473,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     params.webpQuality = number(configPath.c_str(), L"actions", L"webpQuality", 85, 1, 100);
     memoryMb = number(configPath.c_str(), L"actions", L"memoryMb", 0, 0, 1 << 20);
     gamePause = ini(configPath.c_str(), L"actions", L"gamePause", L"on") != L"off";
-    if (auto fake = _wgetenv(L"SHELLARCHY_FAKE_GAME")) fakeGame = fake;
+    if (auto fake = _wgetenv(L"NOTNOW_FAKE_GAME")) fakeGame = fake;
     if (!convert.empty()) autoAction = actions::convertByExtension(convert);
     if (!actionId.empty()) autoAction = actions::byId(actionId);
     target.software = true;
@@ -1483,7 +1483,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = ActionsClass;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_ACCEPTFILES, ActionsClass, tr::pick(L"Shellarchy Actions", L"Shellarchy — действия"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+    window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_ACCEPTFILES, ActionsClass, tr::pick(L"NotNow Actions", L"NotNow Shell — действия"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;

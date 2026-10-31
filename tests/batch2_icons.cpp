@@ -5,7 +5,7 @@ int main() {
     SuiteLock lock;
     SetProcessDPIAware();
     auto original = GetThreadDesktop(GetCurrentThreadId());
-    auto name = L"Shellarchy.Batch2.Icons." + std::to_wstring(GetCurrentProcessId());
+    auto name = L"NotNow.Batch2.Icons." + std::to_wstring(GetCurrentProcessId());
     HDESK desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     if (!desk || !SetThreadDesktop(desk)) return 2;
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr), stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -16,7 +16,7 @@ int main() {
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpfnWndProc = DefWindowProcW;
         wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-        wc.lpszClassName = L"Shellarchy.Batch2.HungIcon";
+        wc.lpszClassName = L"NotNow.Batch2.HungIcon";
         RegisterClassW(&wc);
         for (int i = 0; i < 12; ++i)
             hung.push_back(CreateWindowExW(0, wc.lpszClassName, L"Hung icon fixture", WS_OVERLAPPEDWINDOW,
@@ -32,7 +32,7 @@ int main() {
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"Shellarchy.Batch2.IconPanel";
+    wc.lpszClassName = L"NotNow.Batch2.IconPanel";
     RegisterClassW(&wc);
     Panel p{};
     p.monitor = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
@@ -44,7 +44,7 @@ int main() {
     printf("12 hung windows, one UI syncIcons pass: %llu ms\n", elapsed);
     int checks = 1, failed = elapsed > 100 ? 1 : 0;
     if (failed) printf("FAIL hung icon batch must not hold UI for more than 100 ms\n");
-#ifdef SHELLARCHY_PANEL_ASYNC_ICONS
+#ifdef NOTNOW_PANEL_ASYNC_ICONS
     for (auto end = GetTickCount64() + 1500; GetTickCount64() < end;) {
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);

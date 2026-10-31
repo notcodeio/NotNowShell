@@ -82,7 +82,7 @@ static DWORD WINAPI runClipboard(void* parameter) {
           "file manager starts in private clipboard station");
     HWND browser = nullptr;
     check(until([&] {
-              browser = FindWindowW(L"Shellarchy.Files", nullptr);
+              browser = FindWindowW(L"NotNow.Files", nullptr);
               return browser && SendMessageW(GetDlgItem(browser, 11), LVM_GETITEMCOUNT, 0, 0) == 1;
           }),
           "file manager source list ready");
@@ -165,7 +165,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 2 || argc > 3) return 2;
     if (argc == 3 && !_wfreopen(argv[2], L"w", stdout)) return 3;
     auto originalStation = GetProcessWindowStation();
-    auto stationName = L"Shellarchy.ClipboardTest." + std::to_wstring(GetCurrentProcessId());
+    auto stationName = L"NotNow.ClipboardTest." + std::to_wstring(GetCurrentProcessId());
     auto station = CreateWindowStationW(stationName.c_str(), 0, WINSTA_ALL_ACCESS, nullptr);
     if (!station && GetLastError() == ERROR_ACCESS_DENIED) {
         // Creating a window station needs rights a standard user token usually lacks.

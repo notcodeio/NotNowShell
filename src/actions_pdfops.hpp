@@ -1,5 +1,5 @@
 #pragma once
-// PDF page operations of Shellarchy Actions on top of qpdf (third_party/qpdf, Apache-2.0). qpdf needs C++20, so it is compiled apart
+// PDF page operations of NotNow Actions on top of qpdf (third_party/qpdf, Apache-2.0). qpdf needs C++20, so it is compiled apart
 // (src/actions_pdfops.cpp) and only this plain interface is visible to the rest of the code. No window, no COM.
 #include <cstdio>
 #include <memory>

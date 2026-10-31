@@ -29,7 +29,7 @@
 #include "config_transaction.hpp"
 #include <mutex>
 MODULE_ABI_EXPORT
-#define SHELLARCHY_PANEL_ASYNC_ICONS 1
+#define NOTNOW_PANEL_ASYNC_ICONS 1
 struct PanelIconAnswer {
     HWND window = nullptr;
     DWORD pid = 0, tid = 0;
@@ -157,7 +157,7 @@ static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Blo
 static bool lengthContent = false; // [appearance] panelLength=content
 static int lengthPercent = 100, panelAlign = 1; // panelLength=percent with panelLengthPercent; panelAlign start/center/end = 0/1/2
 static bool editing = false; // edit mode: the parts of the bar are dragged around, nothing else reacts
-#define SHELLARCHY_PANEL_SAVE_ERRORS 1
+#define NOTNOW_PANEL_SAVE_ERRORS 1
 static ULONGLONG saveFailedUntil = 0;
 static int trayKept = 0; // tray length remembered while edit mode hides the tray window
 static autohide::Mode autoHide = autohide::Mode::Off; // [appearance] panelAutoHide
@@ -170,7 +170,7 @@ static ui::TilingFrame tilingFrame;
 static ui::TilingGroups tilingGroups;
 static Theme desktopTheme;
 static int desktopDpi = 0;
-// Length (width, or height on a left/right panel) of Shellarchy's own tray when it is embedded in this panel's band.
+// Length (width, or height on a left/right panel) of NotNow Shell's own tray when it is embedded in this panel's band.
 static int liveTrayLength(const Panel* p) {
     // Not the first Shell_TrayWnd in z-order: Explorer raises its own hidden taskbar on Win+D and similar, and the mode
     // badge then lost its place next to the tray until the next conceal pass sank it again.
@@ -183,7 +183,7 @@ static int liveTrayLength(const Panel* p) {
             break;
         }
     }
-    if (!tray || (!IsWindowVisible(tray) && !GetPropW(p->w, L"Shellarchy.TrayOverflow")) ||
+    if (!tray || (!IsWindowVisible(tray) && !GetPropW(p->w, L"NotNow.TrayOverflow")) ||
         MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
     RECT r;
     GetWindowRect(tray, &r);
@@ -200,7 +200,7 @@ static std::atomic<bool> iconWorkerBusy{false};
 static std::atomic<ULONG_PTR> iconSequence{0};
 static constexpr UINT PanelIconsReady = WM_APP + 94;
 static const std::wstring& panelIconProperty() {
-    static const auto name = L"Shellarchy.PanelIcon." + std::to_wstring(GetCurrentProcessId()) + L"." +
+    static const auto name = L"NotNow.PanelIcon." + std::to_wstring(GetCurrentProcessId()) + L"." +
                              std::to_wstring((uintptr_t)&host);
     return name;
 }
@@ -309,7 +309,7 @@ static void CALLBACK fetchPanelIcons(PTP_CALLBACK_INSTANCE, void* context) {
     iconWorkerBusy = false;
     // No heap payload is posted. The state owns replies even if the target dies
     // before dispatch; the property rejects a recycled panel HWND.
-    if (!work->state->cancelled && GetPropW(work->target, L"Shellarchy.PanelIconState") == work->state.get())
+    if (!work->state->cancelled && GetPropW(work->target, L"NotNow.PanelIconState") == work->state.get())
         PostMessageW(work->target, PanelIconsReady, 0, 0);
 }
 // UI work is bounded by four requests, 64 inspected entries and a 2 ms budget.
@@ -413,7 +413,7 @@ static bool ownTaskbarMode() {
            GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, host.config) != 0;
 }
 // Nobody else reserves the band then (our own taskbar, or no Explorer): the work area is cut here so desktop icons,
-// maximised windows and dialogs never end up behind the panel. Explorer, another Shellarchy instance or a display
+// maximised windows and dialogs never end up behind the panel. Explorer, another NotNow Shell instance or a display
 // event can reset it, so this runs again on WM_SETTINGCHANGE and from a slow timer; it only writes on a mismatch.
 // Windows applies SPI_SETWORKAREA to the primary monitor only.
 // The write is not broadcast (SPIF_SENDCHANGE reaches Explorer's taskbar, which answered by resetting the work area
@@ -498,7 +498,7 @@ static void finishSlide(Panel* p) {
         ShowWindow(p->w, SW_HIDE);
         p->backdrop.hide();
     } else {
-        RemovePropW(p->w, L"Shellarchy.Concealed");
+        RemovePropW(p->w, L"NotNow.Concealed");
         PostMessageW(host.window, EV_REFRESH, 0, 0); // the tray comes back once the bar is in place
     }
 }
@@ -508,7 +508,7 @@ static void setConcealed(Panel* p, bool concealed, bool immediate = false) {
     p->concealed = concealed;
     if (concealed) p->preview.hideNow();
     startupLog(host, (std::wstring(concealed ? L"panel auto-hide out at " : L"panel auto-hide in at ") + stamp()).c_str());
-    SetPropW(p->w, L"Shellarchy.Concealed", (HANDLE)1);
+    SetPropW(p->w, L"NotNow.Concealed", (HANDLE)1);
     if (concealed) PostMessageW(host.window, EV_REFRESH, 0, 0);
     if (immediate) { finishSlide(p); return; }
     if(concealed&&!IsWindowVisible(p->w)){finishSlide(p);return;}
@@ -550,7 +550,7 @@ static bool onInputDesktop() {
 static bool ourPopupInFront() {
     wchar_t cls[64]{};
     GetClassNameW(GetForegroundWindow(), cls, 64);
-    return !wcsncmp(cls, L"Shellarchy.", std::size(L"Shellarchy.") - 1) || !wcscmp(cls, L"Shell_TrayWnd");
+    return !wcsncmp(cls, L"NotNow Shell.", std::size(L"NotNow Shell.") - 1) || !wcscmp(cls, L"Shell_TrayWnd");
 }
 static void autoHideTick(Panel* p) {
     auto now = GetTickCount64();
@@ -673,11 +673,11 @@ static std::wstring groupKey(HWND w) {
 // A pin whose program is not running is a hidden proxy window: the bar treats it like any other task (icon, title, order),
 // a click starts the program instead of activating a window.
 static LRESULT CALLBACK pinProxyProc(HWND w, UINT m, WPARAM a, LPARAM b) {
-    if (m == WM_GETICON) return (LRESULT)GetPropW(w, L"Shellarchy.PinIcon");
+    if (m == WM_GETICON) return (LRESULT)GetPropW(w, L"NotNow.PinIcon");
     if (m == WM_DESTROY) {
-        if (auto icon = (HICON)GetPropW(w, L"Shellarchy.PinIcon")) DestroyIcon(icon);
-        RemovePropW(w, L"Shellarchy.PinIcon");
-        RemovePropW(w, L"Shellarchy.PinIndex");
+        if (auto icon = (HICON)GetPropW(w, L"NotNow.PinIcon")) DestroyIcon(icon);
+        RemovePropW(w, L"NotNow.PinIcon");
+        RemovePropW(w, L"NotNow.PinIndex");
     }
     return DefWindowProcW(w, m, a, b);
 }
@@ -686,8 +686,8 @@ static HINSTANCE pinInstance() {
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&pinProxyProc, &module);
     return module;
 }
-static bool isPinProxy(HWND w) { return IsWindow(w) && GetPropW(w, L"Shellarchy.PinIndex") != nullptr; }
-static int pinIndexOfProxy(HWND w) { return (int)(INT_PTR)GetPropW(w, L"Shellarchy.PinIndex") - 1; }
+static bool isPinProxy(HWND w) { return IsWindow(w) && GetPropW(w, L"NotNow.PinIndex") != nullptr; }
+static int pinIndexOfProxy(HWND w) { return (int)(INT_PTR)GetPropW(w, L"NotNow.PinIndex") - 1; }
 static HWND pinProxy(Panel* p, int index) {
     if ((int)p->proxies.size() <= index) { p->proxies.resize(index + 1, nullptr); p->proxyTarget.resize(index + 1); }
     auto& proxy = p->proxies[index];
@@ -698,13 +698,13 @@ static HWND pinProxy(Panel* p, int index) {
     WNDCLASSW wc{};
     wc.lpfnWndProc = pinProxyProc;
     wc.hInstance = instance;
-    wc.lpszClassName = L"Shellarchy.PinProxy";
+    wc.lpszClassName = L"NotNow.PinProxy";
     RegisterClassW(&wc);
     auto name = pins::shell::displayName(pinList[index].target);
     proxy = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
     if (proxy) {
-        SetPropW(proxy, L"Shellarchy.PinIndex", (HANDLE)(INT_PTR)(index + 1));
-        if (auto icon = pins::shell::iconOf(pinList[index].target, 32)) SetPropW(proxy, L"Shellarchy.PinIcon", icon);
+        SetPropW(proxy, L"NotNow.PinIndex", (HANDLE)(INT_PTR)(index + 1));
+        if (auto icon = pins::shell::iconOf(pinList[index].target, 32)) SetPropW(proxy, L"NotNow.PinIcon", icon);
     }
     return proxy;
 }
@@ -790,7 +790,7 @@ static const tasknotify::Entry* groupEntry(Panel* p, HWND button) {
 }
 static BOOL CALLBACK collect(HWND w, LPARAM arg) {
     auto p = (Panel*)arg;
-    bool listed = appWindow(w) || (allSpaces && GetPropW(w, L"Shellarchy.Hidden") && appWindow(w, true));
+    bool listed = appWindow(w) || (allSpaces && GetPropW(w, L"NotNow.Hidden") && appWindow(w, true));
     if (listed && MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == p->monitor) p->tasks.push_back(w);
     return TRUE;
 }
@@ -799,8 +799,8 @@ static void publishTaskIndicators(Panel* p) {
     for(auto w:p->tasks) if(auto state=taskNotifications.get(w)) {
         attention+=state->attention; overlays+=state->overlay!=nullptr;
     }
-    SetPropW(p->w,L"Shellarchy.TaskAttention",(HANDLE)attention);
-    SetPropW(p->w,L"Shellarchy.TaskOverlays",(HANDLE)overlays);
+    SetPropW(p->w,L"NotNow.TaskAttention",(HANDLE)attention);
+    SetPropW(p->w,L"NotNow.TaskOverlays",(HANDLE)overlays);
 }
 static void refresh(Panel* p) {
     taskNotifications.prune();
@@ -905,7 +905,7 @@ static bool saveResult(bool ok) {
     bool plain = blockOrder == panel::defaultOrder();
     return saveResult(writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str()));
 }
-#define SHELLARCHY_PANEL_DRAFT 1
+#define NOTNOW_PANEL_DRAFT 1
 struct EditSnapshot {
     struct Tasks { HWND panel; std::vector<HWND> order, tasks; bool custom; };
     std::vector<panel::Block> order;
@@ -979,16 +979,16 @@ static void setEditing(bool on) {
         releasePanelCapture(p->w);
         auto style=GetWindowLongPtrW(p->w,GWL_EXSTYLE);
         if(on) {
-            SetPropW(p->w,L"Shellarchy.EditPreviousNoActivate",(HANDLE)(ULONG_PTR)((style&WS_EX_NOACTIVATE)?2:1));
+            SetPropW(p->w,L"NotNow.EditPreviousNoActivate",(HANDLE)(ULONG_PTR)((style&WS_EX_NOACTIVATE)?2:1));
             SetWindowLongPtrW(p->w,GWL_EXSTYLE,style&~WS_EX_NOACTIVATE);
         } else {
-            auto previous=(ULONG_PTR)RemovePropW(p->w,L"Shellarchy.EditPreviousNoActivate");
+            auto previous=(ULONG_PTR)RemovePropW(p->w,L"NotNow.EditPreviousNoActivate");
             if(previous==2) SetWindowLongPtrW(p->w,GWL_EXSTYLE,style|WS_EX_NOACTIVATE);
         }
         if (on)
-            SetPropW(p->w, L"Shellarchy.PanelEditing", (HANDLE)1); // the tray window hides itself meanwhile (tray.cpp)
+            SetPropW(p->w, L"NotNow.PanelEditing", (HANDLE)1); // the tray window hides itself meanwhile (tray.cpp)
         else
-            RemovePropW(p->w, L"Shellarchy.PanelEditing");
+            RemovePropW(p->w, L"NotNow.PanelEditing");
     }
     repaintAll();
     PostMessageW(host.window, EV_REFRESH, 0, 0);
@@ -1058,27 +1058,27 @@ static bool editKey(HWND,WPARAM key,bool ctrl,bool shift) {
 static void publishTray(Panel* p) {
     // The tray part is hidden: the tray window is not shown at all (tray.cpp reads this property).
     bool trayOff = !editing && (partsHidden & (1u << (int)panel::Block::Tray));
-    if ((GetPropW(p->w, L"Shellarchy.TrayOff") != nullptr) != trayOff) {
+    if ((GetPropW(p->w, L"NotNow.TrayOff") != nullptr) != trayOff) {
         if (trayOff)
-            SetPropW(p->w, L"Shellarchy.TrayOff", (HANDLE)1);
+            SetPropW(p->w, L"NotNow.TrayOff", (HANDLE)1);
         else
-            RemovePropW(p->w, L"Shellarchy.TrayOff");
+            RemovePropW(p->w, L"NotNow.TrayOff");
         PostMessageW(host.window, EV_REFRESH, 0, 0);
     }
     bool overflow = std::find(p->layout.overflow.begin(), p->layout.overflow.end(), panel::Block::Tray) != p->layout.overflow.end();
-    bool wasOverflow = GetPropW(p->w, L"Shellarchy.TrayOverflow") != nullptr;
-    if (overflow) SetPropW(p->w, L"Shellarchy.TrayOverflow", (HANDLE)1);
-    else RemovePropW(p->w, L"Shellarchy.TrayOverflow");
+    bool wasOverflow = GetPropW(p->w, L"NotNow.TrayOverflow") != nullptr;
+    if (overflow) SetPropW(p->w, L"NotNow.TrayOverflow", (HANDLE)1);
+    else RemovePropW(p->w, L"NotNow.TrayOverflow");
     if (overflow != wasOverflow) PostMessageW(host.window, EV_REFRESH, 0, 0);
     HANDLE now = nullptr;
     const RECT& t = p->layout.tray;
     if (!editing && t.right > t.left && t.bottom > t.top)
         now = (HANDLE)(((ULONG_PTR)(UINT)(p->bandRect.top + t.top) << 32) | (ULONG_PTR)(UINT)(p->bandRect.left + t.left));
-    if (GetPropW(p->w, L"Shellarchy.TrayAt") == now) return;
+    if (GetPropW(p->w, L"NotNow.TrayAt") == now) return;
     if (now)
-        SetPropW(p->w, L"Shellarchy.TrayAt", now);
+        SetPropW(p->w, L"NotNow.TrayAt", now);
     else
-        RemovePropW(p->w, L"Shellarchy.TrayAt");
+        RemovePropW(p->w, L"NotNow.TrayAt");
     PostMessageW(host.window, EV_REFRESH, 0, 0);
 }
 // The held part follows the pointer: it goes where the pointer is among the other parts. Decided on the bar laid out
@@ -1184,7 +1184,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::fillRound(dc, render::rect(pill), ui::radius::Base * s, render::color(t.warning, .22f));
             render::text(dc, write, L"SAFE MODE", pill, face, ui::font::scaled(10.f) * s, DWRITE_FONT_WEIGHT_BOLD, render::color(t.warning), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else
-            render::text(dc, write, L"SHELLARCHY", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+            render::text(dc, write, L"NOTNOW", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
     }
     }
     for (size_t i = 0; i < l.spaces.size(); ++i) {
@@ -1241,7 +1241,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             }
             if (bitmap) {
                 float half = size / 2.f * (1 - ui::press::Scale * held);
-                bool elsewhere = GetPropW(p->tasks[i], L"Shellarchy.Hidden") && !IsWindowVisible(p->tasks[i]); // another workspace
+                bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") && !IsWindowVisible(p->tasks[i]); // another workspace
                 dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), isPinProxy(p->tasks[i]) || elsewhere ? .5f : focused ? 1.f : .8f,
                                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
             } else {
@@ -1255,7 +1255,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 RECT cell{(LONG)bx, (LONG)by, (LONG)(bx + bw), (LONG)(by + bh)};
                 render::text(dc, write, std::to_wstring(std::min<size_t>(count, 9)), cell, face, 9.f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(t.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
-            if (GetPropW(p->tasks[i], L"Shellarchy.Pinned")) { // a pinned window: small accent dot on the corner of its tile
+            if (GetPropW(p->tasks[i], L"NotNow.Pinned")) { // a pinned window: small accent dot on the corner of its tile
                 float r = 2.6f * s, px = tile.right - 4 * s, py = tile.top + 4 * s;
                 render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r, render::color(t.accent));
             }
@@ -1392,7 +1392,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
     auto font = SelectObject(dc, p->theme.font);
     FillRect(dc, &r, p->theme.brush);
     bool vertical = panel::isVertical(edge);
-    label(dc, l.logo, vertical ? L"S" : L"      SHELLARCHY", p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    label(dc, l.logo, vertical ? L"S" : L"      NOTNOW", p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     for (size_t i = 0; i < l.spaces.size(); ++i)
         label(dc, l.spaces[i], std::to_wstring(i + 1), (int)i == current ? p->theme.accent : p->theme.muted,
               DT_CENTER | DT_SINGLELINE | DT_VCENTER);
@@ -1414,7 +1414,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
             else
                 label(dc, row, title(p->tasks[i]).substr(0, 1), p->tasks[i] == foreground ? p->theme.accent : p->theme.fg,
                       DT_CENTER | DT_SINGLELINE | DT_VCENTER);
-            if (GetPropW(p->tasks[i], L"Shellarchy.Pinned")) {
+            if (GetPropW(p->tasks[i], L"NotNow.Pinned")) {
                 RECT dot{row.right - 9, row.top + 4, row.right - 4, row.top + 9};
                 auto accent = CreateSolidBrush(p->theme.accent);
                 FillRect(dc, &dot, accent);
@@ -1613,9 +1613,9 @@ static void menu(HWND w) {
     }
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 7001 || c == 7002) {
-        openFlyoutAt(w, L"ShellarchyQuick.exe", c == 7001 ? L"--quick" : L"--center", c == 7001 ? FlyoutQuick : FlyoutClock);
+        openFlyoutAt(w, L"NotNowQuick.exe", c == 7001 ? L"--quick" : L"--center", c == 7001 ? FlyoutQuick : FlyoutClock);
     } else if (c == 7003) {
-        openFlyoutAt(w, L"ShellarchyClip.exe", L"--show", (FlyoutKind)0); // centred by design
+        openFlyoutAt(w, L"NotNowClip.exe", L"--show", (FlyoutKind)0); // centred by design
     } else if (c == 7010) {
         auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
         if (panel && panel->direct && device.ready()) {setEditing(true);editPreviousFocus=beforeMenu;}
@@ -1662,11 +1662,11 @@ static void moreMenu(Panel* p) {
     else if (id>=8000 && id<8000+spaces) { if (!editing) command(host,Workspace+id-8000); }
     else if (id==7001 && !editing) command(host,Launch);
     else if (id==7002 && !editing) command(host,ToggleTile);
-    else if (id==7003 && !editing) openFlyoutAt(p->w,L"ShellarchyQuick.exe",L"--center",FlyoutClock);
+    else if (id==7003 && !editing) openFlyoutAt(p->w,L"NotNowQuick.exe",L"--center",FlyoutClock);
     else if (id==7004 && !editing) {
         for (HWND w=nullptr;(w=FindWindowExW(nullptr,w,L"Shell_TrayWnd",nullptr));) {
             DWORD pid=0; GetWindowThreadProcessId(w,&pid);
-            if (pid==GetCurrentProcessId()) { PostMessageW(w,RegisterWindowMessageW(L"Shellarchy.TrayOverflow.Menu"),(WPARAM)p->w,0); break; }
+            if (pid==GetCurrentProcessId()) { PostMessageW(w,RegisterWindowMessageW(L"NotNow.TrayOverflow.Menu"),(WPARAM)p->w,0); break; }
         }
     }
 }
@@ -1676,7 +1676,7 @@ static void whyHere(HWND w, HWND task) {
     for (int round = 0; round < 3; ++round) {
         whyhere::Facts facts;
         DWORD_PTR answered = 0;
-        auto sink = (HWND)GetPropW(host.window, L"Shellarchy.WhySink");
+        auto sink = (HWND)GetPropW(host.window, L"NotNow.WhySink");
         if (!sink || !SendMessageTimeoutW(sink, MSG_EXPLAIN_WINDOW, (WPARAM)task, (LPARAM)&facts, SMTO_ABORTIFHUNG, 400, &answered) || !answered)
             facts = whyhere::Facts{};
         auto items = ui::whycard::items(whyhere::explain(facts, tr::russian()));
@@ -1693,8 +1693,8 @@ static void whyHere(HWND w, HWND task) {
 }
 // A button of another workspace (taskAllSpaces): go to its workspace first, the window is shown there and gets the focus.
 static void activateTask(HWND w) {
-    if (GetPropW(w, L"Shellarchy.Hidden") && !IsWindowVisible(w)) {
-        int space = (int)(UINT_PTR)GetPropW(w, L"Shellarchy.Workspace") - 1;
+    if (GetPropW(w, L"NotNow.Hidden") && !IsWindowVisible(w)) {
+        int space = (int)(UINT_PTR)GetPropW(w, L"NotNow.Workspace") - 1;
         if (space >= 0) command(host, Workspace + space);
         pendingActivate = w;
         if (!panels.empty()) SetTimer(panels.front()->w, 10, 180, nullptr);
@@ -1702,7 +1702,7 @@ static void activateTask(HWND w) {
         activate(w);
 }
 static void minimizeTask(HWND task) {
-    if (GetPropW(task, L"Shellarchy.RibbonParked")) command(host, MinimizeManaged, (LPARAM)task);
+    if (GetPropW(task, L"NotNow.RibbonParked")) command(host, MinimizeManaged, (LPARAM)task);
     else ShowWindowAsync(task, SW_MINIMIZE);
 }
 // The window behind a task button is the active one (the panel never takes the focus by a click).
@@ -1796,7 +1796,7 @@ static void activateNumber(int n) {
 }
 static void taskMenu(HWND w, HWND task) {
     if (isPinProxy(task)) { pinMenu(w, task); return; }
-    auto groupSourceGeneration=(std::uint64_t)(UINT_PTR)GetPropW(task,L"Shellarchy.Generation");
+    auto groupSourceGeneration=(std::uint64_t)(UINT_PTR)GetPropW(task,L"NotNow.Generation");
     using ui::MenuItem;
     auto item = [](int id, tr::Id label) {
         MenuItem entry;
@@ -1814,11 +1814,11 @@ static void taskMenu(HWND w, HWND task) {
     MenuItem close = item(3, tr::TaskClose);
     close.danger = true;
     std::vector<MenuItem> items = {item(1, tr::TaskActivate), item(2, tr::TaskMinimize),
-                                  item(4, GetPropW(task, L"Shellarchy.Floating") ? tr::SmartReturn : tr::SettingsFloating),
+                                  item(4, GetPropW(task, L"NotNow.Floating") ? tr::SmartReturn : tr::SettingsFloating),
                                   MenuItem::line(), move};
     MenuItem pin;
     pin.id = 7;
-    pin.label = GetPropW(task, L"Shellarchy.Pinned") ? tr::pick(L"Unpin", L"Открепить") : tr::pick(L"Pin on top", L"Закрепить поверх всех");
+    pin.label = GetPropW(task, L"NotNow.Pinned") ? tr::pick(L"Unpin", L"Открепить") : tr::pick(L"Pin on top", L"Закрепить поверх всех");
     items.insert(items.begin() + 3, pin);
     MenuItem why;
     why.id = 8;
@@ -1978,8 +1978,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_CREATE:
             p->dpi = GetDpiForWindow(w);
             p->theme.init(host.config, p->dpi);
-            if (editing) SetPropW(w, L"Shellarchy.PanelEditing", (HANDLE)1);
-            SetPropW(w, L"Shellarchy.PanelIconState", p->iconState.get());
+            if (editing) SetPropW(w, L"NotNow.PanelEditing", (HANDLE)1);
+            SetPropW(w, L"NotNow.PanelIconState", p->iconState.get());
             SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
             SetTimer(w, 5, 5000, nullptr);
             return 0;
@@ -2375,7 +2375,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->clockPressed = false;
                 InvalidateRect(w, nullptr, FALSE);
                 // The clock opens the notification centre and calendar under it (a second click closes it).
-                openFlyoutAt(w, L"ShellarchyQuick.exe", L"--center", FlyoutClock);
+                openFlyoutAt(w, L"NotNowQuick.exe", L"--center", FlyoutClock);
                 return 0;
             }
             if (PtInRect(&p->layout.logo, pt)) command(host, Launch);
@@ -2398,15 +2398,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             KillTimer(w, AutoHideTimer);
             KillTimer(w, 9);
             if(editing)setEditing(false);
-            RemovePropW(w,L"Shellarchy.EditPreviousNoActivate");
+            RemovePropW(w,L"NotNow.EditPreviousNoActivate");
             p->saveNotice.destroy();
-            RemovePropW(w, L"Shellarchy.TrayOverflow");
-            RemovePropW(w, L"Shellarchy.PanelIconState");
-            RemovePropW(w, L"Shellarchy.TrayAt");
-            RemovePropW(w, L"Shellarchy.PanelEditing");
-            RemovePropW(w, L"Shellarchy.Concealed");
-            RemovePropW(w, L"Shellarchy.TaskAttention");
-            RemovePropW(w, L"Shellarchy.TaskOverlays");
+            RemovePropW(w, L"NotNow.TrayOverflow");
+            RemovePropW(w, L"NotNow.PanelIconState");
+            RemovePropW(w, L"NotNow.TrayAt");
+            RemovePropW(w, L"NotNow.PanelEditing");
+            RemovePropW(w, L"NotNow.Concealed");
+            RemovePropW(w, L"NotNow.TaskAttention");
+            RemovePropW(w, L"NotNow.TaskOverlays");
             KillTimer(w, 1);
             KillTimer(w, 4);
             KillTimer(w, 5);
@@ -2452,7 +2452,7 @@ static BOOL CALLBACK createPanel(HMONITOR mon, HDC, LPRECT, LPARAM) {
     p->direct = device.ready();
     DWORD composition = p->direct ? WS_EX_NOREDIRECTIONBITMAP : 0;
     auto w = CreateWindowExW(WS_EX_TOPMOST | composition | (inspect ? WS_EX_APPWINDOW : WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE),
-                             L"Shellarchy.Panel", L"Shellarchy Panel", WS_POPUP, mi.rcMonitor.left, mi.rcMonitor.top, 100,
+                             L"NotNow.Panel", L"NotNow Shell Panel", WS_POPUP, mi.rcMonitor.left, mi.rcMonitor.top, 100,
                              42, nullptr, nullptr, GetModuleHandleW(nullptr), p);
     if (!w) {
         delete p;
@@ -2474,15 +2474,15 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     loadSettings();
     tilingFrame.configure(host);
     ui::taskActivate = activateTask; // thumbnails activate windows of other workspaces too
-    appbarMsg = RegisterWindowMessageW(L"Shellarchy.Appbar");
+    appbarMsg = RegisterWindowMessageW(L"NotNow.Appbar");
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"Shellarchy.Panel";
+    wc.lpszClassName = L"NotNow.Panel";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"Shellarchy.Panel";
+    wc.lpszClassName = L"NotNow.Panel";
     if (h->shell) {
         wc.lpfnWndProc = desktopProc;
         wc.lpszClassName = L"Progman";
@@ -2497,7 +2497,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                                   nullptr, wc.hInstance, nullptr);
         SetWindowPos(desktop, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
-    wallpapers.configure(host, std::max(0, (int)(UINT_PTR)GetPropW(host.window, L"Shellarchy.CurrentSpace") - 1));
+    wallpapers.configure(host, std::max(0, (int)(UINT_PTR)GetPropW(host.window, L"NotNow.CurrentSpace") - 1));
     startLivePause();
     EnumDisplayMonitors(nullptr, nullptr, createPanel, 0);
     return !panels.empty();
@@ -2644,7 +2644,7 @@ extern "C" __declspec(dllexport) void Stop() {
     taskNotifications.clear();
     applicationFront.clear();
     if (desktop) DestroyWindow(desktop);
-    UnregisterClassW(L"Shellarchy.Panel", GetModuleHandleW(nullptr));
+    UnregisterClassW(L"NotNow.Panel", GetModuleHandleW(nullptr));
     UnregisterClassW(L"Progman", GetModuleHandleW(nullptr));
     UnregisterClassW(L"WorkerW", GetModuleHandleW(nullptr));
     desktopTheme.free();

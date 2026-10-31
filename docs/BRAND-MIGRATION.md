@@ -1,3 +1,17 @@
+# Обновление Shellarchy → NotNow Shell (31.10.2026)
+
+Продукт назван **NotNow Shell**, главный файл `NotNow.exe`, настройки `notnow.ini`, папки `%APPDATA%/NotNow` и `%LOCALAPPDATA%/NotNow`, автозапуск `NotNow`. Остальные EXE: `NotNowSession`, `NotNowFiles`, `NotNowActions`, `NotNowPeek` и т. д. (то же имя, префикс заменён). Тема `shellarchy-dark` стала `notnow-dark`; в `[appearance] palette` старое имя переписывается.
+
+Механизм миграции из текста ниже **переиспользован с одним сдвигом**: «старое» = Shellarchy, «новое» = NotNow (`src/brand_*.hpp`, константы `Legacy*`). Всё описанное ниже про `.shellarchy-migration-*`, backup/manifest, Run-ключ, `--recover` остаётся верным, если читать «AetherUI» как «Shellarchy» и «Shellarchy» как «NotNow». Тесты `brand-migration-tests` и `brand-upgrade-tests` сдвинуты так же.
+
+Что изменилось сверх этого:
+- Внутренние имена тоже переименованы: классы окон и свойства `NotNow.*`, мьютексы `Local\NotNow.*`, переменные `NOTNOW_*`. Старые `SHELLARCHY_*` принимаются при старте как алиасы; живое старое ядро и его помощники по старым классам/мьютексам блокируют запуск нового (код 14).
+- Заголовки журналов: новый `NotNow-journal 1`; старый `Shellarchy-journal 1` читается. Онбординг-прогресс: `NotNow-onboarding`, читаются также `Shellarchy-onboarding` и `Aether-onboarding`. Clipboard-маркер старого помощника: `Shellarchy.Clip.Own`.
+- Прямое обновление AetherUI → NotNow кодом ядра **не поддерживается** (конфиг `aetherui.ini` не переносится); сначала нужен запуск версии Shellarchy. `shell.ps1` и `optimize-windows.ps1` по-прежнему понимают оба старых имени (политика Shell на `AetherUISession.exe` или `ShellarchySession.exe` переключается на `NotNowSession.exe`, резервная копия политики берётся из `%LOCALAPPDATA%/Shellarchy` или `AetherUI`).
+- Автозапуск: Run-значение `Shellarchy` переезжает в `NotNow`, старое удаляется (откат при сбое, как раньше).
+
+---
+
 # Обновление AetherUI → Shellarchy
 
 Новая идентичность: **Shellarchy**, основной файл `Shellarchy.exe`, настройки `shellarchy.ini`.

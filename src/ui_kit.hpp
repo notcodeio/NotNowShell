@@ -1,5 +1,5 @@
 #pragma once
-// Shellarchy interface kit: design tokens and Direct2D elements shared by every window of the shell
+// NotNow Shell interface kit: design tokens and Direct2D elements shared by every window of the shell
 // (settings, system controls, mixer, popup menu). The values are the ones the first windows used,
 // so moving a window onto the kit does not change how it looks. Colours come from `[appearance]`.
 #include "motion.hpp"
@@ -226,7 +226,7 @@ struct NativeButton {
     State state;
     bool hover = false, held = false;
     double last = 0;
-    static constexpr const wchar_t* Property = L"Shellarchy.UI.ButtonMotion";
+    static constexpr const wchar_t* Property = L"NotNow.UI.ButtonMotion";
     static NativeButton* get(HWND w) { return (NativeButton*)GetPropW(w, Property); }
     void wake() {
         if (!frames.running()) frames.start(window, Frame, 0);

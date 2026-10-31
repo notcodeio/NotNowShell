@@ -12,7 +12,7 @@
 //  works   hosting through IShellBrowser + ICommDlgBrowser filter (only the Desktop folders and the system icons the
 //          user switched on), native context menu, double click, wallpaper painted from the Windows settings (fit
 //          modes, background colour), work-area placement, Explorer's icon layer hidden and restored, layout kept in
-//          %LOCALAPPDATA%\Shellarchy\desktop-layout.txt (written atomically; read and written through IFolderView2).
+//          %LOCALAPPDATA%\NotNow\desktop-layout.txt (written atomically; read and written through IFolderView2).
 //  open    dragging an icon with synthetic mouse input did not move it (selection works): needs a check with a real
 //          mouse; the layout code would pick a native move up by itself. Win+D hides this window like any other
 //          window (a desktop layer must survive it). The wallpaper is painted by us, so live wallpapers (Wallpaper
@@ -35,7 +35,7 @@
 #include <wincodec.h>
 #include <commctrl.h>
 
-static const wchar_t* ClassName = L"Shellarchy.DesktopProto";
+static const wchar_t* ClassName = L"NotNow.DesktopProto";
 static bool noFilter = false, hideExplorerIcons = false, solid = false, front = false, layer = false, toggledExplorer = false;
 static bool debugLog = false;
 static void logLine(const std::wstring& text) {
@@ -161,7 +161,7 @@ struct Browser : IShellBrowser, IServiceProvider, ICommDlgBrowser {
 static Browser browser;
 
 // Icon layout. The view keeps positions only in memory (we give it no view-state stream), so they are read through
-// IFolderView2 and kept in %LOCALAPPDATA%\Shellarchy\desktop-layout.txt, one "x|y|parsing name" line per item.
+// IFolderView2 and kept in %LOCALAPPDATA%\NotNow\desktop-layout.txt, one "x|y|parsing name" line per item.
 struct Placed {
     std::wstring name;
     POINT point;
@@ -172,7 +172,7 @@ static int stableTicks = 0, lastCount = -1;
 static std::wstring layoutPath() {
     wchar_t base[MAX_PATH]{};
     GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
-    std::wstring dir = std::wstring(base) + L"\\Shellarchy";
+    std::wstring dir = std::wstring(base) + L"\\NotNow";
     CreateDirectoryW(dir.c_str(), nullptr);
     return dir + L"\\desktop-layout.txt";
 }
@@ -535,10 +535,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     if (layer) {
         POINT origin{work.left, work.top};
         ScreenToClient(progman, &origin);
-        host = CreateWindowExW(0, ClassName, L"Shellarchy Desktop (prototype)", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, origin.x,
+        host = CreateWindowExW(0, ClassName, L"NotNow Shell Desktop (prototype)", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, origin.x,
                                origin.y, work.right - work.left, work.bottom - work.top, progman, nullptr, instance, nullptr);
     } else
-        host = CreateWindowExW(WS_EX_TOOLWINDOW, ClassName, L"Shellarchy Desktop (prototype)", WS_POPUP | WS_CLIPCHILDREN, work.left,
+        host = CreateWindowExW(WS_EX_TOOLWINDOW, ClassName, L"NotNow Shell Desktop (prototype)", WS_POPUP | WS_CLIPCHILDREN, work.left,
                                work.top, work.right - work.left, work.bottom - work.top, nullptr, nullptr, instance, nullptr);
     if (!host) return 1;
     if (!createView()) {

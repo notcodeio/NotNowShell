@@ -1,13 +1,13 @@
 #pragma once
-// The optional "Shellarchy Actions" item in the CLASSIC Explorer menu (Win11: under "Show more options"). It is a per-user registry verb
-// under HKCU only: it just runs ShellarchyActions.exe, and one call removes every key it made. `root` is the key that holds the verbs
+// The optional "NotNow Actions" item in the CLASSIC Explorer menu (Win11: under "Show more options"). It is a per-user registry verb
+// under HKCU only: it just runs NotNowActions.exe, and one call removes every key it made. `root` is the key that holds the verbs
 // (tests pass their own, the product uses SystemFileAssociations\image\shell).
 // shortcut: MultiSelectModel=Player hands all selected files to ONE process; a very long selection can still hit the command-line limit.
 #include <windows.h>
 #include <string>
 namespace actionsverb {
 inline const wchar_t* ProductRoot = L"Software\\Classes\\SystemFileAssociations\\image\\shell";
-inline const wchar_t* Name = L"ShellarchyActions";
+inline const wchar_t* Name = L"NotNowActions";
 inline std::wstring keyOf(const wchar_t* root) { return std::wstring(root) + L"\\" + Name; }
 inline bool installed(const wchar_t* root) {
     HKEY key = nullptr;

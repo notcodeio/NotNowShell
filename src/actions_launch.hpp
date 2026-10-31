@@ -1,5 +1,5 @@
 #pragma once
-// Starts ShellarchyActions.exe with a list of files. The list goes through an anonymous pipe whose read end is the ONLY handle the
+// Starts NotNowActions.exe with a list of files. The list goes through an anonymous pipe whose read end is the ONLY handle the
 // child inherits (PROC_THREAD_ATTRIBUTE_HANDLE_LIST): no temp list file, nothing another process could open by name.
 // The caller (Files menu, tests) must not block its UI thread: use launchAsync there.
 #include <windows.h>

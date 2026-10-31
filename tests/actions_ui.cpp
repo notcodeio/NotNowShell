@@ -1,11 +1,11 @@
-// ShellarchyActions.exe on a private desktop, fed through the real inherited-pipe launcher (src/actions_launch.hpp):
+// NotNowActions.exe on a private desktop, fed through the real inherited-pipe launcher (src/actions_launch.hpp):
 //  * --convert jpeg over a folder with a transparent PNG, a Cyrillic name, a damaged PNG and a name that is already taken: results exist and
 //    decode, transparency is white, the taken name becomes "(2)", the damaged file fails without stopping the others, the originals are
-//    byte-identical, no ".~shellarchy-*.tmp" is left, the window reports "Done: N converted, M failed", Esc ends the process;
+//    byte-identical, no ".~notnow-*.tmp" is left, the window reports "Done: N converted, M failed", Esc ends the process;
 //  * a JPEG with EXIF Orientation 6 converted to PNG comes out turned (pixels, not the tag);
 //  * the window without --convert lists actions for pictures and none for a text file;
 //  * Cancel (the window's WM_COMMAND, as the button sends it) in the middle of many large files: the run stops, no temp file remains.
-//   actions-tests.exe <ShellarchyActions.exe>
+//   actions-tests.exe <NotNowActions.exe>
 #include "suite_lock.hpp"
 #include "../src/common.hpp"
 #include "../src/actions_launch.hpp"
@@ -87,7 +87,7 @@ static bool until(const std::function<bool()>& condition, int ms = 20000) {
     }
     return condition();
 }
-static HWND actionsWindow() { return FindWindowW(L"Shellarchy.Actions", nullptr); }
+static HWND actionsWindow() { return FindWindowW(L"NotNow.Actions", nullptr); }
 static std::wstring title() {
     wchar_t text[512]{};
     if (auto w = actionsWindow()) GetWindowTextW(w, text, 512);
@@ -314,7 +314,7 @@ int wmain(int argc, wchar_t** argv) {
     configFile = std::wstring(temp) + L"actions-test-" + id + L".ini";
     WritePrivateProfileStringW(L"appearance", L"glass", L"0", configFile.c_str());
     WritePrivateProfileStringW(L"ui", L"language", L"en", configFile.c_str());
-    deskName = L"Shellarchy.ActionsTest." + id;
+    deskName = L"NotNow.ActionsTest." + id;
     auto desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");
     CoInitializeEx(nullptr, COINIT_MULTITHREADED); // after the desktop switch: an apartment window would pin the thread
@@ -349,7 +349,7 @@ int wmain(int argc, wchar_t** argv) {
         bool same = true;
         for (auto& [path, bytes] : before) same = same && readAll(path) == bytes;
         check(same, "originals are byte-identical");
-        check(countMatching(root + L"\\.~shellarchy-*") == 0, "no temp file is left");
+        check(countMatching(root + L"\\.~notnow-*") == 0, "no temp file is left");
         check(!(GetFileAttributesW((root + L"\\alpha.jpg").c_str()) & FILE_ATTRIBUTE_HIDDEN), "the result is not hidden (Files and Explorer show it at once)");
         escape();
         check(exitedClean(pi), "Esc closes the window and the process ends");
@@ -376,9 +376,9 @@ int wmain(int argc, wchar_t** argv) {
         else std::cout << "note: no WebP decoder in Windows, pixels not compared" << std::endl;
         SYSTEM_INFO info;
         GetSystemInfo(&info);
-        auto peak = (int)(INT_PTR)GetPropW(actionsWindow(), L"Shellarchy.Actions.Peak");
+        auto peak = (int)(INT_PTR)GetPropW(actionsWindow(), L"NotNow.Actions.Peak");
         check(info.dwNumberOfProcessors < 4 ? peak >= 1 : peak >= 2 && peak <= 4, "several workers ran at once, never more than 4");
-        check(countMatching(many + L"\\.~shellarchy-*") == 0, "no temp file is left");
+        check(countMatching(many + L"\\.~notnow-*") == 0, "no temp file is left");
         escape();
         check(exitedClean(pi), "the process ends");
         removeAll(many);
@@ -398,7 +398,7 @@ int wmain(int argc, wchar_t** argv) {
         WritePrivateProfileStringW(L"actions", L"memoryMb", L"64", configFile.c_str());
         auto pi = start(L"--convert jpeg", files);
         check(until([] { return titled(L"Done:"); }, 60000) && titled(L"8 converted, 0 failed"), "budget: all files convert");
-        check((INT_PTR)GetPropW(actionsWindow(), L"Shellarchy.Actions.Peak") == 1, "budget: only one picture at a time fits 64 MB");
+        check((INT_PTR)GetPropW(actionsWindow(), L"NotNow.Actions.Peak") == 1, "budget: only one picture at a time fits 64 MB");
         escape();
         check(exitedClean(pi), "the process ends");
         WritePrivateProfileStringW(L"actions", L"memoryMb", nullptr, configFile.c_str());
@@ -409,9 +409,9 @@ int wmain(int argc, wchar_t** argv) {
         std::wstring flag = root + L"\\game-flag", a = root + L"\\g1.png", b = root + L"\\g2.png";
         writeBytes(flag, "game");
         check(encode(a, GUID_ContainerFormatPng, solid(8, 8, 0xFF00FF00)) && encode(b, GUID_ContainerFormatPng, solid(8, 8, 0xFF0000FF)), "fixture: pictures for the game pause");
-        SetEnvironmentVariableW(L"SHELLARCHY_FAKE_GAME", flag.c_str());
+        SetEnvironmentVariableW(L"NOTNOW_FAKE_GAME", flag.c_str());
         auto pi = start(L"--convert jpeg", {a, b});
-        SetEnvironmentVariableW(L"SHELLARCHY_FAKE_GAME", nullptr);
+        SetEnvironmentVariableW(L"NOTNOW_FAKE_GAME", nullptr);
         check(until([] { return titled(L"paused"); }), "the window says it waits for the game");
         Sleep(1200);
         check(!present(root + L"\\g1.jpg") && !present(root + L"\\g2.jpg"), "nothing is converted while the game runs");
@@ -480,7 +480,7 @@ int wmain(int argc, wchar_t** argv) {
         Image o1, o2;
         check(decode(outDir + L"\\outsrc.jpg", o1) && decode(outDir + L"\\outclash (2).jpg", o2), "outputs land in the chosen folder, a taken name gets (2)");
         check(!present(root + L"\\outsrc.jpg") && !present(root + L"\\outclash.jpg") && readAll(taken) == "existing file in the target folder", "nothing next to the originals, the existing file is unchanged");
-        check(readAll(a) == pngA && readAll(b) == pngB && countMatching(outDir + L"\\.~shellarchy-*") == 0, "originals untouched, no temp file");
+        check(readAll(a) == pngA && readAll(b) == pngB && countMatching(outDir + L"\\.~notnow-*") == 0, "originals untouched, no temp file");
         escape();
         check(exitedClean(pi), "the process ends");
         for (auto* p : {&a, &b}) DeleteFileW(p->c_str());
@@ -514,7 +514,7 @@ int wmain(int argc, wchar_t** argv) {
         check(pdf.compare(0, 5, "%PDF-") == 0 && pdf.find("/Count 2") != std::string::npos && pdf.find("/DCTDecode") != std::string::npos && pdf.find("/FlateDecode") != std::string::npos &&
                   pdf.size() > 6 && pdf.compare(pdf.size() - 6, 6, "%%EOF\n") == 0,
               "the PDF is named after the first picture and holds a JPEG page and a Flate page");
-        check(countMatching(folder + L"\\.~shellarchy-*") == 0, "no temp file is left");
+        check(countMatching(folder + L"\\.~notnow-*") == 0, "no temp file is left");
         escape();
         check(exitedClean(pi), "the process ends");
     }
@@ -569,7 +569,7 @@ int wmain(int argc, wchar_t** argv) {
             check(until([] { return titled(L"Done:"); }) && titled(L"1 split, 0 failed"), "Split runs");
             bool all = true;
             for (int p = 1; p <= 3; ++p) all = all && pageCount(readAll(folder + L"\\p0-pages\\p0-p" + std::to_wstring(p) + L".pdf")) == 1;
-            check(all && countMatching(folder + L"\\p0-pages\\.~shellarchy-*") == 0, "Split: one page per file in the new folder, no temp left");
+            check(all && countMatching(folder + L"\\p0-pages\\.~notnow-*") == 0, "Split: one page per file in the new folder, no temp left");
             escape();
             check(exitedClean(pi), "the process ends");
         }
@@ -591,7 +591,7 @@ int wmain(int argc, wchar_t** argv) {
             check(exitedClean(pi), "the process ends");
         }
         std::wstring archive = zdir + L"\\zip.zip";
-        check(present(archive) && countMatching(zdir + L"\\.~shellarchy-*") == 0, "ZIP: named after the folder, no temp left");
+        check(present(archive) && countMatching(zdir + L"\\.~notnow-*") == 0, "ZIP: named after the folder, no temp left");
         std::string packed = readAll(archive);
         check(packed.size() > 1000 && packed.size() < noise.size() + 100000 && packed.compare(0, 2, "PK") == 0, "ZIP: the repeated data is packed");
         {
@@ -673,7 +673,7 @@ int wmain(int argc, wchar_t** argv) {
             check(until([] { return titled(L"Done:"); }, 60000) && titled(L"1 extracted, 1 failed"), "Extract audio: the broken file fails alone");
             escape();
             check(exitedClean(pi), "the process ends");
-            check(present(vdir + L"\\v.m4a") && within(actionsmedia::durationMs(vdir + L"\\v.m4a"), 2000, 400) && countMatching(vdir + L"\\.~shellarchy-*") == 0, "the M4A has the length of the video, no temp left");
+            check(present(vdir + L"\\v.m4a") && within(actionsmedia::durationMs(vdir + L"\\v.m4a"), 2000, 400) && countMatching(vdir + L"\\.~notnow-*") == 0, "the M4A has the length of the video, no temp left");
         }
         {
             auto pi = start(L"--action video.mp4", {clip});
@@ -794,7 +794,7 @@ int wmain(int argc, wchar_t** argv) {
         };
         check(packWith(L"pack.7z"), "7z: three files are added, the CJK name fails alone");
         check(packWith(L"pack.targz"), "TAR.GZ: three files are added");
-        check(present(tdir + L"\\tar.7z") && present(tdir + L"\\tar.tar.gz") && countMatching(tdir + L"\\.~shellarchy-*") == 0, "7z and TAR.GZ are named after the folder, no temp left");
+        check(present(tdir + L"\\tar.7z") && present(tdir + L"\\tar.tar.gz") && countMatching(tdir + L"\\.~notnow-*") == 0, "7z and TAR.GZ are named after the folder, no temp left");
         {
             // a 7z ends exactly where its start header says: no zero padding after it
             auto seven = readAll(tdir + L"\\tar.7z");
@@ -882,7 +882,7 @@ int wmain(int argc, wchar_t** argv) {
         int converted = countMatching(other + L"\\*.jpg");
         check(converted >= 1 && converted < 25, "the run stopped before the end");
         check(titled((std::to_wstring(converted) + L" converted").c_str()), "the report matches the files that exist");
-        check(countMatching(other + L"\\.~shellarchy-*") == 0, "no temp file remains after Cancel");
+        check(countMatching(other + L"\\.~notnow-*") == 0, "no temp file remains after Cancel");
         Image check1;
         bool complete = false; // several workers: the first finished file is not always pic00
         for (int i = 0; i < 25 && !complete; ++i) {
@@ -899,7 +899,7 @@ int wmain(int argc, wchar_t** argv) {
         std::wstring dir = root + L"\\ren";
         CreateDirectoryW(dir.c_str(), nullptr);
         std::wstring historyFile = root + L"\\history.txt";
-        SetEnvironmentVariableW(L"SHELLARCHY_ACTIONS_HISTORY", historyFile.c_str());
+        SetEnvironmentVariableW(L"NOTNOW_ACTIONS_HISTORY", historyFile.c_str());
         writeBytes(dir + L"\\1.txt", "one");
         writeBytes(dir + L"\\2.txt", "two");
         writeBytes(dir + L"\\IMG_7.PNG", "picture");
@@ -911,7 +911,7 @@ int wmain(int argc, wchar_t** argv) {
         check(until([] { return titled(L"Will be renamed: 2"); }), "the Rename page counts what will change");
         PostMessageW(actionsWindow(), WM_COMMAND, 7 /*IdStart*/, 0);
         check(until([] { return titled(L"Done:"); }) && titled(L"2 renamed, 0 failed"), "the swap is renamed");
-        check(countMatching(dir + L"\\.~shellarchy-*") == 0, "no temp name is left");
+        check(countMatching(dir + L"\\.~notnow-*") == 0, "no temp name is left");
         check(readAll(dir + L"\\1.txt") == "two" && readAll(dir + L"\\2.txt") == "one", "the two files swapped names, no content lost");
         escape();
         check(exitedClean(pi), "the process ends after Rename");
@@ -939,7 +939,7 @@ int wmain(int argc, wchar_t** argv) {
         // History: one line per finished run, newest first
         std::string log = readAll(historyFile);
         check(log.find("rename") != std::string::npos && std::count(log.begin(), log.end(), '\n') == 2, "History has one line per finished run");
-        SetEnvironmentVariableW(L"SHELLARCHY_ACTIONS_HISTORY", nullptr);
+        SetEnvironmentVariableW(L"NOTNOW_ACTIONS_HISTORY", nullptr);
     }
     removeAll(root);
     removeAll(other);

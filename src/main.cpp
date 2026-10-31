@@ -25,7 +25,7 @@ struct Module {
 };
 static std::vector<Module> modules;
 static HWND controller;
-extern "C" __declspec(dllexport) BOOL ShellarchyQueryGroups(groupui::Snapshot* snapshot) {
+extern "C" __declspec(dllexport) BOOL NotNowQueryGroups(groupui::Snapshot* snapshot) {
     if (!snapshot || snapshot->size != sizeof(groupui::Snapshot) || snapshot->version != 1 ||
         GetWindowThreadProcessId(controller,nullptr) != GetCurrentThreadId()) return FALSE;
     snapshot->count = snapshot->members = snapshot->candidates = 0;
@@ -35,7 +35,7 @@ extern "C" __declspec(dllexport) BOOL ShellarchyQueryGroups(groupui::Snapshot* s
     }
     return TRUE;
 }
-extern "C" __declspec(dllexport) BOOL ShellarchyGroupCommand(const groupui::Request* request) {
+extern "C" __declspec(dllexport) BOOL NotNowGroupCommand(const groupui::Request* request) {
     if (!request || request->size != sizeof(groupui::Request) || request->version != 1 ||
         GetWindowThreadProcessId(controller,nullptr) != GetCurrentThreadId()) return FALSE;
     for (const auto& module : modules) if (module.name == L"windows") {
@@ -64,7 +64,7 @@ static bool guideDue() {
 static Host host;
 static bool initialized = false;
 static UINT_PTR configRevision = 0;
-// Explorer's taskbar when Shellarchy runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
+// Explorer's taskbar when NotNow Shell runs next to it: auto-hidden while the panel is up (`[explorer] hideTaskbar=1`).
 static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
 static snap::Values snapOriginal; // Windows' Snap switches before `[windows] disableSnap=1` turned them off (snap.hpp)
@@ -239,7 +239,7 @@ extern "C" __declspec(dllexport) UINT HostAbiVersion() {
     return ModuleAbi;
 }
 // The Direct3D device the modules share (render_share.hpp); only for the thread that runs the modules.
-extern "C" __declspec(dllexport) rendershare::Slot* ShellarchyDeviceShare() {
+extern "C" __declspec(dllexport) rendershare::Slot* NotNowDeviceShare() {
     static rendershare::Slot slot;
     return controller && GetWindowThreadProcessId(controller, nullptr) == GetCurrentThreadId() ? &slot : nullptr;
 }
@@ -290,11 +290,11 @@ static bool loadModule(const wchar_t* name) {
 }
 static void syncHooks();
 // Windows managed by a previous core that died together with its watcher
-// (for example via "End process tree") keep their Shellarchy properties.
+// (for example via "End process tree") keep their NotNow Shell properties.
 // Return them before this core starts managing the desktop.
 static BOOL CALLBACK adoptOrphan(HWND w, LPARAM) {
     legacyrecovery::restoreOrphan(w);
-    auto owner = (DWORD)(UINT_PTR)GetPropW(w, L"Shellarchy.Managed");
+    auto owner = (DWORD)(UINT_PTR)GetPropW(w, L"NotNow.Managed");
     if (!owner || owner == GetCurrentProcessId() || recovery::controller(owner)) return TRUE;
     recovery::restore(w, (LPARAM)owner);
     return TRUE;
@@ -348,7 +348,7 @@ static void reload() {
     syncHooks();
     applyTaskbar();
     applySnap();
-    SetPropW(controller, L"Shellarchy.ConfigRevision", (HANDLE)++configRevision);
+    SetPropW(controller, L"NotNow.ConfigRevision", (HANDLE)++configRevision);
     reloading = false;
     if (reloadPending) PostMessageW(controller, EV_RELOAD, 0, 0);
     PostMessageW(controller, EV_REFRESH, 0, 0);
@@ -454,7 +454,7 @@ static void restartSelf(bool safe) {
         trace(safe ? L"Restarting in safe mode" : L"Restarting normally");
         DestroyWindow(controller);
     } else {
-        if (safeActive) SetEnvironmentVariableW(L"SHELLARCHY_SAFE", L"1");
+        if (safeActive) SetEnvironmentVariableW(L"NOTNOW_SAFE", L"1");
         trace(L"Restart failed error=" + std::to_wstring(GetLastError()));
     }
 }
@@ -474,7 +474,7 @@ static bool askSafeMode() {
                     GetWindowThreadProcessId(w, &pid);
                     GetClassNameW(w, cls, 16);
                     GetWindowTextW(w, title, 16);
-                    if (pid == GetCurrentProcessId() && !wcscmp(cls, L"#32770") && !wcscmp(title, L"Shellarchy")) PostMessageW(w, WM_COMMAND, IDYES, 0);
+                    if (pid == GetCurrentProcessId() && !wcscmp(cls, L"#32770") && !wcscmp(title, L"NotNow Shell")) PostMessageW(w, WM_COMMAND, IDYES, 0);
                     return TRUE;
                 },
                 0);
@@ -482,12 +482,12 @@ static bool askSafeMode() {
         },
         nullptr, 0, nullptr);
     auto answer = MessageBoxW(nullptr,
-                              tr::pick(L"Shellarchy ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, "
+                              tr::pick(L"NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, "
                                        L"Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.",
-                                       L"Shellarchy несколько раз подряд завершился аварийно. Запустить в безопасном режиме (без перехвата "
+                                       L"NotNow Shell несколько раз подряд завершился аварийно. Запустить в безопасном режиме (без перехвата "
                                        L"клавиатуры и мыши, панель задач Проводника не трогается, без тайлинга)? Через 10 секунд безопасный "
                                        L"режим запустится сам."),
-                              L"Shellarchy", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON1 | MB_TOPMOST | MB_SETFOREGROUND);
+                              L"NotNow Shell", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON1 | MB_TOPMOST | MB_SETFOREGROUND);
     answered = true;
     if (countdown) {
         WaitForSingleObject(countdown, 2000);
@@ -527,7 +527,7 @@ static void setGame(bool on) {
 static bool reseatShiftedFullscreen(HWND w) {
     static HWND lastWindow = nullptr;
     static ULONGLONG lastAt = 0;
-    if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w) || GetPropW(w, L"Shellarchy.FullTile")) return false;
+    if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w) || GetPropW(w, L"NotNow.FullTile")) return false;
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     if (pid == GetCurrentProcessId() || shellSurfaceProcess(pid)) return false;
@@ -643,7 +643,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 7) {
                 if (gameInFront()) { SetTimer(w, 7, 15000, nullptr); return 0; }
                 KillTimer(w, 7);
-                if (guideDue() && GetFileAttributesW((root + L"\\ShellarchyOnboarding.exe").c_str()) != INVALID_FILE_ATTRIBUTES)
+                if (guideDue() && GetFileAttributesW((root + L"\\NotNowOnboarding.exe").c_str()) != INVALID_FILE_ATTRIBUTES)
                     PostMessageW(w, EV_COMMAND, ShowOnboarding, 0);
                 return 0;
             }
@@ -695,7 +695,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     ShowWindowAsync(existing, SW_RESTORE); SetForegroundWindow(existing);
                 } else {
                     auto arguments = L"--config \"" + configPath + L"\" --parent " + std::to_wstring(GetCurrentProcessId()) + (shellMode ? L" --shell-mode" : L"");
-                    run(w, (root + L"\\ShellarchyOnboarding.exe").c_str(), arguments.c_str());
+                    run(w, (root + L"\\NotNowOnboarding.exe").c_str(), arguments.c_str());
                 }
                 return 0;
             }
@@ -713,16 +713,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (a == OpenFiles) {
                 // Default: Windows Explorer. Without Explorer as the shell (hot swap, logon shell) running explorer.exe
-                // would restart the desktop, so Shellarchy Files is used there.
+                // would restart the desktop, so NotNow Files is used there.
                 auto manager = ini(configPath.c_str(), L"applications", L"File Manager", L"explorer.exe");
-                if (manager.empty() || ((hotSwapMode || shellMode) && !_wcsicmp(manager.c_str(), L"explorer.exe"))) manager = L"ShellarchyFiles.exe";
+                if (manager.empty() || ((hotSwapMode || shellMode) && !_wcsicmp(manager.c_str(), L"explorer.exe"))) manager = L"NotNowFiles.exe";
                 auto arguments = L"--config \"" + configPath + L"\"";
-                run(w, manager, manager == L"ShellarchyFiles.exe" ? arguments.c_str() : nullptr);
+                run(w, manager, manager == L"NotNowFiles.exe" ? arguments.c_str() : nullptr);
                 return 0;
             }
             if (a == OpenSound) {
                 // A second request while the mixer is open closes it, so the panel button works as a toggle.
-                if (auto open = FindWindowW(L"Shellarchy.Mixer", nullptr))
+                if (auto open = FindWindowW(L"NotNow.Mixer", nullptr))
                     PostMessageW(open, WM_CLOSE, 0, 0);
                 else {
                     auto arguments = L"--config \"" + configPath + L"\"";
@@ -730,13 +730,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     POINT where{};
                     if (b) arguments += L" --anchor " + std::to_wstring((short)LOWORD(b)) + L" " + std::to_wstring((short)HIWORD(b));
                     else if (flyoutAnchor(FlyoutSound, where)) arguments += L" --anchor " + std::to_wstring(where.x) + L" " + std::to_wstring(where.y);
-                    run(w, L"ShellarchyMixer.exe", arguments.c_str());
+                    run(w, L"NotNowMixer.exe", arguments.c_str());
                 }
                 return 0;
             }
             if (a == OpenNetwork || a == OpenPower) {
                 // A second request while the flyout is open closes it, like the mixer.
-                if (auto open = FindWindowW(L"Shellarchy.Control", nullptr)) {
+                if (auto open = FindWindowW(L"NotNow.Control", nullptr)) {
                     PostMessageW(open, WM_CLOSE, 0, 0);
                     return 0;
                 }
@@ -744,7 +744,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 POINT where{};
                 if (b) args += L" --anchor " + std::to_wstring((short)LOWORD(b)) + L" " + std::to_wstring((short)HIWORD(b));
                 else if (flyoutAnchor(a == OpenNetwork ? FlyoutNetwork : FlyoutPower, where)) args += L" --anchor " + std::to_wstring(where.x) + L" " + std::to_wstring(where.y);
-                run(w, L"ShellarchyControl.exe", args.c_str());
+                run(w, L"NotNowControl.exe", args.c_str());
                 return 0;
             }
             if (a == RestartSafe || a == RestartNormal) {
@@ -809,7 +809,7 @@ static void syncHooks() {
     RegisterShellHookWindow(controller);
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    crash::install(L"Shellarchy", &configPath);
+    crash::install(L"NotNow", &configPath);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     int argc = 0;
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -836,7 +836,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (flag(request.first)) {
             HWND existing = nullptr;
             for (int attempt = 0; attempt < 20 && !existing; ++attempt) {
-                existing = FindWindowW(L"Shellarchy.Controller", nullptr);
+                existing = FindWindowW(L"NotNow.Controller", nullptr);
                 if (!existing) Sleep(50);
             }
             if (!existing) return 9;
@@ -857,14 +857,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             RegCloseKey(handle); return enabled ? 0 : 1;
         }
         auto migrated = brandmigration::autostart(key, exe, (parent / brandmigration::LegacyIni).wstring(),
-                                                  (parent / L"shellarchy.ini").wstring(), action == L"off");
+                                                  (parent / L"notnow.ini").wstring(), action == L"off");
         if (!migrated.ok) return 13;
         auto line = autostart::command(exe, true, L"");
         if (action == L"on") return autostart::apply(true, line, key) ? 0 : 12;
         if (action == L"off") return autostart::apply(false, line, key) ? 0 : 12;
         return autostart::enabled(key) ? 0 : 1;
     }
-    // --recover [--config <ini>]: give back whatever a dead Shellarchy left changed (journal next to the ini), then exit.
+    // --recover [--config <ini>]: give back whatever a dead NotNow Shell left changed (journal next to the ini), then exit.
     if (flag(L"--recover")) {
         wchar_t self[32768];
         GetModuleFileNameW(nullptr, self, 32768);
@@ -875,8 +875,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         else if (flag(L"--user-config") && !paths::roamingAppData().empty()) {
             auto roaming = paths::roamingAppData();
             configs = {roaming + L"\\" + brandmigration::LegacyName + L"\\" + brandmigration::LegacyIni,
-                       roaming + L"\\Shellarchy\\shellarchy.ini"};
-        } else configs = {base + L"\\" + brandmigration::LegacyIni, base + L"\\shellarchy.ini"};
+                       roaming + L"\\NotNow\\notnow.ini"};
+        } else configs = {base + L"\\" + brandmigration::LegacyIni, base + L"\\notnow.ini"};
         bool restored = false;
         for (const auto& config : configs) {
             if (configs.size() > 1 && !brandmigration::present(journal::path(config))) continue;
@@ -904,7 +904,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                               &desktopBytes);
     brandmigration::Lock legacyInstance(std::wstring(brandmigration::LegacyShellMutex) + desktopName, 0);
     if (!legacyInstance.held || legacyrecovery::activeHelper()) return 14;
-    auto mutexName = L"Local\\Shellarchy.Shell." + std::wstring(desktopName);
+    auto mutexName = L"Local\\NotNow.Shell." + std::wstring(desktopName);
     auto mutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
         if (mutex) CloseHandle(mutex);
@@ -917,7 +917,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     std::wstring legacyConfig;
     if (flag(L"--config")) {
         auto selected = std::filesystem::path(option(L"--config", L""));
-        if (!_wcsicmp(selected.filename().c_str(), brandmigration::LegacyIni) || !_wcsicmp(selected.filename().c_str(), L"shellarchy.ini"))
+        if (!_wcsicmp(selected.filename().c_str(), brandmigration::LegacyIni) || !_wcsicmp(selected.filename().c_str(), L"notnow.ini"))
             legacyConfig = (selected.parent_path() / brandmigration::LegacyIni).wstring();
     } else if (flag(L"--user-config") && !paths::roamingAppData().empty())
         legacyConfig = paths::roamingAppData() + L"\\" + brandmigration::LegacyName + L"\\" + brandmigration::LegacyIni;
@@ -926,25 +926,25 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         auto oldJournal = journal::path(legacyConfig);
         journal::State previous;
         if (journal::read(oldJournal, previous) == journal::Load::Ok && !journal::ownerAlive(previous)) {
-            auto backup = oldJournal + L".before-shellarchy.bak";
+            auto backup = oldJournal + L".before-notnow.bak";
             if (!brandmigration::present(backup) && !brandmigration::atomicCopy(oldJournal, backup)) { CloseHandle(mutex); return 15; }
             auto restored = recovery::healBounded(oldJournal, false);
             if (restored.timedOut) { CloseHandle(mutex); return 16; }
         }
     }
     brandmigration::deferRetirement = true;
-    configPath = root + L"\\shellarchy.ini";
-    // --user-config: settings live in %APPDATA%\Shellarchy (Steam installs); --config still wins.
+    configPath = root + L"\\notnow.ini";
+    // --user-config: settings live in %APPDATA%\NotNow (Steam installs); --config still wins.
     if (flag(L"--config")) configPath = paths::migrateConfig(option(L"--config", L""));
     else if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
     else configPath = paths::defaultConfig(root);
     if (configPath.empty()) {
-        MessageBoxW(nullptr, paths::migrationError.c_str(), L"Shellarchy — migration", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, paths::migrationError.c_str(), L"NotNow Shell — migration", MB_OK | MB_ICONERROR);
         CloseHandle(mutex); return 15;
     }
     if (!flag(L"--config")) {
         auto migrated = brandmigration::localData(brandmigration::environment(L"LOCALAPPDATA"));
-        if (!migrated.ok) { MessageBoxW(nullptr, migrated.error.c_str(), L"Shellarchy — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
+        if (!migrated.ok) { MessageBoxW(nullptr, migrated.error.c_str(), L"NotNow Shell — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
         paths::recordMigration(migrated, configPath);
     }
     writeBootEarly();
@@ -955,12 +955,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         auto oldConfig = legacyConfig.empty() ? configPath : legacyConfig;
         auto migrated = brandmigration::autostart(option(L"--autostart-key", autostart::defaultKey), path, oldConfig, configPath,
             GetPrivateProfileIntW(L"general", L"autostart", -1, configPath.c_str()) == 0);
-        if (!migrated.ok) { MessageBoxW(nullptr, migrated.error.c_str(), L"Shellarchy — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
+        if (!migrated.ok) { MessageBoxW(nullptr, migrated.error.c_str(), L"NotNow Shell — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
     }
     brandmigration::deferRetirement = false;
     if (!legacyConfig.empty()) {
         auto retired = brandmigration::config(legacyConfig, configPath);
-        if (!retired.ok) { MessageBoxW(nullptr, retired.error.c_str(), L"Shellarchy — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
+        if (!retired.ok) { MessageBoxW(nullptr, retired.error.c_str(), L"NotNow Shell — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
     }
     if (!flag(L"--config")) {
         auto retired = brandmigration::localData(brandmigration::environment(L"LOCALAPPDATA"));
@@ -981,11 +981,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // Standalone mode never kills or hides Explorer implicitly.
     if (shellMode && !hotSwapMode && FindWindowW(L"Shell_TrayWnd", nullptr)) {
         MessageBoxW(nullptr,
-                    tr::pick(L"Explorer is still running. Use preview mode, or start --shell after signing in with Shellarchy as "
+                    tr::pick(L"Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as "
                              L"your shell.",
                              L"Проводник ещё работает. Используйте режим рядом с Проводником или запустите --shell после входа "
-                             L"с Shellarchy в качестве оболочки."),
-                    L"Shellarchy", MB_ICONINFORMATION);
+                             L"с NotNow Shell в качестве оболочки."),
+                    L"NotNow Shell", MB_ICONINFORMATION);
         CloseHandle(mutex);
         return 2;
     }
@@ -1002,9 +1002,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"Shellarchy.Controller";
+    wc.lpszClassName = L"NotNow.Controller";
     RegisterClassW(&wc);
-    controller = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"Shellarchy Controller", WS_POPUP, 0, 0, 0, 0,
+    controller = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"NotNow Shell Controller", WS_POPUP, 0, 0, 0, 0,
                                  nullptr, nullptr, instance, nullptr);
     if (!controller) {
         CloseHandle(mutex);
@@ -1059,8 +1059,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (asked || mode == safemode::Mode::Safe) session.history.crashes.clear(); // the user has answered: start counting afresh
         safeActive = mode == safemode::Mode::Safe;
         if (safeActive) {
-            SetEnvironmentVariableW(L"SHELLARCHY_SAFE", L"1"); // the modules (DLLs in this process) read it
-            SetPropW(controller, L"Shellarchy.SafeMode", (HANDLE)1);
+            SetEnvironmentVariableW(L"NOTNOW_SAFE", L"1"); // the modules (DLLs in this process) read it
+            SetPropW(controller, L"NotNow.SafeMode", (HANDLE)1);
             trace(L"SAFE MODE: no hooks, Explorer's taskbar and the work area untouched, no tray takeover, no tiling");
         }
         if (tracked) {
@@ -1108,10 +1108,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (!loadModule(name)) {
             MessageBoxW(controller,
                         (tr::pick(L"Module failed to start: ", L"Модуль не запустился: ") + std::wstring(name) +
-                         tr::pick(L". Check that the matching DLL is beside Shellarchy.exe.",
-                                  L". Проверьте, что нужная DLL лежит рядом с Shellarchy.exe."))
+                         tr::pick(L". Check that the matching DLL is beside NotNow.exe.",
+                                  L". Проверьте, что нужная DLL лежит рядом с NotNow.exe."))
                             .c_str(),
-                        L"Shellarchy", MB_ICONERROR);
+                        L"NotNow Shell", MB_ICONERROR);
             for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
                 it->stop();
                 FreeLibrary(it->library);
@@ -1125,11 +1125,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     applyTaskbar();
     applySnap();
     initialized = true;
-    SetPropW(controller, L"Shellarchy.ConfigRevision", (HANDLE)++configRevision);
+    SetPropW(controller, L"NotNow.ConfigRevision", (HANDLE)++configRevision);
     if (hotSwapMode) {
         HWND explorerTray = nullptr;
         auto explorer = hotSwap::explorerShell(&explorerTray);
-        bool ok = explorer && FindWindowW(L"Shellarchy.Panel", nullptr) && FindWindowW(L"Shellarchy.Windows", nullptr);
+        bool ok = explorer && FindWindowW(L"NotNow.Panel", nullptr) && FindWindowW(L"NotNow.Windows", nullptr);
         if (ok) {
             SetEvent(recovery::hotSwapSignal);
             ok = PostMessageW(explorerTray, 0x05B4, 0, 0) != 0;

@@ -1,5 +1,5 @@
 #pragma once
-// Pipe name shared by ShellarchyIndex.exe and the launcher, bounded worker queries and helper start-up.
+// Pipe name shared by NotNowIndex.exe and the launcher, bounded worker queries and helper start-up.
 #include "file_index.hpp"
 #include "file_index_pipe.hpp"
 #ifndef NOMINMAX
@@ -29,7 +29,7 @@ inline std::wstring userSid() {
     CloseHandle(token);
     return result;
 }
-inline std::wstring pipeName() { return L"\\\\.\\pipe\\Shellarchy.Index." + userSid(); }
+inline std::wstring pipeName() { return L"\\\\.\\pipe\\NotNow.Index." + userSid(); }
 // One request/reply over the message pipe. False: the helper is not running (or did not answer in `timeout` ms).
 inline bool query(const std::wstring& text, int limit, Reply& reply, bool content = false, DWORD timeout = 1500,
                   const std::atomic<unsigned>* generation = nullptr, unsigned expected = 0) {
@@ -50,10 +50,10 @@ inline void quit() {
     std::wstring response;
     pipeExchange(pipeName(), L"X", response, 64, deadline);
 }
-// Starts ShellarchyIndex.exe from `directory` (the helper exits by itself when `parent` ends or another copy runs).
+// Starts NotNowIndex.exe from `directory` (the helper exits by itself when `parent` ends or another copy runs).
 // `elevated` asks Windows for administrator rights (a UAC prompt) so the helper can read the NTFS master file table.
 inline bool start(const std::wstring& directory, const std::wstring& config, bool elevated = false) {
-    auto exe = directory + L"\\ShellarchyIndex.exe";
+    auto exe = directory + L"\\NotNowIndex.exe";
     if (elevated) {
         auto parameters = L"--mft --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + config + L"\"";
         SHELLEXECUTEINFOW info{sizeof(info)};

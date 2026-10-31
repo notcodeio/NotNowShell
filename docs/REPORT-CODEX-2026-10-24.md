@@ -1,4 +1,4 @@
-# Отчёт Codex — Shellarchy, 24.10.2026
+# Отчёт Codex — NotNow Shell, 24.10.2026
 
 Работа выполнена самостоятельно в `C:\dev\AetherUI-codex`, ветка `codex/review-2026-10-24`, исходная база `2763ba3`. Основная папка/ветка владельца не менялись; оттуда только читались компилятор и четыре reference.cs. Push/merge/rebase/reset/stash/создание веток не выполнялись. Полный набор **не зелёный**: integration остановился на проверке повторного запуска работника лаунчера. Это ограничение приёмки, а не скрытый успешный результат.
 
@@ -33,14 +33,14 @@
 - После уточнения совместимости TAR: архивный corpus с регрессиями **51/51**. После нового guard 7z и нового corpus case, под extensive hardening: **52/52**. Повтор обусловлен изменениями в проверяемом коде, не попыткой повторить зелёный результат без причины.
 - Панель до исправления: **1/3** в ветках capture/cancel; stale-click процесс завершился ненулевым кодом до success. После: **3/3** и **1/1**. Проверяется реальный `panel.cpp::proc`, подключённый к минимальному fixture; это не только проверка копии алгоритма.
 - Однобайтовый 7z: исходный процесс `-1073741795`, после guard **1/1**. Усиленная проверка libc++ превращает выход за vector bounds в явный trap. Режим не подменяет полноценный ASan/fuzzing всего читателя.
-- Последний `ShellarchyPeek.exe` повторно собран после последних изменений архивного читателя. Его UI-набор отдельно: **37 quick preview checks passed on isolated desktop**, exit 0.
+- Последний `NotNowPeek.exe` повторно собран после последних изменений архивного читателя. Его UI-набор отдельно: **37 quick preview checks passed on isolated desktop**, exit 0.
 - Отдельный набор панели: **20 panel auto-hide checks passed on isolated desktop**, exit 0; обычное/постоянное/максимизированное скрытие с реальным тестовым core, временным INI и fixture-окнами.
 
 Оба последних набора, до которых полный скрипт не дошёл, собраны командами `zig c++` с теми же `testFlags`, `-municode` и Win32-библиотеками `user32/gdi32/shell32/ole32/dwmapi/advapi32/comctl32`: `tests/peek_ui.cpp → build-codex/peek-tests.exe`, `tests/panel_autohide.cpp → build-codex/panel-autohide-tests.exe`. Запущены последовательно:
 
 ```powershell
-& .\build-codex\peek-tests.exe C:\dev\AetherUI-codex\build-codex\ShellarchyPeek.exe
-& .\build-codex\panel-autohide-tests.exe C:\dev\AetherUI-codex\build-codex\Shellarchy.exe
+& .\build-codex\peek-tests.exe C:\dev\AetherUI-codex\build-codex\NotNowPeek.exe
+& .\build-codex\panel-autohide-tests.exe C:\dev\AetherUI-codex\build-codex\NotNow.exe
 ```
 
 Основные команды для повторения целевых проверок (подставлять абсолютный compiler из начала раздела):
@@ -118,7 +118,7 @@ Integration tests failed
 
 Две окончательные доработки архивного читателя выполнены после его первоначальной сборки в полном запуске: сохранение неполного TAR preview и guard 7z. Поэтому число 600701 относится к промежуточному состоянию; окончательный архивный код отдельно проверен 52/52 и пересобран, затем прошёл Peek UI 37. Полный набор на окончательном HEAD второй раз не запускался по бюджету владельца.
 
-Логи сохранены в `build-codex/full-build.log`, `peek-check.log`, `panel-autohide-check.log`, `live-desktop-check.log`, `live-panel.log`; эта папка игнорируется Git и при интеграции не переносится автоматически. Краткие точные итоги сохранены здесь. После целевых проверок процессов тестов и своей Shellarchy в списке не осталось; оба экземпляра владельца сохранились.
+Логи сохранены в `build-codex/full-build.log`, `peek-check.log`, `panel-autohide-check.log`, `live-desktop-check.log`, `live-panel.log`; эта папка игнорируется Git и при интеграции не переносится автоматически. Краткие точные итоги сохранены здесь. После целевых проверок процессов тестов и своей NotNow Shell в списке не осталось; оба экземпляра владельца сохранились.
 
 ## 3. Ограничения
 
@@ -156,7 +156,7 @@ Integration tests failed
 | `74f7794` | Диапазоны архивов, TAR, optional GZIP и подключение регрессий |
 | `1411431` | Однобайтовый NextHeader 7z |
 
-Последний отдельный коммит `Document Shellarchy review and staged development plan` содержит ревью, план, этот отчёт, живую тестовую обвязку и снимки. Его hash смотреть в журнале, чтобы отчёт не содержал собственную рекурсивную ссылку. Все коммиты имеют строку `Co-Authored-By: Codex <noreply@openai.com>`.
+Последний отдельный коммит `Document NotNow Shell review and staged development plan` содержит ревью, план, этот отчёт, живую тестовую обвязку и снимки. Его hash смотреть в журнале, чтобы отчёт не содержал собственную рекурсивную ссылку. Все коммиты имеют строку `Co-Authored-By: Codex <noreply@openai.com>`.
 
 Команды чтения для интегратора:
 

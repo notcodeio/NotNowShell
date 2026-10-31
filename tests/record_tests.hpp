@@ -11,7 +11,7 @@ template <class Check> void runRecordTests(Check check) {
     auto odd = fit(1001, 563, 4000);
     check(odd.w == 1000 && odd.h == 562, "record: a small region keeps its size (made even)");
     check(bitrate(1920, 1080, 30) == 6220800 && bitrate(100, 100, 30) == 1500000 && bitrate(7680, 4320, 60) == 20000000, "record: bitrate follows the area within 1.5..20 Mbit");
-    check(fileName(2026, 10, 22, 19, 30, 5, Format::Mp4) == L"Shellarchy-2026-10-22-193005.mp4" && fileName(2026, 1, 2, 3, 4, 5, Format::Gif) == L"Shellarchy-2026-01-02-030405.gif", "record: file names carry the date and the format");
+    check(fileName(2026, 10, 22, 19, 30, 5, Format::Mp4) == L"NotNow-2026-10-22-193005.mp4" && fileName(2026, 1, 2, 3, 4, 5, Format::Gif) == L"NotNow-2026-01-02-030405.gif", "record: file names carry the date and the format");
     check(clockText(7) == L"0:07" && clockText(750) == L"12:30" && clockText(3723) == L"1:02:03", "record: the clock text");
     constexpr int W = 320, H = 180, Frames = 24;
     std::vector<uint32_t> pixels((size_t)W * H);

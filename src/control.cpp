@@ -359,9 +359,9 @@ static void layout(int width) {
     appear.resize(items.size(), 0.f); // rows added later (a new network) come in the same way
     if (selected >= (int)items.size()) selected = -1;
     // Test hooks: the flyout has no native children, so its state is exposed as window properties.
-    SetPropW(window, L"Shellarchy.Control.Mode", (HANDLE)(INT_PTR)mode);
-    SetPropW(window, L"Shellarchy.Control.Items", (HANDLE)(INT_PTR)items.size());
-    SetPropW(window, L"Shellarchy.Control.Status",
+    SetPropW(window, L"NotNow.Control.Mode", (HANDLE)(INT_PTR)mode);
+    SetPropW(window, L"NotNow.Control.Items", (HANDLE)(INT_PTR)items.size());
+    SetPropW(window, L"NotNow.Control.Status",
              (HANDLE)(INT_PTR)(mode == 1 ? wired.size() + networks.size() + (wifiPresent ? 1 : 0) + (netError.empty() ? 0 : 1) : 1));
 }
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
@@ -727,7 +727,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     GetModuleFileNameW(nullptr, path, 32768);
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
-    configPath += L"\\shellarchy.ini";
+    configPath += L"\\notnow.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args) {
@@ -754,7 +754,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (mode == 0) { // the volume mixer is its own Direct2D window
         if (!paths::prepareStandalone(configPath)) return 15;
         auto mixerArguments = L"--config \"" + configPath + L"\"";
-        launchNow(nullptr, L"ShellarchyMixer.exe", mixerArguments.c_str());
+        launchNow(nullptr, L"NotNowMixer.exe", mixerArguments.c_str());
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
@@ -771,7 +771,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = proc;
-    wc.lpszClassName = L"Shellarchy.Control";
+    wc.lpszClassName = L"NotNow.Control";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha

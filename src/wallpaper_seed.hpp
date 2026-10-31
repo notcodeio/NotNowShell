@@ -1,5 +1,5 @@
 #pragma once
-// Reads the current wallpaper once per change and keeps its dominant hue in %LOCALAPPDATA%\Shellarchy\wallpaper-seed.ini,
+// Reads the current wallpaper once per change and keeps its dominant hue in %LOCALAPPDATA%\NotNow\wallpaper-seed.ini,
 // where skin.hpp picks it up (`palette=material`). Called by the core: it is the only place that links WIC for this,
 // and every window of the shell reads the same small file instead of decoding the picture itself.
 #include "skin.hpp"
@@ -133,7 +133,7 @@ inline bool refresh() {
     if (com) CoUninitialize();
     wchar_t folder[MAX_PATH]{};
     GetEnvironmentVariableW(L"LOCALAPPDATA", folder, MAX_PATH);
-    CreateDirectoryW((std::wstring(folder) + L"\\Shellarchy").c_str(), nullptr);
+    CreateDirectoryW((std::wstring(folder) + L"\\NotNow").c_str(), nullptr);
     WritePrivateProfileStringW(L"seed", L"key", key.c_str(), cache.c_str());
     WritePrivateProfileStringW(L"seed", L"valid", seed.valid ? L"1" : L"0", cache.c_str());
     WritePrivateProfileStringW(L"seed", L"hue", std::to_wstring((int)std::lround(seed.hue * 10.f)).c_str(), cache.c_str());

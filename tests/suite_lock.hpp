@@ -6,7 +6,7 @@
 struct SuiteLock {
     std::vector<HANDLE> mutexes;
     SuiteLock() {
-        for (auto name : {L"LocalAetherUI.TestSuite", L"Local\\AetherUI.TestSuite", L"Local\\Shellarchy.TestSuite"}) {
+        for (auto name : {L"LocalAetherUI.TestSuite", L"Local\\AetherUI.TestSuite", L"Local\\NotNow.TestSuite"}) {
             auto mutex = CreateMutexW(nullptr, FALSE, name);
             if (!mutex) { fputs("FAIL: cannot create test suite lock\n", stderr); ExitProcess(1); }
             auto result = WaitForSingleObject(mutex, 0);

@@ -1,5 +1,5 @@
 #pragma once
-// "File info and SHA-256" and "Remove photo metadata" jobs of Shellarchy Actions (pure logic in actions_clean.hpp). Info reads the file once
+// "File info and SHA-256" and "Remove photo metadata" jobs of NotNow Actions (pure logic in actions_clean.hpp). Info reads the file once
 // (streamed, cancellable) and creates nothing. The cleaner writes "name-clean.jpg/png" next to the original through a hidden temp file, never
 // replacing anything. No window code.
 #include "actions_zip.hpp"

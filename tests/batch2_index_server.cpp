@@ -22,7 +22,7 @@ static unsigned threadCount(DWORD pid) {
 }
 int wmain(int argc, wchar_t** argv) {
     if (argc > 1) { isolatedName = argv[1]; serve(); return 0; }
-    isolatedName = L"\\\\.\\pipe\\Shellarchy.Batch2.Server." + std::to_wstring(GetCurrentProcessId());
+    isolatedName = L"\\\\.\\pipe\\NotNow.Batch2.Server." + std::to_wstring(GetCurrentProcessId());
     wchar_t exe[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     auto command = L"\"" + std::wstring(exe) + L"\" " + isolatedName;
