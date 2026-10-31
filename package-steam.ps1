@@ -14,7 +14,7 @@ foreach ($part in @('dist','dist\steam','dist\steam\content')) {
 }
 if (Test-Path -LiteralPath $content) { Remove-Item -LiteralPath $content -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $content 'themes') | Out-Null
-foreach ($file in @('Shellarchy.exe', 'ShellarchyFiles.exe', 'ShellarchyControl.exe','ShellarchyMixer.exe', 'ShellarchyApps.exe','ShellarchyIndex.exe','ShellarchyQuick.exe','ShellarchyOverview.exe','ShellarchyClip.exe','ShellarchyRun.exe','ShellarchyKeys.exe','ShellarchySystem.exe','ShellarchySnip.exe','ShellarchyPeek.exe','ShellarchyActions.exe','ShellarchyOnboarding.exe',
+foreach ($file in @('Shellarchy.exe', 'ShellarchyFiles.exe', 'ShellarchyControl.exe','ShellarchyMixer.exe', 'ShellarchyApps.exe','ShellarchyIndex.exe','ShellarchyQuick.exe','ShellarchyOverview.exe','ShellarchyClip.exe','ShellarchyRun.exe','ShellarchyKeys.exe','ShellarchySystem.exe','ShellarchySnip.exe','NotNowTerminal.exe','ShellarchyPeek.exe','ShellarchyActions.exe','ShellarchyOnboarding.exe',
                     'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')) {
     $source = Join-Path $PSScriptRoot "$BuildDirectory\$file"
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }

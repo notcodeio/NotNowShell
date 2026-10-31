@@ -62,6 +62,8 @@ try {
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
     & $Compiler c++ @common src/snip.cpp assets/icons/ShellarchySnip.rc -o "$out\ShellarchySnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
+    & $Compiler c++ @common src/terminal.cpp assets/icons/NotNowTerminal.rc -o "$out\NotNowTerminal.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    if ($LASTEXITCODE) { throw 'Terminal build failed' }
     # libwebp (third_party/libwebp, BSD-3, docs/THIRD-PARTY.md): the WebP encoder, linked statically into ShellarchyActions.exe only
     $webp = Get-ChildItem third_party/libwebp/src, third_party/libwebp/sharpyuv -Recurse -Filter *.c | ForEach-Object { $_.FullName }
     & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -Ithird_party/libwebp -- @webp "-femit-bin=$out\libwebp.a"
@@ -129,6 +131,14 @@ try {
             & "$out\onboarding-tests.exe" "$out\ShellarchyOnboarding.exe" "$out\Shellarchy.exe"
             if ($LASTEXITCODE) { throw 'Learning centre tests failed' }
         } -Requires @("$out\onboarding-tests.exe","$out\ShellarchyOnboarding.exe","$out\Shellarchy.exe")
+        Invoke-TestStep 'Terminal test build failed' {
+            & $Compiler c++ @common tests/terminal.cpp -o "$out\terminal-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Terminal test build failed' }
+        } -Produces "$out\terminal-tests.exe"
+        Invoke-TestStep 'Terminal tests failed' {
+            & "$out\terminal-tests.exe" "$out\NotNowTerminal.exe"
+            if ($LASTEXITCODE) { throw 'Terminal tests failed' }
+        } -Requires @("$out\terminal-tests.exe","$out\NotNowTerminal.exe")
         Invoke-TestStep 'Test build failed' {
             & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -ldwmapi -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
             if ($LASTEXITCODE) { throw 'Test build failed' }

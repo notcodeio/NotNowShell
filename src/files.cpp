@@ -130,6 +130,7 @@ enum {
     Minimize, Maximize, ExitFiles, RecycleView, ToggleGrid, ViewList, ViewGrid,
     CopyPath, Properties, // 127, 128
     Restore, DeleteForever, EmptyBin, OpenOrigin, // 129..132 (recycle bin; DeleteForever is also Shift+Del)
+    OpenTerminal, // 133: NotNow Terminal in the folder on screen (or the selected folder)
     PlaceBase = 200, TabBase = 500, TabCloseBase = 600, CrumbBase = 700,
     SortBase = 800,
     ActionBase = 900, ActionAll = 950 // "Actions": ActionBase + index in actions::registry(), "All actions…"
@@ -577,6 +578,19 @@ static void paste() {
 }
 // Full paths of the selection (or the folder itself when nothing is selected), one per line, without quotes so
 // they paste straight into an address bar or a terminal.
+// NotNow Terminal next to this exe, started in the selected folder (or the one on screen).
+static void openTerminalHere() {
+    auto paths = selected();
+    auto folder = paths.size() == 1 && GetFileAttributesW(paths[0].c_str()) != INVALID_FILE_ATTRIBUTES &&
+                          (GetFileAttributesW(paths[0].c_str()) & FILE_ATTRIBUTE_DIRECTORY) ? paths[0] : directory;
+    wchar_t self[MAX_PATH];
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    std::wstring exe = self;
+    exe.resize(exe.find_last_of(L"\\/") + 1);
+    exe += L"NotNowTerminal.exe";
+    if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) exe = L"wt.exe"; // a Files without its terminal beside it
+    run(window, exe, (L"--cwd \"" + folder + L"\" --config \"" + configPath + L"\"").c_str());
+}
 static void copyPath() {
     auto paths = selected();
     if (paths.empty()) paths.push_back(directory);
@@ -732,7 +746,7 @@ static void action(int command) {
     if (command == BannerNo) { banner.clear(); bannerPaths.clear(); InvalidateRect(window, nullptr, FALSE); return; }
     auto& tab = tabs[activeTab];
     if (inBin()) { // the bin has no clipboard, new folders, renames or parent; Del deletes for good
-        for (int folderOnly : {Copy, Cut, Paste, NewFolder, Rename, CopyPath, Properties, Up})
+        for (int folderOnly : {Copy, Cut, Paste, NewFolder, Rename, CopyPath, Properties, Up, OpenTerminal})
             if (command == folderOnly) return;
         if (command == Delete) command = DeleteForever;
     }
@@ -776,6 +790,7 @@ static void action(int command) {
     if (command == ActionAll) openActions(nullptr);
     if (command >= ActionBase && command < ActionBase + (int)actions::registry().size()) openActions(&actions::registry()[command - ActionBase]);
     if (command == CopyPath) copyPath();
+    if (command == OpenTerminal) openTerminalHere();
     if (command == Properties) properties();
     if (command == Copy) copy(false);
     if (command == Cut) copy(true);
@@ -1267,6 +1282,7 @@ static void showMenu(POINT point, bool sorting, bool viewMenu) {
         // Right click on an item: what can be done with it. The "…" button and right click on empty space: the view.
         ui::MenuItem copyPathItem{CopyPath, tr::pick(L"Copy path", L"Копировать путь"), L"Ctrl+Shift+C"};
         ui::MenuItem propertiesItem{Properties, tr::pick(L"Properties", L"Свойства"), L"Alt+Enter"};
+        ui::MenuItem terminalItem{OpenTerminal, tr::pick(L"Open terminal here", L"Открыть терминал здесь"), L"Ctrl+Alt+T"};
         std::vector<ui::MenuItem> view = {{ShowHidden, tr::get(tr::FilesHidden), hidden ? L"✓  Ctrl+H" : L"Ctrl+H"},
                                           {ToggleDetails, tr::get(tr::FilesPreview), details ? L"✓" : L""},
                                           {ViewList, tr::get(tr::FilesListView), gridView ? L"" : L"✓"},
@@ -1286,11 +1302,12 @@ static void showMenu(POINT point, bool sorting, bool viewMenu) {
         } else if (viewMenu || empty) {
             items = {{Paste, tr::get(tr::FilesPaste), L"Ctrl+V"}, newFolder, newTab, ui::MenuItem::line()};
             items.insert(items.end(), view.begin(), view.end());
-            items.insert(items.end(), {ui::MenuItem::line(), copyPathItem, propertiesItem});
+            items.insert(items.end(), {ui::MenuItem::line(), terminalItem, copyPathItem, propertiesItem});
         } else {
             items = {{Open, tr::get(tr::FilesOpen), L"Enter", glyphs::Kind::Files},
                      {Copy, tr::get(tr::FilesCopy), L"Ctrl+C"},
                      copyPathItem,
+                     terminalItem,
                      {Cut, tr::get(tr::FilesCut), L"Ctrl+X"},
                      {Paste, tr::get(tr::FilesPaste), L"Ctrl+V"},
                      {Rename, tr::get(tr::FilesRename), L"F2"},
@@ -2296,7 +2313,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
                     {FVIRTKEY | FALT, VK_RIGHT, Forward}, {FVIRTKEY | FCONTROL, 'T', NewTab},
                     {FVIRTKEY | FCONTROL, 'W', CloseTab}, {FVIRTKEY | FCONTROL, 'L', FocusPath},
                     {FVIRTKEY | FCONTROL, 'F', FocusSearch}, {FVIRTKEY | FCONTROL | FSHIFT, 'N', NewFolder},
-                    {FVIRTKEY | FCONTROL, 'H', ShowHidden}, {FVIRTKEY | FCONTROL | FSHIFT, 'C', CopyPath},
+                    {FVIRTKEY | FCONTROL, 'H', ShowHidden}, {FVIRTKEY | FCONTROL | FSHIFT, 'C', CopyPath}, {FVIRTKEY | FCONTROL | FALT, 'T', OpenTerminal},
                     {FVIRTKEY | FALT, VK_RETURN, Properties}};
     auto accelerators = CreateAcceleratorTableW(keys, (int)(sizeof(keys) / sizeof(keys[0])));
     MSG message{};
