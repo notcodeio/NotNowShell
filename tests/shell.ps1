@@ -21,8 +21,9 @@ try{
     Invoke-Shell Restore -Force
     $key=$root.OpenSubKey($path);Check (@($key.GetValueNames()) -notcontains 'Shell') 'Restore removes originally absent Shell value';$key.Dispose()
     Invoke-Shell Restore;Check (Test-Path -LiteralPath $backup) 'Repeated Restore keeps recovery backup'
-    $key=$root.CreateSubKey($path);$key.SetValue('Shell','%SystemRoot%\explorer.exe',[Microsoft.Win32.RegistryValueKind]::ExpandString);$key.Dispose()
+    $key=$root.CreateSubKey($path);$key.SetValue('Shell','%SystemRoot%\explorer.exe',[Microsoft.Win32.RegistryValueKind]::ExpandString);$key.SetValue('Userinit','userinit-marker');$key.Dispose()
     Invoke-Shell Enable;Invoke-Shell Restore
+    $key=$root.OpenSubKey($path);Check ($key.GetValue('Userinit') -ceq 'userinit-marker') 'Enable and Restore keep the other Winlogon values';$key.Dispose()
     $key=$root.OpenSubKey($path);Check ($key.GetValue('Shell',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ceq '%SystemRoot%\explorer.exe') 'New cycle captures current original without expanding variables';Check ($key.GetValueKind('Shell').ToString() -eq 'ExpandString') 'Original registry type restored';$key.Dispose()
     $oldSession=Join-Path $state 'AetherUISession.exe'
     $key=$root.CreateSubKey($path);$key.SetValue('Shell',$oldSession,[Microsoft.Win32.RegistryValueKind]::String);$key.Dispose()

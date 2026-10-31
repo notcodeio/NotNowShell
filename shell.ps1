@@ -12,8 +12,9 @@ if($Elevate -and $RegistryRoot -eq 'Software' -and $Action -in @('Enable','Resto
         if($process.ExitCode -ne 0){throw "Elevated shell operation failed: exit $($process.ExitCode)"};return
     }
 }
-# Per-user Winlogon Shell (user-writable). Policies\System\Shell was ignored at sign-in on build 26300 (31.10.2026).
-$key = "HKCU:\$RegistryRoot\Microsoft\Windows NT\CurrentVersion\Winlogon"
+# Machine Winlogon Shell (needs -Elevate): IniFileMapping maps system.ini\boot\Shell to SYS: only, so build 26300 ignored
+# both HKCU Policies\System\Shell and HKCU Winlogon\Shell at sign-in (31.10.2026). Tests keep an isolated HKCU scope.
+$key = if($RegistryRoot -eq 'Software'){'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'}else{"HKCU:\$RegistryRoot\Microsoft\Windows NT\CurrentVersion\Winlogon"}
 $stateDir = $StateDirectory
 $backup = Join-Path $stateDir 'shell-policy-backup.json'
 $legacyBackup=@('Shellarchy','AetherUI') | ForEach-Object {Join-Path $env:LOCALAPPDATA "$_\shell-policy-backup.json"} | Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1
@@ -81,7 +82,7 @@ if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
     }
     if($current.kind -notin @('String','ExpandString')){throw 'Unsupported existing Shell registry type; nothing changed'}
     Save-State @{existed=$current.existed;value=$current.value;kind=$current.kind;installedCommand=$selectedCommand;active=$true;registryPath=$key}
-    New-Item -Path $key -Force | Out-Null
+    if(!(Test-Path -LiteralPath $key)){New-Item -Path $key -Force | Out-Null} # -Force on an existing key would wipe its values (Userinit)
     New-ItemProperty -LiteralPath $key -Name Shell -Value $selectedCommand -PropertyType String -Force | Out-Null
     Write-Host 'NotNow selected for this user at next sign-in. The current desktop is unchanged.'
     Write-Host 'To undo: ./shell.ps1 -Action Restore'
@@ -93,7 +94,7 @@ if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
     $knownInstalled=$current.existed -and $current.kind -eq 'String' -and ($current.value -ceq $installed -or ($saved.previousInstalledCommand -and $current.value -ceq $saved.previousInstalledCommand))
     if(!$sameOriginal -and !$Force -and !$knownInstalled){throw 'Shell changed after Enable. Restore refused to overwrite it. Inspect backup; -Force intentionally restores the saved value.'}
     if ($saved.existed) {
-        New-Item -Path $key -Force | Out-Null
+        if(!(Test-Path -LiteralPath $key)){New-Item -Path $key -Force | Out-Null} # -Force on an existing key would wipe its values (Userinit)
         New-ItemProperty -LiteralPath $key -Name Shell -Value $saved.value -PropertyType $saved.kind -Force | Out-Null
     } elseif (Test-Path -LiteralPath $key) {
         Remove-ItemProperty -LiteralPath $key -Name Shell -ErrorAction SilentlyContinue
