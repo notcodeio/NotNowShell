@@ -52,6 +52,7 @@ if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
         return
     }
     New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
+    Remove-Item -LiteralPath (Join-Path $stateDir 'session-tripped.txt'),(Join-Path $stateDir 'session-failures.txt') -ErrorAction SilentlyContinue # a new Enable gives the shell a fresh start
     if($useLegacyBackup){
         $migrationCopy=$backup+'.migration.tmp'
         Copy-Item -LiteralPath $legacyBackup -Destination $migrationCopy -Force
