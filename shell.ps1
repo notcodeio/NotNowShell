@@ -12,7 +12,8 @@ if($Elevate -and $RegistryRoot -eq 'Software' -and $Action -in @('Enable','Resto
         if($process.ExitCode -ne 0){throw "Elevated shell operation failed: exit $($process.ExitCode)"};return
     }
 }
-$key = "HKCU:\$RegistryRoot\Microsoft\Windows\CurrentVersion\Policies\System"
+# Per-user Winlogon Shell (user-writable). Policies\System\Shell was ignored at sign-in on build 26300 (31.10.2026).
+$key = "HKCU:\$RegistryRoot\Microsoft\Windows NT\CurrentVersion\Winlogon"
 $stateDir = $StateDirectory
 $backup = Join-Path $stateDir 'shell-policy-backup.json'
 $legacyBackup=@('Shellarchy','AetherUI') | ForEach-Object {Join-Path $env:LOCALAPPDATA "$_\shell-policy-backup.json"} | Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1

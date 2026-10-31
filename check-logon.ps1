@@ -1,7 +1,7 @@
 ﻿param([string]$Checkpoint=(Join-Path $PSScriptRoot 'reports\logon-checkpoint.json'))
 $ErrorActionPreference='Stop'
 $saved=Get-Content -LiteralPath $Checkpoint -Raw | ConvertFrom-Json
-$selected=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' -Name Shell -ErrorAction SilentlyContinue).Shell
+$selected=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name Shell -ErrorAction SilentlyContinue).Shell
 $updated=if($saved.PolicyUpdateUTC -is [datetime]){[DateTimeOffset]$saved.PolicyUpdateUTC}else{[DateTimeOffset]::Parse($saved.PolicyUpdateUTC,[Globalization.CultureInfo]::InvariantCulture)}
 $session=(Get-Process -Id $PID).SessionId
 $eventErrors=@()
