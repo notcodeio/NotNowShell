@@ -57,6 +57,37 @@ inline void icon(const ui::Canvas& canvas, render::Device& device, Icon kind, RE
         case Icon::File: frame(-6, -8, 6, 8); line(-3, -2, 3, -2); line(-3, 2, 3, 2); line(-3, 5, 1, 5); break;
     }
 }
+// What an entry is, for its colour. Lightness and chroma come from the theme accent (so every palette keeps its mood), the
+// hue is fixed per kind: folders amber, pictures violet, music pink, video purple, documents blue, archives coral, code teal.
+enum class Kind { Folder, Image, Audio, Video, Document, Archive, Code, Program, Other };
+inline Kind kindOf(const std::wstring& name, bool directory) {
+    if (directory) return Kind::Folder;
+    auto dot = name.find_last_of(L'.');
+    if (dot == std::wstring::npos) return Kind::Other;
+    std::wstring ext = name.substr(dot + 1);
+    for (auto& ch : ext) ch = (wchar_t)towlower(ch);
+    auto in = [&](std::initializer_list<const wchar_t*> list) {
+        for (auto item : list) if (ext == item) return true;
+        return false;
+    };
+    if (in({L"png", L"jpg", L"jpeg", L"gif", L"bmp", L"webp", L"svg", L"ico", L"heic", L"tif", L"tiff"})) return Kind::Image;
+    if (in({L"mp3", L"wav", L"flac", L"ogg", L"m4a", L"aac", L"opus", L"wma"})) return Kind::Audio;
+    if (in({L"mp4", L"mkv", L"avi", L"mov", L"webm", L"wmv"})) return Kind::Video;
+    if (in({L"txt", L"md", L"pdf", L"doc", L"docx", L"rtf", L"odt", L"xls", L"xlsx", L"csv", L"ppt", L"pptx", L"log"})) return Kind::Document;
+    if (in({L"zip", L"rar", L"7z", L"tar", L"gz", L"xz", L"bz2", L"iso", L"cab"})) return Kind::Archive;
+    if (in({L"cpp", L"hpp", L"c", L"h", L"cs", L"py", L"js", L"ts", L"json", L"xml", L"html", L"css", L"ps1", L"bat", L"cmd", L"sh", L"ini",
+            L"yml", L"yaml", L"toml", L"java", L"rs", L"go", L"lua", L"kt"})) return Kind::Code;
+    if (in({L"exe", L"msi", L"dll", L"lnk", L"appx", L"msix"})) return Kind::Program;
+    return Kind::Other;
+}
+// Kind::Other has no colour of its own: the caller keeps its neutral ink.
+inline COLORREF tint(const ui::Style& style, Kind kind) {
+    static const float hues[] = {75.f, 320.f, 5.f, 295.f, 250.f, 40.f, 185.f, 145.f};
+    auto accent = skin::toLch(style.accent);
+    bool light = skin::isLight(style.bg);
+    float lightness = light ? std::min(accent.l, 0.58f) : std::max(accent.l, 0.72f);
+    return skin::fromLchClamped(lightness, std::max(accent.c, 0.09f), hues[std::min((int)kind, 7)]);
+}
 inline std::wstring size(ULONGLONG bytes) {
     bool ru = tr::russian();
     const wchar_t* units[] = {ru ? L"Б" : L"B", ru ? L"КБ" : L"KB", ru ? L"МБ" : L"MB", ru ? L"ГБ" : L"GB", ru ? L"ТБ" : L"TB"};

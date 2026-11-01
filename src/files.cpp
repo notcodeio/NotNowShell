@@ -1093,6 +1093,16 @@ static void marqueeSelect() {
     }
     InvalidateRect(list, nullptr, FALSE);
 }
+static D2D1_COLOR_F entryInk(const ui::Canvas& canvas, const files::Entry& entry) {
+    auto kind = fileui::kindOf(entry.name, entry.directory());
+    return kind == fileui::Kind::Other ? canvas.fg(.8f) : render::color(fileui::tint(style, kind));
+}
+// a soft tile of the entry's colour behind its icon
+static void iconTile(const ui::Canvas& canvas, RECT iconBox, D2D1_COLOR_F ink) {
+    float side = (float)px(28), centerX = (iconBox.left + iconBox.right) * .5f, centerY = (iconBox.top + iconBox.bottom) * .5f;
+    ink.a = .16f;
+    canvas.fill(D2D1::RectF(centerX - side / 2, centerY - side / 2, centerX + side / 2, centerY + side / 2), 7.f, ink);
+}
 static void paintList() {
     PAINTSTRUCT paintState{};
     BeginPaint(list, &paintState);
@@ -1125,7 +1135,7 @@ static void paintList() {
                 iconStyle.s *= 2;
                 ui::Canvas iconCanvas{context, device.write, iconStyle};
                 fileui::icon(iconCanvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File,
-                             iconBox, faded(entry, entry.directory() ? canvas.accent() : canvas.fg(.85f)));
+                             iconBox, faded(entry, entryInk(canvas, entry)));
                 canvas.text(entry.name, {row.left + px(8), row.top + px(70), row.right - px(8), row.top + px(94)},
                             12, DWRITE_FONT_WEIGHT_NORMAL, faded(entry, canvas.fg()), DWRITE_TEXT_ALIGNMENT_CENTER);
                 if (selected) canvas.stroke(box, ui::radius::Row, canvas.accent(.8f), 1.5f); // the tile is a ui::row: same corners
@@ -1137,9 +1147,13 @@ static void paintList() {
                     canvas.stroke(box, ui::radius::Row, canvas.accent(.45f));
                 continue;
             }
-            RECT iconBox{px(10), row.top, px(36), row.bottom};
+            if (!inBin() && index > 0 && !entry.directory() && entries[index - 1].directory()) // where the folders end and the files begin
+                canvas.fill(D2D1::RectF((float)px(10), (float)row.top, (float)(row.right - px(10)), (float)row.top + std::max(1.f, (float)px(1))), 0,
+                            render::color(fileui::tint(style, fileui::Kind::Document), .55f));
+            RECT iconBox{px(10), row.top, px(38), row.bottom};
+            if (!lit) iconTile(canvas, iconBox, faded(entry, entryInk(canvas, entry)));
             fileui::icon(canvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File,
-                         iconBox, canvas.ink(faded(entry, entry.directory() ? canvas.accent() : canvas.fg(.8f)), lit));
+                         iconBox, canvas.ink(faded(entry, entryInk(canvas, entry)), lit));
             if (inBin()) { // name | from | deleted | size
                 auto edge = binColumns(client.right);
                 auto quiet = canvas.ink(canvas.fg(.65f), lit);
@@ -1154,8 +1168,8 @@ static void paintList() {
                 continue;
             }
             int nameWidth = ListView_GetColumnWidth(list, 0), sizeWidth = ListView_GetColumnWidth(list, 1);
-            canvas.text(entry.name, {px(46), row.top, nameWidth - px(12), row.bottom}, 13,
-                        DWRITE_FONT_WEIGHT_NORMAL, canvas.ink(faded(entry, canvas.fg()), lit));
+            canvas.text(entry.name, {px(48), row.top, nameWidth - px(12), row.bottom}, 14,
+                        DWRITE_FONT_WEIGHT_MEDIUM, canvas.ink(faded(entry, canvas.fg()), lit));
             canvas.text(entry.directory() ? L"—" : fileui::size(entry.size),
                         {nameWidth, row.top, nameWidth + sizeWidth, row.bottom}, 12,
                         DWRITE_FONT_WEIGHT_NORMAL, canvas.ink(canvas.fg(.65f), lit));
@@ -1353,17 +1367,18 @@ static void paint() {
         canvas.text(value, bounds, size, bold ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
                     canvas.fg(muted ? .72f : 1.f));
     };
-    auto button = [&](RECT bounds, int command, fileui::Icon icon, const std::wstring& label = L"", bool enabled = true) {
+    auto button = [&](RECT bounds, int command, fileui::Icon icon, const std::wstring& label = L"", bool enabled = true, bool primary = false) {
         hits.push_back({bounds, enabled ? command : 0});
         ui::State state;
         state.hot = hoverAmount(command);
         state.pressed = commandPress.of(command);
         state.disabled = !enabled;
         if (!label.empty()) {
-            ui::button(canvas, render::rect(bounds), L"", ui::Kind::Normal, state);
+            ui::button(canvas, render::rect(bounds), L"", primary ? ui::Kind::Primary : ui::Kind::Normal, state);
             RECT labelBox = bounds;
             labelBox.left += px(35); labelBox.right -= px(10);
-            text(label, labelBox, 12);
+            if (primary) canvas.text(label, labelBox, 12, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.onAccent());
+            else text(label, labelBox, 12);
         } else if (state.hot || state.pressed) {
             auto lit = ui::pressedBox(render::rect(bounds), state.pressed, style.s);
             canvas.fill(lit, ui::radius::Base, command == ExitFiles ? render::color(style.danger, .3f) : canvas.fg(ui::alpha::Hover * .8f * state.hot));
@@ -1371,7 +1386,7 @@ static void paint() {
         }
         RECT iconBox = bounds;
         if (!label.empty()) iconBox.right = iconBox.left + px(34);
-        fileui::icon(canvas, device, icon, iconBox, canvas.fg(enabled ? .9f : .25f));
+        fileui::icon(canvas, device, icon, iconBox, primary ? canvas.onAccent() : canvas.fg(enabled ? .9f : .25f));
     };
     int width = layout.width, height = layout.height;
     canvas.fill(D2D1::RectF(0, 0, (float)width, (float)px(44)), 0, render::color(style.chrome));
@@ -1448,7 +1463,7 @@ static void paint() {
     if (!IsWindowVisible(search)) text(tr::get(tr::FilesSearch), layout.search, 12, true);
     hits.push_back({searchBox, FocusSearch});
     ui::divider(canvas, 0, (float)width, (float)px(102));
-    canvas.fill(D2D1::RectF(0, (float)px(103), (float)layout.sidebar, (float)layout.bottom), 0, render::color(style.chrome));
+    canvas.fill(D2D1::RectF(0, (float)px(103), (float)layout.sidebar, (float)layout.bottom), 0, render::color(ui::shade(style.chrome, 88)));
     // The list scrolls when the window is too short for it (the wheel over the sidebar): the rows are drawn shifted by sidebarScroll
     // inside a clip, and what is outside the visible part takes no clicks.
     sidebarView = RECT{0, px(103), layout.sidebar, layout.bottom - px(48)};
@@ -1480,12 +1495,27 @@ static void paint() {
         if (style.clarity && selected) state.hot = 1.f; // a sidebar keeps a grey selection, as in Finder
         ui::row(canvas, render::rect(row), L"", L"", nullptr, selected && !style.clarity, state);
         hits.push_back({clickable(row), PlaceBase + (int)index});
-        fileui::icon(canvas, device, place.icon, {px(20), row.top, px(44), row.top + px(36)}, canvas.fg(.85f));
+        {
+            RECT iconBox{px(18), row.top, px(46), row.top + px(36)};
+            D2D1_COLOR_F ink = canvas.fg(.85f);
+            switch (place.icon) { // every place keeps its own colour, the drives stay neutral
+                case fileui::Icon::Home: ink = canvas.accent(); break;
+                case fileui::Icon::Desktop: ink = render::color(fileui::tint(style, fileui::Kind::Document)); break;
+                case fileui::Icon::Download: ink = render::color(fileui::tint(style, fileui::Kind::Code)); break;
+                case fileui::Icon::File: ink = render::color(fileui::tint(style, fileui::Kind::Folder)); break;
+                case fileui::Icon::Picture: ink = render::color(fileui::tint(style, fileui::Kind::Image)); break;
+                case fileui::Icon::Music: ink = render::color(fileui::tint(style, fileui::Kind::Audio)); break;
+                default: break;
+            }
+            if (place.icon != fileui::Icon::Drive) iconTile(canvas, iconBox, ink);
+            fileui::icon(canvas, device, place.icon, iconBox, ink);
+        }
         text(place.label, {px(54), row.top, row.right - px(4), row.top + px(36)}, 12);
         if (place.drive && place.total) {
             float left = (float)px(55), right = (float)(row.right - px(10)), top = (float)(row.top + px(38));
             canvas.fill(D2D1::RectF(left, top, right, top + px(3)), 2, canvas.fg(.12f));
-            canvas.fill(D2D1::RectF(left, top, left + (right - left) * (1.f - (float)place.free / place.total), top + px(3)), 2, canvas.accent(.7f));
+            float usedShare = 1.f - (float)place.free / place.total; // the bar turns amber, then red, as the disk fills
+            canvas.fill(D2D1::RectF(left, top, left + (right - left) * usedShare, top + px(3)), 2, render::color(usedShare > .9f ? style.danger : usedShare > .75f ? style.warning : fileui::tint(style, fileui::Kind::Program)));
             text(tr::format(tr::get(tr::FilesOf), fileui::size(place.free)),
                  {px(55), row.top + px(44), row.right, row.bottom}, 11, true);
         }
@@ -1524,7 +1554,7 @@ static void paint() {
         state.disabled = contents.empty();
         ui::button(canvas, render::rect(emptyBox), tr::pick(L"Empty bin", L"Очистить"), ui::Kind::Danger, state);
     } else {
-        button({contentX, px(112), contentX + px(132 * std::max(1.f, ui::font::Percent / 100.f)), px(144)}, NewFolder, fileui::Icon::Plus, tr::get(tr::FilesNewFolder));
+        button({contentX, px(112), contentX + px(132 * std::max(1.f, ui::font::Percent / 100.f)), px(144)}, NewFolder, fileui::Icon::Plus, tr::get(tr::FilesNewFolder), true, true);
         button({contentX + px(146), px(112), contentX + px(180), px(144)}, Copy, fileui::Icon::Copy, L"", ListView_GetSelectedCount(list) != 0);
         button({contentX + px(182), px(112), contentX + px(216), px(144)}, Cut, fileui::Icon::Cut, L"", ListView_GetSelectedCount(list) != 0);
         button({contentX + px(218), px(112), contentX + px(252), px(144)}, Paste, fileui::Icon::Paste);
@@ -1573,7 +1603,7 @@ static void paint() {
         if (index >= 0 && index < (int)entries.size()) {
             const auto& entry = entries[index];
             RECT iconBox{left, px(168), left + px(36), px(212)};
-            fileui::icon(canvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File, iconBox, canvas.accent());
+            fileui::icon(canvas, device, entry.directory() ? fileui::Icon::Folder : fileui::Icon::File, iconBox, entryInk(canvas, entry));
             canvas.paragraph(entry.name, {left + px(46), px(170), right, px(212)}, 13, canvas.fg());
             text(entry.directory() ? tr::get(tr::FilesFolder) : fileui::size(entry.size),
                  {left, px(218), right, px(240)}, 11, true);
