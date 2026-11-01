@@ -34,6 +34,7 @@ struct Input {
     bool pointerAtEdge = false;    // within EdgeSlack of the monitor edge the panel lives on, inside the band's span
     bool pointerOverPanel = false; // inside the band (the panel, its tray, its open menu)
     bool winHeld = false;          // a Win key is down and no other key was pressed with it
+    bool gameInFront = false;      // a fullscreen game: its pointer lives at the edges (camera panning), only Win reveals
     bool popupOpen = false;        // a menu, flyout or the launcher opened from the panel is up
     unsigned long long now = 0;
 };
@@ -61,7 +62,8 @@ inline bool step(State& s, const Input& in) {
         s = State{};
         return s.shown = true;
     }
-    s.edgeSince = in.pointerAtEdge ? (s.edgeSince ? s.edgeSince : in.now) : 0;
+    bool edge = in.pointerAtEdge && !in.gameInFront; // owner, 01.11.2026: the panel slid over Dota on edge panning
+    s.edgeSince = edge ? (s.edgeSince ? s.edgeSince : in.now) : 0;
     s.holdSince = in.winHeld ? (s.holdSince ? s.holdSince : in.now) : 0;
     bool reveal = (s.edgeSince && in.now - s.edgeSince >= RevealDelay) || (s.holdSince && in.now - s.holdSince >= HoldDelay);
     if (!s.shown) {
@@ -73,7 +75,7 @@ inline bool step(State& s, const Input& in) {
         return s.shown;
     }
     // Shown on demand: stays while the pointer is on it, a popup is open or Win is held, leaves LeaveDelay after that.
-    bool keep = in.pointerOverPanel || in.pointerAtEdge || in.popupOpen || in.winHeld;
+    bool keep = in.pointerOverPanel || edge || in.popupOpen || in.winHeld;
     if (keep) {
         s.leftAt = 0;
         s.requested = true;

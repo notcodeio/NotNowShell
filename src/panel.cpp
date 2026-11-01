@@ -593,6 +593,7 @@ static void autoHideTick(Panel* p) {
     in.pointerOverPanel = pointer && IsWindowVisible(p->w) && PtInRect(&p->layout.bar, local) != 0;
     in.winHeld = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
     in.popupOpen = ourPopupInFront();
+    in.gameInFront = gameFront && fullscreen;
     bool shown = autohide::step(p->hide, in);
     setConcealed(p, !shown, enteredFullscreen);
     autoHideArm(p);
