@@ -1,5 +1,5 @@
 @echo off
-rem Gives the Windows desktop back to Explorer: undoes shell.ps1 Enable (takes effect at the next sign-in) and starts Explorer now if it is not running.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0shell.ps1" -Action Restore -Elevate
-tasklist /FI "IMAGENAME eq explorer.exe" | find /I "explorer.exe" >nul || start "" explorer.exe
-pause
+rem Emergency way back to Explorer (also the panel menu item): restore-explorer.ps1 puts explorer.exe back into the sign-in
+rem setting (admin rights in a visible window), closes NotNow, brings Explorer up with its desktop and unhides the taskbar.
+rem Log: %LOCALAPPDATA%\NotNow\restore-explorer.log
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0restore-explorer.ps1"
