@@ -2542,7 +2542,14 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         for (auto p : panels) { if (taskNotifications.anyIndeterminate()) SetTimer(p->w, 9, 33, nullptr); else KillTimer(p->w, 9); }
         return;
     }
-    if (m == EV_FOREGROUND) { for (auto q : panels) q->coverAt = 0; applicationFront.observe((HWND)b); taskNotifications.attention((HWND)b,false); }
+    if (m == EV_FOREGROUND) {
+        applicationFront.observe((HWND)b);
+        taskNotifications.attention((HWND)b, false);
+        for (auto q : panels) {
+            q->coverAt = 0;
+            autoHideTick(q);
+        }
+    }
     if (m == EV_GAME) {
         gameFront = a != 0;
         wallpapers.pause(gameFront);
