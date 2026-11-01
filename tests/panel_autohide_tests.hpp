@@ -95,5 +95,21 @@ template <class Check> void runPanelAutoHideTests(Check check) {
         video.fullscreenInFront = false;
         video.now += 10;
         check(step(full, video) == (mode != Mode::Always), "leaving fullscreen resumes the configured ordinary policy");
+        State game;
+        Input dota;
+        dota.mode = mode;
+        dota.now = 1000;
+        dota.fullscreenInFront = dota.gameInFront = true;
+        step(game, dota);
+        dota.pointerAtEdge = true;
+        dota.now += 10;
+        step(game, dota);
+        dota.now += RevealDelay * 10;
+        check(!step(game, dota), "a game's edge panning never reveals the panel");
+        dota.winHeld = true;
+        dota.now += 10;
+        step(game, dota);
+        dota.now += HoldDelay;
+        check(step(game, dota), "holding Win still reveals the panel over a game");
     }
 }
