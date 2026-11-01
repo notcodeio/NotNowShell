@@ -107,6 +107,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"actions/memoryMb", {L"Memory for pictures in work, MB (0 = automatic)", L"Память под картинки в работе, МБ (0 — автоматически)"}},
         {L"explorer/hideTaskbar", {L"Hide the Windows taskbar while NotNow Shell runs", L"Скрывать панель задач Windows, пока работает NotNow Shell"}},
         {L"explorer/startMenu", {L"Keep the Windows Start menu (Win key) with the taskbar hidden", L"Оставить меню «Пуск» Windows (клавиша Win) при скрытой панели задач"}},
+        {L"desktop/own", {L"Use the NotNow desktop (icons and live wallpaper) instead of Explorer's", L"Использовать рабочий стол NotNow (иконки, живые обои) вместо стола Проводника"}},
         {L"notifications/keepHistory", {L"Keep the notification history on disk", L"Хранить историю уведомлений на диске"}},
         {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
         {L"clipboard/limit", {L"Clipboard entries kept", L"Записей в истории буфера"}},

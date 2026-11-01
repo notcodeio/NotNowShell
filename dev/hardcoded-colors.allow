@@ -1,6 +1,6 @@
 clip.cpp=12
 common.hpp=2
-desktop_proto.cpp=1
+desktop.cpp=3
 glass.hpp=6
 launcher.cpp=2
 panel.cpp=4

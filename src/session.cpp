@@ -9,7 +9,15 @@
 // The logon entry point (HKCU Winlogon\Shell points here). It starts the core with --shell, runs the sign-in programs
 // Explorer would have started, and is the safety net: three failed starts within ten minutes (or Shift held at sign-in, or a
 // missing core) hand this and every later sign-in to Explorer until `shell.ps1 -Action Enable` clears session-tripped.txt.
-static constexpr int FailureLimit = 3, FailureWindowSeconds = 600, StableSeconds = 60, AutostartDelayMs = 3000;
+static constexpr int FailureLimit = 3, FailureWindowSeconds = 600, AutostartDelayMs = 2000;
+static int stableSeconds() {
+    wchar_t env[32]{};
+    if (GetEnvironmentVariableW(L"NOTNOW_SESSION_STABLE_SECONDS", env, 32) > 0) {
+        int v = _wtoi(env);
+        if (v > 0) return v;
+    }
+    return 4;
+}
 static std::wstring stateDirectory() {
     wchar_t local[32768]{};
     GetEnvironmentVariableW(L"LOCALAPPDATA", local, 32768);
@@ -86,10 +94,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // Stay while the start is young: an early nonzero exit is a failure, a core that lives StableSeconds clears the count.
     // After that the core's own watcher owns recovery, so this process is not a resident service.
     DWORD code = 0, wait = WaitForSingleObject(process.hProcess, AutostartDelayMs);
+    int stable = stableSeconds();
     if (wait == WAIT_TIMEOUT) {
         log(report, L"startupRunning", 0);
         log(report, L"autostarted", startupapps::runAll(L"NotNow"));
-        wait = WaitForSingleObject(process.hProcess, (StableSeconds * 1000) - AutostartDelayMs);
+        int remainingMs = (stable * 1000) - AutostartDelayMs;
+        if (remainingMs > 0) wait = WaitForSingleObject(process.hProcess, remainingMs);
     }
     if (wait == WAIT_OBJECT_0) {
         GetExitCodeProcess(process.hProcess, &code);

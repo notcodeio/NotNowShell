@@ -21,6 +21,7 @@
 #include "night_light.hpp"
 #include "actions_launch.hpp"
 #include "actions_verb.hpp"
+#include "desktop_selection.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -130,6 +131,29 @@ static void startClipboardWatcher() {
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, directory.c_str(), &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
+// [desktop] own=1: NotNowDesktop.exe is the desktop (icons, live wallpaper shows through); it ends with the core, one copy per
+// user. Started at start and after a reload, closed when the setting goes back to 0 (it gives Explorer's icons back).
+static void applyDesktop() {
+    bool on = GetPrivateProfileIntW(L"desktop", L"own", 0, host.config) != 0;
+    HWND existing = FindWindowW(L"NotNow.Desktop", nullptr);
+    if (!on) {
+        if (existing) PostMessageW(existing, WM_CLOSE, 0, 0);
+        return;
+    }
+    if (existing) return;
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring directory = path;
+    directory.resize(directory.find_last_of(L"\\/"));
+    auto exe = directory + L"\\NotNowDesktop.exe";
+    auto line = L"\"" + exe + L"\" --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + host.config + L"\"";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, directory.c_str(), &si, &pi)) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
     }
@@ -925,7 +949,7 @@ static bool explorerListFocused() {
     if (!top) return false;
     wchar_t cls[64]{};
     GetClassNameW(top, cls, 64);
-    bool explorer = !wcscmp(cls, L"CabinetWClass"), desktop = !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW");
+    bool explorer = !wcscmp(cls, L"CabinetWClass"), desktop = !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || desktopsel::isHost(cls);
     if (!explorer && !desktop) return false;
     GUITHREADINFO info{sizeof(info)};
     if (!GetGUIThreadInfo(GetWindowThreadProcessId(top, nullptr), &info) || !info.hwndFocus) return false;
@@ -3004,6 +3028,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         OutputDebugStringW(L"NotNow Shell: launcher hotkey unavailable; open it from the panel.\n");
     applyNightLight();
     startClipboardWatcher();
+    applyDesktop();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
@@ -3052,6 +3077,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         bindKeys(window, host.config, host.shell);
         applyNightLight();
+        applyDesktop();
         updateHotkeyLabel();
         apps.clear();
         hits.clear();

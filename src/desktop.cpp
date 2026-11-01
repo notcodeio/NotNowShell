@@ -1,27 +1,42 @@
-// Prototype: our own desktop window that hosts Explorer's shell view of the Desktop folder (IShellView) instead of
-// drawing icons itself. Icons, context menus, overlays, rename and file operations come from Windows; the window sits in
-// the work area, so it never runs under the panel. Not part of build.ps1; build by hand:
-//   zig c++ -std=c++17 -O2 -DUNICODE -D_UNICODE -target x86_64-windows-gnu src/desktop_proto.cpp -o build/desktop-proto.exe
-//     -municode -Wl,--subsystem,windows -luser32 -lgdi32 -lshell32 -lole32 -loleaut32 -luuid -lshlwapi -ladvapi32 -lwindowscodecs
-//   desktop-proto.exe [--hide-explorer-icons] [--front] [--solid] [--selftest] [--nofilter] [--layer] [--quit]
-// --hide-explorer-icons  toggles Explorer's own icon layer off (and back on at exit) so the two do not double up
-// --front                inspection only: topmost instead of sunk below all windows
-// --solid                dark backdrop instead of the wallpaper;  --selftest moves the first icon (layout persistence check)
+// NotNow Desktop (NotNowDesktop.exe): the shell's own desktop, started by the launcher module when `[desktop] own=1`
+// (default 0: Explorer keeps the desktop). A window that hosts Explorer's shell view of the Desktop folder (IShellView)
+// instead of drawing icons itself: icons, context menus, overlays, rename and file operations come from Windows. The
+// window sits in the work area, so it never runs under the panel, and it is colour-keyed, so the real wallpaper (also a
+// live one, Wallpaper Engine) shows through and clicks on empty space pass through.
+//   NotNowDesktop.exe [--config <ini>] [--parent <pid>]   runs until the parent (the core) ends or WM_CLOSE
+//   NotNowDesktop.exe --quit                              closes a running copy (puts Explorer's icons back if none runs)
+//   test/inspection flags: --front (topmost), --opaque (still copy of the wallpaper), --solid, --selftest (moves the first
+//   icon: layout persistence check), --nofilter (shows every namespace item), --debug (%TEMP%\desktop-proto.log)
+// While it runs Explorer's own icon layer is switched off (and back on at exit) so the two do not double up.
 //
-// Status (19.10.2026), checked on this PC:
+// Status (19.10.2026, updated 1.11.2026), checked on this PC:
 //  works   hosting through IShellBrowser + ICommDlgBrowser filter (only the Desktop folders and the system icons the
 //          user switched on), native context menu, double click, wallpaper painted from the Windows settings (fit
 //          modes, background colour), work-area placement, Explorer's icon layer hidden and restored, layout kept in
 //          %LOCALAPPDATA%\NotNow\desktop-layout.txt (written atomically; read and written through IFolderView2).
-//  open    dragging an icon with synthetic mouse input did not move it (selection works): needs a check with a real
-//          mouse; the layout code would pick a native move up by itself. Win+D hides this window like any other
-//          window (a desktop layer must survive it). The wallpaper is painted by us, so live wallpapers (Wallpaper
-//          Engine) would be covered: they need the Progman/WorkerW route.
-//  trace   --debug writes %TEMP%\desktop-proto.log (interfaces DefView asks for, list view messages). A drag shows
-//          WM_LBUTTONDOWN, then WM_CAPTURECHANGED and NM_RELEASEDCAPTURE, and no WM_MOUSEMOVE/WM_LBUTTONUP reach the
-//          list view afterwards: the drag loop starts and ends without a move. Cause not found; prototype frozen.
+//  drag    (1.11.2026) FIXED, two causes. 1) The exe was DPI-unaware: at 150% the drag loop saw virtualized cursor
+//          positions and "dropped" on the wrong window (now SetProcessDpiAwarenessContext PerMonitorV2; the real exe
+//          has a manifest). 2) DefView registers no IDropTarget in this host (checked: no "OleDropTargetInterface" on the
+//          view or list view), so nothing took the drop. The host now registers its own target (DesktopDrop): an icon
+//          dragged inside the view moves by the cursor delta (LVN_BEGINDRAG gives the start), other drops are forwarded
+//          to the Desktop folder's IDropTarget (copy/move/link like Explorer; forwarded path NOT tested yet).
+//          Tested with mouse_event on the real desktop: GlassTab moved by exactly the cursor delta and was saved.
+//  wallpaper (1.11.2026) The host is now a colour-keyed layered window (key RGB(0,0,1), default; --opaque = the old still
+//          copy): the keyed pixels show whatever lies below, so Wallpaper Engine / any live wallpaper keeps playing and
+//          clicks on empty space pass through. Checked on the real desktop with --front over a white page: icons and
+//          labels draw, labels get a thin light fringe against a light backdrop (not judged against the real wallpaper).
+//          A child of Progman cannot work: Progman has no redirection bitmap on 24H2+ (see wallpaper_host.hpp).
+//  Win+D   not tested live (no synthetic keys on the owner's desktop): the 400 ms timer shows the host again when it was
+//          hidden/minimized, so the icons come back within 0.4 s.
+//  icons   --hide-explorer-icons writes %LOCALAPPDATA%\NotNow\desktop-layout.txt.hidden; any later start or --quit puts
+//          Explorer's icons back when that marker exists (a killed run is healed; checked by taskkill + --quit).
+//  open    forwarded file drop from other windows, several monitors, label colour on bright wallpapers, build.ps1 + core
+//          start/stop + [desktop] config + tests.
+//  trace   --debug writes %TEMP%\desktop-proto.log (interfaces DefView asks for, list view messages, drop target spy).
 //  failed  --layer (child of Progman with a transparent background): renders as an empty dark surface on this build
 //          (Progman is a composition window); kept only to document the attempt.
+#include "crash_handler.hpp"
+#include "desktop_selection.hpp"
 #include <windows.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -35,9 +50,12 @@
 #include <wincodec.h>
 #include <commctrl.h>
 
-static const wchar_t* ClassName = L"NotNow.DesktopProto";
-static bool noFilter = false, hideExplorerIcons = false, solid = false, front = false, layer = false, toggledExplorer = false;
-static bool debugLog = false;
+static const wchar_t* ClassName = L"NotNow.Desktop";
+static bool noFilter = false, solid = false, front = false;
+static std::wstring configPath;
+static DWORD parentPid = 0;
+static bool debugLog = false, keyed = false;
+static const COLORREF keyColor = RGB(0, 0, 1); // see --keyed
 static void logLine(const std::wstring& text) {
     if (!debugLog) return;
     wchar_t path[MAX_PATH]{};
@@ -55,6 +73,8 @@ static std::wstring guidText(REFGUID id) {
 }
 static HWND host = nullptr, viewWindow = nullptr;
 static IShellView* view = nullptr;
+static void spyOnDrops(HWND window);
+static void hideExplorerIcons();
 
 static HWND explorerListView() {
     auto find = [](HWND parent) -> HWND {
@@ -284,6 +304,10 @@ static void layoutTick() {
         if (stableTicks >= 3) {
             restoreLayout(fv, loadLayout());
             restored = true;
+            if (debugLog) {
+                spyOnDrops(viewWindow);
+                spyOnDrops(FindWindowExW(viewWindow, nullptr, L"SysListView32", nullptr));
+            }
             lastSaved = readPositions(fv);
             if (selfTest) { // moves the first item, so a second run can show that the position came back
                 PITEMID_CHILD pidl = nullptr;
@@ -397,23 +421,35 @@ static void loadWallpaper(SIZE monitor) {
     DeleteDC(memory);
     wallpaperBitmap = target;
 }
+// The box around the work areas of all monitors (one monitor: its work area, so the panel's band stays free). With several
+// monitors the icons of all of them live in this one view. Not tried on a real second monitor.
+struct WorkBox {
+    RECT box{};
+    bool empty = true;
+};
 static RECT workArea() {
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
-    return mi.rcWork;
+    WorkBox work;
+    EnumDisplayMonitors(
+        nullptr, nullptr,
+        [](HMONITOR monitor, HDC, LPRECT, LPARAM param) -> BOOL {
+            MONITORINFO mi{sizeof(mi)};
+            auto* work = (WorkBox*)param;
+            if (!GetMonitorInfoW(monitor, &mi)) return TRUE;
+            if (work->empty) work->box = mi.rcWork;
+            else UnionRect(&work->box, &work->box, &mi.rcWork);
+            work->empty = false;
+            return TRUE;
+        },
+        (LPARAM)&work);
+    return work.box;
 }
 static void layout() {
     auto work = workArea();
-    if (layer) {
-        POINT origin{work.left, work.top};
-        ScreenToClient(GetParent(host), &origin);
-        SetWindowPos(host, HWND_TOP, origin.x, origin.y, work.right - work.left, work.bottom - work.top, SWP_NOACTIVATE);
-    } else
     SetWindowPos(host, front ? HWND_TOPMOST : HWND_BOTTOM, work.left, work.top, work.right - work.left, work.bottom - work.top,
                  SWP_NOACTIVATE);
     if (viewWindow) MoveWindow(viewWindow, 0, 0, work.right - work.left, work.bottom - work.top, TRUE);
 }
-static LRESULT CALLBACK spy(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR id, DWORD_PTR) {
+static LRESULT CALLBACK spy(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR, DWORD_PTR) {
     static int moves = 0;
     if (debugLog) {
         wchar_t cls[32]{};
@@ -433,6 +469,125 @@ static LRESULT CALLBACK spy(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR id, DWO
 done:
     return DefSubclassProc(w, m, a, b);
 }
+// --debug only: sits in front of the view's own drop target and logs what the drag loop delivers.
+struct DropSpy : IDropTarget {
+    IDropTarget* inner;
+    explicit DropSpy(IDropTarget* target) : inner(target) {}
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        if (id == IID_IUnknown || id == IID_IDropTarget) { *out = this; return S_OK; }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* d, DWORD keys, POINTL pt, DWORD* effect) override {
+        HRESULT hr = inner->DragEnter(d, keys, pt, effect);
+        logLine(L"DragEnter " + std::to_wstring(pt.x) + L"," + std::to_wstring(pt.y) + L" effect=" + std::to_wstring(*effect) + L" hr=" + std::to_wstring((long)hr));
+        return hr;
+    }
+    HRESULT STDMETHODCALLTYPE DragOver(DWORD keys, POINTL pt, DWORD* effect) override {
+        HRESULT hr = inner->DragOver(keys, pt, effect);
+        static int n = 0;
+        if (++n % 10 == 0) logLine(L"DragOver " + std::to_wstring(pt.x) + L"," + std::to_wstring(pt.y) + L" effect=" + std::to_wstring(*effect));
+        return hr;
+    }
+    HRESULT STDMETHODCALLTYPE DragLeave() override { logLine(L"DragLeave"); return inner->DragLeave(); }
+    HRESULT STDMETHODCALLTYPE Drop(IDataObject* d, DWORD keys, POINTL pt, DWORD* effect) override {
+        HRESULT hr = inner->Drop(d, keys, pt, effect);
+        logLine(L"Drop " + std::to_wstring(pt.x) + L"," + std::to_wstring(pt.y) + L" effect=" + std::to_wstring(*effect) + L" hr=" + std::to_wstring((long)hr));
+        return hr;
+    }
+};
+static void spyOnDrops(HWND window) {
+    auto target = (IDropTarget*)GetPropW(window, L"OleDropTargetInterface");
+    logLine(L"drop target on " + std::to_wstring((long long)window) + L": " + std::to_wstring((long long)target));
+    if (!target) return;
+    target->AddRef();
+    RevokeDragDrop(window);
+    RegisterDragDrop(window, new DropSpy(target));
+}
+// Dropping on the desktop. This host registers no drop target of its own for the view (DefView does not, see the status
+// note), so we are the target: an icon dragged inside the view moves by the cursor delta (read from the view's own
+// LVN_BEGINDRAG), and anything else (files from other windows) goes to the Desktop folder's own drop target, which
+// copies/moves/links them the way Explorer does.
+static bool dragFromView = false;
+static POINT dragStart{};
+static LRESULT CALLBACK notifySubclass(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR, DWORD_PTR) {
+    if (m == WM_NOTIFY && ((NMHDR*)b)->code == LVN_BEGINDRAG) {
+        dragStart = ((NMLISTVIEW*)b)->ptAction;
+        dragFromView = true;
+        LRESULT result = DefSubclassProc(w, m, a, b); // DefView runs the whole drag loop inside this call
+        dragFromView = false;
+        return result;
+    }
+    return DefSubclassProc(w, m, a, b);
+}
+static void moveSelection(POINT dropScreen) {
+    IFolderView2* fv = nullptr;
+    HWND list = FindWindowExW(viewWindow, nullptr, L"SysListView32", nullptr);
+    if (!view || !list || FAILED(view->QueryInterface(IID_IFolderView2, (void**)&fv))) return;
+    POINT drop = dropScreen;
+    ScreenToClient(list, &drop);
+    POINT delta{drop.x - dragStart.x, drop.y - dragStart.y};
+    int count = 0;
+    std::vector<PITEMID_CHILD> pidls;
+    std::vector<POINT> points;
+    if (SUCCEEDED(fv->ItemCount(SVGIO_ALLVIEW, &count)))
+        for (int i = 0; i < count; ++i) {
+            PITEMID_CHILD pidl = nullptr;
+            DWORD state = 0;
+            POINT at{};
+            if (SUCCEEDED(fv->Item(i, &pidl))) {
+                if (SUCCEEDED(fv->GetSelectionState(pidl, &state)) && (state & SVSI_SELECT) && SUCCEEDED(fv->GetItemPosition(pidl, &at))) {
+                    pidls.push_back(pidl);
+                    points.push_back({at.x + delta.x, at.y + delta.y});
+                } else
+                    ILFree(pidl);
+            }
+        }
+    if (!pidls.empty())
+        fv->SelectAndPositionItems((UINT)pidls.size(), (PCUITEMID_CHILD_ARRAY)pidls.data(), points.data(), SVSI_POSITIONITEM);
+    for (auto pidl : pidls) ILFree(pidl);
+    fv->Release();
+}
+struct DesktopDrop : IDropTarget {
+    IDropTarget* folder = nullptr; // the Desktop folder's target, created on first use
+    bool internal = false;
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        if (id == IID_IUnknown || id == IID_IDropTarget) { *out = this; return S_OK; }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* d, DWORD keys, POINTL pt, DWORD* effect) override {
+        internal = dragFromView;
+        if (internal) { *effect &= DROPEFFECT_MOVE; return S_OK; }
+        if (!folder) {
+            IShellFolder* desktop = nullptr;
+            if (SUCCEEDED(SHGetDesktopFolder(&desktop))) {
+                desktop->CreateViewObject(host, IID_IDropTarget, (void**)&folder);
+                desktop->Release();
+            }
+        }
+        if (!folder) { *effect = DROPEFFECT_NONE; return S_OK; }
+        return folder->DragEnter(d, keys, pt, effect);
+    }
+    HRESULT STDMETHODCALLTYPE DragOver(DWORD keys, POINTL pt, DWORD* effect) override {
+        if (internal) { *effect &= DROPEFFECT_MOVE; return S_OK; }
+        return folder ? folder->DragOver(keys, pt, effect) : (*effect = DROPEFFECT_NONE, S_OK);
+    }
+    HRESULT STDMETHODCALLTYPE DragLeave() override { return internal || !folder ? S_OK : folder->DragLeave(); }
+    HRESULT STDMETHODCALLTYPE Drop(IDataObject* d, DWORD keys, POINTL pt, DWORD* effect) override {
+        if (internal) {
+            moveSelection({pt.x, pt.y});
+            *effect = DROPEFFECT_NONE; // the files stay where they are: tells the source there is nothing to delete
+            return S_OK;
+        }
+        return folder ? folder->Drop(d, keys, pt, effect) : (*effect = DROPEFFECT_NONE, S_OK);
+    }
+};
+static DesktopDrop desktopDrop;
 static bool createView() {
     IShellFolder* desktop = nullptr;
     if (FAILED(SHGetDesktopFolder(&desktop))) return false;
@@ -447,17 +602,65 @@ static bool createView() {
     if (FAILED(view->CreateViewWindow(nullptr, &settings, &browser, &client, &viewWindow))) return false;
     view->UIActivate(SVUIA_ACTIVATE_NOFOCUS);
     ShowWindow(viewWindow, SW_SHOW);
+    SetWindowSubclass(viewWindow, notifySubclass, 3, 0);
+    RegisterDragDrop(host, &desktopDrop);
     if (debugLog) {
         SetWindowSubclass(viewWindow, spy, 1, 0);
-        if (auto list = FindWindowExW(viewWindow, nullptr, L"SysListView32", nullptr)) SetWindowSubclass(list, spy, 2, 0);
+        auto list = FindWindowExW(viewWindow, nullptr, L"SysListView32", nullptr);
+        if (list) SetWindowSubclass(list, spy, 2, 0);
+        spyOnDrops(viewWindow);
+        if (list) spyOnDrops(list);
     }
     return true;
+}
+// Selection for the quick preview and Actions (they run in other processes): the file paths of the selected icons, and a
+// request to select one file.
+static std::vector<std::wstring> selectedPaths() {
+    std::vector<std::wstring> paths;
+    IFolderView2* fv = nullptr;
+    if (!view || FAILED(view->QueryInterface(IID_IFolderView2, (void**)&fv))) return paths;
+    IShellItemArray* items = nullptr;
+    DWORD count = 0;
+    if (SUCCEEDED(fv->Items(SVGIO_SELECTION, IID_IShellItemArray, (void**)&items)) && items) {
+        items->GetCount(&count);
+        for (DWORD i = 0; i < count; ++i) {
+            IShellItem* item = nullptr;
+            PWSTR name = nullptr;
+            if (SUCCEEDED(items->GetItemAt(i, &item)) && item) {
+                if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &name)) && name) paths.push_back(name);
+                CoTaskMemFree(name);
+                item->Release();
+            }
+        }
+        items->Release();
+    }
+    fv->Release();
+    return paths;
+}
+static bool selectPath(const std::wstring& path) {
+    bool done = false;
+    PIDLIST_ABSOLUTE full = nullptr;
+    if (view && SUCCEEDED(SHParseDisplayName(path.c_str(), nullptr, &full, 0, nullptr)) && full) {
+        if (auto child = ILFindLastID(full))
+            done = SUCCEEDED(view->SelectItem(child, SVSI_SELECT | SVSI_DESELECTOTHERS | SVSI_ENSUREVISIBLE | SVSI_FOCUSED));
+        CoTaskMemFree(full);
+    }
+    if (!done) return false;
+    for (auto& selected : selectedPaths()) // SelectItem says yes also for a file the view has not listed yet
+        if (!_wcsicmp(selected.c_str(), path.c_str())) return true;
+    return false;
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     switch (m) {
         case WM_ERASEBKGND: {
             RECT r;
             GetClientRect(w, &r);
+            if (keyed) { // transparent: colour-key pixels let the live wallpaper of the layer below show and pass clicks through
+                HBRUSH key = CreateSolidBrush(keyColor);
+                FillRect((HDC)a, &r, key);
+                DeleteObject(key);
+                return 1;
+            }
             if (!solid) { // the wallpaper bitmap covers the whole monitor; this window shows the work-area part of it
                 auto work = workArea();
                 SIZE monitor{GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
@@ -480,11 +683,38 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_ACTIVATE:
             if (LOWORD(a) != WA_INACTIVE) { // keep the desktop under every window even after a click on it
                 if (view) view->UIActivate(SVUIA_ACTIVATE_FOCUS);
-                if (!front && !layer) SetWindowPos(w, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                if (!front) SetWindowPos(w, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
             return 0;
+        case desktopsel::Query: { // the quick preview / Actions ask what is selected (desktop_selection.hpp)
+            auto paths = selectedPaths();
+            return desktopsel::write(paths) ? (LRESULT)paths.size() : 0;
+        }
+        case WM_COPYDATA: {
+            auto* data = (COPYDATASTRUCT*)b;
+            if (data && data->dwData == desktopsel::SelectData && data->cbData >= sizeof(wchar_t)) {
+                std::wstring path((const wchar_t*)data->lpData, data->cbData / sizeof(wchar_t));
+                path.resize(wcsnlen(path.c_str(), path.size()));
+                return selectPath(path);
+            }
+            return 0;
+        }
         case WM_TIMER:
-            if (a == 1) layoutTick();
+            if (a == 1) {
+                static HANDLE parent = nullptr;
+                if (parentPid && !parent) parent = OpenProcess(SYNCHRONIZE, FALSE, parentPid);
+                if (parent && WaitForSingleObject(parent, 0) == WAIT_OBJECT_0) { // the core ended: leave and give the icons back
+                    DestroyWindow(w);
+                    return 0;
+                }
+                if (!IsWindowVisible(w) || IsIconic(w)) { // Win+D / Show desktop hides ordinary windows: the icons must stay
+                    ShowWindow(w, SW_SHOWNOACTIVATE);
+                    layout();
+                }
+                static int ticks = 0;
+                if (++ticks % 8 == 0) hideExplorerIcons(); // a restarted Explorer shows its icons again
+                layoutTick();
+            }
             return 0;
         case WM_SETFOCUS:
             if (viewWindow) SetFocus(viewWindow);
@@ -496,6 +726,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_DESTROY:
             KillTimer(w, 1);
             saveOnExit();
+            RevokeDragDrop(w);
             if (view) {
                 view->UIActivate(SVUIA_DEACTIVATE);
                 view->DestroyViewWindow();
@@ -507,20 +738,48 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, m, a, b);
 }
+// A marker file says "we switched Explorer's icons off": a run that died halfway is healed by the next start or --quit.
+static std::wstring hiddenMarker() { return layoutPath() + L".hidden"; }
+static void showExplorerIconsAgain() {
+    auto marker = hiddenMarker();
+    if (GetFileAttributesW(marker.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    if (explorerListView() && !IsWindowVisible(explorerListView())) toggleExplorerIcons();
+    DeleteFileW(marker.c_str());
+}
+static void hideExplorerIcons() {
+    auto list = explorerListView();
+    if (!list || !IsWindowVisible(list)) return;
+    if (HANDLE marker = CreateFileW(hiddenMarker().c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        marker != INVALID_HANDLE_VALUE)
+        CloseHandle(marker);
+    toggleExplorerIcons();
+}
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
+    crash::install(L"NotNowDesktop", &configPath);
     std::wstring args = commandLine ? commandLine : L"";
-    hideExplorerIcons = args.find(L"--hide-explorer-icons") != std::wstring::npos;
+    int argc = 0;
+    if (auto argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
+        for (int i = 1; i < argc; ++i) {
+            if (!wcscmp(argv[i], L"--config") && i + 1 < argc) configPath = argv[++i];
+            else if (!wcscmp(argv[i], L"--parent") && i + 1 < argc) parentPid = (DWORD)_wtoi(argv[++i]);
+        }
+        LocalFree(argv);
+    }
     solid = args.find(L"--solid") != std::wstring::npos;
     front = args.find(L"--front") != std::wstring::npos; // inspection only: on top of other windows
     debugLog = args.find(L"--debug") != std::wstring::npos;
+    keyed = args.find(L"--opaque") == std::wstring::npos; // default: colour-keyed layered host, the real (also live) wallpaper shows through; --opaque paints a still copy
     noFilter = args.find(L"--nofilter") != std::wstring::npos; // experiment: no ICommDlgBrowser (shows every namespace item)
-    layer = args.find(L"--layer") != std::wstring::npos;   // child of Progman: sits where the desktop icons sit, above the wallpaper
+    HWND existing = FindWindowW(ClassName, nullptr);
     if (args.find(L"--quit") != std::wstring::npos) {
-        HWND existing = FindWindowW(ClassName, nullptr);
-        if (!existing) existing = FindWindowExW(FindWindowW(L"Progman", nullptr), nullptr, ClassName, nullptr);
         if (existing) PostMessageW(existing, WM_CLOSE, 0, 0);
+        else showExplorerIconsAgain();
         return 0;
     }
+    if (existing) return 0; // one desktop per user session
+    // Without this the process is DPI-unaware: the drag loop sees virtualized cursor positions, so an icon dragged at 150%
+    // is "dropped" on whatever window lies at the unscaled point and the move never reaches the view.
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     OleInitialize(nullptr);
     WNDCLASSW wc{};
     wc.lpfnWndProc = proc;
@@ -530,25 +789,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     RegisterClassW(&wc);
     auto work = workArea();
     selfTest = args.find(L"--selftest") != std::wstring::npos;
-    HWND progman = layer ? FindWindowW(L"Progman", nullptr) : nullptr;
-    if (layer && !progman) layer = false;
-    if (layer) {
-        POINT origin{work.left, work.top};
-        ScreenToClient(progman, &origin);
-        host = CreateWindowExW(0, ClassName, L"NotNow Shell Desktop (prototype)", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, origin.x,
-                               origin.y, work.right - work.left, work.bottom - work.top, progman, nullptr, instance, nullptr);
-    } else
-        host = CreateWindowExW(WS_EX_TOOLWINDOW, ClassName, L"NotNow Shell Desktop (prototype)", WS_POPUP | WS_CLIPCHILDREN, work.left,
-                               work.top, work.right - work.left, work.bottom - work.top, nullptr, nullptr, instance, nullptr);
+    host = CreateWindowExW(WS_EX_TOOLWINDOW | (keyed ? WS_EX_LAYERED : 0), ClassName, L"NotNow Desktop", WS_POPUP | WS_CLIPCHILDREN, work.left,
+                           work.top, work.right - work.left, work.bottom - work.top, nullptr, nullptr, instance, nullptr);
     if (!host) return 1;
-    if (!createView()) {
-        MessageBoxW(nullptr, L"Could not create the shell view of the Desktop folder.", L"desktop-proto", MB_ICONERROR);
-        return 2;
-    }
-    if (hideExplorerIcons && explorerListView() && IsWindowVisible(explorerListView())) {
-        toggleExplorerIcons();
-        toggledExplorer = true;
-    }
+    if (keyed) SetLayeredWindowAttributes(host, keyColor, 0, LWA_COLORKEY);
+    SetPropW(host, L"NotNow.Overlay", (HANDLE)1); // a window the size of the work area is no fullscreen game (coveringWindow)
+    if (!createView()) return 2; // no view: Explorer's own icons stay, nothing was hidden yet
+    showExplorerIconsAgain();
+    hideExplorerIcons();
     ShowWindow(host, SW_SHOWNOACTIVATE);
     layout();
     SetTimer(host, 1, 400, nullptr);
@@ -557,7 +805,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
-    if (toggledExplorer && explorerListView() && !IsWindowVisible(explorerListView())) toggleExplorerIcons();
+    showExplorerIconsAgain();
     OleUninitialize();
     return 0;
 }
