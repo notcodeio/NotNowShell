@@ -21,7 +21,24 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         std::vector<store::App> apps;
         if (FAILED(store::enumerate(apps)) || !store::save(output, apps)) code = 2;
     } else if (!id.empty()) {
-        auto result = store::activate(id);
+        // Without Explorer (logon shell) ActivateApplication starts the app at once but does not return (seen >100 s,
+        // 01.11.2026): it runs on its own thread, and a call still blocked after ActivationWaitMs counts as started.
+        constexpr DWORD ActivationWaitMs = 10000;
+        struct Call {
+            std::wstring id;
+            HRESULT result = E_PENDING;
+        } call{id};
+        auto thread = CreateThread(nullptr, 0, [](void* value) -> DWORD {
+            auto c = (Call*)value;
+            auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            c->result = store::activate(c->id);
+            if (SUCCEEDED(com)) CoUninitialize();
+            return 0;
+        }, &call, 0, nullptr);
+        if (!thread) call.result = store::activate(id);
+        else if (WaitForSingleObject(thread, ActivationWaitMs) == WAIT_TIMEOUT) ExitProcess(0); // the blocked call ends with us
+        else CloseHandle(thread);
+        auto result = call.result;
         if (FAILED(result)) {
             wchar_t message[160];
             swprintf(message, 160,

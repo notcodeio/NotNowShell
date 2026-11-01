@@ -860,6 +860,17 @@ inline std::wstring resolveTarget(const std::wstring& target) {
 // `verb`: "open", or "runas" for the elevation prompt (a "No" there fails with ERROR_CANCELLED).
 inline bool launchNow(HWND owner, const std::wstring& target, const wchar_t* arguments = nullptr, DWORD* error = nullptr, const wchar_t* verb = L"open") {
     if (target.empty()) return false;
+    // shell:AppsFolder\<package app id> is parsed by Explorer only: without it (logon shell) a toast click or a Store pin
+    // failed (01.11.2026). The Store helper activates the id itself, as the launcher's store: entries always did.
+    static const std::wstring appsFolder = L"shell:AppsFolder\\";
+    if (!_wcsnicmp(target.c_str(), appsFolder.c_str(), appsFolder.size()) && target.find(L'!') != std::wstring::npos &&
+        target.find(L'"') == std::wstring::npos && !arguments && !_wcsicmp(verb, L"open")) {
+        auto helper = resolveTarget(L"NotNowApps.exe");
+        if (helper != L"NotNowApps.exe") { // found beside this program
+            auto activation = L"--activate \"" + target.substr(appsFolder.size()) + L"\" --language " + (tr::russian() ? L"ru" : L"en");
+            return launchNow(owner, helper, activation.c_str(), error, L"open");
+        }
+    }
     auto resolved = resolveTarget(target);
     SHELLEXECUTEINFOW info{sizeof(info)};
     info.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
