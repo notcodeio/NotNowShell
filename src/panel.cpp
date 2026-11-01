@@ -1533,6 +1533,17 @@ static void editMenu(HWND w, int part) {
     if (c >= 7040 && c <= 7043) changeDraftRadius(c == 7040 ? 0 : c == 7041 ? 8 : c == 7042 ? 20 : 100);
 }
 static void menu(HWND w) {
+// Explorer is the program Windows starts at sign-in (HKLM Winlogon Shell; absent counts as Explorer).
+static bool explorerSignsIn() {
+    wchar_t value[MAX_PATH]{};
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell", RRF_RT_REG_SZ,
+                     nullptr, value, &size) != ERROR_SUCCESS)
+        return true;
+    std::wstring shell = value;
+    auto name = shell.substr(shell.find_last_of(L"\\/") == std::wstring::npos ? 0 : shell.find_last_of(L"\\/") + 1);
+    return !_wcsicmp(name.c_str(), L"explorer.exe") || !_wcsicmp(name.c_str(), L"explorer");
+}
     HWND beforeMenu=GetForegroundWindow();
     using ui::MenuItem;
     auto item = [](int id, tr::Id label, glyphs::Kind glyph = glyphs::Kind::None) {
@@ -1557,6 +1568,11 @@ static void menu(HWND w) {
     MenuItem quit = item(Quit, tr::MenuQuit);
     quit.danger = true;
     MenuItem launch = item(Launch, tr::MenuLaunch);
+    if (host.shell && !explorerSignsIn()) { // Quit left no desktop: Explorer is a desktop only as the sign-in shell (01.11.2026)
+        quit = MenuItem{};
+        quit.id = RestartNormal;
+        quit.label = tr::pick(L"Restart NotNow", L"Перезапустить NotNow");
+    }
     launch.detail = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell);
     std::vector<MenuItem> items = {launch,
                                    item(ToggleTile, tiled ? tr::MenuTilingPause : tr::MenuTilingEnable),
