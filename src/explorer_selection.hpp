@@ -1,6 +1,7 @@
 #pragma once
 // The file paths selected in a Windows Explorer window (top = its top-level window, focus = the control that had the focus) or on the
 // desktop. Needs COM (apartment) on the calling thread. The tab that owns the focus is the one; folders are skipped by the caller.
+#include "desktop_selection.hpp"
 #include <windows.h>
 #include <exdisp.h>
 #include <shlobj.h>
@@ -46,10 +47,11 @@ inline std::vector<std::wstring> ofView(IDispatch* dispatch, HWND focus) {
 }
 inline std::vector<std::wstring> get(HWND top, HWND focus) {
     std::vector<std::wstring> paths;
-    IShellWindows* shell = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&shell)))) return paths;
     wchar_t cls[64]{};
     GetClassNameW(top, cls, 64);
+    if (desktopsel::isHost(cls)) return desktopsel::read(top); // the shell's own desktop: its view lives in NotNowDesktop.exe
+    IShellWindows* shell = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&shell)))) return paths;
     if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")) {
         VARIANT location, root;
         VariantInit(&location);

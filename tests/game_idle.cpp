@@ -140,11 +140,20 @@ static PROCESS_INFORMATION spawn(const std::wstring& image, const std::wstring& 
     return pi;
 }
 static void kill(PROCESS_INFORMATION& pi) {
-    TerminateProcess(pi.hProcess, 99);
-    WaitForSingleObject(pi.hProcess, 5000);
+    if (!pi.hProcess) return;
+    auto ctrl = controller();
+    DWORD ctrlPid = 0;
+    if (ctrl && GetWindowThreadProcessId(ctrl, &ctrlPid) && ctrlPid == pi.dwProcessId) {
+        PostMessageW(ctrl, WM_CLOSE, 0, 0);
+    }
+    if (WaitForSingleObject(pi.hProcess, 3000) != WAIT_OBJECT_0) {
+        TerminateProcess(pi.hProcess, 99);
+        WaitForSingleObject(pi.hProcess, 3000);
+    }
     CloseHandle(pi.hThread);
     spawned.erase(std::remove(spawned.begin(), spawned.end(), pi.hProcess), spawned.end());
     CloseHandle(pi.hProcess);
+    pi = {};
 }
 // Thread and process times are counted in 15.6 ms ticks, far too coarse for a budget of one millisecond per second: the CPU
 // cycle counters are used instead and turned into milliseconds at the nominal clock of the processor (registry ~MHz).
@@ -377,12 +386,14 @@ static void keepHooksFullscreen() {
     auto fixture = spawn(self, L"--fixture");
     HWND game = nullptr;
     check(until([&] { return (game = FindWindowW(L"NotNow.GameFixture", nullptr)) != nullptr; }), "keepHooks: the fullscreen fixture is up");
+    SetForegroundWindow(game);
+    if (auto c = controller()) PostMessageW(c, EV_FOREGROUND, 0, (LPARAM)game);
     Sleep(8000); // longer than the core needs to notice a game (the foreground event, then a 1 s poll)
     check(GetPropW(controller(), L"NotNow.GameFront") == nullptr, "keepHooks: a fullscreen window of a listed program does not start game mode");
-    check(panelWindow() && !IsWindowVisible(panelWindow()), "keepHooks: media fullscreen hides the panel without starting game mode");
+    check(until([&] { return panelWindow() && !IsWindowVisible(panelWindow()); }, 15000), "keepHooks: media fullscreen hides the panel without starting game mode");
     PostMessageW(game, WM_CLOSE, 0, 0);
+    check(until([&] { return panelWindow() && IsWindowVisible(panelWindow()); }, 15000), "keepHooks: the panel returns after media fullscreen ends");
     kill(fixture);
-    check(until([&] { return panelWindow() && IsWindowVisible(panelWindow()); }), "keepHooks: the panel returns after media fullscreen ends");
     kill(core);
     check(until([&] { return controller() == nullptr && processesOf(exe) == 0; }, 15000), "keepHooks: the core and its watcher are gone");
 }

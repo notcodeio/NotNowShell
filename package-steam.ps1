@@ -14,7 +14,7 @@ foreach ($part in @('dist','dist\steam','dist\steam\content')) {
 }
 if (Test-Path -LiteralPath $content) { Remove-Item -LiteralPath $content -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $content 'themes') | Out-Null
-foreach ($file in @('NotNow.exe', 'NotNowFiles.exe', 'NotNowControl.exe','NotNowMixer.exe', 'NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe','NotNowRun.exe','NotNowKeys.exe','NotNowSystem.exe','NotNowSnip.exe','NotNowTerminal.exe','NotNowPeek.exe','NotNowActions.exe','NotNowOnboarding.exe',
+foreach ($file in @('NotNow.exe', 'NotNowFiles.exe', 'NotNowControl.exe','NotNowMixer.exe', 'NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe','NotNowRun.exe','NotNowKeys.exe','NotNowSystem.exe','NotNowSnip.exe','NotNowTerminal.exe','NotNowDesktop.exe','NotNowPeek.exe','NotNowActions.exe','NotNowOnboarding.exe',
                     'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')) {
     $source = Join-Path $PSScriptRoot "$BuildDirectory\$file"
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }

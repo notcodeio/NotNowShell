@@ -62,6 +62,8 @@ try {
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
     & $Compiler c++ @common src/snip.cpp assets/icons/NotNowSnip.rc -o "$out\NotNowSnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
+    & $Compiler c++ @common src/desktop.cpp assets/icons/NotNowDesktop.rc -o "$out\NotNowDesktop.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lshlwapi -lwindowscodecs
+    if ($LASTEXITCODE) { throw 'Desktop build failed' }
     & $Compiler c++ @common src/terminal.cpp assets/icons/NotNowTerminal.rc -o "$out\NotNowTerminal.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Terminal build failed' }
     # libwebp (third_party/libwebp, BSD-3, docs/THIRD-PARTY.md): the WebP encoder, linked statically into NotNowActions.exe only
@@ -368,6 +370,14 @@ try {
             & "$out\peek-tests.exe" "$out\NotNowPeek.exe"
             if ($LASTEXITCODE) { throw 'Quick preview tests failed' }
         } -Requires @("$out\peek-tests.exe","$out\NotNowPeek.exe")
+        Invoke-TestStep 'Desktop test build failed' {
+            & $Compiler c++ @common tests/desktop_ui.cpp -o "$out\desktop-tests.exe" -municode @libs -luuid
+            if ($LASTEXITCODE) { throw 'Desktop test build failed' }
+        } -Produces "$out\desktop-tests.exe"
+        Invoke-TestStep 'Desktop tests failed' {
+            & "$out\desktop-tests.exe" "$out\NotNowDesktop.exe"
+            if ($LASTEXITCODE) { throw 'Desktop tests failed' }
+        } -Requires @("$out\desktop-tests.exe","$out\NotNowDesktop.exe")
         Invoke-TestStep 'Actions test build failed' {
             & $Compiler c++ @common tests/actions_ui.cpp -o "$out\actions-tests.exe" -municode @libs -luuid -lwindowscodecs -loleaut32
             if ($LASTEXITCODE) { throw 'Actions test build failed' }

@@ -107,6 +107,7 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"appearance", L"panelHidden", L"", Kind::Text}, // parts of the panel that are not shown (panel edit mode), carried by themes
         {3, L"explorer", L"hideTaskbar", L"1", Kind::Toggle},
         {3, L"explorer", L"startMenu", L"0", Kind::Toggle},
+        {3, L"desktop", L"own", L"0", Kind::Toggle},
         {3, L"modules", L"windows", L"1", Kind::Toggle},
         {3, L"modules", L"panel", L"1", Kind::Toggle},
         {3, L"modules", L"launcher", L"1", Kind::Toggle},

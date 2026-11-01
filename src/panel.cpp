@@ -427,6 +427,7 @@ static void tellDesktop() {
                 SendNotifyMessageW(list, WM_SETTINGCHANGE, SPI_SETWORKAREA, 0);
         }
     };
+    if (HWND own = FindWindowW(L"NotNow.Desktop", nullptr)) SendNotifyMessageW(own, WM_SETTINGCHANGE, SPI_SETWORKAREA, 0); // the shell's own desktop sits in the work area
     notify(FindWindowW(L"Progman", nullptr));
     for (HWND w = FindWindowW(L"WorkerW", nullptr); w; w = FindWindowExW(nullptr, w, L"WorkerW", nullptr)) notify(w);
 }
@@ -554,7 +555,13 @@ static bool ourPopupInFront() {
 }
 static void autoHideTick(Panel* p) {
     auto now = GetTickCount64();
-    if (now - p->coverAt >= 150) { p->covered = coveredApplication(p) != nullptr; p->coverAt = now; }
+    if (gameFront) {
+        p->covered = true;
+        p->coverAt = now;
+    } else if (now - p->coverAt >= 150) {
+        p->covered = coveredApplication(p) != nullptr;
+        p->coverAt = now;
+    }
     bool fullscreen = p->covered;
     if (fullscreen) p->uncoveredSince = 0;
     else if (p->hide.fullscreen) {
@@ -600,7 +607,7 @@ static void autoHideTick(Panel* p) {
 }
 // Fullscreen needs edge polling even in Off mode. No input window is left behind to catch the edge.
 static void autoHideArm(Panel* p) {
-    UINT interval = autoHide != autohide::Mode::Off || p->hide.fullscreen ? (gameFront ? 100 : 50) : 0;
+    UINT interval = autoHide != autohide::Mode::Off || p->hide.fullscreen || gameFront ? (gameFront ? 250 : 50) : 0;
     if (interval == p->autoHideInterval) return;
     p->autoHideInterval = interval;
     if (interval) SetTimer(p->w, AutoHideTimer, interval, nullptr);
@@ -1532,7 +1539,6 @@ static void editMenu(HWND w, int part) {
     if (c >= 7030 && c <= 7032) changeDraftAlign(c == 7030 ? 0 : c == 7031 ? 1 : 2);
     if (c >= 7040 && c <= 7043) changeDraftRadius(c == 7040 ? 0 : c == 7041 ? 8 : c == 7042 ? 20 : 100);
 }
-static void menu(HWND w) {
 // Explorer is the program Windows starts at sign-in (HKLM Winlogon Shell; absent counts as Explorer).
 static bool explorerSignsIn() {
     wchar_t value[MAX_PATH]{};
@@ -1544,6 +1550,7 @@ static bool explorerSignsIn() {
     auto name = shell.substr(shell.find_last_of(L"\\/") == std::wstring::npos ? 0 : shell.find_last_of(L"\\/") + 1);
     return !_wcsicmp(name.c_str(), L"explorer.exe") || !_wcsicmp(name.c_str(), L"explorer");
 }
+static void menu(HWND w) {
     HWND beforeMenu=GetForegroundWindow();
     using ui::MenuItem;
     auto item = [](int id, tr::Id label, glyphs::Kind glyph = glyphs::Kind::None) {
@@ -1567,12 +1574,12 @@ static bool explorerSignsIn() {
     }
     MenuItem quit = item(Quit, tr::MenuQuit);
     quit.danger = true;
-    MenuItem launch = item(Launch, tr::MenuLaunch);
     if (host.shell && !explorerSignsIn()) { // Quit left no desktop: Explorer is a desktop only as the sign-in shell (01.11.2026)
         quit = MenuItem{};
         quit.id = RestartNormal;
         quit.label = tr::pick(L"Restart NotNow", L"Перезапустить NotNow");
     }
+    MenuItem launch = item(Launch, tr::MenuLaunch);
     launch.detail = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell);
     std::vector<MenuItem> items = {launch,
                                    item(ToggleTile, tiled ? tr::MenuTilingPause : tr::MenuTilingEnable),
@@ -2545,22 +2552,32 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             tilingOverlay.end();
             tilingNotice.hide();
             for (auto p : panels) {
-                pauseSlide(p);
+                p->coverAt = 0;
+                p->covered = true;
+                p->hide.fullscreen = true;
+                p->hide.shown = false;
+                p->concealed = true;
+                finishSlide(p);
                 for (auto& entry : p->icons) {
                     render::release(entry.second.bitmap);
                     render::release(entry.second.overlayBitmap);
                     entry.second.size = 0;
                 }
                 p->iconOwner = {};
-                autoHideTick(p); // retain edge reveal over games, at the lower game polling rate
+                autoHideArm(p);
             }
             auto left = render::park(device);
             startupLog(host, (L"panel: GPU given back, references left " + std::to_wstring(left)).c_str());
-        } else
+        } else {
             for (auto p : panels) {
+                p->coverAt = 0;
+                p->covered = false;
+                p->hide.fullscreen = false;
                 SetTimer(p->w, 5, 300, nullptr); // look at the work area again
                 autoHideArm(p);
+                autoHideTick(p);
             }
+        }
         return;
     }
     if (m == EV_TILING_NOTICE) tilingNotice.show(device, host, a, (HWND)b);
