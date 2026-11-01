@@ -733,6 +733,23 @@ int main() {
         if (window) DestroyWindow(window);
         check(taskbar::hidden(ABS_AUTOHIDE | ABS_ALWAYSONTOP) && !taskbar::hidden(ABS_ALWAYSONTOP) && !taskbar::hidden(-1),
               "taskbar auto-hide flag is read from the Explorer state");
+        {   // The per-user original survives runs with other configs; the fake store keeps the real one untouched.
+            wchar_t temp[MAX_PATH]{};
+            GetTempPathW(MAX_PATH, temp);
+            auto store = std::wstring(temp) + L"notnow-unit-taskbar-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+            DeleteFileW(store.c_str());
+            SetEnvironmentVariableW(L"NOTNOW_FAKE_TASKBAR", store.c_str());
+            check(taskbar::trueOriginal(ABS_AUTOHIDE) == ABS_AUTOHIDE, "auto-hide with no saved original is the user's own");
+            taskbar::rememberOriginal(ABS_ALWAYSONTOP);
+            taskbar::rememberOriginal(ABS_AUTOHIDE);
+            check(taskbar::savedOriginal() == ABS_ALWAYSONTOP, "the first saved original wins");
+            check(taskbar::trueOriginal(ABS_AUTOHIDE) == ABS_ALWAYSONTOP, "auto-hide left by a cut-off run gives way to the saved original");
+            check(taskbar::trueOriginal(ABS_ALWAYSONTOP) == ABS_ALWAYSONTOP, "a visible taskbar is taken as it is");
+            taskbar::forgetOriginal();
+            check(taskbar::savedOriginal() == -1, "giving the taskbar back forgets the original");
+            SetEnvironmentVariableW(L"NOTNOW_FAKE_TASKBAR", nullptr);
+            DeleteFileW(store.c_str());
+        }
     }
     // Volume mixer model.
     check(mixer::groupKey(L"C:\\Apps\\Spotify.EXE", false) == L"c:\\apps\\spotify.exe", "mixer groups sessions by lower-case image path");

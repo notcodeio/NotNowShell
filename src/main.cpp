@@ -197,17 +197,18 @@ static void applyTaskbar() {
     if (wanted && !taskbarHidden && taskbarOriginal >= 0) {
         // Auto-hide first (no reserved area, no hover pop-up), then take the window off the screen and keep it off.
         journal::setTaskbarChanged(journal::path(configPath), true); // written before the change; the watcher clears it
+        taskbar::rememberOriginal(taskbarOriginal);
         if (!taskbar::hidden(taskbarOriginal)) taskbar::set(taskbarOriginal | ABS_AUTOHIDE);
         taskbar::conceal();
         SetTimer(controller, 3, 1000, nullptr);
         taskbarHidden = true;
     } else if (!wanted && taskbarHidden) {
         KillTimer(controller, 3);
-        taskbar::set(taskbarOriginal);
+        if (taskbar::set(taskbarOriginal)) taskbar::forgetOriginal();
         taskbar::reveal();
         taskbarHidden = false;
     } else if (!wanted && !safeActive && taskbarOwed && taskbarOriginal >= 0) {
-        taskbar::set(taskbarOriginal); // the journal entry stays: the watcher writes the same flags again at the end
+        if (taskbar::set(taskbarOriginal)) taskbar::forgetOriginal(); // the journal entry stays: the watcher writes the same flags again at the end
         taskbar::reveal();
     }
     taskbarOwed = false;
@@ -752,7 +753,18 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == Quit || a == RestoreExplorer) {
-                if (!hotSwapMode && (a == RestoreExplorer || shellMode)) launchNow(w, L"explorer.exe"); // the core exits right after: a worker would be cut off
+                // Emergency way back (developer tree: restore-explorer.ps1 next to build\, not shipped): the sign-in setting goes
+                // back to explorer.exe and Explorer starts only after this core is gone (started earlier it found the shell
+                // role taken and came up as a bare /factory process without a desktop, 01.11.2026).
+                wchar_t exe[32768];
+                GetModuleFileNameW(nullptr, exe, 32768);
+                auto script = std::filesystem::path(exe).parent_path().parent_path() / L"restore-explorer.ps1";
+                if (a == RestoreExplorer && std::filesystem::exists(script)) {
+                    auto arguments = L"-NoProfile -ExecutionPolicy Bypass -File \"" + script.wstring() + L"\" -WaitPid " +
+                                     std::to_wstring(GetCurrentProcessId());
+                    launchNow(w, L"powershell.exe", arguments.c_str());
+                } else if (!hotSwapMode && (a == RestoreExplorer || shellMode))
+                    launchNow(w, L"explorer.exe"); // the core exits right after: a worker would be cut off
                 DestroyWindow(w);
                 return 0;
             }
@@ -1081,7 +1093,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     // Explorer's taskbar state is read before anything changes it; the watcher restores it if the core dies. A taskbar an
     // earlier run left changed keeps that run's original (begin() takes the leftover entries over).
-    int taskbarKept = journal::begin(journalFile, shellMode ? -1 : taskbar::state());
+    int taskbarKept = journal::begin(journalFile, shellMode ? -1 : taskbar::trueOriginal(taskbar::state()));
+    if (!shellMode && taskbar::trueOriginal(taskbarKept) != taskbarKept) { // a journal of another cut-off run kept auto-hide as "original"
+        taskbarKept = taskbar::trueOriginal(taskbarKept);
+        journal::update(journalFile, [&](journal::State& s) { s.taskbar = taskbarKept; });
+    }
     taskbarOriginal = shellMode ? -1 : taskbarKept;
     {
         journal::State kept;
@@ -1199,7 +1215,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
     }
     if (taskbarHidden) {
-        taskbar::set(taskbarOriginal, true); // last call before exit
+        if (taskbar::set(taskbarOriginal, true)) taskbar::forgetOriginal(); // last call before exit
         taskbar::reveal();
         KillTimer(controller, 3);
         taskbarHidden = false;

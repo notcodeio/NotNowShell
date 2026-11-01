@@ -157,4 +157,34 @@ inline void reveal() {
 inline bool hidden(int flags) {
     return flags >= 0 && (flags & ABS_AUTOHIDE) != 0;
 }
+// The flags the user had before NotNow Shell first hid the taskbar, kept per user and not in the per-config journal: a run
+// cut off by a reboot leaves auto-hide set (Explorer is gone when the session ends), and a later run with another config,
+// or plain Explorer, took that for the user's own choice (01.11.2026). Tests keep it in the fake store.
+inline std::wstring originalStore() {
+    auto fake = fakeStore();
+    if (!fake.empty()) return fake;
+    wchar_t local[MAX_PATH]{};
+    DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
+    if (!length || length >= MAX_PATH) return L"";
+    CreateDirectoryW((std::wstring(local) + L"\\NotNow").c_str(), nullptr);
+    return std::wstring(local) + L"\\NotNow\\taskbar-original.ini";
+}
+inline int savedOriginal() {
+    auto store = originalStore();
+    return store.empty() ? -1 : (int)GetPrivateProfileIntW(L"taskbar", L"original", -1, store.c_str());
+}
+inline void rememberOriginal(int flags) {
+    auto store = originalStore();
+    if (flags >= 0 && !store.empty() && savedOriginal() < 0) // the first original wins until the taskbar is given back
+        WritePrivateProfileStringW(L"taskbar", L"original", std::to_wstring(flags).c_str(), store.c_str());
+}
+inline void forgetOriginal() {
+    auto store = originalStore();
+    if (!store.empty()) WritePrivateProfileStringW(L"taskbar", L"original", nullptr, store.c_str());
+}
+// Auto-hide that only a cut-off run explains: it is on now, and the saved original says the user had it off.
+inline int trueOriginal(int now) {
+    int saved = savedOriginal();
+    return hidden(now) && saved >= 0 && !hidden(saved) ? saved : now;
+}
 } // namespace taskbar
