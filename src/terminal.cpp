@@ -72,7 +72,7 @@ static float fontSize = 11.f;       // points
 static float cw = 8.f;              // cell width in pixels
 static int ch = 16, cols = 80, rows = 24, hoverTab = -1, hoverPart = 0; // hoverPart: 1 tab, 2 close, 3 plus, 4 drop-down
 static IDWriteTextFormat* fmt[4];   // normal, bold, italic, bold italic
-static IDWriteTextFormat* uiFmt;
+static IDWriteTextFormat *uiFmt, *glyphFmt; // tab text; the + and x glyphs, larger
 static IDWriteInlineObject* ellipsis;
 static ID2D1SolidColorBrush* brush;
 static render::BitmapOwner brushOwner;
@@ -132,6 +132,7 @@ static COLORREF bgOf(const Cell& c) { return (c.ch & Inverse) ? resolve(c.fg, st
 static void releaseFonts() {
     for (auto& f : fmt) render::release(f);
     render::release(uiFmt);
+    render::release(glyphFmt);
     render::release(ellipsis);
 }
 static void makeFonts() {
@@ -153,6 +154,12 @@ static void makeFonts() {
     }
     device.write->CreateTextFormat(style.face.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
                                    12.5f * dpi / 96.f, L"", &uiFmt);
+    device.write->CreateTextFormat(style.face.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                                   19.f * dpi / 96.f, L"", &glyphFmt);
+    if (glyphFmt) {
+        glyphFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        glyphFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
     if (uiFmt) {
         uiFmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         uiFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
@@ -470,7 +477,7 @@ static Tab* byId(int id) {
     return nullptr;
 }
 static void updateTitle() {
-    if (auto t = current()) SetWindowTextW(window, (t->title + L" — NotNow Terminal").c_str());
+    SetWindowTextW(window, L"NotNow Terminal"); // the tab says which shell; the title bar does not repeat it
 }
 static void invalidateTerminal() { InvalidateRect(window, nullptr, FALSE); }
 // Output of one tab: parse a slice, answer its queries, keep a scrolled view still.
@@ -595,7 +602,7 @@ struct TabRect {
 static void tabLayout(std::vector<TabRect>& out, RECT& plus, RECT& drop) {
     RECT client;
     GetClientRect(window, &client);
-    int n = (int)tabs.size(), button = px(30), room = client.right - px(8) - 2 * button - px(8);
+    int n = (int)tabs.size(), button = px(34), room = client.right - px(8) - 2 * button - px(8);
     int w = std::max(px(70), std::min(px(210), n ? room / n : px(210))), top = px(5), bottom = tabBar();
     int x = px(8);
     for (int i = 0; i < n; ++i, x += w) {
@@ -603,7 +610,7 @@ static void tabLayout(std::vector<TabRect>& out, RECT& plus, RECT& drop) {
         out.push_back({whole, RECT{whole.right - px(26), top + px(5), whole.right - px(4), bottom - px(5)}});
     }
     plus = RECT{x + px(2), top, x + px(2) + button, bottom - px(4)};
-    drop = RECT{plus.right, top, plus.right + px(22), bottom - px(4)};
+    drop = RECT{plus.right + px(3), top, plus.right + px(3) + px(28), bottom - px(4)};
 }
 static RECT gridRect() {
     RECT r;
@@ -695,6 +702,14 @@ static void drawRow(ID2D1RenderTarget* rt, Tab& t, long abs, float y, long selFr
     }
     flush();
 }
+// The tab shows the program, not its path: "powershell" from ...\powershell.exe, or the program's own short title.
+static std::wstring tabLabel(const Tab& t) {
+    auto text = t.title;
+    auto cut = text.find_last_of(L"\\/");
+    if (cut != std::wstring::npos) text = text.substr(cut + 1);
+    if (text.size() > 4 && !_wcsicmp(text.c_str() + text.size() - 4, L".exe")) text.resize(text.size() - 4);
+    return text.empty() ? t.title : text;
+}
 static void drawTabs(ID2D1RenderTarget* rt, const RECT& client) {
     fillRect(rt, 0, 0, (float)client.right, (float)tabBar(), style.chrome);
     std::vector<TabRect> list;
@@ -705,11 +720,12 @@ static void drawTabs(ID2D1RenderTarget* rt, const RECT& client) {
         setBrush(rt, c, a);
         rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF((float)rc.left, (float)rc.top, (float)rc.right, (float)rc.bottom), r, r), brush);
     };
-    auto label = [&](const std::wstring& text, const RECT& rc, COLORREF c, DWRITE_TEXT_ALIGNMENT align) {
-        if (!uiFmt) return;
-        uiFmt->SetTextAlignment(align);
+    auto label = [&](const std::wstring& text, const RECT& rc, COLORREF c, DWRITE_TEXT_ALIGNMENT align, bool glyph = false) {
+        auto format = glyph ? glyphFmt : uiFmt;
+        if (!format) return;
+        if (!glyph) format->SetTextAlignment(align);
         setBrush(rt, c);
-        rt->DrawText(text.c_str(), (UINT32)text.size(), uiFmt, D2D1::RectF((float)rc.left, (float)rc.top, (float)rc.right, (float)rc.bottom), brush,
+        rt->DrawText(text.c_str(), (UINT32)text.size(), format, D2D1::RectF((float)rc.left, (float)rc.top, (float)rc.right, (float)rc.bottom), brush,
                      D2D1_DRAW_TEXT_OPTIONS_CLIP);
     };
     for (int i = 0; i < (int)list.size(); ++i) {
@@ -719,18 +735,18 @@ static void drawTabs(ID2D1RenderTarget* rt, const RECT& client) {
         if (on) fillRect(rt, (float)top.left, (float)top.top, (float)top.right, (float)top.bottom, style.bg), round(top, style.bg, 1.f);
         else if (hot) round(top, style.fg, .07f);
         RECT text{top.left + px(12), top.top, top.right - px(30), top.bottom};
-        label(tabs[i]->title, text, on ? style.fg : style.muted, DWRITE_TEXT_ALIGNMENT_LEADING);
+        label(tabLabel(*tabs[i]), text, on ? style.fg : style.muted, DWRITE_TEXT_ALIGNMENT_LEADING);
         if (on || hot) {
             RECT x = list[i].close;
-            if (hot && hoverPart == 2) round(x, style.fg, .12f);
-            label(L"×", x, on ? style.fg : style.muted, DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (hot && hoverPart == 2) round(x, style.fg, .16f);
+            label(L"×", x, hot && hoverPart == 2 ? style.fg : on ? style.fg : style.muted, DWRITE_TEXT_ALIGNMENT_CENTER, true);
         }
     }
     bool plusHot = hoverPart == 3, dropHot = hoverPart == 4;
-    if (plusHot) round(plus, style.fg, .1f);
-    label(L"+", plus, plusHot ? style.fg : style.muted, DWRITE_TEXT_ALIGNMENT_CENTER);
-    if (dropHot) round(drop, style.fg, .1f);
-    label(L"⌄", drop, dropHot ? style.fg : style.muted, DWRITE_TEXT_ALIGNMENT_CENTER);
+    round(plus, style.fg, plusHot ? .18f : .07f); // a plate even at rest: it reads as a button
+    label(L"+", plus, plusHot ? style.fg : ui::blend(style.muted, style.fg, 40), DWRITE_TEXT_ALIGNMENT_CENTER, true);
+    round(drop, style.fg, dropHot ? .18f : .07f);
+    label(L"▾", drop, dropHot ? style.fg : ui::blend(style.muted, style.fg, 40), DWRITE_TEXT_ALIGNMENT_CENTER, true);
 }
 static void paint() {
     PAINTSTRUCT ps;
