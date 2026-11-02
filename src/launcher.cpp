@@ -1051,7 +1051,7 @@ static void fitHeight() {
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi);
     bool page = settingsPage.active;
     int pageTop = MulDiv(preferences::Page::TopDp, dpi, 96), pageFooter = MulDiv(preferences::Page::FooterDp, dpi, 96);
-    int rows = std::max<int>(1, std::min<int>(page ? settingsPage.count() : (int)results.size(), page ? std::max(maxResults, 11) : maxResults));
+    int rows = page ? std::max(maxResults, 11) : std::max<int>(1, std::min<int>((int)results.size(), maxResults));
     int top = page ? pageTop + settingsPage.editorExtra() : listTop(), footer = page ? pageFooter : footerHeight();
     int rowPx = page ? MulDiv(ui::density::rows(50), dpi, 96) : row; // settings rows are denser than launcher results
     int height = top + rows * rowPx + MulDiv(8, dpi, 96) + footer;
@@ -1059,6 +1059,7 @@ static void fitHeight() {
     settingsPage.top = pageTop;
     settingsPage.rowHeight = page ? rowPx : row;
     settingsPage.visibleRows = std::max(1, (height - pageTop - settingsPage.editorExtra() - pageFooter) / rowPx);
+    if (page) settingsPage.ensureVisible();
     int width = r.right - r.left;
     if (settingsPage.active) {
         int requested = std::min<int>(MulDiv((int)(number(host.config, L"launcher", L"width", 560, 420, 900) * std::max(1.f, ui::font::Percent / 100.f)), dpi, 96),

@@ -153,6 +153,18 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
     check(page.resetSection() && page.flush() &&
               ini(host.config, L"tray", L"indicators") == L"layout,network,sound,battery,files",
           "tray reset restores aggregate indicator order");
+    page.visibleRows = 11;
+    for (int g = 0; g < preferences::GroupCount; ++g) {
+        page.enter(g);
+        check(page.group == g, "entered settings group");
+        check(page.count() > 0, "settings group has rows");
+        page.key(VK_ESCAPE);
+        check(page.group == -1, "back returns to root menu");
+        check(page.selected == g, "selected preserves exited group index");
+        for (int i = 0; i < page.count(); ++i) {
+            check(!preferences::groupName(i).empty(), "group name is populated");
+        }
+    }
     for (auto mode : {L"master", L"grid", L"columns", L"monocle", L"smart", L"ribbon",L"groups"}) {
         auto rectangles = ui::tilingThumbnail({0, 0, 96, 48}, mode);
         check(rectangles.size() == (mode == std::wstring(L"groups")?3:mode == std::wstring(L"ribbon") ? 2 : 4), "thumbnail uses actual selected layout viewport solver");

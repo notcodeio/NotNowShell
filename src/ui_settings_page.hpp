@@ -900,10 +900,15 @@ private:
         transition = 0;
         changed();
     }
+public:
     void ensureVisible() {
+        int maxScroll = std::max(0, count() - visibleRows);
         if (selected < scroll) scroll = selected;
         if (selected >= scroll + visibleRows) scroll = selected - visibleRows + 1;
+        scroll = std::clamp(scroll, 0, maxScroll);
+        scrollShown = std::clamp(scrollShown, 0.f, (float)maxScroll);
     }
+private:
     int at(int y) const {
         int index = (int)((y - listTop()) / (float)rowHeight + scrollShown);
         return y >= listTop() && index >= 0 && index < count() ? index : -1;
