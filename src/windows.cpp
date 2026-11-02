@@ -291,7 +291,7 @@ static void updateRestoreTarget(Client& client, const RECT& visible) {
 // Already tiled windows keep native maximize; new windows that opened maximized follow the initial-tiling rule.
 // The next tile is stored in Windows' normal placement, so Restore needs no second animation after a layout change.
 static bool keepUserMaximized(Client& client, const RECT& nextTile) {
-    if (!IsZoomed(client.w)) return false;
+    if (!client.placed || !IsZoomed(client.w)) return false;
     if (!client.nativeMaximized) client.restoreTargetWritten = false;
     client.nativeMaximized = true;
     updateRestoreTarget(client, nextTile);

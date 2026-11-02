@@ -201,8 +201,9 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     if (value == L"keep") return tr::pick(L"Leave as is", L"Не менять");
     if (value == L"tile") return tr::pick(L"Tiled", L"В тайлинге");
     if (value == L"float") return tr::pick(L"Floating", L"Плавающее");
+    if (value == L"custom") return tr::pick(L"Custom", L"Пользовательская");
     static const std::map<std::wstring, tr::Id> labels = {
-        {L"custom", tr::SettingsKeepTheme}, {L"master", tr::MenuLayoutMaster}, {L"grid", tr::MenuLayoutGrid},
+        {L"master", tr::MenuLayoutMaster}, {L"grid", tr::MenuLayoutGrid},
         {L"smart", tr::MenuLayoutSmart},
         {L"ribbon", tr::RibbonLayout},
         {L"groups",tr::GroupsLayout},
