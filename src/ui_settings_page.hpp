@@ -1056,6 +1056,7 @@ public:
         cancelEdit();
         drafts.clear(); invalid.clear();
         gallery.clear(); themeRows.clear();
+        lookBefore.clear();
         active = false; returning = true; transition = 0;
         changed();
     }
@@ -1351,6 +1352,7 @@ public:
             if (field->kind == Kind::Indicator && x > client.right - (int)style.px(88)) {
                 adjust(x > client.right - (int)style.px(48) ? 1 : -1); return;
             }
+            if (field->kind == Kind::Number) return;
         }
         adjust(1, true);
     }

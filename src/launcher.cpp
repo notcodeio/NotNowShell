@@ -1159,6 +1159,9 @@ static void requestFiles(const std::wstring& query, bool content = false) {
 }
 static void filter(bool keepSelection) {
     if (settingsPage.active) { fitHeight(); return; }
+    std::wstring preservedTarget;
+    if (keepSelection && selected >= 0 && selected < (int)results.size())
+        preservedTarget = entry(results[selected]).target;
     if (renameTab >= 0) { // the box holds a tab name, not a search
         ++fileGeneration;
         results.clear();
@@ -1326,10 +1329,21 @@ static void filter(bool keepSelection) {
             results.push_back(apps.size() + i);
             if (results.size() <= (size_t)maxResults) requestIcon(hits[i].target);
         }
-    if (!keepSelection || selected >= (int)results.size()) {
+    if (keepSelection && !preservedTarget.empty()) {
+        bool found = false;
+        for (size_t i = 0; i < results.size(); ++i) {
+            if (entry(results[i]).target == preservedTarget) {
+                selected = (int)i;
+                found = true;
+                break;
+            }
+        }
+        if (!found && selected >= (int)results.size()) selected = 0;
+    } else if (!keepSelection || selected >= (int)results.size()) {
         selected = 0;
         scroll = 0;
     }
+    ensureVisible();
     fitHeight();
     animKick();
     InvalidateRect(window, nullptr, FALSE);
@@ -1853,9 +1867,9 @@ static bool drawDirect() {
 static bool launcherKey(UINT a) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0;
     if (renameTab >= 0) {
-        if (a == VK_RETURN) { commitRename(); return true; }
+        if (a == VK_RETURN || a == VK_TAB) { commitRename(); return true; }
         if (a == VK_ESCAPE) { cancelRename(); return true; }
-        if (a == VK_TAB || a == VK_UP || a == VK_DOWN) return true;
+        if (a == VK_UP || a == VK_DOWN) return true;
     }
     int tabCount = (int)tabs.size();
     if (a == VK_TAB || (ctrl && a >= '1' && a < (UINT)('1' + tabCount))) {
@@ -2360,7 +2374,17 @@ static void appMenu(size_t index, POINT at) {
         return entry;
     };
     std::vector<ui::MenuItem> items;
-    if (onApp && app.file) {
+    if (onApp && app.special == 3) return;
+    if (onApp && app.special != 0) {
+        if (app.special == 1 || app.special == 6) {
+            items.push_back(item(CopyPath, tr::pick(L"Copy result", L"Копировать результат")));
+        } else if (app.special == 2) {
+            items.push_back(item(Open, tr::pick(L"Open in browser", L"Открыть в браузере")));
+            items.push_back(item(CopyPath, tr::pick(L"Copy URL", L"Копировать ссылку")));
+        } else if (app.special == 4 || app.special == 5) {
+            items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
+        }
+    } else if (onApp && app.file) {
         items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
         items.push_back(item(Locate, tr::pick(L"Show in folder", L"Показать в папке")));
         items.push_back(item(CopyPath, tr::pick(L"Copy path", L"Копировать путь")));
@@ -2383,7 +2407,7 @@ static void appMenu(size_t index, POINT at) {
         if (app.custom) items.push_back(item(Remove, tr::pick(L"Remove from the launcher", L"Удалить из лаунчера"), true));
         items.push_back(ui::MenuItem::line());
     }
-    if (!(onApp && app.file)) items.push_back(item(Add, tr::pick(L"Add application…", L"Добавить приложение…")));
+    if (!(onApp && (app.file || app.special != 0))) items.push_back(item(Add, tr::pick(L"Add application…", L"Добавить приложение…")));
     ui::Style menuStyle;
     menuStyle.init(host.config, dpi);
     ui::MenuPlacement where;
