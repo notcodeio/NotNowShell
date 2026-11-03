@@ -1,5 +1,5 @@
 #pragma once
-// Reads the system load once a second on a worker thread of its own (processor times, memory, GPU engines through the
+// Reads the system load once a second (the GPU every fourth second: reading its counters costs far more than the rest) on a worker thread of its own (processor times, memory, GPU engines through the
 // performance counters, loaded at run time so a PC without them just shows no GPU). Used by the tray module and the
 // Task Manager click. A paused sampler sleeps until it is resumed (a fullscreen game is in front).
 #include "sysmon_model.hpp"
@@ -100,7 +100,7 @@ class Sampler {
                 now.memoryTotal = memory.ullTotalPhys;
                 now.memoryUsed = memory.ullTotalPhys - memory.ullAvailPhys;
             }
-            if (gpu && (tick++ % 2) == 0 && collect(query) == ERROR_SUCCESS) { // the engine list is long: every second second
+            if (gpu && (tick++ % 4) == 0 && collect(query) == ERROR_SUCCESS) { // the engine list is long (every process has several engines): every fourth second
                 DWORD bytes = 0, count = 0;
                 if (array(counter, PDH_FMT_DOUBLE, &bytes, &count, nullptr) == (PDH_STATUS)PDH_MORE_DATA && bytes) {
                     std::vector<char> buffer(bytes);
