@@ -112,6 +112,7 @@ struct Backdrop {
     RECT at{};
     COLORREF base = 0;
     bool shown = false;
+    int corner = 2, cornerSet = 0; // DWM_WINDOW_CORNER_PREFERENCE: 1 square, 2 round (8 px), 3 small (4 px); `cornerSet` is what the window has now
     static void registerClass() {
         WNDCLASSW wc{};
         wc.lpfnWndProc = DefWindowProcW;
@@ -129,10 +130,14 @@ struct Backdrop {
             window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.Glass",
                                      L"", WS_POPUP, screen.left, screen.top, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
             if (!window) return;
-            int round = 2; // DWMWCP_ROUND
-            DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
+            DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+            cornerSet = corner;
             noBorder(window);
             shown = false;
+        }
+        if (cornerSet != corner) {
+            DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+            cornerSet = corner;
         }
         if (shown && EqualRect(&at, &screen) && base == paletteBase) return;
         if (!shown || base != paletteBase) accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, tint(paletteBase));

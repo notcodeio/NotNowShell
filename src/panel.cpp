@@ -903,7 +903,7 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
 }
 static int panelInputRadius(const Panel* p, const RECT& bar) {
     int half=std::max(0L,std::min(bar.right-bar.left,bar.bottom-bar.top)/2);
-    return p->direct ? std::min(half,MulDiv(glassOn ? (int)glass::Radius : panelRadius,p->dpi,96)) : 0;
+    return p->direct ? std::min(half,MulDiv(panelRadius,p->dpi,96)) : 0;
 }
 static long blockStart(const Panel* p, int b) {
     const RECT& r = p->layout.block[b];
@@ -990,7 +990,7 @@ struct EditSnapshot {
     int height=42;
     unsigned hidden=0; // the shape of the bar is part of the draft too: hidden parts, length, place, corners
     bool lengthContent=false;
-    int lengthPercent=100, align=1, radius=8;
+    int lengthPercent=100, align=1, radius=8, edgeValue=0; // edgeValue: panel::Edge
     std::vector<Tasks> tasks;
 };
 static EditSnapshot editOriginal;
@@ -1000,12 +1000,15 @@ static int editSelected=0;
 static bool releasingEditCapture=false;
 static EditSnapshot snapshotEdit() {
     EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
-    s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius;
+    s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius; s.edgeValue=(int)edge;
     for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
     return s;
 }
+static bool closingEdit=false; // restoreEdit runs on the way out of edit mode: the card is closing, not following
 static void restoreEdit(const EditSnapshot& s) {
-    bool resized=panelHeight!=s.height;
+    bool moved=(int)edge!=s.edgeValue;
+    bool resized=panelHeight!=s.height || moved;
+    if(moved) edge=(panel::Edge)s.edgeValue;
     blockOrder=s.order; panelHeight=s.height;
     partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
     for(auto p:panels) {
@@ -1020,6 +1023,7 @@ static void restoreEdit(const EditSnapshot& s) {
         if(resized) place(p);
     }
     repaintAll();
+    if(moved && editing && !closingEdit) editorShow(); // the card follows the bar to its new side
 }
 static void rememberEdit() {
     if(!editing)return;
@@ -1047,7 +1051,7 @@ static void setEditing(bool on) {
                 trayKept = length;
                 trayKeptOn = p->monitor;
             }
-    } else restoreEdit(editOriginal);
+    } else { closingEdit=true; restoreEdit(editOriginal); closingEdit=false; }
     editing = on;
     for (auto p : panels) {
         p->dragBlock = -1;
@@ -1091,7 +1095,8 @@ static bool finishEditing() {
             (!lengthChanged || (tx.write(L"appearance",L"panelLength",lengthContent ? L"content" : lengthPercent<100 ? L"percent" : L"full") &&
                                 (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
             (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&
-            (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) && tx.commit();
+            (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) &&
+            ((int)edge==editOriginal.edgeValue || tx.write(L"appearance",L"panelPosition",edge==panel::Edge::Bottom ? L"bottom" : edge==panel::Edge::Left ? L"left" : edge==panel::Edge::Right ? L"right" : L"top")) && tx.commit();
     if(!saveResult(ok))return false;
     editOriginal=snapshotEdit(); // End through the same cleanup, accepting this draft instead of restoring the old one.
     setEditing(false); command(host,ReloadConfig); return true;
@@ -1111,6 +1116,15 @@ static void changeDraftLength(bool content,int percent) {
 }
 static void changeDraftAlign(int align) { if(panelAlign==align)return; rememberEdit(); panelAlign=align; repaintAll(); }
 static void changeDraftRadius(int radius) { if(panelRadius==radius)return; rememberEdit(); panelRadius=radius; repaintAll(); }
+// Another side of the screen: the bar moves there at once (the work area follows, like the thickness slider); Cancel and Undo bring it back.
+static void changeDraftEdge(int side) {
+    auto next=(panel::Edge)std::clamp(side,0,3);
+    if(next==edge)return;
+    rememberEdit(); edge=next; // the kept tray length stays: the bar keeps room for the tray, so it is as long now as it will be after Done
+    for(auto p:panels)place(p);
+    repaintAll();
+    editorShow();
+}
 static void changeDraftHeight(int delta) {
     int next=std::clamp(panelHeight+delta,28,90);
     if(next==panelHeight)return;
@@ -1123,6 +1137,7 @@ static ui::PanelEditorCard::Values editorValues() {
     v.content = lengthContent;
     v.percent = lengthPercent;
     v.align = panelAlign;
+    v.edge = (int)edge;
     v.radius = panelRadius;
     v.hidden = partsHidden;
     v.canUndo = !editUndo.empty();
@@ -1156,6 +1171,7 @@ static void editorShow() {
         repaintAll();
     };
     actions.align = [](int value) { changeDraftAlign(value); };
+    actions.edge = [](int value) { changeDraftEdge(value); };
     actions.radius = [](int value, bool first) {
         if (first) rememberEdit();
         panelRadius = value;
@@ -1282,15 +1298,20 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         float along = !editing ? 0.f : held ? heldDelta(p) : p->blockShift[(int)b], lift = held ? -2.5f * s : 0.f;
         return vertical ? D2D1::Matrix3x2F::Translation(lift, along) : D2D1::Matrix3x2F::Translation(along, lift);
     };
-    float radius = std::min((glassOn ? glass::Radius : (float)panelRadius) * s, (vertical ? l.bar.right - l.bar.left : l.bar.bottom - l.bar.top) / 2.f);
+    float radius = std::min((float)panelRadius * s, (vertical ? l.bar.right - l.bar.left : l.bar.bottom - l.bar.top) / 2.f);
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
     if (glassOn) {
         // Blur lives in a companion window under the bar; this window only adds tint, sheen and the lit rim.
         RECT window{};
         GetWindowRect(p->w, &window);
         RECT shape{window.left + (LONG)l.bar.left, window.top + (LONG)l.bar.top, window.left + (LONG)l.bar.right, window.top + (LONG)l.bar.bottom};
+        // Windows rounds the blur window by a fixed 8 px (square, 4 px or 8 px: the closest to the corners the user chose); a rounder
+        // bar pulls the blur in so its corners stay inside the card instead of showing beyond it.
+        p->backdrop.corner = radius < 2.f * s ? 1 : radius < 6.f * s ? 3 : 2;
+        int pull = p->backdrop.corner == 2 ? (int)std::ceil(std::max(0.f, .2929f * radius - 2.343f * s)) : 0;
+        InflateRect(&shape, -pull, -pull);
         p->backdrop.place(p->w, shape, t.bg);
-        p->backdropInputShape.apply(p->backdrop.window,RECT{0,0,shape.right-shape.left,shape.bottom-shape.top},panelInputRadius(p,l.bar));
+        p->backdropInputShape.apply(p->backdrop.window,RECT{0,0,shape.right-shape.left,shape.bottom-shape.top},std::max(0,panelInputRadius(p,l.bar)-pull));
         glass::decorate(dc, bar, radius, t.bg, s, .18f * panelOpacity / 88.f);
     } else {
         p->backdrop.hide();

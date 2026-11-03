@@ -127,7 +127,7 @@ inline RECT without(RECT area, int thickness, Edge edge) {
 inline int scale(int value, int dpi) { return MulDiv(value, dpi, 96); }
 // Distance from the monitor's right edge to the right edge of the embedded tray in the default order.
 // The panel modules (sound, network, ...) live inside the tray window, so the tray ends right before the clock.
-inline int trayInset(int margin, int dpi) { return scale(margin + 10 + 86 + 8, dpi); }
+inline int trayInset(int margin, int dpi) { return scale(margin + 6 + 72 + 8, dpi); }
 // Vertical panel: the clock closes the column, the tray slot sits right above it.
 inline int clockHeightVertical(int dpi) { return scale(40, dpi); }
 // Distance from the panel window's end (bottom of the monitor) to the bottom of the embedded tray in the default order.
@@ -151,10 +151,10 @@ inline Layout computeLegacy(const Metrics& m) {
     int pill = pillSize(across, m.dpi);
     int pillAt = (v ? l.bar.left : l.bar.top) + (across - pill) / 2; // where a pill starts across the bar
     int cell = std::max(1, pill * m.cellPercent / 100);
-    int modeAcross = std::min(scale(24, m.dpi), across);
+    int modeAcross = std::min(v ? scale(24, m.dpi) : pill, across); // a horizontal bar: as tall as the other pills (workspaces, windows)
     const int fullFrom = v ? l.bar.top : l.bar.left, fullTo = v ? l.bar.bottom : l.bar.right;
     int radiusPx = std::min(scale(m.radius, m.dpi), across / 2);
-    int startPad = std::max(pad, radiusPx / 2), endPad = std::max(scale(10, m.dpi), radiusPx / 2);
+    int startPad = std::max(scale(v ? 6 : 8, m.dpi), radiusPx / 2), endPad = std::max(scale(v ? 10 : 6, m.dpi), radiusPx / 2); // the logo mark sits ~16 dp in, the clock text ~8 dp inside its strip: both ends look equally far from the edge
     auto skip = [&](Block b) { return (b == Block::Tray && m.tray <= 0) || (!m.editing && (m.hidden & (1u << (int)b))); };
     auto order = m.order.empty() ? defaultOrder() : m.order;
     auto lengthOf = [&](Block b) {
@@ -163,7 +163,7 @@ inline Layout computeLegacy(const Metrics& m) {
             case Block::Spaces: return m.spaces * cell + std::max(0, m.spaces - 1) * small;
             case Block::Mode: return v ? modeAcross : scale(64, m.dpi);
             case Block::Tray: return m.tray;
-            case Block::Clock: return v ? clockHeightVertical(m.dpi) : scale(86, m.dpi);
+            case Block::Clock: return v ? clockHeightVertical(m.dpi) : scale(72, m.dpi);
             case Block::Tasks: break;
         }
         return 0;
@@ -185,6 +185,9 @@ inline Layout computeLegacy(const Metrics& m) {
     // The length of the bar: what the parts need at the least, what they need to show every window, or a share of the edge.
     int fullLength = fullTo - fullFrom, least = startPad + fixed + gaps + endPad;
     int natural = least + (tasksShown ? std::max(m.tasks, m.editing ? 2 : 0) * (cell + small) + scale(8, m.dpi) + small : 0);
+    // Edit mode lays out Cancel and Reset after Done (see compute): a bar that fits its content needs room for them, or it would
+    // show a "More" button and look different from the finished bar.
+    if (m.editing) natural += scale(v ? 24 : 72, m.dpi) + scale(28, m.dpi) + 2 * gap + (v ? 0 : scale(40, m.dpi));
     int wanted = m.lengthContent ? natural : (int)((long long)fullLength * std::clamp(m.lengthPercent, 10, 100) / 100);
     int barLength = std::clamp(wanted, std::min(least, fullLength), fullLength);
     int barFrom = fullFrom + (int)((long long)(fullLength - barLength) * std::clamp(m.align, 0, 2) / 2);
@@ -252,8 +255,8 @@ inline Layout compute(const Metrics& m) {
     int across = v ? l.bar.right-l.bar.left : l.bar.bottom-l.bar.top;
     int pill = pillSize(across, m.dpi), pillAt = (v ? l.bar.left : l.bar.top)+(across-pill)/2;
     int radiusPx = std::min(scale(m.radius,m.dpi), across/2); // round ends keep the first and the last part away, as in the ordinary layout
-    int from = (v ? l.bar.top : l.bar.left)+std::max(scale(6,m.dpi), radiusPx/2);
-    int to = (v ? l.bar.bottom : l.bar.right)-std::max(scale(10,m.dpi), radiusPx/2);
+    int from = (v ? l.bar.top : l.bar.left)+std::max(scale(v ? 6 : 8,m.dpi), radiusPx/2);
+    int to = (v ? l.bar.bottom : l.bar.right)-std::max(scale(v ? 10 : 6,m.dpi), radiusPx/2);
     int available = std::max(0,to-from);
     auto order = m.order.empty() ? defaultOrder() : m.order;
     int taskCell = std::max(minimum,pill*m.cellPercent/100+small);
@@ -271,7 +274,7 @@ inline Layout compute(const Metrics& m) {
         sizes[(int)Block::Spaces] = spaceCount ? spaceCount*spaceCell+(spaceCount-1)*small : 0;
         sizes[(int)Block::Tasks] = taskCount ? taskCount*taskCell : 0;
         sizes[(int)Block::Mode] = scale(v ? 24 : 64,m.dpi);
-        sizes[(int)Block::Clock] = scale(v ? 40 : 86,m.dpi);
+        sizes[(int)Block::Clock] = scale(v ? 40 : 72,m.dpi);
         sizes[(int)Block::Tray] = std::max(0,m.tray);
         for (int i = 0; i < BlockCount; ++i)
             if (masked((Block)i)) sizes[i] = 0;
