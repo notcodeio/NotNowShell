@@ -34,12 +34,10 @@
 #include "theme_pack_tests.hpp"
 #include "live_pause_tests.hpp"
 #include "text_field_tests.hpp"
-#include "run_model_tests.hpp"
 #include "sysmon_tests.hpp"
 #include "snip_tests.hpp"
 #include "keyboard_tests.hpp"
 #include "peek_tests.hpp"
-#include "actions_tests.hpp"
 #include "archive_tests.hpp"
 #include "codex_regression_tests.hpp"
 #include "config_regression_tests.hpp"
@@ -1326,12 +1324,10 @@ int main() {
     runThemePackTests(check);
     runLivePauseTests(check);
     runTextFieldTests(check);
-    runRunModelTests(check);
     runSysmonTests(check);
     runSnipTests(check);
     runKeyboardTests(check);
     runPeekTests(check);
-    runActionsTests(check);
     runArchiveTests(check);
     runFlyoutTests(check);
     runWindowReasonTests(check);

@@ -427,7 +427,6 @@ static void tellDesktop() {
                 SendNotifyMessageW(list, WM_SETTINGCHANGE, SPI_SETWORKAREA, 0);
         }
     };
-    if (HWND own = FindWindowW(L"NotNow.Desktop", nullptr)) SendNotifyMessageW(own, WM_SETTINGCHANGE, SPI_SETWORKAREA, 0); // the shell's own desktop sits in the work area
     notify(FindWindowW(L"Progman", nullptr));
     for (HWND w = FindWindowW(L"WorkerW", nullptr); w; w = FindWindowExW(nullptr, w, L"WorkerW", nullptr)) notify(w);
 }
@@ -472,7 +471,7 @@ static void updatePanelLayout(Panel* p);
 static void autoHideArm(Panel* p);
 static HWND coveredApplication(Panel* p) {
     if(auto w=coveringForeground(p->monitor))return w;
-    return coveringWindow(applicationFront.observe(GetForegroundWindow()),p->monitor);
+    return coveringWindow(applicationFront.observeCached(GetForegroundWindow(), 100),p->monitor);
 }
 static void pauseSlide(Panel* p) {
     p->slidePump.enable(false);
@@ -576,7 +575,7 @@ static void autoHideTick(Panel* p) {
     }
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(p->monitor, &mi)) return;
-    auto fg = applicationFront.observe(GetForegroundWindow());
+    auto fg = applicationFront.observeCached(GetForegroundWindow(), 100);
     autohide::Input in;
     in.mode = autoHide;
     in.now = now;

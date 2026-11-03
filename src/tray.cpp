@@ -423,11 +423,27 @@ static void toastWorker(HWND target, std::wstring config) {
     std::map<std::wstring, std::wstring> names;
     std::wstring lastKey;
     ULONGLONG lastAt = 0;
-    // 100 ms normally, every 2 s while a game is in front (the toasts then wait in the queue). The switch is read from the INI
-    // every 2 s, not on every round.
+    // The database folder is watched: Windows writing a toast wakes the worker at once, otherwise it looks every 1.5 s as a safety net
+    // (every 2 s while a game is in front, the toasts then wait in the queue). The switch is read from the INI every 2 s.
     ULONGLONG checkedAt = 0;
     bool enabled = true;
-    while (WaitForSingleObject(toastStop, gameFront ? 2000 : 100) == WAIT_TIMEOUT) {
+    wchar_t base[MAX_PATH]{};
+    HANDLE change = INVALID_HANDLE_VALUE;
+    if (GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH))
+        change = FindFirstChangeNotificationW((std::wstring(base) + L"\\Microsoft\\Windows\\Notifications").c_str(), FALSE,
+                                              FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE);
+    HANDLE waits[2] = {toastStop, change};
+    ULONGLONG lastPoll = 0;
+    for (;;) {
+        DWORD woke = WaitForMultipleObjects(change != INVALID_HANDLE_VALUE ? 2 : 1, waits, FALSE, gameFront ? 2000 : (change != INVALID_HANDLE_VALUE ? 1500 : 100));
+        if (woke != WAIT_TIMEOUT && woke != WAIT_OBJECT_0 + 1) break;
+        if (woke == WAIT_OBJECT_0 + 1) {
+            FindNextChangeNotification(change);
+            // A toast is several writes: let them finish. Reading the database may touch its files too, so wakes are at least 250 ms apart.
+            ULONGLONG since = GetTickCount64() - lastPoll;
+            Sleep(since >= 250 ? 40 : (DWORD)(250 - since));
+        }
+        lastPoll = GetTickCount64();
         if (auto tick = GetTickCount64(); !checkedAt || tick - checkedAt >= 2000) {
             enabled = GetPrivateProfileIntW(L"notifications", L"systemToasts", 1, config.c_str()) != 0;
             checkedAt = tick;
@@ -451,6 +467,7 @@ static void toastWorker(HWND target, std::wstring config) {
             if (!PostMessageW(target, ToastMsg, 0, (LPARAM)in)) delete in;
         }
     }
+    if (change != INVALID_HANDLE_VALUE) FindCloseChangeNotification(change);
     source.close();
 }
 static bool realDesktop() { // tests run cores on private desktops or with fake stores: they must never take the user's toasts
@@ -708,7 +725,11 @@ static void readVolume() {
     if (!comReady) {
         auto hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
         comReady = SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE;
+        if (comReady) endpoint.watcher = new audio::ChangeFlag;
     }
+    // The audio service says when the volume, the mute state or the output device changes: nothing to ask in between.
+    if (volumeKnown && endpoint.watcher && !endpoint.watcher->dirty.exchange(false)) return;
+    if (endpoint.watcher) endpoint.watcher->dirty = false;
     float level = 0;
     BOOL muted = FALSE;
     volumeKnown = comReady && endpoint.read(level, muted);
@@ -1670,9 +1691,8 @@ static void activateIndicator(int slot, bool middle) {
             run(tray, L"NotNowQuick.exe", arguments.c_str());
             return;
         }
-        if (i.kind == Indicator::System) { // the load flyout: meters and a button for the Task Manager
-            auto arguments = L"--config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
-            run(tray, L"NotNowSystem.exe", arguments.c_str());
+        if (i.kind == Indicator::System) { // the load meters: a click opens the Task Manager
+            run(tray, L"taskmgr.exe");
             return;
         }
         if (i.kind == Indicator::Quick || i.kind == Indicator::Devices) { // its own flyout (the cards of the devices are in it): toggles tiles and sliders, not a card of the core

@@ -9,7 +9,6 @@
 #include "files_recycle.hpp"
 #include "files_dialog.hpp"
 #include "files_dnd.hpp"
-#include "actions_launch.hpp"
 #include <commctrl.h>
 #include <uxtheme.h>
 #include <array>
@@ -132,8 +131,7 @@ enum {
     Restore, DeleteForever, EmptyBin, OpenOrigin, // 129..132 (recycle bin; DeleteForever is also Shift+Del)
     OpenTerminal, // 133: NotNow Terminal in the folder on screen (or the selected folder)
     PlaceBase = 200, TabBase = 500, TabCloseBase = 600, CrumbBase = 700,
-    SortBase = 800,
-    ActionBase = 900, ActionAll = 950 // "Actions": ActionBase + index in actions::registry(), "All actions…"
+    SortBase = 800
 };
 static void arrange();
 static void paint();
@@ -261,33 +259,6 @@ static void openPeek() {
     folder.resize(folder.find_last_of(L"\\/") + 1);
     auto arguments = L"--path \"" + paths.front() + L"\" --owner " + std::to_wstring((unsigned long long)(UINT_PTR)window) + L" --config \"" + configPath + L"\"";
     ShellExecuteW(nullptr, L"open", (folder + L"NotNowPeek.exe").c_str(), arguments.c_str(), folder.c_str(), SW_SHOWNORMAL);
-}
-// Actions (NotNowActions.exe, next to this exe): the selected FILES (a folder in the selection means no actions). The kinds are
-// guessed from the extensions: the menu is built on the UI thread, which does not read files; the tool checks the real bytes.
-static std::vector<std::wstring> selectedFiles() {
-    std::vector<std::wstring> paths;
-    for (int index = -1; (index = ListView_GetNextItem(list, index, LVNI_SELECTED)) != -1;) {
-        if (index >= (int)entries.size() || entries[index].directory()) return {};
-        paths.push_back(pathOf(entries[index]));
-    }
-    return paths;
-}
-static std::vector<const actions::Action*> actionsForSelection() {
-    std::vector<actions::FileKind> kinds;
-    auto files = selectedFiles();
-    for (const auto& file : files) kinds.push_back(actions::kindFromExtension(file));
-    return actions::arrange(actions::availableActions(kinds, !actionslaunch::tarExe().empty(), actionslaunch::mediaAvailable()), [](const actions::Action& a) { return actions::pinFrom(ini(configPath.c_str(), L"actions", a.id, L"normal")); });
-}
-static void openActions(const actions::Action* action) {
-    auto files = selectedFiles();
-    if (files.empty()) return;
-    wchar_t exe[MAX_PATH * 2];
-    GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
-    std::wstring folder = exe;
-    folder.resize(folder.find_last_of(L"\\/") + 1);
-    std::wstring extra = L"--config \"" + configPath + L"\"";
-    if (action) extra += action->op == actions::Op::Convert ? std::wstring(L" --convert ") + (action->ext + 1) : std::wstring(L" --action ") + action->id;
-    actionslaunch::launchAsync(folder + L"NotNowActions.exe", extra, files); // CreateProcess and the pipe are on a thread
 }
 static void populate() {
     auto query = lower(tabs[activeTab].query);
@@ -787,8 +758,6 @@ static void action(int command) {
         refresh();
     }
     if (command == Open) openSelected();
-    if (command == ActionAll) openActions(nullptr);
-    if (command >= ActionBase && command < ActionBase + (int)actions::registry().size()) openActions(&actions::registry()[command - ActionBase]);
     if (command == CopyPath) copyPath();
     if (command == OpenTerminal) openTerminalHere();
     if (command == Properties) properties();
@@ -1330,20 +1299,6 @@ static void showMenu(POINT point, bool sorting, bool viewMenu) {
                      ui::MenuItem::line(),
                      newFolder,
                      propertiesItem};
-            if (auto fits = actionsForSelection(); !fits.empty()) { // "Actions ›": only what fits every selected file
-                ui::MenuItem allItem, actionsItem; // one submenu level: the menu kit supports no deeper nesting
-                for (auto* action : fits) {
-                    ui::MenuItem target;
-                    target.id = ActionBase + (int)(action - actions::registry().data());
-                    target.label = tr::pick(action->en, action->ru);
-                    actionsItem.sub.push_back(target);
-                }
-                allItem.id = ActionAll;
-                allItem.label = tr::pick(L"All actions…", L"Все действия…");
-                actionsItem.label = tr::pick(L"Actions", L"Действия");
-                actionsItem.sub.insert(actionsItem.sub.end(), {ui::MenuItem::line(), allItem});
-                items.insert(items.begin() + 8, actionsItem); // before the separator above "New folder"
-            }
         }
     }
     ui::MenuPlacement placement;

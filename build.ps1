@@ -52,41 +52,14 @@ try {
     & $Compiler c++ @common src/overview.cpp assets/icons/NotNowOverview.rc -o "$out\NotNowOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     & $Compiler c++ @common src/clip.cpp assets/icons/NotNowClip.rc -o "$out\NotNowClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Window overview build failed' }
-    & $Compiler c++ @common src/run.cpp assets/icons/NotNowRun.rc -o "$out\NotNowRun.exe" -municode '-Wl,--subsystem,windows' @libs -lcomdlg32 -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
-    if ($LASTEXITCODE) { throw 'Run window build failed' }
     & $Compiler c++ @common src/keyboard.cpp assets/icons/NotNowKeys.rc -o "$out\NotNowKeys.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'On-screen keyboard build failed' }
-    & $Compiler c++ @common src/system.cpp assets/icons/NotNowSystem.rc -o "$out\NotNowSystem.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
-    if ($LASTEXITCODE) { throw 'System load build failed' }
     & $Compiler c++ @common src/peek.cpp assets/icons/NotNowPeek.rc -o "$out\NotNowPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmf
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
     & $Compiler c++ @common src/snip.cpp assets/icons/NotNowSnip.rc -o "$out\NotNowSnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
-    & $Compiler c++ @common src/desktop.cpp assets/icons/NotNowDesktop.rc -o "$out\NotNowDesktop.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lshlwapi -lwindowscodecs
-    if ($LASTEXITCODE) { throw 'Desktop build failed' }
     & $Compiler c++ @common src/terminal.cpp assets/icons/NotNowTerminal.rc -o "$out\NotNowTerminal.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Terminal build failed' }
-    # libwebp (third_party/libwebp, BSD-3, docs/THIRD-PARTY.md): the WebP encoder, linked statically into NotNowActions.exe only
-    $webp = Get-ChildItem third_party/libwebp/src, third_party/libwebp/sharpyuv -Recurse -Filter *.c | ForEach-Object { $_.FullName }
-    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -Ithird_party/libwebp -- @webp "-femit-bin=$out\libwebp.a"
-    if ($LASTEXITCODE) { throw 'libwebp build failed' }
-    # qpdf (third_party/qpdf, Apache-2.0) + zlib: PDF page operations, linked statically into NotNowActions.exe only. qpdf is C++20, the rest of the code C++17,
-    # so it is built apart; src/actions_pdfops.cpp is the only file that sees its headers. JPEG data is never processed (stub instead of libjpeg).
-    $zlib = (Get-ChildItem third_party/zlib -Filter *.c | ForEach-Object { $_.FullName }) + (Get-ChildItem third_party/qpdf/libqpdf -Filter *.c | ForEach-Object { $_.FullName })
-    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -Ithird_party/zlib -- @zlib "-femit-bin=$out\libz.a"
-    if ($LASTEXITCODE) { throw 'zlib build failed' }
-    $qpdf = (Get-ChildItem third_party/qpdf/libqpdf -Filter *.cc | ForEach-Object { $_.FullName }) + (Resolve-Path third_party/qpdf/stub/Pl_DCT_stub.cc).Path + (Resolve-Path src/actions_pdfops.cpp).Path
-    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -lc++ -cflags -std=c++20 -O2 -w -Ithird_party/qpdf/include -Ithird_party/qpdf/libqpdf -Ithird_party/qpdf/stub -Ithird_party/zlib -DNOMINMAX -DWIN32_LEAN_AND_MEAN -- @qpdf "-femit-bin=$out\libqpdf.a"
-    if ($LASTEXITCODE) { throw 'qpdf build failed' }
-    # zxing-cpp (third_party/zxing, Apache-2.0): QR code reading. C++20, so built apart like qpdf; src/actions_qr.cpp is the only file that sees its headers. Readers only, QR only
-    # (third_party/zxing/src/Version.h is written by hand instead of CMake's). libzueci (C) does its character-set conversion.
-    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -cflags -O2 -w -- (Resolve-Path third_party/zxing/src/libzueci/zueci.c).Path "-femit-bin=$out\libzueci.a"
-    if ($LASTEXITCODE) { throw 'libzueci build failed' }
-    $zxing = (Get-ChildItem third_party/zxing/src -Recurse -Filter *.cpp | ForEach-Object { $_.FullName }) + (Resolve-Path src/actions_qr.cpp).Path
-    & $Compiler build-lib -target x86_64-windows-gnu -O ReleaseFast -lc -lc++ -cflags -std=c++20 -O2 -w -DZXING_INTERNAL -Ithird_party/zxing/src -DNOMINMAX -DWIN32_LEAN_AND_MEAN -- @zxing "-femit-bin=$out\libzxing.a"
-    if ($LASTEXITCODE) { throw 'zxing build failed' }
-    & $Compiler c++ @common src/actions.cpp "$out\libwebp.a" "$out\libqpdf.a" "$out\libz.a" "$out\libzxing.a" "$out\libzueci.a" assets/icons/NotNowActions.rc -o "$out\NotNowActions.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
-    if ($LASTEXITCODE) { throw 'Actions build failed' }
     & $Compiler c++ @common src/onboarding.cpp assets/icons/NotNowOnboarding.rc -o "$out\NotNowOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\onboarding') -Destination $out -Recurse -Force
@@ -370,30 +343,6 @@ try {
             & "$out\peek-tests.exe" "$out\NotNowPeek.exe"
             if ($LASTEXITCODE) { throw 'Quick preview tests failed' }
         } -Requires @("$out\peek-tests.exe","$out\NotNowPeek.exe")
-        Invoke-TestStep 'Desktop test build failed' {
-            & $Compiler c++ @common tests/desktop_ui.cpp -o "$out\desktop-tests.exe" -municode @libs -luuid
-            if ($LASTEXITCODE) { throw 'Desktop test build failed' }
-        } -Produces "$out\desktop-tests.exe"
-        Invoke-TestStep 'Desktop tests failed' {
-            & "$out\desktop-tests.exe" "$out\NotNowDesktop.exe"
-            if ($LASTEXITCODE) { throw 'Desktop tests failed' }
-        } -Requires @("$out\desktop-tests.exe","$out\NotNowDesktop.exe")
-        Invoke-TestStep 'Actions test build failed' {
-            & $Compiler c++ @common tests/actions_ui.cpp -o "$out\actions-tests.exe" -municode @libs -luuid -lwindowscodecs -loleaut32
-            if ($LASTEXITCODE) { throw 'Actions test build failed' }
-        } -Produces "$out\actions-tests.exe"
-        Invoke-TestStep 'Actions tests failed' {
-            & "$out\actions-tests.exe" "$out\NotNowActions.exe"
-            if ($LASTEXITCODE) { throw 'Actions tests failed' }
-        } -Requires @("$out\actions-tests.exe","$out\NotNowActions.exe")
-        Invoke-TestStep 'Actions explorer test build failed' {
-            & $Compiler c++ @common tests/actions_explorer.cpp -o "$out\actions-explorer-tests.exe" -municode @libs
-            if ($LASTEXITCODE) { throw 'Actions explorer test build failed' }
-        } -Produces "$out\actions-explorer-tests.exe"
-        Invoke-TestStep 'Actions explorer tests failed' {
-            & "$out\actions-explorer-tests.exe"
-            if ($LASTEXITCODE) { throw 'Actions explorer tests failed' }
-        } -Requires @("$out\actions-explorer-tests.exe")
         Invoke-TestStep 'Game idle test build failed' {
             & $Compiler c++ @common tests/game_idle.cpp -o "$out\game-idle-tests.exe" -municode @libs -ldbghelp
             if ($LASTEXITCODE) { throw 'Game idle test build failed' }

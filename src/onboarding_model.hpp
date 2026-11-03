@@ -10,7 +10,7 @@
 namespace onboarding {
 // Pages: 0 = welcome, 1 = what's new, 2.. = the sections below (in the order of the list).
 constexpr int WelcomePage = 0, NewsPage = 1, FirstSection = 2;
-enum class Art { Tiling, Spaces, Pin, Drag, Panel, Launcher, Quick, Files, Actions, Keyboard, Welcome, News };
+enum class Art { Tiling, Spaces, Pin, Drag, Panel, Launcher, Quick, Files, Keyboard, Welcome, News };
 struct Key {
     const wchar_t *en, *ru;       // what the key does
     const wchar_t *key, *fallback; // [keys] name and its default, as the settings page has them
@@ -97,7 +97,7 @@ inline const std::vector<Section>& sections() {
           L"Нажмите клавишу лаунчера, введите пару букв и нажмите Enter. Он находит программы, файлы и настройки, а ещё считает. Больше не нужно искать нужное по меню."},
          {},
          {{L"Open the launcher", L"Открыть лаунчер", L"launcher", L"Mod+Space"},
-          {L"Open the Run window", L"Открыть окно «Выполнить»", L"run", L"Mod+R"},
+          {L"Run a command from the launcher", L"Выполнить команду в лаунчере", L"run", L"Mod+R"},
           {L"Open the clipboard history", L"Открыть историю буфера обмена", L"clipboard", L"Mod+V"}},
          {{L"launcher", L"fileIndex", L"Find files on your disks by name.", L"Искать файлы на дисках по имени."}, {L"launcher", L"calculator", L"Type a sum and the launcher gives the answer.", L"Введите пример, и лаунчер даст ответ."}, {L"launcher", L"storeApps", L"Find apps from the Microsoft Store too.", L"Находить и приложения из Microsoft Store."}, {L"launcher", L"history", L"Remember what you start and offer it first.", L"Запоминать, что вы запускаете, и предлагать это первым."}, {L"launcher", L"maxResults", L"How many results the list shows.", L"Сколько результатов показывает список."}}},
         {L"quick", 1, 4, L"\uE9E9", Art::Quick,
@@ -118,14 +118,6 @@ inline const std::vector<Section>& sections() {
          {{L"Open the file manager", L"Открыть файловый менеджер", L"files", L"Mod+E"},
           {L"Quick preview of the selected file", L"Быстрый предпросмотр выбранного файла", L"peek", L"Space"}},
          {{L"peek", L"enabled", L"Space opens a preview of the selected file.", L"Space открывает предпросмотр выбранного файла."}, {L"peek", L"explorer", L"Works in Windows Explorer and on the desktop too.", L"Работает также в Проводнике и на рабочем столе."}}},
-        {L"actions", 2, 9, L"\uE8B9", Art::Actions,
-         {L"Picture actions", L"Действия с картинками"},
-         {L"Convert, shrink and rename files in two clicks.", L"Конвертируйте, уменьшайте и переименовывайте файлы в два нажатия."},
-         {L"Select files and press the actions key. Convert pictures between formats, make them smaller, compress them or rename a whole pile at once. It works in Explorer, on the desktop and in NotNow Files.",
-          L"Выберите файлы и нажмите клавишу действий. Можно перевести картинки в другой формат, уменьшить их, сжать или переименовать сразу целую пачку. Это работает в Проводнике, на рабочем столе и в NotNow Files."},
-         {},
-         {{L"Actions for the selected files", L"Действия с выбранными файлами", L"actions", L"Mod+Shift+A"}},
-         {{L"actions", L"explorer", L"The actions key also works in Explorer and on the desktop.", L"Клавиша действий работает и в Проводнике, и на рабочем столе."}, {L"actions", L"explorerMenu", L"Adds an Actions item to the classic right-click menu.", L"Добавляет пункт «Действия» в классическое контекстное меню."}, {L"actions", L"jpegQuality", L"Higher is sharper and the file is larger.", L"Чем выше, тем чётче картинка и больше файл."}, {L"actions", L"webpQuality", L"Higher is sharper and the file is larger.", L"Чем выше, тем чётче картинка и больше файл."}, {L"actions", L"gamePause", L"A long conversion does not slow down a game.", L"Долгая конвертация не мешает игре."}}},
         {L"keyboard", 2, 4, L"\uE765", Art::Keyboard,
          {L"On-screen keyboard", L"Экранная клавиатура"},
          {L"Type with the mouse or a touch screen.", L"Печатайте мышью или пальцем на сенсорном экране."},

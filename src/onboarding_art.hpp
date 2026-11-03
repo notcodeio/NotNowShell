@@ -158,22 +158,6 @@ inline void draw(const ui::Canvas& c, const RECT& card, Art kind) {
             sc.box(328, 104, 90, 5, 2.5f, sc.tint(45));
             sc.box(328, 115, 60, 4, 2, sc.tint(28));
             break;
-        case Art::Actions:
-            for (int i = 0; i < 3; ++i) {
-                float x = 24 + i * 76;
-                sc.box(x, 34 + (i == 1 ? 6.f : 0.f), 66, 66, 8, sc.tint(i == 1 ? 20 : 14));
-                sc.outline(x, 34 + (i == 1 ? 6.f : 0.f), 66, 66, 8, i == 1 ? c.accent(.9f) : c.fg(ui::alpha::Border), i == 1 ? 1.5f : 1.f);
-                sc.circle(x + 20, 54 + (i == 1 ? 6.f : 0.f), 7, c.st.accent, .8f);
-                sc.box(x + 8, 78 + (i == 1 ? 6.f : 0.f), 50, 14, 3, sc.tint(30));
-            }
-            sc.box(270, 16, 190, 112, 10, c.st.bg);
-            sc.outline(270, 16, 190, 112, 10, c.fg(ui::alpha::Border));
-            for (int i = 0; i < 4; ++i) {
-                float y = 24 + i * 25;
-                if (i == 1) sc.accentBox(278, y, 174, 21, 6, .2f);
-                sc.box(288, y + 8, 80 + (i % 2) * 30, 4.5f, 2.25f, sc.tint(i == 1 ? 60 : 38));
-            }
-            break;
         case Art::Keyboard: {
             const int counts[] = {12, 11, 10, 0};
             for (int row = 0; row < 4; ++row) {

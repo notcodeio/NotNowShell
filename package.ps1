@@ -5,7 +5,7 @@ $package = Join-Path $dist 'NotNow'
 # Start empty: files left by an earlier package (a removed module, a log of a run from dist) must not ship again.
 if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $package 'build'), (Join-Path $package 'config\themes'), (Join-Path $package 'docs') | Out-Null
-foreach ($file in @('NotNowSession.exe','NotNow.exe','NotNowFiles.exe','NotNowControl.exe','NotNowMixer.exe','NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe','NotNowRun.exe','NotNowKeys.exe','NotNowSystem.exe','NotNowSnip.exe','NotNowTerminal.exe','NotNowDesktop.exe','NotNowPeek.exe','NotNowActions.exe','NotNowOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll')) {
+foreach ($file in @('NotNowSession.exe','NotNow.exe','NotNowFiles.exe','NotNowControl.exe','NotNowMixer.exe','NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe','NotNowKeys.exe','NotNowSnip.exe','NotNowTerminal.exe','NotNowPeek.exe','NotNowOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll')) {
     $source = Join-Path $PSScriptRoot "$BuildDirectory\$file"
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }
     Copy-Item -LiteralPath $source -Destination (Join-Path $package "build\$file") -Force
@@ -19,11 +19,6 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\TESTERS.txt') -Destination
 $licenses = Join-Path $package 'licenses'
 New-Item -ItemType Directory -Force -Path $licenses | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\THIRD-PARTY.md') -Destination $licenses -Force
-foreach ($entry in @(@('libwebp', @('COPYING', 'PATENTS', 'AUTHORS')), @('qpdf', @('LICENSE.txt', 'NOTICE.md')), @('zlib', @('LICENSE')), @('zxing', @('LICENSE')))) {
-    $target = Join-Path $licenses $entry[0]
-    New-Item -ItemType Directory -Force -Path $target | Out-Null
-    foreach ($name in $entry[1]) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot "third_party\$($entry[0])\$name") -Destination $target -Force }
-}
 New-Item -ItemType Directory -Force -Path (Join-Path $package 'build\themes') | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $package 'build\themes') -Recurse -Force
 Compress-Archive -LiteralPath $package -DestinationPath (Join-Path $dist 'NotNow-portable-x64.zip') -Force
