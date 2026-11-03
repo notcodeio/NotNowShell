@@ -146,7 +146,7 @@ int wmain() {
             SendMessageW(control, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(to.x, to.y));
             int live = ListView_GetSelectedCount(control); // selected while the button is still down
             SendMessageW(control, WM_LBUTTONUP, 0, MAKELPARAM(to.x, to.y));
-            return live == ListView_GetSelectedCount(control) ? live : -1;
+            return (UINT)live == ListView_GetSelectedCount(control) ? live : -1;
         };
         for (int command : {ViewList, ViewGrid}) {
             SendMessageW(uiBrowser, WM_COMMAND, command, 0);

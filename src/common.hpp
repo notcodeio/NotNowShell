@@ -422,9 +422,6 @@ inline void restorePlacement(HWND window, WINDOWPLACEMENT placement) {
 // "Mod" is the main shell modifier: Win when NotNow Shell replaces Explorer (shell or hot-swap mode, where Explorer
 // no longer owns Win shortcuts), or when `[keys] modifier=win` asks for Win next to Explorer (the shortcuts are
 // then caught by a low-level hook, see winkeys). Ctrl+Alt otherwise.
-inline UINT shellModifier(BOOL shell) {
-    return shell ? MOD_WIN : (MOD_CONTROL | MOD_ALT);
-}
 inline UINT modifierFor(const wchar_t* config, BOOL shell) {
     if (shell) return MOD_WIN;
     if (safemode::active()) return MOD_CONTROL | MOD_ALT; // safe mode never needs the Win-chord keyboard hook
