@@ -675,7 +675,14 @@ static int leavingNotice = -1; // index into `notices`, -1 = none
 static double leavingAt = 0;
 constexpr float NoticeLeaveTime = .18f;
 static void removeNotice(int index);
+static void clearNotices();
+static double clearingAt = 0; // "Clear all": the visible cards leave one after another (ClearStagger apart), then the log is emptied
+constexpr float ClearStagger = .04f;
 static float leaveAmount(const Item& item) {
+    if (clearingAt > 0 && item.id >= NoticeBase && item.id != ClearAll) {
+        int k = item.id >= NoticeClose ? item.id - NoticeClose : item.id - NoticeBase;
+        return std::clamp((float)((nowMs() - clearingAt) / 1000.0 - k * ClearStagger) / NoticeLeaveTime, 0.f, 1.f);
+    }
     if (leavingNotice < 0 || item.id < NoticeBase) return 0.f;
     int index = scrollFirst + item.id - (item.id >= NoticeClose ? NoticeClose : NoticeBase);
     if (index != leavingNotice) return 0.f;
@@ -1253,6 +1260,15 @@ static void step() {
         bool turn = g == 0 || appear[g - 1] > .35f;
         busy |= ui::approach(appear[g], turn ? 1.f : 0.f, dt, ui::time::Open);
     }
+    if (clearingAt > 0) {
+        busy = true;
+        int shownCards = std::min<int>(visibleNotices, (int)notices.size() - scrollFirst);
+        if ((now - clearingAt) / 1000.0 >= NoticeLeaveTime + ClearStagger * std::max(0, shownCards)) {
+            clearingAt = 0;
+            clearNotices();
+            relayout();
+        }
+    }
     if (leavingNotice >= 0) {
         busy = true;
         if ((now - leavingAt) / 1000.0 >= NoticeLeaveTime) {
@@ -1557,6 +1573,13 @@ static void removeNotice(int index) {
     logBytes.clear();
     scrollFirst = std::clamp(scrollFirst, 0, std::max(0, (int)notices.size() - visibleNotices));
 }
+static void clearNotices() {
+    leavingNotice = -1;
+    quick::writeHistory(logPath(), {});
+    notices.clear();
+    logBytes.clear();
+    scrollFirst = 0;
+}
 static void activateCenter(int id) {
     if (id == Prev || id == Next) {
         quick::cal::shift(calendarYear, calendarMonth, id == Next ? 1 : -1);
@@ -1570,11 +1593,12 @@ static void activateCenter(int id) {
     } else if (id >= DayBase && id < DayBase + 42)
         dayIndex = id - DayBase;
     else if (id == ClearAll) {
-        leavingNotice = -1;
-        quick::writeHistory(logPath(), {});
-        notices.clear();
-        logBytes.clear();
-        scrollFirst = 0;
+        if (clearingAt > 0 || notices.empty()) return;
+        if (ui::reducedMotion()) clearNotices();
+        else {
+            if (leavingNotice >= 0) removeNotice(leavingNotice);
+            clearingAt = nowMs();
+        }
     } else if (id == MediaPlay || id == MediaPrevious || id == MediaNext) {
         if (id == MediaPlay && mediaNow.canPlayPause) mediaService.send(media::Command::PlayPause);
         else if (id == MediaPrevious && mediaNow.canPrevious) mediaService.send(media::Command::Previous);

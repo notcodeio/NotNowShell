@@ -20,6 +20,7 @@ class PanelEditorCard {
         bool content = false;      // the length follows the content
         int percent = 100;         // 30..100 % of the edge
         int align = 1;             // 0 start, 1 middle, 2 end
+        int edge = 0;              // the screen edge: 0 top, 1 bottom, 2 left, 3 right
         int radius = 8;            // 0..100
         unsigned hidden = 0;       // bit per part: not shown on the bar
         bool canUndo = false;
@@ -29,6 +30,7 @@ class PanelEditorCard {
         void (*height)(int value, bool first) = nullptr;
         void (*length)(bool content, int percent, bool first) = nullptr;
         void (*align)(int value) = nullptr;
+        void (*edge)(int value) = nullptr;
         void (*radius)(int value, bool first) = nullptr;
         void (*togglePart)(int part) = nullptr;
         void (*undo)() = nullptr;
@@ -96,10 +98,10 @@ class PanelEditorCard {
     ~PanelEditorCard() { destroy(); }
 
   private:
-    enum Role { SliderHeight, SliderLength, SliderRadius, FitContent, Place, Part, BtnUndo, BtnReset, BtnCancel, BtnDone };
+    enum Role { SliderHeight, SliderLength, SliderRadius, FitContent, Edge, Place, Part, BtnUndo, BtnReset, BtnCancel, BtnDone };
     struct Ctl {
         Role kind;
-        int index = 0;      // Place: 0..2, Part: 0..5
+        int index = 0;      // Edge: 0..3, Place: 0..2, Part: 0..5
         RECT box{};         // the clickable area
         RECT track{};       // sliders: the line itself
         RECT label{}, value{};
@@ -114,7 +116,7 @@ class PanelEditorCard {
     render::HwndTarget target_;
     HWND window_ = nullptr;
     RECT bar_{}, rest_{};
-    RECT titleBox_{}, hintBox_{}, placeLabel_{}, partsLabel_{};
+    RECT titleBox_{}, hintBox_{}, edgeLabel_{}, placeLabel_{}, partsLabel_{};
     TipSide side_ = TipSide::Below;
     std::vector<Ctl> ctls_;
     bool want_ = false, visible_ = false;
@@ -187,6 +189,17 @@ class PanelEditorCard {
             ctls_.push_back(c);
         }
         addSlider(SliderRadius);
+        edgeLabel_ = {pad, y, width - pad, y + D(20)};
+        y += D(22);
+        {
+            int gap = D(6), each = (inner - 3 * gap) / 4;
+            for (int i = 0; i < 4; ++i) {
+                Ctl c{Edge, i};
+                c.box = {pad + i * (each + gap), y, pad + i * (each + gap) + each, y + D(30)};
+                ctls_.push_back(c);
+            }
+            y += D(40);
+        }
         placeLabel_ = {pad, y, width - pad, y + D(20)};
         y += D(22);
         {
@@ -277,6 +290,7 @@ class PanelEditorCard {
         c.paragraph(tr::pick(L"Drag the parts on the bar to change their order. Nothing is saved until you press Done.",
                              L"Перетаскивайте части панели, чтобы менять порядок. Пока вы не нажали «Готово», ничего не сохраняется."),
                     hintBox_, font::Caption, c.fg(.62f));
+        c.text(tr::pick(L"Side of the screen", L"Сторона экрана"), edgeLabel_, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f));
         c.text(tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"), placeLabel_, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f));
         c.text(tr::pick(L"Parts of the bar: click to show or hide", L"Части панели: нажмите, чтобы показать или скрыть"), partsLabel_, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f));
         for (int i = 0; i < (int)ctls_.size(); ++i) {
@@ -294,13 +308,17 @@ class PanelEditorCard {
                     slider(c, render::rect(t.track), std::clamp(shown, 0.f, 1.f), state);
                     break;
                 }
-                case FitContent: case Place: case Part: {
-                    bool selected = t.kind == FitContent ? values_.content : t.kind == Place ? values_.align == t.index : !(values_.hidden & (1u << t.index));
+                case FitContent: case Edge: case Place: case Part: {
+                    bool selected = t.kind == FitContent ? values_.content : t.kind == Edge ? values_.edge == t.index
+                                    : t.kind == Place ? values_.align == t.index : !(values_.hidden & (1u << t.index));
                     float lit = on ? 1.f : alpha::TextDim;
                     auto box = render::rect(t.box);
                     c.fill(box, radius::Button, selected ? c.accent(.20f * lit) : c.fg((.06f + alpha::Hover * t.hot) * lit));
                     c.stroke(box, radius::Button, selected ? c.accent(.75f * lit) : c.fg(.14f * lit));
+                    static const wchar_t* edgesEn[4] = {L"Top", L"Bottom", L"Left", L"Right"};
+                    static const wchar_t* edgesRu[4] = {L"Сверху", L"Снизу", L"Слева", L"Справа"};
                     std::wstring label = t.kind == FitContent ? tr::pick(L"Fit to the content", L"По размеру содержимого")
+                                         : t.kind == Edge ? tr::pick(edgesEn[t.index], edgesRu[t.index])
                                          : t.kind == Place ? (t.index == 0 ? tr::pick(L"Start", L"Начало") : t.index == 1 ? tr::pick(L"Middle", L"Центр") : tr::pick(L"End", L"Конец"))
                                                            : values_.parts[t.index];
                     c.text(label, t.box, font::Caption, selected ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
@@ -373,6 +391,9 @@ class PanelEditorCard {
             case FitContent:
                 values_.content = !values_.content;
                 if (actions_.length) actions_.length(values_.content, values_.percent, true);
+                break;
+            case Edge:
+                if (actions_.edge) actions_.edge(t.index);
                 break;
             case Place:
                 if (actions_.align) actions_.align(t.index);
