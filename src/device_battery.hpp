@@ -93,15 +93,6 @@ inline int percentFromXInputLevel(int level) {
         default: return 100; // full
     }
 }
-inline const wchar_t* kindName(Kind kind) {
-    switch (kind) {
-        case Kind::Keyboard: return L"Keyboard";
-        case Kind::Mouse: return L"Mouse";
-        case Kind::Gamepad: return L"Gamepad";
-        case Kind::Headset: return L"Headset";
-        default: return L"Device";
-    }
-}
 // ---- Windows parts ----------------------------------------------------------------------------------------------------------
 namespace detail {
 struct Interface {

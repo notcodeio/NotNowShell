@@ -4,9 +4,9 @@ if (!(Test-Path -LiteralPath $Compiler)) { throw 'Compiler missing. Run ./setup-
 if ($Applications -and (!(Test-Path -LiteralPath $Browser -PathType Leaf))) { throw 'Pass -Browser with an explicitly selected installed Chromium browser executable.' }
 $out = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot $OutputDirectory))
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-$common = @('-std=c++17', '-O2', '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-Wno-cast-function-type-mismatch', '-DUNICODE', '-D_UNICODE', '-target', 'x86_64-windows-gnu')
+$common = @('-std=c++17', '-O2', '-flto', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-Wno-cast-function-type-mismatch', '-DUNICODE', '-D_UNICODE', '-target', 'x86_64-windows-gnu')
 # -DebugInfo: the same code plus a .pdb next to every exe/dll (the exe itself is not changed), so a crash dump of this build can be read with dev/dumpinfo.cpp
-if ($DebugInfo) { $common += '-g' }
+if ($DebugInfo) { $common += '-g' } else { $common += '-Wl,-s' } # a release build drops the symbol table (about a fifth of every binary); the -DebugInfo build keeps it with the .pdb
 $libs = @('-luser32', '-lgdi32', '-lshell32', '-lole32', '-ldwmapi', '-ladvapi32', '-lcomctl32')
 $testFailures = [Collections.Generic.List[string]]::new()
 $failedArtifacts = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
