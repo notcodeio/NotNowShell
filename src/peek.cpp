@@ -12,7 +12,6 @@
 #include "peek_media.hpp"
 #include "flyout_frame.hpp"
 #include "crash_handler.hpp"
-#include "desktop_selection.hpp"
 #include <exdisp.h>
 #include <shellapi.h>
 #include <shlguid.h>
@@ -1249,14 +1248,6 @@ static std::wstring viewSelection(IDispatch* dispatch, HWND focus) {
 }
 static std::wstring explorerSelection(HWND top, HWND focus) {
     std::wstring path;
-    {
-        wchar_t own[64]{};
-        GetClassNameW(top, own, 64);
-        if (desktopsel::isHost(own)) { // the shell's own desktop: its view lives in NotNowDesktop.exe
-            auto list = desktopsel::read(top);
-            return list.empty() ? path : list.front();
-        }
-    }
     IShellWindows* shell = nullptr;
     if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&shell)))) return path;
     wchar_t cls[64]{};
@@ -1298,16 +1289,6 @@ static std::wstring explorerSelection(HWND top, HWND focus) {
 // The file manager follows the preview: the item that is shown is selected there, so closing the preview leaves the selection where
 // the user browsed to. Explorer is asked on a thread of its own (a stalled Explorer must not stall the preview).
 static void selectInExplorer(HWND top, HWND focus, std::wstring path) {
-    {
-        wchar_t own[64]{};
-        GetClassNameW(top, own, 64);
-        if (desktopsel::isHost(own)) { // the shell's own desktop selects the file itself
-            COPYDATASTRUCT data{desktopsel::SelectData, (DWORD)((path.size() + 1) * sizeof(wchar_t)), path.data()};
-            DWORD_PTR ignored = 0;
-            SendMessageTimeoutW(top, WM_COPYDATA, 0, (LPARAM)&data, SMTO_ABORTIFHUNG, 1500, &ignored);
-            return;
-        }
-    }
     auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     IShellWindows* shell = nullptr;
     if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&shell)))) {

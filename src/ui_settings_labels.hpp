@@ -15,7 +15,7 @@ inline tr::Id groupLabel(int group) {
     return group >= 0 && group < RulesGroup ? labels[group] : tr::ActSettings;
 }
 inline std::wstring groupName(int group) {
-    if (group == FilesGroup) return tr::pick(L"Files and actions", L"Файлы и действия");
+    if (group == FilesGroup) return tr::pick(L"Files", L"Файлы");
     if (group == PrivacyGroup) return tr::pick(L"Privacy", L"Приватность");
     if (group == AboutGroup) return tr::pick(L"About", L"О программе");
     if (group == ThemesGroup) return tr::pick(L"Themes", L"Темы");
@@ -85,29 +85,22 @@ inline std::wstring fieldName(const Field& field) {
         {L"notifications/systemToasts", {L"Show Windows notifications in NotNow Shell's card", L"Показывать уведомления Windows в нашей карточке"}},
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
-        {L"keys/clipboard", {L"Clipboard history", L"История буфера обмена"}},
+        {L"keys/clipboard", {L"Clipboard history (needs the history turned on in Privacy)", L"История буфера обмена (нужно включить историю в «Приватности»)"}},
         {L"keys/snipKey", {L"Screenshot key that works everywhere (games, administrator windows)", L"Клавиша снимка экрана, работает везде (игры, окна администратора)"}},
-        {L"keys/run", {L"Run window", L"Окно «Выполнить»"}},
+        {L"keys/run", {L"Run a command (opens the launcher)", L"Выполнить команду (открывает лаунчер)"}},
         {L"keys/terminal", {L"Terminal (NotNow Terminal)", L"Терминал (NotNow Terminal)"}},
         {L"peek/enabled", {L"Quick preview on Space (NotNow Files)", L"Быстрый предпросмотр по Space (NotNow Files)"}},
         {L"keys/peek", {L"Quick preview key", L"Клавиша быстрого предпросмотра"}},
-        {L"actions/explorer", {L"Actions hotkey in Windows Explorer and on the desktop", L"Действия по горячей клавише в Проводнике и на рабочем столе"}},
-        {L"keys/actions", {L"Actions key (on the selected files)", L"Клавиша «Действия» (для выделенных файлов)"}},
-        {L"actions/explorerMenu", {L"Actions item in the classic Explorer menu", L"Пункт «Действия» в классическом меню Проводника"}},
         {L"peek/explorer", {L"Quick preview on Space in Windows Explorer and on the desktop", L"Быстрый предпросмотр по Space в Проводнике и на рабочем столе"}},
         {L"game/keepHooks", {L"Programs whose fullscreen is no game: shortcuts keep working (; between)", L"Программы, полноэкранный режим которых не игра: сочетания работают (через ;)"}},
+        {L"snip/hotkeys", {L"Use NotNow for screenshots (Win+Shift+S and PrintScreen) instead of the Windows tool", L"Снимки экрана через NotNow (Win+Shift+S и PrintScreen) вместо средства Windows"}},
         {L"keys/snip", {L"Screenshot", L"Снимок экрана"}},
         {L"snip/recordSound", {L"Record the sound of the system with screen video", L"Записывать звук системы вместе с видео экрана"}},
         {L"snip/recordMic", {L"Record the microphone with screen video", L"Записывать микрофон вместе с видео экрана"}},
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},
-        {L"actions/jpegQuality", {L"Convert to JPEG: quality, 1-100", L"Конвертация в JPEG: качество, 1–100"}},
-        {L"actions/webpQuality", {L"Convert to WebP: quality, 1-100", L"Конвертация в WebP: качество, 1–100"}},
-        {L"actions/gamePause", {L"Pause file actions while a game is in front", L"Ставить действия с файлами на паузу, пока впереди игра"}},
-        {L"actions/memoryMb", {L"Memory for pictures in work, MB (0 = automatic)", L"Память под картинки в работе, МБ (0 — автоматически)"}},
         {L"explorer/hideTaskbar", {L"Hide the Windows taskbar while NotNow Shell runs", L"Скрывать панель задач Windows, пока работает NotNow Shell"}},
         {L"explorer/startMenu", {L"Keep the Windows Start menu (Win key) with the taskbar hidden", L"Оставить меню «Пуск» Windows (клавиша Win) при скрытой панели задач"}},
-        {L"desktop/own", {L"Use the NotNow desktop (icons and live wallpaper) instead of Explorer's", L"Использовать рабочий стол NotNow (иконки, живые обои) вместо стола Проводника"}},
         {L"notifications/keepHistory", {L"Keep the notification history on disk", L"Хранить историю уведомлений на диске"}},
         {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
         {L"clipboard/limit", {L"Clipboard entries kept", L"Записей в истории буфера"}},
@@ -131,14 +124,6 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/density", {L"Row density", L"Плотность строк"}},
         {L"appearance/danger", {L"Danger colour (hex)", L"Цвет опасности (hex)"}},
         {L"appearance/warning", {L"Warning colour (hex)", L"Цвет предупреждения (hex)"}},
-        {L"actions/convert.png", {L"Files actions: Convert to PNG", L"Действия с файлами: Конвертировать в PNG"}},
-        {L"actions/convert.jpeg", {L"Files actions: Convert to JPEG", L"Действия с файлами: Конвертировать в JPEG"}},
-        {L"actions/convert.webp", {L"Files actions: Convert to WebP", L"Действия с файлами: Конвертировать в WebP"}},
-        {L"actions/convert.bmp", {L"Files actions: Convert to BMP", L"Действия с файлами: Конвертировать в BMP"}},
-        {L"actions/convert.tiff", {L"Files actions: Convert to TIFF", L"Действия с файлами: Конвертировать в TIFF"}},
-        {L"actions/compress", {L"Files actions: Compress", L"Действия с файлами: Сжать"}},
-        {L"actions/resize", {L"Files actions: Resize", L"Действия с файлами: Изменить размер"}},
-        {L"actions/rename", {L"Files actions: Rename", L"Действия с файлами: Переименовать"}},
         {L"quick/wifi", {L"Quick settings tile: Wi-Fi", L"Плитка быстрых настроек: Wi-Fi"}},
         {L"quick/bluetooth", {L"Quick settings tile: Bluetooth", L"Плитка быстрых настроек: Bluetooth"}},
         {L"quick/airplane", {L"Quick settings tile: Airplane mode", L"Плитка быстрых настроек: В самолёте"}},
@@ -237,9 +222,6 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
         return value == L"maximized" ? tr::pick(L"While a window is maximized", L"Когда окно развёрнуто")
                : value == L"always"  ? tr::pick(L"Always (shows at the edge or while Win is held)", L"Всегда (появляется у края или по Win)")
                                      : tr::pick(L"Never", L"Никогда");
-    if (field.section == L"actions" && field.key == L"gamePause") return value == L"off" ? tr::pick(L"Keep working", L"Не ставить на паузу") : tr::pick(L"Pause", L"Ставить на паузу");
-    if (field.section == L"actions")
-        return value == L"favorite" ? tr::pick(L"Favorite (first in the list)", L"Избранное (первым в списке)") : value == L"hidden" ? tr::pick(L"Hidden", L"Скрыто") : tr::pick(L"Shown", L"Показывать");
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
     if (field.section == L"wallpapers" && field.key == L"fit")

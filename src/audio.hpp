@@ -17,9 +17,38 @@ struct IAudioMeter : public IUnknown {
 };
 inline const GUID iidAudioMeter = {0xC02216F6, 0x8C67, 0x4B5B, {0x9D, 0x00, 0xD0, 0x08, 0xE7, 0x3E, 0x00, 0x64}};
 namespace audio {
+// Tells the owner that the volume, the mute state or the default output device changed (the audio service calls from its own
+// threads, so it only raises a flag). Lets a module read the volume once per change instead of asking the service every second.
+class ChangeFlag final : public IAudioEndpointVolumeCallback, public IMMNotificationClient {
+  public:
+    std::atomic<bool> dirty{true};
+    STDMETHODIMP QueryInterface(REFIID iid, void** out) override {
+        if (iid == IID_IUnknown || iid == __uuidof(IAudioEndpointVolumeCallback)) *out = static_cast<IAudioEndpointVolumeCallback*>(this);
+        else if (iid == __uuidof(IMMNotificationClient)) *out = static_cast<IMMNotificationClient*>(this);
+        else { *out = nullptr; return E_NOINTERFACE; }
+        AddRef();
+        return S_OK;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return ++refs_; }
+    STDMETHODIMP_(ULONG) Release() override {
+        auto left = --refs_;
+        if (!left) delete this;
+        return left;
+    }
+    STDMETHODIMP OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA) override { dirty = true; return S_OK; }
+    STDMETHODIMP OnDeviceStateChanged(LPCWSTR, DWORD) override { dirty = true; return S_OK; }
+    STDMETHODIMP OnDeviceAdded(LPCWSTR) override { return S_OK; }
+    STDMETHODIMP OnDeviceRemoved(LPCWSTR) override { dirty = true; return S_OK; }
+    STDMETHODIMP OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override { dirty = true; return S_OK; }
+    STDMETHODIMP OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override { return S_OK; }
+
+  private:
+    std::atomic<ULONG> refs_{1};
+};
 struct Endpoint {
     IMMDeviceEnumerator* enumerator = nullptr;
     IAudioEndpointVolume* volume = nullptr;
+    ChangeFlag* watcher = nullptr; // optional: set before the first connect(); it is released with the endpoint
     std::wstring id, name;
     HRESULT lastError = S_OK;
     Endpoint() = default;
@@ -27,8 +56,12 @@ struct Endpoint {
     Endpoint& operator=(const Endpoint&) = delete;
     ~Endpoint() { close(); }
     void close() {
+        if (volume && watcher) volume->UnregisterControlChangeNotify(watcher);
+        if (enumerator && watcher) enumerator->UnregisterEndpointNotificationCallback(watcher);
         if (volume) volume->Release();
         if (enumerator) enumerator->Release();
+        if (watcher) watcher->Release();
+        watcher = nullptr;
         volume = nullptr;
         enumerator = nullptr;
         id.clear();
@@ -39,6 +72,7 @@ struct Endpoint {
             lastError = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
                                          __uuidof(IMMDeviceEnumerator), (void**)&enumerator);
             if (FAILED(lastError)) return false;
+            if (watcher) enumerator->RegisterEndpointNotificationCallback(watcher);
         }
         IMMDevice* device = nullptr;
         lastError = enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &device);
@@ -57,12 +91,14 @@ struct Endpoint {
         std::wstring next = key;
         CoTaskMemFree(key);
         if (next != id || !volume) {
+            if (volume && watcher) volume->UnregisterControlChangeNotify(watcher);
             if (volume) volume->Release();
             volume = nullptr;
             id = next;
             name = tr::pick(L"Output device", L"Устройство вывода");
             lastError =
                 device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr, (void**)&volume);
+            if (volume && watcher) volume->RegisterControlChangeNotify(watcher);
             IPropertyStore* properties = nullptr;
             if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &properties))) {
                 PROPVARIANT text;

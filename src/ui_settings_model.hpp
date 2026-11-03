@@ -18,7 +18,7 @@ struct Field {
 // A field in this group is a valid setting (themes, reset, validation) that no settings page lists: the colour theme is picked on the Themes page.
 inline constexpr int NoPage = 100;
 inline constexpr int PrivacyGroup = 8; // what is kept on disk: clipboard and notification history
-inline constexpr int FilesGroup = 9; // quick preview and the file actions
+inline constexpr int FilesGroup = 9; // quick preview
 inline constexpr int ExperimentalGroup = 10; // unfinished features: NotNow Files instead of Explorer, glass blur, saved layouts (ordinary fields of this group)
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
@@ -65,6 +65,7 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"overview", L"Mod+Tab", Kind::Hotkey},
         {2, L"keys", L"clipboard", L"Mod+V", Kind::Hotkey},
         {2, L"keys", L"run", L"Mod+R", Kind::Hotkey},
+        {2, L"snip", L"hotkeys", L"0", Kind::Toggle},
         {2, L"keys", L"snip", L"Mod+Shift+S", Kind::Hotkey},
         {2, L"keys", L"snipKey", L"PrintScreen", Kind::Hotkey},
         {2, L"keys", L"files", L"Mod+E", Kind::Hotkey},
@@ -81,13 +82,6 @@ inline const std::vector<Field>& fields() {
         {FilesGroup, L"peek", L"enabled", L"1", Kind::Toggle},
         {FilesGroup, L"peek", L"explorer", L"1", Kind::Toggle},
         {FilesGroup, L"keys", L"peek", L"Space", Kind::Hotkey},
-        {FilesGroup, L"actions", L"explorer", L"1", Kind::Toggle},
-        {FilesGroup, L"keys", L"actions", L"Mod+Shift+A", Kind::Hotkey},
-        {FilesGroup, L"actions", L"explorerMenu", L"0", Kind::Toggle},
-        {FilesGroup, L"actions", L"jpegQuality", L"90", Kind::Number, 1, 100},
-        {FilesGroup, L"actions", L"webpQuality", L"85", Kind::Number, 1, 100},
-        {FilesGroup, L"actions", L"gamePause", L"on", Kind::Choice, 0, 0, {L"on", L"off"}},
-        {FilesGroup, L"actions", L"memoryMb", L"0", Kind::Number, 0, 8192},
         {2, L"keys", L"focusLeft", L"", Kind::Hotkey},
         {2, L"keys", L"focusRight", L"", Kind::Hotkey},
         {2, L"keys", L"focusUp", L"", Kind::Hotkey},
@@ -107,7 +101,6 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"appearance", L"panelHidden", L"", Kind::Text}, // parts of the panel that are not shown (panel edit mode), carried by themes
         {3, L"explorer", L"hideTaskbar", L"1", Kind::Toggle},
         {3, L"explorer", L"startMenu", L"0", Kind::Toggle},
-        {3, L"desktop", L"own", L"0", Kind::Toggle},
         {3, L"modules", L"windows", L"1", Kind::Toggle},
         {3, L"modules", L"panel", L"1", Kind::Toggle},
         {3, L"modules", L"launcher", L"1", Kind::Toggle},
@@ -162,10 +155,10 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"webSearch", L"https://www.google.com/search?q=%s", Kind::Text},
         {5, L"launcher", L"fileIndexMft", L"0", Kind::Toggle},
         {5, L"launcher", L"fileContentFolders", L"", Kind::Text},
-        {PrivacyGroup, L"clipboard", L"enabled", L"1", Kind::Toggle},
+        {PrivacyGroup, L"clipboard", L"enabled", L"0", Kind::Toggle},
         {PrivacyGroup, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
         {PrivacyGroup, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
-        {PrivacyGroup, L"clipboard", L"persist", L"1", Kind::Toggle},
+        {PrivacyGroup, L"clipboard", L"persist", L"0", Kind::Toggle},
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}}, // in Appearance: a page of one setting helped nobody
         {ExperimentalGroup, L"windows", L"layoutMemory", L"0", Kind::Toggle},
         {1, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100},
@@ -187,14 +180,6 @@ inline const std::vector<Field>& fields() {
         {0, L"wallpapers", L"7", L"", Kind::Text},
         {0, L"wallpapers", L"8", L"", Kind::Text},
         {0, L"wallpapers", L"9", L"", Kind::Text},
-        {FilesGroup, L"actions", L"convert.png", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {FilesGroup, L"actions", L"convert.jpeg", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {FilesGroup, L"actions", L"convert.webp", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {FilesGroup, L"actions", L"convert.bmp", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {FilesGroup, L"actions", L"convert.tiff", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {FilesGroup, L"actions", L"compress", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {FilesGroup, L"actions", L"resize", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}},
-        {FilesGroup, L"actions", L"rename", L"normal", Kind::Choice, 0, 0, {L"normal", L"favorite", L"hidden"}}
     };
     return values;
 }

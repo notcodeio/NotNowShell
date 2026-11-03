@@ -16,13 +16,13 @@ inline std::wstring windowsPath() {
 // Wallpaper Engine draws the picture itself and leaves Windows' own wallpaper untouched, so while it runs the colour
 // has to come from what it shows. Its config.json names the selected project; the project folder holds a preview
 // image (project.json "preview", else preview.jpg/png/gif). Returns empty when it is not running or not readable.
-inline std::wstring runningProcessPath(const wchar_t* name) {
+inline std::wstring runningProcessPath(const wchar_t* name, const wchar_t* alternative = nullptr) {
     std::wstring found;
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) return found;
     PROCESSENTRY32W entry{sizeof(entry)};
     for (BOOL more = Process32FirstW(snapshot, &entry); more && found.empty(); more = Process32NextW(snapshot, &entry))
-        if (!_wcsicmp(entry.szExeFile, name))
+        if (!_wcsicmp(entry.szExeFile, name) || (alternative && !_wcsicmp(entry.szExeFile, alternative)))
             if (auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID)) {
                 wchar_t path[MAX_PATH * 2]{};
                 DWORD length = MAX_PATH * 2;
@@ -65,11 +65,35 @@ inline std::wstring widen(const std::string& text) {
     if (length > 0) MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), wide.data(), length);
     return wide;
 }
+inline std::wstring engineImageOf(const std::wstring& exe);
+inline std::wstring configOf(const std::wstring& exe) { return exe.substr(0, exe.find_last_of(L"\\/")) + L"\\config.json"; }
 inline std::wstring engineImage() {
-    auto exe = runningProcessPath(L"wallpaper64.exe");
-    if (exe.empty()) exe = runningProcessPath(L"wallpaper32.exe");
-    if (exe.empty()) return L"";
-    auto config = readSmallFile(exe.substr(0, exe.find_last_of(L"\\/")) + L"\\config.json");
+    // Looking for the engine's process walks every process of the machine, and this runs every few seconds: the answer is kept.
+    // Not running: asked again after 15 s. Running: the picture is read again only when its config.json changed (or after 30 s).
+    static ULONGLONG scannedAt = 0;
+    static std::wstring cachedExe, cachedImage;
+    static FILETIME cachedConfigTime{};
+    ULONGLONG now = GetTickCount64();
+    if (scannedAt) {
+        if (cachedExe.empty() && now - scannedAt < 15000) return L"";
+        if (!cachedExe.empty() && now - scannedAt < 30000) {
+            WIN32_FILE_ATTRIBUTE_DATA data{};
+            if (GetFileAttributesExW(configOf(cachedExe).c_str(), GetFileExInfoStandard, &data) && !CompareFileTime(&data.ftLastWriteTime, &cachedConfigTime))
+                return cachedImage;
+        }
+    }
+    scannedAt = now;
+    cachedExe = runningProcessPath(L"wallpaper64.exe", L"wallpaper32.exe");
+    cachedImage.clear();
+    if (cachedExe.empty()) return L"";
+    WIN32_FILE_ATTRIBUTE_DATA configData{};
+    if (GetFileAttributesExW(configOf(cachedExe).c_str(), GetFileExInfoStandard, &configData)) cachedConfigTime = configData.ftLastWriteTime;
+    cachedImage = engineImageOf(cachedExe);
+    return cachedImage;
+}
+// The picture Wallpaper Engine shows for the engine at `exe` ("" when it cannot be told).
+inline std::wstring engineImageOf(const std::wstring& exe) {
+    auto config = readSmallFile(configOf(exe));
     auto selected = config.find("\"selectedwallpapers\"");
     if (selected == std::string::npos) return L"";
     auto file = widen(jsonString(config, "file", selected));

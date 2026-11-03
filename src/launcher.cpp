@@ -19,9 +19,6 @@
 #include "glass.hpp"
 #include "text_field.hpp"
 #include "night_light.hpp"
-#include "actions_launch.hpp"
-#include "actions_verb.hpp"
-#include "desktop_selection.hpp"
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -120,7 +117,7 @@ static void openFlyout(const wchar_t* exe, const wchar_t* option, FlyoutKind kin
 }
 // The clipboard history watcher (NotNowClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
 static void startClipboardWatcher() {
-    if (!GetPrivateProfileIntW(L"clipboard", L"enabled", 1, host.config)) return;
+    if (!GetPrivateProfileIntW(L"clipboard", L"enabled", 0, host.config)) return;
     if (FindWindowExW(HWND_MESSAGE, nullptr, L"NotNow.ClipWatch", nullptr)) return;
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -131,29 +128,6 @@ static void startClipboardWatcher() {
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, directory.c_str(), &si, &pi)) {
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-    }
-}
-// [desktop] own=1: NotNowDesktop.exe is the desktop (icons, live wallpaper shows through); it ends with the core, one copy per
-// user. Started at start and after a reload, closed when the setting goes back to 0 (it gives Explorer's icons back).
-static void applyDesktop() {
-    bool on = GetPrivateProfileIntW(L"desktop", L"own", 0, host.config) != 0;
-    HWND existing = FindWindowW(L"NotNow.Desktop", nullptr);
-    if (!on) {
-        if (existing) PostMessageW(existing, WM_CLOSE, 0, 0);
-        return;
-    }
-    if (existing) return;
-    wchar_t path[MAX_PATH];
-    GetModuleFileNameW(nullptr, path, MAX_PATH);
-    std::wstring directory = path;
-    directory.resize(directory.find_last_of(L"\\/"));
-    auto exe = directory + L"\\NotNowDesktop.exe";
-    auto line = L"\"" + exe + L"\" --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + host.config + L"\"";
-    STARTUPINFOW si{sizeof(si)};
-    PROCESS_INFORMATION pi{};
-    if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, directory.c_str(), &si, &pi)) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
     }
@@ -949,7 +923,7 @@ static bool explorerListFocused() {
     if (!top) return false;
     wchar_t cls[64]{};
     GetClassNameW(top, cls, 64);
-    bool explorer = !wcscmp(cls, L"CabinetWClass"), desktop = !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || desktopsel::isHost(cls);
+    bool explorer = !wcscmp(cls, L"CabinetWClass"), desktop = !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW");
     if (!explorer && !desktop) return false;
     GUITHREADINFO info{sizeof(info)};
     if (!GetGUIThreadInfo(GetWindowThreadProcessId(top, nullptr), &info) || !info.hwndFocus) return false;
@@ -963,29 +937,6 @@ static bool explorerListFocused() {
 static bool peekSpaceWanted() {
     if (peekPlain && GetTickCount64() - winkeys::previousKeyAt() < 700) return false;
     return explorerListFocused();
-}
-// The Actions chord ([keys] actions) on the selection in Explorer / on the desktop: NotNowActions.exe reads the selection itself.
-static void bindActions(HWND w, const wchar_t* config, BOOL shell) {
-    unbind(w, 12);
-    if (shell || safemode::active() || GetPrivateProfileIntW(L"actions", L"explorer", 1, config) == 0) return;
-    UINT mods = 0, vk = 0;
-    if (!parseHotkey(ini(config, L"keys", L"actions", L"Mod+Shift+A"), mods, vk, modifierFor(config, shell))) return;
-    winkeys::add(w, 12, mods, vk, false, explorerListFocused);
-}
-static void openActionsForExplorer() {
-    if (!peekTop) return;
-    auto arguments = L"--explorer --hwnd " + std::to_wstring((unsigned long long)peekTop.load()) + L" --focus " + std::to_wstring((unsigned long long)peekFocus.load()) +
-                     L" --config \"" + std::wstring(host.config) + L"\"";
-    run(window, L"NotNowActions.exe", arguments.c_str());
-}
-// The classic Explorer menu item follows [actions] explorerMenu (off by default).
-static void syncActionsVerb(const wchar_t* config) {
-    wchar_t exe[MAX_PATH * 2];
-    GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
-    std::wstring folder = exe;
-    folder.resize(folder.find_last_of(L"\\/") + 1);
-    actionsverb::sync(actionsverb::ProductRoot, GetPrivateProfileIntW(L"actions", L"explorerMenu", 0, config) != 0, folder + L"NotNowActions.exe", config,
-                      tr::pick(L"NotNow Actions…", L"NotNow Shell — действия…"));
 }
 static void bindPeek(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 11);
@@ -1011,6 +962,7 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     bool launcherKey = true;
     for (int id = 1; id <= 6; ++id) {
         unbind(w, id);
+        if (id == 6 && GetPrivateProfileIntW(L"clipboard", L"enabled", 0, config) == 0) continue; // history off: Win+V stays Windows' own
         bool ok = bind(w, id, config, keys[id - 1].key, keys[id - 1].fallback, shell);
         if (id == 1) launcherKey = ok;
     }
@@ -1025,21 +977,22 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
             startupLog(Host{w, config, FALSE}, L"NotNow Shell: Win+Tab could not be taken from Task View");
     }
     unbind(w, 8);
-    bind(w, 8, config, L"run", L"Mod+R", shell); // the Run window replaces Windows' own
+    bind(w, 8, config, L"run", L"Mod+R", shell); // opens the launcher: type a command or a program and press Enter
+    // [snip] hotkeys=1 hands Win+Shift+S and PrintScreen to NotNow's screenshot tool (off by default: they stay Windows' own).
+    bool snipKeys = GetPrivateProfileIntW(L"snip", L"hotkeys", 0, config) != 0;
     unbind(w, 9);
-    bind(w, 9, config, L"snip", L"Mod+Shift+S", shell); // the screenshot tool replaces the Snipping Tool
+    if (snipKeys) bind(w, 9, config, L"snip", L"Mod+Shift+S", shell);
     // The same tool on a key of its own (PrintScreen): an ordinary hotkey, no Win chord and no keyboard hook, so it also works where
     // the hook is off or blind: a fullscreen game (the hook is removed on purpose) and windows run as administrator.
     unbind(w, 13);
-    bind(w, 13, config, L"snipKey", L"PrintScreen", shell);
+    if (snipKeys) bind(w, 13, config, L"snipKey", L"PrintScreen", shell);
     unbind(w, 14);
     bind(w, 14, config, L"terminal", L"Mod+Enter", shell); // NotNow Terminal
     unbind(w, 10);
     bind(w, 10, config, L"files", L"Mod+E", shell); // Win+E opens the chosen file manager, not Explorer
     bindBlocked(w, config, shell);
     bindPeek(w, config, shell);
-    bindActions(w, config, shell);
-    syncActionsVerb(config);
+    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\Classes\\SystemFileAssociations\\image\\shell\\NotNowActions"); // the removed Actions tool left a menu item in early builds
     return launcherKey;
 }
 // Keep the top edge fixed and shrink the list to the rows actually shown.
@@ -1105,6 +1058,7 @@ static std::wstring recentFilesPath() { return std::wstring(host.config) + L".fi
 static void loadRecentFiles() {
     if (recentFilesLoaded) return;
     recentFilesLoaded = true;
+    if (!GetPrivateProfileIntW(L"launcher", L"history", 1, host.config)) return; // history off: nothing is read or kept for files either
     recentFiles = history::load(recentFilesPath());
 }
 static int fileState = 0; // last state the helper reported: 0 unknown / off, 1 building, 2 ready
@@ -1412,8 +1366,10 @@ static void execute() {
         auto hit = entry(results[selected]); // a copy: filter() may replace the hits
         bool ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
         loadRecentFiles();
-        history::record(recentFiles, hit.target);
-        history::save(recentFilesPath(), recentFiles);
+        if (GetPrivateProfileIntW(L"launcher", L"history", 1, host.config)) {
+            history::record(recentFiles, hit.target);
+            history::save(recentFilesPath(), recentFiles);
+        }
         if (alt) copyText(hit.target);
         else if (ctrl) revealFile(hit.target);
         else if (hit.dir && host.shell)
@@ -2366,7 +2322,7 @@ static void appMenu(size_t index, POINT at) {
     App app = onApp ? entry(results[index]) : App{}; // a copy: compose() rebuilds the list
     bool file = onApp && app.target.find(L'\\') != std::wstring::npos && app.target.rfind(L"store:", 0) != 0 &&
                 app.target.rfind(L"action:", 0) != 0 && GetFileAttributesW(app.target.c_str()) != INVALID_FILE_ATTRIBUTES;
-    enum { Open = 1, Pin, Hide, Locate, Remove, Add, CopyPath, Actions };
+    enum { Open = 1, Pin, Hide, Locate, Remove, Add, CopyPath };
     auto item = [](int id, const wchar_t* label, bool danger = false) {
         ui::MenuItem entry;
         entry.id = id;
@@ -2389,7 +2345,6 @@ static void appMenu(size_t index, POINT at) {
         items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
         items.push_back(item(Locate, tr::pick(L"Show in folder", L"Показать в папке")));
         items.push_back(item(CopyPath, tr::pick(L"Copy path", L"Копировать путь")));
-        if (!app.dir) items.push_back(item(Actions, tr::pick(L"Actions…", L"Действия…")));
     } else if (onApp) {
         items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
         items.push_back(item(Pin, app.pinned ? tr::pick(L"Unpin from the top", L"Открепить") : tr::pick(L"Pin to the top", L"Закрепить вверху")));
@@ -2440,13 +2395,6 @@ static void appMenu(size_t index, POINT at) {
         else members.push_back(app.target);
         storeTabs();
         filter(true);
-    } else if (id == Actions) {
-        wchar_t exe[MAX_PATH * 2];
-        GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
-        std::wstring folder = exe;
-        folder.resize(folder.find_last_of(L"\\/") + 1);
-        actionslaunch::launchAsync(folder + L"NotNowActions.exe", L"--config \"" + std::wstring(host.config) + L"\"", {app.target});
-        hideWindow();
     } else if (id == CopyPath) {
         copyText(app.target);
         hideWindow();
@@ -2605,12 +2553,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (a == 4) openFlyout(L"NotNowQuick.exe", L"--center", FlyoutClock);
             else if (a == 5 || a == 7) openFlyout(L"NotNowOverview.exe", L"");
             else if (a == 6) openFlyout(L"NotNowClip.exe", L"--show"); // stands in the middle of the screen by design (clip.cpp centred())
-            else if (a == 8) openFlyout(L"NotNowRun.exe", L"");
+            else if (a == 8) open();
             else if (a == 9 || a == 13) openFlyout(L"NotNowSnip.exe", L"");
             else if (a == 14) openTerminal(false);
             else if (a == 10) command(host, OpenFiles);
             else if (a == 11) openPeekForExplorer();
-            else if (a == 12) openActionsForExplorer();
             else open();
             return 0;
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back
@@ -3053,7 +3000,6 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         OutputDebugStringW(L"NotNow Shell: launcher hotkey unavailable; open it from the panel.\n");
     applyNightLight();
     startClipboardWatcher();
-    applyDesktop();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
@@ -3102,7 +3048,6 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         bindKeys(window, host.config, host.shell);
         applyNightLight();
-        applyDesktop();
         updateHotkeyLabel();
         apps.clear();
         hits.clear();
