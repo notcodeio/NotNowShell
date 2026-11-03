@@ -4,6 +4,7 @@
 // (arrows, Home/End, Enter, Space, Right/Left, Esc), dismissal by a click outside, placement beside the panel
 // bar on any edge. `popup()` runs its own message loop and returns the chosen id (0 = nothing chosen), like
 // TrackPopupMenu with TPM_RETURNCMD. When Direct2D is unavailable it falls back to a native menu of the same items.
+#include <functional>
 #include "ui_kit.hpp"
 #include "vsync.hpp"
 #include "glyphs.hpp"
@@ -16,6 +17,7 @@ struct MenuItem {
     glyphs::Kind glyph = glyphs::Kind::None;
     bool separator = false, disabled = false, danger = false;
     bool info = false; // plain text in the card ("Why is this window here?"): drawn at full ink, never selectable
+    bool stays = false; // with MenuPlacement::onStay: a click calls it and the menu stays open (a ticked list)
     std::vector<MenuItem> sub;
     std::wstring description;
     static MenuItem line() {
@@ -32,11 +34,15 @@ struct MenuPlacement {
     RECT parent{};
     bool hasBeside = false;
     bool aboveRight = false; // `at` is the top-right corner of a button: the card opens above it, right edges aligned
+    // A click on a `stays` row calls this with the row's id and the live list (change `detail`/`label` of rows here); the menu redraws and stays.
+    std::function<void(int, std::vector<MenuItem>&)> onStay;
 };
 namespace menu_detail {
 constexpr UINT_PTR Tick = 1;
 struct Menu {
     const std::vector<MenuItem>* items = nullptr;
+    std::vector<MenuItem> live; // copy of the list the caller may change through `onStay`
+    std::function<void(int, std::vector<MenuItem>&)> onStay;
     Style st;
     render::Device* device = nullptr;
     render::Surface surface;
@@ -191,6 +197,11 @@ inline void activate(Menu& m, int index) {
     if (index < 0 || index >= (int)m.items->size()) return;
     const auto& item = (*m.items)[index];
     if (!selectable(item)) return;
+    if (item.stays && m.onStay) {
+        m.onStay(item.id, m.live);
+        wake(m);
+        return;
+    }
     if (item.sub.empty()) {
         m.result = item.id;
         m.done = true;
@@ -391,6 +402,11 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     } registration{instance};
     Menu m;
     m.items = &items;
+    if (where.onStay) {
+        m.live = items;
+        m.items = &m.live;
+        m.onStay = where.onStay;
+    }
     m.st = st;
     m.device = &device;
     m.nested = where.hasBeside;

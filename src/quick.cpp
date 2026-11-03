@@ -1358,6 +1358,7 @@ static void showCustomize(POINT at, bool aboveRight = false) {
         m.id = id;
         m.label = label;
         m.detail = on ? L"✓" : L"";
+        m.stays = true; // the list stays open: several rows can be changed in one go
         list.push_back(m);
     };
     ui::MenuItem head;
@@ -1373,23 +1374,29 @@ static void showCustomize(POINT at, bool aboveRight = false) {
     ui::MenuPlacement where;
     where.at = at;
     where.aboveRight = aboveRight;
+    where.onStay = [](int chosen, std::vector<ui::MenuItem>& rows) {
+        if (chosen >= 200 && chosen < 200 + TileCount) {
+            int id = TileWifi + chosen - 200;
+            auto found = std::find(tileOrder.begin(), tileOrder.end(), id);
+            if (found != tileOrder.end()) tileOrder.erase(found);
+            else tileOrder.push_back(id);
+            writeTileOrder();
+        } else if (chosen == 100 || chosen == 101) {
+            shownSliders ^= 1u << (chosen - 100);
+            writeSetting(L"quick", L"sliders", quick::shown::join(shownSliders, sliderNames, 2).c_str());
+        } else
+            return;
+        for (auto& row : rows) {
+            if (row.id == 100 || row.id == 101) row.detail = shownSliders & (1u << (row.id - 100)) ? L"✓" : L"";
+            else if (row.id >= 200 && row.id < 200 + TileCount) row.detail = tileShown(TileWifi + row.id - 200) ? L"✓" : L"";
+        }
+        selected = -1;
+        relayout();
+    };
     menuOpen = true;
-    int chosen = ui::popup(device, style, window, list, where);
+    ui::popup(device, style, window, list, where);
     menuOpen = false;
     returnFocus();
-    if (chosen >= 200 && chosen < 200 + TileCount) {
-        int id = TileWifi + chosen - 200;
-        auto at = std::find(tileOrder.begin(), tileOrder.end(), id);
-        if (at != tileOrder.end()) tileOrder.erase(at);
-        else tileOrder.push_back(id);
-        writeTileOrder();
-    } else if (chosen == 100 || chosen == 101) {
-        shownSliders ^= 1u << (chosen - 100);
-        writeSetting(L"quick", L"sliders", quick::shown::join(shownSliders, sliderNames, 2).c_str());
-    } else
-        return;
-    selected = -1;
-    relayout();
 }
 // Display modes through DisplaySwitch.exe (what Win+P does): PC screen only, duplicate, extend, second screen only.
 static void chooseProjection(POINT at) {

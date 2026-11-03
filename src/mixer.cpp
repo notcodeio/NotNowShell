@@ -490,6 +490,7 @@ static RECT deviceNameRect(int width) {
     auto line = rowRect(0, width);
     return RECT{px(16 + 36 + 14), line.top + px(6), width - px(16 + 46), line.top + px(32)};
 }
+static bool menuOpen = false;
 static void deviceMenu() {
     auto devices = audio::outputs();
     deviceCount = (int)devices.size();
@@ -508,7 +509,9 @@ static void deviceMenu() {
     ui::MenuPlacement where;
     where.at = POINT{name.left, name.bottom};
     ClientToScreen(window, &where.at);
+    menuOpen = true;
     int id = ui::popup(device, style, window, items, where);
+    menuOpen = false;
     SetForegroundWindow(window);
     if (id > 0 && id <= (int)devices.size() && !devices[id - 1].current && audio::setDefaultOutput(devices[id - 1].id)) {
         anims.clear(); // a new device: sessions and levels are read again from scratch
@@ -687,7 +690,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 kick();
             } else if (part == PartSettings) {
                 press.down(SettingsKey);
-                run(w, L"ms-settings:sound");
+                // This process exits right after the click: a queued launch (run) could be cut off before the shell took it.
+                launchNow(nullptr, L"ms-settings:sound");
                 startClose();
             }
             return 0;
@@ -723,7 +727,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_ACTIVATE:
             if (LOWORD(a) == WA_INACTIVE) {
-                if (activated && dragging < 0) startClose();
+                if (activated && dragging < 0 && !menuOpen) startClose(); // the device menu takes the activation while it is open
             } else
                 activated = true;
             return 0;
