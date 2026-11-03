@@ -8,6 +8,7 @@
 #include "ui_why_card.hpp"
 #include "ui_tooltip.hpp"
 #include "ui_task_preview.hpp"
+#include "ui_panel_editor.hpp"
 #include "panel_pins.hpp"
 #include <propsys.h>
 #include "ui_tiling_feedback.hpp"
@@ -82,6 +83,14 @@ struct Panel {
     // Edit mode: a whole part of the bar (panel::Block) held by the pointer, or -1; `donePressed` while the button is held.
     int dragBlock = -1;
     bool blockMoved = false, donePressed = false, editGestureRecorded = false;
+    // Edit-mode motion: where each part stood in the last layout (along the bar), how far it still has to glide to its new place,
+    // and for the held part where the pointer is and where it was grabbed.
+    float blockShift[panel::BlockCount]{};
+    long blockPos[panel::BlockCount]{};
+    bool blockPosKnown = false;
+    long grabOffset = 0, pointerAxis = 0;
+    float heldPos = 0; // where the held part is drawn along the bar: eases toward the pointer every frame (a mouse reports less often than the screen refreshes)
+    int heldFor = -1;  // the part `heldPos` belongs to
     int overflowPressed = 0;
     // Vertical panels show a window as its icon: handle (owned only when it came from SHGetFileInfo) and D2D bitmap.
     struct TaskIcon {
@@ -113,6 +122,9 @@ struct Panel {
     ULONGLONG coverAt = 0; // the covering-window check costs ~0.3 ms (cross-process window calls): redone at most every 150 ms, at once on a foreground change
     bool covered = false;
     UINT autoHideInterval = 0;
+    ui::Style buttonStyle; // Style::init reads the INI a dozen times: kept for a second instead of being rebuilt on every frame
+    int buttonStyleDpi = 0;
+    ULONGLONG buttonStyleAt = 0;
     panel::Layout layout;
     bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
     bool clockOver = false, clockPressed = false; // the clock opens the notification centre
@@ -120,7 +132,6 @@ struct Panel {
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
     int hoverKey = ui::Press::None;
     std::map<int, float> hoverAmounts;
-    ULONGLONG easeAt = 0; // tick of the last timer-6 step
     // `slide` is the displayed offset (0 in place, 1 outside), not a linear progress that changes meaning on reversal.
     RECT bandRect{};
     autohide::State hide;
@@ -128,6 +139,8 @@ struct Panel {
     float slide = 0.f;
     motion::DirectedSlide slideMotion;
     vsync::Pump slidePump;
+    vsync::Pump motionPump; // frames of the eased hover and the editor motion (timer 6 is only the fallback)
+    double easeMs = 0;
 };
 static Host host;
 static std::vector<Panel*> panels;
@@ -162,6 +175,10 @@ static ULONGLONG saveFailedUntil = 0;
 static int trayKept = 0; // tray length remembered while edit mode hides the tray window
 static autohide::Mode autoHide = autohide::Mode::Off; // [appearance] panelAutoHide
 static foregroundcontext::State applicationFront;
+static ui::PanelEditorCard editorCard; // sliders and chips beside the bar while it is edited
+static void editorShow();
+static void editorSync();
+static std::wstring partName(panel::Block b);
 static std::wstring fontFace = L"Segoe UI";
 static render::Device device;
 static ui::TilingOverlay tilingOverlay;
@@ -464,7 +481,7 @@ static void keepWorkArea(Panel* p) {
     tellDesktop();
 }
 // ---- Auto-hide (panel_autohide.hpp) ----
-constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8;
+constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66;
 static void refresh(Panel* p);
 static void openFlyoutAt(HWND owner, const wchar_t* exe, const wchar_t* option, FlyoutKind kind);
 static void updatePanelLayout(Panel* p);
@@ -548,9 +565,19 @@ static bool onInputDesktop() {
     return same;
 }
 static bool ourPopupInFront() {
+    // Asked on every auto-hide tick: the class of a window does not change, so the answer for the same window is kept for half a second.
+    static HWND lastWindow = nullptr;
+    static bool lastAnswer = false;
+    static ULONGLONG lastAt = 0;
+    HWND front = GetForegroundWindow();
+    ULONGLONG now = GetTickCount64();
+    if (front && front == lastWindow && now - lastAt < 500) return lastAnswer;
     wchar_t cls[64]{};
-    GetClassNameW(GetForegroundWindow(), cls, 64);
-    return !wcsncmp(cls, L"NotNow Shell.", std::size(L"NotNow Shell.") - 1) || !wcscmp(cls, L"Shell_TrayWnd");
+    GetClassNameW(front, cls, 64);
+    lastWindow = front;
+    lastAt = now;
+    lastAnswer = !wcsncmp(cls, L"NotNow Shell.", std::size(L"NotNow Shell.") - 1) || !wcscmp(cls, L"Shell_TrayWnd");
+    return lastAnswer;
 }
 static void autoHideTick(Panel* p) {
     auto now = GetTickCount64();
@@ -878,9 +905,52 @@ static int panelInputRadius(const Panel* p, const RECT& bar) {
     int half=std::max(0L,std::min(bar.right-bar.left,bar.bottom-bar.top)/2);
     return p->direct ? std::min(half,MulDiv(glassOn ? (int)glass::Radius : panelRadius,p->dpi,96)) : 0;
 }
+static long blockStart(const Panel* p, int b) {
+    const RECT& r = p->layout.block[b];
+    return panel::isVertical(edge) ? r.top : r.left;
+}
+// A part that changed place in the edit session does not jump: it starts where it stood and glides (timer 6 eases `blockShift` to 0).
+static void trackBlockMotion(Panel* p) {
+    bool any = false;
+    for (int b = 0; b < panel::BlockCount; ++b) {
+        const RECT& r = p->layout.block[b];
+        bool shown = r.right > r.left && r.bottom > r.top;
+        long now = shown ? blockStart(p, b) : LONG_MIN;
+        if (editing && p->blockPosKnown && shown && p->blockPos[b] != LONG_MIN && !ui::reducedMotion())
+            p->blockShift[b] = std::clamp(p->blockShift[b] + (float)(p->blockPos[b] - now), -4000.f, 4000.f);
+        else if (!editing || !shown)
+            p->blockShift[b] = 0.f;
+        p->blockPos[b] = now;
+        any |= std::fabs(p->blockShift[b]) >= .5f;
+    }
+    p->blockPosKnown = editing;
+    if (any) SetTimer(p->w, 6, 15, nullptr);
+}
+// How far the held part is from its slot: it follows the pointer along the bar, kept inside the bar.
+static long heldTarget(const Panel* p) {
+    bool vertical = panel::isVertical(edge);
+    const RECT& r = p->layout.block[p->dragBlock];
+    long length = vertical ? r.bottom - r.top : r.right - r.left;
+    long from = vertical ? p->layout.bar.top : p->layout.bar.left, to = vertical ? p->layout.bar.bottom : p->layout.bar.right;
+    return std::clamp(p->pointerAxis - p->grabOffset, from, std::max(from, to - length));
+}
+static float heldDelta(const Panel* p) {
+    if (p->dragBlock < 0 || !p->dragging) return 0.f;
+    float position = p->heldFor == p->dragBlock ? p->heldPos : (float)heldTarget(p);
+    return position - (float)blockStart(p, p->dragBlock);
+}
+// One frame of the held part: it chases the pointer (about 25 ms behind) instead of jumping to each mouse report.
+static bool stepHeld(Panel* p, float dt) {
+    if (!(editing && p->dragBlock >= 0 && p->dragging)) { p->heldFor = -1; return false; }
+    float target = (float)heldTarget(p);
+    if (p->heldFor != p->dragBlock || ui::reducedMotion()) { p->heldFor = p->dragBlock; p->heldPos = target; return true; }
+    p->heldPos += (target - p->heldPos) * (1.f - std::exp(-dt * 40.f));
+    return true;
+}
 static void updatePanelLayout(Panel* p) {
     p->layout = layoutFor(p);
     p->taskRects = p->layout.tasks;
+    trackBlockMotion(p);
     // Alpha-only margins still receive mouse input across processes. A native region excludes those pixels.
     p->inputShape.apply(p->w,p->layout.bar,panelInputRadius(p,p->layout.bar));
 }
@@ -890,6 +960,7 @@ static void repaintAll() {
         updatePanelLayout(q);
         InvalidateRect(q->w, nullptr, FALSE);
     }
+    if (editing) editorSync();
 }
 static bool saveResult(bool ok) {
     saveFailedUntil = ok ? 0 : GetTickCount64()+5000;
@@ -998,6 +1069,7 @@ static void setEditing(bool on) {
             RemovePropW(p->w, L"NotNow.PanelEditing");
     }
     repaintAll();
+    if (on) editorShow(); else editorCard.hide();
     PostMessageW(host.window, EV_REFRESH, 0, 0);
     if(on && !panels.empty()) { SetForegroundWindow(panels.front()->w); SetFocus(panels.front()->w); }
     if(!on) {
@@ -1043,6 +1115,58 @@ static void changeDraftHeight(int delta) {
     int next=std::clamp(panelHeight+delta,28,90);
     if(next==panelHeight)return;
     rememberEdit(); panelHeight=next; for(auto p:panels)place(p); repaintAll();
+}
+// ---- the card with the sliders (ui_panel_editor.hpp): it only passes numbers, the draft lives here ----
+static ui::PanelEditorCard::Values editorValues() {
+    ui::PanelEditorCard::Values v;
+    v.height = panelHeight;
+    v.content = lengthContent;
+    v.percent = lengthPercent;
+    v.align = panelAlign;
+    v.radius = panelRadius;
+    v.hidden = partsHidden;
+    v.canUndo = !editUndo.empty();
+    for (int i = 0; i < ui::PanelEditorCard::PartCount && i < panel::BlockCount; ++i) v.parts[i] = partName((panel::Block)i);
+    return v;
+}
+static void editorSync() { editorCard.update(editorValues()); }
+static void editorShow() {
+    if (panels.empty()) return;
+    auto p = panels.front();
+    RECT window{};
+    GetWindowRect(p->w, &window);
+    if (p->layout.bar.right == 0) p->layout = layoutFor(p);
+    RECT bar{window.left + p->layout.bar.left, window.top + p->layout.bar.top, window.left + p->layout.bar.right, window.top + p->layout.bar.bottom};
+    ui::Style style;
+    style.init(host.config, p->dpi);
+    auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
+                                        : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
+    ui::PanelEditorCard::Actions actions;
+    actions.height = [](int value, bool first) {
+        if (first) rememberEdit();
+        if (value == panelHeight) return;
+        panelHeight = value;
+        for (auto q : panels) place(q);
+        repaintAll();
+    };
+    actions.length = [](bool content, int percent, bool first) {
+        if (first) rememberEdit();
+        lengthContent = content;
+        lengthPercent = percent;
+        repaintAll();
+    };
+    actions.align = [](int value) { changeDraftAlign(value); };
+    actions.radius = [](int value, bool first) {
+        if (first) rememberEdit();
+        panelRadius = value;
+        repaintAll();
+    };
+    actions.togglePart = [](int part) { changeDraftHidden(part); };
+    actions.undo = [] { undoEdit(); };
+    actions.reset = [] { resetDraftOrder(); };
+    actions.cancel = [] { setEditing(false); };
+    actions.done = [] { finishEditing(); };
+    editorCard.show(device, style, editorValues(), bar, side, actions);
 }
 static void cancelForDisplayChange() { if(editing)setEditing(false); }
 static bool editKey(HWND,WPARAM key,bool ctrl,bool shift) {
@@ -1152,6 +1276,12 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         const RECT& r = l.block[(int)b];
         return r.right > r.left && r.bottom > r.top;
     };
+    // Edit mode: a part that changed place glides there, the held one follows the pointer (a little raised).
+    auto shiftOf = [&](panel::Block b) {
+        bool held = editing && p->dragBlock == (int)b && p->dragging;
+        float along = !editing ? 0.f : held ? heldDelta(p) : p->blockShift[(int)b], lift = held ? -2.5f * s : 0.f;
+        return vertical ? D2D1::Matrix3x2F::Translation(lift, along) : D2D1::Matrix3x2F::Translation(along, lift);
+    };
     float radius = std::min((glassOn ? glass::Radius : (float)panelRadius) * s, (vertical ? l.bar.right - l.bar.left : l.bar.bottom - l.bar.top) / 2.f);
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
     if (glassOn) {
@@ -1174,13 +1304,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     dc->CreateSolidColorBrush(render::color(safemode::active() ? t.warning : t.accent), &accent);
     if (accent && l.logo.right>l.logo.left) {
         float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
-        dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)));
+        dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)) * shiftOf(panel::Block::Logo));
         float outer = 4.6f * s, inner = 2.1f * s;
         dc->DrawRectangle(D2D1::RectF(cx - outer, cy - outer, cx + outer, cy + outer), accent, 1.6f * s);
         dc->FillRectangle(D2D1::RectF(cx - inner, cy - inner, cx + inner, cy + inner), accent);
-        dc->SetTransform(D2D1::Matrix3x2F::Identity());
+        dc->SetTransform(shiftOf(panel::Block::Logo));
     }
     render::release(accent);
+    dc->SetTransform(shiftOf(panel::Block::Logo));
     if (!vertical && l.logo.right-l.logo.left>panel::scale(30,p->dpi)) {
         RECT word = l.logo;
         word.left += (LONG)(30 * s);
@@ -1193,7 +1324,9 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         } else
             render::text(dc, write, L"NOTNOW", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
     }
+    dc->SetTransform(D2D1::Matrix3x2F::Identity());
     }
+    dc->SetTransform(shiftOf(panel::Block::Spaces));
     for (size_t i = 0; i < l.spaces.size(); ++i) {
         float held = p->press.of(PressSpace + (int)i);
         auto cell = ui::pressedBox(render::rect(l.spaces[i]), held, s);
@@ -1215,6 +1348,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                      active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
                      active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
+    dc->SetTransform(shiftOf(panel::Block::Tasks));
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
         bool focused = buttonFocused(p, p->tasks[i]);
         {
@@ -1299,6 +1433,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             continue;
         }
     }
+    dc->SetTransform(shiftOf(panel::Block::Mode));
     if (windowModule && shownPart(panel::Block::Mode) && l.mode.right>l.mode.left) {
         // Tiling state as a glyph (no word to translate or to squeeze into a vertical panel): three tiles while the
         // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
@@ -1324,6 +1459,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::release(ink);
         }
     }
+    dc->SetTransform(shiftOf(panel::Block::Clock));
     if (shownPart(panel::Block::Clock)) {
     SYSTEMTIME now;
     GetLocalTime(&now);
@@ -1353,6 +1489,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
                  DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
+    dc->SetTransform(D2D1::Matrix3x2F::Identity());
     if (editing) {
         // Every part is a frame to grab; the one in the hand is filled. The tray window is hidden, so its frame is labelled.
         for (int i = 0; i < panel::BlockCount; ++i) {
@@ -1360,6 +1497,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             if (r.right <= r.left || r.bottom <= r.top) continue;
             auto box = render::rect(r);
             box = D2D1::RectF(box.left + 1 * s, box.top + 1 * s, box.right - 1 * s, box.bottom - 1 * s);
+            dc->SetTransform(shiftOf((panel::Block)i));
             bool held = p->dragBlock == i || editSelected==i;
             render::fillRound(dc, box, ui::radius::Button * s, render::color(t.accent, held ? .24f : .07f));
             render::strokeRound(dc, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), ui::radius::Button * s,
@@ -1375,8 +1513,13 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             }
         }
     }
-    ui::Style buttonStyle; buttonStyle.init(host.config, p->dpi);
-    ui::Canvas buttons{dc, write, buttonStyle};
+    dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    if (!p->buttonStyleDpi || p->buttonStyleDpi != p->dpi || GetTickCount64() - p->buttonStyleAt > 1000) {
+        p->buttonStyle.init(host.config, p->dpi);
+        p->buttonStyleDpi = p->dpi;
+        p->buttonStyleAt = GetTickCount64();
+    }
+    ui::Canvas buttons{dc, write, p->buttonStyle};
     auto button = [&](RECT r, const wchar_t* text, int key, bool primary = false) {
         if (r.right <= r.left) return;
         ui::State state; state.hot = p->hoverAmounts[key]; state.pressed = p->press.of(key);
@@ -2067,7 +2210,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }
                 int threshold = MulDiv(5, p->dpi, 96);
                 if (!p->dragging && (abs(pt.x - p->dragFrom.x) > threshold || abs(pt.y - p->dragFrom.y) > threshold)) p->dragging = true;
-                if (p->dragging) dragBlockTo(p, pt);
+                if (p->dragging) {
+                    p->pointerAxis = panel::isVertical(edge) ? pt.y : pt.x;
+                    dragBlockTo(p, pt);
+                    InvalidateRect(w, nullptr, FALSE); // the held part follows the pointer
+                }
                 return 0;
             }
             if (editing) {
@@ -2135,6 +2282,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             p->modePressed = p->clockPressed = false;
             p->overflowPressed=0;
+            if (editing && p->dragBlock >= 0 && p->dragging) { // let go: the part glides from the pointer into its slot
+                p->blockShift[p->dragBlock] = heldDelta(p);
+                SetTimer(w, 6, 15, nullptr);
+            }
             p->dragWindow = nullptr;
             p->dragging = false;
             p->dragBlock = -1;
@@ -2183,6 +2334,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     if (PtInRect(&p->layout.block[i], pt)) {
                         p->dragBlock = i;
                         p->blockMoved = false;
+                        p->grabOffset = (panel::isVertical(edge) ? pt.y : pt.x) - blockStart(p, i);
+                        p->pointerAxis = panel::isVertical(edge) ? pt.y : pt.x;
                         SetCapture(w);
                         break;
                     }
@@ -2221,20 +2374,34 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }
                 return 0;
             }
-            if (a == 6) { // eased hover of the clock and the tiling badge
+            if (a == 6 || a == MotionFrame) { // eased hover of the clock and the tiling badge, glide of the edited parts
+                // Frames come from the vblank pump (even at any refresh rate); the 15 ms timer only starts it.
+                if (a == MotionFrame) p->motionPump.ack();
+                else if (p->motionPump.start(w, WM_TIMER, MotionFrame)) {
+                    p->motionPump.enable(true);
+                    KillTimer(w, 6);
+                    return 0;
+                }
                 bool busy = false;
-                // The kit's shared hover speed, independent of the timer rate; instant with reduced motion.
-                ULONGLONG tick = GetTickCount64();
-                float dt = p->easeAt ? std::min(.05f, (tick - p->easeAt) / 1000.f) : .016f;
-                p->easeAt = tick;
+                // The kit's shared hover speed, independent of the frame rate; instant with reduced motion.
+                double tick = vsync::nowMs();
+                float dt = p->easeMs ? (float)std::min(.05, (tick - p->easeMs) / 1000.0) : .016f;
+                p->easeMs = tick;
                 auto ease = [&](float& value, bool on) { busy |= ui::approach(value, on ? 1.f : 0.f, dt, ui::time::Hover); };
                 ease(p->clockAmount, p->clockOver);
                 ease(p->modeAmount, p->modeHot);
                 for (auto& item : p->hoverAmounts) ease(item.second, item.first == p->hoverKey);
                 busy |= p->press.step(dt, ui::reducedMotion());
+                for (auto& shift : p->blockShift) // parts that changed place in the editor glide in (about 60 ms to settle)
+                    if (shift != 0.f) {
+                        if (ui::reducedMotion() || std::fabs(shift) < .5f) shift = 0.f;
+                        else { shift -= shift * (1.f - std::exp(-dt * 11.f)); busy = true; }
+                    }
+                if (stepHeld(p, dt)) busy = true;
                 if (!busy) {
                     KillTimer(w, 6);
-                    p->easeAt = 0;
+                    p->motionPump.enable(false);
+                    p->easeMs = 0;
                 }
                 InvalidateRect(w, nullptr, FALSE);
                 return 0;
@@ -2415,6 +2582,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_DESTROY:
             p->slidePump.stop();
+            p->motionPump.stop();
             p->preview.destroy();
             dropProxies(p, 0);
             KillTimer(w, SlideTimer);
@@ -2667,6 +2835,7 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     if(editing)setEditing(false);
+    editorCard.destroy();
     Activity active(host);
     livePause.stop();
     wallpapers.stop();
