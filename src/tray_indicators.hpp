@@ -1,0 +1,208 @@
+#pragma once
+// Part of tray.cpp: system module data model, sound, network and layout status
+// ---- Panel modules: keyboard layout, network, sound, battery, file manager ----
+// Explorer's own system icons are not part of the notification protocol, so with the taskbar gone the panel
+// shows them itself. They are slots before the drawer button; `[tray] indicators=` picks them and their order.
+// Sound and battery are two cells wide (icon, then the percentage).
+struct Indicator {
+    enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media, System, Devices } kind;
+    std::wstring text, tip;
+    int level = 0;         // battery or sound percent
+    bool charging = false; // battery: on mains power
+    bool muted = false;    // sound: muted, or no device (level then 0)
+    bool known = true;     // sound: an output device was read
+    int link = 0;          // network: 0 none, 1 Ethernet, 2 Wi-Fi
+    bool playing = false;  // media: a track is playing (the glyph is "pause"), else "play"
+    int cpu = 0, memory = 0, gpu = 0; // system: load in percent (three mini bars)
+    bool gpuKnown = false;
+    int cells() const { return kind == Battery || kind == Sound || kind == Devices ? 2 : 1; }
+    bool same(const Indicator& o) const {
+        return kind == o.kind && text == o.text && tip == o.tip && level == o.level && charging == o.charging &&
+               link == o.link && muted == o.muted && known == o.known && playing == o.playing && cpu == o.cpu && memory == o.memory &&
+               gpu == o.gpu && gpuKnown == o.gpuKnown;
+    }
+};
+static media::Service mediaService; // polls the system media sessions while the module is on (media.hpp)
+static sysmon::Sampler systemSampler; // CPU / memory / GPU load while the `system` module is on (sysmon.hpp)
+constexpr UINT MediaMsg = WM_APP + 32;
+static std::vector<Indicator> indicators;
+static std::vector<battery::Device> deviceList; // the charge of the wireless keyboard, mouse and controllers (UI thread; filled by deviceWorker's messages)
+static std::vector<Indicator::Kind> wantedIndicators;
+static void loadIndicators() {
+    wantedIndicators.clear();
+    // One-time migration: a panel set up before the quick settings existed gets the new module once (the marker keeps it
+    // from coming back when the user removes it).
+    if (GetPrivateProfileIntW(L"tray", L"quickMigrated", 0, host.config) == 0) {
+        auto text = ini(host.config, L"tray", L"indicators", L"");
+        if (!text.empty()) {
+            auto names = traylayout::parse(text);
+            if (std::find(names.begin(), names.end(), L"quick") == names.end() && writeConfigValue(host.config, L"tray", L"indicators", (text + L",quick").c_str()))
+                writeConfigValue(host.config, L"tray", L"quickMigrated", L"1");
+        } else
+            writeConfigValue(host.config, L"tray", L"quickMigrated", L"1");
+    }
+    for (auto& name : traylayout::parse(ini(host.config, L"tray", L"indicators", L"")))
+        if (name == L"layout")
+            wantedIndicators.push_back(Indicator::Layout);
+        else if (name == L"network")
+            wantedIndicators.push_back(Indicator::Network);
+        else if (name == L"battery")
+            wantedIndicators.push_back(Indicator::Battery);
+        else if (name == L"sound")
+            wantedIndicators.push_back(Indicator::Sound);
+        else if (name == L"files")
+            wantedIndicators.push_back(Indicator::Files);
+        else if (name == L"quick")
+            wantedIndicators.push_back(Indicator::Quick);
+        else if (name == L"system")
+            wantedIndicators.push_back(Indicator::System);
+    if (GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Devices); // shown only while a device is low
+    // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is NotNowQuick --media.
+    if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
+}
+// Master volume behind the sound module. COM is initialised lazily on the tray (UI) thread.
+static audio::Endpoint endpoint;
+static float volumeLevel = 0;
+static BOOL volumeMuted = FALSE;
+static bool volumeKnown = false, comReady = false;
+static void readVolume() {
+    if (!comReady) {
+        auto hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        comReady = SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE;
+        if (comReady) endpoint.watcher = new audio::ChangeFlag;
+    }
+    // The audio service says when the volume, the mute state or the output device changes: nothing to ask in between.
+    if (volumeKnown && endpoint.watcher && !endpoint.watcher->dirty.exchange(false)) return;
+    if (endpoint.watcher) endpoint.watcher->dirty = false;
+    float level = 0;
+    BOOL muted = FALSE;
+    volumeKnown = comReady && endpoint.read(level, muted);
+    if (volumeKnown) {
+        volumeLevel = level;
+        volumeMuted = muted;
+    }
+}
+static void nudgeVolume(int notches) {
+    readVolume();
+    if (!volumeKnown) return;
+    float next = mixer::stepped(volumeLevel, notches);
+    if (endpoint.setLevel(next)) {
+        volumeLevel = next;
+        if (next > 0.f && volumeMuted && endpoint.setMute(FALSE)) volumeMuted = FALSE;
+    }
+}
+static void toggleVolumeMute() {
+    readVolume();
+    if (volumeKnown && endpoint.setMute(!volumeMuted)) volumeMuted = !volumeMuted;
+}
+static std::wstring layoutCode(std::wstring* name) {
+    DWORD thread = 0;
+    if (auto foreground = GetForegroundWindow()) thread = GetWindowThreadProcessId(foreground, nullptr);
+    LANGID language = LOWORD((UINT_PTR)GetKeyboardLayout(thread));
+    wchar_t code[16]{}, full[64]{};
+    GetLocaleInfoW(MAKELCID(language, SORT_DEFAULT), LOCALE_SISO639LANGNAME, code, 16);
+    GetLocaleInfoW(MAKELCID(language, SORT_DEFAULT), LOCALE_SLOCALIZEDLANGUAGENAME, full, 64);
+    if (name) *name = full;
+    std::wstring text = code;
+    for (auto& c : text) c = (wchar_t)towupper(c);
+    return text.empty() ? L"?" : text;
+}
+// 0 = no connection, 1 = Ethernet, 2 = Wi-Fi: the best adapter that is up and has a gateway.
+static int networkLink() {
+    using Fn = ULONG(WINAPI*)(ULONG, ULONG, PVOID, PIP_ADAPTER_ADDRESSES, PULONG);
+    static Fn adapters = []() -> Fn {
+        auto library = LoadLibraryW(L"iphlpapi.dll");
+        return library ? (Fn)GetProcAddress(library, "GetAdaptersAddresses") : nullptr;
+    }();
+    if (!adapters) return 0;
+    ULONG size = 16384;
+    std::vector<uint8_t> buffer(size);
+    ULONG result = adapters(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS, nullptr,
+                            (PIP_ADAPTER_ADDRESSES)buffer.data(), &size);
+    if (result == ERROR_BUFFER_OVERFLOW) {
+        buffer.resize(size);
+        result = adapters(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS, nullptr,
+                          (PIP_ADAPTER_ADDRESSES)buffer.data(), &size);
+    }
+    if (result != NO_ERROR) return 0;
+    int best = 0;
+    for (auto a = (PIP_ADAPTER_ADDRESSES)buffer.data(); a; a = a->Next) {
+        if (a->OperStatus != IfOperStatusUp || !a->FirstGatewayAddress) continue;
+        if (a->IfType == IF_TYPE_IEEE80211) best = std::max(best, 2);
+        if (a->IfType == IF_TYPE_ETHERNET_CSMACD) best = std::max(best, 1);
+    }
+    return best;
+}
+// Rebuilds the indicator list from the system; returns true when anything visible changed.
+static bool refreshIndicators() {
+    std::vector<Indicator> now;
+    for (auto kind : wantedIndicators) {
+        Indicator i{kind};
+        if (kind == Indicator::Layout) {
+            std::wstring name;
+            i.text = layoutCode(&name);
+            i.tip = std::wstring(tr::pick(L"Keyboard layout: ", L"Раскладка: ")) + name;
+        } else if (kind == Indicator::Network) {
+            {
+                // The adapter table is comparatively costly (about a millisecond): look at it every 5 s, not every tick.
+                static int cachedLink = 0;
+                static ULONGLONG cachedAt = 0;
+                auto tick = GetTickCount64();
+                if (!cachedAt || tick - cachedAt >= 5000) {
+                    cachedLink = networkLink();
+                    cachedAt = tick;
+                }
+                i.link = cachedLink;
+            }
+            i.tip = i.link == 2 ? tr::pick(L"Network: Wi-Fi", L"Сеть: Wi-Fi")
+                    : i.link == 1 ? tr::pick(L"Network: Ethernet", L"Сеть: Ethernet")
+                                  : tr::pick(L"No network connection", L"Нет подключения к сети");
+        } else if (kind == Indicator::Files) {
+            i.tip = tr::get(tr::MenuFiles);
+        } else if (kind == Indicator::Quick) {
+            i.tip = tr::pick(L"Quick settings", L"Быстрые настройки");
+        } else if (kind == Indicator::System) {
+            auto load = systemSampler.snapshot();
+            i.cpu = load.cpu;
+            i.memory = load.memory;
+            i.gpu = load.gpu;
+            i.gpuKnown = load.gpuKnown;
+            i.tip = sysmon::tipText(load, tr::russian());
+        } else if (kind == Indicator::Devices) {
+            const battery::Device* lowest = nullptr; // the emptiest device that is not on a charger
+            for (auto& d : deviceList)
+                if (battery::isLow(d) && (!lowest || d.percent < lowest->percent)) lowest = &d;
+            if (!lowest) continue;
+            i.level = lowest->percent;
+            i.text = lowest->name;
+            i.tip = lowest->name + L" " + std::to_wstring(lowest->percent) + L"%" + tr::pick(L", charge it", L", пора зарядить");
+        } else if (kind == Indicator::Media) {
+            auto now = mediaService.snapshot();
+
+            if (!now.present()) continue; // nothing is playing anywhere: the module is not shown
+            i.playing = now.playing();
+            i.tip = media::headline(now) + (now.app.empty() || now.title.empty() ? L"" : L"  ·  " + now.app);
+        } else if (kind == Indicator::Sound) {
+            readVolume();
+            i.known = volumeKnown;
+            i.muted = !volumeKnown || volumeMuted;
+            i.level = volumeKnown ? mixer::percent(volumeLevel) : 0;
+            auto percent = std::to_wstring(i.level) + L"%";
+            i.tip = !volumeKnown ? tr::get(tr::TipSoundOff)
+                    : volumeMuted ? tr::get(tr::TipSoundMuted)
+                                  : tr::format(tr::get(tr::TipSound), percent);
+        } else {
+            SYSTEM_POWER_STATUS power{};
+            if (!GetSystemPowerStatus(&power) || (power.BatteryFlag & 128) || power.BatteryLifePercent > 100) continue; // no battery
+            i.level = power.BatteryLifePercent;
+            i.charging = power.ACLineStatus == 1;
+            i.tip = tr::pick(L"Battery ", L"Батарея ") + std::to_wstring(i.level) + L"%" +
+                    (i.charging ? tr::pick(L", on mains power", L", питание от сети") : L"");
+        }
+        now.push_back(i);
+    }
+    bool changed = now.size() != indicators.size();
+    for (size_t k = 0; !changed && k < now.size(); ++k) changed = !now[k].same(indicators[k]);
+    if (changed) indicators = now;
+    return changed;
+}
