@@ -140,24 +140,9 @@ inline DWORD WINAPI loop(void* ready) {
     hook() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
     SetEvent((HANDLE)ready);
     if (hook()) {
-        // No hook at all while a fullscreen game is in front: the game gets every key untouched.
-        // Polled once a second; with the hook off (a game in front) every 3 s is enough to notice the game leaving.
-        static UINT_PTR pollTimer = 0;
-        static TIMERPROC poll = [](HWND, UINT, UINT_PTR, DWORD) {
-            bool game = gameInFront();
-            if (game && hook()) {
-                UnhookWindowsHookEx(hook());
-                hook() = nullptr;
-                escapeSwallowed = false;
-            } else if (!game && !hook())
-                hook() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
-            static bool slow = false;
-            if (game != slow) {
-                slow = game;
-                pollTimer = SetTimer(nullptr, pollTimer, game ? 3000 : 1000, poll);
-            }
-        };
-        pollTimer = SetTimer(nullptr, 0, 1000, poll);
+        // This hook stays on while a fullscreen game is in front (owner, 4.11.2026): with it off, Win in a borderless
+        // game opened Start over the game. It only acts on a lone Win release and Ctrl+Esc; every other key passes
+        // straight on. The Win-chord hook (winkeys) is still taken off in games.
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
         if (hook()) UnhookWindowsHookEx(hook());
     }
