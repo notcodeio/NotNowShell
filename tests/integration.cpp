@@ -753,7 +753,7 @@ int wmain(int argc, wchar_t** argv) {
     IAccessible* externalSettings = nullptr;
     check(SUCCEEDED(AccessibleObjectFromWindow(settings, OBJID_CLIENT, IID_IAccessible, (void**)&externalSettings)) && externalSettings,
           "external process retrieves settings accessibility from real launcher and core");
-    VARIANT section{}; section.vt = VT_I4; section.lVal = 1001;
+    VARIANT section{}; section.vt = VT_I4; section.lVal = 1003; // row 3 of the root list is Windows and tiling (RootOrder)
     check(externalSettings->accDoDefaultAction(section) == S_OK &&
               (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3,
           "marshaled section action reaches actual settings page");
@@ -766,7 +766,7 @@ int wmain(int argc, wchar_t** argv) {
     auto reactivatedAt = GetTickCount64();
     check(until([&] { return GetTickCount64() - reactivatedAt >= 250 && IsWindowVisible(settings); }),
           "reactivating preferences during fade cancels stale hide");
-    VARIANT reactivatedRole{}; section.lVal = 1001;
+    VARIANT reactivatedRole{}; section.lVal = 1003;
     check(externalSettings->get_accState(section, &reactivatedRole) == S_OK && !(reactivatedRole.lVal & STATE_SYSTEM_UNAVAILABLE),
           "reactivating page resumes actual accessibility actions");
     externalSettings->Release();
@@ -776,7 +776,7 @@ int wmain(int argc, wchar_t** argv) {
     auto settingsText = [&](const wchar_t* value) {
         for (auto character = value; *character; ++character) SendMessageW(settings, WM_CHAR, *character, 0);
     };
-    check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 2,
+    check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 4,
           "back to the section list leaves the cursor on the section that was open");
     settingsKey(VK_RETURN);
     check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3, "keyboard enters Windows preferences section");
@@ -825,9 +825,10 @@ int wmain(int argc, wchar_t** argv) {
           "returning to results flushes pending changes without closing launcher");
     SendMessageW(host, EV_COMMAND, ShowSettings, 0);
     settingsKey(VK_DOWN);
-    settingsKey(VK_RETURN);
     settingsKey(VK_DOWN);
-    settingsKey(VK_DOWN); // past the disableSnap toggle to the gap number
+    settingsKey(VK_DOWN); // Appearance, Themes, Panel, then Windows and tiling
+    settingsKey(VK_RETURN);
+    settingsKey(VK_DOWN); // tiling, then the gap number
     settingsKey(VK_RETURN);
     settingsText(L"99");
     settingsKey(VK_ESCAPE);
@@ -840,9 +841,7 @@ int wmain(int argc, wchar_t** argv) {
     check(!GetPropW(settings, L"NotNow.SettingsMode") && ini(config.c_str(), L"windows", L"gap") == L"15",
           "Escape steps back to application results without the cancelled edit");
     SendMessageW(host, EV_COMMAND, ShowSettings, 0);
-    settingsKey(VK_TAB);
-    settingsKey(VK_TAB);
-    settingsKey(VK_TAB);
+    for (int tab = 0; tab < 5; ++tab) settingsKey(VK_TAB); // the fifth page of the root list is Keys
     check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 4, "Tab switches preferences sections");
     settingsKey(VK_DOWN);
     auto originalLauncherKey = ini(config.c_str(), L"keys", L"launcher", L"Mod+Space");
@@ -854,7 +853,7 @@ int wmain(int argc, wchar_t** argv) {
           "shortcut conflict leaves live binding unchanged");
     settingsKey(VK_ESCAPE);
     check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 1 &&
-              (UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 3,
+              (UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 5,
           "Escape back to the section list keeps the cursor on the section that was open");
     settingsKey(VK_ESCAPE);
     check(!GetPropW(settings, L"NotNow.SettingsMode") && IsWindowVisible(settings),

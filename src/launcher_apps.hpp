@@ -226,6 +226,9 @@ static void compose() {
         apps.push_back({tr::get(action.id), action.target});
         apps.back().alias = tr::get(action.id, !tr::russian());
     }
+    // The screenshot tool by search: its keys belong to Windows by default (3.11.2026, owner), so this is the way in without them.
+    apps.push_back({tr::pick(L"Screenshot or screen recording", L"Снимок или запись экрана"), L"action:snip"});
+    apps.back().alias = L"Screenshot screen recording GIF video снимок скриншот запись гиф видео"; // found in either language
     memoryActionsIncluded = tilememory::enabled(host.config);
     ribbonActionsIncluded = ribbonActionsEnabled();
     groupActionsIncluded = ini(host.config,L"windows",L"layout")==L"groups" && GetPrivateProfileIntW(L"modules",L"windows",1,host.config);

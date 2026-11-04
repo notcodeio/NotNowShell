@@ -49,7 +49,7 @@ public:
     // Header and bottom padding in DIP; status messages float above the list instead of owning a footer strip.
     static constexpr int TopDp = 72, FooterDp = 12;
     // Pages of fields have "Reset"; the rules list and the About page do not.
-    bool resettable() const { return group >= 0 && group != RulesGroup && group != AboutGroup && group != ThemesGroup; }
+    bool resettable() const { return group >= 0 && group < GroupCount && group != RulesGroup && group != AboutGroup && group != ThemesGroup; }
     int editorExtra() const { return extraTop(); } // height of the theme editor card above the list (0 elsewhere): the host adds it to the window
     // The button went down at (x, y): remember what is under it (sliders and window picks have their own feedback).
     void holdAt(int x, int y, const RECT& client) {
@@ -83,6 +83,7 @@ private:
         if (found != drafts.end()) return found->second;
         if (section == L"@about") return aboutValue(key);
         if (section == L"@edit") return key == L"name" ? editName : key == L"author" ? editAuthor : key == L"description" ? editDescription : key == L"wallpaper" ? std::wstring(editWallpaper ? L"1" : L"0") : std::wstring();
+        if (section == L"@wallpapers") return L"";
         if (section == L"@rules") return ruleSummary(key);
         if (section == L"@rule") return ruleValue(key);
         return ini(host.config, section.c_str(), key.c_str(), fallback.c_str());
@@ -92,8 +93,9 @@ private:
     std::vector<rules::Rule> ruleList;   // what the INI holds (also after a failed write: reloaded)
     rules::Rule ruleDraft;               // the rule being edited; written only by "Save rule"
     std::vector<Field> ruleRows;
-    Field safeRow{3, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Panel and modules
-    Field learningRow{3, L"@learning", L"open", L"", Kind::Action};
+    Field safeRow{AdvancedGroup, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Advanced
+    Field learningRow{AboutGroup, L"@learning", L"open", L"", Kind::Action}; // "Show the guide", on the About page
+    Field wallpapersRow{0, L"@wallpapers", L"open", L"", Kind::Action}; // opens the sub-page WallpapersGroup
     // The About page: two read-only lines (Text kind, never edited), the language choice (the Appearance field itself) and two buttons.
     Field aboutVersion{AboutGroup, L"@about", L"version", L"", Kind::Text}, aboutConfig{AboutGroup, L"@about", L"config", L"", Kind::Text};
     Field aboutLicenses{AboutGroup, L"@about", L"licenses", L"", Kind::Action}, aboutData{AboutGroup, L"@about", L"data", L"", Kind::Action};
@@ -460,7 +462,7 @@ private:
         else {
             if (rule.floating == 1) add(tr::pick(L"floating", L"плавающее"));
             if (rule.floating == 0) add(tr::pick(L"tiled", L"в тайлинге"));
-            if (rule.workspace) add(tr::pick(L"workspace ", L"пространство ") + std::to_wstring(rule.workspace));
+            if (rule.workspace) add(tr::pick(L"desktop ", L"рабочий стол ") + std::to_wstring(rule.workspace));
             if (rule.monitor) add(tr::pick(L"monitor ", L"монитор ") + std::to_wstring(rule.monitor));
             if (rule.width || rule.height)
                 add((rule.width ? std::to_wstring(rule.width) : std::wstring(L"–")) + L"×" +
@@ -780,10 +782,17 @@ private:
     void back() {
         if (group == ThemesGroup && themeEditor) { closeThemeEditor(); return; }
         if (group == RulesGroup && editor) closeEditor();
-        else if (group >= 0) {
+        else if (group == WallpapersGroup) { // the sub-page goes back to Appearance, on the row that opened it
+            selectGroup(0);
+            auto rows = entries();
+            selected = (int)(std::find(rows.begin(), rows.end(), &wallpapersRow) - rows.begin());
+            if (selected >= (int)rows.size()) selected = 0;
+            selection = (float)selected;
+            ensureVisible(); changed();
+        } else if (group >= 0) {
             int was = group;
             selectGroup(-1);
-            selected = std::clamp(was, 0, GroupCount - 1);
+            selected = rootRow(was);
             ensureVisible(); changed();
         } else leave();
     }
@@ -1003,16 +1012,20 @@ public:
         }
         if (group == AboutGroup) {
             rows = {&aboutVersion, &aboutConfig};
-            for (auto& field : fields())
-                if (field.section == L"ui" && field.key == L"language") rows.push_back(&field);
+            if (read(L"onboarding", L"enabled", L"1") == L"1") rows.push_back(&learningRow); // the language choice lives in Appearance only
             rows.push_back(&aboutLicenses);
             rows.push_back(&aboutData);
             return rows;
         }
+        // The wallpaper sub-page lists as many desktops as there are.
+        int desktops = group == WallpapersGroup ? number(host.config, L"windows", L"workspaces", 5, 1, 9) : 9;
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
-        for (auto& field : fields())
-            if (field.group == group && !(field.section == L"tray" && field.key == L"pinned")) rows.push_back(&field);
-        if (group == learningRow.group && read(L"onboarding", L"enabled", L"0") == L"1") rows.push_back(&learningRow);
+        for (auto& field : fields()) {
+            if (field.group != group || (field.section == L"tray" && field.key == L"pinned")) continue;
+            if (group == WallpapersGroup && field.key[0] - L'0' > desktops) continue;
+            rows.push_back(&field);
+            if (field.section == L"wallpapers" && field.key == L"fit") rows.push_back(&wallpapersRow); // right under the common wallpaper
+        }
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
         if (group == 4) {
             auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
@@ -1088,7 +1101,7 @@ public:
         for (const auto& field : fields())
             if (field.group == group && field.kind != Kind::Indicator)
                 drafts[path(field.section, field.key)] = field.fallback;
-        if ((group == 1 || group == 2) && !bindingsValid()) {
+        if ((group == 1 || group == 2 || group == SnipGroup || group == AdvancedGroup) && !bindingsValid()) {
             drafts = std::move(previous);
             invalid[L"reset"] = true;
             changed();
@@ -1128,11 +1141,12 @@ public:
         return busy;
     }
     void adjust(int direction, bool activate = false) {
-        if (group < 0) { selectGroup(selected); return; }
+        if (group < 0) { selectGroup(rootGroup(selected)); return; }
         auto rows = entries();
         if (selected >= (int)rows.size()) return;
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
+        if (field.section == L"@wallpapers") { if (activate) selectGroup(WallpapersGroup); return; }
         if (field.section == L"@edit" && field.kind == Kind::Action) {
             if (activate) {
                 if (field.key == L"save") saveTheme(SaveAsk);
@@ -1197,7 +1211,7 @@ public:
         }
         bool ctrl = GetKeyState(VK_CONTROL) < 0;
         if (ctrl && key == 'R' && !capturing && !editing && group >= 0) { requestReset(); return true; }
-        if (ctrl && key >= '1' && key < (UINT)('1' + GroupCount) && !capturing) { selectGroup((int)key - '1'); return true; }
+        if (ctrl && key >= '1' && key <= '9' && !capturing) { selectGroup(rootGroup((int)key - '1')); return true; }
         if (capturing) {
             if (key == VK_ESCAPE) { cancelEdit(); changed(); return true; }
             if (key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU || key == VK_LWIN || key == VK_RWIN) return true;
@@ -1272,7 +1286,7 @@ public:
         if (key == VK_ESCAPE || key == VK_BACK) { back(); return true; }
         if (key == VK_TAB) {
             int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
-            selectGroup(group < 0 ? (direction > 0 ? 0 : GroupCount - 1) : (group + direction + GroupCount) % GroupCount); return true;
+            selectGroup(rootGroup(group < 0 ? (direction > 0 ? 0 : GroupCount - 1) : (rootRow(group == WallpapersGroup ? 0 : group) + direction + GroupCount) % GroupCount)); return true;
         }
         if (key == VK_UP || key == VK_DOWN) {
             hover = -1; selected = (selected + (key == VK_DOWN ? 1 : count() - 1)) % count();
@@ -1369,6 +1383,7 @@ public:
     void pointerLeave() { hover = -1; press.up(); changed(false); }
     LONG fieldIdentity(const Field& field) const {
         if (field.section == L"@learning") return 6001;
+        if (field.section == L"@wallpapers") return 6002; // without its own id the whole accessible view of Appearance was rejected
         if (field.section == L"@safe") return 6000;
         if (field.section == L"@theme") {
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;
@@ -1418,8 +1433,8 @@ public:
                 if (bounds.top < listTop() || bounds.bottom > client.bottom - (LONG)style.px(FooterDp)) state |= STATE_SYSTEM_OFFSCREEN;
                 if (group < 0) {
                     add(1000 + index, ROLE_SYSTEM_PUSHBUTTON, state, a11y::Focus | a11y::Activate, bounds,
-                        {groupName(index), L"", tr::get(tr::PrefRootHint), tr::get(tr::FilesOpen),
-                         L"Ctrl+" + std::to_wstring(index + 1)});
+                        {groupName(rootGroup(index)), L"", tr::get(tr::PrefRootHint), tr::get(tr::FilesOpen),
+                         index < 9 ? L"Ctrl+" + std::to_wstring(index + 1) : std::wstring()});
                     continue;
                 }
                 const auto& field = *rows[index];
@@ -1486,7 +1501,7 @@ public:
         SetFocus(window);
         if (request.action == a11y::Focus) { changed(); return TRUE; }
         if (request.action == a11y::Activate) {
-            if (group < 0) selectGroup(index);
+            if (group < 0) selectGroup(rootGroup(index));
             else if (rows[index]->kind == Kind::Choice || rows[index]->kind == Kind::Preset) {
                 RECT client{}; GetClientRect(window, &client); choose(*rows[index], client);
             } else adjust(1, true);
@@ -1518,6 +1533,51 @@ public:
         std::wstring spaced;
         for (wchar_t letter : text) { if (letter == L'+') spaced += L" + "; else spaced += letter; }
         return spaced;
+    }
+    // ---- Page icons on the root list (4.11.2026, owner): the Windows icon font, looked up once; no icons without it.
+    static const wchar_t* iconFace(IDWriteFactory* write) {
+        static std::wstring face;
+        static bool looked = false;
+        if (looked || !write) return face.empty() ? nullptr : face.c_str();
+        looked = true;
+        IDWriteFontCollection* fonts = nullptr;
+        if (SUCCEEDED(write->GetSystemFontCollection(&fonts, FALSE)) && fonts) {
+            for (const wchar_t* name : {L"Segoe Fluent Icons", L"Segoe MDL2 Assets"}) {
+                UINT32 index = 0;
+                BOOL found = FALSE;
+                if (SUCCEEDED(fonts->FindFamilyName(name, &index, &found)) && found) {
+                    face = name;
+                    break;
+                }
+            }
+            render::release(fonts);
+        }
+        return face.empty() ? nullptr : face.c_str();
+    }
+    static const wchar_t* pageGlyph(int page) {
+        switch (page) {
+            case 0: return L"\uE790";                 // colour
+            case ThemesGroup: return L"\uE771";       // personalize
+            case 3: return L"\uE90E";                 // the panel (as in the guide)
+            case 1: return L"\uE80A";                 // tiling
+            case 2: return L"\uE765";                 // keyboard
+            case 5: return L"\uE721";                 // search
+            case 4: return L"\uEA8F";                 // bell
+            case SnipGroup: return L"\uE722";         // camera
+            case FilesGroup: return L"\uE838";        // folder
+            case RulesGroup: return L"\uE9D5";        // check list
+            case PrivacyGroup: return L"\uE72E";      // lock
+            case AdvancedGroup: return L"\uE713";     // gear
+            case ExperimentalGroup: return L"\uE945"; // lightning bolt
+            default: return L"\uE946";                // info (About)
+        }
+    }
+    // Plaque colours spread over the theme's own colours (the guide does the same); one system colour in high contrast.
+    COLORREF pagePlaque(int row) const {
+        if (style.contrast) return style.accent;
+        const COLORREF palette[] = {style.accent, style.switchOn, style.warning, style.danger, ui::blend(style.accent, style.danger, 50),
+                                    ui::blend(style.accent, style.switchOn, 50), ui::blend(style.warning, style.danger, 50), ui::blend(style.accent, style.fg, 60)};
+        return palette[(unsigned)row % 8];
     }
     // Current value of the most important setting of each section, shown on the root list.
     std::wstring summaryFor(int index) const {
@@ -1628,8 +1688,20 @@ public:
             state.hot = index < (int)hovered.size() ? hovered[index] : 0;
             state.pressed = press.of(index);
             if (group < 0) {
-                ui::row(canvas, render::rect(box), groupName(index), L"", nullptr, false, pressState(index));
-                auto summary = summaryFor(index);
+                int shown = rootGroup(index);
+                auto face = iconFace(canvas.write);
+                float plate = 26 * style.s;
+                ui::row(canvas, render::rect(box), groupName(shown), L"", nullptr, false, pressState(index), false, face ? plate + style.px(ui::space::Medium) : 0.f);
+                if (face) { // a coloured plaque with the page's symbol, as in the guide's list
+                    float left = box.left + style.px(ui::space::Medium), cy = (box.top + box.bottom) / 2.f;
+                    COLORREF fill = pagePlaque(index);
+                    auto square = D2D1::RectF(left, cy - plate / 2, left + plate, cy + plate / 2);
+                    canvas.fill(square, 7.f, render::color(fill));
+                    RECT inner{(LONG)square.left, (LONG)square.top, (LONG)square.right, (LONG)square.bottom};
+                    render::text(canvas.rt, canvas.write, pageGlyph(shown), inner, face, 14 * style.s, DWRITE_FONT_WEIGHT_NORMAL,
+                                 render::color(skin::onAccent(fill)), DWRITE_TEXT_ALIGNMENT_CENTER);
+                }
+                auto summary = summaryFor(rootGroup(index));
                 if (!summary.empty()) {
                     RECT label{box.left, box.top, box.right - (LONG)style.px(44), box.bottom};
                     canvas.text(summary, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);

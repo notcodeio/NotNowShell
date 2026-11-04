@@ -314,7 +314,7 @@ static void draw() {
     float s = style.s;
     rt->Clear(render::color(ui::shade(style.bg, 55)));
     RECT title{px(48), px(28), r.right - px(48), px(76)};
-    c.text(tr::pick(L"Windows and workspaces", L"Окна и рабочие пространства"), title, 22.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(tr::pick(L"Windows and workspaces", L"Окна и рабочие столы"), title, 22.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     for (int i = 0; i < (int)panels.size(); ++i) {
         auto& p = panels[i];
         auto box = ui::pressedBox(render::rect(p.box), press.of(PressPanel + i), style.s);
@@ -354,7 +354,7 @@ static void draw() {
     }
     RECT hint{px(48), r.bottom - px(40), r.right - px(48), r.bottom - px(12)};
     c.text(tr::pick(L"Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close",
-                    L"Клик: перейти · перетащить: на другое пространство · средняя кнопка: закрыть · 1–9: пространство · Esc: закрыть"),
+                    L"Клик: перейти · перетащить: на другой стол · средняя кнопка: закрыть · 1–9: рабочий стол · Esc: закрыть"),
            hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
     target.end();
 }
@@ -410,7 +410,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 step();
             } else if (a == GoTimer) {
                 KillTimer(w, GoTimer);
-                if (goWindow && IsWindow(goWindow)) activate(goWindow);
+                if (goWindow && IsWindow(goWindow)) activate(goWindow, true);
                 DestroyWindow(w);
             }
             return 0;
@@ -548,6 +548,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpfnWndProc = proc;
     wc.lpszClassName = L"NotNow.Overview";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, tr::pick(L"NotNow Shell — overview", L"NotNow Shell — обзор окон"), WS_POPUP,
                              screen.left, screen.top, screen.right - screen.left, screen.bottom - screen.top, nullptr, nullptr, instance, nullptr);

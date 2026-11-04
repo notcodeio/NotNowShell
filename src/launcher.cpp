@@ -689,6 +689,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.lpfnWndProc = proc;
     wc.lpszClassName = L"NotNow.Launcher";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
     startupLog(host, L"Launcher: creating window");
     if (!createWindow(h->config)) return FALSE;

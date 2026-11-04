@@ -1114,23 +1114,27 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpfnWndProc = proc;
     wc.lpszClassName = OverlayClass;
     wc.hCursor = LoadCursorW(nullptr, IDC_CROSS);
+    wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
     WNDCLASSW pc{};
     pc.hInstance = instance;
     pc.lpfnWndProc = pinProc;
     pc.lpszClassName = PinClass;
     pc.hCursor = LoadCursorW(nullptr, IDC_SIZEALL);
+    pc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&pc);
     WNDCLASSW rc{};
     rc.hInstance = instance;
     rc.lpfnWndProc = recProc;
     rc.lpszClassName = RecClass;
     rc.hCursor = LoadCursorW(nullptr, IDC_HAND);
+    rc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&rc);
     WNDCLASSW fc{};
     fc.hInstance = instance;
     fc.lpfnWndProc = recFrameProc;
     fc.lpszClassName = RecFrameClass;
+    fc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&fc);
     overlay = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, OverlayClass, tr::pick(L"NotNow Shell — screenshot", L"NotNow Shell — снимок экрана"), WS_POPUP, vx, vy, vw, vh,
                               nullptr, nullptr, instance, nullptr);

@@ -101,8 +101,8 @@ inline std::wstring readText(const std::wstring& path) {
     return text;
 }
 inline std::wstring newsPath(const std::wstring& folder) { return folder + L"\\onboarding\\whatsnew.txt"; }
-// The guide is hidden for now (24.10.2026, owner): `[onboarding] enabled=1` brings it back, `--onboarding` still opens it.
-inline bool enabled(const wchar_t* config) { return GetPrivateProfileIntW(L"onboarding", L"enabled", 0, config) != 0; }
+// The guide opens by itself on the first start (4.11.2026, owner; it was hidden from 24.10): `[onboarding] enabled=0` hides it.
+inline bool enabled(const wchar_t* config) { return GetPrivateProfileIntW(L"onboarding", L"enabled", 1, config) != 0; }
 enum class Due { No, Welcome, News };
 // What the core should open by itself at sign-in. A damaged or future-version file never makes a popup on every start.
 inline Due due(const std::wstring& config, int latestNews) {

@@ -36,7 +36,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     for (int language : {1, 2}) {
         tr::forced() = language; page.refresh();
         for (int group = 0; group < preferences::GroupCount; ++group) {
-            check(root->accDoDefaultAction(accessibleChild(1000 + group)) == S_OK &&
+            check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(group))) == S_OK && // ids follow the root order
                       accessibleText(root, 0) == preferences::groupName(group), "all section names follow active UI language");
             for (auto entry : page.entries())
                 check(accessibleText(root, page.fieldIdentity(*entry)) == preferences::fieldName(*entry),
@@ -55,7 +55,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
               dispatched.vt == VT_BSTR && std::wstring(dispatched.bstrVal) == tr::get(tr::ActSettings),
           "automation dispatch returns actual settings name");
     VariantClear(&dispatched);
-    check(root->accDoDefaultAction(accessibleChild(1001)) == S_OK && page.group == 1,
+    check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(1))) == S_OK && page.group == 1,
           "accessible section action enters Windows settings");
     auto field = [&](const wchar_t* section, const wchar_t* key) {
         for (const auto& entry : preferences::fields()) if (entry.section == section && entry.key == key) return page.fieldIdentity(entry);
@@ -160,14 +160,14 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     accessibilityMenuCheck = {};
 
     check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "accessible back returns to section list");
-    check(root->accDoDefaultAction(accessibleChild(1002)) == S_OK && page.group == 2, "accessible Keys section is reachable");
+    check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::AdvancedGroup))) == S_OK && page.group == preferences::AdvancedGroup, "accessible Advanced section (focus keys) is reachable");
     auto shortcut = field(L"keys", L"focusLeft");
     check(accessibleSet(root, shortcut, L"Ctrl+Alt+Left") == S_OK && page.flush(), "accessible hotkey edit uses safe binding validation");
     check(accessibleSet(root, shortcut, L"A") == E_INVALIDARG && page.flush() &&
               ini(host.config, L"keys", L"focusLeft") == L"Ctrl+Alt+Left", "accessible shortcut cannot steal normal typing key");
     check(accessibleSet(root, shortcut, L"") == S_OK && page.flush(), "accessible optional shortcut can be disabled");
     {   // window rules page: add, validate, save, reorder and delete through the accessibility interface and the keyboard
-        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && root->accDoDefaultAction(accessibleChild(1000 + preferences::RulesGroup)) == S_OK &&
+        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::RulesGroup))) == S_OK &&
                   page.group == preferences::RulesGroup, "the window rules page is reachable");
         auto rows = page.entries();
         check(rows.size() == 2 && rows[0]->key == L"add" && rows[1]->key == L"test", "an empty rule list offers adding and checking");
@@ -219,12 +219,12 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         accessibilityMenuCheck = {};
         check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the rules page");
     }
-    {   // About page: version, settings file, language and two buttons; no Reset; the two text lines refuse edits
-        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::AboutGroup)) == S_OK && page.group == preferences::AboutGroup,
+    {   // About page: version, settings file, the guide and two buttons (language moved to Appearance, 5.11.2026); no Reset
+        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::AboutGroup))) == S_OK && page.group == preferences::AboutGroup,
               "the About page is reachable");
         auto rows = page.entries();
-        check(rows.size() == 5 && rows[0]->key == L"version" && rows[1]->key == L"config" && rows[2]->key == L"language" &&
-                  rows[3]->key == L"licenses" && rows[4]->key == L"data", "About lists version, settings file, language and two buttons");
+        check(rows.size() == 5 && rows[0]->key == L"version" && rows[1]->key == L"config" && rows[2]->section == L"@learning" &&
+                  rows[3]->key == L"licenses" && rows[4]->key == L"data", "About lists version, settings file, the guide and two buttons");
         check(accessibleText(root, page.fieldIdentity(*rows[0]), true) == product::Version, "About shows the product version");
         check(accessibleText(root, page.fieldIdentity(*rows[1]), true) == host.config, "About shows the settings file path");
         check(FAILED(accessibleSet(root, page.fieldIdentity(*rows[0]), L"9.9")) && FAILED(accessibleSet(root, page.fieldIdentity(*rows[1]), L"x")) && ini(host.config, L"ui", L"language") != L"9.9",
@@ -244,7 +244,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         };
         put(L"testpack", "[theme]\nname=Test pack\nauthor=tests\n[appearance]\nbackground=102030\nforeground=EEEEEE\naccent=33AAFF\nmuted=8899AA\npanelRadius=3\n");
         put(L"broken", "[appearance]\naccent=zzzzzz\n");
-        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::ThemesGroup)) == S_OK && page.group == preferences::ThemesGroup, "the Themes page is reachable");
+        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::ThemesGroup))) == S_OK && page.group == preferences::ThemesGroup, "the Themes page is reachable");
         auto find = [&](const wchar_t* key) -> LONG {
             for (auto entry : page.entries()) if (entry->key == key) return page.fieldIdentity(*entry);
             return 0;

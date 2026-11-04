@@ -63,7 +63,7 @@ static void news() {
 }
 static void pages(const std::wstring& exeFolder) {
     using namespace onboarding;
-    check(pageCount() == FirstSection + 9, "nine sections after the welcome and news pages");
+    check(pageCount() == FirstSection + 10, "ten sections after the welcome and news pages");
     for (int p = FirstSection; p < pageCount(); ++p) {
         auto s = sectionOf(p);
         check(s && pageOfId(s->id) == p && !pageName(p).empty(), "every section is reachable by its id");
@@ -328,7 +328,7 @@ static void firstLaunch(const std::wstring& exe, const std::wstring& folder, con
     WritePrivateProfileStringW(L"appearance", L"palette", L"dark", config.c_str());
     WritePrivateProfileStringW(L"explorer", L"hideTaskbar", L"0", config.c_str());
     WritePrivateProfileStringW(L"recovery", L"explorerOnCrash", L"0", config.c_str());
-    WritePrivateProfileStringW(L"onboarding", L"enabled", L"1", config.c_str()); // hidden by default for now
+    WritePrivateProfileStringW(L"onboarding", L"enabled", L"1", config.c_str()); // on by default since 4.11.2026; written to be explicit
     TestJob job;
     {
         Guide core;

@@ -4,13 +4,18 @@
 #include "render.hpp"
 #include <cmath>
 namespace glyphs {
-enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, Terminal, None };
+enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, Terminal, Camera, Layout, Previous, Next, Stack, None };
 inline Kind kindOf(const std::wstring& target) {
     if (target == L"action:files") return Kind::Files;
     if (target == L"action:sound") return Kind::Sound;
     if (target == L"action:network") return Kind::Network;
     if (target == L"action:power") return Kind::Power;
     if (target == L"action:settings") return Kind::Settings;
+    if (target == L"action:snip") return Kind::Camera;
+    if (target == L"action:save-layout" || target == L"action:restore-layout") return Kind::Layout;
+    if (target == L"action:ribbon-previous") return Kind::Previous;
+    if (target == L"action:ribbon-next") return Kind::Next;
+    if (target == L"action:group-windows") return Kind::Stack;
     if (target.rfind(L"ms-settings:", 0) == 0) return Kind::WinSettings;
     return Kind::None;
 }
@@ -141,6 +146,40 @@ inline bool draw(ID2D1RenderTarget* rt, ID2D1Factory* factory, Kind kind, const 
             line(rt, factory, brush, D2D1::Point2F(c.x - 5.5f * u, c.y - 3 * u), D2D1::Point2F(c.x - 2 * u, c.y + .5f * u), w);
             line(rt, factory, brush, D2D1::Point2F(c.x - 2 * u, c.y + .5f * u), D2D1::Point2F(c.x - 5.5f * u, c.y + 4 * u), w);
             line(rt, factory, brush, D2D1::Point2F(c.x + .5f * u, c.y + 4 * u), D2D1::Point2F(c.x + 5.5f * u, c.y + 4 * u), w);
+            break;
+        }
+        case Kind::Camera: {
+            // Screenshot tool: a camera body with the bump on top and a round lens.
+            auto body = D2D1::RectF(c.x - 9.5f * u, c.y - 5 * u, c.x + 9.5f * u, c.y + 7.5f * u);
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(body, 2.4f * u, 2.4f * u), brush, w);
+            line(rt, factory, brush, D2D1::Point2F(c.x - 4.5f * u, c.y - 5 * u), D2D1::Point2F(c.x - 3 * u, c.y - 8 * u), w);
+            line(rt, factory, brush, D2D1::Point2F(c.x - 3 * u, c.y - 8 * u), D2D1::Point2F(c.x + 3 * u, c.y - 8 * u), w);
+            line(rt, factory, brush, D2D1::Point2F(c.x + 3 * u, c.y - 8 * u), D2D1::Point2F(c.x + 4.5f * u, c.y - 5 * u), w);
+            rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(c.x, c.y + 1.2f * u), 3.6f * u, 3.6f * u), brush, w);
+            break;
+        }
+        case Kind::Layout: {
+            // Saved layout: a big tile on the left and two stacked on the right.
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(c.x - 9 * u, c.y - 8 * u, c.x - 1 * u, c.y + 8 * u), 2 * u, 2 * u), brush, w);
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(c.x + 2 * u, c.y - 8 * u, c.x + 9 * u, c.y - 1 * u), 2 * u, 2 * u), brush, w);
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(c.x + 2 * u, c.y + 1.5f * u, c.x + 9 * u, c.y + 8 * u), 2 * u, 2 * u), brush, w);
+            break;
+        }
+        case Kind::Previous:
+        case Kind::Next: {
+            // Ribbon steps: a column and an arrow pointing the way the ribbon moves.
+            float d = kind == Kind::Next ? 1.f : -1.f;
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(c.x - 3 * u, c.y - 8 * u, c.x + 3 * u, c.y + 8 * u), 1.8f * u, 1.8f * u), brush, w);
+            float tip = c.x + d * 10 * u, back = c.x + d * 5.5f * u;
+            line(rt, factory, brush, D2D1::Point2F(back, c.y - 4 * u), D2D1::Point2F(tip, c.y), w);
+            line(rt, factory, brush, D2D1::Point2F(tip, c.y), D2D1::Point2F(back, c.y + 4 * u), w);
+            break;
+        }
+        case Kind::Stack: {
+            // Group windows: two windows, one in front of the other.
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(c.x - 9 * u, c.y - 8 * u, c.x + 4 * u, c.y + 3 * u), 2 * u, 2 * u), brush, w);
+            auto front = D2D1::RectF(c.x - 4 * u, c.y - 3 * u, c.x + 9 * u, c.y + 8 * u);
+            rt->FillRoundedRectangle(D2D1::RoundedRect(front, 2 * u, 2 * u), brush);
             break;
         }
         case Kind::Plus: {

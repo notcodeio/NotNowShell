@@ -274,6 +274,7 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
     windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     windowClass.style = CS_DBLCLKS;
     windowClass.hbrBackground = CreateSolidBrush(color(configPath.c_str(), L"background", L"181B24")); // never a flash of the wrong colour behind unpainted areas
+    windowClass.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&windowClass);
     MONITORINFO monitor{sizeof(monitor)};
     POINT pointer{}; GetCursorPos(&pointer);

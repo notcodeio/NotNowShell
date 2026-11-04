@@ -174,6 +174,25 @@ inline void draw(const ui::Canvas& c, const RECT& card, Art kind) {
             }
             break;
         }
+        case Art::Snip: { // a dimmed screen, the chosen area bright in an accent frame, the toolbar with GIF and video under it
+            sc.window(10, 10, 225, 124, false, 3);
+            sc.window(245, 10, 225, 124, false, 2);
+            sc.box(0, 0, 480, 144, 10, c.st.bg, .55f);
+            sc.window(150, 18, 180, 76, false, 3);
+            sc.outline(150, 18, 180, 76, 6, c.accent(.95f), 1.6f);
+            for (float x : {150.f, 330.f})
+                for (float y : {18.f, 94.f}) sc.circle(x, y, 3.5f, c.st.accent);
+            ui::shadow(c, sc.r(126, 104, 228, 30), 6);
+            sc.box(126, 104, 228, 30, 9, c.st.bg);
+            sc.outline(126, 104, 228, 30, 9, c.fg(ui::alpha::Border));
+            for (int i = 0; i < 4; ++i) sc.box(136 + i * 24, 112, 14, 14, 4, sc.tint(30));
+            sc.accentBox(238, 110, 44, 18, 6, 1.f);
+            sc.label(L"GIF", 238, 110, 44, 18, ui::font::Label, c.st.onAccent);
+            sc.box(288, 110, 58, 18, 6, sc.tint(18));
+            sc.circle(298, 119, 4, c.st.danger);
+            sc.label(tr::pick(L"Video", L"Видео"), 302, 110, 44, 18, ui::font::Label, c.st.fg, .85f);
+            break;
+        }
         case Art::Welcome:
             sc.window(10, 10, 270, 96);
             sc.window(290, 10, 180, 45, false, 1);

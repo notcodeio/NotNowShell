@@ -130,7 +130,7 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
               ini(host.config, L"appearance", L"background") == L"181B24" &&
               ini(host.config, L"keys", L"modifier") == L"ctrlalt",
           "section reset preserves unknown keys and unrelated sections");
-    page.group = 2;
+    page.group = preferences::AdvancedGroup; // directional focus keys live on the Advanced page (5.11.2026)
     select(L"focusLeft");
     page.adjust(0, true);
     page.key(VK_LEFT, MOD_CONTROL | MOD_ALT);
@@ -160,7 +160,7 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
         check(page.count() > 0, "settings group has rows");
         page.key(VK_ESCAPE);
         check(page.group == -1, "back returns to root menu");
-        check(page.selected == g, "selected preserves exited group index");
+        check(page.selected == preferences::rootRow(g), "selected preserves exited group index");
         for (int i = 0; i < page.count(); ++i) {
             check(!preferences::groupName(i).empty(), "group name is populated");
         }
