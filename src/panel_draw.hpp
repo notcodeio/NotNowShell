@@ -1,0 +1,366 @@
+#pragma once
+// Part of panel.cpp: clock text and bar drawing (Direct2D and GDI)
+static std::wstring clockTime(const SYSTEMTIME& now) {
+    wchar_t text[16];
+    swprintf(text, 16, L"%02d:%02d", now.wHour, now.wMinute);
+    return text;
+}
+static std::wstring clockDate(const SYSTEMTIME& now) {
+    wchar_t text[64]{};
+    if (!GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"ddd d MMM", text, 64, nullptr))
+        swprintf(text, 64, L"%02d.%02d", now.wDay, now.wMonth);
+    return text;
+}
+static std::wstring clockDateShort(const SYSTEMTIME& now) {
+    wchar_t text[16];
+    swprintf(text, 16, L"%02d.%02d", now.wDay, now.wMonth);
+    return text;
+}
+// Direct2D frame: rounded floating bar, antialiased text, transparent margins.
+static bool drawDirect(Panel* p, const panel::Layout& l) {
+    if (!p->direct) return false;
+    if (!p->surface.ok() && !p->surface.attach(device, p->w)) return false;
+    auto dc = p->surface.begin();
+    if (dc && !p->iconOwner.is(dc)) { // bitmaps belong to the device context that made them
+        for (auto& entry : p->icons) {
+            render::release(entry.second.bitmap);
+            render::release(entry.second.overlayBitmap);
+        }
+        p->iconOwner.take(dc);
+    }
+    if (!dc) return false;
+    auto& t = p->theme;
+    auto write = device.write;
+    float s = p->dpi / 96.f;
+    auto face = fontFace.c_str();
+    bool vertical = panel::isVertical(edge);
+    auto bar = render::rect(l.bar);
+    auto shownPart = [&](panel::Block b) { // a part that is hidden has no room on the bar (edit mode keeps it, dimmed)
+        const RECT& r = l.block[(int)b];
+        return r.right > r.left && r.bottom > r.top;
+    };
+    // Edit mode: a part that changed place glides there, the held one follows the pointer (a little raised).
+    auto shiftOf = [&](panel::Block b) {
+        bool held = editing && p->dragBlock == (int)b && p->dragging;
+        float along = !editing ? 0.f : held ? heldDelta(p) : p->blockShift[(int)b], lift = held ? -2.5f * s : 0.f;
+        return vertical ? D2D1::Matrix3x2F::Translation(lift, along) : D2D1::Matrix3x2F::Translation(along, lift);
+    };
+    float radius = std::min((float)panelRadius * s, (vertical ? l.bar.right - l.bar.left : l.bar.bottom - l.bar.top) / 2.f);
+    // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
+    if (glassOn) {
+        // Blur lives in a companion window under the bar; this window only adds tint, sheen and the lit rim.
+        RECT window{};
+        GetWindowRect(p->w, &window);
+        RECT shape{window.left + (LONG)l.bar.left, window.top + (LONG)l.bar.top, window.left + (LONG)l.bar.right, window.top + (LONG)l.bar.bottom};
+        // Windows rounds the blur window by a fixed 8 px (square, 4 px or 8 px: the closest to the corners the user chose); a rounder
+        // bar pulls the blur in so its corners stay inside the card instead of showing beyond it.
+        p->backdrop.corner = radius < 2.f * s ? 1 : radius < 6.f * s ? 3 : 2;
+        int pull = p->backdrop.corner == 2 ? (int)std::ceil(std::max(0.f, .2929f * radius - 2.343f * s)) : 0;
+        InflateRect(&shape, -pull, -pull);
+        p->backdrop.place(p->w, shape, t.bg);
+        p->backdropInputShape.apply(p->backdrop.window,RECT{0,0,shape.right-shape.left,shape.bottom-shape.top},std::max(0,panelInputRadius(p,l.bar)-pull));
+        glass::decorate(dc, bar, radius, t.bg, s, .18f * panelOpacity / 88.f);
+    } else {
+        p->backdrop.hide();
+        render::fillRound(dc, bar, radius, render::color(t.bg, panelOpacity / 100.f));
+        render::strokeRound(dc, D2D1::RectF(bar.left + .5f, bar.top + .5f, bar.right - .5f, bar.bottom - .5f), radius,
+                            render::color(t.fg, .08f), 1.f);
+    }
+    // Logo: a diamond outline with a filled core, then the wordmark.
+    if (shownPart(panel::Block::Logo)) {
+    ID2D1SolidColorBrush* accent = nullptr;
+    dc->CreateSolidColorBrush(render::color(safemode::active() ? t.warning : t.accent), &accent);
+    if (accent && l.logo.right>l.logo.left) {
+        float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
+        dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)) * shiftOf(panel::Block::Logo));
+        float outer = 4.6f * s, inner = 2.1f * s;
+        dc->DrawRectangle(D2D1::RectF(cx - outer, cy - outer, cx + outer, cy + outer), accent, 1.6f * s);
+        dc->FillRectangle(D2D1::RectF(cx - inner, cy - inner, cx + inner, cy + inner), accent);
+        dc->SetTransform(shiftOf(panel::Block::Logo));
+    }
+    render::release(accent);
+    dc->SetTransform(shiftOf(panel::Block::Logo));
+    if (!vertical && l.logo.right-l.logo.left>panel::scale(30,p->dpi)) {
+        RECT word = l.logo;
+        word.left += (LONG)(30 * s);
+        if (safemode::active()) { // safe mode is always visible: an amber label in place of the wordmark (click: leave safe mode)
+            RECT pill = l.logo;
+            InflateRect(&pill, -(LONG)(2 * s), -(LONG)(6 * s));
+            pill.left += (LONG)(26 * s);
+            render::fillRound(dc, render::rect(pill), ui::radius::Base * s, render::color(t.warning, .22f));
+            render::text(dc, write, L"SAFE MODE", pill, face, ui::font::scaled(10.f) * s, DWRITE_FONT_WEIGHT_BOLD, render::color(t.warning), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else
+            render::text(dc, write, L"NOTNOW", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+    }
+    dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    }
+    dc->SetTransform(shiftOf(panel::Block::Spaces));
+    for (size_t i = 0; i < l.spaces.size(); ++i) {
+        float held = p->press.of(PressSpace + (int)i);
+        auto cell = ui::pressedBox(render::rect(l.spaces[i]), held, s);
+        bool active = (int)i == current;
+        float hot = p->hoverAmounts[PressSpace + (int)i];
+        if (hot > 0) render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
+        if (active) {
+            render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .18f));
+            float cx = (cell.left + cell.right) / 2;
+            render::fillRound(dc, D2D1::RectF(cx - 3 * s, cell.bottom - 5 * s, cx + 3 * s, cell.bottom - 3 * s), 1 * s,
+                              render::color(t.accent));
+        } else if (occupiedSpaces & ((WPARAM)1 << i)) {
+            float cx = (cell.left + cell.right) / 2;
+            render::fillRound(dc, D2D1::RectF(cx - 2 * s, cell.bottom - 6 * s, cx + 2 * s, cell.bottom - 2 * s), 2 * s,
+                              render::color(t.fg, .55f));
+        }
+        if (held > .001f) render::fillRound(dc, cell, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
+        render::text(dc, write, std::to_wstring(i + 1), l.spaces[i], face, ui::font::Paragraph * s,
+                     active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+                     active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    dc->SetTransform(shiftOf(panel::Block::Tasks));
+    for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
+        bool focused = buttonFocused(p, p->tasks[i]);
+        {
+            // A window is its icon: a square tile centred in the row, tinted while it has focus.
+            RECT row = l.tasks[i];
+            int side = std::min<int>(row.bottom-row.top, l.spaces.empty() ? row.right-row.left : l.spaces[0].right-l.spaces[0].left);
+            int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2;
+            RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
+            float held = p->press.of(PressTask + (int)i);
+            auto pressed = ui::pressedBox(render::rect(tile), held, s);
+            float hot = p->hoverAmounts[PressTask + (int)i];
+            if (hot > 0) render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
+            if (focused) {
+                // Focus is the tinted tile alone: the accent dot under an element means "current desktop".
+                render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.accent, .16f));
+            }
+            if (p->dragging && p->tasks[i] == p->dragWindow) // the icon being carried
+                render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.fg, .14f));
+            if (held > .001f) render::fillRound(dc, pressed, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
+            int size = std::max(16, side * 2 / 3); // 20 dp in the default 30 dp tile; grows with a thicker panel
+            auto found = p->icons.find(p->tasks[i]);
+            ID2D1Bitmap* bitmap = nullptr;
+            if (found != p->icons.end()) {
+                auto& entry = found->second;
+                if (!entry.bitmap || entry.size != size) {
+                    render::release(entry.bitmap);
+                    entry.bitmap = render::iconBitmap(dc, entry.icon, size, render::rgbOf(p->theme.bg), render::rgbOf(p->theme.fg));
+                    entry.size = entry.bitmap ? size : 0;
+                }
+                bitmap = entry.bitmap;
+            }
+            if (bitmap) {
+                float half = size / 2.f * (1 - ui::press::Scale * held);
+                bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") && !IsWindowVisible(p->tasks[i]); // another workspace
+                dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), isPinProxy(p->tasks[i]) || elsewhere ? .5f : focused ? 1.f : .8f,
+                               D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            } else {
+                auto name = title(p->tasks[i]);
+                render::text(dc, write, name.empty() ? L"?" : name.substr(0, 1), tile, face, ui::font::Title * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                             focused ? render::color(t.fg) : render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            if (auto count = windowsOf(p, p->tasks[i]).size(); count > 1) { // several windows share this button: how many
+                float bw = 13 * s, bh = 12 * s, bx = (float)tile.left + 2 * s, by = (float)tile.top + 2 * s;
+                render::fillRound(dc, D2D1::RectF(bx, by, bx + bw, by + bh), bh / 2, render::color(t.accent, .9f));
+                RECT cell{(LONG)bx, (LONG)by, (LONG)(bx + bw), (LONG)(by + bh)};
+                render::text(dc, write, std::to_wstring(std::min<size_t>(count, 9)), cell, face, 9.f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(t.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            if (GetPropW(p->tasks[i], L"NotNow.Pinned")) { // a pinned window: small accent dot on the corner of its tile
+                float r = 2.6f * s, px = tile.right - 4 * s, py = tile.top + 4 * s;
+                render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r, render::color(t.accent));
+            }
+            if (auto state = groupEntry(p, p->tasks[i])) {
+                if (state->attention && !focused) {
+                    render::strokeRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.warning, .9f), 1.5f * s);
+                    float r = 3.f * s, px = tile.left + 5.f * s, py = tile.bottom - 5.f * s;
+                    render::fillRound(dc, D2D1::RectF(px-r,py-r,px+r,py+r),r,render::color(t.warning));
+                }
+                if (state->progress) { // the application's own progress, a thin bar along the bottom of the tile
+                    float inset = 5 * s, bar = std::max(2.f, 3 * s), y = tile.bottom - 3 * s - bar;
+                    D2D1_RECT_F track{(float)tile.left + inset, y, (float)tile.right - inset, y + bar};
+                    render::fillRound(dc, track, bar / 2, render::color(t.fg, .22f));
+                    auto tone = state->progress == tasknotify::Error ? t.danger : state->progress == tasknotify::Paused ? t.warning : t.accent;
+                    float width = track.right - track.left, from = track.left, to = track.left;
+                    if (state->progress == tasknotify::Indeterminate) { // a short piece sliding to and fro
+                        double phase = fmod(vsync::nowMs() / 1100.0, 1.0);
+                        float centre = (float)(.5 - .5 * cos(phase * 6.2831853)), piece = width * .35f;
+                        from = track.left + (width - piece) * centre; to = from + piece;
+                    } else to = track.left + width * state->value;
+                    if (to > from) render::fillRound(dc, D2D1::RectF(from, track.top, to, track.bottom), bar / 2, render::color(tone));
+                }
+                if (state->overlay) {
+                    auto& entry = p->icons[p->tasks[i]];
+                    int badge = std::max(10, (int)(12 * s));
+                    if (!entry.overlayBitmap || entry.overlayRevision != state->revision || entry.overlaySize != badge) {
+                        render::release(entry.overlayBitmap);
+                        entry.overlayBitmap = render::iconBitmap(dc, state->overlay, badge, render::rgbOf(t.bg), render::rgbOf(t.warning));
+                        entry.overlayRevision = state->revision; entry.overlaySize = badge;
+                    }
+                    if (entry.overlayBitmap) dc->DrawBitmap(entry.overlayBitmap, D2D1::RectF(tile.right-badge,tile.bottom-badge,(float)tile.right,(float)tile.bottom),1.f,D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                }
+            }
+            continue;
+        }
+    }
+    dc->SetTransform(shiftOf(panel::Block::Mode));
+    if (windowModule && shownPart(panel::Block::Mode) && l.mode.right>l.mode.left) {
+        // Tiling state as a glyph (no word to translate or to squeeze into a vertical panel): three tiles while the
+        // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
+        float modeHeld = p->press.of(PressMode);
+        auto modeBox = ui::pressedBox(render::rect(l.mode), modeHeld, s);
+        render::fillRound(dc, modeBox, ui::radius::Chip * s, render::color(t.fg, .06f + .06f * p->modeAmount));
+        if (modeHeld > .001f) render::fillRound(dc, modeBox, ui::radius::Chip * s, render::color(RGB(0, 0, 0), motion::pressDark(modeHeld)));
+        ID2D1SolidColorBrush* ink = nullptr;
+        dc->CreateSolidColorBrush(render::color(tiled ? t.accent : t.fg, tiled ? .95f : .7f), &ink);
+        if (ink) {
+            float cx = (l.mode.left + l.mode.right) / 2.f, cy = (l.mode.top + l.mode.bottom) / 2.f;
+            float w = 15 * s, h = 11 * s, g = 1.6f * s, r = 1.6f * s, stroke = 1.3f * s;
+            float left = cx - w / 2, top = cy - h / 2;
+            if (tiled) {
+                float master = w * .55f;
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left, top, left + master - g / 2, top + h), r, r), ink);
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left + master + g / 2, top, left + w, cy - g / 2), r, r), ink);
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left + master + g / 2, cy + g / 2, left + w, top + h), r, r), ink);
+            } else {
+                dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left, top, left + w * .7f, top + h * .7f), r, r), ink, stroke);
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left + w * .3f, top + h * .3f, left + w, top + h), r, r), ink);
+            }
+            render::release(ink);
+        }
+    }
+    dc->SetTransform(shiftOf(panel::Block::Clock));
+    if (shownPart(panel::Block::Clock)) {
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    // The clock is a button: one pill (the same height as the other pills of the bar) holds both lines, centred in it
+    // on every edge, so the time and the date line up and the hover highlight has equal padding all round.
+    RECT clockPill = l.clock;
+    if (vertical)
+        InflateRect(&clockPill, -(LONG)(4 * s), -(LONG)(3 * s));
+    else {
+        long barH = l.bar.bottom - l.bar.top, h = std::min<long>((long)(34 * s), std::max<long>(1, barH - (long)(8 * s)));
+        long mid = (l.bar.top + l.bar.bottom) / 2;
+        clockPill = {l.clock.left, mid - h / 2, l.clock.right, mid - h / 2 + h};
+    }
+    float clockHeld = p->press.of(PressClock);
+    if (p->clockAmount > .01f || clockHeld > .001f) { // hover / press feedback
+        auto edge = ui::pressedBox(render::rect(clockPill), clockHeld, s);
+        render::fillRound(dc, edge, ui::radius::Button * s, render::color(t.fg, .10f * p->clockAmount));
+        if (clockHeld > .001f) render::fillRound(dc, edge, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(clockHeld)));
+        render::strokeRound(dc, D2D1::RectF(edge.left + .5f, edge.top + .5f, edge.right - .5f, edge.bottom - .5f), ui::radius::Button * s,
+                            render::color(t.fg, .10f * p->clockAmount), 1.f);
+    }
+    float clockH = (float)(clockPill.bottom - clockPill.top);
+    RECT upper{clockPill.left, clockPill.top, clockPill.right, clockPill.top + (LONG)(clockH * .54f)};
+    RECT lower{clockPill.left, clockPill.top + (LONG)(clockH * .46f), clockPill.right, clockPill.bottom};
+    render::text(dc, write, clockTime(now), upper, face, ui::font::scaled(vertical ? 12.f : 13.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                 render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
+    render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
+                 DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    if (editing) {
+        // Every part is a frame to grab; the one in the hand is filled. The tray window is hidden, so its frame is labelled.
+        for (int i = 0; i < panel::BlockCount; ++i) {
+            RECT r = l.block[i];
+            if (r.right <= r.left || r.bottom <= r.top) continue;
+            auto box = render::rect(r);
+            box = D2D1::RectF(box.left + 1 * s, box.top + 1 * s, box.right - 1 * s, box.bottom - 1 * s);
+            dc->SetTransform(shiftOf((panel::Block)i));
+            bool held = p->dragBlock == i || editSelected==i;
+            render::fillRound(dc, box, ui::radius::Button * s, render::color(t.accent, held ? .24f : .07f));
+            render::strokeRound(dc, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), ui::radius::Button * s,
+                                render::color(t.accent, held ? .95f : .45f), 1.f);
+            if (i == (int)panel::Block::Tray && !vertical)
+                render::text(dc, write, tr::pick(L"Tray", L"Трей"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
+                             render::color(t.accent, .8f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (partsHidden & (1u << i)) { // not shown outside edit mode: veiled, and named so it can be told from the others
+                render::fillRound(dc, box, ui::radius::Button * s, render::color(t.bg, .78f));
+                if (!vertical)
+                    render::text(dc, write, tr::pick(L"hidden", L"скрыто"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
+                                 render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+        }
+    }
+    dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    if (!p->buttonStyleDpi || p->buttonStyleDpi != p->dpi || GetTickCount64() - p->buttonStyleAt > 1000) {
+        p->buttonStyle.init(host.config, p->dpi);
+        p->buttonStyleDpi = p->dpi;
+        p->buttonStyleAt = GetTickCount64();
+    }
+    ui::Canvas buttons{dc, write, p->buttonStyle};
+    auto button = [&](RECT r, const wchar_t* text, int key, bool primary = false) {
+        if (r.right <= r.left) return;
+        ui::State state; state.hot = p->hoverAmounts[key]; state.pressed = p->press.of(key);
+        ui::button(buttons, render::rect(r), text, primary ? ui::Kind::Primary : ui::Kind::Normal, state);
+    };
+    button(l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"), PressMore);
+    if (editing) {
+        button(l.cancel, vertical ? L"×" : tr::pick(L"Cancel", L"Отмена"), PressCancel);
+        button(l.reset, L"↺", PressReset);
+        button(l.done, vertical ? tr::pick(L"OK", L"ОК") : tr::pick(L"Done", L"Готово"), PressDone, true);
+    }
+    p->surface.end();
+    return true;
+}
+// GDI fallback when Direct3D/DirectComposition is unavailable: same layout, square shapes.
+static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l) {
+    auto dc = CreateCompatibleDC(target);
+    auto bmp = CreateCompatibleBitmap(target, std::max(1L, r.right), std::max(1L, r.bottom));
+    auto old = SelectObject(dc, bmp);
+    auto font = SelectObject(dc, p->theme.font);
+    FillRect(dc, &r, p->theme.brush);
+    bool vertical = panel::isVertical(edge);
+    label(dc, l.logo, vertical ? L"S" : L"      NOTNOW", p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    for (size_t i = 0; i < l.spaces.size(); ++i)
+        label(dc, l.spaces[i], std::to_wstring(i + 1), (int)i == current ? p->theme.accent : p->theme.muted,
+              DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    auto foreground = GetForegroundWindow();
+    for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
+        {
+            auto found = p->icons.find(p->tasks[i]);
+            const RECT& row = l.tasks[i];
+            if (p->tasks[i] == foreground) { // focus = a tinted tile behind the icon (no underline: that marks the desktop)
+                int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2, half = std::min<int>(row.bottom - row.top, row.right - row.left) / 2;
+                RECT tile{cx - half, cy - half, cx + half, cy + half};
+                auto tint = CreateSolidBrush(ui::blend(p->theme.bg, p->theme.accent, 16));
+                FillRect(dc, &tile, tint);
+                DeleteObject(tint);
+            }
+            if (found != p->icons.end() && found->second.icon)
+                DrawIconEx(dc, (row.left + row.right) / 2 - 10, (row.top + row.bottom) / 2 - 10, found->second.icon, 20, 20, 0,
+                           nullptr, DI_NORMAL);
+            else
+                label(dc, row, title(p->tasks[i]).substr(0, 1), p->tasks[i] == foreground ? p->theme.accent : p->theme.fg,
+                      DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+            if (GetPropW(p->tasks[i], L"NotNow.Pinned")) {
+                RECT dot{row.right - 9, row.top + 4, row.right - 4, row.top + 9};
+                auto accent = CreateSolidBrush(p->theme.accent);
+                FillRect(dc, &dot, accent);
+                DeleteObject(accent);
+            }
+            if (auto state = groupEntry(p, p->tasks[i])) {
+                int badge = std::max(10, MulDiv(12,p->dpi,96));
+                if (state->overlay) DrawIconEx(dc,row.right-badge,row.bottom-badge,state->overlay,badge,badge,0,nullptr,DI_NORMAL);
+                if (state->attention && p->tasks[i] != foreground) {
+                    RECT dot{row.left+2,row.bottom-8,row.left+8,row.bottom-2};
+                    auto warning = CreateSolidBrush(p->theme.warning); FillRect(dc,&dot,warning); DeleteObject(warning);
+                }
+            }
+            continue;
+        }
+    }
+    if (windowModule)
+        label(dc, l.mode, tiled ? tr::pick(L"TILE", L"ТАЙЛ") : tr::pick(L"FREE", L"СВОБ"), p->theme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    if (vertical)
+        label(dc, l.clock, clockTime(now) + L"\n" + clockDateShort(now), p->theme.fg, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
+    else
+        label(dc, l.clock, clockDate(now) + L"  " + clockTime(now), p->theme.fg, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    label(dc, l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"), p->theme.fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    BitBlt(target, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, font);
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+}

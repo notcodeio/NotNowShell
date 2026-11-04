@@ -1,0 +1,249 @@
+#pragma once
+// Part of panel.cpp: edit mode: draft, undo, editor card, keyboard in edit mode
+// ---- Edit mode: the parts of the bar (panel::Block) are dragged into the order the user wants ----
+static void repaintAll() {
+    for (auto q : panels) {
+        updatePanelLayout(q);
+        InvalidateRect(q->w, nullptr, FALSE);
+    }
+    if (editing) editorSync();
+}
+static bool saveResult(bool ok) {
+    saveFailedUntil = ok ? 0 : GetTickCount64()+5000;
+    if (!ok) startupLog(host,L"panel: could not save appearance settings; keeping the visible draft");
+    for (auto p:panels) {
+        if (ok) p->saveNotice.hideNow();
+        else {
+            RECT anchor; GetWindowRect(p->w,&anchor);
+            ui::Style style; style.init(host.config,p->dpi); style.fg=style.danger;
+            auto side=panel::isVertical(edge) ? (edge==panel::Edge::Left?ui::TipSide::Right:ui::TipSide::Left)
+                                             : (edge==panel::Edge::Bottom?ui::TipSide::Above:ui::TipSide::Below);
+            p->saveNotice.notice(device,style,tr::pick(L"Could not save",L"Не удалось сохранить"),anchor,side,5000);
+        }
+        InvalidateRect(p->w,nullptr,FALSE);
+    }
+    return ok;
+}
+[[maybe_unused]] static bool saveOrder() {
+    auto text = panel::formatOrder(blockOrder);
+    bool plain = blockOrder == panel::defaultOrder();
+    return saveResult(writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str()));
+}
+#define NOTNOW_PANEL_DRAFT 1
+struct EditSnapshot {
+    struct Tasks { HWND panel; std::vector<HWND> order, tasks; bool custom; };
+    std::vector<panel::Block> order;
+    int height=42;
+    unsigned hidden=0; // the shape of the bar is part of the draft too: hidden parts, length, place, corners
+    bool lengthContent=false;
+    int lengthPercent=100, align=1, radius=8, edgeValue=0; // edgeValue: panel::Edge
+    std::vector<Tasks> tasks;
+};
+static EditSnapshot editOriginal;
+static std::vector<EditSnapshot> editUndo;
+static HWND editPreviousFocus=nullptr;
+static int editSelected=0;
+static bool releasingEditCapture=false;
+static EditSnapshot snapshotEdit() {
+    EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
+    s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius; s.edgeValue=(int)edge;
+    for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
+    return s;
+}
+static bool closingEdit=false; // restoreEdit runs on the way out of edit mode: the card is closing, not following
+static void restoreEdit(const EditSnapshot& s) {
+    bool moved=(int)edge!=s.edgeValue;
+    bool resized=panelHeight!=s.height || moved;
+    if(moved) edge=(panel::Edge)s.edgeValue;
+    blockOrder=s.order; panelHeight=s.height;
+    partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
+    for(auto p:panels) {
+        auto found=std::find_if(s.tasks.begin(),s.tasks.end(),[&](const auto& t){return t.panel==p->w;});
+        if(found!=s.tasks.end()) {
+            // Keep newly opened windows, drop destroyed ones; never resurrect stale HWNDs.
+            auto live=p->tasks; p->tasks.clear();
+            for(auto w:found->tasks) if(IsWindow(w) && std::find(live.begin(),live.end(),w)!=live.end()) p->tasks.push_back(w);
+            for(auto w:live) if(IsWindow(w) && std::find(p->tasks.begin(),p->tasks.end(),w)==p->tasks.end()) p->tasks.push_back(w);
+            p->customOrder=found->custom; p->order=found->order;
+        }
+        if(resized) place(p);
+    }
+    repaintAll();
+    if(moved && editing && !closingEdit) editorShow(); // the card follows the bar to its new side
+}
+static void rememberEdit() {
+    if(!editing)return;
+    if(editUndo.size()==20) editUndo.erase(editUndo.begin());
+    editUndo.push_back(snapshotEdit());
+}
+static void rememberGesture(Panel* p) { if(editing && !p->editGestureRecorded) { rememberEdit(); p->editGestureRecorded=true; } }
+static void undoEdit() {
+    if(!editing || editUndo.empty())return;
+    auto s=std::move(editUndo.back()); editUndo.pop_back(); restoreEdit(s);
+}
+static void releasePanelCapture(HWND w) {
+    releasingEditCapture=true;
+    if(GetCapture()==w)ReleaseCapture();
+    releasingEditCapture=false;
+}
+static void setEditing(bool on) {
+    if (editing == on) return;
+    if (on) {
+        editOriginal=snapshotEdit(); editUndo.clear(); editSelected=0; editPreviousFocus=GetForegroundWindow();
+        trayKept = 0;
+        trayKeptOn = nullptr;
+        for (auto p : panels)
+            if (int length = liveTrayLength(p)) {
+                trayKept = length;
+                trayKeptOn = p->monitor;
+            }
+    } else { closingEdit=true; restoreEdit(editOriginal); closingEdit=false; }
+    editing = on;
+    for (auto p : panels) {
+        p->dragBlock = -1;
+        p->donePressed = p->dragging = p->blockMoved = p->editGestureRecorded = false;
+        p->overflowPressed=0;
+        p->dragWindow=nullptr;
+        releasePanelCapture(p->w);
+        auto style=GetWindowLongPtrW(p->w,GWL_EXSTYLE);
+        if(on) {
+            SetPropW(p->w,L"NotNow.EditPreviousNoActivate",(HANDLE)(ULONG_PTR)((style&WS_EX_NOACTIVATE)?2:1));
+            SetWindowLongPtrW(p->w,GWL_EXSTYLE,style&~WS_EX_NOACTIVATE);
+        } else {
+            auto previous=(ULONG_PTR)RemovePropW(p->w,L"NotNow.EditPreviousNoActivate");
+            if(previous==2) SetWindowLongPtrW(p->w,GWL_EXSTYLE,style|WS_EX_NOACTIVATE);
+        }
+        if (on)
+            SetPropW(p->w, L"NotNow.PanelEditing", (HANDLE)1); // the tray window hides itself meanwhile (tray.cpp)
+        else
+            RemovePropW(p->w, L"NotNow.PanelEditing");
+    }
+    repaintAll();
+    if (on) editorShow(); else editorCard.hide();
+    PostMessageW(host.window, EV_REFRESH, 0, 0);
+    if(on && !panels.empty()) { SetForegroundWindow(panels.front()->w); SetFocus(panels.front()->w); }
+    if(!on) {
+        HWND foreground=GetForegroundWindow();
+        bool ours=std::any_of(panels.begin(),panels.end(),[&](auto p){return p->w==foreground;});
+        if(ours && IsWindow(editPreviousFocus)) SetForegroundWindow(editPreviousFocus);
+        editPreviousFocus=nullptr; editUndo.clear();
+    }
+}
+static bool finishEditing() {
+    if(!editing)return false;
+    ConfigTransaction tx(host.config);
+    auto text=panel::formatOrder(blockOrder);
+    // The shape keys are written only when the draft changed them, so an untouched INI stays as it was.
+    bool lengthChanged=lengthContent!=editOriginal.lengthContent || lengthPercent!=editOriginal.lengthPercent;
+    bool ok=tx.begin() && (blockOrder==panel::defaultOrder() ? tx.remove(L"appearance",L"panelOrder") : tx.write(L"appearance",L"panelOrder",text)) &&
+            tx.write(L"appearance",L"panelHeight",std::to_wstring(panelHeight)) &&
+            (partsHidden==editOriginal.hidden || (partsHidden ? tx.write(L"appearance",L"panelHidden",panel::formatMask(partsHidden)) : tx.remove(L"appearance",L"panelHidden"))) &&
+            (!lengthChanged || (tx.write(L"appearance",L"panelLength",lengthContent ? L"content" : lengthPercent<100 ? L"percent" : L"full") &&
+                                (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
+            (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&
+            (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) &&
+            ((int)edge==editOriginal.edgeValue || tx.write(L"appearance",L"panelPosition",edge==panel::Edge::Bottom ? L"bottom" : edge==panel::Edge::Left ? L"left" : edge==panel::Edge::Right ? L"right" : L"top")) && tx.commit();
+    if(!saveResult(ok))return false;
+    editOriginal=snapshotEdit(); // End through the same cleanup, accepting this draft instead of restoring the old one.
+    setEditing(false); command(host,ReloadConfig); return true;
+}
+static void resetDraftOrder() {
+    if(blockOrder==panel::defaultOrder() && partsHidden==0)return;
+    rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; repaintAll();
+}
+static void changeDraftHidden(int part) {
+    unsigned next=partsHidden^(1u<<part);
+    if(panel::parseMask(panel::formatMask(next))!=next)return; // the last part on the bar cannot be hidden
+    rememberEdit(); partsHidden=next; repaintAll();
+}
+static void changeDraftLength(bool content,int percent) {
+    if(lengthContent==content && lengthPercent==percent)return;
+    rememberEdit(); lengthContent=content; lengthPercent=percent; repaintAll();
+}
+static void changeDraftAlign(int align) { if(panelAlign==align)return; rememberEdit(); panelAlign=align; repaintAll(); }
+static void changeDraftRadius(int radius) { if(panelRadius==radius)return; rememberEdit(); panelRadius=radius; repaintAll(); }
+// Another side of the screen: the bar moves there at once (the work area follows, like the thickness slider); Cancel and Undo bring it back.
+static void changeDraftEdge(int side) {
+    auto next=(panel::Edge)std::clamp(side,0,3);
+    if(next==edge)return;
+    rememberEdit(); edge=next; // the kept tray length stays: the bar keeps room for the tray, so it is as long now as it will be after Done
+    for(auto p:panels)place(p);
+    repaintAll();
+    editorShow();
+}
+static void changeDraftHeight(int delta) {
+    int next=std::clamp(panelHeight+delta,28,90);
+    if(next==panelHeight)return;
+    rememberEdit(); panelHeight=next; for(auto p:panels)place(p); repaintAll();
+}
+// ---- the card with the sliders (ui_panel_editor.hpp): it only passes numbers, the draft lives here ----
+static ui::PanelEditorCard::Values editorValues() {
+    ui::PanelEditorCard::Values v;
+    v.height = panelHeight;
+    v.content = lengthContent;
+    v.percent = lengthPercent;
+    v.align = panelAlign;
+    v.edge = (int)edge;
+    v.radius = panelRadius;
+    v.hidden = partsHidden;
+    v.canUndo = !editUndo.empty();
+    for (int i = 0; i < ui::PanelEditorCard::PartCount && i < panel::BlockCount; ++i) v.parts[i] = partName((panel::Block)i);
+    return v;
+}
+static void editorSync() { editorCard.update(editorValues()); }
+static void editorShow() {
+    if (panels.empty()) return;
+    auto p = panels.front();
+    RECT window{};
+    GetWindowRect(p->w, &window);
+    if (p->layout.bar.right == 0) p->layout = layoutFor(p);
+    RECT bar{window.left + p->layout.bar.left, window.top + p->layout.bar.top, window.left + p->layout.bar.right, window.top + p->layout.bar.bottom};
+    ui::Style style;
+    style.init(host.config, p->dpi);
+    auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
+                                        : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
+    ui::PanelEditorCard::Actions actions;
+    actions.height = [](int value, bool first) {
+        if (first) rememberEdit();
+        if (value == panelHeight) return;
+        panelHeight = value;
+        for (auto q : panels) place(q);
+        repaintAll();
+    };
+    actions.length = [](bool content, int percent, bool first) {
+        if (first) rememberEdit();
+        lengthContent = content;
+        lengthPercent = percent;
+        repaintAll();
+    };
+    actions.align = [](int value) { changeDraftAlign(value); };
+    actions.edge = [](int value) { changeDraftEdge(value); };
+    actions.radius = [](int value, bool first) {
+        if (first) rememberEdit();
+        panelRadius = value;
+        repaintAll();
+    };
+    actions.togglePart = [](int part) { changeDraftHidden(part); };
+    actions.undo = [] { undoEdit(); };
+    actions.reset = [] { resetDraftOrder(); };
+    actions.cancel = [] { setEditing(false); };
+    actions.done = [] { finishEditing(); };
+    editorCard.show(device, style, editorValues(), bar, side, actions);
+}
+static void cancelForDisplayChange() { if(editing)setEditing(false); }
+static bool editKey(HWND,WPARAM key,bool ctrl,bool shift) {
+    if(!editing)return false;
+    if(key==VK_ESCAPE) {setEditing(false);return true;}
+    if(key==VK_RETURN) {finishEditing();return true;}
+    if(ctrl && key=='Z') {undoEdit();return true;}
+    if(key==VK_TAB) {editSelected=(editSelected+(shift?panel::BlockCount-1:1))%panel::BlockCount;repaintAll();return true;}
+    bool vertical=panel::isVertical(edge);
+    int step=key==(vertical?VK_UP:VK_LEFT)?-1:key==(vertical?VK_DOWN:VK_RIGHT)?1:0;
+    if(step) {
+        auto from=std::find(blockOrder.begin(),blockOrder.end(),(panel::Block)editSelected);
+        int index=(int)(from-blockOrder.begin()),next=index+step;
+        if(from!=blockOrder.end() && next>=0 && next<(int)blockOrder.size()) { rememberEdit(); std::swap(blockOrder[index],blockOrder[next]); repaintAll(); }
+        return true;
+    }
+    return false;
+}
