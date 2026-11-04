@@ -1,0 +1,218 @@
+#pragma once
+// Part of panel.cpp: auto-hide, slide animation, panel placement and work area
+// ---- Auto-hide (panel_autohide.hpp) ----
+constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66;
+static void refresh(Panel* p);
+static void openFlyoutAt(HWND owner, const wchar_t* exe, const wchar_t* option, FlyoutKind kind);
+static void updatePanelLayout(Panel* p);
+static void autoHideArm(Panel* p);
+static HWND coveredApplication(Panel* p) {
+    if(auto w=coveringForeground(p->monitor))return w;
+    return coveringWindow(applicationFront.observeCached(GetForegroundWindow(), 100),p->monitor);
+}
+static void pauseSlide(Panel* p) {
+    p->slidePump.enable(false);
+    KillTimer(p->w, SlideTimer);
+}
+// The band moved outwards by `out` of its thickness (0 = in place); by default where the slide stands now.
+static RECT slideRect(const Panel* p, float out = -1.f) {
+    RECT r = p->bandRect;
+    int d = (int)lroundf((out < 0.f ? p->slide : out) * (float)p->height);
+    switch (edge) {
+        case panel::Edge::Top: OffsetRect(&r, 0, -d); break;
+        case panel::Edge::Bottom: OffsetRect(&r, 0, d); break;
+        case panel::Edge::Left: OffsetRect(&r, -d, 0); break;
+        case panel::Edge::Right: OffsetRect(&r, d, 0); break;
+    }
+    return r;
+}
+static void finishSlide(Panel* p) {
+    p->slide = p->concealed ? 1.f : 0.f;
+    pauseSlide(p);
+    auto r = slideRect(p);
+    SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    if (p->concealed) {
+        ShowWindow(p->w, SW_HIDE);
+        p->backdrop.hide();
+    } else {
+        RemovePropW(p->w, L"NotNow.Concealed");
+        PostMessageW(host.window, EV_REFRESH, 0, 0); // the tray comes back once the bar is in place
+    }
+}
+// Starts sliding the panel out (concealed) or in. The tray hides at once and returns after the slide (tray.cpp).
+static void setConcealed(Panel* p, bool concealed, bool immediate = false) {
+    if (p->concealed == concealed) { if (immediate) finishSlide(p); return; }
+    p->concealed = concealed;
+    if (concealed) p->preview.hideNow();
+    startupLog(host, (std::wstring(concealed ? L"panel auto-hide out at " : L"panel auto-hide in at ") + stamp()).c_str());
+    SetPropW(p->w, L"NotNow.Concealed", (HANDLE)1);
+    if (concealed) PostMessageW(host.window, EV_REFRESH, 0, 0);
+    if (immediate) { finishSlide(p); return; }
+    if(concealed&&!IsWindowVisible(p->w)){finishSlide(p);return;}
+    if (!concealed && !IsWindowVisible(p->w)) {
+        auto r = slideRect(p);
+        SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+    if (motion::reducedMotion()) {
+        finishSlide(p);
+        return;
+    }
+    p->slideMotion.begin(p->slide, concealed ? 1.f : 0.f, vsync::nowMs(), concealed ? motion::Close : motion::Open);
+    if (!p->slideMotion.moving(vsync::nowMs())) { finishSlide(p); return; }
+    if (p->slidePump.start(p->w, WM_TIMER, SlideTimer)) p->slidePump.enable(true);
+    else SetTimer(p->w, SlideTimer, 15, nullptr);
+}
+static void stepSlide(Panel* p) {
+    double now = vsync::nowMs();
+    if (!p->slideMotion.moving(now) || motion::reducedMotion()) {
+        finishSlide(p);
+        return;
+    }
+    p->slide = p->slideMotion.value(now);
+    auto r = slideRect(p);
+    SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    InvalidateRect(p->w, nullptr, FALSE); // the glass backdrop follows the bar when it is drawn
+}
+// True when this thread's desktop is the one receiving input (true when that cannot be told).
+static bool onInputDesktop() {
+    HDESK input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    if (!input) return true;
+    wchar_t inputName[128]{}, ownName[128]{};
+    bool same = !GetUserObjectInformationW(input, UOI_NAME, inputName, sizeof(inputName), nullptr) ||
+                !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, ownName, sizeof(ownName), nullptr) ||
+                !_wcsicmp(inputName, ownName);
+    CloseDesktop(input);
+    return same;
+}
+static bool ourPopupInFront() {
+    // Asked on every auto-hide tick: the class of a window does not change, so the answer for the same window is kept for half a second.
+    static HWND lastWindow = nullptr;
+    static bool lastAnswer = false;
+    static ULONGLONG lastAt = 0;
+    HWND front = GetForegroundWindow();
+    ULONGLONG now = GetTickCount64();
+    if (front && front == lastWindow && now - lastAt < 500) return lastAnswer;
+    wchar_t cls[64]{};
+    GetClassNameW(front, cls, 64);
+    lastWindow = front;
+    lastAt = now;
+    lastAnswer = !wcsncmp(cls, L"NotNow Shell.", std::size(L"NotNow Shell.") - 1) || !wcscmp(cls, L"Shell_TrayWnd");
+    return lastAnswer;
+}
+static void autoHideTick(Panel* p) {
+    auto now = GetTickCount64();
+    if (gameFront) {
+        p->covered = true;
+        p->coverAt = now;
+    } else if (now - p->coverAt >= 150) {
+        p->covered = coveredApplication(p) != nullptr;
+        p->coverAt = now;
+    }
+    bool fullscreen = p->covered;
+    if (fullscreen) p->uncoveredSince = 0;
+    else if (p->hide.fullscreen) {
+        // Retain fullscreen policy through brief foreground/geometry hand-offs, without blocking an edge reveal.
+        if (!p->uncoveredSince) p->uncoveredSince = now;
+        fullscreen = now - p->uncoveredSince < 400;
+    }
+    bool enteredFullscreen = fullscreen && !p->hide.fullscreen;
+    if (editing && !fullscreen) { // editing the bar: it stays in view
+        setConcealed(p, false);
+        return;
+    }
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(p->monitor, &mi)) return;
+    auto fg = applicationFront.observeCached(GetForegroundWindow(), 100);
+    autohide::Input in;
+    in.mode = autoHide;
+    in.now = now;
+    in.fullscreenInFront = fullscreen;
+    bool here = fg && !IsIconic(fg) && MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) == p->monitor;
+    in.maximizedInFront = here && IsZoomed(fg);
+    POINT pt{};
+    // Off the input desktop (tests on a private desktop) the cursor reads as 0,0 — the very corner that counts as the
+    // edge: there is no pointer for this panel then.
+    bool pointer = GetCursorPos(&pt) && !(pt.x == 0 && pt.y == 0 && !onInputDesktop());
+    RECT m = mi.rcMonitor;
+    bool inSpan = edge == panel::Edge::Top || edge == panel::Edge::Bottom ? pt.x >= m.left && pt.x < m.right
+                                                                          : pt.y >= m.top && pt.y < m.bottom;
+    int s = autohide::EdgeSlack;
+    in.pointerAtEdge = pointer && inSpan && (edge == panel::Edge::Top      ? pt.y >= m.top && pt.y < m.top + s
+                                  : edge == panel::Edge::Bottom ? pt.y >= m.bottom - s && pt.y < m.bottom
+                                  : edge == panel::Edge::Left   ? pt.x >= m.left && pt.x < m.left + s
+                                                                : pt.x >= m.right - s && pt.x < m.right);
+    RECT actual{};GetWindowRect(p->w,&actual);
+    POINT local{pt.x-actual.left,pt.y-actual.top};
+    in.pointerOverPanel = pointer && IsWindowVisible(p->w) && PtInRect(&p->layout.bar, local) != 0;
+    in.winHeld = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+    in.popupOpen = ourPopupInFront();
+    in.gameInFront = gameFront && fullscreen;
+    bool shown = autohide::step(p->hide, in);
+    setConcealed(p, !shown, enteredFullscreen);
+    autoHideArm(p);
+}
+// Fullscreen needs edge polling even in Off mode. No input window is left behind to catch the edge.
+static void autoHideArm(Panel* p) {
+    UINT interval = autoHide != autohide::Mode::Off || p->hide.fullscreen || gameFront ? (gameFront ? 250 : 50) : 0;
+    if (interval == p->autoHideInterval) return;
+    p->autoHideInterval = interval;
+    if (interval) SetTimer(p->w, AutoHideTimer, interval, nullptr);
+    else KillTimer(p->w, AutoHideTimer);
+}
+static void place(Panel* p) {
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(p->monitor, &mi);
+    RECT r = mi.rcMonitor;
+    // The window is the whole band; the visible bar floats inside it by panelMargin.
+    p->height = MulDiv(panelHeight + 2 * panelMargin, p->dpi, 96);
+    UINT abEdge = edge == panel::Edge::Bottom ? ABE_BOTTOM
+                  : edge == panel::Edge::Left ? ABE_LEFT
+                  : edge == panel::Edge::Right ? ABE_RIGHT
+                                               : ABE_TOP;
+    APPBARDATA a{sizeof(a)};
+    a.hWnd = p->w;
+    a.uEdge = abEdge;
+    a.rc = r;
+    if (p->appbar && p->appbarEdge != abEdge) {
+        taskbar::appBarMessage(ABM_REMOVE, &a);
+        p->appbar = false;
+    }
+    bool ownTaskbar = ownTaskbarMode();
+    bool reserve = autohide::reservesWorkArea(autoHide); // auto-hide overlays native maximize, with no appbar resize
+    if (p->appbar && (ownTaskbar || !reserve)) {
+        taskbar::appBarMessage(ABM_REMOVE, &a);
+        p->appbar = false;
+    }
+    if (!host.shell && !ownTaskbar && reserve && !p->appbar && !safemode::active()) { // safe mode sends nothing to Explorer's taskbar: the panel floats
+        a.uCallbackMessage = appbarMsg;
+        UINT_PTR added = 0; // Explorer not answering in time: no appbar this round, place() retries on the next call
+        p->appbar = taskbar::appBarMessage(ABM_NEW, &a, &added) && added != 0;
+        p->appbarEdge = abEdge;
+    }
+    if (p->appbar && taskbar::appBarMessage(ABM_QUERYPOS, &a)) {
+        a.rc = panel::band(a.rc, p->height, edge);
+        taskbar::appBarMessage(ABM_SETPOS, &a);
+        r = a.rc;
+    } else
+        r = panel::band(r, p->height, edge);
+    p->bandRect = r;
+    r = slideRect(p);
+    SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
+    updatePanelLayout(p);
+    autoHideArm(p);
+    keepWorkArea(p); // restored in releaseWorkArea
+    // Icons the user left in the strip the panel now covers move out of it once (the work area alone does not move them).
+    if (!host.shell && !safemode::active() && (MONITORINFOF_PRIMARY & mi.dwFlags)) desktopicons::nudgeOnce(mi.rcMonitor, p->height, edge);
+}
+static void releaseWorkArea(const Panel* p) {
+    if (!p->workReserved && (!host.shell || !reserveWorkArea)) return;
+    workarea::Monitor mi;
+    if (!workarea::info(p->monitor, mi)) return;
+    // Back to what the area was before our first cut (a visible Explorer taskbar keeps its strip); the whole monitor
+    // when the journal does not say.
+    RECT target = mi.bounds;
+    auto file = journal::path(host.config);
+    journal::Box bounds, original;
+    if (journal::originalOf(file, mi.device, bounds, original) && bounds == journal::box(mi.bounds)) target = journal::rect(original);
+    if (workarea::set(mi, target, true)) journal::clearCutFile(file, mi.device);
+}

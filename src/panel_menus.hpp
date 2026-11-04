@@ -1,0 +1,441 @@
+#pragma once
+// Part of panel.cpp: menus: panel, edit, more, task, pin, why-here
+// Placement for a menu opened by a click on `w`: beside the panel bar when `w` is a panel, at the pointer otherwise.
+static ui::MenuPlacement menuPlacement(HWND w) {
+    ui::MenuPlacement where;
+    GetCursorPos(&where.at);
+    for (auto p : panels)
+        if (p->w == w) {
+            RECT window{};
+            GetWindowRect(w, &window);
+            if (p->layout.bar.right == 0) p->layout = layoutFor(p);
+            where.avoid = {window.left + p->layout.bar.left, window.top + p->layout.bar.top, window.left + p->layout.bar.right,
+                           window.top + p->layout.bar.bottom};
+            where.hasAvoid = true;
+        }
+    return where;
+}
+static ui::Style menuStyle(HWND w) {
+    ui::Style style;
+    style.init(host.config, (int)GetDpiForWindow(w));
+    return style;
+}
+// Safe mode: a click on the amber label offers the way out (a restart, so a stray click does nothing by itself).
+static void safeMenu(HWND w) {
+    ui::MenuItem leave;
+    leave.id = RestartNormal;
+    leave.label = tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)");
+    leave.description = tr::pick(L"Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling",
+                                 L"Безопасный режим работает без перехвата клавиатуры, правок панели задач, трея и тайлинга");
+    auto c = ui::popup(device, menuStyle(w), w, {leave}, menuPlacement(w));
+    if (c) command(host, c);
+}
+static std::wstring partName(panel::Block b) {
+    switch (b) {
+        case panel::Block::Logo: return tr::pick(L"Logo", L"Логотип");
+        case panel::Block::Spaces: return tr::pick(L"Workspaces", L"Рабочие столы");
+        case panel::Block::Tasks: return tr::pick(L"Windows", L"Окна");
+        case panel::Block::Mode: return tr::pick(L"Tiling badge", L"Значок тайлинга");
+        case panel::Block::Tray: return tr::pick(L"Tray", L"Трей");
+        case panel::Block::Clock: return tr::pick(L"Clock", L"Часы");
+    }
+    return L"";
+}
+// Right click in edit mode: finish, start over, show or hide the part under the pointer, the shape of the bar (length, place,
+// thickness). `part` is the panel::Block under the pointer or -1.
+static void editMenu(HWND w, int part) {
+    using ui::MenuItem;
+    auto item = [](int id, const std::wstring& label) {
+        MenuItem entry;
+        entry.id = id;
+        entry.label = label;
+        return entry;
+    };
+    std::vector<MenuItem> items = {item(7011, tr::pick(L"Done", L"Готово")), item(7015, tr::pick(L"Cancel", L"Отмена")),
+                                   item(7016, tr::pick(L"Undo · Ctrl+Z", L"Отменить шаг · Ctrl+Z")), MenuItem::line()};
+    if (part >= 0) {
+        bool hiddenNow = partsHidden & (1u << part);
+        items.push_back(item(7018, (hiddenNow ? tr::pick(L"Show: ", L"Показать: ") : tr::pick(L"Hide: ", L"Скрыть: ")) + partName((panel::Block)part)));
+        items.push_back(MenuItem::line());
+    }
+    MenuItem length = item(0, tr::pick(L"Panel length", L"Длина панели"));
+    length.sub = {item(7020, tr::pick(L"The whole edge", L"Весь край экрана")), item(7021, tr::pick(L"Just what is on it", L"По содержимому")),
+                  item(7022, tr::pick(L"75% of the edge", L"75% края экрана")), item(7023, tr::pick(L"50% of the edge", L"50% края экрана"))};
+    MenuItem place = item(0, tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
+    place.sub = {item(7030, tr::pick(L"At the start", L"В начале")), item(7031, tr::pick(L"In the middle", L"По центру")), item(7032, tr::pick(L"At the end", L"В конце"))};
+    MenuItem corners = item(0, tr::pick(L"Corners", L"Скругление"));
+    corners.sub = {item(7040, tr::pick(L"Square", L"Прямые")), item(7041, tr::pick(L"Soft", L"Мягкие")), item(7042, tr::pick(L"Round", L"Круглые")),
+                   item(7043, tr::pick(L"Capsule", L"Капсула"))};
+    items.push_back(length);
+    items.push_back(place);
+    items.push_back(corners);
+    items.push_back(item(7013, tr::pick(L"Bigger panel", L"Панель крупнее")));
+    items.push_back(item(7014, tr::pick(L"Smaller panel", L"Панель мельче")));
+    items.push_back(MenuItem::line());
+    items.push_back(item(7012, tr::pick(L"Default order and all parts shown", L"Порядок по умолчанию, все части видны")));
+    auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
+    // Everything below changes the draft only: Done writes it in one transaction, Cancel (or Esc) drops it.
+    if (c == 7011) finishEditing();
+    if (c == 7015) setEditing(false);
+    if (c == 7016) undoEdit();
+    if (c == 7012) resetDraftOrder();
+    if (c == 7018 && part >= 0) changeDraftHidden(part);
+    if (c == 7013 || c == 7014) changeDraftHeight(c == 7013 ? 6 : -6);
+    if (c >= 7020 && c <= 7023) changeDraftLength(c == 7021, c == 7022 ? 75 : c == 7023 ? 50 : 100);
+    if (c >= 7030 && c <= 7032) changeDraftAlign(c == 7030 ? 0 : c == 7031 ? 1 : 2);
+    if (c >= 7040 && c <= 7043) changeDraftRadius(c == 7040 ? 0 : c == 7041 ? 8 : c == 7042 ? 20 : 100);
+}
+// Explorer is the program Windows starts at sign-in (HKLM Winlogon Shell; absent counts as Explorer).
+static bool explorerSignsIn() {
+    wchar_t value[MAX_PATH]{};
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell", RRF_RT_REG_SZ,
+                     nullptr, value, &size) != ERROR_SUCCESS)
+        return true;
+    std::wstring shell = value;
+    auto name = shell.substr(shell.find_last_of(L"\\/") == std::wstring::npos ? 0 : shell.find_last_of(L"\\/") + 1);
+    return !_wcsicmp(name.c_str(), L"explorer.exe") || !_wcsicmp(name.c_str(), L"explorer");
+}
+static void menu(HWND w) {
+    HWND beforeMenu=GetForegroundWindow();
+    using ui::MenuItem;
+    auto item = [](int id, tr::Id label, glyphs::Kind glyph = glyphs::Kind::None) {
+        MenuItem entry;
+        entry.id = id;
+        entry.label = tr::get(label);
+        entry.glyph = glyph;
+        return entry;
+    };
+    MenuItem layout = item(0, tr::MenuLayout);
+    layout.sub = {item(LayoutMaster, tr::MenuLayoutMaster), item(LayoutGrid, tr::MenuLayoutGrid),
+                  item(LayoutColumns, tr::MenuLayoutColumns), item(LayoutMonocle, tr::MenuLayoutMonocle),
+                  item(LayoutSmart, tr::MenuLayoutSmart), item(LayoutRibbon, tr::RibbonLayout),item(LayoutGroups,tr::GroupsLayout)};
+    layout.sub[5].description = tr::get(tr::RibbonHint);
+    layout.sub[6].description = tr::get(tr::GroupsHint);
+    { // the layout in force carries a tick
+        static const wchar_t* names[] = {L"master", L"grid", L"columns", L"monocle", L"smart", L"ribbon", L"groups"};
+        auto current = ini(host.config, L"windows", L"layout", L"master");
+        for (size_t i = 0; i < layout.sub.size() && i < 7; ++i)
+            if (!_wcsicmp(current.c_str(), names[i])) layout.sub[i].detail = L"✓";
+    }
+    MenuItem quit = item(Quit, tr::MenuQuit);
+    quit.danger = true;
+    if (host.shell && !explorerSignsIn()) { // Quit left no desktop: Explorer is a desktop only as the sign-in shell (01.11.2026)
+        quit = MenuItem{};
+        quit.id = RestartNormal;
+        quit.label = tr::pick(L"Restart NotNow", L"Перезапустить NotNow");
+    }
+    MenuItem launch = item(Launch, tr::MenuLaunch);
+    launch.detail = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell);
+    std::vector<MenuItem> items = {launch,
+                                   item(ToggleTile, tiled ? tr::MenuTilingPause : tr::MenuTilingEnable),
+                                   layout,
+                                   MenuItem::line(),
+                                   item(RestoreExplorer, tr::MenuRestoreExplorer),
+                                   quit};
+    if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config,L"windows",L"layout")==L"groups")
+        items.insert(items.begin() + 3, item(UndoTiling, tr::SmartUndo));
+    if (ini(host.config,L"windows",L"layout")==L"groups")items.insert(items.begin()+3,item(6001,tr::GroupJoinWith));
+    if (ini(host.config, L"windows", L"layout") == L"ribbon") {
+        items.insert(items.begin() + 3, item(FocusPrevious, tr::RibbonPrevious));
+        items.insert(items.begin() + 4, item(FocusNext, tr::RibbonNext));
+        items.insert(items.begin() + 5, item(UndoTiling, tr::RibbonUndo));
+    }
+    if (tilememory::enabled(host.config)) {
+        auto saved = item(SaveTilingLayout, tr::LayoutSave);
+        saved.description = tr::get(tr::LayoutMemoryHint); // a second line: as a right-hand detail the long hint was cut off
+        items.insert(items.begin() + 4, std::move(saved));
+        items.insert(items.begin() + 5, item(RestoreTilingLayout, tr::LayoutRestore));
+    }
+    {   // The new flyouts are one click away from the panel menu too (their hotkeys are Mod+A and Mod+N).
+        MenuItem center, clipboard;
+        center.id = 7002;
+        center.label = tr::pick(L"Notifications and calendar", L"Уведомления и календарь");
+        center.detail = hotkeyText(host.config, L"center", L"Mod+N", host.shell);
+        clipboard.id = 7003;
+        clipboard.label = tr::pick(L"Clipboard", L"Буфер обмена");
+        clipboard.detail = hotkeyText(host.config, L"clipboard", L"Mod+V", host.shell);
+        MenuItem settings = item(ShowSettings, tr::MenuSettings);
+        settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
+        MenuItem learning;
+        learning.id = ShowOnboarding;
+        learning.label = tr::pick(L"Show the guide", L"Показать обучение");
+        if (GetPrivateProfileIntW(L"onboarding", L"enabled", 0, host.config) != 0) // hidden unless the guide is switched on
+            items.insert(items.end() - 3, std::move(learning));
+        items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
+        items.insert(items.end() - 3, std::move(clipboard));
+        items.insert(items.end() - 3, std::move(settings));
+        auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
+        if (panel && panel->direct && device.ready()) {
+            MenuItem editPanel;
+            editPanel.id = 7010;
+            editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
+            editPanel.description = tr::pick(L"Drag its parts into the order you like", L"Перетащите части панели в нужном порядке");
+            items.insert(items.end() - 3, std::move(editPanel));
+        }
+        if (!host.shell) { // safe mode is for running next to Explorer
+            MenuItem safe;
+            safe.id = safemode::active() ? RestartNormal : RestartSafe;
+            safe.label = safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
+                                            : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме");
+            items.insert(items.end() - 3, std::move(safe));
+        }
+    }
+    auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
+    if (c == 7001 || c == 7002) {
+        openFlyoutAt(w, L"NotNowQuick.exe", c == 7001 ? L"--quick" : L"--center", c == 7001 ? FlyoutQuick : FlyoutClock);
+    } else if (c == 7003) {
+        openFlyoutAt(w, L"NotNowClip.exe", L"--show", (FlyoutKind)0); // centred by design
+    } else if (c == 7010) {
+        auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
+        if (panel && panel->direct && device.ready()) {setEditing(true);editPreviousFocus=beforeMenu;}
+    } else if (c==6001)tilingGroups.manage(device,host,w);
+    else if (c) command(host, c);
+}
+// Overflow retains the same actions as the visible parts. Snapshot HWNDs; verify again after the popup pumps messages.
+static void moreMenu(Panel* p) {
+    std::vector<ui::MenuItem> items;
+    auto add = [&](int id, const std::wstring& text) { ui::MenuItem item; item.id=id; item.label=text; items.push_back(std::move(item)); };
+    auto tasks = p->tasks;
+    if(editing) {
+        for(auto block:blockOrder) {
+            ui::MenuItem entry;
+            switch(block) {
+                case panel::Block::Logo: entry.label=tr::pick(L"Logo",L"Логотип");break;
+                case panel::Block::Spaces: entry.label=tr::pick(L"Workspaces",L"Рабочие пространства");break;
+                case panel::Block::Tasks: entry.label=tr::pick(L"Windows",L"Окна");break;
+                case panel::Block::Mode: entry.label=tr::pick(L"Tiling",L"Тайлинг");break;
+                case panel::Block::Tray: entry.label=tr::pick(L"Tray",L"Трей");break;
+                case panel::Block::Clock: entry.label=tr::pick(L"Clock",L"Часы");break;
+            }
+            ui::MenuItem select; select.id=9000+(int)block; select.label=tr::pick(L"Select block",L"Выбрать блок");
+            entry.sub={select}; items.push_back(std::move(entry));
+        }
+        int id=ui::popup(device,menuStyle(p->w),p->w,items,menuPlacement(p->w));
+        if(id>=9000 && id<9000+panel::BlockCount && editing) {editSelected=id-9000;SetForegroundWindow(p->w);SetFocus(p->w);repaintAll();}
+        return;
+    }
+    for (size_t i=p->layout.tasks.size();i<tasks.size();++i) add(10000+(int)i,title(tasks[i]));
+    if(!items.empty()) {
+        ui::MenuItem windows;windows.label=tr::pick(L"Windows",L"Окна");
+        windows.sub=ui::menuPages(windows.label,std::move(items));items.clear();items.push_back(std::move(windows));
+    }
+    for (auto block : p->layout.overflow) {
+        if (block==panel::Block::Logo) add(7001,tr::pick(L"Launcher",L"Лаунчер"));
+        if (block==panel::Block::Spaces) for (int i=0;i<spaces;++i) add(8000+i,tr::pick(L"Workspace ",L"Рабочее пространство ")+std::to_wstring(i+1));
+        if (block==panel::Block::Mode) add(7002,tr::pick(L"Toggle tiling",L"Переключить тайлинг"));
+        if (block==panel::Block::Clock) add(7003,tr::pick(L"Calendar and notifications",L"Календарь и уведомления"));
+        if (block==panel::Block::Tray) add(7004,tr::pick(L"Tray",L"Трей"));
+    }
+    int id=ui::popup(device,menuStyle(p->w),p->w,items,menuPlacement(p->w));
+    if (id>=10000 && id-10000<(int)tasks.size()) { if (!editing && IsWindow(tasks[id-10000])) activate(tasks[id-10000]); }
+    else if (id>=8000 && id<8000+spaces) { if (!editing) command(host,Workspace+id-8000); }
+    else if (id==7001 && !editing) command(host,Launch);
+    else if (id==7002 && !editing) command(host,ToggleTile);
+    else if (id==7003 && !editing) openFlyoutAt(p->w,L"NotNowQuick.exe",L"--center",FlyoutClock);
+    else if (id==7004 && !editing) {
+        for (HWND w=nullptr;(w=FindWindowExW(nullptr,w,L"Shell_TrayWnd",nullptr));) {
+            DWORD pid=0; GetWindowThreadProcessId(w,&pid);
+            if (pid==GetCurrentProcessId()) { PostMessageW(w,RegisterWindowMessageW(L"NotNow.TrayOverflow.Menu"),(WPARAM)p->w,0); break; }
+        }
+    }
+}
+// "Why is this window here?": the windows module explains one window (window_reason.hpp), shown as a card in the menu style.
+// Actions act on the window; after a rule is written the card opens again, showing the rule it now follows.
+static void whyHere(HWND w, HWND task) {
+    for (int round = 0; round < 3; ++round) {
+        whyhere::Facts facts;
+        DWORD_PTR answered = 0;
+        auto sink = (HWND)GetPropW(host.window, L"NotNow.WhySink");
+        if (!sink || !SendMessageTimeoutW(sink, MSG_EXPLAIN_WINDOW, (WPARAM)task, (LPARAM)&facts, SMTO_ABORTIFHUNG, 400, &answered) || !answered)
+            facts = whyhere::Facts{};
+        auto items = ui::whycard::items(whyhere::explain(facts, tr::russian()));
+        int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
+        if (c == ui::whycard::ToggleFloating) command(host, ToggleFloat, (LPARAM)task);
+        else if (c == ui::whycard::Retry) command(host, RetryTiling, (LPARAM)task);
+        else if (c == ui::whycard::MakeRule) {
+            command(host, RuleFromWindow, (LPARAM)task);
+            Sleep(250); // the command is queued to the windows module; the next card shows the new rule
+            continue;
+        }
+        break;
+    }
+}
+// A button of another workspace (taskAllSpaces): go to its workspace first, the window is shown there and gets the focus.
+static void activateTask(HWND w) {
+    if (GetPropW(w, L"NotNow.Hidden") && !IsWindowVisible(w)) {
+        int space = (int)(UINT_PTR)GetPropW(w, L"NotNow.Workspace") - 1;
+        if (space >= 0) command(host, Workspace + space);
+        pendingActivate = w;
+        if (!panels.empty()) SetTimer(panels.front()->w, 10, 180, nullptr);
+    } else
+        activate(w);
+}
+static void minimizeTask(HWND task) {
+    if (GetPropW(task, L"NotNow.RibbonParked")) command(host, MinimizeManaged, (LPARAM)task);
+    else ShowWindowAsync(task, SW_MINIMIZE);
+}
+// The window behind a task button is the active one (the panel never takes the focus by a click).
+static bool isActiveTask(HWND task) {
+    return !IsIconic(task) && GetAncestor(GetForegroundWindow(), GA_ROOT) == task;
+}
+// Middle click without the "close" option: a new window of the same program, like the Windows taskbar.
+static void newInstanceOf(HWND task) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(task, &pid);
+    auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return;
+    wchar_t path[MAX_PATH]{};
+    DWORD size = MAX_PATH;
+    bool ok = QueryFullProcessImageNameW(process, 0, path, &size) != 0;
+    CloseHandle(process);
+    // Store apps live behind ApplicationFrameHost: the frame is not the program.
+    auto slash = wcsrchr(path, L'\\');
+    if (ok && _wcsicmp(slash ? slash + 1 : path, L"ApplicationFrameHost.exe")) run(nullptr, path);
+}
+static Panel* panelOf(HWND bar) {
+    for (auto p : panels) if (p->w == bar) return p;
+    return nullptr;
+}
+static void refreshPanels() {
+    for (auto p : panels) refresh(p);
+}
+static void pinProgram(HWND task) {
+    auto target = pins::targetFor(pins::shell::imageOf(task), pins::shell::aumidOf(task));
+    if (target.empty() || pins::indexOf(pinList, target) >= 0) return;
+    pinList.push_back(pins::classify(target));
+    savePins();
+    refreshPanels();
+}
+static void unpinProgram(int index) {
+    if (index < 0 || index >= (int)pinList.size()) return;
+    pinList.erase(pinList.begin() + index);
+    savePins();
+    refreshPanels();
+}
+// The recent documents of a program (only those that name themselves to the shell), as menu rows 3000...
+static void addRecent(std::vector<ui::MenuItem>& items, const std::wstring& aumid, std::vector<pins::shell::Recent>& recent) {
+    recent = pins::shell::recentOf(aumid);
+    if (recent.empty()) return;
+    ui::MenuItem group;
+    group.label = tr::pick(L"Recent", L"Недавние");
+    for (size_t i = 0; i < recent.size(); ++i) {
+        ui::MenuItem entry;
+        entry.id = 3000 + (int)i;
+        entry.label = recent[i].name;
+        group.sub.push_back(entry);
+    }
+    items.push_back(group);
+}
+// A pin whose program is not running: open it, take it off the bar, its recent documents.
+static void pinMenu(HWND w, HWND task) {
+    int index = pinIndexOfProxy(task);
+    if (index < 0 || index >= (int)pinList.size()) return;
+    using ui::MenuItem;
+    MenuItem open, unpin;
+    open.id = 1;
+    open.label = tr::pick(L"Open", L"Открыть");
+    unpin.id = 2;
+    unpin.label = tr::pick(L"Unpin from panel", L"Открепить от панели");
+    std::vector<MenuItem> items = {open};
+    std::vector<pins::shell::Recent> recent;
+    addRecent(items, pinList[index].aumid, recent);
+    items.push_back(MenuItem::line());
+    items.push_back(unpin);
+    int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
+    if (c == 1) launchPin(index);
+    if (c == 2) unpinProgram(index);
+    if (c >= 3000 && c < 3000 + (int)recent.size()) run(nullptr, recent[c - 3000].path);
+}
+// Win+N (with [keys] winNumbersTasks=1): the Nth button of the bar under the pointer. A pin that is not running starts; a
+// program with several windows goes to the next window at every press; the only window of the shown program minimizes.
+static void activateNumber(int n) {
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    auto monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+    Panel* bar = panels.empty() ? nullptr : panels.front();
+    for (auto p : panels) if (p->monitor == monitor) bar = p;
+    if (!bar || n < 0 || n >= (int)bar->tasks.size()) return;
+    HWND button = bar->tasks[n];
+    if (isPinProxy(button)) { launchPin(pinIndexOfProxy(button)); return; }
+    auto members = windowsOf(bar, button);
+    if (members.size() == 1 && clickMinimize && isActiveTask(button)) { minimizeTask(button); return; }
+    size_t next = 0;
+    for (size_t i = 0; i < members.size(); ++i) if (isForegroundRoot(members[i])) next = i + 1;
+    activateTask(members[next % members.size()]);
+}
+static void taskMenu(HWND w, HWND task) {
+    if (isPinProxy(task)) { pinMenu(w, task); return; }
+    auto groupSourceGeneration=(std::uint64_t)(UINT_PTR)GetPropW(task,L"NotNow.Generation");
+    using ui::MenuItem;
+    auto item = [](int id, tr::Id label) {
+        MenuItem entry;
+        entry.id = id;
+        entry.label = tr::get(label);
+        return entry;
+    };
+    MenuItem move = item(0, tr::TaskMoveTo);
+    for (int i = 0; i < spaces; ++i) {
+        MenuItem target;
+        target.id = 100 + i;
+        target.label = tr::format(tr::get(tr::TaskWorkspace), std::to_wstring(i + 1));
+        move.sub.push_back(target);
+    }
+    MenuItem close = item(3, tr::TaskClose);
+    close.danger = true;
+    std::vector<MenuItem> items = {item(1, tr::TaskActivate), item(2, tr::TaskMinimize),
+                                  item(4, GetPropW(task, L"NotNow.Floating") ? tr::SmartReturn : tr::SettingsFloating),
+                                  MenuItem::line(), move};
+    MenuItem pin;
+    pin.id = 7;
+    pin.label = GetPropW(task, L"NotNow.Pinned") ? tr::pick(L"Unpin", L"Открепить") : tr::pick(L"Pin on top", L"Закрепить поверх всех");
+    items.insert(items.begin() + 3, pin);
+    MenuItem why;
+    why.id = 8;
+    why.label = tr::pick(L"Why is it here?", L"Почему здесь?");
+    items.insert(items.begin() + 4, why);
+    if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config, L"windows", L"layout") == L"ribbon" || ini(host.config,L"windows",L"layout")==L"groups") {
+        auto focus = item(0, tr::SmartFocus);
+        auto swap = item(0, tr::SmartSwap);
+        const tr::Id directions[] = {tr::SettingsLeft, tr::SettingsRight, tr::SettingsTop, tr::SettingsBottom};
+        for (int index = 0; index < (ini(host.config, L"windows", L"layout") == L"ribbon" ? 2 : 4); ++index) {
+            focus.sub.push_back(item(1000 + FocusLeft + index, directions[index]));
+            swap.sub.push_back(item(1000 + SwapLeft + index, directions[index]));
+        }
+        items.push_back(focus);
+        items.push_back(swap);
+        items.push_back(item(5, tr::SmartUndo));
+    }
+    if(ini(host.config,L"windows",L"layout")==L"groups")items.push_back(item(6,tr::GroupJoinWith));
+    int pinned = -1;
+    if (auto bar = panelOf(w))
+        if (auto found = bar->pinOf.find(task); found != bar->pinOf.end()) pinned = found->second;
+    MenuItem fresh, keep;
+    fresh.id = 20;
+    fresh.label = tr::pick(L"New window", L"Новое окно");
+    keep.id = 21;
+    keep.label = pinned >= 0 ? tr::pick(L"Unpin from panel", L"Открепить от панели") : tr::pick(L"Pin to panel", L"Закрепить на панели");
+    items.insert(items.begin(), fresh);
+    items.push_back(MenuItem::line());
+    std::vector<pins::shell::Recent> recent;
+    addRecent(items, pins::shell::aumidOf(task), recent);
+    items.push_back(keep);
+    items.push_back(MenuItem::line());
+    items.push_back(close);
+    int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
+    if (c == 20) { if (pinned >= 0) launchPin(pinned); else newInstanceOf(task); }
+    if (c == 21) { if (pinned >= 0) unpinProgram(pinned); else pinProgram(task); }
+    if (c >= 3000 && c < 3000 + (int)recent.size()) run(nullptr, recent[c - 3000].path);
+    if (c == 1) activateTask(task);
+    if (c == 2) {
+        minimizeTask(task);
+    }
+    if (c == 3) PostMessageW(task, WM_CLOSE, 0, 0);
+    if (c == 4) command(host, ToggleFloat, (LPARAM)task);
+    if (c == 7) command(host, TogglePin, (LPARAM)task);
+    if (c == 8) whyHere(w, task);
+    if (c == 5) command(host, UndoTiling, (LPARAM)task);
+    if (c == 6)tilingGroups.manage(device,host,w,task,groupSourceGeneration);
+    if (c >= 100 && c < 100 + spaces) command(host, MoveWorkspace + c - 100, (LPARAM)task);
+    if (c >= 1000 + FocusLeft && c <= 1000 + SwapDown) command(host, c - 1000, (LPARAM)task);
+}

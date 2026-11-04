@@ -1,0 +1,260 @@
+#pragma once
+// Part of panel.cpp: pinned programs, task grouping, refresh, bar layout and block motion
+// Windows of one program share a button: by the application's own id when it has one (Store apps), else by its executable.
+static std::wstring groupKey(HWND w) {
+    auto id = pins::shell::aumidOf(w);
+    if (!id.empty()) return L"id:" + id;
+    auto image = pins::shell::imageOf(w);
+    return image.empty() ? L"win:" + std::to_wstring((UINT_PTR)w) : L"exe:" + pins::lower(image); // unknown program: its own button
+}
+// ---- Pinned programs ----------------------------------------------------------------------------------------------------
+// A pin whose program is not running is a hidden proxy window: the bar treats it like any other task (icon, title, order),
+// a click starts the program instead of activating a window.
+static LRESULT CALLBACK pinProxyProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    if (m == WM_GETICON) return (LRESULT)GetPropW(w, L"NotNow.PinIcon");
+    if (m == WM_DESTROY) {
+        if (auto icon = (HICON)GetPropW(w, L"NotNow.PinIcon")) DestroyIcon(icon);
+        RemovePropW(w, L"NotNow.PinIcon");
+        RemovePropW(w, L"NotNow.PinIndex");
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+static HINSTANCE pinInstance() {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&pinProxyProc, &module);
+    return module;
+}
+static bool isPinProxy(HWND w) { return IsWindow(w) && GetPropW(w, L"NotNow.PinIndex") != nullptr; }
+static int pinIndexOfProxy(HWND w) { return (int)(INT_PTR)GetPropW(w, L"NotNow.PinIndex") - 1; }
+static HWND pinProxy(Panel* p, int index) {
+    if ((int)p->proxies.size() <= index) { p->proxies.resize(index + 1, nullptr); p->proxyTarget.resize(index + 1); }
+    auto& proxy = p->proxies[index];
+    if (proxy && IsWindow(proxy) && pinIndexOfProxy(proxy) == index && p->proxyTarget[index] == pinList[index].target) return proxy;
+    if (proxy && IsWindow(proxy)) DestroyWindow(proxy);
+    p->proxyTarget[index] = pinList[index].target;
+    auto instance = pinInstance();
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = pinProxyProc;
+    wc.hInstance = instance;
+    wc.lpszClassName = L"NotNow.PinProxy";
+    RegisterClassW(&wc);
+    auto name = pins::shell::displayName(pinList[index].target);
+    proxy = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
+    if (proxy) {
+        SetPropW(proxy, L"NotNow.PinIndex", (HANDLE)(INT_PTR)(index + 1));
+        if (auto icon = pins::shell::iconOf(pinList[index].target, 32)) SetPropW(proxy, L"NotNow.PinIcon", icon);
+    }
+    return proxy;
+}
+static void dropProxies(Panel* p, size_t keep) {
+    for (size_t i = 0; i < p->proxies.size(); ++i)
+        if (p->proxies[i] && (i >= keep || !IsWindow(p->proxies[i]) || p->proxyTarget[i] != pinList[i].target)) {
+            if (IsWindow(p->proxies[i])) DestroyWindow(p->proxies[i]);
+            p->proxies[i] = nullptr;
+        }
+}
+static void launchPin(int index) {
+    if (index >= 0 && index < (int)pinList.size()) run(nullptr, pinList[index].target);
+}
+static bool savePins() { return writeConfigValue(host.config, L"panel", L"pinned", pins::format(pinList).empty() ? nullptr : pins::format(pinList).c_str()); }
+// One button per program: the first window of a program (in the order of the bar) stands for all of them.
+static void groupTasks(Panel* p) {
+    p->members.clear();
+    p->pinOf.clear();
+    std::vector<HWND> buttons;
+    if (!groupOn) {
+        for (auto w : p->tasks) { p->members[w] = {w}; buttons.push_back(w); }
+    } else {
+        std::map<std::wstring, HWND> first;
+        for (auto w : p->tasks) {
+            auto key = groupKey(w);
+            auto found = first.find(key);
+            if (found == first.end()) {
+                first[key] = w;
+                buttons.push_back(w);
+                p->members[w] = {w};
+            } else
+                p->members[found->second].push_back(w);
+        }
+    }
+    // Pinned programs come first, in the order they were pinned: the running one takes its place, the others stand as a proxy.
+    std::vector<HWND> ordered;
+    std::vector<bool> used(buttons.size(), false);
+    for (int i = 0; i < (int)pinList.size(); ++i) {
+        int found = -1;
+        for (size_t b = 0; b < buttons.size() && found < 0; ++b)
+            if (!used[b] && pins::matches(pinList[i], pins::lower(pins::shell::imageOf(buttons[b])), pins::shell::aumidOf(buttons[b]))) found = (int)b;
+        if (found >= 0) {
+            used[found] = true;
+            ordered.push_back(buttons[found]);
+            p->pinOf[buttons[found]] = i;
+        } else if (auto proxy = pinProxy(p, i)) {
+            ordered.push_back(proxy);
+            p->members[proxy] = {proxy};
+            p->pinOf[proxy] = i;
+        }
+    }
+    dropProxies(p, pinList.size());
+    for (size_t b = 0; b < buttons.size(); ++b)
+        if (!used[b]) ordered.push_back(buttons[b]);
+    p->tasks = ordered;
+}
+static const std::vector<HWND>& windowsOf(Panel* p, HWND button) {
+    static const std::vector<HWND> none;
+    auto found = p->members.find(button);
+    if (found != p->members.end()) return found->second;
+    static std::vector<HWND> one;
+    one = {button};
+    return one;
+}
+static bool isForegroundRoot(HWND w) { return GetAncestor(GetForegroundWindow(), GA_ROOT) == w; }
+static bool buttonFocused(Panel* p, HWND button) {
+    for (auto w : windowsOf(p, button)) if (isForegroundRoot(w)) return true;
+    return false;
+}
+// Attention, overlay and progress of a button: those of its windows (one of each kind is shown).
+static const tasknotify::Entry* groupEntry(Panel* p, HWND button) {
+    static tasknotify::Entry combined;
+    combined = {};
+    bool any = false;
+    for (auto w : windowsOf(p, button))
+        if (auto e = taskNotifications.get(w)) {
+            any = true;
+            combined.attention = combined.attention || e->attention;
+            if (!combined.overlay && e->overlay) { combined.overlay = e->overlay; combined.revision = e->revision; }
+            if (!combined.progress && e->progress) { combined.progress = e->progress; combined.value = e->value; }
+        }
+    return any ? &combined : nullptr;
+}
+static BOOL CALLBACK collect(HWND w, LPARAM arg) {
+    auto p = (Panel*)arg;
+    bool listed = appWindow(w) || (allSpaces && GetPropW(w, L"NotNow.Hidden") && appWindow(w, true));
+    if (listed && MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == p->monitor) p->tasks.push_back(w);
+    return TRUE;
+}
+static void publishTaskIndicators(Panel* p) {
+    UINT_PTR attention=0, overlays=0;
+    for(auto w:p->tasks) if(auto state=taskNotifications.get(w)) {
+        attention+=state->attention; overlays+=state->overlay!=nullptr;
+    }
+    SetPropW(p->w,L"NotNow.TaskAttention",(HANDLE)attention);
+    SetPropW(p->w,L"NotNow.TaskOverlays",(HANDLE)overlays);
+}
+static void refresh(Panel* p) {
+    taskNotifications.prune();
+    // Fullscreen shares the normal hide/reveal state machine. Hide immediately on entry, then permit an explicit
+    // edge reveal over the application; never resize it or keep an invisible full-width input surface above it.
+    autoHideTick(p);
+    if (p->hide.fullscreen) {
+        tilingFrame.hide();
+        tilingOverlay.end();
+        tilingGroups.destroy();
+        if (!p->hide.shown) return;
+    }
+    p->tasks.clear();
+    EnumWindows(collect, (LPARAM)p);
+    if (p->customOrder) {
+        std::vector<HWND> sorted;
+        for (auto w : p->order)
+            if (std::find(p->tasks.begin(), p->tasks.end(), w) != p->tasks.end()) sorted.push_back(w);
+        for (auto w : p->tasks)
+            if (std::find(sorted.begin(), sorted.end(), w) == sorted.end()) sorted.push_back(w);
+        p->tasks = p->order = sorted;
+    }
+    groupTasks(p);
+    syncIcons(p);
+    publishTaskIndicators(p);
+    updatePanelLayout(p);
+    InvalidateRect(p->w, nullptr, FALSE);
+}
+constexpr int PressClock = 1, PressMode = 2, PressMore = 3, PressCancel = 4, PressReset = 5, PressDone = 6, PressSpace = 100, PressTask = 1000;
+// What lies under `pt` for the press rule (None: nothing that reacts).
+static int pressKeyAt(const Panel* p, POINT pt) {
+    if (PtInRect(&p->layout.more, pt)) return PressMore;
+    if (editing && PtInRect(&p->layout.cancel, pt)) return PressCancel;
+    if (editing && PtInRect(&p->layout.reset, pt)) return PressReset;
+    if (editing && PtInRect(&p->layout.done, pt)) return PressDone;
+    if (windowModule && PtInRect(&p->layout.mode, pt)) return PressMode;
+    if (PtInRect(&p->layout.clock, pt)) return PressClock;
+    for (size_t i = 0; i < p->layout.spaces.size(); ++i)
+        if (PtInRect(&p->layout.spaces[i], pt)) return PressSpace + (int)i;
+    for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
+        if (PtInRect(&p->taskRects[i], pt)) return PressTask + (int)i;
+    return ui::Press::None;
+}
+// `order`: the order to lay out (edit mode asks what the bar would look like without the part being dragged).
+static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order = nullptr) {
+    RECT r;
+    GetClientRect(p->w, &r);
+    panel::Metrics m;
+    m.width = r.right;
+    m.height = r.bottom;
+    m.dpi = p->dpi;
+    m.margin = panelMargin;
+    m.spaces = spaces;
+    m.tasks = (int)p->tasks.size();
+    m.cellPercent = (int)(ui::density::Rows * 100.f + .5f); // [appearance] density: workspace and task cells
+    m.tray = trayLength(p);
+    m.vertical = panel::isVertical(edge);
+    m.order = order ? *order : blockOrder;
+    m.editing = editing;
+    m.hidden = partsHidden;
+    m.lengthContent = lengthContent;
+    m.lengthPercent = lengthPercent;
+    m.align = panelAlign;
+    m.radius = panelRadius;
+    return panel::compute(m);
+}
+static int panelInputRadius(const Panel* p, const RECT& bar) {
+    int half=std::max(0L,std::min(bar.right-bar.left,bar.bottom-bar.top)/2);
+    return p->direct ? std::min(half,MulDiv(panelRadius,p->dpi,96)) : 0;
+}
+static long blockStart(const Panel* p, int b) {
+    const RECT& r = p->layout.block[b];
+    return panel::isVertical(edge) ? r.top : r.left;
+}
+// A part that changed place in the edit session does not jump: it starts where it stood and glides (timer 6 eases `blockShift` to 0).
+static void trackBlockMotion(Panel* p) {
+    bool any = false;
+    for (int b = 0; b < panel::BlockCount; ++b) {
+        const RECT& r = p->layout.block[b];
+        bool shown = r.right > r.left && r.bottom > r.top;
+        long now = shown ? blockStart(p, b) : LONG_MIN;
+        if (editing && p->blockPosKnown && shown && p->blockPos[b] != LONG_MIN && !ui::reducedMotion())
+            p->blockShift[b] = std::clamp(p->blockShift[b] + (float)(p->blockPos[b] - now), -4000.f, 4000.f);
+        else if (!editing || !shown)
+            p->blockShift[b] = 0.f;
+        p->blockPos[b] = now;
+        any |= std::fabs(p->blockShift[b]) >= .5f;
+    }
+    p->blockPosKnown = editing;
+    if (any) SetTimer(p->w, 6, 15, nullptr);
+}
+// How far the held part is from its slot: it follows the pointer along the bar, kept inside the bar.
+static long heldTarget(const Panel* p) {
+    bool vertical = panel::isVertical(edge);
+    const RECT& r = p->layout.block[p->dragBlock];
+    long length = vertical ? r.bottom - r.top : r.right - r.left;
+    long from = vertical ? p->layout.bar.top : p->layout.bar.left, to = vertical ? p->layout.bar.bottom : p->layout.bar.right;
+    return std::clamp(p->pointerAxis - p->grabOffset, from, std::max(from, to - length));
+}
+static float heldDelta(const Panel* p) {
+    if (p->dragBlock < 0 || !p->dragging) return 0.f;
+    float position = p->heldFor == p->dragBlock ? p->heldPos : (float)heldTarget(p);
+    return position - (float)blockStart(p, p->dragBlock);
+}
+// One frame of the held part: it chases the pointer (about 25 ms behind) instead of jumping to each mouse report.
+static bool stepHeld(Panel* p, float dt) {
+    if (!(editing && p->dragBlock >= 0 && p->dragging)) { p->heldFor = -1; return false; }
+    float target = (float)heldTarget(p);
+    if (p->heldFor != p->dragBlock || ui::reducedMotion()) { p->heldFor = p->dragBlock; p->heldPos = target; return true; }
+    p->heldPos += (target - p->heldPos) * (1.f - std::exp(-dt * 40.f));
+    return true;
+}
+static void updatePanelLayout(Panel* p) {
+    p->layout = layoutFor(p);
+    p->taskRects = p->layout.tasks;
+    trackBlockMotion(p);
+    // Alpha-only margins still receive mouse input across processes. A native region excludes those pixels.
+    p->inputShape.apply(p->w,p->layout.bar,panelInputRadius(p,p->layout.bar));
+}
