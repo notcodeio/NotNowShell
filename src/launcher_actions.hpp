@@ -35,6 +35,7 @@ static void execute() {
     if (!results.empty()) {
         auto target = apps[results[selected]].target;
         if (target == L"action:settings") { openSettings(); return; }
+        if (target == L"action:snip") { hideNow(); openFlyout(L"NotNowSnip.exe", L""); return; } // the launcher must not be in the shot
         if (target == L"action:group-windows") {
             if(menuOpen)return;
             menuOpen=true;animKick();

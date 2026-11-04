@@ -36,6 +36,8 @@ vsync::Pump frames;
 double lastFrame = 0;
 float fade = 1.f; // the page that was just opened fades in (reduced motion: shown at once)
 int page = WelcomePage, navScroll = 0, bodyScroll = 0, navContent = 0, bodyContent = 0, saves = 0;
+std::vector<std::pair<RECT, int>> tiles; // the section tiles of the welcome page in content coordinates, and the page each opens
+int tileHot = -1;                       // the tile under the mouse (a page number), -1 for none
 bool saveFailed = false, iconsKnown = false;
 std::wstring iconFace = L"Segoe Fluent Icons";
 unsigned visited = 0;
@@ -132,7 +134,8 @@ std::wstring newsText(const NewsItem& item) { return std::wstring(tr::pick(L"en"
 Out flow(const ui::Canvas* c) {
     using namespace look;
     Out out;
-    int W = bodyClient().right, m = px(24), cw = std::min(W - 2 * m, px(760)), x0 = (W - cw) / 2, y = px(22), dy = -bodyScroll;
+    // The page starts right next to the menu (4.11.2026, owner: a centred column left an empty strip on a wide window).
+    int W = bodyClient().right, m = px(32), cw = std::min(W - 2 * m, px(820)), x0 = m, y = px(22), dy = -bodyScroll;
     auto height = [&](const std::wstring& t, int w, float size, DWRITE_FONT_WEIGHT wt) {
         return textHeight(device.write, style.face, t, w, size * style.s, wt);
     };
@@ -192,12 +195,51 @@ Out flow(const ui::Canvas* c) {
         para(pick(L"NotNow Shell keeps your windows in order, puts programs, files and settings one key press away, and stays out of your way. This guide is a short tour of what it can do.",
                   L"NotNow Shell наводит порядок в окнах, держит программы, файлы и настройки на расстоянии одной клавиши и не мешает работать. Это короткий обзор того, что он умеет."),
              x0, cw, ui::font::Paragraph + 1, DWRITE_FONT_WEIGHT_NORMAL, .8f);
-        y += px(10);
-        para(pick(L"Pick any topic on the left. Each page says what the feature is, which keys to press and which settings you can change right here. Nothing in the guide touches your files or windows. You can open it again from the panel menu or from the settings.",
-                  L"Выберите любую тему слева. На странице написано, что это за возможность, какие клавиши нажимать и какие настройки можно поменять прямо здесь. Ничего в обучении не трогает ваши файлы и окна. Открыть его снова можно из меню панели или из настроек."),
-             x0, cw, ui::font::Paragraph + 1, DWRITE_FONT_WEIGHT_NORMAL, .8f);
         y += px(22);
-        art(Art::Welcome);
+        // Three keys to start with, then a tile for every section (a click opens it): the page is a map, not a wall of text.
+        caption(pick(L"START WITH THESE KEYS", L"С ЧЕГО НАЧАТЬ"));
+        const Key starts[] = {{L"Find and start anything", L"Найти и запустить что угодно", L"launcher", L"Mod+Space"},
+                              {L"Go to desktop 1, 2, 3…", L"Перейти на рабочий стол 1, 2, 3…", L"workspace1", L"Mod+1"},
+                              {L"Open the settings", L"Открыть настройки", L"settings", L"Mod+S"}};
+        int gap = px(10), startW = (cw - 2 * gap) / 3, startH = px(96);
+        for (int i = 0; i < 3; ++i) {
+            RECT card{x0 + i * (startW + gap), y, x0 + i * (startW + gap) + startW, y + startH};
+            if (!c) continue;
+            RECT at = shifted(card, dy);
+            ui::card(*c, render::rect(at));
+            auto caps = keyText(config.c_str(), starts[i], shell);
+            int capsW = keysWidth(device.write, style, caps);
+            drawKeys(*c, RECT{at.left + px(14), at.top + px(14), at.left + px(14) + capsW, at.top + px(44)}, caps);
+            wrap(*c, pick(starts[i].en, starts[i].ru), RECT{at.left + px(14), at.top + px(54), at.right - px(12), at.bottom - px(8)}, ui::font::Text,
+                 DWRITE_FONT_WEIGHT_NORMAL, c->fg(.85f));
+        }
+        y += startH + px(24);
+        caption(pick(L"WHAT NOTNOW CAN DO", L"ЧТО УМЕЕТ NOTNOW"));
+        tiles.clear();
+        int cols = cw >= px(520) ? 2 : 1, tileW = (cw - (cols - 1) * gap) / cols, tileH = px(68), count = pageCount() - FirstSection;
+        for (int i = 0; i < count; ++i) {
+            int p = FirstSection + i;
+            auto s = sectionOf(p);
+            RECT tile{x0 + (i % cols) * (tileW + gap), y + (i / cols) * (tileH + gap), 0, 0};
+            tile.right = tile.left + tileW;
+            tile.bottom = tile.top + tileH;
+            tiles.push_back({tile, p});
+            if (!c) continue;
+            RECT at = shifted(tile, dy);
+            ui::card(*c, render::rect(at));
+            if (tileHot == p) c->fill(render::rect(at), ui::radius::Row, c->accent(ui::alpha::Selection));
+            RECT plate{at.left + px(14), at.top + (tileH - px(38)) / 2, at.left + px(52), at.top + (tileH - px(38)) / 2 + px(38)};
+            COLORREF fill = plaque(style, p);
+            c->fill(render::rect(plate), 10.f, render::color(fill));
+            if (iconsKnown) glyph(*c, s->glyph, plate, 19, render::color(skin::onAccent(fill)));
+            else c->text(pick(s->name).substr(0, 1), plate, ui::font::scaled(17), DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(fill)), DWRITE_TEXT_ALIGNMENT_CENTER);
+            c->text(pick(s->name), RECT{plate.right + px(12), at.top + px(13), at.right - px(12), at.top + px(36)}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
+            c->text(pick(s->gives), RECT{plate.right + px(12), at.top + px(36), at.right - px(12), at.bottom - px(8)}, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.65f));
+        }
+        y += ((count + cols - 1) / cols) * (tileH + gap) + px(8);
+        para(pick(L"Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.",
+                  L"Обучение ничего не меняет в ваших файлах и окнах. Открыть его снова можно из меню панели или в настройках, «О программе»."),
+             x0, cw, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, .6f);
     } else if (page == NewsPage) {
         heading(pick(L"What's new", L"Что нового"));
         art(Art::News);
@@ -791,6 +833,43 @@ LRESULT CALLBACK bodyProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_SIZE:
             if (window) layoutBody();
             break;
+        // The section tiles of the welcome page: highlight under the mouse, open the section on release (press rule).
+        case WM_MOUSEMOVE: {
+            POINT at{(short)LOWORD(b), (short)HIWORD(b) + bodyScroll};
+            int hot = -1;
+            if (page == WelcomePage)
+                for (auto& [box, target] : tiles)
+                    if (PtInRect(&box, at)) hot = target;
+            if (hot != tileHot) {
+                tileHot = hot;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            if (hot >= 0) {
+                TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+                TrackMouseEvent(&track);
+            }
+            break;
+        }
+        case WM_MOUSELEAVE:
+            if (tileHot >= 0) {
+                tileHot = -1;
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            break;
+        case WM_SETCURSOR:
+            if (tileHot >= 0 && LOWORD(b) == HTCLIENT) {
+                SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                return TRUE;
+            }
+            break;
+        case WM_LBUTTONUP:
+            if (tileHot >= 0 && page == WelcomePage) {
+                int target = tileHot;
+                tileHot = -1;
+                showPage(target);
+                return 0;
+            }
+            break;
     }
     return DefWindowProcW(w, m, a, b);
 }
@@ -1022,12 +1101,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpfnWndProc = proc;
     wc.lpszClassName = onboarding::WindowClass;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
     wc.lpfnWndProc = navProc;
     wc.lpszClassName = NavClass;
+    wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
     wc.lpfnWndProc = bodyProc;
     wc.lpszClassName = BodyClass;
+    wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
     // The native caption keeps the window familiar, movable and resizable; its colours follow the theme (applyChrome).
     window = CreateWindowExW(WS_EX_APPWINDOW, onboarding::WindowClass, pick(L"NotNow Shell · getting started", L"NotNow Shell · первые шаги").c_str(),

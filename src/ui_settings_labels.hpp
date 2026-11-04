@@ -8,7 +8,16 @@
 
 namespace preferences {
 // Sections of the settings page. Language (a single choice) lives in Appearance.
-inline constexpr int GroupCount = 12;
+inline constexpr int GroupCount = 14; // pages on the root list; WallpapersGroup (14) is a sub-page of Appearance
+// The root list shows the pages in this order (4.11.2026, owner); group ids stay as they were (the guide and tests use them).
+inline constexpr int RootOrder[GroupCount] = {0, ThemesGroup, 3, 1, 2, 5, 4, SnipGroup, FilesGroup, RulesGroup, PrivacyGroup,
+                                              AdvancedGroup, ExperimentalGroup, AboutGroup};
+inline int rootGroup(int row) { return row >= 0 && row < GroupCount ? RootOrder[row] : -1; }
+inline int rootRow(int group) {
+    for (int row = 0; row < GroupCount; ++row)
+        if (RootOrder[row] == group) return row;
+    return 0;
+}
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,
                             tr::PrefTray, tr::PrefLauncher};
@@ -20,6 +29,11 @@ inline std::wstring groupName(int group) {
     if (group == AboutGroup) return tr::pick(L"About", L"О программе");
     if (group == ThemesGroup) return tr::pick(L"Themes", L"Темы");
     if (group == ExperimentalGroup) return tr::pick(L"Experimental", L"Экспериментальное");
+    if (group == SnipGroup) return tr::pick(L"Screenshots and recording", L"Снимки и запись экрана");
+    if (group == AdvancedGroup) return tr::pick(L"Advanced", L"Дополнительно");
+    if (group == WallpapersGroup) return tr::pick(L"Wallpaper per desktop", L"Обои рабочих столов");
+    if (group == 3) return tr::pick(L"Panel", L"Панель");
+    if (group == 4) return tr::pick(L"Tray and notifications", L"Трей и уведомления");
     return group == RulesGroup ? std::wstring(tr::pick(L"Window rules", L"Правила программ")) : std::wstring(tr::get(groupLabel(group)));
 }
 // Labels that exist in one place only (shortcuts of pin/scratchpad and the rule editor) are written with both languages
@@ -77,6 +91,24 @@ inline tr::Id fieldLabel(const Field& field) {
 inline std::wstring fieldName(const Field& field) {
     using Pair = std::pair<const wchar_t*, const wchar_t*>;
     static const std::map<std::wstring, Pair> names = {
+        // Plain words for an ordinary user (4.11.2026 review): desktops, not workspaces; no "hex", "px" or "; between".
+        {L"appearance/background", {L"Background", L"Фон"}},
+        {L"appearance/foreground", {L"Text", L"Текст"}},
+        {L"appearance/accent", {L"Accent", L"Акцент"}},
+        {L"appearance/muted", {L"Muted text", L"Приглушённый текст"}},
+        {L"windows/workspaces", {L"Desktops", L"Рабочих столов"}},
+        {L"windows/borderWidth", {L"Frame thickness", L"Толщина рамки"}},
+        {L"windows/smartMinWidth", {L"Comfortable window width", L"Удобная ширина окна"}},
+        {L"windows/smartMinHeight", {L"Comfortable window height", L"Удобная высота окна"}},
+        {L"mouse/workspaceWheel", {L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью переключает рабочие столы"}},
+        {L"tray/takeover", {L"Program icons (tray) in the NotNow panel", L"Значки программ (трей) в панели NotNow"}},
+        {L"modules/windows", {L"Window management (tiling)", L"Управление окнами (тайлинг)"}},
+        {L"modules/tray", {L"Tray in the panel", L"Трей в панели"}},
+        {L"launcher/games", {L"More games for the Games tab", L"Дополнительные игры для вкладки «Игры»"}},
+        {L"launcher/fileIndexDrives", {L"Drives to search for files (empty = all)", L"Диски для поиска файлов (пусто — все)"}},
+        {L"launcher/fileIndexExclude", {L"Folders left out of the file search", L"Папки, которые не искать"}},
+        {L"launcher/fileContentFolders", {L"Folders to search inside files (empty = your user folder)", L"Папки для поиска по тексту внутри файлов (пусто — ваша папка)"}},
+        {L"launcher/refreshSeconds", {L"Refresh the program list, seconds", L"Обновлять список программ, секунд"}},
         {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
         {L"appearance/panelAutoHide", {L"Hide the panel", L"Скрывать панель"}},
         {L"appearance/panelLength", {L"Panel length", L"Длина панели"}},
@@ -85,18 +117,18 @@ inline std::wstring fieldName(const Field& field) {
         {L"notifications/systemToasts", {L"Show Windows notifications in NotNow Shell's card", L"Показывать уведомления Windows в нашей карточке"}},
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
-        {L"keys/clipboard", {L"Clipboard history (needs the history turned on in Privacy)", L"История буфера обмена (нужно включить историю в «Приватности»)"}},
-        {L"keys/snipKey", {L"Screenshot key that works everywhere (games, administrator windows)", L"Клавиша снимка экрана, работает везде (игры, окна администратора)"}},
+        {L"keys/clipboard", {L"Clipboard history (turn it on in Privacy)", L"История буфера обмена (включается в «Приватности»)"}},
+        {L"keys/snipKey", {L"Second screenshot key (works in games too)", L"Вторая клавиша снимка (работает и в играх)"}},
         {L"keys/run", {L"Run a command (opens the launcher)", L"Выполнить команду (открывает лаунчер)"}},
         {L"keys/terminal", {L"Terminal (NotNow Terminal)", L"Терминал (NotNow Terminal)"}},
         {L"peek/enabled", {L"Quick preview on Space (NotNow Files)", L"Быстрый предпросмотр по Space (NotNow Files)"}},
         {L"keys/peek", {L"Quick preview key", L"Клавиша быстрого предпросмотра"}},
         {L"peek/explorer", {L"Quick preview on Space in Windows Explorer and on the desktop", L"Быстрый предпросмотр по Space в Проводнике и на рабочем столе"}},
-        {L"game/keepHooks", {L"Programs whose fullscreen is no game: shortcuts keep working (; between)", L"Программы, полноэкранный режим которых не игра: сочетания работают (через ;)"}},
-        {L"snip/hotkeys", {L"Use NotNow for screenshots (Win+Shift+S and PrintScreen) instead of the Windows tool", L"Снимки экрана через NotNow (Win+Shift+S и PrintScreen) вместо средства Windows"}},
+        {L"game/keepHooks", {L"Programs whose full screen is no game (NotNow shortcuts keep working there)", L"Программы, у которых полный экран — не игра (там работают сочетания NotNow)"}},
+        {L"snip/hotkeys", {L"NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)", L"Снимки NotNow вместо средства Windows (Win+Shift+S и PrintScreen)"}},
         {L"keys/snip", {L"Screenshot", L"Снимок экрана"}},
-        {L"snip/recordSound", {L"Record the sound of the system with screen video", L"Записывать звук системы вместе с видео экрана"}},
-        {L"snip/recordMic", {L"Record the microphone with screen video", L"Записывать микрофон вместе с видео экрана"}},
+        {L"snip/recordSound", {L"Computer sound in screen videos", L"Звук компьютера в видео"}},
+        {L"snip/recordMic", {L"Microphone in screen videos", L"Микрофон в видео"}},
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},
         {L"explorer/hideTaskbar", {L"Hide the Windows taskbar while NotNow Shell runs", L"Скрывать панель задач Windows, пока работает NotNow Shell"}},
@@ -108,22 +140,22 @@ inline std::wstring fieldName(const Field& field) {
         {L"clipboard/persist", {L"Keep the clipboard history after a restart", L"Сохранять историю буфера после перезапуска"}},
         {L"launcher/iconShape", {L"Application icon shape", L"Форма значков приложений"}},
         {L"launcher/iconRadius", {L"Corner radius for custom icons, % of the size (0 square, 50 circle)", L"Скругление «настраиваемых» значков, % размера (0 — квадрат, 50 — круг)"}},
-        {L"keys/blocked", {L"Windows shortcuts NotNow Shell swallows (; between, empty = none)", L"Сочетания Windows, которые NotNow Shell глушит (через ;, пусто — не глушить)"}},
+        {L"keys/blocked", {L"Windows shortcuts NotNow switches off", L"Сочетания Windows, которые NotNow отключает"}},
         {L"keys/pin", {L"Pin window on top", L"Закрепить окно поверх всех"}},
-        {L"keys/scratchpad", {L"Scratchpad", L"Плавающая консоль (scratchpad)"}},
+        {L"keys/scratchpad", {L"Floating console (show or hide)", L"Плавающая консоль (показать или спрятать)"}},
         {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},
         {L"keys/scratchpad3", {L"Scratchpad 3", L"Плавающая консоль 3"}},
         {L"windows/disableSnap", {L"Turn off Windows Snap and Task View while NotNow Shell runs", L"Отключить Snap и Task View Windows, пока работает NotNow Shell"}},
-        {L"windows/motionLimit", {L"Windows gliding at once (0 = off, more jump)", L"Окон скользит одновременно (0 — выкл., больше — прыжок)"}},
-        {L"wallpapers/default", {L"Wallpaper for every workspace (picture file)", L"Обои для всех пространств (файл картинки)"}},
+        {L"windows/motionLimit", {L"How many windows glide at once (0 = none)", L"Сколько окон скользит одновременно (0 — ни одно)"}},
+        {L"wallpapers/default", {L"Wallpaper (a picture for every desktop)", L"Обои (картинка для всех рабочих столов)"}},
         {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
         {L"wallpapers/liveWallpaper", {L"Next to a live-wallpaper program", L"Рядом с программой живых обоев"}},
         {L"wallpapers/livePause", {L"Live wallpaper behind windows", L"Живые обои под окнами"}},
-        {L"appearance/monoFont", {L"Monospace font (code, empty = automatic)", L"Моноширинный шрифт (код, пусто = авто)"}},
+        {L"appearance/monoFont", {L"Monospace font for code (empty = automatic)", L"Моноширинный шрифт для кода (пусто — сам)"}},
         {L"appearance/textScale", {L"Text size, %", L"Размер текста, %"}},
         {L"appearance/density", {L"Row density", L"Плотность строк"}},
-        {L"appearance/danger", {L"Danger colour (hex)", L"Цвет опасности (hex)"}},
-        {L"appearance/warning", {L"Warning colour (hex)", L"Цвет предупреждения (hex)"}},
+        {L"appearance/danger", {L"Danger colour", L"Цвет опасности"}},
+        {L"appearance/warning", {L"Warning colour", L"Цвет предупреждения"}},
         {L"quick/wifi", {L"Quick settings tile: Wi-Fi", L"Плитка быстрых настроек: Wi-Fi"}},
         {L"quick/bluetooth", {L"Quick settings tile: Bluetooth", L"Плитка быстрых настроек: Bluetooth"}},
         {L"quick/airplane", {L"Quick settings tile: Airplane mode", L"Плитка быстрых настроек: В самолёте"}},
@@ -139,7 +171,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"@rule/title", {L"Window title", L"Заголовок окна"}},
         {L"@rule/capture", {L"Capture window: hold here and drag onto it", L"Захватить окно: зажмите здесь и перетащите на него"}},
         {L"@rule/floating", {L"Window mode", L"Режим окна"}},
-        {L"@rule/workspace", {L"Workspace (0 = leave as is)", L"Пространство (0 — не менять)"}},
+        {L"@rule/workspace", {L"Desktop (0 = leave as is)", L"Рабочий стол (0 — не менять)"}},
         {L"@rule/monitor", {L"Monitor (0 = leave as is)", L"Монитор (0 — не менять)"}},
         {L"@rule/width", {L"Width, % of the screen (0 = leave as is)", L"Ширина, % экрана (0 — не менять)"}},
         {L"@rule/height", {L"Height, % of the screen (0 = leave as is)", L"Высота, % экрана (0 — не менять)"}},
@@ -174,11 +206,12 @@ inline std::wstring fieldName(const Field& field) {
     }
     if (field.section == L"@rules") return field.key; // a rule row is named after the rule
     if (field.section == L"@learning") return tr::pick(L"Show the guide", L"Показать обучение");
+    if (field.section == L"@wallpapers") return tr::pick(L"Own wallpaper for each desktop…", L"Свои обои для каждого рабочего стола…");
     if (field.section == L"@safe")
         return std::wstring(safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
                                                : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме"));
     if (field.section == L"wallpapers" && field.key.size() == 1 && iswdigit(field.key[0]))
-        return std::wstring(tr::pick(L"Wallpaper, workspace ", L"Обои, пространство ")) + field.key;
+        return std::wstring(tr::pick(L"Wallpaper, desktop ", L"Обои, рабочий стол ")) + field.key;
     auto found = names.find(field.section + L"/" + field.key);
     return found != names.end() ? std::wstring(tr::pick(found->second.first, found->second.second)) : std::wstring(tr::get(fieldLabel(field)));
 }

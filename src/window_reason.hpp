@@ -103,7 +103,7 @@ inline Explanation explain(const Facts& f, bool russian) {
         case Verdict::Scratchpad:
             e.title = pick(L"Scratchpad ", L"Scratchpad ") + std::to_wstring(f.scratchpad);
             e.detail = pick(L"A scratchpad window floats, follows you to every workspace and hides on its key.",
-                            L"Окно scratchpad плавает, следует за вами на любое пространство и прячется по своей клавише.");
+                            L"Окно scratchpad плавает, следует за вами на любой рабочий стол и прячется по своей клавише.");
             break;
         case Verdict::Pinned:
             e.title = pick(L"Pinned on top", L"Закреплено поверх всех");
@@ -111,7 +111,7 @@ inline Explanation explain(const Facts& f, bool russian) {
                             ? pick(L"The rule ", L"Правило ") + quoted(rule) + pick(L" has pin=1. ", L" с pin=1. ")
                             : std::wstring()) +
                        pick(L"A pinned window floats above the others on every workspace; unpin it to tile it again.",
-                            L"Закреплённое окно плавает поверх остальных на всех пространствах; открепите его, чтобы вернуть в тайлинг.");
+                            L"Закреплённое окно плавает поверх остальных на всех рабочих столах; открепите его, чтобы вернуть в тайлинг.");
             break;
         case Verdict::TilingOff:
             e.title = pick(L"Tiling is switched off", L"Тайлинг выключен");

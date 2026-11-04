@@ -254,12 +254,34 @@ class PanelEditorCard {
     static float sliderValue(const Values& v, Role kind) {
         if (kind == SliderHeight) return (v.height - 28) / 62.f;
         if (kind == SliderLength) return (v.percent - 30) / 70.f;
-        return v.radius / 100.f;
+        return radiusStep(v) / 4.f;
+    }
+    // Corners have five steps (owner, 5.11.2026). A radius above half the bar thickness changes nothing (the bar is a
+    // capsule already), so the steps are quarters of that half: square, 1/4, 1/2, 3/4, capsule (stored as 100, which
+    // stays a capsule when the panel gets thicker).
+    static int radiusFor(const Values& v, int step) {
+        if (step <= 0) return 0;
+        if (step >= 4) return 100;
+        return std::max(1, (v.height * step + 4) / 8);
+    }
+    static int radiusStep(const Values& v) {
+        if (v.radius <= 0) return 0;
+        if (v.radius * 2 >= v.height) return 4;
+        int best = 1;
+        for (int k = 2; k <= 3; ++k)
+            if (std::abs(radiusFor(v, k) - v.radius) < std::abs(radiusFor(v, best) - v.radius)) best = k;
+        return best;
     }
     std::wstring valueText(Role kind) const {
         if (kind == SliderHeight) return std::to_wstring(values_.height) + L" px";
         if (kind == SliderLength) return values_.content ? tr::pick(L"Fits the content", L"По содержимому") : values_.percent >= 100 ? tr::pick(L"Whole edge", L"Весь край") : std::to_wstring(values_.percent) + L" %";
-        return values_.radius <= 0 ? tr::pick(L"Square", L"Прямые") : values_.radius >= 100 ? tr::pick(L"Capsule", L"Капсула") : std::to_wstring(values_.radius);
+        switch (radiusStep(values_)) {
+            case 0: return tr::pick(L"Square", L"Прямые");
+            case 1: return tr::pick(L"Slight", L"Чуть-чуть");
+            case 2: return tr::pick(L"Soft", L"Мягкие");
+            case 3: return tr::pick(L"Round", L"Сильные");
+            default: return tr::pick(L"Capsule", L"Капсула");
+        }
     }
     std::wstring sliderName(Role kind) const {
         if (kind == SliderHeight) return tr::pick(L"Thickness", L"Толщина");
@@ -378,7 +400,7 @@ class PanelEditorCard {
             if (value != values_.percent) { values_.percent = value; if (actions_.length) actions_.length(false, value, first); else dragFirst_ = first; }
             else dragFirst_ = first;
         } else {
-            int value = (int)(v * 100.f + .5f);
+            int value = radiusFor(values_, (int)(v * 4.f + .5f));
             if (value != values_.radius) { values_.radius = value; if (actions_.radius) actions_.radius(value, first); else dragFirst_ = first; }
             else dragFirst_ = first;
         }

@@ -272,7 +272,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 KillTimer(w, 10);
                 auto target = pendingActivate;
                 if (target && IsWindow(target)) {
-                    if (IsWindowVisible(target)) { pendingActivate = nullptr; tries = 0; activate(target); }
+                    if (IsWindowVisible(target)) { pendingActivate = nullptr; tries = 0; activate(target, true); }
                     else if (++tries < 6) SetTimer(w, 10, 120, nullptr);
                     else { pendingActivate = nullptr; tries = 0; }
                 }

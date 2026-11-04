@@ -83,7 +83,7 @@ static void editMenu(HWND w, int part) {
     if (c == 7013 || c == 7014) changeDraftHeight(c == 7013 ? 6 : -6);
     if (c >= 7020 && c <= 7023) changeDraftLength(c == 7021, c == 7022 ? 75 : c == 7023 ? 50 : 100);
     if (c >= 7030 && c <= 7032) changeDraftAlign(c == 7030 ? 0 : c == 7031 ? 1 : 2);
-    if (c >= 7040 && c <= 7043) changeDraftRadius(c == 7040 ? 0 : c == 7041 ? 8 : c == 7042 ? 20 : 100);
+    if (c >= 7040 && c <= 7043) changeDraftRadius(c == 7040 ? 0 : c == 7041 ? (panelHeight * 2 + 4) / 8 : c == 7042 ? (panelHeight * 3 + 4) / 8 : 100); // same steps as the editor slider
 }
 // Explorer is the program Windows starts at sign-in (HKLM Winlogon Shell; absent counts as Explorer).
 static bool explorerSignsIn() {
@@ -160,7 +160,7 @@ static void menu(HWND w) {
         MenuItem learning;
         learning.id = ShowOnboarding;
         learning.label = tr::pick(L"Show the guide", L"Показать обучение");
-        if (GetPrivateProfileIntW(L"onboarding", L"enabled", 0, host.config) != 0) // hidden unless the guide is switched on
+        if (GetPrivateProfileIntW(L"onboarding", L"enabled", 1, host.config) != 0) // hidden only when the guide is switched off
             items.insert(items.end() - 3, std::move(learning));
         items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
         items.insert(items.end() - 3, std::move(clipboard));
@@ -202,7 +202,7 @@ static void moreMenu(Panel* p) {
             ui::MenuItem entry;
             switch(block) {
                 case panel::Block::Logo: entry.label=tr::pick(L"Logo",L"Логотип");break;
-                case panel::Block::Spaces: entry.label=tr::pick(L"Workspaces",L"Рабочие пространства");break;
+                case panel::Block::Spaces: entry.label=tr::pick(L"Workspaces",L"Рабочие столы");break;
                 case panel::Block::Tasks: entry.label=tr::pick(L"Windows",L"Окна");break;
                 case panel::Block::Mode: entry.label=tr::pick(L"Tiling",L"Тайлинг");break;
                 case panel::Block::Tray: entry.label=tr::pick(L"Tray",L"Трей");break;
@@ -222,13 +222,13 @@ static void moreMenu(Panel* p) {
     }
     for (auto block : p->layout.overflow) {
         if (block==panel::Block::Logo) add(7001,tr::pick(L"Launcher",L"Лаунчер"));
-        if (block==panel::Block::Spaces) for (int i=0;i<spaces;++i) add(8000+i,tr::pick(L"Workspace ",L"Рабочее пространство ")+std::to_wstring(i+1));
+        if (block==panel::Block::Spaces) for (int i=0;i<spaces;++i) add(8000+i,tr::pick(L"Workspace ",L"Рабочий стол ")+std::to_wstring(i+1));
         if (block==panel::Block::Mode) add(7002,tr::pick(L"Toggle tiling",L"Переключить тайлинг"));
         if (block==panel::Block::Clock) add(7003,tr::pick(L"Calendar and notifications",L"Календарь и уведомления"));
         if (block==panel::Block::Tray) add(7004,tr::pick(L"Tray",L"Трей"));
     }
     int id=ui::popup(device,menuStyle(p->w),p->w,items,menuPlacement(p->w));
-    if (id>=10000 && id-10000<(int)tasks.size()) { if (!editing && IsWindow(tasks[id-10000])) activate(tasks[id-10000]); }
+    if (id>=10000 && id-10000<(int)tasks.size()) { if (!editing && IsWindow(tasks[id-10000])) activate(tasks[id-10000], true); }
     else if (id>=8000 && id<8000+spaces) { if (!editing) command(host,Workspace+id-8000); }
     else if (id==7001 && !editing) command(host,Launch);
     else if (id==7002 && !editing) command(host,ToggleTile);
@@ -269,7 +269,7 @@ static void activateTask(HWND w) {
         pendingActivate = w;
         if (!panels.empty()) SetTimer(panels.front()->w, 10, 180, nullptr);
     } else
-        activate(w);
+        activate(w, true);
 }
 static void minimizeTask(HWND task) {
     if (GetPropW(task, L"NotNow.RibbonParked")) command(host, MinimizeManaged, (LPARAM)task);

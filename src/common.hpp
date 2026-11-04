@@ -361,9 +361,16 @@ inline bool gameInFront() {
     auto monitor = MonitorFromWindow(w, MONITOR_DEFAULTTONULL);
     return monitor && fullscreenForeground(monitor) != nullptr;
 }
-inline void activate(HWND w) {
-    if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
-    SetForegroundWindow(w);
+// ShowWindowAsync is a posted message, and UIPI drops it for a window of a higher integrity level; SetForegroundWindow can be
+// refused too. An installer waiting for its UAC prompt (the consent "interim" window, 5.11.2026 owner report: Hamachi) then
+// never came up from the panel, while Explorer's taskbar opened the prompt. The Alt+Tab switch does both inside the window manager.
+// Only a user's click asks for it (`userChoice`): the tiling focus calls activate() on its own, and the Alt+Tab switch there
+// moved windows of the layout (integration test "foreign smart window restores its previous layout slot").
+inline void activate(HWND w, bool userChoice = false) {
+    bool iconic = IsIconic(w);
+    if (iconic) ShowWindowAsync(w, SW_RESTORE);
+    bool front = SetForegroundWindow(w) && GetAncestor(GetForegroundWindow(), GA_ROOT) == GetAncestor(w, GA_ROOT);
+    if (userChoice && (!front || (iconic && IsIconic(w)))) SwitchToThisWindow(w, TRUE);
 }
 // Where a flyout belongs: the panel element that opens it with a click (the clock for the calendar, the quick-settings module,
 // the tray). A hotkey asks the same element, so the flyout stands in the same place however it was opened. The panel and the
