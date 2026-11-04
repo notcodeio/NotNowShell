@@ -652,7 +652,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == 3) {
-                if (taskbarHidden && !gameMode) taskbar::conceal(); // Explorer cannot bring its taskbar back over a game
+                // Explorer does bring its taskbar back over a game (a flashing game button, 4.11.2026 in Dota): in a game
+                // only a visible primary taskbar costs the full pass, otherwise it is a FindWindow per second. The tray
+                // takeover window has the same class but belongs to this process.
+                bool shown = !gameMode;
+                for (HWND bar = nullptr; !shown && (bar = FindWindowExW(nullptr, bar, L"Shell_TrayWnd", nullptr)) != nullptr;) {
+                    DWORD owner = 0;
+                    GetWindowThreadProcessId(bar, &owner);
+                    shown = owner != GetCurrentProcessId() && IsWindowVisible(bar);
+                }
+                if (taskbarHidden && shown) taskbar::conceal();
                 return 0;
             }
             if (a == 2 && hotSwapMode) {
