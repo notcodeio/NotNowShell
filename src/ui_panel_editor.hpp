@@ -1,8 +1,12 @@
 #pragma once
-// The card beside the panel while its bar is edited: sliders for the height, the length and the corners, a choice of where a
-// short panel sits, a chip per part of the bar (show or hide), and Undo / Reset / Cancel / Done. It only shows and changes numbers:
-// the panel owns the draft and passes the changes through `Actions` (a drag of a slider is one undo step: `first` marks its
-// first change). The card opens with a short fade and slide like every popup of the app, hover and press follow the UI kit.
+// The card beside the panel while its bar is edited. Three tabs (owner, 5.11.2026):
+//   Look      - thickness, length, corners, opacity, distance from the edge, auto-hide, glass;
+//   Place and parts - the side of the screen, a chip per part of the bar (show or hide) and where a short panel sits;
+//   Functions - desktops, windows on the panel, tray and clock.
+// Undo / Reset / Cancel / Done stay under every tab. The card only shows and changes numbers: the panel owns the draft and
+// passes the changes through `Actions` (a drag of a slider is one undo step: `first` marks its first change). The card has
+// the height of its tallest tab, so it does not jump when the tab changes. It opens with a short fade and slide like every
+// popup of the app, hover and press follow the UI kit.
 #include "ui_kit.hpp"
 #include "ui_slider.hpp"
 #include "ui_tooltip.hpp" // TipSide
@@ -15,6 +19,23 @@ namespace ui {
 class PanelEditorCard {
   public:
     static constexpr int PartCount = 6;
+    // Settings the card changes besides the shape of the bar; the panel maps them to INI keys.
+    enum Option {
+        OptOpacity,      // 40..100 %
+        OptMargin,       // 0..24 px from the screen edge
+        OptAutoHide,     // 0 never, 1 when a window is maximized, 2 always
+        OptGlass,        // 0/1
+        OptDesktops,     // 1..9
+        OptWheel,        // the wheel over the panel switches desktops
+        OptGroup,        // the windows of one program share a button
+        OptAllSpaces,    // buttons of the windows of every desktop
+        OptPreview,      // a thumbnail on hover
+        OptMiddleClose,  // the middle button closes a window
+        OptTrayCollapse, // tray icons in a drawer
+        OptClockSeconds,
+        OptClockDate,
+        OptionCount
+    };
     struct Values {
         int height = 44;           // 28..90 px
         bool content = false;      // the length follows the content
@@ -24,6 +45,7 @@ class PanelEditorCard {
         int radius = 8;            // 0..100
         unsigned hidden = 0;       // bit per part: not shown on the bar
         bool canUndo = false;
+        int option[OptionCount]{88, 8, 0, 0, 5, 1, 1, 0, 1, 0, 1, 0, 1};
         std::wstring parts[PartCount];
     };
     struct Actions {
@@ -32,6 +54,7 @@ class PanelEditorCard {
         void (*align)(int value) = nullptr;
         void (*edge)(int value) = nullptr;
         void (*radius)(int value, bool first) = nullptr;
+        void (*option)(int which, int value, bool first) = nullptr;
         void (*togglePart)(int part) = nullptr;
         void (*undo)() = nullptr;
         void (*reset)() = nullptr;
@@ -48,6 +71,7 @@ class PanelEditorCard {
         if (!ensure()) return;
         bar_ = bar;
         side_ = side;
+        if (!visible_) tab_ = 0; // a new editing session starts on Look
         build();
         want_ = true;
         if (!visible_) {
@@ -56,9 +80,9 @@ class PanelEditorCard {
             SetLayeredWindowAttributes(window_, 0, 0, LWA_ALPHA);
             COLORREF border = blend(style_.bg, style_.fg, (int)(alpha::Border * 100));
             if (style_.glass) glass::noBorder(window_); else DwmSetWindowAttribute(window_, 34, &border, sizeof(border));
-            SetWindowPos(window_, HWND_TOPMOST, rest_.left, rest_.top + offsetFor(open_), rest_.right - rest_.left, rest_.bottom - rest_.top,
-                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
+        SetWindowPos(window_, HWND_TOPMOST, rest_.left, rest_.top + offsetFor(open_), rest_.right - rest_.left, rest_.bottom - rest_.top,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
         InvalidateRect(window_, nullptr, FALSE);
         wake();
     }
@@ -98,13 +122,18 @@ class PanelEditorCard {
     ~PanelEditorCard() { destroy(); }
 
   private:
-    enum Role { SliderHeight, SliderLength, SliderRadius, FitContent, Edge, Place, Part, BtnUndo, BtnReset, BtnCancel, BtnDone };
+    enum Role { Slider, Toggle, Choice, Part, Tab, Caption, Hint, BtnUndo, BtnReset, BtnCancel, BtnDone };
+    enum SliderId { SlHeight, SlLength, SlRadius, SlOpacity, SlMargin, SlDesktops };
+    enum ChoiceId { ChEdge, ChPlace, ChAutoHide };
+    static constexpr int ToggleContent = 100; // the "length follows the content" switch; other toggles carry an Option
     struct Ctl {
         Role kind;
-        int index = 0;      // Edge: 0..3, Place: 0..2, Part: 0..5
-        RECT box{};         // the clickable area
-        RECT track{};       // sliders: the line itself
+        int index = 0;      // Slider: SliderId; Toggle: Option or ToggleContent; Choice: the value; Part: 0..5; Tab: 0..2
+        int group = 0;      // Choice: ChoiceId
+        RECT box{};         // the clickable area (or the text box of a caption)
+        RECT track{};       // sliders: the line itself; toggles: the switch
         RECT label{}, value{};
+        std::wstring text;  // captions and hints
         float hot = 0.f, pressed = 0.f;
         SliderState slider;
     };
@@ -115,10 +144,10 @@ class PanelEditorCard {
     Actions actions_;
     render::HwndTarget target_;
     HWND window_ = nullptr;
-    RECT bar_{}, rest_{};
-    RECT titleBox_{}, hintBox_{}, edgeLabel_{}, placeLabel_{}, partsLabel_{};
+    RECT bar_{}, rest_{}, titleBox_{};
     TipSide side_ = TipSide::Below;
     std::vector<Ctl> ctls_;
+    int tab_ = 0, height_ = 0;
     bool want_ = false, visible_ = false;
     int hover_ = -1, down_ = -1, drag_ = -1;
     bool dragFirst_ = true;
@@ -159,69 +188,120 @@ class PanelEditorCard {
         float off = popupOffset(motion::ease(shown), style_.s);
         return (int)((side_ == TipSide::Above || side_ == TipSide::Left) ? off : -off);
     }
+    int D(float dp) const { return (int)(dp * style_.s + .5f); }
+    int width() const { return D(360); }
     // ---- layout (in pixels, from dp) ----
-    void build() {
-        float s = style_.s;
-        auto D = [&](float dp) { return (int)(dp * s + .5f); };
-        int width = D(340), pad = D(16), inner = width - 2 * pad;
-        ctls_.clear();
-        int y = pad;
-        titleBox_ = {pad, y, width - pad, y + D(24)};
-        y += D(26);
-        hintBox_ = {pad, y, width - pad, y + D(34)};
-        y += D(40);
-        auto addSlider = [&](Role kind) {
-            Ctl c{kind};
-            c.label = {pad, y, pad + inner * 2 / 3, y + D(20)};
-            c.value = {pad + inner / 2, y, width - pad, y + D(20)};
-            y += D(22);
-            c.track = {pad, y + D(8), width - pad, y + D(14)};
-            c.box = {pad - D(6), y, width - pad + D(6), y + D(22)};
-            y += D(26);
-            ctls_.push_back(c);
-        };
-        addSlider(SliderHeight);
-        addSlider(SliderLength);
-        {   // the length can also follow the content: a chip under its slider
-            Ctl c{FitContent};
-            c.box = {pad, y, pad + D(150), y + D(28)};
-            y += D(36);
-            ctls_.push_back(c);
-        }
-        addSlider(SliderRadius);
-        edgeLabel_ = {pad, y, width - pad, y + D(20)};
-        y += D(22);
-        {
-            int gap = D(6), each = (inner - 3 * gap) / 4;
-            for (int i = 0; i < 4; ++i) {
-                Ctl c{Edge, i};
-                c.box = {pad + i * (each + gap), y, pad + i * (each + gap) + each, y + D(30)};
-                ctls_.push_back(c);
-            }
-            y += D(40);
-        }
-        placeLabel_ = {pad, y, width - pad, y + D(20)};
-        y += D(22);
-        {
-            int gap = D(8), each = (inner - 2 * gap) / 3;
+    // Lays out one tab into `out`; the buttons stand at `bottom` when it is given, else right under the content.
+    // Returns the height the tab needs.
+    int layout(int tab, std::vector<Ctl>& out, int bottom) const {
+        int w = width(), pad = D(16), inner = w - 2 * pad;
+        int y = pad + D(30); // under the title
+        {   // the tabs
+            int gap = D(6), each = (inner - 2 * gap) / 3;
             for (int i = 0; i < 3; ++i) {
-                Ctl c{Place, i};
+                Ctl c{Tab, i};
                 c.box = {pad + i * (each + gap), y, pad + i * (each + gap) + each, y + D(30)};
-                ctls_.push_back(c);
+                out.push_back(c);
+            }
+            y += D(44);
+        }
+        auto caption = [&](const std::wstring& text) {
+            Ctl c{Caption};
+            c.text = text;
+            c.box = {pad, y, w - pad, y + D(20)};
+            out.push_back(c);
+            y += D(24);
+        };
+        auto slider = [&](int id) {
+            Ctl c{Slider, id};
+            c.label = {pad, y, pad + inner * 2 / 3, y + D(20)};
+            c.value = {pad + inner / 2, y, w - pad, y + D(20)};
+            y += D(22);
+            c.track = {pad, y + D(8), w - pad, y + D(14)};
+            c.box = {pad - D(6), y, w - pad + D(6), y + D(22)};
+            y += D(28);
+            out.push_back(c);
+        };
+        auto toggle = [&](int id) {
+            Ctl c{Toggle, id};
+            c.box = {pad - D(6), y, w - pad + D(6), y + D(30)};
+            c.label = {pad, y, w - pad - D(48), y + D(30)};
+            c.track = {w - pad - D(38), y + D(6), w - pad, y + D(24)};
+            out.push_back(c);
+            y += D(32);
+        };
+        // chips in a row; `weights` gives each its share of the width
+        auto chips = [&](Role kind, int group, std::initializer_list<int> weights) {
+            int gap = D(6), count = (int)weights.size(), total = 0;
+            for (int weight : weights) total += weight;
+            int free = inner - (count - 1) * gap, x = pad, i = 0;
+            for (int weight : weights) {
+                int each = i == count - 1 ? pad + inner - x : free * weight / total;
+                Ctl c{kind, i, group};
+                c.box = {x, y, x + each, y + D(30)};
+                out.push_back(c);
+                x += each + gap;
+                ++i;
             }
             y += D(40);
-        }
-        partsLabel_ = {pad, y, width - pad, y + D(20)};
-        y += D(22);
-        {
-            int gap = D(8), each = (inner - 2 * gap) / 3;
-            for (int i = 0; i < PartCount; ++i) {
-                Ctl c{Part, i};
-                int col = i % 3, row = i / 3;
-                c.box = {pad + col * (each + gap), y + row * D(38), pad + col * (each + gap) + each, y + row * D(38) + D(30)};
-                ctls_.push_back(c);
+        };
+        if (tab == 0) {
+            slider(SlHeight);
+            slider(SlLength);
+            toggle(ToggleContent);
+            y += D(4);
+            slider(SlRadius);
+            slider(SlOpacity);
+            slider(SlMargin);
+            caption(tr::pick(L"Hide the panel", L"Прятать панель"));
+            chips(Choice, ChAutoHide, {1, 2, 1});
+            toggle(OptGlass);
+        } else if (tab == 1) {
+            caption(tr::pick(L"Side of the screen", L"Сторона экрана"));
+            chips(Choice, ChEdge, {1, 1, 1, 1});
+            Ctl hint{Hint};
+            hint.text = tr::pick(L"Drag the parts on the bar to change their order.", L"Перетаскивайте части панели, чтобы менять их порядок.");
+            hint.box = {pad, y, w - pad, y + D(20)};
+            out.push_back(hint);
+            y += D(28);
+            caption(tr::pick(L"Parts of the bar: click to show or hide", L"Части панели: нажмите, чтобы показать или скрыть"));
+            {
+                int gap = D(8), each = (inner - gap) / 2;
+                for (int i = 0; i < PartCount; ++i) {
+                    Ctl c{Part, i};
+                    int col = i % 2, row = i / 2;
+                    c.box = {pad + col * (each + gap), y + row * D(38), pad + col * (each + gap) + each, y + row * D(38) + D(30)};
+                    out.push_back(c);
+                }
+                y += D(38) * 3 + D(6);
             }
-            y += D(38) * 2 + D(6);
+            caption(tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
+            chips(Choice, ChPlace, {1, 1, 1});
+        } else {
+            caption(tr::pick(L"Desktops", L"Рабочие столы"));
+            slider(SlDesktops);
+            toggle(OptWheel);
+            y += D(8);
+            caption(tr::pick(L"Windows on the panel", L"Окна на панели"));
+            toggle(OptGroup);
+            toggle(OptAllSpaces);
+            toggle(OptPreview);
+            toggle(OptMiddleClose);
+            y += D(8);
+            caption(tr::pick(L"Tray and clock", L"Трей и часы"));
+            toggle(OptTrayCollapse);
+            toggle(OptClockSeconds);
+            toggle(OptClockDate);
+        }
+        y += D(4);
+        {   // what Done does: everything shows live, two settings wait for Done (panel_edit.hpp, applyEditOptions)
+            Ctl note{Hint};
+            note.text = tr::pick(L"Changes show on the panel at once and are saved by Done. Hiding and the tray drawer start after Done.",
+                                 L"Изменения сразу видны на панели, сохраняет их «Готово». Автоскрытие и ящик трея заработают после «Готово».");
+            int top = bottom ? bottom - pad - D(34) - D(46) : y;
+            note.box = {pad, top, w - pad, top + D(36)};
+            out.push_back(note);
+            y = top + D(46);
         }
         {
             int gap = D(8), each = (inner - 3 * gap) / 4;
@@ -229,33 +309,50 @@ class PanelEditorCard {
             for (int i = 0; i < 4; ++i) {
                 Ctl c{kinds[i]};
                 c.box = {pad + i * (each + gap), y, pad + i * (each + gap) + each, y + D(34)};
-                ctls_.push_back(c);
+                out.push_back(c);
             }
             y += D(34);
         }
-        int height = y + pad;
+        return y + pad;
+    }
+    void build() {
+        std::vector<Ctl> scratch;
+        int tallest = 0;
+        for (int tab = 0; tab < 3; ++tab) {
+            scratch.clear();
+            tallest = std::max(tallest, layout(tab, scratch, 0));
+        }
+        height_ = tallest;
+        place();
+        relayout();
+    }
+    void relayout() {
+        ctls_.clear();
+        layout(tab_, ctls_, height_);
+        int pad = D(16);
+        titleBox_ = {pad, pad, width() - pad, pad + D(24)};
+        hover_ = down_ = drag_ = -1;
+    }
+    void place() {
+        int w = width(), height = height_;
         MONITORINFO mi{sizeof(mi)};
         GetMonitorInfoW(MonitorFromRect(&bar_, MONITOR_DEFAULTTONEAREST), &mi);
-        // a fixed distance from the edge the bar lives on, as far as the thickest bar reaches
-        int reach = D(90 + 26);
+        // a fixed distance from the edge the bar lives on, as far as the thickest bar with the widest margin reaches
+        int reach = D(90 + 2 * 24 + 12);
         int cx = (bar_.left + bar_.right) / 2, cy = (bar_.top + bar_.bottom) / 2;
-        int x = cx - width / 2, top = cy - height / 2;
+        int x = cx - w / 2, top = cy - height / 2;
         switch (side_) {
             case TipSide::Below: top = mi.rcMonitor.top + reach; break;
             case TipSide::Above: top = mi.rcMonitor.bottom - reach - height; break;
             case TipSide::Right: x = mi.rcMonitor.left + reach; break;
-            case TipSide::Left: x = mi.rcMonitor.right - reach - width; break;
+            case TipSide::Left: x = mi.rcMonitor.right - reach - w; break;
         }
         int m = D(8);
-        x = std::clamp(x, (int)mi.rcWork.left + m, std::max((int)mi.rcWork.left + m, (int)mi.rcWork.right - width - m));
+        x = std::clamp(x, (int)mi.rcWork.left + m, std::max((int)mi.rcWork.left + m, (int)mi.rcWork.right - w - m));
         top = std::clamp(top, (int)mi.rcWork.top + m, std::max((int)mi.rcWork.top + m, (int)mi.rcWork.bottom - height - m));
-        rest_ = {x, top, x + width, top + height};
+        rest_ = {x, top, x + w, top + height};
     }
-    static float sliderValue(const Values& v, Role kind) {
-        if (kind == SliderHeight) return (v.height - 28) / 62.f;
-        if (kind == SliderLength) return (v.percent - 30) / 70.f;
-        return radiusStep(v) / 4.f;
-    }
+    // ---- values ----
     // Corners have five steps (owner, 5.11.2026). A radius above half the bar thickness changes nothing (the bar is a
     // capsule already), so the steps are quarters of that half: square, 1/4, 1/2, 3/4, capsule (stored as 100, which
     // stays a capsule when the panel gets thicker).
@@ -272,34 +369,92 @@ class PanelEditorCard {
             if (std::abs(radiusFor(v, k) - v.radius) < std::abs(radiusFor(v, best) - v.radius)) best = k;
         return best;
     }
-    std::wstring valueText(Role kind) const {
-        if (kind == SliderHeight) return std::to_wstring(values_.height) + L" px";
-        if (kind == SliderLength) return values_.content ? tr::pick(L"Fits the content", L"По содержимому") : values_.percent >= 100 ? tr::pick(L"Whole edge", L"Весь край") : std::to_wstring(values_.percent) + L" %";
-        switch (radiusStep(values_)) {
-            case 0: return tr::pick(L"Square", L"Прямые");
-            case 1: return tr::pick(L"Slight", L"Чуть-чуть");
-            case 2: return tr::pick(L"Soft", L"Мягкие");
-            case 3: return tr::pick(L"Round", L"Сильные");
-            default: return tr::pick(L"Capsule", L"Капсула");
+    float sliderValue(int id) const {
+        const auto& v = values_;
+        switch (id) {
+            case SlHeight: return (v.height - 28) / 62.f;
+            case SlLength: return (v.percent - 30) / 70.f;
+            case SlRadius: return radiusStep(v) / 4.f;
+            case SlOpacity: return (v.option[OptOpacity] - 40) / 60.f;
+            case SlMargin: return v.option[OptMargin] / 24.f;
+            default: return (v.option[OptDesktops] - 1) / 8.f;
         }
     }
-    std::wstring sliderName(Role kind) const {
-        if (kind == SliderHeight) return tr::pick(L"Thickness", L"Толщина");
-        if (kind == SliderLength) return tr::pick(L"Length", L"Длина");
-        return tr::pick(L"Corners", L"Скругление");
+    std::wstring valueText(int id) const {
+        const auto& v = values_;
+        switch (id) {
+            case SlHeight: return std::to_wstring(v.height) + L" px";
+            case SlLength: return v.content ? tr::pick(L"Fits the content", L"По содержимому") : v.percent >= 100 ? tr::pick(L"Whole edge", L"Весь край") : std::to_wstring(v.percent) + L" %";
+            case SlRadius:
+                switch (radiusStep(v)) {
+                    case 0: return tr::pick(L"Square", L"Прямые");
+                    case 1: return tr::pick(L"Slight", L"Чуть-чуть");
+                    case 2: return tr::pick(L"Soft", L"Мягкие");
+                    case 3: return tr::pick(L"Round", L"Сильные");
+                    default: return tr::pick(L"Capsule", L"Капсула");
+                }
+            case SlOpacity: return v.option[OptOpacity] >= 100 ? tr::pick(L"Solid", L"Сплошная") : std::to_wstring(v.option[OptOpacity]) + L" %";
+            case SlMargin: return v.option[OptMargin] <= 0 ? tr::pick(L"At the edge", L"Вплотную") : std::to_wstring(v.option[OptMargin]) + L" px";
+            default: return std::to_wstring(v.option[OptDesktops]);
+        }
+    }
+    static std::wstring sliderName(int id) {
+        switch (id) {
+            case SlHeight: return tr::pick(L"Thickness", L"Толщина");
+            case SlLength: return tr::pick(L"Length", L"Длина");
+            case SlRadius: return tr::pick(L"Corners", L"Скругление");
+            case SlOpacity: return tr::pick(L"Opacity", L"Непрозрачность");
+            case SlMargin: return tr::pick(L"Distance from the edge", L"Отступ от края");
+            default: return tr::pick(L"How many desktops", L"Сколько рабочих столов");
+        }
+    }
+    static std::wstring toggleName(int id) {
+        switch (id) {
+            case ToggleContent: return tr::pick(L"Length fits the content", L"Длина по содержимому");
+            case OptGlass: return tr::pick(L"Glass (blurred background)", L"Стекло (размытие фона)");
+            case OptWheel: return tr::pick(L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью листает столы");
+            case OptGroup: return tr::pick(L"Windows of one program share a button", L"Окна одной программы — одной кнопкой");
+            case OptAllSpaces: return tr::pick(L"Windows of every desktop", L"Окна со всех рабочих столов");
+            case OptPreview: return tr::pick(L"Window thumbnail on hover", L"Миниатюра окна при наведении");
+            case OptMiddleClose: return tr::pick(L"The middle mouse button closes a window", L"Средняя кнопка мыши закрывает окно");
+            case OptTrayCollapse: return tr::pick(L"Tray icons in a drawer", L"Прятать значки трея в ящик");
+            case OptClockSeconds: return tr::pick(L"Seconds on the clock", L"Секунды в часах");
+            default: return tr::pick(L"Date under the clock", L"Дата под часами");
+        }
+    }
+    bool toggleOn(int id) const { return id == ToggleContent ? values_.content : values_.option[id] != 0; }
+    std::wstring choiceName(const Ctl& c) const {
+        static const wchar_t* edgesEn[4] = {L"Top", L"Bottom", L"Left", L"Right"};
+        static const wchar_t* edgesRu[4] = {L"Сверху", L"Снизу", L"Слева", L"Справа"};
+        if (c.group == ChEdge) return tr::pick(edgesEn[c.index], edgesRu[c.index]);
+        if (c.group == ChPlace) return c.index == 0 ? tr::pick(L"Start", L"Начало") : c.index == 1 ? tr::pick(L"Middle", L"Центр") : tr::pick(L"End", L"Конец");
+        return c.index == 0 ? tr::pick(L"Never", L"Никогда") : c.index == 1 ? tr::pick(L"When a window is maximized", L"Когда окно развёрнуто") : tr::pick(L"Always", L"Всегда");
+    }
+    bool choiceOn(const Ctl& c) const {
+        if (c.group == ChEdge) return values_.edge == c.index;
+        if (c.group == ChPlace) return values_.align == c.index;
+        return values_.option[OptAutoHide] == c.index;
     }
     int ctlAt(POINT p) const {
         for (int i = (int)ctls_.size() - 1; i >= 0; --i)
-            if (PtInRect(&ctls_[i].box, p)) return i;
+            if (ctls_[i].kind != Caption && ctls_[i].kind != Hint && PtInRect(&ctls_[i].box, p)) return i;
         return -1;
     }
     bool enabled(const Ctl& c) const {
-        if (c.kind == SliderLength) return !values_.content;
+        if (c.kind == Slider && c.index == SlLength) return !values_.content;
         if (c.kind == BtnUndo) return values_.canUndo;
-        if (c.kind == Place) return values_.content || values_.percent < 100;
+        if (c.kind == Choice && c.group == ChPlace) return values_.content || values_.percent < 100;
         return true;
     }
     // ---- drawing ----
+    void chip(Canvas& c, const Ctl& t, const std::wstring& label, bool selected, bool on) {
+        float lit = on ? 1.f : alpha::TextDim;
+        auto box = render::rect(t.box);
+        c.fill(box, radius::Button, selected ? c.accent(.20f * lit) : c.fg((.06f + alpha::Hover * t.hot) * lit));
+        c.stroke(box, radius::Button, selected ? c.accent(.75f * lit) : c.fg(.14f * lit));
+        c.text(label, t.box, font::Caption, selected ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+               selected ? c.fg(lit) : c.fg(.62f * lit), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
     void paint() {
         RECT client{};
         GetClientRect(window_, &client);
@@ -309,42 +464,40 @@ class PanelEditorCard {
         context->Clear(render::color(style_.bg));
         if (style_.glass) glass::decorate(context, D2D1::RectF(0, 0, (float)client.right, (float)client.bottom), glass::Radius * style_.s, style_.bg, style_.s, 0.f);
         c.text(tr::pick(L"Edit the panel", L"Редактор панели"), titleBox_, font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-        c.paragraph(tr::pick(L"Drag the parts on the bar to change their order. Nothing is saved until you press Done.",
-                             L"Перетаскивайте части панели, чтобы менять порядок. Пока вы не нажали «Готово», ничего не сохраняется."),
-                    hintBox_, font::Caption, c.fg(.62f));
-        c.text(tr::pick(L"Side of the screen", L"Сторона экрана"), edgeLabel_, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f));
-        c.text(tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"), placeLabel_, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f));
-        c.text(tr::pick(L"Parts of the bar: click to show or hide", L"Части панели: нажмите, чтобы показать или скрыть"), partsLabel_, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f));
         for (int i = 0; i < (int)ctls_.size(); ++i) {
             auto& t = ctls_[i];
             bool on = enabled(t);
             switch (t.kind) {
-                case SliderHeight: case SliderLength: case SliderRadius: {
+                case Caption:
+                    c.text(t.text, t.box, font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f));
+                    break;
+                case Hint:
+                    c.paragraph(t.text, t.box, font::Caption, c.fg(.55f));
+                    break;
+                case Slider: {
                     float opacity = on ? 1.f : alpha::TextDim;
-                    c.text(sliderName(t.kind), t.label, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f * opacity));
-                    c.text(valueText(t.kind), t.value, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.accent(opacity), DWRITE_TEXT_ALIGNMENT_TRAILING);
+                    c.text(sliderName(t.index), t.label, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f * opacity));
+                    c.text(valueText(t.index), t.value, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.accent(opacity), DWRITE_TEXT_ALIGNMENT_TRAILING);
                     SliderState state = t.slider;
                     state.disabled = !on;
-                    float shown = sliderValue(values_, t.kind);
                     // the track is thin; the thumb is drawn on the same line
-                    slider(c, render::rect(t.track), std::clamp(shown, 0.f, 1.f), state);
+                    slider(c, render::rect(t.track), std::clamp(sliderValue(t.index), 0.f, 1.f), state);
                     break;
                 }
-                case FitContent: case Edge: case Place: case Part: {
-                    bool selected = t.kind == FitContent ? values_.content : t.kind == Edge ? values_.edge == t.index
-                                    : t.kind == Place ? values_.align == t.index : !(values_.hidden & (1u << t.index));
-                    float lit = on ? 1.f : alpha::TextDim;
-                    auto box = render::rect(t.box);
-                    c.fill(box, radius::Button, selected ? c.accent(.20f * lit) : c.fg((.06f + alpha::Hover * t.hot) * lit));
-                    c.stroke(box, radius::Button, selected ? c.accent(.75f * lit) : c.fg(.14f * lit));
-                    static const wchar_t* edgesEn[4] = {L"Top", L"Bottom", L"Left", L"Right"};
-                    static const wchar_t* edgesRu[4] = {L"Сверху", L"Снизу", L"Слева", L"Справа"};
-                    std::wstring label = t.kind == FitContent ? tr::pick(L"Fit to the content", L"По размеру содержимого")
-                                         : t.kind == Edge ? tr::pick(edgesEn[t.index], edgesRu[t.index])
-                                         : t.kind == Place ? (t.index == 0 ? tr::pick(L"Start", L"Начало") : t.index == 1 ? tr::pick(L"Middle", L"Центр") : tr::pick(L"End", L"Конец"))
-                                                           : values_.parts[t.index];
-                    c.text(label, t.box, font::Caption, selected ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
-                           selected ? c.fg(lit) : c.fg(.62f * lit), DWRITE_TEXT_ALIGNMENT_CENTER);
+                case Toggle: {
+                    c.text(toggleName(t.index), t.label, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
+                    State state;
+                    state.hot = t.hot;
+                    state.pressed = t.pressed;
+                    toggle(c, render::rect(t.track), toggleOn(t.index), state);
+                    break;
+                }
+                case Choice: chip(c, t, choiceName(t), choiceOn(t), on); break;
+                case Part: chip(c, t, values_.parts[t.index], !(values_.hidden & (1u << t.index)), on); break;
+                case Tab: {
+                    static const wchar_t* en[3] = {L"Look", L"Place and parts", L"Functions"};
+                    static const wchar_t* ru[3] = {L"Вид", L"Место и части", L"Функции"};
+                    chip(c, t, tr::pick(en[t.index], ru[t.index]), tab_ == t.index, true);
                     break;
                 }
                 default: {
@@ -371,7 +524,7 @@ class PanelEditorCard {
             bool over = hover_ == i && enabled(t), held = down_ == i && enabled(t);
             moving |= approach(t.hot, over ? 1.f : 0.f, dt, time::Hover);
             moving |= approach(t.pressed, held ? 1.f : 0.f, dt, time::Press);
-            if (t.kind <= SliderRadius) moving |= t.slider.animate(dt, over || drag_ == i, drag_ == i);
+            if (t.kind == Slider) moving |= t.slider.animate(dt, over || drag_ == i, drag_ == i);
         }
         float eased = motion::ease(open_);
         SetLayeredWindowAttributes(window_, 0, (BYTE)(255 * eased), LWA_ALPHA);
@@ -386,23 +539,38 @@ class PanelEditorCard {
         if (!moving) frames_.enable(false);
     }
     // ---- input ----
+    void setOption(int which, int value, bool first) {
+        if (values_.option[which] == value) { dragFirst_ = first; return; }
+        values_.option[which] = value;
+        if (actions_.option) actions_.option(which, value, first); else dragFirst_ = first;
+    }
     void sliderTo(int index, LONG x) {
         auto& t = ctls_[index];
         float v = std::clamp((float)(x - t.track.left) / std::max(1L, t.track.right - t.track.left), 0.f, 1.f);
         bool first = dragFirst_;
         dragFirst_ = false;
-        if (t.kind == SliderHeight) {
-            int value = 28 + (int)(v * 62.f + .5f);
-            if (value != values_.height) { values_.height = value; if (actions_.height) actions_.height(value, first); else dragFirst_ = first; }
-            else dragFirst_ = first;
-        } else if (t.kind == SliderLength) {
-            int value = 30 + (int)(v * 70.f + .5f);
-            if (value != values_.percent) { values_.percent = value; if (actions_.length) actions_.length(false, value, first); else dragFirst_ = first; }
-            else dragFirst_ = first;
-        } else {
-            int value = radiusFor(values_, (int)(v * 4.f + .5f));
-            if (value != values_.radius) { values_.radius = value; if (actions_.radius) actions_.radius(value, first); else dragFirst_ = first; }
-            else dragFirst_ = first;
+        switch (t.index) {
+            case SlHeight: {
+                int value = 28 + (int)(v * 62.f + .5f);
+                if (value != values_.height) { values_.height = value; if (actions_.height) actions_.height(value, first); else dragFirst_ = first; }
+                else dragFirst_ = first;
+                break;
+            }
+            case SlLength: {
+                int value = 30 + (int)(v * 70.f + .5f);
+                if (value != values_.percent) { values_.percent = value; if (actions_.length) actions_.length(false, value, first); else dragFirst_ = first; }
+                else dragFirst_ = first;
+                break;
+            }
+            case SlRadius: {
+                int value = radiusFor(values_, (int)(v * 4.f + .5f));
+                if (value != values_.radius) { values_.radius = value; if (actions_.radius) actions_.radius(value, first); else dragFirst_ = first; }
+                else dragFirst_ = first;
+                break;
+            }
+            case SlOpacity: setOption(OptOpacity, 40 + (int)(v * 60.f + .5f), first); break;
+            case SlMargin: setOption(OptMargin, (int)(v * 24.f + .5f), first); break;
+            default: setOption(OptDesktops, 1 + (int)(v * 8.f + .5f), first); break;
         }
         wake();
     }
@@ -410,15 +578,19 @@ class PanelEditorCard {
         auto& t = ctls_[index];
         if (!enabled(t)) return;
         switch (t.kind) {
-            case FitContent:
-                values_.content = !values_.content;
-                if (actions_.length) actions_.length(values_.content, values_.percent, true);
+            case Tab:
+                if (tab_ != t.index) { tab_ = t.index; relayout(); InvalidateRect(window_, nullptr, FALSE); }
                 break;
-            case Edge:
-                if (actions_.edge) actions_.edge(t.index);
+            case Toggle:
+                if (t.index == ToggleContent) {
+                    values_.content = !values_.content;
+                    if (actions_.length) actions_.length(values_.content, values_.percent, true);
+                } else setOption(t.index, values_.option[t.index] ? 0 : 1, true);
                 break;
-            case Place:
-                if (actions_.align) actions_.align(t.index);
+            case Choice:
+                if (t.group == ChEdge) { if (actions_.edge) actions_.edge(t.index); }
+                else if (t.group == ChPlace) { if (actions_.align) actions_.align(t.index); }
+                else setOption(OptAutoHide, t.index, true);
                 break;
             case Part:
                 if (actions_.togglePart) actions_.togglePart(t.index);
@@ -472,7 +644,7 @@ class PanelEditorCard {
                 POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
                 int index = self->ctlAt(p);
                 self->down_ = index;
-                if (index >= 0 && self->ctls_[index].kind <= SliderRadius && self->enabled(self->ctls_[index])) {
+                if (index >= 0 && self->ctls_[index].kind == Slider && self->enabled(self->ctls_[index])) {
                     self->drag_ = index;
                     self->dragFirst_ = true;
                     SetCapture(w);

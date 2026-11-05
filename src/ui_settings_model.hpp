@@ -95,6 +95,8 @@ inline const std::vector<Field>& fields() {
         {3, L"appearance", L"panelLength", L"full", Kind::Choice, 0, 0, {L"full", L"content", L"percent"}},
         {3, L"appearance", L"panelLengthPercent", L"70", Kind::Number, 30, 100},
         {3, L"appearance", L"panelAlign", L"center", Kind::Choice, 0, 0, {L"start", L"center", L"end"}},
+        {3, L"clock", L"seconds", L"0", Kind::Toggle}, // 5.11.2026, owner: the clock options of the panel editor
+        {3, L"clock", L"date", L"1", Kind::Toggle},
         {3, L"mouse", L"taskPreview", L"1", Kind::Toggle},
         {3, L"mouse", L"taskGroup", L"1", Kind::Toggle},
         {3, L"mouse", L"taskClickMinimize", L"1", Kind::Toggle},

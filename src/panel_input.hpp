@@ -50,7 +50,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->theme.init(host.config, p->dpi);
             if (editing) SetPropW(w, L"NotNow.PanelEditing", (HANDLE)1);
             SetPropW(w, L"NotNow.PanelIconState", p->iconState.get());
-            SetTimer(w, 1, 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
+            SetTimer(w, 1, clockSeconds ? 1000 : 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
             SetTimer(w, 5, 5000, nullptr);
             return 0;
         case WM_SETTINGCHANGE:
@@ -333,7 +333,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             {
                 SYSTEMTIME now;
                 GetLocalTime(&now);
-                SetTimer(w, 1, (60 - now.wSecond) * 1000 - now.wMilliseconds, nullptr);
+                SetTimer(w, 1, clockSeconds ? 1000 - now.wMilliseconds : (60 - now.wSecond) * 1000 - now.wMilliseconds, nullptr);
             }
             if (!gameFront) InvalidateRect(w, nullptr, FALSE);
             return 0;
