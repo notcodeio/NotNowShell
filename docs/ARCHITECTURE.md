@@ -323,3 +323,5 @@ quit. It was tiled on the shown workspace, not hidden; the quit restored its ori
 the program did not draw at the new size. A WPF window does not show it. A one-pixel nudge after showing hidden windows did not
 help (it never ran for this window) and was taken out. Next: reproduce with an Avalonia window, test restoring placement
 before/after the glide and a nudge after the restore.
+- Glass backdrop above the panel (5.11.2026, owner: an empty dark bar): the blur window ended up over the bar and hid it.
+  `glass::Backdrop::place` now puts it back right under its owner on every paint when something re-ordered them.
