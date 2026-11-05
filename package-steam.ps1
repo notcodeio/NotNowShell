@@ -1,4 +1,4 @@
-param([string]$BuildDirectory = 'build')
+param([string]$BuildDirectory = 'build', [string]$AppId = '0000000', [string]$DepotId = '0000001')
 # Prepares the Steam depot content folder (dist\steam\content).
 # The logon-shell entry point and developer scripts are intentionally excluded:
 # the first Steam release runs NotNow next to Explorer; hot swap is an experimental launch option.
@@ -14,7 +14,7 @@ if (Test-Path -LiteralPath $content) { Remove-Item -LiteralPath $content -Recurs
 New-Item -ItemType Directory -Force -Path (Join-Path $content 'themes') | Out-Null
 foreach ($file in @('NotNow.exe', 'NotNowFiles.exe', 'NotNowControl.exe','NotNowMixer.exe', 'NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe','NotNowKeys.exe','NotNowSnip.exe','NotNowTerminal.exe','NotNowPeek.exe','NotNowOnboarding.exe',
                     'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')) {
-    $source = Join-Path $PSScriptRoot "$BuildDirectory\$file"
+    $source = if ([IO.Path]::IsPathRooted($BuildDirectory)) { Join-Path $BuildDirectory $file } else { Join-Path $PSScriptRoot "$BuildDirectory\$file" }
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }
     Copy-Item -LiteralPath $source -Destination (Join-Path $content $file) -Force
 }
@@ -29,3 +29,36 @@ New-Item -ItemType Directory -Force -Path $licenses | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\THIRD-PARTY.md') -Destination $licenses -Force
 $size = (Get-ChildItem -LiteralPath $content -Recurse -File | Measure-Object Length -Sum).Sum
 Write-Host ("Steam content: {0} ({1:N1} MB)" -f $content, ($size / 1MB))
+# Upload scripts for steamcmd (Steamworks SDK): from dist/steam run "run_app_build scripts/app_build.vdf".
+# The IDs are placeholders until the Steamworks app exists (owner, 5.11.2026: test build without an account).
+$scripts = Join-Path $PSScriptRoot 'dist\steam\scripts'
+New-Item -ItemType Directory -Force -Path $scripts | Out-Null
+$app = @"
+"AppBuild"
+{
+	"AppID" "$AppId"
+	"Desc" "NotNow Shell test build"
+	"ContentRoot" "..\content\"
+	"BuildOutput" "..\output\"
+	"Depots"
+	{
+		"$DepotId" "depot_build.vdf"
+	}
+}
+"@
+$depot = @"
+"DepotBuildConfig"
+{
+	"DepotID" "$DepotId"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+	"FileExclusion" "*.pdb"
+}
+"@
+[IO.File]::WriteAllText((Join-Path $scripts 'app_build.vdf'), $app, (New-Object Text.UTF8Encoding($false)))
+[IO.File]::WriteAllText((Join-Path $scripts 'depot_build.vdf'), $depot, (New-Object Text.UTF8Encoding($false)))
+Write-Host ("Steam scripts: {0} (AppID {1}, DepotID {2})" -f $scripts, $AppId, $DepotId)

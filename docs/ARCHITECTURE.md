@@ -316,3 +316,10 @@ The screenshot toolbar (`NotNowSnip.exe`) has two more buttons after Copy: **GIF
 - New keys `[clock] seconds=0 date=1` (also on Settings > Panel); with seconds the clock timer ticks every second.
 - Corners slider: five steps relative to half the bar thickness (above that the bar is a capsule anyway).
 - Live check without touching the owner's input: open the panel menu by posting a right click to `NotNow.Panel`, pick the item through MSAA (`accDoDefaultAction` on `NotNow.Menu`), click the card by posting mouse messages to `NotNow.PanelEditor` (script kept in `%TEMP%\nn-edcard\live.ps1`).
+
+## Black or see-through windows after quitting (5.11.2026, owner report: v2rayN, open)
+v2rayN (Avalonia, `WS_EX_NOREDIRECTIONBITMAP`: draws through DirectComposition) came back black or see-through after NotNow
+quit. It was tiled on the shown workspace, not hidden; the quit restored its original placement (almost the whole screen) and
+the program did not draw at the new size. A WPF window does not show it. A one-pixel nudge after showing hidden windows did not
+help (it never ran for this window) and was taken out. Next: reproduce with an Avalonia window, test restoring placement
+before/after the glide and a nudge after the restore.
