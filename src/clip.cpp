@@ -32,7 +32,7 @@ static std::wstring blobPath(unsigned long long id) { return blobDir() + L"\\" +
 static const wchar_t* WatchClass = L"NotNow.ClipWatch";
 static const wchar_t* ShowClass = L"NotNow.Clip";
 enum ClipCommand : ULONG_PTR { CmdPin = 1, CmdRemove = 2, CmdClear = 3, CmdPromote = 4 };
-static bool enabledSetting() { return GetPrivateProfileIntW(L"clipboard", L"enabled", 0, configPath.c_str()) != 0; }
+static bool enabledSetting() { return GetPrivateProfileIntW(L"clipboard", L"enabled", 1, configPath.c_str()) != 0; }
 static size_t limitSetting() { return (size_t)number(configPath.c_str(), L"clipboard", L"limit", 50, 5, 500); }
 static unsigned daysSetting() { return (unsigned)number(configPath.c_str(), L"clipboard", L"days", 30, 0, 3650); }
 static bool persistSetting() { return GetPrivateProfileIntW(L"clipboard", L"persist", 0, configPath.c_str()) != 0; }

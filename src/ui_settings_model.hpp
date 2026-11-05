@@ -145,7 +145,7 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"fileIndexDrives", L"", Kind::Text},
         {5, L"launcher", L"fileIndexExclude", L"", Kind::Text},
         // ---- Privacy
-        {PrivacyGroup, L"clipboard", L"enabled", L"0", Kind::Toggle},
+        {PrivacyGroup, L"clipboard", L"enabled", L"1", Kind::Toggle}, // on by default, Win+V is ours (owner, 5.11.2026)
         {PrivacyGroup, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
         {PrivacyGroup, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
         {PrivacyGroup, L"clipboard", L"persist", L"0", Kind::Toggle},

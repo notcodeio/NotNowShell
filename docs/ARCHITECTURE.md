@@ -204,7 +204,7 @@ The file-actions tool (`NotNowActions.exe`: image convert/compress/resize/rename
 ## Steam v1 simplification (3.11.2026, owner decision)
 - **Run**: `NotNowRun.exe`, `run.cpp`, `run_model.hpp` removed. `[keys] run` (Mod+R) now opens the launcher; Enter on text without results starts it as a command.
 - **System load**: `NotNowSystem.exe` removed; the tray meters (`[tray] indicators=...,system`) stay but are not in the default list, a click starts `taskmgr.exe`.
-- **Clipboard history**: `[clipboard] enabled=0`, `persist=0` by default; with it off Win+V is not bound (Windows' own history). With persist=0 nothing is written to disk.
+- **Clipboard history**: `[clipboard] enabled=1` (owner 5.11.2026: Win+V opens ours by default), `persist=0`; with it off Win+V is not bound (Windows' own history). With persist=0 nothing is written to disk.
 - **Screenshots**: `[snip] hotkeys=0` by default; only when 1 the launcher binds ids 9 (`snip`) and 13 (`snipKey`, PrintScreen). The tool itself still starts from the Quick tile and the panel menu.
 
 

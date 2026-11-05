@@ -117,7 +117,7 @@ static void openFlyout(const wchar_t* exe, const wchar_t* option, FlyoutKind kin
 }
 // The clipboard history watcher (NotNowClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
 static void startClipboardWatcher() {
-    if (!GetPrivateProfileIntW(L"clipboard", L"enabled", 0, host.config)) return;
+    if (!GetPrivateProfileIntW(L"clipboard", L"enabled", 1, host.config)) return;
     if (FindWindowExW(HWND_MESSAGE, nullptr, L"NotNow.ClipWatch", nullptr)) return;
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -516,7 +516,7 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     bool launcherKey = true;
     for (int id = 1; id <= 6; ++id) {
         unbind(w, id);
-        if (id == 6 && GetPrivateProfileIntW(L"clipboard", L"enabled", 0, config) == 0) continue; // history off: Win+V stays Windows' own
+        if (id == 6 && GetPrivateProfileIntW(L"clipboard", L"enabled", 1, config) == 0) continue; // history off: Win+V stays Windows' own
         bool ok = bind(w, id, config, keys[id - 1].key, keys[id - 1].fallback, shell);
         if (id == 1) launcherKey = ok;
     }
