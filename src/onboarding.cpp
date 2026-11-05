@@ -466,11 +466,15 @@ void updateFooter() {
     SetWindowTextW(buttons[FooterClose], pick(L"Close", L"Закрыть").c_str());
     int h = px(36), y = r.bottom - footerHeight() + (footerHeight() - h) / 2, right = r.right - px(24), gap = px(8);
     auto width = [&](int id) { return std::max(px(96), (int)ceilf(ui::measure(device.write, title(buttons[id]), style.face, ui::font::Text * style.s)) + px(36)); };
-    int w = width(FooterNext);
+    // The widths do not depend on the page: the buttons stay where they are while the "Next: ..." text changes.
+    auto textWidth = [&](const std::wstring& t) { return (int)ceilf(ui::measure(device.write, t, style.face, ui::font::Text * style.s)) + px(36); };
+    int w = std::max(px(96), textWidth(pick(L"Start", L"Начать")));
+    w = std::max(w, textWidth(pick(L"Done", L"Готово")));
+    for (int p = 1; p < pageCount(); ++p) w = std::max(w, textWidth(pick(L"Next: ", L"Дальше: ") + pageName(p)));
     placeButton(FooterNext, right - w, y, w, h, true);
     right -= w + gap;
     int second = sec ? FooterAll : FooterClose;
-    w = width(second);
+    w = std::max(width(FooterAll), width(FooterClose));
     placeButton(second, right - w, y, w, h, true);
     placeButton(sec ? FooterClose : FooterAll, 0, 0, 1, 1, false);
 }
