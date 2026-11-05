@@ -1221,8 +1221,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     startmenu::sync(false); // the Start menu belongs to Explorer again
     stopEvents();
     DeregisterShellHookWindow(controller);
+    // Each module's stop is timed in the log (5.11.2026: one quit took long enough to hang programs with a tray icon).
     for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
+        auto begun = GetTickCount64();
         it->stop();
+        trace(L"Stopped " + it->name + L" in " + std::to_wstring(GetTickCount64() - begun) + L" ms");
         FreeLibrary(it->library);
     }
     if (hotSwapMode && recovery::hotSwapSignal && WaitForSingleObject(recovery::hotSwapSignal, 0) == WAIT_OBJECT_0 &&
