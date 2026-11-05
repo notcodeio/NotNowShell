@@ -5,6 +5,20 @@
 только EXE/DLL, стандартный `notnow.ini` и темы. `NotNowSession.exe` (замена оболочки при
 входе) и скрипты разработки не поставляются.
 
+## Загрузка (steamcmd)
+`./package-steam.ps1 -AppId <app> -DepotId <depot>` кладёт рядом с `content` папку `scripts` с `app_build.vdf` и
+`depot_build.vdf` (пока нет аккаунта Steamworks, номера нулевые; 5.11.2026). Загрузка: из `dist\steam` выполнить
+`steamcmd +login <имя> +run_app_build scripts/app_build.vdf +quit` (пароль и Steam Guard вводит владелец).
+
+## Установщик вне Steam (5.11.2026, владелец)
+`./package-setup.ps1` → `dist\NotNow-Setup-x64.exe` (`src/setup.cpp`). Ставит для текущего пользователя без прав
+администратора в `%LOCALAPPDATA%\Programs\NotNow Shell`, ярлыки в меню «Пуск» (запуск и удаление), запись в
+«Приложения» Windows, галочка «Запускать вместе с Windows» (значение Run `NotNow`, как у `--autostart`). NotNow
+запускается с `--user-config`; настройки в `%APPDATA%\NotNow` удаление не трогает. Повторная установка = обновление:
+работающая копия закрывается, файлы прошлой версии, которых нет в новой, удаляются (список `install.files`). Удаление
+стирает только свои файлы и само себя (копия в `%TEMP%` ждёт выхода первой и удаляет папку).
+Проверка без следов в системе: `--silent --dir <папка> --reg-root Software\NotNowSetupTest --start-menu <папка>`.
+
 ## Параметры запуска (Steamworks → Installation → General → Launch Options)
 | Название | Executable | Arguments |
 |---|---|---|
