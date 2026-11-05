@@ -139,7 +139,13 @@ struct Backdrop {
             DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
             cornerSet = corner;
         }
-        if (shown && EqualRect(&at, &screen) && base == paletteBase) return;
+        if (shown && EqualRect(&at, &screen) && base == paletteBase) {
+            // Same place, but the owner may have been re-ordered since (the panel and its tray raise themselves): the blur
+            // must stay right under its card, never over it (5.11.2026: the glass hid the whole panel).
+            if (above && GetWindow(above, GW_HWNDNEXT) != window)
+                SetWindowPos(window, above, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            return;
+        }
         if (!shown || base != paletteBase) accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, tint(paletteBase));
         base = paletteBase;
         at = screen;
