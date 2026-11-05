@@ -42,8 +42,6 @@ float navAmount[64] = {}, tileAmount[64] = {}; // the chosen page in the list, t
 motion::Press tilePress;
 int tileDown = -1;               // the tile the mouse button went down on
 float bodyGoal = 0, navGoal = 0; // where the wheel scrolled to; bodyScroll / navScroll glide towards it
-float openAmount = 0.f;          // the window itself: fade-in 0..1, and out when it closes
-bool closing = false, layered = false;
 int page = WelcomePage, navScroll = 0, bodyScroll = 0, navContent = 0, bodyContent = 0, saves = 0;
 std::vector<std::pair<RECT, int>> tiles; // the section tiles of the welcome page in content coordinates, and the page each opens
 int tileHot = -1;                       // the tile under the mouse (a page number), -1 for none
@@ -78,13 +76,6 @@ void releaseOld() { render::release(oldPage); }
 void wake() { // the frame pump runs while anything moves
     if (!frames.running()) frames.start(window, FrameMessage, 0);
     frames.enable(true);
-}
-void setWindowAlpha() {
-    if (!layered) {
-        SetWindowLongPtrW(window, GWL_EXSTYLE, GetWindowLongPtrW(window, GWL_EXSTYLE) | WS_EX_LAYERED);
-        layered = true;
-    }
-    SetLayeredWindowAttributes(window, 0, (BYTE)lroundf(255.f * ui::ease(openAmount)), LWA_ALPHA);
 }
 void requestClose() { PostMessageW(window, WM_CLOSE, 0, 0); }
 void applyChrome() { // title bar in the page colours (dark mode, caption/text/border colours: Windows 11)
@@ -510,7 +501,7 @@ void snapshotPage() {
 }
 void startFade(int from) {
     buttonsHeld = false;
-    if (!oldPage || ui::reducedMotion() || from == page || !IsWindowVisible(window) || closing) {
+    if (!oldPage || ui::reducedMotion() || from == page || !IsWindowVisible(window)) {
         releaseOld();
         fade = 1.f;
         return;
@@ -1049,20 +1040,6 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             };
             if (glide(bodyGoal, bodyScroll, placeBody)) moving = true;
             if (glide(navGoal, navScroll, placeNav)) moving = true;
-            if (openAmount != (closing ? 0.f : 1.f)) { // the window fades in and, when closed, out
-                moving |= motion::popupStep(openAmount, !closing, dt, red);
-                setWindowAlpha();
-                if (closing && openAmount <= 0.f) {
-                    frames.enable(false);
-                    DestroyWindow(w);
-                    return 0;
-                }
-                if (!closing && openAmount >= 1.f && layered) {
-                    SetWindowLongPtrW(w, GWL_EXSTYLE, GetWindowLongPtrW(w, GWL_EXSTYLE) & ~WS_EX_LAYERED);
-                    layered = false;
-                    RedrawWindow(w, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
-                }
-            }
             if (redraw) InvalidateRect(bodyView, nullptr, FALSE);
             if (!moving) {
                 frames.enable(false);
@@ -1104,15 +1081,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_TIMER:
             if (a == 1 && parent && WaitForSingleObject(parent, 0) != WAIT_TIMEOUT) DestroyWindow(w);
             return 0;
-        case WM_CLOSE:
-            if (ui::reducedMotion() || closing || !IsWindowVisible(w) || IsIconic(w)) {
-                DestroyWindow(w);
-                return 0;
-            }
-            closing = true; // fades out, the pump destroys the window at the end
-            setWindowAlpha();
-            wake();
-            return 0;
+        case WM_CLOSE: DestroyWindow(w); return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(w, m, a, b);
@@ -1311,14 +1280,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     arrange();
     showPage(first);
     if (parent) SetTimer(window, 1, 1000, nullptr);
-    if (!ui::reducedMotion()) { // the window fades in
-        openAmount = 0.f;
-        setWindowAlpha();
-    } else
-        openAmount = 1.f;
+    // The window opens with the system's own fade (and closes with it): the first Direct2D paint of the three views takes a
+    // while, so it is shown cloaked, painted, and only then revealed; a fade of our own on a layered window of this size was slow.
+    BOOL cloak = TRUE;
+    DwmSetWindowAttribute(window, 13, &cloak, sizeof(cloak)); // DWMWA_CLOAK
     ShowWindow(window, SW_SHOWNORMAL);
+    RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
     UpdateWindow(window);
-    if (openAmount < 1.f) wake();
+    cloak = FALSE;
+    DwmSetWindowAttribute(window, 13, &cloak, sizeof(cloak));
     SetPropW(window, L"NotNow.Onboarding.Ready", (HANDLE)1);
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
