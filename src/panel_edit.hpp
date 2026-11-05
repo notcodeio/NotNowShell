@@ -37,8 +37,56 @@ struct EditSnapshot {
     unsigned hidden=0; // the shape of the bar is part of the draft too: hidden parts, length, place, corners
     bool lengthContent=false;
     int lengthPercent=100, align=1, radius=8, edgeValue=0; // edgeValue: panel::Edge
+    int options[ui::PanelEditorCard::OptionCount]{}; // the other settings of the card (opacity, margin, functions)
     std::vector<Tasks> tasks;
 };
+// The settings of the editor card besides the bar shape (5.11.2026, owner): INI key and range per ui::PanelEditorCard::Option.
+// Opacity and the margin show on the bar at once; the rest is written by Done and takes effect with the config reload.
+struct EditOptionKey { const wchar_t* section; const wchar_t* key; int fallback, low, high; };
+static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
+    {L"appearance", L"panelOpacity", 88, 40, 100}, {L"appearance", L"panelMargin", 8, 0, 24},
+    {L"appearance", L"panelAutoHide", 0, 0, 2},    {L"appearance", L"glass", 0, 0, 1},
+    {L"windows", L"workspaces", 5, 1, 9},          {L"mouse", L"workspaceWheel", 1, 0, 1},
+    {L"mouse", L"taskGroup", 1, 0, 1},             {L"mouse", L"taskAllSpaces", 0, 0, 1},
+    {L"mouse", L"taskPreview", 1, 0, 1},           {L"mouse", L"taskMiddleClose", 0, 0, 1},
+    {L"tray", L"collapse", 0, 0, 1},               {L"clock", L"seconds", 0, 0, 1},
+    {L"clock", L"date", 1, 0, 1}};
+static int editOptions[ui::PanelEditorCard::OptionCount]{};
+static const wchar_t* autoHideNames[3] = {L"off", L"maximized", L"always"};
+static void readEditOptions() {
+    for (int i = 0; i < ui::PanelEditorCard::OptionCount; ++i) {
+        const auto& k = editOptionKeys[i];
+        if (i == ui::PanelEditorCard::OptAutoHide) {
+            auto text = ini(host.config, k.section, k.key, L"off");
+            editOptions[i] = text == L"always" ? 2 : text == L"maximized" ? 1 : 0;
+        } else
+            editOptions[i] = number(host.config, k.section, k.key, k.fallback, k.low, k.high);
+    }
+}
+// The draft shows on the bar at once (owner, 5.11.2026: "сразу видно, что меняется"): every option is copied into the
+// panel's own variables. Two wait for Done: auto-hide (the bar stays in view while it is edited) and the tray drawer (the
+// tray window is hidden during the edit); Cancel puts the original values back through the same function.
+static void applyEditOptions() {
+    using C = ui::PanelEditorCard;
+    bool regroup = groupOn != (editOptions[C::OptGroup] != 0) || allSpaces != (editOptions[C::OptAllSpaces] != 0);
+    bool seconds = clockSeconds != (editOptions[C::OptClockSeconds] != 0);
+    panelOpacity = ui::highContrast() ? 100 : editOptions[C::OptOpacity];
+    panelMargin = editOptions[C::OptMargin];
+    glassOn = editOptions[C::OptGlass] != 0;
+    spaces = editOptions[C::OptDesktops];
+    wheelSwitch = editOptions[C::OptWheel] != 0;
+    groupOn = editOptions[C::OptGroup] != 0;
+    allSpaces = editOptions[C::OptAllSpaces] != 0;
+    previewOn = editOptions[C::OptPreview] != 0;
+    middleClose = editOptions[C::OptMiddleClose] != 0;
+    clockSeconds = editOptions[C::OptClockSeconds] != 0;
+    clockDateShown = editOptions[C::OptClockDate] != 0;
+    for (auto p : panels) {
+        if (!glassOn) p->backdrop.hide();
+        if (regroup) refresh(p);
+        if (seconds) SetTimer(p->w, 1, 1000, nullptr);
+    }
+}
 static EditSnapshot editOriginal;
 static std::vector<EditSnapshot> editUndo;
 static HWND editPreviousFocus=nullptr;
@@ -47,16 +95,18 @@ static bool releasingEditCapture=false;
 static EditSnapshot snapshotEdit() {
     EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
     s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius; s.edgeValue=(int)edge;
+    std::copy(std::begin(editOptions),std::end(editOptions),s.options);
     for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
     return s;
 }
 static bool closingEdit=false; // restoreEdit runs on the way out of edit mode: the card is closing, not following
 static void restoreEdit(const EditSnapshot& s) {
     bool moved=(int)edge!=s.edgeValue;
-    bool resized=panelHeight!=s.height || moved;
+    bool resized=panelHeight!=s.height || moved || panelMargin!=s.options[ui::PanelEditorCard::OptMargin];
     if(moved) edge=(panel::Edge)s.edgeValue;
     blockOrder=s.order; panelHeight=s.height;
     partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
+    std::copy(std::begin(s.options),std::end(s.options),editOptions); applyEditOptions();
     for(auto p:panels) {
         auto found=std::find_if(s.tasks.begin(),s.tasks.end(),[&](const auto& t){return t.panel==p->w;});
         if(found!=s.tasks.end()) {
@@ -89,6 +139,7 @@ static void releasePanelCapture(HWND w) {
 static void setEditing(bool on) {
     if (editing == on) return;
     if (on) {
+        readEditOptions(); // the INI values, not the live ones: high contrast forces the opacity to 100
         editOriginal=snapshotEdit(); editUndo.clear(); editSelected=0; editPreviousFocus=GetForegroundWindow();
         trayKept = 0;
         trayKeptOn = nullptr;
@@ -142,7 +193,13 @@ static bool finishEditing() {
                                 (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
             (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&
             (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) &&
-            ((int)edge==editOriginal.edgeValue || tx.write(L"appearance",L"panelPosition",edge==panel::Edge::Bottom ? L"bottom" : edge==panel::Edge::Left ? L"left" : edge==panel::Edge::Right ? L"right" : L"top")) && tx.commit();
+            ((int)edge==editOriginal.edgeValue || tx.write(L"appearance",L"panelPosition",edge==panel::Edge::Bottom ? L"bottom" : edge==panel::Edge::Left ? L"left" : edge==panel::Edge::Right ? L"right" : L"top"));
+    for(int i=0; ok && i<ui::PanelEditorCard::OptionCount; ++i) {
+        if(editOptions[i]==editOriginal.options[i]) continue;
+        auto value=i==ui::PanelEditorCard::OptAutoHide ? std::wstring(autoHideNames[std::clamp(editOptions[i],0,2)]) : std::to_wstring(editOptions[i]);
+        ok=tx.write(editOptionKeys[i].section,editOptionKeys[i].key,value);
+    }
+    ok=ok && tx.commit();
     if(!saveResult(ok))return false;
     editOriginal=snapshotEdit(); // End through the same cleanup, accepting this draft instead of restoring the old one.
     setEditing(false); command(host,ReloadConfig); return true;
@@ -186,6 +243,7 @@ static ui::PanelEditorCard::Values editorValues() {
     v.edge = (int)edge;
     v.radius = panelRadius;
     v.hidden = partsHidden;
+    std::copy(std::begin(editOptions), std::end(editOptions), v.option);
     v.canUndo = !editUndo.empty();
     for (int i = 0; i < ui::PanelEditorCard::PartCount && i < panel::BlockCount; ++i) v.parts[i] = partName((panel::Block)i);
     return v;
@@ -221,6 +279,15 @@ static void editorShow() {
     actions.radius = [](int value, bool first) {
         if (first) rememberEdit();
         panelRadius = value;
+        repaintAll();
+    };
+    actions.option = [](int which, int value, bool first) {
+        if (first) rememberEdit();
+        if (which < 0 || which >= ui::PanelEditorCard::OptionCount || editOptions[which] == value) return;
+        bool margin = which == ui::PanelEditorCard::OptMargin;
+        editOptions[which] = value;
+        applyEditOptions();
+        if (margin) for (auto q : panels) place(q);
         repaintAll();
     };
     actions.togglePart = [](int part) { changeDraftHidden(part); };

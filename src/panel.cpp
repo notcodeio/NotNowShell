@@ -163,6 +163,7 @@ static panel::Edge edge = panel::Edge::Top;
 static std::vector<pins::Pin> pinList; // [panel] pinned=
 static bool allSpaces = false; // [mouse] taskAllSpaces: the buttons of every workspace, not only the shown one
 static HWND pendingActivate = nullptr;
+static bool clockSeconds = false, clockDateShown = true; // [clock] seconds=1 date=0 (5.11.2026, panel editor)
 static bool middleClose = false, wheelSwitch = true, clickMinimize = true, previewOn = true, groupOn = true;
 static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
@@ -243,6 +244,9 @@ static void loadSettings() {
     allSpaces = GetPrivateProfileIntW(L"mouse", L"taskAllSpaces", 0, host.config) != 0;
     groupOn = GetPrivateProfileIntW(L"mouse", L"taskGroup", 1, host.config) != 0;
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
+    clockSeconds = GetPrivateProfileIntW(L"clock", L"seconds", 0, host.config) != 0;
+    clockDateShown = GetPrivateProfileIntW(L"clock", L"date", 1, host.config) != 0;
+    for (auto p : panels) SetTimer(p->w, 1, 1000, nullptr); // the clock picks up the seconds setting on the next tick, not a minute later
     desktopTheme.free();
     desktopDpi = 0;
 }
