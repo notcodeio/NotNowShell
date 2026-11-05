@@ -390,18 +390,12 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
-    mediaService.stop();
-    systemSampler.stop();
-    stopToasts();
-    stopDevices();
     if (noticeVisible && !notices.empty() && !notices.front().toast) callback(notices.front().source, NIN_BALLOONHIDE);
     notices.clear();
     noticeVisible = false;
-    for (auto& i : icons) {
-        if (i.image) DestroyIcon(i.image);
-        releaseBitmap(i);
-    }
-    icons.clear();
+    // The tray window goes first and the programs are sent back to Explorer at once: stopping the services below waits for
+    // their threads (media, toasts, devices), and meanwhile a program updating its icon would wait on a window that no
+    // longer answers (5.11.2026: Claude and v2rayN hung after a slow quit).
     if (tray) {
         hideDrawerNow();
         destroyEditor();
@@ -429,6 +423,15 @@ extern "C" __declspec(dllexport) void Stop() {
             journal::setTrayTaken(journal::path(host.config), false);
         }
     }
+    mediaService.stop();
+    systemSampler.stop();
+    stopToasts();
+    stopDevices();
+    for (auto& i : icons) {
+        if (i.image) DestroyIcon(i.image);
+        releaseBitmap(i);
+    }
+    icons.clear();
     indicators.clear();
     endpoint.close();
     volumeKnown = false;

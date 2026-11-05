@@ -280,9 +280,7 @@ int install() {
     auto files = payload();
     if (files.empty()) { report(pick(L"The installer is damaged", L"Установщик повреждён"), pick(L"Download it again.", L"Скачайте его ещё раз."), true); return 2; }
     if (!options.silent) {
-        std::wstring content = std::wstring(pick(L"Folder: ", L"Папка: ")) + options.dir.wstring() + L"\n\n" +
-                               pick(L"No administrator rights are needed. Your settings are kept in %APPDATA%\\NotNow.",
-                                    L"Права администратора не нужны. Ваши настройки хранятся в %APPDATA%\\NotNow.");
+        std::wstring content = std::wstring(pick(L"Folder: ", L"Папка: ")) + options.dir.wstring();
         std::wstring instruction = std::wstring(pick(L"Install ", L"Установить ")) + ProductName + L" " + product::Version + L"?";
         if (ask(ProductName, instruction, content, pick(L"Install", L"Установить"), &options.autostart,
                 pick(L"Start with Windows", L"Запускать вместе с Windows")) != IDOK)
@@ -349,8 +347,23 @@ int install() {
         RegCloseKey(key);
     }
     setAutostart(options.autostart);
-    report(std::wstring(ProductName) + pick(L" is installed", L" установлен"),
-           pick(L"Start it from the Start menu. The guide opens on the first start.", L"Запустите его из меню «Пуск». При первом запуске откроется обучение."), false);
+    if (!options.silent) { // the usual last page: done, with "Launch" ticked
+        bool launch = true;
+        TASKDIALOGCONFIG config{sizeof(config)};
+        config.dwFlags = TDF_VERIFICATION_FLAG_CHECKED;
+        config.pszWindowTitle = ProductName;
+        config.pszMainIcon = TD_INFORMATION_ICON;
+        std::wstring instruction = pick(L"Installation complete", L"Установка завершена");
+        config.pszMainInstruction = instruction.c_str();
+        TASKDIALOG_BUTTON finish[] = {{IDOK, pick(L"Finish", L"Готово")}};
+        config.cButtons = 1;
+        config.pButtons = finish;
+        config.pszVerificationText = pick(L"Launch NotNow Shell", L"Запустить NotNow Shell");
+        BOOL checked = TRUE;
+        if (FAILED(TaskDialogIndirect(&config, nullptr, nullptr, &checked))) checked = FALSE;
+        launch = checked != FALSE;
+        if (launch) ShellExecuteW(nullptr, L"open", (options.dir / L"NotNow.exe").c_str(), L"--user-config", options.dir.c_str(), SW_SHOWNORMAL);
+    }
     return 0;
 }
 
@@ -358,8 +371,7 @@ int install() {
 int uninstall() {
     if (!options.stage2) {
         if (!options.silent && ask(ProductName, std::wstring(pick(L"Remove ", L"Удалить ")) + ProductName + L"?",
-                                   pick(L"Your settings in %APPDATA%\\NotNow stay; delete that folder too if you do not need them.",
-                                        L"Ваши настройки в %APPDATA%\\NotNow останутся; удалите эту папку сами, если они не нужны."),
+                                   pick(L"The program and its settings will be removed.", L"Программа и её настройки будут удалены."),
                                    pick(L"Remove", L"Удалить"), nullptr, nullptr) != IDOK)
             return 1;
         if (inside(selfPath(), options.dir)) {
@@ -406,6 +418,18 @@ int uninstall() {
     removeLeftovers();
     removeEmptyFolders(options.dir);
     RemoveDirectoryW(options.dir.c_str());
+    // The folder is ours (it is named after the product): whatever is left in it goes as well.
+    if (!names.empty() && options.dir.filename() == ProductName) {
+        std::error_code error;
+        fs::remove_all(options.dir, error);
+    }
+    // Like any program: the settings and data go too (owner, 5.11.2026). Not in a test run (--reg-root): that one must not
+    // touch the real profile.
+    if (options.regRoot.empty()) {
+        std::error_code error;
+        for (auto base : {knownFolder(FOLDERID_RoamingAppData), knownFolder(FOLDERID_LocalAppData)})
+            if (!base.empty()) fs::remove_all(fs::path(base) / L"NotNow", error);
+    }
     if (options.stage2) { // this copy in %TEMP% goes away after it exits
         std::wstring line = L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + selfPath().wstring() + L"\"";
         STARTUPINFOW si{sizeof(si)};
@@ -416,7 +440,7 @@ int uninstall() {
         }
     }
     report(ok ? std::wstring(ProductName) + pick(L" is removed", L" удалён") : std::wstring(pick(L"Could not remove everything", L"Не всё удалось удалить")),
-           ok ? std::wstring(pick(L"Your settings are kept in %APPDATA%\\NotNow.", L"Ваши настройки остались в %APPDATA%\\NotNow.")) : options.dir.wstring(), !ok);
+           ok ? std::wstring() : options.dir.wstring(), !ok);
     return ok ? 0 : 2;
 }
 } // namespace
