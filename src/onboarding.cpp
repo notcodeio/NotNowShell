@@ -34,7 +34,16 @@ HFONT controlFont = nullptr;
 HBRUSH controlBrush = nullptr;
 vsync::Pump frames;
 double lastFrame = 0;
-float fade = 1.f; // the page that was just opened fades in (reduced motion: shown at once)
+float fade = 1.f; // page change 0..1: the old page (a picture) leaves, the new one comes in (reduced motion: at once)
+ID2D1Bitmap* oldPage = nullptr; // the page that is leaving, drawn once into a bitmap when the change starts
+int slideDir = 1;               // +1 forward (the new page comes from the right), -1 back
+bool buttonsHeld = false;       // the setting controls wait until the old page is gone
+float navAmount[64] = {}, tileAmount[64] = {}; // the chosen page in the list, the hover of the welcome tiles: animated 0..1
+motion::Press tilePress;
+int tileDown = -1;               // the tile the mouse button went down on
+float bodyGoal = 0, navGoal = 0; // where the wheel scrolled to; bodyScroll / navScroll glide towards it
+float openAmount = 0.f;          // the window itself: fade-in 0..1, and out when it closes
+bool closing = false, layered = false;
 int page = WelcomePage, navScroll = 0, bodyScroll = 0, navContent = 0, bodyContent = 0, saves = 0;
 std::vector<std::pair<RECT, int>> tiles; // the section tiles of the welcome page in content coordinates, and the page each opens
 int tileHot = -1;                       // the tile under the mouse (a page number), -1 for none
@@ -62,6 +71,22 @@ int footerHeight() { return px(60); }
 bool isSetting(int id) { return id >= SettingBase && id < SettingBase + MaxSettings; }
 bool unreadNews() { return progress.news < latestNews; }
 
+constexpr float SlideDip = 14.f;
+float incoming() { return ui::ease(std::clamp((fade - .25f) / .75f, 0.f, 1.f)); }
+float outgoingLeft() { return 1.f - ui::ease(std::clamp(fade / .45f, 0.f, 1.f)); }
+void releaseOld() { render::release(oldPage); }
+void wake() { // the frame pump runs while anything moves
+    if (!frames.running()) frames.start(window, FrameMessage, 0);
+    frames.enable(true);
+}
+void setWindowAlpha() {
+    if (!layered) {
+        SetWindowLongPtrW(window, GWL_EXSTYLE, GetWindowLongPtrW(window, GWL_EXSTYLE) | WS_EX_LAYERED);
+        layered = true;
+    }
+    SetLayeredWindowAttributes(window, 0, (BYTE)lroundf(255.f * ui::ease(openAmount)), LWA_ALPHA);
+}
+void requestClose() { PostMessageW(window, WM_CLOSE, 0, 0); }
 void applyChrome() { // title bar in the page colours (dark mode, caption/text/border colours: Windows 11)
     BOOL dark = !skin::isLight(style.bg);
     COLORREF caption = style.chrome, ink = style.fg, border = style.chrome;
@@ -225,10 +250,13 @@ Out flow(const ui::Canvas* c) {
             tile.bottom = tile.top + tileH;
             tiles.push_back({tile, p});
             if (!c) continue;
-            RECT at = shifted(tile, dy);
-            ui::card(*c, render::rect(at));
-            if (tileHot == p) c->fill(render::rect(at), ui::radius::Row, c->accent(ui::alpha::Selection));
-            RECT plate{at.left + px(14), at.top + (tileH - px(38)) / 2, at.left + px(52), at.top + (tileH - px(38)) / 2 + px(38)};
+            float press = tilePress.of(p);
+            auto lifted = ui::pressedBox(render::rect(shifted(tile, dy)), press, style.s); // the press rule: smaller and darker while held
+            RECT at{(LONG)lifted.left, (LONG)lifted.top, (LONG)lifted.right, (LONG)lifted.bottom};
+            ui::card(*c, lifted);
+            if (tileAmount[p] > .01f) c->fill(lifted, ui::radius::Row, c->accent(ui::alpha::Selection * tileAmount[p]));
+            ui::pressShade(*c, lifted, ui::radius::Card, press);
+            RECT plate{at.left + px(14), at.top + ((at.bottom - at.top) - px(38)) / 2, at.left + px(52), at.top + ((at.bottom - at.top) - px(38)) / 2 + px(38)};
             COLORREF fill = plaque(style, p);
             c->fill(render::rect(plate), 10.f, render::color(fill));
             if (iconsKnown) glyph(*c, s->glyph, plate, 19, render::color(skin::onAccent(fill)));
@@ -361,6 +389,7 @@ void placeNav() {
     RECT r{};
     GetClientRect(navView, &r);
     navScroll = clampScroll(navScroll, navContent, r.bottom);
+    navGoal = (float)clampScroll((int)navGoal, navContent, r.bottom);
     std::vector<bool> shownPage(pageCount(), false);
     for (auto& e : nav)
         if (e.page >= 0) {
@@ -407,8 +436,9 @@ void rebuildNav() {
 void placeBody() {
     RECT r = bodyClient();
     bodyScroll = clampScroll(bodyScroll, bodyContent, r.bottom);
+    bodyGoal = (float)clampScroll((int)bodyGoal, bodyContent, r.bottom);
     for (int j = 0; j < MaxSettings; ++j) {
-        bool on = j < (int)fields.size() && j < (int)controlRects.size();
+        bool on = j < (int)fields.size() && j < (int)controlRects.size() && !buttonsHeld;
         if (on) {
             RECT b = shifted(controlRects[j], -bodyScroll);
             placeButton(SettingBase + j, b.left, b.top, b.right - b.left, b.bottom - b.top, true);
@@ -460,18 +490,38 @@ void arrange() {
     updateFooter();
     InvalidateRect(window, nullptr, FALSE);
 }
-void startFade() {
-    if (ui::reducedMotion()) {
+// Draws the open page (as it is now) into a bitmap: it fades out while the new one comes in.
+void snapshotPage() {
+    releaseOld();
+    RECT r = bodyClient();
+    if (!bodyTarget.target || r.right <= 0 || r.bottom <= 0) return;
+    ID2D1BitmapRenderTarget* offscreen = nullptr;
+    if (FAILED(bodyTarget.target->CreateCompatibleRenderTarget(D2D1::SizeF((float)r.right, (float)r.bottom), &offscreen)) || !offscreen) return;
+    offscreen->BeginDraw();
+    offscreen->Clear(render::color(style.chrome));
+    ui::Canvas c{offscreen, device.write, style};
+    flow(&c);
+    if (SUCCEEDED(offscreen->EndDraw())) offscreen->GetBitmap(&oldPage);
+    render::release(offscreen);
+}
+void startFade(int from) {
+    buttonsHeld = false;
+    if (!oldPage || ui::reducedMotion() || from == page || !IsWindowVisible(window) || closing) {
+        releaseOld();
         fade = 1.f;
         return;
     }
     fade = 0.f;
     lastFrame = 0;
-    if (!frames.running()) frames.start(window, FrameMessage, 0);
-    frames.enable(true);
+    slideDir = page > from ? 1 : -1;
+    buttonsHeld = true;
+    wake();
 }
 void showPage(int next) {
     next = std::clamp(next, 0, pageCount() - 1);
+    int from = page;
+    releaseOld();
+    if (next != from && !ui::reducedMotion() && IsWindowVisible(window)) snapshotPage();
     page = next;
     if (page >= FirstSection) visited |= 1u << (page - FirstSection);
     if (page == NewsPage && progress.news != latestNews) {
@@ -479,13 +529,14 @@ void showPage(int next) {
         store();
     }
     bodyScroll = 0;
+    bodyGoal = 0;
     loadValues();
     for (size_t j = 0; j < fields.size(); ++j) {
         auto label = settingTitle(*fields[j]) + L": " + (fields[j]->kind == preferences::Kind::Toggle ? (values[j] == L"1" ? pick(L"on", L"включено") : pick(L"off", L"выключено")) : shown(*fields[j], values[j]));
         SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
     }
     SetWindowTextW(bodyView, (pageName(page) + L". " + (sectionOf(page) ? pick(sectionOf(page)->gives) : std::wstring())).c_str());
-    startFade();
+    startFade(from);
     rebuildNav();
     layoutBody();
     updateFooter();
@@ -498,10 +549,12 @@ void ensureVisible(HWND control) {
     GetWindowRect(control, &at);
     MapWindowPoints(nullptr, bodyView, (POINT*)&at, 2);
     int margin = px(16);
-    if (at.top < margin) bodyScroll -= margin - at.top;
-    else if (at.bottom > view.bottom - margin) bodyScroll += at.bottom - (view.bottom - margin);
+    int delta;
+    if (at.top < margin) delta = at.top - margin;
+    else if (at.bottom > view.bottom - margin) delta = at.bottom - (view.bottom - margin);
     else return;
-    placeBody();
+    bodyGoal = (float)clampScroll(bodyScroll + delta, bodyContent, view.bottom);
+    wake();
 }
 
 // ---- settings ---------------------------------------------------------------------------------------------------------
@@ -576,9 +629,9 @@ void command(int id) {
         case FooterNext:
             if (!sectionOf(page)) showPage(FirstSection);
             else if (page + 1 < pageCount()) showPage(page + 1);
-            else DestroyWindow(window);
+            else requestClose();
             break;
-        case FooterClose: DestroyWindow(window); break;
+        case FooterClose: requestClose(); break;
         case FooterAll:
             if (auto s = sectionOf(page)) openSettings(s->settings);
             break;
@@ -596,9 +649,9 @@ void drawScrollbar(const ui::Canvas& c, const RECT& view, int scroll, int conten
 void drawNavButton(const ui::Canvas& c, int p, D2D1_RECT_F full, const ui::State& state) {
     auto box = ui::pressedBox(full, state.press(), style.s);
     bool active = p == page;
-    float amount = std::max(state.hot, active ? 1.f : 0.f);
+    float chosen = navAmount[std::clamp(p, 0, 63)], amount = std::max(state.hot, chosen);
     if (amount > .01f) c.fill(box, ui::radius::Row, c.fg(ui::alpha::Selection * amount));
-    if (active) c.stroke(box, ui::radius::Row, c.accent(.55f));
+    if (chosen > .01f) c.stroke(box, ui::radius::Row, c.accent(.55f * chosen));
     ui::pressShade(c, box, ui::radius::Row, state.press());
     float pad = px(8), side = px(24);
     RECT plate{(LONG)(box.left + pad), (LONG)((box.top + box.bottom - side) / 2), (LONG)(box.left + pad + side), (LONG)((box.top + box.bottom + side) / 2)};
@@ -653,7 +706,7 @@ void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus) {
     auto box = render::rect(bounds);
     c.fill(box, 0, render::color(isSetting(id) ? style.bg : style.chrome)); // the colour behind the control: a setting sits on a card, the rest on the window (a different one shows as a box around it)
     ui::FadeLayers layers(rt);
-    if (isSetting(id) && fade < .999f) layers.row(fade, 0, 0); // row() also sets the transform: only when there is something to fade
+    if (isSetting(id) && fade < .999f) layers.row(incoming(), 0, 0); // row() also sets the transform: only when there is something to fade
     if (id >= NavBase && id < NavBase + pageCount()) drawNavButton(c, id - NavBase, box, state);
     else if (isSetting(id)) drawSetting(c, id - SettingBase, box, state);
     else ui::button(c, box, title(h), id == FooterNext ? ui::Kind::Primary : ui::Kind::Normal, state);
@@ -672,8 +725,16 @@ void paintNav(ID2D1RenderTarget* rt) {
 void paintBody(ID2D1RenderTarget* rt) {
     ui::Canvas c{rt, device.write, style};
     rt->Clear(render::color(style.chrome));
+    if (oldPage && fade < .999f) { // the leaving page: fades and drifts away
+        float left = outgoingLeft();
+        if (left > .01f) {
+            D2D1_SIZE_F size = oldPage->GetSize();
+            float dx = -slideDir * (1.f - left) * SlideDip * style.s;
+            rt->DrawBitmap(oldPage, D2D1::RectF(dx, 0, dx + size.width, size.height), left);
+        }
+    }
     ui::FadeLayers layers(rt);
-    if (fade < .999f) layers.row(fade, 0, 0);
+    if (fade < .999f) layers.row(incoming(), slideDir * (1.f - incoming()) * SlideDip * style.s, 0);
     flow(&c);
     layers.end();
     drawScrollbar(c, bodyClient(), bodyScroll, bodyContent);
@@ -716,6 +777,10 @@ bool captureUi() {
     if (ok) {
         float savedFade = fade;
         fade = 1.f;
+        if (buttonsHeld) { // a picture of the finished page, not of the change
+            buttonsHeld = false;
+            placeBody();
+        }
         rt->BeginDraw();
         paintMain(rt);
         auto view = [&](HWND v, void (*paint)(ID2D1RenderTarget*)) {
@@ -787,12 +852,18 @@ LRESULT common(UINT m, WPARAM a, LPARAM b, bool& handled) {
     handled = false;
     return 0;
 }
-void scrollBy(int& scroll, int content, HWND view, int delta, void (*place)()) {
+// The wheel moves the goal; the frame pump glides the view to it (at once with reduced motion).
+void scrollBy(float& goal, int& scroll, int content, HWND view, int delta, void (*place)()) {
     RECT r{};
     GetClientRect(view, &r);
-    int before = scroll;
-    scroll = clampScroll(scroll + delta, content, r.bottom);
-    if (scroll != before) place();
+    goal = (float)clampScroll((int)lroundf(goal) + delta, content, r.bottom);
+    if (ui::reducedMotion()) {
+        if ((int)goal != scroll) {
+            scroll = (int)goal;
+            place();
+        }
+    } else
+        wake();
 }
 LRESULT CALLBACK navProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     bool handled = false;
@@ -809,7 +880,7 @@ LRESULT CALLBACK navProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             EndPaint(w, &ps);
             return 0;
         }
-        case WM_MOUSEWHEEL: scrollBy(navScroll, navContent, w, -GET_WHEEL_DELTA_WPARAM(a) * px(60) / WHEEL_DELTA, placeNav); return 0;
+        case WM_MOUSEWHEEL: scrollBy(navGoal, navScroll, navContent, w, -GET_WHEEL_DELTA_WPARAM(a) * px(60) / WHEEL_DELTA, placeNav); return 0;
         case WM_SIZE: InvalidateRect(w, nullptr, FALSE); break;
     }
     return DefWindowProcW(w, m, a, b);
@@ -829,7 +900,7 @@ LRESULT CALLBACK bodyProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             EndPaint(w, &ps);
             return 0;
         }
-        case WM_MOUSEWHEEL: scrollBy(bodyScroll, bodyContent, w, -GET_WHEEL_DELTA_WPARAM(a) * px(60) / WHEEL_DELTA, placeBody); return 0;
+        case WM_MOUSEWHEEL: scrollBy(bodyGoal, bodyScroll, bodyContent, w, -GET_WHEEL_DELTA_WPARAM(a) * px(60) / WHEEL_DELTA, placeBody); return 0;
         case WM_SIZE:
             if (window) layoutBody();
             break;
@@ -842,7 +913,12 @@ LRESULT CALLBACK bodyProc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     if (PtInRect(&box, at)) hot = target;
             if (hot != tileHot) {
                 tileHot = hot;
-                InvalidateRect(w, nullptr, FALSE);
+                wake();
+            }
+            if (tileDown >= 0) { // held: the tile is pressed only while the pointer is over it
+                if (hot == tileDown && !tilePress.held) tilePress.down(tileDown);
+                else if (hot != tileDown && tilePress.held) tilePress.up();
+                wake();
             }
             if (hot >= 0) {
                 TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
@@ -853,7 +929,23 @@ LRESULT CALLBACK bodyProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSELEAVE:
             if (tileHot >= 0) {
                 tileHot = -1;
-                InvalidateRect(w, nullptr, FALSE);
+                wake();
+            }
+            break;
+        case WM_LBUTTONDOWN:
+            if (tileHot >= 0 && page == WelcomePage) {
+                tileDown = tileHot;
+                tilePress.down(tileDown);
+                SetCapture(w);
+                wake();
+                return 0;
+            }
+            break;
+        case WM_CAPTURECHANGED:
+            if (tileDown >= 0) {
+                tileDown = -1;
+                tilePress.up();
+                wake();
             }
             break;
         case WM_SETCURSOR:
@@ -863,10 +955,16 @@ LRESULT CALLBACK bodyProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             break;
         case WM_LBUTTONUP:
-            if (tileHot >= 0 && page == WelcomePage) {
-                int target = tileHot;
-                tileHot = -1;
-                showPage(target);
+            if (tileDown >= 0) {
+                int target = tileHot == tileDown && page == WelcomePage ? tileDown : -1;
+                tileDown = -1;
+                tilePress.up();
+                ReleaseCapture();
+                if (target >= 0) {
+                    tileHot = -1;
+                    showPage(target);
+                } else
+                    wake();
                 return 0;
             }
             break;
@@ -909,9 +1007,59 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             double now = vsync::nowMs();
             float dt = (float)std::clamp((now - (lastFrame ? lastFrame : now)) / 1000.0, 0.0, .05);
             lastFrame = now;
-            bool moving = ui::approach(fade, 1.f, dt, ui::time::Open);
-            InvalidateRect(bodyView, nullptr, FALSE);
-            for (int j = 0; j < (int)fields.size(); ++j) InvalidateRect(buttons[SettingBase + j], nullptr, FALSE);
+            bool red = ui::reducedMotion(), moving = false, redraw = false;
+            if (fade < 1.f) {
+                moving |= ui::approach(fade, 1.f, dt, ui::time::Slow);
+                redraw = true;
+                if (buttonsHeld && fade >= .25f) { // the old page is mostly gone: the setting controls come in with the new one
+                    buttonsHeld = false;
+                    placeBody();
+                }
+                if (fade >= 1.f) {
+                    buttonsHeld = false;
+                    releaseOld();
+                    placeBody();
+                }
+                for (int j = 0; j < (int)fields.size(); ++j) InvalidateRect(buttons[SettingBase + j], nullptr, FALSE);
+            }
+            for (int p = 0; p < pageCount() && p < 64; ++p) { // the chosen row of the list, the hover of the tiles
+                float before = navAmount[p];
+                moving |= ui::approach(navAmount[p], p == page ? 1.f : 0.f, dt, ui::time::Hover);
+                if (navAmount[p] != before) InvalidateRect(buttons[NavBase + p], nullptr, FALSE);
+                before = tileAmount[p];
+                moving |= ui::approach(tileAmount[p], tileHot == p ? 1.f : 0.f, dt, ui::time::Hover);
+                redraw |= tileAmount[p] != before;
+            }
+            if (tilePress.active()) {
+                moving |= tilePress.step(dt, red);
+                redraw = true;
+            }
+            auto glide = [&](float goal, int& pos, void (*place)()) {
+                float diff = goal - pos;
+                if (std::fabs(diff) < 1.f) return false;
+                int step = red ? (int)diff : (int)lroundf(diff * (1.f - expf(-dt / .06f)));
+                if (!step) step = diff > 0 ? 1 : -1;
+                pos += step;
+                place();
+                return true;
+            };
+            if (glide(bodyGoal, bodyScroll, placeBody)) moving = true;
+            if (glide(navGoal, navScroll, placeNav)) moving = true;
+            if (openAmount != (closing ? 0.f : 1.f)) { // the window fades in and, when closed, out
+                moving |= motion::popupStep(openAmount, !closing, dt, red);
+                setWindowAlpha();
+                if (closing && openAmount <= 0.f) {
+                    frames.enable(false);
+                    DestroyWindow(w);
+                    return 0;
+                }
+                if (!closing && openAmount >= 1.f && layered) {
+                    SetWindowLongPtrW(w, GWL_EXSTYLE, GetWindowLongPtrW(w, GWL_EXSTYLE) & ~WS_EX_LAYERED);
+                    layered = false;
+                    RedrawWindow(w, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+                }
+            }
+            if (redraw) InvalidateRect(bodyView, nullptr, FALSE);
             if (!moving) {
                 frames.enable(false);
                 lastFrame = 0;
@@ -952,7 +1100,15 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_TIMER:
             if (a == 1 && parent && WaitForSingleObject(parent, 0) != WAIT_TIMEOUT) DestroyWindow(w);
             return 0;
-        case WM_CLOSE: DestroyWindow(w); return 0;
+        case WM_CLOSE:
+            if (ui::reducedMotion() || closing || !IsWindowVisible(w) || IsIconic(w)) {
+                DestroyWindow(w);
+                return 0;
+            }
+            closing = true; // fades out, the pump destroys the window at the end
+            setWindowAlpha();
+            wake();
+            return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(w, m, a, b);
@@ -1151,8 +1307,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     arrange();
     showPage(first);
     if (parent) SetTimer(window, 1, 1000, nullptr);
+    if (!ui::reducedMotion()) { // the window fades in
+        openAmount = 0.f;
+        setWindowAlpha();
+    } else
+        openAmount = 1.f;
     ShowWindow(window, SW_SHOWNORMAL);
     UpdateWindow(window);
+    if (openAmount < 1.f) wake();
     SetPropW(window, L"NotNow.Onboarding.Ready", (HANDLE)1);
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -1186,6 +1348,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
     }
     frames.stop();
+    releaseOld();
     render::release(mainTarget.target);
     render::release(navTarget.target);
     render::release(bodyTarget.target);
