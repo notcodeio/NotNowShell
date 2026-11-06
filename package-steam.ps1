@@ -22,7 +22,26 @@ foreach ($file in @('NotNow.exe', 'NotNowFiles.exe', 'NotNowControl.exe','NotNow
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\onboarding') -Destination $content -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\notnow.ini') -Destination (Join-Path $content 'notnow.ini') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\notnow.ini') -Destination (Join-Path $content 'notnow.example.ini') -Force
+# Marks the packaged install: NotNow.exe started without options uses %APPDATA%\NotNow (src/paths.hpp packagedInstall).
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\notnow.package') -Destination (Join-Path $content 'notnow.package') -Force
 Copy-Item (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $content 'themes') -Recurse -Force
+# Steam deletes the folder on uninstall and runs nothing of ours unless the installscript says so (Steamworks:
+# Installation -> General -> Installscript = installscript.vdf). --uninstall-cleanup gives back the taskbar/work area/Snap
+# after a crashed run, removes the sign-in entry and the default-terminal keys (src/main.cpp).
+$installScript = @'
+"InstallScript"
+{
+	"Run Process On Uninstall"
+	{
+		"NotNow Shell cleanup"
+		{
+			"process 1"		"%INSTALLDIR%\\NotNow.exe"
+			"command 1"		"--uninstall-cleanup"
+		}
+	}
+}
+'@
+[IO.File]::WriteAllText((Join-Path $content 'installscript.vdf'), $installScript, (New-Object Text.UTF8Encoding($false)))
 # Third-party licenses (BSD/Apache/zlib require the notice with a binary release): docs\THIRD-PARTY.md lists what is where.
 $licenses = Join-Path $content 'licenses'
 New-Item -ItemType Directory -Force -Path $licenses | Out-Null

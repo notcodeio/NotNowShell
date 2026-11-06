@@ -403,6 +403,21 @@ int uninstall() {
         report(pick(L"NotNow Shell is still running", L"NotNow Shell ещё работает"), pick(L"Close it and try again.", L"Закройте его и попробуйте ещё раз."), true);
         return 2;
     }
+    // NotNow.exe --uninstall-cleanup gives back what a crashed run left changed (taskbar, work area, Snap) and takes NotNow
+    // Terminal back as the default terminal; a test run (--reg-root) keeps it to its own Run key and leaves the terminal alone.
+    {
+        auto core = options.dir / L"NotNow.exe";
+        std::wstring line = L"\"" + core.wstring() + L"\" --uninstall-cleanup";
+        if (!options.regRoot.empty()) line += L" --autostart-key \"" + runKey() + L"\"";
+        STARTUPINFOW si{sizeof(si)};
+        PROCESS_INFORMATION pi{};
+        if (GetFileAttributesW(core.c_str()) != INVALID_FILE_ATTRIBUTES &&
+            CreateProcessW(core.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, options.dir.c_str(), &si, &pi)) {
+            WaitForSingleObject(pi.hProcess, 60000);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+    }
     setAutostart(false);
     DeleteFileW(launchLink().c_str());
     DeleteFileW(removeLink().c_str());

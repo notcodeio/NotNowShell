@@ -77,6 +77,18 @@ int main() {
         SetEnvironmentVariableW(L"PATH_KEEP_TEST", nullptr);
         check(steamenv::drop() == 0, "Steam variables: a second run finds nothing");
     }
+    { // config/notnow.package beside the program makes a start without options use %APPDATA% (paths.hpp, main.cpp)
+        wchar_t self[MAX_PATH]{};
+        GetModuleFileNameW(nullptr, self, MAX_PATH);
+        std::wstring marker = self;
+        marker = marker.substr(0, marker.find_last_of(L"\\/") + 1) + L"notnow.package";
+        DeleteFileW(marker.c_str());
+        check(!paths::packagedInstall(), "packaged install: a build folder without the marker stays portable");
+        HANDLE f = CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+        check(paths::packagedInstall(), "packaged install: the marker beside the program is found");
+        DeleteFileW(marker.c_str());
+    }
     for (int id = 0; id < tr::Count; ++id)
         for (bool russian : {false, true})
             check(tr::get((tr::Id)id, russian) && tr::get((tr::Id)id, russian)[0], "every UI string exists in EN and RU");

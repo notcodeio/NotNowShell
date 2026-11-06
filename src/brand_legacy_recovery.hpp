@@ -27,6 +27,7 @@ inline void restoreOrphan(HWND window) {
         if (v[2] > 0 && v[3] > 0) {
             placement.rcNormalPosition = {v[0], v[1], v[0] + v[2], v[1] + v[3]};
             placement.showCmd = v[4];
+            if (!IsWindowVisible(window) && !GetPropW(window, L"Shellarchy.Hidden")) placement.showCmd = SW_HIDE; // closed to the tray
             restorePlacement(window, placement);
         }
     }
