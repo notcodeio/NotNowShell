@@ -64,18 +64,74 @@ static bool writeFileAtomic(const std::wstring& path, const void* data, size_t s
     CloseHandle(f);
     return ok && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 }
-static void deleteBlob(const clip::Entry& e) {
-    if (e.type == clip::Type::Image) DeleteFileW(blobPath(e.id).c_str());
-}
 // ================================================== the watcher ==================================================
 namespace watch {
 static HWND hwnd;
 static std::vector<clip::Entry> list;
 static UINT ownFormat, legacyOwnFormat;
 static DWORD lastSequence = 0, parentPid = 0;
+// Memory-only history ([clipboard] persist=0, the default). The window is another process and reads the same files, so the
+// files stay, but as "volatile" ones (review 6.11.2026; before, a plain file kept every copied text on disk until a clean exit):
+// the watcher holds each open with FILE_FLAG_DELETE_ON_CLOSE, so Windows deletes it as soon as the watcher ends in any way
+// (exit, crash, kill), and FILE_ATTRIBUTE_TEMPORARY keeps the data in the file cache instead of writing it out. Only a power
+// cut can leave one, and the next start deletes it. The mode is chosen once at start; a change of the setting during the
+// session is applied at exit (switched to "keep": the session's history is written as normal files; switched off: deleted).
+static bool memoryOnly = false;
+static HANDLE storeHandle = INVALID_HANDLE_VALUE;
+static std::map<unsigned long long, HANDLE> blobHandles;
+static HANDLE openVolatile(const std::wstring& path) {
+    return CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                       CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+}
+static bool writeVolatile(HANDLE f, const void* data, size_t size) {
+    LARGE_INTEGER zero{};
+    DWORD put = 0;
+    return SetFilePointerEx(f, zero, nullptr, FILE_BEGIN) && WriteFile(f, data, (DWORD)size, &put, nullptr) && put == size && SetEndOfFile(f);
+}
+static void deleteBlob(const clip::Entry& e) {
+    if (e.type != clip::Type::Image) return;
+    auto open = blobHandles.find(e.id);
+    if (open != blobHandles.end()) {
+        CloseHandle(open->second); // delete-on-close: the file goes with the handle
+        blobHandles.erase(open);
+    } else
+        DeleteFileW(blobPath(e.id).c_str());
+}
+static bool writeBlob(unsigned long long id, const std::string& bitmap) {
+    CreateDirectoryW(blobDir().c_str(), nullptr);
+    if (!memoryOnly) return writeFileAtomic(blobPath(id), bitmap.data(), bitmap.size());
+    HANDLE f = openVolatile(blobPath(id));
+    if (f == INVALID_HANDLE_VALUE) return false;
+    if (!writeVolatile(f, bitmap.data(), bitmap.size())) {
+        CloseHandle(f);
+        return false;
+    }
+    blobHandles[id] = f;
+    return true;
+}
+// Memory-only start: whatever an earlier run left (a power cut, a build before 6.11.2026, the images of pinned entries
+// that a clean exit used to leave behind) is removed.
+static void removeLeftovers() {
+    DeleteFileW(storePath().c_str());
+    DeleteFileW((storePath() + L".tmp").c_str());
+    WIN32_FIND_DATAW found{};
+    HANDLE search = FindFirstFileW((blobDir() + L"\\*").c_str(), &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) DeleteFileW((blobDir() + L"\\" + found.cFileName).c_str());
+        } while (FindNextFileW(search, &found));
+        FindClose(search);
+    }
+    RemoveDirectoryW(blobDir().c_str());
+}
 static void save() {
     auto bytes = clip::serialize(list);
-    writeFileAtomic(storePath(), bytes.data(), bytes.size());
+    if (!memoryOnly) {
+        writeFileAtomic(storePath(), bytes.data(), bytes.size());
+        return;
+    }
+    if (storeHandle == INVALID_HANDLE_VALUE) storeHandle = openVolatile(storePath());
+    if (storeHandle != INVALID_HANDLE_VALUE) writeVolatile(storeHandle, bytes.data(), bytes.size());
 }
 static void load() { list = clip::parse(readFile(storePath())); }
 static void dropped(const std::vector<clip::Entry>& gone) {
@@ -173,10 +229,7 @@ static void update() {
     if (!read(entry, bitmap)) return;
     entry.id = clip::nextId(list);
     entry.time = fileTimeNow();
-    if (entry.type == clip::Type::Image) {
-        CreateDirectoryW(blobDir().c_str(), nullptr);
-        if (!writeFileAtomic(blobPath(entry.id), bitmap.data(), bitmap.size())) return;
-    }
+    if (entry.type == clip::Type::Image && !writeBlob(entry.id, bitmap)) return;
     clip::push(list, entry);
     dropped(clip::prune(list, limitSetting(), daysSetting(), fileTimeNow()));
     save();
@@ -238,10 +291,12 @@ static int run(DWORD parentId) {
     if (!hwnd) return 1;
     ownFormat = RegisterClipboardFormatW(L"NotNow.Clip.Own");
     legacyOwnFormat = RegisterClipboardFormatW(L"Shellarchy.Clip.Own"); // do not re-import the last write of the old helper
-    if (persistSetting()) load();
+    memoryOnly = !persistSetting();
+    if (!memoryOnly) load();
     else {
-        DeleteFileW(storePath().c_str());
+        removeLeftovers();
         list.clear();
+        save(); // the (empty) volatile store exists from the start, so the window never reads an old one
     }
     if (parentPid) {
     }
@@ -255,10 +310,32 @@ static int run(DWORD parentId) {
         DispatchMessageW(&message);
     }
     RemoveClipboardFormatListener(hwnd);
-    if (!persistSetting()) {
-        clip::clearUnpinned(list);
+    bool keep = persistSetting(); // the setting now: it may have been switched since the start
+    if (memoryOnly) { // closing the handles deletes the files (a crash or kill does the same)
+        for (auto& open : blobHandles) {
+            std::string bytes;
+            LARGE_INTEGER size{}, zero{};
+            if (keep && GetFileSizeEx(open.second, &size) && size.QuadPart > 0 && size.QuadPart < (1ll << 31) &&
+                SetFilePointerEx(open.second, zero, nullptr, FILE_BEGIN)) {
+                bytes.resize((size_t)size.QuadPart);
+                DWORD got = 0;
+                if (!ReadFile(open.second, bytes.data(), (DWORD)bytes.size(), &got, nullptr)) got = 0;
+                bytes.resize(got);
+            }
+            CloseHandle(open.second);
+            if (!bytes.empty()) writeFileAtomic(blobPath(open.first), bytes.data(), bytes.size());
+        }
+        blobHandles.clear();
+        if (storeHandle != INVALID_HANDLE_VALUE) CloseHandle(storeHandle);
+        storeHandle = INVALID_HANDLE_VALUE;
+        if (keep) { // switched to "keep" during the session: this session's history stays
+            memoryOnly = false;
+            save();
+        } else
+            RemoveDirectoryW(blobDir().c_str());
+    } else if (!keep) { // switched to memory-only during the session: nothing stays
         for (auto& e : list) deleteBlob(e);
-        DeleteFileW(storePath().c_str());
+        removeLeftovers();
     }
     return 0;
 }
@@ -451,7 +528,12 @@ static void decodeThumb(unsigned long long id, Thumb& t) {
     IWICBitmapFrameDecode* frame = nullptr;
     IWICBitmapScaler* scaler = nullptr;
     IWICFormatConverter* converter = nullptr;
-    if (SUCCEEDED(factory->CreateDecoderFromFilename(blobPath(id).c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder)) &&
+    // Read through readFile (it shares delete): WIC's own file open fails on the watcher's delete-on-close images.
+    auto bytes = readFile(blobPath(id));
+    IWICStream* stream = nullptr;
+    if (!bytes.empty() && SUCCEEDED(factory->CreateStream(&stream)) &&
+        SUCCEEDED(stream->InitializeFromMemory((BYTE*)bytes.data(), (DWORD)bytes.size())) &&
+        SUCCEEDED(factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnDemand, &decoder)) &&
         SUCCEEDED(decoder->GetFrame(0, &frame))) {
         UINT w = 0, h = 0;
         frame->GetSize(&w, &h);
@@ -477,6 +559,7 @@ static void decodeThumb(unsigned long long id, Thumb& t) {
     render::release(scaler);
     render::release(frame);
     render::release(decoder);
+    render::release(stream);
     render::release(factory);
 }
 static ID2D1Bitmap* thumbBitmap(ID2D1RenderTarget* rt, unsigned long long id) {
