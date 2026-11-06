@@ -24,7 +24,14 @@
 | Название | Executable | Arguments |
 |---|---|---|
 | NotNow Shell | `NotNow.exe` | `--user-config` |
-| NotNow Shell (experimental, no Explorer) | `NotNow.exe` | `--hot-swap --user-config` |
+
+Режим без Explorer (`--hot-swap`) в Launch Options первого выпуска НЕ добавлять: он экспериментальный (разбор 06.11.2026).
+
+- Пакет содержит `notnow.package`: NotNow.exe, запущенный без параметров (свой ярлык, двойной щелчок в папке), берёт
+  настройки из `%APPDATA%\NotNow`, как с `--user-config`. Папка сборки разработчика этого файла не имеет и остаётся «портативной».
+- Удаление: Steamworks → Installation → General → Installscript = `installscript.vdf` (кладёт `package-steam.ps1`).
+  Steam запускает `NotNow.exe --uninstall-cleanup`: закрывает NotNow из этой папки, возвращает панель задач/рабочую
+  область/Snap после аварии, убирает автозапуск и регистрацию терминала по умолчанию. Настройки пользователя остаются.
 
 - Без флагов режима NotNow Shell работает **поверх Explorer** (решение 18.10.2026): панель задач Explorer убирается
   (`[explorer] hideTaskbar=1`), сочетания на Win перехватываются хуком (`[keys] modifier=win`), область уведомлений

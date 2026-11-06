@@ -1,0 +1,3 @@
+This file marks a packaged install of NotNow Shell (Steam, installer).
+NotNow.exe started without --config keeps its settings in %APPDATA%\NotNow (like --user-config),
+never in this folder: Steam updates and "verify files" replace the files here.

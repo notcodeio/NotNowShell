@@ -314,6 +314,27 @@ int wmain(int argc, wchar_t** argv) {
     DestroyWindow(bar);
     check(sameRect(realWork(), real), "the machine's real work area never changed (end)");
 
+    // --- uninstall cleanup (Steam installscript, NotNowSetup): the sign-in entry of this copy goes, another copy's stays ---
+    {
+        SetEnvironmentVariableW(L"APPDATA", directory.c_str()); // --recover --user-config inside: never the user's settings
+        auto runKey = L"Software\\NotNowRecoveryTest" + std::to_wstring(GetCurrentProcessId()) + L"\\Run";
+        auto put = [&](const std::wstring& value) {
+            return RegSetKeyValueW(HKEY_CURRENT_USER, runKey.c_str(), L"NotNow", REG_SZ, value.c_str(),
+                                   DWORD((value.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+        };
+        auto present = [&] {
+            DWORD bytes = 0;
+            return RegGetValueW(HKEY_CURRENT_USER, runKey.c_str(), L"NotNow", RRF_RT_REG_SZ, nullptr, nullptr, &bytes) == ERROR_SUCCESS;
+        };
+        check(put(L"\"" + exe + L"\" --user-config"), "cleanup: test Run entry written");
+        check(runToEnd(L"--uninstall-cleanup --autostart-key \"" + runKey + L"\"") == 0 && !present(),
+              "cleanup: the sign-in entry that starts this copy is removed");
+        check(put(L"\"C:\\Other Folder\\NotNow.exe\" --user-config"), "cleanup: foreign Run entry written");
+        check(runToEnd(L"--uninstall-cleanup --autostart-key \"" + runKey + L"\"") == 0 && present(),
+              "cleanup: another copy's sign-in entry stays");
+        RegDeleteTreeW(HKEY_CURRENT_USER, (L"Software\\NotNowRecoveryTest" + std::to_wstring(GetCurrentProcessId())).c_str());
+    }
+
     DestroyWindow(window);
     SetThreadDesktop(original);
     CloseDesktop(desk);

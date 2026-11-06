@@ -62,6 +62,17 @@ inline std::wstring userConfig(const std::wstring& installRoot, const std::wstri
     }
     return config;
 }
+// True when `notnow.package` (config/notnow.package, shipped by package-steam.ps1 and the installer) sits beside the program.
+inline bool packagedInstall() {
+    wchar_t self[32768]{};
+    auto length = GetModuleFileNameW(nullptr, self, 32768);
+    if (!length || length >= 32768) return false;
+    std::wstring marker = self;
+    marker.resize(marker.find_last_of(L"\\/") + 1);
+    marker += L"notnow.package";
+    auto attributes = GetFileAttributesW(marker.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
 inline std::wstring roamingAppData() {
     wchar_t value[32768]{};
     auto length = GetEnvironmentVariableW(L"APPDATA", value, 32768);

@@ -575,6 +575,16 @@ static void show(Client& c) {
         c.hidden = false;
     }
 }
+// Gives a window back as it was before tiling (exit, an `ignore` rule, a process taken out of scope). A window hidden by its
+// own application (closed to the tray) rather than by a workspace switch gets its place back but stays hidden: shown from
+// outside, a Qt window such as Radmin VPN stays blank, because it believes it is hidden (owner, 6.11.2026).
+static void giveBack(Client& c) {
+    bool hiddenByApp = !c.hidden && !IsWindowVisible(c.w);
+    show(c);
+    auto placement = c.original;
+    if (hiddenByApp) placement.showCmd = SW_HIDE;
+    restorePlacement(c.w, placement);
+}
 static HMONITOR monitorFor(Client& c) {
     if (smartTiling && !c.preferredMonitor.empty()) {
         auto preferred = monitorRegistry.resolve(c.preferredMonitor);
@@ -1618,9 +1628,7 @@ static void reapplyRules() {
         auto rule = ruleFor(c.w, processName(c.pid));
         if (!rule) continue;
         if (rule->ignore) {
-            show(c);
-            auto placement = c.original;
-            restorePlacement(c.w, placement);
+            giveBack(c);
             forget(c.w);
             clients.erase(clients.begin() + (std::ptrdiff_t)i--);
         } else if (c.ruleStamp != ruleStamp(*rule))
@@ -1637,9 +1645,7 @@ static void configure() {
                                      [](auto& c) {
                                          if (inScope(processName(c.pid))) return false;
                                          if (valid(c)) {
-                                             show(c);
-                                             auto p = c.original;
-                                             restorePlacement(c.w, p);
+                                             giveBack(c);
                                              forget(c.w);
                                          }
                                          return true;
@@ -1978,14 +1984,12 @@ extern "C" __declspec(dllexport) void Stop() {
     KillTimer(sink, 3);
     for (auto& c : clients)
         if (valid(c)) {
-            show(c);
             if ((c.pinned && !c.wasTopmost) || c.scratchpad)
                 SetWindowPos(c.w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
             RemovePropW(c.w, L"NotNow.Pinned");
             RemovePropW(c.w, L"NotNow.Scratchpad");
             RemovePropW(c.w, L"NotNow.FullTile");
-            auto p = c.original;
-            restorePlacement(c.w, p);
+            giveBack(c);
             RemovePropW(c.w, L"NotNow.Generation");
             forget(c.w);
         }

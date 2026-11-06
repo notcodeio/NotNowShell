@@ -23,6 +23,8 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
         if (v[2] > 0 && v[3] > 0) {
             p.rcNormalPosition = {v[0], v[1], v[0] + v[2], v[1] + v[3]};
             p.showCmd = v[4];
+            // A window its application hid itself (closed to the tray) keeps its place but stays hidden (windows.cpp Stop).
+            if (!IsWindowVisible(w) && !GetPropW(w, L"NotNow.Hidden")) p.showCmd = SW_HIDE;
             restorePlacement(w, p);
         }
     }

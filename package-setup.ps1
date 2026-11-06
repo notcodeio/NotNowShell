@@ -24,6 +24,7 @@ foreach ($file in @('NotNow.exe', 'NotNowFiles.exe', 'NotNowControl.exe', 'NotNo
 # notnow.ini next to the exe only seeds %APPDATA%\NotNow\notnow.ini on the first start (--user-config).
 $files.Add(@{ Name = 'notnow.ini'; Path = (Join-Path $root 'config\notnow.ini') })
 $files.Add(@{ Name = 'notnow.example.ini'; Path = (Join-Path $root 'config\notnow.ini') })
+$files.Add(@{ Name = 'notnow.package'; Path = (Join-Path $root 'config\notnow.package') }) # started without options: %APPDATA% settings
 $files.Add(@{ Name = 'licenses\THIRD-PARTY.md'; Path = (Join-Path $root 'docs\THIRD-PARTY.md') })
 foreach ($folder in @(@{ From = 'assets\onboarding'; To = 'onboarding' }, @{ From = 'config\themes'; To = 'themes' })) {
     $base = Join-Path $root $folder.From

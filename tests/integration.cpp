@@ -1169,9 +1169,14 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"launcher", L"history", L"1", config.c_str());
     SendMessageW(launcher, WM_CLOSE, 0, 0);
     DeleteFileW(historyPath.c_str());
+    // The last fixture "closes to the tray" (its own application hides it): the exit must not show it again (6.11.2026,
+    // a Qt window shown from outside stayed blank).
+    ShowWindow(windows.back(), SW_HIDE);
+    until([] { return false; }, 300);
     PostMessageW(host, WM_CLOSE, 0, 0);
     check(until([] { return WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0; }), "clean shell shutdown");
     for (size_t i = 0; i < windows.size(); ++i) {
+        bool trayed = i + 1 == windows.size();
         // The core gives the placement back asynchronously (WPF_ASYNCWINDOWPLACEMENT): the requests wait in this thread's
         // queue and may still be there when the core process has already ended, so pump until they are applied.
         RECT r{};
@@ -1179,8 +1184,8 @@ int wmain(int argc, wchar_t** argv) {
             GetWindowRect(windows[i], &r);
             return EqualRect(&r, &before[i]) != 0;
         }, 3000);
-        check(IsWindowVisible(windows[i]) && !GetPropW(windows[i], L"NotNow.Managed"),
-              "window restored and recovery properties cleared");
+        check((IsWindowVisible(windows[i]) != 0) == !trayed && !GetPropW(windows[i], L"NotNow.Managed"),
+              trayed ? "a window its application hid stays hidden after exit" : "window restored and recovery properties cleared");
         check(EqualRect(&r, &before[i]) != 0, "original window geometry restored");
         DestroyWindow(windows[i]);
     }

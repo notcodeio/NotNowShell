@@ -826,6 +826,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         for (int i = 1; i < argc; ++i) arguments.emplace_back(argv[i]);
         LocalFree(argv);
     }
+    // A packaged install (config/notnow.package beside the program: Steam depot, installer) started without options, from a
+    // shortcut of the user's own or a double click in the folder, uses the per-user settings like the Steam launch option.
+    // Otherwise it would read the shipped notnow.ini that Steam overwrites on every update (review 6.11.2026).
+    if (paths::packagedInstall() && std::find(arguments.begin(), arguments.end(), L"--config") == arguments.end() &&
+        std::find(arguments.begin(), arguments.end(), L"--user-config") == arguments.end())
+        arguments.emplace_back(L"--user-config");
     launchArguments = arguments;
     bool shiftAtStart = safemode::shiftHeld(); // Shift is sampled again just before the decision
     auto flag = [&](const wchar_t* name) {
@@ -850,6 +856,60 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (!existing) return 9;
             return PostMessageW(existing, EV_COMMAND, request.second, 0) ? 0 : 10;
         }
+    // --uninstall-cleanup [--autostart-key <HKCU subkey>]: run by Steam's installscript ("Run Process On Uninstall",
+    // package-steam.ps1) and by NotNowSetup before the files go (review 6.11.2026). Ends a NotNow Shell started from this
+    // folder, gives back what a dead one left changed (taskbar, work area, Snap, tray: the journal), removes the sign-in
+    // entry when it starts this copy and takes NotNow Terminal back as Windows' default terminal. The settings stay.
+    // Always 0: an uninstaller must not stop on it.
+    if (flag(L"--uninstall-cleanup")) {
+        wchar_t self[32768]{};
+        GetModuleFileNameW(nullptr, self, 32768);
+        auto folder = std::filesystem::path(self).parent_path();
+        auto fromHere = [&](DWORD pid) {
+            wchar_t image[32768]{};
+            DWORD size = 32768;
+            HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+            bool ok = process && QueryFullProcessImageNameW(process, 0, image, &size) &&
+                      !_wcsicmp(std::filesystem::path(image).parent_path().c_str(), folder.c_str());
+            if (process) CloseHandle(process);
+            return ok;
+        };
+        HWND controller = nullptr;
+        while ((controller = FindWindowExW(nullptr, controller, L"NotNow.Controller", nullptr))) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(controller, &pid);
+            if (!fromHere(pid)) continue;
+            HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid);
+            PostMessageW(controller, EV_COMMAND, Quit, 0); // the normal exit gives everything back
+            if (process) {
+                WaitForSingleObject(process, 15000);
+                CloseHandle(process);
+            }
+        }
+        auto runAndWait = [&](const std::filesystem::path& program, const std::wstring& arguments) {
+            if (GetFileAttributesW(program.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+            std::wstring line = L"\"" + program.wstring() + L"\" " + arguments;
+            STARTUPINFOW si{sizeof(si)};
+            PROCESS_INFORMATION pi{};
+            if (!CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, folder.c_str(), &si, &pi)) return;
+            WaitForSingleObject(pi.hProcess, 30000);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        };
+        runAndWait(self, L"--recover --user-config"); // a crash or kill before: the journal in %APPDATA%\NotNow
+        runAndWait(self, L"--recover --config \"" + (folder / L"notnow.ini").wstring() + L"\""); // a portable start in this folder
+        std::wstring key = option(L"--autostart-key", autostart::defaultKey);
+        wchar_t entry[32768]{};
+        DWORD bytes = sizeof(entry) - sizeof(wchar_t);
+        if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), autostart::valueName, RRF_RT_REG_SZ, nullptr, entry, &bytes) == ERROR_SUCCESS) {
+            std::wstring line = entry, mine = self;
+            std::transform(line.begin(), line.end(), line.begin(), ::towlower);
+            std::transform(mine.begin(), mine.end(), mine.begin(), ::towlower);
+            if (line.find(mine) != std::wstring::npos) autostart::apply(false, L"", key); // another copy's entry stays
+        }
+        if (!flag(L"--autostart-key")) runAndWait(folder / L"NotNowTerminal.exe", L"--unset-default"); // tests leave the real keys alone
+        return 0;
+    }
     // --autostart on|off|status [--autostart-key <HKCU subkey>]: manage the sign-in entry and exit (status: 0 = on).
     if (flag(L"--autostart")) {
         auto action = option(L"--autostart", L"status");
