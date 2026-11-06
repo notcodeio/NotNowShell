@@ -16,10 +16,16 @@ struct Indicator {
     int cpu = 0, memory = 0, gpu = 0; // system: load in percent (three mini bars)
     bool gpuKnown = false;
     int cells() const { return kind == Battery || kind == Sound || kind == Devices ? 2 : 1; }
+    // "Looks the same": the system meters are three bars a few dozen pixels high, so a change of a percent or two is
+    // invisible; the tooltip text with the exact figures does not count either (refreshIndicators copies it in quietly).
+    // Without this the tray repainted about twice a second for nothing (7.11.2026).
+    static int meterStep(int percent) { return sysmon::barHeight(percent, 16); }
     bool same(const Indicator& o) const {
-        return kind == o.kind && text == o.text && tip == o.tip && level == o.level && charging == o.charging &&
-               link == o.link && muted == o.muted && known == o.known && playing == o.playing && cpu == o.cpu && memory == o.memory &&
-               gpu == o.gpu && gpuKnown == o.gpuKnown;
+        bool meters = kind == System ? meterStep(cpu) == meterStep(o.cpu) && meterStep(memory) == meterStep(o.memory) &&
+                                           meterStep(gpu) == meterStep(o.gpu)
+                                     : tip == o.tip && cpu == o.cpu && memory == o.memory && gpu == o.gpu;
+        return kind == o.kind && text == o.text && meters && level == o.level && charging == o.charging && link == o.link &&
+               muted == o.muted && known == o.known && playing == o.playing && gpuKnown == o.gpuKnown;
     }
 };
 static media::Service mediaService; // polls the system media sessions while the module is on (media.hpp)
@@ -203,6 +209,10 @@ static bool refreshIndicators() {
     }
     bool changed = now.size() != indicators.size();
     for (size_t k = 0; !changed && k < now.size(); ++k) changed = !now[k].same(indicators[k]);
-    if (changed) indicators = now;
+    if (changed)
+        indicators = now;
+    else
+        for (size_t k = 0; k < now.size(); ++k)
+            if (now[k].kind == Indicator::System) indicators[k] = now[k]; // exact figures for the tooltip, no repaint
     return changed;
 }
