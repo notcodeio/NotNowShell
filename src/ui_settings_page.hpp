@@ -101,7 +101,7 @@ private:
     Field aboutLicenses{AboutGroup, L"@about", L"licenses", L"", Kind::Action}, aboutData{AboutGroup, L"@about", L"data", L"", Kind::Action};
     static std::wstring parentFolder(const std::wstring& file) { return file.substr(0, file.find_last_of(L"\\/")); }
     std::wstring aboutValue(const std::wstring& key) const {
-        if (key == L"version") return product::Version;
+        if (key == L"version") return std::wstring(product::Version) + L" · " + product::Copyright;
         return key == L"config" ? std::wstring(host.config) : L"";
     }
     // ---- Themes page (ThemesGroup): the packs found on disk (theme_pack.hpp), applied by writing their keys through `queue`.

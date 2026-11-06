@@ -46,6 +46,8 @@ $installScript = @'
 $licenses = Join-Path $content 'licenses'
 New-Item -ItemType Directory -Force -Path $licenses | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\THIRD-PARTY.md') -Destination $licenses -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE.txt') -Destination $licenses -Force # NotNow Shell itself: all rights reserved
+Copy-Item (Join-Path $PSScriptRoot 'docs\licenses\*.txt') -Destination $licenses -Force # compiler runtime notices (mingw-w64 requires it)
 $size = (Get-ChildItem -LiteralPath $content -Recurse -File | Measure-Object Length -Sum).Sum
 Write-Host ("Steam content: {0} ({1:N1} MB)" -f $content, ($size / 1MB))
 # Upload scripts for steamcmd (Steamworks SDK): from dist/steam run "run_app_build scripts/app_build.vdf".

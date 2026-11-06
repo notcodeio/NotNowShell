@@ -26,6 +26,10 @@ $files.Add(@{ Name = 'notnow.ini'; Path = (Join-Path $root 'config\notnow.ini') 
 $files.Add(@{ Name = 'notnow.example.ini'; Path = (Join-Path $root 'config\notnow.ini') })
 $files.Add(@{ Name = 'notnow.package'; Path = (Join-Path $root 'config\notnow.package') }) # started without options: %APPDATA% settings
 $files.Add(@{ Name = 'licenses\THIRD-PARTY.md'; Path = (Join-Path $root 'docs\THIRD-PARTY.md') })
+$files.Add(@{ Name = 'licenses\LICENSE.txt'; Path = (Join-Path $root 'LICENSE.txt') }) # NotNow Shell itself: all rights reserved
+foreach ($notice in Get-ChildItem -LiteralPath (Join-Path $root 'docs\licenses') -Filter '*.txt') { # compiler runtime notices
+    $files.Add(@{ Name = (Join-Path 'licenses' $notice.Name); Path = $notice.FullName })
+}
 foreach ($folder in @(@{ From = 'assets\onboarding'; To = 'onboarding' }, @{ From = 'config\themes'; To = 'themes' })) {
     $base = Join-Path $root $folder.From
     foreach ($item in Get-ChildItem -LiteralPath $base -Recurse -File) {
