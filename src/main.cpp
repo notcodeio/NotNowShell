@@ -14,6 +14,7 @@
 #include "fullscreen_shift.hpp"
 #include "render_share.hpp"
 #include "steam_env.hpp"
+#include "windows_version.hpp"
 #include <fstream>
 #include <atomic>
 
@@ -209,8 +210,9 @@ static void applySnap() {
         auto original = snap::read();
         journal::State kept;
         if (journal::read(file, kept) == journal::Load::Ok && kept.snapChanged && kept.snap.any()) original = kept.snap; // an earlier run left it off
-        if (original.any()) {
-            journal::setSnap(file, original, true);
+        if (original.any() && !journal::setSnap(file, original, true)) // journaled first, or not changed at all
+            trace(L"Snap left on: the recovery journal could not be written");
+        else if (original.any()) {
             snap::off();
             snapOriginal = original;
             snapOff = true;
@@ -1257,6 +1259,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     PostMessageW(controller, EV_REFRESH, 0, 0);
     if (!flag(L"--config") && !flag(L"--no-onboarding") && !shellMode && !safeActive && guideDue())
         SetTimer(controller, 7, 1800, nullptr);
+    // Windows 10: one notice per user (owner, 6.11.2026: warn, but run). Not for test configurations.
+    if (!flag(L"--config") && !safeActive && winversion::windows10() &&
+        !GetPrivateProfileIntW(L"general", L"windows10Notice", 0, configPath.c_str())) {
+        writeConfigValue(configPath.c_str(), L"general", L"windows10Notice", L"1");
+        winversion::showNotice();
+    }
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         bool handled = false;

@@ -257,7 +257,15 @@ inline bool write(const std::wstring& file, const State& s) {
     bool ok = WriteFile(h, text.data(), (DWORD)text.size(), &wrote, nullptr) && wrote == text.size() && FlushFileBuffers(h);
     CloseHandle(h);
     // A power cut before this line leaves the previous journal untouched (and a torn temporary file nobody reads).
-    ok = ok && MoveFileExW(temporary.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    // Replacing fails while another process has the journal open this very moment (the watcher or a test reading it, an
+    // antivirus scan): a lost Snap entry on 6.11.2026 (Snap off, journal silent). A short retry rides it out.
+    if (ok) {
+        ok = false;
+        for (int attempt = 0; attempt < 40 && !ok; ++attempt) {
+            if (attempt) Sleep(25);
+            ok = MoveFileExW(temporary.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+        }
+    }
     if (!ok) DeleteFileW(temporary.c_str());
     return ok;
 }
@@ -368,8 +376,8 @@ inline void setTaskbarChanged(const std::wstring& file, bool changed) {
     update(file, [&](State& s) { s.taskbarChanged = changed; });
 }
 // The original is written BEFORE the switches change; `changed` false once they are back.
-inline void setSnap(const std::wstring& file, const snap::Values& original, bool changed) {
-    update(file, [&](State& s) {
+inline bool setSnap(const std::wstring& file, const snap::Values& original, bool changed) {
+    return update(file, [&](State& s) {
         if (changed) s.snap = original;
         s.snapChanged = changed;
     });

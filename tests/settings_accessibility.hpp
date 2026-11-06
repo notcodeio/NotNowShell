@@ -225,7 +225,8 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         auto rows = page.entries();
         check(rows.size() == 5 && rows[0]->key == L"version" && rows[1]->key == L"config" && rows[2]->section == L"@learning" &&
                   rows[3]->key == L"licenses" && rows[4]->key == L"data", "About lists version, settings file, the guide and two buttons");
-        check(accessibleText(root, page.fieldIdentity(*rows[0]), true) == product::Version, "About shows the product version");
+        check(accessibleText(root, page.fieldIdentity(*rows[0]), true) == std::wstring(product::Version) + L" · " + product::Copyright,
+              "About shows the product version and the copyright");
         check(accessibleText(root, page.fieldIdentity(*rows[1]), true) == host.config, "About shows the settings file path");
         check(FAILED(accessibleSet(root, page.fieldIdentity(*rows[0]), L"9.9")) && FAILED(accessibleSet(root, page.fieldIdentity(*rows[1]), L"x")) && ini(host.config, L"ui", L"language") != L"9.9",
               "the version and path lines cannot be edited");
