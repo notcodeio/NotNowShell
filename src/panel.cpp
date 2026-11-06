@@ -441,7 +441,10 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (m == tasknotify::OverlayMessage) taskNotifications.setOverlay((HWND)a,(HICON)b);
         else if (m == tasknotify::ProgressStateMessage) taskNotifications.setProgressState((HWND)a,(int)b);
         else if (m == tasknotify::ProgressValueMessage) taskNotifications.setProgressValue((HWND)a,(UINT_PTR)b);
-        else taskNotifications.shell(a,(HWND)b,GetForegroundWindow());
+        else {
+            taskNotifications.shell(a,(HWND)b,GetForegroundWindow());
+            if (a == HSHELL_WINDOWCREATED && tasknotify::ownTray()) tasknotify::announceButton((HWND)b);
+        }
         for (auto p : panels) { publishTaskIndicators(p); InvalidateRect(p->w,nullptr,FALSE); }
         // an indeterminate bar moves: a light timer repaints while one exists
         for (auto p : panels) { if (taskNotifications.anyIndeterminate()) SetTimer(p->w, 9, 33, nullptr); else KillTimer(p->w, 9); }

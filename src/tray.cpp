@@ -15,6 +15,7 @@
 #include "ui_menu_pages.hpp"
 #include "files_dialog.hpp"
 #include "strings.hpp"
+#include "task_notifications.hpp"
 #include <winsock2.h>
 #include <iphlpapi.h>
 #include "vsync.hpp"
@@ -337,6 +338,8 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     }
     syncIndicators();
     PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0); // posted: a hung window cannot stall the shell
+    // Windows that already exist get "your taskbar button was created" too: they set their overlay (unread count) and progress again.
+    if (takeover || host.shell) tasknotify::announceAllButtons();
     startToasts();
     startDevices();
     return TRUE;
