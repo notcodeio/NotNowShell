@@ -11,6 +11,23 @@ constexpr UINT OverlayMessage = WM_USER + 79; // Explorer-compatible TaskbandHWN
 constexpr UINT ProgressValueMessage = WM_USER + 64, ProgressStateMessage = WM_USER + 65; // ITaskbarList3::SetProgressValue / SetProgressState
 enum Progress { NoProgress = 0, Indeterminate = 1, Normal = 2, Error = 4, Paused = 8 };
 inline UINT shellMessage() { static UINT id = RegisterWindowMessageW(L"SHELLHOOK"); return id; }
+// Explorer tells a window "your taskbar button exists" (TaskbarButtonCreated); applications answer by setting their overlay
+// and progress again. Without it an application started before us keeps its unread badge to itself until the next change.
+inline bool ownTray() {
+    DWORD pid = 0;
+    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+    return tray && GetWindowThreadProcessId(tray, &pid) && pid == GetCurrentProcessId();
+}
+inline void announceButton(HWND w) { // posted: a hung window cannot stall the shell
+    static UINT id = RegisterWindowMessageW(L"TaskbarButtonCreated");
+    if (w && IsWindow(w)) PostMessageW(w, id, 0, 0);
+}
+inline void announceAllButtons() {
+    EnumWindows([](HWND w, LPARAM) -> BOOL {
+        if (IsWindowVisible(w) && !GetWindow(w, GW_OWNER) && !(GetWindowLongW(w, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) announceButton(w);
+        return TRUE;
+    }, 0);
+}
 struct Entry {
     DWORD pid = 0, tid = 0;
     HICON overlay = nullptr;

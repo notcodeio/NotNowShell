@@ -28,6 +28,17 @@ template<class Check> void runTaskNotificationTests(Check check) {
     DestroyWindow(window);state.prune();
     check(!state.get(window),"missed destroy events are removed by native identity pruning");
     check(!state.setOverlay(nullptr,nullptr),"invalid overlay targets are rejected");
+    {   // TaskbarButtonCreated: an application that started before us sets its unread badge again when it receives it
+        auto w3=CreateWindowExW(0,L"STATIC",L"Button announce fixture",WS_POPUP,0,0,20,20,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+        UINT created=RegisterWindowMessageW(L"TaskbarButtonCreated");
+        tasknotify::announceButton(w3);
+        MSG msg{};bool got=false;
+        for(int i=0;i<50&&!got;++i){got=PeekMessageW(&msg,w3,created,created,PM_REMOVE)!=0;if(!got)Sleep(10);}
+        check(got,"a window is told that its taskbar button exists");
+        tasknotify::announceButton(nullptr);tasknotify::announceButton((HWND)(UINT_PTR)0x7fff7);
+        check(true,"announcing to a missing window is harmless");
+        DestroyWindow(w3);
+    }
     {   // ITaskbarList3 progress: state and value arrive as separate messages (values scaled to 65535, as measured)
         auto w2=CreateWindowExW(WS_EX_TOOLWINDOW,L"STATIC",L"Progress fixture",WS_POPUP,0,0,20,20,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
         tasknotify::Store p;
