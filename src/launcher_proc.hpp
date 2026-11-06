@@ -92,6 +92,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         std::unique_ptr<FileReply> work((FileReply*)b);
         if (work->generation != fileGeneration.load()) return 0; // typed on since
         fileState = work->answered ? work->reply.state : 0;
+        // Remember the selected row while its index still means something: the new hits shift every index after the apps.
+        if (selected >= 0 && selected < (int)results.size()) selectionHint = entry(results[selected]).target;
+        results.clear();
         hits.clear();
         loadRecentFiles();
         for (auto& h : work->reply.hits) {

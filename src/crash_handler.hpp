@@ -51,7 +51,7 @@ inline std::wstring describe(const void* address) {
         GetModuleFileNameW(module, file, MAX_PATH);
         std::wstring name = file;
         name = name.substr(name.find_last_of(L"\\/") + 1);
-        wsprintfW(text, L"+0x%llx", (unsigned long long)((const char*)address - (const char*)module));
+        wsprintfW(text, L"+0x%I64x", (unsigned long long)((const char*)address - (const char*)module));
         return name + text;
     }
     return L"no loaded module (unloaded DLL?)";
@@ -95,11 +95,11 @@ inline DWORD WINAPI work(void* argument) {
     auto* record = job->pointers->ExceptionRecord;
     auto where = describe(record->ExceptionAddress);
     wchar_t head[160];
-    wsprintfW(head, L"crash: code 0x%08lx at 0x%llx (", record->ExceptionCode, (unsigned long long)(ULONG_PTR)record->ExceptionAddress);
+    wsprintfW(head, L"crash: code 0x%08lx at 0x%I64x (", record->ExceptionCode, (unsigned long long)(ULONG_PTR)record->ExceptionAddress);
     std::wstring line = std::wstring(head) + where + L")";
     if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters >= 2) {
         wchar_t extra[96];
-        wsprintfW(extra, L", %ls 0x%llx", record->ExceptionInformation[0] == 8 ? L"executes" : record->ExceptionInformation[0] ? L"writes" : L"reads",
+        wsprintfW(extra, L", %ls 0x%I64x", record->ExceptionInformation[0] == 8 ? L"executes" : record->ExceptionInformation[0] ? L"writes" : L"reads",
                   (unsigned long long)record->ExceptionInformation[1]);
         line += extra;
     }

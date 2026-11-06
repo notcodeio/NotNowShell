@@ -13,6 +13,7 @@
 #include "../src/config_transaction.hpp"
 #include "../src/game.hpp"
 #include "../src/paths.hpp"
+#include "../src/steam_env.hpp"
 #include "../src/panel_layout.hpp"
 #include "../src/icon_pixels.hpp"
 #include "../src/tray_layout.hpp"
@@ -65,6 +66,17 @@ int main() {
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     runCodexConfigRegressions(check);
     runCodexArchiveRegressions(check);
+    { // Steam's app ID must not reach the programs NotNow Shell starts (steam_env.hpp)
+        SetEnvironmentVariableW(L"SteamAppId", L"480");
+        SetEnvironmentVariableW(L"SteamGameId", L"480");
+        SetEnvironmentVariableW(L"PATH_KEEP_TEST", L"1");
+        check(steamenv::drop() == 2, "Steam variables: the present ones are counted");
+        check(!GetEnvironmentVariableW(L"SteamAppId", nullptr, 0) && !GetEnvironmentVariableW(L"SteamGameId", nullptr, 0),
+              "Steam variables: SteamAppId and SteamGameId are gone");
+        check(GetEnvironmentVariableW(L"PATH_KEEP_TEST", nullptr, 0) != 0, "Steam variables: other variables stay");
+        SetEnvironmentVariableW(L"PATH_KEEP_TEST", nullptr);
+        check(steamenv::drop() == 0, "Steam variables: a second run finds nothing");
+    }
     for (int id = 0; id < tr::Count; ++id)
         for (bool russian : {false, true})
             check(tr::get((tr::Id)id, russian) && tr::get((tr::Id)id, russian)[0], "every UI string exists in EN and RU");

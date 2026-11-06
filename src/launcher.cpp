@@ -287,10 +287,16 @@ static bool inTab(const App& app) {
     }
     return false;
 }
+// `results` holds indexes into apps + hits + specials. A late file-search answer (FilesReady) replaces `hits` before filter()
+// rebuilds `results`, so an old index can point past the end: the row is empty then (crash dumps 5.11.2026: specials[0] of an
+// empty vector, null + 0x18 in filter()).
 static const App& entry(size_t i) {
+    static const App none;
     if (i < apps.size()) return apps[i];
     i -= apps.size();
-    return i < hits.size() ? hits[i] : specials[i - hits.size()];
+    if (i < hits.size()) return hits[i];
+    i -= hits.size();
+    return i < specials.size() ? specials[i] : none;
 }
 static int renameTab = -1; // a custom tab whose name is being typed into the search box
 static int tabClickIndex = -1;

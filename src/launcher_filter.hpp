@@ -90,9 +90,11 @@ static void requestFiles(const std::wstring& query, bool content = false) {
         delete work;
 }
 static void filter(bool keepSelection) {
-    if (settingsPage.active) { fitHeight(); return; }
+    if (settingsPage.active) { selectionHint.clear(); fitHeight(); return; }
     std::wstring preservedTarget;
-    if (keepSelection && selected >= 0 && selected < (int)results.size())
+    preservedTarget.swap(selectionHint);
+    if (!keepSelection) preservedTarget.clear();
+    else if (preservedTarget.empty() && selected >= 0 && selected < (int)results.size())
         preservedTarget = entry(results[selected]).target;
     if (renameTab >= 0) { // the box holds a tab name, not a search
         ++fileGeneration;

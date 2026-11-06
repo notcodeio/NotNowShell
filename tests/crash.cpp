@@ -113,7 +113,8 @@ static void write(const std::wstring& path, const std::string& bytes) {
 }
 static std::string slurp(const std::wstring& path) {
     std::string bytes;
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) return bytes;
     char chunk[4096];
     DWORD got = 0;
@@ -156,6 +157,35 @@ static void clipSurvives(int mode) {
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     child = nullptr;
+}
+
+// Memory-only history ([clipboard] persist=0): the watcher clears what an earlier run left, holds its store as a
+// delete-on-close file, and a kill (no clean exit) leaves nothing on disk (review 6.11.2026).
+static void clipVolatile() {
+    auto ini = temp + L"\\clipv.ini";
+    DeleteFileW(ini.c_str());
+    WritePrivateProfileStringW(L"clipboard", L"enabled", L"1", ini.c_str());
+    WritePrivateProfileStringW(L"clipboard", L"persist", L"0", ini.c_str());
+    auto store = ini + L".clipboard", blobs = ini + L".clipboard.d", leftover = blobs + L"\\7.bmp";
+    write(store, clip::serialize(history()));
+    CreateDirectoryW(blobs.c_str(), nullptr);
+    write(leftover, "BM old picture");
+    PROCESS_INFORMATION pi{};
+    check(run(L"NotNowClip.exe", L"--watch --config \"" + ini + L"\"", pi), "C4: the clipboard watcher starts");
+    check(until([&] { return GetFileAttributesW(leftover.c_str()) == INVALID_FILE_ATTRIBUTES; }, 8000),
+          "C4: memory-only start removes images an earlier run left");
+    check(until([&] { return clip::parse(slurp(store)).empty() && GetFileAttributesW(store.c_str()) != INVALID_FILE_ATTRIBUTES; }, 8000),
+          "C4: memory-only start replaces the old history with an empty volatile store");
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    check(GetFileAttributesExW(store.c_str(), GetFileExInfoStandard, &info) && (info.dwFileAttributes & FILE_ATTRIBUTE_TEMPORARY),
+          "C4: the store is a temporary (cache-only) file");
+    check(alive(pi.hProcess), "C4: the watcher keeps running");
+    TerminateProcess(pi.hProcess, 9); // no clean exit: only Windows closes the handles
+    WaitForSingleObject(pi.hProcess, 8000);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    check(until([&] { return GetFileAttributesW(store.c_str()) == INVALID_FILE_ATTRIBUTES; }, 5000),
+          "C4: a killed watcher leaves no history on disk");
 }
 
 // ---- C3 ----
@@ -234,6 +264,12 @@ static void crashHandler(const wchar_t* exe, const wchar_t* program, const wchar
     for (auto c : std::wstring(exe)) where += (char)c;
     where += "+0x";
     check(log.find(where) != std::string::npos, "C3: the log line names the module and the offset");
+    // wsprintf has no %llx: the line then read "at 0xlx (...+0xlx)" (5.11.2026). The numbers must be hex digits.
+    auto hexAfter = [&](const std::string& prefix) {
+        auto at = log.find(prefix);
+        return at != std::string::npos && at + prefix.size() < log.size() && isxdigit((unsigned char)log[at + prefix.size()]);
+    };
+    check(hexAfter(expect) && hexAfter(where), "C3: the address and the offset are written as hex numbers");
     check(log.find("dump ") != std::string::npos && log.find(".dmp") != std::string::npos, "C3: the log line names the dump");
 }
 
@@ -253,6 +289,7 @@ int wmain(int argc, wchar_t** argv) {
     check(desk != nullptr && SetThreadDesktop(desk), "private desktop");
     if (!only1) clipSurvives(0);
     clipSurvives(1);
+    if (!only1) clipVolatile();
     if (!only1) crashHandler(L"NotNowClip.exe", L"NotNowClip", L"--show ");
     if (!only1) crashHandler(L"NotNow.exe", L"NotNow", L"");
     CloseDesktop(desk);

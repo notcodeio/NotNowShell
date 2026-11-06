@@ -25,6 +25,9 @@ static UINT_PTR scanGeneration = 0;
 static bool scanning = false;
 static void compose();
 static void filter(bool keepSelection = false);
+// The target of the selected row, taken by whoever replaces `apps`/`hits` BEFORE the swap (the indexes in `results` mean
+// nothing after it); filter(true) uses it instead of reading the stale row.
+static std::wstring selectionHint;
 static void CALLBACK storeFinished(void* generation, BOOLEAN timeout) {
     PostMessageW(window, StoreReady, timeout, (LPARAM)(UINT_PTR)generation);
 }

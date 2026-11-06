@@ -13,6 +13,7 @@
 #include "tiling_group_ui_types.hpp"
 #include "fullscreen_shift.hpp"
 #include "render_share.hpp"
+#include "steam_env.hpp"
 #include <fstream>
 #include <atomic>
 
@@ -816,6 +817,7 @@ static void syncHooks() {
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     crash::install(L"NotNow", &configPath);
+    steamenv::drop(); // before any helper or program starts: they must not inherit Steam's app ID (steam_env.hpp)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     int argc = 0;
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
