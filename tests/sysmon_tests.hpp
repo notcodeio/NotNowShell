@@ -24,6 +24,14 @@ template <class Check> void runSysmonTests(Check check) {
           "sysmon: sizes in gigabytes, decimal comma in Russian");
     check(memoryText((unsigned long long)(6.5 * 1073741824.0), 16ull << 30, false) == L"6.5 GB of 16 GB" && memoryText(2ull << 30, 8ull << 30, true) == L"2,0 ГБ из 8,0 ГБ",
           "sysmon: memory text");
+    check(rateFrom(1000, 3000, 1000) == 2000 && rateFrom(0, 500, 500) == 1000 && rateFrom(5, 5, 1000) == 0 && rateFrom(1, 2, 0) == 0,
+          "sysmon: a rate is the counter difference per second");
+    check(rateFrom(0xFFFFFF00ul, 0x100ul, 1000) == 0x200 && rateFrom(0xFFFFFFFFul, 3ul, 1000) == 4, "sysmon: a wrapped 32-bit counter still gives the right rate");
+    check(rateShort(0, false) == L"0K" && rateShort(999, false) == L"0K" && rateShort(1024 * 850, false) == L"850K" && rateShort(1024 * 1024 * 21 / 10, false) == L"2.1M" &&
+              rateShort(12ull << 20, false) == L"12M" && rateShort(3ull << 30, false) == L"3.0G" && rateShort(1024 * 1024 * 21 / 10, true) == L"2,1M",
+          "sysmon: rate figure is short, one decimal under ten megabytes, decimal comma in Russian");
+    check(rateText(1024 * 1024 * 21 / 10, false) == L"2.1 MB/s" && rateText(1024 * 1024 * 21 / 10, true) == L"2,1 МБ/с" && rateText(1024 * 850, true) == L"850 КБ/с",
+          "sysmon: rate tooltip text");
     Snapshot s;
     s.cpu = 12;
     s.memory = 41;

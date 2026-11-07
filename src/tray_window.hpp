@@ -34,6 +34,9 @@ static void indicatorMenu(int slot) {
         items.push_back(item(OpenCard, tr::pick(L"Networks and Wi-Fi", L"Сети и Wi-Fi")));
         items.push_back(item(NetworkSettings, tr::pick(L"Network settings", L"Параметры сети")));
         items.push_back(item(WifiSettings, tr::pick(L"Wi-Fi settings", L"Параметры Wi-Fi")));
+    } else if (kind == Indicator::Speed) {
+        items.push_back(item(OpenCard, tr::pick(L"Networks and Wi-Fi", L"Сети и Wi-Fi")));
+        items.push_back(item(NetworkSettings, tr::pick(L"Network settings", L"Параметры сети")));
     } else if (kind == Indicator::Battery) {
         items.push_back(item(OpenCard, tr::pick(L"Power", L"Питание")));
         items.push_back(item(PowerSettings, tr::pick(L"Power and battery settings", L"Параметры питания и батареи")));

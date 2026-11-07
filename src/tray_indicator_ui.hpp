@@ -32,6 +32,18 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         percent(i.level, render::color(theme.danger));
         return;
     }
+    if (i.kind == Indicator::Speed) { // two short lines over two cells: download above, upload below
+        float mx = (icon.x + text.x) / 2.f, my = (icon.y + text.y) / 2.f;
+        float w = vertical() ? cell : 2.f * cell, h = vertical() ? 2.f * cell : cell;
+        float size = ui::font::scaled(vertical() ? 9.f : 10.5f) * s;
+        for (int row = 0; row < 2; ++row) {
+            float top = my - h / 2.f + row * h / 2.f;
+            RECT box{(LONG)(mx - w / 2.f), (LONG)top, (LONG)(mx + w / 2.f), (LONG)(top + h / 2.f)};
+            render::text(dc, device.write, row ? i.text2 : i.text, box, fontFace.c_str(), size, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                         row ? render::color(theme.fg, alpha * .8f) : render::color(theme.accent, .75f + .25f * amount), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+        return;
+    }
     if (i.kind == Indicator::System) { // three mini meters side by side: processor, memory, graphics card
         float barW = 4.f * s, gap = 3.f * s, barH = 16.f * s, total = 3 * barW + 2 * gap, left = cx - total / 2.f, bottom = cy + barH / 2.f;
         int levels[3] = {i.cpu, i.memory, i.gpuKnown ? i.gpu : -1};
@@ -233,7 +245,7 @@ static void activateIndicator(int slot, bool middle) {
             run(tray, L"NotNowQuick.exe", arguments.c_str());
             return;
         }
-        command(host, i.kind == Indicator::Sound ? OpenSound : i.kind == Indicator::Network ? OpenNetwork : OpenPower,
+        command(host, i.kind == Indicator::Sound ? OpenSound : i.kind == Indicator::Network || i.kind == Indicator::Speed ? OpenNetwork : OpenPower,
                 MAKELPARAM((short)x, (short)y));
     }
 }
