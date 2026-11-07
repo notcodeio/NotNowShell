@@ -67,4 +67,36 @@ inline std::wstring tipText(const Snapshot& s, bool russian) {
     if (s.gpuKnown) out += L", " + part(russian ? L"видеокарта" : L"GPU", s.gpu);
     return out;
 }
+// Network speed module. Bytes per second from two readings of an adapter counter; the counters are 32-bit and wrap,
+// so the difference is taken in unsigned 32-bit arithmetic.
+inline unsigned long long rateFrom(unsigned long previous, unsigned long now, unsigned long long milliseconds) {
+    if (!milliseconds) return 0;
+    unsigned long delta = (unsigned long)((unsigned int)now - (unsigned int)previous);
+    return (unsigned long long)delta * 1000ull / milliseconds;
+}
+// Compact figure for the panel (two lines fit in two cells): "0", "850K", "2.1M", "12M", "1.4G". Decimal comma in Russian.
+inline std::wstring rateShort(unsigned long long bytesPerSecond, bool russian) {
+    double value = (double)bytesPerSecond;
+    const wchar_t* unit = L"K";
+    if (value < 1000.0) { // under a kilobyte per second counts as nothing
+        return L"0K";
+    }
+    value /= 1024.0;
+    if (value >= 1000.0) { value /= 1024.0; unit = L"M"; }
+    if (std::wstring(unit) == L"M" && value >= 1000.0) { value /= 1024.0; unit = L"G"; }
+    wchar_t text[32];
+    bool decimals = unit[0] != L'K' && value < 10.0;
+    swprintf(text, 32, decimals ? L"%.1f" : L"%.0f", value);
+    std::wstring out = text;
+    if (russian) std::replace(out.begin(), out.end(), L'.', L',');
+    return out + unit;
+}
+// Full figure for the tooltip: "2.1 MB/s" / "2,1 МБ/с".
+inline std::wstring rateText(unsigned long long bytesPerSecond, bool russian) {
+    auto s = rateShort(bytesPerSecond, russian);
+    wchar_t unit = s.back();
+    s.pop_back();
+    if (russian) return s + L" " + (unit == L'K' ? L"КБ" : unit == L'M' ? L"МБ" : L"ГБ") + L"/с";
+    return s + L" " + unit + L"B/s";
+}
 } // namespace sysmon

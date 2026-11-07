@@ -134,6 +134,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"snip/recordMic", {L"Microphone in screen videos", L"Микрофон в видео"}},
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},
+        {L"tray/speed", {L"Network speed (download and upload)", L"Скорость сети (загрузка и отдача)"}},
         {L"explorer/hideTaskbar", {L"Hide the Windows taskbar while NotNow Shell runs", L"Скрывать панель задач Windows, пока работает NotNow Shell"}},
         {L"explorer/startMenu", {L"Keep the Windows Start menu (Win key) with the taskbar hidden", L"Оставить меню «Пуск» Windows (клавиша Win) при скрытой панели задач"}},
         {L"notifications/keepHistory", {L"Keep the notification history on disk", L"Хранить историю уведомлений на диске"}},

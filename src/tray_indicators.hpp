@@ -5,8 +5,9 @@
 // shows them itself. They are slots before the drawer button; `[tray] indicators=` picks them and their order.
 // Sound and battery are two cells wide (icon, then the percentage).
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media, System, Devices } kind;
+    enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media, System, Devices, Speed } kind;
     std::wstring text, tip;
+    std::wstring text2;    // speed: the upload figure (text holds the download figure)
     int level = 0;         // battery or sound percent
     bool charging = false; // battery: on mains power
     bool muted = false;    // sound: muted, or no device (level then 0)
@@ -15,7 +16,7 @@ struct Indicator {
     bool playing = false;  // media: a track is playing (the glyph is "pause"), else "play"
     int cpu = 0, memory = 0, gpu = 0; // system: load in percent (three mini bars)
     bool gpuKnown = false;
-    int cells() const { return kind == Battery || kind == Sound || kind == Devices ? 2 : 1; }
+    int cells() const { return kind == Battery || kind == Sound || kind == Devices || kind == Speed ? 2 : 1; }
     // "Looks the same": the system meters are three bars a few dozen pixels high, so a change of a percent or two is
     // invisible; the tooltip text with the exact figures does not count either (refreshIndicators copies it in quietly).
     // Without this the tray repainted about twice a second for nothing (7.11.2026).
@@ -24,7 +25,7 @@ struct Indicator {
         bool meters = kind == System ? meterStep(cpu) == meterStep(o.cpu) && meterStep(memory) == meterStep(o.memory) &&
                                            meterStep(gpu) == meterStep(o.gpu)
                                      : tip == o.tip && cpu == o.cpu && memory == o.memory && gpu == o.gpu;
-        return kind == o.kind && text == o.text && meters && level == o.level && charging == o.charging && link == o.link &&
+        return kind == o.kind && text == o.text && text2 == o.text2 && meters && level == o.level && charging == o.charging && link == o.link &&
                muted == o.muted && known == o.known && playing == o.playing && gpuKnown == o.gpuKnown;
     }
 };
@@ -62,6 +63,8 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::Quick);
         else if (name == L"system")
             wantedIndicators.push_back(Indicator::System);
+        else if (name == L"speed")
+            wantedIndicators.push_back(Indicator::Speed);
     if (GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Devices); // shown only while a device is low
     // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is NotNowQuick --media.
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
@@ -149,6 +152,31 @@ static void start() {
     dirty = true;
 }
 } // namespace netwatch
+// Network speed: the byte counters of the adapters that carry the traffic (up, with a gateway, Ethernet or Wi-Fi: virtual
+// switches and VPN taps would count the same bytes twice). One read of the interface table per second, no worker thread.
+static std::vector<DWORD> trafficAdapters; // IfIndex of those adapters, refreshed by networkLink()
+static int networkLink(); // fills trafficAdapters
+static bool readTraffic(unsigned long& in, unsigned long& out) {
+    using Table = DWORD(WINAPI*)(PMIB_IFTABLE, PULONG, BOOL);
+    static Table table = []() -> Table {
+        auto library = LoadLibraryW(L"iphlpapi.dll");
+        return library ? (Table)GetProcAddress(library, "GetIfTable") : nullptr;
+    }();
+    if (!table) return false;
+    ULONG size = 0;
+    table(nullptr, &size, FALSE);
+    if (!size) return false;
+    std::vector<uint8_t> buffer(size);
+    auto rows = (PMIB_IFTABLE)buffer.data();
+    if (table(rows, &size, FALSE) != NO_ERROR) return false;
+    in = out = 0;
+    for (DWORD k = 0; k < rows->dwNumEntries; ++k)
+        if (std::find(trafficAdapters.begin(), trafficAdapters.end(), rows->table[k].dwIndex) != trafficAdapters.end()) {
+            in += rows->table[k].dwInOctets;
+            out += rows->table[k].dwOutOctets;
+        }
+    return true;
+}
 static int networkLink() {
     using Fn = ULONG(WINAPI*)(ULONG, ULONG, PVOID, PIP_ADAPTER_ADDRESSES, PULONG);
     static Fn adapters = []() -> Fn {
@@ -167,8 +195,10 @@ static int networkLink() {
     }
     if (result != NO_ERROR) return 0;
     int best = 0;
+    trafficAdapters.clear();
     for (auto a = (PIP_ADAPTER_ADDRESSES)buffer.data(); a; a = a->Next) {
         if (a->OperStatus != IfOperStatusUp || !a->FirstGatewayAddress) continue;
+        if (a->IfType == IF_TYPE_IEEE80211 || a->IfType == IF_TYPE_ETHERNET_CSMACD) trafficAdapters.push_back(a->IfIndex);
         if (a->IfType == IF_TYPE_IEEE80211) best = std::max(best, 2);
         if (a->IfType == IF_TYPE_ETHERNET_CSMACD) best = std::max(best, 1);
     }
@@ -211,6 +241,28 @@ static bool refreshIndicators() {
             i.gpu = load.gpu;
             i.gpuKnown = load.gpuKnown;
             i.tip = sysmon::tipText(load, tr::russian());
+        } else if (kind == Indicator::Speed) {
+            static unsigned long lastIn = 0, lastOut = 0;
+            static ULONGLONG lastAt = 0, adaptersAt = 0;
+            auto tick = GetTickCount64();
+            if (!adaptersAt || tick - adaptersAt >= 30000) { // which adapters carry the traffic: not every second
+                networkLink();
+                adaptersAt = tick;
+            }
+            static unsigned long long down = 0, up = 0; // the last full-second figures: refreshes in between (other events) reuse them
+            unsigned long in = 0, out = 0;
+            if (tick - lastAt >= 700 && readTraffic(in, out)) {
+                bool first = !lastAt;
+                down = first ? 0 : sysmon::rateFrom(lastIn, in, tick - lastAt);
+                up = first ? 0 : sysmon::rateFrom(lastOut, out, tick - lastAt);
+                lastIn = in;
+                lastOut = out;
+                lastAt = tick;
+            }
+            bool ru = tr::russian();
+            i.text = L"↓" + sysmon::rateShort(down, ru);
+            i.text2 = L"↑" + sysmon::rateShort(up, ru);
+            i.tip = std::wstring(tr::pick(L"Network speed: ", L"Скорость сети: ")) + L"↓ " + sysmon::rateText(down, ru) + L", ↑ " + sysmon::rateText(up, ru);
         } else if (kind == Indicator::Devices) {
             const battery::Device* lowest = nullptr; // the emptiest device that is not on a charger
             for (auto& d : deviceList)
