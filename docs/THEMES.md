@@ -47,10 +47,19 @@ monoFont=Cascadia Mono           ; the code font (empty = automatic); an install
 textScale=100                    ; 85-130: text size of all windows, the panel and the tray
 density=normal                   ; compact | normal | roomy: height of list rows (launcher, settings, menus, clipboard, Files) and the size of the workspace and task cells of the panel
 
+[windows]
+corners=round                    ; system | round | small | square: corners of the windows
+inactiveOpacity=92               ; 50-100: windows not in front let the wallpaper through (100 = solid)
+gap=12                           ; 0-100: space between tiled windows
+
 [wallpapers]
 default=wall.jpg                 ; a file inside this folder; no paths, no ..
+;   or default=art:waves:11      ; wallpaper NotNow draws itself in the theme's colours, no file:
+;                                ; art:<aurora|waves|glow|ascii|rain>:<seed, up to 9 digits>
 fit=fill                         ; fill | fit | stretch | center
 ```
+A look (the `look-*` packs that ship) is a pack that sets colours, the panel, the windows and a drawn wallpaper together.
+Drawn wallpapers are made for each screen at its own size and are drawn again in the new colours when the theme changes.
 Every key is optional. Only the keys above are read, each one is checked by the same rules as the Settings window; a value that does not pass makes the pack show "Cannot be applied" in the gallery and nothing from it is written. Text may be UTF-8 (with or without BOM), UTF-16 with BOM, or the ANSI code page; the file may be at most 64 KB. Lines starting with `;` or `#` are comments.
 
 ## What applying does

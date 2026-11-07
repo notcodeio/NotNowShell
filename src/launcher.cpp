@@ -614,6 +614,32 @@ static bool createWindow(const wchar_t* config) {
     launcherOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
     loadIconShape();
     settingsPage.init(host, window, device, animKick);
+    settingsPage.pickPicture = [] { // "Turn my picture into ASCII wallpaper": the launcher stays open while the dialog has the focus
+        std::wstring path;
+        IFileOpenDialog* dialog = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return path;
+        COMDLG_FILTERSPEC filters[] = {{tr::pick(L"Pictures", L"Картинки"), L"*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp"}};
+        dialog->SetFileTypes(1, filters);
+        dialog->SetTitle(tr::pick(L"Picture to turn into ASCII", L"Картинка для ASCII-обоев"));
+        FILEOPENDIALOGOPTIONS options = 0;
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+        menuOpen = true;
+        HRESULT shown = dialog->Show(window);
+        menuOpen = false;
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(shown) && SUCCEEDED(dialog->GetResult(&item))) {
+            PWSTR text = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &text))) {
+                path = text;
+                CoTaskMemFree(text);
+            }
+            item->Release();
+        }
+        dialog->Release();
+        SetForegroundWindow(window);
+        return path;
+    };
     if (glassOn) {
         flyout.enable(window, theme.bg);
         glassOpacity = 0.f;

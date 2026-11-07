@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include "ui_settings_model.hpp"
+#include "wallpaper_art.hpp"
 namespace themepack {
 namespace fs = std::filesystem;
 struct Change {
@@ -51,7 +52,7 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"appearance", L"glass"},        {L"appearance", L"danger"},       {L"appearance", L"warning"},      {L"appearance", L"monoFont"},
         {L"appearance", L"textScale"},    {L"appearance", L"density"},      {L"appearance", L"panelOrder"},   {L"appearance", L"panelHidden"}, {L"appearance", L"panelLength"},
         {L"appearance", L"panelLengthPercent"}, {L"appearance", L"panelAlign"}, {L"wallpapers", L"default"},
-        {L"wallpapers", L"fit"}};
+        {L"wallpapers", L"fit"},          {L"windows", L"corners"},        {L"windows", L"inactiveOpacity"}, {L"windows", L"gap"}};
     return keys;
 }
 inline std::wstring lower(std::wstring text) {
@@ -132,6 +133,11 @@ inline bool plainRelative(const std::wstring& name) {
         if (part == L".." || part == L".") return false;
     return true;
 }
+inline bool artSpec(const std::wstring& value) { // `art:<style>:<seed>`
+    wallart::Style style;
+    std::uint32_t seed = 0;
+    return wallart::parseSpec(value, style, seed);
+}
 inline bool pictureName(const std::wstring& name) {
     auto extension = lower(fs::path(name).extension().wstring());
     return extension == L".jpg" || extension == L".jpeg" || extension == L".png" || extension == L".bmp";
@@ -175,6 +181,10 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
         if (value.empty()) continue;
         const auto* field = fieldFor(section, key);
         if (std::wstring(section) == L"wallpapers" && std::wstring(key) == L"default") {
+            if (artSpec(value)) { // a wallpaper NotNow draws itself in the theme's colours (wallpaper_art.hpp): no file needed
+                pack.changes.push_back({section, key, value});
+                continue;
+            }
             if (folder.empty() || !plainRelative(value) || !pictureName(value)) { pack.problem = L"the wallpaper must be a .jpg, .png or .bmp file inside the theme folder"; continue; }
             auto picture = folder / value;
             if (!fileSizeAtMost(picture, MaxWallpaperBytes)) { pack.problem = L"the wallpaper file is missing or larger than 64 MB"; continue; }

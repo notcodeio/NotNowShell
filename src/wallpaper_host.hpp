@@ -12,6 +12,7 @@
 //  * Switching workspaces crossfades the two pictures in 140 ms (instant with reduced motion).
 #include "render.hpp"
 #include "wallpaper_model.hpp"
+#include "wallpaper_art.hpp"
 #include <wincodec.h>
 #include <tlhelp32.h>
 #include <condition_variable>
@@ -58,6 +59,16 @@ inline Config readConfig(const wchar_t* ini) {
     };
     for (int i = 0; i < 9; ++i) c.perSpace[i] = text(std::to_wstring(i + 1).c_str(), L"");
     c.fallback = text(L"default", L"");
+    // `art:<style>:<seed>` (wallpaper_art.hpp): drawn by us in the theme's colours; the key carries them, so a theme change redraws.
+    wallart::Colors colors{color(ini, L"background", L"181B24"), color(ini, L"foreground", L"C6D0F5"), color(ini, L"accent", L"8CAAEE"),
+                           color(ini, L"muted", L"8B91AD")};
+    auto art = [&](std::wstring& value) {
+        wallart::Style style;
+        std::uint32_t seed = 0;
+        if (wallart::parseSpec(value, style, seed)) value = wallart::keyOf(value, colors);
+    };
+    for (auto& value : c.perSpace) art(value);
+    art(c.fallback);
     c.fit = parseFit(text(L"fit", L"fill"));
     c.belowLive = text(L"liveWallpaper", L"below") != L"off";
     return c;
@@ -726,6 +737,17 @@ class Service {
     }
     // `bySize` is keyed by the monitor size the picture was shrunk for.
     bool decode(IWICImagingFactory* factory, const std::wstring& path, Size monitor, Fit fit, Pixels& out) {
+        wallart::Request art;
+        if (wallart::parseKey(path, art.style, art.seed, art.colors)) { // drawn for exactly this monitor, so `fit` does not apply
+            art.width = monitor.w;
+            art.height = monitor.h;
+            std::vector<std::uint32_t> pixels;
+            if (quitDecode_ || !wallart::render(art, pixels)) return false;
+            out.size = monitor;
+            out.data.resize(pixels.size() * 4);
+            memcpy(out.data.data(), pixels.data(), out.data.size()); // opaque BGRA is already premultiplied
+            return true;
+        }
         IWICBitmapDecoder* decoder = nullptr;
         IWICBitmapFrameDecode* frame = nullptr;
         IWICBitmapScaler* scaler = nullptr;

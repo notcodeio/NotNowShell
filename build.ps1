@@ -115,7 +115,7 @@ try {
             if ($LASTEXITCODE) { throw 'Terminal tests failed' }
         } -Requires @("$out\terminal-tests.exe","$out\NotNowTerminal.exe")
         Invoke-TestStep 'Test build failed' {
-            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -ldwmapi -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
+            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
             if ($LASTEXITCODE) { throw 'Test build failed' }
         } -Produces "$out\unit-tests.exe"
         Invoke-TestStep 'Tests failed' {
