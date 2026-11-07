@@ -237,6 +237,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 for (int i = 0; i < panel::BlockCount; ++i)
                     if (PtInRect(&p->layout.block[i], pt)) {
                         p->dragBlock = i;
+                        editSelected = i; // the part picked last is the one whose zone the card changes
+                        editorSync();
                         p->blockMoved = false;
                         p->grabOffset = (panel::isVertical(edge) ? pt.y : pt.x) - blockStart(p, i);
                         p->pointerAxis = panel::isVertical(edge) ? pt.y : pt.x;

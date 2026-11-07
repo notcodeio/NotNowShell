@@ -283,6 +283,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                      DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    if (editing && zonedBar) { // the thirds of the bar: a part dropped in one of them joins that zone
+        for (int third = 1; third <= 2; ++third) {
+            float mark = vertical ? l.bar.top + (l.bar.bottom - l.bar.top) * third / 3.f : l.bar.left + (l.bar.right - l.bar.left) * third / 3.f;
+            D2D1_RECT_F line = vertical ? D2D1::RectF((float)l.bar.left + 6 * s, mark - .5f, (float)l.bar.right - 6 * s, mark + .5f)
+                                        : D2D1::RectF(mark - .5f, (float)l.bar.top + 4 * s, mark + .5f, (float)l.bar.bottom - 4 * s);
+            render::fillRound(dc, line, 0.f, render::color(t.accent, .35f));
+        }
+    }
     if (editing) {
         // Every part is a frame to grab; the one in the hand is filled. The tray window is hidden, so its frame is labelled.
         for (int i = 0; i < panel::BlockCount; ++i) {

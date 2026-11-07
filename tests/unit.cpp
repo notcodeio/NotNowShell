@@ -609,6 +609,82 @@ int main() {
             check(tt.right <= tt.left || (tt.right - tt.left >= 60 && tt.right <= tight.bar.right), "title: squeezed or dropped first when the bar is short, never overflowing");
             check(panel::parseMask(L"logo,spaces,tasks,mode,tray,clock") == 0 && panel::parseMask(L"title") == (1u << (int)Block::Title), "title: hiding the title alone is allowed");
         }
+        { // zones: the classic zones (before the windows / the windows / after them) reproduce the one-run bar exactly
+            using panel::Block;
+            int zones[panel::BlockCount]{};
+            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == L"llccrrr" &&
+                      !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) && !panel::parseZones(L"lllllllll", zones) &&
+                      panel::parseZones(L"lc", zones) && zones[0] == 0 && zones[1] == 1 && zones[2] == 1 && zones[5] == 2,
+                  "zones: the zone list parses and formats, a short list keeps the classic place of the rest");
+            std::vector<std::vector<Block>> orders = {panel::defaultOrder(),
+                                                      {Block::Clock, Block::Tray, Block::Mode, Block::Tasks, Block::Spaces, Block::Logo},
+                                                      {Block::Logo, Block::Tasks, Block::Spaces, Block::Title, Block::Mode, Block::Tray, Block::Clock},
+                                                      {Block::Tasks, Block::Logo, Block::Clock}};
+            bool same = true;
+            int cases = 0;
+            for (auto& order : orders)
+                for (int dpi : {96, 144, 192})
+                    for (int width : {700, 1100, 1600, 2560})
+                        for (int tasks : {0, 3, 12})
+                            for (bool islands : {false, true})
+                                for (bool editing : {false, true})
+                                    for (unsigned hidden : {0u, 1u << (int)Block::Clock}) {
+                                        panel::Metrics a;
+                                        a.dpi = dpi; a.width = width; a.height = 60; a.spaces = 5; a.tasks = tasks; a.tray = 130;
+                                        a.order = order; a.islands = islands; a.hidden = hidden; a.margin = 8; a.radius = 12;
+                                        panel::Metrics b = a;
+                                        b.zoned = true;
+                                        panel::classicZones(order, b.zone);
+                                        auto la = panel::compute(a), lb = panel::compute(b);
+                                        ++cases;
+                                        if (editing) continue; // edit mode places Done, Cancel and Reset itself (checked below)
+                                        for (int i = 0; i < panel::BlockCount; ++i) same &= EqualRect(&la.block[i], &lb.block[i]) != 0;
+                                        same &= la.tasks.size() == lb.tasks.size() && la.spaces.size() == lb.spaces.size() && la.islands.size() == lb.islands.size() &&
+                                                EqualRect(&la.bar, &lb.bar) != 0 && la.overflow == lb.overflow;
+                                        for (size_t i = 0; i < la.islands.size() && i < lb.islands.size(); ++i) same &= EqualRect(&la.islands[i], &lb.islands[i]) != 0;
+                                    }
+            check(same && cases > 0, "zones: classic zones give the same bar as no zones (blocks, windows, islands, overflow)");
+            // The middle zone is centred; the right zone ends where the bar ends; the left one starts where it starts.
+            panel::Metrics m;
+            m.dpi = 96; m.width = 1600; m.height = 60; m.spaces = 4; m.tasks = 3; m.tray = 120;
+            m.order = {Block::Logo, Block::Spaces, Block::Tasks, Block::Title, Block::Mode, Block::Tray, Block::Clock};
+            m.zoned = true;
+            int z[panel::BlockCount] = {0, 0, 0, 1, 2, 2, 2}; // logo, spaces, tasks | (mode: right)... title in the middle
+            z[(int)Block::Title] = 1; z[(int)Block::Mode] = 2; z[(int)Block::Tray] = 2; z[(int)Block::Clock] = 2; z[(int)Block::Tasks] = 0;
+            std::copy(std::begin(z), std::end(z), std::begin(m.zone));
+            auto lz = panel::compute(m);
+            const RECT& title = lz.block[(int)Block::Title];
+            long middle = (title.left + title.right) / 2, barMiddle = (lz.bar.left + lz.bar.right) / 2;
+            check(!lz.overfull && title.right - title.left == 220 && std::labs(middle - barMiddle) <= 12 &&
+                      lz.block[(int)Block::Clock].right <= lz.bar.right && lz.block[(int)Block::Clock].right >= lz.bar.right - 12 &&
+                      lz.block[(int)Block::Tasks].right + 8 <= title.left && title.right + 8 <= lz.block[(int)Block::Mode].left,
+                  "zones: the middle zone sits in the middle, the right zone at the end, the windows fill the left zone up to the middle one");
+            // No window strip anywhere: left parts at the start, right parts at the end, a gap between.
+            m.tasks = 0;
+            z[(int)Block::Tasks] = 0;
+            m.hidden = 1u << (int)Block::Tasks;
+            auto lw = panel::compute(m);
+            check(lw.block[(int)Block::Logo].left <= lw.bar.left + 16 && lw.block[(int)Block::Clock].right >= lw.bar.right - 16 &&
+                      lw.block[(int)Block::Spaces].right < lw.block[(int)Block::Title].left,
+                  "zones: without windows the zones keep to their ends");
+            m.hidden = 0;
+            // Too narrow: the zones fall back to one run, nothing leaves the bar.
+            m.width = 420; m.tasks = 6;
+            auto ln = panel::compute(m);
+            bool inside = true;
+            for (auto& r : ln.block)
+                if (r.right > r.left) inside &= r.left >= ln.bar.left && r.right <= ln.bar.right;
+            check(inside, "zones: a bar too short for its zones still keeps every part inside");
+            // Edit mode on a zoned bar: Done, Cancel and Reset close the bar, the parts keep out of them.
+            m.width = 1600; m.editing = true;
+            auto le = panel::compute(m);
+            check(!le.overfull && le.done.right > le.done.left && le.cancel.left > le.done.right && le.reset.left > le.cancel.right && le.reset.right <= le.bar.right &&
+                      le.block[(int)Block::Clock].right < le.done.left,
+                  "zones: edit mode puts Done, Cancel and Reset at the end of a zoned bar");
+            m.vertical = true; m.width = 60; m.height = 1200; m.editing = false;
+            auto lv = panel::compute(m);
+            check(lv.block[(int)Block::Logo].top <= lv.bar.top + 16 && lv.block[(int)Block::Clock].bottom >= lv.bar.bottom - 16, "zones: a vertical bar works the same along its length");
+        }
         panel::Metrics a, b;
         a.dpi = b.dpi = 96; a.width = b.width = 1920; a.height = b.height = 58; a.tasks = b.tasks = 4;
         b.lengthContent = true;
