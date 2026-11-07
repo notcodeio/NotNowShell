@@ -4,6 +4,7 @@
 // the original state is restored on exit and by the recovery watcher after a crash.
 #include "common.hpp"
 #include "hot_swap.hpp"
+#include <algorithm>
 #include <vector>
 #include <atomic>
 namespace taskbar {
@@ -123,12 +124,26 @@ inline bool set(int flags, bool wait = false) {
 inline std::vector<HWND> windows() {
     std::vector<HWND> list;
     // FindWindowEx filters by class inside the window manager; EnumWindows + GetClassName asked every top-level window each second.
+    // Whether a window belongs to Explorer (open its process, read the image path) is remembered per window and process id: the
+    // conceal timer asks every second (7.11.2026).
+    thread_local std::vector<std::pair<HWND, DWORD>> known;
+    std::vector<std::pair<HWND, DWORD>> seen;
     for (auto cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"})
-        for (HWND window = nullptr; (window = FindWindowExW(nullptr, window, cls, nullptr)) != nullptr;)
-            if (auto process = hotSwap::explorerForWindow(window)) {
-                CloseHandle(process);
+        for (HWND window = nullptr; (window = FindWindowExW(nullptr, window, cls, nullptr)) != nullptr;) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(window, &pid);
+            bool explorer = std::find(known.begin(), known.end(), std::make_pair(window, pid)) != known.end();
+            if (!explorer)
+                if (auto process = hotSwap::explorerForWindow(window)) {
+                    CloseHandle(process);
+                    explorer = true;
+                }
+            if (explorer) {
                 list.push_back(window);
+                seen.push_back({window, pid});
             }
+        }
+    known = std::move(seen);
     return list;
 }
 // Removes the taskbar from the screen: hidden and sunk below everything, so a window of NotNow Shell with the same

@@ -26,6 +26,11 @@ struct Client {
     WINDOWPLACEMENT original;
     HMONITOR monitorOverride = nullptr;
     ULONGLONG hiddenAt = 0;
+    // Hidden for another workspace: our SW_HIDE requests whose EVENT_OBJECT_HIDE has not come back yet (they expire after 5 s),
+    // and whether a hide that was not ours came meanwhile: its application closed it to the tray, so it is not shown on return.
+    int ownHides = 0;
+    ULONGLONG ownHideAt = 0;
+    bool appHidden = false;
     POINT minimumTrack{};
     UINT minimumDpi = 0;
     ULONGLONG minimumChecked = 0;
@@ -547,10 +552,30 @@ static void hide(Client& c) {
     if (!c.hidden) {
         SetPropW(c.w, L"NotNow.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
         c.hiddenAt = GetTickCount64();
-    }
+    } else if (c.appHidden) // its application showed it again (restore from the tray): it is ours to hide and show again
+        SetPropW(c.w, L"NotNow.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
+    c.appHidden = false;
     trace(L"win hide", c.w);
+    ++c.ownHides;
+    c.ownHideAt = GetTickCount64();
     ShowWindowAsync(c.w, SW_HIDE);
     c.hidden = true;
+}
+// EV_HIDDEN: a window hidden for another workspace got hidden. Our own SW_HIDE comes back as such an event; any other is its
+// application hiding it (closed to the tray while the user was on another workspace). Shown from outside on return, such a
+// window stays blank (a Qt window like Radmin VPN believes it is hidden; owner, 6.11.2026), so it is left hidden then, and
+// `NotNow.Hidden` goes at once: the panel stops listing it on that workspace and crash recovery does not show it either.
+static void hiddenEvent(Client& c) {
+    if (!c.hidden || c.appHidden) return;
+    if (c.ownHides > 0 && GetTickCount64() - c.ownHideAt < 5000) {
+        --c.ownHides;
+        return;
+    }
+    c.ownHides = 0;
+    if (IsWindowVisible(c.w)) return; // shown again since: refresh() looks at it
+    c.appHidden = true;
+    RemovePropW(c.w, L"NotNow.Hidden");
+    trace(L"win hidden by its application", c.w);
 }
 // A window of another workspace the user brought to the foreground (Alt+Tab to a window that stays visible, a click on its
 // notification, an application that raised itself) is not dragged here: the user goes to ITS workspace (followForeground).
@@ -569,17 +594,22 @@ static bool reclaimed(Client& c) {
 }
 static void show(Client& c) {
     if (c.hidden) {
-        trace(L"win show", c.w);
-        ShowWindowAsync(c.w, SW_SHOWNA);
+        if (c.appHidden && !IsWindowVisible(c.w)) trace(L"win stays hidden (its application hid it)", c.w);
+        else {
+            trace(L"win show", c.w);
+            ShowWindowAsync(c.w, SW_SHOWNA);
+        }
         RemovePropW(c.w, L"NotNow.Hidden");
         c.hidden = false;
+        c.appHidden = false;
+        c.ownHides = 0;
     }
 }
 // Gives a window back as it was before tiling (exit, an `ignore` rule, a process taken out of scope). A window hidden by its
 // own application (closed to the tray) rather than by a workspace switch gets its place back but stays hidden: shown from
 // outside, a Qt window such as Radmin VPN stays blank, because it believes it is hidden (owner, 6.11.2026).
 static void giveBack(Client& c) {
-    bool hiddenByApp = !c.hidden && !IsWindowVisible(c.w);
+    bool hiddenByApp = (!c.hidden || c.appHidden) && !IsWindowVisible(c.w);
     show(c);
     auto placement = c.original;
     if (hiddenByApp) placement.showCmd = SW_HIDE;
@@ -1795,6 +1825,8 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == EV_MINIMIZE) ribbon::nativeState((HWND)b, (DWORD)a);
     if (m == EV_MINIMIZE) grouped::nativeState((HWND)b, (DWORD)a);
+    if (m == EV_HIDDEN)
+        if (auto client = find((HWND)b)) hiddenEvent(*client);
     if (m == EV_FOREGROUND) {
         applicationFront.observe((HWND)b);
         if (IsWindow((HWND)b)) trace(L"win foreground", (HWND)b);

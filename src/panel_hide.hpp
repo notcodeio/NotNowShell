@@ -75,14 +75,20 @@ static void stepSlide(Panel* p) {
 }
 // True when this thread's desktop is the one receiving input (true when that cannot be told).
 static bool onInputDesktop() {
+    // Asked on auto-hide ticks while the cursor reads 0,0: the answer is kept for a second (three kernel calls each time).
+    static ULONGLONG askedAt = 0;
+    static bool answer = true;
+    auto now = GetTickCount64();
+    if (askedAt && now - askedAt < 1000) return answer;
+    askedAt = now;
     HDESK input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
-    if (!input) return true;
+    if (!input) return answer = true;
     wchar_t inputName[128]{}, ownName[128]{};
     bool same = !GetUserObjectInformationW(input, UOI_NAME, inputName, sizeof(inputName), nullptr) ||
                 !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, ownName, sizeof(ownName), nullptr) ||
                 !_wcsicmp(inputName, ownName);
     CloseDesktop(input);
-    return same;
+    return answer = same;
 }
 static bool ourPopupInFront() {
     // Asked on every auto-hide tick: the class of a window does not change, so the answer for the same window is kept for half a second.
@@ -104,7 +110,7 @@ static void autoHideTick(Panel* p) {
     if (gameFront) {
         p->covered = true;
         p->coverAt = now;
-    } else if (now - p->coverAt >= 150) {
+    } else if (now - p->coverAt >= 150 || !p->autoHideInterval) { // without the poll every check is an event: look again
         p->covered = coveredApplication(p) != nullptr;
         p->coverAt = now;
     }
@@ -131,8 +137,10 @@ static void autoHideTick(Panel* p) {
     in.maximizedInFront = here && IsZoomed(fg);
     POINT pt{};
     // Off the input desktop (tests on a private desktop) the cursor reads as 0,0 — the very corner that counts as the
-    // edge: there is no pointer for this panel then.
-    bool pointer = GetCursorPos(&pt) && !(pt.x == 0 && pt.y == 0 && !onInputDesktop());
+    // edge: there is no pointer for this panel then. Over a game with the panel hidden only Win reveals it (autohide::step):
+    // the pointer is not read on that 4 Hz tick at all.
+    bool pointerMatters = !(gameFront && fullscreen && !p->hide.shown);
+    bool pointer = pointerMatters && GetCursorPos(&pt) && !(pt.x == 0 && pt.y == 0 && !onInputDesktop());
     RECT m = mi.rcMonitor;
     bool inSpan = edge == panel::Edge::Top || edge == panel::Edge::Bottom ? pt.x >= m.left && pt.x < m.right
                                                                           : pt.y >= m.top && pt.y < m.bottom;
@@ -141,19 +149,27 @@ static void autoHideTick(Panel* p) {
                                   : edge == panel::Edge::Bottom ? pt.y >= m.bottom - s && pt.y < m.bottom
                                   : edge == panel::Edge::Left   ? pt.x >= m.left && pt.x < m.left + s
                                                                 : pt.x >= m.right - s && pt.x < m.right);
-    RECT actual{};GetWindowRect(p->w,&actual);
+    RECT actual{};
+    if (pointer) GetWindowRect(p->w, &actual);
     POINT local{pt.x-actual.left,pt.y-actual.top};
     in.pointerOverPanel = pointer && IsWindowVisible(p->w) && PtInRect(&p->layout.bar, local) != 0;
     in.winHeld = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
     in.popupOpen = ourPopupInFront();
     in.gameInFront = gameFront && fullscreen;
+    p->hideWanted = autohide::wantsHidden(in);
     bool shown = autohide::step(p->hide, in);
     setConcealed(p, !shown, enteredFullscreen);
     autoHideArm(p);
 }
 // Fullscreen needs edge polling even in Off mode. No input window is left behind to catch the edge.
+// The poll runs only while the panel is hidden, about to hide or shown on demand over a window that wants it hidden: that is
+// when the pointer at the edge, over the bar, or the Win key matter. A panel in plain view (`maximized` mode, nothing
+// maximized in front) waits for events instead: a foreground change (EV_FOREGROUND), a maximize, restore or fullscreen of the
+// foreground window (its location change reaches the core) and every window refresh call autoHideTick (it used to tick 20
+// times a second all day: ~9 ms of CPU per second live, 7.11.2026).
 static void autoHideArm(Panel* p) {
-    UINT interval = autoHide != autohide::Mode::Off || p->hide.fullscreen || gameFront ? (gameFront ? 250 : 50) : 0;
+    bool poll = gameFront || p->hide.fullscreen || p->hideWanted || p->concealed || !p->hide.shown;
+    UINT interval = poll ? (gameFront ? 250 : 50) : 0;
     if (interval == p->autoHideInterval) return;
     p->autoHideInterval = interval;
     if (interval) SetTimer(p->w, AutoHideTimer, interval, nullptr);

@@ -119,6 +119,8 @@ static void syncIndicators() {
     else mediaService.stop();
     if (std::find(wantedIndicators.begin(), wantedIndicators.end(), Indicator::System) != wantedIndicators.end()) systemSampler.start();
     else systemSampler.stop();
+    if (std::find(wantedIndicators.begin(), wantedIndicators.end(), Indicator::Network) != wantedIndicators.end()) netwatch::start();
+    else netwatch::stop();
     if (wantedIndicators.empty())
         KillTimer(tray, IndicatorTimer);
     else

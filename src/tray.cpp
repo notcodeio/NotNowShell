@@ -428,6 +428,7 @@ extern "C" __declspec(dllexport) void Stop() {
     }
     mediaService.stop();
     systemSampler.stop();
+    netwatch::stop();
     stopToasts();
     stopDevices();
     for (auto& i : icons) {

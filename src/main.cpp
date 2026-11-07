@@ -361,6 +361,8 @@ static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LO
         PostMessageW(controller, EV_DRAG, event, (LPARAM)w);
         return;
     }
+    // A window kept hidden for another workspace got hidden (again): ours, or its application closed it to the tray (windows.cpp).
+    if (event == EVENT_OBJECT_HIDE && w && object == OBJID_WINDOW && GetPropW(w, L"NotNow.Hidden")) PostMessageW(controller, EV_HIDDEN, 0, (LPARAM)w);
     // Only top-level windows matter to the shell; a title change is batched longer (terminals and players retitle at 10+ Hz).
     if (w && object == OBJID_WINDOW && GetAncestor(w, GA_PARENT) == GetDesktopWindow()) {
         bool lazy = event == EVENT_OBJECT_NAMECHANGE;
@@ -648,7 +650,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 4 || a == 5) {
                 if (a == 5 && gameMode) return 0;
                 if (a == 4) KillTimer(w, 4);
-                if (refreshThemeSeed()) {
+                bool seed = refreshThemeSeed();
+                // Windows' own wallpaper announces a change (WM_SETTINGCHANGE, timer 4); only Wallpaper Engine changes it silently:
+                // without the engine the poll slows to 15 s (each look reads the INI and the wallpaper file; 7.11.2026).
+                if (a == 5) SetTimer(w, 5, wallpaperseed::engineRunning ? 3000 : 15000, nullptr);
+                if (seed) {
                     reloadPending = true;
                     PostMessageW(w, EV_RELOAD, 0, 0);
                 }
@@ -771,6 +777,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case EV_FOREGROUND:
         case EV_DRAG:
         case EV_MINIMIZE:
+        case EV_HIDDEN:
             if (m == EV_FOREGROUND) watchGame();
             for (auto& x : modules)
                 if (x.event) x.event(m, a, b);

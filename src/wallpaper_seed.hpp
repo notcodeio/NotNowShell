@@ -67,6 +67,8 @@ inline std::wstring widen(const std::string& text) {
 }
 inline std::wstring engineImageOf(const std::wstring& exe);
 inline std::wstring configOf(const std::wstring& exe) { return exe.substr(0, exe.find_last_of(L"\\/")) + L"\\config.json"; }
+// The last look found Wallpaper Engine running: the core then checks its picture every 3 s, otherwise every 15 s (main.cpp timer 5).
+inline bool engineRunning = false;
 inline std::wstring engineImage() {
     // Looking for the engine's process walks every process of the machine, and this runs every few seconds: the answer is kept.
     // Not running: asked again after 15 s. Running: the picture is read again only when its config.json changed (or after 30 s).
@@ -84,6 +86,7 @@ inline std::wstring engineImage() {
     }
     scannedAt = now;
     cachedExe = runningProcessPath(L"wallpaper64.exe", L"wallpaper32.exe");
+    engineRunning = !cachedExe.empty();
     cachedImage.clear();
     if (cachedExe.empty()) return L"";
     WIN32_FILE_ATTRIBUTE_DATA configData{};

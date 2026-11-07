@@ -21,6 +21,8 @@ template <class Check> void runLivePauseTests(Check check) {
     for (int i = 1; i < RepeatTicks; ++i) quiet &= d.step(true, true, false, .92) == Act::None;
     check(quiet, "nothing is sent while the windows keep covering");
     check(d.step(true, true, false, .92) == Act::Pause, "the pause is sent again every 30 seconds");
+    check(d.step(true, true, false, .92, true) == Act::Pause && d.step(true, true, false, .92) == Act::None,
+          "a sleeping service that wakes after 30 s sends the pause again at once");
     check(d.step(true, true, false, .88) == Act::None && d.pausedByUs, "between 86 and 90 % the pause stays (no flapping)");
     check(d.step(true, true, false, .70) == Act::Play && !d.pausedByUs, "uncovered desktop plays the wallpaper at once");
     check(d.step(true, true, false, .70) == Act::None, "playing again sends nothing more");
