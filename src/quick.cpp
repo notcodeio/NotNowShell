@@ -992,8 +992,8 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             RECT percentBox{item.box.right - px(56), item.box.top, item.box.right - px(12), item.box.bottom};
             c.text(d.percent >= 0 ? std::to_wstring(d.percent) + L" %" : std::wstring(L"?"), percentBox, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, low ? tone : c.fg(.85f * fade), DWRITE_TEXT_ALIGNMENT_TRAILING);
             float barRight = (float)item.box.right - px(62), barLeft = barRight - 64 * s, mid = cy;
-            c.fill(D2D1::RectF(barLeft, mid - 3 * s, barRight, mid + 3 * s), 3 * s, c.fg(.14f * fade));
-            if (d.percent > 0) c.fill(D2D1::RectF(barLeft, mid - 3 * s, barLeft + (barRight - barLeft) * std::min(100, d.percent) / 100.f, mid + 3 * s), 3 * s, tone);
+            c.fill(D2D1::RectF(barLeft, mid - 3 * s, barRight, mid + 3 * s), 3, c.fg(.14f * fade));
+            if (d.percent > 0) c.fill(D2D1::RectF(barLeft, mid - 3 * s, barLeft + (barRight - barLeft) * std::min(100, d.percent) / 100.f, mid + 3 * s), 3, tone);
             if (d.charging == 1 && iconFontPresent(c.write)) {
                 RECT boltBox{(LONG)barLeft - px(18), item.box.top, (LONG)barLeft - px(2), item.box.bottom};
                 render::text(c.rt, c.write, std::wstring(1, (wchar_t)0xE945), boltBox, L"Segoe Fluent Icons", 11 * s, DWRITE_FONT_WEIGHT_NORMAL, tone, DWRITE_TEXT_ALIGNMENT_CENTER);

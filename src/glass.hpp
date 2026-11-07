@@ -122,7 +122,9 @@ struct Backdrop {
     }
     // Acrylic takes the palette background (palette=material: already tinted by the wallpaper hue), about 70 % opaque so text keeps
     // the contrast the palette guarantees whatever lies behind the card.
-    static unsigned tint(COLORREF base) { return 0xB0000000u | (base & 0xFFFFFFu); } // 0xAABBGGRR
+    // A light palette needs more: over a dark wallpaper 70 % white turned into a muddy grey with dark text on it (design pass
+    // 7.11.2026, light theme over the owner's night wallpaper), so it gets about 90 %.
+    static unsigned tint(COLORREF base) { return (skin::isLight(base) ? 0xE6000000u : 0xB0000000u) | (base & 0xFFFFFFu); } // 0xAABBGGRR
     // `above`: the window this one sits directly under in z-order. `screen`: the card in screen coordinates.
     void place(HWND above, const RECT& screen, COLORREF paletteBase) {
         if (!window) {

@@ -38,7 +38,7 @@ static void paint() {
     int width = layout.width, height = layout.height;
     canvas.fill(D2D1::RectF(0, 0, (float)width, (float)px(44)), 0, render::color(style.chrome));
     fileui::icon(canvas, device, fileui::Icon::Folder, box(14, 0, 40, 44), canvas.accent());
-    text(L"Files", box(48, 0, 110, 44), 13, false, true);
+    text(tr::pick(L"Files", L"Файлы"), box(48, 0, 110, 44), 13, false, true); // the window speaks the UI language (design pass 7.11.2026)
     int tabWidth = std::min(px(192), (width - px(300)) / std::max(1, (int)tabs.size()));
     for (size_t index = 0; index < tabs.size(); ++index) {
         RECT tabBox{px(126) + (int)index * tabWidth, px(6), px(126) + ((int)index + 1) * tabWidth - px(4), px(43)};

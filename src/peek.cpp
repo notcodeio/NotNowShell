@@ -676,8 +676,8 @@ static void volumeTo(int x) {
 static void drawControls(const ui::Canvas& c) {
     float s = style.s;
     auto b = mediaBar();
-    c.fill(render::rect(b.whole), 12, render::color(style.bg, .92f));
-    c.stroke(render::rect(b.whole), 12, c.fg(ui::alpha::Border));
+    c.fill(render::rect(b.whole), ui::radius::Card, render::color(style.bg, .92f)); // the card radius of every other window
+    c.stroke(render::rect(b.whole), ui::radius::Card, c.fg(ui::alpha::Border));
     float cy = (b.whole.top + b.whole.bottom) / 2.f;
     auto play = ui::pressedBox(render::rect(b.play), press.of(3), s);
     c.fill(play, ui::radius::Button, c.accent(.9f + .1f * playAmount));
