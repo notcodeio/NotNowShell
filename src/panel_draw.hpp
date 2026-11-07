@@ -63,9 +63,16 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         glass::decorate(dc, bar, radius, t.bg, s, .18f * panelOpacity / 88.f);
     } else {
         p->backdrop.hide();
-        render::fillRound(dc, bar, radius, render::color(t.bg, panelOpacity / 100.f));
-        render::strokeRound(dc, D2D1::RectF(bar.left + .5f, bar.top + .5f, bar.right - .5f, bar.bottom - .5f), radius,
-                            render::color(t.fg, .08f), 1.f);
+        // Islands: each plate is a rounded card of its own, the wallpaper shows between them.
+        std::vector<D2D1_RECT_F> plates;
+        for (auto& r : l.islands) plates.push_back(render::rect(r));
+        if (plates.empty()) plates.push_back(bar);
+        for (auto& plate : plates) {
+            float plateRadius = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
+            render::fillRound(dc, plate, plateRadius, render::color(t.bg, panelOpacity / 100.f));
+            render::strokeRound(dc, D2D1::RectF(plate.left + .5f, plate.top + .5f, plate.right - .5f, plate.bottom - .5f), plateRadius,
+                                render::color(t.fg, .08f), 1.f);
+        }
     }
     // Logo: a diamond outline with a filled core, then the wordmark.
     if (shownPart(panel::Block::Logo)) {

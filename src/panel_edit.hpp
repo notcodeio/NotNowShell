@@ -50,7 +50,7 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"mouse", L"taskGroup", 1, 0, 1},             {L"mouse", L"taskAllSpaces", 0, 0, 1},
     {L"mouse", L"taskPreview", 1, 0, 1},           {L"mouse", L"taskMiddleClose", 0, 0, 1},
     {L"tray", L"collapse", 0, 0, 1},               {L"clock", L"seconds", 0, 0, 1},
-    {L"clock", L"date", 1, 0, 1}};
+    {L"clock", L"date", 1, 0, 1},                  {L"appearance", L"panelIslands", 0, 0, 1}};
 static int editOptions[ui::PanelEditorCard::OptionCount]{};
 static const wchar_t* autoHideNames[3] = {L"off", L"maximized", L"always"};
 static void readEditOptions() {
@@ -73,6 +73,7 @@ static void applyEditOptions() {
     panelOpacity = ui::highContrast() ? 100 : editOptions[C::OptOpacity];
     panelMargin = editOptions[C::OptMargin];
     glassOn = editOptions[C::OptGlass] != 0;
+    panelIslands = editOptions[C::OptIslands] != 0;
     spaces = editOptions[C::OptDesktops];
     wheelSwitch = editOptions[C::OptWheel] != 0;
     groupOn = editOptions[C::OptGroup] != 0;

@@ -43,6 +43,34 @@ int main() {
     panel::Metrics compact;compact.vertical=true;compact.width=44;compact.height=1080;compact.cellPercent=86;
     auto compactLayout=panel::compute(compact);
     ok &= compactLayout.clock.top-panel::scale(8,96)==compact.height-panel::trayInsetVertical(compact.margin,96);
+    // Islands: the task strip is a plate of its own; plates stay inside the bar, never overlap, keep a see-through gap and cover every part.
+    size_t islandCases = 0;
+    for (int width : {720, 960, 1920}) for (int dpi : {96, 144, 192}) for (int tasks : {0, 3, 40}) for (bool vertical : {false, true}) for (bool edit : {false, true}) {
+        panel::Metrics m;
+        m.editing = edit;
+        m.width = panel::scale(vertical ? 58 : width, dpi);
+        m.height = panel::scale(vertical ? width : 58, dpi);
+        m.dpi = dpi; m.tasks = tasks; m.tray = panel::scale(150, dpi); m.vertical = vertical; m.islands = true;
+        auto l = panel::compute(m);
+        auto plain = m; plain.islands = false;
+        if (l.islands.empty()) { ok &= panel::compute(plain).islands.empty(); continue; } // too tight: the ordinary bar
+        ++islandCases;
+        ok &= l.islands.size() >= 2 && l.islands.size() <= 3;
+        for (auto r : l.islands) ok &= nonempty(r) && inside(r, l.bar);
+        for (size_t i = 1; i < l.islands.size(); ++i) {
+            RECT a = l.islands[i - 1], b = l.islands[i];
+            int gap = vertical ? b.top - a.bottom : b.left - a.right;
+            ok &= gap >= panel::scale(8, dpi) - 1;
+        }
+        for (auto r : l.block) {
+            if (!nonempty(r)) continue;
+            bool covered = false;
+            for (auto isl : l.islands) covered |= inside(r, isl);
+            ok &= covered;
+        }
+    }
+    ok &= islandCases > 0;
+    printf("%s %zu panel island cases\n", ok ? "PASS" : "FAIL", islandCases);
     printf("%s %zu panel layout cases plus empty compact task area\n", ok ? "PASS" : "FAIL", cases);
     return ok ? 0 : 1;
 }

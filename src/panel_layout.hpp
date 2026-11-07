@@ -74,6 +74,7 @@ struct Layout {
     int hiddenTasks = 0;
     std::vector<RECT> spaces, tasks;
     RECT block[BlockCount]{}; // the whole strip of each part across the bar (hit areas of the edit mode); empty = not shown
+    std::vector<RECT> islands; // `[appearance] panelIslands=1`: the floating plates the bar is drawn as (empty = one plate, `bar`)
 };
 // `vertical` is a panel on the left or right edge: the same parts stacked in a column, `tray` is then the height
 // of the embedded tray instead of its width.
@@ -89,6 +90,7 @@ struct Metrics {
     int lengthPercent = 100, align = 1;
     int radius = 0; // corner radius in dp: a round end needs room, so the first and the last part keep away from it
     unsigned hidden = 0; // parts that are not shown (edit mode still lays them out so they can be brought back)
+    bool islands = false; // separate floating plates: the window-button strip is an island of its own, the parts either side of it share one
 };
 enum class Edge { Top, Bottom, Left, Right };
 inline bool isVertical(Edge e) { return e == Edge::Left || e == Edge::Right; }
@@ -181,7 +183,23 @@ inline Layout computeLegacy(const Metrics& m) {
         ++shown;
         fixed += doneLength;
     }
-    int gaps = std::max(0, shown - 1) * gap;
+    // Islands (not while editing): a part before or after the task strip sits on another plate. The plates reach `grow` past their parts, so
+    // the gap between the parts grows by twice that and the see-through gap between two plates stays the usual 8 dp.
+    const bool islands = m.islands && !m.editing;
+    const int grow = scale(6, m.dpi);
+    auto gapBetween = [&](Block before, Block after) { return islands && (before == Block::Tasks || after == Block::Tasks) ? gap + 2 * grow : gap; };
+    int gaps = 0;
+    {
+        bool first = true;
+        Block before = Block::Logo;
+        for (auto b : order) {
+            if (skip(b)) continue;
+            if (!first) gaps += gapBetween(before, b);
+            first = false;
+            before = b;
+        }
+    }
+    if (m.editing) gaps = std::max(0, shown - 1) * gap; // (the Done button counts as a part)
     // The length of the bar: what the parts need at the least, what they need to show every window, or a share of the edge.
     int fullLength = fullTo - fullFrom, least = startPad + fixed + gaps + endPad;
     int natural = least + (tasksShown ? std::max(m.tasks, m.editing ? 2 : 0) * (cell + small) + scale(8, m.dpi) + small : 0);
@@ -207,9 +225,17 @@ inline Layout computeLegacy(const Metrics& m) {
         return v ? RECT{pillAt, at, pillAt + pill, at + length} : RECT{at, pillAt, at + length, pillAt + pill};
     };
     int at = from;
+    bool placed = false;
+    Block before = Block::Logo;
+    std::vector<std::pair<int, int>> runs; // along-the-bar start and end of the parts of each island
     for (auto b : order) {
         if (skip(b)) continue;
         int length = b == Block::Tasks ? tasksLength : lengthOf(b);
+        if (placed) at += gapBetween(before, b);
+        if (!placed || gapBetween(before, b) != gap) runs.push_back({at, at});
+        runs.back().second = at + length;
+        placed = true;
+        before = b;
         l.block[(int)b] = strip(at, length);
         switch (b) {
             case Block::Logo: l.logo = pillRect(at, length); break;
@@ -232,9 +258,15 @@ inline Layout computeLegacy(const Metrics& m) {
                 break;
             }
         }
-        at += length + gap;
+        at += length;
     }
-    if (doneLength) l.done = pillRect(at, doneLength);
+    if (doneLength) l.done = pillRect(at + gap, doneLength);
+    if (islands && runs.size() > 1) {
+        for (size_t i = 0; i < runs.size(); ++i) {
+            int a = i == 0 ? barFrom : runs[i].first - grow, z = i + 1 == runs.size() ? barFrom + barLength : runs[i].second + grow;
+            l.islands.push_back(strip(a, z - a));
+        }
+    }
     return l;
 }
 inline Layout compute(const Metrics& m) {
@@ -280,10 +312,20 @@ inline Layout compute(const Metrics& m) {
             if (masked((Block)i)) sizes[i] = 0;
     };
     bool overflow = false;
+    // Islands: as in computeLegacy, the parts either side of the task strip sit on other plates, which reach `grow` past their parts.
+    const int grow = scale(6,m.dpi);
+    auto gapBetween = [&](Block before,Block after) { return m.islands && (before==Block::Tasks || after==Block::Tasks) ? gap+2*grow : gap; };
     auto total = [&] {
         update();
         int sum = 0, count = 0;
-        for (auto b : order) if (!hidden[(int)b] && sizes[(int)b]) { sum += sizes[(int)b]; ++count; }
+        bool first = true;
+        Block before = Block::Logo;
+        for (auto b : order) if (!hidden[(int)b] && sizes[(int)b]) {
+            sum += sizes[(int)b]; ++count;
+            if (!first) sum += gapBetween(before,b)-gap;
+            first = false;
+            before = b;
+        }
         if (m.editing) { sum += done+cancel+reset; count += 3; }
         if (overflow) { sum += more; ++count; }
         return sum+std::max(0,count-1)*gap;
@@ -313,10 +355,18 @@ inline Layout compute(const Metrics& m) {
     auto strip = [&](int at,int size) { return v ? RECT{l.bar.left,at,l.bar.right,at+size} : RECT{at,l.bar.top,at+size,l.bar.bottom}; };
     auto cell = [&](int at,int size) { return v ? RECT{pillAt,at,pillAt+pill,at+size} : RECT{at,pillAt,at+size,pillAt+pill}; };
     int at = from;
+    bool placed = false;
+    Block before = Block::Logo;
+    std::vector<std::pair<int,int>> runs;
     for (auto b : order) {
         int n = sizes[(int)b];
         if (hidden[(int)b]) { if (n) l.overflow.push_back(b); continue; }
         if (!n) continue;
+        if (placed) at += gapBetween(before,b)-gap; // the gap that follows every part is added below; islands make some of them wider
+        if (!placed || gapBetween(before,b)!=gap) runs.push_back({at,at});
+        runs.back().second = at+n;
+        placed = true;
+        before = b;
         l.block[(int)b] = strip(at,n);
         switch (b) {
             case Block::Logo: l.logo=cell(at,n); break;
@@ -327,6 +377,13 @@ inline Layout compute(const Metrics& m) {
             case Block::Clock: l.clock=strip(at,n); break;
         }
         at += n+gap;
+    }
+    if (m.islands && runs.size() > 1) {
+        const int barFrom = v ? l.bar.top : l.bar.left, barTo = v ? l.bar.bottom : l.bar.right;
+        for (size_t i = 0; i < runs.size(); ++i) {
+            int a = i==0 ? barFrom : runs[i].first-grow, z = i+1==runs.size() ? barTo : runs[i].second+grow;
+            l.islands.push_back(strip(a,z-a));
+        }
     }
     l.hiddenTasks = std::max(0,m.tasks-(int)l.tasks.size());
     if (overflow) { l.more=cell(at,more); at+=more+gap; }

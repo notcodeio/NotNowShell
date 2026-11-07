@@ -203,6 +203,7 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
     m.lengthPercent = lengthPercent;
     m.align = panelAlign;
     m.radius = panelRadius;
+    m.islands = panelIslands && !glassOn; // the blur window under the bar is one piece: glass keeps a single plate
     return panel::compute(m);
 }
 static int panelInputRadius(const Panel* p, const RECT& bar) {
