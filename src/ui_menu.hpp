@@ -52,6 +52,7 @@ struct Menu {
     Press press; // the row under the held button (the ui::press rule); the menu acts on release
     RECT card{};
     int sel = -1, margin = 0, result = 0;
+    int scroll = 0, maxScroll = 0, viewTop = 0, viewBottom = 0; // a list taller than the screen scrolls inside the card (wheel, arrows)
     float open = 0.f;
     bool closing = false; // dismissed without a choice: the card fades out before the window goes
     bool done = false, closeAll = false, childOpen = false, indent = false, nested = false;
@@ -75,14 +76,23 @@ inline void accessibilitySync(Menu& menu) {
         LONG state = selectable(item) ? STATE_SYSTEM_FOCUSABLE : STATE_SYSTEM_UNAVAILABLE;
         if (!item.sub.empty()) state |= STATE_SYSTEM_HASPOPUP;
         if (item.detail == L"✓") state |= STATE_SYSTEM_CHECKED;
+        RECT shown = menu.rows[index];
+        OffsetRect(&shown, 0, -menu.scroll);
         items.push_back({(LONG)index + 1, item.separator ? ROLE_SYSTEM_SEPARATOR : ROLE_SYSTEM_MENUITEM, state,
-                         selectable(item) ? (UINT)(a11y::Focus | a11y::Activate) : 0, menu.rows[index],
+                         selectable(item) ? (UINT)(a11y::Focus | a11y::Activate) : 0, shown,
                          item.label.c_str(), item.detail.c_str(), (item.description.empty() ? item.detail : item.description).c_str(), item.label.c_str(), L""});
     }
     a11y::View view;
     view.active = !menu.done && !menu.childOpen; view.role = ROLE_SYSTEM_MENUPOPUP;
     view.name = L"NotNow Shell"; view.items = items.data(); view.count = (UINT)items.size(); view.focus = menu.sel + 1;
     menu.accessible.update(view);
+}
+inline void reveal(Menu& m) {
+    if (m.maxScroll <= 0 || m.sel < 0 || m.sel >= (int)m.rows.size()) return;
+    const RECT& r = m.rows[m.sel];
+    if (r.top - m.scroll < m.viewTop) m.scroll = r.top - m.viewTop;
+    else if (r.bottom - m.scroll > m.viewBottom) m.scroll = r.bottom - m.viewBottom;
+    m.scroll = std::clamp(m.scroll, 0, m.maxScroll);
 }
 inline void step(Menu& m, int direction) {
     int n = (int)m.items->size();
@@ -91,6 +101,7 @@ inline void step(Menu& m, int direction) {
         i = i < 0 ? (direction > 0 ? 0 : n - 1) : (i + direction + n) % n;
         if (selectable((*m.items)[i])) {
             m.sel = i;
+            reveal(m);
             return;
         }
     }
@@ -129,9 +140,14 @@ inline void paint(Menu& m) {
         c.stroke(card, radius::Card, c.fg(alpha::Border));
     }
     float iconSize = 18 * s, pad = space::Medium * s;
+    bool scrolls = m.maxScroll > 0;
+    if (scrolls) dc->PushAxisAlignedClip(D2D1::RectF(card.left, (float)m.viewTop, card.right, (float)m.viewBottom), D2D1_ANTIALIAS_MODE_ALIASED);
     for (size_t i = 0; i < m.items->size(); ++i) {
         const auto& item = (*m.items)[i];
         auto r = render::rect(m.rows[i]);
+        r.top -= (float)m.scroll;
+        r.bottom -= (float)m.scroll;
+        if (scrolls && (r.bottom < (float)m.viewTop || r.top > (float)m.viewBottom)) continue;
         if (item.separator) {
             divider(c, r.left + pad, r.right - pad, (r.top + r.bottom) / 2);
             continue;
@@ -171,12 +187,21 @@ inline void paint(Menu& m) {
         }
         if (!item.sub.empty()) chevron(c, r.right - pad - 2 * s, (r.top + r.bottom) / 2, true, c.ink(c.fg(.6f), lit));
     }
+    if (scrolls) {
+        dc->PopAxisAlignedClip();
+        // A thin thumb on the right edge shows that the list goes on.
+        float track = (float)(m.viewBottom - m.viewTop), content = track + (float)m.maxScroll;
+        float thumb = std::max(24 * s, track * track / content);
+        float top = (float)m.viewTop + (track - thumb) * (float)m.scroll / (float)m.maxScroll;
+        c.fill(D2D1::RectF(card.right - 6 * s, top, card.right - 3 * s, top + thumb), 1.5f, c.fg(.35f));
+    }
     dc->PopLayer();
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
     m.surface.end();
 }
 inline int rowAt(const Menu& m, int x, int y) {
-    POINT p{x, y};
+    if (m.maxScroll > 0 && (y < m.viewTop || y > m.viewBottom)) return -1;
+    POINT p{x, y + m.scroll};
     for (size_t i = 0; i < m.rows.size(); ++i)
         if (PtInRect(&m.rows[i], p) && selectable((*m.items)[i])) return (int)i;
     return -1;
@@ -212,8 +237,8 @@ inline void activate(Menu& m, int index) {
     GetWindowRect(m.window, &window);
     MenuPlacement where;
     where.hasBeside = true;
-    where.beside = {window.left + m.rows[index].left, window.top + m.rows[index].top, window.left + m.rows[index].right,
-                    window.top + m.rows[index].bottom};
+    where.beside = {window.left + m.rows[index].left, window.top + m.rows[index].top - m.scroll, window.left + m.rows[index].right,
+                    window.top + m.rows[index].bottom - m.scroll};
     where.parent = {window.left + m.card.left, window.top + m.card.top, window.left + m.card.right, window.top + m.card.bottom};
     KillTimer(m.window, HoverTimer);
     m.hoverRow = -1;
@@ -355,6 +380,18 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             }
             return 0;
         }
+        case WM_MOUSEWHEEL: {
+            if (m->maxScroll <= 0 || m->closing || m->rows.empty()) return 0;
+            int rowStep = m->rows[0].bottom - m->rows[0].top;
+            m->scroll = std::clamp(m->scroll - (int)((long long)GET_WHEEL_DELTA_WPARAM(a) * rowStep * 3 / WHEEL_DELTA), 0, m->maxScroll);
+            POINT cursor{};
+            GetCursorPos(&cursor);
+            ScreenToClient(w, &cursor);
+            int index = rowAt(*m, cursor.x, cursor.y);
+            if (index != m->sel) hoverRow(*m, index);
+            else wake(*m);
+            return 0;
+        }
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
         case WM_ACTIVATE:
             if (LOWORD(a) == WA_INACTIVE && !m->childOpen) {
@@ -442,6 +479,7 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     }
     int cardH = y + padY - m.margin;
     m.hot.assign(items.size(), 0.f);
+    m.viewTop = m.margin + padY;
     // Placement in screen pixels: the card's top-left corner.
     POINT anchor = where.hasBeside ? POINT{where.beside.right, where.beside.top} : where.at;
     HMONITOR monitor = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
@@ -449,6 +487,19 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     GetMonitorInfoW(monitor, &mi);
     RECT area = where.hasAvoid ? mi.rcMonitor : mi.rcWork;
     int gap = (int)(4 * s + .5f);
+    // A list taller than the screen keeps the card on the screen and scrolls inside it.
+    int limit = (int)(area.bottom - area.top) - 2 * gap - 2 * m.margin;
+    if (cardH > limit && limit > 4 * rowHeight) {
+        cardH = limit;
+        m.viewBottom = m.margin + cardH - padY;
+        m.maxScroll = y - m.viewBottom;
+        for (size_t i = 0; i < items.size(); ++i)
+            if (items[i].detail == L"✓" && selectable(items[i])) { // start at the ticked option, centred
+                m.sel = (int)i;
+                m.scroll = std::clamp((int)m.rows[i].top - (m.viewTop + m.viewBottom) / 2 + rowHeight / 2, 0, m.maxScroll);
+                break;
+            }
+    }
     int x = where.at.x, top = where.at.y;
     if (where.hasBeside) {
         x = where.parent.right - gap;
