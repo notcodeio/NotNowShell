@@ -633,8 +633,8 @@ struct Bar {
 static Bar mediaBar() {
     auto body = bodyRect();
     Bar b{};
-    int h = px(44), margin = px(12);
-    b.whole = RECT{body.left + margin, body.bottom - h - margin, body.right - margin, body.bottom - margin};
+    int h = px(44), margin = px(12), side = px(Pad); // the sides line up with the header and the picture
+    b.whole = RECT{body.left + side, body.bottom - h - margin, body.right - side, body.bottom - margin};
     int mid = (b.whole.top + b.whole.bottom) / 2, pad = px(8);
     b.play = RECT{b.whole.left + pad, mid - px(16), b.whole.left + pad + px(32), mid + px(16)};
     b.volume = RECT{b.whole.right - pad - px(70), mid - px(10), b.whole.right - pad, mid + px(10)};
@@ -732,7 +732,18 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
             float cx = (box.left + box.right) / 2 + panX, cy = (box.top + box.bottom) / 2 + panY - (content.kind == Kind::Media ? px(35) : 0);
             auto dest = D2D1::RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
             if (content.kind == Kind::Pdf && !content.thumbnail) c.fill(dest, 2, D2D1::ColorF(1.f, 1.f, 1.f, std::clamp(contentAmount, 0.f, 1.f))); // a page is white paper
-            rt->DrawBitmap(picture, dest, std::clamp(contentAmount, 0.f, 1.f), scale < 1.0 ? D2D1_BITMAP_INTERPOLATION_MODE_LINEAR : D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+            auto mode = scale < 1.0 ? D2D1_BITMAP_INTERPOLATION_MODE_LINEAR : D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR;
+            ID2D1BitmapBrush* brush = nullptr;
+            bool rounded = content.kind == Kind::Media || (content.kind == Kind::Image && !content.thumbnail);
+            if (rounded) // rounded corners like every card: the picture is painted through a brush (no layer, nothing kept between paints)
+                rt->CreateBitmapBrush(picture, D2D1::BitmapBrushProperties(D2D1_EXTEND_MODE_CLAMP, D2D1_EXTEND_MODE_CLAMP, mode), &brush);
+            if (brush) {
+                brush->SetTransform(D2D1::Matrix3x2F::Scale((float)scale, (float)scale) * D2D1::Matrix3x2F::Translation(dest.left, dest.top));
+                brush->SetOpacity(std::clamp(contentAmount, 0.f, 1.f));
+                float radius = ui::radius::Row * s;
+                rt->FillRoundedRectangle(D2D1::RoundedRect(dest, radius, radius), brush);
+                brush->Release();
+            } else rt->DrawBitmap(picture, dest, std::clamp(contentAmount, 0.f, 1.f), mode);
         }
     } else if (content.kind == Kind::Media) { // no poster: the sign of the kind of file
         icon(c, audioFile() ? 0xE8D6 : 0xE714, (box.left + box.right) / 2, (box.top + box.bottom) / 2 - 40 * s, 42 * s, c.fg(.4f));
@@ -828,7 +839,10 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     x = hintAt(c, x, right, cy, L"Enter", either(L"open", L"открыть"));
     x = hintAt(c, x, right, cy, L"Ctrl+C", either(L"path", L"путь"));
     if (content.kind == Kind::Pdf && content.pages > 1) hintAt(c, x, right, cy, L"PgUp PgDn", either(L"page ", L"стр. ") + std::to_wstring(content.page + 1) + either(L" of ", L" из ") + std::to_wstring(content.pages));
-    else if (showControls()) hintAt(c, x, right, cy, L"K", either(L"play / pause · J L seek", L"пауза · J L перемотка"));
+    else if (showControls()) {
+        x = hintAt(c, x, right, cy, L"K", either(L"play / pause", L"пауза"));
+        hintAt(c, x, right, cy, L"J  L", either(L"seek", L"перемотка"));
+    }
     else if (!content.pixels.empty() && (content.kind == Kind::Image || content.kind == Kind::Pdf)) hintAt(c, x, right, cy, L"+  −", either(L"zoom", L"масштаб"));
     else if (!content.lines.empty() || content.kind == Kind::Folder || content.kind == Kind::Archive) hintAt(c, x, right, cy, L"PgUp PgDn", either(L"scroll", L"прокрутка"));
 }
@@ -849,6 +863,23 @@ static void draw() {
     ui::card(c, render::rect(r));
     drawContent(rt, r);
     target.end();
+}
+// A video sets the height of the window to its own proportions, once per file (the width stays what the user chose), so no
+// wide empty bands remain above and below a landscape clip. A manual resize afterwards is respected.
+static std::wstring fittedPath;
+static void fitToVideo() {
+    if (sizing || content.kind != Kind::Media || audioFile() || content.pixels.empty() || content.thumbnail || content.width <= 0 || content.height <= 0 || fittedPath == currentPath) return;
+    fittedPath = currentPath;
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &mi)) return;
+    int workH = (int)(mi.rcWork.bottom - mi.rcWork.top);
+    double videoH = (double)(panelWidth - 2 * px(Pad)) * content.height / content.width;
+    int wanted = px(HeaderH) + px(FooterH) + 2 * px(Pad) + px(70) + (int)std::ceil(videoH);
+    int height = std::clamp(wanted, px(340), std::max(px(340), workH - px(24)));
+    if (height == panelHeight) return;
+    panelHeight = height;
+    placement.y = mi.rcWork.top + std::max<int>(px(12), (workH - panelHeight) / 2);
+    frameShown = flyouts::Shown{}; // the old size is stale: apply() gives the new one to Windows
 }
 static void tick() {
     double now = nowMs();
@@ -875,6 +906,7 @@ static void tick() {
     busy |= volumeState.animate(dt, volumeHot, volumeDrag);
     busy |= ui::approach(contentAmount, 1.f, dt, ui::time::Base);
     busy |= press.step(dt, ui::reducedMotion());
+    fitToVideo();
     if (!sizing) applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
     if (ui::popupGone(openedAt, closingAt, closing, now)) {
