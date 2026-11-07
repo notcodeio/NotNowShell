@@ -88,6 +88,7 @@ struct Panel {
     float blockShift[panel::BlockCount]{};
     long blockPos[panel::BlockCount]{};
     bool blockPosKnown = false;
+    std::wstring shownTitle; // the window title the bar last drew (Block::Title); the title timer repaints when it changes
     long grabOffset = 0, pointerAxis = 0;
     float heldPos = 0; // where the held part is drawn along the bar: eases toward the pointer every frame (a mouse reports less often than the screen refreshes)
     int heldFor = -1;  // the part `heldPos` belongs to

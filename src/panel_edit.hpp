@@ -210,6 +210,15 @@ static void resetDraftOrder() {
     rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; repaintAll();
 }
 static void changeDraftHidden(int part) {
+    if(part==(int)panel::Block::Title) { // not in the default order: the first click puts it after the windows, later clicks hide and show it
+        auto at=std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title);
+        if(at==blockOrder.end()) {
+            rememberEdit();
+            auto tasks=std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Tasks);
+            blockOrder.insert(tasks==blockOrder.end() ? blockOrder.end() : tasks+1,panel::Block::Title);
+            partsHidden&=~(1u<<part); repaintAll(); return;
+        }
+    }
     unsigned next=partsHidden^(1u<<part);
     if(panel::parseMask(panel::formatMask(next))!=next)return; // the last part on the bar cannot be hidden
     rememberEdit(); partsHidden=next; repaintAll();
@@ -243,7 +252,7 @@ static ui::PanelEditorCard::Values editorValues() {
     v.align = panelAlign;
     v.edge = (int)edge;
     v.radius = panelRadius;
-    v.hidden = partsHidden;
+    v.hidden = partsHidden | (std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title)==blockOrder.end() ? 1u<<(int)panel::Block::Title : 0u); // a part that is not on the bar reads as hidden
     std::copy(std::begin(editOptions), std::end(editOptions), v.option);
     v.canUndo = !editUndo.empty();
     for (int i = 0; i < ui::PanelEditorCard::PartCount && i < panel::BlockCount; ++i) v.parts[i] = partName((panel::Block)i);
@@ -304,7 +313,13 @@ static bool editKey(HWND,WPARAM key,bool ctrl,bool shift) {
     if(key==VK_ESCAPE) {setEditing(false);return true;}
     if(key==VK_RETURN) {finishEditing();return true;}
     if(ctrl && key=='Z') {undoEdit();return true;}
-    if(key==VK_TAB) {editSelected=(editSelected+(shift?panel::BlockCount-1:1))%panel::BlockCount;repaintAll();return true;}
+    if(key==VK_TAB) {
+        for(int tries=0;tries<panel::BlockCount;++tries) { // parts that are not on the bar (the title until it is added) are skipped
+            editSelected=(editSelected+(shift?panel::BlockCount-1:1))%panel::BlockCount;
+            if(std::find(blockOrder.begin(),blockOrder.end(),(panel::Block)editSelected)!=blockOrder.end()) break;
+        }
+        repaintAll();return true;
+    }
     bool vertical=panel::isVertical(edge);
     int step=key==(vertical?VK_UP:VK_LEFT)?-1:key==(vertical?VK_DOWN:VK_RIGHT)?1:0;
     if(step) {

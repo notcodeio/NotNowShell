@@ -256,6 +256,11 @@ static void updatePanelLayout(Panel* p) {
     p->layout = layoutFor(p);
     p->taskRects = p->layout.tasks;
     trackBlockMotion(p);
+    { // the title is read twice a second while the part is on the bar
+        const RECT& t = p->layout.block[(int)panel::Block::Title];
+        if (t.right > t.left && t.bottom > t.top) SetTimer(p->w, TitleTimer, 500, nullptr);
+        else KillTimer(p->w, TitleTimer);
+    }
     // Alpha-only margins still receive mouse input across processes. A native region excludes those pixels.
     p->inputShape.apply(p->w,p->layout.bar,panelInputRadius(p,p->layout.bar));
 }

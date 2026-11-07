@@ -14,10 +14,11 @@
 namespace panel {
 #define NOTNOW_PANEL_OVERFLOW 1
 // The parts of the bar the user can put in any order (`[appearance] panelOrder=`, edit mode of the panel).
-enum class Block { Logo, Spaces, Tasks, Mode, Tray, Clock };
-constexpr int BlockCount = 6;
+// Title (the name of the window in front) is not in the default order: a bar shows it once the user adds it in the editor.
+enum class Block { Logo, Spaces, Tasks, Mode, Tray, Clock, Title };
+constexpr int BlockCount = 7;
 inline const wchar_t* blockName(Block b) {
-    static const wchar_t* names[BlockCount] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock"};
+    static const wchar_t* names[BlockCount] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock", L"title"};
     return names[(int)b];
 }
 inline std::vector<Block> defaultOrder() {
@@ -59,7 +60,7 @@ inline unsigned parseMask(const std::wstring& text) {
             if (!_wcsicmp(word.c_str(), blockName((Block)i))) mask |= 1u << i;
         from = to + 1;
     }
-    if ((mask & ((1u << BlockCount) - 1)) == (1u << BlockCount) - 1) return 0; // a bar with nothing on it is never wanted
+    if ((mask & ((1u << (BlockCount - 1)) - 1)) == (1u << (BlockCount - 1)) - 1) return 0; // a bar with nothing on it is never wanted (the title is not one of the always-present parts)
     return mask;
 }
 inline std::wstring formatMask(unsigned mask) {
@@ -69,7 +70,7 @@ inline std::wstring formatMask(unsigned mask) {
     return text;
 }
 struct Layout {
-    RECT bar{}, logo{}, mode{}, clock{}, tray{}, done{}, cancel{}, reset{}, more{};
+    RECT bar{}, logo{}, mode{}, clock{}, tray{}, title{}, done{}, cancel{}, reset{}, more{};
     std::vector<Block> overflow;
     int hiddenTasks = 0;
     std::vector<RECT> spaces, tasks;
@@ -157,7 +158,7 @@ inline Layout computeLegacy(const Metrics& m) {
     const int fullFrom = v ? l.bar.top : l.bar.left, fullTo = v ? l.bar.bottom : l.bar.right;
     int radiusPx = std::min(scale(m.radius, m.dpi), across / 2);
     int startPad = std::max(scale(v ? 6 : 8, m.dpi), radiusPx / 2), endPad = std::max(scale(v ? 10 : 6, m.dpi), radiusPx / 2); // the logo mark sits ~16 dp in, the clock text ~8 dp inside its strip: both ends look equally far from the edge
-    auto skip = [&](Block b) { return (b == Block::Tray && m.tray <= 0) || (!m.editing && (m.hidden & (1u << (int)b))); };
+    auto skip = [&](Block b) { return (b == Block::Tray && m.tray <= 0) || (b == Block::Title && v) || (!m.editing && (m.hidden & (1u << (int)b))); };
     auto order = m.order.empty() ? defaultOrder() : m.order;
     auto lengthOf = [&](Block b) {
         switch (b) {
@@ -166,6 +167,7 @@ inline Layout computeLegacy(const Metrics& m) {
             case Block::Mode: return v ? modeAcross : scale(64, m.dpi);
             case Block::Tray: return m.tray;
             case Block::Clock: return v ? clockHeightVertical(m.dpi) : scale(72, m.dpi);
+            case Block::Title: return scale(220, m.dpi); // the name of the window in front; longer names are cut with an ellipsis
             case Block::Tasks: break;
         }
         return 0;
@@ -248,6 +250,7 @@ inline Layout computeLegacy(const Metrics& m) {
                 break;
             case Block::Tray: l.tray = strip(at, length); break;
             case Block::Clock: l.clock = strip(at, length); break;
+            case Block::Title: l.title = pillRect(at, length); break;
             case Block::Tasks: {
                 int start = at + scale(8, m.dpi), end = at + length - small;
                 int room = std::max(0, end - start);
@@ -295,6 +298,7 @@ inline Layout compute(const Metrics& m) {
     int spaceCell = std::max(minimum,pill*m.cellPercent/100);
     int taskCount = std::clamp(m.tasks,0,100000), spaceCount = std::clamp(m.spaces,0,1000);
     int logo = v ? pill : scale(138,m.dpi);
+    int title = v ? 0 : scale(220,m.dpi);
     int sizes[BlockCount]{};
     bool hidden[BlockCount]{};
     const int done = m.editing ? scale(v ? 24 : 72,m.dpi) : 0;
@@ -308,6 +312,7 @@ inline Layout compute(const Metrics& m) {
         sizes[(int)Block::Mode] = scale(v ? 24 : 64,m.dpi);
         sizes[(int)Block::Clock] = scale(v ? 40 : 72,m.dpi);
         sizes[(int)Block::Tray] = std::max(0,m.tray);
+        sizes[(int)Block::Title] = title;
         for (int i = 0; i < BlockCount; ++i)
             if (masked((Block)i)) sizes[i] = 0;
     };
@@ -330,8 +335,10 @@ inline Layout compute(const Metrics& m) {
         if (overflow) { sum += more; ++count; }
         return sum+std::max(0,count-1)*gap;
     };
-    // Compression order is intentional: tasks, workspaces, then the wordmark.
+    // Compression order is intentional: the title, tasks, workspaces, then the wordmark.
     int deficit = std::max(0,total()-available);
+    title -= std::min(std::max(0,title-scale(60,m.dpi)),deficit);
+    deficit = std::max(0,total()-available);
     if (taskCount) taskCell -= std::min(taskCell-minimum,(deficit+taskCount-1)/taskCount);
     deficit = std::max(0,total()-available);
     if (spaceCount) spaceCell -= std::min(spaceCell-minimum,(deficit+spaceCount-1)/spaceCount);
@@ -342,7 +349,7 @@ inline Layout compute(const Metrics& m) {
         int excess = total()-available;
         if (taskCount) taskCount -= std::min(taskCount,(std::max(0,excess)+taskCell-1)/taskCell);
         // Whole blocks that cannot be clicked comfortably move into More. The tray is kept last.
-        for (auto b : {Block::Logo,Block::Spaces,Block::Mode,Block::Clock,Block::Tasks,Block::Tray}) {
+        for (auto b : {Block::Title,Block::Logo,Block::Spaces,Block::Mode,Block::Clock,Block::Tasks,Block::Tray}) {
             if (total() <= available) break;
             hidden[(int)b] = true;
         }
@@ -375,6 +382,7 @@ inline Layout compute(const Metrics& m) {
             case Block::Mode: l.mode=cell(at,n); break;
             case Block::Tray: l.tray=strip(at,n); break;
             case Block::Clock: l.clock=strip(at,n); break;
+            case Block::Title: l.title=cell(at,n); break;
         }
         at += n+gap;
     }

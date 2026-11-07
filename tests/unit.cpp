@@ -586,6 +586,29 @@ int main() {
         check(panel::parseMask(L"clock,logo") == ((1u << (int)panel::Block::Clock) | (1u << (int)panel::Block::Logo)) && panel::parseMask(L"") == 0 &&
                   panel::parseMask(L"logo,spaces,tasks,mode,tray,clock") == 0 && panel::formatMask(panel::parseMask(L"clock;logo")) == L"logo,clock",
               "the hidden-parts list round-trips and never hides everything");
+        { // the window title: only on the bar when it is in the order, between the windows and the badge, never on a vertical bar
+            using panel::Block;
+            panel::Metrics m;
+            m.dpi = 96; m.width = 1600; m.height = 60; m.spaces = 4; m.tasks = 3; m.tray = 120;
+            auto plain = panel::compute(m);
+            m.order = {Block::Logo, Block::Spaces, Block::Tasks, Block::Title, Block::Mode, Block::Tray, Block::Clock};
+            auto with = panel::compute(m);
+            const RECT& t = with.block[(int)Block::Title];
+            check(plain.block[(int)Block::Title].right <= plain.block[(int)Block::Title].left && t.right - t.left == 220 &&
+                      t.left >= with.block[(int)Block::Tasks].right && t.right <= with.block[(int)Block::Mode].left &&
+                      with.title.right - with.title.left == 220 && panel::parseOrder(L"logo,title").back() == Block::Clock,
+                  "title: off in the default order, 220 dp wide between the windows and the badge when listed");
+            m.hidden = 1u << (int)Block::Title;
+            check(panel::compute(m).block[(int)Block::Title].right <= panel::compute(m).block[(int)Block::Title].left, "title: a hidden title takes no room");
+            m.hidden = 0;
+            m.vertical = true; m.width = 60; m.height = 1200;
+            check(panel::compute(m).block[(int)Block::Title].bottom <= panel::compute(m).block[(int)Block::Title].top, "title: not on a vertical bar");
+            m.vertical = false; m.width = 700; m.height = 60;
+            auto tight = panel::compute(m);
+            const RECT& tt = tight.block[(int)Block::Title];
+            check(tt.right <= tt.left || (tt.right - tt.left >= 60 && tt.right <= tight.bar.right), "title: squeezed or dropped first when the bar is short, never overflowing");
+            check(panel::parseMask(L"logo,spaces,tasks,mode,tray,clock") == 0 && panel::parseMask(L"title") == (1u << (int)Block::Title), "title: hiding the title alone is allowed");
+        }
         panel::Metrics a, b;
         a.dpi = b.dpi = 96; a.width = b.width = 1920; a.height = b.height = 58; a.tasks = b.tasks = 4;
         b.lengthContent = true;

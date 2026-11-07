@@ -18,7 +18,7 @@
 namespace ui {
 class PanelEditorCard {
   public:
-    static constexpr int PartCount = 6;
+    static constexpr int PartCount = 7;
     // Settings the card changes besides the shape of the bar; the panel maps them to INI keys.
     enum Option {
         OptOpacity,      // 40..100 %
@@ -275,7 +275,7 @@ class PanelEditorCard {
                     c.box = {pad + col * (each + gap), y + row * D(38), pad + col * (each + gap) + each, y + row * D(38) + D(30)};
                     out.push_back(c);
                 }
-                y += D(38) * 3 + D(6);
+                y += D(38) * ((PartCount + 1) / 2) + D(6);
             }
             caption(tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
             chips(Choice, ChPlace, {1, 1, 1});
