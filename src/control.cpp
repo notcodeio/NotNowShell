@@ -583,7 +583,16 @@ static void draw() {
             const wchar_t* label = item.id == Lock ? tr::get(tr::PowerLock) : item.id == SleepAction ? tr::get(tr::PowerSleep)
                                    : item.id == SignOut ? tr::get(tr::PowerSignOut) : item.id == Restart ? tr::get(tr::PowerRestart)
                                                                                     : tr::get(tr::PowerShutdown);
-            ui::row(c, box, label, L"", nullptr, false, state, item.id == Restart || item.id == Shutdown); // sign out is calm: red only where data can be lost
+            bool danger = item.id == Restart || item.id == Shutdown; // sign out is calm: red only where data can be lost
+            ui::row(c, box, label, L"", nullptr, false, state, danger, 26.f * s);
+            // A glyph per action like the network rows (design pass 7.11.2026: the rows were bare text): Segoe Fluent Icons
+            // lock, moon, sign-out, restart, power.
+            wchar_t glyph = item.id == Lock ? 0xE72E : item.id == SleepAction ? 0xE708 : item.id == SignOut ? 0xF3B1 : item.id == Restart ? 0xE777 : 0xE7E8;
+            auto pressed = ui::pressedBox(box, state.press(), s);
+            float left = pressed.left + px(12);
+            RECT iconBox{(LONG)left, (LONG)pressed.top, (LONG)(left + 18 * s), (LONG)pressed.bottom};
+            render::text(c.rt, c.write, std::wstring(1, glyph), iconBox, L"Segoe Fluent Icons",
+                         15 * s, DWRITE_FONT_WEIGHT_NORMAL, danger ? render::color(style.danger) : c.fg(.8f), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
     fades.end();
