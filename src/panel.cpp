@@ -173,6 +173,8 @@ static bool middleClose = false, wheelSwitch = true, clickMinimize = true, previ
 static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
 static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Block that the bar does not show
+static bool zonedBar = false; // [appearance] panelZones: parts belong to the left / middle / right zone of the bar
+static int blockZone[panel::BlockCount]{}; // the zone of each part while zonedBar (0 left, 1 middle, 2 right)
 static bool panelIslands = false; // [appearance] panelIslands=1: the bar is drawn as separate floating plates (parts before the task strip, the strip, the parts after it)
 static bool lengthContent = false; // [appearance] panelLength=content
 static int lengthPercent = 100, panelAlign = 1; // panelLength=percent with panelLengthPercent; panelAlign start/center/end = 0/1/2
@@ -236,6 +238,8 @@ static void loadSettings() {
         panelAlign = align == L"start" ? 0 : align == L"end" ? 2 : 1;
     }
     blockOrder = panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L""));
+    zonedBar = panel::parseZones(ini(host.config, L"appearance", L"panelZones", L""), blockZone);
+    if (zonedBar) blockOrder = panel::zoneSorted(blockOrder, blockZone);
     glassOn = glass::active(host.config);
     panelOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     ui::follow(host.config); // text size and density of this module (the bar draws with the kit tokens)
@@ -354,6 +358,31 @@ static void dragBlockTo(Panel* p, POINT pt) {
     auto probe = layoutFor(p, &rest);
     bool vertical = panel::isVertical(edge);
     long at = vertical ? pt.y : pt.x;
+    if (zonedBar) { // zones: the third of the bar the pointer is in names the zone, then the place among that zone's parts
+        long from = vertical ? p->layout.bar.top : p->layout.bar.left, to = vertical ? p->layout.bar.bottom : p->layout.bar.right;
+        int zone = to > from ? (int)std::clamp((at - from) * 3 / (to - from), 0L, 2L) : 1;
+        rest = panel::zoneSorted(rest, blockZone);
+        probe = layoutFor(p, &rest);
+        size_t base = 0, place = 0;
+        for (size_t i = 0; i < rest.size(); ++i) {
+            int z = blockZone[(int)rest[i]];
+            if (z < zone) ++base;
+            if (z != zone) continue;
+            const RECT& r = probe.block[(int)rest[i]];
+            if (r.right <= r.left || r.bottom <= r.top) continue;
+            long centre = vertical ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2;
+            if (centre < at) place = i + 1 - base;
+        }
+        auto next = rest;
+        next.insert(next.begin() + base + place, held);
+        if (next == blockOrder && blockZone[(int)held] == zone) return;
+        rememberGesture(p);
+        blockZone[(int)held] = zone;
+        blockOrder = next;
+        p->blockMoved = true;
+        repaintAll();
+        return;
+    }
     size_t where = 0;
     for (size_t i = 0; i < rest.size(); ++i) {
         const RECT& r = probe.block[(int)rest[i]];

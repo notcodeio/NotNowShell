@@ -38,6 +38,7 @@ struct EditSnapshot {
     bool lengthContent=false;
     int lengthPercent=100, align=1, radius=8, edgeValue=0; // edgeValue: panel::Edge
     int options[ui::PanelEditorCard::OptionCount]{}; // the other settings of the card (opacity, margin, functions)
+    bool zoned=false; int zone[panel::BlockCount]{}; // the zones of the parts (panelZones)
     std::vector<Tasks> tasks;
 };
 // The settings of the editor card besides the bar shape (5.11.2026, owner): INI key and range per ui::PanelEditorCard::Option.
@@ -105,6 +106,7 @@ static EditSnapshot snapshotEdit() {
     EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
     s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius; s.edgeValue=(int)edge;
     std::copy(std::begin(editOptions),std::end(editOptions),s.options);
+    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone);
     for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
     return s;
 }
@@ -113,7 +115,7 @@ static void restoreEdit(const EditSnapshot& s) {
     bool moved=(int)edge!=s.edgeValue;
     bool resized=panelHeight!=s.height || moved || panelMargin!=s.options[ui::PanelEditorCard::OptMargin];
     if(moved) edge=(panel::Edge)s.edgeValue;
-    blockOrder=s.order; panelHeight=s.height;
+    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone);
     partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
     std::copy(std::begin(s.options),std::end(s.options),editOptions); applyEditOptions();
     for(auto p:panels) {
@@ -189,6 +191,10 @@ static void setEditing(bool on) {
         editPreviousFocus=nullptr; editUndo.clear();
     }
 }
+static bool zoneSame(const EditSnapshot& s) { // the zones of the draft equal those of `s`
+    if(s.zoned!=zonedBar) return false;
+    return !zonedBar || std::equal(std::begin(s.zone),std::end(s.zone),std::begin(blockZone));
+}
 static bool finishEditing() {
     if(!editing)return false;
     ConfigTransaction tx(host.config);
@@ -200,6 +206,7 @@ static bool finishEditing() {
             (partsHidden==editOriginal.hidden || (partsHidden ? tx.write(L"appearance",L"panelHidden",panel::formatMask(partsHidden)) : tx.remove(L"appearance",L"panelHidden"))) &&
             (!lengthChanged || (tx.write(L"appearance",L"panelLength",lengthContent ? L"content" : lengthPercent<100 ? L"percent" : L"full") &&
                                 (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
+            (zoneSame(editOriginal) || (zonedBar ? tx.write(L"appearance",L"panelZones",panel::formatZones(blockZone)) : tx.remove(L"appearance",L"panelZones"))) &&
             (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&
             (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) &&
             ((int)edge==editOriginal.edgeValue || tx.write(L"appearance",L"panelPosition",edge==panel::Edge::Bottom ? L"bottom" : edge==panel::Edge::Left ? L"left" : edge==panel::Edge::Right ? L"right" : L"top"));
@@ -230,8 +237,8 @@ static bool finishEditing() {
     setEditing(false); command(host,ReloadConfig); return true;
 }
 static void resetDraftOrder() {
-    if(blockOrder==panel::defaultOrder() && partsHidden==0)return;
-    rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; repaintAll();
+    if(blockOrder==panel::defaultOrder() && partsHidden==0 && !zonedBar)return;
+    rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; zonedBar=false; repaintAll();
 }
 static void changeDraftHidden(int part) {
     if(part==(int)panel::Block::Title) { // not in the default order: the first click puts it after the windows, later clicks hide and show it
@@ -246,6 +253,28 @@ static void changeDraftHidden(int part) {
     unsigned next=partsHidden^(1u<<part);
     if(panel::parseMask(panel::formatMask(next))!=next)return; // the last part on the bar cannot be hidden
     rememberEdit(); partsHidden=next; repaintAll();
+}
+// The zone of the selected part (picked on the bar): the first change turns the bar into a zoned one that looks the same, then the part
+// moves. Going towards the end of the bar it becomes the first part of the new zone, going towards the start the last one.
+static void changeDraftZone(int zone) {
+    int sel=editSelected;
+    if(sel<0 || sel>=panel::BlockCount || zone<0 || zone>2) return;
+    auto held=(panel::Block)sel;
+    if(std::find(blockOrder.begin(),blockOrder.end(),held)==blockOrder.end()) return;
+    int classic[panel::BlockCount]; panel::classicZones(blockOrder,classic);
+    if((zonedBar ? blockZone[sel] : classic[sel])==zone) return;
+    rememberEdit();
+    if(!zonedBar) { zonedBar=true; std::copy(std::begin(classic),std::end(classic),blockZone); }
+    int old=blockZone[sel];
+    blockZone[sel]=zone;
+    std::vector<panel::Block> rest;
+    for(auto b:blockOrder) if(b!=held) rest.push_back(b);
+    rest=panel::zoneSorted(rest,blockZone);
+    size_t at=0;
+    for(auto b:rest) if(blockZone[(int)b]<zone || (zone<old && blockZone[(int)b]==zone)) ++at;
+    rest.insert(rest.begin()+at,held);
+    blockOrder=rest;
+    repaintAll();
 }
 static void changeDraftLength(bool content,int percent) {
     if(lengthContent==content && lengthPercent==percent)return;
@@ -276,6 +305,12 @@ static ui::PanelEditorCard::Values editorValues() {
     v.align = panelAlign;
     v.edge = (int)edge;
     v.radius = panelRadius;
+    v.selected=std::find(blockOrder.begin(),blockOrder.end(),(panel::Block)editSelected)!=blockOrder.end() ? editSelected : -1;
+    if(v.selected>=0) {
+        int classic[panel::BlockCount]; panel::classicZones(blockOrder,classic);
+        v.selectedZone=zonedBar ? blockZone[v.selected] : classic[v.selected];
+        v.selectedName=partName((panel::Block)v.selected);
+    }
     v.hidden = partsHidden | (std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title)==blockOrder.end() ? 1u<<(int)panel::Block::Title : 0u); // a part that is not on the bar reads as hidden
     std::copy(std::begin(editOptions), std::end(editOptions), v.option);
     v.canUndo = !editUndo.empty();
@@ -325,6 +360,7 @@ static void editorShow() {
         repaintAll();
     };
     actions.togglePart = [](int part) { changeDraftHidden(part); };
+    actions.zone = [](int value) { changeDraftZone(value); };
     actions.undo = [] { undoEdit(); };
     actions.reset = [] { resetDraftOrder(); };
     actions.cancel = [] { setEditing(false); };

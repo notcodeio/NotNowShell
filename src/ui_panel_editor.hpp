@@ -53,6 +53,9 @@ class PanelEditorCard {
         int edge = 0;              // the screen edge: 0 top, 1 bottom, 2 left, 3 right
         int radius = 8;            // 0..100
         unsigned hidden = 0;       // bit per part: not shown on the bar
+        int selected = -1;         // the part held or picked on the bar (a Block), -1 = none
+        int selectedZone = -1;     // its zone: 0 left, 1 middle, 2 right
+        std::wstring selectedName; // shown in the zone caption
         bool canUndo = false;
         int option[OptionCount]{88, 8, 0, 0, 5, 1, 1, 0, 1, 0, 1, 0, 1, 0};
         std::wstring parts[PartCount];
@@ -65,6 +68,7 @@ class PanelEditorCard {
         void (*radius)(int value, bool first) = nullptr;
         void (*option)(int which, int value, bool first) = nullptr;
         void (*togglePart)(int part) = nullptr;
+        void (*zone)(int value) = nullptr; // the zone of the selected part
         void (*undo)() = nullptr;
         void (*reset)() = nullptr;
         void (*cancel)() = nullptr;
@@ -133,7 +137,7 @@ class PanelEditorCard {
   private:
     enum Role { Slider, Toggle, Choice, Part, Tab, Caption, Hint, BtnUndo, BtnReset, BtnCancel, BtnDone };
     enum SliderId { SlHeight, SlLength, SlRadius, SlOpacity, SlMargin, SlDesktops };
-    enum ChoiceId { ChEdge, ChPlace, ChAutoHide };
+    enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChZone };
     static constexpr int ToggleContent = 100; // the "length follows the content" switch; other toggles carry an Option
     struct Ctl {
         Role kind;
@@ -285,6 +289,9 @@ class PanelEditorCard {
                 }
                 y += D(38) * ((PartCount + 1) / 2) + D(6);
             }
+            caption(values_.selected < 0 ? tr::pick(L"Zone of a part: pick it on the bar first", L"Зона части: сначала выберите её на панели")
+                                         : tr::pick(L"Zone of \"", L"Зона части «") + values_.selectedName + tr::pick(L"\"", L"»"));
+            chips(Choice, ChZone, {1, 1, 1});
             caption(tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
             chips(Choice, ChPlace, {1, 1, 1});
         } else if (tab == 3) {
@@ -450,11 +457,13 @@ class PanelEditorCard {
         static const wchar_t* edgesEn[4] = {L"Top", L"Bottom", L"Left", L"Right"};
         static const wchar_t* edgesRu[4] = {L"Сверху", L"Снизу", L"Слева", L"Справа"};
         if (c.group == ChEdge) return tr::pick(edgesEn[c.index], edgesRu[c.index]);
+        if (c.group == ChZone) return c.index == 0 ? tr::pick(L"Left", L"Слева") : c.index == 1 ? tr::pick(L"Middle", L"По центру") : tr::pick(L"Right", L"Справа");
         if (c.group == ChPlace) return c.index == 0 ? tr::pick(L"Start", L"Начало") : c.index == 1 ? tr::pick(L"Middle", L"Центр") : tr::pick(L"End", L"Конец");
         return c.index == 0 ? tr::pick(L"Never", L"Никогда") : c.index == 1 ? tr::pick(L"When a window is maximized", L"Когда окно развёрнуто") : tr::pick(L"Always", L"Всегда");
     }
     bool choiceOn(const Ctl& c) const {
         if (c.group == ChEdge) return values_.edge == c.index;
+        if (c.group == ChZone) return values_.selectedZone == c.index;
         if (c.group == ChPlace) return values_.align == c.index;
         return values_.option[OptAutoHide] == c.index;
     }
@@ -467,6 +476,7 @@ class PanelEditorCard {
         if (c.kind == Slider && c.index == SlLength) return !values_.content;
         if (c.kind == BtnUndo) return values_.canUndo;
         if (c.kind == Choice && c.group == ChPlace) return values_.content || values_.percent < 100;
+        if (c.kind == Choice && c.group == ChZone) return values_.selected >= 0;
         return true;
     }
     // ---- drawing ----
@@ -613,6 +623,7 @@ class PanelEditorCard {
             case Choice:
                 if (t.group == ChEdge) { if (actions_.edge) actions_.edge(t.index); }
                 else if (t.group == ChPlace) { if (actions_.align) actions_.align(t.index); }
+                else if (t.group == ChZone) { if (actions_.zone) actions_.zone(t.index); }
                 else setOption(OptAutoHide, t.index, true);
                 break;
             case Part:
