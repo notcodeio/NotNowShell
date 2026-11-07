@@ -79,26 +79,6 @@ try {
             & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'dev\check-hardcoded-colors.ps1')
             if ($LASTEXITCODE) { throw 'Hard-coded colour check failed' }
         }
-        Invoke-TestStep 'Brand migration test build failed' {
-            & $Compiler c++ @common tests/brand_migration.cpp -o "$out\brand-migration-tests.exe" @libs
-            if ($LASTEXITCODE) { throw 'Brand migration test build failed' }
-        } -Produces "$out\brand-migration-tests.exe"
-        Invoke-TestStep 'Brand migration tests failed' {
-            & "$out\brand-migration-tests.exe"
-            if ($LASTEXITCODE) { throw 'Brand migration tests failed' }
-        } -Requires @("$out\brand-migration-tests.exe")
-        Invoke-TestStep 'Legacy ABI fixture build failed' {
-            & $Compiler c++ @common tests/brand_legacy_module.cpp -shared -o "$out\brand-legacy-module.dll"
-            if ($LASTEXITCODE) { throw 'Legacy ABI fixture build failed' }
-        } -Produces "$out\brand-legacy-module.dll"
-        Invoke-TestStep 'Brand upgrade test build failed' {
-            & $Compiler c++ @common tests/brand_upgrade.cpp -o "$out\brand-upgrade-tests.exe" -municode @libs
-            if ($LASTEXITCODE) { throw 'Brand upgrade test build failed' }
-        } -Produces "$out\brand-upgrade-tests.exe"
-        Invoke-TestStep 'Brand upgrade tests failed' {
-            & "$out\brand-upgrade-tests.exe" "$out\NotNow.exe"
-            if ($LASTEXITCODE) { throw 'Brand upgrade tests failed' }
-        } -Requires @("$out\brand-upgrade-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'Learning centre test build failed' {
             & $Compiler c++ @common tests/onboarding.cpp -o "$out\onboarding-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'Learning centre test build failed' }

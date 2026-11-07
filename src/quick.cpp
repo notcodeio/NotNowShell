@@ -1917,7 +1917,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         LocalFree(args);
     }
-    if (!paths::prepareStandalone(configPath)) return 15;
     if (nightHold) {
         int held = nightlight::runHold(configPath.c_str());
         if (SUCCEEDED(com)) CoUninitialize();

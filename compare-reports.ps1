@@ -13,8 +13,8 @@ function Metrics($report){[ordered]@{
 $am=Metrics $a;$bm=Metrics $b
 $rows=foreach($key in $am.Keys){[pscustomobject]@{Metric=$key;Before=$am[$key];After=$bm[$key];Delta=$(if($null -ne $am[$key] -and $null -ne $bm[$key]){[math]::Round($bm[$key]-$am[$key],3)}else{$null})}}
 $rows|Format-Table
-$wa=@($a.Workload|Where-Object Name -NotIn @('NotNow','AetherUI','explorer','powershell','pwsh','conhost')|ForEach-Object{"$($_.Name):$($_.Count)"})
-$wb=@($b.Workload|Where-Object Name -NotIn @('NotNow','AetherUI','explorer','powershell','pwsh','conhost')|ForEach-Object{"$($_.Name):$($_.Count)"})
+$wa=@($a.Workload|Where-Object Name -NotIn @('NotNow','explorer','powershell','pwsh','conhost')|ForEach-Object{"$($_.Name):$($_.Count)"})
+$wb=@($b.Workload|Where-Object Name -NotIn @('NotNow','explorer','powershell','pwsh','conhost')|ForEach-Object{"$($_.Name):$($_.Count)"})
 if(Compare-Object $wa $wb){Write-Warning 'Process workload changed. This is not a controlled comparison.'}
-if(@($b.Samples[-1].Processes|Where-Object Name -eq explorer).Count -and @($b.Samples[-1].Processes|Where-Object Name -In @('NotNow','AetherUI')).Count){Write-Warning 'Both Explorer and a product shell are present: overlay is not a shell replacement measurement.'}
+if(@($b.Samples[-1].Processes|Where-Object Name -eq explorer).Count -and @($b.Samples[-1].Processes|Where-Object Name -In @('NotNow')).Count){Write-Warning 'Both Explorer and a product shell are present: overlay is not a shell replacement measurement.'}
 Write-Host 'Deltas describe observations, not proven causal savings.'

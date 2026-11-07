@@ -775,7 +775,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         LocalFree(args);
     }
     target.software = true; // opens ~190 ms faster than loading the GPU driver in a fresh process
-    if (!paths::prepareStandalone(configPath)) return 15;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     WNDCLASSW wc{};
     wc.hInstance = instance;

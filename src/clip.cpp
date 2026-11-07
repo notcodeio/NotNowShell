@@ -68,7 +68,7 @@ static bool writeFileAtomic(const std::wstring& path, const void* data, size_t s
 namespace watch {
 static HWND hwnd;
 static std::vector<clip::Entry> list;
-static UINT ownFormat, legacyOwnFormat;
+static UINT ownFormat;
 static DWORD lastSequence = 0, parentPid = 0;
 // Memory-only history ([clipboard] persist=0, the default). The window is another process and reads the same files, so the
 // files stay, but as "volatile" ones (review 6.11.2026; before, a plain file kept every copied text on disk until a clean exit):
@@ -158,8 +158,7 @@ static bool read(clip::Entry& entry, std::string& bitmap) {
     }
     if (!opened) return false;
     bool keep = false;
-    if (!IsClipboardFormatAvailable(exclude) && !IsClipboardFormatAvailable(viewerIgnore) && !IsClipboardFormatAvailable(ownFormat) &&
-        !IsClipboardFormatAvailable(legacyOwnFormat)) {
+    if (!IsClipboardFormatAvailable(exclude) && !IsClipboardFormatAvailable(viewerIgnore) && !IsClipboardFormatAvailable(ownFormat)) {
         bool allowed = true;
         if (IsClipboardFormatAvailable(canInclude))
             if (auto h = GetClipboardData(canInclude))
@@ -290,7 +289,6 @@ static int run(DWORD parentId) {
     hwnd = CreateWindowExW(0, WatchClass, L"NotNow Shell clipboard", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
     if (!hwnd) return 1;
     ownFormat = RegisterClipboardFormatW(L"NotNow.Clip.Own");
-    legacyOwnFormat = RegisterClipboardFormatW(L"Shellarchy.Clip.Own"); // do not re-import the last write of the old helper
     memoryOnly = !persistSetting();
     if (!memoryOnly) load();
     else {
@@ -1167,7 +1165,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         LocalFree(args);
     }
-    if (!paths::prepareStandalone(configPath)) return 15;
     crash::testFault();
     if (watcher) {
         int code = watch::run(parent);

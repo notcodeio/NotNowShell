@@ -94,17 +94,16 @@ inline std::string serialize(const State& s) {
 }
 // False for anything that is not a complete journal (empty, torn, edited, foreign).
 inline bool parse(const std::string& text, State& out) {
-    const std::string header = "NotNow-journal 1\n", legacyHeader = "Shellarchy-journal 1\n", tail = "check=";
+    const std::string header = "NotNow-journal 1\n", tail = "check=";
     auto at = text.rfind("\n" + tail);
-    bool legacy = text.compare(0, legacyHeader.size(), legacyHeader) == 0;
-    if (at == std::string::npos || (!legacy && text.compare(0, header.size(), header) != 0)) return false;
+    if (at == std::string::npos || text.compare(0, header.size(), header) != 0) return false;
     auto body = text.substr(0, at + 1);
     auto end = text.find('\n', at + 1);
     if (end == std::string::npos || end + 1 != text.size()) return false;
     if (text.substr(at + 1 + tail.size(), end - at - 1 - tail.size()) != hex(hash(body))) return false;
     State s;
     bool pid = false;
-    size_t pos = legacy ? legacyHeader.size() : header.size();
+    size_t pos = header.size();
     while (pos < body.size()) {
         auto stop = body.find('\n', pos);
         auto line = body.substr(pos, stop - pos);

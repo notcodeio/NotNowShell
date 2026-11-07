@@ -1,6 +1,6 @@
 # Отчёт Codex — NotNow Shell, 24.10.2026
 
-Работа выполнена самостоятельно в `C:\dev\AetherUI-codex`, ветка `codex/review-2026-10-24`, исходная база `2763ba3`. Основная папка/ветка владельца не менялись; оттуда только читались компилятор и четыре reference.cs. Push/merge/rebase/reset/stash/создание веток не выполнялись. Полный набор **не зелёный**: integration остановился на проверке повторного запуска работника лаунчера. Это ограничение приёмки, а не скрытый успешный результат.
+Работа выполнена самостоятельно в `C:\dev\NotNow-codex`, ветка `codex/review-2026-10-24`, исходная база `2763ba3`. Основная папка/ветка владельца не менялись; оттуда только читались компилятор и четыре reference.cs. Push/merge/rebase/reset/stash/создание веток не выполнялись. Полный набор **не зелёный**: integration остановился на проверке повторного запуска работника лаунчера. Это ограничение приёмки, а не скрытый успешный результат.
 
 ## 1. Изменения
 
@@ -25,7 +25,7 @@
 
 ## 2. Проверки
 
-Все команды — из `C:\dev\AetherUI-codex`, результаты сборки только в `build-codex`. Компилятор: `C:\dev\AetherUI\tools\compiler\ziglang\zig.exe`. До системных запусков проверялись tasklist и процессы тестов; перед полной командой чужих `*tests.exe` не обнаружено. Оба экземпляра владельца PID 2212/18372 из `C:\dev\AetherUI\build` не завершались.
+Все команды — из `C:\dev\NotNow-codex`, результаты сборки только в `build-codex`. Компилятор: `C:\dev\NotNow\tools\compiler\ziglang\zig.exe`. До системных запусков проверялись tasklist и процессы тестов; перед полной командой чужих `*tests.exe` не обнаружено. Оба экземпляра владельца PID 2212/18372 из `C:\dev\NotNow\build` не завершались.
 
 ### Целевые воспроизведения
 
@@ -39,14 +39,14 @@
 Оба последних набора, до которых полный скрипт не дошёл, собраны командами `zig c++` с теми же `testFlags`, `-municode` и Win32-библиотеками `user32/gdi32/shell32/ole32/dwmapi/advapi32/comctl32`: `tests/peek_ui.cpp → build-codex/peek-tests.exe`, `tests/panel_autohide.cpp → build-codex/panel-autohide-tests.exe`. Запущены последовательно:
 
 ```powershell
-& .\build-codex\peek-tests.exe C:\dev\AetherUI-codex\build-codex\NotNowPeek.exe
-& .\build-codex\panel-autohide-tests.exe C:\dev\AetherUI-codex\build-codex\NotNow.exe
+& .\build-codex\peek-tests.exe C:\dev\NotNow-codex\build-codex\NotNowPeek.exe
+& .\build-codex\panel-autohide-tests.exe C:\dev\NotNow-codex\build-codex\NotNow.exe
 ```
 
 Основные команды для повторения целевых проверок (подставлять абсолютный compiler из начала раздела):
 
 ```powershell
-$compilerPath = 'C:\dev\AetherUI\tools\compiler\ziglang\zig.exe'
+$compilerPath = 'C:\dev\NotNow\tools\compiler\ziglang\zig.exe'
 $testFlags = @('-std=c++17','-O2','-Wall','-Wextra','-Wno-missing-field-initializers','-Wno-cast-function-type-mismatch','-DUNICODE','-D_UNICODE','-target','x86_64-windows-gnu')
 $hardening = @('-U_LIBCPP_HARDENING_MODE','-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE')
 & $compilerPath c++ @testFlags @hardening tests/codex_regressions.cpp -o build-codex/codex-regressions.exe -luser32 -ldwmapi
@@ -83,7 +83,7 @@ helper-exit=0
 ### Полная команда — ровно один запуск
 
 ```powershell
-& powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Tests -OutputDirectory build-codex -Compiler C:\dev\AetherUI\tools\compiler\ziglang\zig.exe *> .\build-codex\full-build.log
+& powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Tests -OutputDirectory build-codex -Compiler C:\dev\NotNow\tools\compiler\ziglang\zig.exe *> .\build-codex\full-build.log
 ```
 
 Сборка EXE/DLL завершилась; hard-coded colour check прошёл (18 файлов, 97 literals). Успешно завершились 16 наборов перед integration:
@@ -129,7 +129,7 @@ Integration tests failed
 - Список/порядок задач и прямоугольники могут соответствовать разным кадрам; защита границ предотвращает чтение за размером, но не решает полностью семантику клика по переставившейся задаче. Это продолжение R06 для отдельной согласованной модели snapshot.
 - Подпись, сборка Steam depot, права/лицензии и Steamworks кабинет не проверялись практически; публичные правила сверены, ссылки находятся в ревью/плане. Собственную лицензию и происхождение reference.cs не назначал по предположению.
 - Ошибка среды при одном чтении: `rg ... src/recovery*.hpp ...` вернул `Синтаксическая ошибка в имени файла, имени папки или метке тома. (os error 123)`; затем нужные recovery.hpp/recovery_restore.hpp/recovery_journal.hpp прочитаны по явным именам. Результат не угадывался.
-- Один `apply_patch` в archive_read.hpp во время компиляции unit вернул `Failed to write file C:\dev\AetherUI-codex\src\archive_read.hpp`. После проверки содержимого и завершения чтения компилятором правка успешно применена, целевые тесты повторены. Это не оставшийся запрет. Первая ссылка web на устаревший winbase URL CallNamedPipe была недоступна, затем найден и использован актуальный официальный namedpipeapi URL.
+- Один `apply_patch` в archive_read.hpp во время компиляции unit вернул `Failed to write file C:\dev\NotNow-codex\src\archive_read.hpp`. После проверки содержимого и завершения чтения компилятором правка успешно применена, целевые тесты повторены. Это не оставшийся запрет. Первая ссылка web на устаревший winbase URL CallNamedPipe была недоступна, затем найден и использован актуальный официальный namedpipeapi URL.
 
 ## 4. Вопросы владельцу и интегратору
 

@@ -761,13 +761,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         LocalFree(args);
     }
     if (mode == 0) { // the volume mixer is its own Direct2D window
-        if (!paths::prepareStandalone(configPath)) return 15;
         auto mixerArguments = L"--config \"" + configPath + L"\"";
         launchNow(nullptr, L"NotNowMixer.exe", mixerArguments.c_str());
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
-    if (!paths::prepareStandalone(configPath)) return 15;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     if (headlessAction) {
         performAction(headlessAction);

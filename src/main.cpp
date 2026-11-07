@@ -5,8 +5,6 @@
 #include "paths.hpp"
 #include "onboarding_state.hpp"
 #include "autostart.hpp"
-#include "brand_autostart.hpp"
-#include "brand_legacy_recovery.hpp"
 #include "ini_unicode.hpp"
 #include "wallpaper_seed.hpp"
 #include "accessibility_provider.hpp"
@@ -282,7 +280,6 @@ static void syncHooks();
 // (for example via "End process tree") keep their NotNow Shell properties.
 // Return them before this core starts managing the desktop.
 static BOOL CALLBACK adoptOrphan(HWND w, LPARAM) {
-    legacyrecovery::restoreOrphan(w);
     auto owner = (DWORD)(UINT_PTR)GetPropW(w, L"NotNow.Managed");
     if (!owner || owner == GetCurrentProcessId() || recovery::controller(owner)) return TRUE;
     recovery::restore(w, (LPARAM)owner);
@@ -437,7 +434,7 @@ static void restartSelf(bool safe) {
     }
     line += safe ? L" --safe" : L" --no-safe"; // --no-safe: the restart is the user's answer, no Shift/crash offer overrides it
     line += L" --wait-for " + std::to_wstring(GetCurrentProcessId());
-    brandenv::clearSafe(); // the new core decides for itself, including when its parent used the old environment name
+    SetEnvironmentVariableW(L"NOTNOW_SAFE", nullptr); // the new core decides for itself
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (CreateProcessW(exe, line.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &pi)) {
@@ -931,17 +928,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         std::wstring key = option(L"--autostart-key", autostart::defaultKey);
         wchar_t exe[32768];
         GetModuleFileNameW(nullptr, exe, 32768);
-        auto parent = std::filesystem::path(exe).parent_path();
-        if (action == L"status") {
-            if (autostart::enabled(key)) return 0;
-            HKEY handle = nullptr; brandmigration::RegistryValue old;
-            if (RegOpenKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, KEY_QUERY_VALUE, &handle) != ERROR_SUCCESS) return 1;
-            bool enabled = brandmigration::registryValue(handle, brandmigration::LegacyName, old) && old.present && (old.type == REG_SZ || old.type == REG_EXPAND_SZ);
-            RegCloseKey(handle); return enabled ? 0 : 1;
-        }
-        auto migrated = brandmigration::autostart(key, exe, (parent / brandmigration::LegacyIni).wstring(),
-                                                  (parent / L"notnow.ini").wstring(), action == L"off");
-        if (!migrated.ok) return 13;
+        if (action == L"status") return autostart::enabled(key) ? 0 : 1;
         auto line = autostart::command(exe, true, L"");
         if (action == L"on") return autostart::apply(true, line, key) ? 0 : 12;
         if (action == L"off") return autostart::apply(false, line, key) ? 0 : 12;
@@ -953,20 +940,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         GetModuleFileNameW(nullptr, self, 32768);
         std::wstring base = self;
         base.resize(base.find_last_of(L"\\/"));
-        std::vector<std::wstring> configs;
-        if (flag(L"--config")) configs.push_back(option(L"--config", L""));
-        else if (flag(L"--user-config") && !paths::roamingAppData().empty()) {
-            auto roaming = paths::roamingAppData();
-            configs = {roaming + L"\\" + brandmigration::LegacyName + L"\\" + brandmigration::LegacyIni,
-                       roaming + L"\\NotNow\\notnow.ini"};
-        } else configs = {base + L"\\" + brandmigration::LegacyIni, base + L"\\notnow.ini"};
-        bool restored = false;
-        for (const auto& config : configs) {
-            if (configs.size() > 1 && !brandmigration::present(journal::path(config))) continue;
-            auto done = recovery::healStale(journal::path(config), cuttingConfig(config.c_str(), flag(L"--shell") || flag(L"--hot-swap")));
-            restored = restored || done.found || done.workAreas;
-        }
-        return restored ? 0 : 1; // recovery reads legacy files in place, without migrating a live owner's data
+        std::wstring config;
+        if (flag(L"--config")) config = option(L"--config", L"");
+        else if (flag(L"--user-config") && !paths::roamingAppData().empty()) config = paths::roamingAppData() + L"\\NotNow\\notnow.ini";
+        else config = base + L"\\notnow.ini";
+        auto done = recovery::healStale(journal::path(config), cuttingConfig(config.c_str(), flag(L"--shell") || flag(L"--hot-swap")));
+        return done.found || done.workAreas ? 0 : 1;
     }
     if (flag(L"--watch"))
         return recovery::watch(
@@ -985,8 +964,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     DWORD desktopBytes = 0;
     GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopName, sizeof(desktopName),
                               &desktopBytes);
-    brandmigration::Lock legacyInstance(std::wstring(brandmigration::LegacyShellMutex) + desktopName, 0);
-    if (!legacyInstance.held || legacyrecovery::activeHelper()) return 14;
     auto mutexName = L"Local\\NotNow.Shell." + std::wstring(desktopName);
     auto mutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -997,58 +974,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     GetModuleFileNameW(nullptr, path, 32768);
     root = path;
     root.resize(root.find_last_of(L"\\/"));
-    std::wstring legacyConfig;
-    if (flag(L"--config")) {
-        auto selected = std::filesystem::path(option(L"--config", L""));
-        if (!_wcsicmp(selected.filename().c_str(), brandmigration::LegacyIni) || !_wcsicmp(selected.filename().c_str(), L"notnow.ini"))
-            legacyConfig = (selected.parent_path() / brandmigration::LegacyIni).wstring();
-    } else if (flag(L"--user-config") && !paths::roamingAppData().empty())
-        legacyConfig = paths::roamingAppData() + L"\\" + brandmigration::LegacyName + L"\\" + brandmigration::LegacyIni;
-    else legacyConfig = root + L"\\" + brandmigration::LegacyIni;
-    if (!legacyConfig.empty()) {
-        auto oldJournal = journal::path(legacyConfig);
-        journal::State previous;
-        if (journal::read(oldJournal, previous) == journal::Load::Ok && !journal::ownerAlive(previous)) {
-            auto backup = oldJournal + L".before-notnow.bak";
-            if (!brandmigration::present(backup) && !brandmigration::atomicCopy(oldJournal, backup)) { CloseHandle(mutex); return 15; }
-            auto restored = recovery::healBounded(oldJournal, false);
-            if (restored.timedOut) { CloseHandle(mutex); return 16; }
-        }
-    }
-    brandmigration::deferRetirement = true;
-    configPath = root + L"\\notnow.ini";
     // --user-config: settings live in %APPDATA%\NotNow (Steam installs); --config still wins.
-    if (flag(L"--config")) configPath = paths::migrateConfig(option(L"--config", L""));
+    if (flag(L"--config")) configPath = option(L"--config", L"");
     else if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
     else configPath = paths::defaultConfig(root);
     if (configPath.empty()) {
-        MessageBoxW(nullptr, paths::migrationError.c_str(), L"NotNow Shell — migration", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, paths::migrationError.c_str(), L"NotNow Shell", MB_OK | MB_ICONERROR);
         CloseHandle(mutex); return 15;
-    }
-    if (!flag(L"--config")) {
-        auto migrated = brandmigration::localData(brandmigration::environment(L"LOCALAPPDATA"));
-        if (!migrated.ok) { MessageBoxW(nullptr, migrated.error.c_str(), L"NotNow Shell — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
-        paths::recordMigration(migrated, configPath);
     }
     writeBootEarly();
     crash::testFault();
     iniunicode::ensure(configPath); // lossless storage of non-ASCII values (names, fonts)
-    if (!brandmigration::settings(configPath, root)) { CloseHandle(mutex); return 15; }
-    if ((!flag(L"--config") || flag(L"--autostart-key")) && !flag(L"--shell") && !flag(L"--hot-swap")) {
-        auto oldConfig = legacyConfig.empty() ? configPath : legacyConfig;
-        auto migrated = brandmigration::autostart(option(L"--autostart-key", autostart::defaultKey), path, oldConfig, configPath,
-            GetPrivateProfileIntW(L"general", L"autostart", -1, configPath.c_str()) == 0);
-        if (!migrated.ok) { MessageBoxW(nullptr, migrated.error.c_str(), L"NotNow Shell — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
-    }
-    brandmigration::deferRetirement = false;
-    if (!legacyConfig.empty()) {
-        auto retired = brandmigration::config(legacyConfig, configPath);
-        if (!retired.ok) { MessageBoxW(nullptr, retired.error.c_str(), L"NotNow Shell — migration", MB_OK | MB_ICONERROR); CloseHandle(mutex); return 15; }
-    }
-    if (!flag(L"--config")) {
-        auto retired = brandmigration::localData(brandmigration::environment(L"LOCALAPPDATA"));
-        if (!retired.ok) { CloseHandle(mutex); return 15; }
-    }
     refreshThemeSeed();             // palette=material: the wallpaper hue is ready before any window reads its colours
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto")); // the core's own messages follow [ui] language too
     hotSwapMode = flag(L"--hot-swap");
@@ -1118,7 +1054,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
     } sessionMark;
     {
-        brandenv::clearSafe();
+        SetEnvironmentVariableW(L"NOTNOW_SAFE", nullptr);
         safemode::Request request;
         request.flag = flag(L"--safe");
         request.forceNormal = flag(L"--no-safe");

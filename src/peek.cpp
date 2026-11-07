@@ -1,6 +1,7 @@
 #include <winsock2.h>
 #include "common.hpp"
 #include "paths.hpp"
+#include "config_transaction.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
 #include "ui_slider.hpp"
@@ -1438,7 +1439,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         LocalFree(args);
     }
-    if (!paths::prepareStandalone(configPath)) return 15;
     crash::testFault();
     if (fromExplorer) {
         if (!top || !IsWindow(top)) return 0;

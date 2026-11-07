@@ -1,6 +1,6 @@
 # Передача работы Codex → Claude
 
-Дата сверки: 18 октября 2026, Europe/Moscow. Репозиторий: `C:\dev\AetherUI`.
+Дата сверки: 18 октября 2026, Europe/Moscow. Репозиторий: `C:\dev\NotNow`.
 Это сводка всей накопленной работы Files/тайлинга и её проверенного текущего состояния,
 а не утверждение о завершении всех этапов продукта. При передаче исходники и логи важнее старых отчётов.
 
@@ -13,7 +13,7 @@
    `git diff --stat` не показывает новые untracked-заголовки, в которых находится значительная часть реализации.
 3. Не откатывать и не присваивать весь общий diff одному агенту. Есть параллельные/чужие изменения.
    Не выполнять массовые add/commit/reset/checkout/cleanup. Историю интегрирует владелец/интегратор.
-4. Единственная разрешённая папка сборки и запуска: `C:\dev\AetherUI\build-codex`.
+4. Единственная разрешённая папка сборки и запуска: `C:\dev\NotNow\build-codex`.
    Не создавать другие build-* и не пересобирать чужие каталоги.
 5. Применять изменения к исходникам в `src`, `tests`, `docs`, а не только копировать exe/DLL.
    Build-каталог не заменяет исходники или Git-историю.
@@ -102,7 +102,7 @@
   ошибки, координаты, фокус и действия с устойчивыми ID/cookie жизненного цикла.
 - COM-провайдер находится в core, а не в выгружаемой DLL. Старый внешний клиент после unload
   безопасно отключается и не управляет новым экземпляром страницы. Проверено межпроцессно.
-- Исправлена регистрация `AetherUI.Menu`: WndProc принадлежит конкретной DLL, и класс не должен
+- Исправлена регистрация `NotNow.Menu`: WndProc принадлежит конкретной DLL, и класс не должен
   оставаться зарегистрированным через HINSTANCE core со ссылкой на уже выгруженный код.
   В launcher chooser добавлена защита от скрытия лаунчера на время открытого popup.
 
@@ -151,7 +151,7 @@
 - Невидимые столбцы нативно сворачиваются; окна остаются обычными задачами, не уходят за экран
   и не получают WS_EX_TOOLWINDOW ради сокрытия. Перед выбором есть понятное предупреждение.
 - Width/reorder/navigation/Undo, защита popup-владельцев, native restore и ограниченные попытки.
-- Ownership `AetherUI.RibbonParked` содержит PID менеджера. Пауза/выход/watchdog освобождают
+- Ownership `NotNow.RibbonParked` содержит PID менеджера. Пауза/выход/watchdog освобождают
   только собственное сворачивание, а не пользовательское.
 
 Файлы: `src/tiling_ribbon.hpp`, `src/ribbon_tiling.hpp`, интеграция windows/settings/panel/launcher.
@@ -166,7 +166,7 @@
   Есть явный chooser источника/назначения в панели и поисковые действия лаунчера.
   При отключённой панели UI обслуживается launcher fallback, без дублирования полос.
 - Неактивные окна нативно сворачиваются тем же проверенным механизмом Ribbon.
-  Метка `AetherUI.RibbonParked` намеренно общая: recovery/user-minimize уже умеют отличать владение.
+  Метка `NotNow.RibbonParked` намеренно общая: recovery/user-minimize уже умеют отличать владение.
 - Проверены реальная выгрузка/загрузка panel/launcher/windows DLL, отключение старого MSAA-провайдера,
   работа chooser после unload и независимый watchdog при crash с parked/user-minimized/hidden окнами.
 - На настоящих Brave + Files обнаружена и исправлена гонка restore acknowledgment:
@@ -182,7 +182,7 @@
 ### 1.10. Реальные приложения и безопасность тестов
 
 - Новый opt-in `tests/tiling_applications.cpp` запускает установленный Brave `155.1.97.59`
-  и настоящий AetherUIFiles, а не поддельные Chromium-class fixtures.
+  и настоящий NotNowFiles, а не поддельные Chromium-class fixtures.
 - Приватный desktop не переключается на экран пользователя. Профиль браузера новый и пустой,
   под `build-codex/application-test-PID`; при политике UserDataDir стенд отказывается запускаться.
 - Процесс запускается suspended и возобновляется только после назначения собственному kill-on-close Job.
@@ -284,7 +284,7 @@ docs/TILING-GROUPS-RESTORE-REPORT.md
 Старые отчёты описывают промежуточные состояния. Например, отсутствие UI в первом отчёте модели
 не означает его отсутствия сейчас; последний прогон и новый progress имеют приоритет.
 
-Новые/относящиеся к текущему продолжению снимки, каталог `C:\dev\AetherUI\docs\shots`:
+Новые/относящиеся к текущему продолжению снимки, каталог `C:\dev\NotNow\docs\shots`:
 
 ```text
 codex-files-kit-en.png
@@ -356,7 +356,7 @@ idle 30002.211 мс, CPU только core 31.250 мс (0.104% одного ло
 
 ### 2.2. Воспроизведение
 
-Из `C:\dev\AetherUI`, отдельный кеш Zig, только build-codex:
+Из `C:\dev\NotNow`, отдельный кеш Zig, только build-codex:
 
 ```powershell
 $env:ZIG_GLOBAL_CACHE_DIR="$PWD\.zig-cache-codex"
@@ -373,23 +373,23 @@ $env:ZIG_LOCAL_CACHE_DIR="$PWD\.zig-cache-codex\local"
 Повтор без пересборки:
 
 ```powershell
-./build-codex/tiling-application-tests.exe 'C:\dev\AetherUI\build-codex\AetherUI.exe' 'C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe' 7 2 'C:\dev\AetherUI\build-codex\AetherUIFiles.exe'
+./build-codex/tiling-application-tests.exe 'C:\dev\NotNow\build-codex\NotNow.exe' 'C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe' 7 2 'C:\dev\NotNow\build-codex\NotNowFiles.exe'
 ```
 
 Перед пересборкой остановить только core/watcher с точным executable path этой сборки:
-штатный `AetherUI.exe --quit`, ожидание выхода обоих процессов; после — запуск этой же сборки скрыто.
+штатный `NotNow.exe --quit`, ожидание выхода обоих процессов; после — запуск этой же сборки скрыто.
 Не завершать все одноимённые процессы системным wildcard. Перед/после проверить хеш рабочего INI.
 В стендах не использовать пользовательский desktop/config/profile. CMake-цели добавлены,
 но отдельный CMake build в этой работе не подтверждён; проверен Zig/build.ps1.
 
 ### 2.3. Рабочее состояние при передаче
 
-- Core и независимый watcher запущены из `C:\dev\AetherUI\build-codex\AetherUI.exe`.
-- Рабочий конфиг `C:\dev\AetherUI\build-codex\aetherui.ini`: Grid, не Ribbon/Groups.
+- Core и независимый watcher запущены из `C:\dev\NotNow\build-codex\NotNow.exe`.
+- Рабочий конфиг `C:\dev\NotNow\build-codex\aetherui.ini`: Grid, не Ribbon/Groups.
 - SHA-256, совпадающий до/после последних тестов:
   `EE83844FBDECFA924F8E1170F5528AAED43A6472109EED0A0D4F76C18B613991`.
 - В этом конфиге `indicators=layout,network,sound,battery,files`, `aetherui.ini.bak` существует.
-- `%APPDATA%\AetherUI\aetherui.ini` при текущей сверке НЕ найден. Нельзя заявлять, что первоначальное
+- `%APPDATA%\NotNow\aetherui.ini` при текущей сверке НЕ найден. Нельзя заявлять, что первоначальное
   задание про именно этот APPDATA-путь сейчас подтверждено. Не создавать его только ради отчёта:
   сначала выяснить, какой профиль пользователь хочет применять.
 - `git diff --check` проходит. Все исходные изменения находятся в общем working tree;
@@ -444,7 +444,7 @@ $env:ZIG_LOCAL_CACHE_DIR="$PWD\.zig-cache-codex\local"
 
 Короткий текст для передачи Claude:
 
-> Прими текущую работу Codex в C:\dev\AetherUI. Сначала прочитай AGENTS.md,
+> Прими текущую работу Codex в C:\dev\NotNow. Сначала прочитай AGENTS.md,
 > docs/CODEX-HANDOFF-2026-10-18.md и docs/TILING-PROGRESS.md, затем проверь status/diff/untracked
 > и последние логи. Собирай только в build-codex, сохраняй рабочий INI и чужие правки.
 > Последний full: 0 FAIL, 1 отложенный clipboard SKIP, integration 468, реальные приложения 216;

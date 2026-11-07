@@ -1214,7 +1214,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         LocalFree(args);
     }
-    if (!paths::prepareStandalone(configPath)) return 15;
     crash::testFault();
     auto kernel = GetModuleHandleW(L"kernel32.dll");
     createPc = (CreatePcFn)GetProcAddress(kernel, "CreatePseudoConsole");

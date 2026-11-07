@@ -472,7 +472,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
         LocalFree(args);
     }
-    if (!paths::prepareStandalone(configPath)) return 15;
     crash::testFault();
     if (auto open = FindWindowW(KeysClass, nullptr)) { // a second launch: a minimized keyboard comes back, an open one closes
         PostMessageW(open, IsWindowVisible(open) && !IsIconic(open) ? WM_CLOSE : WM_RESTORE, 0, 0);

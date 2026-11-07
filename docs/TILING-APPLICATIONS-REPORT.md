@@ -3,7 +3,7 @@
 ## Изменения
 
 Добавлен явно запускаемый стенд `tests/tiling_applications.cpp`. Он проверяет установленные приложения,
-а не имитацию Chromium-класса: Brave `155.1.97.59` и текущий `build-codex/AetherUIFiles.exe`.
+а не имитацию Chromium-класса: Brave `155.1.97.59` и текущий `build-codex/NotNowFiles.exe`.
 Проверены Smart/Master/Grid, явный float и возврат, логические пространства, лента,
 восстановление неактивной вкладки группы, dissolution и исходная геометрия после завершения core.
 
@@ -22,7 +22,7 @@ ApplicationIdleSeconds и сборка/запуск стенда; `CMakeLists.tx
 
 ## Изоляция
 
-- Все исполняемые файлы и тестовые данные находятся только в `C:/dev/AetherUI/build-codex`.
+- Все исполняемые файлы и тестовые данные находятся только в `C:/dev/NotNow/build-codex`.
 - Каждый прогон создаёт уникальные `application-test-PID/aetherui.ini` и пустой `browser-profile`.
   Chromium документирует [отдельный профиль через --user-data-dir](https://www.chromium.org/developers/creating-and-using-profiles/).
   При обнаружении политики UserDataDir стенд отказывается от запуска.
@@ -45,7 +45,7 @@ ApplicationIdleSeconds и сборка/запуск стенда; `CMakeLists.tx
 Повтор без пересборки, с тремя окнами браузера и Files:
 
 ```powershell
-./build-codex/tiling-application-tests.exe 'C:\dev\AetherUI\build-codex\AetherUI.exe' 'C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe' 3 2 'C:\dev\AetherUI\build-codex\AetherUIFiles.exe'
+./build-codex/tiling-application-tests.exe 'C:\dev\NotNow\build-codex\NotNow.exe' 'C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe' 3 2 'C:\dev\NotNow\build-codex\NotNowFiles.exe'
 ```
 
 После исправления smoke `build-codex/tiling-applications-ack-fix-smoke-tests.log`:

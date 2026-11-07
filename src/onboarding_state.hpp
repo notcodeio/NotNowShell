@@ -19,7 +19,7 @@ inline bool parse(const std::string& bytes, Progress& result) {
     std::istringstream input(bytes);
     std::string header, extra;
     int version = 0;
-    if (!(input >> header >> version) || (header != "NotNow-onboarding" && header != "Shellarchy-onboarding" && header != "Aether-onboarding")) return false;
+    if (!(input >> header >> version) || (header != "NotNow-onboarding")) return false;
     Progress p;
     if (version == 2) {
         int seen = 0;

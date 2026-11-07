@@ -51,7 +51,7 @@
 .\build.ps1 -Tests -OutputDirectory build-codex
 ```
 
-Лог: `C:\dev\AetherUI\build-codex\tiling-transactions-non-elevated-tests.log`, завершение 0.
+Лог: `C:\dev\NotNow\build-codex\tiling-transactions-non-elevated-tests.log`, завершение 0.
 Нет строк с отдельным словом FAIL. Есть **один SKIP clipboard** — ниже он не считается пройденным тестом.
 
 | Набор | Результат |
@@ -74,7 +74,7 @@
 пользователю задан асинхронный вопрос. Старые 28 clipboard checks не перенесены в таблицу нового прогона.
 
 В последнем прогоне SHA-256 рабочего INI до/после совпал. Оболочка и recovery watcher снова работают
-из `build-codex`; других работающих AetherUI.exe при проверке не обнаружено. `git diff --check` прошёл.
+из `build-codex`; других работающих NotNow.exe при проверке не обнаружено. `git diff --check` прошёл.
 
 Чистый микробенчмарк 20 окон (два заполненных дерева и третье пустое): копия сцены, межмониторный обмен,
 валидация и общая геометрия — p50 около 5.52 мкс, p95 средних по выборкам около 5.79 мкс в последнем прогоне.

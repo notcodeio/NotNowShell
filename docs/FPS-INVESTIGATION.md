@@ -1,11 +1,11 @@
 # Background work of the core while a fullscreen game is in front (21.10.2026)
 
-Report from the owner's check next to Dota 2: the picture, the tiling and the hidden panel are fine, but `AetherUI.exe` still spent
+Report from the owner's check next to Dota 2: the picture, the tiling and the hidden panel are fine, but `NotNow.exe` still spent
 13.5 ms of CPU per second (8.85 ms in the UI thread, three more threads 1-2 ms each). Goal: under 1 ms/s with a game in front, not more
 than before without one.
 
 ## Method (repeatable)
-`tests/game_idle.cpp` (`build.ps1 -Tests` runs it; by hand: `game-idle-tests.exe <AetherUI.exe> [--seconds N] [--report] [--breakdown] [--only name] [--sample]`).
+`tests/game_idle.cpp` (`build.ps1 -Tests` runs it; by hand: `game-idle-tests.exe <NotNow.exe> [--seconds N] [--report] [--breakdown] [--only name] [--sample]`).
 - Private desktop, fake work-area/taskbar stores, so nothing of the machine is touched. The "game" is a child process (`--fixture`): a borderless
   window the size of the monitor. A private desktop has no foreground window, so the core honours `AETHERUI_FAKE_FOREGROUND=<class>` (see `foregroundWindow()`).
 - CPU is read from the cycle counters (`QueryProcessCycleTime`/`QueryThreadCycleTime`), turned into ms at the nominal clock. Thread and process times

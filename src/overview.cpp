@@ -548,12 +548,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         LocalFree(args);
     }
     if (auto open = FindWindowW(L"NotNow.Overview", nullptr)) { // a second launch closes it
-        if (!paths::prepareStandalone(configPath)) return 15;
         PostMessageW(open, WM_CLOSE, 0, 0);
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
-    if (!paths::prepareStandalone(configPath)) return 15;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     spaces = number(configPath.c_str(), L"windows", L"workspaces", 5, 1, 9);
     controller = FindWindowW(L"NotNow.Controller", nullptr);

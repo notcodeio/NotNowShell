@@ -33,7 +33,7 @@
 
 ## Проверки
 
-Из `C:/dev/AetherUI` standalone-сборка `tests/tiling_groups_native.cpp` через Zig и запуск
+Из `C:/dev/NotNow` standalone-сборка `tests/tiling_groups_native.cpp` через Zig и запуск
 `build-codex/tiling-group-native-tests.exe` прошли: **59 native group adapter checks passed**.
 Лог: `build-codex/tiling-group-user-minimize-native-tests.log`.
 
@@ -68,7 +68,7 @@ CPU только core 31.250 мс, 0.104% одного логического CP
 
 `git diff --check` проходит. Рабочий INI побайтно сохранён, SHA-256:
 `EE83844FBDECFA924F8E1170F5528AAED43A6472109EED0A0D4F76C18B613991`.
-Core и watcher снова работают из `C:/dev/AetherUI/build-codex`.
+Core и watcher снова работают из `C:/dev/NotNow/build-codex`.
 
 ## Ограничения
 

@@ -226,7 +226,7 @@ enum Id {
     GroupsLayout, GroupUnavailable, GroupRejected,
     GroupPreviousTab, GroupNextTab, GroupAllTabs, GroupDetach, GroupUngroup, GroupTabHint, GroupJoinWith, GroupsHint, GroupUntitled,
     GroupPickSource, GroupPickTarget,
-    FilesManagerAether, FilesManagerExplorer,
+    FilesManagerNotNow, FilesManagerExplorer,
     DrawerHint, SearchPlaceholder, NoMatchTitle, NoMatchRun, FilesNothingSelected, FilesToRecycle,
     TaskClickMinimize,
     TaskPreview,

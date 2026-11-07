@@ -1,21 +1,25 @@
 # NotNow Shell — notes for Claude
 
 Lightweight Windows shell (C++17, Win32) with an Omarchy-style tiling manager, aimed at a Steam release. Language with the user: Russian.
-Module internals and past findings are NOT here: `docs/ARCHITECTURE.md` (how each module works, decisions, findings), `docs/INVESTIGATIONS.md` (unstable tests, crash dumps, perf measurements), `docs/UI-SYSTEM.md` (UI kit, motion, press rule), `AGENTS.md` (rules for all agents, real-desktop testing in section 3). Read the relevant file before touching a module.
+Read the matching file before touching a module:
+- how a module works, design decisions, "Guide window" -> `docs/ARCHITECTURE.md`
+- UI kit, motion, press rule, reduced motion -> `docs/UI-SYSTEM.md`
+- unstable tests, crash dumps, perf, status log and open items -> `docs/INVESTIGATIONS.md`
+- rules for all agents, real-desktop testing (section 3) -> `AGENTS.md`
 
 ## Owner decisions
-- Rename AetherUI -> Shellarchy (22.10.2026) and Shellarchy -> NotNow Shell (31.10.2026, owner took the pseudonym NotNow; family: NotNow Player, Terminal, Chat; exe names `NotNow*.exe`, ini `notnow.ini`, data folders `NotNow`): work directly on `main` in `C:/dev/NotNowShell` (the main folder since 2.11.2026; the old `C:/dev/AetherUI` copy is retired). Build/test in a temporary source copy under `%TEMP%`; no new `build-*` folders in the repo, no changes to the owner's `build/` INI. Contract (both hops): `docs/BRAND-MIGRATION.md`; the core migrates Shellarchy -> NotNow, `shell.ps1` also knows AetherUI. The old logon runtime stays until a deliberate `shell.ps1` Enable; a normal core start must not change the Shell policy. Entries in docs dated before 22.10.2026 are inherited history; old measurements do not certify the new build.
-- Onboarding: `NotNowOnboarding.exe` is a reference guide window built from source (`docs/ARCHITECTURE.md`, "Guide window"); old Aether-onboarding progress is still read. No video for now; future clips are recorded on a test stand, never the owner's screen.
+- Product: NotNow Shell (family: NotNow Player, Terminal, Chat; exe names `NotNow*.exe`, ini `notnow.ini`, data folders `NotNow`). Work directly on `main` in `C:/dev/NotNowShell`. Edit code only there; copy the sources to `%TEMP%` only to build/test (never edit or `git diff` in the copy); no new `build-*` folders in the repo, no changes to the owner's `build/` INI. No old product names or migration from them live in the code: do not add any. A normal core start must not change the Shell policy (only a deliberate `shell.ps1` Enable does). Docs dated before 22.10.2026 are history; old measurements do not certify the new build.
+- Onboarding: `NotNowOnboarding.exe` is a reference guide window built from source (`docs/ARCHITECTURE.md`, "Guide window"). No video for now; clips and repo/onboarding assets are recorded on a test stand, never the owner's screen (temporary screenshots for checking a change in chat are fine).
 - Release = overlay next to Explorer (`NotNow.exe --user-config`); hot swap / logon shell is experimental and later. Explorer stays the default file manager; without Explorer as shell, NotNow Files is always used.
 - Owner allows the agent to test on the real desktop, also elevated, without asking (20.10.2026). Conditions: `AGENTS.md` section 3.
 - Win+Shift+S / PrintScreen belong to Windows by default (3.11.2026, owner): `[snip] hotkeys=1` (Keys page) hands them to `NotNowSnip.exe`. Clipboard history is on by default and takes Win+V, memory-only (`[clipboard] enabled=1 persist=0`; owner 5.11.2026, was off since 3.11). Mod+R opens the launcher; the system-load tray meters are off by default and a click opens the Task Manager.
 - Removed for Steam v1 (3.11.2026, owner): own desktop (`NotNowDesktop.exe`), the file-actions tool (`NotNowActions.exe` with PDF/ZIP/7z/OCR/QR/video, libwebp/qpdf/zlib/zxing), `NotNowRun.exe`, `NotNowSystem.exe`. Git history keeps them.
 - Licence (owner, 6.11.2026): commercial, all rights reserved (`LICENSE.txt`, About shows `© 2026 NotNow`); third-party notices in `docs/THIRD-PARTY.md` + `docs/licenses/` ship in `licenses/`. Windows 10: one notice per user, then runs (`src/windows_version.hpp`).
-- Open: owner's visual acceptance and physical mixed-DPI/multi-monitor checks; code signing; installed logon Shell policy unchanged; pre-Steam review leftovers in `docs/REVIEW-2026-11-06-STEAM.md`. 22.10.2026 additions (blocked chords, Run, system load module, screenshots) are published to `build/` (29.10.2026, HEAD d2c5e0c); full suite green except known flakes ui-freeze `glide` and integration ribbon restore; game-idle after the wake-up pass of 7.11.2026: ~2.4 ms/s without a game, ~1.5-2 with one (limit 3), live ~9-11 ms/s with the owner's ini (tray meter repaint cut 7.11.2026, `docs/INVESTIGATIONS.md`); clipboard suite needs `-ElevateClipboardTests`.
+- Open items and status log: `docs/INVESTIGATIONS.md` ("Status log"), pre-Steam leftovers `docs/REVIEW-2026-11-06-STEAM.md`. Clipboard suite needs `-ElevateClipboardTests`.
 
 ## Build and test
-- `./build.ps1 -Tests` (Zig 0.15.2 `zig c++` from `tools/compiler`, x86_64-windows-gnu); add `-ElevateClipboardTests` for the clipboard suite (UAC click by the user). Must pass before commit: unit, tiling, integration (count varies with installed Store apps), hot swap, optimizer, shell, plus the per-feature suites. Report only FAIL lines and the final "checks passed" lines.
-- Test budget (owner, 23.10.2026: request limits): during work run only the suites the change touches; ONE full `build.ps1 -Tests` before the final commit, plus the live check for visible changes. Do not re-run a green suite, do not repeat runs to prove a flake (ui-freeze `glide`/`launch` fail on old baselines too: name it and move on), do not ask for UAC (`-ElevateClipboardTests`) unless the change is in the clipboard code. Unsure whether a suite is needed: ask the owner instead of running it.
+- `./build.ps1 -Tests` (Zig 0.15.2 `zig c++` from `tools/compiler`, x86_64-windows-gnu); add `-ElevateClipboardTests` for the clipboard suite (UAC click by the user). Report only FAIL lines and the final "checks passed" lines.
+- Test budget (owner, 7.11.2026): test only when the change needs it, and only the suites it touches, plus a live check for visible changes. No routine full runs, no re-runs of green suites, no repeats to prove a flake (ui-freeze `glide`/`launch` fail on old baselines too: name it and move on), no UAC (`-ElevateClipboardTests`) unless the change is in the clipboard code. Unsure whether a suite is needed: ask the owner.
 - `-OutputDirectory <dir>` builds elsewhere; `-DebugInfo` adds PDBs (see `docs/INVESTIGATIONS.md`, crash dumps). Format with the repo `.clang-format` (no include sorting).
 - A running shell locks `build\NotNow.exe`; build in the temp copy instead of killing it. Check `tasklist` before starting or `--quit`-ing: the owner's instance may run, and a second copy with another `--config` shares standalone helpers.
 - Run test exes by hand with an ABSOLUTE path to `NotNow.exe`. A failed test can leave a core/watcher holding Ctrl+Alt+Shift+F11/F12: check `Get-CimInstance Win32_Process`.
@@ -39,12 +43,8 @@ Module internals and past findings are NOT here: `docs/ARCHITECTURE.md` (how eac
 - Do not shorten the `keepWorkArea` pause (4 writes, ~11 s quiet).
 - Strings: one-off UI texts use `tr::pick(en, ru)`; the positional table only grows for shared strings. Popups/windows follow `docs/UI-SYSTEM.md` (motion tokens, press rule, reduced motion).
 
-## Finishing a task (definition of done)
-A task is closed only when all of these hold:
-1. `./build.ps1 -Tests` passes.
-2. Changes are committed with a clear message.
-3. For visible UI changes: the user has checked the result on screen (ask for a screenshot) or explicitly skipped it.
-4. New findings are added to the matching `docs/` file (not here); the "Open" line above is updated if it changed.
-Then end the reply with exactly this line, so the user knows to start a fresh session:
-`✅ ЗАДАЧА ЗАКРЫТА — можно начинать новый сеанс (/clear). Следующая задача: <one line>`
-If something blocks closing (failing test, waiting for a screenshot), say what is missing instead of that line.
+## Finishing a task
+1. Test what the change needs (see the test budget); for a visible UI change check it on screen yourself (AGENTS.md section 3) and show the owner a screenshot.
+2. New findings go to the matching `docs/` file (not here); update the status log in `docs/INVESTIGATIONS.md` if open items changed.
+3. When everything works, commit yourself with a clear message (owner, 7.11.2026). Do not push. If something does not work, say what, and do not commit.
+4. Do not write "task closed" lines; just report what was done and what is left.
