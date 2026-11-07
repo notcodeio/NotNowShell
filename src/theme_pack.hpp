@@ -49,7 +49,7 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"appearance", L"muted"},        {L"appearance", L"font"},         {L"appearance", L"panelOpacity"}, {L"appearance", L"popupOpacity"},
         {L"appearance", L"panelHeight"},  {L"appearance", L"panelMargin"},  {L"appearance", L"panelRadius"}, {L"appearance", L"panelPosition"},
         {L"appearance", L"glass"},        {L"appearance", L"danger"},       {L"appearance", L"warning"},      {L"appearance", L"monoFont"},
-        {L"appearance", L"textScale"},    {L"appearance", L"density"},      {L"appearance", L"panelOrder"},   {L"appearance", L"panelHidden"}, {L"appearance", L"panelZones"}, {L"appearance", L"panelLength"},
+        {L"appearance", L"textScale"},    {L"appearance", L"density"},      {L"appearance", L"panelOrder"},   {L"appearance", L"panelHidden"}, {L"appearance", L"panelZones"}, {L"appearance", L"panelTitleWidth"}, {L"appearance", L"panelTitleColor"}, {L"appearance", L"panelLength"},
         {L"appearance", L"panelLengthPercent"}, {L"appearance", L"panelAlign"}, {L"wallpapers", L"default"},
         {L"wallpapers", L"fit"},          {L"windows", L"corners"},        {L"windows", L"inactiveOpacity"}, {L"windows", L"gap"}};
     return keys;

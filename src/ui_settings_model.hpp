@@ -105,6 +105,10 @@ inline const std::vector<Field>& fields() {
         {3, L"appearance", L"panelAlign", L"center", Kind::Choice, 0, 0, {L"start", L"center", L"end"}},
         {3, L"clock", L"seconds", L"0", Kind::Toggle}, // 5.11.2026, owner: the clock options of the panel editor
         {3, L"clock", L"date", L"1", Kind::Toggle},
+        {3, L"clock", L"hour12", L"0", Kind::Toggle}, // 12-hour time (panel editor, Parts tab, clock picked)
+        {NoPage, L"clock", L"color", L"0", Kind::Number, 0, 2}, // text colour of the clock: 0 normal, 1 accent, 2 muted (panel editor)
+        {NoPage, L"appearance", L"panelTitleWidth", L"220", Kind::Number, 120, 400}, // width of the window title part, dp (panel editor)
+        {NoPage, L"appearance", L"panelTitleColor", L"0", Kind::Number, 0, 2},
         {3, L"mouse", L"taskPreview", L"1", Kind::Toggle},
         {3, L"mouse", L"taskGroup", L"1", Kind::Toggle},
         {3, L"mouse", L"taskClickMinimize", L"1", Kind::Toggle},

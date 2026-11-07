@@ -54,7 +54,9 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"clock", L"date", 1, 0, 1},                  {L"appearance", L"panelIslands", 0, 0, 1},
     // The widgets are names in one list (`[tray] indicators=`), not keys of their own: widgetNames below, composed by finishEditing.
     {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1},
-    {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}};
+    {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1},
+    // Settings of one part, shown when that part is picked on the bar (Parts tab of the card).
+    {L"clock", L"hour12", 0, 0, 1}, {L"appearance", L"panelTitleWidth", 220, 120, 400}, {L"appearance", L"panelTitleColor", 0, 0, 2}, {L"clock", L"color", 0, 0, 2}};
 static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"files", L"quick", L"system"};
 static bool isWidgetOption(int i) { return i >= ui::PanelEditorCard::OptWidgetLayout && i <= ui::PanelEditorCard::OptWidgetSystem; }
 static int editOptions[ui::PanelEditorCard::OptionCount]{};
@@ -91,6 +93,10 @@ static void applyEditOptions() {
     middleClose = editOptions[C::OptMiddleClose] != 0;
     clockSeconds = editOptions[C::OptClockSeconds] != 0;
     clockDateShown = editOptions[C::OptClockDate] != 0;
+    clock12 = editOptions[C::OptClock12] != 0;
+    titleWidth = editOptions[C::OptTitleWidth];
+    titleColor = editOptions[C::OptTitleColor];
+    clockColor = editOptions[C::OptClockColor];
     for (auto p : panels) {
         if (!glassOn) p->backdrop.hide();
         if (regroup) refresh(p);

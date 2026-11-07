@@ -1,10 +1,22 @@
 #pragma once
 // Part of panel.cpp: clock text and bar drawing (Direct2D and GDI)
 static std::wstring clockTime(const SYSTEMTIME& now) {
-    wchar_t text[16];
-    if (clockSeconds) swprintf(text, 16, L"%02d:%02d:%02d", now.wHour, now.wMinute, now.wSecond);
-    else swprintf(text, 16, L"%02d:%02d", now.wHour, now.wMinute);
+    wchar_t text[24];
+    int hour = now.wHour;
+    if (clock12) { // 12-hour time: no leading zero, AM / PM after it (not with seconds: the strip is 72 dp wide)
+        bool pm = hour >= 12;
+        hour = hour % 12 ? hour % 12 : 12;
+        if (clockSeconds) swprintf(text, 24, L"%d:%02d:%02d", hour, now.wMinute, now.wSecond);
+        else swprintf(text, 24, L"%d:%02d %ls", hour, now.wMinute, pm ? L"PM" : L"AM");
+        return text;
+    }
+    if (clockSeconds) swprintf(text, 24, L"%02d:%02d:%02d", hour, now.wMinute, now.wSecond);
+    else swprintf(text, 24, L"%02d:%02d", hour, now.wMinute);
     return text;
+}
+// Text colour of a part with a colour choice: 0 the normal text colour, 1 the accent, 2 muted.
+static D2D1_COLOR_F partInk(const Theme& t, int mode, float alpha) {
+    return mode == 1 ? render::color(t.accent, alpha) : render::color(t.fg, mode == 2 ? alpha * .55f : alpha);
 }
 static std::wstring clockDate(const SYSTEMTIME& now) {
     wchar_t text[64]{};
@@ -264,12 +276,12 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         RECT upper{clockPill.left, clockPill.top, clockPill.right, clockPill.top + (LONG)(clockH * .54f)};
         RECT lower{clockPill.left, clockPill.top + (LONG)(clockH * .46f), clockPill.right, clockPill.bottom};
         render::text(dc, write, clockTime(now), upper, face, ui::font::scaled(timeSize) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                     render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
+                     partInk(t, clockColor, 1.f), DWRITE_TEXT_ALIGNMENT_CENTER);
         render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
                      DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else // the time alone, centred in the pill and a little larger
         render::text(dc, write, clockTime(now), clockPill, face, ui::font::scaled(timeSize + 1.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                     render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
+                     partInk(t, clockColor, 1.f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(shiftOf(panel::Block::Title));
     if (shownPart(panel::Block::Title)) {
@@ -279,7 +291,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         if (editing && text.empty()) { text = tr::pick(L"Window title", L"Заголовок окна"); alpha = .5f; }
         RECT box = l.title;
         InflateRect(&box, -(LONG)(8 * s), 0);
-        render::text(dc, write, text, box, face, ui::font::scaled(13.f) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, alpha),
+        render::text(dc, write, text, box, face, ui::font::scaled(13.f) * s, DWRITE_FONT_WEIGHT_NORMAL, partInk(t, titleColor, alpha),
                      DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
