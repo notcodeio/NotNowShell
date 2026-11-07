@@ -18,7 +18,8 @@ static std::wstring configPath;
 static int dpi = 96, spaces = 5, current = 0;
 static RECT screen{};
 static bool closing = false, activated = false;
-static double openedAt = 0, lastTick = 0;
+static double openedAt = 0, closingAt = 0, lastTick = 0;
+static float shown = 0.f; // 0..1: how far the overview has faded in or out (the popup rule of every window)
 static vsync::Pump frames;
 enum : UINT_PTR { AnimTimer = 1, GoTimer = 2 };
 constexpr UINT GoDelay = 220;
@@ -208,7 +209,7 @@ static void placeThumbnails(int only = -1) { // only >= 0: just that card (the p
         p.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
         p.rcDestination = fit;
         p.fVisible = TRUE;
-        p.opacity = (BYTE)std::lround(255.0 * (1.0 - motion::pressDark(press.of((int)i))));
+        p.opacity = (BYTE)std::lround(255.0 * (1.0 - motion::pressDark(press.of((int)i))) * std::clamp(shown, 0.f, 1.f));
         DwmUpdateThumbnailProperties(c.thumb, &p);
         c.live = true;
     }
@@ -243,13 +244,20 @@ static void wake() {
     if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
     frames.enable(true);
 }
-static void finish() {
-    if (closing) return;
-    closing = true;
+static void leave() { // the fade-out is over (or there is none): the window goes
     for (auto& c : cards) dropThumbnail(c);
     ShowWindow(window, SW_HIDE);
     if (goWindow || goSpace >= 0) SetTimer(window, GoTimer, GoDelay, nullptr);
     else DestroyWindow(window);
+}
+static void finish() {
+    if (closing) return;
+    closing = true;
+    closingAt = nowMs();
+    if (ui::reducedMotion()) {
+        shown = 0.f;
+        leave();
+    } else wake();
 }
 // Goes to a workspace (and a window in it): the tiling module shows the workspace first, then the window is raised.
 static void go(int space, HWND w) {
@@ -356,6 +364,8 @@ static void draw() {
     c.text(tr::pick(L"Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close",
                     L"Клик: перейти · перетащить: на другой стол · средняя кнопка: закрыть · 1–9: рабочий стол · Esc: закрыть"),
            hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    if (shown < 1.f) // fade: a veil of the background colour over everything we drew (the thumbnails fade by their own opacity)
+        c.fill(D2D1::RectF(0, 0, (float)r.right, (float)r.bottom), 0.f, render::color(ui::shade(style.bg, 55), 1.f - std::clamp(shown, 0.f, 1.f)));
     target.end();
 }
 static void step() {
@@ -363,6 +373,16 @@ static void step() {
     float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
     lastTick = now;
     bool busy = false;
+    float before = shown;
+    shown = ui::popupVisible(openedAt, closingAt, closing, now);
+    if (shown != before) {
+        placeThumbnails();
+        busy = ui::popupMoving(openedAt, closingAt, closing, now);
+    }
+    if (closing && ui::popupGone(openedAt, closingAt, closing, now)) {
+        leave();
+        return;
+    }
     for (int i = 0; i < (int)cards.size(); ++i) busy |= ui::approach(cards[i].hot, i == hoverCard && !dragging ? 1.f : (i == focusCard ? .6f : 0.f), dt, ui::time::Hover);
     for (int i = 0; i < (int)panels.size(); ++i) busy |= ui::approach(panels[i].hot, i == hoverPanel ? 1.f : 0.f, dt, ui::time::Hover);
     if (int held = press.key; held != ui::Press::None) {
@@ -558,6 +578,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
+    shown = ui::reducedMotion() ? 1.f : 0.f;
     snapshot();
     openedAt = nowMs();
     SetPropW(window, L"NotNow.Overlay", (HANDLE)1); // no fullscreen game: the keyboard hooks stay on (common.hpp)

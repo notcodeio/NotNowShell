@@ -193,6 +193,43 @@ inline void draw(const ui::Canvas& c, const RECT& card, Art kind) {
             sc.label(tr::pick(L"Video", L"Видео"), 302, 110, 44, 18, ui::font::Label, c.st.fg, .85f);
             break;
         }
+        case Art::Overview: // three workspace panels with window thumbnails, the middle one chosen
+            for (int i = 0; i < 3; ++i) {
+                float x = 10 + i * 158;
+                sc.box(x, 10, 152, 124, 8, sc.tint(i == 1 ? 12 : 8));
+                sc.outline(x, 10, 152, 124, 8, i == 1 ? c.accent(.9f) : c.fg(ui::alpha::Border), i == 1 ? 2.f : 1.f);
+                sc.label(std::to_wstring(i + 1), x + 8, 14, 16, 16, ui::font::Label, i == 1 ? c.st.accent : c.st.fg, .8f);
+                sc.window(x + 10, 36, 62, 40, i == 1, 1);
+                sc.window(x + 80, 36, 62, 40, false, 1);
+                if (i != 2) sc.window(x + 10, 84, 132, 40, false, 2);
+            }
+            break;
+        case Art::Terminal:
+            sc.box(70, 10, 340, 124, 8, c.st.bg);
+            sc.outline(70, 10, 340, 124, 8, c.fg(ui::alpha::Border));
+            sc.box(70, 10, 340, 22, 8, sc.tint(14));
+            for (int i = 0; i < 3; ++i) sc.circle(84 + i * 14, 21, 3.5f, sc.tint(40));
+            sc.label(L">", 80, 44, 14, 18, ui::font::Label, c.st.accent);
+            sc.box(100, 51, 120, 4, 2, sc.tint(55));
+            sc.box(80, 70, 190, 4, 2, sc.tint(28));
+            sc.box(80, 82, 150, 4, 2, sc.tint(28));
+            sc.label(L">", 80, 98, 14, 18, ui::font::Label, c.st.accent);
+            sc.accentBox(100, 100, 8, 14, 2, 1.f);
+            break;
+        case Art::Clipboard: // a card with a list of copied things, the first one picked
+            sc.window(10, 10, 225, 124, false, 2);
+            ui::shadow(c, sc.r(250, 12, 210, 120), 8);
+            sc.box(250, 12, 210, 120, 8, c.st.bg);
+            sc.outline(250, 12, 210, 120, 8, c.fg(ui::alpha::Border));
+            for (int i = 0; i < 4; ++i) {
+                float y = 20 + i * 27;
+                if (i == 0) sc.accentBox(258, y, 194, 23, 6, .2f);
+                else sc.box(258, y, 194, 23, 6, sc.tint(10));
+                if (i == 2) sc.box(264, y + 3, 28, 17, 4, sc.tint(30));
+                else sc.box(264, y + 9, 100 + i * 14, 4, 2, sc.tint(i == 0 ? 55 : 34));
+            }
+            sc.line(236, 70, 248, 70, c.accent(), 2.f);
+            break;
         case Art::Welcome:
             sc.window(10, 10, 270, 96);
             sc.window(290, 10, 180, 45, false, 1);

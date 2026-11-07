@@ -10,7 +10,7 @@
 namespace onboarding {
 // Pages: 0 = welcome, 1 = what's new, 2.. = the sections below (in the order of the list).
 constexpr int WelcomePage = 0, NewsPage = 1, FirstSection = 2;
-enum class Art { Tiling, Spaces, Pin, Drag, Panel, Launcher, Quick, Files, Keyboard, Snip, Welcome, News };
+enum class Art { Tiling, Spaces, Pin, Drag, Overview, Panel, Launcher, Quick, Files, Keyboard, Snip, Terminal, Clipboard, Welcome, News };
 struct Key {
     const wchar_t *en, *ru;       // what the key does
     const wchar_t *key, *fallback; // [keys] name and its default, as the settings page has them
@@ -80,6 +80,15 @@ inline const std::vector<Section>& sections() {
           {L"Drag a floating window to a screen edge: it joins the layout.", L"Перетащите плавающее окно к краю экрана: оно встанет в раскладку."}},
          {{L"Make the window float", L"Сделать окно плавающим", L"float", L"Mod+F"}},
          {{L"windows", L"dragPreview", L"Highlight the place a dragged window would take.", L"Подсвечивать место, куда встанет перетаскиваемое окно."}, {L"windows", L"disableSnap", L"Switches off the snap layouts of Windows while NotNow Shell runs.", L"Отключает привязку окон Windows, пока работает NotNow Shell."}}},
+        {L"overview", 0, 2, L"\uE8A9", Art::Overview,
+         {L"Overview", L"\u041E\u0431\u0437\u043E\u0440 \u043E\u043A\u043E\u043D"},
+         {L"Every workspace and window on one screen.", L"\u0412\u0441\u0435 \u0440\u0430\u0431\u043E\u0447\u0438\u0435 \u0441\u0442\u043E\u043B\u044B \u0438 \u043E\u043A\u043D\u0430 \u043D\u0430 \u043E\u0434\u043D\u043E\u043C \u044D\u043A\u0440\u0430\u043D\u0435."},
+         {L"Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.",
+          L"\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043B\u0430\u0432\u0438\u0448\u0443 \u043E\u0431\u0437\u043E\u0440\u0430, \u0438 \u043A\u0430\u0436\u0434\u044B\u0439 \u0440\u0430\u0431\u043E\u0447\u0438\u0439 \u0441\u0442\u043E\u043B \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u043F\u0430\u043D\u0435\u043B\u044C\u044E \u0441 \u0436\u0438\u0432\u044B\u043C\u0438 \u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0430\u043C\u0438 \u0435\u0433\u043E \u043E\u043A\u043E\u043D, \u0432 \u0442\u043E\u043C \u0447\u0438\u0441\u043B\u0435 \u0441\u043F\u0440\u044F\u0442\u0430\u043D\u043D\u044B\u0445 \u043D\u0430 \u0434\u0440\u0443\u0433\u0438\u0445 \u0441\u0442\u043E\u043B\u0430\u0445. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u043E\u043A\u043D\u043E, \u0447\u0442\u043E\u0431\u044B \u0441\u0440\u0430\u0437\u0443 \u043F\u0435\u0440\u0435\u0439\u0442\u0438 \u043A \u043D\u0435\u043C\u0443, \u0438\u043B\u0438 \u043F\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0435\u0433\u043E \u043D\u0430 \u0434\u0440\u0443\u0433\u0443\u044E \u043F\u0430\u043D\u0435\u043B\u044C, \u0447\u0442\u043E\u0431\u044B \u043F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C. Esc \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442 \u043E\u0431\u0437\u043E\u0440."},
+         {{L"Click a window to go to it; middle click closes it.", L"\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u043E\u043A\u043D\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u0435\u0440\u0435\u0439\u0442\u0438 \u043A \u043D\u0435\u043C\u0443; \u0441\u0440\u0435\u0434\u043D\u044F\u044F \u043A\u043D\u043E\u043F\u043A\u0430 \u043C\u044B\u0448\u0438 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442 \u0435\u0433\u043E."},
+          {L"Drag a window onto another panel to move it there.", L"\u041F\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u043E\u043A\u043D\u043E \u043D\u0430 \u0434\u0440\u0443\u0433\u0443\u044E \u043F\u0430\u043D\u0435\u043B\u044C, \u0447\u0442\u043E\u0431\u044B \u043F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C \u0435\u0433\u043E \u0442\u0443\u0434\u0430."}},
+         {{L"Show all windows at once", L"\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0432\u0441\u0435 \u043E\u043A\u043D\u0430 \u0441\u0440\u0430\u0437\u0443", L"overview", L"Mod+Tab"}},
+         {}},
         {L"panel", 1, 3, L"\uE90E", Art::Panel,
          {L"Panel", L"Панель"},
          {L"Programs, workspaces, tray and clock in one bar.", L"Программы, столы, трей и часы в одной полосе."},
@@ -139,7 +148,23 @@ inline const std::vector<Section>& sections() {
           L"Небольшая клавиатура с английской и русской раскладками остаётся на экране и не забирает фокус у программы, в которую вы печатаете. Откройте её в быстрых настройках, перетащите куда угодно и меняйте размер за края."},
          {},
          {{L"Open quick settings", L"Открыть быстрые настройки", L"quick", L"Mod+A"}},
-         {}}};
+         {}},
+        {L"terminal", 2, 2, L"", Art::Terminal,
+         {L"Terminal", L"Терминал"},
+         {L"A command line one key away.", L"Командная строка в одно нажатие."},
+         {L"Press the terminal key and a command window opens at once, in the colours of your theme. It has tabs, runs PowerShell, the classic command prompt or any other shell you have, and takes very little memory. In Files, the same window opens right in the current folder.",
+          L"Нажмите клавишу терминала, и сразу откроется окно командной строки в цветах вашей темы. В нём есть вкладки, работает PowerShell, классическая командная строка и любая другая оболочка, а памяти он занимает совсем немного. В «Файлах» такое же окно открывается сразу в текущей папке."},
+         {},
+         {{L"Open the terminal", L"Открыть терминал", L"terminal", L"Mod+Enter"}},
+         {}},
+        {L"clipboard", 2, 8, L"", Art::Clipboard,
+         {L"Clipboard", L"Буфер обмена"},
+         {L"Paste something you copied a while ago.", L"Вставьте то, что копировали некоторое время назад."},
+         {L"Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.",
+          L"Всё, что вы копируете, запоминается, и можно открыть список, выбрать старый текст или картинку и вставить. Пароли, скопированные из менеджера паролей, не сохраняются. По умолчанию история живёт только в памяти и пропадает при выходе; её можно оставить на диске или выключить."},
+         {},
+         {{L"Open the clipboard history", L"Открыть историю буфера обмена", L"clipboard", L"Mod+V"}},
+         {{L"clipboard", L"enabled", L"NotNow keeps the history and opens it with Win+V.", L"NotNow хранит историю и открывает её по Win+V."}, {L"clipboard", L"persist", L"Keep the history on the disk after you quit.", L"Оставлять историю на диске после выхода."}, {L"clipboard", L"limit", L"How many entries are kept.", L"Сколько записей хранится."}, {L"clipboard", L"days", L"Entries older than this many days are deleted.", L"Записи старше этого числа дней удаляются."}}}};
     return all;
 }
 inline int pageCount() { return FirstSection + (int)sections().size(); }
