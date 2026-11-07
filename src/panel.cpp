@@ -171,6 +171,7 @@ static bool middleClose = false, wheelSwitch = true, clickMinimize = true, previ
 static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
 static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Block that the bar does not show
+static bool panelIslands = false; // [appearance] panelIslands=1: the bar is drawn as separate floating plates (parts before the task strip, the strip, the parts after it)
 static bool lengthContent = false; // [appearance] panelLength=content
 static int lengthPercent = 100, panelAlign = 1; // panelLength=percent with panelLengthPercent; panelAlign start/center/end = 0/1/2
 static bool editing = false; // edit mode: the parts of the bar are dragged around, nothing else reacts
@@ -224,6 +225,7 @@ static void loadSettings() {
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
     panelRadius = number(host.config, L"appearance", L"panelRadius", 8, 0, 100); // above half the bar thickness it is a capsule
     partsHidden = panel::parseMask(ini(host.config, L"appearance", L"panelHidden", L""));
+    panelIslands = GetPrivateProfileIntW(L"appearance", L"panelIslands", 0, host.config) != 0;
     {
         auto length = ini(host.config, L"appearance", L"panelLength", L"full");
         lengthContent = length == L"content";

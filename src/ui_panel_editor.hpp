@@ -34,6 +34,7 @@ class PanelEditorCard {
         OptTrayCollapse, // tray icons in a drawer
         OptClockSeconds,
         OptClockDate,
+        OptIslands,      // the bar as separate floating plates
         OptionCount
     };
     struct Values {
@@ -45,7 +46,7 @@ class PanelEditorCard {
         int radius = 8;            // 0..100
         unsigned hidden = 0;       // bit per part: not shown on the bar
         bool canUndo = false;
-        int option[OptionCount]{88, 8, 0, 0, 5, 1, 1, 0, 1, 0, 1, 0, 1};
+        int option[OptionCount]{88, 8, 0, 0, 5, 1, 1, 0, 1, 0, 1, 0, 1, 0};
         std::wstring parts[PartCount];
     };
     struct Actions {
@@ -255,6 +256,7 @@ class PanelEditorCard {
             slider(SlMargin);
             caption(tr::pick(L"Hide the panel", L"Прятать панель"));
             chips(Choice, ChAutoHide, {1, 2, 1});
+            toggle(OptIslands);
             toggle(OptGlass);
         } else if (tab == 1) {
             caption(tr::pick(L"Side of the screen", L"Сторона экрана"));
@@ -411,6 +413,7 @@ class PanelEditorCard {
     static std::wstring toggleName(int id) {
         switch (id) {
             case ToggleContent: return tr::pick(L"Length fits the content", L"Длина по содержимому");
+            case OptIslands: return tr::pick(L"Islands (separate floating blocks)", L"Острова (отдельные парящие блоки)");
             case OptGlass: return tr::pick(L"Glass (blurred background)", L"Стекло (размытие фона)");
             case OptWheel: return tr::pick(L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью листает столы");
             case OptGroup: return tr::pick(L"Windows of one program share a button", L"Окна одной программы — одной кнопкой");
