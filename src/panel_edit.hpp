@@ -50,13 +50,21 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"mouse", L"taskGroup", 1, 0, 1},             {L"mouse", L"taskAllSpaces", 0, 0, 1},
     {L"mouse", L"taskPreview", 1, 0, 1},           {L"mouse", L"taskMiddleClose", 0, 0, 1},
     {L"tray", L"collapse", 0, 0, 1},               {L"clock", L"seconds", 0, 0, 1},
-    {L"clock", L"date", 1, 0, 1},                  {L"appearance", L"panelIslands", 0, 0, 1}};
+    {L"clock", L"date", 1, 0, 1},                  {L"appearance", L"panelIslands", 0, 0, 1},
+    // The widgets are names in one list (`[tray] indicators=`), not keys of their own: widgetNames below, composed by finishEditing.
+    {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1},
+    {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}};
+static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"files", L"quick", L"system"};
+static bool isWidgetOption(int i) { return i >= ui::PanelEditorCard::OptWidgetLayout && i <= ui::PanelEditorCard::OptWidgetSystem; }
 static int editOptions[ui::PanelEditorCard::OptionCount]{};
 static const wchar_t* autoHideNames[3] = {L"off", L"maximized", L"always"};
 static void readEditOptions() {
+    auto widgets = traylayout::parse(ini(host.config, L"tray", L"indicators", L""));
     for (int i = 0; i < ui::PanelEditorCard::OptionCount; ++i) {
         const auto& k = editOptionKeys[i];
-        if (i == ui::PanelEditorCard::OptAutoHide) {
+        if (isWidgetOption(i)) {
+            editOptions[i] = std::find(widgets.begin(), widgets.end(), widgetNames[i - ui::PanelEditorCard::OptWidgetLayout]) != widgets.end();
+        } else if (i == ui::PanelEditorCard::OptAutoHide) {
             auto text = ini(host.config, k.section, k.key, L"off");
             editOptions[i] = text == L"always" ? 2 : text == L"maximized" ? 1 : 0;
         } else
@@ -195,7 +203,23 @@ static bool finishEditing() {
             (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&
             (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) &&
             ((int)edge==editOriginal.edgeValue || tx.write(L"appearance",L"panelPosition",edge==panel::Edge::Bottom ? L"bottom" : edge==panel::Edge::Left ? L"left" : edge==panel::Edge::Right ? L"right" : L"top"));
+    {   // Widgets: the names stay in the list in their order; a switched-off one leaves it, a switched-on one joins at the end.
+        bool changed=false;
+        for(int i=0; i<ui::PanelEditorCard::OptionCount; ++i)
+            if(isWidgetOption(i) && editOptions[i]!=editOriginal.options[i]) changed=true;
+        if(ok && changed) {
+            auto names=traylayout::parse(ini(host.config,L"tray",L"indicators",L""));
+            for(int i=ui::PanelEditorCard::OptWidgetLayout; i<=ui::PanelEditorCard::OptWidgetSystem; ++i) {
+                std::wstring name=widgetNames[i-ui::PanelEditorCard::OptWidgetLayout];
+                auto at=std::find(names.begin(),names.end(),name);
+                if(editOptions[i]==0 && at!=names.end()) names.erase(at);
+                else if(editOptions[i]!=0 && at==names.end()) names.push_back(name);
+            }
+            ok=tx.write(L"tray",L"indicators",traylayout::join(names));
+        }
+    }
     for(int i=0; ok && i<ui::PanelEditorCard::OptionCount; ++i) {
+        if(isWidgetOption(i)) continue;
         if(editOptions[i]==editOriginal.options[i]) continue;
         auto value=i==ui::PanelEditorCard::OptAutoHide ? std::wstring(autoHideNames[std::clamp(editOptions[i],0,2)]) : std::to_wstring(editOptions[i]);
         ok=tx.write(editOptionKeys[i].section,editOptionKeys[i].key,value);
