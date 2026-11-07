@@ -5,6 +5,7 @@
 #include "skin.hpp"
 #include <tlhelp32.h>
 #include <wincodec.h>
+#include <map>
 namespace wallpaperseed {
 // Path of the current wallpaper, or empty for a plain colour. For a slideshow Windows keeps the current frame in
 // TranscodedWallpaper, so the file's time changes with every slide.
@@ -74,6 +75,7 @@ inline std::wstring engineImage() {
     // Not running: asked again after 15 s. Running: the picture is read again only when its config.json changed (or after 30 s).
     static ULONGLONG scannedAt = 0;
     static std::wstring cachedExe, cachedImage;
+    if (GetEnvironmentVariableW(L"NOTNOW_FAKE_NO_ENGINE", nullptr, 0)) return L""; // tests on a PC where the engine runs
     static FILETIME cachedConfigTime{};
     ULONGLONG now = GetTickCount64();
     if (scannedAt) {
@@ -109,10 +111,35 @@ inline std::wstring engineImageOf(const std::wstring& exe) {
         if (!candidate.empty() && GetFileAttributesW((folder + candidate).c_str()) != INVALID_FILE_ATTRIBUTES) return folder + candidate;
     return L"";
 }
-// What the desktop really shows: Wallpaper Engine's picture while it runs, else the Windows wallpaper.
-inline std::wstring currentPath() {
+// NotNow's own wallpaper of workspace `space` (0-based): `[wallpapers] <n>=`, else `default=` (a theme pack writes that one),
+// read like wallpaper_host.hpp readConfig does (trimmed, quotes dropped, %VARIABLES% expanded). Empty when none or missing.
+inline std::wstring ownPath(const wchar_t* config, int space) {
+    if (!config || !*config) return L"";
+    auto read = [&](const std::wstring& key) {
+        wchar_t buffer[MAX_PATH * 2]{};
+        GetPrivateProfileStringW(L"wallpapers", key.c_str(), L"", buffer, MAX_PATH * 2, config);
+        std::wstring value = buffer;
+        while (!value.empty() && iswspace(value.back())) value.pop_back();
+        while (!value.empty() && iswspace(value.front())) value.erase(value.begin());
+        if (value.size() >= 2 && value.front() == L'"' && value.back() == L'"') value = value.substr(1, value.size() - 2);
+        if (value.find(L'%') != std::wstring::npos) {
+            wchar_t out[MAX_PATH * 2];
+            DWORD n = ExpandEnvironmentStringsW(value.c_str(), out, MAX_PATH * 2);
+            if (n && n <= MAX_PATH * 2) value = out;
+        }
+        return value;
+    };
+    auto path = space >= 0 && space < 9 ? read(std::to_wstring(space + 1)) : L"";
+    if (path.empty()) path = read(L"default");
+    return !path.empty() && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES ? path : L"";
+}
+// What the desktop really shows: Wallpaper Engine's picture while it runs (it covers ours), else NotNow's own wallpaper of
+// the workspace on screen, else the Windows wallpaper.
+inline std::wstring currentPath(const wchar_t* config = nullptr, int space = 0) {
     auto engine = engineImage();
-    return engine.empty() ? windowsPath() : engine;
+    if (!engine.empty()) return engine;
+    auto own = ownPath(config, space);
+    return own.empty() ? windowsPath() : own;
 }
 inline std::wstring keyFor(const std::wstring& path) {
     if (path.empty()) return L"none";
@@ -148,16 +175,30 @@ inline skin::Seed decode(const std::wstring& path) {
     return seed;
 }
 // Brings the cache up to date; true when the hue the shell should use changed (a reload of the windows is due).
-inline bool refresh() {
+// `config`/`space`: the INI and the workspace on screen, so NotNow's own per-workspace wallpaper counts (7.11.2026).
+// Decoded hues are remembered per picture for the life of the core: switching back to a workspace decodes nothing.
+inline std::map<std::wstring, skin::Seed>& decoded() {
+    static std::map<std::wstring, skin::Seed> seeds;
+    return seeds;
+}
+inline bool refresh(const wchar_t* config = nullptr, int space = 0) {
     auto cache = skin::cachePath();
-    auto path = currentPath(), key = keyFor(path);
+    auto path = currentPath(config, space), key = keyFor(path);
     wchar_t stored[2048]{};
     GetPrivateProfileStringW(L"seed", L"key", L"", stored, 2048, cache.c_str());
     if (key == stored) return false;
     auto before = skin::readSeed();
-    bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
-    auto seed = decode(path);
-    if (com) CoUninitialize();
+    skin::Seed seed;
+    auto known = decoded().find(key);
+    if (known != decoded().end())
+        seed = known->second;
+    else {
+        bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+        seed = decode(path);
+        if (com) CoUninitialize();
+        if (decoded().size() >= 32) decoded().clear();
+        decoded()[key] = seed;
+    }
     wchar_t folder[MAX_PATH]{};
     GetEnvironmentVariableW(L"LOCALAPPDATA", folder, MAX_PATH);
     CreateDirectoryW((std::wstring(folder) + L"\\NotNow").c_str(), nullptr);
