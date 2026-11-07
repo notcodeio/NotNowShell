@@ -34,6 +34,7 @@ try {
         # Everything with its own UI draws with Direct2D; the windows (tiling) module stays free of D2D/D3D imports.
         $extra = if ($module -eq 'windows') { @() } else { @('-luxtheme', '-lwindowscodecs', '-luuid', '-loleaut32', '-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp') }
         if ($module -eq 'tray') { $extra += '-lsetupapi', '-lhid' } # the charge of wireless devices (device_battery.hpp)
+        if ($module -eq 'panel') { $extra += '-lmfplat' } # ASCII video wallpaper plays through the media engine (peek_media.hpp)
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
         if ($LASTEXITCODE) { throw "Module build failed: $module" }
     }
@@ -115,7 +116,7 @@ try {
             if ($LASTEXITCODE) { throw 'Terminal tests failed' }
         } -Requires @("$out\terminal-tests.exe","$out\NotNowTerminal.exe")
         Invoke-TestStep 'Test build failed' {
-            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
+            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
             if ($LASTEXITCODE) { throw 'Test build failed' }
         } -Produces "$out\unit-tests.exe"
         Invoke-TestStep 'Tests failed' {
@@ -203,7 +204,7 @@ try {
             if ($LASTEXITCODE) { throw 'Tiling feedback UI tests failed' }
         } -Requires @("$out\tiling-ui-tests.exe")
         Invoke-TestStep 'Panel task test build failed' {
-            & $Compiler c++ @common tests/panel_tasks.cpp -o "$out\panel-tasks-tests.exe" @libs -luuid -luxtheme -lwindowscodecs -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
+            & $Compiler c++ @common tests/panel_tasks.cpp -o "$out\panel-tasks-tests.exe" @libs -luuid -luxtheme -lwindowscodecs -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -lmfplat
             if ($LASTEXITCODE) { throw 'Panel task test build failed' }
         } -Produces "$out\panel-tasks-tests.exe"
         Invoke-TestStep 'Panel task tests failed' {

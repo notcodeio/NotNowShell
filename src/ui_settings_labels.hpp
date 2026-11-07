@@ -99,8 +99,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"windows/workspaces", {L"Desktops", L"Рабочих столов"}},
         {L"windows/borderWidth", {L"Frame thickness", L"Толщина рамки"}},
         {L"windows/corners", {L"Window corners", L"Углы окон"}},
-        {L"wallart/style", {L"Style of wallpaper NotNow draws", L"Стиль обоев, которые рисует NotNow"}},
-        {L"wallart/pictureColours", {L"ASCII from a picture keeps the picture's colours (off: the theme's)", L"ASCII из картинки в её цветах (выкл. — в цветах темы)"}},
+        {L"wallart/pictureColours", {L"ASCII wallpaper keeps the colours of the picture or video (off: the theme's)", L"ASCII-обои в цветах картинки или видео (выкл. — в цветах темы)"}},
         {L"windows/inactiveOpacity", {L"Opacity of windows not in front, % (100 = solid)", L"Непрозрачность окон не в фокусе, % (100 — сплошные)"}},
         {L"windows/smartMinWidth", {L"Comfortable window width", L"Удобная ширина окна"}},
         {L"windows/smartMinHeight", {L"Comfortable window height", L"Удобная высота окна"}},
@@ -213,9 +212,9 @@ inline std::wstring fieldName(const Field& field) {
     if (field.section == L"@rules") return field.key; // a rule row is named after the rule
     if (field.section == L"@learning") return tr::pick(L"Show the guide", L"Показать обучение");
     if (field.section == L"@wallpapers") return tr::pick(L"Own wallpaper for each desktop…", L"Свои обои для каждого рабочего стола…");
-    if (field.section == L"@art") // wallpaper_art.hpp
-        return field.key == L"draw" ? tr::pick(L"Draw new wallpaper in this style (each press, another one)", L"Нарисовать новые обои в этом стиле (каждое нажатие — новые)")
-                                    : tr::pick(L"Turn my picture into ASCII wallpaper…", L"Сделать ASCII-обои из своей картинки…");
+    if (field.section == L"@art") // wallpaper_art.hpp, wallpaper_live.hpp
+        return field.key == L"video" ? tr::pick(L"Play my video as live ASCII wallpaper…", L"Живые ASCII-обои из своего видео…")
+                                     : tr::pick(L"Turn my picture into ASCII wallpaper…", L"Сделать ASCII-обои из своей картинки…");
     if (field.section == L"@safe")
         return std::wstring(safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
                                                : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме"));
@@ -266,10 +265,6 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
                                      : tr::pick(L"Never", L"Никогда");
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
-    if (field.section == L"wallart" && field.key == L"style") // wallpaper_art.hpp
-        return value == L"waves" ? tr::pick(L"Waves", L"Волны") : value == L"glow" ? tr::pick(L"Ring of light", L"Кольцо света")
-               : value == L"ascii" ? tr::pick(L"ASCII pattern", L"ASCII-узор") : value == L"rain" ? tr::pick(L"Falling characters", L"Символьный дождь")
-                                   : tr::pick(L"Aurora", L"Сияние");
     if (field.section == L"windows" && field.key == L"corners") // window_effects.hpp
         return value == L"round" ? tr::pick(L"Round", L"Скруглённые") : value == L"small" ? tr::pick(L"Slightly round", L"Слегка скруглённые")
                : value == L"square" ? tr::pick(L"Square", L"Прямые") : tr::pick(L"As Windows draws them", L"Как в Windows");

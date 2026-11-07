@@ -373,3 +373,29 @@ before/after the glide and a nudge after the restore.
   channels. Hand it a WIC bitmap (`WriteSource`). `far`/`near` are empty macros of windows.h: no variables with those names.
 - Tests: `tests/wallpaper_art_tests.hpp` (specs, layer keys, every style repeatable per seed and opaque, picture cells, shipped
   looks valid). Unit tests now link gdi32.
+
+## Own colours, live ASCII, video as ASCII (7.11.2026, owner: "always the same colours", "keep them alive", "both")
+- `art:<style>:<seed>:mix` = colours from the seed (`wallart::ownColors`: a hue and chroma from the seed, the dark material
+  palette, so text stays readable). "Draw new wallpaper" writes `:mix` unless `[wallart] themeColours=1`. With
+  `palette=material` the shell follows a `:mix` wallpaper (`wallpaper_seed` reads its accent hue; a theme-coloured `art:` is
+  still ignored, it would loop).
+- `src/wallpaper_live.hpp`: `[wallart] live=1` (default) makes ascii and rain live. The layer key gets `~live`; `decode()`
+  draws only the background (`Request::backgroundOnly`); the wallpaper thread runs `LiveTimer` at 15 fps after the crossfade,
+  steps `liveart::Scene` and draws the characters through `liveart::Painter` (white glyph atlas once per device and cell size,
+  one `ID2D1SpriteBatch` per frame; needs `ID2D1DeviceContext3`, else the still picture stays). A monitor whose desktop is
+  hidden by a maximized/fullscreen window in front is not painted; games pause it (`pauseNow`), WE in front hides it.
+- Video: `[wallpapers] default=ascii-video:<path>` (Settings, Appearance, "Play my video as live ASCII wallpaper…"). One
+  `peekmedia::Player` (media engine, hardware decode) on the wallpaper thread, muted, looping; `Player::frame(..., columns, rows)`
+  makes the GPU scale and crop (fill) each frame to the character grid, so only a few thousand pixels are read back. The panel
+  DLL links mfplat. Paused while nothing of the desktop shows.
+- Measured with `%TEMP%\nn-fx-demo\livedemo.cpp` (the same code in a plain 3840x2160 window, owner's PC): rain 3.3 % of one
+  core (3.2k sprites), drifting field 5.3 % (10k), 1280x720 H.264 video 10 % (16k sprites, fine ramp).
+
+## Wallpaper generator cut (7.11.2026 evening, owner: "we will not beat Wallpaper Engine; keep ASCII from my picture and the video")
+- Removed: the styles aurora/waves/glow/ascii/rain, `art:<style>:<seed>[:mix]` specs (INI, theme packs, material seed), own
+  colours, the moving patterns and `[wallart] style/themeColours/live`. The two sections above describe them as history.
+- Kept: `wallart` = picture -> ASCII PNG (Settings, Appearance, `@art/ascii`) and the plain background; `liveart` = video as
+  live ASCII (`ascii-video:<path>`, `@art/video`, `Scene` holds only video frames, the sprite batch painter unchanged).
+  `[wallart] pictureColours` serves both.
+- Looks keep colours, panel and window keys, no wallpaper; their `preview.png` is the theme gallery's mock desktop in the
+  look's colours (`%TEMP%\nn-fx-demo\lookprev.cpp`). Look names: Ocean, Aurora, Eclipse, Terminal, Amber.

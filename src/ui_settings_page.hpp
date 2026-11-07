@@ -10,6 +10,7 @@
 #include "ui_tiling_preview.hpp"
 #include "version.hpp"
 #include "theme_pack.hpp"
+#include "wallpaper_live.hpp"
 #include "theme_preview.hpp"
 #include "accessibility_types.hpp"
 #include "files_dialog.hpp"
@@ -47,7 +48,7 @@ class Page {
     bool accessPaused = false;
     static constexpr UINT_PTR WriteTimer = 77;
 public:
-    std::function<std::wstring()> pickPicture; // the launcher's file picker for "Turn my picture into ASCII wallpaper"
+    std::function<std::wstring(bool video)> pickFile; // the launcher's file picker: a picture, or a video (`true`), for ASCII wallpaper
     // Header and bottom padding in DIP; status messages float above the list instead of owning a footer strip.
     static constexpr int TopDp = 72, FooterDp = 12;
     // Pages of fields have "Reset"; the rules list and the About page do not.
@@ -98,25 +99,21 @@ private:
     Field safeRow{AdvancedGroup, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Advanced
     Field learningRow{AboutGroup, L"@learning", L"open", L"", Kind::Action}; // "Show the guide", on the About page
     Field wallpapersRow{0, L"@wallpapers", L"open", L"", Kind::Action}; // opens the sub-page WallpapersGroup
-    // Wallpapers NotNow draws (wallpaper_art.hpp): under `[wallart] style`. The launcher supplies the file picker.
-    Field artDrawRow{0, L"@art", L"draw", L"", Kind::Action}, artAsciiRow{0, L"@art", L"ascii", L"", Kind::Action};
-    // "Draw": a new seed of the chosen style as the common wallpaper; drawn by the wallpaper layer in the theme's colours.
+    // ASCII wallpaper (wallpaper_art.hpp, wallpaper_live.hpp): two buttons under `[wallart] pictureColours`; the launcher
+    // supplies the file picker.
+    Field artAsciiRow{0, L"@art", L"ascii", L"", Kind::Action}, artVideoRow{0, L"@art", L"video", L"", Kind::Action};
     // "ASCII": the picture the user picks, drawn once at the size of the main screen into <ini folder>\wallpapers\ascii-*.png.
-    void drawArt(bool fromPicture) {
-        if (!fromPicture) {
-            wallart::Style style = wallart::Style::Aurora;
-            wallart::parseStyle(read(L"wallart", L"style", L"aurora"), style);
-            LARGE_INTEGER now{};
-            QueryPerformanceCounter(&now);
-            auto seed = wallart::hash((std::uint32_t)now.QuadPart ^ (std::uint32_t)(now.QuadPart >> 32)) % 1000000000U;
-            queue(L"wallpapers", L"default", wallart::spec(style, seed));
-            changed();
-            return;
-        }
-        auto picture = pickPicture ? pickPicture() : std::wstring();
+    // "Video": the file plays muted and looping as live ASCII (wallpaper_live.hpp); only its path is stored.
+    void videoArt() {
+        auto video = pickFile ? pickFile(true) : std::wstring();
+        if (video.empty()) return;
+        queue(L"wallpapers", L"default", std::wstring(liveart::VideoPrefix) + video);
+        changed();
+    }
+    void pictureArt() {
+        auto picture = pickFile ? pickFile(false) : std::wstring();
         if (picture.empty()) return;
         wallart::Request request;
-        request.style = wallart::Style::Picture;
         request.picture = picture;
         request.pictureColours = read(L"wallart", L"pictureColours", L"1") == L"1";
         request.colors = {color(host.config, L"background", L"181B24"), color(host.config, L"foreground", L"C6D0F5"),
@@ -1067,7 +1064,7 @@ public:
             if (group == WallpapersGroup && field.key[0] - L'0' > desktops) continue;
             rows.push_back(&field);
             if (field.section == L"wallpapers" && field.key == L"fit") rows.push_back(&wallpapersRow); // right under the common wallpaper
-            if (field.section == L"wallart" && field.key == L"style") { rows.push_back(&artDrawRow); rows.push_back(&artAsciiRow); }
+            if (field.section == L"wallart" && field.key == L"pictureColours") { rows.push_back(&artAsciiRow); rows.push_back(&artVideoRow); }
         }
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
         if (group == 4) {
@@ -1190,7 +1187,7 @@ public:
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
         if (field.section == L"@wallpapers") { if (activate) selectGroup(WallpapersGroup); return; }
-        if (field.section == L"@art") { if (activate) drawArt(field.key == L"ascii"); return; }
+        if (field.section == L"@art") { if (activate) { if (field.key == L"video") videoArt(); else pictureArt(); } return; }
         if (field.section == L"@edit" && field.kind == Kind::Action) {
             if (activate) {
                 if (field.key == L"save") saveTheme(SaveAsk);
@@ -1428,7 +1425,7 @@ public:
     LONG fieldIdentity(const Field& field) const {
         if (field.section == L"@learning") return 6001;
         if (field.section == L"@wallpapers") return 6002; // without its own id the whole accessible view of Appearance was rejected
-        if (field.section == L"@art") return field.key == L"draw" ? 6003 : 6004;
+        if (field.section == L"@art") return field.key == L"ascii" ? 6004 : 6005;
         if (field.section == L"@safe") return 6000;
         if (field.section == L"@theme") {
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;
