@@ -173,6 +173,8 @@ static bool middleClose = false, wheelSwitch = true, clickMinimize = true, previ
 static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
 static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Block that the bar does not show
+static bool clock12 = false; // [clock] hour12=1: 12-hour time with AM/PM
+static int clockColor = 0, titleColor = 0, titleWidth = 220; // text colour of the clock / the title (0 text, 1 accent, 2 muted); title width in dp
 static bool zonedBar = false; // [appearance] panelZones: parts belong to the left / middle / right zone of the bar
 static int blockZone[panel::BlockCount]{}; // the zone of each part while zonedBar (0 left, 1 middle, 2 right)
 static bool panelIslands = false; // [appearance] panelIslands=1: the bar is drawn as separate floating plates (parts before the task strip, the strip, the parts after it)
@@ -257,6 +259,10 @@ static void loadSettings() {
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
     clockSeconds = GetPrivateProfileIntW(L"clock", L"seconds", 0, host.config) != 0;
     clockDateShown = GetPrivateProfileIntW(L"clock", L"date", 1, host.config) != 0;
+    clock12 = GetPrivateProfileIntW(L"clock", L"hour12", 0, host.config) != 0;
+    clockColor = number(host.config, L"clock", L"color", 0, 0, 2);
+    titleColor = number(host.config, L"appearance", L"panelTitleColor", 0, 0, 2);
+    titleWidth = number(host.config, L"appearance", L"panelTitleWidth", 220, 120, 400);
     for (auto p : panels) SetTimer(p->w, 1, 1000, nullptr); // the clock picks up the seconds setting on the next tick, not a minute later
     desktopTheme.free();
     desktopDpi = 0;

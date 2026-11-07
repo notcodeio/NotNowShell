@@ -146,6 +146,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"launcher/iconRadius", {L"Corner radius for custom icons, % of the size (0 square, 50 circle)", L"Скругление «настраиваемых» значков, % размера (0 — квадрат, 50 — круг)"}},
         {L"clock/seconds", {L"Seconds on the panel clock", L"Секунды в часах панели"}},
         {L"clock/date", {L"Date under the panel clock", L"Дата под часами панели"}},
+        {L"clock/hour12", {L"12-hour panel clock (AM / PM)", L"12-часовые часы панели (AM / PM)"}},
         {L"keys/blocked", {L"Windows shortcuts NotNow switches off", L"Сочетания Windows, которые NotNow отключает"}},
         {L"keys/pin", {L"Pin window on top", L"Закрепить окно поверх всех"}},
         {L"keys/scratchpad", {L"Floating console (show or hide)", L"Плавающая консоль (показать или спрятать)"}},

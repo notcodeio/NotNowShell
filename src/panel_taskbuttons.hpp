@@ -200,6 +200,7 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
     m.editing = editing;
     m.hidden = partsHidden;
     m.zoned = zonedBar;
+    m.titleWidth = titleWidth;
     std::copy(std::begin(blockZone), std::end(blockZone), std::begin(m.zone));
     m.lengthContent = lengthContent;
     m.lengthPercent = lengthPercent;

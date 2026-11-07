@@ -43,6 +43,10 @@ class PanelEditorCard {
         OptWidgetFiles,
         OptWidgetQuick,
         OptWidgetSystem,
+        OptClock12,      // settings of one part, shown on the Parts tab while that part is picked on the bar
+        OptTitleWidth,   // 120..400 dp
+        OptTitleColor,   // 0 text, 1 accent, 2 muted
+        OptClockColor,
         OptionCount
     };
     struct Values {
@@ -102,7 +106,17 @@ class PanelEditorCard {
     // The panel changed the draft (undo, reset, the keyboard, another slider): follow it.
     void update(const Values& values) {
         if (!window_ || !visible_) return;
+        bool another = values.selected != values_.selected && (values.selected == TitlePart || values.selected == ClockPart ||
+                                                                values_.selected == TitlePart || values_.selected == ClockPart);
         values_ = values;
+        if (another) relayout(); // the part picked on the bar has other settings
+        InvalidateRect(window_, nullptr, FALSE);
+    }
+    // A part was picked on the bar: its settings are on the Parts tab.
+    void showParts() {
+        if (!window_ || !visible_ || tab_ == 1) return;
+        tab_ = 1;
+        relayout();
         InvalidateRect(window_, nullptr, FALSE);
     }
     void hide(bool now = false) {
@@ -136,8 +150,9 @@ class PanelEditorCard {
 
   private:
     enum Role { Slider, Toggle, Choice, Part, Tab, Caption, Hint, BtnUndo, BtnReset, BtnCancel, BtnDone };
-    enum SliderId { SlHeight, SlLength, SlRadius, SlOpacity, SlMargin, SlDesktops };
-    enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChZone };
+    enum SliderId { SlHeight, SlLength, SlRadius, SlOpacity, SlMargin, SlDesktops, SlTitleWidth };
+    enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChZone, ChTitleColor, ChClockColor };
+    static constexpr int ClockPart = 5, TitlePart = 6; // panel::Block values of the parts that have settings of their own
     static constexpr int ToggleContent = 100; // the "length follows the content" switch; other toggles carry an Option
     struct Ctl {
         Role kind;
@@ -292,6 +307,15 @@ class PanelEditorCard {
             caption(values_.selected < 0 ? tr::pick(L"Zone of a part: pick it on the bar first", L"Зона части: сначала выберите её на панели")
                                          : tr::pick(L"Zone of \"", L"Зона части «") + values_.selectedName + tr::pick(L"\"", L"»"));
             chips(Choice, ChZone, {1, 1, 1});
+            if (values_.selected == TitlePart) {
+                caption(tr::pick(L"Window title: width and colour", L"Заголовок окна: ширина и цвет"));
+                slider(SlTitleWidth);
+                chips(Choice, ChTitleColor, {1, 1, 1});
+            } else if (values_.selected == ClockPart) {
+                caption(tr::pick(L"Clock: time format and colour", L"Часы: формат времени и цвет"));
+                toggle(OptClock12);
+                chips(Choice, ChClockColor, {1, 1, 1});
+            }
             caption(tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
             chips(Choice, ChPlace, {1, 1, 1});
         } else if (tab == 3) {
@@ -339,10 +363,15 @@ class PanelEditorCard {
     void build() {
         std::vector<Ctl> scratch;
         int tallest = 0;
-        for (int tab = 0; tab < 4; ++tab) {
-            scratch.clear();
-            tallest = std::max(tallest, layout(tab, scratch, 0));
-        }
+        int picked = values_.selected;
+        for (int tab = 0; tab < 4; ++tab)
+            for (int part : {-1, ClockPart, TitlePart}) { // the Parts tab is taller while a part with settings is picked
+                if (tab != 1 && part != -1) continue;
+                values_.selected = part;
+                scratch.clear();
+                tallest = std::max(tallest, layout(tab, scratch, 0));
+            }
+        values_.selected = picked;
         height_ = tallest;
         place();
         relayout();
@@ -398,6 +427,7 @@ class PanelEditorCard {
             case SlRadius: return radiusStep(v) / 4.f;
             case SlOpacity: return (v.option[OptOpacity] - 40) / 60.f;
             case SlMargin: return v.option[OptMargin] / 24.f;
+            case SlTitleWidth: return (v.option[OptTitleWidth] - 120) / 280.f;
             default: return (v.option[OptDesktops] - 1) / 8.f;
         }
     }
@@ -416,6 +446,7 @@ class PanelEditorCard {
                 }
             case SlOpacity: return v.option[OptOpacity] >= 100 ? tr::pick(L"Solid", L"Сплошная") : std::to_wstring(v.option[OptOpacity]) + L" %";
             case SlMargin: return v.option[OptMargin] <= 0 ? tr::pick(L"At the edge", L"Вплотную") : std::to_wstring(v.option[OptMargin]) + L" px";
+            case SlTitleWidth: return std::to_wstring(v.option[OptTitleWidth]) + L" px";
             default: return std::to_wstring(v.option[OptDesktops]);
         }
     }
@@ -426,6 +457,7 @@ class PanelEditorCard {
             case SlRadius: return tr::pick(L"Corners", L"Скругление");
             case SlOpacity: return tr::pick(L"Opacity", L"Непрозрачность");
             case SlMargin: return tr::pick(L"Distance from the edge", L"Отступ от края");
+            case SlTitleWidth: return tr::pick(L"Width", L"Ширина");
             default: return tr::pick(L"How many desktops", L"Сколько рабочих столов");
         }
     }
@@ -440,6 +472,7 @@ class PanelEditorCard {
             case OptPreview: return tr::pick(L"Window thumbnail on hover", L"Миниатюра окна при наведении");
             case OptMiddleClose: return tr::pick(L"The middle mouse button closes a window", L"Средняя кнопка мыши закрывает окно");
             case OptTrayCollapse: return tr::pick(L"Tray icons in a drawer", L"Прятать значки трея в ящик");
+            case OptClock12: return tr::pick(L"12-hour time (AM / PM)", L"12-часовое время (AM / PM)");
             case OptWidgetLayout: return tr::pick(L"Keyboard layout (EN / RU)", L"Раскладка клавиатуры (EN / RU)");
             case OptWidgetNetwork: return tr::pick(L"Network (Wi-Fi / Ethernet)", L"Сеть (Wi-Fi / Ethernet)");
             case OptWidgetSpeed: return tr::pick(L"Network speed (down / up)", L"Скорость сети (загрузка / отдача)");
@@ -457,12 +490,15 @@ class PanelEditorCard {
         static const wchar_t* edgesEn[4] = {L"Top", L"Bottom", L"Left", L"Right"};
         static const wchar_t* edgesRu[4] = {L"Сверху", L"Снизу", L"Слева", L"Справа"};
         if (c.group == ChEdge) return tr::pick(edgesEn[c.index], edgesRu[c.index]);
+        if (c.group == ChTitleColor || c.group == ChClockColor) return c.index == 0 ? tr::pick(L"Normal", L"Обычный") : c.index == 1 ? tr::pick(L"Accent", L"Акцент") : tr::pick(L"Muted", L"Приглушённый");
         if (c.group == ChZone) return c.index == 0 ? tr::pick(L"Left", L"Слева") : c.index == 1 ? tr::pick(L"Middle", L"По центру") : tr::pick(L"Right", L"Справа");
         if (c.group == ChPlace) return c.index == 0 ? tr::pick(L"Start", L"Начало") : c.index == 1 ? tr::pick(L"Middle", L"Центр") : tr::pick(L"End", L"Конец");
         return c.index == 0 ? tr::pick(L"Never", L"Никогда") : c.index == 1 ? tr::pick(L"When a window is maximized", L"Когда окно развёрнуто") : tr::pick(L"Always", L"Всегда");
     }
     bool choiceOn(const Ctl& c) const {
         if (c.group == ChEdge) return values_.edge == c.index;
+        if (c.group == ChTitleColor) return values_.option[OptTitleColor] == c.index;
+        if (c.group == ChClockColor) return values_.option[OptClockColor] == c.index;
         if (c.group == ChZone) return values_.selectedZone == c.index;
         if (c.group == ChPlace) return values_.align == c.index;
         return values_.option[OptAutoHide] == c.index;
@@ -603,6 +639,7 @@ class PanelEditorCard {
             }
             case SlOpacity: setOption(OptOpacity, 40 + (int)(v * 60.f + .5f), first); break;
             case SlMargin: setOption(OptMargin, (int)(v * 24.f + .5f), first); break;
+            case SlTitleWidth: setOption(OptTitleWidth, 120 + 10 * (int)(v * 28.f + .5f), first); break;
             default: setOption(OptDesktops, 1 + (int)(v * 8.f + .5f), first); break;
         }
         wake();
@@ -624,6 +661,8 @@ class PanelEditorCard {
                 if (t.group == ChEdge) { if (actions_.edge) actions_.edge(t.index); }
                 else if (t.group == ChPlace) { if (actions_.align) actions_.align(t.index); }
                 else if (t.group == ChZone) { if (actions_.zone) actions_.zone(t.index); }
+                else if (t.group == ChTitleColor) setOption(OptTitleColor, t.index, true);
+                else if (t.group == ChClockColor) setOption(OptClockColor, t.index, true);
                 else setOption(OptAutoHide, t.index, true);
                 break;
             case Part:

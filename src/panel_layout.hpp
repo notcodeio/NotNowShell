@@ -98,6 +98,7 @@ struct Metrics {
     // fills what lies between its zone and the next. Not zoned = one run in `order`, exactly as before.
     bool zoned = false;
     int zone[BlockCount]{};
+    int titleWidth = 220; // dp: the window title part (`[appearance] panelTitleWidth`, 120..400)
 };
 // "llccrrr": one letter per part in the order of the Block enum (l, c, r). Returns false when the text is not a zone list.
 // A part the text does not reach keeps the place it has in the classic bar.
@@ -210,7 +211,7 @@ inline Layout computeLegacy(const Metrics& m) {
             case Block::Mode: return v ? modeAcross : scale(64, m.dpi);
             case Block::Tray: return m.tray;
             case Block::Clock: return v ? clockHeightVertical(m.dpi) : scale(72, m.dpi);
-            case Block::Title: return scale(220, m.dpi); // the name of the window in front; longer names are cut with an ellipsis
+            case Block::Title: return scale(m.titleWidth, m.dpi); // the name of the window in front; longer names are cut with an ellipsis
             case Block::Tasks: break;
         }
         return 0;
@@ -438,7 +439,7 @@ inline Layout compute(const Metrics& m) {
     int spaceCell = std::max(minimum,pill*m.cellPercent/100);
     int taskCount = std::clamp(m.tasks,0,100000), spaceCount = std::clamp(m.spaces,0,1000);
     int logo = v ? pill : scale(138,m.dpi);
-    int title = v ? 0 : scale(220,m.dpi);
+    int title = v ? 0 : scale(m.titleWidth,m.dpi);
     int sizes[BlockCount]{};
     bool hidden[BlockCount]{};
     const int done = m.editing ? scale(v ? 24 : 72,m.dpi) : 0;

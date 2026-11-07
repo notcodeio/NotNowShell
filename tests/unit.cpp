@@ -601,6 +601,12 @@ int main() {
             m.hidden = 1u << (int)Block::Title;
             check(panel::compute(m).block[(int)Block::Title].right <= panel::compute(m).block[(int)Block::Title].left, "title: a hidden title takes no room");
             m.hidden = 0;
+            m.titleWidth = 300;
+            auto wide = panel::compute(m).block[(int)Block::Title];
+            m.titleWidth = 120;
+            auto narrow = panel::compute(m).block[(int)Block::Title];
+            check(wide.right - wide.left == 300 && narrow.right - narrow.left == 120, "title: the width setting sets the width of the part (120..400 dp)");
+            m.hidden = 0;
             m.vertical = true; m.width = 60; m.height = 1200;
             check(panel::compute(m).block[(int)Block::Title].bottom <= panel::compute(m).block[(int)Block::Title].top, "title: not on a vertical bar");
             m.vertical = false; m.width = 700; m.height = 60;
