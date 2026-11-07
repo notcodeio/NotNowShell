@@ -29,6 +29,30 @@ static std::wstring clockDateShort(const SYSTEMTIME& now) {
     swprintf(text, 16, L"%02d.%02d", now.wDay, now.wMonth);
     return text;
 }
+// The user's logo picture as a bitmap of this device context (rebuilt when the file or the context changes); null = the diamond.
+static ID2D1Bitmap* logoBitmapFor(Panel* p, ID2D1DeviceContext* dc) {
+    auto file = logoIconFile();
+    if (file.empty() || !dc) {
+        render::release(p->logoBitmap);
+        p->logoBitmapKey.clear();
+        return nullptr;
+    }
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &info);
+    auto key = file + L"|" + std::to_wstring(info.ftLastWriteTime.dwHighDateTime) + L"." + std::to_wstring(info.ftLastWriteTime.dwLowDateTime) + L"|" +
+               std::to_wstring(info.nFileSizeLow);
+    if (p->logoBitmap && p->logoBitmapKey == key) return p->logoBitmap;
+    render::release(p->logoBitmap);
+    p->logoBitmapKey = key; // also when the file cannot be read: no new attempt every frame
+    unsigned w = 0, h = 0;
+    std::vector<uint8_t> pixels;
+    if (!logoicon::load(file, w, h, pixels)) return nullptr;
+    ID2D1Bitmap1* bitmap = nullptr;
+    auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (FAILED(dc->CreateBitmap(D2D1::SizeU(w, h), pixels.data(), w * 4, props, &bitmap))) return nullptr;
+    p->logoBitmap = bitmap;
+    return bitmap;
+}
 // Direct2D frame: rounded floating bar, antialiased text, transparent margins.
 static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (!p->direct) return false;
@@ -39,6 +63,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::release(entry.second.bitmap);
             render::release(entry.second.overlayBitmap);
         }
+        render::release(p->logoBitmap);
+        p->logoBitmapKey.clear();
         p->iconOwner.take(dc);
     }
     if (!dc) return false;
@@ -90,19 +116,35 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (shownPart(panel::Block::Logo)) {
     ID2D1SolidColorBrush* accent = nullptr;
     dc->CreateSolidColorBrush(render::color(safemode::active() ? t.warning : t.accent), &accent);
+    // Alignment: the picture and the word move together inside the logo's field (left is where they always stood).
+    float dx = 0;
+    if (!vertical && logoAlign != 0 && !safemode::active() && l.logo.right - l.logo.left > panel::scale(30, p->dpi)) {
+        float wordWidth = ui::measure(write, logoTyping ? logoText + L"|" : logoText, face, ui::font::Paragraph * s) + (logoTyping ? 6.f * s : 0.f);
+        float total = 23.f * s + wordWidth, room = (float)(l.logo.right - l.logo.left);
+        dx = std::max(0.f, logoAlign == 1 ? (room - total) / 2.f - 7.f * s : room - total - 14.f * s);
+    }
+    ID2D1Bitmap* custom = safemode::active() ? nullptr : logoBitmapFor(p, dc);
     if (accent && l.logo.right>l.logo.left) {
-        float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s, cy = (l.logo.top + l.logo.bottom) / 2.f;
-        dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)) * shiftOf(panel::Block::Logo));
-        float outer = 4.6f * s, inner = 2.1f * s;
-        dc->DrawRectangle(D2D1::RectF(cx - outer, cy - outer, cx + outer, cy + outer), accent, 1.6f * s);
-        dc->FillRectangle(D2D1::RectF(cx - inner, cy - inner, cx + inner, cy + inner), accent);
+        float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s + dx, cy = (l.logo.top + l.logo.bottom) / 2.f;
+        p->logoIconHit = vertical ? l.logo : RECT{(LONG)(cx - 12 * s), l.logo.top, (LONG)(cx + 12 * s), l.logo.bottom};
+        if (custom) { // the user's picture, about the size of the diamond's field
+            dc->SetTransform(shiftOf(panel::Block::Logo));
+            float half = 10.f * s;
+            dc->DrawBitmap(custom, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        } else {
+            dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f, D2D1::Point2F(cx, cy)) * shiftOf(panel::Block::Logo));
+            float outer = 4.6f * s, inner = 2.1f * s;
+            dc->DrawRectangle(D2D1::RectF(cx - outer, cy - outer, cx + outer, cy + outer), accent, 1.6f * s);
+            dc->FillRectangle(D2D1::RectF(cx - inner, cy - inner, cx + inner, cy + inner), accent);
+        }
         dc->SetTransform(shiftOf(panel::Block::Logo));
     }
     render::release(accent);
     dc->SetTransform(shiftOf(panel::Block::Logo));
     if (!vertical && l.logo.right-l.logo.left>panel::scale(30,p->dpi)) {
         RECT word = l.logo;
-        word.left += (LONG)(30 * s);
+        word.left += (LONG)(30 * s + dx);
+        p->logoWordHit = word;
         if (safemode::active()) { // safe mode is always visible: an amber label in place of the wordmark (click: leave safe mode)
             RECT pill = l.logo;
             InflateRect(&pill, -(LONG)(2 * s), -(LONG)(6 * s));

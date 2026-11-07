@@ -286,10 +286,11 @@ class PanelEditorCard {
             caption(tr::pick(L"Side of the screen", L"Сторона экрана"));
             chips(Choice, ChEdge, {1, 1, 1, 1});
             Ctl hint{Hint};
-            hint.text = tr::pick(L"Drag any part along the bar; click the logo to type a name.", L"Тяните части по панели; клик по логотипу — своё имя.");
-            hint.box = {pad, y, w - pad, y + D(20)};
+            hint.text = tr::pick(L"Drag the parts along the bar. Logo: click its picture to change it, its name to type, right click for the position.",
+                                 L"Тяните части по панели. Логотип: клик по значку — своя картинка, по имени — имя, правый клик — положение.");
+            hint.box = {pad, y, w - pad, y + D(36)};
             out.push_back(hint);
-            y += D(28);
+            y += D(42);
             caption(tr::pick(L"Parts of the bar: click to show or hide", L"Части панели: нажмите, чтобы показать или скрыть"));
             {
                 int gap = D(8), each = (inner - gap) / 2;

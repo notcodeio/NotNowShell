@@ -2,6 +2,7 @@
 // Part of panel.cpp: auto-hide, slide animation, panel placement and work area
 // ---- Auto-hide (panel_autohide.hpp) ----
 constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66, TitleTimer = 11;
+constexpr UINT MSG_CHOOSE_LOGO = WM_APP + 60; // edit mode: open the file dialog for the picture of the logo (posted, not run inside the capture handler)
 // The name of the application window in front for Block::Title ("" when the desktop, the panel or a system window has the focus).
 static std::wstring frontTitle() {
     HWND root = GetAncestor(GetForegroundWindow(), GA_ROOT);

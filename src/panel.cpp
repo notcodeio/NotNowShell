@@ -11,6 +11,8 @@
 #include "ui_panel_editor.hpp"
 #include "panel_pins.hpp"
 #include "tray_layout.hpp"
+#include "logo_icon.hpp"
+#include <shobjidl.h>
 #include <propsys.h>
 #include "ui_tiling_feedback.hpp"
 #include "ui_tiling_frame.hpp"
@@ -111,6 +113,9 @@ struct Panel {
     };
     std::map<HWND, TaskIcon> icons;
     render::BitmapOwner iconOwner;
+    ID2D1Bitmap* logoBitmap = nullptr; // the user's logo picture (belongs to the device context like the task icons)
+    std::wstring logoBitmapKey;
+    RECT logoIconHit{}, logoWordHit{}; // where the picture and the word of the logo were drawn (edit mode: click = choose a picture / type a name)
     std::shared_ptr<PanelIconState> iconState = std::make_shared<PanelIconState>();
     size_t iconCursor = 0;
     ui::Tooltip tip, saveNotice;
@@ -175,6 +180,10 @@ static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
 static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Block that the bar does not show
 static std::vector<std::wstring> widgetOrder; // edit draft: the tray widgets that are on, in the order of [tray] indicators (dragged on the bar)
+static int logoAlign = 0; // [appearance] panelLogoAlign=left|center|right: where the picture and the word sit in the logo's field
+static bool logoIconOn = false; // [appearance] panelLogoIcon=1: panel-logo.png (next to the INI) replaces the diamond
+static int logoIconState = 0;   // edit mode: 0 as saved, 1 a picture chosen (the draft file), 2 back to the diamond
+static bool choosingIcon = false; // the file dialog is open: it must not end the edit mode
 static std::wstring logoText = L"NOTNOW"; // [appearance] panelLogoText: the word beside the diamond (at most 14 characters)
 static bool logoTyping = false, logoFresh = false, logoTouched = false; // edit mode: the word is being typed (the first key replaces it)
 static std::wstring logoTypingStart;
@@ -265,6 +274,11 @@ static void loadSettings() {
     clockSeconds = GetPrivateProfileIntW(L"clock", L"seconds", 0, host.config) != 0;
     clockDateShown = GetPrivateProfileIntW(L"clock", L"date", 1, host.config) != 0;
     clock12 = GetPrivateProfileIntW(L"clock", L"hour12", 0, host.config) != 0;
+    {
+        auto align = ini(host.config, L"appearance", L"panelLogoAlign", L"left");
+        logoAlign = align == L"center" ? 1 : align == L"right" ? 2 : 0;
+        logoIconOn = GetPrivateProfileIntW(L"appearance", L"panelLogoIcon", 0, host.config) != 0;
+    }
     logoText = ini(host.config, L"appearance", L"panelLogoText", L"NOTNOW");
     if (logoText.empty()) logoText = L"NOTNOW";
     if (logoText.size() > 14) logoText.resize(14);
@@ -530,6 +544,8 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                     entry.second.size = 0;
                 }
                 p->iconOwner = {};
+                render::release(p->logoBitmap);
+                p->logoBitmapKey.clear();
                 autoHideArm(p);
             }
             auto left = render::park(device);
