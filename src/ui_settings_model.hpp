@@ -61,6 +61,8 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"workspaces", L"5", Kind::Number, 1, 9},
         {1, L"windows", L"activeBorder", L"1", Kind::Toggle},
         {1, L"windows", L"borderWidth", L"2", Kind::Number, 1, 4},
+        {1, L"windows", L"corners", L"system", Kind::Choice, 0, 0, {L"system", L"round", L"small", L"square"}},
+        {1, L"windows", L"inactiveOpacity", L"100", Kind::Number, 50, 100},
         {1, L"windows", L"motion", L"system", Kind::Choice, 0, 0, {L"system", L"off"}},
         {1, L"windows", L"dragPreview", L"1", Kind::Toggle},
         {1, L"windows", L"gameFloat", L"1", Kind::Toggle},

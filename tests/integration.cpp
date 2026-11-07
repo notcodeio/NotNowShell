@@ -480,9 +480,13 @@ int wmain(int argc, wchar_t** argv) {
     SendMessageW(host, EV_COMMAND, LayoutMaster, 0);
     check(until([&] { return ini(config.c_str(), L"windows", L"layout") == L"master"; }),
           "smart mode can return to persisted legacy layout");
-    check(until([&] { return !IsWindowVisible(locate(L"NotNow.TilingFrame")) &&
-                             !IsWindowVisible(locate(L"NotNow.LauncherTilingFrame")); }),
-          "legacy layout releases all active-frame surfaces");
+    // Since 7.11.2026 every tiled layout shows the active frame (market plan stage 2), the classic ones too; only one host draws it.
+    check(until([&] {
+              auto frame = locate(L"NotNow.TilingFrame");
+              return !IsWindowVisible(locate(L"NotNow.LauncherTilingFrame")) &&
+                     (fixtureForeground ? frame && IsWindowVisible(frame) : !IsWindowVisible(frame));
+          }), fixtureForeground ? "classic layout keeps the active frame on the panel host" :
+                                  "classic layout does not fabricate a frame on an inactive desktop");
     auto originalRatio = number(config.c_str(), L"windows", L"masterPercent", 58, 20, 80);
     RECT beforeRatio;
     GetWindowRect(windows[0], &beforeRatio);

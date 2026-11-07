@@ -329,3 +329,18 @@ help (it never ran for this window) and was taken out. Next: reproduce with an A
 before/after the glide and a nudge after the restore.
 - Glass backdrop above the panel (5.11.2026, owner: an empty dark bar): the blur window ended up over the bar and hid it.
   `glass::Backdrop::place` now puts it back right under its owner on every paint when something re-ordered them.
+
+## Window effects: frame everywhere, corners, see-through windows (7.11.2026, market plan stage 2)
+- The active frame (`ui_tiling_frame.hpp`, our own overlay) now shows in every tiled layout, not only smart/ribbon: `windows.cpp`
+  posts `EV_TILING_FRAME` with `tiling` alone. `tests/integration.cpp` expects it in the classic layout too.
+- `src/window_effects.hpp`: `[windows] corners=system|round|small|square` (DWM corner preference) and `inactiveOpacity=50..100`
+  (layered alpha on windows not in front; the window in front stays layered at 255 so focus changes only touch the alpha).
+  Applied to managed windows by `paintEffects()` (end of `refresh()`, every `EV_FOREGROUND`); our own panel/menu/launcher in
+  front changes nothing. Never see-through: games (`SourceGame`), fullscreen, app-layered, `WS_EX_NOREDIRECTIONBITMAP`.
+- Style changes send messages to the target thread, so `effects::Worker` (own thread, DLL pinned) applies them; hung windows are
+  skipped. Marks `NotNow.Effects`/`NotNow.EffectsOwner` on the window: `Stop` undoes through the worker (1.5 s), the watcher sweeps
+  the dead core's marks (`recovery.hpp`), a new core sweeps marks whose owner is gone (`Worker::sweepStale`).
+- Trap found in the unit test: a window of the thread that waits for the worker blocks it (SetWindowLongPtr sends
+  WM_STYLECHANGING); the test pumps messages. Not an issue in use: managed windows belong to other processes.
+- Live demo `%TEMP%\nn-fx-demo\fxdemo.cpp` (tool windows, the running shell does not tile them). Start it without
+  `-WindowStyle Hidden`, or its first window starts hidden.

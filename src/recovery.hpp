@@ -3,6 +3,7 @@
 #include "hot_swap.hpp"
 #include "taskbar.hpp"
 #include "recovery_restore.hpp"
+#include "window_effects.hpp"
 
 namespace recovery {
 inline HANDLE runningSignal = nullptr;
@@ -132,6 +133,7 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     CloseHandle(parent);
     if (running) CloseHandle(running);
     EnumWindows(restore, (LPARAM)pid);
+    effects::sweep(pid); // corners and see-through looks the core set (window_effects.hpp)
     // The journal lists everything the core changed (taskbar, work areas, tray takeover); the plain --taskbar-state is
     // the fallback for a core started without one.
     if (!journalFile.empty() ? !restoreJournal(journalFile, pid, true).found && taskbarState >= 0 : taskbarState >= 0) {
