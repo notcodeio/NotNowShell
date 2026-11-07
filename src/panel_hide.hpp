@@ -1,7 +1,12 @@
 #pragma once
 // Part of panel.cpp: auto-hide, slide animation, panel placement and work area
 // ---- Auto-hide (panel_autohide.hpp) ----
-constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66;
+constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66, TitleTimer = 11;
+// The name of the application window in front for Block::Title ("" when the desktop, the panel or a system window has the focus).
+static std::wstring frontTitle() {
+    HWND root = GetAncestor(GetForegroundWindow(), GA_ROOT);
+    return root && appWindow(root, true) ? title(root) : std::wstring();
+}
 static void refresh(Panel* p);
 static void openFlyoutAt(HWND owner, const wchar_t* exe, const wchar_t* option, FlyoutKind kind);
 static void updatePanelLayout(Panel* p);

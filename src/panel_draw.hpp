@@ -271,6 +271,17 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         render::text(dc, write, clockTime(now), clockPill, face, ui::font::scaled(timeSize + 1.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      render::color(t.fg), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
+    dc->SetTransform(shiftOf(panel::Block::Title));
+    if (shownPart(panel::Block::Title)) {
+        p->shownTitle = frontTitle();
+        auto text = p->shownTitle;
+        float alpha = .85f;
+        if (editing && text.empty()) { text = tr::pick(L"Window title", L"Заголовок окна"); alpha = .5f; }
+        RECT box = l.title;
+        InflateRect(&box, -(LONG)(8 * s), 0);
+        render::text(dc, write, text, box, face, ui::font::scaled(13.f) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, alpha),
+                     DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
     if (editing) {
         // Every part is a frame to grab; the one in the hand is filled. The tray window is hidden, so its frame is labelled.

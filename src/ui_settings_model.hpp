@@ -244,15 +244,15 @@ inline bool integer(const std::wstring& value, int low, int high) {
 }
 // "logo,spaces,tasks,mode,tray,clock" in any order, each part at most once (panel_layout.hpp reads it; empty = the default order).
 inline bool panelOrderValid(const std::wstring& value) {
-    static const wchar_t* names[] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock"};
-    bool seen[6]{};
+    static const wchar_t* names[] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock", L"title"};
+    bool seen[7]{};
     size_t from = 0;
     while (from <= value.size() && !value.empty()) {
         size_t to = value.find(L',', from);
         if (to == std::wstring::npos) to = value.size();
         auto word = value.substr(from, to - from);
         int found = -1;
-        for (int i = 0; i < 6; ++i)
+        for (int i = 0; i < 7; ++i)
             if (word == names[i]) found = i;
         if (found < 0 || seen[found]) return false;
         seen[found] = true;

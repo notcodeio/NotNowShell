@@ -38,6 +38,7 @@ static std::wstring partName(panel::Block b) {
         case panel::Block::Mode: return tr::pick(L"Tiling badge", L"Значок тайлинга");
         case panel::Block::Tray: return tr::pick(L"Tray", L"Трей");
         case panel::Block::Clock: return tr::pick(L"Clock", L"Часы");
+        case panel::Block::Title: return tr::pick(L"Window title", L"Заголовок окна");
     }
     return L"";
 }
@@ -198,6 +199,7 @@ static void moreMenu(Panel* p) {
                 case panel::Block::Mode: entry.label=tr::pick(L"Tiling",L"Тайлинг");break;
                 case panel::Block::Tray: entry.label=tr::pick(L"Tray",L"Трей");break;
                 case panel::Block::Clock: entry.label=tr::pick(L"Clock",L"Часы");break;
+                case panel::Block::Title: entry.label=tr::pick(L"Window title",L"Заголовок окна");break;
             }
             ui::MenuItem select; select.id=9000+(int)block; select.label=tr::pick(L"Select block",L"Выбрать блок");
             entry.sub={select}; items.push_back(std::move(entry));
