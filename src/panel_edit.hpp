@@ -40,6 +40,7 @@ struct EditSnapshot {
     int options[ui::PanelEditorCard::OptionCount]{}; // the other settings of the card (opacity, margin, functions)
     bool zoned=false; int zone[panel::BlockCount]{}; // the zones of the parts (panelZones)
     std::wstring logoText=L"NOTNOW"; // the word beside the diamond (panelLogoText)
+    int logoAlign=0; // panelLogoAlign
     std::vector<std::wstring> widgets; // the tray widgets that are on, in order
     std::vector<Tasks> tasks;
 };
@@ -124,7 +125,7 @@ static EditSnapshot snapshotEdit() {
     EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
     s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius; s.edgeValue=(int)edge;
     std::copy(std::begin(editOptions),std::end(editOptions),s.options);
-    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone); s.logoText=logoText; s.widgets=widgetOrder;
+    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone); s.logoText=logoText; s.logoAlign=logoAlign; s.widgets=widgetOrder;
     for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
     return s;
 }
@@ -133,7 +134,7 @@ static void restoreEdit(const EditSnapshot& s) {
     bool moved=(int)edge!=s.edgeValue;
     bool resized=panelHeight!=s.height || moved || panelMargin!=s.options[ui::PanelEditorCard::OptMargin];
     if(moved) edge=(panel::Edge)s.edgeValue;
-    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone); logoText=s.logoText; logoTyping=false; widgetOrder=s.widgets;
+    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone); logoText=s.logoText; logoAlign=s.logoAlign; logoTyping=false; widgetOrder=s.widgets;
     partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
     std::copy(std::begin(s.options),std::end(s.options),editOptions); applyEditOptions();
     for(auto p:panels) {
@@ -177,7 +178,11 @@ static void setEditing(bool on) {
                 trayKept = length;
                 trayKeptOn = p->monitor;
             }
-    } else { closingEdit=true; restoreEdit(editOriginal); closingEdit=false; }
+    } else {
+        closingEdit=true; restoreEdit(editOriginal); closingEdit=false;
+        DeleteFileW(logoicon::draftPath(host.config).c_str()); // a picture that was chosen but not kept by Done
+        logoIconState=0;
+    }
     editing = on;
     for (auto p : panels) {
         p->dragBlock = -1;
@@ -212,6 +217,44 @@ static void setEditing(bool on) {
 static bool zoneSame(const EditSnapshot& s) { // the zones of the draft equal those of `s`
     if(s.zoned!=zonedBar) return false;
     return !zonedBar || std::equal(std::begin(s.zone),std::end(s.zone),std::begin(blockZone));
+}
+// The picture the logo shows: the draft while one is chosen, none after "default icon", else the saved file (if the INI says so).
+static std::wstring logoIconFile() {
+    if(editing && logoIconState==1) return logoicon::draftPath(host.config);
+    if(editing && logoIconState==2) return L"";
+    return logoIconOn ? logoicon::finalPath(host.config) : L"";
+}
+// A click on the picture of the logo (edit mode) or "Choose a picture" in its menu: any picture file, converted to the small PNG the panel keeps.
+static void chooseLogoIcon(HWND w) {
+    IFileOpenDialog* dialog=nullptr;
+    if(FAILED(CoCreateInstance(CLSID_FileOpenDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&dialog)))) return;
+    COMDLG_FILTERSPEC pictures[]={{tr::pick(L"Pictures",L"Картинки"),L"*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.ico;*.tif;*.tiff;*.webp"}};
+    dialog->SetFileTypes(1,pictures);
+    dialog->SetTitle(tr::pick(L"Picture for the logo",L"Картинка для логотипа"));
+    FILEOPENDIALOGOPTIONS options=0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options|FOS_FORCEFILESYSTEM|FOS_FILEMUSTEXIST);
+    choosingIcon=true; // the dialog takes the focus: the edit mode stays
+    HRESULT shown=dialog->Show(w);
+    choosingIcon=false;
+    std::wstring path;
+    IShellItem* item=nullptr;
+    if(SUCCEEDED(shown) && SUCCEEDED(dialog->GetResult(&item))) {
+        PWSTR text=nullptr;
+        if(SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,&text))) { path=text; CoTaskMemFree(text); }
+        item->Release();
+    }
+    dialog->Release();
+    if(editing) { SetForegroundWindow(w); SetFocus(w); }
+    if(path.empty() || !editing) return;
+    if(!logoicon::convert(path,logoicon::draftPath(host.config))) { MessageBeep(MB_ICONWARNING); return; } // not a picture Windows can read
+    logoIconState=1;
+    for(auto q:panels) { render::release(q->logoBitmap); q->logoBitmapKey.clear(); }
+    repaintAll();
+}
+static void changeDraftLogoAlign(int align) {
+    if(logoAlign==align) return;
+    rememberEdit(); logoAlign=align; repaintAll();
 }
 // The word of the logo is typed on the bar itself: a click on the logo starts it, the first key replaces the old word, Enter or a click
 // elsewhere keeps it, Esc brings the old one back. An empty word means the default.
@@ -292,6 +335,8 @@ static bool finishEditing() {
             (!lengthChanged || (tx.write(L"appearance",L"panelLength",lengthContent ? L"content" : lengthPercent<100 ? L"percent" : L"full") &&
                                 (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
             (zoneSame(editOriginal) || (zonedBar ? tx.write(L"appearance",L"panelZones",panel::formatZones(blockZone)) : tx.remove(L"appearance",L"panelZones"))) &&
+            (logoIconState==0 || (logoIconState==1 ? tx.write(L"appearance",L"panelLogoIcon",L"1") : tx.remove(L"appearance",L"panelLogoIcon"))) &&
+            (logoAlign==editOriginal.logoAlign || (logoAlign==0 ? tx.remove(L"appearance",L"panelLogoAlign") : tx.write(L"appearance",L"panelLogoAlign",logoAlign==1 ? L"center" : L"right"))) &&
             (logoText==editOriginal.logoText || (logoText==L"NOTNOW" ? tx.remove(L"appearance",L"panelLogoText") : tx.write(L"appearance",L"panelLogoText",logoText))) &&
             (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&
             (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) &&
@@ -318,12 +363,18 @@ static bool finishEditing() {
     }
     ok=ok && tx.commit();
     if(!saveResult(ok))return false;
+    if(logoIconState==1) MoveFileExW(logoicon::draftPath(host.config).c_str(),logoicon::finalPath(host.config).c_str(),MOVEFILE_REPLACE_EXISTING);
+    else if(logoIconState==2) DeleteFileW(logoicon::finalPath(host.config).c_str());
+    logoIconState=0;
     editOriginal=snapshotEdit(); // End through the same cleanup, accepting this draft instead of restoring the old one.
     setEditing(false); command(host,ReloadConfig); return true;
 }
 static void resetDraftOrder() {
-    if(blockOrder==panel::defaultOrder() && partsHidden==0 && !zonedBar && logoText==L"NOTNOW")return;
-    rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; zonedBar=false; logoText=L"NOTNOW"; logoTyping=false; repaintAll();
+    bool customIcon=logoIconState==1 || (logoIconState==0 && logoIconOn);
+    if(blockOrder==panel::defaultOrder() && partsHidden==0 && !zonedBar && logoText==L"NOTNOW" && logoAlign==0 && !customIcon)return;
+    rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; zonedBar=false; logoText=L"NOTNOW"; logoAlign=0; logoTyping=false;
+    if(customIcon) logoIconState=2;
+    repaintAll();
 }
 static void changeDraftHidden(int part) {
     if(part==(int)panel::Block::Title) { // not in the default order: the first click puts it after the windows, later clicks hide and show it

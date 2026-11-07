@@ -36,6 +36,7 @@
 #include "live_pause_tests.hpp"
 #include "text_field_tests.hpp"
 #include "sysmon_tests.hpp"
+#include "../src/logo_icon.hpp"
 #include "snip_tests.hpp"
 #include "keyboard_tests.hpp"
 #include "peek_tests.hpp"
@@ -690,6 +691,44 @@ int main() {
             m.vertical = true; m.width = 60; m.height = 1200; m.editing = false;
             auto lv = panel::compute(m);
             check(lv.block[(int)Block::Logo].top <= lv.bar.top + 16 && lv.block[(int)Block::Clock].bottom >= lv.bar.bottom - 16, "zones: a vertical bar works the same along its length");
+        }
+        { // the logo picture: any picture becomes a 128x128 PNG with the same proportions and a transparent margin
+            unsigned w = 0, h = 0;
+            logoicon::fit(1000, 500, w, h);
+            bool sizes = w == 128 && h == 64;
+            logoicon::fit(10, 10, w, h);
+            sizes &= w == 128 && h == 128;
+            logoicon::fit(5000, 10, w, h);
+            sizes &= w == 128 && h == 1;
+            check(sizes, "logo picture: fitted into the square keeping proportions, never zero");
+            wchar_t temp[MAX_PATH]{};
+            GetTempPathW(MAX_PATH, temp);
+            std::wstring bmp = std::wstring(temp) + L"nn-logo-test.bmp", png = std::wstring(temp) + L"nn-logo-test.png";
+            {   // a 20x10 red 24-bit bitmap, written by hand
+                const int bw = 20, bh = 10, stride = (bw * 3 + 3) / 4 * 4, size = 54 + stride * bh;
+                std::vector<uint8_t> file(size, 0);
+                auto put32 = [&](int at, uint32_t v) { for (int i = 0; i < 4; ++i) file[at + i] = (uint8_t)(v >> (8 * i)); };
+                file[0] = 'B'; file[1] = 'M';
+                put32(2, size); put32(10, 54); put32(14, 40); put32(18, bw); put32(22, bh);
+                file[26] = 1; file[28] = 24; put32(34, stride * bh);
+                for (int y = 0; y < bh; ++y)
+                    for (int x = 0; x < bw; ++x) file[54 + y * stride + x * 3 + 2] = 255; // red
+                HANDLE out = CreateFileW(bmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+                DWORD written = 0;
+                if (out != INVALID_HANDLE_VALUE) { WriteFile(out, file.data(), (DWORD)file.size(), &written, nullptr); CloseHandle(out); }
+            }
+            bool converted = logoicon::convert(bmp, png);
+            unsigned lw = 0, lh = 0;
+            std::vector<uint8_t> px;
+            bool loaded = converted && logoicon::load(png, lw, lh, px) && lw == 128 && lh == 128;
+            auto alphaAt = [&](int x, int y) { return px[((size_t)y * 128 + x) * 4 + 3]; };
+            auto redAt = [&](int x, int y) { return px[((size_t)y * 128 + x) * 4 + 2]; };
+            check(loaded && alphaAt(64, 64) == 255 && redAt(64, 64) > 240 && alphaAt(64, 5) == 0 && alphaAt(0, 0) == 0,
+                  "logo picture: a 2:1 bitmap becomes a 128x128 PNG, picture in the middle, margin transparent");
+            check(!logoicon::convert(std::wstring(temp) + L"nn-no-such-picture.png", png) && !logoicon::convert(bmp + L".missing", png),
+                  "logo picture: a missing file is refused");
+            DeleteFileW(bmp.c_str());
+            DeleteFileW(png.c_str());
         }
         panel::Metrics a, b;
         a.dpi = b.dpi = 96; a.width = b.width = 1920; a.height = b.height = 58; a.tasks = b.tasks = 4;

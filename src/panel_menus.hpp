@@ -59,6 +59,15 @@ static void editMenu(HWND w, int part) {
         items.push_back(item(7018, (hiddenNow ? tr::pick(L"Show: ", L"Показать: ") : tr::pick(L"Hide: ", L"Скрыть: ")) + partName((panel::Block)part)));
         items.push_back(MenuItem::line());
     }
+    if (part == (int)panel::Block::Logo) { // the logo: where its picture and word sit in its field, and the picture itself
+        MenuItem where = item(0, tr::pick(L"Logo position", L"Положение логотипа"));
+        where.sub = {item(7050, tr::pick(L"Left", L"Слева")), item(7051, tr::pick(L"Middle", L"По центру")), item(7052, tr::pick(L"Right", L"Справа"))};
+        where.sub[logoAlign].detail = L"✓";
+        items.push_back(where);
+        items.push_back(item(7053, tr::pick(L"Choose a picture…", L"Выбрать картинку…")));
+        if (!logoIconFile().empty()) items.push_back(item(7054, tr::pick(L"Default icon", L"Значок по умолчанию")));
+        items.push_back(MenuItem::line());
+    }
     MenuItem length = item(0, tr::pick(L"Panel length", L"Длина панели"));
     length.sub = {item(7020, tr::pick(L"The whole edge", L"Весь край экрана")), item(7021, tr::pick(L"Just what is on it", L"По содержимому")),
                   item(7022, tr::pick(L"75% of the edge", L"75% края экрана")), item(7023, tr::pick(L"50% of the edge", L"50% края экрана"))};
@@ -81,6 +90,13 @@ static void editMenu(HWND w, int part) {
     if (c == 7016) undoEdit();
     if (c == 7012) resetDraftOrder();
     if (c == 7018 && part >= 0) changeDraftHidden(part);
+    if (c >= 7050 && c <= 7052) changeDraftLogoAlign(c - 7050);
+    if (c == 7053) chooseLogoIcon(w);
+    if (c == 7054) {
+        logoIconState = 2;
+        for (auto q : panels) { render::release(q->logoBitmap); q->logoBitmapKey.clear(); }
+        repaintAll();
+    }
     if (c == 7013 || c == 7014) changeDraftHeight(c == 7013 ? 6 : -6);
     if (c >= 7020 && c <= 7023) changeDraftLength(c == 7021, c == 7022 ? 75 : c == 7023 ? 50 : 100);
     if (c >= 7030 && c <= 7032) changeDraftAlign(c == 7030 ? 0 : c == 7031 ? 1 : 2);

@@ -185,12 +185,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             TrackMouseEvent(&track);
             return 0;
         }
+        case MSG_CHOOSE_LOGO:
+            chooseLogoIcon(w);
+            return 0;
         case WM_CANCELMODE:
+            if(editing && choosingIcon) return 0;
             if(editing) {setEditing(false);return 0;}
             if (GetCapture() == w) ReleaseCapture();
             [[fallthrough]];
         case WM_CAPTURECHANGED:
-            if(editing && !releasingEditCapture) {setEditing(false);return 0;}
+            if(editing && !releasingEditCapture && !choosingIcon) {setEditing(false);return 0;}
             if (p->press.held) {
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
@@ -201,12 +205,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->blockShift[p->dragBlock] = heldDelta(p);
                 SetTimer(w, 6, 15, nullptr);
             }
-            if (editing && p->dragBlock == (int)panel::Block::Logo && !p->dragging && !logoTyping && !safemode::active()) { // a click, not a drag: type the word
-                logoTyping = true;
-                logoFresh = true;
-                logoTouched = false;
-                logoTypingStart = logoText;
-                InvalidateRect(w, nullptr, FALSE);
+            if (editing && p->dragBlock == (int)panel::Block::Logo && !p->dragging && !logoTyping && !safemode::active()) { // a click, not a drag
+                if (panel::isVertical(edge) || PtInRect(&p->logoIconHit, p->dragFrom)) { // on the picture: choose another one
+                    PostMessageW(w, MSG_CHOOSE_LOGO, 0, 0);
+                } else { // on the word: type it
+                    logoTyping = true;
+                    logoFresh = true;
+                    logoTouched = false;
+                    logoTypingStart = logoText;
+                    InvalidateRect(w, nullptr, FALSE);
+                }
             }
             p->dragWindow = nullptr;
             p->dragging = false;
