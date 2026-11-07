@@ -17,6 +17,7 @@
 #include "tiling_routing.hpp"
 #include "tiling_group_ui_types.hpp"
 #include "panel_autohide.hpp"
+#include "window_effects.hpp"
 MODULE_ABI_EXPORT
 struct Client {
     HWND w;
@@ -392,6 +393,30 @@ static Client* find(HWND w) {
     for (auto& c : clients)
         if (c.w == w && valid(c)) return &c;
     return nullptr;
+}
+// Window effects (window_effects.hpp): corner style and see-through windows not in front, on every managed window.
+static effects::Settings windowEffects;
+static effects::Worker effectsWorker;
+static void paintEffects() {
+    if (!windowEffects.any() && effectsWorker.idle()) return;
+    auto front = GetForegroundWindow();
+    wchar_t frontClass[64]{};
+    if (front) GetClassNameW(front, frontClass, 64);
+    auto frontRoot = front ? GetAncestor(front, GA_ROOTOWNER) : nullptr;
+    // Our panel, a menu or the launcher in front (not a managed window like NotNow Files): the windows keep their look.
+    if (!wcsncmp(frontClass, L"NotNow.", 7) && !find(front) && !find(frontRoot)) return;
+    for (auto& c : clients) {
+        if (!valid(c)) continue;
+        effects::Facts facts;
+        facts.active = c.w == front || c.w == frontRoot;
+        auto style = GetWindowLongPtrW(c.w, GWL_EXSTYLE);
+        facts.layeredByApp = (style & WS_EX_LAYERED) && !((UINT_PTR)GetPropW(c.w, effects::MarkProp) & effects::MarkLayer);
+        facts.noRedirection = (style & WS_EX_NOREDIRECTIONBITMAP) != 0;
+        facts.game = c.floatSource == whyhere::SourceGame;
+        facts.fullscreen = borderlessFullscreen(c.w);
+        effectsWorker.want(c.w, effects::want(windowEffects, facts));
+    }
+    effectsWorker.release([](HWND window) { return find(window) != nullptr; });
 }
 // A window that appears without taking focus (a tray tool's popup, a background updater) is not tiled at once: it is
 // often gone in seconds, and tiling it and then untiling it would resize and repaint every other window twice.
@@ -791,7 +816,7 @@ static void tileMotionTick() {
         KillTimer(sink, TileTimer);
         if (tileOverlaysHidden && host.window) { // overlays that follow windows are placed again on the settled layout
             tileOverlaysHidden = false;
-            PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling && !coveredMonitor, (LPARAM)GetForegroundWindow());
+            PostMessageW(host.window, EV_TILING_FRAME, tiling && !coveredMonitor, (LPARAM)GetForegroundWindow());
             if (groupTiling) PostMessageW(host.window, EV_GROUPS, 0, 0);
         }
         if (tileCost.frames) {
@@ -999,10 +1024,11 @@ static void refresh() {
     PostMessageW(host.window, EV_STATUS, current, tiling ? 1 | (ribbonTiling ? 2 : 0) : 0); // bit 0 tiling, bit 1 ribbon
     ribbonwheel::sync(sink, tiling && ribbonTiling, modifierFor(host.config, host.shell));
     PostMessageW(host.window, EV_SPACES, occupied, 0);
-    PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, (LPARAM)GetForegroundWindow());
+    PostMessageW(host.window, EV_TILING_FRAME, tiling, (LPARAM)GetForegroundWindow());
     if (groupTiling || groupsPublished) PostMessageW(host.window,EV_GROUPS,0,0);
     groupsPublished = groupTiling;
     arranging = false;
+    paintEffects();
     if (auto target = followTarget) {
         followTarget = nullptr;
         followForeground(target, GetForegroundWindow());
@@ -1697,6 +1723,7 @@ static void configure() {
     smartMinimumWidth = number(h->config, L"windows", L"smartMinWidth", 320, 0, 1600);
     smartMinimumHeight = number(h->config, L"windows", L"smartMinHeight", 200, 0, 1200);
     smartInsertion = ini(h->config, L"windows", L"smartInsertion", L"auto");
+    windowEffects = effects::read(h->config);
     if (smartInsertion != L"horizontal" && smartInsertion != L"vertical") smartInsertion = L"auto";
     mode = configured == L"grid"      ? layout::Mode::Grid
            : configured == L"columns" ? layout::Mode::Columns
@@ -1818,6 +1845,8 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                            wc.hInstance, nullptr);
     if (!sink) return FALSE;
     SetPropW(host.window, L"NotNow.WhySink", (HANDLE)sink); // the panel asks "why is this window here?" through it
+    effectsWorker.start();
+    effectsWorker.sweepStale(); // looks left by a core that died with its watcher
     bindKeys();
     return TRUE;
 }
@@ -1832,13 +1861,14 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (IsWindow((HWND)b)) trace(L"win foreground", (HWND)b);
         ribbon::foreground((HWND)b);
         grouped::foreground((HWND)b);
-        PostMessageW(host.window, EV_TILING_FRAME, (smartTiling || ribbonTiling) && tiling, b);
+        PostMessageW(host.window, EV_TILING_FRAME, tiling, b);
     }
     if (m == EV_FOREGROUND)
         if (auto client = find((HWND)b)) {
             if (client->space == current && !client->hidden && !client->pinned && !client->scratchpad) focused[current] = client->w;
             else if (!arranging) followForeground((HWND)b, GetForegroundWindow());
         }
+    if (m == EV_FOREGROUND && !arranging) paintEffects();
     if (m == EV_DISPLAY) {
         ++displayEpoch;
         monitorRegistry.invalidate();
@@ -2014,6 +2044,7 @@ extern "C" __declspec(dllexport) void Stop() {
     grouped::pendingJoin = 0;
     monitorRegistry.clear();
     KillTimer(sink, 3);
+    effectsWorker.stop(); // windows get their own corners and full opacity back before they are given back
     for (auto& c : clients)
         if (valid(c)) {
             if ((c.pinned && !c.wasTopmost) || c.scratchpad)

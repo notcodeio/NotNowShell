@@ -43,6 +43,7 @@
 #include "codex_regression_tests.hpp"
 #include "config_regression_tests.hpp"
 #include "flyout_tests.hpp"
+#include "window_effects_tests.hpp"
 #include "window_reason_tests.hpp"
 #include "panel_autohide_tests.hpp"
 #include "task_notifications_tests.hpp"
@@ -1354,6 +1355,7 @@ int main() {
     runPeekTests(check);
     runArchiveTests(check);
     runFlyoutTests(check);
+    runWindowEffectsTests(check);
     runWindowReasonTests(check);
     runPanelAutoHideTests(check);
     runTaskNotificationTests(check);

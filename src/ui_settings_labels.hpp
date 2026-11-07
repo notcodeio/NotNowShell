@@ -98,6 +98,8 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/muted", {L"Muted text", L"Приглушённый текст"}},
         {L"windows/workspaces", {L"Desktops", L"Рабочих столов"}},
         {L"windows/borderWidth", {L"Frame thickness", L"Толщина рамки"}},
+        {L"windows/corners", {L"Window corners", L"Углы окон"}},
+        {L"windows/inactiveOpacity", {L"Opacity of windows not in front, % (100 = solid)", L"Непрозрачность окон не в фокусе, % (100 — сплошные)"}},
         {L"windows/smartMinWidth", {L"Comfortable window width", L"Удобная ширина окна"}},
         {L"windows/smartMinHeight", {L"Comfortable window height", L"Удобная высота окна"}},
         {L"mouse/workspaceWheel", {L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью переключает рабочие столы"}},
@@ -259,6 +261,9 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
                                      : tr::pick(L"Never", L"Никогда");
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
+    if (field.section == L"windows" && field.key == L"corners") // window_effects.hpp
+        return value == L"round" ? tr::pick(L"Round", L"Скруглённые") : value == L"small" ? tr::pick(L"Slightly round", L"Слегка скруглённые")
+               : value == L"square" ? tr::pick(L"Square", L"Прямые") : tr::pick(L"As Windows draws them", L"Как в Windows");
     if (field.section == L"wallpapers" && field.key == L"fit")
         return value == L"fit" ? tr::pick(L"Whole picture", L"Картинка целиком")
                : value == L"stretch" ? tr::pick(L"Stretch", L"Растянуть")
