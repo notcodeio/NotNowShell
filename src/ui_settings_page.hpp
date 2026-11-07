@@ -991,16 +991,65 @@ private:
         buffer = value(field);
         changed();
     }
+    // The installed font families, asked once (DirectWrite); symbol fonts are left out, the list is sorted without regard to case.
+    std::vector<std::wstring> fontFamilies() {
+        if (!fontsLoaded) {
+            fontsLoaded = true;
+            IDWriteFontCollection* fonts = nullptr;
+            if (device && device->write && SUCCEEDED(device->write->GetSystemFontCollection(&fonts, FALSE)) && fonts) {
+                for (UINT32 index = 0; index < fonts->GetFontFamilyCount(); ++index) {
+                    IDWriteFontFamily* family = nullptr;
+                    if (FAILED(fonts->GetFontFamily(index, &family)) || !family) continue;
+                    IDWriteFont* first = nullptr;
+                    bool symbol = false;
+                    if (SUCCEEDED(family->GetFirstMatchingFont(DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, &first)) && first) {
+                        symbol = first->IsSymbolFont() != FALSE;
+                        render::release(first);
+                    }
+                    IDWriteLocalizedStrings* names = nullptr;
+                    if (!symbol && SUCCEEDED(family->GetFamilyNames(&names)) && names) {
+                        UINT32 at = 0;
+                        BOOL has = FALSE;
+                        if (FAILED(names->FindLocaleName(L"en-us", &at, &has)) || !has) at = 0;
+                        UINT32 length = 0;
+                        if (SUCCEEDED(names->GetStringLength(at, &length)) && length) {
+                            std::wstring name(length + 1, L'\0');
+                            if (SUCCEEDED(names->GetString(at, name.data(), length + 1))) {
+                                name.resize(length);
+                                fontNames.push_back(name);
+                            }
+                        }
+                        render::release(names);
+                    }
+                    render::release(family);
+                }
+                render::release(fonts);
+            }
+            std::sort(fontNames.begin(), fontNames.end(), [](const std::wstring& a, const std::wstring& b) { return _wcsicmp(a.c_str(), b.c_str()) < 0; });
+            fontNames.erase(std::unique(fontNames.begin(), fontNames.end()), fontNames.end());
+        }
+        return fontNames;
+    }
+    static std::wstring fontLabel(const Field& field, const std::wstring& value) {
+        if (value.empty() && field.key == L"monoFont") return tr::pick(L"Automatic", L"Автоматически");
+        return value;
+    }
     void choose(const Field& field, const RECT& client) {
         std::vector<ui::MenuItem> items;
         auto current = value(field);
-        for (size_t index = 0; index < field.options.size(); ++index) {
+        std::vector<std::wstring> options = field.options;
+        if (field.kind == Kind::Font) {
+            options = fontFamilies();
+            if (field.key == L"monoFont") options.insert(options.begin(), L"");
+            if (std::find(options.begin(), options.end(), current) == options.end()) options.push_back(current); // set by hand: still listed and ticked
+        }
+        for (size_t index = 0; index < options.size(); ++index) {
             ui::MenuItem item;
             item.id = (int)index + 1;
-            item.label = choiceLabel(field, field.options[index]);
-            if (field.options[index] == current) item.detail = L"✓";
-            if (field.section == L"windows" && field.key == L"layout" && field.options[index] == L"ribbon") item.description = tr::get(tr::RibbonHint);
-            if (field.section == L"windows" && field.key == L"layout" && field.options[index] == L"groups") item.description = tr::get(tr::GroupsHint);
+            item.label = field.kind == Kind::Font ? fontLabel(field, options[index]) : choiceLabel(field, options[index]);
+            if (options[index] == current) item.detail = L"✓";
+            if (field.section == L"windows" && field.key == L"layout" && options[index] == L"ribbon") item.description = tr::get(tr::RibbonHint);
+            if (field.section == L"windows" && field.key == L"layout" && options[index] == L"groups") item.description = tr::get(tr::GroupsHint);
             items.push_back(item);
         }
         auto row = rowBox(selected, client);
@@ -1012,7 +1061,7 @@ private:
         accessibilitySync();
         int result = ui::popup(*device, style, window, items, placement);
         popupOpen = false;
-        if (result > 0 && result <= (int)field.options.size()) propose(field, field.options[result - 1]);
+        if (result > 0 && result <= (int)options.size()) propose(field, options[result - 1]);
         SetForegroundWindow(window);
         SetFocus(window);
         changed();
@@ -1020,6 +1069,8 @@ private:
 
 public:
     bool active = false, returning = false, popupOpen = false, dragging = false, picking = false;
+    bool fontsLoaded = false;
+    std::vector<std::wstring> fontNames;
     int group = -1, selected = 0, visibleRows = 9, top = 108, rowHeight = 50;
     bool cardDrawn = false; // set by the host: its target is a glass flyout with the card already drawn (style.glass can change live, the launcher target cannot)
     float transition = 1;
@@ -1232,7 +1283,9 @@ public:
         } else if (field.kind == Kind::Toggle) propose(field, current == L"1" ? L"0" : L"1");
         else if (field.kind == Kind::Color && activate && pickColor(field)) {
         }
-        else if (field.kind == Kind::Choice || field.kind == Kind::Preset) {
+        else if (field.kind == Kind::Font) {
+            if (activate) { RECT client{}; GetClientRect(window, &client); choose(field, client); }
+        } else if (field.kind == Kind::Choice || field.kind == Kind::Preset) {
             auto found = std::find(field.options.begin(), field.options.end(), current);
             int index = found == field.options.end() ? 0 : (int)(found - field.options.begin());
             index = (index + direction + (int)field.options.size()) % (int)field.options.size();
@@ -1408,7 +1461,7 @@ public:
                 notice.clear(); noticeBad = false;
                 if (ruleRowClick(*field, x, client)) return;
             }
-            if (field->kind == Kind::Choice || field->kind == Kind::Preset) { choose(*field, client); return; }
+            if (listed(field->kind)) { choose(*field, client); return; }
             if (field->kind == Kind::Indicator && x > client.right - (int)style.px(88)) {
                 adjust(x > client.right - (int)style.px(48) ? 1 : -1); return;
             }
@@ -1490,9 +1543,9 @@ public:
                     role = ROLE_SYSTEM_CHECKBUTTON;
                     if (current == L"1") state |= STATE_SYSTEM_CHECKED;
                     current = tr::get(current == L"1" ? tr::PrefEnabled : tr::PrefDisabled);
-                } else if (field.kind == Kind::Choice || field.kind == Kind::Preset) {
+                } else if (listed(field.kind)) {
                     role = ROLE_SYSTEM_COMBOBOX; state |= STATE_SYSTEM_HASPOPUP;
-                    current = choiceLabel(field, current);
+                    current = field.kind == Kind::Font ? fontLabel(field, current) : choiceLabel(field, current);
                     detail.clear();
                     for (const auto& option : field.options) {
                         if (!detail.empty()) detail += L", ";
@@ -1508,7 +1561,7 @@ public:
                 if (failed) detail = tr::get(tr::PrefSaveFailed);
                 add(fieldIdentity(field), role, state, actions, bounds,
                     {fieldName(field), current, detail,
-                     tr::get(field.kind == Kind::Choice || field.kind == Kind::Preset ? tr::FilesOpen : tr::PrefAccessChange), L""});
+                     tr::get(listed(field.kind) ? tr::FilesOpen : tr::PrefAccessChange), L""});
             }
             add(3, ROLE_SYSTEM_STATICTEXT, STATE_SYSTEM_READONLY, 0,
                 {0, client.bottom - (LONG)style.px(FooterDp), client.right, client.bottom}, {tr::get(statusLabel()), L"", L"", L"", L""});
@@ -1544,7 +1597,7 @@ public:
         if (request.action == a11y::Focus) { changed(); return TRUE; }
         if (request.action == a11y::Activate) {
             if (group < 0) selectGroup(rootGroup(index));
-            else if (rows[index]->kind == Kind::Choice || rows[index]->kind == Kind::Preset) {
+            else if (listed(rows[index]->kind)) {
                 RECT client{}; GetClientRect(window, &client); choose(*rows[index], client);
             } else adjust(1, true);
             return TRUE;
@@ -1801,7 +1854,8 @@ public:
                     canvas.text(L"↑", up, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
                     canvas.text(L"↓", down, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
-            } else if (field.kind == Kind::Choice || field.kind == Kind::Preset) text = choiceLabel(field, text);
+            } else if (field.kind == Kind::Font) text = fontLabel(field, text);
+            else if (field.kind == Kind::Choice || field.kind == Kind::Preset) text = choiceLabel(field, text);
             else if (field.kind == Kind::Number && !input) {
                 float left = trackLeft(), right = trackRight(client);
                 float y = (float)detail.top + (detail.bottom - detail.top) / 2.f;

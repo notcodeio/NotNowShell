@@ -7,7 +7,9 @@
 #include <vector>
 
 namespace preferences {
-enum class Kind { Toggle, Number, Choice, Text, Hotkey, Color, Indicator, Preset, Action };
+enum class Kind { Toggle, Number, Choice, Text, Hotkey, Color, Indicator, Preset, Action, Font };
+// Kinds that open a list to pick from (the options of a Font field are the installed fonts, asked when the list opens).
+inline bool listed(Kind kind) { return kind == Kind::Choice || kind == Kind::Preset || kind == Kind::Font; }
 struct Field {
     int group;
     std::wstring section, key, fallback;
@@ -43,7 +45,7 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"keys", L"run", L"Mod+R", Kind::Hotkey},
         // ---- Appearance
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}},
-        {0, L"appearance", L"font", L"Segoe UI", Kind::Text},
+        {0, L"appearance", L"font", L"Segoe UI", Kind::Font},
         {0, L"appearance", L"textScale", L"100", Kind::Number, 85, 130},
         {0, L"appearance", L"density", L"normal", Kind::Choice, 0, 0, {L"compact", L"normal", L"roomy"}},
         {0, L"wallpapers", L"default", L"", Kind::Text},
@@ -171,7 +173,7 @@ inline const std::vector<Field>& fields() {
         {ExperimentalGroup, L"appearance", L"glass", L"0", Kind::Toggle},
         {ExperimentalGroup, L"windows", L"layoutMemory", L"0", Kind::Toggle},
         // ---- Advanced
-        {AdvancedGroup, L"appearance", L"monoFont", L"", Kind::Text},
+        {AdvancedGroup, L"appearance", L"monoFont", L"", Kind::Font},
         {AdvancedGroup, L"windows", L"smartInsertion", L"auto", Kind::Choice, 0, 0, {L"auto", L"horizontal", L"vertical"}},
         {AdvancedGroup, L"windows", L"smartMinWidth", L"320", Kind::Number, 0, 1600},
         {AdvancedGroup, L"windows", L"smartMinHeight", L"200", Kind::Number, 0, 1200},
@@ -273,6 +275,7 @@ inline bool valid(const Field& field, const std::wstring& value) {
             return (character >= L'0' && character <= L'9') || (character >= L'a' && character <= L'f') ||
                    (character >= L'A' && character <= L'F');
         });
+    if (field.kind == Kind::Font) return field.key != L"font" || !value.empty();
     if (field.kind == Kind::Choice || field.kind == Kind::Preset)
         return std::find(field.options.begin(), field.options.end(), value) != field.options.end();
     if (field.kind == Kind::Hotkey && value.empty()) return field.fallback.empty();
