@@ -387,6 +387,9 @@ int uninstall() {
                 STARTUPINFOW si{sizeof(si)};
                 PROCESS_INFORMATION pi{};
                 if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+                    // This process owns the foreground (its dialog was just answered); without the hand-over the copy's
+                    // "removed" dialog opened behind Windows Settings > Apps (clean Windows 11 test, 7.11.2026).
+                    AllowSetForegroundWindow(pi.dwProcessId);
                     CloseHandle(pi.hThread);
                     CloseHandle(pi.hProcess);
                     return 0; // the copy does the work (and reports it) once this process is gone
@@ -445,6 +448,10 @@ int uninstall() {
         for (auto base : {knownFolder(FOLDERID_RoamingAppData), knownFolder(FOLDERID_LocalAppData)})
             if (!base.empty()) fs::remove_all(fs::path(base) / L"NotNow", error);
     }
+    report(ok ? std::wstring(ProductName) + pick(L" is removed", L" удалён") : std::wstring(pick(L"Could not remove everything", L"Не всё удалось удалить")),
+           ok ? std::wstring() : options.dir.wstring(), !ok);
+    // After the dialog: started before it, the delete ran ~2 s later while this copy was still open and a 12 MB
+    // NotNowSetup-remove-*.exe stayed in %TEMP% after every uninstall (clean Windows 11 test, 7.11.2026).
     if (options.stage2) { // this copy in %TEMP% goes away after it exits
         std::wstring line = L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + selfPath().wstring() + L"\"";
         STARTUPINFOW si{sizeof(si)};
@@ -454,8 +461,6 @@ int uninstall() {
             CloseHandle(pi.hProcess);
         }
     }
-    report(ok ? std::wstring(ProductName) + pick(L" is removed", L" удалён") : std::wstring(pick(L"Could not remove everything", L"Не всё удалось удалить")),
-           ok ? std::wstring() : options.dir.wstring(), !ok);
     return ok ? 0 : 2;
 }
 } // namespace

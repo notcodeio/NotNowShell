@@ -19,27 +19,17 @@ inline HANDLE explorerForWindow(HWND window) {
     }
     return process;
 }
+// FindWindowEx, not EnumWindows: on a clean Windows 11 24H2 (26100, Windows Sandbox 7.11.2026) EnumWindows does not list
+// Explorer's Shell_TrayWnd at all, so the taskbar was never found and never hidden. FindWindowEx walks the same z-order.
 inline HANDLE explorerShell(HWND* matched = nullptr, bool visibleOnly = false) {
-    struct Search {
-        HANDLE result;
-        HWND window;
-        bool visibleOnly;
-    } search{nullptr, nullptr, visibleOnly};
-    EnumWindows(
-        [](HWND window, LPARAM value) -> BOOL {
-            auto search = (Search*)value;
-            if (search->visibleOnly && !IsWindowVisible(window)) return TRUE;
-            wchar_t cls[64]{};
-            GetClassNameW(window, cls, 64);
-            if (wcscmp(cls, L"Shell_TrayWnd")) return TRUE;
-            auto process = explorerForWindow(window);
-            if (!process) return TRUE;
-            search->result = process;
-            search->window = window;
-            return FALSE;
-        },
-        (LPARAM)&search);
-    if (matched) *matched = search.window;
-    return search.result;
+    for (HWND window = nullptr; (window = FindWindowExW(nullptr, window, L"Shell_TrayWnd", nullptr)) != nullptr;) {
+        if (visibleOnly && !IsWindowVisible(window)) continue;
+        if (auto process = explorerForWindow(window)) {
+            if (matched) *matched = window;
+            return process;
+        }
+    }
+    if (matched) *matched = nullptr;
+    return nullptr;
 }
 } // namespace hotSwap
