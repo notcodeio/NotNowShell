@@ -344,3 +344,13 @@ before/after the glide and a nudge after the restore.
   WM_STYLECHANGING); the test pumps messages. Not an issue in use: managed windows belong to other processes.
 - Live demo `%TEMP%\nn-fx-demo\fxdemo.cpp` (tool windows, the running shell does not tile them). Start it without
   `-WindowStyle Hidden`, or its first window starts hidden.
+
+## Wallpaper colours follow NotNow's own per-workspace wallpaper (7.11.2026, market plan stage 2 item 7)
+- `palette=material` ("Wallpaper colours (Material)" in the settings) took its hue from Windows' wallpaper or Wallpaper Engine
+  only; NotNow's own `[wallpapers] <n>=`/`default=` (theme packs write `default`) were ignored. `wallpaperseed::currentPath(config,
+  space)`: engine picture (it covers ours) > our wallpaper of the workspace on screen > Windows' wallpaper.
+- The core keeps the workspace on screen from `EV_STATUS` (`seedSpace`); a switch with `palette=material` arms timer 4 (400 ms),
+  so quick switching reloads once. Decoded hues are remembered per picture key in the core (`wallpaperseed::decoded`, up to 32):
+  switching back decodes nothing.
+- Tests: `tests/wallpaper_seed_tests.hpp` (temporary LOCALAPPDATA, `NOTNOW_FAKE_NO_ENGINE=1` because the owner's PC runs
+  Wallpaper Engine). Demo of four wallpapers and the derived themes: `%TEMP%\nn-fx-demo\seeddemo.cpp`.

@@ -240,7 +240,7 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     if (found != labels.end()) return tr::get(found->second);
     if (value == L"aether") return L"NotNow Shell Dark";
     if (value == L"light") return L"NotNow Shell Light";
-    if (value == L"material") return L"Material";
+    if (value == L"material") return tr::pick(L"Wallpaper colours (Material)", L"Под цвет обоев (Material)");
     if (value == L"ctrlalt") return L"Ctrl+Alt";
     if (value == L"clarity") return L"Liquid";
     if (value == L"win") return L"Win";
