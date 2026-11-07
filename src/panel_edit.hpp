@@ -39,6 +39,8 @@ struct EditSnapshot {
     int lengthPercent=100, align=1, radius=8, edgeValue=0; // edgeValue: panel::Edge
     int options[ui::PanelEditorCard::OptionCount]{}; // the other settings of the card (opacity, margin, functions)
     bool zoned=false; int zone[panel::BlockCount]{}; // the zones of the parts (panelZones)
+    std::wstring logoText=L"NOTNOW"; // the word beside the diamond (panelLogoText)
+    std::vector<std::wstring> widgets; // the tray widgets that are on, in order
     std::vector<Tasks> tasks;
 };
 // The settings of the editor card besides the bar shape (5.11.2026, owner): INI key and range per ui::PanelEditorCard::Option.
@@ -63,6 +65,10 @@ static int editOptions[ui::PanelEditorCard::OptionCount]{};
 static const wchar_t* autoHideNames[3] = {L"off", L"maximized", L"always"};
 static void readEditOptions() {
     auto widgets = traylayout::parse(ini(host.config, L"tray", L"indicators", L""));
+    widgetOrder.clear();
+    for (auto& name : widgets)
+        for (auto known : widgetNames)
+            if (name == known) widgetOrder.push_back(name);
     for (int i = 0; i < ui::PanelEditorCard::OptionCount; ++i) {
         const auto& k = editOptionKeys[i];
         if (isWidgetOption(i)) {
@@ -97,6 +103,12 @@ static void applyEditOptions() {
     titleWidth = editOptions[C::OptTitleWidth];
     titleColor = editOptions[C::OptTitleColor];
     clockColor = editOptions[C::OptClockColor];
+    for (int i = C::OptWidgetLayout; i <= C::OptWidgetSystem; ++i) { // a widget switched on joins the end of the row, one switched off leaves it
+        std::wstring name = widgetNames[i - C::OptWidgetLayout];
+        auto at = std::find(widgetOrder.begin(), widgetOrder.end(), name);
+        if (editOptions[i] && at == widgetOrder.end()) widgetOrder.push_back(name);
+        else if (!editOptions[i] && at != widgetOrder.end()) widgetOrder.erase(at);
+    }
     for (auto p : panels) {
         if (!glassOn) p->backdrop.hide();
         if (regroup) refresh(p);
@@ -112,7 +124,7 @@ static EditSnapshot snapshotEdit() {
     EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
     s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius; s.edgeValue=(int)edge;
     std::copy(std::begin(editOptions),std::end(editOptions),s.options);
-    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone);
+    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone); s.logoText=logoText; s.widgets=widgetOrder;
     for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
     return s;
 }
@@ -121,7 +133,7 @@ static void restoreEdit(const EditSnapshot& s) {
     bool moved=(int)edge!=s.edgeValue;
     bool resized=panelHeight!=s.height || moved || panelMargin!=s.options[ui::PanelEditorCard::OptMargin];
     if(moved) edge=(panel::Edge)s.edgeValue;
-    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone);
+    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone); logoText=s.logoText; logoTyping=false; widgetOrder=s.widgets;
     partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
     std::copy(std::begin(s.options),std::end(s.options),editOptions); applyEditOptions();
     for(auto p:panels) {
@@ -201,8 +213,75 @@ static bool zoneSame(const EditSnapshot& s) { // the zones of the draft equal th
     if(s.zoned!=zonedBar) return false;
     return !zonedBar || std::equal(std::begin(s.zone),std::end(s.zone),std::begin(blockZone));
 }
+// The word of the logo is typed on the bar itself: a click on the logo starts it, the first key replaces the old word, Enter or a click
+// elsewhere keeps it, Esc brings the old one back. An empty word means the default.
+static void endLogoTyping(bool keep) {
+    if(!logoTyping) return;
+    logoTyping=false;
+    if(!keep) logoText=logoTypingStart;
+    else if(logoText.empty()) logoText=L"NOTNOW";
+    repaintAll();
+}
+static bool editChar(wchar_t c) {
+    if(!editing || !logoTyping) return false;
+    auto change=[&] { if(!logoTouched) { rememberEdit(); logoTouched=true; } if(logoFresh) { logoText.clear(); logoFresh=false; } };
+    if(c==8) { change(); if(!logoText.empty()) logoText.pop_back(); repaintAll(); return true; }
+    if(c<32 || c==127) return true;
+    if(!logoFresh && logoText.size()>=14) return true;
+    change();
+    if(logoText.size()<14) logoText.push_back(c);
+    repaintAll();
+    return true;
+}
+// The widgets beside the tray as chips inside the tray frame while editing (the tray window itself is hidden then): drag a chip along the row to
+// change the order of the widgets. Horizontal bars only.
+static const wchar_t* widgetLabel(const std::wstring& name) {
+    static const wchar_t* ru[8] = {L"Яз", L"Сет", L"Скор", L"Звук", L"Бат", L"Фл", L"Быс", L"ЦП"};
+    static const wchar_t* en[8] = {L"Ln", L"Net", L"Spd", L"Vol", L"Bat", L"Fil", L"Qck", L"CPU"};
+    for(int i=0;i<8;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
+    return L"?";
+}
+static std::vector<RECT> trayChips(const Panel* p) {
+    std::vector<RECT> out;
+    const RECT& block=p->layout.block[(int)panel::Block::Tray];
+    if(!editing || panel::isVertical(edge) || widgetOrder.empty() || block.right<=block.left) return out;
+    float s=p->dpi/96.f;
+    auto cells=[](const std::wstring& n) { return n==L"speed" || n==L"sound" || n==L"battery" ? 2 : 1; };
+    float unit=30*s, gap=3*s, total=0;
+    for(auto& n:widgetOrder) total+=cells(n)*unit+gap;
+    float room=(float)(block.right-block.left)-8*s, scale=total>room && total>0 ? room/total : 1.f;
+    long height=std::max<long>((long)(16*s),(p->layout.bar.bottom-p->layout.bar.top)-(long)(14*s));
+    long top=(p->layout.bar.top+p->layout.bar.bottom-height)/2;
+    float x=block.left+4*s;
+    for(auto& n:widgetOrder) {
+        float width=(cells(n)*unit-gap)*scale;
+        out.push_back({(long)x,top,(long)(x+width),top+height});
+        x+=(cells(n)*unit+gap)*scale;
+    }
+    return out;
+}
+static int chipAt(const Panel* p, POINT pt) {
+    auto chips=trayChips(p);
+    for(size_t i=0;i<chips.size();++i) if(PtInRect(&chips[i],pt)) return (int)i;
+    return -1;
+}
+static void dragChipTo(Panel* p, POINT pt) {
+    auto chips=trayChips(p);
+    if(p->dragChip<0 || p->dragChip>=(int)widgetOrder.size() || chips.size()!=widgetOrder.size()) return;
+    int where=0;
+    for(int i=0;i<(int)chips.size();++i)
+        if(i!=p->dragChip && (chips[i].left+chips[i].right)/2<pt.x) ++where;
+    if(where==p->dragChip) return;
+    rememberGesture(p);
+    auto name=widgetOrder[p->dragChip];
+    widgetOrder.erase(widgetOrder.begin()+p->dragChip);
+    widgetOrder.insert(widgetOrder.begin()+where,name);
+    p->dragChip=where;
+    repaintAll();
+}
 static bool finishEditing() {
     if(!editing)return false;
+    endLogoTyping(true);
     ConfigTransaction tx(host.config);
     auto text=panel::formatOrder(blockOrder);
     // The shape keys are written only when the draft changed them, so an untouched INI stays as it was.
@@ -213,20 +292,20 @@ static bool finishEditing() {
             (!lengthChanged || (tx.write(L"appearance",L"panelLength",lengthContent ? L"content" : lengthPercent<100 ? L"percent" : L"full") &&
                                 (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
             (zoneSame(editOriginal) || (zonedBar ? tx.write(L"appearance",L"panelZones",panel::formatZones(blockZone)) : tx.remove(L"appearance",L"panelZones"))) &&
+            (logoText==editOriginal.logoText || (logoText==L"NOTNOW" ? tx.remove(L"appearance",L"panelLogoText") : tx.write(L"appearance",L"panelLogoText",logoText))) &&
             (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&
             (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) &&
             ((int)edge==editOriginal.edgeValue || tx.write(L"appearance",L"panelPosition",edge==panel::Edge::Bottom ? L"bottom" : edge==panel::Edge::Left ? L"left" : edge==panel::Edge::Right ? L"right" : L"top"));
     {   // Widgets: the names stay in the list in their order; a switched-off one leaves it, a switched-on one joins at the end.
-        bool changed=false;
+        bool changed=widgetOrder!=editOriginal.widgets;
         for(int i=0; i<ui::PanelEditorCard::OptionCount; ++i)
             if(isWidgetOption(i) && editOptions[i]!=editOriginal.options[i]) changed=true;
-        if(ok && changed) {
-            auto names=traylayout::parse(ini(host.config,L"tray",L"indicators",L""));
-            for(int i=ui::PanelEditorCard::OptWidgetLayout; i<=ui::PanelEditorCard::OptWidgetSystem; ++i) {
-                std::wstring name=widgetNames[i-ui::PanelEditorCard::OptWidgetLayout];
-                auto at=std::find(names.begin(),names.end(),name);
-                if(editOptions[i]==0 && at!=names.end()) names.erase(at);
-                else if(editOptions[i]!=0 && at==names.end()) names.push_back(name);
+        if(ok && changed) { // the dragged order, then whatever else the list held (names this editor does not know stay)
+            std::vector<std::wstring> names=widgetOrder;
+            for(auto& name:traylayout::parse(ini(host.config,L"tray",L"indicators",L""))) {
+                bool known=false;
+                for(auto w:widgetNames) known|=name==w;
+                if(!known) names.push_back(name);
             }
             ok=tx.write(L"tray",L"indicators",traylayout::join(names));
         }
@@ -243,8 +322,8 @@ static bool finishEditing() {
     setEditing(false); command(host,ReloadConfig); return true;
 }
 static void resetDraftOrder() {
-    if(blockOrder==panel::defaultOrder() && partsHidden==0 && !zonedBar)return;
-    rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; zonedBar=false; repaintAll();
+    if(blockOrder==panel::defaultOrder() && partsHidden==0 && !zonedBar && logoText==L"NOTNOW")return;
+    rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; zonedBar=false; logoText=L"NOTNOW"; logoTyping=false; repaintAll();
 }
 static void changeDraftHidden(int part) {
     if(part==(int)panel::Block::Title) { // not in the default order: the first click puts it after the windows, later clicks hide and show it
@@ -259,28 +338,6 @@ static void changeDraftHidden(int part) {
     unsigned next=partsHidden^(1u<<part);
     if(panel::parseMask(panel::formatMask(next))!=next)return; // the last part on the bar cannot be hidden
     rememberEdit(); partsHidden=next; repaintAll();
-}
-// The zone of the selected part (picked on the bar): the first change turns the bar into a zoned one that looks the same, then the part
-// moves. Going towards the end of the bar it becomes the first part of the new zone, going towards the start the last one.
-static void changeDraftZone(int zone) {
-    int sel=editSelected;
-    if(sel<0 || sel>=panel::BlockCount || zone<0 || zone>2) return;
-    auto held=(panel::Block)sel;
-    if(std::find(blockOrder.begin(),blockOrder.end(),held)==blockOrder.end()) return;
-    int classic[panel::BlockCount]; panel::classicZones(blockOrder,classic);
-    if((zonedBar ? blockZone[sel] : classic[sel])==zone) return;
-    rememberEdit();
-    if(!zonedBar) { zonedBar=true; std::copy(std::begin(classic),std::end(classic),blockZone); }
-    int old=blockZone[sel];
-    blockZone[sel]=zone;
-    std::vector<panel::Block> rest;
-    for(auto b:blockOrder) if(b!=held) rest.push_back(b);
-    rest=panel::zoneSorted(rest,blockZone);
-    size_t at=0;
-    for(auto b:rest) if(blockZone[(int)b]<zone || (zone<old && blockZone[(int)b]==zone)) ++at;
-    rest.insert(rest.begin()+at,held);
-    blockOrder=rest;
-    repaintAll();
 }
 static void changeDraftLength(bool content,int percent) {
     if(lengthContent==content && lengthPercent==percent)return;
@@ -312,11 +369,6 @@ static ui::PanelEditorCard::Values editorValues() {
     v.edge = (int)edge;
     v.radius = panelRadius;
     v.selected=std::find(blockOrder.begin(),blockOrder.end(),(panel::Block)editSelected)!=blockOrder.end() ? editSelected : -1;
-    if(v.selected>=0) {
-        int classic[panel::BlockCount]; panel::classicZones(blockOrder,classic);
-        v.selectedZone=zonedBar ? blockZone[v.selected] : classic[v.selected];
-        v.selectedName=partName((panel::Block)v.selected);
-    }
     v.hidden = partsHidden | (std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title)==blockOrder.end() ? 1u<<(int)panel::Block::Title : 0u); // a part that is not on the bar reads as hidden
     std::copy(std::begin(editOptions), std::end(editOptions), v.option);
     v.canUndo = !editUndo.empty();
@@ -366,7 +418,6 @@ static void editorShow() {
         repaintAll();
     };
     actions.togglePart = [](int part) { changeDraftHidden(part); };
-    actions.zone = [](int value) { changeDraftZone(value); };
     actions.undo = [] { undoEdit(); };
     actions.reset = [] { resetDraftOrder(); };
     actions.cancel = [] { setEditing(false); };
@@ -376,6 +427,11 @@ static void editorShow() {
 static void cancelForDisplayChange() { if(editing)setEditing(false); }
 static bool editKey(HWND,WPARAM key,bool ctrl,bool shift) {
     if(!editing)return false;
+    if(logoTyping) { // the keys belong to the word of the logo
+        if(key==VK_RETURN) endLogoTyping(true);
+        else if(key==VK_ESCAPE) endLogoTyping(false);
+        return true;
+    }
     if(key==VK_ESCAPE) {setEditing(false);return true;}
     if(key==VK_RETURN) {finishEditing();return true;}
     if(ctrl && key=='Z') {undoEdit();return true;}

@@ -30,6 +30,7 @@ inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
         {NoPage, L"appearance", L"palette", L"aether", Kind::Preset, 0, 0, {L"aether", L"light", L"material", L"clarity"}},
         {NoPage, L"appearance", L"panelOrder", L"", Kind::Text}, // the order of the parts of the panel, set by its edit mode and carried by themes
+        {NoPage, L"appearance", L"panelLogoText", L"NOTNOW", Kind::Text}, // the word beside the logo diamond, typed on the bar in edit mode (at most 14 characters)
         {NoPage, L"appearance", L"panelZones", L"", Kind::Text}, // the zone (l, c, r) of each part of the panel, set by its edit mode and carried by themes
         {NoPage, L"appearance", L"panelHidden", L"", Kind::Text}, // parts of the panel that are not shown (panel edit mode), carried by themes
         {NoPage, L"panel", L"pinned", L"", Kind::Text}, // programs pinned to the panel (panel_pins.hpp)
@@ -268,6 +269,7 @@ inline bool panelOrderValid(const std::wstring& value) {
     return true;
 }
 inline bool valid(const Field& field, const std::wstring& value) {
+    if (field.section == L"appearance" && field.key == L"panelLogoText") return value.size() <= 14 && value.find_first_of(L"\r\n\t") == std::wstring::npos;
     if (field.section == L"appearance" && field.key == L"panelZones") {
         if (value.size() > 7) return false;
         for (auto c : value) if (c != L'l' && c != L'c' && c != L'r') return false;

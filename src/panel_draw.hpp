@@ -109,8 +109,17 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             pill.left += (LONG)(26 * s);
             render::fillRound(dc, render::rect(pill), ui::radius::Base * s, render::color(t.warning, .22f));
             render::text(dc, write, L"SAFE MODE", pill, face, ui::font::scaled(10.f) * s, DWRITE_FONT_WEIGHT_BOLD, render::color(t.warning), DWRITE_TEXT_ALIGNMENT_CENTER);
-        } else
-            render::text(dc, write, L"NOTNOW", word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+        } else {
+            std::wstring shownWord = logoTyping ? logoText + L"|" : logoText; // the word being typed shows a caret
+            if (logoTyping) { // the field: a tinted box (the first key replaces the whole word)
+                RECT field = word;
+                InflateRect(&field, -(LONG)(2 * s), -(LONG)(7 * s));
+                render::fillRound(dc, render::rect(field), ui::radius::Base * s, render::color(t.accent, logoFresh ? .28f : .14f));
+                render::strokeRound(dc, D2D1::RectF(field.left + .5f, field.top + .5f, field.right - .5f, field.bottom - .5f), ui::radius::Base * s, render::color(t.accent, .7f), 1.f);
+                word.left += (LONG)(6 * s);
+            }
+            render::text(dc, write, shownWord, word, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent));
+        }
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
     }
@@ -295,7 +304,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                      DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
-    if (editing && zonedBar) { // the thirds of the bar: a part dropped in one of them joins that zone
+    if (editing && p->dragging) { // the thirds of the bar while a part is carried: let go in one of them and it joins that zone
         for (int third = 1; third <= 2; ++third) {
             float mark = vertical ? l.bar.top + (l.bar.bottom - l.bar.top) * third / 3.f : l.bar.left + (l.bar.right - l.bar.left) * third / 3.f;
             D2D1_RECT_F line = vertical ? D2D1::RectF((float)l.bar.left + 6 * s, mark - .5f, (float)l.bar.right - 6 * s, mark + .5f)
@@ -315,9 +324,21 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::fillRound(dc, box, ui::radius::Button * s, render::color(t.accent, held ? .24f : .07f));
             render::strokeRound(dc, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), ui::radius::Button * s,
                                 render::color(t.accent, held ? .95f : .45f), 1.f);
-            if (i == (int)panel::Block::Tray && !vertical)
-                render::text(dc, write, tr::pick(L"Tray", L"Трей"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
-                             render::color(t.accent, .8f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (i == (int)panel::Block::Tray && !vertical) {
+                auto chips = trayChips(p);
+                if (chips.empty())
+                    render::text(dc, write, tr::pick(L"Tray", L"Трей"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
+                                 render::color(t.accent, .8f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                for (size_t c = 0; c < chips.size(); ++c) { // the tray widgets: drag one along the row to put it elsewhere
+                    bool held = (int)c == p->dragChip;
+                    auto chip = render::rect(chips[c]);
+                    render::fillRound(dc, chip, ui::radius::Button * s, render::color(t.accent, held ? .34f : .16f));
+                    render::strokeRound(dc, D2D1::RectF(chip.left + .5f, chip.top + .5f, chip.right - .5f, chip.bottom - .5f), ui::radius::Button * s,
+                                        render::color(t.accent, held ? .95f : .5f), 1.f);
+                    render::text(dc, write, widgetLabel(widgetOrder[c]), chips[c], face, ui::font::scaled(10.5f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                                 render::color(t.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                }
+            }
             if (partsHidden & (1u << i)) { // not shown outside edit mode: veiled, and named so it can be told from the others
                 render::fillRound(dc, box, ui::radius::Button * s, render::color(t.bg, .78f));
                 if (!vertical)
@@ -355,7 +376,7 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
     auto font = SelectObject(dc, p->theme.font);
     FillRect(dc, &r, p->theme.brush);
     bool vertical = panel::isVertical(edge);
-    label(dc, l.logo, vertical ? L"S" : L"      NOTNOW", p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    label(dc, l.logo, vertical ? L"S" : L"      " + logoText, p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     for (size_t i = 0; i < l.spaces.size(); ++i)
         label(dc, l.spaces[i], std::to_wstring(i + 1), (int)i == current ? p->theme.accent : p->theme.muted,
               DT_CENTER | DT_SINGLELINE | DT_VCENTER);

@@ -83,6 +83,7 @@ struct Panel {
     bool dragging = false;
     // Edit mode: a whole part of the bar (panel::Block) held by the pointer, or -1; `donePressed` while the button is held.
     int dragBlock = -1;
+    int dragChip = -1; // edit mode: a tray widget chip held by the pointer (widgetOrder index), or -1
     bool blockMoved = false, donePressed = false, editGestureRecorded = false;
     // Edit-mode motion: where each part stood in the last layout (along the bar), how far it still has to glide to its new place,
     // and for the held part where the pointer is and where it was grabbed.
@@ -173,6 +174,10 @@ static bool middleClose = false, wheelSwitch = true, clickMinimize = true, previ
 static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
 static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Block that the bar does not show
+static std::vector<std::wstring> widgetOrder; // edit draft: the tray widgets that are on, in the order of [tray] indicators (dragged on the bar)
+static std::wstring logoText = L"NOTNOW"; // [appearance] panelLogoText: the word beside the diamond (at most 14 characters)
+static bool logoTyping = false, logoFresh = false, logoTouched = false; // edit mode: the word is being typed (the first key replaces it)
+static std::wstring logoTypingStart;
 static bool clock12 = false; // [clock] hour12=1: 12-hour time with AM/PM
 static int clockColor = 0, titleColor = 0, titleWidth = 220; // text colour of the clock / the title (0 text, 1 accent, 2 muted); title width in dp
 static bool zonedBar = false; // [appearance] panelZones: parts belong to the left / middle / right zone of the bar
@@ -260,6 +265,9 @@ static void loadSettings() {
     clockSeconds = GetPrivateProfileIntW(L"clock", L"seconds", 0, host.config) != 0;
     clockDateShown = GetPrivateProfileIntW(L"clock", L"date", 1, host.config) != 0;
     clock12 = GetPrivateProfileIntW(L"clock", L"hour12", 0, host.config) != 0;
+    logoText = ini(host.config, L"appearance", L"panelLogoText", L"NOTNOW");
+    if (logoText.empty()) logoText = L"NOTNOW";
+    if (logoText.size() > 14) logoText.resize(14);
     clockColor = number(host.config, L"clock", L"color", 0, 0, 2);
     titleColor = number(host.config, L"appearance", L"panelTitleColor", 0, 0, 2);
     titleWidth = number(host.config, L"appearance", L"panelTitleWidth", 220, 120, 400);
@@ -357,49 +365,50 @@ static void publishTray(Panel* p) {
 // The held part follows the pointer: it goes where the pointer is among the other parts. Decided on the bar laid out
 // without it, so the answer depends on the pointer alone (a wide task area would otherwise throw it back and forth).
 static void dragBlockTo(Panel* p, POINT pt) {
+    // Any part goes anywhere: the third of the bar the pointer is in names the zone (left, middle, right), the pointer among that zone's
+    // parts the place. The first move turns a classic bar into a zoned one that looks the same.
     auto held = (panel::Block)p->dragBlock;
     std::vector<panel::Block> rest;
     for (auto b : blockOrder)
         if (b != held) rest.push_back(b);
-    auto probe = layoutFor(p, &rest);
+    bool wasZoned = zonedBar;
+    int oldZone[panel::BlockCount];
+    std::copy(std::begin(blockZone), std::end(blockZone), oldZone);
+    if (!zonedBar) {
+        panel::classicZones(blockOrder, blockZone);
+        zonedBar = true;
+    }
     bool vertical = panel::isVertical(edge);
     long at = vertical ? pt.y : pt.x;
-    if (zonedBar) { // zones: the third of the bar the pointer is in names the zone, then the place among that zone's parts
-        long from = vertical ? p->layout.bar.top : p->layout.bar.left, to = vertical ? p->layout.bar.bottom : p->layout.bar.right;
-        int zone = to > from ? (int)std::clamp((at - from) * 3 / (to - from), 0L, 2L) : 1;
-        rest = panel::zoneSorted(rest, blockZone);
-        probe = layoutFor(p, &rest);
-        size_t base = 0, place = 0;
-        for (size_t i = 0; i < rest.size(); ++i) {
-            int z = blockZone[(int)rest[i]];
-            if (z < zone) ++base;
-            if (z != zone) continue;
-            const RECT& r = probe.block[(int)rest[i]];
-            if (r.right <= r.left || r.bottom <= r.top) continue;
-            long centre = vertical ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2;
-            if (centre < at) place = i + 1 - base;
-        }
-        auto next = rest;
-        next.insert(next.begin() + base + place, held);
-        if (next == blockOrder && blockZone[(int)held] == zone) return;
-        rememberGesture(p);
-        blockZone[(int)held] = zone;
-        blockOrder = next;
-        p->blockMoved = true;
-        repaintAll();
-        return;
-    }
-    size_t where = 0;
+    long from = vertical ? p->layout.bar.top : p->layout.bar.left, to = vertical ? p->layout.bar.bottom : p->layout.bar.right;
+    int zone = to > from ? (int)std::clamp((at - from) * 3 / (to - from), 0L, 2L) : 1;
+    rest = panel::zoneSorted(rest, blockZone);
+    auto probe = layoutFor(p, &rest);
+    size_t base = 0, place = 0;
     for (size_t i = 0; i < rest.size(); ++i) {
+        int z = blockZone[(int)rest[i]];
+        if (z < zone) ++base;
+        if (z != zone) continue;
         const RECT& r = probe.block[(int)rest[i]];
         if (r.right <= r.left || r.bottom <= r.top) continue; // not shown (no tray)
         long centre = vertical ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2;
-        if (centre < at) where = i + 1;
+        if (centre < at) place = i + 1 - base;
     }
     auto next = rest;
-    next.insert(next.begin() + where, held);
-    if (next == blockOrder) return;
+    next.insert(next.begin() + base + place, held);
+    if (next == blockOrder && blockZone[(int)held] == zone) { // nothing moved: a classic bar stays classic
+        zonedBar = wasZoned;
+        std::copy(std::begin(oldZone), std::end(oldZone), std::begin(blockZone));
+        return;
+    }
+    int newZone[panel::BlockCount];
+    std::copy(std::begin(blockZone), std::end(blockZone), newZone);
+    zonedBar = wasZoned; // the undo step records the bar as it was
+    std::copy(std::begin(oldZone), std::end(oldZone), std::begin(blockZone));
     rememberGesture(p);
+    zonedBar = true;
+    std::copy(std::begin(newZone), std::end(newZone), std::begin(blockZone));
+    blockZone[(int)held] = zone;
     blockOrder = next;
     p->blockMoved = true;
     repaintAll();
