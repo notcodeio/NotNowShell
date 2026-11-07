@@ -116,17 +116,21 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (shownPart(panel::Block::Logo)) {
     ID2D1SolidColorBrush* accent = nullptr;
     dc->CreateSolidColorBrush(render::color(safemode::active() ? t.warning : t.accent), &accent);
-    // Alignment: the picture and the word move together inside the logo's field (left is where they always stood).
-    float dx = 0;
-    if (!vertical && logoAlign != 0 && !safemode::active() && l.logo.right - l.logo.left > panel::scale(30, p->dpi)) {
-        float wordWidth = ui::measure(write, logoTyping ? logoText + L"|" : logoText, face, ui::font::Paragraph * s) + (logoTyping ? 6.f * s : 0.f);
+    // Position: the picture and the word slide together inside the logo's field, anywhere between the left end (0) and the right end (100).
+    float dx = 0, span = 0, wordWidth = 0;
+    if (!vertical && !safemode::active() && l.logo.right - l.logo.left > panel::scale(30, p->dpi)) {
+        wordWidth = ui::measure(write, logoTyping ? logoText + L"|" : logoText, face, ui::font::Paragraph * s) + (logoTyping ? 6.f * s : 0.f);
         float total = 23.f * s + wordWidth, room = (float)(l.logo.right - l.logo.left);
-        dx = std::max(0.f, logoAlign == 1 ? (room - total) / 2.f - 7.f * s : room - total - 14.f * s);
+        span = std::max(0.f, room - total - 14.f * s);
+        dx = span * std::clamp(logoPos, 0, 100) / 100.f;
     }
+    p->logoSpan = span;
+    p->logoDx = dx;
     ID2D1Bitmap* custom = safemode::active() ? nullptr : logoBitmapFor(p, dc);
     if (accent && l.logo.right>l.logo.left) {
         float cx = vertical ? (l.logo.left + l.logo.right) / 2.f : l.logo.left + 16 * s + dx, cy = (l.logo.top + l.logo.bottom) / 2.f;
         p->logoIconHit = vertical ? l.logo : RECT{(LONG)(cx - 12 * s), l.logo.top, (LONG)(cx + 12 * s), l.logo.bottom};
+        p->logoContentHit = vertical ? l.logo : RECT{(LONG)(cx - 12 * s), l.logo.top, (LONG)(l.logo.left + 30 * s + dx + wordWidth), l.logo.bottom};
         if (custom) { // the user's picture, about the size of the diamond's field
             dc->SetTransform(shiftOf(panel::Block::Logo));
             float half = 10.f * s;

@@ -115,6 +115,10 @@ struct Panel {
     render::BitmapOwner iconOwner;
     ID2D1Bitmap* logoBitmap = nullptr; // the user's logo picture (belongs to the device context like the task icons)
     std::wstring logoBitmapKey;
+    bool logoContentPress = false, logoMoved = false; // edit mode: the picture/word of the logo was pressed (dragging them sets logoPos), and moved
+    float logoSpan = 0, logoDx = 0; // how far the content can slide in the field, and how far it is slid now (pixels, set by the drawing)
+    long logoGrab = 0;
+    RECT logoContentHit{};
     RECT logoIconHit{}, logoWordHit{}; // where the picture and the word of the logo were drawn (edit mode: click = choose a picture / type a name)
     std::shared_ptr<PanelIconState> iconState = std::make_shared<PanelIconState>();
     size_t iconCursor = 0;
@@ -180,7 +184,7 @@ static bool reserveWorkArea = false;
 static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appearance] panelOrder
 static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Block that the bar does not show
 static std::vector<std::wstring> widgetOrder; // edit draft: the tray widgets that are on, in the order of [tray] indicators (dragged on the bar)
-static int logoAlign = 0; // [appearance] panelLogoAlign=left|center|right: where the picture and the word sit in the logo's field
+static int logoPos = 0; // [appearance] panelLogoPos=0..100: where the picture and the word sit in the logo's field (0 left, 50 middle, 100 right)
 static bool logoIconOn = false; // [appearance] panelLogoIcon=1: panel-logo.png (next to the INI) replaces the diamond
 static int logoIconState = 0;   // edit mode: 0 as saved, 1 a picture chosen (the draft file), 2 back to the diamond
 static bool choosingIcon = false; // the file dialog is open: it must not end the edit mode
@@ -275,8 +279,11 @@ static void loadSettings() {
     clockDateShown = GetPrivateProfileIntW(L"clock", L"date", 1, host.config) != 0;
     clock12 = GetPrivateProfileIntW(L"clock", L"hour12", 0, host.config) != 0;
     {
-        auto align = ini(host.config, L"appearance", L"panelLogoAlign", L"left");
-        logoAlign = align == L"center" ? 1 : align == L"right" ? 2 : 0;
+        logoPos = number(host.config, L"appearance", L"panelLogoPos", -1, -1, 100);
+        if (logoPos < 0) { // the first version of the key: panelLogoAlign=left|center|right
+            auto align = ini(host.config, L"appearance", L"panelLogoAlign", L"left");
+            logoPos = align == L"center" ? 50 : align == L"right" ? 100 : 0;
+        }
         logoIconOn = GetPrivateProfileIntW(L"appearance", L"panelLogoIcon", 0, host.config) != 0;
     }
     logoText = ini(host.config, L"appearance", L"panelLogoText", L"NOTNOW");
