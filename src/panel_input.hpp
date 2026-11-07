@@ -124,7 +124,20 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     return 0;
                 }
                 int threshold = MulDiv(5, p->dpi, 96);
-                if (!p->dragging && (abs(pt.x - p->dragFrom.x) > threshold || abs(pt.y - p->dragFrom.y) > threshold)) p->dragging = true;
+                bool moved = abs(pt.x - p->dragFrom.x) > threshold || abs(pt.y - p->dragFrom.y) > threshold;
+                if (p->logoContentPress && p->dragBlock == (int)panel::Block::Logo) { // the picture or the word of the logo: slide them inside the field
+                    if (moved || p->logoMoved) {
+                        int pos = (int)std::clamp(std::lround(100.0 * (pt.x - p->logoGrab) / std::max(1.f, p->logoSpan)), 0L, 100L);
+                        if (pos != logoPos) {
+                            rememberGesture(p);
+                            logoPos = pos;
+                            repaintAll();
+                        }
+                        p->logoMoved = true;
+                    }
+                    return 0;
+                }
+                if (!p->dragging && moved) p->dragging = true;
                 if (p->dragging) {
                     p->pointerAxis = panel::isVertical(edge) ? pt.y : pt.x;
                     dragBlockTo(p, pt);
@@ -205,9 +218,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->blockShift[p->dragBlock] = heldDelta(p);
                 SetTimer(w, 6, 15, nullptr);
             }
-            if (editing && p->dragBlock == (int)panel::Block::Logo && !p->dragging && !logoTyping && !safemode::active()) { // a click, not a drag
-                if (panel::isVertical(edge) || PtInRect(&p->logoIconHit, p->dragFrom)) { // on the picture: choose another one
-                    PostMessageW(w, MSG_CHOOSE_LOGO, 0, 0);
+            if (editing && p->dragBlock == (int)panel::Block::Logo && !p->dragging && !p->logoMoved && !logoTyping && !safemode::active()) { // a click, not a drag
+                if (panel::isVertical(edge) || PtInRect(&p->logoIconHit, p->dragFrom)) { // on the picture: choose another one (Shift: back to the diamond)
+                    if (GetKeyState(VK_SHIFT) < 0) {
+                        logoIconState = 2;
+                        for (auto q : panels) { render::release(q->logoBitmap); q->logoBitmapKey.clear(); }
+                        repaintAll();
+                    } else
+                        PostMessageW(w, MSG_CHOOSE_LOGO, 0, 0);
                 } else { // on the word: type it
                     logoTyping = true;
                     logoFresh = true;
@@ -220,6 +238,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->dragging = false;
             p->dragBlock = -1;
             p->dragChip = -1;
+            p->logoContentPress = false;
             p->donePressed = false;
             if (p->blockMoved) { // the order is written once the part is let go (or the capture is lost)
                 p->blockMoved = false;
@@ -273,6 +292,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         editSelected = i; // the part picked last is the one whose zone and settings the card shows
                         editorSync();
                         editorCard.showParts();
+                        p->logoMoved = false;
+                        p->logoContentPress = i == (int)panel::Block::Logo && !panel::isVertical(edge) && p->logoSpan > 0 && PtInRect(&p->logoContentHit, pt);
+                        p->logoGrab = pt.x - (long)p->logoDx;
                         p->blockMoved = false;
                         p->grabOffset = (panel::isVertical(edge) ? pt.y : pt.x) - blockStart(p, i);
                         p->pointerAxis = panel::isVertical(edge) ? pt.y : pt.x;
@@ -438,14 +460,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     bool finish = p->donePressed && PtInRect(&p->layout.done, pt);
                     releasePanelCapture(w);
                     if (finish) finishEditing();
-                } else if (m == WM_RBUTTONUP)
-                    {
-                        int part = -1;
-                        for (int i = 0; i < panel::BlockCount; ++i)
-                            if (PtInRect(&p->layout.block[i], pt)) part = i;
-                        editMenu(w, part);
-                    }
-                return 0;
+                }
+                return 0; // (no right-click menu in edit mode: everything is done on the bar and in the card)
             }
             if (p->press.held) {
                 p->press.up();

@@ -42,66 +42,6 @@ static std::wstring partName(panel::Block b) {
     }
     return L"";
 }
-// Right click in edit mode: finish, start over, show or hide the part under the pointer, the shape of the bar (length, place,
-// thickness). `part` is the panel::Block under the pointer or -1.
-static void editMenu(HWND w, int part) {
-    using ui::MenuItem;
-    auto item = [](int id, const std::wstring& label) {
-        MenuItem entry;
-        entry.id = id;
-        entry.label = label;
-        return entry;
-    };
-    std::vector<MenuItem> items = {item(7011, tr::pick(L"Done", L"Готово")), item(7015, tr::pick(L"Cancel", L"Отмена")),
-                                   item(7016, tr::pick(L"Undo · Ctrl+Z", L"Отменить шаг · Ctrl+Z")), MenuItem::line()};
-    if (part >= 0) {
-        bool hiddenNow = partsHidden & (1u << part);
-        items.push_back(item(7018, (hiddenNow ? tr::pick(L"Show: ", L"Показать: ") : tr::pick(L"Hide: ", L"Скрыть: ")) + partName((panel::Block)part)));
-        items.push_back(MenuItem::line());
-    }
-    if (part == (int)panel::Block::Logo) { // the logo: where its picture and word sit in its field, and the picture itself
-        MenuItem where = item(0, tr::pick(L"Logo position", L"Положение логотипа"));
-        where.sub = {item(7050, tr::pick(L"Left", L"Слева")), item(7051, tr::pick(L"Middle", L"По центру")), item(7052, tr::pick(L"Right", L"Справа"))};
-        where.sub[logoAlign].detail = L"✓";
-        items.push_back(where);
-        items.push_back(item(7053, tr::pick(L"Choose a picture…", L"Выбрать картинку…")));
-        if (!logoIconFile().empty()) items.push_back(item(7054, tr::pick(L"Default icon", L"Значок по умолчанию")));
-        items.push_back(MenuItem::line());
-    }
-    MenuItem length = item(0, tr::pick(L"Panel length", L"Длина панели"));
-    length.sub = {item(7020, tr::pick(L"The whole edge", L"Весь край экрана")), item(7021, tr::pick(L"Just what is on it", L"По содержимому")),
-                  item(7022, tr::pick(L"75% of the edge", L"75% края экрана")), item(7023, tr::pick(L"50% of the edge", L"50% края экрана"))};
-    MenuItem place = item(0, tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
-    place.sub = {item(7030, tr::pick(L"At the start", L"В начале")), item(7031, tr::pick(L"In the middle", L"По центру")), item(7032, tr::pick(L"At the end", L"В конце"))};
-    MenuItem corners = item(0, tr::pick(L"Corners", L"Скругление"));
-    corners.sub = {item(7040, tr::pick(L"Square", L"Прямые")), item(7041, tr::pick(L"Soft", L"Мягкие")), item(7042, tr::pick(L"Round", L"Круглые")),
-                   item(7043, tr::pick(L"Capsule", L"Капсула"))};
-    items.push_back(length);
-    items.push_back(place);
-    items.push_back(corners);
-    items.push_back(item(7013, tr::pick(L"Bigger panel", L"Панель крупнее")));
-    items.push_back(item(7014, tr::pick(L"Smaller panel", L"Панель мельче")));
-    items.push_back(MenuItem::line());
-    items.push_back(item(7012, tr::pick(L"Default order and all parts shown", L"Порядок по умолчанию, все части видны")));
-    auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
-    // Everything below changes the draft only: Done writes it in one transaction, Cancel (or Esc) drops it.
-    if (c == 7011) finishEditing();
-    if (c == 7015) setEditing(false);
-    if (c == 7016) undoEdit();
-    if (c == 7012) resetDraftOrder();
-    if (c == 7018 && part >= 0) changeDraftHidden(part);
-    if (c >= 7050 && c <= 7052) changeDraftLogoAlign(c - 7050);
-    if (c == 7053) chooseLogoIcon(w);
-    if (c == 7054) {
-        logoIconState = 2;
-        for (auto q : panels) { render::release(q->logoBitmap); q->logoBitmapKey.clear(); }
-        repaintAll();
-    }
-    if (c == 7013 || c == 7014) changeDraftHeight(c == 7013 ? 6 : -6);
-    if (c >= 7020 && c <= 7023) changeDraftLength(c == 7021, c == 7022 ? 75 : c == 7023 ? 50 : 100);
-    if (c >= 7030 && c <= 7032) changeDraftAlign(c == 7030 ? 0 : c == 7031 ? 1 : 2);
-    if (c >= 7040 && c <= 7043) changeDraftRadius(c == 7040 ? 0 : c == 7041 ? (panelHeight * 2 + 4) / 8 : c == 7042 ? (panelHeight * 3 + 4) / 8 : 100); // same steps as the editor slider
-}
 // Explorer is the program Windows starts at sign-in (HKLM Winlogon Shell; absent counts as Explorer).
 static bool explorerSignsIn() {
     wchar_t value[MAX_PATH]{};

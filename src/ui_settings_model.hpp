@@ -30,7 +30,8 @@ inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
         {NoPage, L"appearance", L"palette", L"aether", Kind::Preset, 0, 0, {L"aether", L"light", L"material", L"clarity"}},
         {NoPage, L"appearance", L"panelOrder", L"", Kind::Text}, // the order of the parts of the panel, set by its edit mode and carried by themes
-        {NoPage, L"appearance", L"panelLogoAlign", L"left", Kind::Choice, 0, 0, {L"left", L"center", L"right"}}, // where the logo's picture and word sit in its field (panel edit mode)
+        {NoPage, L"appearance", L"panelLogoPos", L"0", Kind::Number, 0, 100}, // where the logo's picture and word sit in its field, 0 left .. 100 right (dragged in panel edit mode)
+        {NoPage, L"appearance", L"panelLogoAlign", L"left", Kind::Choice, 0, 0, {L"left", L"center", L"right"}}, // the first form of the same setting (read when panelLogoPos is absent)
         {NoPage, L"appearance", L"panelLogoIcon", L"0", Kind::Toggle}, // 1: panel-logo.png beside the INI replaces the diamond
         {NoPage, L"appearance", L"panelLogoText", L"NOTNOW", Kind::Text}, // the word beside the logo diamond, typed on the bar in edit mode (at most 14 characters)
         {NoPage, L"appearance", L"panelZones", L"", Kind::Text}, // the zone (l, c, r) of each part of the panel, set by its edit mode and carried by themes
