@@ -72,7 +72,8 @@ try {
     # Theme packs (docs/THEMES.md): the gallery in Settings reads <exe folder>\themes
     New-Item -ItemType Directory -Force -Path (Join-Path $out 'themes') | Out-Null
     Copy-Item -Path (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $out 'themes') -Recurse -Force
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\notnow.ini') -Destination (Join-Path $out 'notnow.ini') -Force
+    # Seed only: an existing notnow.ini in the output folder is the owner's and is never overwritten.
+    if (!(Test-Path -LiteralPath (Join-Path $out 'notnow.ini'))) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\notnow.ini') -Destination (Join-Path $out 'notnow.ini') }
     if ($Tests) {
         # Theme coverage: no new hard-coded colours (dev/check-hardcoded-colors.ps1, docs/AUDIT-CUSTOMIZATION.md)
         Invoke-TestStep 'Hard-coded colour check failed' {
