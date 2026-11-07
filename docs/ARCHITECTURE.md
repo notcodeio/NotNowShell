@@ -354,3 +354,22 @@ before/after the glide and a nudge after the restore.
   switching back decodes nothing.
 - Tests: `tests/wallpaper_seed_tests.hpp` (temporary LOCALAPPDATA, `NOTNOW_FAKE_NO_ENGINE=1` because the owner's PC runs
   Wallpaper Engine). Demo of four wallpapers and the derived themes: `%TEMP%\nn-fx-demo\seeddemo.cpp`.
+
+## Wallpapers NotNow draws, ASCII, looks (7.11.2026, market plan stage 2 item 8; owner: own generator plus ASCII)
+- `src/wallpaper_art.hpp`: styles aurora, waves, glow (per pixel on a BGRA buffer, value noise, OKLCH hue turns from
+  `skin.hpp`, grain against banding) and ascii, rain, picture (character cells drawn with GDI on a DIB, Cascadia Mono, Consolas
+  when missing). `art:<style>:<seed>` is what the INI and theme packs hold; `readConfig` of `wallpaper_host.hpp` turns it into the
+  layer key `art:<style>:<seed>#BG.FG.ACCENT.MUTED`, and `decode()` on the decoding thread draws it at exactly the monitor size.
+  A theme change is a new key: the picture is drawn again in the new colours. 4K: 0.2-1.6 s on the decoding thread.
+- `wallpaper_seed` (material palette) ignores `art:` (no file): the drawn picture takes its colours from the theme, so
+  following it would loop.
+- Settings, Appearance: `[wallart] style` with two buttons under it (`@art/draw`: a new seed as `[wallpapers] default`;
+  `@art/ascii`: the launcher's file picker (`Page::pickPicture`), the picture drawn once at the primary screen size into
+  `<ini folder>\wallpapers\ascii-*.png` on the UI thread with a wait cursor) and `[wallart] pictureColours`.
+- Theme packs may set `[windows] corners/inactiveOpacity/gap` and `default=art:...`. Five looks ship: `config/themes/look-*`
+  (ocean/waves 11, aurora 11, eclipse/glow 23, terminal/rain 11, amber ASCII/ascii 11), previews drawn by the generator.
+  The guide has a "Looks" section (settings button opens the theme gallery, group 7).
+- Trap: the PNG encoder answers `SetPixelFormat(32bppBGR)` with 24bpp; raw `WritePixels` of 32bpp rows then scrambles the
+  channels. Hand it a WIC bitmap (`WriteSource`). `far`/`near` are empty macros of windows.h: no variables with those names.
+- Tests: `tests/wallpaper_art_tests.hpp` (specs, layer keys, every style repeatable per seed and opaque, picture cells, shipped
+  looks valid). Unit tests now link gdi32.

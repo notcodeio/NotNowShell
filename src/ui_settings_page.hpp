@@ -16,6 +16,7 @@
 #include <commdlg.h>
 #include <cmath>
 #include <map>
+#include <functional>
 
 namespace preferences {
 class Page {
@@ -46,6 +47,7 @@ class Page {
     bool accessPaused = false;
     static constexpr UINT_PTR WriteTimer = 77;
 public:
+    std::function<std::wstring()> pickPicture; // the launcher's file picker for "Turn my picture into ASCII wallpaper"
     // Header and bottom padding in DIP; status messages float above the list instead of owning a footer strip.
     static constexpr int TopDp = 72, FooterDp = 12;
     // Pages of fields have "Reset"; the rules list and the About page do not.
@@ -83,7 +85,7 @@ private:
         if (found != drafts.end()) return found->second;
         if (section == L"@about") return aboutValue(key);
         if (section == L"@edit") return key == L"name" ? editName : key == L"author" ? editAuthor : key == L"description" ? editDescription : key == L"wallpaper" ? std::wstring(editWallpaper ? L"1" : L"0") : std::wstring();
-        if (section == L"@wallpapers") return L"";
+        if (section == L"@wallpapers" || section == L"@art") return L"";
         if (section == L"@rules") return ruleSummary(key);
         if (section == L"@rule") return ruleValue(key);
         return ini(host.config, section.c_str(), key.c_str(), fallback.c_str());
@@ -96,6 +98,46 @@ private:
     Field safeRow{AdvancedGroup, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Advanced
     Field learningRow{AboutGroup, L"@learning", L"open", L"", Kind::Action}; // "Show the guide", on the About page
     Field wallpapersRow{0, L"@wallpapers", L"open", L"", Kind::Action}; // opens the sub-page WallpapersGroup
+    // Wallpapers NotNow draws (wallpaper_art.hpp): under `[wallart] style`. The launcher supplies the file picker.
+    Field artDrawRow{0, L"@art", L"draw", L"", Kind::Action}, artAsciiRow{0, L"@art", L"ascii", L"", Kind::Action};
+    // "Draw": a new seed of the chosen style as the common wallpaper; drawn by the wallpaper layer in the theme's colours.
+    // "ASCII": the picture the user picks, drawn once at the size of the main screen into <ini folder>\wallpapers\ascii-*.png.
+    void drawArt(bool fromPicture) {
+        if (!fromPicture) {
+            wallart::Style style = wallart::Style::Aurora;
+            wallart::parseStyle(read(L"wallart", L"style", L"aurora"), style);
+            LARGE_INTEGER now{};
+            QueryPerformanceCounter(&now);
+            auto seed = wallart::hash((std::uint32_t)now.QuadPart ^ (std::uint32_t)(now.QuadPart >> 32)) % 1000000000U;
+            queue(L"wallpapers", L"default", wallart::spec(style, seed));
+            changed();
+            return;
+        }
+        auto picture = pickPicture ? pickPicture() : std::wstring();
+        if (picture.empty()) return;
+        wallart::Request request;
+        request.style = wallart::Style::Picture;
+        request.picture = picture;
+        request.pictureColours = read(L"wallart", L"pictureColours", L"1") == L"1";
+        request.colors = {color(host.config, L"background", L"181B24"), color(host.config, L"foreground", L"C6D0F5"),
+                          color(host.config, L"accent", L"8CAAEE"), color(host.config, L"muted", L"8B91AD")};
+        request.width = GetSystemMetrics(SM_CXSCREEN);
+        request.height = GetSystemMetrics(SM_CYSCREEN);
+        auto folder = parentFolder(host.config) + L"\\wallpapers";
+        CreateDirectoryW(folder.c_str(), nullptr);
+        SYSTEMTIME time{};
+        GetLocalTime(&time);
+        wchar_t name[64];
+        swprintf(name, 64, L"\\ascii-%04u%02u%02u-%02u%02u%02u.png", time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond);
+        auto file = folder + name;
+        auto cursor = SetCursor(LoadCursorW(nullptr, IDC_WAIT)); // well under a second at 4K, on an explicit press
+        bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+        bool ok = wallart::make(request, file);
+        if (com) CoUninitialize();
+        SetCursor(cursor);
+        if (ok) queue(L"wallpapers", L"default", file);
+        changed();
+    }
     // The About page: two read-only lines (Text kind, never edited), the language choice (the Appearance field itself) and two buttons.
     Field aboutVersion{AboutGroup, L"@about", L"version", L"", Kind::Text}, aboutConfig{AboutGroup, L"@about", L"config", L"", Kind::Text};
     Field aboutLicenses{AboutGroup, L"@about", L"licenses", L"", Kind::Action}, aboutData{AboutGroup, L"@about", L"data", L"", Kind::Action};
@@ -1025,6 +1067,7 @@ public:
             if (group == WallpapersGroup && field.key[0] - L'0' > desktops) continue;
             rows.push_back(&field);
             if (field.section == L"wallpapers" && field.key == L"fit") rows.push_back(&wallpapersRow); // right under the common wallpaper
+            if (field.section == L"wallart" && field.key == L"style") { rows.push_back(&artDrawRow); rows.push_back(&artAsciiRow); }
         }
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
         if (group == 4) {
@@ -1147,6 +1190,7 @@ public:
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
         if (field.section == L"@wallpapers") { if (activate) selectGroup(WallpapersGroup); return; }
+        if (field.section == L"@art") { if (activate) drawArt(field.key == L"ascii"); return; }
         if (field.section == L"@edit" && field.kind == Kind::Action) {
             if (activate) {
                 if (field.key == L"save") saveTheme(SaveAsk);
@@ -1384,6 +1428,7 @@ public:
     LONG fieldIdentity(const Field& field) const {
         if (field.section == L"@learning") return 6001;
         if (field.section == L"@wallpapers") return 6002; // without its own id the whole accessible view of Appearance was rejected
+        if (field.section == L"@art") return field.key == L"draw" ? 6003 : 6004;
         if (field.section == L"@safe") return 6000;
         if (field.section == L"@theme") {
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;

@@ -40,13 +40,13 @@ template <class Check> void runThemePackTests(Check check) {
     check(has(dawn, L"background", L"112233") && has(dawn, L"font", L"Segoe UI") && has(dawn, L"fit", L"fit"), "section and key names are case-insensitive, spaces around = are dropped");
     check(has(dawn, L"default", (user / L"dawn" / L"wall.png").c_str()) && !dawn.preview.empty(), "the wallpaper becomes the full path inside the pack, the preview is found");
     // ---- refusals
-    write(root / L"bad" / L"a" / L"theme.ini", "[appearance]\nbackground=nothex\naccent=00AAFF\n[windows]\ngap=1\n[keys]\nlauncher=Ctrl+Q\n[modules]\npanel=0\n");
+    write(root / L"bad" / L"a" / L"theme.ini", "[appearance]\nbackground=nothex\naccent=00AAFF\n[windows]\ntiling=0\nlayout=grid\n[keys]\nlauncher=Ctrl+Q\n[modules]\npanel=0\n");
     write(root / L"bad" / L"b" / L"theme.ini", "[appearance]\naccent=00AAFF\n[wallpapers]\ndefault=..\\..\\secret.png\n");
     write(root / L"bad" / L"c" / L"theme.ini", "[appearance]\naccent=00AAFF\n[wallpapers]\ndefault=C:\\Windows\\Web\\x.jpg\n");
     write(root / L"bad" / L"d" / L"theme.ini", "[appearance]\naccent=00AAFF\n[wallpapers]\ndefault=run.exe\n");
     write(root / L"bad" / L"d" / L"run.exe", "MZ");
     write(root / L"bad" / L"e" / L"theme.ini", "[appearance]\naccent=00AAFF\n[wallpapers]\ndefault=missing.png\n");
-    write(root / L"bad" / L"f" / L"theme.ini", "[windows]\ngap=1\n[keys]\nlauncher=Ctrl+Q\n");
+    write(root / L"bad" / L"f" / L"theme.ini", "[windows]\ntiling=0\n[keys]\nlauncher=Ctrl+Q\n");
     write(root / L"bad" / L"g" / L"theme.ini", std::string(tp::MaxIniBytes + 10, 'a'));
     auto bad = tp::scan({{root / L"bad", true}});
     auto by = [&](const wchar_t* id) -> const tp::Pack* {
@@ -56,7 +56,7 @@ template <class Check> void runThemePackTests(Check check) {
     check(bad.size() == 7 && by(L"a") && by(L"g"), "every folder with a theme.ini is listed, good or not");
     check(by(L"a")->problem.size() && absent(*by(L"a"), L"background") && has(*by(L"a"), L"accent", L"00AAFF"),
           "an invalid value is refused and reported, the other keys stay");
-    check(absent(*by(L"a"), L"gap") && absent(*by(L"a"), L"launcher") && absent(*by(L"a"), L"panel"), "keys outside the allowed list (windows, keys, modules) are never taken");
+    check(absent(*by(L"a"), L"tiling") && absent(*by(L"a"), L"layout") && absent(*by(L"a"), L"launcher") && absent(*by(L"a"), L"panel"), "keys outside the allowed list (tiling and layout, keys, modules; a look may set only corners, opacity and gap of windows) are never taken");
     check(by(L"b")->problem.size() && absent(*by(L"b"), L"default"), "a wallpaper path with .. is refused");
     check(by(L"c")->problem.size() && absent(*by(L"c"), L"default"), "an absolute wallpaper path is refused");
     check(by(L"d")->problem.size() && absent(*by(L"d"), L"default"), "a wallpaper that is not a picture is refused");
