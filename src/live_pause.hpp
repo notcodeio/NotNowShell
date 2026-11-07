@@ -8,6 +8,10 @@
 //    tick. We only send "play" for a pause we sent ourselves, so a wallpaper the user paused by hand stays paused. A marker file
 //    (`<ini>.live-paused`) remembers our pause: a crashed shell cannot leave the wallpaper frozen (the next start plays it).
 //  * Everything runs on one thread of its own (window enumeration, process snapshot, starting the helper), never on the UI thread.
+//    It looks when windows change (poke() from the panel's refresh, at most once a second, once more a second later for the end of
+//    a tile animation), each second only while the cover is being confirmed, every 30 s while our pause holds, and otherwise
+//    sleeps: it used to wake every second and walk all processes every 4 s even with no engine at all (7.11.2026). The engine
+//    is looked for only when a pause would be wanted or our pause must be undone.
 //  * `[wallpapers] livePause=auto|off` (default auto). A fullscreen game in front changes nothing here (Wallpaper Engine has its own
 //    fullscreen rule and the shell is parked).
 #include <windows.h>
@@ -47,7 +51,8 @@ enum class Act { None, Pause, Play };
 struct Decider {
     bool pausedByUs = false;
     int covered = 0, sincePause = 0;
-    Act step(bool engineRunning, bool enabled, bool game, double lowest) {
+    // `repeatDue`: the service skipped the quiet ticks of a held pause (it sleeps until something changes) and the repeat is due now.
+    Act step(bool engineRunning, bool enabled, bool game, double lowest, bool repeatDue = false) {
         if (!engineRunning || !enabled) {
             covered = 0;
             if (!pausedByUs) return Act::None;
@@ -61,7 +66,7 @@ struct Decider {
                 covered = 0;
                 return Act::Play;
             }
-            return ++sincePause >= RepeatTicks ? (sincePause = 0, Act::Pause) : Act::None;
+            return ++sincePause >= RepeatTicks || repeatDue ? (sincePause = 0, Act::Pause) : Act::None;
         }
         covered = lowest >= CoverOn ? covered + 1 : 0;
         if (covered < StableTicks) return Act::None;
@@ -158,13 +163,15 @@ class Service {
   public:
     using Log = std::function<void(const std::wstring&)>;
     ~Service() { stop(); }
-    // Starts the thread once; later calls only change the config path/log (the ini is read again at every tick).
+    // Starts the thread once; later calls only change the config path/log and look again (the mode may have changed).
     void start(const std::wstring& config, Log log) {
         {
             std::lock_guard<std::mutex> guard(lock_);
             config_ = config;
             log_ = std::move(log);
+            poked_ = true;
         }
+        wake_.notify_all();
         if (thread_.joinable()) return;
         quit_ = false;
         thread_ = std::thread([this] { run(); });
@@ -178,13 +185,26 @@ class Service {
         wake_.notify_all();
         thread_.join();
     }
-    void game(bool on) { game_ = on; }
+    // Windows changed (shown, hidden, moved, another workspace): look again soon. Cheap; called on every panel refresh.
+    void poke() {
+        if (!thread_.joinable()) return;
+        {
+            std::lock_guard<std::mutex> guard(lock_);
+            if (poked_) return;
+            poked_ = true;
+        }
+        wake_.notify_all();
+    }
+    void game(bool on) {
+        game_ = on;
+        poke();
+    }
 
   private:
     std::thread thread_;
     std::mutex lock_;
     std::condition_variable wake_;
-    bool quit_ = false;
+    bool quit_ = false, poked_ = false;
     std::atomic<bool> game_{false};
     std::wstring config_;
     Log log_;
@@ -201,37 +221,61 @@ class Service {
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
         Decider decider;
         Engine engine;
-        int tick = 0;
-        const bool interactive = interactiveDesktop();
+        const bool interactive = interactiveDesktop(); // a private test desktop: nothing to do but wait for the end
         std::wstring config;
-        bool recovered = false;
-        for (;; ++tick) {
+        bool recovered = false, settle = false;
+        ULONGLONG lastPass = 0, lastFind = 0, lastPause = 0;
+        constexpr ULONGLONG Second = 1000, Never = ~0ull;
+        for (;;) {
+            ULONGLONG now = 0;
+            bool poked = false;
             {
                 std::unique_lock<std::mutex> guard(lock_);
-                if (wake_.wait_for(guard, std::chrono::seconds(1), [&] { return quit_; })) break;
+                for (;;) {
+                    if (quit_) break;
+                    now = GetTickCount64();
+                    ULONGLONG due = Never;
+                    if (interactive) {
+                        if (poked_ || settle || (decider.covered > 0 && !decider.pausedByUs)) due = lastPass + Second; // at most once a second
+                        if (decider.pausedByUs) due = std::min(due, lastPause + RepeatTicks * Second);
+                    }
+                    if (due <= now) break;
+                    if (due == Never) wake_.wait(guard);
+                    else wake_.wait_for(guard, std::chrono::milliseconds(due - now));
+                }
+                if (quit_) break;
+                poked = poked_;
+                poked_ = false;
                 config = config_;
             }
+            lastPass = now;
+            settle = poked; // a window event: once more a second later, when a tile animation has ended
             wchar_t mode[16]{};
             GetPrivateProfileStringW(L"wallpapers", L"livePause", L"auto", mode, 16, config.c_str());
-            bool enabled = interactive && _wcsicmp(mode, L"off") != 0;
+            bool enabled = _wcsicmp(mode, L"off") != 0;
             if (engine.pid && !alive(engine.pid)) engine = {};
-            if (!engine.pid && (tick % 4 == 0 || decider.pausedByUs)) engine = findEngine(); // looking for a newly started engine every 4 s
-            if (engine.pid && !recovered && interactive) {
-                recovered = true;
-                auto marker = markerOf(config);
-                if (GetFileAttributesW(marker.c_str()) != INVALID_FILE_ATTRIBUTES) { // an earlier run paused it and never played it
-                    sendControl(engine.exe, L"play");
-                    DeleteFileW(marker.c_str());
-                    say(L"live pause: played a wallpaper left paused by an earlier run");
-                }
+            bool marker = !recovered && GetFileAttributesW(markerOf(config).c_str()) != INVALID_FILE_ATTRIBUTES;
+            if (!recovered && !marker) recovered = true; // no pause of an earlier run is left to undo
+            double lowest = enabled && !game_ ? lowestCoverage() : 0;
+            bool wanted = marker || decider.pausedByUs || (enabled && !game_ && lowest >= CoverOn);
+            if (!engine.pid && wanted && (!lastFind || now - lastFind >= 4 * Second)) { // walks every process: only when it matters
+                lastFind = now;
+                engine = findEngine();
             }
-            double lowest = engine.pid && enabled && !game_ ? lowestCoverage() : 0;
-            switch (decider.step(engine.pid != 0, enabled, game_, lowest)) {
+            if (engine.pid && marker) { // an earlier run paused it and never played it
+                recovered = true;
+                sendControl(engine.exe, L"play");
+                DeleteFileW(markerOf(config).c_str());
+                say(L"live pause: played a wallpaper left paused by an earlier run");
+            }
+            bool repeatDue = decider.pausedByUs && now - lastPause >= RepeatTicks * Second;
+            switch (decider.step(engine.pid != 0, enabled, game_, engine.pid ? lowest : 0, repeatDue)) {
                 case Act::Pause: {
+                    lastPause = now;
                     bool first = GetFileAttributesW(markerOf(config).c_str()) == INVALID_FILE_ATTRIBUTES;
                     if (first) {
-                        HANDLE marker = CreateFileW(markerOf(config).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_HIDDEN, nullptr);
-                        if (marker != INVALID_HANDLE_VALUE) CloseHandle(marker);
+                        HANDLE file = CreateFileW(markerOf(config).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_HIDDEN, nullptr);
+                        if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
                     }
                     sendControl(engine.exe, L"pause");
                     if (first) say(L"live pause: wallpaper paused, windows cover " + std::to_wstring((int)(lowest * 100)) + L" % of the screen");
@@ -243,7 +287,7 @@ class Service {
                     say(L"live pause: wallpaper playing, windows cover " + std::to_wstring((int)(lowest * 100)) + L" %");
                     break;
                 case Act::None:
-                    if (!decider.pausedByUs && !engine.pid && GetFileAttributesW(markerOf(config).c_str()) != INVALID_FILE_ATTRIBUTES)
+                    if (!decider.pausedByUs && !engine.pid && recovered && GetFileAttributesW(markerOf(config).c_str()) != INVALID_FILE_ATTRIBUTES)
                         DeleteFileW(markerOf(config).c_str()); // the engine ended while paused: nothing left to undo
                     break;
             }

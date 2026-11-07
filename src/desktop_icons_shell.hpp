@@ -121,6 +121,13 @@ inline void nudgeOnce(const RECT& monitor, int thickness, panel::Edge edge) {
     static bool requested = false;
     auto key = stateKey(edge, thickness);
     if (requested || alreadyDone(key)) return;
+    // A test core (private desktop, fake work area) must not move the icons of the user's real desktop; on a private desktop
+    // the attempts only cost CPU for 20 s (seen in the game-idle measurement, 7.11.2026).
+    wchar_t desk[64]{};
+    DWORD n = 0;
+    if (GetEnvironmentVariableW(L"NOTNOW_FAKE_WORKAREA", nullptr, 0) ||
+        !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), &n) || _wcsicmp(desk, L"Default"))
+        return;
     requested = true;
     auto request = new Request{monitor, thickness, edge, nullptr, key};
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&nudgeThread, &request->self);

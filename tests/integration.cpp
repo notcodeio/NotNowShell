@@ -267,11 +267,19 @@ int wmain(int argc, wchar_t** argv) {
               return !IsWindowVisible(windows[0]) && !IsWindowVisible(windows[1]) && !IsWindowVisible(windows[2]);
           }),
           "workspace switch hides previous windows");
+    // While the user is on another workspace, an application shows its window for a moment (a click on its tray icon) and
+    // closes it to the tray again (7.11.2026, Radmin VPN came back blank): coming back must not show it from outside.
+    ShowWindow(windows[2], SW_SHOWNA);
+    ShowWindow(windows[2], SW_HIDE);
+    until([] { return false; }, 400);
     SendMessageW(host, EV_COMMAND, Workspace, 0);
-    check(until([&] {
-              return IsWindowVisible(windows[0]) && IsWindowVisible(windows[1]) && IsWindowVisible(windows[2]);
-          }),
-          "workspace switch restores windows");
+    check(until([&] { return IsWindowVisible(windows[0]) && IsWindowVisible(windows[1]); }), "workspace switch restores windows");
+    until([] { return false; }, 300); // a wrong SW_SHOWNA would have arrived by now
+    check(!IsWindowVisible(windows[2]) && !GetPropW(windows[2], L"NotNow.Hidden"),
+          "a window its application hid on another workspace stays hidden on return");
+    ShowWindow(windows[2], SW_SHOWNA); // its application shows it again: back in the layout as before
+    check(until([&] { return IsWindowVisible(windows[2]) && GetPropW(windows[2], L"NotNow.Managed") && (UINT_PTR)GetPropW(windows[2], L"NotNow.Workspace") == 1; }),
+          "the window its application shows again stays managed on this workspace");
     wallpaperIntegration(host, config, root); // tests/wallpaper_integration.hpp
     motionIntegration(host, config, windows);
     SendMessageW(host, EV_COMMAND, ToggleFloat, (LPARAM)windows[0]);

@@ -122,6 +122,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     switch (m) {
+        case WM_WINDOWPOSCHANGED: // the caret blinks only while the launcher is on screen (it ticked 4 times a second hidden, 7.11.2026)
+            if (glassOn && (((WINDOWPOS*)b)->flags & SWP_SHOWWINDOW)) SetTimer(w, CaretTimer, 265, nullptr);
+            break; // DefWindowProc still sends WM_SIZE/WM_MOVE
         case WM_GETOBJECT:
             if (auto object = settingsPage.accessibilityObject(a, b)) return object;
             break;
@@ -272,7 +275,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_TIMER:
             if (a == CaretTimer) { // blinking caret of the glass search box
-                if (glassOn && fieldVisible && IsWindowVisible(w) && !settingsPage.active) InvalidateRect(w, nullptr, FALSE);
+                if (!glassOn || !IsWindowVisible(w)) KillTimer(w, CaretTimer); // a hidden launcher: started again when it shows
+                else if (fieldVisible && !settingsPage.active) InvalidateRect(w, nullptr, FALSE);
                 return 0;
             }
             if (a == ContentTimer) {

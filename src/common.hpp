@@ -44,7 +44,10 @@ constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = W
                EV_LAUNCH_FAILED = WM_APP + 24,
                // To the modules: wParam 1 = a fullscreen game or video came to the front, 0 = it left (see main.cpp `setGame`). While it
                // is in front nothing is polled, redrawn or refreshed, and the GPU device is given back; EV_REFRESH follows on return.
-               EV_GAME = WM_APP + 25;
+               EV_GAME = WM_APP + 25,
+               // To the modules: lParam = a window that carries `NotNow.Hidden` (kept hidden for another workspace) just got hidden. When
+               // that was not our own SW_HIDE, its application hid it (closed to the tray) and it must not be shown on return (windows.cpp).
+               EV_HIDDEN = WM_APP + 26;
 // Property of the controller window while a fullscreen game is in front (set by the core before EV_GAME is sent).
 inline constexpr wchar_t GameProperty[] = L"NotNow.GameFront";
 // Sent to the windows module's sink window (the handle is the property `NotNow.WhySink` of the controller): wParam = the window, lParam = a

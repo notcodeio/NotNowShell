@@ -114,6 +114,41 @@ static std::wstring layoutCode(std::wstring* name) {
     return text.empty() ? L"?" : text;
 }
 // 0 = no connection, 1 = Ethernet, 2 = Wi-Fi: the best adapter that is up and has a gateway.
+// Network changes (an interface up or down, a route such as the default gateway) mark the link for a fresh read; the adapter
+// table is read then, and once a minute for safety, instead of every 5 s (7.11.2026). The callbacks run on system threads and
+// only set the flag; iphlpapi is loaded on demand like GetAdaptersAddresses below.
+namespace netwatch {
+static std::atomic<bool> dirty{true};
+static HANDLE interfaces = nullptr, routes = nullptr;
+// The row and notification type are not read: plain pointers keep this free of the netioapi types (not declared in this build).
+using Callback = void(WINAPI*)(PVOID, PVOID, int);
+static void WINAPI onChange(PVOID, PVOID, int) { dirty = true; }
+static HMODULE library() {
+    static HMODULE module = LoadLibraryW(L"iphlpapi.dll");
+    return module;
+}
+static bool watching() { return interfaces && routes; }
+static void stop() {
+    using Cancel = DWORD(WINAPI*)(HANDLE);
+    auto cancel = library() ? (Cancel)GetProcAddress(library(), "CancelMibChangeNotify2") : nullptr;
+    for (auto handle : {&interfaces, &routes}) {
+        if (*handle && cancel) cancel(*handle); // waits for a callback in flight
+        *handle = nullptr;
+    }
+}
+static void start() {
+    if (watching()) return;
+    stop();
+    using Notify = DWORD(WINAPI*)(USHORT, Callback, PVOID, BOOLEAN, HANDLE*); // NotifyIpInterfaceChange, NotifyRouteChange2
+    if (!library()) return;
+    auto onInterfaces = (Notify)GetProcAddress(library(), "NotifyIpInterfaceChange");
+    auto onRoutes = (Notify)GetProcAddress(library(), "NotifyRouteChange2");
+    if (!onInterfaces || !onRoutes || onInterfaces(AF_UNSPEC, onChange, nullptr, FALSE, &interfaces) != NO_ERROR ||
+        onRoutes(AF_UNSPEC, onChange, nullptr, FALSE, &routes) != NO_ERROR)
+        stop(); // the 5 s poll stays
+    dirty = true;
+}
+} // namespace netwatch
 static int networkLink() {
     using Fn = ULONG(WINAPI*)(ULONG, ULONG, PVOID, PIP_ADAPTER_ADDRESSES, PULONG);
     static Fn adapters = []() -> Fn {
@@ -150,11 +185,13 @@ static bool refreshIndicators() {
             i.tip = std::wstring(tr::pick(L"Keyboard layout: ", L"Раскладка: ")) + name;
         } else if (kind == Indicator::Network) {
             {
-                // The adapter table is comparatively costly (about a millisecond): look at it every 5 s, not every tick.
+                // The adapter table is comparatively costly (about a millisecond): read when the network changed (netwatch), else
+                // every 60 s; every 5 s when the change notifications are not available.
                 static int cachedLink = 0;
                 static ULONGLONG cachedAt = 0;
                 auto tick = GetTickCount64();
-                if (!cachedAt || tick - cachedAt >= 5000) {
+                bool changed = netwatch::dirty.exchange(false);
+                if (!cachedAt || changed || tick - cachedAt >= (netwatch::watching() ? 60000u : 5000u)) {
                     cachedLink = networkLink();
                     cachedAt = tick;
                 }

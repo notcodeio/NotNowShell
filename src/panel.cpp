@@ -122,6 +122,9 @@ struct Panel {
     ULONGLONG coverAt = 0; // the covering-window check costs ~0.3 ms (cross-process window calls): redone at most every 150 ms, at once on a foreground change
     bool covered = false;
     UINT autoHideInterval = 0;
+    // The last auto-hide check found a reason to hide the panel (a maximized or fullscreen window in front, mode `always`), or
+    // none was made yet. Without one, the pointer and Win key do not matter and the 20 Hz poll stops (panel_hide.hpp).
+    bool hideWanted = true;
     ui::Style buttonStyle; // Style::init reads the INI a dozen times: kept for a second instead of being rebuilt on every frame
     int buttonStyleDpi = 0;
     ULONGLONG buttonStyleAt = 0;
@@ -567,8 +570,10 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         for (auto p : panels) InvalidateRect(p->w, nullptr, FALSE);
     }
     if (m == EV_STATUS) wallpapers.setSpace((int)a);
-    if (m == EV_REFRESH || m == EV_STATUS)
+    if (m == EV_REFRESH || m == EV_STATUS) {
         for (auto p : panels) refresh(p);
+        livePause.poke(); // windows changed: the wallpaper pause looks again (it sleeps otherwise)
+    }
 }
 extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
     Activity active(host);
