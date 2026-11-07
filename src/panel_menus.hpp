@@ -125,62 +125,53 @@ static void menu(HWND w) {
         quit.id = RestartNormal;
         quit.label = tr::pick(L"Restart NotNow", L"Перезапустить NotNow");
     }
-    MenuItem launch = item(Launch, tr::MenuLaunch);
-    launch.detail = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell);
-    std::vector<MenuItem> items = {launch,
-                                   item(ToggleTile, tiled ? tr::MenuTilingPause : tr::MenuTilingEnable),
-                                   layout,
-                                   MenuItem::line(),
-                                   item(RestoreExplorer, tr::MenuRestoreExplorer),
-                                   quit};
-    if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config,L"windows",L"layout")==L"groups")
-        items.insert(items.begin() + 3, item(UndoTiling, tr::SmartUndo));
-    if (ini(host.config,L"windows",L"layout")==L"groups")items.insert(items.begin()+3,item(6001,tr::GroupJoinWith));
-    if (ini(host.config, L"windows", L"layout") == L"ribbon") {
-        items.insert(items.begin() + 3, item(FocusPrevious, tr::RibbonPrevious));
-        items.insert(items.begin() + 4, item(FocusNext, tr::RibbonNext));
-        items.insert(items.begin() + 5, item(UndoTiling, tr::RibbonUndo));
-    }
-    if (tilememory::enabled(host.config)) {
-        auto saved = item(SaveTilingLayout, tr::LayoutSave);
-        saved.description = tr::get(tr::LayoutMemoryHint); // a second line: as a right-hand detail the long hint was cut off
-        items.insert(items.begin() + 4, std::move(saved));
-        items.insert(items.begin() + 5, item(RestoreTilingLayout, tr::LayoutRestore));
-    }
-    {   // The new flyouts are one click away from the panel menu too (their hotkeys are Mod+A and Mod+N).
-        MenuItem center, clipboard;
-        center.id = 7002;
-        center.label = tr::pick(L"Notifications and calendar", L"Уведомления и календарь");
-        center.detail = hotkeyText(host.config, L"center", L"Mod+N", host.shell);
-        clipboard.id = 7003;
-        clipboard.label = tr::pick(L"Clipboard", L"Буфер обмена");
-        clipboard.detail = hotkeyText(host.config, L"clipboard", L"Mod+V", host.shell);
-        MenuItem settings = item(ShowSettings, tr::MenuSettings);
-        settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
-        MenuItem learning;
-        learning.id = ShowOnboarding;
-        learning.label = tr::pick(L"Show the guide", L"Показать обучение");
-        if (GetPrivateProfileIntW(L"onboarding", L"enabled", 1, host.config) != 0) // hidden only when the guide is switched off
-            items.insert(items.end() - 3, std::move(learning));
-        items.insert(items.end() - 3, std::move(center)); // before the separator and the two exits
-        items.insert(items.end() - 3, std::move(clipboard));
-        items.insert(items.end() - 3, std::move(settings));
-        auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
-        if (panel && panel->direct && device.ready()) {
-            MenuItem editPanel;
-            editPanel.id = 7010;
-            editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
-            editPanel.description = tr::pick(L"Drag its parts into the order you like", L"Перетащите части панели в нужном порядке");
-            items.insert(items.end() - 3, std::move(editPanel));
+    // Short menu (owner, 7.11.2026): layout, settings, edit panel, recovery, exit. Launch, tiling pause, notifications,
+    // clipboard and the guide stay on their hotkeys / the panel itself.
+    { // layout-specific actions live inside the layout submenu
+        auto mode = ini(host.config, L"windows", L"layout");
+        bool extra = false;
+        auto more = [&](MenuItem entry) {
+            if (!extra) layout.sub.push_back(MenuItem::line());
+            extra = true;
+            layout.sub.push_back(std::move(entry));
+        };
+        if (mode == L"groups") more(item(6001, tr::GroupJoinWith));
+        if (mode == L"smart" || mode == L"groups") more(item(UndoTiling, tr::SmartUndo));
+        if (mode == L"ribbon") {
+            more(item(FocusPrevious, tr::RibbonPrevious));
+            more(item(FocusNext, tr::RibbonNext));
+            more(item(UndoTiling, tr::RibbonUndo));
         }
-        if (!host.shell) { // safe mode is for running next to Explorer
-            MenuItem safe;
-            safe.id = safemode::active() ? RestartNormal : RestartSafe;
-            safe.label = safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
-                                            : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме");
-            items.insert(items.end() - 3, std::move(safe));
+        if (tilememory::enabled(host.config)) {
+            auto saved = item(SaveTilingLayout, tr::LayoutSave);
+            saved.description = tr::get(tr::LayoutMemoryHint);
+            more(std::move(saved));
+            more(item(RestoreTilingLayout, tr::LayoutRestore));
         }
     }
+    MenuItem settings = item(ShowSettings, tr::MenuSettings);
+    settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
+    std::vector<MenuItem> items = {layout, settings};
+    auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
+    if (panel && panel->direct && device.ready()) {
+        MenuItem editPanel;
+        editPanel.id = 7010;
+        editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
+        items.push_back(std::move(editPanel));
+    }
+    MenuItem recovery;
+    recovery.label = tr::pick(L"Recovery", L"Восстановление");
+    recovery.sub.push_back(item(RestoreExplorer, tr::MenuRestoreExplorer));
+    if (!host.shell) { // safe mode is for running next to Explorer
+        MenuItem safe;
+        safe.id = safemode::active() ? RestartNormal : RestartSafe;
+        safe.label = safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
+                                        : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме");
+        recovery.sub.push_back(std::move(safe));
+    }
+    items.push_back(std::move(recovery));
+    items.push_back(MenuItem::line());
+    items.push_back(quit);
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 7001 || c == 7002) {
         openFlyoutAt(w, L"NotNowQuick.exe", c == 7001 ? L"--quick" : L"--center", c == 7001 ? FlyoutQuick : FlyoutClock);
