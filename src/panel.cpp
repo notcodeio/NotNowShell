@@ -10,6 +10,7 @@
 #include "ui_task_preview.hpp"
 #include "ui_panel_editor.hpp"
 #include "panel_pins.hpp"
+#include "tray_layout.hpp"
 #include <propsys.h>
 #include "ui_tiling_feedback.hpp"
 #include "ui_tiling_frame.hpp"

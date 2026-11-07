@@ -35,6 +35,14 @@ class PanelEditorCard {
         OptClockSeconds,
         OptClockDate,
         OptIslands,      // the bar as separate floating plates
+        OptWidgetLayout, // the modules beside the tray (`[tray] indicators=`): each is a toggle on the Widgets tab
+        OptWidgetNetwork,
+        OptWidgetSpeed,
+        OptWidgetSound,
+        OptWidgetBattery,
+        OptWidgetFiles,
+        OptWidgetQuick,
+        OptWidgetSystem,
         OptionCount
     };
     struct Values {
@@ -198,8 +206,8 @@ class PanelEditorCard {
         int w = width(), pad = D(16), inner = w - 2 * pad;
         int y = pad + D(30); // under the title
         {   // the tabs
-            int gap = D(6), each = (inner - 2 * gap) / 3;
-            for (int i = 0; i < 3; ++i) {
+            int gap = D(6), each = (inner - 3 * gap) / 4;
+            for (int i = 0; i < 4; ++i) {
                 Ctl c{Tab, i};
                 c.box = {pad + i * (each + gap), y, pad + i * (each + gap) + each, y + D(30)};
                 out.push_back(c);
@@ -279,6 +287,10 @@ class PanelEditorCard {
             }
             caption(tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
             chips(Choice, ChPlace, {1, 1, 1});
+        } else if (tab == 3) {
+            caption(tr::pick(L"Widgets beside the tray: switch on what you want", L"Виджеты рядом с треем: включите нужные"));
+            for (int id : {OptWidgetLayout, OptWidgetNetwork, OptWidgetSpeed, OptWidgetSound, OptWidgetBattery, OptWidgetFiles, OptWidgetQuick, OptWidgetSystem})
+                toggle(id);
         } else {
             caption(tr::pick(L"Desktops", L"Рабочие столы"));
             slider(SlDesktops);
@@ -298,8 +310,8 @@ class PanelEditorCard {
         y += D(4);
         {   // what Done does: everything shows live, two settings wait for Done (panel_edit.hpp, applyEditOptions)
             Ctl note{Hint};
-            note.text = tr::pick(L"Changes show on the panel at once and are saved by Done. Hiding and the tray drawer start after Done.",
-                                 L"Изменения сразу видны на панели, сохраняет их «Готово». Автоскрытие и ящик трея заработают после «Готово».");
+            note.text = tr::pick(L"Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.",
+                                 L"Изменения сразу видны на панели, сохраняет их «Готово». Автоскрытие, ящик трея и виджеты заработают после «Готово».");
             int top = bottom ? bottom - pad - D(34) - D(46) : y;
             note.box = {pad, top, w - pad, top + D(36)};
             out.push_back(note);
@@ -320,7 +332,7 @@ class PanelEditorCard {
     void build() {
         std::vector<Ctl> scratch;
         int tallest = 0;
-        for (int tab = 0; tab < 3; ++tab) {
+        for (int tab = 0; tab < 4; ++tab) {
             scratch.clear();
             tallest = std::max(tallest, layout(tab, scratch, 0));
         }
@@ -421,6 +433,14 @@ class PanelEditorCard {
             case OptPreview: return tr::pick(L"Window thumbnail on hover", L"Миниатюра окна при наведении");
             case OptMiddleClose: return tr::pick(L"The middle mouse button closes a window", L"Средняя кнопка мыши закрывает окно");
             case OptTrayCollapse: return tr::pick(L"Tray icons in a drawer", L"Прятать значки трея в ящик");
+            case OptWidgetLayout: return tr::pick(L"Keyboard layout (EN / RU)", L"Раскладка клавиатуры (EN / RU)");
+            case OptWidgetNetwork: return tr::pick(L"Network (Wi-Fi / Ethernet)", L"Сеть (Wi-Fi / Ethernet)");
+            case OptWidgetSpeed: return tr::pick(L"Network speed (down / up)", L"Скорость сети (загрузка / отдача)");
+            case OptWidgetSound: return tr::pick(L"Sound volume", L"Громкость звука");
+            case OptWidgetBattery: return tr::pick(L"Battery", L"Батарея");
+            case OptWidgetFiles: return tr::pick(L"File manager", L"Файловый менеджер");
+            case OptWidgetQuick: return tr::pick(L"Quick settings", L"Быстрые настройки");
+            case OptWidgetSystem: return tr::pick(L"System load (CPU, memory, GPU)", L"Нагрузка (процессор, память, GPU)");
             case OptClockSeconds: return tr::pick(L"Seconds on the clock", L"Секунды в часах");
             default: return tr::pick(L"Date under the clock", L"Дата под часами");
         }
@@ -498,8 +518,8 @@ class PanelEditorCard {
                 case Choice: chip(c, t, choiceName(t), choiceOn(t), on); break;
                 case Part: chip(c, t, values_.parts[t.index], !(values_.hidden & (1u << t.index)), on); break;
                 case Tab: {
-                    static const wchar_t* en[3] = {L"Look", L"Place and parts", L"Functions"};
-                    static const wchar_t* ru[3] = {L"Вид", L"Место и части", L"Функции"};
+                    static const wchar_t* en[4] = {L"Look", L"Parts", L"Functions", L"Widgets"};
+                    static const wchar_t* ru[4] = {L"Вид", L"Части", L"Функции", L"Виджеты"};
                     chip(c, t, tr::pick(en[t.index], ru[t.index]), tab_ == t.index, true);
                     break;
                 }
