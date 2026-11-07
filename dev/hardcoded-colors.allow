@@ -14,3 +14,4 @@ ui_kit.hpp=9
 ui_settings_page.hpp=2
 ui_tiling_feedback.hpp=2
 wallpaper_host.hpp=1
+wallpaper_live.hpp=2

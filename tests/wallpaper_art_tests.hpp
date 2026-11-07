@@ -1,61 +1,62 @@
 #pragma once
-// Unit checks for wallpaper_art.hpp (wallpapers NotNow draws, 7.11.2026) and the looks shipped in config/themes/look-*.
+// Unit checks for ASCII wallpaper (wallpaper_art.hpp: a picture into characters; wallpaper_live.hpp: a video as live ASCII)
+// and for the looks shipped in config/themes/look-* (7.11.2026).
 #include "../src/wallpaper_art.hpp"
 #include "../src/theme_pack.hpp"
+#include "../src/wallpaper_live.hpp"
 
 template <class Check> void runWallpaperArtTests(Check check) {
     using namespace wallart;
-    Style style = Style::Aurora;
-    std::uint32_t seed = 0;
-    check(parseSpec(L"art:waves:42", style, seed) && style == Style::Waves && seed == 42, "art: a spec names a style and a seed");
-    check(!parseSpec(L"art:picture:1", style, seed) && !parseSpec(L"art:waves:", style, seed) && !parseSpec(L"art:waves:-3", style, seed) &&
-              !parseSpec(L"art:waves:1234567890", style, seed) && !parseSpec(L"C:\\wall.png", style, seed) && !parseSpec(L"art:odd:1", style, seed),
-          "art: anything but a known style with up to nine digits is refused (the picture style needs a file)");
-    check(spec(Style::Rain, 7) == L"art:rain:7", "art: spec() writes what parseSpec() reads");
-
     Colors theme{0x261B1A, 0xF5CAC0, 0xF7A27A, 0x895F56}; // Tokyo Night, COLORREF
-    auto key = keyOf(L"art:glow:5", theme);
-    Colors back{};
-    check(key == L"art:glow:5#1A1B26.C0CAF5.7AA2F7.565F89", "art: the layer key carries the theme colours as RRGGBB");
-    check(parseKey(key, style, seed, back) && style == Style::Glow && seed == 5 && back.bg == theme.bg && back.fg == theme.fg &&
-              back.accent == theme.accent && back.muted == theme.muted, "art: the key gives style, seed and colours back");
-    Colors other = theme;
-    other.accent = 0x3DDC84;
-    check(keyOf(L"art:glow:5", other) != key, "art: another theme gives another key (the picture is drawn again)");
-    check(!parseKey(L"art:glow:5", style, seed, back), "art: a spec without colours is not a layer key");
-
-    check(rampChar(0.f) == L' ' && rampChar(1.f) == L'@' && rampChar(1.f, true) == L'$', "art: empty to full ink on both ramps");
-
-    // Every style draws, the same seed draws the same picture, another seed another one.
-    for (auto s : {Style::Aurora, Style::Waves, Style::Glow, Style::Ascii, Style::Rain}) {
-        Request q;
-        q.style = s;
-        q.colors = theme;
-        q.width = 320;
-        q.height = 180;
-        q.seed = 3;
-        std::vector<std::uint32_t> first, again, changed;
-        bool drawn = wallart::render(q, first) && wallart::render(q, again);
-        q.seed = 4;
-        drawn = drawn && wallart::render(q, changed);
-        check(drawn && first.size() == 320u * 180u && first == again && first != changed,
-              (std::string("art: ") + std::string(styleName(s), styleName(s) + wcslen(styleName(s))) + " draws, repeatably per seed").c_str());
-        bool opaque = std::all_of(first.begin(), first.end(), [](std::uint32_t p) { return (p >> 24) == 255; });
-        check(opaque, "art: every pixel is opaque (the layer takes the buffer as premultiplied)");
-    }
-    Request tiny;
-    tiny.width = 8;
-    std::vector<std::uint32_t> none;
-    check(!wallart::render(tiny, none), "art: a size out of range is refused");
+    check(rampChar(0.f) == L' ' && rampChar(1.f) == L'$', "ascii: empty to full ink");
+    check(colourKey(theme) == L"#1A1B26.C0CAF5.7AA2F7.565F89", "ascii: the colour key spells RRGGBB");
 
     // A picture into characters: a dark left half and a bright right half.
     std::vector<std::uint32_t> picture(8 * 2);
     for (int i = 0; i < 16; ++i) picture[i] = (i % 8) < 4 ? 0xFF101010U : 0xFFF0F0F0U;
     auto own = pictureCells(picture, 8, 2, theme, true), themed = pictureCells(picture, 8, 2, theme, false);
-    check(own[0].ch == L' ' && own[7].ch == L'$', "art: dark parts stay empty, bright parts get the fullest character");
-    check(own[7].colour != themed[7].colour, "art: a picture's own colours or the theme's");
+    check(own[0].ch == L' ' && own[7].ch == L'$', "ascii: dark parts stay empty, bright parts get the fullest character");
+    check(own[7].colour != themed[7].colour, "ascii: a picture's own colours or the theme's");
 
-    // Theme packs accept a drawn wallpaper, and every shipped look is valid.
+    // Without a picture only the background is drawn (under a live video); a missing picture or an odd size is refused.
+    Request plain;
+    plain.colors = theme;
+    plain.width = 320;
+    plain.height = 180;
+    std::vector<std::uint32_t> pixels;
+    check(wallart::render(plain, pixels) && pixels.size() == 320u * 180u && std::all_of(pixels.begin(), pixels.end(), [](std::uint32_t p) { return (p >> 24) == 255; }),
+          "ascii: the background alone is opaque");
+    check((pixels.front() & 0xFFFFFF) == 0x1A1B26, "ascii: the background is the theme's");
+    Request missing = plain;
+    missing.picture = L"Z:\\no\\such\\picture.png";
+    Request tiny = plain;
+    tiny.width = 8;
+    check(!wallart::render(missing, pixels) && !wallart::render(tiny, pixels), "ascii: a missing picture or a size out of range is refused");
+
+    // A video as ASCII: the spec, the layer key with colours and the colour choice, frames sampled onto the grid.
+    std::wstring videoPath;
+    Colors videoColors{};
+    bool videoOwn = false;
+    auto key = liveart::videoKey(L"ascii-video:D:\\clips\\sea.mp4", theme, true);
+    check(liveart::videoSpec(L"ascii-video:D:\\clips\\sea.mp4", &videoPath) && videoPath == L"D:\\clips\\sea.mp4" && !liveart::videoSpec(L"ascii-video:") &&
+              !liveart::videoSpec(L"C:\\wall.png"), "live: a video spec names its file");
+    check(key.find(L"~live") != std::wstring::npos && liveart::parseVideoKey(key, videoPath, videoColors, videoOwn) && videoPath == L"D:\\clips\\sea.mp4" &&
+              videoOwn && videoColors.accent == theme.accent, "live: the video key gives the file, the theme colours and the colour choice back");
+    check(liveart::videoKey(L"ascii-video:D:\\a.mp4", theme, false) != liveart::videoKey(L"ascii-video:D:\\a.mp4", theme, true),
+          "live: the colour choice is part of the key (switching it rebuilds the layer)");
+    liveart::Scene film;
+    film.reset(theme, 640, 360);
+    std::vector<std::uint32_t> frame(8 * 4, 0xFF000000U);
+    for (int i = 0; i < 4; ++i) frame[i * 8 + 7] = 0xFFFFFFFFU; // a bright right edge
+    film.setFrame(frame, 8, 4, false);
+    std::vector<liveart::Scene::Lit> shown;
+    film.cells(shown);
+    bool rightOnly = !shown.empty() && std::all_of(shown.begin(), shown.end(), [&](auto& cell) { return cell.index % film.columns >= film.columns * 7 / 8; });
+    check(rightOnly, "live: a video frame is sampled onto the whole grid (dark stays empty, the bright edge is drawn)");
+    bool known = std::all_of(shown.begin(), shown.end(), [](auto& cell) { return liveart::glyphs().find(cell.ch) != std::wstring::npos; });
+    check(known, "live: every character of a frame is in the atlas");
+
+    // Every shipped look is valid and sets the window look; looks bring no wallpaper of their own.
     namespace fs = std::filesystem;
     wchar_t exe[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
@@ -65,19 +66,18 @@ template <class Check> void runWallpaperArtTests(Check check) {
             themes = folder / L"config" / L"themes";
             break;
         }
-    check(!themes.empty(), "art: config/themes found next to the test");
+    check(!themes.empty(), "looks: config/themes found next to the test");
     if (themes.empty()) return;
     int looks = 0;
     for (auto& pack : themepack::scan({{themes, false}})) {
         if (pack.id.rfind(L"look-", 0) != 0) continue;
         ++looks;
-        bool drawnWallpaper = false, corners = false;
+        bool wallpaper = false, corners = false;
         for (auto& change : pack.changes) {
-            drawnWallpaper |= change.section == L"wallpapers" && change.key == L"default" && parseSpec(change.value, style, seed);
+            wallpaper |= change.section == L"wallpapers";
             corners |= change.section == L"windows" && change.key == L"corners";
         }
-        check(pack.problem.empty() && drawnWallpaper && corners && !pack.preview.empty(),
-              "art: a shipped look is valid, sets a drawn wallpaper and window corners, and has a preview");
+        check(pack.problem.empty() && !wallpaper && corners && !pack.preview.empty(), "looks: a shipped look is valid, sets window corners, keeps the user's wallpaper, has a preview");
     }
-    check(looks == 5, "art: five looks ship");
+    check(looks == 5, "looks: five looks ship");
 }
