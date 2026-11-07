@@ -238,7 +238,7 @@ inline std::wstring choiceLabel(const std::wstring& value) {
         {L"columns", tr::MenuLayoutColumns}, {L"monocle", tr::MenuLayoutMonocle}, {L"top", tr::SettingsTop},
         {L"bottom", tr::SettingsBottom}, {L"left", tr::SettingsLeft}, {L"right", tr::SettingsRight},
         {L"auto", tr::PrefAuto}, {L"en", tr::PrefEnglish}, {L"ru", tr::PrefRussian},
-        {L"NotNowFiles.exe", tr::FilesManagerAether}, {L"explorer.exe", tr::FilesManagerExplorer}
+        {L"NotNowFiles.exe", tr::FilesManagerNotNow}, {L"explorer.exe", tr::FilesManagerExplorer}
     };
     auto found = labels.find(value);
     if (found != labels.end()) return tr::get(found->second);

@@ -31,9 +31,9 @@ static void state() {
     p.news = 7;
     check(parse(serialize(p), read) && read.seen && read.news == 7, "progress with a read release round trip");
     // the old lesson course: anyone with a trace of it has seen the guide
-    check(parse("Aether-onboarding 1\n1 1 7 63 0\n", read) && read.seen && read.news == 0, "finished legacy progress counts as seen");
-    check(parse("NotNow-onboarding 1\n1 0 3 5 0\n", read) && read.seen, "partial legacy progress counts as seen");
-    check(parse("NotNow-onboarding 1\n0 0 0 0 0\n", read) && !read.seen, "an untouched legacy file does not count");
+    check(parse("NotNow-onboarding 1\n1 1 7 63 0\n", read) && read.seen && read.news == 0, "finished progress counts as seen");
+    check(parse("NotNow-onboarding 1\n1 0 3 5 0\n", read) && read.seen, "partial progress counts as seen");
+    check(parse("NotNow-onboarding 1\n0 0 0 0 0\n", read) && !read.seen, "an untouched progress file does not count");
     for (const char* bytes : {"", "NotNow-onboarding 3\n1 0\n", "NotNow-onboarding 2\n2 0\n", "NotNow-onboarding 2\n1 -1\n",
                               "NotNow-onboarding 2\n1 0 trailing", "NotNow-onboarding 1\n1 0 8 0 0\n", "NotNow-onboarding 1\n1 0 1 64 0\n",
                               "NotNow-onboarding 1\n1 0 1 1 1\n", "torn"})
@@ -261,8 +261,8 @@ static void guideUi(const std::wstring& exe, const std::wstring& folder, const s
 static void legacyAndNews(const std::wstring& exe, const std::wstring& folder, const std::wstring& desk) {
     using namespace onboarding;
     // someone who finished the old course sees the news once, then the welcome page
-    auto config = folder + L"\\legacy.ini";
-    writeBytes(progressPath(config), "Aether-onboarding 1\n1 1 7 63 0\n");
+    auto config = folder + L"\\finished.ini";
+    writeBytes(progressPath(config), "NotNow-onboarding 1\n1 1 7 63 0\n");
     {
         Guide g;
         start(g, exe, config, L"en", folder, desk);

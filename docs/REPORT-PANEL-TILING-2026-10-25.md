@@ -24,7 +24,7 @@
 
 По решению владельца кнопки «Развернуть / Восстановить» теперь сохраняют настоящее состояние окна Windows. Прежнее превращение развёрнутого окна в обычное окно размером с монитор удалено. Это устраняет один из источников борьбы панели, тайлера и Windows за геометрию. Результат подготовлен для интеграции; рабочая сборка владельца не заменялась, коммита нет.
 
-Работа выполнялась в `C:\dev\AetherUI`, HEAD `53130de05f2ca930333773bc86df7396c30205e2`, поверх незакоммиченных исправлений от 24.10.2026. Папки `AetherUI-codex` и `build` не пересобирались. Артефакты этой задачи: `C:\Users\creon\.codex\artifacts\notnow-panel-tiling-2026-10-25`.
+Работа выполнялась в `C:\dev\NotNow`, HEAD `53130de05f2ca930333773bc86df7396c30205e2`, поверх незакоммиченных исправлений от 24.10.2026. Папки `NotNow-codex` и `build` не пересобирались. Артефакты этой задачи: `C:\Users\creon\.codex\artifacts\notnow-panel-tiling-2026-10-25`.
 
 | Файлы этой задачи | Что изменено и зачем |
 |---|---|
@@ -69,7 +69,7 @@ Windows предоставляет отдельные состояния maximiz
 
 ### Дневное продолжение
 
-Собственная исходная копия: `C:\Users\creon\AppData\Local\Temp\notnow-codex-native-restore-dbc1fb1af849448b8f1b1fc503532947`; вывод — `out`. Компилятор и аргументы полного прогона такие же, как ниже; запущен один `build.ps1 -Tests -ContinueOnFailure -OutputDirectory out -Compiler C:\dev\AetherUI\tools\compiler\ziglang\zig.exe`. Полный stdout/stderr и код завершения сохраняются в `full-build.log`, `full-build.stderr.log`, `full-build.exit` папки артефактов продолжения.
+Собственная исходная копия: `C:\Users\creon\AppData\Local\Temp\notnow-codex-native-restore-dbc1fb1af849448b8f1b1fc503532947`; вывод — `out`. Компилятор и аргументы полного прогона такие же, как ниже; запущен один `build.ps1 -Tests -ContinueOnFailure -OutputDirectory out -Compiler C:\dev\NotNow\tools\compiler\ziglang\zig.exe`. Полный stdout/stderr и код завершения сохраняются в `full-build.log`, `full-build.stderr.log`, `full-build.exit` папки артефактов продолжения.
 
 - **Живая проверка короткой панели: 86 проверок, 0 отказов**, `panel-input-live.log`. 16 вариантов: четыре края × glass on/off × процентная/контентная длина. `WindowFromPoint` проверяет реальный межпроцессный hit test: пустые края и прозрачные углы принадлежат отдельному фоновому процессу, середина — панели. Адресные WM_LBUTTONDOWN/UP подтверждают доставку фоновому HWND; физический ввод не подменялся, SendInput/клавиши не использовались. Дополнительно проверены изменение длины и выравнивания, сохранение реальной рабочей области и системной панели задач. Production panel.cpp работает на Default desktop в стенде со своими HWND и ограниченными monitor/foreground; второго тайлера нет. Скриншот `input-region-live.png` просмотрен.
 - **Воспроизведение Restore:** baseline — 9 проверок, 2 отказа; после первого исправления — 9/0. Исходный normal rectangle `6,96,1921,2154`, новая цель Monocle `6,96,3834,2154`. Координаты и логи в `baseline/geometry.csv`, `after/geometry.csv`, `baseline.log`, `after.log`. Последнее уточнение `SW_SHOWNA` появилось после этого 9/0 и проверяется отдельно и в полном наборе.
@@ -96,10 +96,10 @@ Win32-контракты, на которых основана правка Rest
 
 ### Ночной проход — исторический результат
 
-Собственная исходная копия: `C:\Users\creon\AppData\Local\Temp\notnow-codex-coordination-a1f9bc7e7a494b99a0cd2ed76b2e6c37`; вывод — `out`. Команды запускаются из этой копии; компилятор — `C:\dev\AetherUI\tools\compiler\ziglang\zig.exe`.
+Собственная исходная копия: `C:\Users\creon\AppData\Local\Temp\notnow-codex-coordination-a1f9bc7e7a494b99a0cd2ed76b2e6c37`; вывод — `out`. Команды запускаются из этой копии; компилятор — `C:\dev\NotNow\tools\compiler\ziglang\zig.exe`.
 
 ```powershell
-./build.ps1 -Tests -ContinueOnFailure -OutputDirectory out -Compiler C:\dev\AetherUI\tools\compiler\ziglang\zig.exe
+./build.ps1 -Tests -ContinueOnFailure -OutputDirectory out -Compiler C:\dev\NotNow\tools\compiler\ziglang\zig.exe
 ```
 
 **Единственный полный прогон: exit 1**, единственный TESTFAIL — UI freeze, `glide: the stalled window still reached its new place`. В этом наборе 27 проверок, 1 отказ, 0 пропусков. UI во время сценария ответил на 56 ping, 0 пропусков, longest gap 0 мс. В AGENTS.md этот сценарий указан как нестабильный; причина этого отказа не установлена, повтор ради зелёного результата не запускался. Остальные шаги завершились без TESTFAIL. Сырые результаты: `logs/full-build.log`, `logs/full-build.exit`.
@@ -148,7 +148,7 @@ Game-idle: core 6,188 мс/с без игры, 2,290 мс/с с игрой пр�
 
 Запрошено 60 fps, получено 417 кадров за 10,983 с, среднее **≈38 fps** (переменные timestamps gdigrab). Запись не служит доказательством плавности при 60/120/144 Гц или отсутствия пропусков. Две ранние записи сохранены отдельно: `film-attempt-1-occluded` (владелец панели поднял непрозрачный фон над fixture-окнами), `film-attempt-2-partial-repaint` (тестовое GDI-приложение не инвалидировало весь клиент после resize, подпись состояния оставалась старой). Исправлялся только стенд: unowned panel и WM_SIZE repaint. Продуктовый код после полного прогона не менялся; ранние записи не использованы как визуальная приёмка.
 
-Перед полным прогоном реальная рабочая область наблюдалась 30 раз с шагом 100 мс: все образцы `0,87,3840,2160`. Во время проверок работал экземпляр владельца из `C:\dev\AetherUI\build`; он не завершался и не пересобирался. Само его наличие не доказывает причину какого-либо отказа тестов.
+Перед полным прогоном реальная рабочая область наблюдалась 30 раз с шагом 100 мс: все образцы `0,87,3840,2160`. Во время проверок работал экземпляр владельца из `C:\dev\NotNow\build`; он не завершался и не пересобирался. Само его наличие не доказывает причину какого-либо отказа тестов.
 
 ## 3. Ограничения
 

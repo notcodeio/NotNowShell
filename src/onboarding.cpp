@@ -1172,10 +1172,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     if (argv) LocalFree(argv);
     tr::setLanguage(language.empty() ? ini(config.c_str(), L"ui", L"language", L"auto") : language);
-    if (!paths::prepareStandalone(config)) {
-        CoUninitialize();
-        return 15;
-    }
     if (parentId) {
         parent = OpenProcess(SYNCHRONIZE, FALSE, parentId);
         if (!parent) {
@@ -1198,21 +1194,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (parent) CloseHandle(parent);
         CoUninitialize();
         return 0;
-    }
-    auto legacyName = std::wstring(brandmigration::LegacyOnboardingMutex) + desktopName;
-    auto legacyHandle = CreateMutexW(nullptr, FALSE, legacyName.c_str());
-    bool legacyBusy = !legacyHandle || GetLastError() == ERROR_ALREADY_EXISTS;
-    struct LegacyLease {
-        HANDLE handle;
-        ~LegacyLease() {
-            if (handle) CloseHandle(handle);
-        }
-    } legacyLease{legacyHandle};
-    if (legacyBusy) {
-        CloseHandle(mutex);
-        if (parent) CloseHandle(parent);
-        CoUninitialize();
-        return 14;
     }
     releases = parseNews(readText(newsPath(root)));
     latestNews = latestRelease(releases);

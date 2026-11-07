@@ -256,7 +256,6 @@ static int runFiles(HINSTANCE instance, const std::wstring& initialFolder = L"")
             else initial = arguments[index];
         LocalFree(arguments);
     }
-    if (!paths::prepareStandalone(configPath)) return 15;
     if (!initialFolder.empty()) initial = initialFolder;
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     if (!device.factories()) { OleUninitialize(); return 2; }

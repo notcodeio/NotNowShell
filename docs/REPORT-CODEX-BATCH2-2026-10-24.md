@@ -1,6 +1,6 @@
 # Партия 2 — отчёт Codex, 24.10.2026
 
-Копия: `C:\dev\AetherUI-codex2`. Ветка: `codex/batch2-2026-10-24`, база `e371279`. Правки и документы подготовлены, ветка **не объединена и не отправлена**. Готовность коммерческого выпуска не подтверждена: полный прогон вернул 1, остаются два неразобранных отказа и визуальная/аппаратная приёмка владельцем.
+Копия: `C:\dev\NotNow-codex2`. Ветка: `codex/batch2-2026-10-24`, база `e371279`. Правки и документы подготовлены, ветка **не объединена и не отправлена**. Готовность коммерческого выпуска не подтверждена: полный прогон вернул 1, остаются два неразобранных отказа и визуальная/аппаратная приёмка владельцем.
 
 ## 1. Изменения
 
@@ -29,7 +29,7 @@
 
 ## 2. Проверки
 
-Все команды — из `C:\dev\AetherUI-codex2`, выход только `build-codex`. Компилятор `C:\dev\AetherUI\tools\compiler\ziglang\zig.exe`; C++17/O2/UNICODE, x86_64-windows-gnu. Целевые exe собраны непосредственно из соответствующего tests/batch2_*.cpp с Win32/Direct2D библиотеками; для wmain — -municode, для process budgets — -lpsapi. 7z дополнительно с extensive libc++ hardening. Исходники fixtures сохранены для воспроизведения.
+Все команды — из `C:\dev\NotNow-codex2`, выход только `build-codex`. Компилятор `C:\dev\NotNow\tools\compiler\ziglang\zig.exe`; C++17/O2/UNICODE, x86_64-windows-gnu. Целевые exe собраны непосредственно из соответствующего tests/batch2_*.cpp с Win32/Direct2D библиотеками; для wmain — -municode, для process budgets — -lpsapi. 7z дополнительно с extensive libc++ hardening. Исходники fixtures сохранены для воспроизведения.
 
 | Проверка / команда | До → после, фактический результат |
 |---|---|
@@ -48,7 +48,7 @@
 | batch2-menu-pages.exe | Нет ограничения popup → **PASS 6 размеров 1/12/13/60/256/1000**, все действия достижимы и в прежнем порядке. |
 | powershell -File tests/batch2_build.ps1 | Нет runner → **3/3**; искусственные TESTFAIL ожидаемы, следующий шаг идёт, старый exe после failed build не запускается, default останавливается. Последняя elevated-обёртка: AST syntax PASS, без выполнения UAC. |
 | powershell -File tests/batch2_package.ps1 | Пропавший notice принимался → **2/2**; отдельный TEMP fixture, dummy exe, пакет с notice/отказ без него. Не реальная публикация. |
-| batch2-panel-shots.exe C:/dev/AetherUI-codex2/docs/codex-batch2-shots | **PASS 6 PNG**, просмотрены агентом. Без Start ядра/appbar/takeover; рабочая область и видимость прежнего Shell_TrayWnd после равны исходным. Снимок «до» = computeLegacy + текущий renderer, не старый бинарник. |
+| batch2-panel-shots.exe C:/dev/NotNow-codex2/docs/codex-batch2-shots | **PASS 6 PNG**, просмотрены агентом. Без Start ядра/appbar/takeover; рабочая область и видимость прежнего Shell_TrayWnd после равны исходным. Снимок «до» = computeLegacy + текущий renderer, не старый бинарник. |
 | panel-final.dll | Последний код панели отдельно скомпилирован после доводки; не копировался в рабочую сборку владельца. |
 
 PDF/TAR/7z запускаются отдельными детьми: deadline **2 с**, job memory **256 МиБ**, при превышении прекращается только свой test child. Это измерения малого тестового корпуса, не всех возможных файлов.
@@ -56,10 +56,10 @@ PDF/TAR/7z запускаются отдельными детьми: deadline **
 **Единственный полный прогон:**
 
 ```powershell
-./build.ps1 -Tests -ContinueOnFailure -OutputDirectory build-codex -Compiler C:\dev\AetherUI\tools\compiler\ziglang\zig.exe
+./build.ps1 -Tests -ContinueOnFailure -OutputDirectory build-codex -Compiler C:\dev\NotNow\tools\compiler\ziglang\zig.exe
 ```
 
-Лог `C:\dev\AetherUI-codex2\build-codex\batch2-full-build.log`, **exit 1**. Отмечены:
+Лог `C:\dev\NotNow-codex2\build-codex\batch2-full-build.log`, **exit 1**. Отмечены:
 - `Tests failed`: собственная регрессия пустого compact task strip. Исправлена отдельным коммитом e5bd15f; целевой заново собранный `batch2-unit-fixed.exe` затем **600 648 checks passed, exit 0**, лог batch2-unit-fixed.log. Полный build не повторялся.
 - `Crash recovery tests failed`: `FAIL the machine's real work area never changed`.
 - `Safe mode tests failed`: тот же текст отказа. Причина двух последних не установлена; файлы восстановления не правились, повторов ради зелёного не было.
@@ -71,7 +71,7 @@ C2: до сборки скрипт отказал `NotNow.exe missing`, без �
 
 Другие исправленные ошибки команд: некавыченный -Wl,--subsystem,windows дал PowerShell `Missing argument in parameter list`; флаг заключён в кавычки. Отрицательный package fixture переведён на скрытый дочерний PowerShell с раздельными stdout/stderr вместо PS5-опасного перенаправления. Первые Undo20 шаги теста пытались перемещать крайний блок за границу; заменены действительными шагами. Запросов UAC/отказов policy не было.
 
-Перед/после UI запусков читались tasklist/Get-CimInstance. Чужие процессы не завершались. Финальный снимок: NotNow.exe PID 17092 и 15020, NotNowClip PID 19916 из `C:\dev\AetherUI\build`; Index PID 16456 без доступного ExecutablePath — не трогались. Собственных test/core процессов к концу не найдено. Это контекст двух отказов real work area, а не доказательство их причины.
+Перед/после UI запусков читались tasklist/Get-CimInstance. Чужие процессы не завершались. Финальный снимок: NotNow.exe PID 17092 и 15020, NotNowClip PID 19916 из `C:\dev\NotNow\build`; Index PID 16456 без доступного ExecutablePath — не трогались. Собственных test/core процессов к концу не найдено. Это контекст двух отказов real work area, а не доказательство их причины.
 
 ## 3. Ограничения
 
@@ -80,7 +80,7 @@ C2: до сборки скрипт отказал `NotNow.exe missing`, без �
 - A4: SHGetFileInfo может попасть в сторонний shell handler, который нельзя принудительно отменить. Он вне UI, допускается один callback, DLL удерживается до возврата. 100 мс — бюджет между API, не принудительное прерывание чужого кода. Выгрузка с навсегда зависшим handler не проверена.
 - A5: Windows PDF open сохраняет существующее ожидание до 8 с; полный нативный декодер не изолирован в production. Жёсткие 2 с/256 МиБ подтверждены тестовым child/job, не обещаны всем входам продукта. TAR cleanup остаётся рекурсивным (производимая глубина ограничена 64); отдельный жёсткий срок уборки не доказан. CRC/полная совместимость всех 7z и полный fuzz/sanitizer-аудит не заявляются.
 - C2: исправленный sampling после неудачного единственного SelfTest не проверялся заново. Нет реальных cold/warm/launcher событий, ETW GPU/presents/FPS и трёх независимых сессий на эталонных ПК. CSV проверяет форму/числа, достоверность трассы подтверждает испытатель.
-- C3: tree SHA относится к локальным файлам с местными stubs/config, не исходному tarball. Commit происхождения reference.cs и соответствие каждой строки конкретной upstream ревизии не установлены. Папка tools отсутствует в worktree; четыре файла прочитаны только в `C:\dev\AetherUI\tools`. Недоступный предполагаемый ScreenCapture.reference.cs не использовался. Upstream libzueci/LICENSE по проверявшемуся URL вернул 404; сведения взяты из локальных SPDX/notice и существующего манифеста, не из несуществующего LICENSE.
+- C3: tree SHA относится к локальным файлам с местными stubs/config, не исходному tarball. Commit происхождения reference.cs и соответствие каждой строки конкретной upstream ревизии не установлены. Папка tools отсутствует в worktree; четыре файла прочитаны только в `C:\dev\NotNow\tools`. Недоступный предполагаемый ScreenCapture.reference.cs не использовался. Upstream libzueci/LICENSE по проверявшемуся URL вернул 404; сведения взяты из локальных SPDX/notice и существующего манифеста, не из несуществующего LICENSE.
 - Windows 10, повышение/clipboard, подпись, проектный LICENSE, сертификаты, покупки и публикация не выполнялись. Default не менялись, рабочие конфиги/пользовательские истории не удалялись.
 
 ## 4. Вопросы владельцу
@@ -105,10 +105,10 @@ git diff e371279..codex/batch2-2026-10-24 -- src tests docs build.ps1 package-st
 Минимальные команды целевой проверки уже собранных fixtures (не заменяют новую сборку интегратора):
 
 ```powershell
-C:\dev\AetherUI-codex2\build-codex\batch2-layout.exe
-C:\dev\AetherUI-codex2\build-codex\batch2-edit.exe
-C:\dev\AetherUI-codex2\build-codex\batch2-menu-pages.exe
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\dev\AetherUI-codex2\tests\batch2_package.ps1
+C:\dev\NotNow-codex2\build-codex\batch2-layout.exe
+C:\dev\NotNow-codex2\build-codex\batch2-edit.exe
+C:\dev\NotNow-codex2\build-codex\batch2-menu-pages.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\dev\NotNow-codex2\tests\batch2_package.ps1
 ```
 
 Для каждого коммита команда отката указана ниже; **это инструкция, она не выполнялась**. При полном откате идти снизу вверх, сохранив незакоммиченные изменения. При частичном откате учитывать зависимости B1/B2/B3 и их доводок: одиночный откат базового коммита при оставленных зависимых может дать конфликт/неполную сборку.

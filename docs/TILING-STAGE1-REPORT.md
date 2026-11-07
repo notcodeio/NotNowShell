@@ -61,7 +61,7 @@ CPU-бенчмарк: 20 окон, область 1920×1080, зазор 10, м�
 
 ### Результат прогона
 
-Команда из `C:\dev\AetherUI`:
+Команда из `C:\dev\NotNow`:
 
 ```powershell
 .\build.ps1 -Tests -ElevateClipboardTests -OutputDirectory build-codex
@@ -122,15 +122,15 @@ drag/resize с Chromium/Electron и повышенными окнами. Физ�
 и `tests/shell.ps1` жёстко задают `build` для своих служебных JSON, независимо от каталога бинарников.
 Они оставили два каталога текущего прогона:
 
-- `C:\dev\AetherUI\build\optimizer-test-22188`
-- `C:\dev\AetherUI\build\shell-test-22188-b9ec451d98e94304a20528fc2d038443`
+- `C:\dev\NotNow\build\optimizer-test-22188`
+- `C:\dev\NotNow\build\shell-test-22188-b9ec451d98e94304a20528fc2d038443`
 
 Попытка удалить только эти данные отклонена средой: `rejected: blocked by policy`.
 После отказа подтверждено, что оба каталога остаются. Другие каталоги `build` не удалялись.
 Отклонённая команда:
 
 ```powershell
-$root=(Resolve-Path -LiteralPath 'C:\dev\AetherUI\build').Path; $targets=@('C:\dev\AetherUI\build\optimizer-test-22188','C:\dev\AetherUI\build\shell-test-22188-b9ec451d98e94304a20528fc2d038443'); foreach($target in $targets) { $resolved=(Resolve-Path -LiteralPath $target).Path; if((Split-Path -Path $resolved -Parent) -ne $root) { throw "Unexpected cleanup target: $resolved" }; Write-Output "Verified own test fixture: $resolved"; Remove-Item -LiteralPath $resolved -Recurse -Force }; $targets | ForEach-Object { Write-Output "Remaining: $_ = $(Test-Path -LiteralPath $_)" }
+$root=(Resolve-Path -LiteralPath 'C:\dev\NotNow\build').Path; $targets=@('C:\dev\NotNow\build\optimizer-test-22188','C:\dev\NotNow\build\shell-test-22188-b9ec451d98e94304a20528fc2d038443'); foreach($target in $targets) { $resolved=(Resolve-Path -LiteralPath $target).Path; if((Split-Path -Path $resolved -Parent) -ne $root) { throw "Unexpected cleanup target: $resolved" }; Write-Output "Verified own test fixture: $resolved"; Remove-Item -LiteralPath $resolved -Recurse -Force }; $targets | ForEach-Object { Write-Output "Remaining: $_ = $(Test-Path -LiteralPath $_)" }
 ```
 
 Вопрос интегратору: отдельно согласовать передачу каталога состояния этим двум тестам, чтобы они

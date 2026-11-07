@@ -37,13 +37,13 @@
 
 ## Проверки
 
-Из `C:\dev\AetherUI`:
+Из `C:\dev\NotNow`:
 
 ```powershell
 .\build.ps1 -Tests -ElevateClipboardTests -OutputDirectory build-codex
 ```
 
-Итоговый лог: `C:\dev\AetherUI\build-codex\tiling-stage3-final-tests.log`, код завершения 0.
+Итоговый лог: `C:\dev\NotNow\build-codex\tiling-stage3-final-tests.log`, код завершения 0.
 В нём нет отдельных слов `FAIL` и `SKIP`; все итоговые `checks passed` присутствуют.
 
 | Набор | Проверок |
@@ -76,8 +76,8 @@
 
 ### Визуальные артефакты
 
-- `C:\dev\AetherUI\docs\shots\codex-tiling-notice-ru.png`
-- `C:\dev\AetherUI\docs\shots\codex-tiling-drop-ru.png`
+- `C:\dev\NotNow\docs\shots\codex-tiling-notice-ru.png`
+- `C:\dev\NotNow\docs\shots\codex-tiling-drop-ru.png`
 
 Это WGC-снимки настоящих компонентов на визуальном стенде, не сгенерированные макеты.
 Стенд закрыт своей кнопкой; его процесс после проверки отсутствует.

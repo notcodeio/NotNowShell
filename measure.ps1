@@ -1,6 +1,6 @@
 ﻿param([ValidateRange(1,60)][int]$Seconds = 5)
 $ErrorActionPreference = 'Stop'
-$processes = @(Get-Process NotNow,AetherUI -ErrorAction SilentlyContinue)
+$processes = @(Get-Process NotNow -ErrorAction SilentlyContinue)
 if (!$processes.Count) { throw 'Start NotNow before measuring' }
 $samples = @{}
 foreach ($process in $processes) { $samples[$process.Id] = $process.TotalProcessorTime.TotalMilliseconds }

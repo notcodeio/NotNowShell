@@ -1,5 +1,4 @@
 #pragma once
-#include "brand_environment.hpp"
 #ifndef UNICODE
 #define UNICODE
 #define _UNICODE

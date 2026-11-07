@@ -1,11 +1,11 @@
 # Тайлинг: воспроизводимый Win32 baseline
 
 Продолжение `TILING-PRODUCT-DESIGN.md`; весь план пока не завершён.
-Сборки и измерения выполняются только в `C:\dev\AetherUI\build-codex`.
+Сборки и измерения выполняются только в `C:\dev\NotNow\build-codex`.
 
 ## Изменения
 
-- `tests/tiling_performance.cpp`: отдельный opt-in стенд с настоящим AetherUI.exe/windows.dll
+- `tests/tiling_performance.cpp`: отдельный opt-in стенд с настоящим NotNow.exe/windows.dll
   в другом процессе на отдельном рабочем столе Windows, без переключения пользовательского desktop.
   Проверяются Master/Grid/Smart и 1/2/3/5/7/10/20 собственных native-окон.
 - `src/main.cpp`: окно объединения refresh-событий сокращено с 80 до 16 мс.
@@ -74,8 +74,8 @@ $env:ZIG_LOCAL_CACHE_DIR="$PWD\.zig-cache-codex\local"
 Повторный замер без пересборки:
 
 ```powershell
-./build-codex/tiling-performance.exe "$PWD\build-codex\AetherUI.exe"
-./build-codex/tiling-performance.exe "$PWD\build-codex\AetherUI.exe" --full-ui
+./build-codex/tiling-performance.exe "$PWD\build-codex\NotNow.exe"
+./build-codex/tiling-performance.exe "$PWD\build-codex\NotNow.exe" --full-ui
 ```
 
 ## Результаты
@@ -143,7 +143,7 @@ swap/undo p95 для 20 окон — 1,578/1,411 мс. Этот повтор п�
 
 SHA256 итоговых файлов:
 
-- AetherUI.exe: `EFBFCF38906A01BA8E9E76FBEDA211552D307DF49EEDAAA6A5E6FA166B8B5F27`
+- NotNow.exe: `EFBFCF38906A01BA8E9E76FBEDA211552D307DF49EEDAAA6A5E6FA166B8B5F27`
 - windows.dll: `05437033DE22C426229E628AE185B484729029F367701DD7837C1BC685F38230`
 - aetherui.ini: `EE83844FBDECFA924F8E1170F5528AAED43A6472109EED0A0D4F76C18B613991`
 

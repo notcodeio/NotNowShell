@@ -1091,7 +1091,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
         LocalFree(args);
     }
-    if (!paths::prepareStandalone(configPath)) return 15;
     crash::testFault();
     if (auto recording = FindWindowW(RecClass, nullptr)) { // a second launch while recording stops it
         PostMessageW(recording, RecStopRequest, 0, 0);

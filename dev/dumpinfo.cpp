@@ -177,7 +177,7 @@ int wmain(int argc, wchar_t** argv) {
     printf("\nmodules:\n");
     for (auto& m : mods) {
         auto n = leaf(m.name);
-        bool ours = n.find(L"NotNow") != std::wstring::npos || n.find(L"AetherUI") != std::wstring::npos || n == L"windows.dll" || n == L"panel.dll" || n == L"launcher.dll" || n == L"tray.dll";
+        bool ours = n.find(L"NotNow") != std::wstring::npos || n == L"windows.dll" || n == L"panel.dll" || n == L"launcher.dll" || n == L"tray.dll";
         if (ours || allModules) wprintf(L"  %016llx %8x ts %08x %s%s\n", (unsigned long long)m.b, m.size, m.ts, n.c_str(), m.unloaded ? L"  (unloaded)" : L"");
     }
     printf("stack of the faulting thread (return-address candidates):\n");
