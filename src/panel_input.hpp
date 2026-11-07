@@ -43,7 +43,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_KEYDOWN:
             if(editKey(w,a,GetKeyState(VK_CONTROL)<0,GetKeyState(VK_SHIFT)<0))return 0;
             break;
-        case WM_GETDLGCODE: return editing ? DLGC_WANTALLKEYS : 0;
+        case WM_CHAR:
+            if (editChar((wchar_t)a)) return 0;
+            break;
+        case WM_GETDLGCODE: return editing ? DLGC_WANTALLKEYS | DLGC_WANTCHARS : 0;
         case WM_MOUSEACTIVATE: return editing ? MA_ACTIVATE : MA_NOACTIVATE;
         case WM_CREATE:
             p->dpi = GetDpiForWindow(w);
@@ -105,6 +108,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         InvalidateRect(w, nullptr, FALSE);
                     }
                 }
+                return 0;
+            }
+            if (p->dragChip >= 0) { // edit mode: a tray widget chip is held
+                if (!(a & MK_LBUTTON)) {
+                    ReleaseCapture();
+                    return 0;
+                }
+                dragChipTo(p, pt);
                 return 0;
             }
             if (p->dragBlock >= 0) { // edit mode: a whole part of the bar is held
@@ -190,9 +201,17 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->blockShift[p->dragBlock] = heldDelta(p);
                 SetTimer(w, 6, 15, nullptr);
             }
+            if (editing && p->dragBlock == (int)panel::Block::Logo && !p->dragging && !logoTyping && !safemode::active()) { // a click, not a drag: type the word
+                logoTyping = true;
+                logoFresh = true;
+                logoTouched = false;
+                logoTypingStart = logoText;
+                InvalidateRect(w, nullptr, FALSE);
+            }
             p->dragWindow = nullptr;
             p->dragging = false;
             p->dragBlock = -1;
+            p->dragChip = -1;
             p->donePressed = false;
             if (p->blockMoved) { // the order is written once the part is let go (or the capture is lost)
                 p->blockMoved = false;
@@ -217,6 +236,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->overflowPressed=PtInRect(&p->layout.more,pt)?1:editing && PtInRect(&p->layout.cancel,pt)?2:editing && PtInRect(&p->layout.reset,pt)?3:0;
             if(p->overflowPressed) {p->press.down(pressKeyAt(p,pt));SetTimer(w,6,15,nullptr);SetCapture(w);return 0;}
             if (editing) { // nothing is pressed in edit mode: the button, a window icon or a part of the bar is picked up
+                if (logoTyping && !PtInRect(&p->layout.block[(int)panel::Block::Logo], pt)) endLogoTyping(true); // a click elsewhere keeps the word
                 p->editGestureRecorded=false;
                 p->dragging = false;
                 p->dragFrom = pt;
@@ -234,6 +254,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         SetCapture(w);
                         return 0;
                     }
+                if (int chip = chipAt(p, pt); chip >= 0) { // a widget of the tray row: carried along the row
+                    p->dragChip = chip;
+                    SetCapture(w);
+                    return 0;
+                }
                 for (int i = 0; i < panel::BlockCount; ++i)
                     if (PtInRect(&p->layout.block[i], pt)) {
                         p->dragBlock = i;
