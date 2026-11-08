@@ -47,6 +47,8 @@ class PanelEditorCard {
         OptTitleWidth,   // 120..400 dp
         OptTitleColor,   // 0 text, 1 accent, 2 muted
         OptClockColor,
+        OptWidgetColorFirst, // the colour of each tray widget (8 of them, in the order of the Widgets tab): 0 normal, 1 accent, 2 muted
+        OptWidgetColorLast = OptWidgetColorFirst + 7,
         OptionCount
     };
     struct Values {
@@ -58,6 +60,7 @@ class PanelEditorCard {
         int radius = 8;            // 0..100
         unsigned hidden = 0;       // bit per part: not shown on the bar
         int selected = -1;         // the part held or picked on the bar (a Block), -1 = none
+        int chipWidget = -1;       // the tray widget picked in the Tray frame (0..7, the Widgets tab order), -1 = none
         bool canUndo = false;
         int option[OptionCount]{88, 8, 0, 0, 5, 1, 1, 0, 1, 0, 1, 0, 1, 0};
         std::wstring parts[PartCount];
@@ -103,8 +106,9 @@ class PanelEditorCard {
     // The panel changed the draft (undo, reset, the keyboard, another slider): follow it.
     void update(const Values& values) {
         if (!window_ || !visible_) return;
-        bool another = values.selected != values_.selected && (values.selected == TitlePart || values.selected == ClockPart ||
-                                                                values_.selected == TitlePart || values_.selected == ClockPart);
+        bool another = (values.selected != values_.selected && (values.selected == TitlePart || values.selected == ClockPart ||
+                                                                 values_.selected == TitlePart || values_.selected == ClockPart)) ||
+                       (values.chipWidget >= 0) != (values_.chipWidget >= 0) || values.chipWidget != values_.chipWidget;
         values_ = values;
         if (another) relayout(); // the part picked on the bar has other settings
         InvalidateRect(window_, nullptr, FALSE);
@@ -148,7 +152,7 @@ class PanelEditorCard {
   private:
     enum Role { Slider, Toggle, Choice, Part, Tab, Caption, Hint, BtnUndo, BtnReset, BtnCancel, BtnDone };
     enum SliderId { SlHeight, SlLength, SlRadius, SlOpacity, SlMargin, SlDesktops, SlTitleWidth };
-    enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChTitleColor, ChClockColor };
+    enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChTitleColor, ChClockColor, ChWidgetColor };
     static constexpr int ClockPart = 5, TitlePart = 6; // panel::Block values of the parts that have settings of their own
     static constexpr int ToggleContent = 100; // the "length follows the content" switch; other toggles carry an Option
     struct Ctl {
@@ -286,8 +290,8 @@ class PanelEditorCard {
             caption(tr::pick(L"Side of the screen", L"Сторона экрана"));
             chips(Choice, ChEdge, {1, 1, 1, 1});
             Ctl hint{Hint};
-            hint.text = tr::pick(L"Drag the parts along the bar. Logo: click the picture to change it, the name to type, drag them to place them.",
-                                 L"Тяните части по панели. Логотип: клик по значку — картинка, по имени — имя, тяните их — положение.");
+            hint.text = tr::pick(L"Drag the parts along the bar. Logo: click = picture or name, drag = place.",
+                                 L"Тяните части по панели. Логотип: клик — картинка или имя, тяните — место.");
             hint.box = {pad, y, w - pad, y + D(36)};
             out.push_back(hint);
             y += D(42);
@@ -302,7 +306,10 @@ class PanelEditorCard {
                 }
                 y += D(38) * ((PartCount + 1) / 2) + D(6);
             }
-            if (values_.selected == TitlePart) {
+            if (values_.chipWidget >= 0) {
+                caption(tr::pick(L"Colour: ", L"Цвет: ") + widgetShortName(values_.chipWidget));
+                chips(Choice, ChWidgetColor, {1, 1, 1});
+            } else if (values_.selected == TitlePart) {
                 caption(tr::pick(L"Window title: width and colour", L"Заголовок окна: ширина и цвет"));
                 slider(SlTitleWidth);
                 chips(Choice, ChTitleColor, {1, 1, 1});
@@ -365,15 +372,17 @@ class PanelEditorCard {
     void build() {
         std::vector<Ctl> scratch;
         int tallest = 0;
-        int picked = values_.selected;
+        int picked = values_.selected, pickedChip = values_.chipWidget;
         for (int tab = 0; tab < 4; ++tab)
-            for (int part : {-1, ClockPart, TitlePart}) { // the Parts tab is taller while a part with settings is picked
+            for (int part : {-1, ClockPart, TitlePart, 100}) { // the Parts tab is taller while a part (or a tray widget: 100) with settings is picked
                 if (tab != 1 && part != -1) continue;
-                values_.selected = part;
+                values_.selected = part == 100 ? -1 : part;
+                values_.chipWidget = part == 100 ? 0 : -1;
                 scratch.clear();
                 tallest = std::max(tallest, layout(tab, scratch, 0));
             }
         values_.selected = picked;
+        values_.chipWidget = pickedChip;
         height_ = tallest;
         place();
         relayout();
@@ -463,6 +472,11 @@ class PanelEditorCard {
             default: return tr::pick(L"How many desktops", L"Сколько рабочих столов");
         }
     }
+    static std::wstring widgetShortName(int k) {
+        static const wchar_t* ru[8] = {L"Раскладка", L"Сеть", L"Скорость сети", L"Звук", L"Батарея", L"Файлы", L"Быстрые настройки", L"Нагрузка"};
+        static const wchar_t* en[8] = {L"Keyboard layout", L"Network", L"Network speed", L"Sound", L"Battery", L"Files", L"Quick settings", L"System load"};
+        return tr::pick(en[std::clamp(k, 0, 7)], ru[std::clamp(k, 0, 7)]);
+    }
     static std::wstring toggleName(int id) {
         switch (id) {
             case ToggleContent: return tr::pick(L"Length fits the content", L"Длина по содержимому");
@@ -492,7 +506,7 @@ class PanelEditorCard {
         static const wchar_t* edgesEn[4] = {L"Top", L"Bottom", L"Left", L"Right"};
         static const wchar_t* edgesRu[4] = {L"Сверху", L"Снизу", L"Слева", L"Справа"};
         if (c.group == ChEdge) return tr::pick(edgesEn[c.index], edgesRu[c.index]);
-        if (c.group == ChTitleColor || c.group == ChClockColor) return c.index == 0 ? tr::pick(L"Normal", L"Обычный") : c.index == 1 ? tr::pick(L"Accent", L"Акцент") : tr::pick(L"Muted", L"Приглушённый");
+        if (c.group == ChTitleColor || c.group == ChClockColor || c.group == ChWidgetColor) return c.index == 0 ? tr::pick(L"Normal", L"Обычный") : c.index == 1 ? tr::pick(L"Accent", L"Акцент") : tr::pick(L"Muted", L"Приглушённый");
         if (c.group == ChPlace) return c.index == 0 ? tr::pick(L"Start", L"Начало") : c.index == 1 ? tr::pick(L"Middle", L"Центр") : tr::pick(L"End", L"Конец");
         return c.index == 0 ? tr::pick(L"Never", L"Никогда") : c.index == 1 ? tr::pick(L"When a window is maximized", L"Когда окно развёрнуто") : tr::pick(L"Always", L"Всегда");
     }
@@ -500,6 +514,7 @@ class PanelEditorCard {
         if (c.group == ChEdge) return values_.edge == c.index;
         if (c.group == ChTitleColor) return values_.option[OptTitleColor] == c.index;
         if (c.group == ChClockColor) return values_.option[OptClockColor] == c.index;
+        if (c.group == ChWidgetColor) return values_.chipWidget >= 0 && values_.option[OptWidgetColorFirst + values_.chipWidget] == c.index;
         if (c.group == ChPlace) return values_.align == c.index;
         return values_.option[OptAutoHide] == c.index;
     }
@@ -661,6 +676,7 @@ class PanelEditorCard {
                 else if (t.group == ChPlace) { if (actions_.align) actions_.align(t.index); }
                 else if (t.group == ChTitleColor) setOption(OptTitleColor, t.index, true);
                 else if (t.group == ChClockColor) setOption(OptClockColor, t.index, true);
+                else if (t.group == ChWidgetColor) { if (values_.chipWidget >= 0) setOption(OptWidgetColorFirst + values_.chipWidget, t.index, true); }
                 else setOption(OptAutoHide, t.index, true);
                 break;
             case Part:

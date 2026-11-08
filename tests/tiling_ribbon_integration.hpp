@@ -5,8 +5,7 @@ static void ribbonIntegration(HWND controller, const std::wstring& config, const
     PostMessageW(locate(L"NotNow.Panel"),WM_RBUTTONUP,MK_RBUTTON,MAKELPARAM(1,1));
     HWND menu=nullptr;
     check(until([&]{menu=locate(L"NotNow.Menu");return menu&&IsWindowVisible(menu);}),"ribbon is available from real panel layout menu");
-    SendMessageW(menu,WM_KEYDOWN,VK_HOME,0);
-    SendMessageW(menu,WM_KEYDOWN,VK_DOWN,0); SendMessageW(menu,WM_KEYDOWN,VK_DOWN,0);
+    SendMessageW(menu,WM_KEYDOWN,VK_HOME,0); // "Layout >" is the first row of the short panel menu (8.11.2026)
     PostMessageW(menu,WM_KEYDOWN,VK_RIGHT,0);
     HWND submenu=nullptr;
     check(until([&]{submenu=locate(L"NotNow.Menu");return submenu&&submenu!=menu&&IsWindowVisible(submenu);}),"native-styled layout submenu opens");

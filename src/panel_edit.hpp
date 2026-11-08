@@ -59,7 +59,10 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1},
     {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1},
     // Settings of one part, shown when that part is picked on the bar (Parts tab of the card).
-    {L"clock", L"hour12", 0, 0, 1}, {L"appearance", L"panelTitleWidth", 220, 120, 400}, {L"appearance", L"panelTitleColor", 0, 0, 2}, {L"clock", L"color", 0, 0, 2}};
+    {L"clock", L"hour12", 0, 0, 1}, {L"appearance", L"panelTitleWidth", 220, 120, 400}, {L"appearance", L"panelTitleColor", 0, 0, 2}, {L"clock", L"color", 0, 0, 2},
+    // The colour of each tray widget, in the order of widgetNames.
+    {L"tray", L"layoutColor", 0, 0, 2}, {L"tray", L"networkColor", 0, 0, 2}, {L"tray", L"speedColor", 0, 0, 2}, {L"tray", L"soundColor", 0, 0, 2},
+    {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"filesColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2}};
 static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"files", L"quick", L"system"};
 static bool isWidgetOption(int i) { return i >= ui::PanelEditorCard::OptWidgetLayout && i <= ui::PanelEditorCard::OptWidgetSystem; }
 static int editOptions[ui::PanelEditorCard::OptionCount]{};
@@ -120,6 +123,7 @@ static EditSnapshot editOriginal;
 static std::vector<EditSnapshot> editUndo;
 static HWND editPreviousFocus=nullptr;
 static int editSelected=0;
+static int editChip=-1; // the tray widget chip picked on the bar (index into widgetOrder), or -1
 static bool releasingEditCapture=false;
 static EditSnapshot snapshotEdit() {
     EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
@@ -316,6 +320,7 @@ static void dragChipTo(Panel* p, POINT pt) {
     widgetOrder.erase(widgetOrder.begin()+p->dragChip);
     widgetOrder.insert(widgetOrder.begin()+where,name);
     p->dragChip=where;
+    editChip=where;
     repaintAll();
 }
 static bool finishEditing() {
@@ -416,6 +421,8 @@ static ui::PanelEditorCard::Values editorValues() {
     v.edge = (int)edge;
     v.radius = panelRadius;
     v.selected=std::find(blockOrder.begin(),blockOrder.end(),(panel::Block)editSelected)!=blockOrder.end() ? editSelected : -1;
+    if(editChip>=0 && editChip<(int)widgetOrder.size())
+        for(int k=0;k<8;++k) if(widgetOrder[editChip]==widgetNames[k]) v.chipWidget=k;
     v.hidden = partsHidden | (std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title)==blockOrder.end() ? 1u<<(int)panel::Block::Title : 0u); // a part that is not on the bar reads as hidden
     std::copy(std::begin(editOptions), std::end(editOptions), v.option);
     v.canUndo = !editUndo.empty();

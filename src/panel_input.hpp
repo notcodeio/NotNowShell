@@ -281,15 +281,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         SetCapture(w);
                         return 0;
                     }
-                if (int chip = chipAt(p, pt); chip >= 0) { // a widget of the tray row: carried along the row
+                if (int chip = chipAt(p, pt); chip >= 0) { // a widget of the tray row: carried along the row (and picked: the card shows its colour)
                     p->dragChip = chip;
+                    editChip = chip;
+                    editorSync();
+                    editorCard.showParts();
                     SetCapture(w);
                     return 0;
                 }
                 for (int i = 0; i < panel::BlockCount; ++i)
                     if (PtInRect(&p->layout.block[i], pt)) {
                         p->dragBlock = i;
-                        editSelected = i; // the part picked last is the one whose zone and settings the card shows
+                        editSelected = i; // the part picked last is the one whose settings the card shows
+                        editChip = -1;
                         editorSync();
                         editorCard.showParts();
                         p->logoMoved = false;

@@ -7,7 +7,12 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     float cx = icon.x, cy = icon.y;
     if (amount > .01f) render::fillRound(dc, pill, ui::radius::Button * s, render::color(theme.fg, .12f * amount));
     float alpha = .72f + .23f * amount;
-    auto ink = render::color(theme.fg, alpha);
+    // The colour the user chose for this widget (editor, Tray frame): normal text colour, the accent, or a muted tone.
+    const int mode = indicatorColor[i.kind];
+    const COLORREF base = mode == 1 ? theme.accent : theme.fg;
+    const float fade = mode == 2 ? .55f : 1.f;
+    auto inkOf = [&](float a) { return render::color(base, a * fade); };
+    auto ink = inkOf(alpha);
     auto percent = [&](int value, D2D1_COLOR_F color) {
         RECT box{(LONG)(text.x - cell / 2.f), (LONG)(text.y - cell / 2.f), (LONG)(text.x + cell / 2.f), (LONG)(text.y + cell / 2.f)};
         render::text(dc, device.write, std::to_wstring(value) + L"%", box, fontFace.c_str(), ui::font::scaled(vertical() ? 10.f : 11.5f) * s,
@@ -40,7 +45,8 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
             float top = my - h / 2.f + row * h / 2.f;
             RECT box{(LONG)(mx - w / 2.f), (LONG)top, (LONG)(mx + w / 2.f), (LONG)(top + h / 2.f)};
             render::text(dc, device.write, row ? i.text2 : i.text, box, fontFace.c_str(), size, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                         row ? render::color(theme.fg, alpha * .8f) : render::color(theme.accent, .75f + .25f * amount), DWRITE_TEXT_ALIGNMENT_CENTER);
+                         mode ? inkOf(row ? alpha * .8f : alpha) : row ? render::color(theme.fg, alpha * .8f) : render::color(theme.accent, .75f + .25f * amount),
+                         DWRITE_TEXT_ALIGNMENT_CENTER);
         }
         return;
     }
@@ -52,7 +58,8 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
             render::fillRound(dc, D2D1::RectF(x, bottom - barH, x + barW, bottom), 2.f * s, render::color(theme.fg, .16f * alpha));
             if (levels[b] < 0) continue;
             float h = (float)sysmon::barHeight(levels[b], (int)barH, std::max(2, (int)(2 * s)));
-            if (h > 0) render::fillRound(dc, D2D1::RectF(x, bottom - h, x + barW, bottom), 2.f * s, render::color(theme.accent, (.6f + .4f * amount) * alpha));
+            if (h > 0) render::fillRound(dc, D2D1::RectF(x, bottom - h, x + barW, bottom), 2.f * s,
+                                         mode == 2 ? render::color(theme.fg, (.6f + .4f * amount) * alpha * fade) : render::color(theme.accent, (.6f + .4f * amount) * alpha));
         }
         return;
     }
@@ -60,7 +67,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         float dim = i.kind == Indicator::Sound && i.muted ? .55f : 1.f;
         auto box = D2D1::RectF(cx - cell / 2.f, cy - cell / 2.f, cx + cell / 2.f, cy + cell / 2.f);
         glyphs::draw(dc, device.d2dFactory, i.kind == Indicator::Sound ? glyphs::Kind::Sound : glyphs::Kind::Files, box,
-                     s * .72f, render::color(theme.fg, alpha * dim));
+                     s * .72f, inkOf(alpha * dim));
         if (i.kind == Indicator::Sound) {
             if (i.muted) { // slashed speaker
                 ID2D1SolidColorBrush* brush = nullptr;
@@ -68,7 +75,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
                 if (brush) glyphs::line(dc, device.d2dFactory, brush, D2D1::Point2F(cx - 7 * s, cy - 7 * s), D2D1::Point2F(cx + 7 * s, cy + 7 * s), 1.6f * s);
                 render::release(brush);
             }
-            percent(i.level, render::color(theme.fg, alpha * dim));
+            percent(i.level, inkOf(alpha * dim));
         }
         return;
     }
@@ -116,7 +123,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
                 dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0 + 2.5f * s, y0 + 2.5f * s, x0 + 2.5f * s + inner, y0 + bodyH - 2.5f * s), 1 * s, 1 * s), fill);
             }
             render::release(fill);
-            percent(i.level, low ? render::color(theme.danger) : render::color(theme.fg, alpha));
+            percent(i.level, low ? render::color(theme.danger) : inkOf(alpha));
         }
     }
     render::release(brush);

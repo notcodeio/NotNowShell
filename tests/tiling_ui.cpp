@@ -155,6 +155,7 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
           "tray reset restores aggregate indicator order");
     page.visibleRows = 11;
     for (int g = 0; g < preferences::GroupCount; ++g) {
+        if (g == preferences::ThemesGroup) continue; // not a page any more: the gallery is the top of Appearance
         page.enter(g);
         check(page.group == g, "entered settings group");
         check(page.count() > 0, "settings group has rows");

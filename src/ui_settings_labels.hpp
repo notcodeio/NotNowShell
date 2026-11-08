@@ -8,15 +8,18 @@
 
 namespace preferences {
 // Sections of the settings page. Language (a single choice) lives in Appearance.
-inline constexpr int GroupCount = 14; // pages on the root list; WallpapersGroup (14) is a sub-page of Appearance
+inline constexpr int GroupCount = 14; // group ids 0..13; WallpapersGroup (14) is a sub-page of Appearance
+// The themes are not a page of their own any more (8.11.2026, owner): the gallery is at the top of Appearance. ThemesGroup stays an id (the
+// rows of the gallery and the guide still name it) but is not on the root list.
+inline constexpr int RootCount = GroupCount - 1;
 // The root list shows the pages in this order (4.11.2026, owner); group ids stay as they were (the guide and tests use them).
-inline constexpr int RootOrder[GroupCount] = {0, ThemesGroup, 3, 1, 2, 5, 4, SnipGroup, FilesGroup, RulesGroup, PrivacyGroup,
+inline constexpr int RootOrder[RootCount] = {0, 3, 1, 2, 5, 4, SnipGroup, FilesGroup, RulesGroup, PrivacyGroup,
                                               AdvancedGroup, ExperimentalGroup, AboutGroup};
-inline int rootGroup(int row) { return row >= 0 && row < GroupCount ? RootOrder[row] : -1; }
+inline int rootGroup(int row) { return row >= 0 && row < RootCount ? RootOrder[row] : -1; }
 inline int rootRow(int group) {
-    for (int row = 0; row < GroupCount; ++row)
+    for (int row = 0; row < RootCount; ++row)
         if (RootOrder[row] == group) return row;
-    return 0;
+    return 0; // (the themes gallery belongs to Appearance, row 0)
 }
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,

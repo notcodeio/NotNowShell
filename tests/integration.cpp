@@ -382,9 +382,28 @@ int wmain(int argc, wchar_t** argv) {
     HWND workspaceMenu = nullptr;
     check(until([&] { workspaceMenu = locate(L"NotNow.Menu"); return workspaceMenu && IsWindowVisible(workspaceMenu); }),
           "empty workspace exposes global panel menu without a task target");
+    // The short panel menu (8.11.2026): "Layout >" first; in smart mode its submenu has the seven layouts, then "Undo the layout change".
     SendMessageW(workspaceMenu, WM_KEYDOWN, VK_HOME, 0);
-    for (int index = 0; index < 3; ++index) SendMessageW(workspaceMenu, WM_KEYDOWN, VK_DOWN, 0);
-    SendMessageW(workspaceMenu, WM_KEYDOWN, VK_RETURN, 0);
+    PostMessageW(workspaceMenu, WM_KEYDOWN, VK_RIGHT, 0); // posted: the menu opens the submenu inside this message
+    HWND workspaceSub = nullptr;
+    check(until([&] {
+              HWND best = nullptr;
+              LONG bestLeft = -1;
+              std::pair<HWND*, LONG*> found{&best, &bestLeft};
+              EnumWindows([](HWND w, LPARAM data) -> BOOL {
+                  auto found = (std::pair<HWND*, LONG*>*)data;
+                  wchar_t name[64]{};
+                  GetClassNameW(w, name, 64);
+                  RECT r{};
+                  if (!wcscmp(name, L"NotNow.Menu") && IsWindowVisible(w) && GetWindowRect(w, &r) && r.left > *found->second) { *found->first = w; *found->second = r.left; }
+                  return TRUE;
+              }, (LPARAM)&found);
+              workspaceSub = best;
+              return workspaceSub && workspaceSub != workspaceMenu;
+          }), "the layout submenu opens for the global undo");
+    SendMessageW(workspaceSub, WM_KEYDOWN, VK_HOME, 0);
+    for (int index = 0; index < 7; ++index) SendMessageW(workspaceSub, WM_KEYDOWN, VK_DOWN, 0);
+    SendMessageW(workspaceSub, WM_KEYDOWN, VK_RETURN, 0);
     check(until([&] { return IsWindowVisible(windows.back()) && !GetPropW(windows.back(), L"NotNow.Hidden"); }),
           "real panel menu invokes global undo without configured shortcut or focused task");
     for (size_t index = 1; index < windows.size(); ++index) SendMessageW(host, EV_COMMAND, UndoTiling, 0);
@@ -765,7 +784,7 @@ int wmain(int argc, wchar_t** argv) {
     IAccessible* externalSettings = nullptr;
     check(SUCCEEDED(AccessibleObjectFromWindow(settings, OBJID_CLIENT, IID_IAccessible, (void**)&externalSettings)) && externalSettings,
           "external process retrieves settings accessibility from real launcher and core");
-    VARIANT section{}; section.vt = VT_I4; section.lVal = 1003; // row 3 of the root list is Windows and tiling (RootOrder)
+    VARIANT section{}; section.vt = VT_I4; section.lVal = 1002; // row 2 of the root list is Windows and tiling (RootOrder; the themes left the list)
     check(externalSettings->accDoDefaultAction(section) == S_OK &&
               (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3,
           "marshaled section action reaches actual settings page");
