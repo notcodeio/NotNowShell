@@ -90,7 +90,7 @@ inline const std::vector<Section>& sections() {
          {{L"Show all windows at once", L"\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0432\u0441\u0435 \u043E\u043A\u043D\u0430 \u0441\u0440\u0430\u0437\u0443", L"overview", L"Mod+Tab"}},
          {}},
         // Looks (7.11.2026, market plan stage 2 item 8): theme packs with wallpaper NotNow draws (wallpaper_art.hpp); the
-        // "All settings" button opens the theme gallery (ThemesGroup 7).
+        // "All settings" button opens the theme gallery (ThemesGroup 7 is redirected to Appearance, where the gallery is now).
         {L"looks", 1, 7, L"\uE790", Art::Panel,
          {L"Looks", L"\u041E\u0431\u0440\u0430\u0437\u044B"},
          {L"A whole new desktop in one click: colours, panel and windows.", L"\u041D\u043E\u0432\u044B\u0439 \u0440\u0430\u0431\u043E\u0447\u0438\u0439 \u0441\u0442\u043E\u043B \u0432 \u043E\u0434\u0438\u043D \u0449\u0435\u043B\u0447\u043E\u043A: \u0446\u0432\u0435\u0442\u0430, \u043F\u0430\u043D\u0435\u043B\u044C \u0438 \u043E\u043A\u043D\u0430."},

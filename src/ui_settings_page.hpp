@@ -185,7 +185,7 @@ private:
         };
         return {hex(L"background", mock.bg), hex(L"foreground", mock.fg), hex(L"accent", mock.accent), hex(L"muted", mock.muted)};
     }
-    int extraTop() const { return group == ThemesGroup && themeEditor ? (int)style.px(150) : 0; }
+    int extraTop() const { return group == 0 && themeEditor ? (int)style.px(150) : 0; }
     int listTop() const { return top + extraTop(); }
     void openThemeEditor() {
         themeEditor = true;
@@ -819,7 +819,7 @@ private:
     // One level up (Esc, Backspace, Alt+Left, the "‹" button): rule editor -> rule list -> sections -> out of settings.
     // Back on the section list the cursor stays on the section that was open.
     void back() {
-        if (group == ThemesGroup && themeEditor) { closeThemeEditor(); return; }
+        if (group == 0 && themeEditor) { closeThemeEditor(); return; }
         if (group == RulesGroup && editor) closeEditor();
         else if (group == WallpapersGroup) { // the sub-page goes back to Appearance, on the row that opened it
             selectGroup(0);
@@ -933,6 +933,7 @@ private:
         changed();
     }
     void selectGroup(int next) {
+        if (next == ThemesGroup) next = 0; // the theme gallery is the top of Appearance now
         cancelEdit();
         clearRuleDrafts();
         editor = false;
@@ -941,7 +942,7 @@ private:
         if (next == RulesGroup) reloadRules();
         else ruleRows.clear();
         themeEditor = false;
-        if (next == ThemesGroup) reloadThemes();
+        if (next == 0) reloadThemes();
         else { themeRows.clear(); gallery.clear(); }
         selected = scroll = 0;
         selection = scrollShown = 0;
@@ -1087,19 +1088,17 @@ public:
             for (auto& field : ruleRows) rows.push_back(&field);
             return rows;
         }
-        if (group == ThemesGroup) {
-            if (themeEditor) {
-                rows = {&editNameRow, &editAuthorRow, &editDescriptionRow, &editSaveRow}; // Save sits above the colours: no scrolling to reach it
-                if (themeConflict) rows.insert(rows.end(), {&editReplaceRow, &editKeepRow});
-                for (auto key : {L"background", L"foreground", L"accent", L"muted", L"danger", L"warning", L"textScale", L"density"})
-                    if (auto field = appearanceField(key)) rows.push_back(field);
-                if (!wallpaperSource().empty()) rows.push_back(&editWallpaperRow);
-                rows.push_back(&editCancelRow);
-                return rows;
-            }
-            for (auto& field : themeRows) rows.push_back(&field);
+        if (group == 0 && themeEditor) { // the theme editor takes the whole page of Appearance while it is open
+            rows = {&editNameRow, &editAuthorRow, &editDescriptionRow, &editSaveRow}; // Save sits above the colours: no scrolling to reach it
+            if (themeConflict) rows.insert(rows.end(), {&editReplaceRow, &editKeepRow});
+            for (auto key : {L"background", L"foreground", L"accent", L"muted", L"danger", L"warning", L"textScale", L"density"})
+                if (auto field = appearanceField(key)) rows.push_back(field);
+            if (!wallpaperSource().empty()) rows.push_back(&editWallpaperRow);
+            rows.push_back(&editCancelRow);
             return rows;
         }
+        if (group == 0) // the theme gallery first: the look is chosen, then fine-tuned with the settings below
+            for (auto& field : themeRows) rows.push_back(&field);
         if (group == AboutGroup) {
             rows = {&aboutVersion, &aboutConfig};
             if (read(L"onboarding", L"enabled", L"1") == L"1") rows.push_back(&learningRow); // the language choice lives in Appearance only
@@ -1130,7 +1129,7 @@ public:
         }
         return rows;
     }
-    int count() const { return group < 0 ? GroupCount : (int)entries().size(); }
+    int count() const { return group < 0 ? RootCount : (int)entries().size(); }
     static bool baseColour(const Field& field) { return field.section == L"appearance" && (field.key == L"background" || field.key == L"foreground" || field.key == L"accent" || field.key == L"muted"); }
     std::wstring value(const Field& field) const {
         if (field.kind == Kind::Indicator) {
@@ -1380,7 +1379,7 @@ public:
         if (key == VK_ESCAPE || key == VK_BACK) { back(); return true; }
         if (key == VK_TAB) {
             int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
-            selectGroup(rootGroup(group < 0 ? (direction > 0 ? 0 : GroupCount - 1) : (rootRow(group == WallpapersGroup ? 0 : group) + direction + GroupCount) % GroupCount)); return true;
+            selectGroup(rootGroup(group < 0 ? (direction > 0 ? 0 : RootCount - 1) : (rootRow(group == WallpapersGroup ? 0 : group) + direction + RootCount) % RootCount)); return true;
         }
         if (key == VK_UP || key == VK_DOWN) {
             hover = -1; selected = (selected + (key == VK_DOWN ? 1 : count() - 1)) % count();
@@ -1587,7 +1586,7 @@ public:
         if (request.child == 2 && resettable() && request.action == a11y::Activate) { requestReset(); return TRUE; }
         int index = -1;
         auto rows = entries();
-        if (group < 0 && request.child >= 1000 && request.child < 1000 + GroupCount) index = request.child - 1000;
+        if (group < 0 && request.child >= 1000 && request.child < 1000 + RootCount) index = request.child - 1000;
         if (group >= 0)
             for (size_t current = 0; current < rows.size(); ++current)
                 if (fieldIdentity(*rows[current]) == request.child) index = (int)current;
@@ -1753,7 +1752,7 @@ public:
         canvas.text(L"‹", back, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
         bool hasReset = resettable();
         RECT heading{back.right, 0, client.right - (LONG)style.px(hasReset ? 136 : ui::space::Large), back.bottom};
-        canvas.text(group == RulesGroup && editor ? (editIndex >= 0 ? ruleDraft.name : std::wstring(tr::pick(L"New rule", L"Новое правило"))) : group == ThemesGroup && themeEditor ? std::wstring(tr::pick(L"New theme", L"Новая тема")) : groupName(group),
+        canvas.text(group == RulesGroup && editor ? (editIndex >= 0 ? ruleDraft.name : std::wstring(tr::pick(L"New rule", L"Новое правило"))) : group == 0 && themeEditor ? std::wstring(tr::pick(L"New theme", L"Новая тема")) : groupName(group),
                     heading, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
         if (hasReset) {
             auto reset = D2D1::RectF(client.right - style.px(128), style.px(16), client.right - style.px(12), style.px(48));
@@ -1763,7 +1762,7 @@ public:
             ui::button(canvas, reset, tr::get(tr::SmartReset), ui::Kind::Normal, resetState);
         }
         ui::divider(canvas, 0, (float)client.right, top - style.px(6));
-        if (group == ThemesGroup && themeEditor) { // the card: a mock desktop in the colours being edited
+        if (group == 0 && themeEditor) { // the card: a mock desktop in the colours being edited
             float height = (float)extraTop() - style.px(18), width = height * 16.f / 9.f, left = (client.right - width) / 2.f, cardTop = top + style.px(6);
             auto card = D2D1::RectF(left, cardTop, left + width, cardTop + height);
             themepreview::drawMock(rt, card, mockColours());

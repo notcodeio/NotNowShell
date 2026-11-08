@@ -26,7 +26,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     check(SUCCEEDED(AccessibleObjectFromWindow(window, OBJID_CLIENT, IID_IAccessible, (void**)&root)) && root,
           "real WM_GETOBJECT exposes settings through MSAA");
     LONG count = 0;
-    check(root->get_accChildCount(&count) == S_OK && count == preferences::GroupCount + 2, "root exposes every section, back and status");
+    check(root->get_accChildCount(&count) == S_OK && count == preferences::RootCount + 2, "root exposes every section, back and status");
     std::vector<VARIANT> children(count);
     LONG received = 0;
     check(AccessibleChildren(root, 0, count, children.data(), &received) == S_OK && received == count &&
@@ -36,6 +36,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     for (int language : {1, 2}) {
         tr::forced() = language; page.refresh();
         for (int group = 0; group < preferences::GroupCount; ++group) {
+            if (group == preferences::ThemesGroup) continue; // the gallery is the top of Appearance, not a root row any more
             check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(group))) == S_OK && // ids follow the root order
                       accessibleText(root, 0) == preferences::groupName(group), "all section names follow active UI language");
             for (auto entry : page.entries())
@@ -236,7 +237,10 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     {   // Themes page: packs from the folder next to the INI, applied through the normal write path, undone, a broken one refused
         namespace fs = std::filesystem;
         auto themes = fs::path(host.config).parent_path() / L"themes";
+        auto parked = fs::path(host.config).parent_path() / L"themes.parked-by-test";
         std::error_code ignored;
+        fs::remove_all(parked, ignored);
+        if (fs::exists(themes, ignored)) fs::rename(themes, parked, ignored); // the real packs of the build folder come back after the test
         fs::remove_all(themes, ignored);
         auto put = [&](const wchar_t* folder, const char* text) {
             fs::create_directories(themes / folder);
@@ -245,7 +249,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         };
         put(L"testpack", "[theme]\nname=Test pack\nauthor=tests\n[appearance]\nbackground=102030\nforeground=EEEEEE\naccent=33AAFF\nmuted=8899AA\npanelRadius=3\n");
         put(L"broken", "[appearance]\naccent=zzzzzz\n");
-        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::ThemesGroup))) == S_OK && page.group == preferences::ThemesGroup, "the Themes page is reachable");
+        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(0))) == S_OK && page.group == 0, "the theme gallery is the top of the Appearance page");
         auto find = [&](const wchar_t* key) -> LONG {
             for (auto entry : page.entries()) if (entry->key == key) return page.fieldIdentity(*entry);
             return 0;
@@ -310,9 +314,10 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
             check(refused && taken, "a pack with a repeated or unknown panel part is refused, a short list is taken");
             WritePrivateProfileStringW(L"appearance", L"panelOrder", nullptr, host.config);
         }
-        check(!page.resettable(), "the Themes page has no Reset button");
+        check(page.resettable(), "the Appearance page (with the gallery) has a Reset button");
         check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the Themes page");
         fs::remove_all(themes, ignored);
+        if (fs::exists(parked, ignored)) fs::rename(parked, themes, ignored);
     }
     BSTR staleName = nullptr;
     check(root->get_accName(accessibleChild(gap), &staleName) == E_INVALIDARG, "retained child id cannot accidentally address a different section field");

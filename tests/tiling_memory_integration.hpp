@@ -39,9 +39,26 @@ static void memoryIntegration(HWND controller, const std::wstring& config) {
     PostMessageW(locate(L"NotNow.Panel"), WM_RBUTTONUP, MK_RBUTTON, MAKELPARAM(1, 1));
     HWND menu = nullptr;
     check(until([&] { menu = locate(L"NotNow.Menu"); return menu && IsWindowVisible(menu); }), "saved-layout commands available in real panel menu");
+    // The panel menu is short (8.11.2026): "Layout >" is the first row and holds the layouts, then "Save layout".
     SendMessageW(menu, WM_KEYDOWN, VK_HOME, 0);
-    for (int index = 0; index < 4; ++index) SendMessageW(menu, WM_KEYDOWN, VK_DOWN, 0);
-    SendMessageW(menu, WM_KEYDOWN, VK_RETURN, 0);
+    PostMessageW(menu, WM_KEYDOWN, VK_RIGHT, 0); // posted: the menu opens the submenu inside this message and does not return until it closes
+    HWND submenu = nullptr;
+    auto rightmost = [] {
+        struct Search { HWND best = nullptr; LONG left = -1; } search;
+        EnumWindows([](HWND w, LPARAM data) -> BOOL {
+            auto s = (Search*)data;
+            wchar_t name[64]{};
+            GetClassNameW(w, name, 64);
+            RECT r{};
+            if (!wcscmp(name, L"NotNow.Menu") && IsWindowVisible(w) && GetWindowRect(w, &r) && r.left > s->left) { s->best = w; s->left = r.left; }
+            return TRUE;
+        }, (LPARAM)&search);
+        return search.best;
+    };
+    check(until([&] { submenu = rightmost(); return submenu && submenu != menu; }), "the layout submenu opens from the real panel menu");
+    SendMessageW(submenu, WM_KEYDOWN, VK_HOME, 0);
+    for (int index = 0; index < 8; ++index) SendMessageW(submenu, WM_KEYDOWN, VK_DOWN, 0); // the seven layouts, "Undo" (smart mode), then Save
+    SendMessageW(submenu, WM_KEYDOWN, VK_RETURN, 0);
     auto noticeReason = [&](int reason) {
         auto notice = locate(L"NotNow.TilingNotice");
         return notice && IsWindowVisible(notice) && (UINT_PTR)GetPropW(notice, L"NotNow.TilingNoticeReason") == UINT(reason);

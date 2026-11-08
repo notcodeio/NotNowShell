@@ -376,7 +376,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                     render::text(dc, write, tr::pick(L"Tray", L"Трей"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
                                  render::color(t.accent, .8f), DWRITE_TEXT_ALIGNMENT_CENTER);
                 for (size_t c = 0; c < chips.size(); ++c) { // the tray widgets: drag one along the row to put it elsewhere
-                    bool held = (int)c == p->dragChip;
+                    bool held = (int)c == p->dragChip || (int)c == editChip;
                     auto chip = render::rect(chips[c]);
                     render::fillRound(dc, chip, ui::radius::Button * s, render::color(t.accent, held ? .34f : .16f));
                     render::strokeRound(dc, D2D1::RectF(chip.left + .5f, chip.top + .5f, chip.right - .5f, chip.bottom - .5f), ui::radius::Button * s,

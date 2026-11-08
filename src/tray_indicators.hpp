@@ -35,8 +35,17 @@ constexpr UINT MediaMsg = WM_APP + 32;
 static std::vector<Indicator> indicators;
 static std::vector<battery::Device> deviceList; // the charge of the wireless keyboard, mouse and controllers (UI thread; filled by deviceWorker's messages)
 static std::vector<Indicator::Kind> wantedIndicators;
+// Text/glyph colour of each widget (`[tray] <name>Color=` 0 normal, 1 accent, 2 muted), set in the panel editor; index = Indicator::Kind.
+static int indicatorColor[16]{};
 static void loadIndicators() {
     wantedIndicators.clear();
+    {
+        struct Named { const wchar_t* key; Indicator::Kind kind; };
+        static const Named names[] = {{L"layoutColor", Indicator::Layout}, {L"networkColor", Indicator::Network}, {L"speedColor", Indicator::Speed},
+                                      {L"soundColor", Indicator::Sound},   {L"batteryColor", Indicator::Battery}, {L"filesColor", Indicator::Files},
+                                      {L"quickColor", Indicator::Quick},   {L"systemColor", Indicator::System}};
+        for (auto& n : names) indicatorColor[n.kind] = (int)GetPrivateProfileIntW(L"tray", n.key, 0, host.config) % 3;
+    }
     // One-time migration: a panel set up before the quick settings existed gets the new module once (the marker keeps it
     // from coming back when the user removes it).
     if (GetPrivateProfileIntW(L"tray", L"quickMigrated", 0, host.config) == 0) {
