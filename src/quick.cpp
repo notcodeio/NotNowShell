@@ -4,6 +4,7 @@
 #include "config_transaction.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
+#include "ui_icons.hpp"
 #include "ui_slider.hpp"
 #include "ui_menu.hpp"
 #include "vsync.hpp"
@@ -1215,8 +1216,8 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     if (mode == 3) return;
     if (notices.empty() && !items.empty()) {
         int top = items.back().box.bottom + px(4);
-        RECT line{px(16), top, r.right - px(16), top + px(56)};
-        c.text(tr::pick(L"No notifications", L"Нет уведомлений"), line, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_CENTER);
+        RECT line{px(16), top, r.right - px(16), top + px(64)};
+        ui::icons::emptyState(c, line, 0xE7ED, tr::pick(L"No notifications", L"Нет уведомлений"));
     }
     int listTop = 0;
     for (auto& item : items)

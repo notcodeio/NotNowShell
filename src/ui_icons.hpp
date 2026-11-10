@@ -40,4 +40,11 @@ inline void draw(const Canvas& c, wchar_t glyph, const D2D1_RECT_F& cell, D2D1_C
     else if (*fallback)
         c.text(fallback, box, size * c.st.s, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
+// Empty list (design system, section 9): a 24 DIP icon over one line of 72 % text, centred in `box`.
+inline void emptyState(const Canvas& c, const RECT& box, wchar_t glyph, const std::wstring& text, float visibility = 1.f) {
+    float s = c.st.s, mid = (box.left + box.right) / 2.f, top = (float)box.top + std::max(0.f, ((float)(box.bottom - box.top) - 48.f * s) / 2.f);
+    draw(c, glyph, D2D1::RectF(mid - 16 * s, top, mid + 16 * s, top + 28 * s), c.fg(.72f * visibility), L"", 24.f);
+    RECT line{box.left, (LONG)(top + 30 * s), box.right, (LONG)(top + 52 * s)};
+    c.text(text, line, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(alpha::TextDim * visibility), DWRITE_TEXT_ALIGNMENT_CENTER);
+}
 }

@@ -8,6 +8,7 @@
 #include "vsync.hpp"
 #include "ui_slider.hpp"
 #include "ui_menu.hpp"
+#include "ui_icons.hpp"
 #include "accessibility_provider.hpp"
 #include "flyout_frame.hpp"
 #include <shobjidl.h>
@@ -450,9 +451,8 @@ static bool draw() {
     float dividerY = (float)rowTop(1) - 5 * s;
     ui::divider(canvas, ui::space::Large * s, r.right - ui::space::Large * s, dividerY);
     if (loaded && apps.empty()) {
-        RECT line{px(16), rowTop(1), r.right - px(16), rowTop(1) + px(56)};
-        canvas.text(tr::get(tr::MixerEmpty), line, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL,
-                    canvas.fg(ui::alpha::TextDim * std::clamp(openVisibility(), 0.f, 1.f)));
+        RECT line{px(16), rowTop(1), r.right - px(16), rowTop(1) + px(64)};
+        ui::icons::emptyState(canvas, line, 0xE767, tr::get(tr::MixerEmpty), std::clamp(openVisibility(), 0.f, 1.f));
     }
     for (int i = 1; i < rowCount(); ++i) drawRow(rt, i, r.right, s);
     rt->PopAxisAlignedClip();

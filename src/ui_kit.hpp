@@ -218,6 +218,12 @@ struct State {
     float press() const { return disabled ? 0.f : std::max(pressed, down ? 1.f : 0.f); }
 };
 using Press = motion::Press;
+// Keyboard focus ring (design system, section 7): 2 DIP in the accent, 2 DIP outside `box`. `rad` is the radius of the
+// element itself; the ring's own radius grows by the offset so both curves stay concentric.
+inline void focusRing(const Canvas& c, const D2D1_RECT_F& box, float rad) {
+    float o = 2.f * c.st.s;
+    c.stroke(D2D1::RectF(box.left - o, box.top - o, box.right + o, box.bottom + o), rad + 2.f, c.accent(), 2.f * c.st.s);
+}
 // Keep the real BUTTON (keyboard, focus and accessibility) while animating its owner-drawn appearance.
 struct NativeButton {
     static constexpr UINT Frame = WM_APP + 0x32a;
@@ -323,9 +329,7 @@ inline void button(const Canvas& c, const D2D1_RECT_F& full, const std::wstring&
         fill = blend(base, RGB(255, 255, 255), (int)(12 * state.hot + .5f));
     c.fill(box, radius::Button, render::color(fill));
     pressShade(c, box, radius::Button, press);
-    if (state.focus)
-        c.stroke(D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), radius::Button,
-                 render::color(soft ? st.accent : st.fg, .9f), 1.5f);
+    if (state.focus) focusRing(c, box, radius::Button);
     RECT t{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
     auto ink = state.disabled ? render::color(st.fg, st.contrast ? 1.f : .45f)
                : tinted ? render::color(st.danger)
@@ -354,9 +358,7 @@ inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& c
         c.line(D2D1::Point2F(left + side * .27f, top + side * .53f), D2D1::Point2F(left + side * .43f, top + side * .69f), ink, 2.f * st.s);
         c.line(D2D1::Point2F(left + side * .43f, top + side * .69f), D2D1::Point2F(left + side * .75f, top + side * .33f), ink, 2.f * st.s);
     }
-    if (state.focus)
-        c.stroke(D2D1::RectF(sq.left - 2.f * st.s, sq.top - 2.f * st.s, sq.right + 2.f * st.s, sq.bottom + 2.f * st.s),
-                 7, render::color(st.accent, .9f), 1.5f);
+    if (state.focus) focusRing(c, sq, radius::Check);
     RECT t{(LONG)(left + side + 12 * st.s), (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
     c.text(caption, t, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(state.disabled ? .4f : .9f + .1f * state.hot));
 }
@@ -376,8 +378,7 @@ inline void toggle(const Canvas& c, const D2D1_RECT_F& full, bool on, const Stat
                           render::color(RGB(0, 0, 0), .18f * k));
         render::fillRound(c.rt, knob, d / 2, render::color(RGB(255, 255, 255), state.disabled ? .7f : 1.f));
         pressShade(c, box, h / st.s / 2, state.press());
-        if (state.focus) c.stroke(D2D1::RectF(box.left - 2 * st.s, box.top - 2 * st.s, box.right + 2 * st.s, box.bottom + 2 * st.s),
-                                  h / st.s / 2 + 2, c.accent(.9f), 1.5f);
+        if (state.focus) focusRing(c, box, h / st.s / 2);
         return;
     }
     c.fill(box, h / st.s / 2, on ? c.accent(state.disabled ? .4f : 1.f) : render::color(st.field));
