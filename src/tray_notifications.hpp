@@ -211,6 +211,7 @@ static void toastWorker(HWND target, std::wstring config) {
     radios::combase().initialize(1); // RO_INIT_MULTITHREADED
     toastsrc::Source source;
     if (!source.open()) return; // no platform database or no access: Windows keeps showing its own banners
+    if (GetPrivateProfileIntW(L"notifications", L"hideSystem", 1, config.c_str())) toastbanner::start(); // its banner no longer flashes before our card
     std::map<std::wstring, std::wstring> names;
     std::wstring lastKey;
     ULONGLONG lastAt = 0;
@@ -242,7 +243,10 @@ static void toastWorker(HWND target, std::wstring config) {
         if (!enabled) continue;
         for (auto& item : source.poll()) {
             auto parsed = toast::parse(item.payload);
-            if (!parsed.valid || toast::leaveToWindows(parsed)) continue;
+            if (!parsed.valid || toast::leaveToWindows(parsed)) {
+                toastbanner::release(); // Windows keeps this one: its banner must show
+                continue;
+            }
             if (GetPrivateProfileIntW(L"notifications", L"hideSystem", 1, config.c_str())) source.remove(item.id);
             auto key = item.aumid + L"\n" + parsed.title + L"\n" + parsed.text;
             if (key == lastKey && GetTickCount64() - lastAt < 3000) continue; // the same toast twice in a row (an update)
@@ -273,6 +277,7 @@ static void startToasts() {
     toastThread = std::thread(toastWorker, tray, std::wstring(host.config));
 }
 static void stopToasts() {
+    toastbanner::stop();
     if (toastStop) SetEvent(toastStop);
     if (toastThread.joinable()) toastThread.join();
     if (toastStop) CloseHandle(toastStop);

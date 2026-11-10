@@ -425,7 +425,7 @@ static void paintEffects() {
     wchar_t frontClass[64]{};
     if (front) GetClassNameW(front, frontClass, 64);
     auto frontRoot = front ? GetAncestor(front, GA_ROOTOWNER) : nullptr;
-    // Our panel, a menu or the launcher in front (not a managed window like NotNow Files): the windows keep their look.
+    // Our panel, a menu or the launcher in front (not a managed window): the windows keep their look.
     if (!wcsncmp(frontClass, L"NotNow.", 7) && !find(front) && !find(frontRoot)) return;
     for (auto& c : clients) {
         if (!valid(c)) continue;

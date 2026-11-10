@@ -21,16 +21,10 @@ struct Field {
 inline constexpr int NoPage = 100;
 inline constexpr int PrivacyGroup = 8; // what is kept on disk: clipboard and notification history
 inline constexpr int FilesGroup = 9; // quick preview
-inline constexpr int ExperimentalGroup = 10; // unfinished features: NotNow Files instead of Explorer, glass blur, saved layouts (ordinary fields of this group)
+inline constexpr int ExperimentalGroup = 10; // unfinished features: glass blur, saved layouts (ordinary fields of this group)
 inline constexpr int SnipGroup = 12;     // screenshots and screen recording (NotNowSnip.exe)
 inline constexpr int AdvancedGroup = 13; // settings an ordinary user never needs (4.11.2026, owner: the other pages stay short)
 inline constexpr int WallpapersGroup = 14; // a sub-page of Appearance (wallpaper per desktop), not on the root list
-// "Soft": Windows keeps its taskbar, Snap and notification area; "full": the shell hides the taskbar, turns Snap off and
-// takes the tray. Picking a mode writes these keys (the shortcuts are Win+Ctrl+Alt in both).
-inline std::vector<std::pair<std::wstring, std::wstring>> modeKeys(const std::wstring& mode) {
-    const wchar_t* on = mode == L"soft" ? L"0" : L"1";
-    return {{L"explorer.hideTaskbar", on}, {L"windows.disableSnap", on}, {L"tray.takeover", on}};
-}
 // Rows of a page follow this list. Order inside a page: what people change most first (4.11.2026 review).
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
@@ -66,7 +60,6 @@ inline const std::vector<Field>& fields() {
         {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},
         {0, L"appearance", L"settingsOpacity", L"100", Kind::Number, 85, 100},
         // ---- Windows and tiling (tiling and gap stay the first two rows: tests/integration.cpp walks to the gap)
-        {1, L"general", L"mode", L"full", Kind::Choice, 0, 0, {L"full", L"soft"}}, // how much of Windows the shell takes over (modeKeys)
         {1, L"windows", L"tiling", L"1", Kind::Toggle},
         {1, L"windows", L"gap", L"10", Kind::Number, 0, 100},
         {1, L"windows", L"layout", L"master", Kind::Choice, 0, 0, {L"master", L"grid", L"columns", L"monocle", L"smart", L"ribbon",L"groups"}},
@@ -81,10 +74,9 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"dragPreview", L"1", Kind::Toggle},
         {1, L"windows", L"gameFloat", L"1", Kind::Toggle},
         {1, L"windows", L"autoMinimizeGames", L"1", Kind::Toggle},
-        {1, L"windows", L"disableSnap", L"0", Kind::Toggle},
         // ---- Keys
-        // winctrlalt first: the recommended, hook-free default; win takes the Win key from Windows with a keyboard hook (opt-in).
-        {2, L"keys", L"modifier", L"winctrlalt", Kind::Choice, 0, 0, {L"winctrlalt", L"win", L"ctrlalt"}},
+        // win first: the recommended default (owner, 10.11.2026); it takes the Win key from Windows with a keyboard hook.
+        {2, L"keys", L"modifier", L"win", Kind::Choice, 0, 0, {L"win", L"winctrlalt", L"ctrlalt"}},
         {2, L"keys", L"launcher", L"Mod+Space", Kind::Hotkey},
         {2, L"keys", L"settings", L"Mod+S", Kind::Hotkey},
         {2, L"keys", L"quick", L"Mod+A", Kind::Hotkey},
@@ -126,12 +118,10 @@ inline const std::vector<Field>& fields() {
         {3, L"mouse", L"taskAllSpaces", L"0", Kind::Toggle},
         {3, L"mouse", L"workspaceWheel", L"1", Kind::Toggle},
         {3, L"keys", L"winNumbersTasks", L"0", Kind::Toggle},
-        {3, L"explorer", L"hideTaskbar", L"1", Kind::Toggle},
         {3, L"explorer", L"startMenu", L"0", Kind::Toggle},
         {3, L"modules", L"windows", L"1", Kind::Toggle},
         {3, L"modules", L"tray", L"1", Kind::Toggle},
         // ---- Tray and notifications
-        {4, L"tray", L"takeover", L"1", Kind::Toggle},
         {4, L"tray", L"collapse", L"1", Kind::Toggle},
         {4, L"tray", L"pinned", L"", Kind::Text},
         {4, L"tray", L"layout", L"", Kind::Indicator},
