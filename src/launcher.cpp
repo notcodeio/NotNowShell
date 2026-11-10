@@ -132,6 +132,22 @@ static void startClipboardWatcher() {
         CloseHandle(pi.hProcess);
     }
 }
+// The Alt+Tab strip (NotNowOverview.exe --switch --standby) waits hidden so the chord shows it at once; it ends with the core.
+static void startSwitcher() {
+    if (FindWindowW(L"NotNow.Switcher", nullptr)) return;
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring directory = path;
+    directory.resize(directory.find_last_of(L"\\/"));
+    auto exe = directory + L"\\NotNowOverview.exe";
+    auto line = L"\"" + exe + L"\" --switch --standby --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + host.config + L"\"";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, directory.c_str(), &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
 // [quick] nightLight / nightTemperature: the helper that keeps the warm colour effect is started at start and after a reload
 // (it also re-applies itself after a display change) and closed when the light is off.
 static void applyNightLight() {
@@ -548,6 +564,7 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     if (keyboardHookAllowed(config, shell) && GetPrivateProfileIntW(L"keys", L"altTab", 1, config) != 0) {
         winkeys::add(w, 15, MOD_ALT, VK_TAB, false, altTabWanted);
         winkeys::add(w, 16, MOD_ALT | MOD_SHIFT, VK_TAB, false, altTabWanted);
+        startSwitcher();
     }
     unbind(w, 8);
     bind(w, 8, config, L"run", L"Mod+R", shell); // opens the launcher: type a command or a program and press Enter

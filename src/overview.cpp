@@ -541,24 +541,26 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     return DefWindowProcW(w, message, a, b);
 }
 // ---- Alt+Tab (`--switch`): a strip of the windows, newest first, in the look of the overview ----------------------------------
-// The keyboard hook (winkeys) turns Alt+Tab / Alt+Shift+Tab into a launch of this program; while the strip is up every further
-// Tab is another launch that finds it (mutex) and posts SwitchStep to it. The strip never takes the focus: it watches the Alt key
-// (released = go to the chosen window), Esc, and the arrows, and answers the mouse. Windows of other workspaces are listed too.
-constexpr UINT SwitchStep = WM_APP + 1; // wParam 1 = backwards
-constexpr UINT_PTR SwitchTimer = 3;
+// The keyboard hook (winkeys) turns Alt+Tab / Alt+Shift+Tab into a message to this program, which the core starts once and which
+// stays resident and hidden (`--switch --standby --parent <pid>`: no start-up delay when the chord comes, it ends with the core).
+// Every Tab while the strip is up is a SwitchOpen again and moves the choice. The strip never takes the focus: it watches the Alt
+// key (released = go to the chosen window), Esc and the arrows, and answers the mouse. Windows of other workspaces are listed too.
+constexpr UINT SwitchOpen = WM_APP + 2; // wParam 1 = backwards; opens the strip, or moves the choice when it is up
+constexpr UINT_PTR SwitchTimer = 3, ParentTimer = 4;
 static int chosen = 0;
 static bool holdOpen = false; // `--hold` (tests): the strip does not wait for the Alt key
-static bool escapeWas = false, leftWas = false, rightWas = false;
+static bool escapeWas = false, leftWas = false, rightWas = false, pointerMoved = false, stripUp = false;
+static POINT pointerFirst{LONG_MIN, LONG_MIN};
+static DWORD parentProcess = 0;
 static void switchLayout() {
     int width = screen.right - screen.left, height = screen.bottom - screen.top;
-    int cw = px(220), ch = px(168), gap = px(12), pad = px(18), label = px(28);
+    int cw = px(220), ch = px(168), gap = px(12), pad = px(18);
     int maxWidth = width - px(80);
     int perRow = std::max(1, (maxWidth - 2 * pad + gap) / (cw + gap));
     int maxRows = std::max(1, (height - px(120) - 2 * pad) / (ch + gap));
     int count = std::min<int>((int)cards.size(), perRow * maxRows);
     int cols = std::min(perRow, std::max(1, count)), rows = std::max(1, (count + cols - 1) / cols);
     int w = cols * cw + (cols - 1) * gap + 2 * pad, h = rows * ch + (rows - 1) * gap + 2 * pad;
-    (void)label;
     int left = screen.left + (width - w) / 2, top = screen.top + (height - h) / 2;
     SetWindowPos(window, HWND_TOPMOST, left, top, w, h, SWP_NOACTIVATE);
     for (int i = 0; i < (int)cards.size(); ++i) {
@@ -597,20 +599,58 @@ static void switchDraw() {
         if (card.box.right > card.box.left) drawCard(c, rt, card, false);
     target.end();
 }
-static void switchGo(bool accept) {
+static void switchShow(bool backwards) {
+    HWND front = GetForegroundWindow();
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromWindow(front ? front : GetDesktopWindow(), MONITOR_DEFAULTTOPRIMARY), &mi);
+    screen = mi.rcMonitor;
+    controller = FindWindowW(L"NotNow.Controller", nullptr);
+    if (controller) current = std::clamp((int)(UINT_PTR)GetPropW(controller, L"NotNow.CurrentSpace") - 1, 0, spaces - 1);
+    for (auto& c : cards) dropThumbnail(c);
+    releaseBitmaps();
+    cards.clear();
+    EnumWindows(collect, 0); // front to back: the window in use first
+    if (cards.empty()) return;
+    chosen = backwards ? (int)cards.size() - 1 : (cards.size() > 1 ? 1 : 0);
+    escapeWas = GetAsyncKeyState(VK_ESCAPE) < 0;
+    leftWas = GetAsyncKeyState(VK_LEFT) < 0;
+    rightWas = GetAsyncKeyState(VK_RIGHT) < 0;
+    pointerMoved = false;
+    pointerFirst = POINT{LONG_MIN, LONG_MIN};
+    switchLayout();
+    switchMark();
+    placeThumbnails();
+    stripUp = true;
+    ShowWindow(window, SW_SHOWNOACTIVATE);
+    UpdateWindow(window);
+    SetTimer(window, SwitchTimer, 25, nullptr);
+}
+// The strip goes (the program stays, hidden, for the next time).
+static void switchHide() {
+    stripUp = false;
     KillTimer(window, SwitchTimer);
     ShowWindow(window, SW_HIDE);
+    for (auto& c : cards) dropThumbnail(c);
+}
+static void raise(HWND w) {
+    if (w && IsWindow(w)) CreateThread(nullptr, 0, [](void* p) -> DWORD { activate((HWND)p, true); return 0; }, w, 0, nullptr); // never blocks the strip
+}
+static void switchGo(bool accept) {
+    HWND target_ = nullptr;
+    int space = -1;
     if (accept && chosen >= 0 && chosen < (int)cards.size() && cards[chosen].box.right > cards[chosen].box.left) {
-        goWindow = cards[chosen].w;
-        goSpace = cards[chosen].space;
-        if (controller && goSpace != current) {
-            PostMessageW(controller, EV_COMMAND, Workspace + goSpace, 0);
-            SetTimer(window, GoTimer, GoDelay, nullptr); // the workspace is shown first, then the window is raised
-            return;
-        }
-        if (IsWindow(goWindow)) activator = CreateThread(nullptr, 0, [](void*) -> DWORD { activate(goWindow, true); return 0; }, nullptr, 0, nullptr);
+        target_ = cards[chosen].w;
+        space = cards[chosen].space;
     }
-    DestroyWindow(window);
+    switchHide();
+    if (!target_) return;
+    goWindow = target_;
+    if (controller && space != current) {
+        PostMessageW(controller, EV_COMMAND, Workspace + space, 0);
+        SetTimer(window, GoTimer, GoDelay, nullptr); // the workspace is shown first, then the window is raised
+        return;
+    }
+    raise(target_);
 }
 static LRESULT CALLBACK switchProc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
@@ -623,13 +663,20 @@ static LRESULT CALLBACK switchProc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_ERASEBKGND: return 1;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
-        case SwitchStep: switchStep(a ? -1 : 1); return 0;
+        case SwitchOpen:
+            if (stripUp) switchStep(a ? -1 : 1);
+            else switchShow(a != 0);
+            return 0;
         case WM_TIMER:
             if (a == GoTimer) {
                 KillTimer(w, GoTimer);
-                if (goWindow && IsWindow(goWindow)) activator = CreateThread(nullptr, 0, [](void*) -> DWORD { activate(goWindow, true); return 0; }, nullptr, 0, nullptr);
-                DestroyWindow(w);
-            } else if (a == SwitchTimer) {
+                raise(goWindow);
+            } else if (a == ParentTimer) {
+                HANDLE parent = parentProcess ? OpenProcess(SYNCHRONIZE, FALSE, parentProcess) : nullptr;
+                bool gone = parentProcess && (!parent || WaitForSingleObject(parent, 0) == WAIT_OBJECT_0);
+                if (parent) CloseHandle(parent);
+                if (gone) DestroyWindow(w);
+            } else if (a == SwitchTimer && stripUp) {
                 auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
                 if (!holdOpen && !down(VK_MENU)) { // Alt released: go to the chosen window
                     switchGo(true);
@@ -645,14 +692,13 @@ static LRESULT CALLBACK switchProc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_MOUSEMOVE: {
+            if (!stripUp) return 0;
             // A pointer resting where the strip appears must not change the choice: only a real move counts.
-            static POINT first{LONG_MIN, LONG_MIN};
-            static bool moved = false;
             POINT now{};
             GetCursorPos(&now);
-            if (first.x == LONG_MIN) first = now;
-            if (!moved && abs(now.x - first.x) + abs(now.y - first.y) < 6) return 0;
-            moved = true;
+            if (pointerFirst.x == LONG_MIN) pointerFirst = now;
+            if (!pointerMoved && abs(now.x - pointerFirst.x) + abs(now.y - pointerFirst.y) < 6) return 0;
+            pointerMoved = true;
             int at = cardAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             if (at >= 0 && at != chosen) {
                 chosen = at;
@@ -661,6 +707,7 @@ static LRESULT CALLBACK switchProc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_LBUTTONUP: {
+            if (!stripUp) return 0;
             int at = cardAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             if (at >= 0) {
                 chosen = at;
@@ -668,6 +715,7 @@ static LRESULT CALLBACK switchProc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             return 0;
         }
+        case WM_CLOSE: DestroyWindow(w); return 0;
         case WM_DESTROY:
             for (auto& c : cards) dropThumbnail(c);
             releaseBitmaps();
@@ -677,29 +725,22 @@ static LRESULT CALLBACK switchProc(HWND w, UINT message, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, message, a, b);
 }
-static int runSwitcher(HINSTANCE instance, bool backwards) {
-    // One strip at a time: a second launch (the next Tab) hands its step to the first one, even before that has its window.
+static int runSwitcher(HINSTANCE instance, bool backwards, bool standby) {
+    // One strip program per user: a second launch hands the chord to the first one, even before that has its window.
     HANDLE once = CreateMutexW(nullptr, FALSE, L"Local\\NotNow.Switcher");
     if (once && GetLastError() == ERROR_ALREADY_EXISTS) {
-        for (int i = 0; i < 80; ++i) {
-            if (auto open = FindWindowW(L"NotNow.Switcher", nullptr)) {
-                PostMessageW(open, SwitchStep, backwards ? 1 : 0, 0);
-                break;
+        if (!standby)
+            for (int i = 0; i < 80; ++i) {
+                if (auto open = FindWindowW(L"NotNow.Switcher", nullptr)) {
+                    PostMessageW(open, SwitchOpen, backwards ? 1 : 0, 0);
+                    break;
+                }
+                Sleep(10);
             }
-            Sleep(10);
-        }
         return 0;
     }
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     spaces = number(configPath.c_str(), L"windows", L"workspaces", 5, 1, 9);
-    controller = FindWindowW(L"NotNow.Controller", nullptr);
-    if (controller) current = std::clamp((int)(UINT_PTR)GetPropW(controller, L"NotNow.CurrentSpace") - 1, 0, spaces - 1);
-    HWND front = GetForegroundWindow();
-    POINT cursor{};
-    GetCursorPos(&cursor);
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromWindow(front ? front : GetDesktopWindow(), MONITOR_DEFAULTTOPRIMARY), &mi);
-    screen = mi.rcMonitor;
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = switchProc;
@@ -714,23 +755,15 @@ static int runSwitcher(HINSTANCE instance, bool backwards) {
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
     shown = 1.f;
-    for (auto& c : cards) dropThumbnail(c);
-    cards.clear();
-    EnumWindows(collect, 0); // front to back: the window in use first
-    if (cards.empty()) return 0;
-    chosen = backwards ? (int)cards.size() - 1 : (cards.size() > 1 ? 1 : 0);
-    switchLayout();
-    switchMark();
-    placeThumbnails();
     SetPropW(window, L"NotNow.Overlay", (HANDLE)1); // no fullscreen game: the keyboard hooks stay on (common.hpp)
-    ShowWindow(window, SW_SHOWNOACTIVATE);
-    SetTimer(window, SwitchTimer, 25, nullptr);
+    if (parentProcess) SetTimer(window, ParentTimer, 2000, nullptr);
+    switchDraw(); // warms the Direct2D device while the window is still hidden
+    if (!standby) switchShow(backwards);
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
-    if (activator) WaitForSingleObject(activator, 1500);
     ExitProcess(0);
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
@@ -741,7 +774,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
     configPath += L"\\notnow.ini";
-    bool backwards = false;
+    bool backwards = false, standby = false;
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args) {
@@ -749,10 +782,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (!wcscmp(args[i], L"--switch")) switcher = true;
             else if (!wcscmp(args[i], L"--prev")) backwards = true;
             else if (!wcscmp(args[i], L"--hold")) holdOpen = true;
+            else if (!wcscmp(args[i], L"--standby")) standby = true;
+            else if (!wcscmp(args[i], L"--parent") && i + 1 < argc) parentProcess = (DWORD)_wtoi(args[++i]);
             else if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
         LocalFree(args);
     }
-    if (switcher) return runSwitcher(instance, backwards);
+    if (switcher) return runSwitcher(instance, backwards, standby);
     if (auto open = FindWindowW(L"NotNow.Overview", nullptr)) { // a second launch closes it, unless it is already leaving: then it opens anew
         if (!GetPropW(open, L"NotNow.Closing")) {
             PostMessageW(open, WM_CLOSE, 0, 0);
