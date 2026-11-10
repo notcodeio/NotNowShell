@@ -92,7 +92,7 @@ static bool pinned = false, sizing = false, maximized = false;
 static RECT restoreRect{};
 static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
-constexpr int HeaderH = 40, Pad = 12;
+constexpr int HeaderH = 32;
 static bool russian() { return tr::russian(); }
 static std::wstring either(const wchar_t* english, const wchar_t* russianText) { return russian() ? russianText : english; }
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
@@ -125,25 +125,38 @@ static std::wstring defaultAppName(const std::wstring& path) {
     return L"";
 }
 static RECT closeRect() {
-    int w = px(38), h = px(28);
-    return RECT{panelWidth - px(6) - w, (px(HeaderH) - h) / 2, panelWidth - px(6), (px(HeaderH) - h) / 2 + h};
+    int w = px(45);
+    return RECT{panelWidth - w, 0, panelWidth, px(HeaderH)};
 }
 static RECT maxRect() {
     auto c = closeRect();
-    int w = px(34), h = px(28);
-    return RECT{c.left - px(4) - w, (px(HeaderH) - h) / 2, c.left - px(4), (px(HeaderH) - h) / 2 + h};
-}
-static RECT pinRect() {
-    auto m = maxRect();
-    int w = px(34), h = px(28);
-    return RECT{m.left - px(4) - w, (px(HeaderH) - h) / 2, m.left - px(4), (px(HeaderH) - h) / 2 + h};
+    int w = px(45);
+    return RECT{c.left - w, 0, c.left, px(HeaderH)};
 }
 static RECT openRect() {
-    auto p = pinRect();
+    auto m = maxRect();
     auto app = defaultAppName(currentPath);
-    int h = px(28);
-    int w = app.empty() ? px(68) : std::clamp(px(72) + (int)(app.size() * px(7)), px(72), px(170));
-    return RECT{p.left - px(8) - w, (px(HeaderH) - h) / 2, p.left - px(8), (px(HeaderH) - h) / 2 + h};
+    int h = px(24);
+    int top = (px(HeaderH) - h) / 2;
+    if (panelWidth >= px(520) && !app.empty()) {
+        int maxTextW = px(120);
+        int w = std::min(px(32) + (int)(app.size() * px(7)), maxTextW + px(32));
+        return RECT{m.left - px(6) - w, top, m.left - px(6), top + h};
+    }
+    int w = px(36);
+    return RECT{m.left - px(4) - w, top, m.left - px(4), top + h};
+}
+static RECT pinRect() {
+    int w = px(36), h = px(24);
+    int top = (px(HeaderH) - h) / 2;
+    return RECT{px(6), top, px(6) + w, top + h};
+}
+static RECT titleRect() {
+    auto pin = pinRect();
+    auto open = openRect();
+    int left = pin.right + px(8);
+    int right = open.left - px(8);
+    return RECT{left, 0, std::max(left, right), px(HeaderH)};
 }
 static void setPinned(bool on) {
     pinned = on;
@@ -163,8 +176,8 @@ static void toggleMaximize() {
     } else {
         placement.x = restoreRect.left;
         placement.y = restoreRect.top;
-        panelWidth = std::max(px(480), (int)(restoreRect.right - restoreRect.left));
-        panelHeight = std::max(px(340), (int)(restoreRect.bottom - restoreRect.top));
+        panelWidth = std::max(px(400), (int)(restoreRect.right - restoreRect.left));
+        panelHeight = std::max(px(220), (int)(restoreRect.bottom - restoreRect.top));
         maximized = false;
     }
     frameShown = flyouts::Shown{};
@@ -682,7 +695,7 @@ struct Bar {
 static Bar mediaBar() {
     auto body = bodyRect();
     Bar b{};
-    int h = px(44), margin = px(12), side = px(Pad); // the sides line up with the header and the picture
+    int h = px(44), margin = px(12), side = px(14);
     b.whole = RECT{body.left + side, body.bottom - h - margin, body.right - side, body.bottom - margin};
     int mid = (b.whole.top + b.whole.bottom) / 2, pad = px(8);
     b.play = RECT{b.whole.left + pad, mid - px(16), b.whole.left + pad + px(32), mid + px(16)};
@@ -756,7 +769,6 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
     float s = style.s;
     auto body = bodyRect();
     auto box = D2D1::RectF((float)body.left, (float)body.top, (float)body.right, (float)body.bottom);
-    c.fill(box, 0, render::color(ui::blend(style.bg, style.fg, 4), 1.f));
     rt->PushAxisAlignedClip(box, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     if (content.failed && content.pixels.empty()) {
         icon(c, glyphOf(content.kind), (box.left + box.right) / 2, (box.top + box.bottom) / 2 - 18 * s, 30 * s, c.fg(.45f));
@@ -771,30 +783,30 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
             rt->CreateBitmap(D2D1::SizeU((UINT)content.width, (UINT)content.height), content.pixels.data(), (UINT)content.width * 4,
                              D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.f, 96.f), &picture);
         if (picture) {
-            float boxW = box.right - box.left - 2 * Pad * s, boxH = box.bottom - box.top - 2 * Pad * s;
-            if (content.kind == Kind::Media) boxH -= px(70); // the controls
-            double scale = content.kind == Kind::Media ? std::min(boxW / content.width, boxH / content.height)
-                         : content.thumbnail ? std::min(boxW / content.width, boxH / content.height) * (zoom > 1 ? zoom : 1.0)
+            float boxW = box.right - box.left, boxH = box.bottom - box.top;
+            if (content.kind == Kind::Media) boxH -= px(54); // media controls bar
+            double scale = content.kind == Kind::Media ? std::min((double)boxW / content.width, (double)boxH / content.height)
+                         : content.thumbnail ? std::min((double)boxW / content.width, (double)boxH / content.height) * (zoom > 1 ? zoom : 1.0)
                                              : peek::fitScale(content.width, content.height, (int)boxW, (int)boxH, zoom);
-            if (content.kind != Kind::Media && content.thumbnail && scale > 1.0 && zoom <= 1.0) scale = std::min(scale, 1.0); // a shell thumbnail is not blown up
+            if (content.kind != Kind::Media && content.thumbnail && scale > 1.0 && zoom <= 1.0) scale = std::min(scale, 1.0);
             float w = (float)(content.width * scale), h = (float)(content.height * scale);
-            float cx = (box.left + box.right) / 2 + panX, cy = (box.top + box.bottom) / 2 + panY - (content.kind == Kind::Media ? px(35) : 0);
-            auto dest = D2D1::RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
-            if (content.kind == Kind::Pdf && !content.thumbnail) c.fill(dest, 2, D2D1::ColorF(1.f, 1.f, 1.f, std::clamp(contentAmount, 0.f, 1.f))); // a page is white paper
+            float cx = (box.left + box.right) / 2.f + panX, cy = (box.top + box.bottom) / 2.f + panY - (content.kind == Kind::Media ? px(27) : 0);
+            auto dest = D2D1::RectF(cx - w / 2.f, cy - h / 2.f, cx + w / 2.f, cy + h / 2.f);
+            if (content.kind == Kind::Pdf && !content.thumbnail) c.fill(dest, 2, D2D1::ColorF(1.f, 1.f, 1.f, std::clamp(contentAmount, 0.f, 1.f)));
             auto mode = scale < 1.0 ? D2D1_BITMAP_INTERPOLATION_MODE_LINEAR : D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR;
             ID2D1BitmapBrush* brush = nullptr;
-            bool rounded = content.kind == Kind::Media || (content.kind == Kind::Image && !content.thumbnail);
-            if (rounded) // rounded corners like every card: the picture is painted through a brush (no layer, nothing kept between paints)
+            bool rounded = (content.kind == Kind::Media || (content.kind == Kind::Image && !content.thumbnail)) && (zoom <= 1.0) && !maximized;
+            if (rounded)
                 rt->CreateBitmapBrush(picture, D2D1::BitmapBrushProperties(D2D1_EXTEND_MODE_CLAMP, D2D1_EXTEND_MODE_CLAMP, mode), &brush);
             if (brush) {
                 brush->SetTransform(D2D1::Matrix3x2F::Scale((float)scale, (float)scale) * D2D1::Matrix3x2F::Translation(dest.left, dest.top));
                 brush->SetOpacity(std::clamp(contentAmount, 0.f, 1.f));
-                float radius = ui::radius::Row * s;
+                float radius = ui::radius::Card * s;
                 rt->FillRoundedRectangle(D2D1::RoundedRect(dest, radius, radius), brush);
                 brush->Release();
             } else rt->DrawBitmap(picture, dest, std::clamp(contentAmount, 0.f, 1.f), mode);
         }
-    } else if (content.kind == Kind::Media) { // no poster: the sign of the kind of file
+    } else if (content.kind == Kind::Media) {
         icon(c, audioFile() ? 0xE8D6 : 0xE714, (box.left + box.right) / 2, (box.top + box.bottom) / 2 - 40 * s, 42 * s, c.fg(.4f));
         if (mediaFailed) {
             RECT note{(LONG)box.left, (LONG)((box.top + box.bottom) / 2 + 4 * s), (LONG)box.right, (LONG)box.bottom};
@@ -804,7 +816,7 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
         auto face = monoFace(c.write);
         float size = 12.5f * s, lineH = 19 * s, charW = ui::measure(c.write, L"0", face, size);
         int digits = (int)std::to_wstring(content.lines.size()).size();
-        float gutter = (digits + 1) * charW + 18 * s, y = box.top + 8 * s;
+        float gutter = (digits + 1) * charW + 18 * s, y = box.top + 6 * s;
         int total = (int)content.lines.size(), first = std::clamp(scrollLine, 0, std::max(0, total - 1));
         for (int i = first; i < total && y < box.bottom; ++i, y += lineH) {
             RECT number{(LONG)(box.left + 8 * s), (LONG)y, (LONG)(box.left + gutter - 8 * s), (LONG)(y + lineH)};
@@ -828,12 +840,10 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
             RECT note{(LONG)box.left, (LONG)((box.top + box.bottom) / 2 - 12 * s), (LONG)box.right, (LONG)box.bottom};
             c.text(either(L"The folder is empty.", L"Папка пуста."), note, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
-        float y = box.top + 8 * s;
+        float y = box.top + 6 * s;
         for (int i = std::clamp(scrollRow, 0, std::max(0, rows - 1)); i < rows && y < box.bottom; ++i, y += px(34)) {
             auto r = D2D1::RectF(box.left + 8 * s, y, box.right - 8 * s, y + px(34));
             ui::State state;
-            RECT d{};
-            (void)d;
             const auto& e = content.entries[i];
             std::wstring detail = e.dir ? L"" : peek::sizeText(e.size, russian());
             ui::row(c, r, e.name, detail, nullptr, false, state, false, (float)px(26));
@@ -847,74 +857,65 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
     if (showControls()) drawControls(c);
 }
 static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
+    (void)r;
     ui::Canvas c{rt, device.write, style};
     float s = style.s;
     float cy = px(HeaderH) / 2.f;
 
-    // Header buttons (right to left: Close, Maximize, Pin, Open with...)
-    auto close = closeRect();
-    auto maxBox = maxRect();
+    // Header buttons (QuickLook layout: Pin on Left; Title in Center; Open, Maximize, Close on Right)
     auto pin = pinRect();
     auto open = openRect();
+    auto maxBox = maxRect();
+    auto close = closeRect();
 
-    // 1. Close button ('✕')
-    auto closeBox = ui::pressedBox(render::rect(close), press.of(6), s);
-    if (closeAmount > 0.f) {
-        c.fill(closeBox, ui::radius::Button, render::color(style.danger, 0.9f * closeAmount));
-    }
-    ui::pressShade(c, closeBox, ui::radius::Button, press.of(6));
-    icon(c, 0xE8BB, (close.left + close.right) / 2.f, cy, 10.f * s, closeAmount > 0.5f ? c.onAccent() : c.fg(0.85f));
-
-    // 2. Maximize / Restore button
-    auto maxPressed = ui::pressedBox(render::rect(maxBox), press.of(5), s);
-    c.fill(maxPressed, ui::radius::Button, c.fg(ui::alpha::Hover * maxAmount));
-    ui::pressShade(c, maxPressed, ui::radius::Button, press.of(5));
-    icon(c, maximized ? 0xE923 : 0xE922, (maxBox.left + maxBox.right) / 2.f, cy, 10.f * s, c.fg(0.85f));
-
-    // 3. Pin button ("Stay on Top")
+    // 1. Pin button (Left: "Stay on Top" / "Prevent Closing")
     auto pinPressed = ui::pressedBox(render::rect(pin), press.of(2), s);
     c.fill(pinPressed, ui::radius::Button, pinned ? c.accent(0.22f + 0.08f * pinAmount) : c.fg(ui::alpha::Hover * pinAmount));
     ui::pressShade(c, pinPressed, ui::radius::Button, press.of(2));
-    icon(c, pinned ? (wchar_t)0xE77A : (wchar_t)0xE718, (pin.left + pin.right) / 2.f, cy, 13.f * s, pinned ? c.accent() : c.fg(0.7f));
+    icon(c, pinned ? (wchar_t)0xE77A : (wchar_t)0xE718, (pin.left + pin.right) / 2.f, cy, 12.f * s, pinned ? c.accent() : c.fg(0.75f));
 
-    // 4. Open button ("Open with [App]")
+    // 2. Title (Center: clean filename, with natural dimensions for images)
+    std::wstring name = content.name.empty() ? peek::leaf(currentPath) : content.name;
+    std::wstring titleText;
+    if ((content.kind == Kind::Image || content.kind == Kind::Media) && content.width > 0 && content.height > 0 && !(content.kind == Kind::Media && audioFile())) {
+        titleText = std::to_wstring(content.width) + L"×" + std::to_wstring(content.height) + L": " + name;
+    } else {
+        titleText = name;
+    }
+    auto tRect = titleRect();
+    if (tRect.right > tRect.left) {
+        c.text(titleText, tRect, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(0.9f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+
+    // 3. Open button ("Open with [App]")
     auto openPressed = ui::pressedBox(render::rect(open), press.of(1), s);
     c.fill(openPressed, ui::radius::Button, c.fg(ui::alpha::Hover * openAmount));
     c.stroke(openPressed, ui::radius::Button, c.fg(ui::alpha::Border));
     ui::pressShade(c, openPressed, ui::radius::Button, press.of(1));
 
     std::wstring appName = defaultAppName(currentPath);
-    std::wstring openLabel = appName.empty() ? either(L"Open", L"Открыть") : (either(L"Open with ", L"Открыть в ") + appName);
-    float availOpenW = (float)(open.right - open.left);
-    float fullLabelW = ui::measure(c.write, openLabel, style.face, ui::font::Caption * s);
-    if (fullLabelW + 16 * s > availOpenW && !appName.empty()) {
-        openLabel = appName;
-        fullLabelW = ui::measure(c.write, openLabel, style.face, ui::font::Caption * s);
-        if (fullLabelW + 16 * s > availOpenW) openLabel = either(L"Open", L"Открыть");
-    }
-    RECT openTextRect{open.left + px(6), open.top, open.right - px(6), open.bottom};
-    c.text(openLabel, openTextRect, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(0.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
-
-    // Left side: icon, name and meta
-    float iconCx = (float)px(20);
-    icon(c, content.kind == Kind::Media && audioFile() ? (wchar_t)0xE8D6 : glyphOf(content.kind), iconCx, cy, 15.f * s, c.accent());
-
-    float nameLeft = (float)px(36);
-    float titleRight = (float)(open.left - px(10));
-    if (titleRight > nameLeft) {
-        std::wstring name = content.name.empty() ? peek::leaf(currentPath) : content.name;
-        float nameW = ui::measure(c.write, name, style.face, ui::font::Heading * s);
-        RECT nameRect{(LONG)nameLeft, px(2), (LONG)std::min(titleRight, nameLeft + nameW + px(4)), px(HeaderH) - px(2)};
-        c.text(name, nameRect, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-
-        float metaLeft = nameLeft + nameW + px(10);
-        if (metaLeft + px(40) < titleRight && !content.meta.empty()) {
-            RECT metaRect{(LONG)metaLeft, px(4), (LONG)titleRight, px(HeaderH) - px(2)};
-            c.text(L" ·  " + content.meta, metaRect, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(0.55f));
-        }
+    if (open.right - open.left > px(42) && !appName.empty()) {
+        icon(c, 0xE8E5, (float)open.left + px(12), cy, 11.f * s, c.fg(0.85f));
+        RECT openTextRect{open.left + px(22), open.top, open.right - px(6), open.bottom};
+        c.text(appName, openTextRect, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(0.85f), DWRITE_TEXT_ALIGNMENT_LEADING);
+    } else {
+        icon(c, 0xE8E5, (open.left + open.right) / 2.f, cy, 12.f * s, c.fg(0.85f));
     }
 
-    ui::divider(c, 0, (float)r.right, (float)px(HeaderH));
+    // 4. Maximize / Restore button
+    auto maxPressed = ui::pressedBox(render::rect(maxBox), press.of(5), s);
+    c.fill(maxPressed, ui::radius::Button, c.fg(ui::alpha::Hover * maxAmount));
+    ui::pressShade(c, maxPressed, ui::radius::Button, press.of(5));
+    icon(c, maximized ? (wchar_t)0xE923 : (wchar_t)0xE922, (maxBox.left + maxBox.right) / 2.f, cy, 10.f * s, c.fg(0.85f));
+
+    // 5. Close button ('✕')
+    auto closeBox = ui::pressedBox(render::rect(close), press.of(6), s);
+    if (closeAmount > 0.f) {
+        c.fill(closeBox, ui::radius::Button, render::color(style.danger, 0.92f * closeAmount));
+    }
+    ui::pressShade(c, closeBox, ui::radius::Button, press.of(6));
+    icon(c, 0xE8BB, (close.left + close.right) / 2.f, cy, 10.f * s, closeAmount > 0.5f ? c.onAccent() : c.fg(0.85f));
+
     drawBody(c, rt);
 }
 static void draw() {
@@ -939,16 +940,16 @@ static void draw() {
 static std::wstring fittedPath;
 static void fitToContent(bool force = false) {
     if (sizing || maximized || !IsWindow(window)) return;
-    if (!force && fittedPath == currentPath && content.width <= 0) return;
+    if (!force && fittedPath == currentPath) return;
     fittedPath = currentPath;
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &mi)) return;
     int workW = (int)(mi.rcWork.right - mi.rcWork.left);
     int workH = (int)(mi.rcWork.bottom - mi.rcWork.top);
-    int maxW = std::max(px(520), (int)(workW * 0.82));
-    int maxH = std::max(px(380), (int)(workH * 0.82));
-    int minW = px(520);
-    int minH = px(380);
+    int maxW = std::max(px(400), (int)(workW * 0.82));
+    int maxH = std::max(px(240), (int)(workH * 0.82));
+    int minW = px(400);
+    int minH = px(220);
     int titleH = px(HeaderH);
 
     int targetW = panelWidth;
@@ -958,28 +959,31 @@ static void fitToContent(bool force = false) {
         double availW = maxW;
         double availH = maxH - titleH;
         double scale = std::min({1.0, availW / content.width, availH / content.height});
-        int fitW = (int)std::round(content.width * scale);
-        int fitH = (int)std::round(content.height * scale);
+        int fitW = std::max(1, (int)std::round(content.width * scale));
+        int fitH = std::max(1, (int)std::round(content.height * scale));
         targetW = std::clamp(fitW, minW, maxW);
         targetH = std::clamp(fitH + titleH, minH, maxH);
     } else if (content.kind == Kind::Media && audioFile()) {
-        targetW = std::clamp(px(580), minW, maxW);
-        targetH = std::clamp(px(320), px(280), maxH);
-    } else if (content.kind == Kind::Pdf || content.kind == Kind::Document) {
+        targetW = std::clamp(px(560), minW, maxW);
+        targetH = std::clamp(px(260), minH, maxH);
+    } else if (content.kind == Kind::Pdf) {
+        targetW = std::clamp(px(720), minW, maxW);
+        targetH = std::clamp(px(800), minH, maxH);
+    } else if (content.kind == Kind::Document) {
         targetW = std::clamp(px(760), minW, maxW);
-        targetH = std::clamp(px(860), minH, maxH);
+        targetH = std::clamp(px(600), minH, maxH);
     } else if (content.kind == Kind::Text) {
-        targetW = std::clamp(px(800), minW, maxW);
-        targetH = std::clamp(px(580), minH, maxH);
+        targetW = std::clamp(px(760), minW, maxW);
+        targetH = std::clamp(px(520), minH, maxH);
     } else if (content.kind == Kind::Folder || content.kind == Kind::Archive) {
-        targetW = std::clamp(px(680), minW, maxW);
-        targetH = std::clamp(px(500), minH, maxH);
-    } else {
-        targetW = std::clamp(px(620), minW, maxW);
+        targetW = std::clamp(px(640), minW, maxW);
         targetH = std::clamp(px(460), minH, maxH);
+    } else {
+        targetW = std::clamp(px(600), minW, maxW);
+        targetH = std::clamp(px(420), minH, maxH);
     }
 
-    if (targetW == panelWidth && targetH == panelHeight) return;
+    if (!force && targetW == panelWidth && targetH == panelHeight) return;
 
     int cx = placement.x + panelWidth / 2;
     int cy = placement.y + panelHeight / 2;
@@ -1024,7 +1028,6 @@ static void tick() {
     busy |= volumeState.animate(dt, volumeHot, volumeDrag);
     busy |= ui::approach(contentAmount, 1.f, dt, ui::time::Base);
     busy |= press.step(dt, ui::reducedMotion());
-    fitToContent();
     if (!sizing) applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
     if (ui::popupGone(openedAt, closingAt, closing, now)) {
@@ -1104,7 +1107,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                     mediaFailed = !mediaPending;
                 }
                 contentAmount = ui::reducedMotion() ? 1.f : 0.f;
-                fitToContent();
+                fitToContent(true);
                 wake();
                 InvalidateRect(w, nullptr, FALSE);
             }
@@ -1607,6 +1610,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         explorerFocus = focus;
     }
     if (file.empty()) {
+        if (fromExplorer) {
+            for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, PeekClass, nullptr)) != nullptr;) {
+                if (!GetPropW(w, L"NotNow.PeekPinned")) {
+                    PostMessageW(w, WM_CLOSE, 0, 0);
+                    break;
+                }
+            }
+        }
         if (SUCCEEDED(com)) CoUninitialize();
         return 0; // nothing is selected
     }
@@ -1662,6 +1673,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     content.path = file;
     content.name = peek::leaf(file);
     show(file);
+    content = load(file, 0);
+    fitToContent(true);
     openedAt = nowMs();
     applyGeometry();
     ShowWindow(window, SW_SHOWNA);
