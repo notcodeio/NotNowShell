@@ -97,6 +97,7 @@ private:
     rules::Rule ruleDraft;               // the rule being edited; written only by "Save rule"
     std::vector<Field> ruleRows;
     Field safeRow{AdvancedGroup, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Advanced
+    Field restoreRow{AdvancedGroup, L"@restore", L"explorer", L"", Kind::Action}; // "Restore Windows Explorer & Exit"
     Field learningRow{AboutGroup, L"@learning", L"open", L"", Kind::Action}; // "Show the guide", on the About page
     Field wallpapersRow{0, L"@wallpapers", L"open", L"", Kind::Action}; // opens the sub-page WallpapersGroup
     // ASCII wallpaper (wallpaper_art.hpp, wallpaper_live.hpp): two buttons under `[wallart] pictureColours`; the launcher
@@ -1117,6 +1118,7 @@ public:
             if (field.section == L"wallart" && field.key == L"pictureColours") { rows.push_back(&artAsciiRow); rows.push_back(&artVideoRow); }
         }
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
+        if (group == restoreRow.group) rows.push_back(&restoreRow);
         if (group == 4) {
             auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
             auto tiles = indicators(read(L"quick", L"tiles", QuickTilesAll));
@@ -1262,6 +1264,10 @@ public:
         }
         if (field.section == L"@safe") {
             if (activate) command(host, safemode::active() ? RestartNormal : RestartSafe);
+            return;
+        }
+        if (field.section == L"@restore") {
+            if (activate) command(host, RestoreExplorer);
             return;
         }
         if (field.section == L"@rules" || field.section == L"@rulesaction" || (field.section == L"@rule" && field.kind == Kind::Action)) {
@@ -1479,6 +1485,7 @@ public:
         if (field.section == L"@wallpapers") return 6002; // without its own id the whole accessible view of Appearance was rejected
         if (field.section == L"@art") return field.key == L"ascii" ? 6004 : 6005;
         if (field.section == L"@safe") return 6000;
+        if (field.section == L"@restore") return 6006;
         if (field.section == L"@theme") {
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;
             return 0;
@@ -1818,7 +1825,7 @@ public:
                        plainRow ? box.bottom : box.top + rowHeight / 2};
             if (themeRow) label.left += (LONG)style.px(76);
             auto labelInk = field.kind != Kind::Action || themeRow ? canvas.fg()
-                            : field.key == L"delete" ? render::color(style.danger) : canvas.accent();
+                            : (field.section == L"@restore" || field.key == L"delete") ? render::color(style.danger) : canvas.accent();
             canvas.text(fieldName(field), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, labelInk);
             RECT detail{label.left, label.bottom, box.right - (LONG)style.px(ruleRow ? 144 : themeRow ? 110 : ui::space::Large), box.bottom};
             if (themeRow) {
