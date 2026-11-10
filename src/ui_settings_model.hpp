@@ -177,7 +177,6 @@ inline const std::vector<Field>& fields() {
         {SnipGroup, L"snip", L"recordSound", L"1", Kind::Toggle},
         {SnipGroup, L"snip", L"recordMic", L"0", Kind::Toggle},
         // ---- Experimental
-        {ExperimentalGroup, L"applications", L"File Manager", L"explorer.exe", Kind::Choice, 0, 0, {L"explorer.exe", L"NotNowFiles.exe"}},
         {ExperimentalGroup, L"appearance", L"glass", L"0", Kind::Toggle},
         {ExperimentalGroup, L"windows", L"layoutMemory", L"0", Kind::Toggle},
         // ---- Advanced

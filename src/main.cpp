@@ -716,12 +716,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }
             }
             if (a == OpenFiles) {
-                // Default: Windows Explorer. Without Explorer as the shell (hot swap, logon shell) running explorer.exe
-                // would restart the desktop, so NotNow Files is used there.
+                // Default: Windows Explorer. In standalone mode without Explorer (--shell/--hot-swap, experimental),
+                // explorer.exe still opens a folder window without starting the shell desktop.
                 auto manager = ini(configPath.c_str(), L"applications", L"File Manager", L"explorer.exe");
-                if (manager.empty() || ((hotSwapMode || shellMode) && !_wcsicmp(manager.c_str(), L"explorer.exe"))) manager = L"NotNowFiles.exe";
-                auto arguments = L"--config \"" + configPath + L"\"";
-                run(w, manager, manager == L"NotNowFiles.exe" ? arguments.c_str() : nullptr);
+                if (manager.empty()) manager = L"explorer.exe";
+                run(w, manager);
                 return 0;
             }
             if (a == OpenSound) {
@@ -857,6 +856,15 @@ static void syncHooks() {
     shellMessage = RegisterWindowMessageW(L"SHELLHOOK");
     RegisterShellHookWindow(controller);
 }
+static void unsetDefaultTerminal(const std::wstring& consoleKey = L"Console\\%%Startup") {
+    static const wchar_t* ClsidText = L"{7C1D5E24-3B6A-4F0E-9D7A-5E8B1C2A4F60}";
+    wchar_t now[64]{};
+    DWORD bytes = sizeof(now) - sizeof(wchar_t);
+    if (RegGetValueW(HKEY_CURRENT_USER, consoleKey.c_str(), L"DelegationTerminal", RRF_RT_REG_SZ, nullptr, now, &bytes) == ERROR_SUCCESS && !_wcsicmp(now, ClsidText)) {
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, consoleKey.c_str(), L"DelegationTerminal");
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, consoleKey.c_str(), L"DelegationConsole");
+    }
+}
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     crash::install(L"NotNow", &configPath);
     steamenv::drop(); // before any helper or program starts: they must not inherit Steam's app ID (steam_env.hpp)
@@ -949,8 +957,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             std::transform(mine.begin(), mine.end(), mine.begin(), ::towlower);
             if (line.find(mine) != std::wstring::npos) autostart::apply(false, L"", key); // another copy's entry stays
         }
+        std::wstring consoleKey = option(L"--console-key", L"");
+        if (!consoleKey.empty()) {
+            unsetDefaultTerminal(consoleKey);
+        } else if (!flag(L"--autostart-key")) {
+            unsetDefaultTerminal(L"Console\\%%Startup");
+            RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\Classes\\CLSID\\{7C1D5E24-3B6A-4F0E-9D7A-5E8B1C2A4F60}");
+        }
         if (!flag(L"--autostart-key")) {
-            runAndWait(folder / L"NotNowTerminal.exe", L"--unset-default"); // tests leave the real keys alone
             wchar_t wlVal[32768]{};
             DWORD wlBytes = sizeof(wlVal) - sizeof(wchar_t);
             if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell", RRF_RT_REG_SZ, nullptr, wlVal, &wlBytes) == ERROR_SUCCESS) {
@@ -1050,6 +1064,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             auto line = autostart::command(path, flag(L"--user-config"), flag(L"--config") ? configPath : L"");
             if (autostart::apply(wanted != 0, line, option(L"--autostart-key", autostart::defaultKey))) trace(wanted ? L"Autostart entry written" : L"Autostart entry removed");
         }
+    }
+    std::wstring consoleKey = option(L"--console-key", L"");
+    if (!consoleKey.empty()) {
+        unsetDefaultTerminal(consoleKey);
+    } else if (!flag(L"--autostart-key")) {
+        unsetDefaultTerminal(L"Console\\%%Startup");
     }
     // Standalone mode never kills or hides Explorer implicitly.
     if (shellMode && !hotSwapMode && FindWindowW(L"Shell_TrayWnd", nullptr)) {

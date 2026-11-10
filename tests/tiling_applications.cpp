@@ -96,20 +96,6 @@ struct Environment {
     void launchBrowser(const std::wstring& browser) {
         launchContained(browser,L"\""+browser+L"\" --user-data-dir=\""+browserProfile+L"\" --no-first-run --no-default-browser-check --disable-background-networking --new-window about:blank");
     }
-    HWND launchFiles(const std::wstring& files) {
-        launchContained(files,L"\""+files+L"\" --config \""+profile+L"\" \""+directory+L"\"");
-        HWND found=nullptr;
-        require(until([&]{
-            struct Query {const Environment* environment;HWND found=nullptr;} query{this};
-            EnumDesktopWindows(desktop,[](HWND window,LPARAM value)->BOOL {
-                auto& query=*(Query*)value;DWORD pid=0;GetWindowThreadProcessId(window,&pid);wchar_t cls[128]{};GetClassNameW(window,cls,128);
-                if(!wcscmp(cls,L"NotNow.Files")&&appWindow(window)&&query.environment->owns(pid)){query.found=window;return FALSE;}
-                return TRUE;
-            },(LPARAM)&query);
-            found=query.found;return found!=nullptr;
-        }),"actual Files window belongs to isolated application job and opens only owned test directory");
-        return found;
-    }
     void closeBrowser() {
         for(auto window:windows)if(IsWindow(window))PostMessageW(window,WM_CLOSE,0,0);
         auto empty=[&]{JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};return QueryInformationJobObject(browserJob,JobObjectBasicAccountingInformation,&accounting,sizeof(accounting),nullptr)&&!accounting.ActiveProcesses;};
@@ -199,7 +185,7 @@ static void nativeMeasurements(Environment& environment,unsigned idleSeconds) {
         <<", excludes_application_content_DWM_GPU_watcher=true\n";
     require(changes==0,"real application idle has no observed spontaneous native layout changes");
 }
-static void run(const std::wstring& executable,const std::wstring& browser,unsigned windowCount,unsigned idleSeconds,const std::wstring& files) {
+static void run(const std::wstring& executable,const std::wstring& browser,unsigned windowCount,unsigned idleSeconds) {
     require(GetFileAttributesW(executable.c_str())!=INVALID_FILE_ATTRIBUTES,"canonical core executable exists");
     require(GetFileAttributesW(browser.c_str())!=INVALID_FILE_ATTRIBUTES,"explicit installed browser exists");
     require(!policyOverride(),"no enterprise user-data-dir policy can override profile isolation");
@@ -231,14 +217,10 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
     require(environment.windows.size()>=windowCount&&environment.windows.size()<=20,"all measured browser windows belong to private job and desktop");
     require(GetFileAttributesW((environment.browserProfile+L"\\Local State").c_str())!=INVALID_FILE_ATTRIBUTES,"installed browser wrote Local State in explicit owned profile");
     auto browserCount=environment.windows.size();
-    if(!files.empty()) {
-        require(GetFileAttributesW(files.c_str())!=INVALID_FILE_ATTRIBUTES,"explicit production Files executable exists");
-        environment.windows.push_back(environment.launchFiles(files));
-    }
     wait(1000);
     for(auto window:environment.windows){RECT bounds{};require(GetWindowRect(window,&bounds)!=0,"capture real application placement before management");environment.initial.push_back(bounds);}
     std::wcout<<L"Browser executable: "<<browser<<L"\nPrivate profile: "<<environment.browserProfile<<L"\nBrowser windows: "<<browserCount
-        <<L"\nApplication windows: "<<environment.windows.size()<<L"\nNative Files included: "<<!files.empty()<<std::endl;
+        <<L"\nApplication windows: "<<environment.windows.size()<<std::endl;
     STARTUPINFOW startup{sizeof(startup)};startup.lpDesktop=environment.desktopName.data();
     auto command=L"\""+executable+L"\" --shell --config \""+environment.profile+L"\"";
     require(CreateProcessW(executable.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,environment.root.c_str(),&startup,&environment.core)!=0,"start actual core against real browser on private desktop");
@@ -294,12 +276,12 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
 int wmain(int argc,wchar_t** argv) {
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    if(argc<3||argc>6){std::cerr<<"Usage: tiling-application-tests.exe <canonical NotNow.exe> <installed Chromium browser.exe> [windows=3] [idle-seconds=2] [Files.exe]\n";return 2;}
+    if(argc<3||argc>5){std::cerr<<"Usage: tiling-application-tests.exe <canonical NotNow.exe> <installed Chromium browser.exe> [windows=3] [idle-seconds=2]\n";return 2;}
     try {
         wchar_t* end=nullptr;unsigned count=3,idle=2;
         if(argc>=4){auto value=wcstoul(argv[3],&end,10);if(!*argv[3]||*end||value<3||value>20)throw std::runtime_error("Window count must be 3..20");count=(unsigned)value;}
         if(argc>=5){auto value=wcstoul(argv[4],&end,10);if(!*argv[4]||*end||value<1||value>120)throw std::runtime_error("Idle seconds must be 1..120");idle=(unsigned)value;}
-        applications::run(applications::absolute(argv[1]),applications::absolute(argv[2]),count,idle,argc==6?applications::absolute(argv[5]):L"");
+        applications::run(applications::absolute(argv[1]),applications::absolute(argv[2]),count,idle);
         std::cout<<applications::checks<<" real application compatibility checks passed\n";return 0;
     }
     catch(const std::exception& error){std::cerr<<"FAIL real applications: "<<error.what()<<std::endl;return 1;}

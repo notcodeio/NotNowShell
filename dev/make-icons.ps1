@@ -9,7 +9,6 @@ $out = (Resolve-Path $out).Path
 # name, glyph (hex code point, 0 = the brand diamond), top colour, bottom colour
 $apps = @(
   @('NotNow',           0,      '7C6CF0', '4B3FB5'),
-  @('NotNowFiles',      0xE8B7, 'F2B24A', 'D9822B'),
   @('NotNowKeys',       0xE765, '6F86B0', '46577F'),
   @('NotNowQuick',      0xE9E9, '3CC9B5', '1E8F8F'),
   @('NotNowMixer',      0xE767, 'F06FA0', 'C23B7A'),

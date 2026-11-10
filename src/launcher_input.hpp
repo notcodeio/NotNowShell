@@ -118,26 +118,18 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     return result;
 }
 // Footer gear: the two settings places, named by what they configure.
-// Footer terminal button and `[keys] terminal=`: `[launcher] terminal=` (a program name or path), else NotNow Terminal when it sits next to
-// the core, else Windows Terminal, else PowerShell. Click (and Ctrl+Shift+T) opens it as the user; the right-click menu also runs it
+// Footer terminal button and `[keys] terminal=`: `[launcher] terminal=` (a program name or path), else Windows Terminal,
+// else PowerShell. Click (and Ctrl+Shift+T) opens it as the user; the right-click menu also runs it
 // as administrator (the UAC prompt; "No" there is the user's answer, not a failure).
 static std::wstring terminalProgram() {
     auto configured = ini(host.config, L"launcher", L"terminal", L"");
     if (!configured.empty()) return configured;
-    wchar_t self[MAX_PATH];
-    GetModuleFileNameW(nullptr, self, MAX_PATH);
-    std::wstring ours = self;
-    ours.resize(ours.find_last_of(L"\\/") + 1);
-    ours += L"NotNowTerminal.exe";
-    if (GetFileAttributesW(ours.c_str()) != INVALID_FILE_ATTRIBUTES) return ours;
     wchar_t found[MAX_PATH];
     return SearchPathW(nullptr, L"wt.exe", nullptr, MAX_PATH, found, nullptr) ? L"wt.exe" : L"powershell.exe";
 }
 static void openTerminal(bool administrator) {
     auto program = terminalProgram();
-    auto arguments = L"--config \"" + std::wstring(host.config) + L"\""; // only NotNow Terminal reads it; other programs get none
-    bool ours = program.size() >= 18 && !_wcsicmp(program.c_str() + program.size() - 18, L"NotNowTerminal.exe");
-    run(window, program, ours ? arguments.c_str() : nullptr, administrator ? L"runas" : L"open");
+    run(window, program, nullptr, administrator ? L"runas" : L"open");
     hideWindow();
 }
 static void terminalMenu(const RECT& button) {

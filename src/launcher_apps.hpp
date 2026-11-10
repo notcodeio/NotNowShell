@@ -203,8 +203,8 @@ static void compose() {
         auto pos = s.find(L'=');
         if (pos != std::wstring::npos) {
             auto target = s.substr(pos + 1);
-            if (s.substr(0, pos) == L"File Manager") // Explorer cannot be started as a plain app when it is not the shell
-                if (target.empty() || (host.shell && !_wcsicmp(target.c_str(), L"explorer.exe"))) target = L"NotNowFiles.exe";
+            if (s.substr(0, pos) == L"File Manager")
+                if (target.empty()) target = L"explorer.exe";
             if (!target.empty()) {
                 apps.push_back({s.substr(0, pos), target});
                 apps.back().custom = s.substr(0, pos) != L"File Manager"; // that key is also the file manager setting

@@ -39,7 +39,7 @@ if ($Action -eq 'Status') {
     return
 }
 if ($Action -eq 'Enable' -or $Action -eq 'Plan') {
-    foreach ($name in @('NotNowSession.exe','NotNow.exe','NotNowFiles.exe','NotNowControl.exe','NotNowMixer.exe','NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe','NotNowSnip.exe','NotNowPeek.exe','NotNowOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll','notnow.ini')) {
+    foreach ($name in @('NotNowSession.exe','NotNow.exe','NotNowControl.exe','NotNowMixer.exe','NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe','NotNowSnip.exe','NotNowPeek.exe','NotNowOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll','notnow.ini')) {
         if (!(Test-Path -LiteralPath (Join-Path $buildRoot $name) -PathType Leaf)) { throw "Runtime file missing: $name. Build the selected directory first." }
     }
     if ($Action -eq 'Plan') {

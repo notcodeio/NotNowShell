@@ -241,8 +241,7 @@ inline std::wstring choiceLabel(const std::wstring& value) {
         {L"spacious", tr::SmartSpacious}, {L"horizontal", tr::SmartHorizontal}, {L"vertical", tr::SmartVertical},
         {L"columns", tr::MenuLayoutColumns}, {L"monocle", tr::MenuLayoutMonocle}, {L"top", tr::SettingsTop},
         {L"bottom", tr::SettingsBottom}, {L"left", tr::SettingsLeft}, {L"right", tr::SettingsRight},
-        {L"auto", tr::PrefAuto}, {L"en", tr::PrefEnglish}, {L"ru", tr::PrefRussian},
-        {L"NotNowFiles.exe", tr::FilesManagerNotNow}, {L"explorer.exe", tr::FilesManagerExplorer}
+        {L"auto", tr::PrefAuto}, {L"en", tr::PrefEnglish}, {L"ru", tr::PrefRussian}
     };
     auto found = labels.find(value);
     if (found != labels.end()) return tr::get(found->second);
@@ -282,9 +281,6 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
                : value == L"custom" ? tr::pick(L"Custom", L"Настраиваемые") : tr::pick(L"As they are", L"Как есть");
     if (field.section == L"appearance" && field.key == L"density")
         return value == L"compact" ? tr::pick(L"Compact", L"Плотные") : value == L"roomy" ? tr::pick(L"Roomy", L"Просторные") : tr::pick(L"Normal", L"Обычные");
-    if (field.section == L"applications" && field.key == L"File Manager")
-        return value == L"NotNowFiles.exe" ? tr::pick(L"NotNow Files (experimental)", L"NotNow Files (экспериментально)")
-                                                : tr::pick(L"Windows Explorer (default)", L"Проводник Windows (по умолчанию)");
     if (field.section == L"wallpapers" && field.key == L"livePause")
         return value == L"off" ? tr::pick(L"Never pause it", L"Не ставить на паузу")
                                : tr::pick(L"Pause while windows cover the desktop", L"Пауза, пока окна закрывают рабочий стол");
