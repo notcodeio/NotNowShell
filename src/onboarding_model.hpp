@@ -89,17 +89,18 @@ inline const std::vector<Section>& sections() {
           {L"Drag a window onto another panel to move it there.", L"\u041F\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u043E\u043A\u043D\u043E \u043D\u0430 \u0434\u0440\u0443\u0433\u0443\u044E \u043F\u0430\u043D\u0435\u043B\u044C, \u0447\u0442\u043E\u0431\u044B \u043F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C \u0435\u0433\u043E \u0442\u0443\u0434\u0430."}},
          {{L"Show all windows at once", L"\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0432\u0441\u0435 \u043E\u043A\u043D\u0430 \u0441\u0440\u0430\u0437\u0443", L"overview", L"Mod+Tab"}},
          {}},
-        // Looks (7.11.2026, market plan stage 2 item 8): theme packs; the
-        // "All settings" button opens the theme gallery (ThemesGroup 7 is redirected to Appearance, where the gallery is now).
-        {L"looks", 1, 7, L"\uE790", Art::Panel,
-         {L"Looks", L"\u041E\u0431\u0440\u0430\u0437\u044B"},
-         {L"A whole new desktop in one click: colours, panel and windows.", L"\u041D\u043E\u0432\u044B\u0439 \u0440\u0430\u0431\u043E\u0447\u0438\u0439 \u0441\u0442\u043E\u043B \u0432 \u043E\u0434\u0438\u043D \u0449\u0435\u043B\u0447\u043E\u043A: \u0446\u0432\u0435\u0442\u0430, \u043F\u0430\u043D\u0435\u043B\u044C \u0438 \u043E\u043A\u043D\u0430."},
-         {L"A look is a ready set: a colour theme, the shape of the panel and of the windows. Pick one in the theme gallery; the look you had comes back with one click.",
-          L"\u041E\u0431\u0440\u0430\u0437 \u2014 \u044D\u0442\u043E \u0433\u043E\u0442\u043E\u0432\u044B\u0439 \u043D\u0430\u0431\u043E\u0440: \u0446\u0432\u0435\u0442\u043E\u0432\u0430\u044F \u0442\u0435\u043C\u0430, \u0432\u0438\u0434 \u043F\u0430\u043D\u0435\u043B\u0438 \u0438 \u043E\u043A\u043E\u043D. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0435\u0433\u043E \u0432 \u0433\u0430\u043B\u0435\u0440\u0435\u0435 \u0442\u0435\u043C; \u043F\u0440\u0435\u0436\u043D\u0435\u0435 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442\u0441\u044F \u043E\u0434\u043D\u0438\u043C \u0449\u0435\u043B\u0447\u043A\u043E\u043C."},
-         {{L"Press \"All settings of the section\" and click a look.", L"\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u00AB\u0412\u0441\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0440\u0430\u0437\u0434\u0435\u043B\u0430\u00BB \u0438 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043E\u0431\u0440\u0430\u0437."}},
-         {{L"Open the settings", L"\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", L"settings", L"Mod+S"}},
-         {{L"windows", L"corners", L"Round, slightly round or square corners of windows.", L"\u0421\u043A\u0440\u0443\u0433\u043B\u0451\u043D\u043D\u044B\u0435, \u0441\u043B\u0435\u0433\u043A\u0430 \u0441\u043A\u0440\u0443\u0433\u043B\u0451\u043D\u043D\u044B\u0435 \u0438\u043B\u0438 \u043F\u0440\u044F\u043C\u044B\u0435 \u0443\u0433\u043B\u044B \u043E\u043A\u043E\u043D."},
-          {L"windows", L"inactiveOpacity", L"Windows not in front let the wallpaper through (100 = solid).", L"\u041E\u043A\u043D\u0430 \u043D\u0435 \u0432 \u0444\u043E\u043A\u0443\u0441\u0435 \u043F\u0440\u043E\u043F\u0443\u0441\u043A\u0430\u044E\u0442 \u043E\u0431\u043E\u0438 (100 \u2014 \u0441\u043F\u043B\u043E\u0448\u043D\u044B\u0435)."}}},
+        // Appearance / Style and themes (replaces legacy "looks")
+        // The "All settings" button opens the Appearance page in settings (which includes the full theme gallery).
+        {L"looks", 1, 0, L"\uE790", Art::Panel,
+         {L"Appearance", L"Внешний вид"},
+         {L"Theme, window style and panel look in one click.", L"Цветовая тема, стиль панели и вид окон."},
+         {L"Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.",
+          L"Выберите цветовую тему или настройте оформление окон и панели. В «Все настройки» доступна галерея готовых тем и создание своих оформлений."},
+         {{L"Press \"All settings of the section\" for theme gallery.", L"Нажмите «Все настройки раздела» для галереи тем."}},
+         {{L"Open the settings", L"Открыть настройки", L"settings", L"Mod+S"}},
+         {{L"appearance", L"palette", L"Colour theme of the shell.", L"Цветовая тема шелла."},
+          {L"windows", L"corners", L"Round, slightly round or square corners of windows.", L"Скруглённые, слегка скруглённые или прямые углы окон."},
+          {L"windows", L"inactiveOpacity", L"Windows not in front let the wallpaper through (100 = solid).", L"Окна не в фокусе пропускают обои (100 — сплошные)."}}},
         {L"panel", 1, 3, L"\uE90E", Art::Panel,
          {L"Panel", L"Панель"},
          {L"Programs, workspaces, tray and clock in one bar.", L"Программы, столы, трей и часы в одной полосе."},
@@ -186,7 +187,7 @@ inline int pageOfId(const std::wstring& id) {
     if (id == L"welcome") return WelcomePage;
     if (id == L"news") return NewsPage;
     for (size_t i = 0; i < sections().size(); ++i)
-        if (sections()[i].id == id) return FirstSection + (int)i;
+        if (sections()[i].id == id || (!wcscmp(sections()[i].id, L"looks") && id == L"appearance")) return FirstSection + (int)i;
     return -1;
 }
 inline std::wstring pick(const Line& line) { return tr::pick(line.en, line.ru); }
