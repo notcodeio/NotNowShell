@@ -3,7 +3,8 @@
 Lightweight Windows shell (C++17, Win32) with an Omarchy-style tiling manager, aimed at a Steam release. Language with the user: Russian.
 Read the matching file before touching a module:
 - how a module works, design decisions, "Guide window" -> `docs/ARCHITECTURE.md`
-- UI kit, motion, press rule, reduced motion -> `docs/UI-SYSTEM.md`
+- UI kit, motion, press rule, reduced motion -> `docs/UI-SYSTEM.md`; one-page design system (tokens, colour roles, states, icons, copy, checklist) -> `docs/DESIGN-SYSTEM.md` (+ visual `docs/design-system.html`)
+- pre-Steam audit and work plan -> `docs/AUDIT-STEAM-2026-11-10.md`, `docs/PLAN-WORK-2026-11.md`
 - unstable tests, crash dumps, perf, status log and open items -> `docs/INVESTIGATIONS.md`
 - rules for all agents, real-desktop testing (section 3) -> `AGENTS.md`
 
