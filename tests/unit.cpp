@@ -6,8 +6,6 @@
 #include "../src/rules_store.hpp"
 #include "../src/scratchpad.hpp"
 #include "../src/common.hpp"
-#include "../src/files_model.hpp"
-#include "../src/files_dnd.hpp"
 #include "../src/history.hpp"
 #include "../src/store_apps.hpp"
 #include "../src/config_transaction.hpp"
@@ -235,9 +233,6 @@ int main() {
     }
     check(listedProcess(L"brave.exe;Chrome.EXE", L"CHROME.exe") && listedProcess(L" mpv.exe ; vlc.exe", L"vlc.exe") && !listedProcess(L"brave.exe", L"dota2.exe") && !listedProcess(L"", L"brave.exe") && !listedProcess(L"brave.exe", L"brave.exe.old"),
           "keepHooks list matches image names exactly, ignoring case and spaces");
-    check(files::validLeaf(L"Пример.txt") && !files::validLeaf(L"..") && !files::validLeaf(L"a/b") &&
-              !files::validLeaf(L"trailing."),
-          "file rename boundaries");
     // A flyout anchor travels as one message result: any screen point (negative on a monitor left of the main one) survives.
     {
         POINT back{};
@@ -246,74 +241,8 @@ int main() {
         check(!unpackAnchor(0, back), "0 means no answer, even for the point 0,0");
         check(unpackAnchor(packAnchor({0, 0}), back) && back.x == 0 && back.y == 0, "the point 0,0 is an answer");
     }
-    // Drag and drop of files: the effect follows Ctrl/Shift, then the drive; only what the source allows is offered.
-    {
-        using namespace files::dnd;
-        check(chooseEffect(0, DROPEFFECT_COPY | DROPEFFECT_MOVE, true) == DROPEFFECT_MOVE, "a drag on the same drive moves");
-        check(chooseEffect(0, DROPEFFECT_COPY | DROPEFFECT_MOVE, false) == DROPEFFECT_COPY, "a drag to another drive copies");
-        check(chooseEffect(MK_CONTROL, DROPEFFECT_COPY | DROPEFFECT_MOVE, true) == DROPEFFECT_COPY, "Ctrl copies on the same drive");
-        check(chooseEffect(MK_SHIFT, DROPEFFECT_COPY | DROPEFFECT_MOVE, false) == DROPEFFECT_MOVE, "Shift moves to another drive");
-        check(chooseEffect(0, DROPEFFECT_COPY, true) == DROPEFFECT_COPY && chooseEffect(0, 0, true) == DROPEFFECT_NONE,
-              "an effect the source does not allow is not chosen");
-        check(sameVolume(L"C:\\a\\b.txt", L"c:\\x") && !sameVolume(L"C:\\a", L"D:\\a") && !sameVolume(L"\\\\server\\share\\f", L"C:\\a"),
-              "same drive is told by the letter, a network path is another volume");
-        check(parentOf(L"C:\\a\\b.txt") == L"C:\\a" && parentOf(L"nofolder").empty(), "the parent folder of a path");
-    }
-    auto packed = files::doubleNull({L"C:\\one.txt", L"C:\\two.txt"});
-    check(packed.size() > 2 && packed.back() == 0 && packed[packed.size() - 2] == 0,
-          "shell file list double terminator");
-    wchar_t temp[MAX_PATH], unique[MAX_PATH];
+    wchar_t temp[MAX_PATH];
     GetTempPathW(MAX_PATH, temp);
-    check(GetTempFileNameW(temp, L"WOF", 0, unique) != 0, "file model fixture reserved");
-    DeleteFileW(unique);
-    check(CreateDirectoryW(unique, nullptr) != 0, "file model fixture directory created");
-    std::wstring dir = unique;
-    check(CreateDirectoryW((dir + L"\\z-folder").c_str(), nullptr) != 0, "file model subfolder created");
-    for (auto name : {L"a.txt", L"Пример.txt", L"hidden.txt"}) {
-        auto path = dir + L"\\" + name;
-        auto file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-        check(file != INVALID_HANDLE_VALUE, "file model fixture file created");
-        CloseHandle(file);
-    }
-    SetFileAttributesW((dir + L"\\hidden.txt").c_str(), FILE_ATTRIBUTE_HIDDEN);
-    std::vector<files::Entry> listing;
-    DWORD error = 0;
-    check(files::list(dir, false, listing, error) && listing.size() == 3 && listing.front().directory(),
-          "directory listing hides hidden entries and sorts folders first");
-    check(files::list(dir, true, listing, error) && listing.size() == 4,
-          "directory listing includes hidden entries on request");
-    check(!files::list(dir + L"\\missing", false, listing, error) && error != 0, "missing directory reports an error");
-    for (auto name : {L"CON", L"con.txt", L"AUX.log", L"NUL", L"PRN.tar.gz", L"COM1", L"lpt9.txt", L"COM¹.log", L"LPT²",
-                      L"CONIN$", L"CONOUT$.txt", L"a\nb", L"a\tb", L"CON .txt"})
-        check(!files::validLeaf(name), "reserved device or control character rejected");
-    check(files::validLeaf(L"COM10.txt") && files::validLeaf(L"console.txt") && files::validLeaf(L"LPT0"),
-          "ordinary names resembling devices accepted");
-    check(!files::validLeaf(std::wstring(L"a\0b", 3)) && !files::validLeaf(std::wstring(256, L'x')),
-          "embedded NUL and oversized leaf rejected");
-    check(files::createFolder(dir, L"Новая папка", error) && error == 0, "file manager creates Unicode folder");
-    check(!files::createFolder(dir, L"Новая папка", error) && error == ERROR_ALREADY_EXISTS,
-          "folder collision reports error without replacing content");
-    check(files::rename(dir, L"Новая папка", L"Переименовано", error) && error == 0,
-          "file manager renames Unicode folder");
-    check(!files::rename(dir, L"a.txt", L"Пример.txt", error) && error != 0,
-          "rename refuses to overwrite existing file");
-    check(GetFileAttributesW((dir + L"\\a.txt").c_str()) != INVALID_FILE_ATTRIBUTES &&
-              GetFileAttributesW((dir + L"\\Пример.txt").c_str()) != INVALID_FILE_ATTRIBUTES,
-          "rename collision preserves both originals");
-    check(!files::rename(dir, L"a.txt", L"../escape", error) && error == ERROR_INVALID_NAME,
-          "rename cannot escape chosen directory");
-    check(!files::createFolder(dir, L"NUL.txt", error) && error == ERROR_INVALID_NAME,
-          "folder creation rejects device before filesystem call");
-    check(files::rename(dir, L"a.txt", L"проверка.txt", error) && files::rename(dir, L"проверка.txt", L"a.txt", error),
-          "file rename Unicode round trip");
-    check(RemoveDirectoryW((dir + L"\\Переименовано").c_str()) != 0, "write operation fixture removed");
-    for (auto name : {L"a.txt", L"Пример.txt", L"hidden.txt"}) {
-        auto path = dir + L"\\" + name;
-        SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
-        DeleteFileW(path.c_str());
-    }
-    RemoveDirectoryW((dir + L"\\z-folder").c_str());
-    check(RemoveDirectoryW(dir.c_str()) != 0, "file model fixture removed");
     check(matchScore(L"Windows Terminal", L"wtr") >= 0, "fuzzy subsequence");
     check(matchScore(L"Notepad", L"xyz") == -1, "nonmatch");
     check(matchScore(L"Terminal", L"term") > matchScore(L"Other terminal", L"term"), "prefix ranking");

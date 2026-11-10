@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 if(!$OutputPath){$OutputPath=Join-Path $PSScriptRoot ('reports\{0}-{1}.json' -f (Get-Date -Format yyyyMMdd-HHmmss),($Label -replace '[^a-zA-Z0-9_-]','_'))}
 $previous=@{};$data=@();$timer=[Diagnostics.Stopwatch]::StartNew()
 function ProcessSample {
-    foreach($p in @(Get-Process -Name NotNow,NotNowFiles,NotNowControl,NotNowApps,NotNowSession,explorer,dwm -ErrorAction SilentlyContinue)){
+    foreach($p in @(Get-Process -Name NotNow,NotNowControl,NotNowApps,NotNowSession,explorer,dwm -ErrorAction SilentlyContinue)){
         try{$started=$null;$totalCPU=$null;$errorText=$null
             try{$started=$p.StartTime.ToUniversalTime().ToString('o');$totalCPU=$p.TotalProcessorTime.TotalMilliseconds}catch{$errorText=$_.Exception.Message}
             $working=$p.WorkingSet64;$private=$p.PrivateMemorySize64

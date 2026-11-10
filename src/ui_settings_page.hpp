@@ -1646,7 +1646,6 @@ public:
     std::wstring summaryFor(int index) const {
         static const wchar_t* keys[GroupCount][2] = {{L"appearance", L"palette"}, {L"windows", L"layout"}, {L"keys", L"modifier"},
                                                      {L"appearance", L"panelPosition"}, {nullptr, nullptr}, {nullptr, nullptr}};
-        if (index == ExperimentalGroup) return !_wcsicmp(read(L"applications", L"File Manager", L"explorer.exe").c_str(), L"NotNowFiles.exe") ? L"Files" : L"";
         if (index == AboutGroup) return product::Version;
         if (index < 0 || index >= GroupCount || !keys[index][0]) return L"";
         for (const auto& field : fields())

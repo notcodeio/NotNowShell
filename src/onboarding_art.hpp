@@ -141,23 +141,6 @@ inline void draw(const ui::Canvas& c, const RECT& card, Art kind) {
             sc.accentBox(162, 114, 92, 5, 2.5f, 1.f);
             sc.circle(254, 116.5f, 6, c.st.accent);
             break;
-        case Art::Files:
-            sc.box(10, 10, 84, 124, 8, sc.tint(10));
-            for (int i = 0; i < 5; ++i) sc.box(20, 22 + i * 20, 54, 5, 2.5f, sc.tint(i == 1 ? 55 : 30));
-            for (int i = 0; i < 6; ++i) {
-                float y = 14 + i * 20;
-                if (i == 2) sc.accentBox(102, y, 206, 18, 5, .2f);
-                sc.box(110, y + 4, 10, 10, 3, i == 2 ? c.st.accent : sc.tint(34));
-                sc.box(128, y + 7, 90 + (i % 3) * 22, 4, 2, sc.tint(i == 2 ? 55 : 32));
-            }
-            sc.box(318, 10, 152, 124, 8, c.st.bg);
-            sc.outline(318, 10, 152, 124, 8, c.fg(ui::alpha::Border));
-            sc.box(328, 20, 132, 74, 6, sc.tint(18));
-            sc.circle(350, 40, 8, c.st.accent, .9f);
-            sc.box(328, 70, 132, 24, 6, sc.tint(30));
-            sc.box(328, 104, 90, 5, 2.5f, sc.tint(45));
-            sc.box(328, 115, 60, 4, 2, sc.tint(28));
-            break;
         case Art::Keyboard: {
             const int counts[] = {12, 11, 10, 0};
             for (int row = 0; row < 4; ++row) {
@@ -203,18 +186,6 @@ inline void draw(const ui::Canvas& c, const RECT& card, Art kind) {
                 sc.window(x + 80, 36, 62, 40, false, 1);
                 if (i != 2) sc.window(x + 10, 84, 132, 40, false, 2);
             }
-            break;
-        case Art::Terminal:
-            sc.box(70, 10, 340, 124, 8, c.st.bg);
-            sc.outline(70, 10, 340, 124, 8, c.fg(ui::alpha::Border));
-            sc.box(70, 10, 340, 22, 8, sc.tint(14));
-            for (int i = 0; i < 3; ++i) sc.circle(84 + i * 14, 21, 3.5f, sc.tint(40));
-            sc.label(L">", 80, 44, 14, 18, ui::font::Label, c.st.accent);
-            sc.box(100, 51, 120, 4, 2, sc.tint(55));
-            sc.box(80, 70, 190, 4, 2, sc.tint(28));
-            sc.box(80, 82, 150, 4, 2, sc.tint(28));
-            sc.label(L">", 80, 98, 14, 18, ui::font::Label, c.st.accent);
-            sc.accentBox(100, 100, 8, 14, 2, 1.f);
             break;
         case Art::Clipboard: // a card with a list of copied things, the first one picked
             sc.window(10, 10, 225, 124, false, 2);

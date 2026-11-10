@@ -283,10 +283,7 @@ static void filter(bool keepSelection) {
     InvalidateRect(window, nullptr, FALSE);
 }
 static void revealFile(const std::wstring& path) {
-    auto folder = path.substr(0, path.find_last_of(L'\\'));
-    // Without Explorer as the shell explorer.exe would start a new desktop: NotNow Files opens the folder then.
-    if (host.shell) run(window, L"NotNowFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + folder + L"\"").c_str());
-    else run(window, L"explorer.exe", (L"/select,\"" + path + L"\"").c_str());
+    run(window, L"explorer.exe", (L"/select,\"" + path + L"\"").c_str());
 }
 static void copyText(const std::wstring& text) {
     if (!OpenClipboard(window)) return;

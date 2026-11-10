@@ -25,8 +25,6 @@ static void execute() {
         }
         if (alt) copyText(hit.target);
         else if (ctrl) revealFile(hit.target);
-        else if (hit.dir && host.shell)
-            run(window, L"NotNowFiles.exe", (L"--config \"" + std::wstring(host.config) + L"\" \"" + hit.target + L"\"").c_str());
         else
             run(window, hit.target); // worker thread; a failure comes back as EV_LAUNCH_FAILED
         hideWindow();
@@ -42,7 +40,6 @@ static void execute() {
             fallbackGroups.manage(device,host,window);
             menuOpen=false;hideWindow();return;
         }
-        auto arguments = L"--config \"" + std::wstring(host.config) + L"\"";
         bool launched = false;
         if (target.rfind(L"action:", 0) == 0) {
             int action = target == L"action:ribbon-previous" ? FocusPrevious
@@ -60,7 +57,7 @@ static void execute() {
             auto activation = L"--activate \"" + target.substr(6) + L"\" --language " + (tr::russian() ? L"ru" : L"en");
             launched = run(window, L"NotNowApps.exe", activation.c_str());
         } else
-            launched = run(window, target, target == L"NotNowFiles.exe" ? arguments.c_str() : nullptr);
+            launched = run(window, target);
         if (launched && GetPrivateProfileIntW(L"launcher", L"history", 1, host.config)) {
             history::record(recent, target);
             history::save(std::wstring(host.config) + L".history.ini", recent);

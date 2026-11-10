@@ -37,8 +37,6 @@ try {
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
         if ($LASTEXITCODE) { throw "Module build failed: $module" }
     }
-    & $Compiler c++ @common src/files.cpp assets/icons/NotNowFiles.rc -o "$out\NotNowFiles.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
-    if ($LASTEXITCODE) { throw 'File manager build failed' }
     & $Compiler c++ @common src/control.cpp assets/icons/NotNowControl.rc -o "$out\NotNowControl.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -liphlpapi -lpowrprof -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'System controls build failed' }
     & $Compiler c++ @common src/mixer.cpp assets/icons/NotNowMixer.rc -o "$out\NotNowMixer.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -lversion -loleacc -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
@@ -58,8 +56,6 @@ try {
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
     & $Compiler c++ @common src/snip.cpp assets/icons/NotNowSnip.rc -o "$out\NotNowSnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
-    & $Compiler c++ @common src/terminal.cpp assets/icons/NotNowTerminal.rc -o "$out\NotNowTerminal.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
-    if ($LASTEXITCODE) { throw 'Terminal build failed' }
     & $Compiler c++ @common src/onboarding.cpp assets/icons/NotNowOnboarding.rc -o "$out\NotNowOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\onboarding') -Destination $out -Recurse -Force
@@ -87,14 +83,6 @@ try {
             & "$out\onboarding-tests.exe" "$out\NotNowOnboarding.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Learning centre tests failed' }
         } -Requires @("$out\onboarding-tests.exe","$out\NotNowOnboarding.exe","$out\NotNow.exe")
-        Invoke-TestStep 'Terminal test build failed' {
-            & $Compiler c++ @common tests/terminal.cpp -o "$out\terminal-tests.exe" -municode @libs
-            if ($LASTEXITCODE) { throw 'Terminal test build failed' }
-        } -Produces "$out\terminal-tests.exe"
-        Invoke-TestStep 'Terminal tests failed' {
-            & "$out\terminal-tests.exe" "$out\NotNowTerminal.exe"
-            if ($LASTEXITCODE) { throw 'Terminal tests failed' }
-        } -Requires @("$out\terminal-tests.exe","$out\NotNowTerminal.exe")
         Invoke-TestStep 'Test build failed' {
             & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
             if ($LASTEXITCODE) { throw 'Test build failed' }
@@ -215,32 +203,6 @@ try {
             & "$out\audio-tests.exe"
             if ($LASTEXITCODE) { throw 'Audio tests failed' }
         } -Requires @("$out\audio-tests.exe")
-        Invoke-TestStep 'Clipboard test build failed' {
-            & $Compiler c++ @common tests/files_clipboard.cpp -o "$out\files-clipboard-tests.exe" -municode @libs
-            if ($LASTEXITCODE) { throw 'Clipboard test build failed' }
-        } -Produces "$out\files-clipboard-tests.exe"
-        if ($ElevateClipboardTests) {
-            Invoke-TestStep 'Elevated clipboard tests failed' {
-            $clipboardLog = Join-Path $out 'files-clipboard-test.log'
-            $clipboardProcess = Start-Process -FilePath "$out\files-clipboard-tests.exe" -ArgumentList ('"'+$out+'\NotNowFiles.exe"'),('"'+$clipboardLog+'"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
-            if ($clipboardProcess.ExitCode) { throw "Clipboard tests failed: $($clipboardProcess.ExitCode)" }
-            Get-Content -LiteralPath $clipboardLog
-            if (Select-String -LiteralPath $clipboardLog -Pattern '^SKIP' -Quiet) { throw 'Elevated clipboard test did not execute' }
-            } -Requires @("$out\files-clipboard-tests.exe","$out\NotNowFiles.exe")
-        } else {
-            Invoke-TestStep 'Clipboard tests failed' {
-                & "$out\files-clipboard-tests.exe" "$out\NotNowFiles.exe"
-                if ($LASTEXITCODE) { throw 'Clipboard tests failed' }
-            } -Requires @("$out\files-clipboard-tests.exe","$out\NotNowFiles.exe")
-        }
-        Invoke-TestStep 'Files UI test build failed' {
-            & $Compiler c++ @common tests/files_ui.cpp -o "$out\files-ui-tests.exe" -municode @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
-            if ($LASTEXITCODE) { throw 'Files UI test build failed' }
-        } -Produces "$out\files-ui-tests.exe"
-        Invoke-TestStep 'Files UI tests failed' {
-            & "$out\files-ui-tests.exe"
-            if ($LASTEXITCODE) { throw 'Files UI tests failed' }
-        } -Requires @("$out\files-ui-tests.exe")
         # Manual QA helper: three plain windows for trying layouts by hand (not run automatically).
         Invoke-TestStep 'Live fixture build failed' {
             & $Compiler c++ @common tests/live-fixtures.cpp -o "$out\live-fixtures.exe" -municode '-Wl,--subsystem,windows' @libs
@@ -338,7 +300,7 @@ try {
     if ($Applications) {
         & $Compiler c++ @common tests/tiling_applications.cpp -o "$out\tiling-application-tests.exe" -municode @libs -limm32
         if ($LASTEXITCODE) { throw 'Application compatibility harness build failed' }
-        & "$out\tiling-application-tests.exe" "$out\NotNow.exe" ([IO.Path]::GetFullPath($Browser)) $ApplicationWindows $ApplicationIdleSeconds "$out\NotNowFiles.exe" | Tee-Object -FilePath "$out\tiling-applications-tests.log"
+        & "$out\tiling-application-tests.exe" "$out\NotNow.exe" ([IO.Path]::GetFullPath($Browser)) $ApplicationWindows $ApplicationIdleSeconds | Tee-Object -FilePath "$out\tiling-applications-tests.log"
         if ($LASTEXITCODE) { throw 'Real application compatibility checks failed' }
     }
     if ($Performance) {

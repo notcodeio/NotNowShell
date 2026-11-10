@@ -22,7 +22,7 @@
 #include <mutex>
 #include <thread>
 // Quick preview (Space on a file; `[peek]` in the INI). One exe, one window, written on top of Windows APIs only:
-//   NotNowPeek.exe --path <file or folder>                      the Space key of NotNowFiles
+//   NotNowPeek.exe --path <file or folder>
 //   NotNowPeek.exe --explorer --hwnd <window> --focus <control>  the Space key in Windows Explorer / on the desktop (the launcher
 //                                                                   module's keyboard hook starts it; the selected item is asked
 //                                                                   from the shell window it names)

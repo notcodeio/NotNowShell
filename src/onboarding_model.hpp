@@ -10,7 +10,7 @@
 namespace onboarding {
 // Pages: 0 = welcome, 1 = what's new, 2.. = the sections below (in the order of the list).
 constexpr int WelcomePage = 0, NewsPage = 1, FirstSection = 2;
-enum class Art { Tiling, Spaces, Pin, Drag, Overview, Panel, Launcher, Quick, Files, Keyboard, Snip, Terminal, Clipboard, Welcome, News };
+enum class Art { Tiling, Spaces, Pin, Drag, Overview, Panel, Launcher, Quick, Keyboard, Snip, Clipboard, Welcome, News };
 struct Key {
     const wchar_t *en, *ru;       // what the key does
     const wchar_t *key, *fallback; // [keys] name and its default, as the settings page has them
@@ -133,15 +133,6 @@ inline const std::vector<Section>& sections() {
          {{L"Open quick settings", L"Открыть быстрые настройки", L"quick", L"Mod+A"},
           {L"Open the notification center", L"Открыть центр уведомлений", L"center", L"Mod+N"}},
          {{L"notifications", L"systemToasts", L"Notifications of programs appear as a card near the panel.", L"Уведомления программ появляются карточкой у панели."}, {L"notifications", L"hideSystem", L"The standard Windows banner is not shown.", L"Стандартный баннер Windows не показывается."}, {L"media", L"mode", L"A player card with the track that is playing.", L"Карточка плеера с играющим треком."}}},
-        {L"files", 2, 9, L"\uE838", Art::Files,
-         {L"Files", L"Файлы"},
-         {L"Browse folders and glance into a file with Space.", L"Смотрите папки и заглядывайте в файл по клавише Space."},
-         {L"Press the files key to open your file manager. Select a file and press Space: a quick preview opens for pictures, video and documents, and no program has to start.",
-          L"Нажмите клавишу файлов, и откроется файловый менеджер. Выберите файл и нажмите Space: откроется быстрый предпросмотр картинки, видео или документа, и запускать программу не нужно."},
-         {},
-         {{L"Open the file manager", L"Открыть файловый менеджер", L"files", L"Mod+E"},
-          {L"Quick preview of the selected file", L"Быстрый предпросмотр выбранного файла", L"peek", L"Space"}},
-         {{L"peek", L"enabled", L"Space opens a preview of the selected file.", L"Space открывает предпросмотр выбранного файла."}, {L"peek", L"explorer", L"Works in Windows Explorer and on the desktop too.", L"Работает также в Проводнике и на рабочем столе."}}},
         // Windows' own tool stays the default (3.11.2026, owner); this page says what NotNow's does better and switches it on.
         {L"snip", 2, 12, L"\uE722", Art::Snip,
          {L"Screenshots and recording", L"\u0421\u043D\u0438\u043C\u043A\u0438 \u0438 \u0437\u0430\u043F\u0438\u0441\u044C \u044D\u043A\u0440\u0430\u043D\u0430"},
@@ -161,14 +152,6 @@ inline const std::vector<Section>& sections() {
           L"Небольшая клавиатура с английской и русской раскладками остаётся на экране и не забирает фокус у программы, в которую вы печатаете. Откройте её в быстрых настройках, перетащите куда угодно и меняйте размер за края."},
          {},
          {{L"Open quick settings", L"Открыть быстрые настройки", L"quick", L"Mod+A"}},
-         {}},
-        {L"terminal", 2, 2, L"", Art::Terminal,
-         {L"Terminal", L"Терминал"},
-         {L"A command line one key away.", L"Командная строка в одно нажатие."},
-         {L"Press the terminal key and a command window opens at once, in the colours of your theme. It has tabs, runs PowerShell, the classic command prompt or any other shell you have, and takes very little memory. In Files, the same window opens right in the current folder.",
-          L"Нажмите клавишу терминала, и сразу откроется окно командной строки в цветах вашей темы. В нём есть вкладки, работает PowerShell, классическая командная строка и любая другая оболочка, а памяти он занимает совсем немного. В «Файлах» такое же окно открывается сразу в текущей папке."},
-         {},
-         {{L"Open the terminal", L"Открыть терминал", L"terminal", L"Mod+Enter"}},
          {}},
         {L"clipboard", 2, 8, L"", Art::Clipboard,
          {L"Clipboard", L"Буфер обмена"},

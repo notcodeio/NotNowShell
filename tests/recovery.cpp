@@ -335,6 +335,39 @@ int wmain(int argc, wchar_t** argv) {
         check(put(L"\"C:\\Other Folder\\NotNow.exe\" --user-config"), "cleanup: foreign Run entry written");
         check(runToEnd(L"--uninstall-cleanup --autostart-key \"" + runKey + L"\"") == 0 && present(),
               "cleanup: another copy's sign-in entry stays");
+
+        // Terminal delegation cleanup: if NotNow Terminal was default terminal, delegation keys are cleared
+        std::wstring consoleKey = L"Software\\NotNowRecoveryTest" + std::to_wstring(GetCurrentProcessId()) + L"\\ConsoleStartup";
+        static const wchar_t* ClsidTerminal = L"{7C1D5E24-3B6A-4F0E-9D7A-5E8B1C2A4F60}";
+        static const wchar_t* ClsidConsoleHost = L"{B23D10C0-E52E-411E-9D5B-C09FDF709C7D}";
+        auto putTerminalKeys = [&](const wchar_t* termClsid) {
+            RegSetKeyValueW(HKEY_CURRENT_USER, consoleKey.c_str(), L"DelegationConsole", REG_SZ, ClsidConsoleHost,
+                            DWORD((wcslen(ClsidConsoleHost) + 1) * sizeof(wchar_t)));
+            RegSetKeyValueW(HKEY_CURRENT_USER, consoleKey.c_str(), L"DelegationTerminal", REG_SZ, termClsid,
+                            DWORD((wcslen(termClsid) + 1) * sizeof(wchar_t)));
+        };
+        auto termPresent = [&] {
+            DWORD bytes = 0;
+            return RegGetValueW(HKEY_CURRENT_USER, consoleKey.c_str(), L"DelegationTerminal", RRF_RT_REG_SZ, nullptr, nullptr, &bytes) == ERROR_SUCCESS;
+        };
+        putTerminalKeys(ClsidTerminal);
+        check(termPresent(), "cleanup: terminal delegation test keys written");
+        check(runToEnd(L"--uninstall-cleanup --autostart-key \"" + runKey + L"\" --console-key \"" + consoleKey + L"\"") == 0 && !termPresent(),
+              "cleanup: NotNow Terminal delegation keys removed");
+        putTerminalKeys(L"{00000000-0000-0000-0000-000000000000}");
+        check(runToEnd(L"--uninstall-cleanup --autostart-key \"" + runKey + L"\" --console-key \"" + consoleKey + L"\"") == 0 && termPresent(),
+              "cleanup: foreign terminal delegation keys preserved");
+        putTerminalKeys(ClsidTerminal);
+        check(termPresent(), "normal start: terminal delegation test keys written");
+        {
+            auto pi = spawn(L"--config \"" + config + L"\" --console-key \"" + consoleKey + L"\"");
+            check(until([&] { return !termPresent(); }), "normal start: NotNow Terminal delegation keys removed");
+            if (auto ctrl = FindWindowW(L"NotNow.Controller", nullptr)) PostMessageW(ctrl, WM_CLOSE, 0, 0);
+            WaitForSingleObject(pi.hProcess, 5000);
+            CloseHandle(pi.hProcess);
+            CloseHandle(pi.hThread);
+        }
+
         RegDeleteTreeW(HKEY_CURRENT_USER, (L"Software\\NotNowRecoveryTest" + std::to_wstring(GetCurrentProcessId())).c_str());
     }
 
