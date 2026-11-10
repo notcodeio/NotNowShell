@@ -12,7 +12,7 @@
   не останавливать без разрешения владельца** (автоматическая защита это и так запрещает).
 
 ## Параллельно идёт другая работа — не пересекаться
-Antigravity вырезает NotNow Files и NotNow Terminal (`docs/TASK-ANTIGRAVITY-remove-files-terminal.md`). Пока она не
+Antigravity вырезает NotNow Files и NotNow Terminal (`docs/TASK-ANTIGRAVITY-remove-files-terminal.md [удалён, см. историю git]`). Пока она не
 закоммичена, **не трогай**: `src/launcher*`, `src/main.cpp`, `src/ui_settings_*`, `src/onboarding*`, `src/files*`,
 `src/terminal*`, `src/peek.cpp`, `build.ps1`, `CMakeLists.txt`, `package*.ps1`, `config/notnow*.ini`, `src/strings.hpp`.
 Перед каждым этапом смотри `git status` и `git log -3`: когда появится коммит Antigravity, этап Б разблокирован.
