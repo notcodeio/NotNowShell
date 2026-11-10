@@ -145,6 +145,14 @@ inline void externalMoves(const std::vector<monitorid::Entry>& previous) {
 
 inline void position(Client& client, layout::Rect target) {
     if (!valid(client)) return;
+    if (liveResizing) { // a border is being dragged: the others follow at once, no retry bookkeeping; the held window is left alone
+        if (client.w == dragging || IsZoomed(client.w)) return;
+        RECT outer{};
+        if (!GetWindowRect(client.w, &outer)) return;
+        RECT expected = visibleTarget(client, outer, RECT{target.x, target.y, target.x + target.w, target.y + target.h});
+        if (!EqualRect(&outer, &expected)) placeTile(client.w, expected);
+        return;
+    }
     if (keepUserMaximized(client, RECT{target.x,target.y,target.x+target.w,target.y+target.h})) return;
     if (IsZoomed(client.w)) {
         auto now = GetTickCount64();
