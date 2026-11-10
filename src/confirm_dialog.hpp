@@ -2,7 +2,7 @@
 #include "ui_kit.hpp"
 #include "vsync.hpp"
 
-// The modal question of NotNow Files for what cannot be undone (empty the recycle bin, delete permanently).
+// The modal question of the app for what cannot be undone (empty the recycle bin, delete permanently).
 // A card centred over Files: title, text, a destructive button and Cancel. Files is disabled while it is open (a
 // real modal loop, like a system dialog), Enter presses the focused button (Cancel first: an irreversible action
 // is never one stray Enter away), Tab/arrows move the focus, Esc cancels, the card can be dragged by its body.

@@ -14,9 +14,10 @@
 #include "ui_tooltip.hpp"
 #include "ui_menu.hpp"
 #include "ui_menu_pages.hpp"
-#include "files_dialog.hpp"
+#include "confirm_dialog.hpp"
 #include "strings.hpp"
 #include "task_notifications.hpp"
+#include "toast_banner.hpp"
 #include <winsock2.h>
 #include <iphlpapi.h>
 #include "vsync.hpp"

@@ -1,7 +1,7 @@
 #pragma once
-// A message or a question in the card of the app (files_dialog.hpp) instead of a system MessageBox. Falls back to
+// A message or a question in the card of the app (confirm_dialog.hpp) instead of a system MessageBox. Falls back to
 // MessageBox when Direct2D is not available, so the text is never lost. Returns true for the confirm answer.
-#include "files_dialog.hpp"
+#include "confirm_dialog.hpp"
 namespace ui {
 inline bool notice(const wchar_t* config, HWND owner, const std::wstring& text, const std::wstring& confirm,
                    const std::wstring& cancel = L"") {

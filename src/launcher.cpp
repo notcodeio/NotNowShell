@@ -551,7 +551,7 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 13);
     if (snipKeys) bind(w, 13, config, L"snipKey", L"PrintScreen", shell);
     unbind(w, 14);
-    bind(w, 14, config, L"terminal", L"Mod+Enter", shell); // NotNow Terminal
+    bind(w, 14, config, L"terminal", L"Mod+Enter", shell); // Windows Terminal / PowerShell
     unbind(w, 10);
     bind(w, 10, config, L"files", L"Mod+E", shell); // Win+E opens the chosen file manager, not Explorer
     bindBlocked(w, config, shell);

@@ -776,7 +776,7 @@ void activate(int id, int arg) {
 
         addPreset(L"aether", L"NotNow Shell Dark");
         addPreset(L"light", L"NotNow Shell Light");
-        addPreset(L"material", tr::pick(L"Wallpaper colours (Material)", L"Под цвет обоев (Material)"));
+        addPreset(L"material", L"Material (wallpaper)");
         addPreset(L"clarity", L"Liquid");
 
         for (size_t i = 0; i < packs.size(); ++i) {

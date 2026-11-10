@@ -73,7 +73,7 @@ inline tr::Id fieldLabel(const Field& field) {
         {L"modules/windows", tr::SettingsWindowsModule}, {L"modules/panel", tr::SettingsPanelModule},
         {L"modules/launcher", tr::SettingsLauncherModule}, {L"modules/tray", tr::SettingsTrayModule},
         {L"mouse/workspaceWheel", tr::SettingsWheel}, {L"mouse/taskMiddleClose", tr::SettingsMiddle}, {L"mouse/taskClickMinimize", tr::TaskClickMinimize}, {L"mouse/taskPreview", tr::TaskPreview}, {L"mouse/taskGroup", tr::TaskGroup}, {L"windows/dragPreview", tr::DragPreview}, {L"mouse/taskAllSpaces", tr::TaskAllSpaces}, {L"keys/winNumbersTasks", tr::TaskWinNumbers},
-        {L"tray/collapse", tr::PrefCollapse}, {L"tray/takeover", tr::PrefTakeover},
+        {L"tray/collapse", tr::PrefCollapse},
         {L"tray/pinned", tr::PrefPinned}, {L"tray/layout", tr::PrefKeyboard},
         {L"tray/network", tr::MenuNetwork}, {L"tray/sound", tr::MenuSound},
         {L"tray/battery", tr::PrefBattery}, {L"quick/devices", tr::QuickDevices}, {L"tray/files", tr::MenuFiles}, {L"tray/quick", tr::PrefQuickSettings},
@@ -106,7 +106,6 @@ inline std::wstring fieldName(const Field& field) {
         {L"windows/smartMinWidth", {L"Comfortable window width", L"Удобная ширина окна"}},
         {L"windows/smartMinHeight", {L"Comfortable window height", L"Удобная высота окна"}},
         {L"mouse/workspaceWheel", {L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью переключает рабочие столы"}},
-        {L"tray/takeover", {L"Program icons (tray) in the NotNow panel", L"Значки программ (трей) в панели NotNow"}},
         {L"modules/windows", {L"Window management (tiling)", L"Управление окнами (авто-раскладка)"}},
         {L"modules/tray", {L"Tray in the panel", L"Трей в панели"}},
         {L"launcher/games", {L"More games for the Games tab", L"Дополнительные игры для вкладки «Игры»"}},
@@ -114,7 +113,6 @@ inline std::wstring fieldName(const Field& field) {
         {L"launcher/fileIndexExclude", {L"Folders left out of the file search", L"Папки, которые не искать"}},
         {L"launcher/fileContentFolders", {L"Folders to search inside files (empty = your user folder)", L"Папки для поиска по тексту внутри файлов (пусто — ваша папка)"}},
         {L"launcher/refreshSeconds", {L"Refresh the program list, seconds", L"Обновлять список программ, секунд"}},
-        {L"general/mode", {L"Windows takeover", L"Насколько оболочка заменяет Windows"}},
         {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
         {L"appearance/panelAutoHide", {L"Hide the panel", L"Скрывать панель"}},
         {L"appearance/panelLength", {L"Panel length", L"Длина панели"}},
@@ -126,8 +124,8 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/clipboard", {L"Clipboard history (turn it on in Privacy)", L"История буфера обмена (включается в «Приватности»)"}},
         {L"keys/snipKey", {L"Second screenshot key (works in games too)", L"Вторая клавиша снимка (работает и в играх)"}},
         {L"keys/run", {L"Run a command (opens the launcher)", L"Выполнить команду (открывает лаунчер)"}},
-        {L"keys/terminal", {L"Terminal (NotNow Terminal)", L"Терминал (NotNow Terminal)"}},
-        {L"peek/enabled", {L"Quick preview on Space (NotNow Files)", L"Быстрый предпросмотр по Space (NotNow Files)"}},
+        {L"keys/terminal", {L"Terminal (Windows Terminal)", L"Терминал (Windows Terminal)"}},
+        {L"peek/enabled", {L"Quick preview on Space", L"Быстрый предпросмотр по Space"}},
         {L"keys/peek", {L"Quick preview key", L"Клавиша быстрого предпросмотра"}},
         {L"peek/explorer", {L"Quick preview on Space in Windows Explorer and on the desktop", L"Быстрый предпросмотр по Space в Проводнике и на рабочем столе"}},
         {L"game/keepHooks", {L"Programs whose full screen is no game (NotNow shortcuts keep working there)", L"Программы, у которых полный экран — не игра (там работают сочетания NotNow)"}},
@@ -138,7 +136,6 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},
         {L"tray/speed", {L"Network speed (download and upload)", L"Скорость сети (загрузка и отдача)"}},
-        {L"explorer/hideTaskbar", {L"Hide the Windows taskbar while NotNow Shell runs", L"Скрывать панель задач Windows, пока работает NotNow Shell"}},
         {L"explorer/startMenu", {L"Keep the Windows Start menu (Win key) with the taskbar hidden", L"Оставить меню «Пуск» Windows (клавиша Win) при скрытой панели задач"}},
         {L"notifications/keepHistory", {L"Keep the notification history on disk", L"Хранить историю уведомлений на диске"}},
         {L"clipboard/enabled", {L"Keep a clipboard history", L"Вести историю буфера обмена"}},
@@ -156,7 +153,6 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},
         {L"keys/scratchpad3", {L"Scratchpad 3", L"Плавающая консоль 3"}},
         {L"windows/autoMinimizeGames", {L"Minimize borderless games on focus loss", L"Сворачивать игры без рамки при потере фокуса"}},
-        {L"windows/disableSnap", {L"Turn off Windows Snap and Task View while NotNow Shell runs", L"Отключить Snap и Task View Windows, пока работает NotNow Shell"}},
         {L"windows/motionLimit", {L"How many windows glide at once (0 = none)", L"Сколько окон скользит одновременно (0 — ни одно)"}},
         {L"wallpapers/default", {L"Wallpaper (a picture for every desktop)", L"Обои (картинка для всех рабочих столов)"}},
         {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
@@ -248,17 +244,14 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     if (found != labels.end()) return tr::get(found->second);
     if (value == L"aether") return L"NotNow Shell Dark";
     if (value == L"light") return L"NotNow Shell Light";
-    if (value == L"material") return tr::pick(L"Wallpaper colours (Material)", L"Под цвет обоев (Material)");
+    if (value == L"material") return L"Material (wallpaper)";
     if (value == L"ctrlalt") return L"Ctrl+Alt";
     if (value == L"clarity") return L"Liquid";
-    if (value == L"winctrlalt") return tr::pick(L"Win+Ctrl+Alt (recommended)", L"Win+Ctrl+Alt (рекомендуется)");
-    if (value == L"win") return tr::pick(L"Win (take it from Windows)", L"Win (забрать у Windows)");
+    if (value == L"winctrlalt") return L"Win+Ctrl+Alt";
+    if (value == L"win") return tr::pick(L"Win (recommended)", L"Win (рекомендуется)");
     return value;
 }
 inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
-    if (field.section == L"general" && field.key == L"mode")
-        return value == L"soft" ? tr::pick(L"Soft: Windows taskbar, Snap and tray stay", L"Мягко: панель задач, Snap и трей Windows остаются")
-                                : tr::pick(L"Full: NotNow replaces them", L"Полностью: NotNow заменяет их");
     if (field.section == L"media" && field.key == L"mode")
         return value == L"off" ? tr::pick(L"Hidden", L"Скрыт") : tr::pick(L"Icon with a player window", L"Значок среди иконок и окно плеера");
     if (field.section == L"appearance" && field.key == L"panelLength")

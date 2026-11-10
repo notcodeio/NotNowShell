@@ -79,7 +79,7 @@ inline const std::vector<Section>& sections() {
          {{L"Drag a tiled window onto another one: they swap places.", L"Перетащите окно на другое окно: они поменяются местами."},
           {L"Drag a floating window to a screen edge: it joins the layout.", L"Перетащите плавающее окно к краю экрана: оно встанет в раскладку."}},
          {{L"Make the window float", L"Сделать окно плавающим", L"float", L"Mod+F"}},
-         {{L"general", L"mode", L"Soft keeps the Windows taskbar, Snap and tray; Full replaces them. Ctrl+Alt+Shift+Esc or Settings, Advanced gives Windows back.", L"«Мягко» оставляет панель задач, Snap и трей Windows; «Полностью» заменяет их. Вернуть Windows можно сочетанием Ctrl+Alt+Shift+Esc или в Настройки → Дополнительно."}, {L"windows", L"dragPreview", L"Highlight the place a dragged window would take.", L"Подсвечивать место, куда встанет перетаскиваемое окно."}, {L"windows", L"disableSnap", L"Switches off the snap layouts of Windows while NotNow Shell runs.", L"Отключает привязку окон Windows, пока работает NotNow Shell."}}},
+         {{L"windows", L"dragPreview", L"Highlight the place a dragged window would take.", L"Подсвечивать место, куда встанет перетаскиваемое окно."}}},
         {L"overview", 0, 2, L"\uE8A9", Art::Overview,
          {L"Overview", L"\u041E\u0431\u0437\u043E\u0440 \u043E\u043A\u043E\u043D"},
          {L"Every workspace and window on one screen.", L"\u0412\u0441\u0435 \u0440\u0430\u0431\u043E\u0447\u0438\u0435 \u0441\u0442\u043E\u043B\u044B \u0438 \u043E\u043A\u043D\u0430 \u043D\u0430 \u043E\u0434\u043D\u043E\u043C \u044D\u043A\u0440\u0430\u043D\u0435."},
@@ -227,15 +227,9 @@ inline std::wstring valueOf(const wchar_t* config, const preferences::Field& fie
 }
 // The same write the settings page makes: validated by the shared model, one key, atomic. False when refused or unwritable.
 inline bool apply(const wchar_t* config, const preferences::Field& field, const std::wstring& value) {
-    if (!preferences::valid(field, value) || !writeConfigValue(config, field.section.c_str(), field.key.c_str(), value.c_str())) return false;
-    if (field.section == L"general" && field.key == L"mode")
-        for (auto& [name, setting] : preferences::modeKeys(value)) {
-            auto dot = name.find(L'.');
-            writeConfigValue(config, name.substr(0, dot).c_str(), name.substr(dot + 1).c_str(), setting.c_str());
-        }
-    return true;
+    return preferences::valid(field, value) && writeConfigValue(config, field.section.c_str(), field.key.c_str(), value.c_str());
 }
-inline int step(const preferences::Field& field) { return field.high - field.low <= 30 ? 1 : 5; }
+inline int step(const preferences::Field&) { return 1; }
 // The value one step up (+1) or down (-1), kept inside the field's range.
 inline std::wstring stepped(const preferences::Field& field, const std::wstring& current, int direction) {
     int value = _wtoi(current.c_str());
