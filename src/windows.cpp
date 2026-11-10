@@ -128,6 +128,8 @@ static RECT dragBefore{};
 static RECT visibleDragBefore{};
 static HMONITOR dragMonitor = nullptr;
 static bool dragSplit = false;
+static bool liveResizing = false; // a frame of the live resize is being laid out: the dragged window takes part in the layout but is not moved
+constexpr UINT_PTR ResizeTimer = 12;
 static bool dragWasMaximized = false;
 static HMONITOR dragOverride = nullptr;
 static std::wstring dragPreference;
@@ -758,7 +760,7 @@ static bool placeTile(HWND w, const RECT& expected) {
     auto target = edgesOf(expected);
     if (tileGlide.headingTo((uintptr_t)w, target)) return true; // already on its way
     motion::TilePolicy policy;
-    policy.enabled = tileMotionOn && !motion::reducedMotion() && !tileInputBusy(w) && !IsHungAppWindow(w) && IsWindowVisible(w) && !IsZoomed(w);
+    policy.enabled = tileMotionOn && !liveResizing && !motion::reducedMotion() && !tileInputBusy(w) && !IsHungAppWindow(w) && IsWindowVisible(w) && !IsZoomed(w);
     policy.limit = tileMotionLimit;
     if (tileGlide.begin((uintptr_t)w, edgesOf(now), target, tileNowMs(), policy)) {
         if (auto client = find(w)) { client->motionSkips = 0; client->motionSizeFirst = false; }
@@ -864,7 +866,7 @@ static void refresh();
 static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(monitor, &mi);
-    if (dragging && (monitor == dragMonitor || MonitorFromWindow(dragging, MONITOR_DEFAULTTONEAREST) == monitor)) return TRUE;
+    if (dragging && !liveResizing && (monitor == dragMonitor || MonitorFromWindow(dragging, MONITOR_DEFAULTTONEAREST) == monitor)) return TRUE;
     // Leave the monitor alone while a fullscreen game or video is in front.
     if (coveringForeground(monitor)) return TRUE;
     std::vector<Client*> group;
@@ -875,7 +877,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
             c.positionAttempts = 0;
         }
     for (auto& c : clients)
-        if (c.space == current && !c.floating && !c.smartFloating && !c.hidden && !IsIconic(c.w) && c.w != dragging &&
+        if (c.space == current && !c.floating && !c.smartFloating && !c.hidden && !IsIconic(c.w) && (c.w != dragging || liveResizing) &&
             IsWindowVisible(c.w) && monitorFor(c) == monitor) {
             // Fullscreen windows retain their geometry and suspend tiling on their monitor.
             RECT r;
@@ -916,6 +918,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         group[i]->overlapping = rects.size() > 1 && rects[0].x == rects[1].x && rects[0].y == rects[1].y;
         auto w = group[i]->w;
         auto a = rects[i];
+        if (liveResizing && w == dragging) continue; // the user holds this one
         if (keepUserMaximized(*group[i], RECT{a.x,a.y,a.x+a.w,a.y+a.h})) continue;
         if (IsZoomed(w)) {
             // Same bounded retry as smart::position(): three restores, 250 ms apart, then the window floats. Posting
@@ -1531,6 +1534,112 @@ static void dropFloating(Client& client, POINT point) {
     }
     refresh();
 }
+// Master layout: the master share that matches the dragged window's visible frame, taken from the master column's right edge: the
+// dragged window is the master (its width) or a stack window whose left edge moved (the room left of it). 0 = not a split resize.
+static int liveRatioFor(HWND w, const RECT& visible, HMONITOR mon) {
+    if (mode != layout::Mode::Master || smartTiling || ribbonTiling || groupTiling || !dragSplit) return 0;
+    HWND master = nullptr;
+    int count = 0;
+    for (auto& cl : clients)
+        if (cl.space == current && !cl.floating && !cl.hidden && !cl.overlapping && !IsIconic(cl.w) && IsWindowVisible(cl.w) && monitorFor(cl) == mon) {
+            if (!master) master = cl.w;
+            ++count;
+        }
+    if (count < 2 || !master) return 0;
+    UINT dpi = monitorDpi(mon);
+    auto area = workArea(mon, dpi);
+    int edge = std::clamp(MulDiv(gap, dpi, 96), 0, (int)std::max(0L, std::min(area.right - area.left, area.bottom - area.top) / 8));
+    int width = area.right - area.left - 3 * edge;
+    if (width <= 0) return 0;
+    long masterWidth = w == master ? visible.right - visible.left : visible.left - edge - (area.left + edge);
+    return (int)(((long long)masterWidth * 100 + width / 2) / width);
+}
+// The grip: a small rounded handle with three dots on the border that moves while a tiled window is resized (a layered window of its
+// own, drawn here pixel by pixel: this module has no Direct2D). It never takes a click, and goes when the button is let go.
+static HWND gripWindow = nullptr;
+static void gripHide() {
+    if (gripWindow) ShowWindow(gripWindow, SW_HIDE);
+}
+static void gripShow(POINT center, UINT dpi) {
+    if (!gripWindow) {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = DefWindowProcW;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = L"NotNow.ResizeGrip";
+        RegisterClassW(&wc);
+        gripWindow = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT, wc.lpszClassName, L"", WS_POPUP, 0, 0, 1, 1,
+                                     nullptr, nullptr, wc.hInstance, nullptr);
+        if (!gripWindow) return;
+    }
+    int w = MulDiv(10, dpi, 96), h = MulDiv(56, dpi, 96);
+    DWORD color = 0;
+    BOOL opaque = FALSE;
+    if (FAILED(DwmGetColorizationColor(&color, &opaque))) color = 0xFF3B82F6;
+    int red = (color >> 16) & 255, green = (color >> 8) & 255, blue = color & 255;
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+    uint32_t* pixels = nullptr;
+    HDC screenDc = GetDC(nullptr);
+    HDC dc = CreateCompatibleDC(screenDc);
+    HBITMAP bitmap = CreateDIBSection(screenDc, &info, DIB_RGB_COLORS, (void**)&pixels, nullptr, 0);
+    if (!bitmap || !pixels) {
+        if (bitmap) DeleteObject(bitmap);
+        DeleteDC(dc);
+        ReleaseDC(nullptr, screenDc);
+        return;
+    }
+    auto old = SelectObject(dc, bitmap);
+    float radius = w / 2.f, dot = std::max(1.2f, 1.7f * dpi / 96.f);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            // coverage of the rounded pill (capsule) with a one pixel soft edge
+            float px = x + .5f, py = y + .5f;
+            float cy = std::clamp(py, radius, h - radius);
+            float distance = std::sqrt((px - radius) * (px - radius) + (py - cy) * (py - cy)) - radius;
+            float cover = std::clamp(.5f - distance, 0.f, 1.f);
+            float alpha = .92f * cover, r = (float)red, g = (float)green, b = (float)blue;
+            for (int k = -1; k <= 1; ++k) { // three light dots down the middle
+                float dy = py - (h / 2.f + k * 7.f * dpi / 96.f), d = std::sqrt((px - radius) * (px - radius) + dy * dy) - dot;
+                float on = std::clamp(.5f - d, 0.f, 1.f) * cover;
+                r += (255.f - r) * on;
+                g += (255.f - g) * on;
+                b += (255.f - b) * on;
+            }
+            pixels[y * w + x] = ((uint32_t)std::lround(alpha * 255) << 24) | ((uint32_t)std::lround(r * alpha) << 16) | ((uint32_t)std::lround(g * alpha) << 8) | (uint32_t)std::lround(b * alpha);
+        }
+    POINT at{center.x - w / 2, center.y - h / 2}, from{0, 0};
+    SIZE size{w, h};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(gripWindow, screenDc, &at, &size, dc, &from, 0, &blend, ULW_ALPHA);
+    SetWindowPos(gripWindow, HWND_TOPMOST, at.x, at.y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SelectObject(dc, old);
+    DeleteObject(bitmap);
+    DeleteDC(dc);
+    ReleaseDC(nullptr, screenDc);
+}
+// One frame of the live resize: the neighbours follow the dragged edge while the button is down.
+static void liveResizeTick() {
+    if (!dragging || !IsWindow(dragging)) { KillTimer(sink, ResizeTimer); gripHide(); return; }
+    RECT visible{};
+    if (FAILED(DwmGetWindowAttribute(dragging, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible)))) GetWindowRect(dragging, &visible);
+    bool sizeChanged = visible.right - visible.left != visibleDragBefore.right - visibleDragBefore.left;
+    if (!sizeChanged || dragWasMaximized) return; // a plain move: the drop decides
+    int wanted = liveRatioFor(dragging, visible, dragMonitor);
+    if (!wanted) return;
+    {
+        UINT dpi = monitorDpi(dragMonitor);
+        auto area = workArea(dragMonitor, dpi);
+        int gapPx = MulDiv(gap, dpi, 96);
+        bool isMaster = visible.left <= area.left + 3 * gapPx;
+        gripShow(POINT{isMaster ? visible.right + gapPx / 2 : visible.left - gapPx / 2, (visible.top + visible.bottom) / 2}, dpi);
+    }
+    wanted = std::clamp(wanted, 20, 80);
+    if (wanted == ratio) return;
+    ratio = wanted; // in memory only; the drop saves it (setRatio)
+    liveResizing = true;
+    tileMonitor(dragMonitor, nullptr, nullptr, 0);
+    liveResizing = false;
+}
 static void dragEvent(DWORD event, HWND w) {
     if (event == EVENT_SYSTEM_MOVESIZESTART) { // why a drag does or does not get a preview: one line per drag in the log
         auto probe = find(w);
@@ -1566,9 +1675,12 @@ static void dragEvent(DWORD event, HWND w) {
         DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &visibleDragBefore, sizeof(visibleDragBefore));
         dragMonitor = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
         dragSplit = !client->overlapping;
+        if (mode == layout::Mode::Master && !smartTiling && !ribbonTiling && !groupTiling && dragSplit && !dragWasMaximized) SetTimer(sink, ResizeTimer, 16, nullptr); // live resize
         return;
     }
     if (event != EVENT_SYSTEM_MOVESIZEEND) return;
+    KillTimer(sink, ResizeTimer);
+    gripHide();
     if (IsZoomed(w)) {
         // Dropping on the native maximize edge is not a master-column resize or a tile swap.
         dragGeneration = 0;
@@ -1609,22 +1721,7 @@ static void dragEvent(DWORD event, HWND w) {
         return;
     }
     if (widthChanged && mode == layout::Mode::Master && mon == dragMonitor && dragSplit) {
-        HWND master = nullptr;
-        int count = 0;
-        for (auto& cl : clients)
-            if (cl.space == current && !cl.floating && !cl.hidden && !cl.overlapping && !IsIconic(cl.w) &&
-                IsWindowVisible(cl.w) && monitorFor(cl) == mon) {
-                if (!master) master = cl.w;
-                ++count;
-            }
-        if (master == w && count > 1) {
-            UINT dpi = monitorDpi(mon);
-            auto area = workArea(mon, dpi);
-            int edge = std::clamp(MulDiv(gap, dpi, 96), 0,
-                                   (int)std::max(0L, std::min(area.right - area.left, area.bottom - area.top) / 8));
-            int width = area.right - area.left - 3 * edge;
-            if (width > 0) setRatio(((visibleAfter.right - visibleAfter.left) * 100 + width / 2) / width);
-        }
+        if (int dropped = liveRatioFor(w, visibleAfter, mon)) setRatio(dropped); // the live frames already laid it out; this saves it
     } else if (!resized) {
         POINT point;
         GetCursorPos(&point);
@@ -1665,6 +1762,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     if (m == WM_TIMER && a == 3) {
         padTick();
+        return 0;
+    }
+    if (m == WM_TIMER && a == ResizeTimer) {
+        liveResizeTick();
         return 0;
     }
     if (m == WM_TIMER && a == TileTimer) {
@@ -2115,6 +2216,7 @@ extern "C" __declspec(dllexport) void Stop() {
     dragging = nullptr;
     pendingFocus = nullptr;
     RemovePropW(host.window, L"NotNow.WhySink");
+    if (gripWindow) { DestroyWindow(gripWindow); gripWindow = nullptr; }
     DestroyWindow(sink);
     UnregisterClassW(L"NotNow.Windows", GetModuleHandleW(nullptr));
 }
