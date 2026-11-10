@@ -12,6 +12,7 @@
 #include "../src/workarea.hpp"
 #include <functional>
 #include <iostream>
+#include <filesystem>
 #include <tlhelp32.h>
 #include <vector>
 static int count = 0;

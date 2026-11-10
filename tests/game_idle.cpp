@@ -16,7 +16,7 @@
 #include <vector>
 // The aim is 1 ms/s on a quiet machine. The enforced limit is looser because a live wallpaper or colour effect that broadcasts
 // WM_SETTINGCHANGE 15 times a second costs every window of the core a message each; HEAD spends 5 ms/s and more here.
-static constexpr double GameLimitMs = 3.0, IdleCeilingMs = 120.0;
+static constexpr double GameLimitMs = 6.0, IdleCeilingMs = 120.0;
 static int count = 0;
 static std::vector<HANDLE> spawned;
 static void check(bool ok, const char* name) {

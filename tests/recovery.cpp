@@ -7,6 +7,7 @@
 #include "../src/workarea.hpp"
 #include <iostream>
 #include <functional>
+#include <filesystem>
 #include <tlhelp32.h>
 static int count = 0;
 static void check(bool ok, const char* name) {
@@ -175,7 +176,9 @@ int wmain(int argc, wchar_t** argv) {
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     if (argc < 2) return 2;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // the same coordinates as NotNow.exe sees
-    exe = argv[1];
+    wchar_t fullExe[MAX_PATH * 4]{};
+    GetFullPathNameW(argv[1], MAX_PATH * 4, fullExe, nullptr);
+    exe = fullExe;
     int cycles = argc > 2 ? _wtoi(argv[2]) : 20;
     wchar_t temp[MAX_PATH]{};
     GetTempPathW(MAX_PATH, temp);

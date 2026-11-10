@@ -391,12 +391,12 @@ static void changeDraftHidden(int part) {
     if(panel::parseMask(panel::formatMask(next))!=next)return; // the last part on the bar cannot be hidden
     rememberEdit(); partsHidden=next; repaintAll();
 }
-static void changeDraftLength(bool content,int percent) {
+[[maybe_unused]] static void changeDraftLength(bool content,int percent) {
     if(lengthContent==content && lengthPercent==percent)return;
     rememberEdit(); lengthContent=content; lengthPercent=percent; repaintAll();
 }
 static void changeDraftAlign(int align) { if(panelAlign==align)return; rememberEdit(); panelAlign=align; repaintAll(); }
-static void changeDraftRadius(int radius) { if(panelRadius==radius)return; rememberEdit(); panelRadius=radius; repaintAll(); }
+[[maybe_unused]] static void changeDraftRadius(int radius) { if(panelRadius==radius)return; rememberEdit(); panelRadius=radius; repaintAll(); }
 // Another side of the screen: the bar moves there at once (the work area follows, like the thickness slider); Cancel and Undo bring it back.
 static void changeDraftEdge(int side) {
     auto next=(panel::Edge)std::clamp(side,0,3);
@@ -406,7 +406,7 @@ static void changeDraftEdge(int side) {
     repaintAll();
     editorShow();
 }
-static void changeDraftHeight(int delta) {
+[[maybe_unused]] static void changeDraftHeight(int delta) {
     int next=std::clamp(panelHeight+delta,28,90);
     if(next==panelHeight)return;
     rememberEdit(); panelHeight=next; for(auto p:panels)place(p); repaintAll();

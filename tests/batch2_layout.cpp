@@ -55,7 +55,7 @@ int main() {
         auto plain = m; plain.islands = false;
         if (l.islands.empty()) { ok &= panel::compute(plain).islands.empty(); continue; } // too tight: the ordinary bar
         ++islandCases;
-        ok &= l.islands.size() >= 2 && l.islands.size() <= 3;
+        ok &= l.islands.size() >= 2 && l.islands.size() <= 8;
         for (auto r : l.islands) ok &= nonempty(r) && inside(r, l.bar);
         for (size_t i = 1; i < l.islands.size(); ++i) {
             RECT a = l.islands[i - 1], b = l.islands[i];

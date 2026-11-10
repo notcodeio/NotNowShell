@@ -233,11 +233,14 @@ inline Layout computeLegacy(const Metrics& m) {
         ++shown;
         fixed += doneLength;
     }
-    // Islands (not while editing): a part before or after the task strip sits on another plate. The plates reach `grow` past their parts, so
+    // Islands: every block sits on its own plate when m.islands is true. The plates reach `grow` past their parts, so
     // the gap between the parts grows by twice that and the see-through gap between two plates stays the usual 8 dp.
-    const bool islands = m.islands && !m.editing;
+    const bool islands = m.islands;
     const int grow = scale(6, m.dpi);
-    auto gapBetween = [&](Block before, Block after) { return islands && (before == Block::Tasks || after == Block::Tasks) ? gap + 2 * grow : gap; };
+    auto gapBetween = [&](Block before, Block after) {
+        (void)before; (void)after;
+        return islands ? gap + 2 * grow : gap;
+    };
     int gaps = 0;
     {
         bool first = true;
@@ -251,6 +254,7 @@ inline Layout computeLegacy(const Metrics& m) {
     }
     std::vector<Block> zl[3]; // zoned: the shown parts of each zone, in order
     const int zoneGap = islands ? gap + 2 * grow : gap;
+    const int buttonSep = islands ? gap + 2 * grow : gap;
     int zoneWidth[3]{}; // fixed lengths and the gaps between them, without the window strip
     if (zoned) {
         for (auto b : order)
@@ -260,12 +264,13 @@ inline Layout computeLegacy(const Metrics& m) {
         for (int z = 0; z < 3; ++z) {
             for (auto b : zl[z]) zoneWidth[z] += lengthOf(b);
             if (!zl[z].empty()) {
-                zoneWidth[z] += ((int)zl[z].size() - 1) * gap;
-                gaps += ((int)zl[z].size() - 1) * gap;
+                int blockGap = islands ? gap + 2 * grow : gap;
+                zoneWidth[z] += ((int)zl[z].size() - 1) * blockGap;
+                gaps += ((int)zl[z].size() - 1) * blockGap;
                 ++nonEmpty;
             }
         }
-        gaps += std::max(0, nonEmpty - 1) * zoneGap + (m.editing ? 3 * gap : 0);
+        gaps += std::max(0, nonEmpty - 1) * zoneGap + (m.editing ? 2 * gap + buttonSep : 0);
     } else if (m.editing)
         gaps = std::max(0, shown - 1) * gap; // (the Done button counts as a part)
     // The length of the bar: what the parts need at the least, what they need to show every window, or a share of the edge.
@@ -325,15 +330,24 @@ inline Layout computeLegacy(const Metrics& m) {
         for (auto b : order) {
             if (skip(b)) continue;
             int length = b == Block::Tasks ? tasksLength : lengthOf(b);
+            if (length <= 0) continue;
             if (placed) at += gapBetween(before, b);
-            if (!placed || gapBetween(before, b) != gap) runs.push_back({at, at});
-            runs.back().second = at + length;
+            if (islands) {
+                runs.push_back({at, at + length});
+            } else {
+                if (!placed || gapBetween(before, b) != gap) runs.push_back({at, at});
+                runs.back().second = at + length;
+            }
             placed = true;
             before = b;
             put(b, at, length);
             at += length;
         }
-        if (doneLength) l.done = pillRect(at + gap, doneLength);
+        if (doneLength) {
+            int btnStart = at + (islands ? gap + 2 * grow : gap);
+            l.done = pillRect(btnStart, doneLength);
+            if (islands) runs.push_back({btnStart, btnStart + doneLength});
+        }
     } else {
         // Where each zone starts. The window strip (flexible) fills what lies between its zone and the neighbour; the middle zone is
         // centred on the bar unless it holds the strip. Zones that cannot stand side by side mark the layout overfull.
@@ -341,7 +355,7 @@ inline Layout computeLegacy(const Metrics& m) {
         for (int z = 0; z < 3; ++z)
             if (std::find(zl[z].begin(), zl[z].end(), Block::Tasks) != zl[z].end()) tz = z;
         const bool has[3] = {!zl[0].empty(), !zl[1].empty(), !zl[2].empty()};
-        const int buttons = m.editing ? 2 * editDone + editReset + 3 * gap : 0, to2 = to - buttons, centre = (from + to2) / 2;
+        const int buttons = m.editing ? 2 * editDone + editReset + 2 * gap + buttonSep : 0, to2 = to - buttons, centre = (from + to2) / 2;
         bool over = false;
         auto between = [&](int ideal, int lo, int hi) {
             if (hi < lo) { over = true; return lo; }
@@ -384,24 +398,35 @@ inline Layout computeLegacy(const Metrics& m) {
             for (auto b : zl[z]) {
                 int length = b == Block::Tasks ? taskLength : lengthOf(b);
                 put(b, atZone, length);
-                atZone += length + gap;
+                if (islands) {
+                    if (length > 0) runs.push_back({atZone, atZone + length});
+                }
+                atZone += length + (islands ? gap + 2 * grow : gap);
             }
-            runs.push_back({start[z], atZone - gap});
+            if (!islands) {
+                runs.push_back({start[z], atZone - gap});
+            }
         }
         if (m.editing) {
-            int atButton = to2 + gap;
+            int atButton = to2 + buttonSep;
+            int btnStart = atButton;
             l.done = pillRect(atButton, editDone);
             atButton += editDone + gap;
             l.cancel = pillRect(atButton, editDone);
             atButton += editDone + gap;
             l.reset = pillRect(atButton, editReset);
+            atButton += editReset;
+            if (islands) {
+                runs.push_back({btnStart, atButton});
+            }
         }
         l.overfull = over;
     }
     if (islands && runs.size() > 1) {
         for (size_t i = 0; i < runs.size(); ++i) {
-            int a = i == 0 ? barFrom : runs[i].first - grow, z = i + 1 == runs.size() ? barFrom + barLength : runs[i].second + grow;
-            l.islands.push_back(strip(a, z - a));
+            int a = std::max(barFrom, runs[i].first - grow);
+            int z = std::min(barFrom + barLength, runs[i].second + grow);
+            if (z > a) l.islands.push_back(strip(a, z - a));
         }
     }
     return l;
@@ -458,9 +483,9 @@ inline Layout compute(const Metrics& m) {
             if (masked((Block)i)) sizes[i] = 0;
     };
     bool overflow = false;
-    // Islands: as in computeLegacy, the parts either side of the task strip sit on other plates, which reach `grow` past their parts.
+    // Islands: as in computeLegacy, each block sits on its own plate, which reaches `grow` past its parts.
     const int grow = scale(6,m.dpi);
-    auto gapBetween = [&](Block before,Block after) { return m.islands && (before==Block::Tasks || after==Block::Tasks) ? gap+2*grow : gap; };
+    auto gapBetween = [&](Block before,Block after) { (void)before; (void)after; return m.islands ? gap+2*grow : gap; };
     auto total = [&] {
         update();
         int sum = 0, count = 0;
@@ -472,8 +497,16 @@ inline Layout compute(const Metrics& m) {
             first = false;
             before = b;
         }
-        if (m.editing) { sum += done+cancel+reset; count += 3; }
-        if (overflow) { sum += more; ++count; }
+        if (m.editing) {
+            sum += done+cancel+reset;
+            count += 3;
+            if (m.islands) sum += 2*grow;
+        }
+        if (overflow) {
+            sum += more;
+            ++count;
+            if (m.islands) sum += 2*grow;
+        }
         return sum+std::max(0,count-1)*gap;
     };
     // Compression order is intentional: the title, tasks, workspaces, then the wordmark.
@@ -511,8 +544,12 @@ inline Layout compute(const Metrics& m) {
         if (hidden[(int)b]) { if (n) l.overflow.push_back(b); continue; }
         if (!n) continue;
         if (placed) at += gapBetween(before,b)-gap; // the gap that follows every part is added below; islands make some of them wider
-        if (!placed || gapBetween(before,b)!=gap) runs.push_back({at,at});
-        runs.back().second = at+n;
+        if (m.islands) {
+            runs.push_back({at, at + n});
+        } else {
+            if (!placed || gapBetween(before,b)!=gap) runs.push_back({at,at});
+            runs.back().second = at+n;
+        }
         placed = true;
         before = b;
         l.block[(int)b] = strip(at,n);
@@ -527,16 +564,31 @@ inline Layout compute(const Metrics& m) {
         }
         at += n+gap;
     }
+    l.hiddenTasks = std::max(0,m.tasks-(int)l.tasks.size());
+    if (overflow) {
+        if (m.islands && placed) at += 2 * grow;
+        int moreStart = at;
+        l.more=cell(at,more);
+        at+=more+gap;
+        if (m.islands) runs.push_back({moreStart, moreStart + more});
+    }
+    if (m.editing) {
+        if (m.islands && (placed || overflow)) at += 2 * grow;
+        int btnStart = at;
+        l.done=cell(at,done); at+=done+gap;
+        l.cancel=cell(at,cancel); at+=cancel+gap;
+        l.reset=cell(at,reset);
+        int btnEnd = at + reset;
+        at += reset+gap;
+        if (m.islands) runs.push_back({btnStart, btnEnd});
+    }
     if (m.islands && runs.size() > 1) {
         const int barFrom = v ? l.bar.top : l.bar.left, barTo = v ? l.bar.bottom : l.bar.right;
         for (size_t i = 0; i < runs.size(); ++i) {
-            int a = i==0 ? barFrom : runs[i].first-grow, z = i+1==runs.size() ? barTo : runs[i].second+grow;
-            l.islands.push_back(strip(a,z-a));
+            int a = std::max(barFrom, runs[i].first-grow), z = std::min(barTo, runs[i].second+grow);
+            if (z > a) l.islands.push_back(strip(a,z-a));
         }
     }
-    l.hiddenTasks = std::max(0,m.tasks-(int)l.tasks.size());
-    if (overflow) { l.more=cell(at,more); at+=more+gap; }
-    if (m.editing) { l.done=cell(at,done); at+=done+gap; l.cancel=cell(at,cancel); at+=cancel+gap; l.reset=cell(at,reset); }
     return l;
 }
 } // namespace panel
