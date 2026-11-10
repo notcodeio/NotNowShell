@@ -278,24 +278,25 @@ class PanelEditorCard {
             slider(SlHeight);
             slider(SlLength);
             toggle(ToggleContent);
+            slider(SlMargin);
             y += D(4);
             slider(SlRadius);
             slider(SlOpacity);
-            slider(SlMargin);
-            caption(tr::pick(L"Hide the panel", L"Прятать панель"));
-            chips(Choice, ChAutoHide, {1, 2, 1});
-            toggle(OptIslands);
             toggle(OptGlass);
+            toggle(OptIslands);
+            y += D(4);
+            caption(tr::pick(L"Auto-hide the panel", L"Автоскрытие панели"));
+            chips(Choice, ChAutoHide, {1, 2, 1});
         } else if (tab == 1) {
             caption(tr::pick(L"Side of the screen", L"Сторона экрана"));
             chips(Choice, ChEdge, {1, 1, 1, 1});
             Ctl hint{Hint};
-            hint.text = tr::pick(L"Drag the parts along the bar. Logo: click = picture or name, drag = place.",
-                                 L"Тяните части по панели. Логотип: клик — картинка или имя, тяните — место.");
+            hint.text = tr::pick(L"Drag the elements along the bar. Logo: click = picture or name, drag = place.",
+                                 L"Тяните элементы по панели. Логотип: клик — картинка или имя, тяните — место.");
             hint.box = {pad, y, w - pad, y + D(36)};
             out.push_back(hint);
             y += D(42);
-            caption(tr::pick(L"Parts of the bar: click to show or hide", L"Части панели: нажмите, чтобы показать или скрыть"));
+            caption(tr::pick(L"Elements on the bar: click to show or hide", L"Элементы панели: нажмите, чтобы показать или скрыть"));
             {
                 int gap = D(8), each = (inner - gap) / 2;
                 for (int i = 0; i < PartCount; ++i) {
@@ -450,9 +451,9 @@ class PanelEditorCard {
             case SlRadius:
                 switch (radiusStep(v)) {
                     case 0: return tr::pick(L"Square", L"Прямые");
-                    case 1: return tr::pick(L"Slight", L"Чуть-чуть");
-                    case 2: return tr::pick(L"Soft", L"Мягкие");
-                    case 3: return tr::pick(L"Round", L"Сильные");
+                    case 1: return tr::pick(L"Minimal", L"Минимальное");
+                    case 2: return tr::pick(L"Standard", L"Стандартное");
+                    case 3: return tr::pick(L"Round", L"Круглое");
                     default: return tr::pick(L"Capsule", L"Капсула");
                 }
             case SlOpacity: return v.option[OptOpacity] >= 100 ? tr::pick(L"Solid", L"Сплошная") : std::to_wstring(v.option[OptOpacity]) + L" %";
@@ -463,11 +464,11 @@ class PanelEditorCard {
     }
     static std::wstring sliderName(int id) {
         switch (id) {
-            case SlHeight: return tr::pick(L"Thickness", L"Толщина");
-            case SlLength: return tr::pick(L"Length", L"Длина");
-            case SlRadius: return tr::pick(L"Corners", L"Скругление");
-            case SlOpacity: return tr::pick(L"Opacity", L"Непрозрачность");
-            case SlMargin: return tr::pick(L"Distance from the edge", L"Отступ от края");
+            case SlHeight: return tr::pick(L"Panel height", L"Высота панели");
+            case SlLength: return tr::pick(L"Panel width", L"Ширина панели");
+            case SlRadius: return tr::pick(L"Corner radius", L"Скругление углов");
+            case SlOpacity: return tr::pick(L"Opacity", L"Прозрачность");
+            case SlMargin: return tr::pick(L"Distance from edge", L"Отступ от края");
             case SlTitleWidth: return tr::pick(L"Width", L"Ширина");
             default: return tr::pick(L"How many desktops", L"Сколько рабочих столов");
         }
@@ -479,9 +480,9 @@ class PanelEditorCard {
     }
     static std::wstring toggleName(int id) {
         switch (id) {
-            case ToggleContent: return tr::pick(L"Length fits the content", L"Длина по содержимому");
-            case OptIslands: return tr::pick(L"Islands (separate floating blocks)", L"Острова (отдельные парящие блоки)");
-            case OptGlass: return tr::pick(L"Glass (blurred background)", L"Стекло (размытие фона)");
+            case ToggleContent: return tr::pick(L"Fit content width", L"По ширине содержимого");
+            case OptIslands: return tr::pick(L"Floating islands", L"Раздельные островки");
+            case OptGlass: return tr::pick(L"Glass (blur background)", L"Размытие фона (Акрил)");
             case OptWheel: return tr::pick(L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью листает столы");
             case OptGroup: return tr::pick(L"Windows of one program share a button", L"Окна одной программы — одной кнопкой");
             case OptAllSpaces: return tr::pick(L"Windows of every desktop", L"Окна со всех рабочих столов");
@@ -508,7 +509,7 @@ class PanelEditorCard {
         if (c.group == ChEdge) return tr::pick(edgesEn[c.index], edgesRu[c.index]);
         if (c.group == ChTitleColor || c.group == ChClockColor || c.group == ChWidgetColor) return c.index == 0 ? tr::pick(L"Normal", L"Обычный") : c.index == 1 ? tr::pick(L"Accent", L"Акцент") : tr::pick(L"Muted", L"Приглушённый");
         if (c.group == ChPlace) return c.index == 0 ? tr::pick(L"Start", L"Начало") : c.index == 1 ? tr::pick(L"Middle", L"Центр") : tr::pick(L"End", L"Конец");
-        return c.index == 0 ? tr::pick(L"Never", L"Никогда") : c.index == 1 ? tr::pick(L"When a window is maximized", L"Когда окно развёрнуто") : tr::pick(L"Always", L"Всегда");
+        return c.index == 0 ? tr::pick(L"Disabled", L"Выключено") : c.index == 1 ? tr::pick(L"When window maximized", L"При развёрнутом окне") : tr::pick(L"Always", L"Всегда");
     }
     bool choiceOn(const Ctl& c) const {
         if (c.group == ChEdge) return values_.edge == c.index;
@@ -578,8 +579,8 @@ class PanelEditorCard {
                 case Choice: chip(c, t, choiceName(t), choiceOn(t), on); break;
                 case Part: chip(c, t, values_.parts[t.index], !(values_.hidden & (1u << t.index)), on); break;
                 case Tab: {
-                    static const wchar_t* en[4] = {L"Look", L"Parts", L"Functions", L"Widgets"};
-                    static const wchar_t* ru[4] = {L"Вид", L"Части", L"Функции", L"Виджеты"};
+                    static const wchar_t* en[4] = {L"Style", L"Elements", L"Behavior", L"Widgets"};
+                    static const wchar_t* ru[4] = {L"Стиль", L"Элементы", L"Поведение", L"Виджеты"};
                     chip(c, t, tr::pick(en[t.index], ru[t.index]), tab_ == t.index, true);
                     break;
                 }
