@@ -972,6 +972,61 @@ int main() {
               "autostart command line quotes the executable and keeps --user-config");
         check(autostart::command(L"C:\\A\\a.exe", false, L"D:\\my.ini") == L"\"C:\\A\\a.exe\" --config \"D:\\my.ini\"",
               "autostart command line carries an explicit config");
+        // self-repair of the Run value on a throw-away key
+        std::wstring key = L"Software\\NotNow.Tests\\UnitAutostart." + std::to_wstring(GetCurrentProcessId());
+        check(!autostart::refresh(L"C:\\New\\NotNow.exe", key), "autostart refresh does nothing without a value");
+        check(autostart::apply(true, L"\"C:\\Old\\NotNow.exe\" --user-config", key), "autostart fixture written");
+        check(autostart::refresh(L"C:\\New\\NotNow.exe", key), "autostart refresh moves a stale path");
+        check(!autostart::refresh(L"C:\\New\\NotNow.exe", key), "autostart refresh is idempotent");
+        {
+            HKEY h = nullptr;
+            wchar_t v[512]{};
+            DWORD size = sizeof(v) - 2;
+            RegOpenKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, KEY_QUERY_VALUE, &h);
+            RegQueryValueExW(h, autostart::valueName, nullptr, nullptr, (BYTE*)v, &size);
+            RegCloseKey(h);
+            check(std::wstring(v) == L"\"C:\\New\\NotNow.exe\" --user-config", "autostart refresh keeps the options");
+        }
+        check(autostart::apply(true, L"\"C:\\Tools\\other.exe\"", key) && !autostart::refresh(L"C:\\New\\NotNow.exe", key),
+              "autostart refresh leaves a foreign value alone");
+        autostart::apply(false, L"", key);
+        RegDeleteKeyW(HKEY_CURRENT_USER, key.c_str());
+    }
+    {
+        // backup of a good configuration and restore of a broken one
+        wchar_t tmp[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp);
+        std::wstring dir = tmp;
+        if (!dir.empty() && dir.back() == L'\\') dir.pop_back();
+        std::wstring cfg = dir + L"\\backup-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+        auto writeRaw = [&](const std::wstring& path, const void* data, size_t bytes) {
+            auto f = _wfopen(path.c_str(), L"wb");
+            if (f) { fwrite(data, 1, bytes, f); fclose(f); }
+        };
+        const wchar_t good[] = L"\xFEFF[windows]\r\ngap=10\r\n";
+        writeRaw(cfg, good, sizeof(good) - sizeof(wchar_t));
+        check(!configLooksBroken(cfg), "a Unicode INI with content is not broken");
+        check(!restoreIfBroken(cfg), "nothing is restored without a backup");
+        check(backupGood(cfg) && GetFileAttributesW((cfg + L".good").c_str()) != INVALID_FILE_ATTRIBUTES, "backup of a good INI written");
+        writeRaw(cfg, "gap=1\r\n", 7); // ANSI, no BOM
+        check(configLooksBroken(cfg) && !backupGood(cfg), "an INI without BOM is broken and is never backed up");
+        check(restoreIfBroken(cfg) && !configLooksBroken(cfg), "a broken INI is replaced from the backup");
+        WIN32_FIND_DATAW found;
+        HANDLE search = FindFirstFileW((cfg + L".broken-*").c_str(), &found);
+        check(search != INVALID_HANDLE_VALUE, "the broken INI is kept aside");
+        if (search != INVALID_HANDLE_VALUE) {
+            FindClose(search);
+            DeleteFileW((dir + L"\\" + found.cFileName).c_str());
+        }
+        writeRaw(cfg, "", 0); // empty
+        check(configLooksBroken(cfg) && restoreIfBroken(cfg), "an empty INI is restored too");
+        DeleteFileW(cfg.c_str());
+        DeleteFileW((cfg + L".good").c_str());
+        search = FindFirstFileW((cfg + L".broken-*").c_str(), &found);
+        if (search != INVALID_HANDLE_VALUE) {
+            FindClose(search);
+            DeleteFileW((dir + L"\\" + found.cFileName).c_str());
+        }
     }
     {
         for (const wchar_t* sample : {L"plain", L"with space", L"quote\"inside", L"trailing\\", L"C:\\dir with space\\", L"two\\\\\"q", L"", L"\\\"\\"}) {

@@ -31,4 +31,35 @@ inline bool apply(bool enable, const std::wstring& commandLine, const std::wstri
     RegCloseKey(handle);
     return status == ERROR_SUCCESS || (!enable && status == ERROR_FILE_NOT_FOUND);
 }
+// Self-repair: the Run value exists and points at another copy of NotNow.exe (the folder was moved, the app was
+// reinstalled elsewhere) -> only the path is rewritten, the options after it stay. A value that is missing or points at
+// something that is not NotNow.exe is left alone. True when the value was changed.
+inline bool refresh(const std::wstring& executable, const std::wstring& key = defaultKey) {
+    HKEY handle = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &handle) != ERROR_SUCCESS) return false;
+    wchar_t buffer[2048];
+    DWORD type = 0, size = sizeof(buffer) - sizeof(wchar_t);
+    bool changed = false;
+    if (RegQueryValueExW(handle, valueName, nullptr, &type, (BYTE*)buffer, &size) == ERROR_SUCCESS && type == REG_SZ) {
+        buffer[size / sizeof(wchar_t)] = 0;
+        std::wstring value = buffer, path, rest;
+        if (!value.empty() && value[0] == L'"') {
+            auto close = value.find(L'"', 1);
+            if (close != std::wstring::npos) path = value.substr(1, close - 1), rest = value.substr(close + 1);
+        } else {
+            auto space = value.find(L' ');
+            path = value.substr(0, space);
+            if (space != std::wstring::npos) rest = value.substr(space);
+        }
+        auto slash = path.find_last_of(L"\\/");
+        auto name = path.substr(slash == std::wstring::npos ? 0 : slash + 1);
+        if (!_wcsicmp(name.c_str(), L"NotNow.exe") && _wcsicmp(path.c_str(), executable.c_str())) {
+            std::wstring fixed = L"\"" + executable + L"\"" + rest;
+            changed = RegSetValueExW(handle, valueName, 0, REG_SZ, (const BYTE*)fixed.c_str(),
+                                     (DWORD)((fixed.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+        }
+    }
+    RegCloseKey(handle);
+    return changed;
+}
 } // namespace autostart
