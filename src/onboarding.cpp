@@ -151,7 +151,10 @@ Out flow(const ui::Canvas* c) {
     using namespace look;
     Out out;
     // The page starts right next to the menu (4.11.2026, owner: a centred column left an empty strip on a wide window).
-    int W = bodyClient().right, m = px(32), cw = std::min(W - 2 * m, px(820)), x0 = m, y = px(22), dy = -bodyScroll;
+    // The welcome page expands up to 1240 dp for a 3-column grid on wide screens; feature pages keep a comfortable reading line (920 dp).
+    int W = bodyClient().right, m = px(32);
+    int maxW = (page == WelcomePage) ? px(1240) : px(920);
+    int cw = std::clamp(W - 2 * m, px(480), maxW), x0 = m, y = px(22), dy = -bodyScroll;
     auto height = [&](const std::wstring& t, int w, float size, DWRITE_FONT_WEIGHT wt) {
         return textHeight(device.write, style.face, t, w, size * style.s, wt);
     };
@@ -223,16 +226,17 @@ Out flow(const ui::Canvas* c) {
             if (!c) continue;
             RECT at = shifted(card, dy);
             ui::card(*c, render::rect(at));
+            c->stroke(render::rect(at), ui::radius::Card, c->fg(ui::alpha::Border + .03f));
             auto caps = keyText(config.c_str(), starts[i], shell);
             int capsW = keysWidth(device.write, style, caps);
             drawKeys(*c, RECT{at.left + px(14), at.top + px(14), at.left + px(14) + capsW, at.top + px(44)}, caps);
             wrap(*c, pick(starts[i].en, starts[i].ru), RECT{at.left + px(14), at.top + px(54), at.right - px(12), at.bottom - px(8)}, ui::font::Text,
-                 DWRITE_FONT_WEIGHT_NORMAL, c->fg(.85f));
+                 DWRITE_FONT_WEIGHT_NORMAL, c->fg(.95f));
         }
         y += startH + px(24);
         caption(pick(L"WHAT NOTNOW CAN DO", L"ЧТО УМЕЕТ NOTNOW"));
         tiles.clear();
-        int cols = cw >= px(520) ? 2 : 1, tileW = (cw - (cols - 1) * gap) / cols, tileH = px(68), count = pageCount() - FirstSection;
+        int cols = cw >= px(840) ? 3 : (cw >= px(520) ? 2 : 1), tileW = (cw - (cols - 1) * gap) / cols, tileH = px(76), count = pageCount() - FirstSection;
         for (int i = 0; i < count; ++i) {
             int p = FirstSection + i;
             auto s = sectionOf(p);
@@ -246,14 +250,21 @@ Out flow(const ui::Canvas* c) {
             RECT at{(LONG)lifted.left, (LONG)lifted.top, (LONG)lifted.right, (LONG)lifted.bottom};
             ui::card(*c, lifted);
             if (tileAmount[p] > .01f) c->fill(lifted, ui::radius::Row, c->accent(ui::alpha::Selection * tileAmount[p]));
+            c->stroke(lifted, ui::radius::Card, tileHot == p ? c->accent(.45f) : c->fg(ui::alpha::Border));
             ui::pressShade(*c, lifted, ui::radius::Card, press);
             RECT plate{at.left + px(14), at.top + ((at.bottom - at.top) - px(38)) / 2, at.left + px(52), at.top + ((at.bottom - at.top) - px(38)) / 2 + px(38)};
             COLORREF fill = plaque(style, p);
             c->fill(render::rect(plate), 10.f, render::color(fill));
             if (iconsKnown) glyph(*c, s->glyph, plate, 19, render::color(skin::onAccent(fill)));
             else c->text(pick(s->name).substr(0, 1), plate, ui::font::scaled(17), DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(fill)), DWRITE_TEXT_ALIGNMENT_CENTER);
-            c->text(pick(s->name), RECT{plate.right + px(12), at.top + px(13), at.right - px(12), at.top + px(36)}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
-            c->text(pick(s->gives), RECT{plate.right + px(12), at.top + px(36), at.right - px(12), at.bottom - px(8)}, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.65f));
+            int textRight = at.right - px(24);
+            c->text(pick(s->name), RECT{plate.right + px(12), at.top + px(12), textRight, at.top + px(32)}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
+            wrap(*c, pick(s->gives), RECT{plate.right + px(12), at.top + px(32), textRight, at.bottom - px(6)}, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.65f));
+            float arrX = (float)at.right - px(13), arrY = (at.top + at.bottom) / 2.f, a = 3.f * style.s;
+            float chevronAlpha = tileHot == p ? .9f : .28f;
+            D2D1_COLOR_F arrColor = tileHot == p ? c->accent(chevronAlpha) : c->fg(chevronAlpha);
+            c->line(D2D1::Point2F(arrX - a, arrY - a), D2D1::Point2F(arrX, arrY), arrColor, 1.3f * style.s);
+            c->line(D2D1::Point2F(arrX, arrY), D2D1::Point2F(arrX - a, arrY + a), arrColor, 1.3f * style.s);
         }
         y += ((count + cols - 1) / cols) * (tileH + gap) + px(8);
         para(pick(L"Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.",

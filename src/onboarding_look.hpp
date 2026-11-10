@@ -108,7 +108,7 @@ inline int drawKeys(const ui::Canvas& c, const RECT& r, const std::wstring& valu
     std::vector<int> widths;
     int total = keysWidth(c.write, st, value, &widths);
     int x = right ? r.right - total : r.left + (r.right - r.left - total) / 2, y = r.top + (r.bottom - r.top - h) / 2;
-    COLORREF cap = ui::blend(st.bg, st.fg, 10), edge = ui::blend(st.bg, st.fg, 24);
+    COLORREF cap = ui::blend(st.bg, st.fg, 14), edge = ui::blend(st.bg, st.fg, 28);
     for (size_t i = 0; i < runs.size(); ++i) {
         RECT cell{x, y, x + widths[i], y + h};
         if (runs[i].key) {

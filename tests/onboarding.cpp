@@ -200,7 +200,10 @@ static void guideUi(const std::wstring& exe, const std::wstring& folder, const s
               "first display stores the seen marker");
         check(due(config, 1) == Due::No, "a new user is not shown the news they never missed");
         check(prop(g.window, L"Page") == (UINT_PTR)WelcomePage + 1, "the guide opens on the welcome page");
-        check(send(g.window, WM_APP + 92) != 0, "welcome page exports a UI image");
+        int dpi0 = (int)GetDpiForWindow(g.window);
+        SetWindowPos(g.window, nullptr, 0, 0, 1500 * dpi0 / 96, 900 * dpi0 / 96, SWP_NOZORDER | SWP_NOACTIVATE);
+        fits(g.window, "controls fit wide window");
+        check(send(g.window, WM_APP + 92) != 0, "wide welcome exports a UI image");
         click(g.window, 11); // Start
         check(prop(g.window, L"Page") == (UINT_PTR)FirstSection + 1, "Start opens the first section");
         check(prop(g.window, L"Visited") == 1, "an opened section is marked visited");
