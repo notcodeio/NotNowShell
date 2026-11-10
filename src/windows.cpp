@@ -60,6 +60,7 @@ struct Client {
     bool pinned = false, wasFloating = false, wasTopmost = false;
     int scratchpad = 0; // 1-based index of the scratchpad this window is, else 0
     int floatSource = whyhere::SourceNone; // why `floating` is on (window_reason.hpp), for "Why is this window here?"
+    bool isGame = false;
     std::wstring ruleName;                 // the rule that acted when the window appeared
     std::wstring ruleStamp;                // its values then (ruleStamp()): a changed rule acts again on open windows
     RECT motionQueued{};
@@ -99,6 +100,7 @@ static bool panelOwnsWorkArea = false;
 static std::wstring includeProcesses, excludeProcesses;
 // Game mode: windows of processes started by game launchers float by default.
 static bool gameFloat = true;
+static bool autoMinimizeGames = true;
 static std::wstring gameLaunchers, gameHelpers;
 static game::Table processes;
 static bool processesFresh = false;
@@ -209,12 +211,15 @@ inline void sync(HWND sink, bool wanted, UINT modifier) {
 } // namespace ribbonwheel
 namespace ribbon { inline void select(HWND window); }
 namespace grouped { inline void select(HWND window, bool restoreMinimized = false); }
+struct Client;
+static Client* find(HWND w);
+static bool isGame(HWND w);
 static void focusWindow(HWND window) {
     if (ribbonTiling) ribbon::select(window);
     if (groupTiling) grouped::select(window);
     focused[current] = window;
     if (IsWindowVisible(window)) {
-        activate(window);
+        activate(window, isGame(window));
         pendingFocus = nullptr;
         KillTimer(sink, 1);
     } else {
@@ -394,6 +399,23 @@ static Client* find(HWND w) {
         if (c.w == w && valid(c)) return &c;
     return nullptr;
 }
+static bool isGame(Client& c) {
+    if (c.isGame || c.floatSource == whyhere::SourceGame) return true;
+    if (borderlessFullscreen(c.w) && !keepHooksProcess(c.pid) && !shellSurfaceProcess(c.pid)) {
+        c.isGame = true;
+        return true;
+    }
+    return false;
+}
+static bool isGame(const Client& c) {
+    if (c.isGame || c.floatSource == whyhere::SourceGame) return true;
+    if (borderlessFullscreen(c.w) && !keepHooksProcess(c.pid) && !shellSurfaceProcess(c.pid)) return true;
+    return false;
+}
+static bool isGame(HWND w) {
+    auto c = find(w);
+    return c && isGame(*c);
+}
 // Window effects (window_effects.hpp): corner style and see-through windows not in front, on every managed window.
 static effects::Settings windowEffects;
 static effects::Worker effectsWorker;
@@ -534,12 +556,13 @@ static Client* adopt(HWND w, bool forced = false) {
         forget(w);
         return nullptr;
     }
-    if (gameFloat && !client.floating) {
-        if (!processesFresh) {
-            processes = game::snapshot();
-            processesFresh = true;
-        }
-        if (game::launchedBy(pid, processes, gameLaunchers, gameHelpers, GetCurrentProcessId())) {
+    if (!processesFresh) {
+        processes = game::snapshot();
+        processesFresh = true;
+    }
+    if (game::launchedBy(pid, processes, gameLaunchers, gameHelpers, GetCurrentProcessId())) {
+        client.isGame = true;
+        if (gameFloat) {
             client.floating = true;
             client.floatSource = whyhere::SourceGame;
         }
@@ -573,7 +596,7 @@ static void trace(const wchar_t* what, HWND w) {
 }
 static void hide(Client& c) {
     if (!IsWindowVisible(c.w)) return;
-    if (borderlessFullscreen(c.w)) return; // a game or video keeps its screen whatever workspace is shown
+    if (!isGame(c) && borderlessFullscreen(c.w)) return; // a video keeps its screen whatever workspace is shown
     if (!c.hidden) {
         SetPropW(c.w, L"NotNow.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
         c.hiddenAt = GetTickCount64();
@@ -583,6 +606,7 @@ static void hide(Client& c) {
     trace(L"win hide", c.w);
     ++c.ownHides;
     c.ownHideAt = GetTickCount64();
+    if (autoMinimizeGames && isGame(c)) ShowWindowAsync(c.w, SW_MINIMIZE);
     ShowWindowAsync(c.w, SW_HIDE);
     c.hidden = true;
 }
@@ -622,7 +646,8 @@ static void show(Client& c) {
         if (c.appHidden && !IsWindowVisible(c.w)) trace(L"win stays hidden (its application hid it)", c.w);
         else {
             trace(L"win show", c.w);
-            ShowWindowAsync(c.w, SW_SHOWNA);
+            if (isGame(c)) ShowWindowAsync(c.w, SW_RESTORE);
+            else ShowWindowAsync(c.w, SW_SHOWNA);
         }
         RemovePropW(c.w, L"NotNow.Hidden");
         c.hidden = false;
@@ -1184,7 +1209,7 @@ static void switchSpace(int space, HWND keep = nullptr) {
     for (auto& client : clients)
         if (client.space == space && client.hidden) restored.push_back(client.w);
     auto available = [&](const Client& client) {
-        return client.space == current && !client.hidden && (!IsIconic(client.w) || ((ribbonTiling || groupTiling) && client.ribbonParked)) &&
+        return client.space == current && !client.hidden && (!IsIconic(client.w) || ((ribbonTiling || groupTiling) && client.ribbonParked) || isGame(client)) &&
                (IsWindowVisible(client.w) || std::find(restored.begin(), restored.end(), client.w) != restored.end());
     };
     if (auto active = find(GetForegroundWindow()))
@@ -1745,6 +1770,7 @@ static void configure() {
     }
     floatClasses = ini(h->config, L"windows", L"floatClasses", L"ConsoleWindowClass;TaskManagerWindow");
     gameFloat = GetPrivateProfileIntW(L"windows", L"gameFloat", 1, h->config) != 0;
+    autoMinimizeGames = GetPrivateProfileIntW(L"windows", L"autoMinimizeGames", 1, h->config) != 0;
     UnfocusedGraceMs = (ULONGLONG)number(h->config, L"windows", L"unfocusedGraceMs", 4000, 0, 60000);
     winNumbersTasks = GetPrivateProfileIntW(L"keys", L"winNumbersTasks", 0, h->config) != 0;
     gameLaunchers = ini(h->config, L"windows", L"gameLaunchers", game::defaultLaunchers);
@@ -1862,6 +1888,27 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         ribbon::foreground((HWND)b);
         grouped::foreground((HWND)b);
         PostMessageW(host.window, EV_TILING_FRAME, tiling, b);
+    }
+    if (m == EV_FOREGROUND && autoMinimizeGames && !arranging && !dragging) {
+        HWND front = (HWND)b;
+        DWORD frontPid = 0;
+        if (front) GetWindowThreadProcessId(front, &frontPid);
+        HWND frontRoot = front ? GetAncestor(front, GA_ROOTOWNER) : nullptr;
+        for (auto& c : clients) {
+            if (!valid(c) || c.hidden || IsIconic(c.w) || !IsWindowVisible(c.w)) continue;
+            if (isGame(c) && borderlessFullscreen(c.w)) {
+                bool same = (c.w == front) || (frontRoot && frontRoot == c.w) ||
+                            (frontPid && frontPid == c.pid);
+                if (!same && frontPid) {
+                    auto proc = processName(frontPid);
+                    if (matchesProcessList(gameHelpers, proc)) same = true;
+                }
+                if (!same) {
+                    trace(L"game auto-minimize on focus loss", c.w);
+                    ShowWindowAsync(c.w, SW_MINIMIZE);
+                }
+            }
+        }
     }
     if (m == EV_FOREGROUND)
         if (auto client = find((HWND)b)) {
