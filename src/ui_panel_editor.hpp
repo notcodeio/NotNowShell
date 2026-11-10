@@ -53,6 +53,7 @@ class PanelEditorCard {
     };
     struct Values {
         int height = 44;           // 28..90 px
+        std::wstring themeName;    // the colour theme picked on the Style tab (empty = the one in use)
         bool content = false;      // the length follows the content
         int percent = 100;         // 30..100 % of the edge
         int align = 1;             // 0 start, 1 middle, 2 end
@@ -73,6 +74,7 @@ class PanelEditorCard {
         void (*radius)(int value, bool first) = nullptr;
         void (*option)(int which, int value, bool first) = nullptr;
         void (*togglePart)(int part) = nullptr;
+        void (*theme)(int direction) = nullptr; // -1 the previous colour theme, 1 the next
         void (*undo)() = nullptr;
         void (*reset)() = nullptr;
         void (*cancel)() = nullptr;
@@ -152,7 +154,7 @@ class PanelEditorCard {
   private:
     enum Role { Slider, Toggle, Choice, Part, Tab, Caption, Hint, BtnUndo, BtnReset, BtnCancel, BtnDone };
     enum SliderId { SlHeight, SlLength, SlRadius, SlOpacity, SlMargin, SlDesktops, SlTitleWidth };
-    enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChTitleColor, ChClockColor, ChWidgetColor };
+    enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChTitleColor, ChClockColor, ChWidgetColor, ChTheme };
     static constexpr int ClockPart = 5, TitlePart = 6; // panel::Block values of the parts that have settings of their own
     static constexpr int ToggleContent = 100; // the "length follows the content" switch; other toggles carry an Option
     struct Ctl {
@@ -284,6 +286,9 @@ class PanelEditorCard {
             slider(SlOpacity);
             toggle(OptGlass);
             toggle(OptIslands);
+            y += D(4);
+            caption(tr::pick(L"Theme: ", L"Тема: ") + (values_.themeName.empty() ? std::wstring(L"—") : values_.themeName));
+            chips(Choice, ChTheme, {1, 1});
             y += D(4);
             caption(tr::pick(L"Auto-hide the panel", L"Автоскрытие панели"));
             chips(Choice, ChAutoHide, {1, 2, 1});
@@ -508,11 +513,13 @@ class PanelEditorCard {
         static const wchar_t* edgesRu[4] = {L"Сверху", L"Снизу", L"Слева", L"Справа"};
         if (c.group == ChEdge) return tr::pick(edgesEn[c.index], edgesRu[c.index]);
         if (c.group == ChTitleColor || c.group == ChClockColor || c.group == ChWidgetColor) return c.index == 0 ? tr::pick(L"Normal", L"Обычный") : c.index == 1 ? tr::pick(L"Accent", L"Акцент") : tr::pick(L"Muted", L"Приглушённый");
+        if (c.group == ChTheme) return c.index == 0 ? tr::pick(L"‹ Previous", L"‹ Предыдущая") : tr::pick(L"Next ›", L"Следующая ›");
         if (c.group == ChPlace) return c.index == 0 ? tr::pick(L"Start", L"Начало") : c.index == 1 ? tr::pick(L"Middle", L"Центр") : tr::pick(L"End", L"Конец");
         return c.index == 0 ? tr::pick(L"Disabled", L"Выключено") : c.index == 1 ? tr::pick(L"When window maximized", L"При развёрнутом окне") : tr::pick(L"Always", L"Всегда");
     }
     bool choiceOn(const Ctl& c) const {
         if (c.group == ChEdge) return values_.edge == c.index;
+        if (c.group == ChTheme) return false;
         if (c.group == ChTitleColor) return values_.option[OptTitleColor] == c.index;
         if (c.group == ChClockColor) return values_.option[OptClockColor] == c.index;
         if (c.group == ChWidgetColor) return values_.chipWidget >= 0 && values_.option[OptWidgetColorFirst + values_.chipWidget] == c.index;
@@ -674,6 +681,7 @@ class PanelEditorCard {
                 break;
             case Choice:
                 if (t.group == ChEdge) { if (actions_.edge) actions_.edge(t.index); }
+                else if (t.group == ChTheme) { if (actions_.theme) actions_.theme(t.index == 0 ? -1 : 1); }
                 else if (t.group == ChPlace) { if (actions_.align) actions_.align(t.index); }
                 else if (t.group == ChTitleColor) setOption(OptTitleColor, t.index, true);
                 else if (t.group == ChClockColor) setOption(OptClockColor, t.index, true);

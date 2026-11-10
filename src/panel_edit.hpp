@@ -1,5 +1,31 @@
 #pragma once
 // Part of panel.cpp: edit mode: draft, undo, editor card, keyboard in edit mode
+#include "theme_pack.hpp"
+#include "ui_settings_model.hpp"
+#include <filesystem>
+static void loadEditThemes();
+static void revertEditTheme();
+// ---- the colour theme on the card's Style tab: it shows on the bar at once (a copy of the INI with the theme in it feeds the panel's colours), Done saves it ----
+struct ThemeChoice {
+    std::wstring name, palette;
+    const themepack::Pack* pack = nullptr;
+};
+static std::vector<themepack::Pack> editPacks;
+static std::vector<ThemeChoice> editThemes;
+static int editThemeNow = -1, editThemeOriginal = -1; // the picked one and the one the INI describes (-1: neither is in the list)
+static std::wstring themePreviewFile() { return std::wstring(host.config) + L".theme-preview"; }
+static std::vector<themepack::Change> themeChangesOf(const ThemeChoice& choice) {
+    std::vector<themepack::Change> changes;
+    if (choice.pack) return choice.pack->changes;
+    changes.push_back({L"appearance", L"palette", choice.palette});
+    for (auto& [key, value] : preferences::themeBundle(choice.palette)) changes.push_back({L"appearance", key, value});
+    if (choice.palette == L"aether") { // the one palette that carries its colours in the four keys
+        const wchar_t* values[4] = {L"181B24", L"C6D0F5", L"8CAAEE", L"8B91AD"};
+        const wchar_t* keys[4] = {L"background", L"foreground", L"accent", L"muted"};
+        for (int i = 0; i < 4; ++i) changes.push_back({L"appearance", keys[i], values[i]});
+    }
+    return changes;
+}
 // ---- Edit mode: the parts of the bar (panel::Block) are dragged into the order the user wants ----
 static void repaintAll() {
     for (auto q : panels) {
@@ -174,6 +200,7 @@ static void setEditing(bool on) {
     if (editing == on) return;
     if (on) {
         readEditOptions(); // the INI values, not the live ones: high contrast forces the opacity to 100
+        loadEditThemes();
         editOriginal=snapshotEdit(); editUndo.clear(); editSelected=0; editPreviousFocus=GetForegroundWindow();
         trayKept = 0;
         trayKeptOn = nullptr;
@@ -184,6 +211,7 @@ static void setEditing(bool on) {
             }
     } else {
         closingEdit=true; restoreEdit(editOriginal); closingEdit=false;
+        revertEditTheme();
         DeleteFileW(logoicon::draftPath(host.config).c_str()); // a picture that was chosen but not kept by Done
         logoIconState=0;
     }
@@ -362,8 +390,11 @@ static bool finishEditing() {
         auto value=i==ui::PanelEditorCard::OptAutoHide ? std::wstring(autoHideNames[std::clamp(editOptions[i],0,2)]) : std::to_wstring(editOptions[i]);
         ok=tx.write(editOptionKeys[i].section,editOptionKeys[i].key,value);
     }
+    if(ok && editThemeNow>=0 && editThemeNow!=editThemeOriginal && editThemeNow<(int)editThemes.size()) // the colour theme picked on the card
+        for(auto& change:themeChangesOf(editThemes[editThemeNow])) ok=ok && (change.value.empty() ? tx.remove(change.section.c_str(),change.key.c_str()) : tx.write(change.section.c_str(),change.key.c_str(),change.value));
     ok=ok && tx.commit();
     if(!saveResult(ok))return false;
+    editThemeOriginal=editThemeNow; // kept: Cancel's revert must not undo it
     if(logoIconState==1) MoveFileExW(logoicon::draftPath(host.config).c_str(),logoicon::finalPath(host.config).c_str(),MOVEFILE_REPLACE_EXISTING);
     else if(logoIconState==2) DeleteFileW(logoicon::finalPath(host.config).c_str());
     logoIconState=0;
@@ -411,6 +442,61 @@ static void changeDraftEdge(int side) {
     if(next==panelHeight)return;
     rememberEdit(); panelHeight=next; for(auto p:panels)place(p); repaintAll();
 }
+static void loadEditThemes() {
+    wchar_t module[32768];
+    GetModuleFileNameW(nullptr, module, 32768);
+    std::wstring program = module;
+    program.resize(program.find_last_of(L"\\/"));
+    std::wstring config = host.config;
+    auto cut = config.find_last_of(L"\\/");
+    std::vector<std::pair<std::filesystem::path, bool>> roots = {{program + L"\\themes", false}};
+    if (cut != std::wstring::npos && _wcsicmp((config.substr(0, cut) + L"\\themes").c_str(), roots[0].first.c_str())) roots.push_back({config.substr(0, cut) + L"\\themes", true});
+    editPacks = themepack::scan(roots);
+    bool russian = tr::russian();
+    std::stable_sort(editPacks.begin(), editPacks.end(), [&](const themepack::Pack& a, const themepack::Pack& b) { return themepack::lower(a.shownName(russian)) < themepack::lower(b.shownName(russian)); });
+    editThemes.clear();
+    editThemes.push_back({L"NotNow Shell Dark", L"aether", nullptr});
+    editThemes.push_back({L"NotNow Shell Light", L"light", nullptr});
+    editThemes.push_back({L"Material (wallpaper)", L"material", nullptr});
+    editThemes.push_back({L"Liquid", L"clarity", nullptr});
+    for (auto& pack : editPacks)
+        if (pack.problem.empty() && !pack.changes.empty()) editThemes.push_back({pack.shownName(russian), L"", &pack});
+    // Which one is in use: a pack whose every value is in the INI, else the palette.
+    editThemeOriginal = -1;
+    auto same = [&](const themepack::Change& change) {
+        const auto* field = themepack::fieldFor(change.section.c_str(), change.key.c_str());
+        return themepack::lower(ini(host.config, change.section.c_str(), change.key.c_str(), field ? field->fallback.c_str() : L"")) == themepack::lower(change.value);
+    };
+    for (size_t i = 4; i < editThemes.size() && editThemeOriginal < 0; ++i)
+        if (std::all_of(editThemes[i].pack->changes.begin(), editThemes[i].pack->changes.end(), same)) editThemeOriginal = (int)i;
+    if (editThemeOriginal < 0) {
+        auto palette = themepack::lower(ini(host.config, L"appearance", L"palette", L"aether"));
+        for (int i = 0; i < 4; ++i)
+            if (editThemes[i].palette == palette) editThemeOriginal = i;
+    }
+    editThemeNow = editThemeOriginal;
+}
+static void showEditTheme(const wchar_t* file) { // the panel's colours from `file` (the INI itself or the copy with the picked theme)
+    for (auto p : panels) {
+        p->theme.free();
+        p->theme.init(file, p->dpi);
+    }
+    repaintAll();
+}
+static void revertEditTheme() { // Cancel: the colours of the INI come back
+    if (editThemeNow != editThemeOriginal) showEditTheme(host.config);
+    DeleteFileW(themePreviewFile().c_str());
+    editThemeNow = editThemeOriginal;
+}
+static void stepEditTheme(int direction) {
+    if (editThemes.empty()) return;
+    int count = (int)editThemes.size();
+    editThemeNow = editThemeNow < 0 ? (direction > 0 ? 0 : count - 1) : (editThemeNow + direction + count) % count;
+    auto preview = themePreviewFile();
+    CopyFileW(host.config, preview.c_str(), FALSE);
+    for (auto& change : themeChangesOf(editThemes[editThemeNow])) writeConfigValue(preview.c_str(), change.section.c_str(), change.key.c_str(), change.value.empty() ? nullptr : change.value.c_str());
+    showEditTheme(preview.c_str());
+}
 // ---- the card with the sliders (ui_panel_editor.hpp): it only passes numbers, the draft lives here ----
 static ui::PanelEditorCard::Values editorValues() {
     ui::PanelEditorCard::Values v;
@@ -426,6 +512,7 @@ static ui::PanelEditorCard::Values editorValues() {
     v.hidden = partsHidden | (std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title)==blockOrder.end() ? 1u<<(int)panel::Block::Title : 0u); // a part that is not on the bar reads as hidden
     std::copy(std::begin(editOptions), std::end(editOptions), v.option);
     v.canUndo = !editUndo.empty();
+    if (editThemeNow >= 0 && editThemeNow < (int)editThemes.size()) v.themeName = editThemes[editThemeNow].name;
     for (int i = 0; i < ui::PanelEditorCard::PartCount && i < panel::BlockCount; ++i) v.parts[i] = partName((panel::Block)i);
     return v;
 }
@@ -472,6 +559,7 @@ static void editorShow() {
         repaintAll();
     };
     actions.togglePart = [](int part) { changeDraftHidden(part); };
+    actions.theme = [](int direction) { stepEditTheme(direction); };
     actions.undo = [] { undoEdit(); };
     actions.reset = [] { resetDraftOrder(); };
     actions.cancel = [] { setEditing(false); };

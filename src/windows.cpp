@@ -380,6 +380,7 @@ static const rules::Rule* ruleFor(HWND w, const std::wstring& process) {
 static bool excluded(HWND w) {
     wchar_t cls[128];
     GetClassNameW(w, cls, 128);
+    if (!wcscmp(cls, L"NotNow.Onboarding")) return true; // the guide: floats until its "Start tiling" button puts it into the layout
     if (!wcscmp(cls, L"NotNow.Keys")) return true; // the on-screen keyboard: always floating (it is an ordinary window while minimized, so the panel lists it)
     auto list = L";" + floatClasses + L";";
     return list.find(L";" + std::wstring(cls) + L";") != std::wstring::npos;
