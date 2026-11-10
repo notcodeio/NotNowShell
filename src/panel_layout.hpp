@@ -208,7 +208,7 @@ inline Layout computeLegacy(const Metrics& m) {
         switch (b) {
             case Block::Logo: return v ? pill : scale(138, m.dpi);
             case Block::Spaces: return m.spaces * cell + std::max(0, m.spaces - 1) * small;
-            case Block::Mode: return v ? modeAcross : scale(64, m.dpi);
+            case Block::Mode: return v ? modeAcross : cell;
             case Block::Tray: return m.tray;
             case Block::Clock: return v ? clockHeightVertical(m.dpi) : scale(72, m.dpi);
             case Block::Title: return scale(m.titleWidth, m.dpi); // the name of the window in front; longer names are cut with an ellipsis
@@ -475,7 +475,7 @@ inline Layout compute(const Metrics& m) {
         sizes[(int)Block::Logo] = logo;
         sizes[(int)Block::Spaces] = spaceCount ? spaceCount*spaceCell+(spaceCount-1)*small : 0;
         sizes[(int)Block::Tasks] = taskCount ? taskCount*taskCell : 0;
-        sizes[(int)Block::Mode] = scale(v ? 24 : 64,m.dpi);
+        sizes[(int)Block::Mode] = v ? scale(24, m.dpi) : spaceCell;
         sizes[(int)Block::Clock] = scale(v ? 40 : 72,m.dpi);
         sizes[(int)Block::Tray] = std::max(0,m.tray);
         sizes[(int)Block::Title] = title;
