@@ -3,6 +3,7 @@
 #include "paths.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
+#include "ui_icons.hpp"
 #include "vsync.hpp"
 #include "flyout_frame.hpp"
 #include "config_transaction.hpp"
@@ -154,20 +155,6 @@ static void savePosition() {
         tx.commit();
 }
 // ---- Drawing ----------------------------------------------------------------------------------------------------------------
-static bool iconFontPresent(IDWriteFactory* write) {
-    static int known = -1;
-    if (known < 0) {
-        known = 0;
-        IDWriteFontCollection* fonts = nullptr;
-        BOOL found = FALSE;
-        UINT32 index = 0;
-        if (SUCCEEDED(write->GetSystemFontCollection(&fonts, FALSE))) {
-            if (SUCCEEDED(fonts->FindFamilyName(L"Segoe Fluent Icons", &index, &found)) && found) known = 1;
-            fonts->Release();
-        }
-    }
-    return known == 1;
-}
 static void headerButton(const ui::Canvas& c, const RECT& r, int id, wchar_t glyph, const wchar_t* fallback) {
     float s = style.s * (float)zoom;
     auto box = ui::pressedBox(render::rect(r), press.of(id), s);
@@ -175,10 +162,8 @@ static void headerButton(const ui::Canvas& c, const RECT& r, int id, wchar_t gly
     c.fill(box, ui::radius::Button, c.fg(.06f + .06f * amount));
     ui::pressShade(c, box, ui::radius::Button, press.of(id));
     auto ink = render::color(style.muted);
-    if (iconFontPresent(c.write))
-        render::text(c.rt, c.write, std::wstring(1, glyph), r, L"Segoe Fluent Icons", 12.f * s, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
-    else
-        c.text(fallback, r, 15.f * (float)zoom, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+    RECT cell = r;
+    ui::icons::draw(c, glyph, render::rect(cell), ink, fallback, 12.f * (float)zoom);
 }
 static void drawContent(ID2D1RenderTarget* rt) {
     ui::Canvas c{rt, device.write, style};
@@ -210,8 +195,8 @@ static void drawContent(ID2D1RenderTarget* rt) {
         ui::pressShade(c, box, ui::radius::Button, press.of(id));
         c.text(name, r, 12.f * (float)zoom, DWRITE_FONT_WEIGHT_NORMAL, on ? c.accent() : render::color(style.muted), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
-    headerButton(c, h.minimize, Minimize, 0xE921, L"–");
-    headerButton(c, h.close, Close, 0xE8BB, L"×");
+    headerButton(c, h.minimize, Minimize, ui::icons::Minimize, L"–");
+    headerButton(c, h.close, Close, ui::icons::CloseWindow, L"×");
     { // the corner that resizes (all edges do): three short strokes, as on any resizable window
         RECT cr;
         GetClientRect(window, &cr);

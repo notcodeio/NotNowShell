@@ -453,6 +453,7 @@ static void dragBlockTo(Panel* p, POINT pt) {
     p->blockMoved = true;
     repaintAll();
 }
+#include "ui_icons.hpp"
 #include "panel_draw.hpp"
 #include "panel_menus.hpp"
 #include "panel_desktop.hpp"
