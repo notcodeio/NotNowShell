@@ -54,6 +54,7 @@
 #include "record_tests.hpp"
 #include "frame_bounds_tests.hpp"
 #include "fullscreen_shift_tests.hpp"
+#include "auto_minimize_games_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -1510,5 +1511,6 @@ int main() {
     runRecordTests(check);
     runFrameBoundsTests(check);
     runFullscreenShiftTests(check);
+    runAutoMinimizeGamesTests(check);
     std::cout << checks << " checks passed\n";
 }
