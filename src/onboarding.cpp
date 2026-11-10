@@ -227,9 +227,9 @@ Out flow(const ui::Canvas* c) {
     using namespace look;
     Out out;
     // The page starts right next to the menu (4.11.2026, owner: a centred column left an empty strip on a wide window).
-    // The welcome page fills the whole available width with a responsive 2, 3 or 4-column grid; feature pages keep a comfortable reading line (920 dp).
+    // The welcome page fills the whole available width with a responsive 2, 3 or 4-column grid.
     int W = bodyClient().right, m = px(32);
-    int maxW = (page == WelcomePage) ? std::max(px(480), W - 2 * m) : px(920);
+    int maxW = std::max(px(480), W - 2 * m); // every page fills the window (a full-screen window had an empty strip on the right)
     int cw = std::clamp(W - 2 * m, px(480), maxW), x0 = m, y = px(22), dy = -bodyScroll;
     // Every page arrives piece by piece (the fade-in of the guide): while `recordReveal` is on, each block of the page reports its rectangle here and the
     // page is drawn once into a picture; paintBody then fades those pieces in one after another (cheap: no Direct2D layers, they made a full-screen window lag).
@@ -363,8 +363,6 @@ Out flow(const ui::Canvas* c) {
             ty += px(24);
             if (in.chord) {
                 auto caps = keyText(config.c_str(), launcherKey, shell);
-                if (tr::russian())
-                    for (size_t at = caps.find(L"Space"); at != std::wstring::npos; at = caps.find(L"Space", at)) caps.replace(at, 5, L"Пробел");
                 drawKeys(*c, RECT{at.left + px(14), ty, at.left + px(14) + keysWidth(device.write, style, caps), ty + px(24)}, caps);
                 ty += px(30);
             } else if (in.badgeEn) {
