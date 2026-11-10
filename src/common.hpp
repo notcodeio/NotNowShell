@@ -429,14 +429,32 @@ inline void restorePlacement(HWND window, WINDOWPLACEMENT placement) {
     SetWindowPlacement(window, &placement);
 }
 // "Mod" is the main shell modifier: Win when NotNow Shell replaces Explorer (shell or hot-swap mode, where Explorer
-// no longer owns Win shortcuts), or when `[keys] modifier=win` asks for Win next to Explorer (the shortcuts are
-// then caught by a low-level hook, see winkeys). Ctrl+Alt otherwise.
+// no longer owns Win shortcuts). Next to Explorer `[keys] modifier=` picks it (owner, 10.11.2026):
+//   winctrlalt  Win+Ctrl+Alt, the shipped default: ordinary RegisterHotKey chords, no low-level keyboard hook at all
+//               (Windows leaves every Win+Ctrl+Alt chord free, while Win+Alt+digits, Win+Ctrl+digits ... are Explorer's);
+//   win         Win, taken from Explorer with a low-level keyboard hook (winkeys), opt-in;
+//   ctrlalt     Ctrl+Alt (collides with AltGr on many European layouts); also what a missing key means.
+constexpr UINT ModWinCtrlAlt = MOD_WIN | MOD_CONTROL | MOD_ALT;
+inline UINT modifierFromName(const std::wstring& name) {
+    if (!_wcsicmp(name.c_str(), L"win")) return MOD_WIN;
+    if (!_wcsicmp(name.c_str(), L"winctrlalt")) return ModWinCtrlAlt;
+    return MOD_CONTROL | MOD_ALT;
+}
+inline const wchar_t* modifierName(UINT modifier) {
+    return modifier == MOD_WIN ? L"Win" : modifier == ModWinCtrlAlt ? L"Win+Ctrl+Alt" : L"Ctrl+Alt";
+}
 inline UINT modifierFor(const wchar_t* config, BOOL shell) {
     if (shell) return MOD_WIN;
     if (safemode::active()) return MOD_CONTROL | MOD_ALT; // safe mode never needs the Win-chord keyboard hook
     wchar_t value[16]{};
     GetPrivateProfileStringW(L"keys", L"modifier", L"ctrlalt", value, 16, config);
-    return !_wcsicmp(value, L"win") ? MOD_WIN : (MOD_CONTROL | MOD_ALT);
+    return modifierFromName(value);
+}
+// May this configuration install the low-level keyboard hook (winkeys, the Start menu hook)? Only when the user chose to
+// take Win chords from Windows (`modifier=win`) or NotNow Shell is the shell; never in safe mode.
+inline bool keyboardHookAllowed(const wchar_t* config, BOOL shell) {
+    if (safemode::active()) return false;
+    return shell || modifierFor(config, FALSE) == MOD_WIN;
 }
 inline bool parseHotkey(const std::wstring& s, UINT& mods, UINT& vk, UINT modifier = MOD_CONTROL | MOD_ALT) {
     mods = MOD_NOREPEAT;
@@ -716,7 +734,7 @@ inline void unbindAll(HWND w) {
 inline std::wstring hotkeyText(const wchar_t* file, const wchar_t* key, const wchar_t* def, BOOL shell = FALSE) {
     auto text = ini(file, L"keys", key, def);
     auto mod = text.find(L"Mod");
-    if (mod != std::wstring::npos) text.replace(mod, 3, modifierFor(file, shell) == MOD_WIN ? L"Win" : L"Ctrl+Alt");
+    if (mod != std::wstring::npos) text.replace(mod, 3, modifierName(modifierFor(file, shell)));
     return text;
 }
 inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const wchar_t* def, BOOL shell = FALSE) {
@@ -727,7 +745,7 @@ inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const 
     // Win+L locks the workstation before any hook sees it, so it never goes through the hook path.
     bool lockChord = win && vk == 'L' && (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;
     // Next to Explorer a Win chord belongs to Explorer: take it with the hook rather than RegisterHotKey.
-    bool hooks = !safemode::active(); // safe mode installs no low-level hook at all
+    bool hooks = keyboardHookAllowed(file, shell); // only `modifier=win` (or the shell) installs the hook; never safe mode
     if (vk && win && !shell && !lockChord && hooks && winkeys::add(w, id, mods, vk)) return true;
     if (vk && RegisterHotKey(w, id, mods, vk)) return true;
     // Win chords that stay reserved by Windows or another app are taken with the hook too.
@@ -784,7 +802,7 @@ inline std::vector<std::pair<UINT, UINT>> blockedChords(const wchar_t* file, BOO
 // Needs the keyboard hook, which exists next to Explorer only (shell mode has no Windows shortcuts to take) and never in safe mode.
 inline void bindBlocked(HWND w, const wchar_t* file, BOOL shell) {
     for (int i = 0; i < BlockedMaxCount; ++i) winkeys::remove(w, BlockedFirstId + i);
-    if (shell || safemode::active()) return;
+    if (shell || !keyboardHookAllowed(file, shell)) return; // Win+Ctrl+Alt / Ctrl+Alt: Windows keeps its own chords
     int id = BlockedFirstId;
     for (auto& chord : blockedChords(file, shell)) winkeys::add(w, id++, chord.first, chord.second, true);
 }

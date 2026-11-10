@@ -251,7 +251,8 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     if (value == L"material") return tr::pick(L"Wallpaper colours (Material)", L"Под цвет обоев (Material)");
     if (value == L"ctrlalt") return L"Ctrl+Alt";
     if (value == L"clarity") return L"Liquid";
-    if (value == L"win") return L"Win";
+    if (value == L"winctrlalt") return tr::pick(L"Win+Ctrl+Alt (recommended)", L"Win+Ctrl+Alt (рекомендуется)");
+    if (value == L"win") return tr::pick(L"Win (take it from Windows)", L"Win (забрать у Windows)");
     return value;
 }
 inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {

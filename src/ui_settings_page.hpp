@@ -800,8 +800,7 @@ private:
     }
     bool bindingsValid() const {
         std::vector<std::pair<UINT, UINT>> used;
-        UINT modifier = read(L"keys", L"modifier", host.shell ? L"win" : L"ctrlalt") == L"win"
-                            ? MOD_WIN : MOD_CONTROL | MOD_ALT;
+        UINT modifier = currentModifier();
         auto reserve = [&](const std::wstring& value, bool optional = false) {
             if (optional && value.empty()) return true;
             UINT modifiers = 0, key = 0;
@@ -1589,8 +1588,10 @@ public:
         return !invalid.count(path(field.section, field.key));
     }
     // "Mod+Space" shown the way the user types it: the real modifier name, spaced.
+    // The modifier "Mod" stands for with the values on this page (a proposed change counts before it is saved).
+    UINT currentModifier() const { return host.shell ? MOD_WIN : modifierFromName(read(L"keys", L"modifier", L"ctrlalt")); }
     std::wstring readable(std::wstring text) const {
-        auto modifier = read(L"keys", L"modifier", host.shell ? L"win" : L"ctrlalt") == L"win" ? std::wstring(L"Win") : std::wstring(L"Ctrl+Alt");
+        std::wstring modifier = modifierName(currentModifier());
         for (size_t at = text.find(L"Mod"); at != std::wstring::npos; at = text.find(L"Mod", at + modifier.size())) text.replace(at, 3, modifier);
         std::wstring spaced;
         for (wchar_t letter : text) { if (letter == L'+') spaced += L" + "; else spaced += letter; }
@@ -1651,7 +1652,7 @@ public:
         for (const auto& field : fields())
             if (field.section == keys[index][0] && field.key == keys[index][1]) {
                 auto current = value(field);
-                return index == 2 ? std::wstring(current == L"win" ? L"Win" : L"Ctrl+Alt") : choiceLabel(field, current);
+                return index == 2 ? std::wstring(modifierName(host.shell ? MOD_WIN : modifierFromName(current))) : choiceLabel(field, current);
             }
         return L"";
     }

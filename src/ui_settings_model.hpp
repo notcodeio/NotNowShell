@@ -76,7 +76,8 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"autoMinimizeGames", L"1", Kind::Toggle},
         {1, L"windows", L"disableSnap", L"0", Kind::Toggle},
         // ---- Keys
-        {2, L"keys", L"modifier", L"win", Kind::Choice, 0, 0, {L"ctrlalt", L"win"}},
+        // winctrlalt first: the recommended, hook-free default; win takes the Win key from Windows with a keyboard hook (opt-in).
+        {2, L"keys", L"modifier", L"winctrlalt", Kind::Choice, 0, 0, {L"winctrlalt", L"win", L"ctrlalt"}},
         {2, L"keys", L"launcher", L"Mod+Space", Kind::Hotkey},
         {2, L"keys", L"settings", L"Mod+S", Kind::Hotkey},
         {2, L"keys", L"quick", L"Mod+A", Kind::Hotkey},
