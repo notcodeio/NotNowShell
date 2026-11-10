@@ -1,5 +1,7 @@
 #include "../src/skin.hpp"
 #include "../src/icon_pixels.hpp"
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 
@@ -64,11 +66,29 @@ int main() {
             readable(p, lightScheme ? "clarity light contrast" : "clarity dark contrast");
             surfaces(p, lightScheme ? "clarity light surfaces" : "clarity dark surfaces");
             check(skin::isLight(p.bg) == lightScheme, "clarity scheme decides background lightness");
-            check(skin::onAccent(p.accent) == RGB(255, 255, 255), "clarity selection text is white");
-            check(skin::contrast(skin::onAccent(p.accent), p.accent) >= 3.f, "clarity selection text readable");
+            const float best = std::max(skin::contrast(RGB(255, 255, 255), p.accent), skin::contrast(RGB(0x1D, 0x1D, 0x1F), p.accent));
+            check(skin::contrast(skin::onAccent(p.accent), p.accent) >= std::min(4.5f, best), "clarity selection text readable");
             check(skin::switchOn(p.bg) != skin::switchOff(p.bg), "clarity switch states differ");
             auto blue = lch(p.accent);
             check(blue.h > 235.f && blue.h < 275.f, "clarity accent stays a system blue");
+        }
+        // text on accent: 4.5:1 or the best either colour can do, for the accent of every shipped theme
+        {
+            namespace fs = std::filesystem;
+            unsigned themes = 0;
+            for (auto& e : fs::directory_iterator(fs::path(__FILE__).parent_path().parent_path() / "config" / "themes")) {
+                std::ifstream in(e.path() / "theme.ini");
+                std::string line;
+                while (std::getline(in, line)) {
+                    if (line.rfind("accent=", 0) != 0 || line.size() < 13) continue;
+                    unsigned v = std::stoul(line.substr(7, 6), nullptr, 16);
+                    COLORREF a = RGB((v >> 16) & 255, (v >> 8) & 255, v & 255);
+                    float best = std::max(skin::contrast(RGB(255, 255, 255), a), skin::contrast(RGB(0x1D, 0x1D, 0x1F), a));
+                    check(skin::contrast(skin::onAccent(a), a) >= std::min(4.5f, best) - 1e-3f, e.path().filename().string().c_str());
+                    ++themes;
+                }
+            }
+            check(themes >= 14, "theme accents were found");
         }
         check(skin::onAccent(RGB(0xF0, 0xE0, 0x60)) != RGB(255, 255, 255), "a light accent gets dark selection text");
         // card opacity: the low end of the slider keeps its look, near-opaque values let less than one level of white through
