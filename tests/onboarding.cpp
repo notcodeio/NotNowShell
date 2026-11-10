@@ -214,6 +214,7 @@ static void guideUi(const std::wstring& exe, const std::wstring& folder, const s
         check(send(g.window, WM_APP + 92) != 0, "a section page exports a UI image");
         click(g.window, 100 + pageOfId(L"appearance"));
         check(prop(g.window, L"Page") == (UINT_PTR)pageOfId(L"appearance") + 1, "appearance section opens by id");
+        check(prop(g.window, L"Settings") == 4, "the appearance page lists its four settings");
         check(send(g.window, WM_APP + 92) != 0, "appearance page exports a UI image");
         // settings: switch, stepper and choice change the INI at once
         click(g.window, 100 + pageOfId(L"tiling"));

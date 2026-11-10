@@ -99,6 +99,7 @@ inline const std::vector<Section>& sections() {
          {{L"Press \"All settings of the section\" for theme gallery.", L"Нажмите «Все настройки раздела» для галереи тем."}},
          {{L"Open the settings", L"Открыть настройки", L"settings", L"Mod+S"}},
          {{L"appearance", L"palette", L"Colour theme of the shell.", L"Цветовая тема шелла."},
+          {L"appearance", L"font", L"Font for interface and menus.", L"Шрифт интерфейса и меню."},
           {L"windows", L"corners", L"Round, slightly round or square corners of windows.", L"Скруглённые, слегка скруглённые или прямые углы окон."},
           {L"windows", L"inactiveOpacity", L"Windows not in front let the wallpaper through (100 = solid).", L"Окна не в фокусе пропускают обои (100 — сплошные)."}}},
         {L"panel", 1, 3, L"\uE90E", Art::Panel,

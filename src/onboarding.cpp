@@ -7,6 +7,7 @@
 #include "paths.hpp"
 #include "ui_menu.hpp"
 #include "vsync.hpp"
+#include "theme_pack.hpp"
 #include <commctrl.h>
 #include <uxtheme.h>
 #include <map>
@@ -105,9 +106,77 @@ void findIcons() {
 void glyph(const ui::Canvas& c, const std::wstring& code, const RECT& box, float size, D2D1_COLOR_F ink) {
     if (iconsKnown) render::text(c.rt, c.write, code, box, iconFace.c_str(), size * c.st.s, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
+std::vector<std::wstring> fontFamilies() {
+    static std::vector<std::wstring> names;
+    if (!names.empty()) return names;
+    if (!device.factories() || !device.write) return names;
+    IDWriteFontCollection* fonts = nullptr;
+    if (SUCCEEDED(device.write->GetSystemFontCollection(&fonts, FALSE)) && fonts) {
+        for (UINT32 index = 0; index < fonts->GetFontFamilyCount(); ++index) {
+            IDWriteFontFamily* family = nullptr;
+            if (FAILED(fonts->GetFontFamily(index, &family)) || !family) continue;
+            IDWriteFont* first = nullptr;
+            bool symbol = false;
+            if (SUCCEEDED(family->GetFirstMatchingFont(DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, &first)) && first) {
+                symbol = first->IsSymbolFont() != FALSE;
+                render::release(first);
+            }
+            IDWriteLocalizedStrings* localized = nullptr;
+            if (!symbol && SUCCEEDED(family->GetFamilyNames(&localized)) && localized) {
+                UINT32 at = 0;
+                BOOL has = FALSE;
+                if (FAILED(localized->FindLocaleName(L"en-us", &at, &has)) || !has) at = 0;
+                UINT32 length = 0;
+                if (SUCCEEDED(localized->GetStringLength(at, &length)) && length) {
+                    std::wstring name(length + 1, L'\0');
+                    if (SUCCEEDED(localized->GetString(at, name.data(), length + 1))) {
+                        name.resize(length);
+                        names.push_back(name);
+                    }
+                }
+                render::release(localized);
+            }
+            render::release(family);
+        }
+        render::release(fonts);
+    }
+    std::sort(names.begin(), names.end(), [](const std::wstring& a, const std::wstring& b) { return _wcsicmp(a.c_str(), b.c_str()) < 0; });
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    return names;
+}
+std::vector<themepack::Pack> availableThemePacks() {
+    std::vector<std::pair<std::filesystem::path, bool>> roots;
+    roots.push_back({root + L"\\themes", false});
+    roots.push_back({root + L"\\config\\themes", false});
+    roots.push_back({root + L"\\..\\config\\themes", false});
+    auto userThemes = std::filesystem::path(config).parent_path() / L"themes";
+    roots.push_back({userThemes, true});
+    return themepack::scan(roots);
+}
+std::wstring activeThemeName() {
+    auto packs = availableThemePacks();
+    for (const auto& pack : packs) {
+        if (!pack.problem.empty() || pack.changes.empty()) continue;
+        bool all = true;
+        for (const auto& c : pack.changes) {
+            auto val = ini(config.c_str(), c.section.c_str(), c.key.c_str(), L"");
+            if (_wcsicmp(val.c_str(), c.value.c_str()) != 0) {
+                all = false;
+                break;
+            }
+        }
+        if (all) return pack.shownName(tr::russian());
+    }
+    return L"";
+}
 std::wstring settingTitle(const preferences::Field& f) { return preferences::fieldName(f); }
 std::wstring shown(const preferences::Field& f, const std::wstring& value) {
+    if (f.section == L"appearance" && f.key == L"palette") {
+        auto name = activeThemeName();
+        if (!name.empty()) return name;
+    }
     if (f.kind == preferences::Kind::Choice || f.kind == preferences::Kind::Preset) return preferences::choiceLabel(f, value);
+    if (f.kind == preferences::Kind::Font) return value.empty() ? L"Segoe UI" : value;
     return value;
 }
 void loadValues() {
@@ -563,6 +632,67 @@ void ensureVisible(HWND control) {
     wake();
 }
 
+static UINT_PTR lastConfigRev = 0;
+static std::filesystem::file_time_type lastConfigTime{};
+
+void retheme() {
+    releaseOld();
+    style.init(config.c_str(), GetDpiForWindow(window));
+    applyChrome();
+    if (controlBrush) DeleteObject(controlBrush);
+    controlBrush = CreateSolidBrush(style.field);
+    if (controlFont) DeleteObject(controlFont);
+    controlFont = CreateFontW(-px(ui::font::Text), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                              CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
+    SendMessageW(searchBox, WM_SETFONT, (WPARAM)controlFont, TRUE);
+    loadValues();
+    for (size_t j = 0; j < fields.size(); ++j) {
+        auto label = settingTitle(*fields[j]) + L": " + (fields[j]->kind == preferences::Kind::Toggle ? (values[j] == L"1" ? pick(L"on", L"включено") : pick(L"off", L"выключено")) : shown(*fields[j], values[j]));
+        SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
+    }
+    rebuildNav();
+    layoutBody();
+    updateFooter();
+    std::error_code ec;
+    auto curTime = std::filesystem::last_write_time(config, ec);
+    if (!ec) lastConfigTime = curTime;
+    if (auto core = FindWindowW(L"NotNow.Controller", nullptr)) {
+        lastConfigRev = (UINT_PTR)GetPropW(core, L"NotNow.ConfigRevision");
+    }
+    InvalidateRect(window, nullptr, FALSE);
+    InvalidateRect(navView, nullptr, FALSE);
+    InvalidateRect(bodyView, nullptr, FALSE);
+    for (auto& b : buttons) InvalidateRect(b.second, nullptr, FALSE);
+    wake();
+}
+
+void checkConfigChanged() {
+    bool changed = false;
+    if (auto core = FindWindowW(L"NotNow.Controller", nullptr)) {
+        UINT_PTR rev = (UINT_PTR)GetPropW(core, L"NotNow.ConfigRevision");
+        if (rev != 0) {
+            if (lastConfigRev == 0) lastConfigRev = rev;
+            else if (rev != lastConfigRev) {
+                lastConfigRev = rev;
+                changed = true;
+            }
+        }
+    }
+    std::error_code ec;
+    auto curTime = std::filesystem::last_write_time(config, ec);
+    if (!ec) {
+        if (lastConfigTime == std::filesystem::file_time_type{}) {
+            lastConfigTime = curTime;
+        } else if (curTime != lastConfigTime) {
+            lastConfigTime = curTime;
+            changed = true;
+        }
+    }
+    if (changed) {
+        retheme();
+    }
+}
+
 // ---- settings ---------------------------------------------------------------------------------------------------------
 void writeSetting(size_t j, const std::wstring& value) {
     if (j >= fields.size() || value == values[j]) return;
@@ -573,6 +703,7 @@ void writeSetting(size_t j, const std::wstring& value) {
         notifyCore();
         auto label = settingTitle(*fields[j]) + L": " + (fields[j]->kind == preferences::Kind::Toggle ? (value == L"1" ? pick(L"on", L"включено") : pick(L"off", L"выключено")) : shown(*fields[j], value));
         SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
+        if (fields[j]->section == L"appearance" || fields[j]->section == L"windows") retheme();
     } else
         saveFailed = true;
     publish();
@@ -588,6 +719,113 @@ void activate(int id, int arg) {
         writeSetting(j, values[j] == L"1" ? L"0" : L"1");
     else if (f.kind == preferences::Kind::Number) {
         if (arg) writeSetting(j, stepped(f, values[j], arg > 0 ? 1 : -1));
+    } else if (f.kind == preferences::Kind::Font) {
+        if (arg) return;
+        auto fonts = fontFamilies();
+        auto current = values[j].empty() ? L"Segoe UI" : values[j];
+        if (std::find(fonts.begin(), fonts.end(), current) == fonts.end()) fonts.push_back(current);
+        std::vector<ui::MenuItem> items;
+        for (size_t i = 0; i < fonts.size(); ++i) {
+            ui::MenuItem item;
+            item.id = (int)i + 1;
+            item.label = fonts[i];
+            if (fonts[i] == current) item.detail = L"✓";
+            items.push_back(item);
+        }
+        RECT at{};
+        GetWindowRect(buttons[id], &at);
+        ui::MenuPlacement where;
+        where.at = POINT{at.left, at.bottom + px(4)};
+        int chosen = ui::popup(device, style, window, items, where);
+        if (chosen > 0 && chosen <= (int)fonts.size()) {
+            writeSetting(j, fonts[chosen - 1]);
+        }
+    } else if (f.section == L"appearance" && f.key == L"palette") {
+        if (arg) return;
+        auto packs = availableThemePacks();
+        int activePack = -1;
+        for (size_t i = 0; i < packs.size(); ++i) {
+            if (!packs[i].problem.empty() || packs[i].changes.empty()) continue;
+            bool all = true;
+            for (const auto& c : packs[i].changes) {
+                auto val = ini(config.c_str(), c.section.c_str(), c.key.c_str(), L"");
+                if (_wcsicmp(val.c_str(), c.value.c_str()) != 0) { all = false; break; }
+            }
+            if (all) { activePack = (int)i; break; }
+        }
+
+        struct ThemeOption {
+            bool isPack = false;
+            std::wstring preset;
+            size_t packIndex = 0;
+        };
+        std::vector<ThemeOption> themeOpts;
+        std::vector<ui::MenuItem> items;
+
+        auto addPreset = [&](const wchar_t* code, const std::wstring& name) {
+            ThemeOption opt;
+            opt.isPack = false;
+            opt.preset = code;
+            themeOpts.push_back(opt);
+            ui::MenuItem it;
+            it.id = (int)themeOpts.size();
+            it.label = name;
+            if (activePack < 0 && values[j] == code) it.detail = L"✓";
+            items.push_back(it);
+        };
+
+        addPreset(L"aether", L"NotNow Shell Dark");
+        addPreset(L"light", L"NotNow Shell Light");
+        addPreset(L"material", tr::pick(L"Wallpaper colours (Material)", L"Под цвет обоев (Material)"));
+        addPreset(L"clarity", L"Liquid");
+
+        for (size_t i = 0; i < packs.size(); ++i) {
+            if (!packs[i].problem.empty() || packs[i].changes.empty()) continue;
+            ThemeOption opt;
+            opt.isPack = true;
+            opt.packIndex = i;
+            themeOpts.push_back(opt);
+            ui::MenuItem it;
+            it.id = (int)themeOpts.size();
+            it.label = packs[i].shownName(tr::russian());
+            if (activePack == (int)i) it.detail = L"✓";
+            items.push_back(it);
+        }
+
+        RECT at{};
+        GetWindowRect(buttons[id], &at);
+        ui::MenuPlacement where;
+        where.at = POINT{at.left, at.bottom + px(4)};
+        int chosen = ui::popup(device, style, window, items, where);
+        if (chosen > 0 && chosen <= (int)themeOpts.size()) {
+            const auto& opt = themeOpts[chosen - 1];
+            if (!opt.isPack) {
+                if (opt.preset == L"aether") {
+                    writeConfigValue(config.c_str(), L"appearance", L"palette", L"aether");
+                    writeConfigValue(config.c_str(), L"appearance", L"background", L"181B24");
+                    writeConfigValue(config.c_str(), L"appearance", L"foreground", L"C6D0F5");
+                    writeConfigValue(config.c_str(), L"appearance", L"accent", L"8CAAEE");
+                    writeConfigValue(config.c_str(), L"appearance", L"muted", L"8B91AD");
+                    writeConfigValue(config.c_str(), L"appearance", L"glass", L"0");
+                } else {
+                    writeConfigValue(config.c_str(), L"appearance", L"palette", opt.preset.c_str());
+                    if (opt.preset == L"clarity") {
+                        writeConfigValue(config.c_str(), L"appearance", L"glass", L"0");
+                    }
+                }
+            } else {
+                const auto& pack = packs[opt.packIndex];
+                for (const auto& ch : pack.changes) {
+                    writeConfigValue(config.c_str(), ch.section.c_str(), ch.key.c_str(), ch.value.c_str());
+                }
+            }
+            values[j] = opt.isPack ? L"custom" : opt.preset;
+            saveFailed = false;
+            ++saves;
+            notifyCore();
+            retheme();
+            publish();
+        }
     } else if (f.kind == preferences::Kind::Choice || f.kind == preferences::Kind::Preset) {
         if (arg > 0 && arg <= (int)f.options.size()) {
             writeSetting(j, f.options[arg - 1]);
@@ -1067,10 +1305,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_SETTINGCHANGE:
         case WM_THEMECHANGED:
-            style.init(config.c_str(), GetDpiForWindow(w));
-            applyChrome();
-            if (controlBrush) DeleteObject(controlBrush);
-            controlBrush = CreateSolidBrush(style.field);
+            retheme();
             arrange();
             return 0;
         case WM_DPICHANGED: {
@@ -1090,7 +1325,10 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_TIMER:
-            if (a == 1 && parent && WaitForSingleObject(parent, 0) != WAIT_TIMEOUT) DestroyWindow(w);
+            if (a == 1) {
+                if (parent && WaitForSingleObject(parent, 0) != WAIT_TIMEOUT) DestroyWindow(w);
+                checkConfigChanged();
+            }
             return 0;
         case WM_CLOSE: DestroyWindow(w); return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
@@ -1167,9 +1405,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     std::wstring language, startPage;
     DWORD parentId = 0;
+    bool configExplicit = false;
     for (int i = 1; argv && i < argc; ++i) {
-        if (!wcscmp(argv[i], L"--config") && i + 1 < argc)
+        if (!wcscmp(argv[i], L"--config") && i + 1 < argc) {
             config = argv[++i];
+            configExplicit = true;
+        }
+        else if (!wcscmp(argv[i], L"--user-config"))
+            config = paths::userConfig(root, paths::roamingAppData());
         else if (!wcscmp(argv[i], L"--language") && i + 1 < argc)
             language = argv[++i];
         else if (!wcscmp(argv[i], L"--page") && i + 1 < argc)
@@ -1182,6 +1425,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             shell = TRUE;
     }
     if (argv) LocalFree(argv);
+    if (!configExplicit && !std::filesystem::exists(config)) {
+        auto user = paths::userConfig(root, paths::roamingAppData());
+        if (std::filesystem::exists(user)) config = user;
+    }
     tr::setLanguage(language.empty() ? ini(config.c_str(), L"ui", L"language", L"auto") : language);
     if (parentId) {
         parent = OpenProcess(SYNCHRONIZE, FALSE, parentId);
@@ -1271,7 +1518,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (first == NewsPage || first >= FirstSection) { /* opened by name or by an update */ }
     arrange();
     showPage(first);
-    if (parent) SetTimer(window, 1, 1000, nullptr);
+    SetTimer(window, 1, 250, nullptr);
     // The window opens with the system's own fade (and closes with it): the first Direct2D paint of the three views takes a
     // while, so it is shown cloaked, painted, and only then revealed; a fade of our own on a layered window of this size was slow.
     BOOL cloak = TRUE;
