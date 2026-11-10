@@ -59,7 +59,7 @@ static int liveCheck() {
     if (GetCapture() == w) ReleaseCapture();
     KillTimer(w, 6);
     p.surface.detach();
-    p.backdrop.destroy();
+    p.destroyBackdrops();
     p.theme.free();
     SetWindowLongPtrW(w, GWLP_USERDATA, 0);
     SendMessageW(w, WM_CLOSE, 0, 0);

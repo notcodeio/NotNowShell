@@ -72,8 +72,20 @@ struct Panel {
     bool appbar = false;
     bool workReserved = false; // overlay mode with our own taskbar: the band was cut out of the work area
     RECT journaledWork{}; // the cut last written to the recovery journal
-    glass::Backdrop backdrop; // blur under the bar while [appearance] glass is on
-    PanelInputShape inputShape, backdropInputShape;
+    PanelInputShape inputShape;
+    std::vector<std::unique_ptr<glass::Backdrop>> backdrops;
+    std::vector<std::unique_ptr<PanelInputShape>> backdropInputShapes;
+    void hideBackdrops() {
+        for (auto& b : backdrops) if (b) b->hide();
+    }
+    void destroyBackdrops() {
+        for (auto& b : backdrops) if (b) b->destroy();
+        backdrops.clear();
+        backdropInputShapes.clear();
+    }
+    ~Panel() {
+        destroyBackdrops();
+    }
     UINT appbarEdge = 0; // edge the appbar is registered for; a change needs ABM_REMOVE + ABM_NEW
     std::vector<HWND> tasks;
     std::vector<RECT> taskRects;

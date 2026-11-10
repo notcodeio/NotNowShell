@@ -567,7 +567,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             KillTimer(w, 5);
             KillTimer(w, 6);
             p->surface.detach();
-            p->backdrop.destroy();
+            p->destroyBackdrops();
             freeIcons(p);
             if (p->appbar || (!host.shell && !safemode::active())) { // also covers an ABM_NEW that finished after place() gave up waiting
                 APPBARDATA d{sizeof(d)};

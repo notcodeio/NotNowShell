@@ -38,7 +38,9 @@ int wmain(int argc, wchar_t** argv) {
     auto name = L"NotNow.Glass.Test." + std::to_wstring(GetCurrentProcessId());
     auto desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");
-    for (int glass = 1; glass >= 0; --glass) {
+    for (int mode : {2, 1, 0}) {
+        int glass = mode != 0;
+        int islands = mode == 2;
         DeleteFileW(config.c_str());
         auto put = [&](const wchar_t* section, const wchar_t* key, const wchar_t* value) {
             WritePrivateProfileStringW(section, key, value, config.c_str());
@@ -50,6 +52,7 @@ int wmain(int argc, wchar_t** argv) {
         put(L"keys", L"emergency", L"Ctrl+Alt+Shift+F10");
         put(L"recovery", L"explorerOnCrash", L"0");
         put(L"appearance", L"glass", glass ? L"1" : L"0");
+        put(L"appearance", L"panelIslands", islands ? L"1" : L"0");
         STARTUPINFOW si{sizeof(si)};
         si.lpDesktop = (LPWSTR)name.c_str();
         PROCESS_INFORMATION pi{};
@@ -57,7 +60,30 @@ int wmain(int argc, wchar_t** argv) {
         auto folder = exe.substr(0, exe.find_last_of(L"\\/"));
         check(CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, folder.c_str(), &si, &pi), "core starts");
         check(until([] { return FindWindowW(L"NotNow.Panel", nullptr) != nullptr; }), "panel appears");
-        if (glass) {
+        if (mode == 2) {
+            std::vector<HWND> backdrops;
+            check(until([&] {
+                backdrops.clear();
+                EnumDesktopWindows(desk, [](HWND w, LPARAM l) -> BOOL {
+                    auto list = (std::vector<HWND>*)l;
+                    wchar_t cls[64]{};
+                    if (GetClassNameW(w, cls, 64) && !wcscmp(cls, L"NotNow.Glass") && IsWindowVisible(w)) list->push_back(w);
+                    return TRUE;
+                }, (LPARAM)&backdrops);
+                return backdrops.size() >= 2;
+            }, 15000), "glass+islands: multiple companion windows appear");
+            HWND panel = FindWindowW(L"NotNow.Panel", nullptr);
+            RECT p{};
+            GetWindowRect(panel, &p);
+            for (auto b : backdrops) {
+                RECT r{};
+                GetWindowRect(b, &r);
+                check(r.left >= p.left && r.top >= p.top && r.right <= p.right && r.bottom <= p.bottom,
+                      "glass+islands: companion lies inside panel band");
+                check((GetWindowLongW(b, GWL_EXSTYLE) & (WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) == (WS_EX_TRANSPARENT | WS_EX_NOACTIVATE),
+                      "glass+islands: companion is transparent & noactivate");
+            }
+        } else if (mode == 1) {
             HWND backdrop = nullptr;
             check(until([&] { return (backdrop = FindWindowW(L"NotNow.Glass", nullptr)) && IsWindowVisible(backdrop); }, 15000), "glass: companion window appears");
             HWND panel = FindWindowW(L"NotNow.Panel", nullptr);

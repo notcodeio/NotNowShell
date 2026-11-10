@@ -114,7 +114,7 @@ static void applyEditOptions() {
         else if (!editOptions[i] && at != widgetOrder.end()) widgetOrder.erase(at);
     }
     for (auto p : panels) {
-        if (!glassOn) p->backdrop.hide();
+        if (!glassOn) p->hideBackdrops();
         if (regroup) refresh(p);
         if (seconds) SetTimer(p->w, 1, 1000, nullptr);
     }
