@@ -1366,8 +1366,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_GETMINMAXINFO: {
             auto info = (MINMAXINFO*)b;
-            info->ptMinTrackSize.x = px(480);
-            info->ptMinTrackSize.y = px(340);
+            info->ptMinTrackSize.x = px(400);
+            info->ptMinTrackSize.y = px(220);
             return 0;
         }
         case WM_SIZE:
