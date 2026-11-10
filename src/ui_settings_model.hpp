@@ -25,6 +25,12 @@ inline constexpr int ExperimentalGroup = 10; // unfinished features: NotNow File
 inline constexpr int SnipGroup = 12;     // screenshots and screen recording (NotNowSnip.exe)
 inline constexpr int AdvancedGroup = 13; // settings an ordinary user never needs (4.11.2026, owner: the other pages stay short)
 inline constexpr int WallpapersGroup = 14; // a sub-page of Appearance (wallpaper per desktop), not on the root list
+// "Soft": Windows keeps its taskbar, Snap and notification area; "full": the shell hides the taskbar, turns Snap off and
+// takes the tray. Picking a mode writes these keys (the shortcuts are Win+Ctrl+Alt in both).
+inline std::vector<std::pair<std::wstring, std::wstring>> modeKeys(const std::wstring& mode) {
+    const wchar_t* on = mode == L"soft" ? L"0" : L"1";
+    return {{L"explorer.hideTaskbar", on}, {L"windows.disableSnap", on}, {L"tray.takeover", on}};
+}
 // Rows of a page follow this list. Order inside a page: what people change most first (4.11.2026 review).
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
@@ -60,6 +66,7 @@ inline const std::vector<Field>& fields() {
         {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},
         {0, L"appearance", L"settingsOpacity", L"100", Kind::Number, 85, 100},
         // ---- Windows and tiling (tiling and gap stay the first two rows: tests/integration.cpp walks to the gap)
+        {1, L"general", L"mode", L"full", Kind::Choice, 0, 0, {L"full", L"soft"}}, // how much of Windows the shell takes over (modeKeys)
         {1, L"windows", L"tiling", L"1", Kind::Toggle},
         {1, L"windows", L"gap", L"10", Kind::Number, 0, 100},
         {1, L"windows", L"layout", L"master", Kind::Choice, 0, 0, {L"master", L"grid", L"columns", L"monocle", L"smart", L"ribbon",L"groups"}},

@@ -114,6 +114,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"launcher/fileIndexExclude", {L"Folders left out of the file search", L"Папки, которые не искать"}},
         {L"launcher/fileContentFolders", {L"Folders to search inside files (empty = your user folder)", L"Папки для поиска по тексту внутри файлов (пусто — ваша папка)"}},
         {L"launcher/refreshSeconds", {L"Refresh the program list, seconds", L"Обновлять список программ, секунд"}},
+        {L"general/mode", {L"Windows takeover", L"Насколько оболочка заменяет Windows"}},
         {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
         {L"appearance/panelAutoHide", {L"Hide the panel", L"Скрывать панель"}},
         {L"appearance/panelLength", {L"Panel length", L"Длина панели"}},
@@ -255,6 +256,9 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     return value;
 }
 inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
+    if (field.section == L"general" && field.key == L"mode")
+        return value == L"soft" ? tr::pick(L"Soft: Windows taskbar, Snap and tray stay", L"Мягко: панель задач, Snap и трей Windows остаются")
+                                : tr::pick(L"Full: NotNow replaces them", L"Полностью: NotNow заменяет их");
     if (field.section == L"media" && field.key == L"mode")
         return value == L"off" ? tr::pick(L"Hidden", L"Скрыт") : tr::pick(L"Icon with a player window", L"Значок среди иконок и окно плеера");
     if (field.section == L"appearance" && field.key == L"panelLength")

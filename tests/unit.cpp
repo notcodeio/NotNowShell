@@ -1,6 +1,7 @@
 #include "suite_lock.hpp"
 #include "../src/layout.hpp"
 #include "../src/ui_settings_model.hpp"
+#include "../src/onboarding_model.hpp"
 #include "../src/search.hpp"
 #include "../src/rules.hpp"
 #include "../src/rules_store.hpp"
@@ -922,6 +923,25 @@ int main() {
         RegDeleteKeyW(HKEY_CURRENT_USER, key.c_str());
     }
     {
+        // "soft" / "full" mode: one choice writes the three takeover keys
+        {
+            wchar_t tmp[MAX_PATH], file[MAX_PATH];
+            GetTempPathW(MAX_PATH, tmp);
+            GetTempFileNameW(tmp, L"NNM", 0, file);
+            const preferences::Field* mode = nullptr;
+            for (auto& f : preferences::fields())
+                if (f.section == L"general" && f.key == L"mode") mode = &f;
+            check(mode && mode->fallback == L"full", "the takeover mode exists and defaults to full");
+            if (mode) {
+                check(onboarding::apply(file, *mode, L"soft") && ini(file, L"explorer", L"hideTaskbar") == L"0" &&
+                          ini(file, L"windows", L"disableSnap") == L"0" && ini(file, L"tray", L"takeover") == L"0",
+                      "soft mode leaves the taskbar, Snap and tray to Windows");
+                check(onboarding::apply(file, *mode, L"full") && ini(file, L"explorer", L"hideTaskbar") == L"1" &&
+                          ini(file, L"tray", L"takeover") == L"1",
+                      "full mode takes them over");
+            }
+            DeleteFileW(file);
+        }
         // backup of a good configuration and restore of a broken one
         wchar_t tmp[MAX_PATH];
         GetTempPathW(MAX_PATH, tmp);
