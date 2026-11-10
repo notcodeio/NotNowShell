@@ -14,7 +14,7 @@
 
 namespace {
 using namespace onboarding;
-enum Id { FooterAll = 10, FooterNext = 11, FooterClose = 12, AllSettings = 13, NavBase = 100, Search = 200, SettingBase = 300 };
+enum Id { FooterAll = 10, FooterNext = 11, FooterClose = 12, AllSettings = 13, FooterTile = 14, NavBase = 100, Search = 200, SettingBase = 300 };
 constexpr int MaxSettings = 8;
 constexpr UINT FrameMessage = WM_APP + 60, CaptureMessage = WM_APP + 92, SettingMessage = WM_APP + 94;
 constexpr const wchar_t *NavClass = L"NotNow.Onboarding.Nav", *BodyClass = L"NotNow.Onboarding.Body";
@@ -611,6 +611,13 @@ void layoutBody() {
     controlRects = out.controls;
     placeBody();
 }
+// The guide window floats (the tiler leaves it alone: windows.cpp, excluded). On the welcome page, once its pieces are in, a button comes in that puts the window
+// into the layout: the first taste of tiling. It needs the core running with the window module on.
+bool tileDone = false;
+bool tileOffer() {
+    return page == WelcomePage && !tileDone && FindWindowW(L"NotNow.Controller", nullptr) && GetPrivateProfileIntW(L"windows", L"tiling", 1, config.c_str()) != 0 &&
+           GetPrivateProfileIntW(L"modules", L"windows", 1, config.c_str()) != 0;
+}
 void updateFooter() {
     RECT r{};
     GetClientRect(window, &r);
@@ -622,6 +629,7 @@ void updateFooter() {
     SetWindowTextW(buttons[FooterNext], next.c_str());
     SetWindowTextW(buttons[FooterAll], all.c_str());
     SetWindowTextW(buttons[FooterClose], pick(L"Close", L"Закрыть").c_str());
+    SetWindowTextW(buttons[FooterTile], pick(L"Start tiling", L"Включить авто-раскладку").c_str());
     int h = px(36), y = r.bottom - footerHeight() + (footerHeight() - h) / 2, right = r.right - px(24), gap = px(8);
     auto width = [&](int id) { return std::max(px(96), (int)ceilf(ui::measure(device.write, title(buttons[id]), style.face, ui::font::Text * style.s)) + px(36)); };
     // The widths do not depend on the page: the buttons stay where they are while the "Next: ..." text changes.
@@ -635,6 +643,11 @@ void updateFooter() {
     w = std::max(width(FooterAll), width(FooterClose));
     placeButton(second, right - w, y, w, h, true);
     placeButton(sec ? FooterClose : FooterAll, 0, 0, 1, 1, false);
+    if (tileOffer()) {
+        int tw = std::max(px(96), textWidth(pick(L"Start tiling", L"Включить авто-раскладку")));
+        placeButton(FooterTile, right - w - gap - tw, y, tw, h, true);
+    } else
+        placeButton(FooterTile, 0, 0, 1, 1, false);
 }
 void arrange() {
     if (!window) return;
@@ -1005,6 +1018,11 @@ void command(int id) {
             else requestClose();
             break;
         case FooterClose: requestClose(); break;
+        case FooterTile:
+            if (auto controller = FindWindowW(L"NotNow.Controller", nullptr)) PostMessageW(controller, EV_COMMAND, ToggleFloat, (LPARAM)window); // the window joins the layout
+            tileDone = true;
+            updateFooter();
+            break;
         case FooterAll:
             if (auto s = sectionOf(page)) openSettings(s->settings);
             break;
@@ -1079,11 +1097,12 @@ void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus) {
     auto box = render::rect(bounds);
     c.fill(box, 0, render::color(isSetting(id) ? style.bg : style.chrome)); // the colour behind the control: a setting sits on a card, the rest on the window (a different one shows as a box around it)
     ui::FadeLayers layers(rt);
-    if (isSetting(id) && fade < .999f) layers.row(incoming(), 0, 0); // row() also sets the transform: only when there is something to fade
+    if (id == FooterTile && pageAge < revealEnd + .5f) layers.row(ui::ease(std::clamp((pageAge - revealEnd) / .45f, 0.f, 1.f)), 0, 0); // the button comes in after the page
+    else if (isSetting(id) && fade < .999f) layers.row(incoming(), 0, 0); // row() also sets the transform: only when there is something to fade
     else if (isSetting(id) && pageAge < revealEnd) layers.row(ui::ease(std::clamp((pageAge - (revealEnd - .7f)) / .5f, 0.f, 1.f)), 0, 0); // the controls come in with the last pieces of their page
     if (id >= NavBase && id < NavBase + pageCount()) drawNavButton(c, id - NavBase, box, state);
     else if (isSetting(id)) drawSetting(c, id - SettingBase, box, state);
-    else ui::button(c, box, title(h), id == FooterNext ? ui::Kind::Primary : ui::Kind::Normal, state);
+    else ui::button(c, box, title(h), id == FooterTile || (id == FooterNext && !tileOffer()) ? ui::Kind::Primary : ui::Kind::Normal, state);
     layers.end();
 }
 void paintNav(ID2D1RenderTarget* rt) {
@@ -1388,11 +1407,12 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             float dt = (float)std::clamp((now - (lastFrame ? lastFrame : now)) / 1000.0, 0.0, .05);
             lastFrame = now;
             bool red = ui::reducedMotion(), moving = false, redraw = false;
-            if (pageAge < revealEnd) {
+            if (pageAge < revealEnd + .55f) {
                 pageAge += dt;
                 if (pageAge >= revealEnd) render::release(revealBitmap);
                 moving = true;
                 redraw = true;
+                InvalidateRect(buttons[FooterTile], nullptr, FALSE);
             }
             if (fade < 1.f) {
                 moving |= ui::approach(fade, 1.f, dt, ui::time::Slow);
@@ -1645,7 +1665,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     bodyView = CreateWindowExW(WS_EX_CONTROLPARENT, BodyClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 1, 1, window, nullptr, instance, nullptr);
     for (int p = 0; p < pageCount(); ++p) makeButton(navView, NavBase + p, instance);
     for (int j = 0; j < MaxSettings; ++j) makeButton(bodyView, SettingBase + j, instance);
-    for (int id : {FooterAll, FooterNext, FooterClose, AllSettings}) makeButton(window, id, instance);
+    for (int id : {FooterAll, FooterNext, FooterClose, AllSettings, FooterTile}) makeButton(window, id, instance);
     SetWindowTextW(buttons[AllSettings], pick(L"All settings", L"Все настройки").c_str());
     MONITORINFO monitor{sizeof(monitor)};
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor);
