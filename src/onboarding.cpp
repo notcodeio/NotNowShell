@@ -35,6 +35,8 @@ HFONT controlFont = nullptr;
 HBRUSH controlBrush = nullptr;
 vsync::Pump frames;
 double lastFrame = 0;
+float welcomeAge = 99.f; // seconds since the welcome page was shown: its parts arrive one after another (Reveal in flow)
+constexpr float WelcomeSpan = 1.6f;
 float fade = 1.f; // page change 0..1: the old page (a picture) leaves, the new one comes in (reduced motion: at once)
 ID2D1Bitmap* oldPage = nullptr; // the page that is leaving, drawn once into a bitmap when the change starts
 int slideDir = 1;               // +1 forward (the new page comes from the right), -1 back
@@ -278,33 +280,111 @@ Out flow(const ui::Canvas* c) {
         y += total + px(18);
     };
 
-    if (page == WelcomePage) {
-        heading(pick(L"Welcome to NotNow Shell", L"Добро пожаловать в NotNow Shell"));
-        para(pick(L"NotNow Shell keeps your windows in order, puts programs, files and settings one key press away, and stays out of your way. This guide is a short tour of what it can do.",
-                  L"NotNow Shell наводит порядок в окнах, держит программы, файлы и настройки на расстоянии одной клавиши и не мешает работать. Это короткий обзор того, что он умеет."),
-             x0, cw, ui::font::Paragraph + 1, DWRITE_FONT_WEIGHT_NORMAL, .8f);
-        y += px(22);
-        // Three keys to start with, then a tile for every section (a click opens it): the page is a map, not a wall of text.
-        caption(pick(L"START WITH THESE KEYS", L"С ЧЕГО НАЧАТЬ"));
-        const Key starts[] = {{L"Find and start anything", L"Найти и запустить что угодно", L"launcher", L"Mod+Space"},
-                              {L"Go to desktop 1, 2, 3…", L"Перейти на рабочий стол 1, 2, 3…", L"workspace1", L"Mod+1"},
-                              {L"Open the settings", L"Открыть настройки", L"settings", L"Mod+S"}};
-        int gap = px(10), startW = (cw - 2 * gap) / 3, startH = px(96);
-        for (int i = 0; i < 3; ++i) {
-            RECT card{x0 + i * (startW + gap), y, x0 + i * (startW + gap) + startW, y + startH};
-            if (!c) continue;
-            RECT at = shifted(card, dy);
-            ui::card(*c, render::rect(at));
-            c->stroke(render::rect(at), ui::radius::Card, c->fg(ui::alpha::Border + .03f));
-            auto caps = keyText(config.c_str(), starts[i], shell);
-            int capsW = keysWidth(device.write, style, caps);
-            drawKeys(*c, RECT{at.left + px(14), at.top + px(14), at.left + px(14) + capsW, at.top + px(44)}, caps);
-            wrap(*c, pick(starts[i].en, starts[i].ru), RECT{at.left + px(14), at.top + px(54), at.right - px(12), at.bottom - px(8)}, ui::font::Text,
-                 DWRITE_FONT_WEIGHT_NORMAL, c->fg(.95f));
+    // The welcome page arrives piece by piece: each part fades in from nothing, lifting and growing a little into place, one after another.
+    struct Reveal {
+        const ui::Canvas* c;
+        int dy;
+        float age, s;
+        D2D1_MATRIX_3X2_F saved{};
+        bool begin(int index, RECT area) {
+            if (!c || age >= WelcomeSpan) return false;
+            float t = ui::ease(std::clamp((age - index * .09f) / .6f, 0.f, 1.f));
+            auto box = render::rect(shifted(area, dy));
+            D2D1_POINT_2F middle = D2D1::Point2F((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+            c->rt->GetTransform(&saved);
+            c->rt->SetTransform(D2D1::Matrix3x2F::Scale(.97f + .03f * t, .97f + .03f * t, middle) * D2D1::Matrix3x2F::Translation(0, (1.f - t) * 12.f * s) * saved);
+            c->rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), t, nullptr,
+                                                   D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE),
+                             nullptr);
+            return true;
         }
-        y += startH + px(24);
-        caption(pick(L"WHAT NOTNOW CAN DO", L"ЧТО УМЕЕТ NOTNOW"));
+        void end(bool on) {
+            if (!on) return;
+            c->rt->PopLayer();
+            c->rt->SetTransform(saved);
+        }
+    } reveal{c, dy, welcomeAge, style.s};
+    if (page == WelcomePage) {
+        {
+            bool shown = reveal.begin(0, RECT{x0, y, x0 + cw, y + px(96)});
+            heading(pick(L"Welcome to NotNow Shell", L"Добро пожаловать в NotNow Shell"));
+            para(pick(L"A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.",
+                      L"Оболочка, которая подстраивается под вас: окна встают на места сами, а всё нужное лежит в одной клавише от вас."),
+                 x0, cw, ui::font::Paragraph + 1, DWRITE_FONT_WEIGHT_NORMAL, .8f);
+            reveal.end(shown);
+        }
+        y += px(22);
+        // Four cards that say what NotNow is for (a click opens the section), then a tile for every section: the page is a map, not a wall of text.
         tiles.clear();
+        struct Intro {
+            const wchar_t *page, *titleEn, *titleRu, *bodyEn, *bodyRu, *badgeEn, *badgeRu;
+            bool chord;
+        };
+        const Intro intros[] = {
+            {L"launcher", L"Launcher", L"Лаунчер", L"Start typing and find anything: programs, files and settings.",
+             L"Начните печатать — и найдётся всё: программы, файлы и настройки.", nullptr, nullptr, true},
+            {L"panel", L"Panel", L"Панель", L"Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.",
+             L"Ваша панель — ваши правила. Переставляйте, растягивайте, прячьте. Редактируйте как хотите.", L"Right-click → Edit panel", L"Правый клик → Редактировать панель", false},
+            {L"looks", L"Themes", L"Темы", L"Recolour everything in one click: ready-made themes or the colours of your wallpaper.",
+             L"Перекрасьте всё одним щелчком: готовые темы или цвета ваших обоев.", L"Settings → Appearance", L"Настройки → Внешний вид", false},
+            {L"snip", L"Always at hand", L"Всё под рукой", L"Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.",
+             L"Быстрый просмотр: пробел по файлу — и он перед глазами.\nНожницы: снимок, GIF и запись экрана.\nБуфер: всё скопированное, на Win+V.", nullptr, nullptr, false}};
+        int gap = px(10), icols = cw >= px(1000) ? 4 : 2, introW = (cw - (icols - 1) * gap) / icols, innerW = introW - px(28);
+        int introH = 0;
+        for (auto& in : intros) { // every card is as tall as the tallest one
+            int h = px(14) + px(34) + px(10) + px(22) + (in.badgeEn || in.chord ? px(30) : px(4)) + height(pick(in.bodyEn, in.bodyRu), innerW, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL) + px(14);
+            introH = std::max(introH, h);
+        }
+        Key launcherKey{L"Find and start anything", L"Найти и запустить что угодно", L"launcher", L"Mod+Space"};
+        for (int i = 0; i < 4; ++i) {
+            auto& in = intros[i];
+            int row = i / icols, col = i % icols;
+            RECT card{x0 + col * (introW + gap), y + row * (introH + gap), 0, 0};
+            card.right = card.left + introW;
+            card.bottom = card.top + introH;
+            int target = pageOfId(in.page);
+            if (target >= 0) tiles.push_back({card, target});
+            if (!c) continue;
+            bool shown = reveal.begin(1 + i, card);
+            float press = target >= 0 ? tilePress.of(target) : 0.f;
+            auto lifted = ui::pressedBox(render::rect(shifted(card, dy)), press, style.s);
+            RECT at{(LONG)lifted.left, (LONG)lifted.top, (LONG)lifted.right, (LONG)lifted.bottom};
+            ui::card(*c, lifted);
+            if (target >= 0 && tileAmount[target] > .01f) c->fill(lifted, ui::radius::Row, c->accent(ui::alpha::Selection * tileAmount[target]));
+            c->stroke(lifted, ui::radius::Card, target >= 0 && tileHot == target ? c->accent(.45f) : c->fg(ui::alpha::Border + .03f));
+            if (target >= 0) ui::pressShade(*c, lifted, ui::radius::Card, press);
+            RECT plate{at.left + px(14), at.top + px(14), at.left + px(14) + px(34), at.top + px(14) + px(34)};
+            COLORREF fill = target >= 0 ? plaque(style, target) : style.accent;
+            c->fill(render::rect(plate), 9.f, render::color(fill));
+            auto section = target >= 0 ? sectionOf(target) : nullptr;
+            if (iconsKnown && section) glyph(*c, section->glyph, plate, 18, render::color(skin::onAccent(fill)));
+            int ty = plate.bottom + px(10);
+            c->text(pick(in.titleEn, in.titleRu), RECT{at.left + px(14), ty, at.right - px(12), ty + px(22)}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
+            ty += px(24);
+            if (in.chord) {
+                auto caps = keyText(config.c_str(), launcherKey, shell);
+                if (tr::russian())
+                    for (size_t at = caps.find(L"Space"); at != std::wstring::npos; at = caps.find(L"Space", at)) caps.replace(at, 5, L"Пробел");
+                drawKeys(*c, RECT{at.left + px(14), ty, at.left + px(14) + keysWidth(device.write, style, caps), ty + px(24)}, caps);
+                ty += px(30);
+            } else if (in.badgeEn) {
+                std::wstring badge = pick(in.badgeEn, in.badgeRu);
+                int bw = std::min(innerW, (int)(badge.size() * 6.4f * style.s) + px(16));
+                RECT pill{at.left + px(14), ty, at.left + px(14) + bw, ty + px(22)};
+                c->fill(render::rect(pill), 6.f, c->fg(.07f));
+                c->text(badge, pill, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.75f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                ty += px(30);
+            } else
+                ty += px(4);
+            wrap(*c, pick(in.bodyEn, in.bodyRu), RECT{at.left + px(14), ty, at.right - px(12), at.bottom - px(8)}, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.72f));
+            reveal.end(shown);
+        }
+        y += ((4 + icols - 1) / icols) * (introH + gap) + px(14);
+        {
+            bool shown = reveal.begin(5, RECT{x0, y, x0 + cw, y + px(24)});
+            caption(pick(L"WHAT NOTNOW CAN DO", L"ЧТО УМЕЕТ NOTNOW"));
+            reveal.end(shown);
+        }
         int cols = cw >= px(1320) ? 4 : (cw >= px(840) ? 3 : (cw >= px(520) ? 2 : 1)), tileW = (cw - (cols - 1) * gap) / cols, tileH = px(76), count = pageCount() - FirstSection;
         for (int i = 0; i < count; ++i) {
             int p = FirstSection + i;
@@ -314,6 +394,7 @@ Out flow(const ui::Canvas* c) {
             tile.bottom = tile.top + tileH;
             tiles.push_back({tile, p});
             if (!c) continue;
+            bool shownTile = reveal.begin(6 + i / cols, tile);
             float press = tilePress.of(p);
             auto lifted = ui::pressedBox(render::rect(shifted(tile, dy)), press, style.s); // the press rule: smaller and darker while held
             RECT at{(LONG)lifted.left, (LONG)lifted.top, (LONG)lifted.right, (LONG)lifted.bottom};
@@ -334,11 +415,16 @@ Out flow(const ui::Canvas* c) {
             D2D1_COLOR_F arrColor = tileHot == p ? c->accent(chevronAlpha) : c->fg(chevronAlpha);
             c->line(D2D1::Point2F(arrX - a, arrY - a), D2D1::Point2F(arrX, arrY), arrColor, 1.3f * style.s);
             c->line(D2D1::Point2F(arrX, arrY), D2D1::Point2F(arrX - a, arrY + a), arrColor, 1.3f * style.s);
+            reveal.end(shownTile);
         }
         y += ((count + cols - 1) / cols) * (tileH + gap) + px(8);
+        {
+            bool shownNote = reveal.begin(6 + (count + cols - 1) / cols, RECT{x0, y, x0 + cw, y + px(30)});
         para(pick(L"Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.",
                   L"Обучение ничего не меняет в ваших файлах и окнах. Открыть его снова можно из меню панели или в настройках, «О программе»."),
              x0, cw, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, .6f);
+            reveal.end(shownNote);
+        }
     } else if (page == NewsPage) {
         heading(pick(L"What's new", L"Что нового"));
         art(Art::News);
@@ -611,6 +697,8 @@ void showPage(int next) {
         SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
     }
     SetWindowTextW(bodyView, (pageName(page) + L". " + (sectionOf(page) ? pick(sectionOf(page)->gives) : std::wstring())).c_str());
+    welcomeAge = page == WelcomePage && !ui::reducedMotion() ? -.12f : 99.f; // the welcome parts arrive again every time the page is shown
+    if (welcomeAge < WelcomeSpan) { lastFrame = 0; wake(); }
     startFade(from);
     rebuildNav();
     layoutBody();
@@ -1019,6 +1107,8 @@ bool captureUi() {
     auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
     if (ok) ok = SUCCEEDED(device.d2dFactory->CreateWicBitmapRenderTarget(bitmap, props, &rt));
     if (ok) {
+        float savedAge = welcomeAge;
+        welcomeAge = 99.f;
         float savedFade = fade;
         fade = 1.f;
         if (buttonsHeld) { // a picture of the finished page, not of the change
@@ -1055,6 +1145,7 @@ bool captureUi() {
             }
         ok = SUCCEEDED(rt->EndDraw());
         fade = savedFade;
+        welcomeAge = savedAge;
         if (ok) {
             std::wstring id = sectionOf(page) ? sectionOf(page)->id : page == NewsPage ? L"news" : L"welcome";
             ok = onboarding::png(factory, bitmap, captureDirectory + L"\\guide-" + tr::pick(L"en-", L"ru-") + id + L".png");
@@ -1252,6 +1343,11 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             float dt = (float)std::clamp((now - (lastFrame ? lastFrame : now)) / 1000.0, 0.0, .05);
             lastFrame = now;
             bool red = ui::reducedMotion(), moving = false, redraw = false;
+            if (page == WelcomePage && welcomeAge < WelcomeSpan) {
+                welcomeAge += dt;
+                moving = true;
+                redraw = true;
+            }
             if (fade < 1.f) {
                 moving |= ui::approach(fade, 1.f, dt, ui::time::Slow);
                 redraw = true;

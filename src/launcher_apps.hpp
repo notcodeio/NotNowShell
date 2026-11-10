@@ -229,6 +229,22 @@ static void compose() {
         apps.push_back({tr::get(action.id), action.target});
         apps.back().alias = tr::get(action.id, !tr::russian());
     }
+    // NotNow Shell's own settings by name: typing "transparency" or "прозрачность" finds the row and opens its page. Search only (systemRow), behind programs.
+    {
+        auto languageNow = tr::forced();
+        std::set<std::wstring> seen;
+        for (auto& field : preferences::fields()) {
+            if (field.group == preferences::NoPage || field.section.empty() || field.section[0] == L'@') continue;
+            auto name = preferences::fieldName(field);
+            if (name.empty() || name == tr::get(tr::ActSettings) || !seen.insert(name).second) continue;
+            tr::forced() = tr::russian() ? 1 : 2; // the same name in the other language, so both find it
+            auto other = preferences::fieldName(field);
+            tr::forced() = languageNow;
+            apps.push_back({name, L"action:setting:" + std::to_wstring(field.group)});
+            apps.back().alias = other + L" " + preferences::groupName(field.group);
+        }
+        tr::forced() = languageNow;
+    }
     // The screenshot tool by search: its keys belong to Windows by default (3.11.2026, owner), so this is the way in without them.
     apps.push_back({tr::pick(L"Screenshot or screen recording", L"Снимок или запись экрана"), L"action:snip"});
     apps.back().alias = L"Screenshot screen recording GIF video снимок скриншот запись гиф видео"; // found in either language
