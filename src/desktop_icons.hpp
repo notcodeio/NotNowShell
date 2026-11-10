@@ -31,8 +31,31 @@ inline bool plan(std::vector<Item>& items, SIZE cell, const RECT& band, const RE
     else if (edge == panel::Edge::Right) shift.x = -((bandX + cell.cx - 1) / cell.cx) * cell.cx;
     else if (edge == panel::Edge::Top) shift.y = ((bandY + cell.cy - 1) / cell.cy) * cell.cy;
     else shift.y = -((bandY + cell.cy - 1) / cell.cy) * cell.cy;
+
+    bool fullSpan = false;
+    if (edge == panel::Edge::Top || edge == panel::Edge::Bottom) {
+        fullSpan = (band.left <= work.left && band.right >= work.right);
+    } else {
+        fullSpan = (band.top <= work.top && band.bottom >= work.bottom);
+    }
+
     bool any = false;
     for (auto& item : items) {
+        RECT r = cellRect(item.at);
+        bool inSpan = fullSpan;
+        if (!inSpan) {
+            if (edge == panel::Edge::Top || edge == panel::Edge::Bottom) {
+                inSpan = (r.left < band.right && r.right > band.left);
+            } else {
+                inSpan = (r.top < band.bottom && r.bottom > band.top);
+            }
+        }
+        if (!inSpan) {
+            item.move = false;
+            item.moved = item.at;
+            continue;
+        }
+
         POINT target{item.at.x + shift.x, item.at.y + shift.y};
         auto rect = cellRect(target);
         bool inside = rect.left >= work.left && rect.top >= work.top && rect.right <= work.right && rect.bottom <= work.bottom;

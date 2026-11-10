@@ -223,8 +223,12 @@ static void place(Panel* p) {
     updatePanelLayout(p);
     autoHideArm(p);
     keepWorkArea(p); // restored in releaseWorkArea
-    // Icons the user left in the strip the panel now covers move out of it once (the work area alone does not move them).
-    if (!host.shell && !safemode::active() && (MONITORINFOF_PRIMARY & mi.dwFlags)) desktopicons::nudgeOnce(mi.rcMonitor, p->height, edge);
+    // Icons the user left in the strip the panel now covers move out of it (the work area alone does not move them).
+    RECT barScreen = p->layout.bar;
+    OffsetRect(&barScreen, p->bandRect.left, p->bandRect.top);
+    if (!host.shell && !safemode::active() && (MONITORINFOF_PRIMARY & mi.dwFlags)) {
+        desktopicons::nudgePanel(mi.rcMonitor, barScreen, p->height, edge);
+    }
 }
 static void releaseWorkArea(const Panel* p) {
     if (!p->workReserved && (!host.shell || !reserveWorkArea)) return;

@@ -47,7 +47,7 @@ inline IFolderView2* desktopFolderView() {
     return folderView;
 }
 // Returns true when the work was handled (moved, or nothing was in the way) and need not be repeated.
-inline bool nudge(const RECT& monitor, int thickness, panel::Edge edge) {
+inline bool nudge(const RECT& monitor, const RECT& barRect, int thickness, panel::Edge edge) {
     auto list = desktopListView();
     auto folderView = desktopFolderView();
     if (!list || !folderView) {
@@ -57,7 +57,8 @@ inline bool nudge(const RECT& monitor, int thickness, panel::Edge edge) {
     RECT origin{};
     GetWindowRect(list, &origin);
     auto shifted = [&](RECT r) { OffsetRect(&r, -origin.left, -origin.top); return r; };
-    auto band = shifted(panel::band(monitor, thickness, edge)), work = shifted(panel::without(monitor, thickness, edge));
+    RECT actualBar = (barRect.right > barRect.left && barRect.bottom > barRect.top) ? barRect : panel::band(monitor, thickness, edge);
+    auto band = shifted(actualBar), work = shifted(panel::without(monitor, thickness, edge));
     LRESULT spacing = SendMessageW(list, LVM_GETITEMSPACING, FALSE, 0);
     SIZE cell{LOWORD(spacing), HIWORD(spacing)};
     int count = 0;
@@ -93,23 +94,20 @@ inline bool nudge(const RECT& monitor, int thickness, panel::Edge edge) {
 }
 struct Request {
     RECT monitor;
+    RECT barRect;
     int thickness;
     panel::Edge edge;
     HMODULE self;
-    std::wstring key;
 };
-// Runs once per edge and thickness, a few seconds after the panel is placed (Explorer is still settling then), on its
-// own thread so a slow Explorer never stalls the panel. The thread keeps this DLL mapped until it has finished.
 inline DWORD WINAPI nudgeThread(void* value) {
     auto request = (Request*)value;
-    Sleep(6000);
+    Sleep(400);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     for (int attempt = 0; attempt < 5; ++attempt) {
-        if (nudge(request->monitor, request->thickness, request->edge)) {
-            remember(request->key);
+        if (nudge(request->monitor, request->barRect, request->thickness, request->edge)) {
             break;
         }
-        Sleep(3000);
+        Sleep(1000);
     }
     CoUninitialize();
     HMODULE self = request->self;
@@ -117,19 +115,18 @@ inline DWORD WINAPI nudgeThread(void* value) {
     if (self) FreeLibraryAndExitThread(self, 0);
     return 0;
 }
-inline void nudgeOnce(const RECT& monitor, int thickness, panel::Edge edge) {
-    static bool requested = false;
-    auto key = stateKey(edge, thickness);
-    if (requested || alreadyDone(key)) return;
-    // A test core (private desktop, fake work area) must not move the icons of the user's real desktop; on a private desktop
-    // the attempts only cost CPU for 20 s (seen in the game-idle measurement, 7.11.2026).
+inline void nudgePanel(const RECT& monitor, const RECT& barRect, int thickness, panel::Edge edge) {
+    static ULONGLONG lastNudge = 0;
+    ULONGLONG now = GetTickCount64();
+    if (now - lastNudge < 500) return; // debounce rapid layout events
+    lastNudge = now;
+
     wchar_t desk[64]{};
     DWORD n = 0;
     if (GetEnvironmentVariableW(L"NOTNOW_FAKE_WORKAREA", nullptr, 0) ||
         !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), &n) || _wcsicmp(desk, L"Default"))
         return;
-    requested = true;
-    auto request = new Request{monitor, thickness, edge, nullptr, key};
+    auto request = new Request{monitor, barRect, thickness, edge, nullptr};
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&nudgeThread, &request->self);
     HANDLE thread = CreateThread(nullptr, 0, nudgeThread, request, 0, nullptr);
     if (thread) CloseHandle(thread);
@@ -137,5 +134,8 @@ inline void nudgeOnce(const RECT& monitor, int thickness, panel::Edge edge) {
         if (request->self) FreeLibrary(request->self);
         delete request;
     }
+}
+inline void nudgeOnce(const RECT& monitor, int thickness, panel::Edge edge) {
+    nudgePanel(monitor, RECT{}, thickness, edge);
 }
 } // namespace desktopicons
