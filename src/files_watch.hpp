@@ -36,6 +36,7 @@ inline DWORD WINAPI watchThread(void* parameter) {
     operation.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     std::vector<DWORD> buffer(16384); // 64 KB, DWORD-aligned as ReadDirectoryChangesW requires
     bool gone = false;
+    bool armed = false;
     while (directory != INVALID_HANDLE_VALUE && operation.hEvent) {
         ResetEvent(operation.hEvent);
         // Some network and virtual file systems do not support change notification: then there is no watch (F5 still works).
@@ -45,6 +46,10 @@ inline DWORD WINAPI watchThread(void* parameter) {
                                    nullptr, &operation, nullptr)) {
             gone = !exists(shared->path);
             break;
+        }
+        if (!armed) {
+            armed = true;
+            SetPropW(shared->owner, L"NotNow.Files.Watching", (HANDLE)shared->token);
         }
         HANDLE events[] = {shared->stop, operation.hEvent};
         if (WaitForMultipleObjects(2, events, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) {
@@ -63,6 +68,7 @@ inline DWORD WINAPI watchThread(void* parameter) {
     // Close the folder first: an open handle would keep a folder that is being deleted alive (delete pending).
     if (directory != INVALID_HANDLE_VALUE) CloseHandle(directory);
     if (operation.hEvent) CloseHandle(operation.hEvent);
+    if (shared->owner) RemovePropW(shared->owner, L"NotNow.Files.Watching");
     if (gone && WaitForSingleObject(shared->stop, 0) != WAIT_OBJECT_0) {
         auto target = new std::wstring(survivor(shared->path));
         if (!PostMessageW(shared->owner, shared->gone, shared->token, (LPARAM)target)) delete target;
@@ -73,12 +79,14 @@ inline DWORD WINAPI watchThread(void* parameter) {
 }
 class Watcher {
     HANDLE stopEvent = nullptr, thread = nullptr;
+    HWND ownerWnd = nullptr;
     WPARAM token = 0;
 
   public:
     WPARAM current() const { return token; }
     void watch(const std::wstring& path, HWND owner, UINT changed, UINT gone) {
         stop();
+        ownerWnd = owner;
         ++token;
         auto shared = new Shared{nullptr, path, owner, changed, gone, token};
         stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -95,6 +103,10 @@ class Watcher {
     }
     void stop(DWORD wait = 0) {
         ++token; // anything the old thread still posts is stale
+        if (ownerWnd) {
+            RemovePropW(ownerWnd, L"NotNow.Files.Watching");
+            ownerWnd = nullptr;
+        }
         if (stopEvent) {
             SetEvent(stopEvent);
             CloseHandle(stopEvent);
