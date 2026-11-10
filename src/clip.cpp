@@ -3,6 +3,7 @@
 #include "paths.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
+#include "ui_icons.hpp"
 #include "vsync.hpp"
 #include "clip_model.hpp"
 #include "quick_model.hpp"
@@ -603,25 +604,12 @@ static COLORREF kindColor(clip::Kind kind) {
         default: return RGB(0x5F, 0x6B, 0x7D);
     }
 }
-static bool iconFontPresent(IDWriteFactory* write) {
-    static int state = -1;
-    if (state < 0) {
-        state = 0;
-        IDWriteFontCollection* fonts = nullptr;
-        BOOL found = FALSE;
-        UINT32 index = 0;
-        if (SUCCEEDED(write->GetSystemFontCollection(&fonts, FALSE))) {
-            if (SUCCEEDED(fonts->FindFamilyName(L"Segoe Fluent Icons", &index, &found)) && found) state = 1;
-            fonts->Release();
-        }
-    }
-    return state == 1;
-}
 static void icon(const ui::Canvas& c, wchar_t code, float cx, float cy, float size, D2D1_COLOR_F ink) {
-    if (!iconFontPresent(c.write)) return;
+    const wchar_t* face = ui::icons::family(c.write);
+    if (!face) return;
     float half = size * 1.3f;
     RECT box{(LONG)lroundf(cx - half), (LONG)lroundf(cy - half), (LONG)lroundf(cx + half), (LONG)lroundf(cy + half)};
-    render::text(c.rt, c.write, std::wstring(1, code), box, L"Segoe Fluent Icons", size, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+    render::text(c.rt, c.write, std::wstring(1, code), box, face, size, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 static std::wstring countText(size_t n) {
     if (!tr::russian()) return std::to_wstring(n) + (n == 1 ? L" item" : L" items");

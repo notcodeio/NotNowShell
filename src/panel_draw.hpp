@@ -417,14 +417,16 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         p->buttonStyleAt = GetTickCount64();
     }
     ui::Canvas buttons{dc, write, p->buttonStyle};
-    auto button = [&](RECT r, const wchar_t* text, int key, bool primary = false) {
+    // `glyph` (vertical panel): an icon in place of the caption, drawn in the button's own cell
+    auto button = [&](RECT r, const wchar_t* text, int key, bool primary = false, wchar_t glyph = 0) {
         if (r.right <= r.left) return;
         ui::State state; state.hot = p->hoverAmounts[key]; state.pressed = p->press.of(key);
-        ui::button(buttons, render::rect(r), text, primary ? ui::Kind::Primary : ui::Kind::Normal, state);
+        ui::button(buttons, render::rect(r), glyph ? L"" : text, primary ? ui::Kind::Primary : ui::Kind::Normal, state);
+        if (glyph) ui::icons::draw(buttons, glyph, render::rect(r), render::color(buttons.st.fg), text);
     };
-    button(l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"), PressMore);
+    button(l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"), PressMore, false, vertical ? ui::icons::More : 0);
     if (editing) {
-        button(l.cancel, vertical ? L"×" : tr::pick(L"Cancel", L"Отмена"), PressCancel);
+        button(l.cancel, vertical ? L"×" : tr::pick(L"Cancel", L"Отмена"), PressCancel, false, vertical ? ui::icons::Close : 0);
         button(l.reset, L"↺", PressReset);
         button(l.done, vertical ? tr::pick(L"OK", L"ОК") : tr::pick(L"Done", L"Готово"), PressDone, true);
     }
