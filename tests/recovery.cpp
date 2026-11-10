@@ -343,7 +343,8 @@ int wmain(int argc, wchar_t** argv) {
     DeleteFileW(snapStore.c_str());
     DeleteFileW(config.c_str());
     DeleteFileW(journalFile.c_str());
-    RemoveDirectoryW(directory.c_str());
+    std::error_code ec;
+    std::filesystem::remove_all(directory, ec);
     std::cout << count << " crash recovery checks passed (" << cycles << " kill cycles)" << std::endl;
     return 0;
 }

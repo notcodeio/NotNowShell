@@ -447,6 +447,15 @@ int uninstall() {
         std::error_code error;
         for (auto base : {knownFolder(FOLDERID_RoamingAppData), knownFolder(FOLDERID_LocalAppData)})
             if (!base.empty()) fs::remove_all(fs::path(base) / L"NotNow", error);
+        wchar_t tempPath[MAX_PATH]{};
+        if (GetTempPathW(MAX_PATH, tempPath)) {
+            for (auto it = fs::directory_iterator(tempPath, error); !error && it != fs::directory_iterator(); it.increment(error)) {
+                auto name = lower(it->path().filename().wstring());
+                if (name.rfind(L"aui-", 0) == 0 && (name.find(L"notnow") != std::wstring::npos || name.find(L"safe") != std::wstring::npos || name.find(L"recovery") != std::wstring::npos)) {
+                    fs::remove_all(it->path(), error);
+                }
+            }
+        }
     }
     report(ok ? std::wstring(ProductName) + pick(L" is removed", L" удалён") : std::wstring(pick(L"Could not remove everything", L"Не всё удалось удалить")),
            ok ? std::wstring() : options.dir.wstring(), !ok);
