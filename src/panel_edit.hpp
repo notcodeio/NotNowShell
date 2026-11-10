@@ -12,8 +12,9 @@ struct ThemeChoice {
 };
 static std::vector<themepack::Pack> editPacks;
 static std::vector<ThemeChoice> editThemes;
+static bool themeReloadGuard = false; // set while a theme step reloads the configuration: the panel in edit mode only recolours itself then
+static std::vector<themepack::Change> editThemeBackup;
 static int editThemeNow = -1, editThemeOriginal = -1; // the picked one and the one the INI describes (-1: neither is in the list)
-static std::wstring themePreviewFile() { return std::wstring(host.config) + L".theme-preview"; }
 static std::vector<themepack::Change> themeChangesOf(const ThemeChoice& choice) {
     std::vector<themepack::Change> changes;
     if (choice.pack) return choice.pack->changes;
@@ -390,8 +391,6 @@ static bool finishEditing() {
         auto value=i==ui::PanelEditorCard::OptAutoHide ? std::wstring(autoHideNames[std::clamp(editOptions[i],0,2)]) : std::to_wstring(editOptions[i]);
         ok=tx.write(editOptionKeys[i].section,editOptionKeys[i].key,value);
     }
-    if(ok && editThemeNow>=0 && editThemeNow!=editThemeOriginal && editThemeNow<(int)editThemes.size()) // the colour theme picked on the card
-        for(auto& change:themeChangesOf(editThemes[editThemeNow])) ok=ok && (change.value.empty() ? tx.remove(change.section.c_str(),change.key.c_str()) : tx.write(change.section.c_str(),change.key.c_str(),change.value));
     ok=ok && tx.commit();
     if(!saveResult(ok))return false;
     editThemeOriginal=editThemeNow; // kept: Cancel's revert must not undo it
@@ -454,6 +453,9 @@ static void loadEditThemes() {
     editPacks = themepack::scan(roots);
     bool russian = tr::russian();
     std::stable_sort(editPacks.begin(), editPacks.end(), [&](const themepack::Pack& a, const themepack::Pack& b) { return themepack::lower(a.shownName(russian)) < themepack::lower(b.shownName(russian)); });
+    editThemeBackup.clear(); // every key a theme can set, as it is now: Cancel puts them back
+    for (const auto& [section, key] : themepack::allowedKeys())
+        if (const auto* field = themepack::fieldFor(section, key)) editThemeBackup.push_back({section, field->key, ini(host.config, section, field->key.c_str(), field->fallback.c_str())});
     editThemes.clear();
     editThemes.push_back({L"NotNow Shell Dark", L"aether", nullptr});
     editThemes.push_back({L"NotNow Shell Light", L"light", nullptr});
@@ -476,26 +478,27 @@ static void loadEditThemes() {
     }
     editThemeNow = editThemeOriginal;
 }
-static void showEditTheme(const wchar_t* file) { // the panel's colours from `file` (the INI itself or the copy with the picked theme)
-    for (auto p : panels) {
-        p->theme.free();
-        p->theme.init(file, p->dpi);
-    }
-    repaintAll();
+// The theme goes into the INI at once and every window follows (ReloadConfig); the panel, which is being edited, keeps its draft: its EV_CONFIG
+// handler only recolours it while `themeReloadGuard` is set. Cancel writes the values taken at the start back.
+static bool writeThemeValues(const std::vector<themepack::Change>& changes) {
+    ConfigTransaction tx(host.config);
+    bool ok = tx.begin();
+    for (auto& change : changes) ok = ok && (change.value.empty() ? tx.remove(change.section.c_str(), change.key.c_str()) : tx.write(change.section.c_str(), change.key.c_str(), change.value));
+    return ok && tx.commit();
 }
-static void revertEditTheme() { // Cancel: the colours of the INI come back
-    if (editThemeNow != editThemeOriginal) showEditTheme(host.config);
-    DeleteFileW(themePreviewFile().c_str());
+static void revertEditTheme() { // Cancel: the look the editing started with comes back, in every window
+    if (editThemeNow != editThemeOriginal && !editThemeBackup.empty() && writeThemeValues(editThemeBackup)) command(host, ReloadConfig);
     editThemeNow = editThemeOriginal;
 }
 static void stepEditTheme(int direction) {
     if (editThemes.empty()) return;
     int count = (int)editThemes.size();
-    editThemeNow = editThemeNow < 0 ? (direction > 0 ? 0 : count - 1) : (editThemeNow + direction + count) % count;
-    auto preview = themePreviewFile();
-    CopyFileW(host.config, preview.c_str(), FALSE);
-    for (auto& change : themeChangesOf(editThemes[editThemeNow])) writeConfigValue(preview.c_str(), change.section.c_str(), change.key.c_str(), change.value.empty() ? nullptr : change.value.c_str());
-    showEditTheme(preview.c_str());
+    int next = editThemeNow < 0 ? (direction > 0 ? 0 : count - 1) : (editThemeNow + direction + count) % count;
+    if (!writeThemeValues(themeChangesOf(editThemes[next]))) return;
+    editThemeNow = next;
+    themeReloadGuard = true;
+    command(host, ReloadConfig);
+    editorSync();
 }
 // ---- the card with the sliders (ui_panel_editor.hpp): it only passes numbers, the draft lives here ----
 static ui::PanelEditorCard::Values editorValues() {

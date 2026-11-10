@@ -606,7 +606,20 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             tilingOverlay.start(device, host, (HWND)b); // every layout: the target of the drop is shown while the window is carried
         else if (a == EVENT_SYSTEM_MOVESIZEEND) tilingOverlay.end();
     }
-    if (m == EV_CONFIG) {
+    if (m == EV_CONFIG && editing && themeReloadGuard) { // a colour theme was picked on the editor card: the bar recolours, the draft stays
+        themeReloadGuard = false;
+        for (auto p : panels) {
+            p->theme.free();
+            p->theme.init(host.config, p->dpi);
+            for (auto& entry : p->icons) {
+                render::release(entry.second.bitmap);
+                render::release(entry.second.overlayBitmap);
+                entry.second.size = 0;
+            }
+            InvalidateRect(p->w, nullptr, FALSE);
+        }
+        editorShow(); // the card in the new colours
+    } else if (m == EV_CONFIG) {
         if(editing)setEditing(false);
         wallpapers.configure(host, current);
         startLivePause();
