@@ -11,6 +11,7 @@
 // show their icon instead of a thumbnail. Reads `NotNow.Workspace` of each window and `NotNow.CurrentSpace` of the
 // controller window; sends the workspace commands to the controller.
 static HWND window, controller;
+static HANDLE activator = nullptr;
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
@@ -245,6 +246,10 @@ static void wake() {
     frames.enable(true);
 }
 static void leave() { // the fade-out is over (or there is none): the window goes
+    static bool left = false; // the frame pump keeps calling this until the window is gone: the delay below must not restart each time
+    if (left) return;
+    left = true;
+    frames.enable(false);
     for (auto& c : cards) dropThumbnail(c);
     ShowWindow(window, SW_HIDE);
     if (goWindow || goSpace >= 0) SetTimer(window, GoTimer, GoDelay, nullptr);
@@ -431,7 +436,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 step();
             } else if (a == GoTimer) {
                 KillTimer(w, GoTimer);
-                if (goWindow && IsWindow(goWindow)) activate(goWindow, true);
+                // The overview goes first and the window is raised from a thread of its own: a target that does not answer must not keep a hidden
+                // overview window alive (the next Win+Tab then found it and did nothing).
+                if (goWindow && IsWindow(goWindow)) activator = CreateThread(nullptr, 0, [](void*) -> DWORD { activate(goWindow, true); return 0; }, nullptr, 0, nullptr);
                 DestroyWindow(w);
             }
             return 0;
@@ -596,6 +603,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
-    if (SUCCEEDED(com)) CoUninitialize();
-    return 0;
+    if (activator) WaitForSingleObject(activator, 1500);
+    ExitProcess(0); // never wait on a stuck thread or a device at exit
 }
