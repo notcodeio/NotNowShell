@@ -178,7 +178,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                                                     : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
                 std::wstring text = target >= 0 ? title(p->tasks[target])
                                     : overClock ? tr::pick(L"Calendar and notifications", L"Календарь и уведомления")
-                                    : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Тайлинг включён. Нажмите, чтобы приостановить")
+                                    : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Авто-раскладка включена. Нажмите, чтобы приостановить")
                                             : tr::pick(L"Windows are free. Click to tile them", L"Окна свободны. Нажмите, чтобы разложить");
                 if (target >= 0 && previewOn && !editing && !p->dragging) {
                     p->tip.leave();

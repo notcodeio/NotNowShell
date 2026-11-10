@@ -478,7 +478,7 @@ static bool askSafeMode() {
                               tr::pick(L"NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, "
                                        L"Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.",
                                        L"NotNow Shell несколько раз подряд завершился аварийно. Запустить в безопасном режиме (без перехвата "
-                                       L"клавиатуры и мыши, панель задач Проводника не трогается, без тайлинга)? Через 10 секунд безопасный "
+                                       L"клавиатуры и мыши, панель задач Проводника не трогается, без авто-раскладки)? Через 10 секунд безопасный "
                                        L"режим запустится сам."),
                               L"NotNow Shell", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON1 | MB_TOPMOST | MB_SETFOREGROUND);
     answered = true;

@@ -81,7 +81,7 @@ inline Explanation explain(const Facts& f, bool russian) {
     auto quoted = [](const std::wstring& name) { return L"«" + name + L"»"; };
     switch (e.verdict) {
         case Verdict::ModuleOff:
-            e.title = pick(L"Tiling is not running", L"Тайлинг не запущен");
+            e.title = pick(L"Tiling is not running", L"Авто-раскладка не запущена");
             e.detail = pick(L"The windows module is off (or in safe mode), so no window is placed or moved.",
                             L"Модуль окон выключен (или включён безопасный режим): ни одно окно не размещается и не двигается.");
             break;
@@ -91,12 +91,12 @@ inline Explanation explain(const Facts& f, bool russian) {
                                                                                  L" с ignore=1: окно не управляется совсем.");
             break;
         case Verdict::OutOfScope:
-            e.title = pick(L"Outside the tiled programs", L"Программа вне списка тайлинга");
+            e.title = pick(L"Outside the tiled programs", L"Программа вне списка авто-раскладки");
             e.detail = pick(L"[windows] includeProcesses / excludeProcesses leave this program out.",
                             L"[windows] includeProcesses / excludeProcesses не включают эту программу.");
             break;
         case Verdict::NotManageable:
-            e.title = pick(L"Not a window to tile", L"Это окно не тайлится");
+            e.title = pick(L"Not a window to tile", L"Это окно не в авто-раскладке");
             e.detail = pick(L"NotNow Shell does not manage tool windows, its own windows or the shell.",
                             L"NotNow Shell не управляет служебными окнами, своими окнами и оболочкой.");
             break;
@@ -111,27 +111,27 @@ inline Explanation explain(const Facts& f, bool russian) {
                             ? pick(L"The rule ", L"Правило ") + quoted(rule) + pick(L" has pin=1. ", L" с pin=1. ")
                             : std::wstring()) +
                        pick(L"A pinned window floats above the others on every workspace; unpin it to tile it again.",
-                            L"Закреплённое окно плавает поверх остальных на всех рабочих столах; открепите его, чтобы вернуть в тайлинг.");
+                            L"Закреплённое окно плавает поверх остальных на всех рабочих столах; открепите его, чтобы вернуть в авто-раскладку.");
             break;
         case Verdict::TilingOff:
-            e.title = pick(L"Tiling is switched off", L"Тайлинг выключен");
+            e.title = pick(L"Tiling is switched off", L"Авто-раскладка выключена");
             e.detail = pick(L"With tiling off every window keeps the place you gave it.",
-                            L"Пока тайлинг выключен, каждое окно остаётся там, где вы его поставили.");
+                            L"Пока авто-раскладка выключена, каждое окно остаётся там, где вы его поставили.");
             break;
         case Verdict::FloatUser:
             e.title = pick(L"Floating by your choice", L"Плавает по вашему выбору");
             e.detail = pick(L"You switched this window to floating. Return it to the tiling to place it again.",
-                            L"Вы перевели это окно в плавающее. Верните его в тайлинг, чтобы оно снова встало в раскладку.");
+                            L"Вы перевели это окно в плавающее. Верните его в авто-раскладку, чтобы оно снова встало в раскладку.");
             break;
         case Verdict::FloatRule:
             e.title = pick(L"Floating by a rule", L"Плавает по правилу");
             e.detail = pick(L"The rule ", L"Правило ") + quoted(rule) + pick(L" has floating=1, so this window is not tiled.",
-                                                                              L" с floating=1: окно не тайлится.");
+                                                                              L" с floating=1: окно не в авто-раскладке.");
             break;
         case Verdict::FloatClass:
             e.title = pick(L"Floating: window class", L"Плавает: класс окна");
             e.detail = pick(L"Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).",
-                            L"Класс окна есть в [windows] floatClasses (консоли и похожие окна не тайлятся).");
+                            L"Класс окна есть в [windows] floatClasses (консоли и похожие окна не входят в авто-раскладку).");
             break;
         case Verdict::FloatFrame:
             e.title = pick(L"Floating: fixed size", L"Плавает: фиксированный размер");
@@ -163,7 +163,7 @@ inline Explanation explain(const Facts& f, bool russian) {
                             L"Размещение окна в ленте или группе было небезопасным, поэтому оно осталось на виду и плавает.");
             break;
         case Verdict::Tiled:
-            e.title = pick(L"Placed by the tiling", L"Размещено тайлингом");
+            e.title = pick(L"Placed by the tiling", L"Размещено авто-раскладкой");
             e.detail = pick(L"The window sits in a tile of the current layout.", L"Окно стоит в ячейке текущей раскладки.");
             break;
     }

@@ -327,7 +327,7 @@ int install() {
     removeEmptyFolders(options.dir);
 
     fs::create_directories(startMenuDir(), error);
-    shortcut(launchLink(), options.dir / L"NotNow.exe", L"--user-config", pick(L"Tiling shell next to Explorer", L"Оболочка с тайлингом поверх Проводника"));
+    shortcut(launchLink(), options.dir / L"NotNow.exe", L"--user-config", pick(L"Tiling shell next to Explorer", L"Оболочка с авто-раскладкой поверх Проводника"));
     shortcut(removeLink(), setup, L"--uninstall", pick(L"Remove NotNow Shell", L"Удалить NotNow Shell"));
 
     HKEY key = nullptr;

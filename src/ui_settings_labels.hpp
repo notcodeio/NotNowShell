@@ -11,9 +11,9 @@ namespace preferences {
 inline constexpr int GroupCount = 14; // group ids 0..13; WallpapersGroup (14) is a sub-page of Appearance
 // The themes are not a page of their own any more (8.11.2026, owner): the gallery is at the top of Appearance. ThemesGroup stays an id (the
 // rows of the gallery and the guide still name it) but is not on the root list.
-inline constexpr int RootCount = GroupCount - 1;
+inline constexpr int RootCount = GroupCount - 3; // not on the list: the themes id and the Snip and Files ids (their rows moved to the Laboratory, 10.11.2026)
 // The root list shows the pages in this order (4.11.2026, owner); group ids stay as they were (the guide and tests use them).
-inline constexpr int RootOrder[RootCount] = {0, 3, 1, 2, 5, 4, SnipGroup, FilesGroup, RulesGroup, PrivacyGroup,
+inline constexpr int RootOrder[RootCount] = {0, 3, 1, 2, 5, 4, RulesGroup, PrivacyGroup,
                                               AdvancedGroup, ExperimentalGroup, AboutGroup};
 inline int rootGroup(int row) { return row >= 0 && row < RootCount ? RootOrder[row] : -1; }
 inline int rootRow(int group) {
@@ -31,7 +31,7 @@ inline std::wstring groupName(int group) {
     if (group == PrivacyGroup) return tr::pick(L"Privacy", L"Приватность");
     if (group == AboutGroup) return tr::pick(L"About", L"О программе");
     if (group == ThemesGroup) return tr::pick(L"Themes", L"Темы");
-    if (group == ExperimentalGroup) return tr::pick(L"Experimental", L"Экспериментальное");
+    if (group == ExperimentalGroup) return tr::pick(L"Laboratory (beta)", L"Лаборатория (бета)");
     if (group == SnipGroup) return tr::pick(L"Screenshots and recording", L"Снимки и запись экрана");
     if (group == AdvancedGroup) return tr::pick(L"Advanced", L"Дополнительно");
     if (group == WallpapersGroup) return tr::pick(L"Wallpaper per desktop", L"Обои рабочих столов");
@@ -107,7 +107,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"windows/smartMinHeight", {L"Comfortable window height", L"Удобная высота окна"}},
         {L"mouse/workspaceWheel", {L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью переключает рабочие столы"}},
         {L"tray/takeover", {L"Program icons (tray) in the NotNow panel", L"Значки программ (трей) в панели NotNow"}},
-        {L"modules/windows", {L"Window management (tiling)", L"Управление окнами (тайлинг)"}},
+        {L"modules/windows", {L"Window management (tiling)", L"Управление окнами (авто-раскладка)"}},
         {L"modules/tray", {L"Tray in the panel", L"Трей в панели"}},
         {L"launcher/games", {L"More games for the Games tab", L"Дополнительные игры для вкладки «Игры»"}},
         {L"launcher/fileIndexDrives", {L"Drives to search for files (empty = all)", L"Диски для поиска файлов (пусто — все)"}},
@@ -229,7 +229,7 @@ inline std::wstring fieldName(const Field& field) {
 }
 inline std::wstring choiceLabel(const std::wstring& value) {
     if (value == L"keep") return tr::pick(L"Leave as is", L"Не менять");
-    if (value == L"tile") return tr::pick(L"Tiled", L"В тайлинге");
+    if (value == L"tile") return tr::pick(L"Tiled", L"В авто-раскладке");
     if (value == L"float") return tr::pick(L"Floating", L"Плавающее");
     if (value == L"custom") return tr::pick(L"Custom", L"Пользовательская");
     static const std::map<std::wstring, tr::Id> labels = {
