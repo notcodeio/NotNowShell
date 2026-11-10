@@ -26,7 +26,7 @@ static void safeMenu(HWND w) {
     leave.id = RestartNormal;
     leave.label = tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)");
     leave.description = tr::pick(L"Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling",
-                                 L"Безопасный режим работает без перехвата клавиатуры, правок панели задач, трея и тайлинга");
+                                 L"Безопасный режим работает без перехвата клавиатуры, правок панели задач, трея и авто-раскладки");
     auto c = ui::popup(device, menuStyle(w), w, {leave}, menuPlacement(w));
     if (c) command(host, c);
 }
@@ -35,7 +35,7 @@ static std::wstring partName(panel::Block b) {
         case panel::Block::Logo: return tr::pick(L"Logo", L"Логотип");
         case panel::Block::Spaces: return tr::pick(L"Workspaces", L"Рабочие столы");
         case panel::Block::Tasks: return tr::pick(L"Windows", L"Окна");
-        case panel::Block::Mode: return tr::pick(L"Tiling badge", L"Значок тайлинга");
+        case panel::Block::Mode: return tr::pick(L"Tiling badge", L"Значок авто-раскладки");
         case panel::Block::Tray: return tr::pick(L"Tray", L"Трей");
         case panel::Block::Clock: return tr::pick(L"Clock", L"Часы");
         case panel::Block::Title: return tr::pick(L"Window title", L"Заголовок окна");
@@ -156,7 +156,7 @@ static void moreMenu(Panel* p) {
                 case panel::Block::Logo: entry.label=tr::pick(L"Logo",L"Логотип");break;
                 case panel::Block::Spaces: entry.label=tr::pick(L"Workspaces",L"Рабочие столы");break;
                 case panel::Block::Tasks: entry.label=tr::pick(L"Windows",L"Окна");break;
-                case panel::Block::Mode: entry.label=tr::pick(L"Tiling",L"Тайлинг");break;
+                case panel::Block::Mode: entry.label=tr::pick(L"Tiling",L"Авто-раскладка окон");break;
                 case panel::Block::Tray: entry.label=tr::pick(L"Tray",L"Трей");break;
                 case panel::Block::Clock: entry.label=tr::pick(L"Clock",L"Часы");break;
                 case panel::Block::Title: entry.label=tr::pick(L"Window title",L"Заголовок окна");break;
@@ -176,7 +176,7 @@ static void moreMenu(Panel* p) {
     for (auto block : p->layout.overflow) {
         if (block==panel::Block::Logo) add(7001,tr::pick(L"Launcher",L"Лаунчер"));
         if (block==panel::Block::Spaces) for (int i=0;i<spaces;++i) add(8000+i,tr::pick(L"Workspace ",L"Рабочий стол ")+std::to_wstring(i+1));
-        if (block==panel::Block::Mode) add(7002,tr::pick(L"Toggle tiling",L"Переключить тайлинг"));
+        if (block==panel::Block::Mode) add(7002,tr::pick(L"Toggle tiling",L"Переключить авто-раскладку"));
         if (block==panel::Block::Clock) add(7003,tr::pick(L"Calendar and notifications",L"Календарь и уведомления"));
         if (block==panel::Block::Tray) add(7004,tr::pick(L"Tray",L"Трей"));
     }

@@ -36,7 +36,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     for (int language : {1, 2}) {
         tr::forced() = language; page.refresh();
         for (int group = 0; group < preferences::GroupCount; ++group) {
-            if (group == preferences::ThemesGroup) continue; // the gallery is the top of Appearance, not a root row any more
+            if (group == preferences::ThemesGroup || group == preferences::SnipGroup || group == preferences::FilesGroup) continue; // no root rows: Snip and Files moved to the Laboratory // the gallery is the top of Appearance, not a root row any more
             check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(group))) == S_OK && // ids follow the root order
                       accessibleText(root, 0) == preferences::groupName(group), "all section names follow active UI language");
             for (auto entry : page.entries())

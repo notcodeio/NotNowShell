@@ -29,8 +29,8 @@ inline std::vector<MenuItem> items(const whyhere::Explanation& card) {
         return entry;
     };
     std::vector<MenuItem> actions;
-    if (card.canFloat) actions.push_back(action(ToggleFloating, L"Exclude from tiling", L"Исключить из тайлинга"));
-    if (card.canTile) actions.push_back(action(ToggleFloating, L"Return to tiling", L"Вернуть в тайлинг"));
+    if (card.canFloat) actions.push_back(action(ToggleFloating, L"Exclude from tiling", L"Исключить из авто-раскладки"));
+    if (card.canTile) actions.push_back(action(ToggleFloating, L"Return to tiling", L"Вернуть в авто-раскладку"));
     if (card.canRule) actions.push_back(action(MakeRule, L"Create a rule from this window", L"Создать правило из этого окна"));
     if (card.canRetry) actions.push_back(action(Retry, L"Try again", L"Повторить"));
     if (!actions.empty()) rows.push_back(MenuItem::line());

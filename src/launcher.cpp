@@ -117,7 +117,7 @@ static void openFlyout(const wchar_t* exe, const wchar_t* option, FlyoutKind kin
 }
 // The clipboard history watcher (NotNowClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
 static void startClipboardWatcher() {
-    if (!GetPrivateProfileIntW(L"clipboard", L"enabled", 1, host.config)) return;
+    if (!GetPrivateProfileIntW(L"clipboard", L"enabled", 0, host.config)) return;
     if (FindWindowExW(HWND_MESSAGE, nullptr, L"NotNow.ClipWatch", nullptr)) return;
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -501,8 +501,8 @@ static bool peekSpaceWanted() {
 static void bindPeek(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 11);
     // Space in Explorer is caught by the keyboard hook: only when the user let NotNow take keys from Windows (modifier=win).
-    if (shell || !keyboardHookAllowed(config, shell) || GetPrivateProfileIntW(L"peek", L"enabled", 1, config) == 0 ||
-        GetPrivateProfileIntW(L"peek", L"explorer", 1, config) == 0)
+    if (shell || !keyboardHookAllowed(config, shell) || GetPrivateProfileIntW(L"peek", L"enabled", 0, config) == 0 ||
+        GetPrivateProfileIntW(L"peek", L"explorer", 0, config) == 0)
         return;
     UINT mods = 0, vk = 0;
     if (!parseHotkey(ini(config, L"keys", L"peek", L"Space"), mods, vk, modifierFor(config, shell))) mods = 0, vk = VK_SPACE;
@@ -525,7 +525,7 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     bool launcherKey = true;
     for (int id = 1; id <= 6; ++id) {
         unbind(w, id);
-        if (id == 6 && GetPrivateProfileIntW(L"clipboard", L"enabled", 1, config) == 0) continue; // history off: Win+V stays Windows' own
+        if (id == 6 && GetPrivateProfileIntW(L"clipboard", L"enabled", 0, config) == 0) continue; // history off: Win+V stays Windows' own
         bool ok = bind(w, id, config, keys[id - 1].key, keys[id - 1].fallback, shell);
         if (id == 1) launcherKey = ok;
     }

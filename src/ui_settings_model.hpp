@@ -161,21 +161,21 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"fileIndexDrives", L"", Kind::Text},
         {5, L"launcher", L"fileIndexExclude", L"", Kind::Text},
         // ---- Privacy
-        {PrivacyGroup, L"clipboard", L"enabled", L"1", Kind::Toggle}, // on by default, Win+V is ours (owner, 5.11.2026)
-        {PrivacyGroup, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
-        {PrivacyGroup, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
-        {PrivacyGroup, L"clipboard", L"persist", L"0", Kind::Toggle},
+        {ExperimentalGroup, L"clipboard", L"enabled", L"0", Kind::Toggle}, // on by default, Win+V is ours (owner, 5.11.2026)
+        {ExperimentalGroup, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
+        {ExperimentalGroup, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
+        {ExperimentalGroup, L"clipboard", L"persist", L"0", Kind::Toggle},
         {PrivacyGroup, L"notifications", L"keepHistory", L"1", Kind::Toggle},
         // ---- Files
-        {FilesGroup, L"peek", L"enabled", L"1", Kind::Toggle},
-        {FilesGroup, L"peek", L"explorer", L"1", Kind::Toggle},
-        {FilesGroup, L"keys", L"peek", L"Space", Kind::Hotkey},
+        {ExperimentalGroup, L"peek", L"enabled", L"0", Kind::Toggle},
+        {ExperimentalGroup, L"peek", L"explorer", L"0", Kind::Toggle},
+        {ExperimentalGroup, L"keys", L"peek", L"Space", Kind::Hotkey},
         // ---- Screenshots and recording: Windows' own tool by default (3.11.2026, owner), ours on request
-        {SnipGroup, L"snip", L"hotkeys", L"0", Kind::Toggle},
-        {SnipGroup, L"keys", L"snip", L"Mod+Shift+S", Kind::Hotkey},
-        {SnipGroup, L"keys", L"snipKey", L"PrintScreen", Kind::Hotkey},
-        {SnipGroup, L"snip", L"recordSound", L"1", Kind::Toggle},
-        {SnipGroup, L"snip", L"recordMic", L"0", Kind::Toggle},
+        {ExperimentalGroup, L"snip", L"hotkeys", L"0", Kind::Toggle},
+        {ExperimentalGroup, L"keys", L"snip", L"Mod+Shift+S", Kind::Hotkey},
+        {ExperimentalGroup, L"keys", L"snipKey", L"PrintScreen", Kind::Hotkey},
+        {ExperimentalGroup, L"snip", L"recordSound", L"1", Kind::Toggle},
+        {ExperimentalGroup, L"snip", L"recordMic", L"0", Kind::Toggle},
         // ---- Experimental
         {ExperimentalGroup, L"appearance", L"glass", L"0", Kind::Toggle},
         {ExperimentalGroup, L"windows", L"layoutMemory", L"0", Kind::Toggle},

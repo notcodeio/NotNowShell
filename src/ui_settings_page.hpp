@@ -463,7 +463,7 @@ private:
         if (rule.ignore) add(tr::pick(L"ignored", L"пропускается"));
         else {
             if (rule.floating == 1) add(tr::pick(L"floating", L"плавающее"));
-            if (rule.floating == 0) add(tr::pick(L"tiled", L"в тайлинге"));
+            if (rule.floating == 0) add(tr::pick(L"tiled", L"в авто-раскладке"));
             if (rule.workspace) add(tr::pick(L"desktop ", L"рабочий стол ") + std::to_wstring(rule.workspace));
             if (rule.monitor) add(tr::pick(L"monitor ", L"монитор ") + std::to_wstring(rule.monitor));
             if (rule.width || rule.height)
@@ -1153,7 +1153,7 @@ public:
         for (const auto& field : fields())
             if (field.group == group && field.kind != Kind::Indicator)
                 drafts[path(field.section, field.key)] = field.fallback;
-        if ((group == 1 || group == 2 || group == SnipGroup || group == AdvancedGroup) && !bindingsValid()) {
+        if ((group == 1 || group == 2 || group == ExperimentalGroup || group == AdvancedGroup) && !bindingsValid()) {
             drafts = std::move(previous);
             invalid[L"reset"] = true;
             changed();
