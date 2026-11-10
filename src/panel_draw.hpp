@@ -85,26 +85,42 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         return vertical ? D2D1::Matrix3x2F::Translation(lift, along) : D2D1::Matrix3x2F::Translation(along, lift);
     };
     float radius = std::min((float)panelRadius * s, (vertical ? l.bar.right - l.bar.left : l.bar.bottom - l.bar.top) / 2.f);
+    // Islands: each plate is a rounded card of its own, the wallpaper shows between them.
+    std::vector<D2D1_RECT_F> plates;
+    for (auto& r : l.islands) plates.push_back(render::rect(r));
+    if (plates.empty()) plates.push_back(bar);
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
     if (glassOn) {
-        // Blur lives in a companion window under the bar; this window only adds tint, sheen and the lit rim.
+        // Blur lives in companion windows under each plate; the bar window only adds tint, sheen and the lit rim.
         RECT window{};
         GetWindowRect(p->w, &window);
-        RECT shape{window.left + (LONG)l.bar.left, window.top + (LONG)l.bar.top, window.left + (LONG)l.bar.right, window.top + (LONG)l.bar.bottom};
-        // Windows rounds the blur window by a fixed 8 px (square, 4 px or 8 px: the closest to the corners the user chose); a rounder
-        // bar pulls the blur in so its corners stay inside the card instead of showing beyond it.
-        p->backdrop.corner = radius < 2.f * s ? 1 : radius < 6.f * s ? 3 : 2;
-        int pull = p->backdrop.corner == 2 ? (int)std::ceil(std::max(0.f, .2929f * radius - 2.343f * s)) : 0;
-        InflateRect(&shape, -pull, -pull);
-        p->backdrop.place(p->w, shape, t.bg);
-        p->backdropInputShape.apply(p->backdrop.window,RECT{0,0,shape.right-shape.left,shape.bottom-shape.top},std::max(0,panelInputRadius(p,l.bar)-pull));
-        glass::decorate(dc, bar, radius, t.bg, s, .18f * panelOpacity / 88.f);
+        while (p->backdrops.size() < plates.size()) {
+            p->backdrops.push_back(std::make_unique<glass::Backdrop>());
+            p->backdropInputShapes.push_back(std::make_unique<PanelInputShape>());
+        }
+        HWND prev = p->w;
+        for (size_t i = 0; i < plates.size(); ++i) {
+            const auto& plate = plates[i];
+            float plateRadius = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
+            RECT shape{window.left + (LONG)plate.left, window.top + (LONG)plate.top, window.left + (LONG)plate.right, window.top + (LONG)plate.bottom};
+            // Windows rounds the blur window by a fixed 8 px (square, 4 px or 8 px: the closest to the corners the user chose); a rounder
+            // bar pulls the blur in so its corners stay inside the card instead of showing beyond it.
+            int corner = plateRadius < 2.f * s ? 1 : plateRadius < 6.f * s ? 3 : 2;
+            int pull = corner == 2 ? (int)std::ceil(std::max(0.f, .2929f * plateRadius - 2.343f * s)) : 0;
+            InflateRect(&shape, -pull, -pull);
+            p->backdrops[i]->corner = corner;
+            p->backdrops[i]->place(prev, shape, t.bg);
+            if (p->backdrops[i]->window) prev = p->backdrops[i]->window;
+            int inHalf = std::max(0L, std::min((LONG)(plate.right - plate.left), (LONG)(plate.bottom - plate.top)) / 2);
+            int inRadius = p->direct ? std::min(inHalf, MulDiv(panelRadius, p->dpi, 96)) : 0;
+            p->backdropInputShapes[i]->apply(p->backdrops[i]->window, RECT{0, 0, shape.right - shape.left, shape.bottom - shape.top}, std::max(0, inRadius - pull));
+            glass::decorate(dc, plate, plateRadius, t.bg, s, .18f * panelOpacity / 88.f);
+        }
+        for (size_t i = plates.size(); i < p->backdrops.size(); ++i) {
+            p->backdrops[i]->hide();
+        }
     } else {
-        p->backdrop.hide();
-        // Islands: each plate is a rounded card of its own, the wallpaper shows between them.
-        std::vector<D2D1_RECT_F> plates;
-        for (auto& r : l.islands) plates.push_back(render::rect(r));
-        if (plates.empty()) plates.push_back(bar);
+        p->hideBackdrops();
         for (auto& plate : plates) {
             float plateRadius = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
             render::fillRound(dc, plate, plateRadius, render::color(t.bg, panelOpacity / 100.f));

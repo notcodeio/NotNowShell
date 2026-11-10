@@ -39,7 +39,7 @@ static void finishSlide(Panel* p) {
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     if (p->concealed) {
         ShowWindow(p->w, SW_HIDE);
-        p->backdrop.hide();
+        p->hideBackdrops();
     } else {
         RemovePropW(p->w, L"NotNow.Concealed");
         PostMessageW(host.window, EV_REFRESH, 0, 0); // the tray comes back once the bar is in place
