@@ -119,7 +119,11 @@ inline Palette clarity(bool lightScheme) {
 }
 // Text drawn on a solid accent fill (selected rows): white unless the accent is too light for it.
 inline COLORREF onAccent(COLORREF accent) {
-    return contrast(RGB(255, 255, 255), accent) >= 3.f ? RGB(255, 255, 255) : RGB(0x1D, 0x1D, 0x1F);
+    // 4.5:1 is the WCAG AA bar for normal text; if neither colour reaches it, take the more contrasting one
+    const COLORREF white = RGB(255, 255, 255), dark = RGB(0x1D, 0x1D, 0x1F);
+    const float cw = contrast(white, accent);
+    if (cw >= 4.5f) return white;
+    return contrast(dark, accent) > cw ? dark : white;
 }
 // The two colours of an "on" switch track (system green) and an "off" one, for the scheme of `background`.
 inline COLORREF switchOn(COLORREF background) { return isLight(background) ? RGB(0x34, 0xC7, 0x59) : RGB(0x30, 0xD1, 0x58); }
