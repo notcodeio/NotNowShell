@@ -194,7 +194,7 @@ struct Canvas {
         render::text(rt, write, value, box, st.face.c_str(), size * st.s * st.text, weight, fill, align);
     }
     void paragraph(const std::wstring& value, const RECT& box, float size, D2D1_COLOR_F fill) const {
-        render::paragraph(rt, write, value, box, st.face.c_str(), size * st.s, DWRITE_FONT_WEIGHT_NORMAL, fill);
+        render::paragraph(rt, write, value, box, st.face.c_str(), size * st.s * st.text, DWRITE_FONT_WEIGHT_NORMAL, fill);
     }
     void fill(const D2D1_RECT_F& r, float rad, D2D1_COLOR_F c) const { render::fillRound(rt, r, rad * st.s, c); }
     void stroke(const D2D1_RECT_F& r, float rad, D2D1_COLOR_F c, float width = 1.f) const {

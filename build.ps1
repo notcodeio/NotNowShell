@@ -34,7 +34,6 @@ try {
         # Everything with its own UI draws with Direct2D; the windows (tiling) module stays free of D2D/D3D imports.
         $extra = if ($module -eq 'windows') { @() } else { @('-luxtheme', '-lwindowscodecs', '-luuid', '-loleaut32', '-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp') }
         if ($module -eq 'tray') { $extra += '-lsetupapi', '-lhid' } # the charge of wireless devices (device_battery.hpp)
-        if ($module -eq 'panel') { $extra += '-lmfplat' } # ASCII video wallpaper plays through the media engine (peek_media.hpp)
         & $Compiler c++ @common "src/$module.cpp" -shared -o "$out\$module.dll" @libs @extra
         if ($LASTEXITCODE) { throw "Module build failed: $module" }
     }

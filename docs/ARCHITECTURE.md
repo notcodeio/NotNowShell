@@ -404,3 +404,7 @@ before/after the glide and a nudge after the restore.
   `[wallart] pictureColours` serves both.
 - Looks keep colours, panel and window keys, no wallpaper; their `preview.png` is the theme gallery's mock desktop in the
   look's colours (`%TEMP%\nn-fx-demo\lookprev.cpp`). Look names: Ocean, Aurora, Eclipse, Terminal, Amber.
+
+## ASCII wallpaper completely removed (10.11.2026)
+- Removed entirely: `src/wallpaper_art.hpp`, `src/wallpaper_live.hpp`, `tests/wallpaper_art_tests.hpp`.
+- Cleaned from `src/wallpaper_host.hpp`, `src/ui_settings_page.hpp`, `src/ui_settings_model.hpp`, `src/ui_settings_labels.hpp`, `src/launcher.cpp`, `src/onboarding_model.hpp`, `build.ps1` (dropped `-lmfplat`). Shipped looks tests moved to `tests/theme_pack_tests.hpp`.

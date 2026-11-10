@@ -55,9 +55,6 @@ inline const std::vector<Field>& fields() {
         {0, L"appearance", L"density", L"normal", Kind::Choice, 0, 0, {L"compact", L"normal", L"roomy"}},
         {0, L"wallpapers", L"default", L"", Kind::Text},
         {0, L"wallpapers", L"fit", L"fill", Kind::Choice, 0, 0, {L"fill", L"fit", L"stretch", L"center"}},
-        // ASCII wallpaper from the user's picture or video (wallpaper_art.hpp, wallpaper_live.hpp); the page puts its two buttons
-        // right under this row.
-        {0, L"wallart", L"pictureColours", L"1", Kind::Toggle},
         {0, L"wallpapers", L"liveWallpaper", L"below", Kind::Choice, 0, 0, {L"below", L"off"}},
         {0, L"wallpapers", L"livePause", L"auto", Kind::Choice, 0, 0, {L"auto", L"off"}},
         {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},

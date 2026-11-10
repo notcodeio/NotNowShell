@@ -42,7 +42,10 @@ static void paint() {
     int tabWidth = std::min(px(192), (width - px(300)) / std::max(1, (int)tabs.size()));
     for (size_t index = 0; index < tabs.size(); ++index) {
         RECT tabBox{px(126) + (int)index * tabWidth, px(6), px(126) + ((int)index + 1) * tabWidth - px(4), px(43)};
-        if (index == activeTab) canvas.fill(render::rect(tabBox), ui::radius::Base, render::color(style.field));
+        if (index == activeTab) {
+            canvas.fill(render::rect(tabBox), ui::radius::Base, render::color(style.bg));
+            canvas.stroke(render::rect(tabBox), ui::radius::Base, canvas.fg(skin::isLight(style.bg) ? 0.20f : ui::alpha::FieldBorder));
+        }
         hits.push_back({tabBox, TabBase + (int)index});
         RECT nameBox = tabBox;
         nameBox.left += px(12); nameBox.right -= px(27);
@@ -84,7 +87,7 @@ static void paint() {
         int pathX = pathBox.left + px(12);
         size_t first = 0;
         auto crumbWidth = [&](const std::wstring& label) {
-            return std::min(px(150), (int)ui::measure(device.write, label, style.face, px(12))) + px(28);
+            return std::min(px(150), (int)ui::measure(device.write, label, style.face, px(12) * style.text)) + px(28);
         };
         int needed = 0;
         for (const auto& crumb : crumbs) needed += crumbWidth(crumb.first);

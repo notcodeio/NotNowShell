@@ -42,7 +42,7 @@ struct Panel {
 static std::vector<Card> cards;
 static std::vector<Panel> panels;
 static render::BitmapOwner bitmapOwner;
-static int hoverCard = -1, hoverPanel = -1, pressedCard = -1, dragCard = -1, dragPanel = -1, focusCard = -1;
+static int hoverCard = -1, hoverPanel = -1, pressedCard = -1, pressedPanel = -1, dragCard = -1, dragPanel = -1, focusCard = -1;
 static POINT pressAt{}, dragAt{};
 static ui::Press press; // the held card (index) or panel (PressPanel + index): the ui::press rule
 constexpr int PressPanel = 1000;
@@ -322,7 +322,7 @@ static void draw() {
     float s = style.s;
     rt->Clear(render::color(ui::shade(style.bg, 55)));
     RECT title{px(48), px(28), r.right - px(48), px(76)};
-    c.text(tr::pick(L"Windows and workspaces", L"Окна и рабочие столы"), title, 22.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(tr::pick(L"Windows and workspaces", L"Окна и рабочие столы"), title, ui::font::scaled(22.f), DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     for (int i = 0; i < (int)panels.size(); ++i) {
         auto& p = panels[i];
         auto box = ui::pressedBox(render::rect(p.box), press.of(PressPanel + i), style.s);
@@ -333,7 +333,7 @@ static void draw() {
         int count = 0;
         for (auto& card : cards) count += card.space == i;
         RECT name{p.header.left + px(14), p.header.top, p.header.right - px(14), p.header.bottom};
-        c.text(std::to_wstring(i + 1), name, 18.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, isCurrent ? c.accent() : c.fg(.85f));
+        c.text(std::to_wstring(i + 1), name, ui::font::scaled(18.f), DWRITE_FONT_WEIGHT_SEMI_BOLD, isCurrent ? c.accent() : c.fg(.85f));
         RECT sub{p.header.left + px(40), p.header.top, p.header.right - px(14), p.header.bottom};
         c.text(count ? std::to_wstring(count) + (tr::russian() ? (count % 10 == 1 && count % 100 != 11 ? L" окно" : (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 >= 20)) ? L" окна" : L" окон")
                                                     : (count == 1 ? L" window" : L" windows"))
@@ -458,7 +458,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_MOUSELEAVE:
             hoverCard = hoverPanel = -1;
-            if (press.held) releasePress();
+            if (press.held) { releasePress(); pressedCard = pressedPanel = -1; }
             wake();
             return 0;
         case WM_LBUTTONDOWN: {
@@ -468,15 +468,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 return 0;
             }
             pressedCard = card;
+            pressedPanel = card < 0 ? panelAt(x, y) : -1;
             pressAt = POINT{x, y};
             if (card >= 0) press.down(card);
-            else if (int panel = panelAt(x, y); panel >= 0) press.down(PressPanel + panel);
+            else if (pressedPanel >= 0) press.down(PressPanel + pressedPanel);
             wake();
-            if (card < 0) {
-                int panel = panelAt(x, y);
-                if (panel >= 0) go(panel, nullptr);
-                else finish(); // a click outside every panel closes the overview
-            }
+            if (card < 0 && pressedPanel < 0) finish(); // a click outside every panel closes the overview
             return 0;
         }
         case WM_LBUTTONUP: {
@@ -496,7 +493,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 wake();
             } else if (pressedCard >= 0 && pressedCard == cardAt(x, y))
                 go(cards[pressedCard].space, cards[pressedCard].w);
-            pressedCard = -1;
+            else if (pressedPanel >= 0 && pressedPanel == panelAt(x, y))
+                go(pressedPanel, nullptr);
+            pressedCard = pressedPanel = -1;
             return 0;
         }
         case WM_MBUTTONUP: {

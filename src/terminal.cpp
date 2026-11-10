@@ -72,7 +72,7 @@ static float fontSize = 11.f;       // points
 static float cw = 8.f;              // cell width in pixels
 static int ch = 16, cols = 80, rows = 24, hoverTab = -1, hoverPart = 0; // hoverPart: 1 tab, 2 close, 3 plus, 4 drop-down
 static IDWriteTextFormat* fmt[4];   // normal, bold, italic, bold italic
-static IDWriteTextFormat *uiFmt, *glyphFmt; // tab text; the + and x glyphs, larger
+static IDWriteTextFormat *uiFmt, *glyphFmt, *iconFmt; // tab text; the + and x glyphs; dropdown chevron
 static IDWriteInlineObject* ellipsis;
 static ID2D1SolidColorBrush* brush;
 static render::BitmapOwner brushOwner;
@@ -103,10 +103,17 @@ static void buildPalette() {
     static const uint32_t hue[16] = {0, 0xE78284, 0xA6D189, 0xE5C890, 0x8CAAEE, 0xF4B8E4, 0x81C8BE, 0, 0, 0xEA999C, 0xB5E49B, 0xF2D5A5, 0xA5C0F5, 0xF8CBEB, 0x99D8CF, 0};
     bool light = skin::isLight(style.bg);
     for (int i = 0; i < 16; ++i) ansi[i] = light ? ui::blend(fromHex(hue[i]), style.fg, 45) : fromHex(hue[i]);
-    ansi[0] = ui::blend(style.bg, style.fg, 14);
-    ansi[7] = ui::blend(style.fg, style.bg, 14);
-    ansi[8] = style.muted;
-    ansi[15] = style.fg;
+    if (light) {
+        ansi[0] = ui::blend(style.fg, style.bg, 14);
+        ansi[7] = ui::blend(style.bg, style.fg, 14);
+        ansi[8] = style.muted;
+        ansi[15] = style.bg;
+    } else {
+        ansi[0] = ui::blend(style.bg, style.fg, 14);
+        ansi[7] = ui::blend(style.fg, style.bg, 14);
+        ansi[8] = style.muted;
+        ansi[15] = style.fg;
+    }
 }
 static COLORREF resolve(uint32_t tagged, COLORREF fallback) {
     if (!tagged) return fallback;
@@ -133,6 +140,7 @@ static void releaseFonts() {
     for (auto& f : fmt) render::release(f);
     render::release(uiFmt);
     render::release(glyphFmt);
+    render::release(iconFmt);
     render::release(ellipsis);
 }
 static void makeFonts() {
@@ -159,6 +167,27 @@ static void makeFonts() {
     if (glyphFmt) {
         glyphFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         glyphFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    std::wstring iconFace;
+    IDWriteFontCollection* fonts = nullptr;
+    if (SUCCEEDED(device.write->GetSystemFontCollection(&fonts, FALSE)) && fonts) {
+        for (const wchar_t* name : {L"Segoe Fluent Icons", L"Segoe MDL2 Assets"}) {
+            UINT32 index = 0;
+            BOOL found = FALSE;
+            if (SUCCEEDED(fonts->FindFamilyName(name, &index, &found)) && found) {
+                iconFace = name;
+                break;
+            }
+        }
+        fonts->Release();
+    }
+    if (!iconFace.empty()) {
+        device.write->CreateTextFormat(iconFace.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                                       10.f * dpi / 96.f, L"", &iconFmt);
+        if (iconFmt) {
+            iconFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            iconFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
     }
     if (uiFmt) {
         uiFmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -702,12 +731,15 @@ static void drawRow(ID2D1RenderTarget* rt, Tab& t, long abs, float y, long selFr
     }
     flush();
 }
-// The tab shows the program, not its path: "powershell" from ...\powershell.exe, or the program's own short title.
+// The tab shows the program, not its path: "PowerShell" from ...\powershell.exe, or the program's own short title.
 static std::wstring tabLabel(const Tab& t) {
     auto text = t.title;
     auto cut = text.find_last_of(L"\\/");
     if (cut != std::wstring::npos) text = text.substr(cut + 1);
     if (text.size() > 4 && !_wcsicmp(text.c_str() + text.size() - 4, L".exe")) text.resize(text.size() - 4);
+    if (!_wcsicmp(text.c_str(), L"powershell") || !_wcsicmp(text.c_str(), L"pwsh")) return L"PowerShell";
+    if (!_wcsicmp(text.c_str(), L"cmd")) return L"Command Prompt";
+    if (!_wcsicmp(text.c_str(), L"wsl")) return L"WSL";
     return text.empty() ? t.title : text;
 }
 static void drawTabs(ID2D1RenderTarget* rt, const RECT& client) {
@@ -746,7 +778,13 @@ static void drawTabs(ID2D1RenderTarget* rt, const RECT& client) {
     round(plus, style.fg, plusHot ? .18f : .07f); // a plate even at rest: it reads as a button
     label(L"+", plus, plusHot ? style.fg : ui::blend(style.muted, style.fg, 40), DWRITE_TEXT_ALIGNMENT_CENTER, true);
     round(drop, style.fg, dropHot ? .18f : .07f);
-    label(L"▾", drop, dropHot ? style.fg : ui::blend(style.muted, style.fg, 40), DWRITE_TEXT_ALIGNMENT_CENTER, true);
+    if (iconFmt) {
+        setBrush(rt, dropHot ? style.fg : ui::blend(style.muted, style.fg, 40));
+        rt->DrawText(L"\uE70D", 1, iconFmt, D2D1::RectF((float)drop.left, (float)drop.top, (float)drop.right, (float)drop.bottom), brush,
+                     D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    } else {
+        label(L"▾", drop, dropHot ? style.fg : ui::blend(style.muted, style.fg, 40), DWRITE_TEXT_ALIGNMENT_CENTER, true);
+    }
 }
 static void paint() {
     PAINTSTRUCT ps;
@@ -982,6 +1020,21 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
         SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
         cols = rows = 0;
         relayout();
+        invalidateTerminal();
+        return 0;
+    }
+    case WM_SETTINGCHANGE:
+    case WM_THEMECHANGED:
+    case WM_SYSCOLORCHANGE: {
+        style.init(configPath.c_str(), dpi);
+        buildPalette();
+        makeFonts();
+        BOOL dark = !skin::isLight(style.bg);
+        DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));
+        COLORREF caption = style.chrome, ink = style.fg;
+        DwmSetWindowAttribute(hwnd, 34, &caption, sizeof(caption));
+        DwmSetWindowAttribute(hwnd, 35, &caption, sizeof(caption));
+        DwmSetWindowAttribute(hwnd, 36, &ink, sizeof(ink));
         invalidateTerminal();
         return 0;
     }

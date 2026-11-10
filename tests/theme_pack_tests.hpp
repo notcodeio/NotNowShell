@@ -102,5 +102,31 @@ template <class Check> void runThemePackTests(Check check) {
         const auto* field = tp::fieldFor(change.section.c_str(), change.key.c_str());
         check(field && preferences::valid(*field, change.value), "default look values validate");
     }
+
+    // Every shipped look is valid and sets the window look; looks bring no wallpaper of their own.
+    wchar_t exe[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    fs::path themes;
+    for (auto folder = fs::path(exe).parent_path(); !folder.empty() && folder != folder.root_path(); folder = folder.parent_path())
+        if (fs::exists(folder / L"config" / L"themes")) {
+            themes = folder / L"config" / L"themes";
+            break;
+        }
+    check(!themes.empty(), "looks: config/themes found next to the test");
+    if (!themes.empty()) {
+        int looks = 0;
+        for (auto& pack : themepack::scan({{themes, false}})) {
+            if (pack.id.rfind(L"look-", 0) != 0) continue;
+            ++looks;
+            bool wallpaper = false, corners = false;
+            for (auto& change : pack.changes) {
+                wallpaper |= change.section == L"wallpapers";
+                corners |= change.section == L"windows" && change.key == L"corners";
+            }
+            check(pack.problem.empty() && !wallpaper && corners && !pack.preview.empty(), "looks: a shipped look is valid, sets window corners, keeps the user's wallpaper, has a preview");
+        }
+        check(looks == 5, "looks: five looks ship");
+    }
+
     fs::remove_all(root, error);
 }
