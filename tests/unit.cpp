@@ -46,7 +46,6 @@
 #include "flyout_tests.hpp"
 #include "window_effects_tests.hpp"
 #include "wallpaper_seed_tests.hpp"
-#include "wallpaper_art_tests.hpp"
 #include "window_reason_tests.hpp"
 #include "panel_autohide_tests.hpp"
 #include "task_notifications_tests.hpp"
@@ -1503,7 +1502,6 @@ int main() {
     runFlyoutTests(check);
     runWindowEffectsTests(check);
     runWallpaperSeedTests(check);
-    runWallpaperArtTests(check);
     runWindowReasonTests(check);
     runPanelAutoHideTests(check);
     runTaskNotificationTests(check);

@@ -10,7 +10,6 @@
 #include "ui_tiling_preview.hpp"
 #include "version.hpp"
 #include "theme_pack.hpp"
-#include "wallpaper_live.hpp"
 #include "theme_preview.hpp"
 #include "accessibility_types.hpp"
 #include "files_dialog.hpp"
@@ -36,7 +35,7 @@ class Page {
     KeyCapture captureHook;
     int hover = -1, scroll = 0;
     float selection = 0, scrollShown = 0;
-    float resetHot = 0;
+    float resetHot = 0, backHot = 0;
     ui::Press press; // held row (index), PressReset or PressBack; the page acts on release (mouse(click))
     static constexpr int PressReset = -2, PressBack = -3;
     ui::State pressState(int key) const {
@@ -48,7 +47,6 @@ class Page {
     bool accessPaused = false;
     static constexpr UINT_PTR WriteTimer = 77;
 public:
-    std::function<std::wstring(bool video)> pickFile; // the launcher's file picker: a picture, or a video (`true`), for ASCII wallpaper
     // Header and bottom padding in DIP; status messages float above the list instead of owning a footer strip.
     static constexpr int TopDp = 72, FooterDp = 12;
     // Pages of fields have "Reset"; the rules list and the About page do not.
@@ -86,7 +84,7 @@ private:
         if (found != drafts.end()) return found->second;
         if (section == L"@about") return aboutValue(key);
         if (section == L"@edit") return key == L"name" ? editName : key == L"author" ? editAuthor : key == L"description" ? editDescription : key == L"wallpaper" ? std::wstring(editWallpaper ? L"1" : L"0") : std::wstring();
-        if (section == L"@wallpapers" || section == L"@art") return L"";
+        if (section == L"@wallpapers") return L"";
         if (section == L"@rules") return ruleSummary(key);
         if (section == L"@rule") return ruleValue(key);
         return ini(host.config, section.c_str(), key.c_str(), fallback.c_str());
@@ -100,42 +98,6 @@ private:
     Field restoreRow{AdvancedGroup, L"@restore", L"explorer", L"", Kind::Action}; // "Restore Windows Explorer & Exit"
     Field learningRow{AboutGroup, L"@learning", L"open", L"", Kind::Action}; // "Show the guide", on the About page
     Field wallpapersRow{0, L"@wallpapers", L"open", L"", Kind::Action}; // opens the sub-page WallpapersGroup
-    // ASCII wallpaper (wallpaper_art.hpp, wallpaper_live.hpp): two buttons under `[wallart] pictureColours`; the launcher
-    // supplies the file picker.
-    Field artAsciiRow{0, L"@art", L"ascii", L"", Kind::Action}, artVideoRow{0, L"@art", L"video", L"", Kind::Action};
-    // "ASCII": the picture the user picks, drawn once at the size of the main screen into <ini folder>\wallpapers\ascii-*.png.
-    // "Video": the file plays muted and looping as live ASCII (wallpaper_live.hpp); only its path is stored.
-    void videoArt() {
-        auto video = pickFile ? pickFile(true) : std::wstring();
-        if (video.empty()) return;
-        queue(L"wallpapers", L"default", std::wstring(liveart::VideoPrefix) + video);
-        changed();
-    }
-    void pictureArt() {
-        auto picture = pickFile ? pickFile(false) : std::wstring();
-        if (picture.empty()) return;
-        wallart::Request request;
-        request.picture = picture;
-        request.pictureColours = read(L"wallart", L"pictureColours", L"1") == L"1";
-        request.colors = {color(host.config, L"background", L"181B24"), color(host.config, L"foreground", L"C6D0F5"),
-                          color(host.config, L"accent", L"8CAAEE"), color(host.config, L"muted", L"8B91AD")};
-        request.width = GetSystemMetrics(SM_CXSCREEN);
-        request.height = GetSystemMetrics(SM_CYSCREEN);
-        auto folder = parentFolder(host.config) + L"\\wallpapers";
-        CreateDirectoryW(folder.c_str(), nullptr);
-        SYSTEMTIME time{};
-        GetLocalTime(&time);
-        wchar_t name[64];
-        swprintf(name, 64, L"\\ascii-%04u%02u%02u-%02u%02u%02u.png", time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond);
-        auto file = folder + name;
-        auto cursor = SetCursor(LoadCursorW(nullptr, IDC_WAIT)); // well under a second at 4K, on an explicit press
-        bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
-        bool ok = wallart::make(request, file);
-        if (com) CoUninitialize();
-        SetCursor(cursor);
-        if (ok) queue(L"wallpapers", L"default", file);
-        changed();
-    }
     // The About page: two read-only lines (Text kind, never edited), the language choice (the Appearance field itself) and two buttons.
     Field aboutVersion{AboutGroup, L"@about", L"version", L"", Kind::Text}, aboutConfig{AboutGroup, L"@about", L"config", L"", Kind::Text};
     Field aboutLicenses{AboutGroup, L"@about", L"licenses", L"", Kind::Action}, aboutData{AboutGroup, L"@about", L"data", L"", Kind::Action};
@@ -1115,7 +1077,6 @@ public:
             if (group == WallpapersGroup && field.key[0] - L'0' > desktops) continue;
             rows.push_back(&field);
             if (field.section == L"wallpapers" && field.key == L"fit") rows.push_back(&wallpapersRow); // right under the common wallpaper
-            if (field.section == L"wallart" && field.key == L"pictureColours") { rows.push_back(&artAsciiRow); rows.push_back(&artVideoRow); }
         }
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
         if (group == restoreRow.group) rows.push_back(&restoreRow);
@@ -1212,7 +1173,8 @@ public:
     bool timer(WPARAM id) { if (id != WriteTimer) return false; flush(); return true; }
     bool step(float dt) {
         bool busy = ui::approach(transition, 1.f, dt, ui::time::Open);
-        busy |= ui::approach(resetHot, hover == -2 ? 1.f : 0.f, dt, ui::time::Hover);
+        busy |= ui::approach(resetHot, hover == PressReset ? 1.f : 0.f, dt, ui::time::Hover);
+        busy |= ui::approach(backHot, hover == PressBack ? 1.f : 0.f, dt, ui::time::Hover);
         busy |= press.step(dt, ui::reducedMotion());
         if (!active) return busy;
         hovered.resize(count(), 0.f);
@@ -1239,7 +1201,6 @@ public:
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
         if (field.section == L"@wallpapers") { if (activate) selectGroup(WallpapersGroup); return; }
-        if (field.section == L"@art") { if (activate) { if (field.key == L"video") videoArt(); else pictureArt(); } return; }
         if (field.section == L"@edit" && field.kind == Kind::Action) {
             if (activate) {
                 if (field.key == L"save") saveTheme(SaveAsk);
@@ -1447,7 +1408,8 @@ public:
     }
     void mouse(int x, int y, const RECT& client, bool click) {
         hover = at(y);
-        if (resettable() && y < (int)style.px(64) && x > client.right - (int)style.px(132)) hover = -2;
+        if (group > 0 && y < (int)style.px(64) && x < (int)style.px(56)) hover = PressBack;
+        else if (resettable() && y < (int)style.px(64) && x > client.right - (int)style.px(132)) hover = PressReset;
         if (y >= client.bottom - (int)style.px(FooterDp)) hover = -1;
         if (!click) { if (hover >= 0 && hover != selected && !editing && !capturing) selected = hover; // one highlight: the pointer moves the selection
             changed(false); return; }
@@ -1483,7 +1445,6 @@ public:
     LONG fieldIdentity(const Field& field) const {
         if (field.section == L"@learning") return 6001;
         if (field.section == L"@wallpapers") return 6002; // without its own id the whole accessible view of Appearance was rejected
-        if (field.section == L"@art") return field.key == L"ascii" ? 6004 : 6005;
         if (field.section == L"@safe") return 6000;
         if (field.section == L"@restore") return 6006;
         if (field.section == L"@theme") {
@@ -1754,9 +1715,18 @@ public:
         rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                            D2D1::IdentityMatrix(), shown, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
         RECT back{(LONG)style.px(ui::space::Small), 0, (LONG)style.px(52), (LONG)style.px(64)};
-        if (float held = press.of(PressBack); held > .001f)
-            ui::pressShade(canvas, ui::pressedBox(D2D1::RectF((float)back.left, style.px(12), (float)back.right, style.px(52)), held, style.s), ui::radius::Row, held);
-        canvas.text(L"‹", back, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        float held = press.of(PressBack);
+        auto backBox = ui::pressedBox(D2D1::RectF((float)back.left, style.px(12), (float)back.right, style.px(52)), held, style.s);
+        if (backHot > .001f || held > .001f)
+            canvas.fill(backBox, ui::radius::Row, canvas.fg(ui::alpha::Hover * backHot));
+        ui::pressShade(canvas, backBox, ui::radius::Row, held);
+        RECT backText{(LONG)backBox.left, (LONG)back.top, (LONG)backBox.right, (LONG)back.bottom};
+        const wchar_t* backFace = iconFace(canvas.write);
+        if (backFace)
+            render::text(canvas.rt, canvas.write, L"\uE72B", backText, backFace, ui::font::Heading * style.s,
+                         DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        else
+            canvas.text(L"←", backText, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
         bool hasReset = resettable();
         RECT heading{back.right, 0, client.right - (LONG)style.px(hasReset ? 136 : ui::space::Large), back.bottom};
         canvas.text(group == RulesGroup && editor ? (editIndex >= 0 ? ruleDraft.name : std::wstring(tr::pick(L"New rule", L"Новое правило"))) : group == 0 && themeEditor ? std::wstring(tr::pick(L"New theme", L"Новая тема")) : groupName(group),

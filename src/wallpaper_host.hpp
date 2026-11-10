@@ -12,9 +12,6 @@
 //  * Switching workspaces crossfades the two pictures in 140 ms (instant with reduced motion).
 #include "render.hpp"
 #include "wallpaper_model.hpp"
-#include "wallpaper_art.hpp"
-#include "wallpaper_live.hpp"
-#include "peek_media.hpp"
 #include <wincodec.h>
 #include <tlhelp32.h>
 #include <condition_variable>
@@ -61,16 +58,6 @@ inline Config readConfig(const wchar_t* ini) {
     };
     for (int i = 0; i < 9; ++i) c.perSpace[i] = text(std::to_wstring(i + 1).c_str(), L"");
     c.fallback = text(L"default", L"");
-    // `ascii-video:<path>` (wallpaper_live.hpp): a video played as live ASCII; the key carries the theme colours and the colour
-    // choice, so a theme change rebuilds it.
-    wallart::Colors colors{color(ini, L"background", L"181B24"), color(ini, L"foreground", L"C6D0F5"), color(ini, L"accent", L"8CAAEE"),
-                           color(ini, L"muted", L"8B91AD")};
-    bool pictureColours = GetPrivateProfileIntW(L"wallart", L"pictureColours", 1, ini) != 0;
-    auto art = [&](std::wstring& value) {
-        if (liveart::videoSpec(value)) value = liveart::videoKey(value, colors, pictureColours);
-    };
-    for (auto& value : c.perSpace) art(value);
-    art(c.fallback);
     c.fit = parseFit(text(L"fit", L"fill"));
     c.belowLive = text(L"liveWallpaper", L"below") != L"off";
     return c;
@@ -159,30 +146,8 @@ class Service {
     }
     // Test hooks: the layer publishes its state as properties of its control window (class NotNow.WallpaperControl).
   private:
-    static constexpr UINT MsgSpace = WM_APP + 1, MsgConfig = WM_APP + 2, MsgDecoded = WM_APP + 3, MsgSample = WM_APP + 4, MsgPause = WM_APP + 5,
-                          MsgVideo = WM_APP + 6;
-    static constexpr UINT_PTR FrameTimer = 1, KeepTimer = 2, LiveTimer = 3;
-    // A live ASCII wallpaper per layer window (wallpaper_live.hpp): its scene and its device-bound painter.
-    struct Live {
-        std::wstring key;
-        Size size;
-        bool ownColours = false; // a video keeps its own colours
-        liveart::Scene scene;
-        liveart::Painter painter;
-    };
-    std::map<HWND, std::unique_ptr<Live>> live_;
-    std::vector<liveart::Scene::Lit> lit_;
-    double liveLast_ = 0;
-    bool liveTimerOn_ = false;
-    // An ASCII video (liveart::videoSpec): one player for all monitors, muted and looping; frames come back already scaled
-    // to the character grid by the GPU (peek_media.hpp), so the CPU only reads a few thousand pixels per frame.
-    std::unique_ptr<peekmedia::Player> video_;
-    std::wstring videoPath_;
-    std::vector<std::uint32_t> videoPixels_;
-    void closeVideo() {
-        video_.reset();
-        videoPath_.clear();
-    }
+    static constexpr UINT MsgSpace = WM_APP + 1, MsgConfig = WM_APP + 2, MsgDecoded = WM_APP + 3, MsgSample = WM_APP + 4, MsgPause = WM_APP + 5;
+    static constexpr UINT_PTR FrameTimer = 1, KeepTimer = 2;
     struct Win {
         HWND hwnd = nullptr;
         RECT monitor{};
@@ -247,12 +212,10 @@ class Service {
         case MsgConfig: self->reconfigure(); return 0;
         case MsgDecoded: self->decoded((Decoded*)b); return 0;
         case MsgPause: self->pauseNow(a != 0); return 0;
-        case MsgVideo: return 0; // the player's events: looping and muting are set up front, nothing to answer
         case MsgSample: return (LRESULT)self->sampleCenter(); // test hook: the colour in the middle of the first monitor, as drawn now
         case WM_TIMER:
             if (a == FrameTimer) self->frame();
             if (a == KeepTimer) self->keep();
-            if (a == LiveTimer) self->liveFrame();
             return 0;
         case WM_CLOSE: DestroyWindow(w); return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
@@ -330,8 +293,6 @@ class Service {
             if (w.hwnd && IsWindow(w.hwnd)) DestroyWindow(w.hwnd);
         }
         wins_.clear();
-        closeVideo();
-        live_.clear();
     }
     // (Re)creates one window per monitor inside the desktop host. False when there is no host to live in.
     bool buildWindows(bool poke) {
@@ -542,70 +503,6 @@ class Service {
             KillTimer(control_, FrameTimer);
             timerOn_ = false;
         }
-        liveTimer(!fade_.moving() && liveKey() != nullptr && !paused_ && !hidden());
-    }
-    // ---- live ASCII (wallpaper_live.hpp) ---------------------------------------------------------------------------
-    const std::wstring* liveKey() const {
-        if (fade_.front < 0 || fade_.front >= (int)ids_.size()) return nullptr;
-        auto& key = ids_[fade_.front];
-        return key.find(L"~live") != std::wstring::npos ? &key : nullptr;
-    }
-    void liveTimer(bool on) {
-        if (on == liveTimerOn_) return;
-        if (on) {
-            liveLast_ = nowMs();
-            SetTimer(control_, LiveTimer, 1000 / liveart::FramesPerSecond, nullptr);
-        } else
-            KillTimer(control_, LiveTimer);
-        liveTimerOn_ = on;
-    }
-    // Is the desktop of this monitor hidden by a maximized or fullscreen window in front? Then there is nothing to animate.
-    static bool covered(const RECT& monitor) {
-        HWND front = GetForegroundWindow();
-        if (!front || !IsWindowVisible(front)) return false;
-        RECT box{};
-        if (!GetWindowRect(front, &box)) return false;
-        RECT overlap{};
-        if (!IntersectRect(&overlap, &box, &monitor)) return false;
-        bool fills = box.left <= monitor.left && box.top <= monitor.top && box.right >= monitor.right && box.bottom >= monitor.bottom;
-        return IsZoomed(front) || fills;
-    }
-    void liveFrame() {
-        auto key = liveKey();
-        std::wstring video;
-        if (!key || !liveart::videoSpec(*key, &video)) closeVideo();
-        if (!key || paused_ || hidden() || fade_.moving()) {
-            if (video_) video_->pause();
-            liveTimer(false);
-            return;
-        }
-        bool anyShown = false;
-        for (auto& w : wins_) anyShown |= !covered(w.monitor);
-        if (!video.empty()) {
-            if (!video_ || videoPath_ != video) {
-                closeVideo();
-                video_ = std::make_unique<peekmedia::Player>();
-                if (!video_->open(video, control_, MsgVideo, true)) {
-                    log(L"cannot play " + video + L" as ASCII");
-                    video_.reset();
-                } else {
-                    video_->setMuted(true);
-                    video_->loop(true);
-                    videoPath_ = video;
-                }
-            }
-            if (video_) {
-                if (!anyShown) video_->pause(); // nothing of the desktop to see: the video waits
-                else if (!video_->playing()) video_->play();
-                auto first = live_.empty() ? nullptr : live_.begin()->second.get();
-                int width = 0, height = 0;
-                if (first && first->scene.columns && video_->frame(videoPixels_, width, height, first->scene.columns, first->scene.rows))
-                    for (auto& entry : live_) entry.second->scene.setFrame(videoPixels_, width, height, entry.second->ownColours);
-            }
-        }
-        for (auto& w : wins_) {
-            if (!covered(w.monitor)) paintWindow(w.hwnd);
-        }
     }
     ID2D1Bitmap* bitmapFor(ID2D1RenderTarget* target, Win& win, std::map<int, ID2D1Bitmap*>& cache, int id) {
         auto found = cache.find(id);
@@ -623,7 +520,7 @@ class Service {
         return bitmap;
     }
     // Black background, the back picture, the front picture at its fade amount.
-    void drawLayers(ID2D1RenderTarget* target, Win& win, std::map<int, ID2D1Bitmap*>& cache, Live* live = nullptr) {
+    void drawLayers(ID2D1RenderTarget* target, Win& win, std::map<int, ID2D1Bitmap*>& cache) {
         target->Clear(D2D1::ColorF(0, 0, 0));
         auto draw = [&](int id, float opacity) {
             auto bitmap = bitmapFor(target, win, cache, id);
@@ -634,30 +531,6 @@ class Service {
         };
         if (fade_.back >= 0) draw(fade_.back, 1.f);
         if (fade_.front >= 0) draw(fade_.front, fade_.frontDraw());
-        if (live) { // the live characters over their still background, faded with it
-            live->scene.cells(lit_);
-            live->painter.draw(live->scene, lit_, fade_.frontDraw());
-        }
-    }
-    // The live scene of this window for the key in front, built or rebuilt when the key or the size changed; null when the
-    // front picture is not live or the device cannot draw sprite batches.
-    Live* liveFor(Win& win) {
-        auto key = liveKey();
-        if (!key) {
-            live_.erase(win.hwnd);
-            return nullptr;
-        }
-        auto& slot = live_[win.hwnd];
-        if (!slot) slot = std::make_unique<Live>();
-        if (slot->key != *key || slot->size.w != win.size.w || slot->size.h != win.size.h) {
-            wallart::Colors colors;
-            std::wstring video;
-            if (!liveart::parseVideoKey(*key, video, colors, slot->ownColours)) return nullptr;
-            slot->scene.reset(colors, win.size.w, win.size.h);
-            slot->key = *key;
-            slot->size = win.size;
-        }
-        return slot->painter.prepare(device_.dc, device_.write, slot->scene.cellWidth, slot->scene.cellHeight) ? slot.get() : nullptr;
     }
     // The middle pixel of the first monitor as the layers compose it now (back picture, front picture at its fade amount);
     // CLR_INVALID when nothing is drawn. Lets tests check what is shown without a screen capture.
@@ -756,11 +629,10 @@ class Service {
             if (render::deviceGone(hr) || device_.removed()) dropDevice();
             return;
         }
-        auto live = liveFor(win); // builds its atlas before this frame's BeginDraw
         device_.dc->SetTarget(target);
         render::release(target);
         device_.dc->BeginDraw();
-        drawLayers(device_.dc, win, win.bitmaps, live);
+        drawLayers(device_.dc, win, win.bitmaps);
         hr = device_.dc->EndDraw();
         device_.dc->SetTarget(nullptr);
         if (!render::deviceGone(hr)) hr = win.chain->Present(0, 0);
@@ -768,7 +640,6 @@ class Service {
     }
     // The GPU device went away: everything built on it is rebuilt at the next frame.
     void dropDevice() {
-        for (auto& entry : live_) entry.second->painter.release();
         for (auto& w : wins_) {
             for (auto& b : w.bitmaps) render::release(b.second);
             w.bitmaps.clear();
@@ -779,8 +650,6 @@ class Service {
     // Every two seconds: the desktop host or a monitor changed (Explorer restarted, display plugged), Wallpaper Engine started.
     void pauseNow(bool on) {
         if (on) {
-            if (video_) video_->pause();
-            liveTimer(false);
             dropDevice();
             if (timerOn_) {
                 KillTimer(control_, FrameTimer);
@@ -857,19 +726,6 @@ class Service {
     }
     // `bySize` is keyed by the monitor size the picture was shrunk for.
     bool decode(IWICImagingFactory* factory, const std::wstring& path, Size monitor, Fit fit, Pixels& out) {
-        wallart::Request art;
-        std::wstring video;
-        bool ownColours = false;
-        if (liveart::parseVideoKey(path, video, art.colors, ownColours)) { // the still part of a video: the plain background
-            art.width = monitor.w;
-            art.height = monitor.h;
-            std::vector<std::uint32_t> pixels;
-            if (quitDecode_ || !wallart::render(art, pixels)) return false;
-            out.size = monitor;
-            out.data.resize(pixels.size() * 4);
-            memcpy(out.data.data(), pixels.data(), out.data.size());
-            return true;
-        }
         IWICBitmapDecoder* decoder = nullptr;
         IWICBitmapFrameDecode* frame = nullptr;
         IWICBitmapScaler* scaler = nullptr;

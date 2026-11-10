@@ -112,7 +112,7 @@ static bool drawDirect() {
     drawField(rt, s);
     RECT badge{r.right - (LONG)(110 * s), (LONG)(20 * s), r.right - (LONG)(20 * s), headerHeight() - (LONG)(20 * s)};
     render::fillRound(rt, render::rect(badge), ui::radius::Chip * s, render::color(theme.fg, .06f));
-    render::text(rt, write, hotkeyLabel, badge, monoFont.c_str(), ui::font::scaled(11) * s,
+    render::text(rt, write, hotkeyLabel, badge, face, ui::font::Label * s,
                  DWRITE_FONT_WEIGHT_MEDIUM, render::color(theme.fg, soft(.7f)), DWRITE_TEXT_ALIGNMENT_CENTER);
     render::fillRound(rt, D2D1::RectF(0, (float)headerHeight(), (float)r.right, headerHeight() + 1.f), 0,
                       render::color(theme.fg, .08f));
