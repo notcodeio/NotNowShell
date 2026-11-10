@@ -1,10 +1,12 @@
 #include "common.hpp"
 #include "recovery.hpp"
+#include "shell_restore.hpp"
 #include "boot_log.hpp"
 #include "crash_handler.hpp"
 #include "paths.hpp"
 #include "onboarding_state.hpp"
 #include "autostart.hpp"
+#include "config_transaction.hpp"
 #include "ini_unicode.hpp"
 #include "wallpaper_seed.hpp"
 #include "accessibility_provider.hpp"
@@ -638,6 +640,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     PostMessageW(w, EV_COMMAND, ShowOnboarding, 0);
                 return 0;
             }
+            if (a == 9) {
+                KillTimer(w, 9);
+                if (!safeActive) backupGood(configPath);
+                return 0;
+            }
             if (a == 6) { // the game watch: the foreground event is the fast path, this catches a game that goes fullscreen late
                 watchGame();
                 return 0;
@@ -755,43 +762,17 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == Quit || a == RestoreExplorer) {
+                if (a == RestoreExplorer) shellrestore::undoWinlogon();
+                // Emergency way back: the sign-in setting is back to explorer.exe (above) and Explorer starts only after this core is
+                // gone (started earlier it found the shell role taken and came up as a bare /factory process without a desktop,
+                // 01.11.2026): a helper copy of this exe waits for our pid (`--explorer-after`). Taskbar, work area and Snap
+                // come back through the normal exit / the recovery journal.
                 if (a == RestoreExplorer) {
-                    wchar_t wlVal[32768]{};
-                    DWORD wlLen = sizeof(wlVal) - sizeof(wchar_t);
-                    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell", RRF_RT_REG_SZ, nullptr, wlVal, &wlLen) == ERROR_SUCCESS) {
-                        std::wstring wl = wlVal;
-                        std::transform(wl.begin(), wl.end(), wl.begin(), ::towlower);
-                        if (wl.find(L"notnow") != std::wstring::npos)
-                            RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell");
-                    }
-                    HKEY hKey = nullptr;
-                    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", 0, KEY_SET_VALUE | KEY_QUERY_VALUE, &hKey) == ERROR_SUCCESS) {
-                        wchar_t hklmVal[32768]{};
-                        DWORD hklmLen = sizeof(hklmVal) - sizeof(wchar_t);
-                        if (RegGetValueW(hKey, nullptr, L"Shell", RRF_RT_REG_SZ, nullptr, hklmVal, &hklmLen) == ERROR_SUCCESS) {
-                            std::wstring hl = hklmVal;
-                            std::transform(hl.begin(), hl.end(), hl.begin(), ::towlower);
-                            if (hl.find(L"notnow") != std::wstring::npos) {
-                                const wchar_t exp[] = L"explorer.exe";
-                                RegSetValueExW(hKey, L"Shell", 0, REG_SZ, (const BYTE*)exp, sizeof(exp));
-                            }
-                        }
-                        RegCloseKey(hKey);
-                    }
-                }
-                // Emergency way back (developer tree: restore-explorer.ps1 next to build\, not shipped): the sign-in setting goes
-                // back to explorer.exe and Explorer starts only after this core is gone (started earlier it found the shell
-                // role taken and came up as a bare /factory process without a desktop, 01.11.2026).
-                wchar_t exe[32768];
-                GetModuleFileNameW(nullptr, exe, 32768);
-                auto script = std::filesystem::path(exe).parent_path() / L"restore-explorer.ps1";
-                if (!std::filesystem::exists(script))
-                    script = std::filesystem::path(exe).parent_path().parent_path() / L"restore-explorer.ps1";
-                if (a == RestoreExplorer && std::filesystem::exists(script)) {
-                    auto arguments = L"-NoProfile -ExecutionPolicy Bypass -File \"" + script.wstring() + L"\" -WaitPid " +
-                                     std::to_wstring(GetCurrentProcessId());
-                    launchNow(w, L"powershell.exe", arguments.c_str());
-                } else if (!hotSwapMode && (a == RestoreExplorer || shellMode)) {
+                    std::wstring self(32768, L'\0');
+                    self.resize(GetModuleFileNameW(nullptr, self.data(), (DWORD)self.size()));
+                    auto arguments = L"--explorer-after " + std::to_wstring(GetCurrentProcessId());
+                    launchNow(w, self.c_str(), arguments.c_str());
+                } else if (!hotSwapMode && shellMode) {
                     if (!FindWindowW(L"Shell_TrayWnd", nullptr))
                         launchNow(w, L"explorer.exe"); // the core exits right after: a worker would be cut off
                 }
@@ -965,28 +946,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\Classes\\CLSID\\{7C1D5E24-3B6A-4F0E-9D7A-5E8B1C2A4F60}");
         }
         if (!flag(L"--autostart-key")) {
-            wchar_t wlVal[32768]{};
-            DWORD wlBytes = sizeof(wlVal) - sizeof(wchar_t);
-            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell", RRF_RT_REG_SZ, nullptr, wlVal, &wlBytes) == ERROR_SUCCESS) {
-                std::wstring wl = wlVal;
-                std::transform(wl.begin(), wl.end(), wl.begin(), ::towlower);
-                if (wl.find(L"notnow") != std::wstring::npos)
-                    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell");
-            }
-            HKEY hKey = nullptr;
-            if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", 0, KEY_SET_VALUE | KEY_QUERY_VALUE, &hKey) == ERROR_SUCCESS) {
-                wchar_t hklmVal[32768]{};
-                DWORD hklmBytes = sizeof(hklmVal) - sizeof(wchar_t);
-                if (RegGetValueW(hKey, nullptr, L"Shell", RRF_RT_REG_SZ, nullptr, hklmVal, &hklmBytes) == ERROR_SUCCESS) {
-                    std::wstring hl = hklmVal;
-                    std::transform(hl.begin(), hl.end(), hl.begin(), ::towlower);
-                    if (hl.find(L"notnow") != std::wstring::npos) {
-                        const wchar_t exp[] = L"explorer.exe";
-                        RegSetValueExW(hKey, L"Shell", 0, REG_SZ, (const BYTE*)exp, sizeof(exp));
-                    }
-                }
-                RegCloseKey(hKey);
-            }
+            shellrestore::undoWinlogon();
         }
         return 0;
     }
@@ -1001,6 +961,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (action == L"on") return autostart::apply(true, line, key) ? 0 : 12;
         if (action == L"off") return autostart::apply(false, line, key) ? 0 : 12;
         return autostart::enabled(key) ? 0 : 1;
+    }
+    // --explorer-after <pid>: wait until that NotNow core is gone, then start Explorer when no taskbar is running.
+    if (flag(L"--explorer-after")) {
+        if (auto old = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)_wtoi(option(L"--explorer-after", L"0").c_str()))) {
+            WaitForSingleObject(old, 20000);
+            CloseHandle(old);
+        }
+        for (int i = 0; i < 20 && !FindWindowW(L"Shell_TrayWnd", nullptr); ++i) {
+            if (i == 0) ShellExecuteW(nullptr, L"open", L"explorer.exe", nullptr, nullptr, SW_SHOWNORMAL);
+            Sleep(250);
+        }
+        return 0;
     }
     // --recover [--config <ini>]: give back whatever a dead NotNow Shell left changed (journal next to the ini), then exit.
     if (flag(L"--recover")) {
@@ -1052,12 +1024,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     writeBootEarly();
     crash::testFault();
+    // A settings file that cannot be read (no BOM, empty) is replaced by the copy of the last good start, the broken one is kept aside.
+    if (restoreIfBroken(configPath)) trace(L"The settings file was damaged: restored the copy of the last good start");
     iniunicode::ensure(configPath); // lossless storage of non-ASCII values (names, fonts)
     refreshThemeSeed();             // palette=material: the wallpaper hue is ready before any window reads its colours
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto")); // the core's own messages follow [ui] language too
     hotSwapMode = flag(L"--hot-swap");
     shellMode = flag(L"--shell") || hotSwapMode;
     // [general] autostart=1|0 keeps the sign-in entry in line with the config (absent: leave the entry alone).
+    // The sign-in entry of an installed copy follows the exe when the folder moved (only --user-config starts: a test or portable run never repoints it).
+    if (!hotSwapMode && !shellMode && flag(L"--user-config") && !flag(L"--config")) autostart::refresh(path);
     if (!hotSwapMode && !shellMode) {
         int wanted = (int)GetPrivateProfileIntW(L"general", L"autostart", -1, configPath.c_str());
         if (wanted >= 0) {
@@ -1103,6 +1079,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         CloseHandle(mutex);
         return 3;
     }
+    SetTimer(controller, 9, 60000, nullptr); // a start that stayed up for a minute: its settings become the backup copy
     SetTimer(controller, 6, 1000, nullptr);
     SetTimer(controller, 5, 3000, nullptr); // palette=material: notices a wallpaper change that sends no message (Wallpaper Engine)
     host = {controller, configPath.c_str(), shellMode, enterModule, leaveModule};

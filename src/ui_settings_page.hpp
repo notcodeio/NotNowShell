@@ -1227,7 +1227,22 @@ public:
             return;
         }
         if (field.section == L"@restore") {
-            if (activate) command(host, RestoreExplorer);
+            if (activate) {
+                // What comes back, said before it happens; one button, then the shell closes and Explorer starts.
+                auto text = tr::pick(L"This will close NotNow Shell and give Windows back as it was:\n\n"
+                                     L"• the Windows taskbar and desktop area come back;\n"
+                                     L"• window snapping (Snap) is turned on again;\n"
+                                     L"• the sign-in shell setting returns to Explorer, if NotNow was set there;\n"
+                                     L"• Explorer starts.\n\nYour settings are kept. Continue?",
+                                     L"NotNow Shell закроется, и Windows вернётся как было:\n\n"
+                                     L"• вернутся панель задач Windows и рабочая область;\n"
+                                     L"• снова включится прилипание окон (Snap);\n"
+                                     L"• вход в систему снова будет через Проводник, если там был NotNow;\n"
+                                     L"• запустится Проводник.\n\nНастройки сохранятся. Продолжить?");
+                if (MessageBoxW(GetActiveWindow(), text, tr::pick(L"Give Windows back", L"Вернуть Windows как было"),
+                                MB_YESNO | MB_ICONQUESTION) == IDYES)
+                    command(host, RestoreExplorer);
+            }
             return;
         }
         if (field.section == L"@rules" || field.section == L"@rulesaction" || (field.section == L"@rule" && field.kind == Kind::Action)) {
