@@ -321,7 +321,8 @@ static void tellDesktop() {
     for (HWND w = FindWindowW(L"WorkerW", nullptr); w; w = FindWindowExW(nullptr, w, L"WorkerW", nullptr)) notify(w);
 }
 static void keepWorkArea(Panel* p) {
-    if (!reserveWorkArea || safemode::active()) return;
+    if (safemode::active()) return;
+    if (!ownTaskbarMode() && !reserveWorkArea) return;
     workarea::Monitor mi;
     if (!workarea::info(p->monitor, mi)) return;
     // Auto-hide "always" keeps no band: the whole monitor (an Explorer taskbar strip left in it is taken back too).
