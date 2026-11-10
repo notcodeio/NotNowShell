@@ -177,7 +177,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         float hot = p->hoverAmounts[PressSpace + (int)i];
         if (hot > 0) render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
         if (active) {
-            render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .18f));
+            render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .16f));
             float cx = (cell.left + cell.right) / 2;
             render::fillRound(dc, D2D1::RectF(cx - 3 * s, cell.bottom - 5 * s, cx + 3 * s, cell.bottom - 3 * s), 1 * s,
                               render::color(t.accent));
@@ -282,8 +282,9 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         // layout manages windows, two overlapping free windows while it is paused. The tooltip names it.
         float modeHeld = p->press.of(PressMode);
         auto modeBox = ui::pressedBox(render::rect(l.mode), modeHeld, s);
-        render::fillRound(dc, modeBox, ui::radius::Chip * s, render::color(t.fg, .06f + .06f * p->modeAmount));
-        if (modeHeld > .001f) render::fillRound(dc, modeBox, ui::radius::Chip * s, render::color(RGB(0, 0, 0), motion::pressDark(modeHeld)));
+        float hot = p->modeAmount;
+        if (hot > .001f) render::fillRound(dc, modeBox, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
+        if (modeHeld > .001f) render::fillRound(dc, modeBox, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(modeHeld)));
         ID2D1SolidColorBrush* ink = nullptr;
         dc->CreateSolidColorBrush(render::color(tiled ? t.accent : t.fg, tiled ? .95f : .7f), &ink);
         if (ink) {
