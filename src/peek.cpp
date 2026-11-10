@@ -68,9 +68,10 @@ static bool closing = false, activated = false, openHot = false, playHot = false
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static float openAmount = 0.f, contentAmount = 1.f;
 static float pinAmount = 0.f, playAmount = 0.f, muteAmount = 0.f;
-static float maxAmount = 0.f, closeAmount = 0.f;
-static bool pinHot = false, maxHot = false, closeHot = false;
+static float maxAmount = 0.f, closeAmount = 0.f, rotateAmount = 0.f;
+static bool pinHot = false, maxHot = false, closeHot = false, rotateHot = false;
 static bool muteHot = false, seekHot = false, volumeHot = false;
+static int rotationAngle = 0;
 static ui::SliderState seekState, volumeState;
 static Content content;
 static peekmedia::Player player;
@@ -151,10 +152,19 @@ static RECT pinRect() {
     int top = (px(HeaderH) - h) / 2;
     return RECT{px(6), top, px(6) + w, top + h};
 }
+static RECT rotateRect() {
+    if (content.kind != Kind::Image && content.kind != Kind::Media) return RECT{0, 0, 0, 0};
+    auto pin = pinRect();
+    int w = px(36), h = px(24);
+    int top = (px(HeaderH) - h) / 2;
+    int left = pin.right + px(4);
+    return RECT{left, top, left + w, top + h};
+}
 static RECT titleRect() {
     auto pin = pinRect();
+    auto rot = rotateRect();
     auto open = openRect();
-    int leftBound = pin.right + px(8);
+    int leftBound = (rot.right > rot.left ? rot.right : pin.right) + px(8);
     int rightBound = open.left - px(8);
     int midX = panelWidth / 2;
     int avail = std::min(midX - leftBound, rightBound - midX);
@@ -162,6 +172,16 @@ static RECT titleRect() {
         return RECT{midX - avail, 0, midX + avail, px(HeaderH)};
     }
     return RECT{leftBound, 0, std::max(leftBound, rightBound), px(HeaderH)};
+}
+static void fitToContent(bool force = false);
+static void rotateBy(int delta) {
+    if (content.kind != Kind::Image && content.kind != Kind::Media) return;
+    rotationAngle = (rotationAngle + delta) % 360;
+    if (rotationAngle < 0) rotationAngle += 360;
+    panX = panY = 0.f;
+    fitToContent(true);
+    wake();
+    InvalidateRect(window, nullptr, FALSE);
 }
 static void setPinned(bool on) {
     pinned = on;
@@ -203,17 +223,154 @@ static std::wstring dateText(const FILETIME& ft) {
     if (!GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, day, 64, nullptr)) swprintf(day, 64, L"%02d.%02d.%04d", st.wDay, st.wMonth, st.wYear);
     return std::wstring(day) + L" " + time;
 }
+static int readExifOrientation(IWICBitmapFrameDecode* frame) {
+    if (!frame) return 1;
+    IWICMetadataQueryReader* reader = nullptr;
+    if (FAILED(frame->GetMetadataQueryReader(&reader)) || !reader) return 1;
+    PROPVARIANT val;
+    PropVariantInit(&val);
+    int orientation = 1;
+    const wchar_t* queries[] = {
+        L"/ifd/{ushort=274}",
+        L"/app1/ifd/{ushort=274}",
+        L"/ifd/exif/{ushort=274}",
+        L"/app1/ifd/exif/{ushort=274}",
+        L"/[0]ifd/{ushort=274}",
+        L"/{ushort=274}",
+        L"System.Photo.Orientation"
+    };
+    for (auto q : queries) {
+        if (SUCCEEDED(reader->GetMetadataByName(q, &val))) {
+            if (val.vt == VT_UI2) orientation = val.uiVal;
+            else if (val.vt == VT_I4 || val.vt == VT_UI4) orientation = (int)val.lVal;
+            PropVariantClear(&val);
+            if (orientation > 1) break;
+        }
+    }
+    reader->Release();
+    return orientation;
+}
+static int detectFileOrientation(const std::wstring& path) {
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return 1;
+    BYTE buf[16384];
+    DWORD got = 0;
+    if (!ReadFile(f, buf, sizeof(buf), &got, nullptr) || got < 16) { CloseHandle(f); return 1; }
+    CloseHandle(f);
+
+    size_t tiffStart = 0;
+    bool found = false;
+    if ((buf[0] == 0x49 && buf[1] == 0x49 && buf[2] == 0x2A && buf[3] == 0x00) ||
+        (buf[0] == 0x4D && buf[1] == 0x4D && buf[2] == 0x00 && buf[3] == 0x2A)) {
+        tiffStart = 0;
+        found = true;
+    } else {
+        for (size_t i = 0; i + 14 < got; ++i) {
+            if (buf[i] == 0xFF && buf[i + 1] == 0xE1) {
+                if (buf[i + 4] == 'E' && buf[i + 5] == 'x' && buf[i + 6] == 'i' && buf[i + 7] == 'f' &&
+                    buf[i + 8] == 0 && buf[i + 9] == 0) {
+                    tiffStart = i + 10;
+                    found = true;
+                    break;
+                }
+            }
+        }
+    }
+    if (!found || tiffStart + 8 > got) return 1;
+
+    bool le = (buf[tiffStart] == 0x49 && buf[tiffStart + 1] == 0x49 && buf[tiffStart + 2] == 0x2A && buf[tiffStart + 3] == 0x00);
+    bool be = (buf[tiffStart] == 0x4D && buf[tiffStart + 1] == 0x4D && buf[tiffStart + 2] == 0x00 && buf[tiffStart + 3] == 0x2A);
+    if (!le && !be) return 1;
+
+    auto u16 = [&](size_t off) -> uint16_t {
+        if (off + 2 > got) return 0;
+        return le ? (uint16_t)(buf[off] | (buf[off + 1] << 8)) : (uint16_t)((buf[off] << 8) | buf[off + 1]);
+    };
+    auto u32 = [&](size_t off) -> uint32_t {
+        if (off + 4 > got) return 0;
+        return le ? (uint32_t)(buf[off] | (buf[off + 1] << 8) | (buf[off + 2] << 16) | (buf[off + 3] << 24))
+                  : (uint32_t)((buf[off] << 24) | (buf[off + 1] << 16) | (buf[off + 2] << 8) | buf[off + 3]);
+    };
+
+    uint32_t ifdRel = u32(tiffStart + 4);
+    size_t ifdOff = tiffStart + ifdRel;
+    if (ifdOff + 2 > got) return 1;
+    uint16_t count = u16(ifdOff);
+    size_t tagOff = ifdOff + 2;
+    for (uint16_t i = 0; i < count && tagOff + 12 <= got; ++i, tagOff += 12) {
+        uint16_t tag = u16(tagOff);
+        if (tag == 0x0112) {
+            uint16_t val = u16(tagOff + 8);
+            return (val >= 1 && val <= 8) ? (int)val : 1;
+        }
+    }
+    return 1;
+}
+static int detectVideoRotation(const std::wstring& path) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return 0;
+    std::vector<BYTE> buf(262144);
+    DWORD got = 0;
+    if (!ReadFile(file, buf.data(), (DWORD)buf.size(), &got, nullptr) || got < 128) {
+        CloseHandle(file);
+        return 0;
+    }
+    CloseHandle(file);
+    buf.resize(got);
+
+    for (size_t i = 0; i + 84 < buf.size(); ++i) {
+        if (buf[i] == 't' && buf[i + 1] == 'k' && buf[i + 2] == 'h' && buf[i + 3] == 'd') {
+            size_t pos = i + 4;
+            BYTE version = buf[pos];
+            size_t matrixOffset = (version == 1) ? (pos + 4 + 32 + 16) : (pos + 4 + 20 + 16);
+            if (matrixOffset + 36 <= buf.size()) {
+                auto readI32 = [&](size_t off) -> int32_t {
+                    return (int32_t)((uint32_t)buf[off] << 24 | (uint32_t)buf[off + 1] << 16 | (uint32_t)buf[off + 2] << 8 | (uint32_t)buf[off + 3]);
+                };
+                int32_t a = readI32(matrixOffset);
+                int32_t b = readI32(matrixOffset + 4);
+                int32_t c = readI32(matrixOffset + 12);
+                int32_t d = readI32(matrixOffset + 16);
+                if (b == 0x00010000 && c == (int32_t)0xFFFF0000) return 90;
+                if (a == (int32_t)0xFFFF0000 && d == (int32_t)0xFFFF0000) return 180;
+                if (b == (int32_t)0xFFFF0000 && c == 0x00010000) return 270;
+            }
+        }
+    }
+    return 0;
+}
 static bool decodeFile(const std::wstring& path, Content& out) {
     IWICImagingFactory* factory = nullptr;
     IWICBitmapDecoder* decoder = nullptr;
     IWICBitmapFrameDecode* frame = nullptr;
     IWICBitmapScaler* scaler = nullptr;
     IWICFormatConverter* converter = nullptr;
+    IWICBitmapFlipRotator* rotator = nullptr;
     HRESULT code = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
     if (SUCCEEDED(code)) code = factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder);
     if (SUCCEEDED(code)) code = decoder->GetFrame(0, &frame);
+    IWICBitmapSource* source = frame;
+    if (SUCCEEDED(code)) {
+        int orientation = readExifOrientation(frame);
+        if (orientation <= 1) orientation = detectFileOrientation(path);
+        WICBitmapTransformOptions transformOpt = WICBitmapTransformRotate0;
+        if (orientation == 3) transformOpt = WICBitmapTransformRotate180;
+        else if (orientation == 6) transformOpt = WICBitmapTransformRotate90;
+        else if (orientation == 8) transformOpt = WICBitmapTransformRotate270;
+        else if (orientation == 2) transformOpt = WICBitmapTransformFlipHorizontal;
+        else if (orientation == 4) transformOpt = WICBitmapTransformFlipVertical;
+        if (transformOpt != WICBitmapTransformRotate0) {
+            if (SUCCEEDED(factory->CreateBitmapFlipRotator(&rotator))) {
+                if (SUCCEEDED(rotator->Initialize(frame, transformOpt))) {
+                    source = rotator;
+                }
+            }
+        }
+    }
     UINT w = 0, h = 0;
-    if (SUCCEEDED(code)) code = frame->GetSize(&w, &h);
+    if (SUCCEEDED(code)) code = source->GetSize(&w, &h);
     if (SUCCEEDED(code) && (!w || !h || (uint64_t)w * h > 120000000ull)) code = E_INVALIDARG;
     UINT shownW = w, shownH = h;
     if (SUCCEEDED(code)) {
@@ -222,7 +379,7 @@ static bool decodeFile(const std::wstring& path, Content& out) {
         shownH = std::max(1U, (UINT)(h * scale));
         code = factory->CreateBitmapScaler(&scaler);
     }
-    if (SUCCEEDED(code)) code = scaler->Initialize(frame, shownW, shownH, WICBitmapInterpolationModeFant);
+    if (SUCCEEDED(code)) code = scaler->Initialize(source, shownW, shownH, WICBitmapInterpolationModeFant);
     if (SUCCEEDED(code)) code = factory->CreateFormatConverter(&converter);
     if (SUCCEEDED(code)) code = converter->Initialize(scaler, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom);
     if (SUCCEEDED(code)) {
@@ -237,6 +394,7 @@ static bool decodeFile(const std::wstring& path, Content& out) {
         out.pixels.clear();
     if (converter) converter->Release();
     if (scaler) scaler->Release();
+    if (rotator) rotator->Release();
     if (frame) frame->Release();
     if (decoder) decoder->Release();
     if (factory) factory->Release();
@@ -316,13 +474,31 @@ static bool decodeEmbeddedJpeg(const std::wstring& path, Content& out) {
     IWICBitmapFrameDecode* frame = nullptr;
     IWICBitmapScaler* scaler = nullptr;
     IWICFormatConverter* converter = nullptr;
+    IWICBitmapFlipRotator* rotator = nullptr;
     HRESULT code = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
     if (SUCCEEDED(code)) code = factory->CreateStream(&stream);
     if (SUCCEEDED(code)) code = stream->InitializeFromMemory(buf.data() + bestStart, (DWORD)bestLen);
     if (SUCCEEDED(code)) code = factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnDemand, &decoder);
     if (SUCCEEDED(code)) code = decoder->GetFrame(0, &frame);
+    IWICBitmapSource* source = frame;
+    if (SUCCEEDED(code)) {
+        int orientation = readExifOrientation(frame);
+        WICBitmapTransformOptions transformOpt = WICBitmapTransformRotate0;
+        if (orientation == 3) transformOpt = WICBitmapTransformRotate180;
+        else if (orientation == 6) transformOpt = WICBitmapTransformRotate90;
+        else if (orientation == 8) transformOpt = WICBitmapTransformRotate270;
+        else if (orientation == 2) transformOpt = WICBitmapTransformFlipHorizontal;
+        else if (orientation == 4) transformOpt = WICBitmapTransformFlipVertical;
+        if (transformOpt != WICBitmapTransformRotate0) {
+            if (SUCCEEDED(factory->CreateBitmapFlipRotator(&rotator))) {
+                if (SUCCEEDED(rotator->Initialize(frame, transformOpt))) {
+                    source = rotator;
+                }
+            }
+        }
+    }
     UINT w = 0, h = 0;
-    if (SUCCEEDED(code)) code = frame->GetSize(&w, &h);
+    if (SUCCEEDED(code)) code = source->GetSize(&w, &h);
     if (SUCCEEDED(code) && (!w || !h || (uint64_t)w * h > 120000000ull)) code = E_INVALIDARG;
     UINT shownW = w, shownH = h;
     if (SUCCEEDED(code)) {
@@ -331,7 +507,7 @@ static bool decodeEmbeddedJpeg(const std::wstring& path, Content& out) {
         shownH = std::max(1U, (UINT)(h * scale));
         code = factory->CreateBitmapScaler(&scaler);
     }
-    if (SUCCEEDED(code)) code = scaler->Initialize(frame, shownW, shownH, WICBitmapInterpolationModeFant);
+    if (SUCCEEDED(code)) code = scaler->Initialize(source, shownW, shownH, WICBitmapInterpolationModeFant);
     if (SUCCEEDED(code)) code = factory->CreateFormatConverter(&converter);
     if (SUCCEEDED(code)) code = converter->Initialize(scaler, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom);
     if (SUCCEEDED(code)) {
@@ -347,6 +523,7 @@ static bool decodeEmbeddedJpeg(const std::wstring& path, Content& out) {
         out.pixels.clear();
     if (converter) converter->Release();
     if (scaler) scaler->Release();
+    if (rotator) rotator->Release();
     if (frame) frame->Release();
     if (decoder) decoder->Release();
     if (stream) stream->Release();
@@ -674,10 +851,18 @@ static void listNeighbours(const std::wstring& path) {
     peek::sortNeighbours(neighbours);
     neighbourIndex = peek::indexOf(neighbours, peek::leaf(path));
 }
+static bool isAudioPath(const std::wstring& p) {
+    return peek::oneOf(peek::extension(p), {L".mp3", L".flac", L".wav", L".ogg", L".m4a", L".aac", L".wma", L".opus"});
+}
+static bool audioFile() { return isAudioPath(currentPath); }
 static void show(const std::wstring& path) {
     player.close();
     mediaPending = mediaFailed = false;
     currentPath = path;
+    rotationAngle = 0;
+    if (peek::classify(path, false) == Kind::Media && !audioFile()) {
+        rotationAngle = detectVideoRotation(path);
+    }
     followInFileManager(path);
     if (window) SetWindowTextW(window, (std::wstring(L"NotNow Shell — ") + peek::leaf(path)).c_str());
     listNeighbours(path);
@@ -772,9 +957,6 @@ static void changeVolume(double delta) {
 }
 // ---- Player controls ----------------------------------------------------------------------------------------------------
 enum class Part { None, Play, Seek, Mute, Volume };
-static bool audioFile() {
-    return peek::oneOf(peek::extension(currentPath), {L".mp3", L".flac", L".wav", L".ogg", L".m4a", L".aac", L".wma", L".opus"});
-}
 static bool showControls() { return content.kind == Kind::Media && player.active() && !mediaFailed; }
 struct Bar {
     RECT whole, play, seek, mute, volume;
@@ -887,15 +1069,28 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
                              D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.f, 96.f), &picture);
         if (picture) {
             float boxW = box.right - box.left, boxH = box.bottom - box.top;
-            double scale = content.thumbnail ? std::min((double)boxW / content.width, (double)boxH / content.height) * (zoom > 1 ? zoom : 1.0)
-                                             : peek::fitScale(content.width, content.height, (int)boxW, (int)boxH, zoom);
+            int effW = (rotationAngle % 180 == 0) ? content.width : content.height;
+            int effH = (rotationAngle % 180 == 0) ? content.height : content.width;
+            double scale = content.thumbnail ? std::min((double)boxW / effW, (double)boxH / effH) * (zoom > 1 ? zoom : 1.0)
+                                             : peek::fitScale(effW, effH, (int)boxW, (int)boxH, zoom);
             if (content.kind != Kind::Media && content.thumbnail && scale > 1.0 && zoom <= 1.0) scale = std::min(scale, 1.0);
-            float w = (float)(content.width * scale), h = (float)(content.height * scale);
+            float rawW = (float)(content.width * scale), rawH = (float)(content.height * scale);
             float cx = (box.left + box.right) / 2.f + panX, cy = (box.top + box.bottom) / 2.f + panY;
-            auto dest = D2D1::RectF(cx - w / 2.f, cy - h / 2.f, cx + w / 2.f, cy + h / 2.f);
-            if (content.kind == Kind::Pdf && !content.thumbnail) c.fill(dest, 2, D2D1::ColorF(1.f, 1.f, 1.f, std::clamp(contentAmount, 0.f, 1.f)));
             auto mode = scale < 1.0 ? D2D1_BITMAP_INTERPOLATION_MODE_LINEAR : D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR;
-            rt->DrawBitmap(picture, dest, std::clamp(contentAmount, 0.f, 1.f), mode);
+            if (rotationAngle != 0) {
+                D2D1_MATRIX_3X2_F oldXf;
+                rt->GetTransform(&oldXf);
+                auto localDest = D2D1::RectF(-rawW / 2.f, -rawH / 2.f, rawW / 2.f, rawH / 2.f);
+                auto xf = D2D1::Matrix3x2F::Rotation((float)rotationAngle, D2D1::Point2F(0.f, 0.f)) *
+                          D2D1::Matrix3x2F::Translation(cx, cy);
+                rt->SetTransform(xf * oldXf);
+                rt->DrawBitmap(picture, localDest, std::clamp(contentAmount, 0.f, 1.f), mode);
+                rt->SetTransform(oldXf);
+            } else {
+                auto dest = D2D1::RectF(cx - rawW / 2.f, cy - rawH / 2.f, cx + rawW / 2.f, cy + rawH / 2.f);
+                if (content.kind == Kind::Pdf && !content.thumbnail) c.fill(dest, 2, D2D1::ColorF(1.f, 1.f, 1.f, std::clamp(contentAmount, 0.f, 1.f)));
+                rt->DrawBitmap(picture, dest, std::clamp(contentAmount, 0.f, 1.f), mode);
+            }
         }
     } else if (content.kind == Kind::Media) {
         icon(c, audioFile() ? 0xE8D6 : 0xE714, (box.left + box.right) / 2, (box.top + box.bottom) / 2 - 40 * s, 42 * s, c.fg(.4f));
@@ -965,11 +1160,22 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     ui::pressShade(c, pinPressed, ui::radius::Button, press.of(2));
     icon(c, pinned ? (wchar_t)0xE77A : (wchar_t)0xE718, (pin.left + pin.right) / 2.f, cy, 12.f * s, pinned ? c.accent() : c.fg(0.75f));
 
-    // 2. Title (Center: clean filename, with natural dimensions for images)
+    // 2. Rotate button (Left: next to Pin, for images and media)
+    auto rot = rotateRect();
+    if (rot.right > rot.left) {
+        auto rotPressed = ui::pressedBox(render::rect(rot), press.of(7), s);
+        c.fill(rotPressed, ui::radius::Button, c.fg(ui::alpha::Hover * rotateAmount));
+        ui::pressShade(c, rotPressed, ui::radius::Button, press.of(7));
+        icon(c, 0xE7AD, (rot.left + rot.right) / 2.f, cy, 12.f * s, c.fg(0.85f));
+    }
+
+    // 3. Title (Center: clean filename, with natural dimensions for images)
     std::wstring name = content.name.empty() ? peek::leaf(currentPath) : content.name;
     std::wstring titleText;
-    if ((content.kind == Kind::Image || content.kind == Kind::Media) && content.width > 0 && content.height > 0 && !(content.kind == Kind::Media && audioFile())) {
-        titleText = std::to_wstring(content.width) + L"×" + std::to_wstring(content.height) + L": " + name;
+    int effW = (rotationAngle % 180 == 0) ? content.width : content.height;
+    int effH = (rotationAngle % 180 == 0) ? content.height : content.width;
+    if ((content.kind == Kind::Image || content.kind == Kind::Media) && effW > 0 && effH > 0 && !(content.kind == Kind::Media && audioFile())) {
+        titleText = std::to_wstring(effW) + L"×" + std::to_wstring(effH) + L": " + name;
     } else {
         titleText = name;
     }
@@ -978,7 +1184,7 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
         c.text(titleText, tRect, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(0.9f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
-    // 3. Open button ("Open with [App]")
+    // 4. Open button ("Open with [App]")
     auto openPressed = ui::pressedBox(render::rect(open), press.of(1), s);
     c.fill(openPressed, ui::radius::Button, c.fg(ui::alpha::Hover * openAmount));
     c.stroke(openPressed, ui::radius::Button, c.fg(ui::alpha::Border));
@@ -993,13 +1199,13 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
         icon(c, 0xE8E5, (open.left + open.right) / 2.f, cy, 12.f * s, c.fg(0.85f));
     }
 
-    // 4. Maximize / Restore button
+    // 5. Maximize / Restore button
     auto maxPressed = ui::pressedBox(render::rect(maxBox), press.of(5), s);
     c.fill(maxPressed, ui::radius::Button, c.fg(ui::alpha::Hover * maxAmount));
     ui::pressShade(c, maxPressed, ui::radius::Button, press.of(5));
     icon(c, maximized ? (wchar_t)0xE923 : (wchar_t)0xE922, (maxBox.left + maxBox.right) / 2.f, cy, 10.f * s, c.fg(0.85f));
 
-    // 5. Close button ('✕')
+    // 6. Close button ('✕')
     auto closeBox = ui::pressedBox(render::rect(close), press.of(6), s);
     if (closeAmount > 0.f) {
         c.fill(closeBox, ui::radius::Button, render::color(style.danger, 0.92f * closeAmount));
@@ -1029,7 +1235,7 @@ static void draw() {
 }
 // Adapts the window size to match the natural aspect ratio and dimensions of the content (like QuickLook).
 static std::wstring fittedPath;
-static void fitToContent(bool force = false) {
+static void fitToContent(bool force) {
     if (sizing || maximized || !IsWindow(window)) return;
     if (!force && fittedPath == currentPath) return;
     fittedPath = currentPath;
@@ -1046,19 +1252,22 @@ static void fitToContent(bool force = false) {
     int targetW = panelWidth;
     int targetH = panelHeight;
 
-    if ((content.kind == Kind::Image || content.kind == Kind::Media) && content.width > 0 && content.height > 0 && !(content.kind == Kind::Media && audioFile())) {
+    int effW = (rotationAngle % 180 == 0) ? content.width : content.height;
+    int effH = (rotationAngle % 180 == 0) ? content.height : content.width;
+
+    if ((content.kind == Kind::Image || content.kind == Kind::Media) && effW > 0 && effH > 0 && !(content.kind == Kind::Media && audioFile())) {
         double availW = maxW;
         double availH = maxH - titleH;
-        double scale = std::min({1.0, availW / content.width, availH / content.height});
-        int fitW = std::max(1, (int)std::round(content.width * scale));
-        int fitH = std::max(1, (int)std::round(content.height * scale));
+        double scale = std::min({1.0, availW / effW, availH / effH});
+        int fitW = std::max(1, (int)std::round(effW * scale));
+        int fitH = std::max(1, (int)std::round(effH * scale));
         if (fitW < minW) {
             fitW = minW;
-            fitH = std::min((int)std::round(minW * ((double)content.height / content.width)), (int)availH);
+            fitH = std::min((int)std::round(minW * ((double)effH / effW)), (int)availH);
         }
         if (fitH < minH - titleH) {
             fitH = minH - titleH;
-            fitW = std::min((int)std::round((minH - titleH) * ((double)content.width / content.height)), (int)availW);
+            fitW = std::min((int)std::round((minH - titleH) * ((double)effW / effH)), (int)availW);
         }
         targetW = std::clamp(fitW, minW, maxW);
         targetH = std::clamp(fitH + titleH, minH, maxH);
@@ -1121,6 +1330,7 @@ static void tick() {
     busy |= ui::approach(pinAmount, pinHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(maxAmount, maxHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(closeAmount, closeHot ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(rotateAmount, rotateHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(playAmount, playHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(muteAmount, muteHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= seekState.animate(dt, seekHot, seekDrag);
@@ -1237,13 +1447,15 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             auto close = closeRect();
             auto maxBox = maxRect();
             auto pinBox = pinRect();
+            auto rotBox = rotateRect();
             auto open = openRect();
             bool overClose = PtInRect(&close, p) != 0;
             bool overMax = PtInRect(&maxBox, p) != 0;
             bool overPin = PtInRect(&pinBox, p) != 0;
+            bool overRot = (rotBox.right > rotBox.left) && (PtInRect(&rotBox, p) != 0);
             bool overOpen = PtInRect(&open, p) != 0;
-            if (overClose != closeHot || overMax != maxHot || overPin != pinHot || overOpen != openHot) {
-                closeHot = overClose; maxHot = overMax; pinHot = overPin; openHot = overOpen;
+            if (overClose != closeHot || overMax != maxHot || overPin != pinHot || overRot != rotateHot || overOpen != openHot) {
+                closeHot = overClose; maxHot = overMax; pinHot = overPin; rotateHot = overRot; openHot = overOpen;
                 wake();
             }
             bool overPlay = partAt(p) == Part::Play;
@@ -1269,7 +1481,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSELEAVE:
-            closeHot = maxHot = pinHot = openHot = playHot = false;
+            closeHot = maxHot = pinHot = rotateHot = openHot = playHot = false;
             muteHot = seekHot = volumeHot = false;
             press.up();
             wake();
@@ -1279,6 +1491,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             auto close = closeRect();
             auto maxBox = maxRect();
             auto pinBox = pinRect();
+            auto rotBox = rotateRect();
             auto open = openRect();
             auto part = partAt(p);
             if (PtInRect(&close, p)) {
@@ -1291,6 +1504,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 wake();
             } else if (PtInRect(&pinBox, p)) {
                 press.down(2);
+                SetCapture(w);
+                wake();
+            } else if (rotBox.right > rotBox.left && PtInRect(&rotBox, p)) {
+                press.down(7);
                 SetCapture(w);
                 wake();
             } else if (PtInRect(&open, p)) {
@@ -1335,10 +1552,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             auto close = closeRect();
             auto maxBox = maxRect();
             auto pin = pinRect();
+            auto rot = rotateRect();
             auto open = openRect();
             if (held && key == 6 && PtInRect(&close, p)) startClose();
             if (held && key == 5 && PtInRect(&maxBox, p)) toggleMaximize();
             if (held && key == 2 && PtInRect(&pin, p)) setPinned(!pinned);
+            if (held && key == 7 && rot.right > rot.left && PtInRect(&rot, p)) rotateBy(90);
             if (held && key == 1 && PtInRect(&open, p)) openCurrent();
             if (held && key == 3 && partAt(p) == Part::Play) player.toggle();
             if (held && key == 4 && partAt(p) == Part::Mute) { player.setMuted(!player.muted()); saveAudio(); }
@@ -1370,6 +1589,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                     if (a == closeKey) startClose();
                     else setPinned(!pinned);
                     InvalidateRect(w, nullptr, FALSE);
+                    break;
+                case 'R':
+                    if (GetKeyState(VK_SHIFT) < 0) rotateBy(-90);
+                    else rotateBy(90);
                     break;
                 case 'F':
                 case VK_F11:
