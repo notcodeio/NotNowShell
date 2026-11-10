@@ -271,7 +271,7 @@ int wmain(int argc, wchar_t** argv) {
     // closes it to the tray again (7.11.2026, Radmin VPN came back blank): coming back must not show it from outside.
     ShowWindow(windows[2], SW_SHOWNA);
     ShowWindow(windows[2], SW_HIDE);
-    until([] { return false; }, 400);
+    until([&] { return !GetPropW(windows[2], L"NotNow.Hidden"); }, 2000);
     SendMessageW(host, EV_COMMAND, Workspace, 0);
     check(until([&] { return IsWindowVisible(windows[0]) && IsWindowVisible(windows[1]); }), "workspace switch restores windows");
     until([] { return false; }, 300); // a wrong SW_SHOWNA would have arrived by now
@@ -807,7 +807,7 @@ int wmain(int argc, wchar_t** argv) {
     auto settingsText = [&](const wchar_t* value) {
         for (auto character = value; *character; ++character) SendMessageW(settings, WM_CHAR, *character, 0);
     };
-    check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 4,
+    check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 3,
           "back to the section list leaves the cursor on the section that was open");
     settingsKey(VK_RETURN);
     check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3, "keyboard enters Windows preferences section");
@@ -856,8 +856,7 @@ int wmain(int argc, wchar_t** argv) {
           "returning to results flushes pending changes without closing launcher");
     SendMessageW(host, EV_COMMAND, ShowSettings, 0);
     settingsKey(VK_DOWN);
-    settingsKey(VK_DOWN);
-    settingsKey(VK_DOWN); // Appearance, Themes, Panel, then Windows and tiling
+    settingsKey(VK_DOWN); // Appearance, Panel, then Windows and tiling (the themes left the root list)
     settingsKey(VK_RETURN);
     settingsKey(VK_DOWN); // tiling, then the gap number
     settingsKey(VK_RETURN);
@@ -872,7 +871,7 @@ int wmain(int argc, wchar_t** argv) {
     check(!GetPropW(settings, L"NotNow.SettingsMode") && ini(config.c_str(), L"windows", L"gap") == L"15",
           "Escape steps back to application results without the cancelled edit");
     SendMessageW(host, EV_COMMAND, ShowSettings, 0);
-    for (int tab = 0; tab < 5; ++tab) settingsKey(VK_TAB); // the fifth page of the root list is Keys
+    for (int tab = 0; tab < 4; ++tab) settingsKey(VK_TAB); // the fourth page of the root list is Keys
     check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 4, "Tab switches preferences sections");
     settingsKey(VK_DOWN);
     auto originalLauncherKey = ini(config.c_str(), L"keys", L"launcher", L"Mod+Space");
@@ -884,7 +883,7 @@ int wmain(int argc, wchar_t** argv) {
           "shortcut conflict leaves live binding unchanged");
     settingsKey(VK_ESCAPE);
     check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 1 &&
-              (UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 5,
+              (UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 4,
           "Escape back to the section list keeps the cursor on the section that was open");
     settingsKey(VK_ESCAPE);
     check(!GetPropW(settings, L"NotNow.SettingsMode") && IsWindowVisible(settings),

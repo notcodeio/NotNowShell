@@ -759,7 +759,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 // role taken and came up as a bare /factory process without a desktop, 01.11.2026).
                 wchar_t exe[32768];
                 GetModuleFileNameW(nullptr, exe, 32768);
-                auto script = std::filesystem::path(exe).parent_path().parent_path() / L"restore-explorer.ps1";
+                auto script = std::filesystem::path(exe).parent_path() / L"restore-explorer.ps1";
+                if (!std::filesystem::exists(script))
+                    script = std::filesystem::path(exe).parent_path().parent_path() / L"restore-explorer.ps1";
                 if (a == RestoreExplorer && std::filesystem::exists(script)) {
                     auto arguments = L"-NoProfile -ExecutionPolicy Bypass -File \"" + script.wstring() + L"\" -WaitPid " +
                                      std::to_wstring(GetCurrentProcessId());

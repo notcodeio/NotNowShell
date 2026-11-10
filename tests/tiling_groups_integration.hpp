@@ -28,14 +28,25 @@ static void groupPopupAction(tr::Id label) {
     IAccessible* menu=nullptr;LONG choice=0;
     check(until([&] {
         if(menu){menu->Release();menu=nullptr;}
-        auto window=locate(L"NotNow.Menu");
-        if(!window||!IsWindowVisible(window)||FAILED(AccessibleObjectFromWindow(window,OBJID_CLIENT,IID_IAccessible,(void**)&menu)))return false;
-        LONG count=0;menu->get_accChildCount(&count);choice=0;
-        for(LONG id=1;id<=count;++id) {
-            auto text=groupAccessibleName(menu,id);
-            if(text==tr::get(label,false)||text==tr::get(label,true))choice=id;
+        std::vector<HWND> menuWindows;
+        EnumWindows([](HWND w, LPARAM data) -> BOOL {
+            wchar_t name[64]{};
+            GetClassNameW(w, name, 64);
+            if (!wcscmp(name, L"NotNow.Menu") && IsWindowVisible(w))
+                ((std::vector<HWND>*)data)->push_back(w);
+            return TRUE;
+        }, (LPARAM)&menuWindows);
+        for (auto window : menuWindows) {
+            if (FAILED(AccessibleObjectFromWindow(window, OBJID_CLIENT, IID_IAccessible, (void**)&menu))) continue;
+            LONG count = 0; menu->get_accChildCount(&count); choice = 0;
+            for (LONG id = 1; id <= count; ++id) {
+                auto text = groupAccessibleName(menu, id);
+                if (text == tr::get(label, false) || text == tr::get(label, true)) choice = id;
+            }
+            if (choice != 0) return true;
+            menu->Release(); menu = nullptr;
         }
-        return choice!=0;
+        return false;
     }),"real panel menu exposes explicit group action");
     VARIANT child{};child.vt=VT_I4;child.lVal=choice;
     check(SUCCEEDED(menu->accDoDefaultAction(child)),"real panel group action opens native chooser");menu->Release();
@@ -53,6 +64,10 @@ static void groupChoosePair(HWND controller,const std::vector<HWND>& windows,boo
         PostMessageW(query,WM_KEYDOWN,VK_RETURN,0);
     } else {
         PostMessageW(locate(L"NotNow.Panel"),WM_RBUTTONUP,MK_RBUTTON,MAKELPARAM(1,1));
+        HWND panelMenu=nullptr;
+        check(until([&]{panelMenu=locate(L"NotNow.Menu");return panelMenu&&IsWindowVisible(panelMenu);}),"panel menu opens");
+        SendMessageW(panelMenu,WM_KEYDOWN,VK_HOME,0); // "Layout >" is first row of panel menu
+        PostMessageW(panelMenu,WM_KEYDOWN,VK_RIGHT,0); // open submenu
         groupPopupAction(tr::GroupJoinWith);
     }
     groupPopupChoose(tr::GroupPickSource,source);

@@ -116,18 +116,20 @@ static void menu(HWND w) {
         editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
         items.push_back(std::move(editPanel));
     }
-    MenuItem recovery;
-    recovery.label = tr::pick(L"Recovery", L"Восстановление");
-    recovery.sub.push_back(item(RestoreExplorer, tr::MenuRestoreExplorer));
     if (!host.shell) { // safe mode is for running next to Explorer
         MenuItem safe;
         safe.id = safemode::active() ? RestartNormal : RestartSafe;
         safe.label = safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
                                         : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме");
+        MenuItem recovery;
+        recovery.label = tr::pick(L"Recovery", L"Восстановление");
         recovery.sub.push_back(std::move(safe));
+        items.push_back(std::move(recovery));
     }
-    items.push_back(std::move(recovery));
     items.push_back(MenuItem::line());
+    MenuItem restoreExp = item(RestoreExplorer, tr::MenuRestoreExplorer);
+    restoreExp.danger = true;
+    items.push_back(std::move(restoreExp));
     items.push_back(quit);
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 7001 || c == 7002) {

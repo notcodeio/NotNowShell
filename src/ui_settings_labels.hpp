@@ -223,6 +223,8 @@ inline std::wstring fieldName(const Field& field) {
     if (field.section == L"@safe")
         return std::wstring(safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
                                                : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме"));
+    if (field.section == L"@restore")
+        return tr::pick(L"Restore Windows Explorer & Exit", L"Вернуть стандартный Explorer и выйти");
     if (field.section == L"wallpapers" && field.key.size() == 1 && iswdigit(field.key[0]))
         return std::wstring(tr::pick(L"Wallpaper, desktop ", L"Обои, рабочий стол ")) + field.key;
     auto found = names.find(field.section + L"/" + field.key);
