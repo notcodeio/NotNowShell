@@ -494,6 +494,7 @@ static bool explorerListFocused() {
     peekFocus = (UINT_PTR)info.hwndFocus;
     return true;
 }
+static bool altTabWanted() { return !gameInFront(); } // a fullscreen game keeps the system Alt+Tab
 static bool peekSpaceWanted() {
     if (peekPlain && GetTickCount64() - winkeys::previousKeyAt() < 700) return false;
     return explorerListFocused();
@@ -539,6 +540,14 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
                        (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;
         if (!covered && !(shell ? RegisterHotKey(w, 7, MOD_WIN | MOD_NOREPEAT, VK_TAB) : winkeys::add(w, 7, MOD_WIN, VK_TAB)))
             startupLog(Host{w, config, FALSE}, L"NotNow Shell: Win+Tab could not be taken from Task View");
+    }
+    // Alt+Tab and Alt+Shift+Tab open our window strip (NotNowOverview.exe --switch). Windows owns these chords: only the keyboard hook can take
+    // them, so only with modifier=win; `[keys] altTab=0` leaves Alt+Tab to Windows. Not over a fullscreen game.
+    unbind(w, 15);
+    unbind(w, 16);
+    if (keyboardHookAllowed(config, shell) && GetPrivateProfileIntW(L"keys", L"altTab", 1, config) != 0) {
+        winkeys::add(w, 15, MOD_ALT, VK_TAB, false, altTabWanted);
+        winkeys::add(w, 16, MOD_ALT | MOD_SHIFT, VK_TAB, false, altTabWanted);
     }
     unbind(w, 8);
     bind(w, 8, config, L"run", L"Mod+R", shell); // opens the launcher: type a command or a program and press Enter
