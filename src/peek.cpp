@@ -67,7 +67,9 @@ static int dpi = 96, panelWidth = 0, panelHeight = 0;
 static bool closing = false, activated = false, openHot = false, playHot = false;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static float openAmount = 0.f, contentAmount = 1.f;
-static float pinAmount = 0, playAmount = 0, muteAmount = 0;
+static float pinAmount = 0.f, playAmount = 0.f, muteAmount = 0.f;
+static float maxAmount = 0.f, closeAmount = 0.f;
+static bool pinHot = false, maxHot = false, closeHot = false;
 static bool muteHot = false, seekHot = false, volumeHot = false;
 static ui::SliderState seekState, volumeState;
 static Content content;
@@ -86,9 +88,11 @@ static double zoom = 1.0;
 static float panX = 0.f, panY = 0.f;
 static POINT dragFrom{};
 static bool dragging = false;
+static bool pinned = false, sizing = false, maximized = false;
+static RECT restoreRect{};
 static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
-constexpr int HeaderH = 64, FooterH = 40, Pad = 16;
+constexpr int HeaderH = 40, Pad = 12;
 static bool russian() { return tr::russian(); }
 static std::wstring either(const wchar_t* english, const wchar_t* russianText) { return russian() ? russianText : english; }
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
@@ -106,24 +110,68 @@ static void applyGeometry() {
     float visible = openVisibility();
     frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, panelHeight, panelHeight, dpi), visible, !flyout.on);
 }
-static bool pinned = false, pinHot = false, sizing = false;
 static UINT closeKey = VK_SPACE; // the key of `[keys] peek` closes the window too (when it is a plain key)
-static RECT openRect();
+static std::wstring defaultAppName(const std::wstring& path) {
+    auto ext = peek::extension(path);
+    if (ext.empty()) return L"";
+    typedef HRESULT (WINAPI *AssocQueryStringW_fn)(DWORD, DWORD, LPCWSTR, LPCWSTR, LPWSTR, DWORD*);
+    static auto fn = (AssocQueryStringW_fn)GetProcAddress(GetModuleHandleW(L"shlwapi.dll") ? GetModuleHandleW(L"shlwapi.dll") : LoadLibraryW(L"shlwapi.dll"), "AssocQueryStringW");
+    if (!fn) return L"";
+    wchar_t name[256]{};
+    DWORD len = 256;
+    if (SUCCEEDED(fn(0, 4, ext.c_str(), nullptr, name, &len)) && len > 0) {
+        return name;
+    }
+    return L"";
+}
+static RECT closeRect() {
+    int w = px(38), h = px(28);
+    return RECT{panelWidth - px(6) - w, (px(HeaderH) - h) / 2, panelWidth - px(6), (px(HeaderH) - h) / 2 + h};
+}
+static RECT maxRect() {
+    auto c = closeRect();
+    int w = px(34), h = px(28);
+    return RECT{c.left - px(4) - w, (px(HeaderH) - h) / 2, c.left - px(4), (px(HeaderH) - h) / 2 + h};
+}
 static RECT pinRect() {
-    auto open = openRect();
-    int size = px(32);
-    return RECT{open.left - px(8) - size, (px(HeaderH) - size) / 2, open.left - px(8), (px(HeaderH) - size) / 2 + size};
+    auto m = maxRect();
+    int w = px(34), h = px(28);
+    return RECT{m.left - px(4) - w, (px(HeaderH) - h) / 2, m.left - px(4), (px(HeaderH) - h) / 2 + h};
+}
+static RECT openRect() {
+    auto p = pinRect();
+    auto app = defaultAppName(currentPath);
+    int h = px(28);
+    int w = app.empty() ? px(68) : std::clamp(px(72) + (int)(app.size() * px(7)), px(72), px(170));
+    return RECT{p.left - px(8) - w, (px(HeaderH) - h) / 2, p.left - px(8), (px(HeaderH) - h) / 2 + h};
 }
 static void setPinned(bool on) {
     pinned = on;
     if (on) SetPropW(window, L"NotNow.PeekPinned", (HANDLE)1);
     else RemovePropW(window, L"NotNow.PeekPinned");
 }
-static RECT bodyRect() { return RECT{0, px(HeaderH), panelWidth, panelHeight - px(FooterH)}; }
-static RECT openRect() {
-    int w = px(96), h = px(32);
-    return RECT{panelWidth - px(Pad) - w, (px(HeaderH) - h) / 2, panelWidth - px(Pad), (px(HeaderH) - h) / 2 + h};
+static void toggleMaximize() {
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &mi)) return;
+    if (!maximized) {
+        restoreRect = RECT{placement.x, placement.y, placement.x + panelWidth, placement.y + panelHeight};
+        placement.x = mi.rcWork.left;
+        placement.y = mi.rcWork.top;
+        panelWidth = mi.rcWork.right - mi.rcWork.left;
+        panelHeight = mi.rcWork.bottom - mi.rcWork.top;
+        maximized = true;
+    } else {
+        placement.x = restoreRect.left;
+        placement.y = restoreRect.top;
+        panelWidth = std::max(px(480), (int)(restoreRect.right - restoreRect.left));
+        panelHeight = std::max(px(340), (int)(restoreRect.bottom - restoreRect.top));
+        maximized = false;
+    }
+    frameShown = flyouts::Shown{};
+    applyGeometry();
+    InvalidateRect(window, nullptr, FALSE);
 }
+static RECT bodyRect() { return RECT{0, px(HeaderH), panelWidth, panelHeight}; }
 // ---- Loading (worker thread) ---------------------------------------------------------------------------------------------
 static std::wstring dateText(const FILETIME& ft) {
     FILETIME local;
@@ -798,54 +846,76 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
     rt->PopAxisAlignedClip();
     if (showControls()) drawControls(c);
 }
-static float hintAt(const ui::Canvas& c, float x, float right, float cy, const std::wstring& key, const std::wstring& label) {
-    float s = style.s, keyW = ui::measure(c.write, key, style.face, ui::font::Label * s) + 12 * s, labelW = ui::measure(c.write, label, style.face, ui::font::Caption * s);
-    if (x + keyW + 6 * s + labelW > right) return x;
-    auto chip = D2D1::RectF(x, cy - 10 * s, x + keyW, cy + 10 * s);
-    c.stroke(chip, 5, c.fg(.30f), 1.f);
-    RECT keyBox{(LONG)chip.left, (LONG)chip.top, (LONG)chip.right, (LONG)chip.bottom};
-    c.text(key, keyBox, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.72f), DWRITE_TEXT_ALIGNMENT_CENTER);
-    RECT labelBox{(LONG)(chip.right + 6 * s), (LONG)(cy - 12 * s), (LONG)right, (LONG)(cy + 12 * s)};
-    c.text(label, labelBox, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.60f));
-    return chip.right + 6 * s + labelW + 14 * s;
-}
 static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     ui::Canvas c{rt, device.write, style};
     float s = style.s;
-    // header
-    auto tile = D2D1::RectF((float)px(Pad), (float)(px(HeaderH) - px(34)) / 2, (float)(px(Pad) + px(34)), (float)(px(HeaderH) + px(34)) / 2);
-    c.fill(tile, ui::radius::Base, c.accent(.18f));
-    icon(c, content.kind == Kind::Media && audioFile() ? (wchar_t)0xE8D6 : glyphOf(content.kind), (tile.left + tile.right) / 2, (tile.top + tile.bottom) / 2, 16 * s, c.accent());
-    auto open = openRect();
+    float cy = px(HeaderH) / 2.f;
+
+    // Header buttons (right to left: Close, Maximize, Pin, Open with...)
+    auto close = closeRect();
+    auto maxBox = maxRect();
     auto pin = pinRect();
-    RECT name{(LONG)(tile.right + px(12)), px(11), pin.left - px(8), px(34)};
-    RECT meta{(LONG)(tile.right + px(12)), px(33), pin.left - px(8), px(HeaderH) - px(6)};
-    auto pinBox = ui::pressedBox(render::rect(pin), press.of(2), s);
-    c.fill(pinBox, ui::radius::Button, pinned ? c.accent(.22f + .08f * pinAmount) : c.fg(ui::alpha::Hover * pinAmount));
-    ui::pressShade(c, pinBox, ui::radius::Button, press.of(2));
-    icon(c, pinned ? (wchar_t)0xE77A : (wchar_t)0xE718, (pin.left + pin.right) / 2.f, (pin.top + pin.bottom) / 2.f, 15 * s, pinned ? c.accent() : c.fg(.7f));
-    c.text(content.name.empty() ? peek::leaf(currentPath) : content.name, name, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-    c.text(content.meta, meta, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
-    ui::State state;
-    state.hot = openAmount;
-    state.pressed = press.of(1);
-    ui::button(c, render::rect(open), either(L"Open", L"Открыть"), ui::Kind::Normal, state);
+    auto open = openRect();
+
+    // 1. Close button ('✕')
+    auto closeBox = ui::pressedBox(render::rect(close), press.of(6), s);
+    if (closeAmount > 0.f) {
+        c.fill(closeBox, ui::radius::Button, render::color(style.danger, 0.9f * closeAmount));
+    }
+    ui::pressShade(c, closeBox, ui::radius::Button, press.of(6));
+    icon(c, 0xE8BB, (close.left + close.right) / 2.f, cy, 10.f * s, closeAmount > 0.5f ? c.onAccent() : c.fg(0.85f));
+
+    // 2. Maximize / Restore button
+    auto maxPressed = ui::pressedBox(render::rect(maxBox), press.of(5), s);
+    c.fill(maxPressed, ui::radius::Button, c.fg(ui::alpha::Hover * maxAmount));
+    ui::pressShade(c, maxPressed, ui::radius::Button, press.of(5));
+    icon(c, maximized ? 0xE923 : 0xE922, (maxBox.left + maxBox.right) / 2.f, cy, 10.f * s, c.fg(0.85f));
+
+    // 3. Pin button ("Stay on Top")
+    auto pinPressed = ui::pressedBox(render::rect(pin), press.of(2), s);
+    c.fill(pinPressed, ui::radius::Button, pinned ? c.accent(0.22f + 0.08f * pinAmount) : c.fg(ui::alpha::Hover * pinAmount));
+    ui::pressShade(c, pinPressed, ui::radius::Button, press.of(2));
+    icon(c, pinned ? (wchar_t)0xE77A : (wchar_t)0xE718, (pin.left + pin.right) / 2.f, cy, 13.f * s, pinned ? c.accent() : c.fg(0.7f));
+
+    // 4. Open button ("Open with [App]")
+    auto openPressed = ui::pressedBox(render::rect(open), press.of(1), s);
+    c.fill(openPressed, ui::radius::Button, c.fg(ui::alpha::Hover * openAmount));
+    c.stroke(openPressed, ui::radius::Button, c.fg(ui::alpha::Border));
+    ui::pressShade(c, openPressed, ui::radius::Button, press.of(1));
+
+    std::wstring appName = defaultAppName(currentPath);
+    std::wstring openLabel = appName.empty() ? either(L"Open", L"Открыть") : (either(L"Open with ", L"Открыть в ") + appName);
+    float availOpenW = (float)(open.right - open.left);
+    float fullLabelW = ui::measure(c.write, openLabel, style.face, ui::font::Caption * s);
+    if (fullLabelW + 16 * s > availOpenW && !appName.empty()) {
+        openLabel = appName;
+        fullLabelW = ui::measure(c.write, openLabel, style.face, ui::font::Caption * s);
+        if (fullLabelW + 16 * s > availOpenW) openLabel = either(L"Open", L"Открыть");
+    }
+    RECT openTextRect{open.left + px(6), open.top, open.right - px(6), open.bottom};
+    c.text(openLabel, openTextRect, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(0.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+
+    // Left side: icon, name and meta
+    float iconCx = (float)px(20);
+    icon(c, content.kind == Kind::Media && audioFile() ? (wchar_t)0xE8D6 : glyphOf(content.kind), iconCx, cy, 15.f * s, c.accent());
+
+    float nameLeft = (float)px(36);
+    float titleRight = (float)(open.left - px(10));
+    if (titleRight > nameLeft) {
+        std::wstring name = content.name.empty() ? peek::leaf(currentPath) : content.name;
+        float nameW = ui::measure(c.write, name, style.face, ui::font::Heading * s);
+        RECT nameRect{(LONG)nameLeft, px(2), (LONG)std::min(titleRight, nameLeft + nameW + px(4)), px(HeaderH) - px(2)};
+        c.text(name, nameRect, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+
+        float metaLeft = nameLeft + nameW + px(10);
+        if (metaLeft + px(40) < titleRight && !content.meta.empty()) {
+            RECT metaRect{(LONG)metaLeft, px(4), (LONG)titleRight, px(HeaderH) - px(2)};
+            c.text(L" ·  " + content.meta, metaRect, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(0.55f));
+        }
+    }
+
     ui::divider(c, 0, (float)r.right, (float)px(HeaderH));
     drawBody(c, rt);
-    // footer
-    float footerTop = (float)(r.bottom - px(FooterH));
-    ui::divider(c, 0, (float)r.right, footerTop);
-    float cy = footerTop + px(FooterH) / 2.f, x = (float)px(Pad), right = (float)(r.right - px(Pad));
-    x = hintAt(c, x, right, cy, L"Space", either(L"close", L"закрыть"));
-    x = hintAt(c, x, right, cy, L"Enter", either(L"open", L"открыть"));
-    x = hintAt(c, x, right, cy, L"Ctrl+C", either(L"path", L"путь"));
-    if (content.kind == Kind::Pdf && content.pages > 1) hintAt(c, x, right, cy, L"PgUp PgDn", either(L"page ", L"стр. ") + std::to_wstring(content.page + 1) + either(L" of ", L" из ") + std::to_wstring(content.pages));
-    else if (showControls()) {
-        x = hintAt(c, x, right, cy, L"K", either(L"play / pause", L"пауза"));
-        hintAt(c, x, right, cy, L"J  L", either(L"seek", L"перемотка"));
-    }
-    else if (!content.pixels.empty() && (content.kind == Kind::Image || content.kind == Kind::Pdf)) hintAt(c, x, right, cy, L"+  −", either(L"zoom", L"масштаб"));
-    else if (!content.lines.empty() || content.kind == Kind::Folder || content.kind == Kind::Archive) hintAt(c, x, right, cy, L"PgUp PgDn", either(L"scroll", L"прокрутка"));
 }
 static void draw() {
     RECT r;
@@ -865,22 +935,65 @@ static void draw() {
     drawContent(rt, r);
     target.end();
 }
-// A video sets the height of the window to its own proportions, once per file (the width stays what the user chose), so no
-// wide empty bands remain above and below a landscape clip. A manual resize afterwards is respected.
+// Adapts the window size to match the natural aspect ratio and dimensions of the content (like QuickLook).
 static std::wstring fittedPath;
-static void fitToVideo() {
-    if (sizing || content.kind != Kind::Media || audioFile() || content.pixels.empty() || content.thumbnail || content.width <= 0 || content.height <= 0 || fittedPath == currentPath) return;
+static void fitToContent(bool force = false) {
+    if (sizing || maximized || !IsWindow(window)) return;
+    if (!force && fittedPath == currentPath && content.width <= 0) return;
     fittedPath = currentPath;
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &mi)) return;
+    int workW = (int)(mi.rcWork.right - mi.rcWork.left);
     int workH = (int)(mi.rcWork.bottom - mi.rcWork.top);
-    double videoH = (double)(panelWidth - 2 * px(Pad)) * content.height / content.width;
-    int wanted = px(HeaderH) + px(FooterH) + 2 * px(Pad) + px(70) + (int)std::ceil(videoH);
-    int height = std::clamp(wanted, px(340), std::max(px(340), workH - px(24)));
-    if (height == panelHeight) return;
-    panelHeight = height;
-    placement.y = mi.rcWork.top + std::max<int>(px(12), (workH - panelHeight) / 2);
-    frameShown = flyouts::Shown{}; // the old size is stale: apply() gives the new one to Windows
+    int maxW = std::max(px(520), (int)(workW * 0.82));
+    int maxH = std::max(px(380), (int)(workH * 0.82));
+    int minW = px(520);
+    int minH = px(380);
+    int titleH = px(HeaderH);
+
+    int targetW = panelWidth;
+    int targetH = panelHeight;
+
+    if ((content.kind == Kind::Image || content.kind == Kind::Media) && content.width > 0 && content.height > 0 && !(content.kind == Kind::Media && audioFile())) {
+        double availW = maxW;
+        double availH = maxH - titleH;
+        double scale = std::min({1.0, availW / content.width, availH / content.height});
+        int fitW = (int)std::round(content.width * scale);
+        int fitH = (int)std::round(content.height * scale);
+        targetW = std::clamp(fitW, minW, maxW);
+        targetH = std::clamp(fitH + titleH, minH, maxH);
+    } else if (content.kind == Kind::Media && audioFile()) {
+        targetW = std::clamp(px(580), minW, maxW);
+        targetH = std::clamp(px(320), px(280), maxH);
+    } else if (content.kind == Kind::Pdf || content.kind == Kind::Document) {
+        targetW = std::clamp(px(760), minW, maxW);
+        targetH = std::clamp(px(860), minH, maxH);
+    } else if (content.kind == Kind::Text) {
+        targetW = std::clamp(px(800), minW, maxW);
+        targetH = std::clamp(px(580), minH, maxH);
+    } else if (content.kind == Kind::Folder || content.kind == Kind::Archive) {
+        targetW = std::clamp(px(680), minW, maxW);
+        targetH = std::clamp(px(500), minH, maxH);
+    } else {
+        targetW = std::clamp(px(620), minW, maxW);
+        targetH = std::clamp(px(460), minH, maxH);
+    }
+
+    if (targetW == panelWidth && targetH == panelHeight) return;
+
+    int cx = placement.x + panelWidth / 2;
+    int cy = placement.y + panelHeight / 2;
+    int newX = cx - targetW / 2;
+    int newY = cy - targetH / 2;
+    newX = std::clamp(newX, (int)mi.rcWork.left + px(12), (int)mi.rcWork.right - targetW - px(12));
+    newY = std::clamp(newY, (int)mi.rcWork.top + px(12), (int)mi.rcWork.bottom - targetH - px(12));
+
+    panelWidth = targetW;
+    panelHeight = targetH;
+    placement.x = newX;
+    placement.y = newY;
+    frameShown = flyouts::Shown{};
+    applyGeometry();
 }
 static void tick() {
     double now = nowMs();
@@ -891,23 +1004,27 @@ static void tick() {
         std::vector<uint32_t> pixels;
         int w = 0, h = 0;
         if (player.frame(pixels, w, h)) {
+            bool firstFrame = content.pixels.empty() || content.thumbnail;
             content.pixels = std::move(pixels);
             content.width = w;
             content.height = h;
             content.thumbnail = false;
             render::release(picture);
+            if (firstFrame) fitToContent(true);
         }
         busy |= player.playing() || seekDrag;
     }
     busy |= ui::approach(openAmount, openHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(pinAmount, pinHot ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(maxAmount, maxHot ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(closeAmount, closeHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(playAmount, playHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(muteAmount, muteHot ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= seekState.animate(dt, seekHot, seekDrag);
     busy |= volumeState.animate(dt, volumeHot, volumeDrag);
     busy |= ui::approach(contentAmount, 1.f, dt, ui::time::Base);
     busy |= press.step(dt, ui::reducedMotion());
-    fitToVideo();
+    fitToContent();
     if (!sizing) applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
     if (ui::popupGone(openedAt, closingAt, closing, now)) {
@@ -987,6 +1104,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                     mediaFailed = !mediaPending;
                 }
                 contentAmount = ui::reducedMotion() ? 1.f : 0.f;
+                fitToContent();
                 wake();
                 InvalidateRect(w, nullptr, FALSE);
             }
@@ -1014,16 +1132,16 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_MOUSEMOVE: {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
-            auto open = openRect();
-            bool over = PtInRect(&open, p) != 0;
-            if (over != openHot) {
-                openHot = over;
-                wake();
-            }
+            auto close = closeRect();
+            auto maxBox = maxRect();
             auto pinBox = pinRect();
+            auto open = openRect();
+            bool overClose = PtInRect(&close, p) != 0;
+            bool overMax = PtInRect(&maxBox, p) != 0;
             bool overPin = PtInRect(&pinBox, p) != 0;
-            if (overPin != pinHot) {
-                pinHot = overPin;
+            bool overOpen = PtInRect(&open, p) != 0;
+            if (overClose != closeHot || overMax != maxHot || overPin != pinHot || overOpen != openHot) {
+                closeHot = overClose; maxHot = overMax; pinHot = overPin; openHot = overOpen;
                 wake();
             }
             bool overPlay = partAt(p) == Part::Play;
@@ -1049,17 +1167,27 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSELEAVE:
-            openHot = pinHot = playHot = false;
+            closeHot = maxHot = pinHot = openHot = playHot = false;
             muteHot = seekHot = volumeHot = false;
             press.up();
             wake();
             return 0;
         case WM_LBUTTONDOWN: {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            auto close = closeRect();
+            auto maxBox = maxRect();
+            auto pinBox = pinRect();
             auto open = openRect();
             auto part = partAt(p);
-            auto pinBox = pinRect();
-            if (PtInRect(&pinBox, p)) {
+            if (PtInRect(&close, p)) {
+                press.down(6);
+                SetCapture(w);
+                wake();
+            } else if (PtInRect(&maxBox, p)) {
+                press.down(5);
+                SetCapture(w);
+                wake();
+            } else if (PtInRect(&pinBox, p)) {
                 press.down(2);
                 SetCapture(w);
                 wake();
@@ -1083,7 +1211,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 volumeDrag = true;
                 SetCapture(w);
                 volumeTo(p.x);
-            } else if (RECT barRect = mediaBar().whole; showControls() && content.pixels.size() && !PtInRect(&barRect, p) && p.y > px(HeaderH) && p.y < panelHeight - px(FooterH)) {
+            } else if (RECT barRect = mediaBar().whole; showControls() && content.pixels.size() && !PtInRect(&barRect, p) && p.y > px(HeaderH) && p.y < panelHeight) {
                 player.toggle(); // a click on the picture
                 wake();
             } else if (zoom > 1.0 && !content.pixels.empty()) {
@@ -1102,10 +1230,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             dragging = seekDrag = volumeDrag = false;
             if (GetCapture() == w) ReleaseCapture();
             wake();
-            auto open = openRect();
+            auto close = closeRect();
+            auto maxBox = maxRect();
             auto pin = pinRect();
-            if (held && key == 1 && PtInRect(&open, p)) openCurrent();
+            auto open = openRect();
+            if (held && key == 6 && PtInRect(&close, p)) startClose();
+            if (held && key == 5 && PtInRect(&maxBox, p)) toggleMaximize();
             if (held && key == 2 && PtInRect(&pin, p)) setPinned(!pinned);
+            if (held && key == 1 && PtInRect(&open, p)) openCurrent();
             if (held && key == 3 && partAt(p) == Part::Play) player.toggle();
             if (held && key == 4 && partAt(p) == Part::Mute) { player.setMuted(!player.muted()); saveAudio(); }
             return 0;
@@ -1118,8 +1250,13 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_MOUSEWHEEL: {
             int delta = GET_WHEEL_DELTA_WPARAM(a);
-            if ((GET_KEYSTATE_WPARAM(a) & MK_CONTROL) && !content.pixels.empty()) zoomBy(delta > 0 ? 1.15 : 1 / 1.15);
-            else scrollBy(delta > 0 ? -3 : 3);
+            if (showControls() && !(GET_KEYSTATE_WPARAM(a) & MK_CONTROL)) {
+                changeVolume(delta > 0 ? 0.05 : -0.05);
+            } else if ((GET_KEYSTATE_WPARAM(a) & MK_CONTROL) && !content.pixels.empty()) {
+                zoomBy(delta > 0 ? 1.15 : 1 / 1.15);
+            } else {
+                scrollBy(delta > 0 ? -3 : 3);
+            }
             return 0;
         }
         case WM_KEYDOWN: {
@@ -1131,6 +1268,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                     if (a == closeKey) startClose();
                     else setPinned(!pinned);
                     InvalidateRect(w, nullptr, FALSE);
+                    break;
+                case 'F':
+                case VK_F11:
+                    toggleMaximize();
                     break;
                 case VK_RETURN: openCurrent(); break;
                 case VK_LEFT: step(-1); break;
@@ -1184,23 +1325,42 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             RECT r;
             GetWindowRect(w, &r);
-            int edge = px(6);
-            bool left = p.x < r.left + edge, right = p.x >= r.right - edge, top = p.y < r.top + edge, bottom = p.y >= r.bottom - edge;
-            if (top && left) return HTTOPLEFT;
-            if (top && right) return HTTOPRIGHT;
-            if (bottom && left) return HTBOTTOMLEFT;
-            if (bottom && right) return HTBOTTOMRIGHT;
-            if (left) return HTLEFT;
-            if (right) return HTRIGHT;
-            if (top) return HTTOP;
-            if (bottom) return HTBOTTOM;
+            if (!maximized) {
+                int edge = px(6);
+                bool left = p.x < r.left + edge, right = p.x >= r.right - edge, top = p.y < r.top + edge, bottom = p.y >= r.bottom - edge;
+                if (top && left) return HTTOPLEFT;
+                if (top && right) return HTTOPRIGHT;
+                if (bottom && left) return HTBOTTOMLEFT;
+                if (bottom && right) return HTBOTTOMRIGHT;
+                if (left) return HTLEFT;
+                if (right) return HTRIGHT;
+                if (top) return HTTOP;
+                if (bottom) return HTBOTTOM;
+            }
             POINT inside{p.x - r.left, p.y - r.top};
-            auto open = openRect();
+            auto close = closeRect();
+            auto maxBox = maxRect();
             auto pin = pinRect();
-            if (inside.y < px(HeaderH) && !PtInRect(&open, inside) && !PtInRect(&pin, inside)) return HTCAPTION; // the header drags the window
+            auto open = openRect();
+            if (inside.y < px(HeaderH) && !PtInRect(&close, inside) && !PtInRect(&maxBox, inside) && !PtInRect(&pin, inside) && !PtInRect(&open, inside)) {
+                return HTCAPTION; // the header drags the window
+            }
             return HTCLIENT;
         }
-        case WM_NCLBUTTONDBLCLK: return 0; // no maximize by a double click on the header
+        case WM_NCLBUTTONDBLCLK: {
+            POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            RECT r;
+            GetWindowRect(w, &r);
+            POINT inside{p.x - r.left, p.y - r.top};
+            auto close = closeRect();
+            auto maxBox = maxRect();
+            auto pin = pinRect();
+            auto open = openRect();
+            if (inside.y < px(HeaderH) && !PtInRect(&close, inside) && !PtInRect(&maxBox, inside) && !PtInRect(&pin, inside) && !PtInRect(&open, inside)) {
+                toggleMaximize();
+            }
+            return 0;
+        }
         case WM_GETMINMAXINFO: {
             auto info = (MINMAXINFO*)b;
             info->ptMinTrackSize.x = px(480);
