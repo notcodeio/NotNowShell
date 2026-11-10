@@ -886,7 +886,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
             RECT r;
             GetWindowRect(c.w, &r);
             if (r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right &&
-                r.bottom >= mi.rcMonitor.bottom && !(GetWindowLongPtrW(c.w, GWL_STYLE) & WS_CAPTION))
+                r.bottom >= mi.rcMonitor.bottom && hasNoCaption(c.w))
                 return TRUE;
             group.push_back(&c);
         }
