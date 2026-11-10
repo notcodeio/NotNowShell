@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>NotNow Shell — дизайн-система</title>
+<style>
+  /* Values mirror src/ui_kit.hpp, src/motion.hpp, src/skin.hpp. Keep in sync with docs/DESIGN-SYSTEM.md. */
+  :root {
+    --bg:#181B24; --fg:#C6D0F5; --accent:#8CAAEE; --muted:#8B91AD; --danger:#EB5C5C; --warning:#FAC24D;
+    --chrome:#13151C; --field:#26293A; --on-accent:#1D1D1F; --switch-on:#30D158; --switch-off:#48484D;
+    --border:rgba(198,208,245,.10); --field-border:rgba(198,208,245,.14); --hover:rgba(198,208,245,.10);
+    --select:rgba(198,208,245,.12); --dim:rgba(198,208,245,.72);
+    --r:8px; --s4:4px; --s8:8px; --s12:12px; --s16:16px;
+    --ease:cubic-bezier(.33,1,.68,1); --fast:120ms; --base:180ms; --slow:240ms; --press:60ms;
+    --font:"Segoe UI Variable Text","Segoe UI",sans-serif; --mono:"Cascadia Mono",Consolas,monospace;
+  }
+  body.light {
+    --bg:#EEF0F6; --fg:#1F2330; --accent:#2F62D0; --muted:#5C6378; --chrome:#DDDFE4; --field:#E0E2E9;
+    --on-accent:#FFFFFF; --switch-on:#34C759; --switch-off:#D9D9DE;
+    --border:rgba(31,35,48,.10); --field-border:rgba(31,35,48,.14); --hover:rgba(31,35,48,.10);
+    --select:rgba(31,35,48,.12); --dim:rgba(31,35,48,.72);
+  }
+  @media (prefers-reduced-motion: reduce) { :root { --fast:0ms; --base:0ms; --slow:0ms; --press:0ms; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--chrome); color:var(--fg); font:14px/1.45 var(--font); }
+  header { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:var(--s16); padding:var(--s12) var(--s16);
+           background:var(--bg); border-bottom:1px solid var(--border); }
+  header h1 { font-size:15px; font-weight:600; margin:0; flex:1; }
+  main { max-width:1080px; margin:0 auto; padding:var(--s16); display:grid; gap:var(--s16); }
+  section { background:var(--bg); border:1px solid var(--border); border-radius:var(--r); padding:var(--s16); }
+  h2 { font-size:15px; font-weight:600; margin:0 0 var(--s12); }
+  p.note { color:var(--dim); font-size:12px; margin:0 0 var(--s12); }
+  .grid { display:grid; gap:var(--s8); grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+  .swatch { border:1px solid var(--border); border-radius:var(--r); overflow:hidden; font-size:12px; }
+  .swatch i { display:block; height:56px; }
+  .swatch div { padding:var(--s8); }
+  .swatch b { display:block; font-weight:600; }
+  .swatch code { color:var(--dim); font-family:var(--mono); font-size:11.5px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td, th { text-align:left; padding:6px var(--s8); border-bottom:1px solid var(--border); }
+  th { color:var(--dim); font-weight:400; font-size:12px; }
+  code { font-family:var(--mono); font-size:12px; }
+  .row { display:flex; flex-wrap:wrap; gap:var(--s8); align-items:center; }
+  button { font:inherit; color:var(--fg); background:var(--field); border:1px solid var(--border); border-radius:var(--r);
+           height:32px; padding:0 var(--s16); cursor:pointer;
+           transition:background var(--fast) var(--ease), transform var(--press) var(--ease), filter var(--press) var(--ease); }
+  button:hover { background:color-mix(in srgb, var(--field), var(--fg) 10%); }
+  button:active { transform:scale(.97); filter:brightness(.9); }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button.primary { background:var(--accent); color:var(--on-accent); border-color:transparent; }
+  button.primary:hover { background:color-mix(in srgb, var(--accent), #fff 22%); }
+  button.danger { background:var(--danger); color:#fff; border-color:transparent; }
+  button:disabled { color:var(--dim); background:var(--field); cursor:default; transform:none; filter:none; opacity:.7; }
+  .field { height:32px; padding:0 var(--s12); border-radius:var(--r); border:1px solid var(--field-border); background:var(--field);
+           color:var(--fg); font:inherit; width:220px; transition:border-color var(--fast) var(--ease); }
+  .field:focus { outline:none; border-color:var(--accent); }
+  .switch { width:36px; height:20px; border-radius:10px; background:var(--switch-off); position:relative; cursor:pointer;
+            transition:background var(--fast) var(--ease); border:none; padding:0; }
+  .switch::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff;
+                   transition:transform var(--fast) var(--ease); }
+  .switch.on { background:var(--switch-on); }
+  .switch.on::after { transform:translateX(16px); }
+  .list { border:1px solid var(--border); border-radius:var(--r); padding:var(--s4); width:300px; }
+  .item { display:flex; gap:var(--s8); align-items:center; height:32px; padding:0 var(--s8); border-radius:var(--r);
+          transition:background var(--fast) var(--ease); cursor:default; }
+  .item:hover { background:var(--hover); }
+  .item.sel { background:var(--select); }
+  .item small { margin-left:auto; color:var(--dim); font-size:12px; }
+  .ico { width:16px; height:16px; border-radius:4px; background:var(--accent); opacity:.85; }
+  .type div { margin-bottom:var(--s8); }
+  .type span { color:var(--dim); font-size:12px; margin-left:var(--s12); font-family:var(--mono); }
+  .space { display:flex; gap:var(--s16); align-items:flex-end; }
+  .space div { background:var(--accent); opacity:.8; border-radius:2px; }
+  .space figure { margin:0; text-align:center; font-size:12px; color:var(--dim); }
+  .radii { display:flex; gap:var(--s16); }
+  .radii div { width:72px; height:48px; border:1px solid var(--fg); opacity:.7; display:grid; place-items:center; font-size:12px; }
+  .motion { display:grid; gap:var(--s8); }
+  .track { position:relative; height:28px; background:var(--field); border-radius:var(--r); overflow:hidden; }
+  .dot { position:absolute; top:4px; left:4px; width:60px; height:20px; border-radius:6px; background:var(--accent);
+         color:var(--on-accent); font-size:11.5px; display:grid; place-items:center; }
+  .popup-demo { position:relative; height:150px; }
+  .popup { position:absolute; top:44px; left:0; width:240px; background:var(--bg); border:1px solid var(--border);
+           border-radius:var(--r); padding:var(--s4); box-shadow:0 8px 24px rgba(0,0,0,.35);
+           opacity:0; transform:translateY(-8px); pointer-events:none;
+           transition:opacity var(--fast) var(--ease), transform var(--fast) var(--ease); }
+  .popup.open { opacity:1; transform:none; pointer-events:auto;
+                transition-duration:var(--base); }
+  .ok { color:var(--switch-on); } .bad { color:var(--danger); }
+</style>
+</head>
+<body>
+<header>
+  <h1>NotNow Shell — дизайн-система</h1>
+  <span class="note" style="color:var(--dim);font-size:12px">значения из src/ui_kit.hpp · motion.hpp · skin.hpp</span>
+  <button id="theme">Светлая тема</button>
+</header>
+<main>
+
+<section>
+  <h2>1. Цвета темы</h2>
+  <p class="note">Шесть цветов задаёт тема (<code>[appearance]</code>), остальные считаются. Наведите на кнопки ниже — это «живые» состояния.</p>
+  <div class="grid" id="swatches"></div>
+</section>
+
+<section>
+  <h2>2. Контраст к фону (цель ≥ 4,5:1)</h2>
+  <table id="contrast"><tr><th>Пара</th><th>Отношение</th><th>Итог</th></tr></table>
+</section>
+
+<section class="type">
+  <h2>3. Типографика</h2>
+  <div style="font-size:15px;font-weight:600">Заголовок страницы<span>Heading 15 · SemiBold</span></div>
+  <div style="font-size:14px;font-weight:600">Заголовок карточки<span>Title 14 · SemiBold</span></div>
+  <div style="font-size:14px">Основной текст строки списка<span>Text 14</span></div>
+  <div style="font-size:13px">Описание в несколько строк для пояснений в настройках<span>Paragraph 13</span></div>
+  <div style="font-size:12px;color:var(--dim)">Подпись и подсказка<span>Caption / Small 12 · 72 %</span></div>
+  <div style="font-size:11.5px">Win + Space<span>Label 11,5</span></div>
+  <div style="font-family:var(--mono);font-size:12px">notnow.ini · 3,4 мс/с<span>mono: Cascadia Mono</span></div>
+</section>
+
+<section>
+  <h2>4. Отступы и радиусы</h2>
+  <div class="space">
+    <figure><div style="width:4px;height:4px"></div>Tiny 4</figure>
+    <figure><div style="width:8px;height:8px"></div>Small 8</figure>
+    <figure><div style="width:12px;height:12px"></div>Medium 12</figure>
+    <figure><div style="width:16px;height:16px"></div>Large 16</figure>
+  </div>
+  <p class="note" style="margin-top:var(--s16)">Радиусы: все темы — 8 (флажок 5). Clarity без стекла — карточка 14, плитка 10, кнопка 8, поле 7, строка 6.</p>
+  <div class="radii">
+    <div style="border-radius:8px">8</div><div style="border-radius:14px">14</div><div style="border-radius:10px">10</div>
+    <div style="border-radius:7px">7</div><div style="border-radius:6px">6</div><div style="border-radius:5px">5</div>
+  </div>
+</section>
+
+<section>
+  <h2>5. Элементы и состояния</h2>
+  <div class="row" style="margin-bottom:var(--s16)">
+    <button>Обычная</button>
+    <button class="primary">Сохранить</button>
+    <button class="danger">Удалить</button>
+    <button disabled>Недоступно</button>
+    <input class="field" placeholder="Поиск приложений…">
+    <button class="switch on" aria-label="Переключатель" onclick="this.classList.toggle('on')"></button>
+  </div>
+  <p class="note">Наведение 120 мс · нажатие 60 мс (−3 %, затемнение 10 %) · фокус с клавиатуры — кольцо 2 px акцентом (нажмите Tab).</p>
+  <div class="list">
+    <div class="item"><span class="ico"></span>Терминал<small>Win+Enter</small></div>
+    <div class="item sel"><span class="ico"></span>Браузер<small>выбрано</small></div>
+    <div class="item"><span class="ico"></span>Настройки<small>Win+,</small></div>
+  </div>
+</section>
+
+<section>
+  <h2>6. Движение</h2>
+  <p class="note">Одна кривая ease-out cubic. Нажмите «Пуск», чтобы сравнить скорости. При «Уменьшить движение» в Windows всё мгновенно.</p>
+  <div class="motion" id="tracks"></div>
+  <div class="row" style="margin-top:var(--s12)"><button id="run">Пуск</button></div>
+  <div class="popup-demo">
+    <div class="row" style="margin-top:var(--s12)"><button id="pop">Открыть меню</button>
+      <span class="note" style="margin:0">открытие 180 мс, закрытие 120 мс, сдвиг 8 px</span></div>
+    <div class="popup" id="popup">
+      <div class="item"><span class="ico"></span>Раскладка: сетка</div>
+      <div class="item"><span class="ico"></span>Рабочий стол 2</div>
+      <div class="item" style="color:var(--danger)"><span class="ico" style="background:var(--danger)"></span>Вернуть Windows как было</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>7. Запрещено</h2>
+  <table>
+    <tr><td>Свои цвета в коде (<code>RGB(</code>, <code>ColorF(</code>)</td><td>только роли темы</td></tr>
+    <tr><td>Пружины, отскоки, анимации длиннее 300 мс</td><td>ease-out cubic, ≤ 240 мс</td></tr>
+    <tr><td>Анимация окон при смене рабочего стола, списков файлов, поверх игры</td><td>мгновенно</td></tr>
+    <tr><td>Произвольные отступы 5, 7, 10, 14</td><td>сетка 4 px</td></tr>
+    <tr><td>Unicode-стрелки вместо значков</td><td>Segoe Fluent Icons</td></tr>
+    <tr><td>Жаргон: workspace, tiling, overlay</td><td>Рабочие столы, Авто-раскладка, Поверх Проводника</td></tr>
+  </table>
+</section>
+
+</main>
+<script>
+  const roles = [
+    ['Фон','--bg','background'],['Текст','--fg','foreground'],['Акцент','--accent','accent'],['Приглушённый','--muted','muted'],
+    ['Опасность','--danger','danger'],['Предупреждение','--warning','warning'],['Подложка окна','--chrome','фон × 0,78'],
+    ['Поле','--field','фон + 8 % текста'],['Вкл.','--switch-on','switchOn'],['Выкл.','--switch-off','switchOff']];
+  const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+  function lum(hex) {
+    const c = [1,3,5].map(i => parseInt(hex.substr(i,2),16)/255).map(x => x <= .03928 ? x/12.92 : ((x+.055)/1.055)**2.4);
+    return .2126*c[0] + .7152*c[1] + .0722*c[2];
+  }
+  const ratio = (a,b) => { const x = lum(a), y = lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
+  function paint() {
+    document.getElementById('swatches').innerHTML = roles.map(([name,v,key]) =>
+      `<div class="swatch"><i style="background:var(${v})"></i><div><b>${name}</b><code>${css(v)} · ${key}</code></div></div>`).join('');
+    const pairs = [['Текст / фон','--fg','--bg'],['Приглушённый / фон','--muted','--bg'],['Акцент / фон','--accent','--bg'],
+                   ['Опасность / фон','--danger','--bg'],['Текст на акценте','--on-accent','--accent']];
+    document.getElementById('contrast').innerHTML = '<tr><th>Пара</th><th>Отношение</th><th>Итог</th></tr>' + pairs.map(([n,a,b]) => {
+      const r = ratio(css(a), css(b));
+      return `<tr><td>${n}</td><td>${r.toFixed(2)} : 1</td><td class="${r >= 4.5 ? 'ok' : 'bad'}">${r >= 4.5 ? 'AA' : 'ниже 4,5'}</td></tr>`;
+    }).join('');
+  }
+  paint();
+  document.getElementById('theme').onclick = e => {
+    document.body.classList.toggle('light');
+    e.target.textContent = document.body.classList.contains('light') ? 'Тёмная тема' : 'Светлая тема';
+    paint();
+  };
+  const speeds = [['Press 60','--press'],['Fast 120','--fast'],['Base 180','--base'],['Slow 240','--slow']];
+  document.getElementById('tracks').innerHTML = speeds.map(([n,v]) =>
+    `<div class="track"><div class="dot" data-v="${v}" style="transition:transform var(${v}) var(--ease)">${n}</div></div>`).join('');
+  let moved = false;
+  document.getElementById('run').onclick = () => {
+    moved = !moved;
+    document.querySelectorAll('.dot').forEach(d => d.style.transform = moved ? `translateX(${d.parentElement.clientWidth - 68}px)` : '');
+  };
+  document.getElementById('pop').onclick = () => document.getElementById('popup').classList.toggle('open');
+</script>
+</body>
+</html>
