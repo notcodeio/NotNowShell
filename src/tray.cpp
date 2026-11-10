@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "render.hpp"
 #include "ui_kit.hpp"
+#include "ui_icons.hpp"
 #include "icon_pixels.hpp"
 #include "tray_layout.hpp"
 #include "taskbar.hpp"

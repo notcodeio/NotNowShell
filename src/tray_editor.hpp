@@ -114,9 +114,8 @@ static void drawEditor() {
            sub, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
     ui::divider(c, 0, (float)r.right, m.header - 2 * s);
     if (list.empty()) {
-        RECT none{(LONG)(16 * s), (LONG)m.header, r.right - (LONG)(16 * s), (LONG)(m.header + m.row)};
-        c.text(tr::pick(L"No application icons yet", L"Значков приложений пока нет"), none, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL,
-               c.fg(ui::alpha::TextDim));
+        RECT none{(LONG)(16 * s), (LONG)m.header, r.right - (LONG)(16 * s), (LONG)(m.header + std::max((float)m.row, 64 * s))};
+        ui::icons::emptyState(c, none, 0xE718, tr::pick(L"No application icons yet", L"Значков приложений пока нет"));
     }
     int size = std::max(16, (int)(20 * s + .5f));
     for (size_t k = 0; k < list.size(); ++k) {
