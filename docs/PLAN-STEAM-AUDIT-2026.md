@@ -54,7 +54,7 @@
 ## 5. График выполнения
 - [x] Полный статический и динамический аудит кодовой базы NotNowShell.
 - [x] Проверка строк локализации `src/strings.hpp` и UI-модулей.
-- [ ] Исправление состояния готовности `fileswatch::Watcher` в `src/files_watch.hpp` и `src/files_nav.hpp`.
-- [ ] Исправление проверки в `tests/files_ui.cpp`.
-- [ ] Усиление безопасности аварийного выхода `RestoreExplorer` и `--uninstall-cleanup` в `src/main.cpp`.
-- [ ] Полный успешный контрольный прогон `build.ps1 -Tests`.
+- [x] Исправление состояния готовности `fileswatch::Watcher` в `src/files_watch.hpp` и `src/files_nav.hpp`.
+- [x] Исправление проверки в `tests/files_ui.cpp`.
+- [x] Усиление безопасности аварийного выхода `RestoreExplorer` и `--uninstall-cleanup` в `src/main.cpp`.
+- [x] Полный успешный контрольный прогон `build.ps1 -Tests`.
