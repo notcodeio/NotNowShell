@@ -36,12 +36,12 @@ HBRUSH controlBrush = nullptr;
 vsync::Pump frames;
 double lastFrame = 0;
 float pageAge = 99.f; // seconds since the welcome page was shown: its parts arrive one after another (Reveal in flow)
+float tileAge = 99.f; // seconds since the welcome page was shown: the "Start tiling" button fades in after about a third of a second
 bool recordReveal = false;
 std::vector<std::pair<int, RECT>> revealRects;
 ID2D1Bitmap* revealBitmap = nullptr;
 constexpr float RevealSpan = 1.0f;
 float revealStep = .055f, revealEnd = RevealSpan; // seconds between pieces, and when the last one is in
-bool settingsPlaced = true; // the setting controls of a page are shown once its pieces are nearly in
 float fade = 1.f; // page change 0..1: the old page (a picture) leaves, the new one comes in (reduced motion: at once)
 ID2D1Bitmap* oldPage = nullptr; // the page that is leaving, drawn once into a bitmap when the change starts
 int slideDir = 1;               // +1 forward (the new page comes from the right), -1 back
@@ -747,11 +747,9 @@ void showPage(int next) {
         SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
     }
     SetWindowTextW(bodyView, (pageName(page) + L". " + (sectionOf(page) ? pick(sectionOf(page)->gives) : std::wstring())).c_str());
-    pageAge = !ui::reducedMotion() ? 0.f : 99.f; // the parts of every page arrive one after another, every time it is shown
-    render::release(revealBitmap);
-    revealEnd = RevealSpan;
-    if (pageAge < revealEnd) { lastFrame = 0; wake(); }
-    settingsPlaced = false;
+    pageAge = 99.f; // the page appears at once (the piece-by-piece fade-in was taken out: it showed late and lagged)
+    tileAge = page == WelcomePage && !ui::reducedMotion() ? 0.f : 99.f;
+    if (tileAge < 1.f) { lastFrame = 0; wake(); }
     startFade(from);
     rebuildNav();
     layoutBody();
@@ -1096,7 +1094,7 @@ void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus) {
     auto box = render::rect(bounds);
     c.fill(box, 0, render::color(isSetting(id) ? style.bg : style.chrome)); // the colour behind the control: a setting sits on a card, the rest on the window (a different one shows as a box around it)
     ui::FadeLayers layers(rt);
-    if (id == FooterTile && pageAge < revealEnd + .5f) layers.row(ui::ease(std::clamp((pageAge - revealEnd) / .45f, 0.f, 1.f)), 0, 0); // the button comes in after the page
+    if (id == FooterTile && tileAge < 1.f) layers.row(ui::ease(std::clamp((tileAge - .35f) / .5f, 0.f, 1.f)), 0, 0); // the button comes in a moment after the page
     else if (isSetting(id) && fade < .999f) layers.row(incoming(), 0, 0); // row() also sets the transform: only when there is something to fade
     else if (isSetting(id) && pageAge < revealEnd) layers.row(ui::ease(std::clamp((pageAge - (revealEnd - .5f)) / .35f, 0.f, 1.f)), 0, 0); // the controls come in with the last pieces of their page
     if (id >= NavBase && id < NavBase + pageCount()) drawNavButton(c, id - NavBase, box, state);
@@ -1406,17 +1404,10 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             float dt = (float)std::clamp((now - (lastFrame ? lastFrame : now)) / 1000.0, 0.0, .05);
             lastFrame = now;
             bool red = ui::reducedMotion(), moving = false, redraw = false;
-            if (pageAge < revealEnd + .55f) {
-                pageAge += dt;
-                if (pageAge >= revealEnd) render::release(revealBitmap);
+            if (tileAge < 1.f) { // only the "Start tiling" button fades in (the pieces of the page appear at once: the fade-in of every piece was taken out)
+                tileAge += dt;
                 moving = true;
-                redraw = true;
                 InvalidateRect(buttons[FooterTile], nullptr, FALSE);
-                if (!settingsPlaced && pageAge >= revealEnd - .5f) {
-                    settingsPlaced = true;
-                    placeBody(); // the setting controls come in now
-                }
-                for (int j = 0; j < (int)fields.size(); ++j) InvalidateRect(buttons[SettingBase + j], nullptr, FALSE);
             }
             if (fade < 1.f) {
                 moving |= ui::approach(fade, 1.f, dt, ui::time::Slow);
