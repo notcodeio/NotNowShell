@@ -251,7 +251,7 @@ static void chooseLogoIcon(HWND w) {
     dialog->Release();
     if(editing) { SetForegroundWindow(w); SetFocus(w); }
     if(path.empty() || !editing) return;
-    if(!logoicon::convert(path,logoicon::draftPath(host.config))) { MessageBeep(MB_ICONWARNING); return; } // not a picture Windows can read
+    if(!logoicon::convert(path,logoicon::draftPath(host.config))) return; // not a picture Windows can read
     logoIconState=1;
     for(auto q:panels) { render::release(q->logoBitmap); q->logoBitmapKey.clear(); }
     repaintAll();
