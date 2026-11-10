@@ -113,7 +113,7 @@ inline const std::vector<Section>& sections() {
            L"Нажмите правой кнопкой на пустое место панели и выберите «Редактировать панель»: перетаскивайте части, меняйте вид, край экрана и что на ней видно."}},
          {{L"Open the settings", L"Открыть настройки", L"settings", L"Mod+S"},
           {L"Show all windows at once", L"Показать все окна сразу", L"overview", L"Mod+Tab"}},
-         {{L"mouse", L"taskPreview", L"Point at a button to see the window.", L"Наведите курсор на кнопку, чтобы увидеть окно."}, {L"mouse", L"taskGroup", L"Windows of one program share a single button.", L"Окна одной программы делят одну кнопку."}, {L"mouse", L"taskClickMinimize", L"A click on the button of the active window minimizes it.", L"Нажатие на кнопку активного окна сворачивает его."}, {L"mouse", L"taskAllSpaces", L"Show the windows of every workspace on the panel.", L"Показывать на панели окна всех рабочих столов."}, {L"keys", L"winNumbersTasks", L"Win+1…9 press the first nine buttons of the panel.", L"Win+1…9 нажимают первые девять кнопок панели."}}},
+         {{L"mouse", L"taskPreview", L"Point at a button to see the window.", L"Наведите курсор на кнопку, чтобы увидеть окно."}, {L"mouse", L"taskGroup", L"Windows of one program share a single button.", L"Окна одной программы делят одну кнопку."}, {L"mouse", L"taskClickMinimize", L"A click on the button of the active window minimizes it.", L"Нажатие на кнопку активного окна сворачивает его."}, {L"mouse", L"taskAllSpaces", L"Show the windows of every workspace on the panel.", L"Показывать на панели окна всех рабочих столов."}, {L"keys", L"winNumbersTasks", L"Shortcuts with digits 1…9 press the first nine buttons of the panel.", L"Сочетания с цифрами 1…9 нажимают первые девять кнопок панели."}}},
         {L"launcher", 1, 5, L"\uE721", Art::Launcher,
          {L"Launcher", L"Лаунчер"},
          {L"One search box for programs, files and sums.", L"Одно поле для программ, файлов и вычислений."},
@@ -177,7 +177,7 @@ inline const std::vector<Section>& sections() {
           L"Всё, что вы копируете, запоминается, и можно открыть список, выбрать старый текст или картинку и вставить. Пароли, скопированные из менеджера паролей, не сохраняются. По умолчанию история живёт только в памяти и пропадает при выходе; её можно оставить на диске или выключить."},
          {},
          {{L"Open the clipboard history", L"Открыть историю буфера обмена", L"clipboard", L"Mod+V"}},
-         {{L"clipboard", L"enabled", L"NotNow keeps the history and opens it with Win+V.", L"NotNow хранит историю и открывает её по Win+V."}, {L"clipboard", L"persist", L"Keep the history on the disk after you quit.", L"Оставлять историю на диске после выхода."}, {L"clipboard", L"limit", L"How many entries are kept.", L"Сколько записей хранится."}, {L"clipboard", L"days", L"Entries older than this many days are deleted.", L"Записи старше этого числа дней удаляются."}}}};
+         {{L"clipboard", L"enabled", L"NotNow keeps the history and opens it with its shortcut (Keys page).", L"NotNow хранит историю и открывает её своим сочетанием (страница «Клавиши»)."}, {L"clipboard", L"persist", L"Keep the history on the disk after you quit.", L"Оставлять историю на диске после выхода."}, {L"clipboard", L"limit", L"How many entries are kept.", L"Сколько записей хранится."}, {L"clipboard", L"days", L"Entries older than this many days are deleted.", L"Записи старше этого числа дней удаляются."}}}};
     return all;
 }
 inline int pageCount() { return FirstSection + (int)sections().size(); }

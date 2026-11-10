@@ -875,6 +875,20 @@ int main() {
         check(modifierFor(file.c_str(), FALSE) == MOD_WIN, "[keys] modifier=win makes Mod the Win key next to Explorer");
         WritePrivateProfileStringW(L"keys", L"modifier", L"ctrlalt", file.c_str());
         check(modifierFor(file.c_str(), FALSE) == (MOD_CONTROL | MOD_ALT), "[keys] modifier=ctrlalt keeps Ctrl+Alt");
+        check(!keyboardHookAllowed(file.c_str(), FALSE), "modifier=ctrlalt installs no keyboard hook next to Explorer");
+        WritePrivateProfileStringW(L"keys", L"modifier", L"winctrlalt", file.c_str());
+        check(modifierFor(file.c_str(), FALSE) == (MOD_WIN | MOD_CONTROL | MOD_ALT), "[keys] modifier=winctrlalt makes Mod Win+Ctrl+Alt");
+        check(!keyboardHookAllowed(file.c_str(), FALSE), "modifier=winctrlalt installs no keyboard hook next to Explorer");
+        check(keyboardHookAllowed(file.c_str(), TRUE), "the shell itself may still use the keyboard hook");
+        check(hotkeyText(file.c_str(), L"launcher", L"Mod+Space") == L"Win+Ctrl+Alt+Space", "Mod reads as Win+Ctrl+Alt in shortcut texts");
+        UINT parsedMods = 0, parsedKey = 0;
+        check(parseHotkey(L"Mod+1", parsedMods, parsedKey, modifierFor(file.c_str(), FALSE)) &&
+                  parsedMods == (MOD_WIN | MOD_CONTROL | MOD_ALT | MOD_NOREPEAT) && parsedKey == '1',
+              "Mod+1 parses to Win+Ctrl+Alt+1");
+        WritePrivateProfileStringW(L"keys", L"modifier", L"win", file.c_str());
+        check(keyboardHookAllowed(file.c_str(), FALSE), "modifier=win lets the keyboard hook take Win chords");
+        check(modifierFromName(L"WinCtrlAlt") == (MOD_WIN | MOD_CONTROL | MOD_ALT) && modifierFromName(L"bogus") == (MOD_CONTROL | MOD_ALT),
+              "modifier names are read case-insensitively; unknown ones mean Ctrl+Alt");
         WritePrivateProfileStringW(nullptr, nullptr, nullptr, file.c_str());
         DeleteFileW(file.c_str());
         // The hook table adds, replaces and removes entries and unhooks when it is empty.

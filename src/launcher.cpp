@@ -500,7 +500,10 @@ static bool peekSpaceWanted() {
 }
 static void bindPeek(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 11);
-    if (shell || safemode::active() || GetPrivateProfileIntW(L"peek", L"enabled", 1, config) == 0 || GetPrivateProfileIntW(L"peek", L"explorer", 1, config) == 0) return;
+    // Space in Explorer is caught by the keyboard hook: only when the user let NotNow take keys from Windows (modifier=win).
+    if (shell || !keyboardHookAllowed(config, shell) || GetPrivateProfileIntW(L"peek", L"enabled", 1, config) == 0 ||
+        GetPrivateProfileIntW(L"peek", L"explorer", 1, config) == 0)
+        return;
     UINT mods = 0, vk = 0;
     if (!parseHotkey(ini(config, L"keys", L"peek", L"Space"), mods, vk, modifierFor(config, shell))) mods = 0, vk = VK_SPACE;
     peekPlain = (mods & ~(UINT)MOD_NOREPEAT) == 0; // a plain key only counts when no other key came just before (typing to find)
@@ -529,7 +532,8 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     // Win+Tab opens Windows' Task View. With `[windows] disableSnap=1` it opens our overview whatever the overview chord is
     // (id 7); when the overview chord already is Win+Tab (Mod+Tab with modifier=win) there is nothing to add.
     unbind(w, 7);
-    if (!safemode::active() && GetPrivateProfileIntW(L"windows", L"disableSnap", 0, config) != 0) {
+    // Next to Explorer this needs the keyboard hook (Win+Tab is Windows' own), so only with modifier=win.
+    if (keyboardHookAllowed(config, shell) && GetPrivateProfileIntW(L"windows", L"disableSnap", 0, config) != 0) {
         UINT mods = 0, vk = 0;
         bool covered = parseHotkey(ini(config, L"keys", L"overview", L"Mod+Tab"), mods, vk, modifierFor(config, shell)) && vk == VK_TAB &&
                        (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;

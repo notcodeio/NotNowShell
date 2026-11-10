@@ -178,7 +178,9 @@ static void applyGameSettings() {
 static void applyTaskbar() {
     applyGameSettings();
     bool wanted = !safeActive && !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
-    startmenu::sync(wanted && GetPrivateProfileIntW(L"explorer", L"startMenu", 0, configPath.c_str()) == 0);
+    // The lone-Win hook (Start menu -> launcher) is a keyboard hook too: only when the user let NotNow take Win (modifier=win).
+    startmenu::sync(wanted && GetPrivateProfileIntW(L"explorer", L"startMenu", 0, configPath.c_str()) == 0 &&
+                    modifierFor(configPath.c_str(), FALSE) == MOD_WIN);
     if (wanted && !taskbarHidden && taskbarOriginal >= 0) {
         // Auto-hide first (no reserved area, no hover pop-up), then take the window off the screen and keep it off.
         journal::setTaskbarChanged(journal::path(configPath), true); // written before the change; the watcher clears it
