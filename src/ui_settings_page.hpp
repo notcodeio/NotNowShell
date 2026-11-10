@@ -865,6 +865,11 @@ private:
                 queue(L"windows", L"smartMinHeight", std::to_wstring(preset.height), name);
                 queue(L"windows", L"smartInsertion", L"auto", name);
             }
+            if (field.section == L"general" && field.key == L"mode")
+                for (auto& [path, setting] : modeKeys(value)) {
+                    auto dot = path.find(L'.');
+                    queue(path.substr(0, dot), path.substr(dot + 1), setting, name);
+                }
             if (field.section == L"windows" && (field.key == L"gap" || field.key == L"layout" ||
                 field.key == L"smartMinWidth" || field.key == L"smartMinHeight" || field.key == L"smartInsertion"))
                 queue(L"windows", L"preset", L"manual", name);
