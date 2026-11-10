@@ -411,9 +411,15 @@ inline bool flyoutAnchor(FlyoutKind kind, POINT& out) {
         }
     return found;
 }
+// A window with no title bar. Dota 2 is a WS_POPUP covering the whole monitor yet carries the WS_CAPTION bits (style
+// 0x96CA0000, owner test 11.11.2026); a popup has no visible caption, so it counts as borderless too.
+inline bool hasNoCaption(HWND window) {
+    auto style = GetWindowLongPtrW(window, GWL_STYLE);
+    return !(style & WS_CAPTION) || (style & WS_POPUP);
+}
 inline bool borderlessFullscreen(HWND window, bool includeHidden = false) {
     if ((!includeHidden && !IsWindowVisible(window)) || IsIconic(window) || IsZoomed(window) ||
-        (GetWindowLongPtrW(window, GWL_STYLE) & WS_CAPTION)) return false;
+        !hasNoCaption(window)) return false;
     RECT bounds{};
     MONITORINFO monitor{sizeof(monitor)};
     if (!GetWindowRect(window, &bounds) ||

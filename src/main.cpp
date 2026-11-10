@@ -350,7 +350,7 @@ static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LO
         // back into the layout on every frame; remember the borderless candidate so its exit is reported too.
         static HWND candidate = nullptr;
         if (!w || object != OBJID_WINDOW || w != foregroundWindow()) return;
-        bool borderless = !(GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION) || IsZoomed(w);
+        bool borderless = hasNoCaption(w) || IsZoomed(w);
         bool relevant = borderless || w == candidate;
         candidate = borderless ? w : nullptr;
         if (!relevant) return;
