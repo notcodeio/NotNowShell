@@ -35,8 +35,11 @@ HFONT controlFont = nullptr;
 HBRUSH controlBrush = nullptr;
 vsync::Pump frames;
 double lastFrame = 0;
-float welcomeAge = 99.f; // seconds since the welcome page was shown: its parts arrive one after another (Reveal in flow)
-constexpr float WelcomeSpan = 1.6f;
+float pageAge = 99.f; // seconds since the welcome page was shown: its parts arrive one after another (Reveal in flow)
+bool recordReveal = false;
+std::vector<std::pair<int, RECT>> revealRects;
+ID2D1Bitmap* revealBitmap = nullptr;
+constexpr float RevealSpan = 1.6f;
 float fade = 1.f; // page change 0..1: the old page (a picture) leaves, the new one comes in (reduced motion: at once)
 ID2D1Bitmap* oldPage = nullptr; // the page that is leaving, drawn once into a bitmap when the change starts
 int slideDir = 1;               // +1 forward (the new page comes from the right), -1 back
@@ -226,21 +229,38 @@ Out flow(const ui::Canvas* c) {
     int W = bodyClient().right, m = px(32);
     int maxW = (page == WelcomePage) ? std::max(px(480), W - 2 * m) : px(920);
     int cw = std::clamp(W - 2 * m, px(480), maxW), x0 = m, y = px(22), dy = -bodyScroll;
+    // Every page arrives piece by piece (the fade-in of the guide): while `recordReveal` is on, each block of the page reports its rectangle here and the
+    // page is drawn once into a picture; paintBody then fades those pieces in one after another (cheap: no Direct2D layers, they made a full-screen window lag).
+    struct Reveal {
+        bool begin(int index, RECT area) {
+            if (recordReveal) revealRects.push_back({index, area});
+            return false;
+        }
+        void end(bool) {}
+    } reveal;
+    int blockIndex = 0;
+    const bool autoMark = page != WelcomePage; // the welcome page numbers its blocks itself
+    auto mark = [&](RECT area) {
+        if (autoMark) reveal.begin(blockIndex++, area);
+    };
     auto height = [&](const std::wstring& t, int w, float size, DWRITE_FONT_WEIGHT wt) {
         return textHeight(device.write, style.face, t, w, size * style.s, wt);
     };
     auto para = [&](const std::wstring& t, int x, int w, float size, DWRITE_FONT_WEIGHT wt, float alpha) {
         int h = height(t, w, size, wt);
+        mark(RECT{x, y, x + w, y + h});
         if (c) wrap(*c, t, shifted(RECT{x, y, x + w, y + h}, dy), size, wt, c->fg(alpha));
         y += h;
         return h;
     };
     auto caption = [&](const std::wstring& t) {
+        mark(RECT{x0, y, x0 + cw, y + px(24)});
         if (c) c->text(t, shifted(RECT{x0 + px(4), y, x0 + cw, y + px(16)}, dy), ui::font::Label, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg(.6f));
         y += px(24);
     };
     auto art = [&](Art kind) {
         RECT card{x0, y, x0 + cw, y + px(176)};
+        mark(card);
         if (c) {
             RECT at = shifted(card, dy);
             ui::card(*c, render::rect(at));
@@ -251,6 +271,7 @@ Out flow(const ui::Canvas* c) {
     auto heading = [&](const std::wstring& t) {
         float size = ui::font::scaled(28);
         int h = height(t, cw, size, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        mark(RECT{x0, y, x0 + cw, y + h});
         if (c) wrap(*c, t, shifted(RECT{x0, y, x0 + cw, y + h}, dy), size, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
         y += h + px(12);
     };
@@ -263,6 +284,7 @@ Out flow(const ui::Canvas* c) {
         int total = 0;
         for (auto& r : list) total += r.h;
         RECT card{x0, y, x0 + cw, y + total};
+        mark(card);
         if (c) ui::card(*c, render::rect(shifted(card, dy)));
         int top = y;
         for (size_t i = 0; i < list.size(); ++i) {
@@ -280,30 +302,6 @@ Out flow(const ui::Canvas* c) {
         y += total + px(18);
     };
 
-    // The welcome page arrives piece by piece: each part fades in from nothing, lifting and growing a little into place, one after another.
-    struct Reveal {
-        const ui::Canvas* c;
-        int dy;
-        float age, s;
-        D2D1_MATRIX_3X2_F saved{};
-        bool begin(int index, RECT area) {
-            if (!c || age >= WelcomeSpan) return false;
-            float t = ui::ease(std::clamp((age - index * .09f) / .6f, 0.f, 1.f));
-            auto box = render::rect(shifted(area, dy));
-            D2D1_POINT_2F middle = D2D1::Point2F((box.left + box.right) / 2, (box.top + box.bottom) / 2);
-            c->rt->GetTransform(&saved);
-            c->rt->SetTransform(D2D1::Matrix3x2F::Scale(.97f + .03f * t, .97f + .03f * t, middle) * D2D1::Matrix3x2F::Translation(0, (1.f - t) * 12.f * s) * saved);
-            c->rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), t, nullptr,
-                                                   D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE),
-                             nullptr);
-            return true;
-        }
-        void end(bool on) {
-            if (!on) return;
-            c->rt->PopLayer();
-            c->rt->SetTransform(saved);
-        }
-    } reveal{c, dy, welcomeAge, style.s};
     if (page == WelcomePage) {
         {
             bool shown = reveal.begin(0, RECT{x0, y, x0 + cw, y + px(96)});
@@ -446,6 +444,7 @@ Out flow(const ui::Canvas* c) {
                 total += th + xh + 2 * px(12) + (xh ? px(2) : 0);
             }
             RECT card{x0, y, x0 + cw, y + total};
+            mark(card);
             if (c) ui::card(*c, render::rect(shifted(card, dy)));
             int top = y;
             for (size_t i = 0; i < r->items.size(); ++i) {
@@ -464,6 +463,7 @@ Out flow(const ui::Canvas* c) {
         }
     } else if (auto s = sectionOf(page)) {
         int icon = px(44), titleH = (int)(ui::font::scaled(21) * style.s * 1.35f), givesH = (int)(ui::font::Text * style.s * 1.45f), block = std::max(icon, titleH + givesH);
+        mark(RECT{x0, y, x0 + cw, y + block});
         if (c) {
             RECT plate = shifted(RECT{x0, y, x0 + icon, y + icon}, dy);
             COLORREF fill = plaque(style, page);
@@ -510,6 +510,7 @@ Out flow(const ui::Canvas* c) {
                 total += sizes.back().h;
             }
             RECT card{x0, y, x0 + cw, y + total};
+            mark(card);
             if (c) ui::card(*c, render::rect(shifted(card, dy)));
             int top = y;
             for (size_t i = 0; i < fields.size(); ++i) {
@@ -665,6 +666,44 @@ void snapshotPage() {
     if (SUCCEEDED(offscreen->EndDraw())) offscreen->GetBitmap(&oldPage);
     render::release(offscreen);
 }
+// The page, drawn once as it will stand, to be faded in piece by piece (revealRects are the pieces; see Reveal in flow).
+float revealStep = .09f, revealEnd = RevealSpan; // seconds between pieces, and when the last one is in
+void snapshotReveal(ID2D1RenderTarget* rt) {
+    render::release(revealBitmap);
+    RECT r = bodyClient();
+    if (!rt || r.right <= 0 || r.bottom <= 0) return;
+    ID2D1BitmapRenderTarget* offscreen = nullptr;
+    if (FAILED(rt->CreateCompatibleRenderTarget(D2D1::SizeF((float)r.right, (float)r.bottom), &offscreen)) || !offscreen) return;
+    float savedAge = pageAge;
+    pageAge = 99.f;
+    recordReveal = true;
+    revealRects.clear();
+    offscreen->BeginDraw();
+    offscreen->Clear(render::color(style.chrome));
+    ui::Canvas c{offscreen, device.write, style};
+    flow(&c);
+    HRESULT hr = offscreen->EndDraw();
+    recordReveal = false;
+    pageAge = savedAge;
+    if (SUCCEEDED(hr)) offscreen->GetBitmap(&revealBitmap);
+    render::release(offscreen);
+    int last = 0;
+    for (auto& piece : revealRects) last = std::max(last, piece.first);
+    revealStep = std::min(.09f, .9f / (float)std::max(1, last));
+    revealEnd = last * revealStep + .65f;
+}
+// One frame of the fade-in: every piece comes up from nothing, lifting and growing a little into place.
+void drawRevealPieces(ID2D1RenderTarget* rt) {
+    D2D1_SIZE_F size = revealBitmap->GetSize();
+    for (auto& [index, area] : revealRects) {
+        float t = ui::ease(std::clamp((pageAge - index * revealStep) / .6f, 0.f, 1.f));
+        if (t <= .002f) continue;
+        D2D1_RECT_F source = D2D1::RectF((float)std::max<LONG>(0, area.left), (float)std::max<LONG>(0, area.top), std::min((float)area.right, size.width), std::min((float)area.bottom, size.height));
+        if (source.right <= source.left || source.bottom <= source.top) continue;
+        float w = source.right - source.left, h = source.bottom - source.top, k = .97f + .03f * t, cx = (source.left + source.right) / 2, cy = (source.top + source.bottom) / 2 + (1.f - t) * 12.f * style.s;
+        rt->DrawBitmap(revealBitmap, D2D1::RectF(cx - w * k / 2, cy - h * k / 2, cx + w * k / 2, cy + h * k / 2), t, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, source);
+    }
+}
 void startFade(int from) {
     buttonsHeld = false;
     if (!oldPage || ui::reducedMotion() || from == page || !IsWindowVisible(window)) {
@@ -697,8 +736,10 @@ void showPage(int next) {
         SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
     }
     SetWindowTextW(bodyView, (pageName(page) + L". " + (sectionOf(page) ? pick(sectionOf(page)->gives) : std::wstring())).c_str());
-    welcomeAge = page == WelcomePage && !ui::reducedMotion() ? -.12f : 99.f; // the welcome parts arrive again every time the page is shown
-    if (welcomeAge < WelcomeSpan) { lastFrame = 0; wake(); }
+    pageAge = !ui::reducedMotion() ? -.12f : 99.f; // the parts of every page arrive one after another, every time it is shown
+    render::release(revealBitmap);
+    revealEnd = RevealSpan;
+    if (pageAge < revealEnd) { lastFrame = 0; wake(); }
     startFade(from);
     rebuildNav();
     layoutBody();
@@ -1039,6 +1080,7 @@ void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus) {
     c.fill(box, 0, render::color(isSetting(id) ? style.bg : style.chrome)); // the colour behind the control: a setting sits on a card, the rest on the window (a different one shows as a box around it)
     ui::FadeLayers layers(rt);
     if (isSetting(id) && fade < .999f) layers.row(incoming(), 0, 0); // row() also sets the transform: only when there is something to fade
+    else if (isSetting(id) && pageAge < revealEnd) layers.row(ui::ease(std::clamp((pageAge - (revealEnd - .7f)) / .5f, 0.f, 1.f)), 0, 0); // the controls come in with the last pieces of their page
     if (id >= NavBase && id < NavBase + pageCount()) drawNavButton(c, id - NavBase, box, state);
     else if (isSetting(id)) drawSetting(c, id - SettingBase, box, state);
     else ui::button(c, box, title(h), id == FooterNext ? ui::Kind::Primary : ui::Kind::Normal, state);
@@ -1067,7 +1109,10 @@ void paintBody(ID2D1RenderTarget* rt) {
     }
     ui::FadeLayers layers(rt);
     if (fade < .999f) layers.row(incoming(), slideDir * (1.f - incoming()) * SlideDip * style.s, 0);
-    flow(&c);
+    bool pieces = pageAge < revealEnd && !ui::reducedMotion() && bodyScroll == 0;
+    if (pieces && !revealBitmap) snapshotReveal(rt);
+    if (pieces && revealBitmap && !revealRects.empty()) drawRevealPieces(rt);
+    else flow(&c);
     layers.end();
     drawScrollbar(c, bodyClient(), bodyScroll, bodyContent);
 }
@@ -1107,8 +1152,8 @@ bool captureUi() {
     auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
     if (ok) ok = SUCCEEDED(device.d2dFactory->CreateWicBitmapRenderTarget(bitmap, props, &rt));
     if (ok) {
-        float savedAge = welcomeAge;
-        welcomeAge = 99.f;
+        float savedAge = pageAge;
+        pageAge = 99.f;
         float savedFade = fade;
         fade = 1.f;
         if (buttonsHeld) { // a picture of the finished page, not of the change
@@ -1145,7 +1190,7 @@ bool captureUi() {
             }
         ok = SUCCEEDED(rt->EndDraw());
         fade = savedFade;
-        welcomeAge = savedAge;
+        pageAge = savedAge;
         if (ok) {
             std::wstring id = sectionOf(page) ? sectionOf(page)->id : page == NewsPage ? L"news" : L"welcome";
             ok = onboarding::png(factory, bitmap, captureDirectory + L"\\guide-" + tr::pick(L"en-", L"ru-") + id + L".png");
@@ -1343,8 +1388,9 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             float dt = (float)std::clamp((now - (lastFrame ? lastFrame : now)) / 1000.0, 0.0, .05);
             lastFrame = now;
             bool red = ui::reducedMotion(), moving = false, redraw = false;
-            if (page == WelcomePage && welcomeAge < WelcomeSpan) {
-                welcomeAge += dt;
+            if (pageAge < revealEnd) {
+                pageAge += dt;
+                if (pageAge >= revealEnd) render::release(revealBitmap);
                 moving = true;
                 redraw = true;
             }
