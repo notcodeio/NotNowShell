@@ -754,6 +754,30 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == Quit || a == RestoreExplorer) {
+                if (a == RestoreExplorer) {
+                    wchar_t wlVal[32768]{};
+                    DWORD wlLen = sizeof(wlVal) - sizeof(wchar_t);
+                    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell", RRF_RT_REG_SZ, nullptr, wlVal, &wlLen) == ERROR_SUCCESS) {
+                        std::wstring wl = wlVal;
+                        std::transform(wl.begin(), wl.end(), wl.begin(), ::towlower);
+                        if (wl.find(L"notnow") != std::wstring::npos)
+                            RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell");
+                    }
+                    HKEY hKey = nullptr;
+                    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", 0, KEY_SET_VALUE | KEY_QUERY_VALUE, &hKey) == ERROR_SUCCESS) {
+                        wchar_t hklmVal[32768]{};
+                        DWORD hklmLen = sizeof(hklmVal) - sizeof(wchar_t);
+                        if (RegGetValueW(hKey, nullptr, L"Shell", RRF_RT_REG_SZ, nullptr, hklmVal, &hklmLen) == ERROR_SUCCESS) {
+                            std::wstring hl = hklmVal;
+                            std::transform(hl.begin(), hl.end(), hl.begin(), ::towlower);
+                            if (hl.find(L"notnow") != std::wstring::npos) {
+                                const wchar_t exp[] = L"explorer.exe";
+                                RegSetValueExW(hKey, L"Shell", 0, REG_SZ, (const BYTE*)exp, sizeof(exp));
+                            }
+                        }
+                        RegCloseKey(hKey);
+                    }
+                }
                 // Emergency way back (developer tree: restore-explorer.ps1 next to build\, not shipped): the sign-in setting goes
                 // back to explorer.exe and Explorer starts only after this core is gone (started earlier it found the shell
                 // role taken and came up as a bare /factory process without a desktop, 01.11.2026).
@@ -766,8 +790,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     auto arguments = L"-NoProfile -ExecutionPolicy Bypass -File \"" + script.wstring() + L"\" -WaitPid " +
                                      std::to_wstring(GetCurrentProcessId());
                     launchNow(w, L"powershell.exe", arguments.c_str());
-                } else if (!hotSwapMode && (a == RestoreExplorer || shellMode))
-                    launchNow(w, L"explorer.exe"); // the core exits right after: a worker would be cut off
+                } else if (!hotSwapMode && (a == RestoreExplorer || shellMode)) {
+                    if (!FindWindowW(L"Shell_TrayWnd", nullptr))
+                        launchNow(w, L"explorer.exe"); // the core exits right after: a worker would be cut off
+                }
                 DestroyWindow(w);
                 return 0;
             }
@@ -921,7 +947,31 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             std::transform(mine.begin(), mine.end(), mine.begin(), ::towlower);
             if (line.find(mine) != std::wstring::npos) autostart::apply(false, L"", key); // another copy's entry stays
         }
-        if (!flag(L"--autostart-key")) runAndWait(folder / L"NotNowTerminal.exe", L"--unset-default"); // tests leave the real keys alone
+        if (!flag(L"--autostart-key")) {
+            runAndWait(folder / L"NotNowTerminal.exe", L"--unset-default"); // tests leave the real keys alone
+            wchar_t wlVal[32768]{};
+            DWORD wlBytes = sizeof(wlVal) - sizeof(wchar_t);
+            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell", RRF_RT_REG_SZ, nullptr, wlVal, &wlBytes) == ERROR_SUCCESS) {
+                std::wstring wl = wlVal;
+                std::transform(wl.begin(), wl.end(), wl.begin(), ::towlower);
+                if (wl.find(L"notnow") != std::wstring::npos)
+                    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", L"Shell");
+            }
+            HKEY hKey = nullptr;
+            if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", 0, KEY_SET_VALUE | KEY_QUERY_VALUE, &hKey) == ERROR_SUCCESS) {
+                wchar_t hklmVal[32768]{};
+                DWORD hklmBytes = sizeof(hklmVal) - sizeof(wchar_t);
+                if (RegGetValueW(hKey, nullptr, L"Shell", RRF_RT_REG_SZ, nullptr, hklmVal, &hklmBytes) == ERROR_SUCCESS) {
+                    std::wstring hl = hklmVal;
+                    std::transform(hl.begin(), hl.end(), hl.begin(), ::towlower);
+                    if (hl.find(L"notnow") != std::wstring::npos) {
+                        const wchar_t exp[] = L"explorer.exe";
+                        RegSetValueExW(hKey, L"Shell", 0, REG_SZ, (const BYTE*)exp, sizeof(exp));
+                    }
+                }
+                RegCloseKey(hKey);
+            }
+        }
         return 0;
     }
     // --autostart on|off|status [--autostart-key <HKCU subkey>]: manage the sign-in entry and exit (status: 0 = on).

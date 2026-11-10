@@ -357,7 +357,7 @@ int wmain() {
     }
 
     SendMessageW(uiBrowser, WM_COMMAND, Back, 0);
-    verify(eventually([&] { return settled() && directory == root; }), "Back leaves the bin");
+    verify(eventually([&] { return settled() && directory == root && GetPropW(uiBrowser, L"NotNow.Files.Watching"); }), "Back leaves the bin");
     verify(make(L"forever.txt"), "file for Shift+Del created");
     verify(eventually([&] { return settled() && selectOnly(L"forever.txt") >= 0; }), "file for Shift+Del listed");
     PostMessageW(uiBrowser, WM_COMMAND, DeleteForever, 0);
