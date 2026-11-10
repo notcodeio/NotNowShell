@@ -127,9 +127,11 @@ static void menu(HWND w) {
         items.push_back(std::move(recovery));
     }
     items.push_back(MenuItem::line());
-    MenuItem restoreExp = item(RestoreExplorer, tr::MenuRestoreExplorer);
-    restoreExp.danger = true;
-    items.push_back(std::move(restoreExp));
+    if (host.shell) {
+        MenuItem restoreExp = item(RestoreExplorer, tr::MenuRestoreExplorer);
+        restoreExp.danger = true;
+        items.push_back(std::move(restoreExp));
+    }
     items.push_back(quit);
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 7001 || c == 7002) {
