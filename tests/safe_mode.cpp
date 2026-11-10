@@ -315,6 +315,8 @@ int wmain(int argc, wchar_t** argv) {
     CloseDesktop(desk);
     DeleteFileW(workStore.c_str());
     DeleteFileW(taskbarStore.c_str());
+    std::error_code ec;
+    std::filesystem::remove_all(directory, ec);
     std::cout << count << " safe mode checks passed" << std::endl;
     return 0;
 }
