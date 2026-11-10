@@ -39,7 +39,7 @@ float pageAge = 99.f; // seconds since the welcome page was shown: its parts arr
 bool recordReveal = false;
 std::vector<std::pair<int, RECT>> revealRects;
 ID2D1Bitmap* revealBitmap = nullptr;
-constexpr float RevealSpan = 1.6f;
+constexpr float RevealSpan = 1.0f;
 float fade = 1.f; // page change 0..1: the old page (a picture) leaves, the new one comes in (reduced motion: at once)
 ID2D1Bitmap* oldPage = nullptr; // the page that is leaving, drawn once into a bitmap when the change starts
 int slideDir = 1;               // +1 forward (the new page comes from the right), -1 back
@@ -666,7 +666,7 @@ void arrange() {
     InvalidateRect(window, nullptr, FALSE);
 }
 // Draws the open page (as it is now) into a bitmap: it fades out while the new one comes in.
-void snapshotPage() {
+[[maybe_unused]] void snapshotPage() {
     releaseOld();
     RECT r = bodyClient();
     if (!bodyTarget.target || r.right <= 0 || r.bottom <= 0) return;
@@ -680,7 +680,7 @@ void snapshotPage() {
     render::release(offscreen);
 }
 // The page, drawn once as it will stand, to be faded in piece by piece (revealRects are the pieces; see Reveal in flow).
-float revealStep = .09f, revealEnd = RevealSpan; // seconds between pieces, and when the last one is in
+float revealStep = .055f, revealEnd = RevealSpan; // seconds between pieces, and when the last one is in
 void snapshotReveal(ID2D1RenderTarget* rt) {
     render::release(revealBitmap);
     RECT r = bodyClient();
@@ -702,14 +702,14 @@ void snapshotReveal(ID2D1RenderTarget* rt) {
     render::release(offscreen);
     int last = 0;
     for (auto& piece : revealRects) last = std::max(last, piece.first);
-    revealStep = std::min(.09f, .9f / (float)std::max(1, last));
-    revealEnd = last * revealStep + .65f;
+    revealStep = std::min(.055f, .5f / (float)std::max(1, last));
+    revealEnd = last * revealStep + .45f;
 }
 // One frame of the fade-in: every piece comes up from nothing, lifting and growing a little into place.
 void drawRevealPieces(ID2D1RenderTarget* rt) {
     D2D1_SIZE_F size = revealBitmap->GetSize();
     for (auto& [index, area] : revealRects) {
-        float t = ui::ease(std::clamp((pageAge - index * revealStep) / .6f, 0.f, 1.f));
+        float t = ui::ease(std::clamp((pageAge - index * revealStep) / .4f, 0.f, 1.f));
         if (t <= .002f) continue;
         D2D1_RECT_F source = D2D1::RectF((float)std::max<LONG>(0, area.left), (float)std::max<LONG>(0, area.top), std::min((float)area.right, size.width), std::min((float)area.bottom, size.height));
         if (source.right <= source.left || source.bottom <= source.top) continue;
@@ -734,7 +734,6 @@ void showPage(int next) {
     next = std::clamp(next, 0, pageCount() - 1);
     int from = page;
     releaseOld();
-    if (next != from && !ui::reducedMotion() && IsWindowVisible(window)) snapshotPage();
     page = next;
     if (page >= FirstSection) visited |= 1u << (page - FirstSection);
     if (page == NewsPage && progress.news != latestNews) {
@@ -749,7 +748,7 @@ void showPage(int next) {
         SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
     }
     SetWindowTextW(bodyView, (pageName(page) + L". " + (sectionOf(page) ? pick(sectionOf(page)->gives) : std::wstring())).c_str());
-    pageAge = !ui::reducedMotion() ? -.12f : 99.f; // the parts of every page arrive one after another, every time it is shown
+    pageAge = !ui::reducedMotion() ? 0.f : 99.f; // the parts of every page arrive one after another, every time it is shown
     render::release(revealBitmap);
     revealEnd = RevealSpan;
     if (pageAge < revealEnd) { lastFrame = 0; wake(); }
@@ -1099,7 +1098,7 @@ void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus) {
     ui::FadeLayers layers(rt);
     if (id == FooterTile && pageAge < revealEnd + .5f) layers.row(ui::ease(std::clamp((pageAge - revealEnd) / .45f, 0.f, 1.f)), 0, 0); // the button comes in after the page
     else if (isSetting(id) && fade < .999f) layers.row(incoming(), 0, 0); // row() also sets the transform: only when there is something to fade
-    else if (isSetting(id) && pageAge < revealEnd) layers.row(ui::ease(std::clamp((pageAge - (revealEnd - .7f)) / .5f, 0.f, 1.f)), 0, 0); // the controls come in with the last pieces of their page
+    else if (isSetting(id) && pageAge < revealEnd) layers.row(ui::ease(std::clamp((pageAge - (revealEnd - .5f)) / .35f, 0.f, 1.f)), 0, 0); // the controls come in with the last pieces of their page
     if (id >= NavBase && id < NavBase + pageCount()) drawNavButton(c, id - NavBase, box, state);
     else if (isSetting(id)) drawSetting(c, id - SettingBase, box, state);
     else ui::button(c, box, title(h), id == FooterTile || (id == FooterNext && !tileOffer()) ? ui::Kind::Primary : ui::Kind::Normal, state);
