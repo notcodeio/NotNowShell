@@ -112,3 +112,40 @@ inline bool writeConfigValue(const wchar_t* path, const wchar_t* section, const 
     }
     return transaction.canWriteDirectly() && WritePrivateProfileStringW(section, key, value, path) != FALSE;
 }
+// ---- Backup of a configuration that started fine ----------------------------------------------------------------
+// `backupGood` copies the INI to `<ini>.good` (call it after a start that stayed up); `restoreIfBroken` runs before the
+// file is read: an INI that is missing its Unicode BOM, is empty or cannot be read is set aside as
+// `<ini>.broken-<yyyymmdd-hhmmss>` and `<ini>.good` takes its place. Without a `.good` copy nothing is touched.
+inline bool configLooksBroken(const std::wstring& path) {
+    auto file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                            FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND;
+    unsigned char head[2]{};
+    DWORD got = 0;
+    LARGE_INTEGER size{};
+    bool ok = GetFileSizeEx(file, &size) && ReadFile(file, head, 2, &got, nullptr);
+    CloseHandle(file);
+    // a good INI is UTF-16LE with a BOM and at least one character after it
+    return !ok || size.QuadPart <= 2 || got != 2 || head[0] != 0xFF || head[1] != 0xFE;
+}
+inline bool backupGood(const std::wstring& path) {
+    if (configLooksBroken(path) || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return false;
+    ConfigLock lock;
+    if (!lock.acquire(path)) return false;
+    return CopyFileW(path.c_str(), (path + L".good").c_str(), FALSE) != FALSE;
+}
+// True when the file was replaced from the backup.
+inline bool restoreIfBroken(const std::wstring& path) {
+    std::wstring good = path + L".good";
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(good.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return false;
+    if (!configLooksBroken(path) || configLooksBroken(good)) return false;
+    ConfigLock lock;
+    if (!lock.acquire(path)) return false;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    wchar_t stamp[32];
+    swprintf(stamp, 32, L".broken-%04d%02d%02d-%02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    if (!MoveFileExW(path.c_str(), (path + stamp).c_str(), MOVEFILE_REPLACE_EXISTING)) return false;
+    return CopyFileW(good.c_str(), path.c_str(), FALSE) != FALSE;
+}
