@@ -321,37 +321,43 @@ static void tellDesktop() {
     for (HWND w = FindWindowW(L"WorkerW", nullptr); w; w = FindWindowExW(nullptr, w, L"WorkerW", nullptr)) notify(w);
 }
 static void keepWorkArea(Panel* p) {
-    if (!ownTaskbarMode() && !(host.shell && reserveWorkArea)) return;
+    if (!reserveWorkArea || safemode::active()) return;
     workarea::Monitor mi;
     if (!workarea::info(p->monitor, mi)) return;
     // Auto-hide "always" keeps no band: the whole monitor (an Explorer taskbar strip left in it is taken back too).
     RECT work = autohide::reservesWorkArea(autoHide) ? panel::without(mi.bounds, p->height, edge) : mi.bounds;
     p->workReserved = true;
-    if (EqualRect(&mi.work, &work)) return;
-    // Something keeps resetting it: Explorer settles for a few seconds after start (taskbar auto-hide): pause between bursts instead of writing every tick.
-    static ULONGLONG windowStart = 0, quietUntil = 0;
-    static int rounds = 0;
-    auto now = GetTickCount64();
-    if (now < quietUntil) return;
-    if (now - windowStart > 10000) { windowStart = now; rounds = 0; }
-    if (++rounds > 4) {
-        quietUntil = now + 5000;
-        startupLog(host, L"work area keeps being reset by another program; retrying in 5 s");
-        return;
+    if (!EqualRect(&mi.work, &work)) {
+        // Something keeps resetting it: Explorer settles for a few seconds after start (taskbar auto-hide): pause between bursts instead of writing every tick.
+        static ULONGLONG windowStart = 0, quietUntil = 0;
+        static int rounds = 0;
+        auto now = GetTickCount64();
+        if (now < quietUntil) return;
+        if (now - windowStart > 10000) { windowStart = now; rounds = 0; }
+        if (++rounds > 4) {
+            quietUntil = now + 5000;
+            startupLog(host, L"work area keeps being reset by another program; retrying in 5 s");
+            return;
+        }
+        wchar_t line[160];
+        swprintf(line, 160, L"work area reasserted was=%ld,%ld,%ld,%ld want=%ld,%ld,%ld,%ld t=%ls", mi.work.left, mi.work.top,
+                 mi.work.right, mi.work.bottom, work.left, work.top, work.right, work.bottom, stamp().c_str());
+        startupLog(host, line);
+        // The journal first (what the area was, what we make it), so a crash after the write below can be undone.
+        if (!EqualRect(&p->journaledWork, &work)) {
+            if (journal::markCutFile(journal::path(host.config), mi.device, journal::box(mi.bounds), journal::box(mi.work), journal::box(work)))
+                p->journaledWork = work;
+            else
+                startupLog(host, L"recovery journal not writable; the work area cut cannot be undone after a crash");
+        }
+        workarea::set(mi, work, false);
+        tellDesktop();
     }
-    wchar_t line[160];
-    swprintf(line, 160, L"work area reasserted was=%ld,%ld,%ld,%ld want=%ld,%ld,%ld,%ld t=%ls", mi.work.left, mi.work.top,
-             mi.work.right, mi.work.bottom, work.left, work.top, work.right, work.bottom, stamp().c_str());
-    startupLog(host, line);
-    // The journal first (what the area was, what we make it), so a crash after the write below can be undone.
-    if (!EqualRect(&p->journaledWork, &work)) {
-        if (journal::markCutFile(journal::path(host.config), mi.device, journal::box(mi.bounds), journal::box(mi.work), journal::box(work)))
-            p->journaledWork = work;
-        else
-            startupLog(host, L"recovery journal not writable; the work area cut cannot be undone after a crash");
+    if (!host.shell && mi.primary) {
+        RECT barScreen = p->layout.bar;
+        OffsetRect(&barScreen, p->bandRect.left, p->bandRect.top);
+        desktopicons::nudgePanel(mi.bounds, barScreen, p->height, edge);
     }
-    workarea::set(mi, work, false);
-    tellDesktop();
 }
 #include "panel_hide.hpp"
 #include "panel_taskbuttons.hpp"

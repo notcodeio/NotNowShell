@@ -391,7 +391,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == 5) {
-                SetTimer(w, 5, 5000, nullptr);
+                SetTimer(w, 5, 2000, nullptr);
                 if (!gameFront) keepWorkArea(p);
                 return 0;
             }

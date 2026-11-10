@@ -231,7 +231,7 @@ static void place(Panel* p) {
     }
 }
 static void releaseWorkArea(const Panel* p) {
-    if (!p->workReserved && (!host.shell || !reserveWorkArea)) return;
+    if (!p->workReserved && !reserveWorkArea) return;
     workarea::Monitor mi;
     if (!workarea::info(p->monitor, mi)) return;
     // Back to what the area was before our first cut (a visible Explorer taskbar keeps its strip); the whole monitor
