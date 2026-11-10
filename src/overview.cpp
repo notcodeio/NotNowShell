@@ -182,7 +182,7 @@ static void placeThumbnails(int only = -1) { // only >= 0: just that card (the p
     for (size_t i = 0; i < cards.size(); ++i) {
         if (only >= 0 && (int)i != only) continue;
         auto& c = cards[i];
-        bool wanted = c.box.right > c.box.left && IsWindowVisible(c.w) && !IsIconic(c.w) && (int)i != dragCard;
+        bool wanted = c.box.right > c.box.left && IsWindowVisible(c.w) && (int)i != dragCard;
         if (!wanted) {
             dropThumbnail(c);
             continue;
