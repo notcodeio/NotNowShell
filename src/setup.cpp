@@ -8,7 +8,7 @@
 //   (none)                 ask, then install;   --silent: no questions (tests, scripted installs)
 //   --uninstall            ask, then remove;    with --silent: no questions
 //   --dir <folder>         install folder (default %LOCALAPPDATA%\Programs\NotNow Shell)
-//   --no-autostart         do not start with Windows
+//   --autostart            start with Windows (off by default; the box in the question is unticked)
 //   --reg-root <HKCU key>  tests: the Run and Uninstall keys live under this key instead of Windows' own
 //   --start-menu <folder>  tests: shortcuts go here instead of the Start menu
 // Exit code: 0 done, 1 cancelled, 2 failed.
@@ -37,7 +37,7 @@ const wchar_t* ListFile = L"install.files"; // what this installer put in the fo
 constexpr UINT EvCommand = WM_APP + 11, QuitCommand = 300; // common.hpp: EV_COMMAND, Quit
 
 struct Options {
-    bool uninstall = false, silent = false, autostart = true, stage2 = false;
+    bool uninstall = false, silent = false, autostart = false, stage2 = false;
     DWORD parent = 0; // stage 2 of the uninstall waits for the copy in the folder to exit, so it can delete it
     fs::path dir, startMenu;
     std::wstring regRoot; // empty: Windows' own keys
@@ -487,6 +487,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         else if (a == L"--silent") options.silent = true;
         else if (a == L"--stage2") options.stage2 = true;
         else if (a == L"--no-autostart") options.autostart = false;
+        else if (a == L"--autostart") options.autostart = true;
         else if (a == L"--dir" && next) options.dir = args[++i];
         else if (a == L"--reg-root" && next) options.regRoot = args[++i];
         else if (a == L"--start-menu" && next) options.startMenu = args[++i];
