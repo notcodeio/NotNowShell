@@ -40,6 +40,8 @@ bool recordReveal = false;
 std::vector<std::pair<int, RECT>> revealRects;
 ID2D1Bitmap* revealBitmap = nullptr;
 constexpr float RevealSpan = 1.0f;
+float revealStep = .055f, revealEnd = RevealSpan; // seconds between pieces, and when the last one is in
+bool settingsPlaced = true; // the setting controls of a page are shown once its pieces are nearly in
 float fade = 1.f; // page change 0..1: the old page (a picture) leaves, the new one comes in (reduced motion: at once)
 ID2D1Bitmap* oldPage = nullptr; // the page that is leaving, drawn once into a bitmap when the change starts
 int slideDir = 1;               // +1 forward (the new page comes from the right), -1 back
@@ -596,7 +598,7 @@ void placeBody() {
     bodyScroll = clampScroll(bodyScroll, bodyContent, r.bottom);
     bodyGoal = (float)clampScroll((int)bodyGoal, bodyContent, r.bottom);
     for (int j = 0; j < MaxSettings; ++j) {
-        bool on = j < (int)fields.size() && j < (int)controlRects.size() && !buttonsHeld;
+        bool on = j < (int)fields.size() && j < (int)controlRects.size() && !buttonsHeld && pageAge >= revealEnd - .5f; // the controls wait for their page: no empty boxes on a card that is still fading in
         if (on) {
             RECT b = shifted(controlRects[j], -bodyScroll);
             placeButton(SettingBase + j, b.left, b.top, b.right - b.left, b.bottom - b.top, true);
@@ -680,7 +682,6 @@ void arrange() {
     render::release(offscreen);
 }
 // The page, drawn once as it will stand, to be faded in piece by piece (revealRects are the pieces; see Reveal in flow).
-float revealStep = .055f, revealEnd = RevealSpan; // seconds between pieces, and when the last one is in
 void snapshotReveal(ID2D1RenderTarget* rt) {
     render::release(revealBitmap);
     RECT r = bodyClient();
@@ -752,6 +753,7 @@ void showPage(int next) {
     render::release(revealBitmap);
     revealEnd = RevealSpan;
     if (pageAge < revealEnd) { lastFrame = 0; wake(); }
+    settingsPlaced = false;
     startFade(from);
     rebuildNav();
     layoutBody();
@@ -1412,6 +1414,11 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 moving = true;
                 redraw = true;
                 InvalidateRect(buttons[FooterTile], nullptr, FALSE);
+                if (!settingsPlaced && pageAge >= revealEnd - .5f) {
+                    settingsPlaced = true;
+                    placeBody(); // the setting controls come in now
+                }
+                for (int j = 0; j < (int)fields.size(); ++j) InvalidateRect(buttons[SettingBase + j], nullptr, FALSE);
             }
             if (fade < 1.f) {
                 moving |= ui::approach(fade, 1.f, dt, ui::time::Slow);
