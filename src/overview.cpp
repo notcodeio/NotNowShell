@@ -253,6 +253,7 @@ static void leave() { // the fade-out is over (or there is none): the window goe
 static void finish() {
     if (closing) return;
     closing = true;
+    SetPropW(window, L"NotNow.Closing", (HANDLE)1); // a new Win+Tab during the fade-out opens the overview again instead of closing it
     closingAt = nowMs();
     if (ui::reducedMotion()) {
         shown = 0.f;
@@ -546,10 +547,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
         LocalFree(args);
     }
-    if (auto open = FindWindowW(L"NotNow.Overview", nullptr)) { // a second launch closes it
-        PostMessageW(open, WM_CLOSE, 0, 0);
-        if (SUCCEEDED(com)) CoUninitialize();
-        return 0;
+    if (auto open = FindWindowW(L"NotNow.Overview", nullptr)) { // a second launch closes it, unless it is already leaving: then it opens anew
+        if (!GetPropW(open, L"NotNow.Closing")) {
+            PostMessageW(open, WM_CLOSE, 0, 0);
+            if (SUCCEEDED(com)) CoUninitialize();
+            return 0;
+        }
+        for (int i = 0; i < 100 && IsWindow(open); ++i) Sleep(10);
+        if (IsWindow(open)) {
+            if (SUCCEEDED(com)) CoUninitialize();
+            return 0;
+        }
     }
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     spaces = number(configPath.c_str(), L"windows", L"workspaces", 5, 1, 9);
