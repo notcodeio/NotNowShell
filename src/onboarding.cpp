@@ -1461,10 +1461,20 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             SetTextColor((HDC)a, style.fg);
             SetBkColor((HDC)a, style.field);
             return (LRESULT)controlBrush;
-        case WM_SIZE:
-            arrange();
+        case WM_SIZE: {
+            // A resize arrives in bursts (a tiling glide, a drag of the border) and each full layout measures the whole page: at most one in 50 ms,
+            // the last size is always laid out by the timer. The picture the fade-in was drawn from is of the old size.
+            static ULONGLONG lastLayout = 0;
+            render::release(revealBitmap);
+            ULONGLONG now = GetTickCount64();
+            if (!lastLayout || now - lastLayout >= 50) {
+                lastLayout = now;
+                KillTimer(w, 3);
+                arrange();
+            } else
+                SetTimer(w, 3, 50, nullptr);
             return 0;
-        case WM_SETTINGCHANGE:
+        }
         case WM_THEMECHANGED:
             retheme();
             arrange();
@@ -1489,6 +1499,9 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 1) {
                 if (parent && WaitForSingleObject(parent, 0) != WAIT_TIMEOUT) DestroyWindow(w);
                 checkConfigChanged();
+            } else if (a == 3) {
+                KillTimer(w, 3);
+                arrange();
             }
             return 0;
         case WM_CLOSE: DestroyWindow(w); return 0;
