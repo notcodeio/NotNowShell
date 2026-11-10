@@ -31,7 +31,8 @@ inline bool textType(const std::wstring& path) {
 }
 inline bool imageType(const std::wstring& path) {
     auto suffix = extension(path);
-    for (auto type : {L".png", L".jpg", L".jpeg", L".bmp", L".gif", L".tif", L".tiff", L".ico"})
+    for (auto type : {L".png", L".jpg", L".jpeg", L".jfif", L".bmp", L".gif", L".tif", L".tiff", L".ico", L".webp", L".heic", L".heif", L".avif",
+                      L".dng", L".raw", L".cr2", L".cr3", L".nef", L".arw", L".orf", L".rw2", L".pef", L".raf"})
         if (suffix == type) return true;
     return false;
 }

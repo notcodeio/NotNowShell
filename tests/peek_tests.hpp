@@ -9,7 +9,8 @@ template <class Check> void runPeekTests(Check check) {
           "peek: leaf and parent of a path, with or without a trailing slash");
     check(extension(L"C:\\x\\Photo.JPG") == L".jpg" && extension(L"C:\\x\\.gitignore").empty() && extension(L"noext").empty() && extension(L"a.tar.gz") == L".gz",
           "peek: the extension is lower case and a dot file has none");
-    check(classify(L"a.PNG", false) == Kind::Image && classify(L"a.webp", false) == Kind::Image && classify(L"a.cpp", false) == Kind::Text && classify(L"a.ps1", false) == Kind::Text &&
+    check(classify(L"a.PNG", false) == Kind::Image && classify(L"a.webp", false) == Kind::Image && classify(L"a.dng", false) == Kind::Image && classify(L"a.cr2", false) == Kind::Image &&
+              classify(L"a.cpp", false) == Kind::Text && classify(L"a.ps1", false) == Kind::Text &&
               classify(L"a.pdf", false) == Kind::Pdf && classify(L"a.mp4", false) == Kind::Media && classify(L"a.zip", false) == Kind::Archive && classify(L"a.xyz", false) == Kind::Other &&
               classify(L"C:\\dev", true) == Kind::Folder && classify(L"C:\\x\\CMakeLists.txt", false) == Kind::Text && classify(L"C:\\x\\Makefile", false) == Kind::Text,
           "peek: what kind of preview a file gets");
