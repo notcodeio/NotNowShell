@@ -151,9 +151,9 @@ Out flow(const ui::Canvas* c) {
     using namespace look;
     Out out;
     // The page starts right next to the menu (4.11.2026, owner: a centred column left an empty strip on a wide window).
-    // The welcome page expands up to 1240 dp for a 3-column grid on wide screens; feature pages keep a comfortable reading line (920 dp).
+    // The welcome page fills the whole available width with a responsive 2, 3 or 4-column grid; feature pages keep a comfortable reading line (920 dp).
     int W = bodyClient().right, m = px(32);
-    int maxW = (page == WelcomePage) ? px(1240) : px(920);
+    int maxW = (page == WelcomePage) ? std::max(px(480), W - 2 * m) : px(920);
     int cw = std::clamp(W - 2 * m, px(480), maxW), x0 = m, y = px(22), dy = -bodyScroll;
     auto height = [&](const std::wstring& t, int w, float size, DWRITE_FONT_WEIGHT wt) {
         return textHeight(device.write, style.face, t, w, size * style.s, wt);
@@ -236,7 +236,7 @@ Out flow(const ui::Canvas* c) {
         y += startH + px(24);
         caption(pick(L"WHAT NOTNOW CAN DO", L"ЧТО УМЕЕТ NOTNOW"));
         tiles.clear();
-        int cols = cw >= px(840) ? 3 : (cw >= px(520) ? 2 : 1), tileW = (cw - (cols - 1) * gap) / cols, tileH = px(76), count = pageCount() - FirstSection;
+        int cols = cw >= px(1320) ? 4 : (cw >= px(840) ? 3 : (cw >= px(520) ? 2 : 1)), tileW = (cw - (cols - 1) * gap) / cols, tileH = px(76), count = pageCount() - FirstSection;
         for (int i = 0; i < count; ++i) {
             int p = FirstSection + i;
             auto s = sectionOf(p);
