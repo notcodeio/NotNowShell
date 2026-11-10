@@ -358,9 +358,9 @@ class PanelEditorCard {
             y = top + D(46);
         }
         {
-            int gap = D(8), each = (inner - 3 * gap) / 4;
-            Role kinds[4] = {BtnUndo, BtnReset, BtnCancel, BtnDone};
-            for (int i = 0; i < 4; ++i) {
+            int gap = D(8), each = (inner - 2 * gap) / 3;
+            Role kinds[3] = {BtnReset, BtnCancel, BtnDone};
+            for (int i = 0; i < 3; ++i) {
                 Ctl c{kinds[i]};
                 c.box = {pad + i * (each + gap), y, pad + i * (each + gap) + each, y + D(34)};
                 out.push_back(c);
