@@ -213,6 +213,8 @@ inline std::wstring keyText(const wchar_t* config, const Key& key, BOOL shell) {
         if (last != std::wstring::npos && second.compare(0, last + 1, text, 0, last + 1) == 0) second.erase(0, last + 1);
         text += L" / " + second;
     }
+    if (tr::russian()) // the space bar has a name of its own in Russian
+        for (size_t at = text.find(L"Space"); at != std::wstring::npos; at = text.find(L"Space", at)) text.replace(at, 5, L"Пробел");
     return text;
 }
 
