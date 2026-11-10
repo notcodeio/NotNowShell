@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include <optional>
 #include "config_transaction.hpp"
 #include <atomic>
 #include <unordered_map>
@@ -130,6 +131,7 @@ static HMONITOR dragMonitor = nullptr;
 static bool dragSplit = false;
 static bool liveResizing = false; // a frame of the live resize is being laid out: the dragged window takes part in the layout but is not moved
 constexpr UINT_PTR ResizeTimer = 12;
+static std::vector<int> gridColumns, gridRows; // grid and columns layouts: the user's column widths and row heights, per mille (empty = equal)
 static bool dragWasMaximized = false;
 static HMONITOR dragOverride = nullptr;
 static std::wstring dragPreference;
@@ -913,7 +915,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
                     client->overlapping = true;
                     return true;
                 }), group.end());
-    auto rects = layout::constrained(area, scaledGap, ratio, mode, minimums);
+    auto rects = layout::constrained(area, scaledGap, ratio, mode, minimums, &gridColumns, &gridRows);
     for (size_t i = 0; i < group.size(); ++i) {
         group[i]->overlapping = rects.size() > 1 && rects[0].x == rects[1].x && rects[0].y == rects[1].y;
         auto w = group[i]->w;
@@ -1560,7 +1562,7 @@ static HWND gripWindow = nullptr;
 static void gripHide() {
     if (gripWindow) ShowWindow(gripWindow, SW_HIDE);
 }
-static void gripShow(POINT center, UINT dpi) {
+static void gripShow(POINT center, UINT dpi, bool wide = false) {
     if (!gripWindow) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = DefWindowProcW;
@@ -1571,7 +1573,8 @@ static void gripShow(POINT center, UINT dpi) {
                                      nullptr, nullptr, wc.hInstance, nullptr);
         if (!gripWindow) return;
     }
-    int w = MulDiv(10, dpi, 96), h = MulDiv(56, dpi, 96);
+    int shortSide = MulDiv(10, dpi, 96), longSide = MulDiv(56, dpi, 96);
+    int w = wide ? longSide : shortSide, h = wide ? shortSide : longSide; // a tall handle on a vertical border, a wide one on a horizontal border
     DWORD color = 0;
     BOOL opaque = FALSE;
     if (FAILED(DwmGetColorizationColor(&color, &opaque))) color = 0xFF3B82F6;
@@ -1589,17 +1592,17 @@ static void gripShow(POINT center, UINT dpi) {
         return;
     }
     auto old = SelectObject(dc, bitmap);
-    float radius = w / 2.f, dot = std::max(1.2f, 1.7f * dpi / 96.f);
+    float radius = shortSide / 2.f, dot = std::max(1.2f, 1.7f * dpi / 96.f);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             // coverage of the rounded pill (capsule) with a one pixel soft edge
-            float px = x + .5f, py = y + .5f;
-            float cy = std::clamp(py, radius, h - radius);
+            float px = (wide ? y : x) + .5f, py = (wide ? x : y) + .5f; // the capsule is drawn upright; a wide handle is the same picture turned
+            float cy = std::clamp(py, radius, longSide - radius);
             float distance = std::sqrt((px - radius) * (px - radius) + (py - cy) * (py - cy)) - radius;
             float cover = std::clamp(.5f - distance, 0.f, 1.f);
             float alpha = .92f * cover, r = (float)red, g = (float)green, b = (float)blue;
             for (int k = -1; k <= 1; ++k) { // three light dots down the middle
-                float dy = py - (h / 2.f + k * 7.f * dpi / 96.f), d = std::sqrt((px - radius) * (px - radius) + dy * dy) - dot;
+                float dy = py - (longSide / 2.f + k * 7.f * dpi / 96.f), d = std::sqrt((px - radius) * (px - radius) + dy * dy) - dot;
                 float on = std::clamp(.5f - d, 0.f, 1.f) * cover;
                 r += (255.f - r) * on;
                 g += (255.f - g) * on;
@@ -1617,25 +1620,134 @@ static void gripShow(POINT center, UINT dpi) {
     DeleteDC(dc);
     ReleaseDC(nullptr, screenDc);
 }
-// One frame of the live resize: the neighbours follow the dragged edge while the button is down.
+// What the live resize puts back before the drop is settled: the layouts keep their own undo steps and measure the drop against the
+// layout as it was when the drag began, so the live frames must not leave their changes in the models.
+static std::optional<tiletree::Tree> liveTree;
+static std::optional<tiletree::Solution> liveLast;
+using LiveBoard = std::decay_t<decltype(grouped::stateFor(HMONITOR{}).board)>;
+static std::optional<LiveBoard> liveBoard;
+static int liveRibbonWidth = -1;
+static std::vector<int> liveColumns, liveRows;
+static long long liveKey = 0;
+static void liveResizeBegin(Client& client) {
+    liveTree.reset();
+    liveLast.reset();
+    liveBoard.reset();
+    liveRibbonWidth = -1;
+    liveColumns = gridColumns;
+    liveRows = gridRows;
+    liveKey = 0;
+    if (groupTiling) liveBoard = grouped::stateFor(dragMonitor).board;
+    else if (ribbonTiling) liveRibbonWidth = client.ribbonWidthDip;
+    else if (smartTiling) {
+        auto& state = smart::stateFor(dragMonitor);
+        liveTree = state.tree;
+        liveLast = state.last;
+    }
+}
+static void liveResizeEnd(HWND held) {
+    if (liveTree && liveLast) {
+        auto& state = smart::stateFor(dragMonitor);
+        state.tree = *liveTree;
+        state.last = *liveLast;
+    }
+    if (liveBoard) grouped::stateFor(dragMonitor).board = *liveBoard;
+    if (liveRibbonWidth >= 0)
+        if (auto client = find(held)) client->ribbonWidthDip = liveRibbonWidth;
+    liveTree.reset();
+    liveLast.reset();
+    liveBoard.reset();
+    liveRibbonWidth = -1;
+}
+// Grid and columns: the border between two columns (or rows) moves by `delta` pixels; the two neighbours trade the share.
+static bool liveShares(const Client& client, bool horizontal, bool trailing, int delta, UINT dpi) {
+    std::vector<HWND> order;
+    for (auto& c : clients)
+        if (c.space == current && !c.floating && !c.smartFloating && !c.hidden && !IsIconic(c.w) && IsWindowVisible(c.w) && monitorFor(c) == dragMonitor) order.push_back(c.w);
+    auto self = std::find(order.begin(), order.end(), client.w);
+    int count = (int)order.size();
+    if (self == order.end() || count < 2) return false;
+    int columns = mode == layout::Mode::Columns ? count : (int)std::ceil(std::sqrt((double)count));
+    int rows = (count + columns - 1) / columns, index = (int)(self - order.begin());
+    int n = horizontal ? columns : rows, at = horizontal ? index % columns : index / columns;
+    int first = trailing ? at : at - 1; // the border sits between `first` and `first + 1`
+    if (first < 0 || first + 1 >= n) return false; // an outer edge of the screen
+    auto area = workArea(dragMonitor, dpi);
+    int gapPx = MulDiv(gap, dpi, 96);
+    int total = (horizontal ? area.right - area.left : area.bottom - area.top) - 2 * gapPx - gapPx * (n - 1);
+    if (total < n * 40) return false;
+    auto& base = horizontal ? liveColumns : liveRows;
+    std::vector<int> shares = (int)base.size() == n ? base : std::vector<int>();
+    if (shares.empty()) {
+        shares.assign(n, 1000 / n);
+        shares.back() += 1000 - (1000 / n) * n;
+    }
+    int move = (int)((long long)delta * 1000 / total);
+    move = std::clamp(move, -(shares[first] - 80), shares[first + 1] - 80);
+    shares[first] += move;
+    shares[first + 1] -= move;
+    (horizontal ? gridColumns : gridRows) = shares;
+    return true;
+}
+// One frame of the live resize: the neighbours follow the dragged border while the button is down (every tiling layout).
 static void liveResizeTick() {
     if (!dragging || !IsWindow(dragging)) { KillTimer(sink, ResizeTimer); gripHide(); return; }
     RECT visible{};
     if (FAILED(DwmGetWindowAttribute(dragging, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible)))) GetWindowRect(dragging, &visible);
-    bool sizeChanged = visible.right - visible.left != visibleDragBefore.right - visibleDragBefore.left;
+    const RECT& before = visibleDragBefore;
+    bool sizeChanged = visible.right - visible.left != before.right - before.left || visible.bottom - visible.top != before.bottom - before.top;
     if (!sizeChanged || dragWasMaximized) return; // a plain move: the drop decides
-    int wanted = liveRatioFor(dragging, visible, dragMonitor);
-    if (!wanted) return;
-    {
-        UINT dpi = monitorDpi(dragMonitor);
+    auto client = find(dragging);
+    if (!client) return;
+    UINT dpi = monitorDpi(dragMonitor);
+    int gapPx = MulDiv(gap, dpi, 96);
+    auto leftD = std::abs(visible.left - before.left), rightD = std::abs(visible.right - before.right);
+    auto topD = std::abs(visible.top - before.top), bottomD = std::abs(visible.bottom - before.bottom);
+    bool horizontal = std::max(leftD, rightD) >= std::max(topD, bottomD);
+    bool trailing = horizontal ? rightD >= leftD : bottomD >= topD;
+    int coordinate = horizontal ? (trailing ? visible.right : visible.left) : (trailing ? visible.bottom : visible.top);
+    long long key = ((long long)coordinate << 2) | (horizontal ? 2 : 0) | (trailing ? 1 : 0);
+    if (key == liveKey) return; // the border has not moved since the last frame
+    bool changed = false;
+    if (groupTiling) {
+        if (!liveBoard) return;
+        auto& state = grouped::stateFor(dragMonitor);
+        state.board = *liveBoard;
+        int target = coordinate;
+        if (!horizontal && !trailing && state.board.model().groupFor(client->generation)) target -= MulDiv(28, dpi, 96);
+        changed = state.board.resize(client->generation, horizontal ? tiletree::Axis::Horizontal : tiletree::Axis::Vertical, trailing, target);
+        if (!changed) state.board = *liveBoard;
+    } else if (ribbonTiling) {
+        if (!horizontal) return;
+        client->ribbonWidthDip = std::clamp(MulDiv(visible.right - visible.left, 96, dpi), 1, 8192);
+        changed = true;
+    } else if (smartTiling) {
+        if (!liveTree || !liveLast) return;
+        auto proposal = *liveTree;
+        if (!proposal.resizeBoundary(client->generation, horizontal ? tiletree::Axis::Horizontal : tiletree::Axis::Vertical, trailing, coordinate, *liveLast, gapPx)) return;
         auto area = workArea(dragMonitor, dpi);
-        int gapPx = MulDiv(gap, dpi, 96);
-        bool isMaster = visible.left <= area.left + 3 * gapPx;
-        gripShow(POINT{isMaster ? visible.right + gapPx / 2 : visible.left - gapPx / 2, (visible.top + visible.bottom) / 2}, dpi);
+        auto result = proposal.solve({area.left, area.top, area.right - area.left, area.bottom - area.top}, gapPx);
+        if (result.status != tiletree::Status::Ready) return;
+        smart::stateFor(dragMonitor).tree = std::move(proposal);
+        changed = true;
+    } else if (mode == layout::Mode::Master) {
+        if (!horizontal) return;
+        int raw = liveRatioFor(dragging, visible, dragMonitor);
+        if (!raw) return; // not a split resize
+        int wanted = std::clamp(raw, 20, 80);
+        if (wanted != ratio) {
+            ratio = wanted; // in memory only; the drop saves it (setRatio)
+            changed = true;
+        }
+    } else if (mode == layout::Mode::Grid || mode == layout::Mode::Columns) {
+        int delta = coordinate - (horizontal ? (trailing ? before.right : before.left) : (trailing ? before.bottom : before.top));
+        changed = liveShares(*client, horizontal, trailing, delta, dpi);
     }
-    wanted = std::clamp(wanted, 20, 80);
-    if (wanted == ratio) return;
-    ratio = wanted; // in memory only; the drop saves it (setRatio)
+    liveKey = key;
+    if (!changed) return;
+    gripShow(horizontal ? POINT{trailing ? visible.right + gapPx / 2 : visible.left - gapPx / 2, (visible.top + visible.bottom) / 2}
+                        : POINT{(visible.left + visible.right) / 2, trailing ? visible.bottom + gapPx / 2 : visible.top - gapPx / 2},
+             dpi, !horizontal);
     liveResizing = true;
     tileMonitor(dragMonitor, nullptr, nullptr, 0);
     liveResizing = false;
@@ -1675,12 +1787,16 @@ static void dragEvent(DWORD event, HWND w) {
         DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &visibleDragBefore, sizeof(visibleDragBefore));
         dragMonitor = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
         dragSplit = !client->overlapping;
-        if (mode == layout::Mode::Master && !smartTiling && !ribbonTiling && !groupTiling && dragSplit && !dragWasMaximized) SetTimer(sink, ResizeTimer, 16, nullptr); // live resize
+        if (dragSplit && !dragWasMaximized && (smartTiling || ribbonTiling || groupTiling || mode != layout::Mode::Monocle)) {
+            liveResizeBegin(*client); // live resize: the neighbours follow the border (liveResizeTick)
+            SetTimer(sink, ResizeTimer, 16, nullptr);
+        }
         return;
     }
     if (event != EVENT_SYSTEM_MOVESIZEEND) return;
     KillTimer(sink, ResizeTimer);
     gripHide();
+    liveResizeEnd(w);
     if (IsZoomed(w)) {
         // Dropping on the native maximize edge is not a master-column resize or a tile swap.
         dragGeneration = 0;

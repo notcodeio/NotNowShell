@@ -18,7 +18,9 @@ inline const wchar_t* name(Mode mode) {
         default: return L"MASTER";
     }
 }
-inline std::vector<Rect> tile(Rect area, int count, int gap, int percent, Mode mode = Mode::Master) {
+// `columnShares` / `rowShares` (per mille, grid and columns only): the user's own column widths and row heights; ignored when their count does not match.
+inline std::vector<Rect> tile(Rect area, int count, int gap, int percent, Mode mode = Mode::Master, const std::vector<int>* columnShares = nullptr,
+                              const std::vector<int>* rowShares = nullptr) {
     std::vector<Rect> out;
     if (count < 1) return out;
     gap = std::clamp(gap, 0, std::max(0, std::min(area.w, area.h) / 8));
@@ -46,11 +48,21 @@ inline std::vector<Rect> tile(Rect area, int count, int gap, int percent, Mode m
         int gx = columns > 1 ? std::min(gap, std::max(0, (area.w - columns) / (columns - 1))) : 0;
         int gy = rows > 1 ? std::min(gap, std::max(0, (area.h - rows) / (rows - 1))) : 0;
         int width = std::max(columns, area.w - gx * (columns - 1)), height = std::max(rows, area.h - gy * (rows - 1));
+        auto edgesOf = [](const std::vector<int>* shares, int n, int total) {
+            std::vector<int> e(n + 1);
+            int sum = 0;
+            for (int k = 0; k < n; ++k) {
+                e[k] = shares && (int)shares->size() == n ? (int)((long long)sum * total / 1000) : k * total / n;
+                if (shares && (int)shares->size() == n) sum += (*shares)[k];
+            }
+            e[n] = total;
+            return e;
+        };
+        auto columnEdges = edgesOf(columnShares, columns, width), rowEdges = edgesOf(rowShares, rows, height);
         for (int i = 0; i < count; ++i) {
             int col = i % columns, row = i / columns;
-            int x = col * width / columns, y = row * height / rows;
-            out.push_back({area.x + x + col * gx, area.y + y + row * gy, (col + 1) * width / columns - x,
-                           (row + 1) * height / rows - y});
+            int x = columnEdges[col], y = rowEdges[row];
+            out.push_back({area.x + x + col * gx, area.y + y + row * gy, columnEdges[col + 1] - x, rowEdges[row + 1] - y});
         }
         return out;
     }
@@ -74,9 +86,10 @@ inline std::vector<int> distribute(int extent, int gap, const std::vector<int>& 
         sizes[index] += (int)((index + 1) * available / sizes.size() - index * available / sizes.size());
     return sizes;
 }
-inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode, const std::vector<Size>& minimums) {
+inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode, const std::vector<Size>& minimums,
+                                    const std::vector<int>* columnShares = nullptr, const std::vector<int>* rowShares = nullptr) {
     int count = (int)minimums.size();
-    auto rects = tile(area, count, gap, percent, mode);
+    auto rects = tile(area, count, gap, percent, mode, columnShares, rowShares);
     bool fits = true;
     for (int index = 0; index < count; ++index)
         fits = fits && rects[index].w >= minimums[index].w && rects[index].h >= minimums[index].h;
