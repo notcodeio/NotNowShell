@@ -5,6 +5,7 @@
 #include "suite_lock.hpp"
 #include "../src/recovery_journal.hpp"
 #include "../src/workarea.hpp"
+#include "../src/shell_restore.hpp"
 #include <iostream>
 #include <functional>
 #include <filesystem>
@@ -371,6 +372,22 @@ int wmain(int argc, wchar_t** argv) {
         RegDeleteTreeW(HKEY_CURRENT_USER, (L"Software\\NotNowRecoveryTest" + std::to_wstring(GetCurrentProcessId())).c_str());
     }
 
+    { // "give Windows back": a Shell value naming NotNow is undone, a foreign one stays
+        std::wstring key = L"Software\\NotNowRecoveryTest" + std::to_wstring(GetCurrentProcessId()) + L"\\Winlogon";
+        auto set = [&](const wchar_t* v) {
+            RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), L"Shell", REG_SZ, v, (DWORD)((wcslen(v) + 1) * sizeof(wchar_t)));
+        };
+        set(L"C:\\Program Files\\NotNow Shell\\NotNow.exe --shell");
+        check(shellrestore::undoShell(HKEY_CURRENT_USER, key.c_str(), false) && shellrestore::readString(HKEY_CURRENT_USER, key.c_str(), L"Shell") == L"explorer.exe",
+              "a Shell value that starts NotNow goes back to explorer.exe");
+        set(L"C:\\Tools\\OtherShell.exe");
+        check(!shellrestore::undoShell(HKEY_CURRENT_USER, key.c_str(), true) && shellrestore::readString(HKEY_CURRENT_USER, key.c_str(), L"Shell") == L"C:\\Tools\\OtherShell.exe",
+              "a foreign Shell value is left alone");
+        set(L"NOTNOW.EXE");
+        check(shellrestore::undoShell(HKEY_CURRENT_USER, key.c_str(), true) && shellrestore::readString(HKEY_CURRENT_USER, key.c_str(), L"Shell").empty(),
+              "a per-user Shell value naming NotNow is deleted");
+        RegDeleteTreeW(HKEY_CURRENT_USER, (L"Software\\NotNowRecoveryTest" + std::to_wstring(GetCurrentProcessId())).c_str());
+    }
     DestroyWindow(window);
     SetThreadDesktop(original);
     CloseDesktop(desk);
