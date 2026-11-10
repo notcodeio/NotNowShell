@@ -229,6 +229,7 @@ static ui::TilingGroups tilingGroups;
 static Theme desktopTheme;
 static int desktopDpi = 0;
 // Length (width, or height on a left/right panel) of NotNow Shell's own tray when it is embedded in this panel's band.
+static int keptLiveTray = 0; // the tray window is hidden while the panel is auto-hidden: its last length keeps the bar and the tray slot as they were
 static int liveTrayLength(const Panel* p) {
     // Not the first Shell_TrayWnd in z-order: Explorer raises its own hidden taskbar on Win+D and similar, and the mode
     // badge then lost its place next to the tray until the next conceal pass sank it again.
@@ -241,11 +242,13 @@ static int liveTrayLength(const Panel* p) {
             break;
         }
     }
+    if (tray && !IsWindowVisible(tray) && GetPropW(p->w, L"NotNow.Concealed") && MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) == p->monitor)
+        return keptLiveTray;
     if (!tray || (!IsWindowVisible(tray) && !GetPropW(p->w, L"NotNow.TrayOverflow")) ||
         MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) != p->monitor) return 0;
     RECT r;
     GetWindowRect(tray, &r);
-    return panel::isVertical(edge) ? r.bottom - r.top : r.right - r.left;
+    return keptLiveTray = panel::isVertical(edge) ? r.bottom - r.top : r.right - r.left;
 }
 // Edit mode hides the tray window (its icons would take the pointer from the bar), so its length is kept from before.
 static HMONITOR trayKeptOn = nullptr;
