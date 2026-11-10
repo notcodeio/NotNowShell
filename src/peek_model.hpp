@@ -36,7 +36,8 @@ inline bool oneOf(const std::wstring& ext, std::initializer_list<const wchar_t*>
     return false;
 }
 inline bool imageExt(const std::wstring& e) {
-    return oneOf(e, {L".png", L".jpg", L".jpeg", L".jfif", L".bmp", L".gif", L".tif", L".tiff", L".ico", L".webp", L".heic", L".heif", L".avif", L".jxr", L".dds"});
+    return oneOf(e, {L".png", L".jpg", L".jpeg", L".jfif", L".bmp", L".gif", L".tif", L".tiff", L".ico", L".webp", L".heic", L".heif", L".avif", L".jxr", L".dds",
+                     L".dng", L".raw", L".cr2", L".cr3", L".nef", L".arw", L".orf", L".rw2", L".pef", L".raf", L".crw", L".nrw", L".sr2", L".srf"});
 }
 inline bool textExt(const std::wstring& e) {
     return oneOf(e, {L".txt", L".md", L".markdown", L".log", L".ini", L".cfg", L".conf", L".toml", L".json", L".jsonc", L".yaml", L".yml", L".xml", L".csv", L".tsv",
@@ -83,7 +84,9 @@ inline std::wstring typeName(const std::wstring& path, Kind kind, bool russian) 
                                  {L".zip", L"ZIP"}, {L".rar", L"RAR"}, {L".7z", L"7-Zip"}, {L".tar", L"TAR"}, {L".gz", L"GZIP"}, {L".tgz", L"TAR.GZ"}, {L".iso", L"ISO"},
                                  {L".epub", L"EPUB"}, {L".jar", L"JAR"}, {L".apk", L"APK"}, {L".cab", L"CAB"},
                                  {L".pdf", L"PDF"}, {L".jpg", L"JPEG"}, {L".jpeg", L"JPEG"}, {L".png", L"PNG"}, {L".gif", L"GIF"}, {L".bmp", L"BMP"},
-                                 {L".webp", L"WebP"}, {L".ico", russian ? L"Значок" : L"Icon"}, {L".tif", L"TIFF"}, {L".tiff", L"TIFF"}};
+                                 {L".webp", L"WebP"}, {L".ico", russian ? L"Значок" : L"Icon"}, {L".tif", L"TIFF"}, {L".tiff", L"TIFF"},
+                                 {L".dng", L"DNG"}, {L".raw", L"RAW"}, {L".cr2", L"Canon RAW"}, {L".cr3", L"Canon RAW"}, {L".nef", L"Nikon RAW"},
+                                 {L".arw", L"Sony RAW"}, {L".orf", L"Olympus RAW"}, {L".rw2", L"Panasonic RAW"}, {L".raf", L"Fujifilm RAW"}, {L".pef", L"Pentax RAW"}};
     for (auto& n : names)
         if (e == n.ext) return n.name;
     if (e.empty()) return russian ? L"Файл" : L"File";

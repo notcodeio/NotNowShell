@@ -154,9 +154,14 @@ static RECT pinRect() {
 static RECT titleRect() {
     auto pin = pinRect();
     auto open = openRect();
-    int left = pin.right + px(8);
-    int right = open.left - px(8);
-    return RECT{left, 0, std::max(left, right), px(HeaderH)};
+    int leftBound = pin.right + px(8);
+    int rightBound = open.left - px(8);
+    int midX = panelWidth / 2;
+    int avail = std::min(midX - leftBound, rightBound - midX);
+    if (avail > px(30)) {
+        return RECT{midX - avail, 0, midX + avail, px(HeaderH)};
+    }
+    return RECT{leftBound, 0, std::max(leftBound, rightBound), px(HeaderH)};
 }
 static void setPinned(bool on) {
     pinned = on;
@@ -242,7 +247,7 @@ static bool shellPicture(const std::wstring& path, Content& out, bool thumbnailO
     IShellItemImageFactory* factory = nullptr;
     if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&factory)))) return false;
     HBITMAP bitmap = nullptr;
-    HRESULT hr = factory->GetImage(SIZE{1024, 1024}, SIIGBF_BIGGERSIZEOK | (thumbnailOnly ? SIIGBF_THUMBNAILONLY : 0), &bitmap);
+    HRESULT hr = factory->GetImage(SIZE{2560, 2560}, SIIGBF_BIGGERSIZEOK | (thumbnailOnly ? SIIGBF_THUMBNAILONLY : 0), &bitmap);
     factory->Release();
     if (FAILED(hr) || !bitmap) return false;
     BITMAP info{};
@@ -261,10 +266,92 @@ static bool shellPicture(const std::wstring& path, Content& out, bool thumbnailO
             out.width = info.bmWidth;
             out.height = info.bmHeight;
             out.thumbnail = true;
+            if (out.meta.empty()) out.meta = std::to_wstring(info.bmWidth) + L" × " + std::to_wstring(info.bmHeight);
         }
     }
     DeleteObject(bitmap);
     return ok;
+}
+// Direct extraction of embedded JPEG preview from RAW camera files (CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF)
+static bool decodeEmbeddedJpeg(const std::wstring& path, Content& out) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER fs{};
+    if (!GetFileSizeEx(file, &fs) || fs.QuadPart < 1024) {
+        CloseHandle(file);
+        return false;
+    }
+    size_t readLen = (size_t)std::min<uint64_t>((uint64_t)fs.QuadPart, 32ull * 1024 * 1024);
+    std::vector<BYTE> buf(readLen);
+    DWORD got = 0;
+    if (!ReadFile(file, buf.data(), (DWORD)readLen, &got, nullptr) || got < 1024) {
+        CloseHandle(file);
+        return false;
+    }
+    CloseHandle(file);
+    buf.resize(got);
+
+    size_t bestStart = 0, bestLen = 0;
+    for (size_t i = 0; i + 4 < buf.size(); ++i) {
+        if (buf[i] == 0xFF && buf[i + 1] == 0xD8 && buf[i + 2] == 0xFF) {
+            for (size_t j = i + 2; j + 1 < buf.size(); ++j) {
+                if (buf[j] == 0xFF && buf[j + 1] == 0xD9) {
+                    size_t len = (j + 2) - i;
+                    if (len > bestLen && len >= 32768) {
+                        bestLen = len;
+                        bestStart = i;
+                    }
+                    i = j + 1;
+                    break;
+                }
+            }
+        }
+    }
+    if (bestLen == 0) return false;
+
+    IWICImagingFactory* factory = nullptr;
+    IWICStream* stream = nullptr;
+    IWICBitmapDecoder* decoder = nullptr;
+    IWICBitmapFrameDecode* frame = nullptr;
+    IWICBitmapScaler* scaler = nullptr;
+    IWICFormatConverter* converter = nullptr;
+    HRESULT code = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    if (SUCCEEDED(code)) code = factory->CreateStream(&stream);
+    if (SUCCEEDED(code)) code = stream->InitializeFromMemory(buf.data() + bestStart, (DWORD)bestLen);
+    if (SUCCEEDED(code)) code = factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnDemand, &decoder);
+    if (SUCCEEDED(code)) code = decoder->GetFrame(0, &frame);
+    UINT w = 0, h = 0;
+    if (SUCCEEDED(code)) code = frame->GetSize(&w, &h);
+    if (SUCCEEDED(code) && (!w || !h || (uint64_t)w * h > 120000000ull)) code = E_INVALIDARG;
+    UINT shownW = w, shownH = h;
+    if (SUCCEEDED(code)) {
+        double scale = std::min(1.0, 2560.0 / std::max(w, h));
+        shownW = std::max(1U, (UINT)(w * scale));
+        shownH = std::max(1U, (UINT)(h * scale));
+        code = factory->CreateBitmapScaler(&scaler);
+    }
+    if (SUCCEEDED(code)) code = scaler->Initialize(frame, shownW, shownH, WICBitmapInterpolationModeFant);
+    if (SUCCEEDED(code)) code = factory->CreateFormatConverter(&converter);
+    if (SUCCEEDED(code)) code = converter->Initialize(scaler, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom);
+    if (SUCCEEDED(code)) {
+        out.pixels.resize((size_t)shownW * shownH);
+        code = converter->CopyPixels(nullptr, shownW * 4, (UINT)(out.pixels.size() * 4), (BYTE*)out.pixels.data());
+    }
+    if (SUCCEEDED(code)) {
+        out.width = (int)shownW;
+        out.height = (int)shownH;
+        out.thumbnail = false;
+        out.meta = std::to_wstring(w) + L" × " + std::to_wstring(h);
+    } else
+        out.pixels.clear();
+    if (converter) converter->Release();
+    if (scaler) scaler->Release();
+    if (frame) frame->Release();
+    if (decoder) decoder->Release();
+    if (stream) stream->Release();
+    if (factory) factory->Release();
+    return SUCCEEDED(code);
 }
 // A file as a reader of bytes for archive_read.hpp.
 struct FileReader {
@@ -437,7 +524,7 @@ static Content load(const std::wstring& path, UINT32 pageIndex) {
         c.entries = std::move(sorted);
         extra = peek::filesText(files, russian()) + (folders ? L" · " + peek::countText(folders, russian(), L"папка", L"папки", L"папок", L"folder", L"folders") : L"") + L" · " + peek::sizeText(total, russian());
     } else if (c.kind == Kind::Image) {
-        if (!decodeFile(path, c) && !shellPicture(path, c)) {
+        if (!decodeFile(path, c) && !shellPicture(path, c) && !decodeEmbeddedJpeg(path, c)) {
             c.failed = true;
             c.note = either(L"This picture can't be shown.", L"Не удаётся показать это изображение.");
         }
@@ -697,11 +784,13 @@ static Bar mediaBar() {
     Bar b{};
     int h = px(44), margin = px(12), side = px(14);
     b.whole = RECT{body.left + side, body.bottom - h - margin, body.right - side, body.bottom - margin};
+    int wholeW = b.whole.right - b.whole.left;
     int mid = (b.whole.top + b.whole.bottom) / 2, pad = px(8);
     b.play = RECT{b.whole.left + pad, mid - px(16), b.whole.left + pad + px(32), mid + px(16)};
-    b.volume = RECT{b.whole.right - pad - px(70), mid - px(10), b.whole.right - pad, mid + px(10)};
-    b.mute = RECT{b.volume.left - px(34), mid - px(14), b.volume.left - px(6), mid + px(14)};
-    b.seek = RECT{b.play.right + px(70), mid - px(10), b.mute.left - px(58), mid + px(10)};
+    int volW = wholeW < px(380) ? px(52) : px(70);
+    b.volume = RECT{b.whole.right - pad - volW, mid - px(10), b.whole.right - pad, mid + px(10)};
+    b.mute = RECT{b.volume.left - px(30), mid - px(14), b.volume.left - px(6), mid + px(14)};
+    b.seek = RECT{b.play.right + px(60), mid - px(10), b.mute.left - px(50), mid + px(10)};
     return b;
 }
 static Part partAt(POINT p) {
@@ -738,22 +827,36 @@ static void volumeTo(int x) {
 static void drawControls(const ui::Canvas& c) {
     float s = style.s;
     auto b = mediaBar();
-    c.fill(render::rect(b.whole), ui::radius::Card, render::color(style.bg, .92f)); // the card radius of every other window
+    c.fill(render::rect(b.whole), ui::radius::Card, render::color(style.bg, .90f)); // floating card over video
     c.stroke(render::rect(b.whole), ui::radius::Card, c.fg(ui::alpha::Border));
     float cy = (b.whole.top + b.whole.bottom) / 2.f;
     auto play = ui::pressedBox(render::rect(b.play), press.of(3), s);
     c.fill(play, ui::radius::Button, c.accent(.9f + .1f * playAmount));
     ui::pressShade(c, play, ui::radius::Button, press.of(3));
-    icon(c, player.playing() ? 0xE769 : 0xE768, (play.left + play.right) / 2, cy, 14 * s, c.onAccent());
+    if (player.playing()) {
+        float barW = 3.2f * s;
+        float barH = 12.0f * s;
+        float gap = 3.5f * s;
+        float pcx = (play.left + play.right) / 2.f;
+        float pcy = cy;
+        D2D1_RECT_F bar1 = {pcx - gap / 2.f - barW, pcy - barH / 2.f, pcx - gap / 2.f, pcy + barH / 2.f};
+        D2D1_RECT_F bar2 = {pcx + gap / 2.f, pcy - barH / 2.f, pcx + gap / 2.f + barW, pcy + barH / 2.f};
+        c.fill(bar1, 1.2f * s, c.onAccent());
+        c.fill(bar2, 1.2f * s, c.onAccent());
+    } else {
+        icon(c, 0xE768, (play.left + play.right) / 2.f, cy, 14 * s, c.onAccent());
+    }
     double total = player.duration(), now = player.position();
-    RECT time{(LONG)(b.play.right + px(10)), (LONG)(cy - px(10)), (LONG)(b.seek.left - px(4)), (LONG)(cy + px(10))};
+    RECT time{(LONG)(b.play.right + px(8)), (LONG)(cy - px(10)), (LONG)(b.seek.left - px(4)), (LONG)(cy + px(10))};
     c.text(clock(now), time, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.8f));
-    auto track = D2D1::RectF((float)b.seek.left, cy - 2 * s, (float)b.seek.right, cy + 2 * s);
-    float done = total > 0 ? (float)std::clamp(now / total, 0.0, 1.0) : 0.f;
-    seekState.disabled = total <= 0;
-    ui::slider(c, track, done, seekState);
-    if (total > 0) {
-        RECT length{(LONG)(b.seek.right + px(12)), (LONG)(cy - px(10)), (LONG)(b.mute.left - px(4)), (LONG)(cy + px(10))};
+    if (b.seek.right > b.seek.left) {
+        auto track = D2D1::RectF((float)b.seek.left, cy - 2 * s, (float)b.seek.right, cy + 2 * s);
+        float done = total > 0 ? (float)std::clamp(now / total, 0.0, 1.0) : 0.f;
+        seekState.disabled = total <= 0;
+        ui::slider(c, track, done, seekState);
+    }
+    if (total > 0 && b.mute.left - px(4) > b.seek.right + px(8)) {
+        RECT length{(LONG)(b.seek.right + px(8)), (LONG)(cy - px(10)), (LONG)(b.mute.left - px(4)), (LONG)(cy + px(10))};
         c.text(clock(total), length, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
     }
     float level = player.muted() ? 0.f : (float)player.volume();
@@ -784,27 +887,15 @@ static void drawBody(const ui::Canvas& c, ID2D1RenderTarget* rt) {
                              D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.f, 96.f), &picture);
         if (picture) {
             float boxW = box.right - box.left, boxH = box.bottom - box.top;
-            if (content.kind == Kind::Media) boxH -= px(54); // media controls bar
-            double scale = content.kind == Kind::Media ? std::min((double)boxW / content.width, (double)boxH / content.height)
-                         : content.thumbnail ? std::min((double)boxW / content.width, (double)boxH / content.height) * (zoom > 1 ? zoom : 1.0)
+            double scale = content.thumbnail ? std::min((double)boxW / content.width, (double)boxH / content.height) * (zoom > 1 ? zoom : 1.0)
                                              : peek::fitScale(content.width, content.height, (int)boxW, (int)boxH, zoom);
             if (content.kind != Kind::Media && content.thumbnail && scale > 1.0 && zoom <= 1.0) scale = std::min(scale, 1.0);
             float w = (float)(content.width * scale), h = (float)(content.height * scale);
-            float cx = (box.left + box.right) / 2.f + panX, cy = (box.top + box.bottom) / 2.f + panY - (content.kind == Kind::Media ? px(27) : 0);
+            float cx = (box.left + box.right) / 2.f + panX, cy = (box.top + box.bottom) / 2.f + panY;
             auto dest = D2D1::RectF(cx - w / 2.f, cy - h / 2.f, cx + w / 2.f, cy + h / 2.f);
             if (content.kind == Kind::Pdf && !content.thumbnail) c.fill(dest, 2, D2D1::ColorF(1.f, 1.f, 1.f, std::clamp(contentAmount, 0.f, 1.f)));
             auto mode = scale < 1.0 ? D2D1_BITMAP_INTERPOLATION_MODE_LINEAR : D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR;
-            ID2D1BitmapBrush* brush = nullptr;
-            bool rounded = (content.kind == Kind::Media || (content.kind == Kind::Image && !content.thumbnail)) && (zoom <= 1.0) && !maximized;
-            if (rounded)
-                rt->CreateBitmapBrush(picture, D2D1::BitmapBrushProperties(D2D1_EXTEND_MODE_CLAMP, D2D1_EXTEND_MODE_CLAMP, mode), &brush);
-            if (brush) {
-                brush->SetTransform(D2D1::Matrix3x2F::Scale((float)scale, (float)scale) * D2D1::Matrix3x2F::Translation(dest.left, dest.top));
-                brush->SetOpacity(std::clamp(contentAmount, 0.f, 1.f));
-                float radius = ui::radius::Card * s;
-                rt->FillRoundedRectangle(D2D1::RoundedRect(dest, radius, radius), brush);
-                brush->Release();
-            } else rt->DrawBitmap(picture, dest, std::clamp(contentAmount, 0.f, 1.f), mode);
+            rt->DrawBitmap(picture, dest, std::clamp(contentAmount, 0.f, 1.f), mode);
         }
     } else if (content.kind == Kind::Media) {
         icon(c, audioFile() ? 0xE8D6 : 0xE714, (box.left + box.right) / 2, (box.top + box.bottom) / 2 - 40 * s, 42 * s, c.fg(.4f));
@@ -948,7 +1039,7 @@ static void fitToContent(bool force = false) {
     int workH = (int)(mi.rcWork.bottom - mi.rcWork.top);
     int maxW = std::max(px(400), (int)(workW * 0.82));
     int maxH = std::max(px(240), (int)(workH * 0.82));
-    int minW = px(400);
+    int minW = px(360);
     int minH = px(220);
     int titleH = px(HeaderH);
 
@@ -961,6 +1052,14 @@ static void fitToContent(bool force = false) {
         double scale = std::min({1.0, availW / content.width, availH / content.height});
         int fitW = std::max(1, (int)std::round(content.width * scale));
         int fitH = std::max(1, (int)std::round(content.height * scale));
+        if (fitW < minW) {
+            fitW = minW;
+            fitH = std::min((int)std::round(minW * ((double)content.height / content.width)), (int)availH);
+        }
+        if (fitH < minH - titleH) {
+            fitH = minH - titleH;
+            fitW = std::min((int)std::round((minH - titleH) * ((double)content.width / content.height)), (int)availW);
+        }
         targetW = std::clamp(fitW, minW, maxW);
         targetH = std::clamp(fitH + titleH, minH, maxH);
     } else if (content.kind == Kind::Media && audioFile()) {
