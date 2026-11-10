@@ -87,8 +87,8 @@ static void pages(const std::wstring& exeFolder) {
     check(apply(config.c_str(), *layout, L"grid") && valueOf(config.c_str(), *layout) == L"grid", "a choice is written to the INI");
     check(!apply(config.c_str(), *layout, L"nonsense") && valueOf(config.c_str(), *layout) == L"grid", "a value outside the choices is refused");
     check(!apply(config.c_str(), *gap, L"9999") && valueOf(config.c_str(), *gap) == gap->fallback, "a number outside its range is refused");
-    check(stepped(*gap, L"10", 1) == L"15" && stepped(*gap, L"2", -1) == L"0" && stepped(*gap, L"100", 1) == L"100", "a number steps and stays in range");
-    check(apply(config.c_str(), *gap, stepped(*gap, valueOf(config.c_str(), *gap), 1)) && ini(config.c_str(), L"windows", L"gap", L"") == L"15", "a stepped number is written");
+    check(stepped(*gap, L"10", 1) == L"11" && stepped(*gap, L"1", -1) == L"0" && stepped(*gap, L"0", -1) == L"0" && stepped(*gap, L"100", 1) == L"100", "a number steps and stays in range");
+    check(apply(config.c_str(), *gap, stepped(*gap, valueOf(config.c_str(), *gap), 1)) && ini(config.c_str(), L"windows", L"gap", L"") == L"11", "a stepped number is written");
     DeleteFileW(config.c_str());
     // colours: one system colour for every plaque in high contrast
     ui::Style st;
@@ -226,12 +226,9 @@ static void guideUi(const std::wstring& exe, const std::wstring& folder, const s
         check(ini(config.c_str(), L"windows", L"tiling", L"0") == L"1", "and writes it back");
         send(g.window, WM_APP + 94, 301, 3); // layout, third option
         check(ini(config.c_str(), L"windows", L"layout", L"") == L"columns", "a choice in the window writes the INI");
-        send(g.window, WM_APP + 94, 302, 1); // gap +5
-        check(ini(config.c_str(), L"windows", L"gap", L"") == L"15", "a stepper in the window writes the INI");
-        send(g.window, WM_APP + 94, 302, -1);
-        send(g.window, WM_APP + 94, 302, -1);
-        send(g.window, WM_APP + 94, 302, -1);
-        send(g.window, WM_APP + 94, 302, -1);
+        send(g.window, WM_APP + 94, 302, 1); // gap +1
+        check(ini(config.c_str(), L"windows", L"gap", L"") == L"11", "a stepper in the window writes the INI");
+        for (int press = 0; press < 12; ++press) send(g.window, WM_APP + 94, 302, -1); // 11 down to 0 in steps of one
         check(ini(config.c_str(), L"windows", L"gap", L"") == L"0", "the stepper stops at its lower limit");
         check(prop(g.window, L"Failed") == 0, "no save failed");
         // search narrows the list

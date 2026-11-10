@@ -33,6 +33,7 @@ static void execute() {
     if (!results.empty()) {
         auto target = apps[results[selected]].target;
         if (target == L"action:settings") { openSettings(); return; }
+        if (target.rfind(L"action:setting:", 0) == 0) { openSettings(_wtoi(target.c_str() + 15)); return; } // a NotNow setting found by name: its page
         if (target == L"action:snip") { hideNow(); openFlyout(L"NotNowSnip.exe", L""); return; } // the launcher must not be in the shot
         if (target == L"action:group-windows") {
             if(menuOpen)return;
@@ -173,6 +174,7 @@ static std::wstring hintText() {
     return tr::get(tr::Hints);
 }
 static const wchar_t* kindOf(const std::wstring& target) {
+    if (target.rfind(L"action:setting:", 0) == 0) return tr::pick(L"NotNow setting", L"Настройка NotNow");
     if (target.rfind(L"action:", 0) == 0) return tr::get(tr::KindAction);
     if (target.rfind(L"ms-settings:", 0) == 0) return tr::get(tr::KindWinSettings);
     if (target.rfind(L"store:", 0) == 0) return tr::get(tr::KindStore);
