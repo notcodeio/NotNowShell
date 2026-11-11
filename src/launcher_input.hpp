@@ -98,7 +98,15 @@ static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             HGDIOBJ old = SelectObject(dc, theme.font);
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, ui::blend(theme.bg, theme.fg, 45));
-            DrawTextW(dc, tr::get(tr::SearchPlaceholder), -1, &area, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            // The full sentence if it fits the box, else a shorter one, a word at last: never a sentence cut in the middle.
+            const wchar_t* options[] = {tr::get(tr::SearchPlaceholder), tr::pick(L"Search apps and files", L"Найти программу или файл"),
+                                        tr::pick(L"Search apps", L"Найти программу"), tr::pick(L"Search", L"Поиск")};
+            const wchar_t* chosen = options[3];
+            for (auto option : options) {
+                SIZE size{};
+                if (GetTextExtentPoint32W(dc, option, (int)wcslen(option), &size) && size.cx <= area.right - area.left) { chosen = option; break; }
+            }
+            DrawTextW(dc, chosen, -1, &area, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
             SelectObject(dc, old);
             ReleaseDC(w, dc);
         }

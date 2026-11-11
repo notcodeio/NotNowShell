@@ -13,14 +13,20 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     const float fade = mode == 2 ? .55f : 1.f;
     auto inkOf = [&](float a) { return render::color(base, a * fade); };
     auto ink = inkOf(alpha);
+    // Letters and digits are centred by their capitals (render::capShift), so they stand on the same line as the glyph beside them.
+    auto lift = [&](float size) { return (LONG)lroundf(render::capShift(device.write, fontFace.c_str(), DWRITE_FONT_WEIGHT_SEMI_BOLD, size)); };
     auto percent = [&](int value, D2D1_COLOR_F color) {
-        RECT box{(LONG)(text.x - cell / 2.f), (LONG)(text.y - cell / 2.f), (LONG)(text.x + cell / 2.f), (LONG)(text.y + cell / 2.f)};
-        render::text(dc, device.write, std::to_wstring(value) + L"%", box, fontFace.c_str(), ui::font::scaled(vertical() ? 10.f : 11.5f) * s,
+        float size = ui::font::scaled(vertical() ? 10.f : 11.5f) * s;
+        LONG down = lift(size);
+        RECT box{(LONG)(text.x - cell / 2.f), (LONG)(text.y - cell / 2.f) + down, (LONG)(text.x + cell / 2.f), (LONG)(text.y + cell / 2.f) + down};
+        render::text(dc, device.write, std::to_wstring(value) + L"%", box, fontFace.c_str(), size,
                      DWRITE_FONT_WEIGHT_SEMI_BOLD, color, DWRITE_TEXT_ALIGNMENT_CENTER);
     };
     if (i.kind == Indicator::Layout) {
-        RECT box{(LONG)(cx - cell / 2.f + 1 * s), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f - 1 * s), (LONG)(cy + cell / 2.f)};
-        render::text(dc, device.write, i.text, box, fontFace.c_str(), ui::font::scaled(11.5f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink,
+        float size = ui::font::scaled(11.5f) * s;
+        LONG down = lift(size);
+        RECT box{(LONG)(cx - cell / 2.f + 1 * s), (LONG)(cy - cell / 2.f) + down, (LONG)(cx + cell / 2.f - 1 * s), (LONG)(cy + cell / 2.f) + down};
+        render::text(dc, device.write, i.text, box, fontFace.c_str(), size, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink,
                      DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
@@ -41,9 +47,10 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         float mx = (icon.x + text.x) / 2.f, my = (icon.y + text.y) / 2.f;
         float w = vertical() ? cell : 2.f * cell, h = vertical() ? 2.f * cell : cell;
         float size = ui::font::scaled(vertical() ? 10.f : 11.5f) * s; // the size of the other widgets' text (layout code, percentages)
+        LONG down = lift(size);
         for (int row = 0; row < 2; ++row) {
             float top = my - h / 2.f + row * h / 2.f;
-            RECT box{(LONG)(mx - w / 2.f), (LONG)top, (LONG)(mx + w / 2.f), (LONG)(top + h / 2.f)};
+            RECT box{(LONG)(mx - w / 2.f), (LONG)top + down, (LONG)(mx + w / 2.f), (LONG)(top + h / 2.f) + down};
             render::text(dc, device.write, row ? i.text2 : i.text, box, fontFace.c_str(), size, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                          ink, DWRITE_TEXT_ALIGNMENT_CENTER); // the same ink as the other widgets (no accent download line)
         }
@@ -54,7 +61,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         int levels[3] = {i.cpu, i.memory, i.gpuKnown ? i.gpu : -1};
         for (int b = 0; b < 3; ++b) {
             float x = left + b * (barW + gap);
-            render::fillRound(dc, D2D1::RectF(x, bottom - barH, x + barW, bottom), 2.f * s, render::color(theme.fg, .16f * alpha));
+            render::fillRound(dc, D2D1::RectF(x, bottom - barH, x + barW, bottom), 2.f * s, render::color(theme.fg, .26f * alpha)); // the empty track must read on a dark bar
             if (levels[b] < 0) continue;
             float h = (float)sysmon::barHeight(levels[b], (int)barH, std::max(2, (int)(2 * s)));
             if (h > 0) render::fillRound(dc, D2D1::RectF(x, bottom - h, x + barW, bottom), 2.f * s,

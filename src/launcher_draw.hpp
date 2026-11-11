@@ -33,6 +33,49 @@ static size_t fieldPositionAt(int x, int y) {
     size_t at = m.textPosition + (trailing ? m.length : 0);
     return std::min(at, field.text.size());
 }
+static float textWidth(const std::wstring& text, float size, DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_NORMAL) {
+    IDWriteTextFormat* format = nullptr;
+    IDWriteTextLayout* layout = nullptr;
+    float width = 0.f;
+    if (device.write && SUCCEEDED(device.write->CreateTextFormat(fontFace.c_str(), nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", &format))) {
+        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        if (SUCCEEDED(device.write->CreateTextLayout(text.c_str(), (UINT32)text.size(), format, 100000.f, 100.f, &layout))) {
+            DWRITE_TEXT_METRICS metrics{};
+            layout->GetMetrics(&metrics);
+            width = metrics.widthIncludingTrailingWhitespace;
+        }
+    }
+    render::release(layout);
+    render::release(format);
+    return width;
+}
+// The search hint that fits the box: the full sentence, a shorter one, then a word; an ellipsis only as the last resort.
+static std::wstring placeholderFor(float room, float size) {
+    std::wstring options[] = {tr::get(tr::SearchPlaceholder), tr::pick(L"Search apps and files", L"Найти программу или файл"),
+                              tr::pick(L"Search apps", L"Найти программу"), tr::pick(L"Search", L"Поиск")};
+    for (auto& option : options)
+        if (textWidth(option, size) <= room) return option;
+    return options[3];
+}
+// The key hints are "key — action" pieces joined by " · ": when the line is too long whole pieces go from the end, never half of one.
+static std::wstring hintFor(const std::wstring& full, float room, float size) {
+    if (textWidth(full, size) <= room) return full;
+    const std::wstring joint = L" · ";
+    std::vector<std::wstring> parts;
+    for (size_t at = 0;;) {
+        auto next = full.find(joint, at);
+        parts.push_back(full.substr(at, next == std::wstring::npos ? next : next - at));
+        if (next == std::wstring::npos) break;
+        at = next + joint.size();
+    }
+    while (parts.size() > 1) {
+        parts.pop_back();
+        std::wstring text;
+        for (size_t i = 0; i < parts.size(); ++i) text += (i ? joint : L"") + parts[i];
+        if (textWidth(text, size) <= room) return text;
+    }
+    return parts[0];
+}
 static void drawField(ID2D1RenderTarget* rt, float s) {
     if (!glassOn || !fieldVisible) return;
     RECT fr = fieldRect();
@@ -63,7 +106,7 @@ static void drawField(ID2D1RenderTarget* rt, float s) {
                                   render::color(theme.accent, .38f));
     }
     if (field.text.empty())
-        render::text(rt, device.write, tr::get(tr::SearchPlaceholder), fr, fontFace.c_str(), ui::font::scaled(18) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.45f)));
+        render::text(rt, device.write, placeholderFor(width - pad, ui::font::scaled(18) * s), fr, fontFace.c_str(), ui::font::scaled(18) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.45f)));
     else {
         ID2D1SolidColorBrush* ink = nullptr;
         rt->CreateSolidColorBrush(render::color(theme.fg), &ink);
@@ -243,7 +286,7 @@ static bool drawDirect() {
     shadeAt(press.of(PressGear), gbox, ui::radius::Button * s);
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Settings, gbox, s * .8f,
                  gearHot > .01f ? render::color(theme.accent, .7f + .3f * gearHot) : render::color(theme.fg, soft(.72f)));
-    render::text(rt, write, hintText(), footer, face,
+    render::text(rt, write, hintFor(hintText(), (float)(footer.right - footer.left), ui::font::scaled(12) * s), footer, face,
                  ui::font::scaled(12) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.7f)));
     // Power button: soft square that lights up under the pointer (and while its menu is open).
     auto pbox = ui::pressedBox(render::rect(power), press.of(PressPower), s);
