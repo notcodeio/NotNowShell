@@ -79,6 +79,7 @@ enum {
     PageBack = 40, // the arrow in the header of the Display page
     NightSwitch = 41, NightWarmth = 42, NightCard = 43, // the night light block of the Display page
     FilterChoice = 44,                                  // + quick::Filter: None, Gray, Invert
+    DisplaySettings = 48,                               // the last row of the Display page: Windows' own display settings
     SectionTitle = 560,                                 // + the block: the small headings over the blocks of the Display page
     ScreenCard = 600, ScreenSlider = 620                // + the index of the screen (MaxScreens)
 };
@@ -999,6 +1000,8 @@ static void layoutDisplay() {
         y += px(40) + px(8);
     }
     y += px(4);
+    items.push_back({RECT{0, y, w, y + px(40)}, DisplaySettings}); // like "Windows settings" under the main page
+    y += px(40);
     contentHeight = y;
     hot.resize(items.size(), 0.f);
     SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
@@ -1059,7 +1062,7 @@ static int displayGroupOf(int id) {
     if (id == SectionTitle || isScreenCard(id) || isScreenSlider(id)) return 1;
     if (id == SectionTitle + 1 || id == NightCard || id == NightSwitch || id == NightWarmth) return 2;
     if (id == SectionTitle + 2 || isFilterChoice(id)) return 3;
-    return 4;
+    return 4; // the settings row
 }
 // Rows that belong together come in together (the calendar is one group, not 42 steps).
 static int groupOf(const Item& item) {
@@ -1537,6 +1540,11 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             ui::pressShade(c, box, ui::radius::Base, held);
             glyph(c, Customize, (box.left + box.right) / 2, cy, 9 * s, c.fg(.55f + .4f * amount));
+        } else if (item.id == DisplaySettings) {
+            ui::divider(c, 0, (float)r.right, (float)item.box.top);
+            ui::pressShade(c, box, ui::radius::Base, held);
+            c.text(tr::pick(L"Windows display settings", L"Настройки экрана Windows"), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
+                   c.accent(lerp(ui::alpha::TextDim, 1.f, amount)), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id == OpenSettings) {
             ui::divider(c, 0, (float)r.right, (float)item.box.top);
             ui::pressShade(c, box, ui::radius::Base, held);
@@ -2148,6 +2156,10 @@ static void activate(int id) {
             return;
         case PageBack:
             openPage(PageQuick);
+            return;
+        case DisplaySettings:
+            launchNow(window, L"ms-settings:display");
+            startClose();
             return;
     }
     relayout();
