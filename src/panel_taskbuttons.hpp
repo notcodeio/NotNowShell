@@ -48,7 +48,9 @@ static HWND pinProxy(Panel* p, int index) {
     wc.hInstance = instance;
     wc.lpszClassName = L"NotNow.PinProxy";
     RegisterClassW(&wc);
-    auto name = pins::shell::displayName(pinList[index].target);
+    auto& exe = pinList[index].exe;
+    bool explorer = exe.size() >= 13 && exe.compare(exe.size() - 13, 13, L"\\explorer.exe") == 0;
+    auto name = explorer ? std::wstring(tr::pick(L"File Explorer", L"Проводник")) : pins::shell::displayName(pinList[index].target);
     proxy = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
     if (proxy) {
         SetPropW(proxy, L"NotNow.PinIndex", (HANDLE)(INT_PTR)(index + 1));

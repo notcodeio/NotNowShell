@@ -180,7 +180,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                                     : overClock ? tr::pick(L"Calendar and notifications", L"Календарь и уведомления")
                                     : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Авто-раскладка включена. Нажмите, чтобы приостановить")
                                             : tr::pick(L"Windows are free. Click to tile them", L"Окна свободны. Нажмите, чтобы разложить");
-                if (target >= 0 && previewOn && !editing && !p->dragging) {
+                // A pin that is not running has only its stand-in window: its name, not an empty preview of it.
+                if (target >= 0 && previewOn && !editing && !p->dragging && !isPinProxy(p->tasks[target])) {
                     p->tip.leave();
                     std::vector<ui::TaskPreview::Item> items;
                     for (auto member : windowsOf(p, p->tasks[target])) items.push_back({member, title(member), isForegroundRoot(member)});
