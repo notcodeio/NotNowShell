@@ -94,7 +94,8 @@ enum Command {
     RestoreExplorer = 301,
     RestartSafe = 302,   // restart this core in safe mode (safe_mode.hpp)
     RestartNormal = 303, // restart it normally
-    ActivateTask = 310   // 310..318: the panel button N (Win+N when [keys] winNumbersTasks=1); the panel handles it
+    ActivateTask = 310,  // 310..318: the panel button N (Win+N when [keys] winNumbersTasks=1); the panel handles it
+    EditPanel = 320      // the panel's edit mode (Settings > Panel > Edit the panel); the panel handles it
 };
 struct Host {
     HWND window;

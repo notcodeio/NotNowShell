@@ -74,6 +74,11 @@ static void menu(HWND w) {
         auto current = ini(host.config, L"windows", L"layout", L"master");
         for (size_t i = 0; i < layout.sub.size() && i < 7; ++i)
             if (!_wcsicmp(current.c_str(), names[i])) layout.sub[i].detail = L"✓";
+        // Owner, R7 (11.11.2026): four simple layouts; smart, ribbon and groups only while one of them is the layout in force
+        std::vector<MenuItem> shown;
+        for (size_t i = 0; i < layout.sub.size() && i < 7; ++i)
+            if (i < 4 || !layout.sub[i].detail.empty()) shown.push_back(layout.sub[i]);
+        layout.sub = shown;
     }
     MenuItem quit = item(Quit, tr::MenuQuit);
     quit.danger = true;

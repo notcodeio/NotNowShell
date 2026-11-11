@@ -356,6 +356,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 auto ease = [&](float& value, bool on) { busy |= ui::approach(value, on ? 1.f : 0.f, dt, ui::time::Hover); };
                 ease(p->clockAmount, p->clockOver);
                 ease(p->modeAmount, p->modeHot);
+                if (p->glide < 1.f) { // the current-desktop highlight on its way to the new number
+                    p->glide = ui::reducedMotion() ? 1.f : std::min(1.f, p->glide + dt / ui::time::Hover);
+                    busy = true;
+                }
                 for (auto& item : p->hoverAmounts) ease(item.second, item.first == p->hoverKey);
                 busy |= p->press.step(dt, ui::reducedMotion());
                 for (auto& shift : p->blockShift) // parts that changed place in the editor glide in (about 60 ms to settle)

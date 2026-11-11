@@ -240,8 +240,14 @@ static void compose() {
             tr::forced() = tr::russian() ? 1 : 2; // the same name in the other language, so both find it
             auto other = preferences::fieldName(field);
             tr::forced() = languageNow;
-            apps.push_back({name, L"action:setting:" + std::to_wstring(field.group)});
-            apps.back().alias = other + L" " + preferences::groupName(field.group);
+            int page = field.group; // a row shown on another page (block K) opens that page; a row left to the INI is not offered
+            if (preferences::offPage(field)) {
+                if (field.section == L"ui") page = preferences::AboutGroup;
+                else if (field.section == L"explorer" || field.section == L"modules") page = preferences::AdvancedGroup;
+                else if (field.section != L"appearance" && field.section != L"clock") continue; // the panel's look: the Panel page and its editor
+            }
+            apps.push_back({name, L"action:setting:" + std::to_wstring(page)});
+            apps.back().alias = other + L" " + preferences::groupName(page);
         }
         tr::forced() = languageNow;
     }

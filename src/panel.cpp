@@ -158,6 +158,9 @@ struct Panel {
     bool clockOver = false, clockPressed = false; // the clock opens the notification centre
     ui::Press press; // the held element (PressClock, PressMode, PressSpace + i, PressTask + i): the ui::press rule, drawn by timer 6
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
+    // The highlight of the current desktop glides from the old number to the new one (Hover, 120 ms; block L2):
+    // `glideFrom` is where it started (a cell index, fractional while a glide was cut short), `glide` 0..1 the progress.
+    float glideFrom = -1.f, glide = 1.f;
     int hoverKey = ui::Press::None;
     std::map<int, float> hoverAmounts;
     // `slide` is the displayed offset (0 in place, 1 outside), not a linear progress that changes meaning on reversal.
@@ -533,6 +536,13 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         activateNumber((int)a - ActivateTask);
         return;
     }
+    if (m == EV_COMMAND && (int)a == EditPanel) { // asked by the settings page: the same edit mode as the panel's menu
+        if (!panels.empty() && panels.front()->direct && device.ready()) {
+            editPreviousFocus = GetForegroundWindow();
+            setEditing(true);
+        }
+        return;
+    }
     if (m == tasknotify::shellMessage() || m == tasknotify::OverlayMessage || m == tasknotify::ProgressValueMessage || m == tasknotify::ProgressStateMessage) {
         if (m == tasknotify::OverlayMessage) taskNotifications.setOverlay((HWND)a,(HICON)b);
         else if (m == tasknotify::ProgressStateMessage) taskNotifications.setProgressState((HWND)a,(int)b);
@@ -673,6 +683,13 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                          GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN), SWP_NOACTIVATE);
     }
     if (m == EV_STATUS) {
+        if ((int)a != current)
+            for (auto p : panels) { // start the glide from wherever the highlight is now
+                float shown = p->glideFrom < 0 ? (float)current : p->glideFrom + (current - p->glideFrom) * motion::ease(p->glide);
+                p->glideFrom = shown;
+                p->glide = ui::reducedMotion() ? 1.f : 0.f;
+                SetTimer(p->w, 6, 15, nullptr);
+            }
         current = (int)a;
         tiled = (b & 1) != 0;
         ribbonMode = (b & 2) != 0; // the wheel then scrolls the ribbon instead of switching workspaces

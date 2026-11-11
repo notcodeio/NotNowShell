@@ -104,22 +104,15 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
         check(found != rows.end(), "settings field exists");
         page.selected = (int)(found - rows.begin());
     };
-    select(L"preset");
+    { // the ready-made sets switch to the smart layout: off the page since the four simple layouts (owner, R7, 11.11.2026)
+        auto rows = page.entries();
+        check(std::none_of(rows.begin(), rows.end(), [](auto field) { return field->key == L"preset"; }), "the preset row is not on the Windows page");
+    }
     for (auto& field : preferences::fields())
         if (field.key == L"smartInsertion")
             check(preferences::choiceLabel(field, L"auto") == tr::get(tr::SmartAdaptive),
                   "adaptive split is not mislabeled as following Windows");
-    for (auto name : {L"comfortable", L"compact", L"spacious"}) {
-        page.adjust(1);
-        check(page.flush(), "preset writes atomically");
-        auto expected = preferences::tilingPreset(name);
-        check(ini(host.config, L"windows", L"preset") == name &&
-                  ini(host.config, L"windows", L"layout") == L"smart" &&
-                  number(host.config, L"windows", L"gap", -1, -1, 100) == expected.gap &&
-                  number(host.config, L"windows", L"smartMinWidth", -1, -1, 1600) == expected.width &&
-                  number(host.config, L"windows", L"smartMinHeight", -1, -1, 1200) == expected.height,
-              "preset applies consistent layout and constraints");
-    }
+    WritePrivateProfileStringW(L"windows", L"preset", L"spacious", host.config); // a preset set before (or by hand in the INI)
     select(L"gap");
     page.adjust(1);
     check(page.flush() && ini(host.config, L"windows", L"preset") == L"manual",
@@ -130,7 +123,7 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
               ini(host.config, L"appearance", L"background") == L"181B24" &&
               ini(host.config, L"keys", L"modifier") == L"ctrlalt",
           "section reset preserves unknown keys and unrelated sections");
-    page.group = preferences::AdvancedGroup; // directional focus keys live on the Advanced page (5.11.2026)
+    page.enter(preferences::AdvancedGroup); // directional focus keys live on the Advanced page (5.11.2026), under its "More settings": opened for them
     select(L"focusLeft");
     page.adjust(0, true);
     page.key(VK_LEFT, MOD_CONTROL | MOD_ALT);
@@ -160,6 +153,10 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
         check(page.group == g, "entered settings group");
         check(page.count() > 0, "settings group has rows");
         page.key(VK_ESCAPE);
+        if (preferences::underMore(g)) { // a page behind "More" steps back to that list first, on its own row
+            check(page.group == preferences::MoreGroup, "back from a page behind More returns to More");
+            page.key(VK_ESCAPE);
+        }
         check(page.group == -1, "back returns to root menu");
         check(page.selected == preferences::rootRow(g), "selected preserves exited group index");
         for (int i = 0; i < page.count(); ++i) {

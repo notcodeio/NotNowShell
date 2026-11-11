@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <climits>
+#include <initializer_list>
 #include <cwctype>
 #include <string>
 #include <utility>
@@ -63,7 +64,7 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"tiling", L"1", Kind::Toggle},
         {1, L"windows", L"gap", L"10", Kind::Number, 0, 100},
         {1, L"windows", L"layout", L"master", Kind::Choice, 0, 0, {L"master", L"grid", L"columns", L"monocle", L"smart", L"ribbon",L"groups"}},
-        {1, L"windows", L"preset", L"manual", Kind::Preset, 0, 0, {L"manual", L"comfortable", L"compact", L"spacious"}},
+        {NoPage, L"windows", L"preset", L"manual", Kind::Preset, 0, 0, {L"manual", L"comfortable", L"compact", L"spacious"}}, // off the page (R7, 11.11.2026): a preset also picks the smart layout
         {1, L"windows", L"masterPercent", L"58", Kind::Number, 20, 80},
         {1, L"windows", L"workspaces", L"5", Kind::Number, 1, 9},
         {1, L"windows", L"activeBorder", L"1", Kind::Toggle},
@@ -226,6 +227,44 @@ inline wchar_t listSeparator(const Field& field) {
 inline constexpr int RulesGroup = 6; // the window rules page: rows are built by the page, not listed in fields()
 inline constexpr int ThemesGroup = 7; // the theme gallery: rows are built by the page from the theme packs on disk (theme_pack.hpp)
 inline constexpr int AboutGroup = 11; // the About page: version, language, licenses; rows are built by the page too
+// Pages of the settings tree that hold no fields of their own (block K of the 11.11.2026 review): "Give Windows back" lists
+// what NotNow changed with a way back for each, "More" leads to the pages an ordinary user rarely needs.
+inline constexpr int RestoreGroup = 15, MoreGroup = 16;
+// The pages behind "More", in this order (the guide is a row of its own after them).
+inline constexpr int MoreOrder[] = {RulesGroup, PrivacyGroup, ExperimentalGroup, AdvancedGroup, AboutGroup};
+inline bool underMore(int group) {
+    for (int g : MoreOrder) if (g == group) return true;
+    return false;
+}
+// A page shows at most this many rows at the top; the rest wait under a folded "More settings (N)" row.
+inline constexpr int TopRows = 6;
+inline bool fieldIs(const Field& field, const wchar_t* section, std::initializer_list<const wchar_t*> keys) {
+    if (field.section != section) return false;
+    for (auto key : keys) if (field.key == key) return true;
+    return false;
+}
+// Rows that stay valid settings (the INI, themes, reset, the launcher's settings search) but are not listed on their page:
+// the look of the panel is edited in the panel editor, a few tuning numbers are left to the INI, and three rows are shown
+// on another page (the language on About; the Start menu and the window and tray modules on Advanced).
+inline bool offPage(const Field& field) {
+    return fieldIs(field, L"appearance", {L"panelOpacity", L"panelMargin", L"panelRadius", L"panelLength", L"panelLengthPercent", L"panelAlign"}) ||
+           fieldIs(field, L"clock", {L"seconds", L"date", L"hour12"}) || fieldIs(field, L"launcher", {L"refreshSeconds", L"fileIndexMft"}) ||
+           fieldIs(field, L"windows", {L"motionLimit", L"smartMinWidth", L"smartMinHeight", L"ribbonPercent"}) ||
+           fieldIs(field, L"ui", {L"language"}) || fieldIs(field, L"explorer", {L"startMenu"}) || fieldIs(field, L"modules", {L"windows", L"tray"});
+}
+// Rows of a page that go under "More settings" whatever their number: the things people change least (the table of block K).
+inline bool secondary(const Field& field) {
+    if (field.group == 2) return !fieldIs(field, L"keys", {L"emergency", L"modifier", L"launcher", L"settings", L"overview", L"quick"});
+    return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity"}) ||
+           fieldIs(field, L"wallpapers", {L"fit", L"liveWallpaper", L"livePause"}) ||
+           fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"corners", L"inactiveOpacity", L"motion", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
+           field.section == L"mouse" || fieldIs(field, L"keys", {L"winNumbersTasks"}) ||
+           fieldIs(field, L"launcher", {L"webSearch", L"width", L"iconShape", L"iconRadius", L"fileIndexDrives", L"fileIndexExclude"}) ||
+           fieldIs(field, L"tray", {L"collapse"});
+}
+// The four layouts an ordinary user is offered (owner, R7: "four simple ones"); smart, ribbon and groups stay valid values
+// and are shown ticked when the INI already holds one of them.
+inline bool simpleLayout(const std::wstring& value) { return value == L"master" || value == L"grid" || value == L"columns" || value == L"monocle"; }
 inline std::vector<std::wstring> listItems(const std::wstring& text, wchar_t separator) {
     std::vector<std::wstring> items;
     for (size_t p = 0; p <= text.size();) {

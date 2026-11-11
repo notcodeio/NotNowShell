@@ -59,7 +59,6 @@ constexpr float Scale = motion::PressScale;
 namespace time { // seconds; the three speeds every window shares (fast = hover, base = open, slow = large moves)
 constexpr float Fast = motion::Fast, Base = motion::Base, Slow = motion::Slow;
 constexpr float Hover = Fast, Open = motion::Open, Close = motion::Close, Press = motion::PressTime; // every window opens in Open and closes in Close
-constexpr float Notice = .26f; // notification card slide-in
 }
 namespace popuprule { // one rule for every popup (menu, tooltip, flyouts, launcher, tray drawer): fade plus a slide towards its edge
 constexpr float Slide = motion::Slide; // px at 96 dpi
