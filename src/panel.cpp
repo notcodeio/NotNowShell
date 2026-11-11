@@ -104,7 +104,8 @@ struct Panel {
     float blockShift[panel::BlockCount]{};
     long blockPos[panel::BlockCount]{};
     bool blockPosKnown = false;
-    std::wstring shownTitle; // the window title the bar last drew (Block::Title); the title timer repaints when it changes
+    std::wstring shownTitle; // the window title on the bar (Block::Title is a switch only: the name sits inside the button of the window in front)
+    int titleTask = -1, titleExtra = 0; // the button of the window in front that carries the name, and how many pixels it is wider than a plain one
     long grabOffset = 0, pointerAxis = 0;
     float heldPos = 0; // where the held part is drawn along the bar: eases toward the pointer every frame (a mouse reports less often than the screen refreshes)
     int heldFor = -1;  // the part `heldPos` belongs to
@@ -551,6 +552,8 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         for (auto q : panels) {
             q->coverAt = 0;
             autoHideTick(q);
+            updatePanelLayout(q); // the button of the window in front carries its name: it moves with the focus
+            InvalidateRect(q->w, nullptr, FALSE);
         }
     }
     if (m == EV_GAME) {

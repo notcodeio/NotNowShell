@@ -257,13 +257,43 @@ static bool stepHeld(Panel* p, float dt) {
 }
 static void updatePanelLayout(Panel* p) {
     p->layout = layoutFor(p);
+    p->titleTask = -1;
+    p->titleExtra = 0;
+    bool titleOn = !panel::isVertical(edge) && !(partsHidden & (1u << (int)panel::Block::Title));
+    p->shownTitle.clear();
+    if (titleOn && !gameFront) {
+        // The name of the window in front sits inside its button, right after the icon: the button grows into the free room behind the last one.
+        auto text = frontTitle();
+        p->shownTitle = text; // what was read, shown or not: the title timer compares against it
+        auto& tasks = p->layout.tasks;
+        int index = -1;
+        for (size_t i = 0; i < tasks.size() && i < p->tasks.size() && index < 0; ++i)
+            if (buttonFocused(p, p->tasks[i])) index = (int)i;
+        if (!text.empty() && index >= 0) {
+            int pad = MulDiv(10, p->dpi, 96), step = MulDiv(24, p->dpi, 96);
+            int free = p->layout.block[(int)panel::Block::Tasks].right - MulDiv(4, p->dpi, 96) - tasks.back().right;
+            int width = 0;
+            if (auto dc = GetDC(p->w)) {
+                auto old = SelectObject(dc, p->theme.font);
+                SIZE size{};
+                if (GetTextExtentPoint32W(dc, text.c_str(), (int)text.size(), &size)) width = size.cx;
+                SelectObject(dc, old);
+                ReleaseDC(p->w, dc);
+            }
+            int extra = (width + 2 * pad + step - 1) / step * step; // steps of 24 dp: the buttons behind do not twitch with every letter
+            extra = std::min({extra, MulDiv(titleWidth, p->dpi, 96), free});
+            if (extra >= MulDiv(48, p->dpi, 96)) {
+                tasks[index].right += extra;
+                for (size_t j = index + 1; j < tasks.size(); ++j) OffsetRect(&tasks[j], extra, 0);
+                p->titleTask = index;
+                p->titleExtra = extra;
+            }
+        }
+    }
     p->taskRects = p->layout.tasks;
     trackBlockMotion(p);
-    { // the title is read twice a second while the part is on the bar
-        const RECT& t = p->layout.block[(int)panel::Block::Title];
-        if (t.right > t.left && t.bottom > t.top) SetTimer(p->w, TitleTimer, 500, nullptr);
-        else KillTimer(p->w, TitleTimer);
-    }
+    if (titleOn) SetTimer(p->w, TitleTimer, 500, nullptr); // the name changes by itself (a tab, a document): read twice a second
+    else KillTimer(p->w, TitleTimer);
     // Alpha-only margins still receive mouse input across processes. A native region excludes those pixels.
     p->inputShape.apply(p->w,p->layout.bar,panelInputRadius(p,p->layout.bar));
 }
