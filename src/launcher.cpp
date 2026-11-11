@@ -7,6 +7,7 @@
 #include "glyphs.hpp"
 #include "ui_menu.hpp"
 #include "ui_notice.hpp"
+#include "ui_tooltip.hpp"
 #include "vsync.hpp"
 #include "ui_settings_page.hpp"
 #include "ui_tiling_feedback.hpp"
@@ -224,6 +225,9 @@ static RECT plusRect(const RECT& client) {
     int gap = MulDiv(6, dpi, 96);
     return RECT{terminal.left - gap - (terminal.right - terminal.left), terminal.top, terminal.left - gap, terminal.bottom};
 }
+// The names of the four footer buttons on hover (an icon alone does not say what it does): footerHint in launcher_proc.hpp.
+static ui::Tooltip footerTip;
+static int footerTipOn = -1; // which button the card names, -1 none
 static int tab = 0; // index into tabs
 struct TabDef {
     int kind = CatAll;        // Category; CatCustom: the user's own tab
@@ -481,6 +485,8 @@ static void animKick() {
 }
 static void hideWindow() {
     if (!IsWindowVisible(window) || !wantShown) return;
+    footerTip.hideNow();
+    footerTipOn = -1;
     settingsPage.flush();
     settingsPage.pause();
     wantShown = false;
@@ -754,6 +760,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 std::lock_guard<std::mutex> lock(iconLock);
                 releaseIconBitmaps();
             }
+            footerTip.destroy();
             auto left = render::park(device);
             startupLog(host, (L"launcher: GPU given back, references left " + std::to_wstring(left)).c_str());
         }
@@ -832,6 +839,7 @@ extern "C" __declspec(dllexport) void Stop() {
     fallbackGroups.destroy();
     fallbackNotice.destroy();
     fallbackFrame.destroy();
+    footerTip.destroy();
     settingsPage.stop();
     stopScan();
     stopStore();

@@ -1650,13 +1650,6 @@ public:
             default: return L"\uE946";                // info (About)
         }
     }
-    // Plaque colours spread over the theme's own colours (the guide does the same); one system colour in high contrast.
-    COLORREF pagePlaque(int row) const {
-        if (style.contrast) return style.accent;
-        const COLORREF palette[] = {style.accent, style.switchOn, style.warning, style.danger, ui::blend(style.accent, style.danger, 50),
-                                    ui::blend(style.accent, style.switchOn, 50), ui::blend(style.warning, style.danger, 50), ui::blend(style.accent, style.fg, 60)};
-        return palette[(unsigned)row % 8];
-    }
     // Current value of the most important setting of each section, shown on the root list.
     std::wstring summaryFor(int index) const {
         static const wchar_t* keys[GroupCount][2] = {{L"appearance", L"palette"}, {L"windows", L"layout"}, {L"keys", L"modifier"},
@@ -1778,14 +1771,13 @@ public:
                 auto face = iconFace(canvas.write);
                 float plate = 26 * style.s;
                 ui::row(canvas, render::rect(box), groupName(shown), L"", nullptr, false, pressState(index), false, face ? plate + style.px(ui::space::Medium) : 0.f);
-                if (face) { // a coloured plaque with the page's symbol, as in the guide's list
+                if (face) { // the page's symbol in the accent on a 12 % accent plaque: one colour for every page (owner, R5)
                     float left = box.left + style.px(ui::space::Medium), cy = (box.top + box.bottom) / 2.f;
-                    COLORREF fill = pagePlaque(index);
                     auto square = D2D1::RectF(left, cy - plate / 2, left + plate, cy + plate / 2);
-                    canvas.fill(square, 7.f, render::color(fill));
+                    canvas.fill(square, ui::radius::Row, canvas.accent(ui::alpha::Selection));
                     RECT inner{(LONG)square.left, (LONG)square.top, (LONG)square.right, (LONG)square.bottom};
                     render::text(canvas.rt, canvas.write, pageGlyph(shown), inner, face, 14 * style.s, DWRITE_FONT_WEIGHT_NORMAL,
-                                 render::color(skin::onAccent(fill)), DWRITE_TEXT_ALIGNMENT_CENTER);
+                                 canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
                 auto summary = summaryFor(rootGroup(index));
                 if (!summary.empty()) {

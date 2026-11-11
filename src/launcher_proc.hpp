@@ -32,6 +32,25 @@ static void stopWatch() {
         startMenuChange[index] = nullptr;
     }
 }
+// Names the footer button under the pointer (0 plus, 1 terminal, 2 gear, 3 power, -1 none) with its key.
+static void footerHint(const RECT& client, int which) {
+    if (which < 0) {
+        if (footerTipOn >= 0) footerTip.leave();
+        footerTipOn = -1;
+        return;
+    }
+    static ui::Style style;
+    if (which != footerTipOn) style.init(host.config, dpi); // once per button, not on every move
+    footerTipOn = which;
+    RECT box = which == 0 ? plusRect(client) : which == 1 ? terminalRect(client) : which == 2 ? gearRect(client) : powerRect(client);
+    MapWindowPoints(window, nullptr, (POINT*)&box, 2);
+    std::wstring text = which == 0   ? (tabsFull() ? tr::pick(L"New tab: no room for more tabs", L"Новая вкладка: больше не помещается")
+                                                   : tr::pick(L"New tab (Ctrl+T)", L"Новая вкладка (Ctrl+T)"))
+                        : which == 1 ? tr::pick(L"Terminal (Ctrl+Shift+T)", L"Терминал (Ctrl+Shift+T)")
+                        : which == 2 ? tr::pick(L"Settings (Ctrl+,)", L"Настройки (Ctrl+,)")
+                                     : tr::pick(L"Power (Ctrl+P)", L"Питание (Ctrl+P)");
+    footerTip.hover(device, style, text, box, ui::TipSide::Above);
+}
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == StartMenuChanged) {
@@ -217,6 +236,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 plus = PtInRect(&pl, p) != 0;
                 term = PtInRect(&t, p) != 0;
             }
+            footerHint(client, plus ? 0 : term ? 1 : gear ? 2 : over ? 3 : -1);
             if (over != powerOver || gear != gearOver || plus != plusOver || term != terminalOver) {
                 powerOver = over;
                 gearOver = gear;
@@ -235,6 +255,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 press.up();
                 animKick();
             }
+            footerHint({}, -1);
             if (powerOver || gearOver || plusOver || terminalOver) {
                 powerOver = gearOver = plusOver = terminalOver = false;
                 animKick();
@@ -296,6 +317,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_ERASEBKGND: return 1;
         case WM_LBUTTONDOWN:
+            footerTip.hideNow(); // a click opens a menu or a tab: the name card must not sit over it
             if (settingsPage.active) {
                 RECT client;
                 GetClientRect(w, &client);
