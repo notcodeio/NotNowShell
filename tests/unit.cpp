@@ -551,8 +551,8 @@ int main() {
         { // zones: the classic zones (before the windows / the windows / after them) reproduce the one-run bar exactly
             using panel::Block;
             int zones[panel::BlockCount]{};
-            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == L"llccrrr" &&
-                      !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) && !panel::parseZones(L"lllllllll", zones) &&
+            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == L"llccrrrrrrrrrr" &&
+                      !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) && !panel::parseZones(L"lllllllllllllll", zones) &&
                       panel::parseZones(L"lc", zones) && zones[0] == 0 && zones[1] == 1 && zones[2] == 1 && zones[5] == 2,
                   "zones: the zone list parses and formats, a short list keeps the classic place of the rest");
             std::vector<std::vector<Block>> orders = {panel::defaultOrder(),

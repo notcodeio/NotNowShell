@@ -420,6 +420,9 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                                  render::color(t.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
             }
+            if (panel::isWidget((panel::Block)i)) // a tray widget on the bar: its short name (its window is hidden while editing)
+                render::text(dc, write, widgetLabel(panel::widgetOf((panel::Block)i)), r, face, ui::font::scaled(10.5f) * s,
+                             DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
             if (partsHidden & (1u << i)) { // not shown outside edit mode: veiled, and named so it can be told from the others
                 render::fillRound(dc, box, ui::radius::Button * s, render::color(t.bg, .78f));
                 if (!vertical)

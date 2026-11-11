@@ -1,9 +1,11 @@
 #pragma once
 // Part of tray.cpp: indicator context menus, tray strip drawing and window procedure
 // Right click on a module: what each one can do besides its click (device and layout choice, Windows settings).
-static void indicatorMenu(int slot) {
-    if (slot < 0 || slot >= lead()) return;
-    auto kind = indicators[slot].kind;
+// `slot` is the module's place in the tray row, -1 for a widget standing on the bar in a window of its own (tray_satellite.hpp):
+// `at`/`avoid` say where the menu opens, `flyout` where a flyout opened from it hangs.
+static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, POINT flyout, int slot) {
+    const Indicator shown = indicator; // a copy: the modules may be read again while the menu is open
+    auto kind = shown.kind;
     tip.hideNow();
     tipMuted = slot;
     closeDrawer();
@@ -73,11 +75,8 @@ static void indicatorMenu(int slot) {
     ui::Style menuStyle;
     menuStyle.init(host.config, GetDpiForWindow(tray));
     ui::MenuPlacement where;
-    RECT bar{};
-    GetWindowRect(tray, &bar);
-    int along = slotStart(slot) + slotLength(slot) / 2;
-    where.at = vertical() ? POINT{bar.left, bar.top + along} : POINT{bar.left + along, bar.top};
-    where.avoid = bar; // opens on the side of the bar that faces the middle of the screen
+    where.at = at;
+    where.avoid = avoid; // opens on the side of the bar that faces the middle of the screen
     where.hasAvoid = true;
     pressedSlot = -1;
     int id = ui::popup(device, menuStyle, tray, items, where);
@@ -104,7 +103,7 @@ static void indicatorMenu(int slot) {
         writeConfigValue(host.config, L"media", L"mode", L"off");
         command(host, ReloadConfig);
     } else if (id == OpenCard)
-        activateIndicator(slot, false);
+        activateIndicatorAt(shown, flyout, false, slot);
     else if (id == OpenTaskManager)
         run(nullptr, L"taskmgr.exe");
     else if (id) {
@@ -117,6 +116,14 @@ static void indicatorMenu(int slot) {
     }
 }
 // Icons float inside the panel bar: hover pills fade in, icons swell and pop in, the chevron turns as the drawer opens.
+static void indicatorMenu(int slot) {
+    if (slot < 0 || slot >= lead()) return;
+    RECT bar{};
+    GetWindowRect(tray, &bar);
+    int along = slotStart(slot) + slotLength(slot) / 2;
+    POINT at = vertical() ? POINT{bar.left, bar.top + along} : POINT{bar.left + along, bar.top};
+    indicatorMenuAt(indicators[slot], at, bar, flyoutPoint(along), slot);
+}
 static bool drawTray() {
     if (!trayDirect) return false;
     auto dc = acquire(traySurface, tray);

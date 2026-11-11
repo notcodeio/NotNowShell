@@ -39,6 +39,13 @@ static std::wstring partName(panel::Block b) {
         case panel::Block::Tray: return tr::pick(L"Tray icons", L"Значки");
         case panel::Block::Clock: return tr::pick(L"Clock", L"Часы");
         case panel::Block::Title: return tr::pick(L"Window title", L"Заголовок окна");
+        default: break;
+    }
+    if (panel::isWidget(b)) { // a tray widget standing on the bar
+        static const wchar_t* en[panel::WidgetCount] = {L"Keyboard layout", L"Network", L"Network speed", L"Sound", L"Battery", L"Quick settings", L"System load"};
+        static const wchar_t* ru[panel::WidgetCount] = {L"Раскладка", L"Сеть", L"Скорость сети", L"Звук", L"Батарея", L"Быстрые настройки", L"Нагрузка"};
+        int k = (int)b - panel::FirstWidget;
+        return tr::pick(en[k], ru[k]);
     }
     return L"";
 }
@@ -165,6 +172,7 @@ static void moreMenu(Panel* p) {
                 case panel::Block::Tray: entry.label=tr::pick(L"Tray icons",L"Значки");break;
                 case panel::Block::Clock: entry.label=tr::pick(L"Clock",L"Часы");break;
                 case panel::Block::Title: entry.label=tr::pick(L"Window title",L"Заголовок окна");break;
+                default: entry.label=partName(block);break;
             }
             ui::MenuItem select; select.id=9000+(int)block; select.label=tr::pick(L"Select block",L"Выбрать блок");
             entry.sub={select}; items.push_back(std::move(entry));
