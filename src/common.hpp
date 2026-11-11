@@ -188,6 +188,8 @@ struct Theme {
         muted = color(f, L"muted", L"8B91AD");
         danger = color(f, L"danger", L"EB5C5C");
         warning = color(f, L"warning", L"FAC24D");
+        auto roles = skin::readable({bg, fg, accent, muted, danger, warning}); // same roles as ui::Style: 4.5:1 on the background
+        fg = roles.fg, accent = roles.accent, muted = roles.muted, danger = roles.danger, warning = roles.warning;
         HIGHCONTRASTW contrast{sizeof(contrast)};
         if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) && (contrast.dwFlags & HCF_HIGHCONTRASTON)) {
             bg = GetSysColor(COLOR_WINDOW);

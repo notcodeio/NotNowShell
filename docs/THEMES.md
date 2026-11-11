@@ -56,6 +56,8 @@ gap=12                           ; 0-100: space between tiled windows
 default=wall.jpg                 ; a file inside this folder; no paths, no ..
 fit=fill                         ; fill | fit | stretch | center
 ```
+Readability: whatever the colours in a pack, text stays readable. When a theme is loaded, `foreground`, `muted`, `accent`, `danger` and `warning` are moved to at least 4.5:1 against `background` (the WCAG AA level for normal text), and secondary text drawn at 72 % of the text colour is made stronger if it would fall below that. Only the lightness changes; the hue and saturation of every colour stay, so a pack keeps its look. A muted grey that is meant to be barely visible will therefore come out a little lighter (on a dark background) or darker (on a light one) than written.
+
 A look (the `look-*` packs that ship) is a pack that sets colours, the panel and the windows together and keeps the user's wallpaper.
 Every key is optional. Only the keys above are read, each one is checked by the same rules as the Settings window; a value that does not pass makes the pack show "Cannot be applied" in the gallery and nothing from it is written. Text may be UTF-8 (with or without BOM), UTF-16 with BOM, or the ANSI code page; the file may be at most 64 KB. Lines starting with `;` or `#` are comments.
 
