@@ -602,6 +602,10 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_GROUPS)tilingGroups.update(device,host);
     if (m == EV_DRAG) {
         if(a==EVENT_SYSTEM_MOVESIZESTART)tilingGroups.destroy();
+        // The active-window frame is a separate window: it would trail the one being carried or resized. It is hidden for the whole
+        // move and fades back in on the settled place (the controller filters it like every other frame update).
+        if(a==EVENT_SYSTEM_MOVESIZESTART)tilingFrame.hide();
+        else if(a==EVENT_SYSTEM_MOVESIZEEND&&host.window)PostMessageW(host.window,EV_TILING_FRAME,tiled,(LPARAM)GetForegroundWindow());
         if (a == EVENT_SYSTEM_MOVESIZESTART && tiled && GetPrivateProfileIntW(L"windows", L"dragPreview", 1, host.config) != 0)
             tilingOverlay.start(device, host, (HWND)b); // every layout: the target of the drop is shown while the window is carried
         else if (a == EVENT_SYSTEM_MOVESIZEEND) tilingOverlay.end();
