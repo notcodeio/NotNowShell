@@ -149,6 +149,42 @@ inline void nightMultipliers(int kelvin, float& r, float& g, float& b) {
     g = std::max(unit(green), .5f);
     b = std::max(unit(blue), .5f);
 }
+// ---- Monitors of the Display page ------------------------------------------------------------------------------------------
+namespace screens {
+// "\\.\DISPLAY2" -> 2, the number Windows gives the screen; 0 when the name has no number.
+inline int number(const std::wstring& gdiName) {
+    size_t at = gdiName.find_last_not_of(L"0123456789");
+    if (at == std::wstring::npos || at + 1 >= gdiName.size()) return 0;
+    return _wtoi(gdiName.c_str() + at + 1);
+}
+// The device instance of a monitor from its interface path:
+// "\\?\DISPLAY#BOE0867#4&2c&0&UID8388688#{e6f07b5f-...}" -> "DISPLAY\BOE0867\4&2c&0&UID8388688".
+inline std::wstring instanceOfPath(const std::wstring& path) {
+    std::wstring out = path;
+    if (out.rfind(L"\\\\?\\", 0) == 0) out.erase(0, 4);
+    size_t guid = out.find(L"#{");
+    if (guid != std::wstring::npos) out.resize(guid);
+    for (auto& c : out)
+        if (c == L'#') c = L'\\';
+    return out;
+}
+// WMI names a monitor by its device instance plus "_0" (WmiMonitorBrightness.InstanceName): does it belong to this path?
+inline bool sameMonitor(const std::wstring& wmiInstance, const std::wstring& path) {
+    auto instance = instanceOfPath(path);
+    if (instance.empty() || wmiInstance.size() < instance.size()) return false;
+    if (_wcsnicmp(wmiInstance.c_str(), instance.c_str(), instance.size())) return false;
+    return wmiInstance.size() == instance.size() || wmiInstance[instance.size()] == L'_';
+}
+// A raw DDC/CI value in [low, high] as percent and back.
+inline int percentOf(unsigned long low, unsigned long current, unsigned long high) {
+    if (high <= low) return -1;
+    current = std::clamp(current, low, high);
+    return (int)((current - low) * 100 / (high - low));
+}
+inline unsigned long rawOf(int percent, unsigned long low, unsigned long high) {
+    return low + (unsigned long)std::clamp(percent, 0, 100) * (high - low) / 100;
+}
+} // namespace screens
 // ---- Which sliders and tiles the user keeps in quick settings ([quick] sliders= / tiles=, comma-separated names) --------------
 namespace shown {
 // A missing key shows everything; a present key shows exactly the listed names (unknown names are ignored, an empty value hides all).

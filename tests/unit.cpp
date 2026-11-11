@@ -1199,6 +1199,17 @@ int main() {
         check(shown::order(L"night,wifi,night,x", true, names, 3) == std::vector<int>({2, 0}), "order keeps the listed order, once each");
         check(shown::order(L"", false, names, 3) == std::vector<int>({0, 1, 2}) && shown::order(L"", true, names, 3).empty(), "order: missing key all, empty key none");
         check(shown::joinOrder({2, 0}, names, 3) == L"night,wifi", "joinOrder writes the order back");
+        check(screens::number(L"\\\\.\\DISPLAY2") == 2 && screens::number(L"\\\\.\\DISPLAY12") == 12 && screens::number(L"") == 0 && screens::number(L"DISPLAY") == 0,
+              "screens: the number comes from the GDI name");
+        std::wstring path = L"\\\\?\\DISPLAY#BOE0867#4&2c1b&0&UID8388688#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
+        check(screens::instanceOfPath(path) == L"DISPLAY\\BOE0867\\4&2c1b&0&UID8388688", "screens: the device instance of a monitor path");
+        check(screens::sameMonitor(L"DISPLAY\\BOE0867\\4&2c1b&0&UID8388688_0", path) && screens::sameMonitor(L"display\\boe0867\\4&2C1B&0&uid8388688_0", path) &&
+                  !screens::sameMonitor(L"DISPLAY\\BOE0867\\4&2c1b&0&UID83886881_0", path) && !screens::sameMonitor(L"DISPLAY\\GBT2747\\5&9f&0&UID4355_0", path) &&
+                  !screens::sameMonitor(L"DISPLAY\\BOE0867\\4&2c1b&0&UID8388688_0", L""),
+              "screens: a WMI brightness instance matches only its own monitor");
+        check(screens::percentOf(0, 50, 100) == 50 && screens::percentOf(10, 10, 110) == 0 && screens::percentOf(0, 200, 100) == 100 && screens::percentOf(5, 5, 5) == -1 &&
+                  screens::rawOf(50, 0, 100) == 50 && screens::rawOf(120, 10, 110) == 110 && screens::rawOf(-5, 10, 110) == 10,
+              "screens: DDC/CI raw values and percent");
     }
     {   // clipboard history: dedupe, pin, limits, search, kinds, file format
         using namespace clip;
