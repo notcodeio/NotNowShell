@@ -49,6 +49,22 @@ static float textWidth(const std::wstring& text, float size, DWRITE_FONT_WEIGHT 
     render::release(format);
     return width;
 }
+// Where the baseline of one line of `size` text falls when render::text centres it in a box `height` tall (DirectWrite
+// centres the line box): two sizes drawn this way are put on one baseline by moving the smaller one by the difference.
+static float centredBaseline(float size, DWRITE_FONT_WEIGHT weight, float height) {
+    IDWriteTextFormat* format = nullptr;
+    IDWriteTextLayout* layout = nullptr;
+    float baseline = height / 2;
+    if (device.write && SUCCEEDED(device.write->CreateTextFormat(fontFace.c_str(), nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", &format)) &&
+        SUCCEEDED(device.write->CreateTextLayout(L"Ag", 2, format, 1000.f, height, &layout))) {
+        DWRITE_LINE_METRICS metrics{};
+        UINT32 lines = 0;
+        if (SUCCEEDED(layout->GetLineMetrics(&metrics, 1, &lines)) && lines) baseline = (height - metrics.height) / 2 + metrics.baseline;
+    }
+    render::release(layout);
+    render::release(format);
+    return baseline;
+}
 // The search hint that fits the box: the full sentence, a shorter one, then a word; an ellipsis only as the last resort.
 static std::wstring placeholderFor(float room, float size) {
     std::wstring options[] = {tr::get(tr::SearchPlaceholder), tr::pick(L"Search apps and files", L"Найти программу или файл"),
@@ -105,9 +121,12 @@ static void drawField(ID2D1RenderTarget* rt, float s) {
                 render::fillRound(rt, D2D1::RectF(ox + b.left, oy + b.top, ox + b.left + b.width, oy + b.top + b.height), 3 * s,
                                   render::color(theme.accent, .38f));
     }
-    if (field.text.empty())
-        render::text(rt, device.write, placeholderFor(width - pad, ui::font::scaled(18) * s), fr, fontFace.c_str(), ui::font::scaled(18) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.45f)));
-    else {
+    if (field.text.empty()) {
+        // the hint starts a little right of the caret, which blinks at the very left of the empty box
+        RECT hint = fr;
+        hint.left += (LONG)std::lround(5 * s);
+        render::text(rt, device.write, placeholderFor(width - pad - 5 * s, ui::font::scaled(18) * s), hint, fontFace.c_str(), ui::font::scaled(18) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.45f)));
+    } else {
         ID2D1SolidColorBrush* ink = nullptr;
         rt->CreateSolidColorBrush(render::color(theme.fg), &ink);
         if (ink) rt->DrawTextLayout(D2D1::Point2F(ox, oy), layout, ink, D2D1_DRAW_TEXT_OPTIONS_NONE);
@@ -233,15 +252,26 @@ static bool drawDirect() {
         icon(line, app.special == 1 ? L"=" : app.special == 2 ? L"↗" : app.special == 3 ? L"…" : app.special == 6 ? app.target : app.special >= 4 ? L"✎" : app.name.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(app.name[0])), action,
              app.special ? std::wstring() : app.target);
         int textLeft = line.left + (LONG)(62 * s), textRight = line.right - (LONG)(16 * s);
-        int middle = (line.top + line.bottom) / 2;
-        RECT name{textLeft, line.top + (LONG)(7 * s), textRight, middle + (LONG)(3 * s)};
-        RECT kind{textLeft, middle + (LONG)(1 * s), textRight, line.bottom - (LONG)(7 * s)};
         auto subtitle = (app.file || app.special) ? app.detail : std::wstring(app.pinned ? tr::pick(L"Pinned · ", L"Закреплено · ") : app.hidden ? tr::pick(L"Hidden · ", L"Скрыто · ") : L"") + (app.category == CatGames ? tr::get(tr::KindGame) : kindOf(app.target));
-        // A plain "Application" under nearly every row says nothing: such a row shows its name alone, centred.
+        // A plain "Application" under nearly every row says nothing: such a row shows its name alone. Every row has one
+        // line: the name centred in the row, the kind or path after it in small dim text on the same baseline, so the
+        // names of all rows sit on one line whether a row has a kind or not.
         bool plain = subtitle.empty() || subtitle == tr::get(tr::KindApp);
-        if (plain) name = RECT{textLeft, line.top, textRight, line.bottom};
-        drawName(rt, app.name, app.folded, query, name, ui::font::scaled(15) * s, litInk(render::color(theme.fg)), litInk(render::color(theme.accent)));
-        if (!plain) render::text(rt, write, subtitle, kind, face, ui::font::scaled(12) * s, DWRITE_FONT_WEIGHT_NORMAL, litInk(render::color(theme.fg, soft(.7f))));
+        RECT name{textLeft, line.top, textRight, line.bottom};
+        float nameSize = ui::font::scaled(15) * s, kindSize = ui::font::scaled(12) * s;
+        if (!plain) {
+            float room = (float)(textRight - textLeft), gap = 10 * s;
+            float nameWide = textWidth(app.name, nameSize, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 2 * s; // highlighted letters are semibold
+            float kindWide = textWidth(subtitle, kindSize);
+            float nameRoom = std::min(nameWide, std::max(room * .6f, room - kindWide - gap));
+            name.right = textLeft + (LONG)std::ceil(nameRoom);
+            float height = (float)(line.bottom - line.top);
+            LONG drop = (LONG)std::lround(centredBaseline(nameSize, DWRITE_FONT_WEIGHT_MEDIUM, height) - centredBaseline(kindSize, DWRITE_FONT_WEIGHT_NORMAL, height));
+            RECT kind{name.right + (LONG)gap, line.top + drop, textRight, line.bottom + drop};
+            if (kind.right - kind.left > (LONG)(24 * s))
+                render::text(rt, write, subtitle, kind, face, kindSize, DWRITE_FONT_WEIGHT_NORMAL, litInk(render::color(theme.fg, soft(.7f))));
+        }
+        drawName(rt, app.name, app.folded, query, name, nameSize, litInk(render::color(theme.fg)), litInk(render::color(theme.accent)));
     }
     lit = 0.f;
     rt->PopAxisAlignedClip();
@@ -273,7 +303,7 @@ static bool drawDirect() {
     bool plusFull = tabsFull();
     render::fillRound(rt, plusBox, ui::radius::Button * s, render::color(theme.fg, plusFull ? .02f : .04f + .10f * plusHot));
     shadeAt(press.of(PressPlus), plusBox, ui::radius::Button * s);
-    glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Plus, plusBox, s * .8f,
+    glyphs::draw(rt, device.d2dFactory, glyphs::Kind::NewTab, plusBox, s * .8f,
                  plusFull ? render::color(theme.fg, .3f)
                  : plusHot > .01f ? render::color(theme.accent, .7f + .3f * plusHot) : render::color(theme.fg, soft(.72f)));
     auto tbox = ui::pressedBox(render::rect(terminal), press.of(PressTerminal), s);

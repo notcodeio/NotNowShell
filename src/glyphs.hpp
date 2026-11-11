@@ -4,7 +4,7 @@
 #include "render.hpp"
 #include <cmath>
 namespace glyphs {
-enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, Terminal, Camera, Layout, Previous, Next, Stack, None };
+enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, Terminal, Camera, Layout, Previous, Next, Stack, NewTab, None };
 inline Kind kindOf(const std::wstring& target) {
     if (target == L"action:files") return Kind::Files;
     if (target == L"action:sound") return Kind::Sound;
@@ -185,6 +185,17 @@ inline bool draw(ID2D1RenderTarget* rt, ID2D1Factory* factory, Kind kind, const 
         case Kind::Plus: {
             line(rt, factory, brush, D2D1::Point2F(c.x - 7 * u, c.y), D2D1::Point2F(c.x + 7 * u, c.y), 2.0f * s);
             line(rt, factory, brush, D2D1::Point2F(c.x, c.y - 7 * u), D2D1::Point2F(c.x, c.y + 7 * u), 2.0f * s);
+            break;
+        }
+        case Kind::NewTab: {
+            // New tab: a page with a raised tab on its upper left and a small plus inside (the launcher's "+" button).
+            auto page = D2D1::RectF(c.x - 9.5f * u, c.y - 5 * u, c.x + 9.5f * u, c.y + 8 * u);
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(page, 2.2f * u, 2.2f * u), brush, w);
+            line(rt, factory, brush, D2D1::Point2F(c.x - 9.5f * u, c.y - 5 * u), D2D1::Point2F(c.x - 9.5f * u, c.y - 8.5f * u), w);
+            line(rt, factory, brush, D2D1::Point2F(c.x - 9.5f * u, c.y - 8.5f * u), D2D1::Point2F(c.x - 1 * u, c.y - 8.5f * u), w);
+            line(rt, factory, brush, D2D1::Point2F(c.x - 1 * u, c.y - 8.5f * u), D2D1::Point2F(c.x - 1 * u, c.y - 5 * u), w);
+            line(rt, factory, brush, D2D1::Point2F(c.x - 4 * u, c.y + 1.5f * u), D2D1::Point2F(c.x + 4 * u, c.y + 1.5f * u), w);
+            line(rt, factory, brush, D2D1::Point2F(c.x, c.y - 2.5f * u), D2D1::Point2F(c.x, c.y + 5.5f * u), w);
             break;
         }
         case Kind::WinSettings: {
