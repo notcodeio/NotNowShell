@@ -138,6 +138,56 @@ inline HICON iconOf(const std::wstring& target, int size) {
     }
     return icon;
 }
+// What the user pinned to the Windows taskbar (the shortcuts in "User Pinned\TaskBar"), as pin targets: a Store or
+// self-naming app by its application id, everything else by the executable the shortcut starts. Explorer is left out (the
+// panel has its own files button). Read once, when the INI has no `[panel] pinned=` yet: a tester lost FL Studio and every
+// other pinned program on the first start (11.11.2026).
+inline std::vector<std::wstring> windowsTaskbarPins() {
+    std::vector<std::wstring> targets;
+    PWSTR roaming = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &roaming)) || !roaming) return targets;
+    std::wstring folder = std::wstring(roaming) + L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\";
+    CoTaskMemFree(roaming);
+    std::vector<std::wstring> links;
+    WIN32_FIND_DATAW found{};
+    HANDLE search = FindFirstFileW((folder + L"*.lnk").c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE) return targets;
+    do links.push_back(folder + found.cFileName);
+    while (FindNextFileW(search, &found));
+    FindClose(search);
+    std::sort(links.begin(), links.end()); // no order is stored next to the shortcuts: keep it stable at least
+    for (auto& path : links) {
+        IShellLinkW* link = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW, (void**)&link)) || !link) continue;
+        IPersistFile* file = nullptr;
+        std::wstring target;
+        if (SUCCEEDED(link->QueryInterface(IID_IPersistFile, (void**)&file)) && file) {
+            if (SUCCEEDED(file->Load(path.c_str(), STGM_READ))) {
+                IPropertyStore* store = nullptr;
+                if (SUCCEEDED(link->QueryInterface(IID_IPropertyStore, (void**)&store)) && store) {
+                    const PROPERTYKEY key{{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
+                    PROPVARIANT value;
+                    PropVariantInit(&value);
+                    if (SUCCEEDED(store->GetValue(key, &value)) && value.vt == VT_LPWSTR && value.pwszVal && value.pwszVal[0] &&
+                        wcschr(value.pwszVal, L'!'))
+                        target = std::wstring(AppsFolder) + value.pwszVal; // a Store app: started by its id
+                    PropVariantClear(&value);
+                    store->Release();
+                }
+                if (target.empty()) {
+                    wchar_t exe[MAX_PATH]{};
+                    if (SUCCEEDED(link->GetPath(exe, MAX_PATH, nullptr, 0)) && exe[0]) target = exe;
+                }
+            }
+            file->Release();
+        }
+        link->Release();
+        auto name = lower(target);
+        bool explorer = name.size() >= 12 && name.compare(name.size() - 12, 12, L"explorer.exe") == 0;
+        if (!target.empty() && !explorer) targets.push_back(target);
+    }
+    return targets;
+}
 struct Recent {
     std::wstring name, path;
 };

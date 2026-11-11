@@ -56,7 +56,8 @@ static void dropProxies(Panel* p, size_t keep) {
 static void launchPin(int index) {
     if (index >= 0 && index < (int)pinList.size()) run(nullptr, pinList[index].target);
 }
-static bool savePins() { return writeConfigValue(host.config, L"panel", L"pinned", pins::format(pinList).empty() ? nullptr : pins::format(pinList).c_str()); }
+// An empty value, not a removed key: an absent key means "first start" and imports the Windows taskbar pins again.
+static bool savePins() { return writeConfigValue(host.config, L"panel", L"pinned", pins::format(pinList).c_str()); }
 // One button per program: the first window of a program (in the order of the bar) stands for all of them.
 static void groupTasks(Panel* p) {
     p->members.clear();
