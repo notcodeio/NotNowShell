@@ -201,6 +201,12 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
     m.hidden = partsHidden;
     m.zoned = zonedBar;
     m.titleWidth = titleWidth;
+    // The logo part is as wide as its mark and word (30 dp to the word, the word, 14 dp after it), not a fixed 138 dp field
+    // with an empty right half. A logo the user slid along its field (panelLogoPos > 0) keeps the old field to slide in.
+    if (logoPos == 0 && device.write && !safemode::active()) {
+        float word = ui::measure(device.write, logoTyping ? logoText + L"|" : logoText, fontFace, ui::font::Paragraph);
+        m.logoWidth = std::clamp((int)std::ceil(30.f + word + (logoTyping ? 6.f : 0.f) + 14.f), 48, 180);
+    }
     std::copy(std::begin(blockZone), std::end(blockZone), std::begin(m.zone));
     m.lengthContent = lengthContent;
     m.lengthPercent = lengthPercent;

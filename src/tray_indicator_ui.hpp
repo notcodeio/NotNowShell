@@ -31,9 +31,17 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         return;
     }
     if (i.kind == Indicator::Media) { // a music note: it is a player (the buttons are in its window); accent while something plays
-        RECT box{(LONG)(cx - cell / 2.f), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f), (LONG)(cy + cell / 2.f)};
-        render::text(dc, device.write, std::wstring(1, (wchar_t)0xE8D6), box, L"Segoe Fluent Icons", 17.f * s, DWRITE_FONT_WEIGHT_NORMAL,
-                     i.playing ? render::color(theme.accent, .75f + .25f * amount) : ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+        // Drawn with the same 1.6 dp stroke and the same 14 dp height as the speaker and the folder beside it (the font glyph
+        // stood taller and thinner than its neighbours).
+        ID2D1SolidColorBrush* note = nullptr;
+        dc->CreateSolidColorBrush(i.playing ? render::color(theme.accent, .75f + .25f * amount) : ink, &note);
+        if (note && device.d2dFactory) {
+            float w = 1.6f * s, stem = cx + 2.5f * s;
+            glyphs::line(dc, device.d2dFactory, note, D2D1::Point2F(stem, cy + 4 * s), D2D1::Point2F(stem, cy - 7 * s), w);
+            glyphs::line(dc, device.d2dFactory, note, D2D1::Point2F(stem, cy - 7 * s), D2D1::Point2F(stem + 4.5f * s, cy - 4.5f * s), w);
+            dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(stem - 2.6f * s, cy + 4.4f * s), 3.2f * s, 2.6f * s), note);
+        }
+        render::release(note);
         return;
     }
     if (i.kind == Indicator::Devices) { // a keyboard glyph and the percentage in the warning colour: some device needs charging
@@ -64,8 +72,8 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
             render::fillRound(dc, D2D1::RectF(x, bottom - barH, x + barW, bottom), 2.f * s, render::color(theme.fg, .26f * alpha)); // the empty track must read on a dark bar
             if (levels[b] < 0) continue;
             float h = (float)sysmon::barHeight(levels[b], (int)barH, std::max(2, (int)(2 * s)));
-            if (h > 0) render::fillRound(dc, D2D1::RectF(x, bottom - h, x + barW, bottom), 2.f * s,
-                                         mode == 2 ? render::color(theme.fg, (.6f + .4f * amount) * alpha * fade) : render::color(theme.accent, (.6f + .4f * amount) * alpha));
+            // the level in the same ink as every other widget (the half-strength accent read as switched off)
+            if (h > 0) render::fillRound(dc, D2D1::RectF(x, bottom - h, x + barW, bottom), 2.f * s, ink);
         }
         return;
     }

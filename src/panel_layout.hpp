@@ -99,6 +99,7 @@ struct Metrics {
     bool zoned = false;
     int zone[BlockCount]{};
     int titleWidth = 220; // dp: the window title part (`[appearance] panelTitleWidth`, 120..400)
+    int logoWidth = 138;  // dp: the logo part along a horizontal bar (the panel measures its mark and word; 138 = the old fixed field)
 };
 // "llccrrr": one letter per part in the order of the Block enum (l, c, r). Returns false when the text is not a zone list.
 // A part the text does not reach keeps the place it has in the classic bar.
@@ -207,7 +208,7 @@ inline Layout computeLegacy(const Metrics& m) {
     auto order = m.order.empty() ? defaultOrder() : m.order;
     auto lengthOf = [&](Block b) {
         switch (b) {
-            case Block::Logo: return v ? pill : scale(138, m.dpi);
+            case Block::Logo: return v ? pill : scale(m.logoWidth, m.dpi);
             case Block::Spaces: return m.spaces * cell + std::max(0, m.spaces - 1) * small;
             case Block::Mode: return v ? modeAcross : cell;
             case Block::Tray: return m.tray;
@@ -464,7 +465,7 @@ inline Layout compute(const Metrics& m) {
     int taskCell =std::max(minimum,pill*m.cellPercent/100+small);
     int spaceCell = std::max(minimum,pill*m.cellPercent/100);
     int taskCount = std::clamp(m.tasks,0,100000), spaceCount = std::clamp(m.spaces,0,1000);
-    int logo = v ? pill : scale(138,m.dpi);
+    int logo = v ? pill : scale(m.logoWidth,m.dpi);
     int title = 0; // the name of the window in front lives inside its task button: no room of its own
     int sizes[BlockCount]{};
     bool hidden[BlockCount]{};
