@@ -348,7 +348,8 @@ static void readShown() {
         bool present = wcscmp(text, missing) != 0;
         if (!tileDragging) { // a drag in progress owns the order
             tileOrder.clear();
-            for (int i : quick::shown::order(present ? text : L"", present, tileNames, TileCount)) tileOrder.push_back(TileWifi + i);
+            for (int i : quick::shown::order(present ? text : L"", present, tileNames, TileCount))
+                if (TileWifi + i != TileNight) tileOrder.push_back(TileWifi + i); // night light lives on the Display page (owner, 12.11.2026)
             // The Display tile came after people had saved their own list: it is added to that list once, then it is an ordinary
             // tile (hidden from the "..." list it stays hidden).
             if (present && !tileShown(TileDisplay) && !GetPrivateProfileIntW(L"quick", L"displayTileAdded", 0, configPath.c_str())) {
@@ -1268,9 +1269,12 @@ struct TileInfo {
 static std::wstring filterLabel(int filter) {
     return filter == quick::FilterGray ? tr::pick(L"Grey", L"Серый") : filter == quick::FilterInvert ? tr::pick(L"Invert", L"Инверсия") : tr::pick(L"None", L"Нет");
 }
-// A colour filter changes the whole screen, so the tile names it while it is on.
+// The night light and a colour filter change the whole screen, so the tile names what is on (the night light has no tile of its own).
 static std::wstring displayTileState() {
-    if (colorFilter != quick::FilterNone) return tr::pick(L"Filter: ", L"Фильтр: ") + filterLabel(colorFilter);
+    bool filter = colorFilter != quick::FilterNone;
+    if (nightOn && filter) return tr::pick(L"Night, filter", L"Ночной, фильтр");
+    if (nightOn) return tr::pick(L"Night ", L"Ночной ") + std::to_wstring(nightTemp) + L" K";
+    if (filter) return tr::pick(L"Filter: ", L"Фильтр: ") + filterLabel(colorFilter);
     return tr::pick(L"Monitors, colour", L"Мониторы и цвет");
 }
 constexpr int FocusMinutes = 25;
@@ -1334,7 +1338,7 @@ static TileInfo tileInfo(int id) {
         case TileDisplay:
             t.label = tr::pick(L"Display", L"Экран");
             t.state = displayTileState();
-            t.on = colorFilter != quick::FilterNone;
+            t.on = nightOn || colorFilter != quick::FilterNone;
             break;
     }
     return t;
@@ -1951,7 +1955,8 @@ static void showCustomize(POINT at, bool aboveRight = false) {
     add(100, tr::pick(L"Volume", L"Громкость"), shownSliders & 1u);
     add(101, tr::pick(L"Brightness", L"Яркость"), shownSliders & 2u);
     list.push_back(ui::MenuItem::line());
-    for (int id = TileWifi; id < TileWifi + TileCount; ++id) add(200 + id - TileWifi, tileInfo(id).label, tileShown(id));
+    for (int id = TileWifi; id < TileWifi + TileCount; ++id)
+        if (id != TileNight) add(200 + id - TileWifi, tileInfo(id).label, tileShown(id));
     ui::MenuPlacement where;
     where.at = at;
     where.aboveRight = aboveRight;

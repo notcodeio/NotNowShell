@@ -171,7 +171,6 @@ inline std::wstring fieldName(const Field& field) {
         {L"quick/wifi", {L"Quick settings tile: Wi-Fi", L"Плитка быстрых настроек: Wi-Fi"}},
         {L"quick/bluetooth", {L"Quick settings tile: Bluetooth", L"Плитка быстрых настроек: Bluetooth"}},
         {L"quick/airplane", {L"Quick settings tile: Airplane mode", L"Плитка быстрых настроек: В самолёте"}},
-        {L"quick/night", {L"Quick settings tile: Night light", L"Плитка быстрых настроек: Ночной свет"}},
         {L"quick/dnd", {L"Quick settings tile: Do not disturb", L"Плитка быстрых настроек: Не беспокоить"}},
         {L"quick/power", {L"Quick settings tile: Power mode", L"Плитка быстрых настроек: Режим питания"}},
         {L"quick/project", {L"Quick settings tile: Project", L"Плитка быстрых настроек: Проецировать"}},
