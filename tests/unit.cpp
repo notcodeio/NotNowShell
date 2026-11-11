@@ -1210,6 +1210,9 @@ int main() {
         check(screens::percentOf(0, 50, 100) == 50 && screens::percentOf(10, 10, 110) == 0 && screens::percentOf(0, 200, 100) == 100 && screens::percentOf(5, 5, 5) == -1 &&
                   screens::rawOf(50, 0, 100) == 50 && screens::rawOf(120, 10, 110) == 110 && screens::rawOf(-5, 10, 110) == 10,
               "screens: DDC/CI raw values and percent");
+        check(kelvinOfWarmth(0.f) == 6000 && kelvinOfWarmth(1.f) == 2000 && kelvinOfWarmth(.65f) == 3400 && kelvinOfWarmth(-1.f) == 6000 && kelvinOfWarmth(2.f) == 2000 &&
+                  kelvinOfWarmth(warmthOfKelvin(3400)) == 3400 && warmthOfKelvin(9000) == 0.f,
+              "night light: the warmth slider and the colour temperature");
     }
     {   // clipboard history: dedupe, pin, limits, search, kinds, file format
         using namespace clip;

@@ -185,6 +185,12 @@ inline unsigned long rawOf(int percent, unsigned long low, unsigned long high) {
     return low + (unsigned long)std::clamp(percent, 0, 100) * (high - low) / 100;
 }
 } // namespace screens
+// The warmth slider of the Display page: 0 = 6000 K (barely warm) .. 1 = 2000 K (warmest), in steps of 100 K.
+inline int kelvinOfWarmth(float warmth) {
+    int kelvin = 6000 - (int)std::lround(std::clamp(warmth, 0.f, 1.f) * 4000.f);
+    return std::clamp((kelvin + 50) / 100 * 100, 2000, 6000);
+}
+inline float warmthOfKelvin(int kelvin) { return (6000 - std::clamp(kelvin, 2000, 6000)) / 4000.f; }
 // ---- Which sliders and tiles the user keeps in quick settings ([quick] sliders= / tiles=, comma-separated names) --------------
 namespace shown {
 // A missing key shows everything; a present key shows exactly the listed names (unknown names are ignored, an empty value hides all).
