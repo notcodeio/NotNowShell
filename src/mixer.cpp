@@ -177,7 +177,7 @@ static int rowCount() {
 }
 // Row 0 is the master volume, rows 1.. are programs.
 static int rowTop(int row) {
-    return px(12) + (row == 0 ? 0 : px(56) + px(9) + (row - 1) * px(56));
+    return px(52) + px(12) + (row == 0 ? 0 : px(56) + px(9) + (row - 1) * px(56)); // below the 52 dp header band
 }
 static RECT rowRect(int row, int width) {
     return RECT{0, rowTop(row), width, rowTop(row) + px(56)};
@@ -416,9 +416,15 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     }
     // Name above the slider.
     RECT name{px(16 + 36 + 14), line.top + px(8), width - px(16 + 46), line.top + px(30)};
-    canvas.text(rowName(row) + (row == 0 && deviceCount > 1 ? L"  ▾" : L""), name, ui::font::Text,
-                row == 0 ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM,
-                canvas.fg(enabled ? lerp(1.f, ui::alpha::TextDim, a.mute) : ui::alpha::TextDim));
+    auto nameInk = canvas.fg(enabled ? lerp(1.f, ui::alpha::TextDim, a.mute) : ui::alpha::TextDim);
+    auto nameWeight = row == 0 ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM;
+    canvas.text(rowName(row), name, ui::font::Text, nameWeight, nameInk);
+    if (row == 0 && deviceCount > 1) { // more than one output: a chevron after the name says the name opens a list
+        float after = name.left + std::min((float)(name.right - name.left) - 16 * s,
+                                           ui::measure(device.write, rowName(row), style.face, ui::font::Text * s) * 1.05f + 8 * s); // measured regular, drawn semibold
+        float cy = (name.top + name.bottom) / 2.f;
+        ui::icons::draw(canvas, ui::icons::ChevronDown, D2D1::RectF(after, cy - 6 * s, after + 12 * s, cy + 6 * s), nameInk, L"▾", 11.f);
+    }
     if (!enabled) return;
     // Track, fill, level-meter sliver and thumb.
     auto track = trackRect(row, width);
@@ -446,7 +452,10 @@ static bool draw() {
     if (!flyout.on) ui::card(canvas, render::rect(r));
     auto footer = footerRect(r.right);
     // Rows are clipped to the area above the footer while the window is still growing.
-    rt->PushAxisAlignedClip(D2D1::RectF(0, 0, (float)r.right, (float)footer.top), D2D1_ANTIALIAS_MODE_ALIASED);
+    RECT title{px(16), 0, r.right - px(16), px(52)}; // the same header band as the network and power windows
+    canvas.text(tr::pick(L"Sound", L"Звук"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
+    ui::divider(canvas, 0, (float)r.right, (float)px(52));
+    rt->PushAxisAlignedClip(D2D1::RectF(0, (float)px(52), (float)r.right, (float)footer.top), D2D1_ANTIALIAS_MODE_ALIASED);
     drawRow(rt, 0, r.right, s);
     float dividerY = (float)rowTop(1) - 5 * s;
     ui::divider(canvas, ui::space::Large * s, r.right - ui::space::Large * s, dividerY);

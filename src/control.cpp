@@ -504,7 +504,7 @@ static void draw() {
     if (!flyout.on) ui::card(c, render::rect(r));
     float s = style.s;
     RECT title{px(16), 0, r.right - px(16), px(52)};
-    c.text(tr::get(mode == 1 ? tr::CtlNetworkCard : tr::CtlPowerCard), title, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(tr::get(mode == 1 ? tr::CtlNetworkCard : tr::CtlPowerCard), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the one header of every tray popup (mixer, network, power, quick settings)
     ui::divider(c, 0, (float)r.right, (float)px(52));
     int y = px(52);
     if (mode == 1) {
@@ -524,7 +524,7 @@ static void draw() {
         }
     } else {
         RECT head{px(16), y + px(10), r.right - px(16), y + px(34)};
-        c.text(powerHeadline, head, ui::font::scaled(16), DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+        c.text(powerHeadline, head, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, c.fg()); // a status line under the header, never larger than it
         if (batteryPercent >= 0) {
             RECT detail{px(16), y + px(34), r.right - px(16), y + px(56)};
             c.text(powerDetail, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
@@ -556,7 +556,7 @@ static void draw() {
                    c.accent(motion::lerp(ui::alpha::TextDim, 1.f, hot[i])), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id == Confirm || item.id == Cancel) {
             ui::button(c, box, tr::get(item.id == Confirm ? tr::Confirm : tr::Cancel),
-                       item.id == Confirm ? (dangerous(pending) ? ui::Kind::Destructive : ui::Kind::Primary) : ui::Kind::Normal, state);
+                       item.id == Confirm ? (pending == Shutdown ? ui::Kind::Destructive : ui::Kind::Primary) : ui::Kind::Normal, state);
         } else if (item.id >= NetworkRow) {
             const auto& network = networks[item.id - NetworkRow];
             bool connecting = !network.connected && network.ssid == connectingTo;
@@ -583,7 +583,7 @@ static void draw() {
             const wchar_t* label = item.id == Lock ? tr::get(tr::PowerLock) : item.id == SleepAction ? tr::get(tr::PowerSleep)
                                    : item.id == SignOut ? tr::get(tr::PowerSignOut) : item.id == Restart ? tr::get(tr::PowerRestart)
                                                                                     : tr::get(tr::PowerShutdown);
-            bool danger = item.id == Restart || item.id == Shutdown; // sign out is calm: red only where data can be lost
+            bool danger = item.id == Shutdown; // red marks the one action that turns the computer off (owner, R4: restart is calm)
             ui::row(c, box, label, L"", nullptr, false, state, danger, 26.f * s);
             // A glyph per action like the network rows (design pass 7.11.2026: the rows were bare text): Segoe Fluent Icons
             // lock, moon, sign-out, restart, power.
