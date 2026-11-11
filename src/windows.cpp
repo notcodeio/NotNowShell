@@ -734,6 +734,17 @@ static bool tileMotionOn = true;
 static bool tileOverlaysHidden = false; // the active-window frame waits while windows glide, then fades in on the settled window
 static int tileMotionLimit = motion::DefaultLimit;
 static vsync::Pump tilePump;
+static vsync::Pump resizePump; // paces the live resize by the display's vblank (a plain 16 ms timer drifts against the refresh)
+static void resizeTicksStart(HWND target) {
+    if (resizePump.start(sink, WM_TIMER, ResizeTimer)) {
+        resizePump.follow(MonitorFromWindow(target, MONITOR_DEFAULTTONEAREST));
+        resizePump.enable(true);
+    } else SetTimer(sink, ResizeTimer, 16, nullptr); // thread failure: keep the plain timer
+}
+static void resizeTicksStop() {
+    resizePump.enable(false);
+    KillTimer(sink, ResizeTimer);
+}
 constexpr UINT_PTR TileTimer = 4;
 static double tileNowMs() {
     static LARGE_INTEGER frequency{};
@@ -767,7 +778,10 @@ static bool placeTile(HWND w, const RECT& expected) {
     policy.limit = tileMotionLimit;
     if (tileGlide.begin((uintptr_t)w, edgesOf(now), target, tileNowMs(), policy)) {
         if (auto client = find(w)) { client->motionSkips = 0; client->motionSizeFirst = false; }
-        if (tilePump.start(sink, WM_TIMER, TileTimer)) tilePump.enable(true);
+        if (tilePump.start(sink, WM_TIMER, TileTimer)) {
+            tilePump.follow(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST)); // pace frames by the display the window is on
+            tilePump.enable(true);
+        }
         else SetTimer(sink, TileTimer, 15, nullptr); // allocation/thread failure: retain a bounded fallback
         if (!tileOverlaysHidden && host.window) {
             tileOverlaysHidden = true;
@@ -1440,7 +1454,7 @@ static void action(int c, HWND target = nullptr) {
     } else if (ribbonTiling && ((c >= FocusLeft && c <= UndoTiling) || c == FocusNext || c == FocusPrevious)) {
         ribbon::command(c, target ? target : GetForegroundWindow());
         refresh();
-    } else if (c >= FocusLeft && c <= UndoTiling && smartTiling) {
+    } else if (((c >= FocusLeft && c <= UndoTiling) || c == FocusNext || c == FocusPrevious) && smartTiling) {
         smart::command(c, target ? target : GetForegroundWindow());
         refresh();
     } else if (c == FocusNext || c == FocusPrevious) {
@@ -1646,7 +1660,33 @@ static void liveResizeBegin(Client& client) {
         liveLast = state.last;
     }
 }
+static std::wstring sharesText(const std::vector<int>& shares) {
+    std::wstring text;
+    for (int share : shares) text += (text.empty() ? L"" : L",") + std::to_wstring(share);
+    return text;
+}
+static std::vector<int> sharesFrom(const std::wstring& text) {
+    std::vector<int> shares;
+    size_t at = 0;
+    while (at < text.size()) {
+        size_t end = text.find(L',', at);
+        if (end == std::wstring::npos) end = text.size();
+        int value = _wtoi(text.substr(at, end - at).c_str());
+        if (value < 80 || value > 1000) return {}; // a damaged value falls back to equal shares
+        shares.push_back(value);
+        at = end + 1;
+    }
+    return shares;
+}
+static void persistShares() {
+    if (!writeConfigValue(host.config, L"windows", L"gridColumns", sharesText(gridColumns).c_str()) ||
+        !writeConfigValue(host.config, L"windows", L"gridRows", sharesText(gridRows).c_str()))
+        startupLog(host, L"Failed to save grid proportions.");
+}
 static void liveResizeEnd(HWND held) {
+    if (!smartTiling && !ribbonTiling && !groupTiling && (mode == layout::Mode::Grid || mode == layout::Mode::Columns) &&
+        (liveColumns != gridColumns || liveRows != gridRows))
+        persistShares(); // the drop keeps the user's column widths and row heights across restarts
     if (liveTree && liveLast) {
         auto& state = smart::stateFor(dragMonitor);
         state.tree = *liveTree;
@@ -1692,7 +1732,7 @@ static bool liveShares(const Client& client, bool horizontal, bool trailing, int
 }
 // One frame of the live resize: the neighbours follow the dragged border while the button is down (every tiling layout).
 static void liveResizeTick() {
-    if (!dragging || !IsWindow(dragging)) { KillTimer(sink, ResizeTimer); gripHide(); return; }
+    if (!dragging || !IsWindow(dragging)) { resizeTicksStop(); gripHide(); return; }
     RECT visible{};
     if (FAILED(DwmGetWindowAttribute(dragging, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible)))) GetWindowRect(dragging, &visible);
     const RECT& before = visibleDragBefore;
@@ -1790,12 +1830,12 @@ static void dragEvent(DWORD event, HWND w) {
         dragSplit = !client->overlapping;
         if (dragSplit && !dragWasMaximized && (smartTiling || ribbonTiling || groupTiling || mode != layout::Mode::Monocle)) {
             liveResizeBegin(*client); // live resize: the neighbours follow the border (liveResizeTick)
-            SetTimer(sink, ResizeTimer, 16, nullptr);
+            resizeTicksStart(w);
         }
         return;
     }
     if (event != EVENT_SYSTEM_MOVESIZEEND) return;
-    KillTimer(sink, ResizeTimer);
+    resizeTicksStop();
     gripHide();
     liveResizeEnd(w);
     if (IsZoomed(w)) {
@@ -1882,6 +1922,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     if (m == WM_TIMER && a == ResizeTimer) {
+        resizePump.ack();
         liveResizeTick();
         return 0;
     }
@@ -1954,8 +1995,16 @@ static void configure() {
     gap = number(h->config, L"windows", L"gap", 10, 0, 100);
     tileMotionOn = ini(h->config, L"windows", L"motion", L"system") != L"off";
     tileMotionLimit = number(h->config, L"windows", L"motionLimit", motion::DefaultLimit, 0, 128);
-    if (!tileMotionOn) { tileGlide.clear(); tilePump.enable(false); KillTimer(sink, TileTimer); }
+    if (!tileMotionOn) {
+        tileGlide.clear(); tilePump.enable(false); KillTimer(sink, TileTimer);
+        if (tileOverlaysHidden && host.window) { // no tick will come to show the active-window frame again
+            tileOverlaysHidden = false;
+            PostMessageW(host.window, EV_TILING_FRAME, tiling, (LPARAM)GetForegroundWindow());
+        }
+    }
     ratio = number(h->config, L"windows", L"masterPercent", 58, 20, 80);
+    gridColumns = sharesFrom(ini(h->config, L"windows", L"gridColumns", L""));
+    gridRows = sharesFrom(ini(h->config, L"windows", L"gridRows", L""));
     tiling = GetPrivateProfileIntW(L"windows", L"tiling", 1, h->config) != 0;
     auto configured = ini(h->config, L"windows", L"layout", L"master");
     smartTiling = configured == L"smart";
@@ -2292,6 +2341,7 @@ extern "C" __declspec(dllexport) BOOL ExecuteGroupCommand(const groupui::Request
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
     tilePump.stop();
+    resizePump.stop();
     KillTimer(sink, TileTimer);
     tileGlide.clear();
     applicationFront.clear();

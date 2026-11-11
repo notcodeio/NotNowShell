@@ -86,6 +86,10 @@ class Pump {
         state->active = on;
         if (on) SetEvent(state->wake);
     }
+    // The display whose vblank paces the frames (the one the animated window is on); null = the display of the target window.
+    void follow(HMONITOR monitor) {
+        if (state) state->monitor = monitor;
+    }
     // Call first in the handler of the frame message so the next frame can be posted.
     void ack() {
         if (state) state->pending = false;
@@ -105,6 +109,7 @@ class Pump {
         WPARAM parameter = 0; // e.g. WM_TIMER with the id of the timer the pump replaces
         HANDLE wake = nullptr;
         HMODULE self = nullptr;
+        std::atomic<HMONITOR> monitor{nullptr};
         std::atomic<bool> active{false}, pending{false}, quit{false};
         std::atomic<int> references{2}; // the pump and its thread
         void release() {
@@ -130,7 +135,8 @@ class Pump {
                 continue;
             }
             // Follow the window to another display; look the output up again now and then (displays come and go).
-            auto now = MonitorFromWindow(pump->window, MONITOR_DEFAULTTONEAREST);
+            HMONITOR followed = pump->monitor;
+            auto now = followed ? followed : MonitorFromWindow(pump->window, MONITOR_DEFAULTTONEAREST);
             if (now != monitor || nowMs() - lookedUp > 5000) {
                 if (output) output->Release();
                 monitor = now;

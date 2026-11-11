@@ -307,9 +307,21 @@ inline void command(int operation, HWND window) {
     if (operation == UndoTiling) { undo(client); return; }
     if (!client || client->space != current) return;
     auto& state = stateFor(monitorFor(*client));
+    auto candidate = scene();
+    if (operation == FocusNext || operation == FocusPrevious) { // walk the tiles in tree order, wrapping around
+        auto solution = candidate.geometry();
+        auto& list = solution.placements;
+        auto at = std::find_if(list.begin(), list.end(), [&](const auto& entry) { return entry.window == client->generation; });
+        if (at == list.end() || list.size() < 2) return;
+        int count = (int)list.size(), start = (int)(at - list.begin());
+        for (int step = 1; step < count; ++step) {
+            int index = ((start + (operation == FocusNext ? step : -step)) % count + count) % count;
+            if (auto target = clientFor(list[index].window)) { focusWindow(target->w); return; }
+        }
+        return;
+    }
     bool swapping = operation >= SwapLeft;
     auto direction = (tiletree::Direction)(operation - (swapping ? SwapLeft : FocusLeft));
-    auto candidate = scene();
     auto neighbor = tiletree::neighbor(candidate.geometry(), client->generation, direction);
     auto target = clientFor(neighbor);
     if (!target) return;
