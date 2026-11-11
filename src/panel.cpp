@@ -292,7 +292,11 @@ static void loadSettings() {
     previewOn = GetPrivateProfileIntW(L"mouse", L"taskPreview", 1, host.config) != 0;
     auto pinned = ini(host.config, L"panel", L"pinned", L"?"); // "?" cannot be a path: the key is absent
     if (pinned == L"?") { // first start: take over what was pinned to the Windows taskbar, once
-        std::wstring imported;
+        // Explorer goes first, among the programs, where Windows and macOS keep it (a tester looked for it there; the
+        // tray `files` module is no longer in the default set). Its folder windows gather under this button.
+        wchar_t windows[MAX_PATH]{};
+        GetWindowsDirectoryW(windows, MAX_PATH);
+        std::wstring imported = std::wstring(windows) + L"\\explorer.exe";
         for (auto& target : pins::shell::windowsTaskbarPins()) imported += (imported.empty() ? L"" : L"|") + target;
         pinList = pins::parse(imported);
         imported = pins::format(pinList);
