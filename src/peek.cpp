@@ -1351,7 +1351,8 @@ static void tick() {
 // ---- Actions and input ----------------------------------------------------------------------------------------------------
 static void openCurrent() {
     if (currentPath.empty()) return;
-    ShellExecuteW(nullptr, L"open", currentPath.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    // through Explorer when it runs, so the opened program is not our child (explorer_launch.hpp)
+    if (!launchNow(nullptr, currentPath)) ShellExecuteW(nullptr, L"open", currentPath.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     startClose();
 }
 static void copyPath() {

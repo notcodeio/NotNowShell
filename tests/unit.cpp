@@ -79,6 +79,22 @@ int main() {
         SetEnvironmentVariableW(L"PATH_KEEP_TEST", nullptr);
         check(steamenv::drop() == 0, "Steam variables: a second run finds nothing");
     }
+    { // Programs are started by Explorer, our own helpers and Explorer itself by us (explorer_launch.hpp)
+        using namespace explorerlaunch;
+        const std::wstring own = L"C:\\Steam\\steamapps\\common\\NotNow Shell", windows = L"C:\\Windows";
+        check(wanted(L"C:\\Program Files\\App\\app.exe", own, windows, L"open"), "Explorer launch: a program elsewhere goes through Explorer");
+        check(wanted(L"C:\\Program Files\\App\\app.exe", own, windows, L"runas"), "Explorer launch: as administrator too");
+        check(wanted(L"ms-settings:sound", own, windows, L"open") && wanted(L"wt.exe", own, windows, nullptr), "Explorer launch: addresses and bare names too");
+        check(!wanted(own + L"\\NotNowMixer.exe", own, windows, L"open"), "Explorer launch: a helper beside the core stays our child");
+        check(!wanted(L"c:\\steam\\STEAMAPPS\\common\\notnow shell\\NotNow.exe", own + L"\\", windows, L"open"), "Explorer launch: the own folder is compared without case and trailing slash");
+        check(wanted(own + L" Extra\\app.exe", own, windows, L"open"), "Explorer launch: a folder that only begins like ours is not ours");
+        check(!wanted(L"explorer.exe", own, windows, L"open") && !wanted(L"C:\\WINDOWS\\explorer.exe", own, windows, L"open"), "Explorer launch: Explorer itself is started directly");
+        check(!wanted(L"C:\\a.txt", own, windows, L"print") && !wanted(L"", own, windows, L"open"), "Explorer launch: other verbs and an empty target stay on the old path");
+        check(drivePath(L"C:\\a") && drivePath(L"d:/a") && !drivePath(L"\\\\server\\share\\a") && !drivePath(L"ms-settings:sound") && !drivePath(L"wt.exe") && !drivePath(L"shell:AppsFolder\\x!y"),
+              "Explorer launch: only a path on a drive is checked for existence");
+        check(folderOf(L"C:\\Games\\Game\\game.exe") == L"C:\\Games\\Game" && folderOf(L"C:\\tool.exe") == L"C:\\" && folderOf(L"wt.exe").empty(),
+              "Explorer launch: a file starts in its own folder");
+    }
     { // config/notnow.package beside the program makes a start without options use %APPDATA% (paths.hpp, main.cpp)
         wchar_t self[MAX_PATH]{};
         GetModuleFileNameW(nullptr, self, MAX_PATH);

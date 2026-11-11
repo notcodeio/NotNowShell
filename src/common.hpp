@@ -18,6 +18,7 @@
 #include <cwctype>
 #include <cstdint>
 #include <cstdio>
+#include "explorer_launch.hpp"
 #include "safe_mode.hpp"
 #include "skin.hpp"
 #include "tiling_types.hpp"
@@ -882,6 +883,36 @@ inline bool launchNow(HWND owner, const std::wstring& target, const wchar_t* arg
         }
     }
     auto resolved = resolveTarget(target);
+    // Next to Explorer the program is started by Explorer, so it is Explorer's child and not ours (explorer_launch.hpp):
+    // started from Steam, NotNow Shell must not make every program the user opens a part of its own process tree.
+    {
+        wchar_t self[32768]{}, windows[MAX_PATH]{};
+        GetModuleFileNameW(nullptr, self, 32768);
+        std::wstring own = self;
+        own.resize(own.find_last_of(L"\\/") == std::wstring::npos ? 0 : own.find_last_of(L"\\/"));
+        GetWindowsDirectoryW(windows, MAX_PATH);
+        if (explorerlaunch::wanted(resolved, own, windows, verb) && explorerlaunch::desktopShell()) {
+            // Explorer shows its own box for a target it cannot start and answers only when the box is closed; a path
+            // that is not there is refused here, so the caller's own notice is shown as before.
+            DWORD attributes = explorerlaunch::drivePath(resolved) ? GetFileAttributesW(resolved.c_str()) : 0;
+            if (attributes == INVALID_FILE_ATTRIBUTES) {
+                DWORD code = GetLastError();
+                if (code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND || code == ERROR_INVALID_NAME) {
+                    if (error) *error = code;
+                    return false;
+                }
+            }
+            // A file starts in its own folder, like after a double click; a name or an address in the user's folder,
+            // like from the Run box (our own folder, which Steam may update or remove, is no place to start in).
+            std::wstring directory;
+            if (attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY)) directory = explorerlaunch::folderOf(resolved);
+            if (directory.empty()) {
+                wchar_t home[MAX_PATH]{};
+                if (GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH)) directory = home;
+            }
+            if (SUCCEEDED(explorerlaunch::start(resolved.c_str(), arguments, directory.empty() ? nullptr : directory.c_str(), verb))) return true;
+        }
+    }
     SHELLEXECUTEINFOW info{sizeof(info)};
     info.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
     info.hwnd = owner;
