@@ -72,6 +72,9 @@ struct Client {
     bool nativeMaximized = false;
     RECT restoreTarget{};
     bool restoreTargetWritten = false;
+    // A window that answers a placement with a size of its own (a WinForms window snapping to its grid: 1 px off, seen 26
+    // times in a row in the owner's log, 11.11.2026) is not asked again for the same place while it stays there.
+    RECT refusedTarget{}, refusedOuter{};
 };
 static Host host;
 static HWND sink;
@@ -968,6 +971,16 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         if (outer.left == x && outer.top == y && outer.right - outer.left == width &&
             outer.bottom - outer.top == height)
             continue;
+        {
+            // It was asked for exactly this place before and stayed where it is now, within two pixels: settled.
+            RECT want{x, y, x + width, y + height};
+            auto near2 = [](LONG a, LONG b) { return a - b <= 2 && b - a <= 2; };
+            if (EqualRect(&group[i]->refusedTarget, &want) && EqualRect(&group[i]->refusedOuter, &outer) && near2(outer.left, want.left) &&
+                near2(outer.top, want.top) && near2(outer.right, want.right) && near2(outer.bottom, want.bottom))
+                continue;
+            group[i]->refusedTarget = want;
+            group[i]->refusedOuter = outer;
+        }
         {
             wchar_t detail[160];
             swprintf(detail, 160, L"win tile have=%ld,%ld,%ldx%ld want=%d,%d,%dx%d zoomed=%d", outer.left, outer.top, outer.right - outer.left,
