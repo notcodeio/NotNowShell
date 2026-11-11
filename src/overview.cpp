@@ -575,9 +575,16 @@ static void switchLayout() {
         c.image = RECT{c.box.left + px(6), c.box.top + px(6), c.box.right - px(6), c.box.bottom - px(28)};
     }
 }
-static void switchMark() {
-    for (int i = 0; i < (int)cards.size(); ++i) cards[i].hot = i == chosen ? 1.f : 0.f;
+// The choice moves: the frame glides to the new card (the timer runs the glide); `instant` is for the first show.
+static void switchMark(bool instant = false) {
+    if (instant)
+        for (int i = 0; i < (int)cards.size(); ++i) cards[i].hot = i == chosen ? 1.f : 0.f;
     InvalidateRect(window, nullptr, FALSE);
+}
+static void switchGlide(float dt) {
+    bool busy = false;
+    for (int i = 0; i < (int)cards.size(); ++i) busy |= ui::approach(cards[i].hot, i == chosen ? 1.f : 0.f, dt, ui::time::Hover);
+    if (busy) InvalidateRect(window, nullptr, FALSE);
 }
 static void switchStep(int direction) {
     int shownCards = 0;
@@ -618,7 +625,7 @@ static void switchShow(bool backwards) {
     pointerMoved = false;
     pointerFirst = POINT{LONG_MIN, LONG_MIN};
     switchLayout();
-    switchMark();
+    switchMark(true);
     placeThumbnails();
     stripUp = true;
     ShowWindow(window, SW_SHOWNOACTIVATE);
@@ -689,6 +696,7 @@ static LRESULT CALLBACK switchProc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 escapeWas = esc;
                 leftWas = left;
                 rightWas = right;
+                switchGlide(ui::reducedMotion() ? 1.f : .025f);
             }
             return 0;
         case WM_MOUSEMOVE: {

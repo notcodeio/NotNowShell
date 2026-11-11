@@ -3,7 +3,7 @@
 //   Look      - thickness, length, corners, opacity, distance from the edge, auto-hide, glass;
 //   Place and parts - the side of the screen, a chip per part of the bar (show or hide) and where a short panel sits;
 //   Functions - desktops, windows on the panel, tray and clock.
-// Undo / Reset / Cancel / Done stay under every tab. The card only shows and changes numbers: the panel owns the draft and
+// Reset / Cancel / Done stay under every tab. The card only shows and changes numbers: the panel owns the draft and
 // passes the changes through `Actions` (a drag of a slider is one undo step: `first` marks its first change). The card has
 // the height of its tallest tab, so it does not jump when the tab changes. It opens with a short fade and slide like every
 // popup of the app, hover and press follow the UI kit.
@@ -62,7 +62,6 @@ class PanelEditorCard {
         unsigned hidden = 0;       // bit per part: not shown on the bar
         int selected = -1;         // the part held or picked on the bar (a Block), -1 = none
         int chipWidget = -1;       // the tray widget picked in the Tray frame (0..7, the Widgets tab order), -1 = none
-        bool canUndo = false;
         int option[OptionCount]{88, 8, 0, 0, 5, 1, 1, 0, 1, 0, 1, 0, 1, 0};
         std::wstring parts[PartCount];
     };
@@ -75,7 +74,6 @@ class PanelEditorCard {
         void (*option)(int which, int value, bool first) = nullptr;
         void (*togglePart)(int part) = nullptr;
         void (*theme)(int direction) = nullptr; // -1 the previous colour theme, 1 the next
-        void (*undo)() = nullptr;
         void (*reset)() = nullptr;
         void (*cancel)() = nullptr;
         void (*done)() = nullptr;
@@ -152,7 +150,7 @@ class PanelEditorCard {
     ~PanelEditorCard() { destroy(); }
 
   private:
-    enum Role { Slider, Toggle, Choice, Part, Tab, Caption, Hint, BtnUndo, BtnReset, BtnCancel, BtnDone };
+    enum Role { Slider, Toggle, Choice, Part, Tab, Caption, Hint, BtnReset, BtnCancel, BtnDone };
     enum SliderId { SlHeight, SlLength, SlRadius, SlOpacity, SlMargin, SlDesktops, SlTitleWidth };
     enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChTitleColor, ChClockColor, ChWidgetColor, ChTheme };
     static constexpr int ClockPart = 5, TitlePart = 6; // panel::Block values of the parts that have settings of their own
@@ -533,7 +531,6 @@ class PanelEditorCard {
     }
     bool enabled(const Ctl& c) const {
         if (c.kind == Slider && c.index == SlLength) return !values_.content;
-        if (c.kind == BtnUndo) return values_.canUndo;
         if (c.kind == Choice && c.group == ChPlace) return values_.content || values_.percent < 100;
         return true;
     }
@@ -596,7 +593,7 @@ class PanelEditorCard {
                     state.hot = t.hot;
                     state.pressed = t.pressed;
                     state.disabled = !on;
-                    std::wstring label = t.kind == BtnUndo ? tr::pick(L"Undo", L"Шаг назад") : t.kind == BtnReset ? tr::pick(L"Reset", L"Сброс")
+                    std::wstring label = t.kind == BtnReset ? tr::pick(L"Reset", L"Сброс")
                                          : t.kind == BtnCancel ? tr::pick(L"Cancel", L"Отмена") : tr::pick(L"Done", L"Готово");
                     button(c, render::rect(t.box), label, t.kind == BtnDone ? Kind::Primary : Kind::Normal, state);
                     break;
@@ -691,7 +688,6 @@ class PanelEditorCard {
             case Part:
                 if (actions_.togglePart) actions_.togglePart(t.index);
                 break;
-            case BtnUndo: if (actions_.undo) actions_.undo(); break;
             case BtnReset: if (actions_.reset) actions_.reset(); break;
             case BtnCancel: if (actions_.cancel) actions_.cancel(); break;
             case BtnDone: if (actions_.done) actions_.done(); break;
