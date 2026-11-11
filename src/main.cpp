@@ -729,6 +729,24 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 // explorer.exe still opens a folder window without starting the shell desktop.
                 auto manager = ini(configPath.c_str(), L"applications", L"File Manager", L"explorer.exe");
                 if (manager.empty()) manager = L"explorer.exe";
+                // An open Explorer folder window comes forward instead of a new one: repeated clicks stacked dozens of
+                // windows (11.11.2026 tester report). Ctrl+N in Explorer still opens another one.
+                if (!_wcsicmp(manager.c_str(), L"explorer.exe") || !_wcsicmp(manager.c_str(), L"explorer")) {
+                    HWND open = nullptr;
+                    EnumWindows(
+                        [](HWND h, LPARAM out) -> BOOL {
+                            wchar_t cls[32]{};
+                            GetClassNameW(h, cls, 32);
+                            if (wcscmp(cls, L"CabinetWClass") || !IsWindowVisible(h)) return TRUE;
+                            *(HWND*)out = h; // z-order: the first one is the most recently used
+                            return FALSE;
+                        },
+                        (LPARAM)&open);
+                    if (open) {
+                        activate(open, true);
+                        return 0;
+                    }
+                }
                 run(w, manager);
                 return 0;
             }
