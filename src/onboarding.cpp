@@ -4,6 +4,7 @@
 #include "onboarding_art.hpp"
 #include "onboarding_state.hpp"
 #include "onboarding_media.hpp"
+#include "autostart.hpp"
 #include "paths.hpp"
 #include "ui_menu.hpp"
 #include "vsync.hpp"
@@ -1561,6 +1562,7 @@ bool arrowKey(const MSG& msg) {
     }
     return false;
 }
+#include "onboarding_wizard.hpp" // the first-run wizard: uses the state above
 } // namespace
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -1575,7 +1577,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     std::wstring language, startPage;
     DWORD parentId = 0;
-    bool configExplicit = false;
+    bool configExplicit = false, wizardFirst = false;
     for (int i = 1; argv && i < argc; ++i) {
         if (!wcscmp(argv[i], L"--config") && i + 1 < argc) {
             config = argv[++i];
@@ -1593,6 +1595,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             parentId = (DWORD)wcstoul(argv[++i], nullptr, 10);
         else if (!wcscmp(argv[i], L"--shell-mode"))
             shell = TRUE;
+        else if (!wcscmp(argv[i], L"--wizard")) // the first-run wizard before the guide (the core passes it on the very first start)
+            wizardFirst = true;
     }
     if (argv) LocalFree(argv);
     if (!configExplicit && !std::filesystem::exists(config)) {
@@ -1631,6 +1635,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     progress.seen = true;
     store();
     style.init(config.c_str(), 96);
+    if (wizardFirst) { // five short steps; the guide follows only when the user asks for it on the last one
+        if (wizard::run(instance, configExplicit) == wizard::Result::Closed) {
+            device.reset();
+            if (parent) CloseHandle(parent);
+            CloseHandle(mutex);
+            CoUninitialize();
+            return 0;
+        }
+        startPage = L"tiling";
+    }
     mainTarget.software = navTarget.software = bodyTarget.software = true;
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&controls);

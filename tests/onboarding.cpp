@@ -262,6 +262,57 @@ static void guideUi(const std::wstring& exe, const std::wstring& folder, const s
         check(send(g.window, WM_APP + 92) != 0, "large text exports a UI image");
     }
 }
+// The first-run wizard (--wizard, onboarding_wizard.hpp): five steps, every choice written at once, the guide only on request.
+static void wizardUi(const std::wstring& exe, const std::wstring& folder, const std::wstring& desk) {
+    using namespace onboarding;
+    auto config = folder + L"\\wizard.ini";
+    WritePrivateProfileStringW(L"ui", L"language", L"en", config.c_str());
+    auto step = [](HWND w) { return prop(w, L"Wizard"); };
+    {
+        Guide g;
+        start(g, exe, config, L"en", folder, desk, L"--wizard");
+        check(step(g.window) == 1, "the wizard opens on its first step");
+        Progress p;
+        check(load(config, p) == Load::Ok && p.seen, "the wizard is not offered a second time");
+        click(g.window, 11);
+        check(until([&] { return step(g.window) == 2; }), "Next goes to the look");
+        click(g.window, 101);
+        check(until([&] { return ini(config.c_str(), L"appearance", L"palette", L"") == L"light"; }), "a theme card writes the palette at once");
+        click(g.window, 11);
+        click(g.window, 101);
+        check(until([&] { return ini(config.c_str(), L"windows", L"tiling", L"") == L"0"; }), "\"As in Windows\" switches tiling off");
+        click(g.window, 100);
+        check(until([&] { return ini(config.c_str(), L"windows", L"tiling", L"") == L"1"; }), "\"Automatically\" switches it on again");
+        click(g.window, 20);
+        check(until([&] { return step(g.window) == 2; }), "Back returns to the step before");
+        send(g.window, WM_APP + 95, 3);
+        click(g.window, 101);
+        check(until([&] { return ini(config.c_str(), L"keys", L"modifier", L"") == L"winctrlalt"; }), "the main key is written");
+        click(g.window, 100);
+        check(until([&] { return ini(config.c_str(), L"keys", L"modifier", L"") == L"win"; }), "and written back");
+        send(g.window, WM_APP + 95, 4);
+        click(g.window, 21);
+        check(until([&] { return ini(config.c_str(), L"general", L"autostart", L"") == L"1"; }), "with a test configuration \"start with Windows\" goes to the settings file, not the registry");
+        click(g.window, 21);
+        check(until([&] { return ini(config.c_str(), L"general", L"autostart", L"") == L"0"; }), "and can be taken back");
+        HWND wizardWindow = g.window;
+        click(g.window, 13);
+        check(until([&] {
+                  g.window = FindWindowW(onboarding::WindowClass, nullptr);
+                  return g.window && g.window != wizardWindow && prop(g.window, L"Ready") && prop(g.window, L"Page") >= (UINT_PTR)FirstSection + 1;
+              }),
+              "the link on the last step opens the guide on its first section");
+    }
+    {
+        Guide g;
+        start(g, exe, config, L"en", folder, desk, L"--wizard");
+        send(g.window, WM_APP + 95, 4);
+        check(until([&] { return step(g.window) == 5; }), "a step can be shown directly");
+        click(g.window, 11);
+        check(WaitForSingleObject(g.process.hProcess, 5000) == WAIT_OBJECT_0, "Done on the last step ends the helper without opening the guide");
+        g.window = nullptr;
+    }
+}
 static void legacyAndNews(const std::wstring& exe, const std::wstring& folder, const std::wstring& desk) {
     using namespace onboarding;
     // someone who finished the old course sees the news once, then the welcome page
@@ -396,6 +447,7 @@ int wmain(int argc, wchar_t** argv) {
         std::wstring folder = exeFolder + L"\\onboarding-test-" + std::to_wstring(GetCurrentProcessId());
         check(CreateDirectoryW(folder.c_str(), nullptr) != FALSE, "unique test data/QA folder created");
         guideUi(exe, folder, name);
+        wizardUi(exe, folder, name);
         legacyAndNews(exe, folder, name);
         if (argc >= 3) firstLaunch(argv[2], folder, name);
         std::wcout << L"QA: " << folder << L"\n";
