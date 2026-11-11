@@ -95,6 +95,9 @@ Gruvbox, ASCII 4,0; Catppuccin, Aurora 4,4). Solarized: акцент 4,1, тек
 
 ## Блок F. Запуск программ не «детьми» NotNow — Fable
 
+**Сделано 11.11.2026** (`src/explorer_launch.hpp`, `launchNow` в `src/common.hpp`; описание — `docs/ARCHITECTURE.md`, «Programs are started by Explorer»).
+Осталось только то, что требует тестового депо: убедиться, что Steam перестал считать программы пользователя частью NotNow (блок H).
+
 Проблема: программы стартуют через `ShellExecuteExW` внутри процесса ядра (`src/common.hpp:892`, `launchNow`), поэтому
 они потомки `NotNow.exe`, а он под Steam — потомок `steam.exe`. Предположение (проверяется только на тестовом депо):
 Steam считает NotNow запущенным, пока жив любой потомок, и кнопка «Стоп» может закрыть чужие программы.
