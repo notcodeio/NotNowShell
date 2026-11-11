@@ -269,8 +269,7 @@ static bool refreshIndicators() {
                 lastAt = tick;
             }
             bool ru = tr::russian();
-            i.text = L"↓" + sysmon::rateShort(down, ru);
-            i.text2 = L"↑" + sysmon::rateShort(up, ru);
+            i.text = up > down ? L"↑" + sysmon::rateShort(up, ru) : L"↓" + sysmon::rateShort(down, ru); // one line, like the other widgets: the busier direction (the tip has both)
             i.tip = std::wstring(tr::pick(L"Network speed: ", L"Скорость сети: ")) + L"↓ " + sysmon::rateText(down, ru) + L", ↑ " + sysmon::rateText(up, ru);
         } else if (kind == Indicator::Devices) {
             const battery::Device* lowest = nullptr; // the emptiest device that is not on a charger
