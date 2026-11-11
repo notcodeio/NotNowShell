@@ -381,7 +381,7 @@ int wmain(int argc, wchar_t** argv) {
     HWND workspaceMenu = nullptr;
     check(until([&] { workspaceMenu = locate(L"NotNow.Menu"); return workspaceMenu && IsWindowVisible(workspaceMenu); }),
           "empty workspace exposes global panel menu without a task target");
-    // The short panel menu (8.11.2026): "Layout >" first; in smart mode its submenu has the seven layouts, then "Undo the layout change".
+    // The short panel menu (8.11.2026): "Layout >" first; in smart mode its submenu has the four simple layouts and smart (owner, R7), then "Undo the layout change".
     SendMessageW(workspaceMenu, WM_KEYDOWN, VK_HOME, 0);
     PostMessageW(workspaceMenu, WM_KEYDOWN, VK_RIGHT, 0); // posted: the menu opens the submenu inside this message
     HWND workspaceSub = nullptr;
@@ -401,7 +401,7 @@ int wmain(int argc, wchar_t** argv) {
               return workspaceSub && workspaceSub != workspaceMenu;
           }), "the layout submenu opens for the global undo");
     SendMessageW(workspaceSub, WM_KEYDOWN, VK_HOME, 0);
-    for (int index = 0; index < 7; ++index) SendMessageW(workspaceSub, WM_KEYDOWN, VK_DOWN, 0);
+    for (int index = 0; index < 5; ++index) SendMessageW(workspaceSub, WM_KEYDOWN, VK_DOWN, 0);
     SendMessageW(workspaceSub, WM_KEYDOWN, VK_RETURN, 0);
     check(until([&] { return IsWindowVisible(windows.back()) && !GetPropW(windows.back(), L"NotNow.Hidden"); }),
           "real panel menu invokes global undo without configured shortcut or focused task");

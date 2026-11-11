@@ -15,7 +15,7 @@ namespace wizard {
 enum Item { Next = 11, Close = 12, Guide = 13, Back = 20, Autostart = 21, Card = 100 }; // Card + n: the choices of a step
 constexpr int Steps = 5;
 constexpr UINT StepMessage = WM_APP + 95;
-constexpr float Width = 780, Height = 590, Side = 48, DisplaySize = 22;
+constexpr float Width = 780, Height = 590, Side = 48;
 enum class Result { Closed, OpenGuide };
 
 struct Element {
@@ -225,7 +225,7 @@ void radio(const ui::Canvas& c, float cx, float cy, bool on) {
     if (on) c.fill(D2D1::RectF(cx - r * .5f, cy - r * .5f, cx + r * .5f, cy + r * .5f), 4.5f, c.accent());
 }
 void title(const ui::Canvas& c, const std::wstring& head, const std::wstring& sub) {
-    c.text(head, box(Side, 50, Width - 2 * Side, 36), ui::font::scaled(DisplaySize), DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(head, box(Side, 50, Width - 2 * Side, 36), ui::font::Display, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     look::wrap(c, sub, box(Side, 90, Width - 2 * Side, 44), ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
 }
 
