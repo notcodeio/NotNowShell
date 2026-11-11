@@ -149,10 +149,10 @@ static void startSwitcher() {
         CloseHandle(pi.hProcess);
     }
 }
-// [quick] nightLight / nightTemperature: the helper that keeps the warm colour effect is started at start and after a reload
-// (it also re-applies itself after a display change) and closed when the light is off.
+// [quick] nightLight / nightTemperature / colorFilter: the helper that keeps the colour effect (warmth, grey, invert) is started
+// at start and after a reload (it also re-applies itself after a display change) and closed when the light and the filter are off.
 static void applyNightLight() {
-    bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, host.config) != 0;
+    bool on = nightlight::wanted(host.config).any();
     static bool applied = false;
     if (!on && !applied) return; // never touch a screen that was not warmed by us
     applied = on;
