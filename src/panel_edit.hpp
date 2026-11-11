@@ -514,7 +514,6 @@ static ui::PanelEditorCard::Values editorValues() {
         for(int k=0;k<8;++k) if(widgetOrder[editChip]==widgetNames[k]) v.chipWidget=k;
     v.hidden = partsHidden | (std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title)==blockOrder.end() ? 1u<<(int)panel::Block::Title : 0u); // a part that is not on the bar reads as hidden
     std::copy(std::begin(editOptions), std::end(editOptions), v.option);
-    v.canUndo = !editUndo.empty();
     if (editThemeNow >= 0 && editThemeNow < (int)editThemes.size()) v.themeName = editThemes[editThemeNow].name;
     for (int i = 0; i < ui::PanelEditorCard::PartCount && i < panel::BlockCount; ++i) v.parts[i] = partName((panel::Block)i);
     return v;
@@ -563,7 +562,6 @@ static void editorShow() {
     };
     actions.togglePart = [](int part) { changeDraftHidden(part); };
     actions.theme = [](int direction) { stepEditTheme(direction); };
-    actions.undo = [] { undoEdit(); };
     actions.reset = [] { resetDraftOrder(); };
     actions.cancel = [] { setEditing(false); };
     actions.done = [] { finishEditing(); };
