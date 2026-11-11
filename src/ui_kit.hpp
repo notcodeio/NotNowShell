@@ -31,14 +31,15 @@ constexpr float Tiny = 4, Small = 8, Medium = 12, Large = 16;
 }
 namespace font {
 // Base sizes in DIP, times `[appearance] textScale` (85-130 %): per-module variables like the radii, set by `follow()`.
-constexpr float TitleBase = 14, TextBase = 14, ParagraphBase = 13, CaptionBase = 12, SmallBase = 12, LabelBase = 11.5f, HeadingBase = 15;
-inline float Title = TitleBase, Text = TextBase, Paragraph = ParagraphBase, Caption = CaptionBase, Small = SmallBase, Label = LabelBase, Heading = HeadingBase;
+constexpr float TitleBase = 14, TextBase = 14, ParagraphBase = 13, CaptionBase = 12, SmallBase = 12, LabelBase = 11.5f, HeadingBase = 15,
+                DisplayBase = 22; // Display: the one large title (first-run wizard, guide), SemiBold
+inline float Title = TitleBase, Text = TextBase, Paragraph = ParagraphBase, Caption = CaptionBase, Small = SmallBase, Label = LabelBase, Heading = HeadingBase, Display = DisplayBase;
 inline float Percent = 100;
 inline float scaled(float dip) { return dip * Percent / 100.f; } // for windows that draw with literal sizes (Files)
 inline void use(int percent) {
     Percent = (float)percent;
     float k = percent / 100.f;
-    Title = TitleBase * k, Text = TextBase * k, Paragraph = ParagraphBase * k, Caption = CaptionBase * k, Small = SmallBase * k, Label = LabelBase * k, Heading = HeadingBase * k;
+    Title = TitleBase * k, Text = TextBase * k, Paragraph = ParagraphBase * k, Caption = CaptionBase * k, Small = SmallBase * k, Label = LabelBase * k, Heading = HeadingBase * k, Display = DisplayBase * k;
 }
 }
 namespace density {

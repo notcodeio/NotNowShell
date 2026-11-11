@@ -8,6 +8,7 @@
 #include "strings.hpp"
 #include "ui_settings_capture.hpp"
 #include "ui_tiling_preview.hpp"
+#include "ui_icons.hpp"
 #include "version.hpp"
 #include "theme_pack.hpp"
 #include "theme_preview.hpp"
@@ -1964,9 +1965,9 @@ public:
                 RECT up{box.right - (LONG)style.px(132), box.top, box.right - (LONG)style.px(92), box.bottom};
                 RECT down{up.right, box.top, box.right - (LONG)style.px(52), box.bottom};
                 RECT remove{down.right, box.top, box.right - (LONG)style.px(12), box.bottom};
-                canvas.text(L"↑", up, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
-                canvas.text(L"↓", down, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
-                canvas.text(L"✕", remove, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, render::color(style.danger), DWRITE_TEXT_ALIGNMENT_CENTER);
+                ui::icons::draw(canvas, ui::icons::Up, render::rect(up), canvas.accent(), L"↑", 14.f);
+                ui::icons::draw(canvas, ui::icons::Down, render::rect(down), canvas.accent(), L"↓", 14.f);
+                ui::icons::draw(canvas, ui::icons::Close, render::rect(remove), render::color(style.danger), L"✕", 14.f);
             }
             if (field.kind == Kind::Action) continue;
             if (field.section == L"windows" && field.key == L"layout") {
@@ -1985,8 +1986,8 @@ public:
                 if (field.kind == Kind::Indicator) {
                     RECT up{box.right - (LONG)style.px(88), box.top, box.right - (LONG)style.px(48), box.bottom};
                     RECT down{up.right, box.top, box.right - (LONG)style.px(8), box.bottom};
-                    canvas.text(L"↑", up, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
-                    canvas.text(L"↓", down, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, canvas.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
+                    ui::icons::draw(canvas, ui::icons::Up, render::rect(up), canvas.accent(), L"↑", 14.f);
+                    ui::icons::draw(canvas, ui::icons::Down, render::rect(down), canvas.accent(), L"↓", 14.f);
                 }
             } else if (field.kind == Kind::Font) text = fontLabel(field, text);
             else if (field.kind == Kind::Choice || field.kind == Kind::Preset) text = choiceLabel(field, text);

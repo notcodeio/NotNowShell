@@ -141,16 +141,17 @@ static void drawEditor() {
         auto shown = displayName(icon);
         c.text(shown.empty() ? icon.exe : shown, name, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
         c.text(icon.exe, exe, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
-        auto button = [&](int part, const wchar_t* glyph) {
+        auto button = [&](int part, wchar_t glyph, const wchar_t* fallback) { // icon buttons: the shared icon font, a text sign only without it
             auto b = editorPart((int)k, part);
             ui::State state;
             state.hot = editorHovers[{icon.key, part}];
             state.pressed = editorPress.of(editorId(icon.key, part));
-            ui::button(c, b, glyph, ui::Kind::Normal, state);
+            ui::button(c, b, L"", ui::Kind::Normal, state);
+            ui::icons::draw(c, glyph, ui::pressedBox(b, state.press(), c.st.s), c.fg(.9f), fallback, 12.f);
         };
-        button(PartUp, L"↑");
-        button(PartDown, L"↓");
-        button(PartRename, L"✎");
+        button(PartUp, ui::icons::Up, L"↑");
+        button(PartDown, ui::icons::Down, L"↓");
+        button(PartRename, ui::icons::Rename, L"✎");
         if (collapse) {
             ui::State state;
             state.hot = editorHovers[{icon.key, PartPin}];
