@@ -706,6 +706,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     ShowWindowAsync(existing, SW_RESTORE); SetForegroundWindow(existing);
                 } else {
                     auto arguments = L"--config \"" + configPath + L"\" --parent " + std::to_wstring(GetCurrentProcessId()) + (shellMode ? L" --shell-mode" : L"");
+                    // The very first time the short wizard comes before the guide (onboarding_wizard.hpp).
+                    if (onboarding::due(configPath, 0) == onboarding::Due::Welcome) arguments += L" --wizard";
                     run(w, (root + L"\\NotNowOnboarding.exe").c_str(), arguments.c_str());
                 }
                 return 0;
