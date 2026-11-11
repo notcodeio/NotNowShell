@@ -77,10 +77,10 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         }
         return;
     }
-    if (i.kind == Indicator::Files || i.kind == Indicator::Sound) {
+    if (i.kind == Indicator::Sound) {
         float dim = i.kind == Indicator::Sound && i.muted ? .55f : 1.f;
         auto box = D2D1::RectF(cx - cell / 2.f, cy - cell / 2.f, cx + cell / 2.f, cy + cell / 2.f);
-        glyphs::draw(dc, device.d2dFactory, i.kind == Indicator::Sound ? glyphs::Kind::Sound : glyphs::Kind::Files, box,
+        glyphs::draw(dc, device.d2dFactory, glyphs::Kind::Sound, box,
                      s * .72f, inkOf(alpha * dim));
         if (i.kind == Indicator::Sound) {
             if (i.muted) { // slashed speaker
@@ -246,9 +246,7 @@ static void activateIndicator(int slot, bool middle) {
             if (count > 1) PostMessageW(foreground, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)layouts[(at + 1) % count]);
         }
         SetTimer(tray, IndicatorTimer, 150, nullptr); // look again soon, then back to the slow poll
-    } else if (i.kind == Indicator::Files)
-        command(host, OpenFiles);
-    else {
+    } else {
         // The mixer, network and power flyouts open next to the module: pass where its open side is on screen.
         auto anchor = flyoutPoint(slotStart(slot) + slotLength(slot) / 2);
         int x = anchor.x, y = anchor.y;

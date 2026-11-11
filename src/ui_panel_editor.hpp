@@ -40,15 +40,14 @@ class PanelEditorCard {
         OptWidgetSpeed,
         OptWidgetSound,
         OptWidgetBattery,
-        OptWidgetFiles,
         OptWidgetQuick,
         OptWidgetSystem,
         OptClock12,      // settings of one part, shown on the Parts tab while that part is picked on the bar
         OptTitleWidth,   // 120..400 dp
         OptTitleColor,   // 0 text, 1 accent, 2 muted
         OptClockColor,
-        OptWidgetColorFirst, // the colour of each tray widget (8 of them, in the order of the Widgets tab): 0 normal, 1 accent, 2 muted
-        OptWidgetColorLast = OptWidgetColorFirst + 7,
+        OptWidgetColorFirst, // the colour of each tray widget (7 of them, in the order of the Widgets tab): 0 normal, 1 accent, 2 muted
+        OptWidgetColorLast = OptWidgetColorFirst + 6,
         OptionCount
     };
     struct Values {
@@ -61,7 +60,7 @@ class PanelEditorCard {
         int radius = 8;            // 0..100
         unsigned hidden = 0;       // bit per part: not shown on the bar
         int selected = -1;         // the part held or picked on the bar (a Block), -1 = none
-        int chipWidget = -1;       // the tray widget picked in the Tray frame (0..7, the Widgets tab order), -1 = none
+        int chipWidget = -1;       // the tray widget picked in the Tray frame (0..6, the Widgets tab order), -1 = none
         int option[OptionCount]{88, 8, 0, 0, 5, 1, 1, 0, 1, 0, 1, 0, 1, 0};
         std::wstring parts[PartCount];
     };
@@ -333,7 +332,7 @@ class PanelEditorCard {
                 out.push_back(hint);
                 y += D(28);
             }
-            for (int id : {OptWidgetLayout, OptWidgetNetwork, OptWidgetSpeed, OptWidgetSound, OptWidgetBattery, OptWidgetFiles, OptWidgetQuick, OptWidgetSystem})
+            for (int id : {OptWidgetLayout, OptWidgetNetwork, OptWidgetSpeed, OptWidgetSound, OptWidgetBattery, OptWidgetQuick, OptWidgetSystem})
                 toggle(id);
         } else {
             caption(tr::pick(L"Desktops", L"Рабочие столы"));
@@ -477,9 +476,9 @@ class PanelEditorCard {
         }
     }
     static std::wstring widgetShortName(int k) {
-        static const wchar_t* ru[8] = {L"Раскладка", L"Сеть", L"Скорость сети", L"Звук", L"Батарея", L"Файлы", L"Быстрые настройки", L"Нагрузка"};
-        static const wchar_t* en[8] = {L"Keyboard layout", L"Network", L"Network speed", L"Sound", L"Battery", L"Files", L"Quick settings", L"System load"};
-        return tr::pick(en[std::clamp(k, 0, 7)], ru[std::clamp(k, 0, 7)]);
+        static const wchar_t* ru[7] = {L"Раскладка", L"Сеть", L"Скорость сети", L"Звук", L"Батарея", L"Быстрые настройки", L"Нагрузка"};
+        static const wchar_t* en[7] = {L"Keyboard layout", L"Network", L"Network speed", L"Sound", L"Battery", L"Quick settings", L"System load"};
+        return tr::pick(en[std::clamp(k, 0, 6)], ru[std::clamp(k, 0, 6)]);
     }
     static std::wstring toggleName(int id) {
         switch (id) {
@@ -498,7 +497,6 @@ class PanelEditorCard {
             case OptWidgetSpeed: return tr::pick(L"Network speed (down / up)", L"Скорость сети (загрузка / отдача)");
             case OptWidgetSound: return tr::pick(L"Sound volume", L"Громкость звука");
             case OptWidgetBattery: return tr::pick(L"Battery", L"Батарея");
-            case OptWidgetFiles: return tr::pick(L"File manager", L"Файловый менеджер");
             case OptWidgetQuick: return tr::pick(L"Quick settings", L"Быстрые настройки");
             case OptWidgetSystem: return tr::pick(L"System load (CPU, memory, GPU)", L"Нагрузка (процессор, память, GPU)");
             case OptClockSeconds: return tr::pick(L"Seconds on the clock", L"Секунды в часах");
