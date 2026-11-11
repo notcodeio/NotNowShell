@@ -371,7 +371,18 @@ inline bool gameInFront() {
 inline void activate(HWND w, bool userChoice = false) {
     bool iconic = IsIconic(w);
     if (iconic) ShowWindowAsync(w, SW_RESTORE);
-    bool front = SetForegroundWindow(w) && GetAncestor(GetForegroundWindow(), GA_ROOT) == GetAncestor(w, GA_ROOT);
+    auto inFront = [&] { return GetAncestor(GetForegroundWindow(), GA_ROOT) == GetAncestor(w, GA_ROOT); };
+    bool front = SetForegroundWindow(w) && inFront();
+    if (userChoice && !front) {
+        // A resident background program (the Alt+Tab strip) has no right to take the focus: Windows hands it only to the program
+        // that got the last input. Joining the input queue of the window that has the focus borrows that right for a moment.
+        DWORD mine = GetCurrentThreadId(), theirs = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+        bool joined = theirs && theirs != mine && AttachThreadInput(mine, theirs, TRUE);
+        BringWindowToTop(w);
+        SetForegroundWindow(w);
+        if (joined) AttachThreadInput(mine, theirs, FALSE);
+        front = inFront();
+    }
     if (userChoice && (!front || (iconic && IsIconic(w)))) SwitchToThisWindow(w, TRUE);
 }
 // Where a flyout belongs: the panel element that opens it with a click (the clock for the calendar, the quick-settings module,
