@@ -13,9 +13,11 @@
 #include "theme_preview.hpp"
 #include "accessibility_types.hpp"
 #include "confirm_dialog.hpp"
+#include "autostart.hpp"
 #include <commdlg.h>
 #include <cmath>
 #include <map>
+#include <set>
 #include <functional>
 
 namespace preferences {
@@ -95,15 +97,29 @@ private:
     rules::Rule ruleDraft;               // the rule being edited; written only by "Save rule"
     std::vector<Field> ruleRows;
     Field safeRow{AdvancedGroup, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Advanced
-    Field restoreRow{AdvancedGroup, L"@restore", L"explorer", L"", Kind::Action}; // "Restore Windows Explorer & Exit"
+    Field restoreRow{RestoreGroup, L"@restore", L"explorer", L"", Kind::Action}; // "Give everything back and exit": last row of "Give Windows back"
     Field learningRow{AboutGroup, L"@learning", L"open", L"", Kind::Action}; // "Show the guide", on the About page
     Field wallpapersRow{0, L"@wallpapers", L"open", L"", Kind::Action}; // opens the sub-page WallpapersGroup
+    // Rows of the shorter settings tree (block K, 11.11.2026): the pages behind "More", the folded part of a page, the
+    // panel editor, and what "Give Windows back" offers.
+    std::vector<Field> moreRows = [] {
+        std::vector<Field> rows;
+        for (int g : MoreOrder) rows.push_back({MoreGroup, L"@go", std::to_wstring(g), L"", Kind::Action});
+        rows.push_back({MoreGroup, L"@go", L"guide", L"", Kind::Action});
+        return rows;
+    }();
+    mutable Field foldRow{-1, L"@more", L"closed", L"", Kind::Action}; // "More settings (N)" / "Fewer settings"; N in `fallback`
+    Field panelEditRow{3, L"@paneledit", L"open", L"", Kind::Action};
+    Field giveKeysRow{RestoreGroup, L"@give", L"keys", L"", Kind::Action}, giveAutostartRow{RestoreGroup, L"@give", L"autostart", L"", Kind::Action};
+    Field emergencyRow{RestoreGroup, L"@about", L"emergency", L"", Kind::Text};
+    std::set<int> unfolded; // pages whose "More settings" are open; kept while the shell runs
     // The About page: two read-only lines (Text kind, never edited), the language choice (the Appearance field itself) and two buttons.
     Field aboutVersion{AboutGroup, L"@about", L"version", L"", Kind::Text}, aboutConfig{AboutGroup, L"@about", L"config", L"", Kind::Text};
     Field aboutLicenses{AboutGroup, L"@about", L"licenses", L"", Kind::Action}, aboutData{AboutGroup, L"@about", L"data", L"", Kind::Action};
     static std::wstring parentFolder(const std::wstring& file) { return file.substr(0, file.find_last_of(L"\\/")); }
     std::wstring aboutValue(const std::wstring& key) const {
         if (key == L"version") return std::wstring(product::Version) + L" · " + product::Copyright;
+        if (key == L"emergency") return ini(host.config, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
         return key == L"config" ? std::wstring(host.config) : L"";
     }
     // ---- Themes page (ThemesGroup): the packs found on disk (theme_pack.hpp), applied by writing their keys through `queue`.
@@ -791,10 +807,19 @@ private:
             if (selected >= (int)rows.size()) selected = 0;
             selection = (float)selected;
             ensureVisible(); changed();
+        } else if (underMore(group)) { // a page behind "More" goes back to that list, on its own row
+            int was = group;
+            selectGroup(MoreGroup);
+            auto rows = entries();
+            for (int i = 0; i < (int)rows.size(); ++i)
+                if (rows[i]->key == std::to_wstring(was)) selected = i;
+            selection = (float)selected;
+            ensureVisible(); changed();
         } else if (group >= 0) {
             int was = group;
             selectGroup(-1);
             selected = rootRow(was);
+            selection = (float)selected;
             ensureVisible(); changed();
         } else leave();
     }
@@ -900,6 +925,8 @@ private:
         clearRuleDrafts();
         editor = false;
         notice.clear(); noticeBad = false;
+        // deeper: from the root into a page, from More into one of its pages, from Appearance into the wallpaper sub-page
+        travel = next >= 0 && (group < 0 || (group == MoreGroup && underMore(next)) || next == WallpapersGroup) ? 1.f : -1.f;
         group = next;
         if (next == RulesGroup) reloadRules();
         else ruleRows.clear();
@@ -1006,6 +1033,10 @@ private:
             if (field.key == L"monoFont") options.insert(options.begin(), L"");
             if (std::find(options.begin(), options.end(), current) == options.end()) options.push_back(current); // set by hand: still listed and ticked
         }
+        bool layouts = field.section == L"windows" && field.key == L"layout"; // R7: the four simple layouts, the others only when already chosen
+        if (layouts)
+            options.erase(std::remove_if(options.begin(), options.end(), [&](const std::wstring& option) { return !simpleLayout(option) && option != current; }),
+                          options.end());
         for (size_t index = 0; index < options.size(); ++index) {
             ui::MenuItem item;
             item.id = (int)index + 1;
@@ -1037,6 +1068,8 @@ public:
     int group = -1, selected = 0, visibleRows = 9, top = 108, rowHeight = 50;
     bool cardDrawn = false; // set by the host: its target is a glass flyout with the card already drawn (style.glass can change live, the launcher target cannot)
     float transition = 1;
+    float unfolding = 1; // 0..1 while the rows under "More settings" come in (Open, one group; block L5)
+    float travel = 1; // +1: the new page came from deeper in the tree (slides in from the right), -1: one level up (from the left)
     ui::Style style;
     void init(const Host& owner, HWND target, render::Device& renderer, void (*animate)()) {
         host = owner; window = target; device = &renderer; wake = animate;
@@ -1061,24 +1094,47 @@ public:
         }
         if (group == 0) // the theme gallery first: the look is chosen, then fine-tuned with the settings below
             for (auto& field : themeRows) rows.push_back(&field);
+        if (group == MoreGroup) {
+            for (auto& field : moreRows)
+                if (field.key != L"guide" || read(L"onboarding", L"enabled", L"1") == L"1") rows.push_back(&field);
+            return rows;
+        }
+        if (group == RestoreGroup) { // what NotNow changed, a way back for each, and the way back for everything at once
+            rows.push_back(&emergencyRow);
+            if (!host.shell && read(L"keys", L"modifier", L"win") == L"win") rows.push_back(&giveKeysRow);
+            if (autostart::enabled()) rows.push_back(&giveAutostartRow);
+            rows.push_back(&restoreRow);
+            return rows;
+        }
+        auto fieldOf = [](const wchar_t* section, const wchar_t* key) -> const Field* {
+            for (auto& field : fields()) if (field.section == section && field.key == key) return &field;
+            return nullptr;
+        };
         if (group == AboutGroup) {
-            rows = {&aboutVersion, &aboutConfig};
-            if (read(L"onboarding", L"enabled", L"1") == L"1") rows.push_back(&learningRow); // the language choice lives in Appearance only
+            rows = {&aboutVersion};
+            if (auto language = fieldOf(L"ui", L"language")) rows.push_back(language); // moved here from Appearance (block K)
+            rows.push_back(&aboutConfig);
+            if (read(L"onboarding", L"enabled", L"1") == L"1") rows.push_back(&learningRow);
             rows.push_back(&aboutLicenses);
             rows.push_back(&aboutData);
             return rows;
         }
+        if (group == AdvancedGroup) // the switches that can take a whole part of the shell away moved here from Panel (block K)
+            for (auto key : {std::make_pair(L"explorer", L"startMenu"), std::make_pair(L"modules", L"windows"), std::make_pair(L"modules", L"tray")})
+                if (auto field = fieldOf(key.first, key.second)) rows.push_back(field);
         // The wallpaper sub-page lists as many desktops as there are.
         int desktops = group == WallpapersGroup ? number(host.config, L"windows", L"workspaces", 5, 1, 9) : 9;
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields()) {
-            if (field.group != group || (field.section == L"tray" && field.key == L"pinned")) continue;
+            if (field.group != group || (field.section == L"tray" && field.key == L"pinned") || offPage(field)) continue;
             if (group == WallpapersGroup && field.key[0] - L'0' > desktops) continue;
             rows.push_back(&field);
             if (field.section == L"wallpapers" && field.key == L"fit") rows.push_back(&wallpapersRow); // right under the common wallpaper
+            if (field.section == L"appearance" && field.key == L"panelHeight") rows.push_back(&panelEditRow); // the rest of the look is in the editor
         }
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
-        if (group == restoreRow.group) rows.push_back(&restoreRow);
+        if (group == 2) // the emergency exit is the first thing the Keys page says
+            std::stable_partition(rows.begin(), rows.end(), [](const Field* field) { return field->key == L"emergency"; });
         if (group == 4) {
             auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
             auto tiles = indicators(read(L"quick", L"tiles", QuickTilesAll));
@@ -1089,7 +1145,33 @@ public:
             };
             std::stable_sort(rows.begin(), rows.end(), [&](auto first, auto second) { return rank(first) < rank(second); });
         }
-        return rows;
+        return folded(rows);
+    }
+    // At most TopRows rows at the top of a page (the theme gallery is one block and is not counted); the rest wait under a
+    // folded "More settings (N)" row. The rows named by preferences::secondary always go there; on the tray page (its icon
+    // and tile lists are switched on and off as one list) only they do.
+    std::vector<const Field*> folded(const std::vector<const Field*>& rows) const {
+        if (group < 0 || group == WallpapersGroup || group == RulesGroup) return rows;
+        std::vector<const Field*> top, more;
+        int counted = 0;
+        for (auto field : rows) {
+            bool gallery = field->section == L"@theme" || field->section == L"@themes";
+            bool aside = field == &wallpapersRow || (!gallery && secondary(*field)) ||
+                         (group != 4 && !gallery && counted >= TopRows);
+            if (aside) more.push_back(field);
+            else {
+                top.push_back(field);
+                if (!gallery) ++counted;
+            }
+        }
+        if (more.empty()) return rows;
+        bool open = unfolded.count(group) != 0;
+        foldRow.group = group;
+        foldRow.key = open ? L"open" : L"closed";
+        foldRow.fallback = std::to_wstring(more.size());
+        top.push_back(&foldRow);
+        if (open) top.insert(top.end(), more.begin(), more.end());
+        return top;
     }
     int count() const { return group < 0 ? RootCount : (int)entries().size(); }
     static bool baseColour(const Field& field) { return field.section == L"appearance" && (field.key == L"background" || field.key == L"foreground" || field.key == L"accent" || field.key == L"muted"); }
@@ -1111,7 +1193,11 @@ public:
         }
         return read(field.section, field.key, field.fallback);
     }
-    void enter(int first = -1) { active = true; accessPaused = false; returning = false; failed = false; lookBefore.clear(); selectGroup(first >= 0 && first < GroupCount ? first : -1); }
+    void enter(int first = -1) {
+        active = true; accessPaused = false; returning = false; failed = false; lookBefore.clear();
+        if (first >= 0 && first < GroupCount) unfolded.insert(first); // opened for one setting (the launcher's search): nothing folded away
+        selectGroup(first >= 0 && first < GroupCount ? first : -1);
+    }
     void pause() {
         accessPaused = true;
         cancelEdit();
@@ -1171,7 +1257,8 @@ public:
     }
     bool timer(WPARAM id) { if (id != WriteTimer) return false; flush(); return true; }
     bool step(float dt) {
-        bool busy = ui::approach(transition, 1.f, dt, ui::time::Open);
+        bool busy = ui::approach(transition, 1.f, dt, ui::time::Close); // a page change: 120 ms, 8 DIP (block L1)
+        busy |= ui::approach(unfolding, 1.f, dt, ui::time::Open);
         busy |= ui::approach(resetHot, hover == PressReset ? 1.f : 0.f, dt, ui::time::Hover);
         busy |= ui::approach(backHot, hover == PressBack ? 1.f : 0.f, dt, ui::time::Hover);
         busy |= press.step(dt, ui::reducedMotion());
@@ -1200,6 +1287,46 @@ public:
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
         if (field.section == L"@wallpapers") { if (activate) selectGroup(WallpapersGroup); return; }
+        if (field.section == L"@go") {
+            if (activate) {
+                if (field.key == L"guide") command(host, ShowOnboarding);
+                else selectGroup(_wtoi(field.key.c_str()));
+            }
+            return;
+        }
+        if (field.section == L"@more") { // fold or unfold the rest of the page; the cursor stays on this row
+            if (!activate) return;
+            if (!unfolded.erase(group)) {
+                unfolded.insert(group);
+                unfolding = ui::reducedMotion() ? 1.f : 0.f; // the window grows by itself (the host follows the row count)
+            }
+            ensureVisible();
+            changed();
+            return;
+        }
+        if (field.section == L"@paneledit") { // the panel's own editor (shape, opacity, clock, order of the parts)
+            if (activate) {
+                command(host, EditPanel);
+                leave();
+            }
+            return;
+        }
+        if (field.section == L"@give") {
+            if (!activate) return;
+            if (field.key == L"keys") {
+                if (auto modifier = std::find_if(fields().begin(), fields().end(), [](const Field& f) { return f.section == L"keys" && f.key == L"modifier"; });
+                    modifier != fields().end())
+                    propose(*modifier, L"winctrlalt");
+            } else if (!autostart::apply(false, L"")) {
+                notice = tr::pick(L"Could not change the start with Windows.", L"Не удалось изменить автозапуск.");
+                noticeBad = true;
+            }
+            auto rows = entries();
+            selected = std::min(selected, std::max(0, (int)rows.size() - 1));
+            selection = (float)selected;
+            changed();
+            return;
+        }
         if (field.section == L"@edit" && field.kind == Kind::Action) {
             if (activate) {
                 if (field.key == L"save") saveTheme(SaveAsk);
@@ -1461,13 +1588,17 @@ public:
         if (field.section == L"@wallpapers") return 6002; // without its own id the whole accessible view of Appearance was rejected
         if (field.section == L"@safe") return 6000;
         if (field.section == L"@restore") return 6006;
+        if (field.section == L"@more") return 6007;
+        if (field.section == L"@paneledit") return 6008;
+        if (field.section == L"@give") return field.key == L"keys" ? 6009 : 6010;
+        if (field.section == L"@go") return field.key == L"guide" ? 6020 : 6021 + _wtoi(field.key.c_str());
         if (field.section == L"@theme") {
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;
             return 0;
         }
         if (field.section == L"@edit") return field.key == L"name" ? 6300 : field.key == L"author" ? 6301 : field.key == L"description" ? 6302 : field.key == L"wallpaper" ? 6303 : field.key == L"save" ? 6304 : field.key == L"replace" ? 6306 : field.key == L"keep" ? 6307 : 6305;
         if (field.section == L"@themes") return field.key == L"new" ? 6193 : field.key == L"undo" ? 6190 : field.key == L"default" ? 6191 : 6192;
-        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : 6103;
+        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
                 if (ruleRows[index].section == field.section && ruleRows[index].key == field.key) return 5000 + (LONG)index;
@@ -1647,6 +1778,8 @@ public:
             case PrivacyGroup: return L"\uE72E";      // lock
             case AdvancedGroup: return L"\uE713";     // gear
             case ExperimentalGroup: return L"\uE945"; // lightning bolt
+            case RestoreGroup: return L"\uE7A7";      // undo
+            case MoreGroup: return L"\uE712";         // more (three dots)
             default: return L"\uE946";                // info (About)
         }
     }
@@ -1655,6 +1788,12 @@ public:
         static const wchar_t* keys[GroupCount][2] = {{L"appearance", L"palette"}, {L"windows", L"layout"}, {L"keys", L"modifier"},
                                                      {L"appearance", L"panelPosition"}, {nullptr, nullptr}, {nullptr, nullptr}};
         if (index == AboutGroup) return product::Version;
+        if (index == 5) // search and launch: whether files are searched too
+            return read(L"launcher", L"fileIndex", L"1") == L"1" ? tr::pick(L"Programs and files", L"Программы и файлы") : tr::pick(L"Programs", L"Программы");
+        if (index == 4) { // icons and notifications: how many icons the panel shows
+            auto shown = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files")).size();
+            return std::to_wstring(shown) + tr::pick(L" on the panel", L" на панели");
+        }
         if (index < 0 || index >= GroupCount || !keys[index][0]) return L"";
         for (const auto& field : fields())
             if (field.section == keys[index][0] && field.key == keys[index][1]) {
@@ -1719,7 +1858,7 @@ public:
         previewsPending = false;
         if (!cardDrawn) rt->Clear(render::color(style.bg)); // glass launcher: it already drew the card
         float shown = ui::ease(transition);
-        rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - shown) * style.px(ui::space::Large), 0));
+        rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - shown) * style.px(ui::space::Small) * travel, 0));
         rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                            D2D1::IdentityMatrix(), shown, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
         RECT back{(LONG)style.px(ui::space::Small), 0, (LONG)style.px(52), (LONG)style.px(64)};
@@ -1760,9 +1899,14 @@ public:
         float highlightTop = listTop() + (selection - scrollShown) * rowHeight;
         canvas.fill(D2D1::RectF((float)highlight.left, highlightTop + style.px(2), (float)highlight.right, highlightTop + rowHeight - style.px(2)),
                     ui::radius::Row, canvas.accent(ui::alpha::Selection));
+        ui::FadeLayers unfoldFade(rt); // the rows under an opened "More settings" fade in together, not one by one
+        int foldAt = -1;
+        for (int index = 0; index < (int)rows.size(); ++index)
+            if (rows[index] == &foldRow) foldAt = index;
         for (int index = 0; index < count(); ++index) {
             auto box = rowBox(index, client);
             if (box.bottom <= listTop() || box.top >= client.bottom - style.px(FooterDp)) continue;
+            unfoldFade.row(foldAt >= 0 && index > foldAt ? ui::ease(unfolding) : 1.f, 0, 0);
             ui::State state;
             state.hot = index < (int)hovered.size() ? hovered[index] : 0;
             state.pressed = press.of(index);
@@ -1785,12 +1929,19 @@ public:
                     canvas.text(summary, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
                 }
                 ui::chevron(canvas, box.right - style.px(ui::space::Large), (box.top + box.bottom) / 2.f, true, canvas.fg());
+                if (index == RootSections) // the everyday sections above, the way back and the rest below
+                    ui::divider(canvas, box.left + style.px(ui::space::Medium), box.right - style.px(ui::space::Medium), (float)box.top - style.px(2));
                 continue;
             }
             const auto& field = *rows[index];
             auto text = value(field);
             auto name = path(field.section, field.key);
             bool error = invalid.count(name) != 0;
+            if (field.section == L"keys" && field.key == L"emergency") { // the way out of everything: framed in the warning colour (block K)
+                auto frame = D2D1::RectF((float)box.left, (float)box.top + style.px(2), (float)box.right, (float)box.bottom - style.px(2));
+                canvas.fill(frame, ui::radius::Row, render::color(style.warning, ui::alpha::Selection));
+                canvas.stroke(frame, ui::radius::Row, render::color(style.warning, .7f));
+            }
             ui::row(canvas, render::rect(box), L"", L"", nullptr, false, pressState(index), error);
             if (error) canvas.stroke(render::rect(box), ui::radius::Row, render::color(style.danger));
             bool quiet = false; // toggles and sliders show their state in the control, no second line of text
@@ -1905,6 +2056,7 @@ public:
             canvas.text(text, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
                         error ? render::color(style.danger) : canvas.fg(ui::alpha::TextDim));
         }
+        unfoldFade.end();
         rt->PopAxisAlignedClip();
         if (count() > visibleRows) { // thin scroll thumb, only when the page is longer than the window
             float track = client.bottom - style.px(FooterDp) - listTop(), size = std::max(style.px(24), track * visibleRows / count());

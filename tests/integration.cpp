@@ -872,6 +872,7 @@ int wmain(int argc, wchar_t** argv) {
     SendMessageW(host, EV_COMMAND, ShowSettings, 0);
     for (int tab = 0; tab < 4; ++tab) settingsKey(VK_TAB); // the fourth page of the root list is Keys
     check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 4, "Tab switches preferences sections");
+    settingsKey(VK_DOWN); // the emergency exit, the main key, then the search shortcut (block K: the emergency row comes first)
     settingsKey(VK_DOWN);
     auto originalLauncherKey = ini(config.c_str(), L"keys", L"launcher", L"Mod+Space");
     settingsKey(VK_RETURN);

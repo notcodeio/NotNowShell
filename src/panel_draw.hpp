@@ -186,6 +186,18 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
     }
     dc->SetTransform(shiftOf(panel::Block::Spaces));
+    if (current >= 0 && current < (int)l.spaces.size()) { // the highlight of the current desktop, gliding between numbers
+        float from = p->glideFrom < 0 ? (float)current : std::clamp(p->glideFrom, 0.f, (float)l.spaces.size() - 1);
+        float at = from + (current - from) * motion::ease(p->glide);
+        int lower = std::clamp((int)std::floor(at), 0, (int)l.spaces.size() - 1), upper = std::min(lower + 1, (int)l.spaces.size() - 1);
+        float part = at - lower;
+        auto a = render::rect(l.spaces[lower]), b = render::rect(l.spaces[upper]);
+        auto cell = ui::pressedBox(D2D1::RectF(a.left + (b.left - a.left) * part, a.top + (b.top - a.top) * part, a.right + (b.right - a.right) * part,
+                                               a.bottom + (b.bottom - a.bottom) * part), p->press.of(PressSpace + current), s);
+        render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .16f));
+        float cx = (cell.left + cell.right) / 2;
+        render::fillRound(dc, D2D1::RectF(cx - 3 * s, cell.bottom - 5 * s, cx + 3 * s, cell.bottom - 3 * s), 1 * s, render::color(t.accent));
+    }
     for (size_t i = 0; i < l.spaces.size(); ++i) {
         float held = p->press.of(PressSpace + (int)i);
         auto cell = ui::pressedBox(render::rect(l.spaces[i]), held, s);
@@ -193,10 +205,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         float hot = p->hoverAmounts[PressSpace + (int)i];
         if (hot > 0) render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
         if (active) {
-            render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .16f));
-            float cx = (cell.left + cell.right) / 2;
-            render::fillRound(dc, D2D1::RectF(cx - 3 * s, cell.bottom - 5 * s, cx + 3 * s, cell.bottom - 3 * s), 1 * s,
-                              render::color(t.accent));
+            // drawn above, before the numbers: it glides
         } else if (occupiedSpaces & ((WPARAM)1 << i)) {
             float cx = (cell.left + cell.right) / 2;
             render::fillRound(dc, D2D1::RectF(cx - 2 * s, cell.bottom - 6 * s, cx + 2 * s, cell.bottom - 2 * s), 2 * s,

@@ -56,8 +56,10 @@ static void memoryIntegration(HWND controller, const std::wstring& config) {
         return search.best;
     };
     check(until([&] { submenu = rightmost(); return submenu && submenu != menu; }), "the layout submenu opens from the real panel menu");
-    SendMessageW(submenu, WM_KEYDOWN, VK_HOME, 0);
-    for (int index = 0; index < 8; ++index) SendMessageW(submenu, WM_KEYDOWN, VK_DOWN, 0); // the seven layouts, "Undo" (smart mode), then Save
+    // Save and Restore close the submenu; how many layouts come before them depends on the one in force (owner, R7:
+    // four simple layouts, plus smart, ribbon or groups only while in force), so the walk starts from the end.
+    SendMessageW(submenu, WM_KEYDOWN, VK_END, 0);
+    SendMessageW(submenu, WM_KEYDOWN, VK_UP, 0);
     SendMessageW(submenu, WM_KEYDOWN, VK_RETURN, 0);
     auto noticeReason = [&](int reason) {
         auto notice = locate(L"NotNow.TilingNotice");

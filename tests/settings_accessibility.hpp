@@ -35,14 +35,18 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     auto originalLanguage = tr::forced();
     for (int language : {1, 2}) {
         tr::forced() = language; page.refresh();
-        for (int group = 0; group < preferences::GroupCount; ++group) {
-            if (group == preferences::ThemesGroup || group == preferences::SnipGroup || group == preferences::FilesGroup) continue; // no root rows: Snip and Files moved to the Laboratory // the gallery is the top of Appearance, not a root row any more
-            check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(group))) == S_OK && // ids follow the root order
-                      accessibleText(root, 0) == preferences::groupName(group), "all section names follow active UI language");
+        for (int group = 0; group <= preferences::MoreGroup; ++group) {
+            if (group == preferences::ThemesGroup || group == preferences::SnipGroup || group == preferences::FilesGroup || group == preferences::WallpapersGroup) continue; // no root rows: Snip and Files moved to the Laboratory // the gallery is the top of Appearance, not a root row any more
+            // ids follow the root order; the pages behind "More" are reached through its rows
+            check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(group))) == S_OK, "a root row opens its page");
+            if (preferences::underMore(group))
+                check(root->accDoDefaultAction(accessibleChild(6021 + group)) == S_OK, "the More list leads to each of its pages");
+            check(page.group == group && accessibleText(root, 0) == preferences::groupName(group), "all section names follow active UI language");
             for (auto entry : page.entries())
                 check(accessibleText(root, page.fieldIdentity(*entry)) == preferences::fieldName(*entry),
                       "every preference exposes its localized visible label");
-            check(root->accDoDefaultAction(accessibleChild(1)) == S_OK, "accessible section navigation returns to root");
+            for (int up = 0; up < 2 && page.group != -1; ++up) root->accDoDefaultAction(accessibleChild(1));
+            check(page.group == -1, "accessible section navigation returns to root");
         }
     }
     tr::forced() = originalLanguage; page.refresh();
@@ -118,8 +122,10 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
               root->get_accState(accessibleChild(border), &state) == S_OK && !(state.lVal & STATE_SYSTEM_OFFSCREEN),
           "offscreen accessible focus scrolls actual page into view");
 
-    auto chooseMenu = [&](LONG target, bool expectedReset) {
-        accessibilityMenuCheck = [&, target, expectedReset] {
+    // `hintAt`: the menu row that must carry `hint` (an experimental layout listed because it is the one in force), 0 none;
+    // `rows`: when not 0, the number of layouts the list offers (owner, R7: four, plus the one in force if it is not one of them).
+    auto chooseMenu = [&](LONG target, bool expectedReset, LONG hintAt = 0, tr::Id hint = tr::RibbonHint, LONG rows = 0) {
+        accessibilityMenuCheck = [&, target, expectedReset, hintAt, hint, rows] {
             auto menu = FindWindowW(L"NotNow.Menu", nullptr);
             IAccessible* options = nullptr;
             check(menu && SUCCEEDED(AccessibleObjectFromWindow(menu, OBJID_CLIENT, IID_IAccessible, (void**)&options)) && options,
@@ -128,30 +134,33 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
                   "kit popup identifies menu semantics");
             check(!accessibleText(options, target).empty(), "popup action has localized accessible name");
             if (expectedReset) check(accessibleText(options, 1) == tr::get(tr::SmartReset), "reset action is inside actual confirmation menu");
-            if (!expectedReset) {
+            if (hintAt) {
                 BSTR explanation = nullptr;
-                check(options->get_accDescription(accessibleChild(6), &explanation) == S_OK && explanation &&
-                          std::wstring(explanation) == tr::get(tr::RibbonHint), "experimental ribbon explains native minimization before selection");
-                SysFreeString(explanation);
-                explanation=nullptr;
-                check(options->get_accDescription(accessibleChild(7), &explanation) == S_OK && explanation &&
-                          std::wstring(explanation) == tr::get(tr::GroupsHint), "experimental groups explain explicit grouping before selection");
+                check(options->get_accDescription(accessibleChild(hintAt), &explanation) == S_OK && explanation &&
+                          std::wstring(explanation) == tr::get(hint), "an experimental layout in force is listed with its explanation");
                 SysFreeString(explanation);
             }
+            if (rows) check(!accessibleText(options, rows).empty() && accessibleText(options, rows + 1).empty(),
+                            "the layout list offers the four simple layouts (and the one in force)");
             check(options->accDoDefaultAction(accessibleChild(target)) == S_OK, "accessible menu action selects actual popup option");
             options->Release();
         };
         PostMessageW(window, WM_APP + 81, 0, 0);
     };
-    chooseMenu(1, false);
+    chooseMenu(1, false, 0, tr::RibbonHint, 5); // smart is in force: four simple layouts and smart
     check(root->accDoDefaultAction(accessibleChild(layout)) == S_OK && page.flush() &&
               ini(host.config, L"windows", L"layout") == L"master", "combo default action and popup selection apply real option");
-    chooseMenu(6, false);
+    chooseMenu(2, false, 0, tr::RibbonHint, 4); // master in force: only the four simple layouts
     check(root->accDoDefaultAction(accessibleChild(layout)) == S_OK && page.flush() &&
-              ini(host.config,L"windows",L"layout") == L"ribbon", "accessible popup explicitly applies experimental ribbon mode");
-    chooseMenu(7, false);
+              ini(host.config, L"windows", L"layout") == L"grid", "the short layout list applies a simple layout");
+    check(accessibleSet(root, layout, preferences::choiceLabel(L"ribbon")) == S_OK && page.flush(), "ribbon can still be set by value");
+    chooseMenu(5, false, 5, tr::RibbonHint, 5);
     check(root->accDoDefaultAction(accessibleChild(layout)) == S_OK && page.flush() &&
-              ini(host.config,L"windows",L"layout") == L"groups", "accessible popup explicitly applies experimental groups mode");
+              ini(host.config,L"windows",L"layout") == L"ribbon", "a ribbon layout in force stays listed, ticked and explained");
+    check(accessibleSet(root, layout, preferences::choiceLabel(L"groups")) == S_OK && page.flush(), "groups can still be set by value");
+    chooseMenu(5, false, 5, tr::GroupsHint, 5);
+    check(root->accDoDefaultAction(accessibleChild(layout)) == S_OK && page.flush() &&
+              ini(host.config,L"windows",L"layout") == L"groups", "a groups layout in force stays listed, ticked and explained");
     chooseMenu(2, true);
     check(root->accDoDefaultAction(accessibleChild(2)) == S_OK && page.flush() && ini(host.config, L"windows", L"gap") == L"15",
           "accessible reset cancellation preserves section values");
@@ -161,15 +170,21 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     accessibilityMenuCheck = {};
 
     check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "accessible back returns to section list");
-    check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::AdvancedGroup))) == S_OK && page.group == preferences::AdvancedGroup, "accessible Advanced section (focus keys) is reachable");
+    check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::AdvancedGroup))) == S_OK &&
+              root->accDoDefaultAction(accessibleChild(6021 + preferences::AdvancedGroup)) == S_OK && page.group == preferences::AdvancedGroup,
+          "accessible Advanced section (focus keys) is reachable through More");
+    check(root->accDoDefaultAction(accessibleChild(6007)) == S_OK && page.entries().size() > preferences::TopRows + 1,
+          "the folded \"More settings\" row opens through accessibility");
     auto shortcut = field(L"keys", L"focusLeft");
     check(accessibleSet(root, shortcut, L"Ctrl+Alt+Left") == S_OK && page.flush(), "accessible hotkey edit uses safe binding validation");
     check(accessibleSet(root, shortcut, L"A") == E_INVALIDARG && page.flush() &&
               ini(host.config, L"keys", L"focusLeft") == L"Ctrl+Alt+Left", "accessible shortcut cannot steal normal typing key");
     check(accessibleSet(root, shortcut, L"") == S_OK && page.flush(), "accessible optional shortcut can be disabled");
     {   // window rules page: add, validate, save, reorder and delete through the accessibility interface and the keyboard
-        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::RulesGroup))) == S_OK &&
-                  page.group == preferences::RulesGroup, "the window rules page is reachable");
+        for (int up = 0; up < 2 && page.group != -1; ++up) root->accDoDefaultAction(accessibleChild(1));
+        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::RulesGroup))) == S_OK &&
+                  root->accDoDefaultAction(accessibleChild(6021 + preferences::RulesGroup)) == S_OK &&
+                  page.group == preferences::RulesGroup, "the window rules page is reachable through More");
         auto rows = page.entries();
         check(rows.size() == 2 && rows[0]->key == L"add" && rows[1]->key == L"test", "an empty rule list offers adding and checking");
         check(root->accDoDefaultAction(accessibleChild(page.fieldIdentity(*rows[0]))) == S_OK && page.entries().size() > 10,
@@ -218,21 +233,26 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         confirmDelete();
         check(page.key(VK_DELETE, 0) && saved(1) && rules::load(host.config, 5)[0].name == L"second", "Delete removes the selected rule after confirmation");
         accessibilityMenuCheck = {};
-        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the rules page");
+        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == preferences::MoreGroup &&
+                  root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the rules page through More");
     }
-    {   // About page: version, settings file, the guide and two buttons (language moved to Appearance, 5.11.2026); no Reset
-        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::AboutGroup))) == S_OK && page.group == preferences::AboutGroup,
-              "the About page is reachable");
+    {   // About page: version, language (moved here from Appearance, block K), settings file, the guide and two buttons; no Reset
+        check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(preferences::AboutGroup))) == S_OK &&
+                  root->accDoDefaultAction(accessibleChild(6021 + preferences::AboutGroup)) == S_OK && page.group == preferences::AboutGroup,
+              "the About page is reachable through More");
         auto rows = page.entries();
-        check(rows.size() == 5 && rows[0]->key == L"version" && rows[1]->key == L"config" && rows[2]->section == L"@learning" &&
-                  rows[3]->key == L"licenses" && rows[4]->key == L"data", "About lists version, settings file, the guide and two buttons");
+        check(rows.size() == 6 && rows[0]->key == L"version" && rows[1]->key == L"language" && rows[2]->key == L"config" &&
+                  rows[3]->section == L"@learning" && rows[4]->key == L"licenses" && rows[5]->key == L"data",
+              "About lists version, language, settings file, the guide and two buttons");
+        rows.erase(rows.begin() + 1); // the checks below read the version and the path
         check(accessibleText(root, page.fieldIdentity(*rows[0]), true) == std::wstring(product::Version) + L" · " + product::Copyright,
               "About shows the product version and the copyright");
         check(accessibleText(root, page.fieldIdentity(*rows[1]), true) == host.config, "About shows the settings file path");
         check(FAILED(accessibleSet(root, page.fieldIdentity(*rows[0]), L"9.9")) && FAILED(accessibleSet(root, page.fieldIdentity(*rows[1]), L"x")) && ini(host.config, L"ui", L"language") != L"9.9",
               "the version and path lines cannot be edited");
         check(!page.resettable(), "the About page has no Reset button");
-        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the About page");
+        check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == preferences::MoreGroup &&
+                  root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the About page through More");
     }
     {   // Themes page: packs from the folder next to the INI, applied through the normal write path, undone, a broken one refused
         namespace fs = std::filesystem;

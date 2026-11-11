@@ -11,12 +11,15 @@ namespace preferences {
 inline constexpr int GroupCount = 14; // group ids 0..13; WallpapersGroup (14) is a sub-page of Appearance
 // The themes are not a page of their own any more (8.11.2026, owner): the gallery is at the top of Appearance. ThemesGroup stays an id (the
 // rows of the gallery and the guide still name it) but is not on the root list.
-inline constexpr int RootCount = GroupCount - 3; // not on the list: the themes id and the Snip and Files ids (their rows moved to the Laboratory, 10.11.2026)
-// The root list shows the pages in this order (4.11.2026, owner); group ids stay as they were (the guide and tests use them).
-inline constexpr int RootOrder[RootCount] = {0, 3, 1, 2, 5, 4, RulesGroup, PrivacyGroup,
-                                              AdvancedGroup, ExperimentalGroup, AboutGroup};
+// The root list (block K of the 11.11.2026 review, owner R8): six everyday sections, then "Give Windows back" and "More"
+// (window rules, privacy, the laboratory, advanced, the guide, about). Group ids stay as they were (the guide and tests use them).
+inline constexpr int RootCount = 8;
+inline constexpr int RootSections = 6; // a divider is drawn between the everyday sections and the last two rows
+inline constexpr int RootOrder[RootCount] = {0, 3, 1, 2, 5, 4, RestoreGroup, MoreGroup};
 inline int rootGroup(int row) { return row >= 0 && row < RootCount ? RootOrder[row] : -1; }
+// The root row that leads to `group`: a page behind "More" answers with the row of "More".
 inline int rootRow(int group) {
+    if (underMore(group)) group = MoreGroup;
     for (int row = 0; row < RootCount; ++row)
         if (RootOrder[row] == group) return row;
     return 0; // (the themes gallery belongs to Appearance, row 0)
@@ -27,6 +30,8 @@ inline tr::Id groupLabel(int group) {
     return group >= 0 && group < RulesGroup ? labels[group] : tr::ActSettings;
 }
 inline std::wstring groupName(int group) {
+    if (group == RestoreGroup) return tr::pick(L"Give Windows back", L"Вернуть Windows как было");
+    if (group == MoreGroup) return tr::pick(L"More", L"Ещё");
     if (group == FilesGroup) return tr::pick(L"Files", L"Файлы");
     if (group == PrivacyGroup) return tr::pick(L"Privacy", L"Приватность");
     if (group == AboutGroup) return tr::pick(L"About", L"О программе");
@@ -192,6 +197,7 @@ inline std::wstring fieldName(const Field& field) {
     if (field.section == L"@about") {
         if (field.key == L"version") return tr::pick(L"Version", L"Версия");
         if (field.key == L"config") return tr::pick(L"Settings file", L"Файл настроек");
+        if (field.key == L"emergency") return tr::pick(L"Emergency exit, at any moment", L"Аварийный выход — в любой момент");
         if (field.key == L"licenses") return tr::pick(L"Third-party licenses (opens the folder)", L"Лицензии сторонних библиотек (откроется папка)");
         return tr::pick(L"Open the data folder (settings and logs)", L"Открыть папку данных (настройки и журналы)");
     }
@@ -213,12 +219,21 @@ inline std::wstring fieldName(const Field& field) {
     }
     if (field.section == L"@rules") return field.key; // a rule row is named after the rule
     if (field.section == L"@learning") return tr::pick(L"Show the guide", L"Показать обучение");
+    if (field.section == L"@go") return field.key == L"guide" ? std::wstring(tr::pick(L"Guide", L"Справочник")) : groupName(_wtoi(field.key.c_str()));
+    if (field.section == L"@more") // the folded part of a page; `fallback` carries how many rows it holds
+        return field.key == L"open" ? std::wstring(tr::pick(L"Fewer settings", L"Свернуть"))
+                                    : std::wstring(tr::pick(L"More settings (", L"Ещё настройки (")) + field.fallback + L")";
+    if (field.section == L"@paneledit") return tr::pick(L"Edit the panel…", L"Изменить панель…");
+    if (field.section == L"@give") {
+        if (field.key == L"keys") return tr::pick(L"Give the Win key back to Windows", L"Отдать клавишу Win обратно Windows"); // NotNow keys become Win+Ctrl+Alt
+        return tr::pick(L"Do not start NotNow with Windows", L"Не запускать NotNow вместе с Windows");
+    }
     if (field.section == L"@wallpapers") return tr::pick(L"Own wallpaper for each desktop…", L"Свои обои для каждого рабочего стола…");
     if (field.section == L"@safe")
         return std::wstring(safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
                                                : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме"));
     if (field.section == L"@restore")
-        return tr::pick(L"Restore Windows Explorer & Exit", L"Вернуть стандартный Explorer и выйти");
+        return tr::pick(L"Give everything back and exit (taskbar, Snap, Explorer)", L"Вернуть всё и выйти (панель задач, Snap, Проводник)");
     if (field.section == L"wallpapers" && field.key.size() == 1 && iswdigit(field.key[0]))
         return std::wstring(tr::pick(L"Wallpaper, desktop ", L"Обои, рабочий стол ")) + field.key;
     auto found = names.find(field.section + L"/" + field.key);

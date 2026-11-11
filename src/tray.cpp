@@ -251,7 +251,7 @@ static void stepAnimations() {
     if (!drawerOpen && drawerT <= 0.f && drawer && IsWindowVisible(drawer)) hideDrawerNow();
     if (noticeVisible) { // the notification card: in, pointer feedback, out
         if (noticeT < 1.f) {
-            noticeT = ui::reducedMotion() ? 1.f : std::min(1.f, noticeT + dt / (ui::time::Notice * 1.25f));
+            noticeT = ui::reducedMotion() ? 1.f : std::min(1.f, noticeT + dt / ui::time::Slow); // 240 ms, the longest popup token (block L6)
             active = true;
         }
         active |= ui::approach(cardHoverAmt, cardHover ? 1.f : 0.f, dt, ui::time::Hover);
