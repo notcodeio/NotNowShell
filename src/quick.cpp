@@ -77,11 +77,15 @@ enum {
     VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys, TileDisplay,
     OpenSettings = 30, Customize = 31, VolumeDevice = 32,
     PageBack = 40, // the arrow in the header of the Display page
-    ScreenCard = 600, ScreenSlider = 620 // + the index of the screen (MaxScreens)
+    NightSwitch = 41, NightWarmth = 42, NightCard = 43, // the night light block of the Display page
+    SectionTitle = 560,                                 // + the block: the small headings over the blocks of the Display page
+    ScreenCard = 600, ScreenSlider = 620                // + the index of the screen (MaxScreens)
 };
 constexpr int ScreenCardHeight = 84;
 static bool isScreenCard(int id) { return id >= ScreenCard && id < ScreenCard + 6; }
 static bool isScreenSlider(int id) { return id >= ScreenSlider && id < ScreenSlider + 6; }
+// Drawn rows that take no pointer or keyboard: a card that frames controls, a heading.
+static bool inert(int id) { return isScreenCard(id) || id == NightCard || (id >= SectionTitle && id < SectionTitle + 8); }
 // The window shows one page at a time: the quick settings, or the Display page (monitors, night light, colour filter) a tile opens.
 enum { PageQuick = 0, PageDisplay = 1 };
 static int page = PageQuick;
@@ -951,7 +955,12 @@ static void layoutDisplay() {
     items.clear();
     int w = panelWidth, y = px(52);
     items.push_back({RECT{px(8), px(8), px(8) + px(36), px(44)}, PageBack});
-    y += px(8);
+    auto heading = [&](int block) { // a small heading over a block
+        items.push_back({RECT{px(16), y, w - px(16), y + px(28)}, SectionTitle + block});
+        y += px(28);
+    };
+    y += px(4);
+    heading(0);
     // Monitors: a card per screen (number, name, "primary" on the first line; the brightness slider or "unavailable" under it).
     // The card is listed (and drawn) before its slider row; the card itself takes no clicks (itemAt skips it).
     int count = 0;
@@ -966,6 +975,15 @@ static void layoutDisplay() {
         y = card.bottom + px(8);
     }
     if (!count) y += px(ScreenCardHeight) + px(8); // the list is on its way (a few ms): keep the room, so the page does not jump
+    // Night light: the same switch and warmth as the main page's tile ([quick] nightLight / nightTemperature).
+    heading(1);
+    {
+        RECT card{px(8), y, w - px(8), y + px(92)};
+        items.push_back({card, NightCard});
+        items.push_back({RECT{card.left + px(4), card.top + px(4), card.right - px(4), card.top + px(44)}, NightSwitch});
+        items.push_back({RECT{card.left + px(4), card.top + px(46), card.right - px(4), card.bottom - px(6)}, NightWarmth});
+        y = card.bottom + px(8);
+    }
     y += px(4);
     contentHeight = y;
     hot.resize(items.size(), 0.f);
@@ -1024,8 +1042,9 @@ static void layoutMedia() {
 // The blocks of the Display page come in one after another, like the groups of the main page.
 static int displayGroupOf(int id) {
     if (id == PageBack) return 0;
-    if (isScreenCard(id) || isScreenSlider(id)) return 1;
-    return 2;
+    if (id == SectionTitle || isScreenCard(id) || isScreenSlider(id)) return 1;
+    if (id == SectionTitle + 1 || id == NightCard || id == NightSwitch || id == NightWarmth) return 2;
+    return 3;
 }
 // Rows that belong together come in together (the calendar is one group, not 42 steps).
 static int groupOf(const Item& item) {
@@ -1092,7 +1111,7 @@ static int itemAt(int x, int y) {
     for (int i = 0; i < (int)items.size(); ++i)
         if (inside(i)) {
             int id = items[i].id;
-            if (isScreenCard(id)) continue; // a monitor card only frames its slider
+            if (inert(id)) continue; // a card only frames its controls, a heading is text
             if (id >= NoticeBase && id < NoticeClose && i + 1 < (int)items.size() && items[i + 1].id == NoticeClose + (id - NoticeBase) && inside(i + 1))
                 return i + 1;
             return i;
@@ -1410,6 +1429,33 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
 
             ui::pressShade(c, box, ui::radius::Base, held);
             ui::chevron(c, (box.left + box.right) / 2, cy, true, c.fg(.55f + .4f * amount));
+        } else if (item.id >= SectionTitle && item.id < SectionTitle + 8) {
+            static const wchar_t* en[] = {L"Monitors", L"Night light", L"Colour filter"};
+            static const wchar_t* ru[] = {L"Мониторы", L"Ночной свет", L"Цветовой фильтр"};
+            int block = std::min(item.id - SectionTitle, 2);
+            c.text(tr::pick(en[block], ru[block]), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(ui::alpha::TextDim));
+        } else if (item.id == NightCard) {
+            c.fill(render::rect(item.box), ui::radius::Card, c.fg(.06f));
+            c.stroke(render::rect(item.box), ui::radius::Card, c.fg(.07f));
+        } else if (item.id == NightSwitch) {
+            if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, box, ui::radius::Base, held);
+            RECT label{(LONG)box.left + px(12), (LONG)box.top, (LONG)box.right - px(64), (LONG)box.bottom};
+            c.text(nightOn ? tr::pick(L"On", L"Включён") : tr::pick(L"Off", L"Выключен"), label, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+            float th = 20 * s, tw = 36 * s;
+            ui::State state;
+            state.hot = amount;
+            ui::toggle(c, D2D1::RectF(box.right - px(12) - tw, cy - th / 2, box.right - px(12), cy + th / 2), nightOn, state);
+        } else if (item.id == NightWarmth) {
+            RECT row = item.box;
+            glyph(c, TileNight, (float)row.left + px(26), cy, 8 * s, nightOn ? c.accent() : c.fg(.9f)); // the warmth of the light
+            ui::SliderState state;
+            state.hot = amount;
+            state.pressed = dragging == item.id ? 1.f : 0.f;
+            state.muted = nightOn ? 0.f : .6f; // off: the warmth is kept for the next time, drawn quieter
+            ui::slider(c, render::rect(sliderTrack(row)), quick::warmthOfKelvin(nightTemp), state);
+            RECT value{row.right - px(84), row.top, row.right - px(16), row.bottom};
+            c.text(std::to_wstring(nightTemp) + L" K", value, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
         } else if (isScreenCard(item.id)) {
             Screen one;
             {
@@ -1769,19 +1815,37 @@ static void setBrightnessFromX(int x) {
     setBrightness((int)lroundf(std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f) * 100.f));
 }
 // The sliders of the Display page: a monitor's brightness.
-static bool pageSlider(int id) { return isScreenSlider(id) && screenBrightness(id - ScreenSlider) >= 0; }
+static bool pageSlider(int id) { return id == NightWarmth || (isScreenSlider(id) && screenBrightness(id - ScreenSlider) >= 0); }
+static void applyNight();
+static void writeSetting(const wchar_t* section, const wchar_t* key, const wchar_t* value);
+// Night light: the tile and the Display page change the same two settings, so both always show the same.
+static void toggleNight() {
+    nightOn = !nightOn;
+    writeSetting(L"quick", L"nightLight", nightOn ? L"1" : L"0");
+    applyNight();
+}
+static void setNightKelvin(int kelvin) {
+    kelvin = std::clamp(kelvin, 2000, 6000);
+    if (kelvin == nightTemp) return; // a drag writes the file only when the value moves by a step (100 K)
+    nightTemp = kelvin;
+    writeSetting(L"quick", L"nightTemperature", std::to_wstring(kelvin).c_str());
+    if (nightOn) applyNight(); // the helper reads the new warmth at once
+}
 static void setPageSliderFromX(int id, int x) {
     int index = indexOfId(id);
     if (index < 0) return;
     auto track = sliderTrack(items[index].box);
     float value = std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f);
     if (isScreenSlider(id)) setScreenBrightness(id - ScreenSlider, (int)lroundf(value * 100.f));
+    else if (id == NightWarmth) setNightKelvin(quick::kelvinOfWarmth(value));
 }
 static void adjust(int id, int delta) {
     if (isScreenSlider(id)) {
         int now = screenBrightness(id - ScreenSlider);
         if (now >= 0) setScreenBrightness(id - ScreenSlider, now + delta);
-    } else if (id == VolumeSlider) {
+    } else if (id == NightWarmth)
+        setNightKelvin(nightTemp - delta * 20); // a step of 5 = 100 K warmer or cooler
+    else if (id == VolumeSlider) {
         bool unmute = muted && delta > 0;
         volume = std::clamp(volume + delta / 100.f, 0.f, 1.f);
         if (unmute) muted = FALSE;
@@ -1972,9 +2036,8 @@ static void activate(int id) {
             break;
         }
         case TileNight:
-            nightOn = !nightOn;
-            writeSetting(L"quick", L"nightLight", nightOn ? L"1" : L"0");
-            applyNight();
+        case NightSwitch:
+            toggleNight();
             break;
         case TileDnd:
             dndOn = !dndOn;
@@ -2367,7 +2430,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
                 int count = (int)items.size(), step = a == VK_UP || (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? count - 1 : 1;
                 selected = selected < 0 ? (step == 1 ? 0 : count - 1) : (selected + step) % count;
-                for (int guard = 0; guard < count && (isScreenCard(items[selected].id) || (isScreenSlider(items[selected].id) && !pageSlider(items[selected].id))); ++guard)
+                for (int guard = 0; guard < count && (inert(items[selected].id) || (isScreenSlider(items[selected].id) && !pageSlider(items[selected].id))); ++guard)
                     selected = (selected + step) % count; // the keyboard visits only what can be changed
                 keyed = true;
                 wake();
