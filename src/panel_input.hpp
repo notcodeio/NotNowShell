@@ -377,7 +377,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == TitleTimer) { // repaint only when the name of the window in front changed (another window, or a new tab title)
-                if (!gameFront && !editing && frontTitle() != p->shownTitle) InvalidateRect(w, nullptr, FALSE);
+                if (!gameFront && frontTitle() != p->shownTitle) { updatePanelLayout(p); InvalidateRect(w, nullptr, FALSE); }
                 return 0;
             }
             if (a == SlideTimer) {

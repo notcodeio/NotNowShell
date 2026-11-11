@@ -202,7 +202,8 @@ inline Layout computeLegacy(const Metrics& m) {
     const int fullFrom = v ? l.bar.top : l.bar.left, fullTo = v ? l.bar.bottom : l.bar.right;
     int radiusPx = std::min(scale(m.radius, m.dpi), across / 2);
     int startPad = std::max(scale(v ? 6 : 8, m.dpi), radiusPx / 2), endPad = std::max(scale(v ? 10 : 6, m.dpi), radiusPx / 2); // the logo mark sits ~16 dp in, the clock text ~8 dp inside its strip: both ends look equally far from the edge
-    auto skip = [&](Block b) { return (b == Block::Tray && m.tray <= 0) || (b == Block::Title && v) || (!m.editing && (m.hidden & (1u << (int)b))); };
+    // The title is no part of its own: the name of the window in front is drawn inside its task button (panel_taskbuttons.hpp).
+    auto skip = [&](Block b) { return (b == Block::Tray && m.tray <= 0) || b == Block::Title || (!m.editing && (m.hidden & (1u << (int)b))); };
     auto order = m.order.empty() ? defaultOrder() : m.order;
     auto lengthOf = [&](Block b) {
         switch (b) {
@@ -464,7 +465,7 @@ inline Layout compute(const Metrics& m) {
     int spaceCell = std::max(minimum,pill*m.cellPercent/100);
     int taskCount = std::clamp(m.tasks,0,100000), spaceCount = std::clamp(m.spaces,0,1000);
     int logo = v ? pill : scale(138,m.dpi);
-    int title = v ? 0 : scale(m.titleWidth,m.dpi);
+    int title = 0; // the name of the window in front lives inside its task button: no room of its own
     int sizes[BlockCount]{};
     bool hidden[BlockCount]{};
     const int done = m.editing ? scale(v ? 24 : 72,m.dpi) : 0;

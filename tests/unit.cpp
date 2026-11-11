@@ -516,33 +516,20 @@ int main() {
         check(panel::parseMask(L"clock,logo") == ((1u << (int)panel::Block::Clock) | (1u << (int)panel::Block::Logo)) && panel::parseMask(L"") == 0 &&
                   panel::parseMask(L"logo,spaces,tasks,mode,tray,clock") == 0 && panel::formatMask(panel::parseMask(L"clock;logo")) == L"logo,clock",
               "the hidden-parts list round-trips and never hides everything");
-        { // the window title: only on the bar when it is in the order, between the windows and the badge, never on a vertical bar
+        { // the window title: no part of its own on the bar (its name is drawn inside the button of the window in front), only a switch
             using panel::Block;
             panel::Metrics m;
             m.dpi = 96; m.width = 1600; m.height = 60; m.spaces = 4; m.tasks = 3; m.tray = 120;
             auto plain = panel::compute(m);
             m.order = {Block::Logo, Block::Spaces, Block::Tasks, Block::Title, Block::Mode, Block::Tray, Block::Clock};
             auto with = panel::compute(m);
-            const RECT& t = with.block[(int)Block::Title];
-            check(plain.block[(int)Block::Title].right <= plain.block[(int)Block::Title].left && t.right - t.left == 220 &&
-                      t.left >= with.block[(int)Block::Tasks].right && t.right <= with.block[(int)Block::Mode].left &&
-                      with.title.right - with.title.left == 220 && panel::parseOrder(L"logo,title").back() == Block::Clock,
-                  "title: off in the default order, 220 dp wide between the windows and the badge when listed");
-            m.hidden = 1u << (int)Block::Title;
-            check(panel::compute(m).block[(int)Block::Title].right <= panel::compute(m).block[(int)Block::Title].left, "title: a hidden title takes no room");
-            m.hidden = 0;
-            m.titleWidth = 300;
-            auto wide = panel::compute(m).block[(int)Block::Title];
-            m.titleWidth = 120;
-            auto narrow = panel::compute(m).block[(int)Block::Title];
-            check(wide.right - wide.left == 300 && narrow.right - narrow.left == 120, "title: the width setting sets the width of the part (120..400 dp)");
-            m.hidden = 0;
+            auto empty = [](const RECT& r) { return r.right <= r.left || r.bottom <= r.top; };
+            check(empty(plain.block[(int)Block::Title]) && empty(with.block[(int)Block::Title]) && empty(with.title) &&
+                      panel::parseOrder(L"logo,title").back() == Block::Clock,
+                  "title: takes no room of its own on the bar, listed or not");
+            check(plain.block[(int)Block::Tasks].right == with.block[(int)Block::Tasks].right, "title: listing it does not shrink the windows");
             m.vertical = true; m.width = 60; m.height = 1200;
-            check(panel::compute(m).block[(int)Block::Title].bottom <= panel::compute(m).block[(int)Block::Title].top, "title: not on a vertical bar");
-            m.vertical = false; m.width = 700; m.height = 60;
-            auto tight = panel::compute(m);
-            const RECT& tt = tight.block[(int)Block::Title];
-            check(tt.right <= tt.left || (tt.right - tt.left >= 60 && tt.right <= tight.bar.right), "title: squeezed or dropped first when the bar is short, never overflowing");
+            check(empty(panel::compute(m).block[(int)Block::Title]), "title: not on a vertical bar");
             check(panel::parseMask(L"logo,spaces,tasks,mode,tray,clock") == 0 && panel::parseMask(L"title") == (1u << (int)Block::Title), "title: hiding the title alone is allowed");
         }
         { // zones: the classic zones (before the windows / the windows / after them) reproduce the one-run bar exactly
@@ -583,15 +570,15 @@ int main() {
             // The middle zone is centred; the right zone ends where the bar ends; the left one starts where it starts.
             panel::Metrics m;
             m.dpi = 96; m.width = 1600; m.height = 60; m.spaces = 4; m.tasks = 3; m.tray = 120;
-            m.order = {Block::Logo, Block::Spaces, Block::Tasks, Block::Title, Block::Mode, Block::Tray, Block::Clock};
+            m.order = {Block::Logo, Block::Spaces, Block::Tasks, Block::Tray, Block::Mode, Block::Clock, Block::Title};
             m.zoned = true;
-            int z[panel::BlockCount] = {0, 0, 0, 1, 2, 2, 2}; // logo, spaces, tasks | (mode: right)... title in the middle
-            z[(int)Block::Title] = 1; z[(int)Block::Mode] = 2; z[(int)Block::Tray] = 2; z[(int)Block::Clock] = 2; z[(int)Block::Tasks] = 0;
+            int z[panel::BlockCount] = {0, 0, 0, 1, 2, 2, 2}; // logo, spaces, tasks | the tray in the middle (the title has no room of its own)
+            z[(int)Block::Tray] = 1; z[(int)Block::Mode] = 2; z[(int)Block::Clock] = 2; z[(int)Block::Tasks] = 0;
             std::copy(std::begin(z), std::end(z), std::begin(m.zone));
             auto lz = panel::compute(m);
-            const RECT& title = lz.block[(int)Block::Title];
+            const RECT& title = lz.block[(int)Block::Tray];
             long middle = (title.left + title.right) / 2, barMiddle = (lz.bar.left + lz.bar.right) / 2;
-            check(!lz.overfull && title.right - title.left == 220 && std::labs(middle - barMiddle) <= 12 &&
+            check(!lz.overfull && title.right - title.left == 120 && std::labs(middle - barMiddle) <= 12 &&
                       lz.block[(int)Block::Clock].right <= lz.bar.right && lz.block[(int)Block::Clock].right >= lz.bar.right - 12 &&
                       lz.block[(int)Block::Tasks].right + 8 <= title.left && title.right + 8 <= lz.block[(int)Block::Mode].left,
                   "zones: the middle zone sits in the middle, the right zone at the end, the windows fill the left zone up to the middle one");
@@ -601,7 +588,7 @@ int main() {
             m.hidden = 1u << (int)Block::Tasks;
             auto lw = panel::compute(m);
             check(lw.block[(int)Block::Logo].left <= lw.bar.left + 16 && lw.block[(int)Block::Clock].right >= lw.bar.right - 16 &&
-                      lw.block[(int)Block::Spaces].right < lw.block[(int)Block::Title].left,
+                      lw.block[(int)Block::Spaces].right < lw.block[(int)Block::Tray].left,
                   "zones: without windows the zones keep to their ends");
             m.hidden = 0;
             // Too narrow: the zones fall back to one run, nothing leaves the bar.

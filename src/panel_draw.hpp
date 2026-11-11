@@ -213,6 +213,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         {
             // A window is its icon: a square tile centred in the row, tinted while it has focus.
             RECT row = l.tasks[i];
+            bool named = (int)i == p->titleTask && p->titleExtra > 0 && !p->shownTitle.empty(); // the button carries the window's name behind its icon
+            if (named) row.right -= p->titleExtra; // the icon and the tile are laid out as in a plain button
             int side = std::min<int>(row.bottom-row.top, l.spaces.empty() ? row.right-row.left : l.spaces[0].right-l.spaces[0].left);
             int cx = (row.left + row.right) / 2, cy = (row.top + row.bottom) / 2;
             RECT tile{cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side};
@@ -222,7 +224,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             if (hot > 0) render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
             if (focused) {
                 // Focus is the tinted tile alone: the accent dot under an element means "current desktop".
-                render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.accent, .16f));
+                auto wide = pressed;
+                if (named) wide.right += (float)p->titleExtra; // the tint reaches over the name
+                render::fillRound(dc, wide, ui::radius::Button * s, render::color(t.accent, .16f));
+            }
+            if (named) {
+                RECT box{(LONG)pressed.right, tile.top, row.right + p->titleExtra - (LONG)(8 * s), tile.bottom};
+                render::text(dc, write, p->shownTitle, box, face, ui::font::scaled(13.f) * s, DWRITE_FONT_WEIGHT_NORMAL,
+                             partInk(t, titleColor, focused ? .95f : .8f), DWRITE_TEXT_ALIGNMENT_LEADING);
             }
             if (p->dragging && p->tasks[i] == p->dragWindow) // the icon being carried
                 render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.fg, .14f));
@@ -354,17 +363,6 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     } else // the time alone, centred in the pill and a little larger
         render::text(dc, write, clockTime(now), clockPill, face, ui::font::scaled(timeSize + 1.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      partInk(t, clockColor, 1.f), DWRITE_TEXT_ALIGNMENT_CENTER);
-    }
-    dc->SetTransform(shiftOf(panel::Block::Title));
-    if (shownPart(panel::Block::Title)) {
-        p->shownTitle = frontTitle();
-        auto text = p->shownTitle;
-        float alpha = .85f;
-        if (editing && text.empty()) { text = tr::pick(L"Window title", L"Заголовок окна"); alpha = .5f; }
-        RECT box = l.title;
-        InflateRect(&box, -(LONG)(8 * s), 0);
-        render::text(dc, write, text, box, face, ui::font::scaled(13.f) * s, DWRITE_FONT_WEIGHT_NORMAL, partInk(t, titleColor, alpha),
-                     DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
     if (editing && p->dragging) { // the thirds of the bar while a part is carried: let go in one of them and it joins that zone
