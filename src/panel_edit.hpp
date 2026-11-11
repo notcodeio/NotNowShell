@@ -459,7 +459,7 @@ static void loadEditThemes() {
     editThemes.clear();
     editThemes.push_back({L"NotNow Shell Dark", L"aether", nullptr});
     editThemes.push_back({L"NotNow Shell Light", L"light", nullptr});
-    editThemes.push_back({L"Material (wallpaper)", L"material", nullptr});
+    editThemes.push_back({tr::pick(L"Material (wallpaper)", L"Material (по обоям)"), L"material", nullptr});
     editThemes.push_back({L"Liquid", L"clarity", nullptr});
     for (auto& pack : editPacks)
         if (pack.problem.empty() && !pack.changes.empty()) editThemes.push_back({pack.shownName(russian), L"", &pack});

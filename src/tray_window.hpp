@@ -231,7 +231,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         ui::Style style; style.init(host.config,GetDpiForWindow(w));
         ui::MenuPlacement where; GetCursorPos(&where.at);
-        entries=ui::menuPages(tr::pick(L"Tray",L"Трей"),std::move(entries));
+        entries=ui::menuPages(tr::pick(L"Tray icons",L"Значки"),std::move(entries));
         int id=ui::popup(device,style,(HWND)a,entries,where);
         if (id>=100 && id<100+lead()) activateIndicator(id-100,false);
         if (id>=1000 && (id-1000)/2<(int)snapshot.size()) {

@@ -872,6 +872,10 @@ int main() {
     check(mixer::nameFromPath(L"C:\\Apps\\spotify.exe") == L"Spotify" && mixer::nameFromPath(L"chrome.exe") == L"Chrome" &&
               mixer::nameFromPath(L"") == L"" && mixer::nameFromPath(L"C:\\a\\.hidden") == L".hidden",
           "mixer derives a name from the image path");
+    check(mixer::chooseName(L"", L"", L"Wallpaper Engine", L"Z:\\wallpaper64.exe") == L"Wallpaper Engine" &&
+              mixer::chooseName(L"@x.dll,-1", L"Chrome", L"Google", L"c.exe") == L"Chrome" &&
+              mixer::chooseName(L"", L"", L"", L"Z:\\wallpaper64.exe") == L"Wallpaper64",
+          "mixer names a program by session name, description, product, then file name");
     check(mixer::resourceReference(L"@%SystemRoot%\\System32\\AudioSrv.Dll,-202") && !mixer::resourceReference(L"Spotify") &&
               !mixer::resourceReference(L""),
           "mixer recognises resource-reference names");
