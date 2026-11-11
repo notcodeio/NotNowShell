@@ -170,20 +170,29 @@ static RECT inside(HWND w, HWND of) {
     return r;
 }
 // every visible footer/list control lies inside the window, none of the footer buttons overlap
+// The guide lays a resize out at most once in 50 ms (the last size by its timer): wait for that layout, do not catch the
+// buttons of the previous size.
 static void fits(HWND g, const char* what) {
-    RECT client{};
-    GetClientRect(g, &client);
-    RECT shown[2]{};
-    int count = 0;
-    for (int id : {10, 11, 12, 13}) {
-        auto b = child(g, id);
-        if (!b || !IsWindowVisible(b)) continue;
-        auto r = inside(b, g);
-        check(r.left >= 0 && r.top >= 0 && r.right <= client.right && r.bottom <= client.bottom, what);
-        if (id != 13 && count < 2) shown[count++] = r;
-    }
-    RECT overlap{};
-    check(count < 2 || !IntersectRect(&overlap, &shown[0], &shown[1]), "footer buttons never overlap");
+    bool inside_ = false, apart = false;
+    until([&] {
+        RECT client{};
+        GetClientRect(g, &client);
+        RECT shown[2]{};
+        int count = 0;
+        inside_ = true;
+        for (int id : {10, 11, 12, 13}) {
+            auto b = child(g, id);
+            if (!b || !IsWindowVisible(b)) continue;
+            auto r = inside(b, g);
+            inside_ = inside_ && r.left >= 0 && r.top >= 0 && r.right <= client.right && r.bottom <= client.bottom;
+            if (id != 13 && count < 2) shown[count++] = r;
+        }
+        RECT overlap{};
+        apart = count < 2 || !IntersectRect(&overlap, &shown[0], &shown[1]);
+        return inside_ && apart;
+    });
+    check(inside_, what);
+    check(apart, "footer buttons never overlap");
 }
 static void guideUi(const std::wstring& exe, const std::wstring& folder, const std::wstring& desk) {
     using namespace onboarding;

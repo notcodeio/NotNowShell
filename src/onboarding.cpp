@@ -638,10 +638,19 @@ void updateFooter() {
     int w = std::max(px(96), textWidth(pick(L"Start", L"Начать")));
     w = std::max(w, textWidth(pick(L"Done", L"Готово")));
     for (int p = 1; p < pageCount(); ++p) w = std::max(w, textWidth(pick(L"Next: ", L"Дальше: ") + pageName(p)));
+    // Large text in the smallest window: the two buttons do not fit right of the list. The second one takes its short
+    // name, the first one gives up the rest (its text is clipped, the page name is in the list anyway).
+    int room = right - (navWidth() + px(16));
+    int other = std::max(width(FooterAll), width(FooterClose));
+    if (w + gap + other > room) {
+        SetWindowTextW(buttons[FooterAll], pick(L"All settings…", L"Все настройки…").c_str());
+        other = std::max(width(FooterAll), width(FooterClose));
+        w = std::max(px(96), std::min(w, room - gap - other));
+    }
     placeButton(FooterNext, right - w, y, w, h, true);
     right -= w + gap;
     int second = sec ? FooterAll : FooterClose;
-    w = std::max(width(FooterAll), width(FooterClose));
+    w = other;
     placeButton(second, right - w, y, w, h, true);
     placeButton(sec ? FooterClose : FooterAll, 0, 0, 1, 1, false);
     if (tileOffer()) {
