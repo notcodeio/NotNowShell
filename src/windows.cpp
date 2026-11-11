@@ -101,7 +101,7 @@ static bool panelOwnsWorkArea = false;
 static std::wstring includeProcesses, excludeProcesses;
 // Game mode: windows of processes started by game launchers float by default.
 static bool gameFloat = true;
-static bool autoMinimizeGames = true;
+static bool autoMinimizeGames = false; // off by default (owner, 11.11.2026): a game that loses the focus stays behind the windows and keeps playing, as in Windows
 static std::wstring gameLaunchers, gameHelpers;
 static game::Table processes;
 static bool processesFresh = false;
@@ -2037,7 +2037,7 @@ static void configure() {
     }
     floatClasses = ini(h->config, L"windows", L"floatClasses", L"ConsoleWindowClass;TaskManagerWindow");
     gameFloat = GetPrivateProfileIntW(L"windows", L"gameFloat", 1, h->config) != 0;
-    autoMinimizeGames = GetPrivateProfileIntW(L"windows", L"autoMinimizeGames", 1, h->config) != 0;
+    autoMinimizeGames = GetPrivateProfileIntW(L"windows", L"autoMinimizeGames", 0, h->config) != 0;
     UnfocusedGraceMs = (ULONGLONG)number(h->config, L"windows", L"unfocusedGraceMs", 4000, 0, 60000);
     winNumbersTasks = GetPrivateProfileIntW(L"keys", L"winNumbersTasks", 0, h->config) != 0;
     gameLaunchers = ini(h->config, L"windows", L"gameLaunchers", game::defaultLaunchers);
