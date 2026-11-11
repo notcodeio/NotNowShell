@@ -405,7 +405,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::fillRound(dc, box, ui::radius::Button * s, render::color(t.accent, held ? .24f : .07f));
             render::strokeRound(dc, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), ui::radius::Button * s,
                                 render::color(t.accent, held ? .95f : .45f), 1.f);
-            if (i == (int)panel::Block::Tray && !vertical) {
+            if (i == (int)panel::Block::Tray) {
                 auto chips = trayChips(p);
                 if (chips.empty())
                     render::text(dc, write, tr::pick(L"Tray icons", L"Значки"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,

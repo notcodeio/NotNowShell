@@ -525,7 +525,7 @@ static void attachWidget(Panel* p, POINT pt) {
     auto chips = trayChips(p);
     size_t where = 0;
     for (size_t i = 0; i < chips.size() && i < widgetOrder.size(); ++i)
-        if ((chips[i].left + chips[i].right) / 2 < pt.x) where = i + 1;
+        if (panel::isVertical(edge) ? (chips[i].top + chips[i].bottom) / 2 < pt.y : (chips[i].left + chips[i].right) / 2 < pt.x) where = i + 1;
     widgetOrder.insert(widgetOrder.begin() + std::min(where, widgetOrder.size()), std::wstring(panel::widgetOf(held)));
     p->blockShift[(int)held] = 0.f;
     p->dragBlock = -1;

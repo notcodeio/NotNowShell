@@ -324,19 +324,22 @@ static const wchar_t* widgetLabel(const std::wstring& name) {
 static std::vector<RECT> trayChips(const Panel* p) {
     std::vector<RECT> out;
     const RECT& block=p->layout.block[(int)panel::Block::Tray];
-    if(!editing || panel::isVertical(edge) || widgetOrder.empty() || block.right<=block.left) return out;
+    if(!editing || widgetOrder.empty() || block.right<=block.left || block.bottom<=block.top) return out;
+    // A row on a horizontal bar, a column on a vertical one (there the speed readout is two cells, as in the tray).
+    bool v=panel::isVertical(edge);
     float s=p->dpi/96.f;
-    auto cells=[](const std::wstring& n) { return n==L"sound" || n==L"battery" ? 2 : 1; }; // the speed readout is one cell on a horizontal bar
+    auto cells=[v](const std::wstring& n) { return n==L"sound" || n==L"battery" || (v && n==L"speed") ? 2 : 1; };
     float unit=30*s, gap=3*s, total=0;
     for(auto& n:widgetOrder) total+=cells(n)*unit+gap;
-    float room=(float)(block.right-block.left)-8*s, scale=total>room && total>0 ? room/total : 1.f;
-    long height=std::max<long>((long)(16*s),(p->layout.bar.bottom-p->layout.bar.top)-(long)(14*s));
-    long top=(p->layout.bar.top+p->layout.bar.bottom-height)/2;
-    float x=block.left+4*s;
+    float room=(float)(v ? block.bottom-block.top : block.right-block.left)-8*s, scale=total>room && total>0 ? room/total : 1.f;
+    const RECT& bar=p->layout.bar;
+    long across=std::max<long>((long)(16*s),(v ? bar.right-bar.left : bar.bottom-bar.top)-(long)(14*s));
+    long side=v ? (bar.left+bar.right-across)/2 : (bar.top+bar.bottom-across)/2;
+    float at=(v ? block.top : block.left)+4*s;
     for(auto& n:widgetOrder) {
-        float width=(cells(n)*unit-gap)*scale;
-        out.push_back({(long)x,top,(long)(x+width),top+height});
-        x+=(cells(n)*unit+gap)*scale;
+        float length=(cells(n)*unit-gap)*scale;
+        out.push_back(v ? RECT{side,(long)at,side+across,(long)(at+length)} : RECT{(long)at,side,(long)(at+length),side+across});
+        at+=(cells(n)*unit+gap)*scale;
     }
     return out;
 }
@@ -350,7 +353,7 @@ static void dragChipTo(Panel* p, POINT pt) {
     if(p->dragChip<0 || p->dragChip>=(int)widgetOrder.size() || chips.size()!=widgetOrder.size()) return;
     int where=0;
     for(int i=0;i<(int)chips.size();++i)
-        if(i!=p->dragChip && (chips[i].left+chips[i].right)/2<pt.x) ++where;
+        if(i!=p->dragChip && (panel::isVertical(edge) ? (chips[i].top+chips[i].bottom)/2<pt.y : (chips[i].left+chips[i].right)/2<pt.x)) ++where;
     if(where==p->dragChip) return;
     rememberGesture(p);
     auto name=widgetOrder[p->dragChip];

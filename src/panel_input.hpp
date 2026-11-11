@@ -118,7 +118,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 // Carried past the ends of the tray: the widget leaves the tray and becomes a part of its own (11.11.2026).
                 const RECT& tray = p->layout.block[(int)panel::Block::Tray];
                 long slack = MulDiv(12, p->dpi, 96);
-                if (!panel::isVertical(edge) && (pt.x < tray.left - slack || pt.x > tray.right + slack)) {
+                bool out = panel::isVertical(edge) ? pt.y < tray.top - slack || pt.y > tray.bottom + slack
+                                                   : pt.x < tray.left - slack || pt.x > tray.right + slack;
+                if (out) {
                     detachChip(p, pt);
                     return 0;
                 }
