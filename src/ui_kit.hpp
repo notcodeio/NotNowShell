@@ -143,6 +143,9 @@ struct Style {
     bool clarity = false;  // palette=clarity: a selected row is filled with the accent, switches are green pills
     COLORREF onAccent = RGB(255, 255, 255); // text and glyphs on a solid accent fill
     COLORREF switchOn = 0, switchOff = 0;
+    // Smallest share of `fg` over `bg` that still reads at 4.5:1. Secondary text (drawn at 55-90 % of the text colour)
+    // never goes below it, so "text 72 %" stays readable on low-contrast themes (Solarized, One Dark).
+    float textFloor = 0.f;
     void init(const wchar_t* config, int dpi) {
         bg = color(config, L"background", L"181B24");
         fg = color(config, L"foreground", L"C6D0F5");
@@ -150,6 +153,9 @@ struct Style {
         muted = color(config, L"muted", L"8B91AD");
         danger = color(config, L"danger", L"EB5C5C");
         warning = color(config, L"warning", L"FAC24D");
+        // every role drawn as text reads at 4.5:1 on the background whatever the theme file says (only lightness moves)
+        auto roles = skin::readable({bg, fg, accent, muted, danger, warning});
+        fg = roles.fg, accent = roles.accent, muted = roles.muted, danger = roles.danger, warning = roles.warning;
         chrome = skin::isLight(bg) ? shade(bg, 93) : shade(bg, 78);
         field = blend(bg, fg, 8);
         face = ::ini(config, L"appearance", L"font", L"Segoe UI");
@@ -166,6 +172,7 @@ struct Style {
             field = bg;
             popupOpacity = 100;
         }
+        textFloor = skin::readableShare(fg, bg, 0.f); // after the high contrast colours, which may replace both
         glass = glass::active(config);
         clarity = ui::clarity(config);
         onAccent = skin::onAccent(accent);
@@ -184,7 +191,12 @@ struct Canvas {
     const Style& st;
     // In high contrast every translucent tint (borders, hover, dim text) becomes nearly opaque.
     // High contrast keeps text solid; glass lifts the mid alphas (secondary text) a little: its backdrop is lighter and busier than a flat card.
-    D2D1_COLOR_F fg(float a = 1.f) const { return render::color(st.fg, st.contrast ? std::max(a, .85f) : st.glass && a >= .3f && a < .95f ? std::min(1.f, a + .15f) : a); }
+    // Shares of .55 and up are secondary text: they never fall under the theme's readable floor (Style::textFloor).
+    D2D1_COLOR_F fg(float a = 1.f) const {
+        float shown = st.contrast ? std::max(a, .85f) : st.glass && a >= .3f && a < .95f ? std::min(1.f, a + .15f) : a;
+        if (a >= .55f && a < 1.f) shown = std::max(shown, st.textFloor);
+        return render::color(st.fg, shown);
+    }
     D2D1_COLOR_F accent(float a = 1.f) const { return render::color(st.accent, a); }
     D2D1_COLOR_F onAccent(float a = 1.f) const { return render::color(st.onAccent, a); }
     // `normal` ink, or the on-accent colour (same alpha) when it sits on a solid accent selection.

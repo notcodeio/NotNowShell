@@ -1,6 +1,8 @@
 #pragma once
 // Unit checks for theme_pack.hpp: what a pack may set, what is refused, where packs are found. Files live in a temporary folder.
 #include "../src/theme_pack.hpp"
+#include "../src/skin.hpp"
+#include <cmath>
 #include <fstream>
 
 template <class Check> void runThemePackTests(Check check) {
@@ -126,6 +128,60 @@ template <class Check> void runThemePackTests(Check check) {
             check(pack.problem.empty() && !wallpaper && corners && !pack.preview.empty(), "looks: a shipped look is valid, sets window corners, keeps the user's wallpaper, has a preview");
         }
         check(looks == 5, "looks: five looks ship");
+    }
+
+    // ---- contrast: every theme, once loaded, reads at 4.5:1 for text, secondary text (72 %), muted, accent, danger,
+    // warning. The shipped packs from config/themes plus the built-in palettes (default, light, material, clarity).
+    auto hex = [](const std::wstring& v, COLORREF fallback) {
+        wchar_t* end = nullptr;
+        auto x = wcstoul(v.c_str(), &end, 16);
+        return v.size() == 6 && !*end ? RGB((x >> 16) & 255, (x >> 8) & 255, x & 255) : fallback;
+    };
+    const skin::Roles defaults{RGB(0x18, 0x1B, 0x24), RGB(0xC6, 0xD0, 0xF5), RGB(0x8C, 0xAA, 0xEE),
+                               RGB(0x8B, 0x91, 0xAD), RGB(0xEB, 0x5C, 0x5C), RGB(0xFA, 0xC2, 0x4D)};
+    std::vector<std::pair<std::wstring, skin::Roles>> themesToCheck{{L"default", defaults}};
+    auto withPalette = [&](const wchar_t* name, const skin::Palette& p) {
+        auto r = defaults;
+        r.bg = p.bg, r.fg = p.fg, r.accent = p.accent, r.muted = p.muted;
+        themesToCheck.push_back({name, r});
+    };
+    withPalette(L"light", skin::light());
+    withPalette(L"clarity light", skin::clarity(true));
+    withPalette(L"clarity dark", skin::clarity(false));
+    for (float hue = 0.f; hue < 360.f; hue += 30.f)
+        for (float chroma : {0.02f, 0.10f, 0.20f}) {
+            skin::Seed seed{true, hue, chroma};
+            withPalette(L"material light", skin::material(seed, true));
+            withPalette(L"material dark", skin::material(seed, false));
+        }
+    if (!themes.empty())
+        for (auto& pack : themepack::scan({{themes, false}})) {
+            auto r = defaults;
+            for (auto& change : pack.changes) {
+                if (change.section != L"appearance") continue;
+                if (change.key == L"background") r.bg = hex(change.value, r.bg);
+                if (change.key == L"foreground") r.fg = hex(change.value, r.fg);
+                if (change.key == L"accent") r.accent = hex(change.value, r.accent);
+                if (change.key == L"muted") r.muted = hex(change.value, r.muted);
+                if (change.key == L"danger") r.danger = hex(change.value, r.danger);
+                if (change.key == L"warning") r.warning = hex(change.value, r.warning);
+            }
+            themesToCheck.push_back({pack.id, r});
+        }
+    check(themesToCheck.size() > 14 + 3 + 72, "contrast: the shipped packs and the built-in palettes are all checked");
+    int unreadable = 0;
+    for (auto& [name, raw] : themesToCheck) {
+        auto r = skin::readable(raw);
+        auto dim = skin::over(r.fg, r.bg, skin::readableShare(r.fg, r.bg, .72f));
+        const COLORREF roles[] = {r.fg, dim, r.muted, r.accent, r.danger, r.warning};
+        bool ok = true;
+        for (COLORREF c : roles) ok &= skin::contrast(c, r.bg) >= 4.5f;
+        if (!ok && ++unreadable <= 3) wprintf(L"  unreadable theme: %ls\n", name.c_str());
+        // the tone is kept: a coloured accent stays within a few degrees of its hue
+        auto before = skin::toLch(raw.accent), after = skin::toLch(r.accent);
+        float turn = std::fabs(before.h - after.h);
+        if (before.c > .05f && after.c > .03f) ok &= std::min(turn, 360.f - turn) < 12.f;
+        check(ok, "contrast: text, 72 % text, muted, accent, danger and warning reach 4.5:1 on the background, the accent keeps its hue");
     }
 
     fs::remove_all(root, error);

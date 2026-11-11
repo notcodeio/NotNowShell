@@ -86,6 +86,32 @@ inline COLORREF withContrast(COLORREF colour, COLORREF against, float ratio) {
     }
     return colour;
 }
+// `share` of `top` laid over `under` (what a translucent fill composites to).
+inline COLORREF over(COLORREF top, COLORREF under, float share) {
+    auto mix = [share](int a, int b) { return (int)std::lround(a * share + b * (1.f - share)); };
+    return RGB(mix(GetRValue(top), GetRValue(under)), mix(GetGValue(top), GetGValue(under)), mix(GetBValue(top), GetBValue(under)));
+}
+// Every colour role that is drawn as text, read against the background (WCAG AA for normal text, 4.5:1). Any theme
+// (a shipped pack, the user's own colours) goes through this when it is loaded: hue and chroma stay, only the
+// lightness moves, so a theme keeps its look and only gets readable.
+constexpr float ReadableRatio = 4.5f;
+struct Roles {
+    COLORREF bg = 0, fg = 0, accent = 0, muted = 0, danger = 0, warning = 0;
+};
+inline Roles readable(Roles r) {
+    r.fg = withContrast(r.fg, r.bg, ReadableRatio);
+    r.accent = withContrast(r.accent, r.bg, ReadableRatio);
+    r.muted = withContrast(r.muted, r.bg, ReadableRatio);
+    r.danger = withContrast(r.danger, r.bg, ReadableRatio);
+    r.warning = withContrast(r.warning, r.bg, ReadableRatio);
+    return r;
+}
+// The smallest share of the text colour (at least `share`) whose blend over the background still reads at 4.5:1:
+// secondary text is drawn as text at 72 %, which on a low-contrast theme (Solarized, One Dark) fell to 3.6:1.
+inline float readableShare(COLORREF fg, COLORREF bg, float share) {
+    for (; share < 1.f && contrast(over(fg, bg, share), bg) < ReadableRatio; share += .01f) {}
+    return std::min(share, 1.f);
+}
 // Dark or light scheme tinted by the wallpaper: surfaces take a whisper of the hue, the accent a clear share of it.
 inline Palette material(const Seed& seed, bool lightScheme) {
     float hue = seed.valid ? seed.hue : 265.f;
@@ -104,7 +130,7 @@ inline Palette material(const Seed& seed, bool lightScheme) {
     }
     p.fg = withContrast(p.fg, p.bg, 9.f);
     p.accent = withContrast(p.accent, p.bg, 4.8f);
-    p.muted = withContrast(p.muted, p.bg, 3.6f);
+    p.muted = withContrast(p.muted, p.bg, ReadableRatio);
     return p;
 }
 // Neutral greys with a system blue; the accent keeps enough contrast to stay readable as text (captions, links).
