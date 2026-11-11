@@ -84,13 +84,13 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"clock", L"date", 1, 0, 1},                  {L"appearance", L"panelIslands", 0, 0, 1},
     // The widgets are names in one list (`[tray] indicators=`), not keys of their own: widgetNames below, composed by finishEditing.
     {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1},
-    {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1},
+    {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1}, {L"tray", L"", 0, 0, 1},
     // Settings of one part, shown when that part is picked on the bar (Parts tab of the card).
     {L"clock", L"hour12", 0, 0, 1}, {L"appearance", L"panelTitleWidth", 220, 120, 400}, {L"appearance", L"panelTitleColor", 0, 0, 2}, {L"clock", L"color", 0, 0, 2},
     // The colour of each tray widget, in the order of widgetNames.
     {L"tray", L"layoutColor", 0, 0, 2}, {L"tray", L"networkColor", 0, 0, 2}, {L"tray", L"speedColor", 0, 0, 2}, {L"tray", L"soundColor", 0, 0, 2},
-    {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"filesColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2}};
-static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"files", L"quick", L"system"};
+    {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2}};
+static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system"};
 static bool isWidgetOption(int i) { return i >= ui::PanelEditorCard::OptWidgetLayout && i <= ui::PanelEditorCard::OptWidgetSystem; }
 static int editOptions[ui::PanelEditorCard::OptionCount]{};
 static const wchar_t* autoHideNames[3] = {L"off", L"maximized", L"always"};
@@ -308,9 +308,9 @@ static bool editChar(wchar_t c) {
 // The widgets beside the tray as chips inside the tray frame while editing (the tray window itself is hidden then): drag a chip along the row to
 // change the order of the widgets. Horizontal bars only.
 static const wchar_t* widgetLabel(const std::wstring& name) {
-    static const wchar_t* ru[8] = {L"Яз", L"Сет", L"Скор", L"Звук", L"Бат", L"Фл", L"Быс", L"ЦП"};
-    static const wchar_t* en[8] = {L"Ln", L"Net", L"Spd", L"Vol", L"Bat", L"Fil", L"Qck", L"CPU"};
-    for(int i=0;i<8;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
+    static const wchar_t* ru[7] = {L"Яз", L"Сет", L"Скор", L"Звук", L"Бат", L"Быс", L"ЦП"};
+    static const wchar_t* en[7] = {L"Ln", L"Net", L"Spd", L"Vol", L"Bat", L"Qck", L"CPU"};
+    for(int i=0;i<7;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
     return L"?";
 }
 static std::vector<RECT> trayChips(const Panel* p) {
@@ -511,7 +511,7 @@ static ui::PanelEditorCard::Values editorValues() {
     v.radius = panelRadius;
     v.selected=std::find(blockOrder.begin(),blockOrder.end(),(panel::Block)editSelected)!=blockOrder.end() ? editSelected : -1;
     if(editChip>=0 && editChip<(int)widgetOrder.size())
-        for(int k=0;k<8;++k) if(widgetOrder[editChip]==widgetNames[k]) v.chipWidget=k;
+        for(int k=0;k<7;++k) if(widgetOrder[editChip]==widgetNames[k]) v.chipWidget=k;
     v.hidden = partsHidden | (std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title)==blockOrder.end() ? 1u<<(int)panel::Block::Title : 0u); // a part that is not on the bar reads as hidden
     std::copy(std::begin(editOptions), std::end(editOptions), v.option);
     if (editThemeNow >= 0 && editThemeNow < (int)editThemes.size()) v.themeName = editThemes[editThemeNow].name;

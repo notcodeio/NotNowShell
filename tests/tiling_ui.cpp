@@ -142,9 +142,9 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
               GetPropW(window, L"NotNow.SettingsInvalid"), "duplicate launcher chord rejected");
     check(page.resetSection() && page.flush(), "key reset clears invalid drafts and optional bindings");
     page.group = 4;
-    WritePrivateProfileStringW(L"tray", L"indicators", L"files", host.config);
+    WritePrivateProfileStringW(L"tray", L"indicators", L"sound", host.config);
     check(page.resetSection() && page.flush() &&
-              ini(host.config, L"tray", L"indicators") == L"layout,network,sound,battery,files",
+              ini(host.config, L"tray", L"indicators") == L"layout,network,sound,battery",
           "tray reset restores aggregate indicator order");
     page.visibleRows = 11;
     for (int g = 0; g < preferences::GroupCount; ++g) {

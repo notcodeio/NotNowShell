@@ -8,8 +8,7 @@ static void indicatorMenu(int slot) {
     tipMuted = slot;
     closeDrawer();
     HWND previous = GetForegroundWindow(); // a layout is switched for the window that had the focus
-    enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, OpenManager,
-           ChooseManager, MediaPlay, MediaNext, MediaPrevious, MediaHide, OpenTaskManager, Device = 100, Layout = 200 };
+    enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, MediaPlay, MediaNext, MediaPrevious, MediaHide, OpenTaskManager, Device = 100, Layout = 200 };
     auto item = [](int id, const wchar_t* label, const std::wstring& detail = L"") {
         ui::MenuItem entry;
         entry.id = id;
@@ -70,9 +69,6 @@ static void indicatorMenu(int slot) {
         if (now.canPrevious) items.push_back(item(MediaPrevious, tr::pick(L"Previous track", L"Предыдущий трек")));
         items.push_back(ui::MenuItem::line());
         items.push_back(item(MediaHide, tr::pick(L"Hide the player", L"Скрыть плеер")));
-    } else {
-        items.push_back(item(OpenManager, tr::pick(L"Open file manager", L"Открыть файловый менеджер")));
-        items.push_back(item(ChooseManager, tr::pick(L"Choose file manager…", L"Выбрать файловый менеджер…")));
     }
     ui::Style menuStyle;
     menuStyle.init(host.config, GetDpiForWindow(tray));
@@ -111,10 +107,6 @@ static void indicatorMenu(int slot) {
         activateIndicator(slot, false);
     else if (id == OpenTaskManager)
         run(nullptr, L"taskmgr.exe");
-    else if (id == OpenManager)
-        command(host, OpenFiles);
-    else if (id == ChooseManager)
-        command(host, ShowSettings);
     else if (id) {
         const wchar_t* page = id == SoundSettings     ? L"ms-settings:sound"
                               : id == NetworkSettings ? L"ms-settings:network-status"

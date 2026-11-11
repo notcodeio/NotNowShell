@@ -129,7 +129,6 @@ inline const std::vector<Field>& fields() {
         {4, L"tray", L"network", L"", Kind::Indicator},
         {4, L"tray", L"sound", L"", Kind::Indicator},
         {4, L"tray", L"battery", L"", Kind::Indicator},
-        {4, L"tray", L"files", L"", Kind::Indicator},
         {4, L"tray", L"quick", L"", Kind::Indicator},
         {4, L"tray", L"system", L"", Kind::Indicator},
         {4, L"tray", L"speed", L"", Kind::Indicator},

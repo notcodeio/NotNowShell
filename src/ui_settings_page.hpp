@@ -1137,7 +1137,7 @@ public:
         if (group == 2) // the emergency exit is the first thing the Keys page says
             std::stable_partition(rows.begin(), rows.end(), [](const Field* field) { return field->key == L"emergency"; });
         if (group == 4) {
-            auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
+            auto order = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery"));
             auto tiles = indicators(read(L"quick", L"tiles", QuickTilesAll));
             auto rank = [&](const Field* field) {
                 if (quickTile(*field)) return 1000 + (int)(std::find(tiles.begin(), tiles.end(), field->key) - tiles.begin());
@@ -1178,7 +1178,7 @@ public:
     static bool baseColour(const Field& field) { return field.section == L"appearance" && (field.key == L"background" || field.key == L"foreground" || field.key == L"accent" || field.key == L"muted"); }
     std::wstring value(const Field& field) const {
         if (field.kind == Kind::Indicator) {
-            auto order = quickTile(field) ? indicators(read(L"quick", L"tiles", QuickTilesAll)) : indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files"));
+            auto order = quickTile(field) ? indicators(read(L"quick", L"tiles", QuickTilesAll)) : indicators(read(L"tray", L"indicators", L"layout,network,sound,battery"));
             return std::find(order.begin(), order.end(), field.key) == order.end() ? L"0" : L"1";
         }
         // light / material / clarity compute the four colours themselves: show the ones really in use, not the old custom values
@@ -1251,7 +1251,7 @@ public:
         for (const auto& field : fields())
             if (field.group == group && field.kind != Kind::Indicator)
                 queue(field.section, field.key, field.fallback, origin);
-        if (group == 4) queue(L"tray", L"indicators", L"layout,network,sound,battery,files", origin);
+        if (group == 4) queue(L"tray", L"indicators", L"layout,network,sound,battery", origin);
         if (group == 0) queue(L"appearance", L"palette", L"aether", origin); // the colour theme row lives on the Themes page now
         changed();
         return true;
@@ -1382,7 +1382,7 @@ public:
         auto current = value(field);
         if (field.kind == Kind::Indicator) {
             bool tile = quickTile(field);
-            auto order = tile ? read(L"quick", L"tiles", QuickTilesAll) : read(L"tray", L"indicators", L"layout,network,sound,battery,files");
+            auto order = tile ? read(L"quick", L"tiles", QuickTilesAll) : read(L"tray", L"indicators", L"layout,network,sound,battery");
             order = activate ? toggleIndicator(order, field.key) : moveIndicator(order, field.key, direction);
             queue(tile ? L"quick" : L"tray", tile ? L"tiles" : L"indicators", order);
             auto reordered = entries();
@@ -1792,7 +1792,7 @@ public:
         if (index == 5) // search and launch: whether files are searched too
             return read(L"launcher", L"fileIndex", L"1") == L"1" ? tr::pick(L"Programs and files", L"Программы и файлы") : tr::pick(L"Programs", L"Программы");
         if (index == 4) { // icons and notifications: how many icons the panel shows
-            auto shown = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery,files")).size();
+            auto shown = indicators(read(L"tray", L"indicators", L"layout,network,sound,battery")).size();
             return std::to_wstring(shown) + tr::pick(L" on the panel", L" на панели");
         }
         if (index < 0 || index >= GroupCount || !keys[index][0]) return L"";

@@ -6,7 +6,7 @@
 // Sound and battery are two cells wide (icon, then the percentage).
 static bool vertical();
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media, System, Devices, Speed } kind;
+    enum Kind { Layout, Network, Battery, Sound, Quick, Media, System, Devices, Speed } kind;
     std::wstring text, tip;
     std::wstring text2;    // speed: the upload figure (text holds the download figure)
     int level = 0;         // battery or sound percent
@@ -44,7 +44,7 @@ static void loadIndicators() {
     {
         struct Named { const wchar_t* key; Indicator::Kind kind; };
         static const Named names[] = {{L"layoutColor", Indicator::Layout}, {L"networkColor", Indicator::Network}, {L"speedColor", Indicator::Speed},
-                                      {L"soundColor", Indicator::Sound},   {L"batteryColor", Indicator::Battery}, {L"filesColor", Indicator::Files},
+                                      {L"soundColor", Indicator::Sound},   {L"batteryColor", Indicator::Battery},
                                       {L"quickColor", Indicator::Quick},   {L"systemColor", Indicator::System}};
         for (auto& n : names) indicatorColor[n.kind] = (int)GetPrivateProfileIntW(L"tray", n.key, 0, host.config) % 3;
     }
@@ -68,8 +68,6 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::Battery);
         else if (name == L"sound")
             wantedIndicators.push_back(Indicator::Sound);
-        else if (name == L"files")
-            wantedIndicators.push_back(Indicator::Files);
         else if (name == L"quick")
             wantedIndicators.push_back(Indicator::Quick);
         else if (name == L"system")
@@ -241,8 +239,6 @@ static bool refreshIndicators() {
             i.tip = i.link == 2 ? tr::pick(L"Network: Wi-Fi", L"Сеть: Wi-Fi")
                     : i.link == 1 ? tr::pick(L"Network: Ethernet", L"Сеть: Ethernet")
                                   : tr::pick(L"No network connection", L"Нет подключения к сети");
-        } else if (kind == Indicator::Files) {
-            i.tip = tr::get(tr::MenuFiles);
         } else if (kind == Indicator::Quick) {
             i.tip = tr::pick(L"Quick settings", L"Быстрые настройки");
         } else if (kind == Indicator::System) {

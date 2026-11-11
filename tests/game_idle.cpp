@@ -102,7 +102,7 @@ static void writeConfig(const std::wstring& path, const Overrides& overrides) {
     put(L"clipboard", L"enabled", L"0");
     put(L"explorer", L"hideTaskbar", L"1");
     put(L"tray", L"takeover", L"1");
-    put(L"tray", L"indicators", L"layout,network,sound,battery,files,quick");
+    put(L"tray", L"indicators", L"layout,network,sound,battery,quick");
     put(L"tray", L"mediaMigrated", L"1"); // the baseline has no "now playing" module (it reads the system media sessions: see the media variant)
     put(L"appearance", L"panelPosition", L"top");
     put(L"appearance", L"palette", L"material"); // timer 5 of the core looks at the wallpaper
@@ -466,7 +466,7 @@ int wmain(int argc, wchar_t** argv) {
         };
         std::vector<Variant> variants = {
             {"no taskbar conceal (hideTaskbar=0)", {{L"explorer", L"hideTaskbar", L"0"}}},
-            {"media indicator on (WinRT media sessions)", {{L"tray", L"indicators", L"layout,network,sound,battery,files,quick,media"}}},
+            {"media indicator on (WinRT media sessions)", {{L"tray", L"indicators", L"layout,network,sound,battery,quick,media"}}},
             {"no tray indicators", {{L"tray", L"indicators", L""}}},
             {"palette=custom (no wallpaper timer)", {{L"appearance", L"palette", L"custom"}}},
             {"no win-chord hook (modifier=ctrlalt)", {{L"keys", L"modifier", L"ctrlalt"}, {L"explorer", L"hideTaskbar", L"0"}}},
