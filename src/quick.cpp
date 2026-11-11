@@ -15,6 +15,7 @@
 #include "radios.hpp"
 #include "flyout_frame.hpp"
 #include "device_battery.hpp"
+#include <wbemcli.h>
 #include <highlevelmonitorconfigurationapi.h>
 #include <physicalmonitorenumerationapi.h>
 #include <powrprof.h>
@@ -75,8 +76,12 @@ static double nowMs() { return vsync::nowMs(); }
 enum {
     VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys, TileDisplay,
     OpenSettings = 30, Customize = 31, VolumeDevice = 32,
-    PageBack = 40 // the arrow in the header of the Display page
+    PageBack = 40, // the arrow in the header of the Display page
+    ScreenCard = 600, ScreenSlider = 620 // + the index of the screen (MaxScreens)
 };
+constexpr int ScreenCardHeight = 84;
+static bool isScreenCard(int id) { return id >= ScreenCard && id < ScreenCard + 6; }
+static bool isScreenSlider(int id) { return id >= ScreenSlider && id < ScreenSlider + 6; }
 // The window shows one page at a time: the quick settings, or the Display page (monitors, night light, colour filter) a tile opens.
 enum { PageQuick = 0, PageDisplay = 1 };
 static int page = PageQuick;
@@ -444,6 +449,325 @@ static void setBrightness(int percent) {
     brightnessWanted = percent;
     if (brightnessSignal) SetEvent(brightnessSignal);
 }
+// ---- Monitors of the Display page: one card per screen, each with its own brightness ----------------------------------------
+// A laptop panel answers through WMI (root\wmi WmiMonitorBrightness / WmiSetBrightness, the way Windows' own slider works),
+// with the \\.\LCD driver call as a fallback; an external monitor through DDC/CI. Every call can take 50-300 ms (DDC/CI) or
+// a WMI round trip, so one worker thread lists the screens, reads them and applies the latest wanted value of each; the window
+// only reads `screens` under `screenMutex`.
+constexpr int MaxScreens = 6;
+constexpr int BrightnessReading = -2, BrightnessNone = -1; // Screen::brightness before the first answer / no way to change it
+struct Screen {
+    std::wstring device, name; // "\\.\DISPLAY1", "DELL U2723QE"
+    HMONITOR monitor = nullptr;
+    int number = 0, brightness = BrightnessReading, wanted = -1;
+    bool primary = false, internal = false;
+};
+static std::vector<Screen> screens;
+static std::mutex screenMutex;
+static bool screensListed = false;
+static HANDLE screenSignal = nullptr;
+static std::atomic<bool> screenRelist{false};
+constexpr UINT ScreensReady = WM_APP + 11;
+namespace wmi {
+// Clang here ignores __declspec(uuid): the ids are given by hand.
+static const CLSID LocatorClass = {0x4590f811, 0x1d3a, 0x11d0, {0x89, 0x1f, 0x00, 0xaa, 0x00, 0x4b, 0x2e, 0x24}};
+static const IID LocatorId = {0xdc12a687, 0x737f, 0x11cf, {0x88, 0x4d, 0x00, 0xaa, 0x00, 0x4b, 0x2e, 0x24}};
+struct Bstr {
+    BSTR text;
+    explicit Bstr(const wchar_t* value) : text(SysAllocString(value)) {}
+    ~Bstr() { SysFreeString(text); }
+    operator BSTR() const { return text; }
+};
+// root\wmi on the worker thread (MTA); null when WMI is not there.
+struct Session {
+    IWbemServices* services = nullptr;
+    bool tried = false;
+    ~Session() {
+        if (services) services->Release();
+    }
+    IWbemServices* get() {
+        if (tried) return services;
+        tried = true;
+        IWbemLocator* locator = nullptr;
+        if (FAILED(CoCreateInstance(LocatorClass, nullptr, CLSCTX_INPROC_SERVER, LocatorId, (void**)&locator)) || !locator) return nullptr;
+        Bstr space(L"ROOT\\WMI");
+        if (FAILED(locator->ConnectServer(space, nullptr, nullptr, nullptr, 0, nullptr, nullptr, &services))) services = nullptr;
+        locator->Release();
+        if (services)
+            CoSetProxyBlanket(services, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, nullptr, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_NONE);
+        return services;
+    }
+};
+struct Panel {
+    std::wstring instance, path; // InstanceName, and the __PATH of its WmiMonitorBrightnessMethods object
+    int brightness = -1;
+};
+static std::wstring textOf(IWbemClassObject* object, const wchar_t* name) {
+    VARIANT value;
+    VariantInit(&value);
+    std::wstring out;
+    if (SUCCEEDED(object->Get(name, 0, &value, nullptr, nullptr)) && value.vt == VT_BSTR && value.bstrVal) out = value.bstrVal;
+    VariantClear(&value);
+    return out;
+}
+// Every panel that WMI can dim (on a desktop PC usually none).
+static std::vector<Panel> panels(IWbemServices* services) {
+    std::vector<Panel> out;
+    if (!services) return out;
+    auto each = [&](const wchar_t* query, auto&& take) {
+        IEnumWbemClassObject* list = nullptr;
+        Bstr language(L"WQL"), text(query);
+        if (FAILED(services->ExecQuery(language, text, WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, nullptr, &list)) || !list) return;
+        CoSetProxyBlanket(list, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, nullptr, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_NONE);
+        for (;;) {
+            IWbemClassObject* object = nullptr;
+            ULONG got = 0;
+            if (list->Next(3000, 1, &object, &got) != WBEM_S_NO_ERROR || !got || !object) break;
+            take(object);
+            object->Release();
+        }
+        list->Release();
+    };
+    each(L"SELECT InstanceName, CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE", [&](IWbemClassObject* object) {
+        Panel panel;
+        panel.instance = textOf(object, L"InstanceName");
+        VARIANT value;
+        VariantInit(&value);
+        if (SUCCEEDED(object->Get(L"CurrentBrightness", 0, &value, nullptr, nullptr)) && (value.vt == VT_UI1 || value.vt == VT_I4))
+            panel.brightness = value.vt == VT_UI1 ? value.bVal : (int)value.lVal;
+        VariantClear(&value);
+        if (!panel.instance.empty()) out.push_back(panel);
+    });
+    each(L"SELECT InstanceName FROM WmiMonitorBrightnessMethods WHERE Active=TRUE", [&](IWbemClassObject* object) {
+        auto instance = textOf(object, L"InstanceName");
+        for (auto& panel : out)
+            if (panel.instance == instance) panel.path = textOf(object, L"__PATH");
+    });
+    return out;
+}
+static bool setBrightness(IWbemServices* services, const Panel& panel, int percent) {
+    if (!services || panel.path.empty()) return false;
+    IWbemClassObject *type = nullptr, *signature = nullptr, *arguments = nullptr;
+    Bstr typeName(L"WmiMonitorBrightnessMethods"), method(L"WmiSetBrightness"), path(panel.path.c_str());
+    bool ok = false;
+    if (SUCCEEDED(services->GetObject(typeName, 0, nullptr, &type, nullptr)) && type && SUCCEEDED(type->GetMethod(L"WmiSetBrightness", 0, &signature, nullptr)) &&
+        signature && SUCCEEDED(signature->SpawnInstance(0, &arguments)) && arguments) {
+        VARIANT timeout, level;
+        VariantInit(&timeout);
+        VariantInit(&level);
+        timeout.vt = VT_I4;
+        timeout.lVal = 1;
+        level.vt = VT_UI1;
+        level.bVal = (BYTE)std::clamp(percent, 0, 100);
+        ok = SUCCEEDED(arguments->Put(L"Timeout", 0, &timeout, 0)) && SUCCEEDED(arguments->Put(L"Brightness", 0, &level, 0)) &&
+             SUCCEEDED(services->ExecMethod(path, method, 0, nullptr, arguments, nullptr, nullptr));
+    }
+    if (arguments) arguments->Release();
+    if (signature) signature->Release();
+    if (type) type->Release();
+    return ok;
+}
+} // namespace wmi
+// How the worker reaches one screen's brightness.
+struct ScreenLink {
+    enum Way { None, Wmi, Lcd, Ddc } way = None;
+    wmi::Panel panel;
+    unsigned long low = 0, high = 0; // DDC/CI range
+};
+// The active screens: GDI name, monitor handle, primary flag (EnumDisplayMonitors), the monitor's own name, whether it is a
+// built-in panel and its device path (QueryDisplayConfig).
+struct Listed {
+    Screen screen;
+    std::wstring path;
+};
+static std::vector<Listed> listScreens() {
+    std::vector<Listed> out;
+    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM data) -> BOOL {
+        MONITORINFOEXW info{};
+        info.cbSize = sizeof(info);
+        if (!GetMonitorInfoW(m, &info)) return TRUE;
+        Listed listed;
+        listed.screen.device = info.szDevice;
+        listed.screen.monitor = m;
+        listed.screen.primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0;
+        listed.screen.number = quick::screens::number(info.szDevice);
+        ((std::vector<Listed>*)data)->push_back(listed);
+        return TRUE;
+    }, (LPARAM)&out);
+    UINT32 pathCount = 0, modeCount = 0;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths;
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) break;
+        paths.resize(pathCount);
+        modes.resize(modeCount);
+        LONG result = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr);
+        if (result == ERROR_INSUFFICIENT_BUFFER) continue;
+        if (result != ERROR_SUCCESS) pathCount = 0;
+        paths.resize(pathCount);
+        break;
+    }
+    for (auto& p : paths) {
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        source.header.size = sizeof(source);
+        source.header.adapterId = p.sourceInfo.adapterId;
+        source.header.id = p.sourceInfo.id;
+        DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+        target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+        target.header.size = sizeof(target);
+        target.header.adapterId = p.targetInfo.adapterId;
+        target.header.id = p.targetInfo.id;
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS || DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS) continue;
+        for (auto& listed : out) {
+            if (_wcsicmp(listed.screen.device.c_str(), source.viewGdiDeviceName) || !listed.path.empty()) continue; // a duplicated screen keeps its first monitor
+            auto tech = target.outputTechnology;
+            listed.screen.internal = tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL || tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED ||
+                                     tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED || tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS;
+            listed.screen.name = target.monitorFriendlyDeviceName;
+            listed.path = target.monitorDevicePath;
+        }
+    }
+    for (auto& listed : out)
+        if (listed.screen.name.empty()) {
+            DISPLAY_DEVICEW device{};
+            device.cb = sizeof(device);
+            if (!listed.screen.internal && EnumDisplayDevicesW(listed.screen.device.c_str(), 0, &device, 0)) listed.screen.name = device.DeviceString;
+            if (listed.screen.name.empty() || listed.screen.internal)
+                listed.screen.name = listed.screen.internal ? tr::pick(L"Built-in display", L"Встроенный экран") : tr::pick(L"Display", L"Экран");
+        }
+    std::sort(out.begin(), out.end(), [](const Listed& a, const Listed& b) { return a.screen.number < b.screen.number; });
+    if (out.size() > (size_t)MaxScreens) out.resize(MaxScreens);
+    return out;
+}
+static bool openPhysical(HMONITOR m, std::vector<PHYSICAL_MONITOR>& list) {
+    DWORD count = 0;
+    if (!GetNumberOfPhysicalMonitorsFromHMONITOR(m, &count) || !count) return false;
+    list.resize(count);
+    if (!GetPhysicalMonitorsFromHMONITOR(m, count, list.data())) {
+        list.clear();
+        return false;
+    }
+    return true;
+}
+static void closePhysical(std::vector<PHYSICAL_MONITOR>& list) {
+    if (!list.empty()) DestroyPhysicalMonitors((DWORD)list.size(), list.data());
+    list.clear();
+}
+// Finds the way to the screen's brightness and reads it: -1 when there is none.
+static int connectScreen(const Listed& listed, const std::vector<wmi::Panel>& panels, int internalCount, ScreenLink& link) {
+    link = ScreenLink{};
+    for (auto& panel : panels) // a panel WMI knows by this monitor's device path
+        if (quick::screens::sameMonitor(panel.instance, listed.path) && panel.brightness >= 0 && !panel.path.empty()) {
+            link.way = ScreenLink::Wmi;
+            link.panel = panel;
+            return panel.brightness;
+        }
+    if (listed.screen.internal) {
+        if (panels.size() == 1 && internalCount == 1 && panels[0].brightness >= 0 && !panels[0].path.empty()) { // the one panel of a laptop
+            link.way = ScreenLink::Wmi;
+            link.panel = panels[0];
+            return panels[0].brightness;
+        }
+        int value = readLaptopBrightness();
+        if (value >= 0 && internalCount == 1) {
+            link.way = ScreenLink::Lcd;
+            return value;
+        }
+        return -1;
+    }
+    std::vector<PHYSICAL_MONITOR> physical;
+    if (!openPhysical(listed.screen.monitor, physical)) return -1;
+    DWORD low = 0, current = 0, high = 0;
+    int value = -1;
+    if (GetMonitorBrightness(physical[0].hPhysicalMonitor, &low, &current, &high) && high > low) {
+        value = quick::screens::percentOf(low, current, high);
+        link.way = ScreenLink::Ddc;
+        link.low = low;
+        link.high = high;
+    }
+    closePhysical(physical);
+    return value;
+}
+static bool applyScreen(HMONITOR monitor, const ScreenLink& link, wmi::Session& session, int percent) {
+    switch (link.way) {
+        case ScreenLink::Wmi: return wmi::setBrightness(session.get(), link.panel, percent);
+        case ScreenLink::Lcd: return writeLaptopBrightness(percent);
+        case ScreenLink::Ddc: {
+            std::vector<PHYSICAL_MONITOR> physical;
+            if (!openPhysical(monitor, physical)) return false;
+            bool ok = true;
+            for (auto& one : physical) // a duplicated screen: every monitor showing it
+                ok = SetMonitorBrightness(one.hPhysicalMonitor, quick::screens::rawOf(percent, link.low, link.high)) && ok;
+            closePhysical(physical);
+            return ok;
+        }
+        default: return false;
+    }
+}
+static void screenWorker(HWND notify) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    wmi::Session session;
+    std::vector<ScreenLink> links;
+    std::vector<HMONITOR> handles;
+    for (;;) {
+        if (screenRelist.exchange(false)) {
+            auto listed = listScreens();
+            {
+                std::lock_guard<std::mutex> lock(screenMutex);
+                screens.clear();
+                for (auto& one : listed) screens.push_back(one.screen);
+                screensListed = true;
+            }
+            PostMessageW(notify, ScreensReady, 0, 0); // the cards show at once, their sliders wait for the readings
+            auto panels = wmi::panels(session.get());
+            int internalCount = 0;
+            for (auto& one : listed) internalCount += one.screen.internal ? 1 : 0;
+            links.assign(listed.size(), ScreenLink{});
+            handles.clear();
+            for (size_t i = 0; i < listed.size(); ++i) {
+                int value = connectScreen(listed[i], panels, internalCount, links[i]);
+                handles.push_back(listed[i].screen.monitor);
+                {
+                    std::lock_guard<std::mutex> lock(screenMutex);
+                    if (i < screens.size()) screens[i].brightness = value >= 0 ? value : BrightnessNone; // no slider can move before this
+                }
+                PostMessageW(notify, ScreensReady, 0, 0);
+            }
+        }
+        for (size_t i = 0; i < links.size(); ++i) {
+            int wanted = -1;
+            {
+                std::lock_guard<std::mutex> lock(screenMutex);
+                if (i < screens.size()) std::swap(wanted, screens[i].wanted);
+            }
+            if (wanted >= 0) applyScreen(handles[i], links[i], session, wanted);
+        }
+        WaitForSingleObject(screenSignal, INFINITE);
+    }
+}
+// The page opened (or the screens changed): the worker lists and reads them again.
+static void refreshScreens() {
+    screenRelist = true;
+    if (!screenSignal) {
+        screenSignal = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (screenSignal) std::thread(screenWorker, window).detach();
+        return;
+    }
+    SetEvent(screenSignal);
+}
+static void setScreenBrightness(int index, int percent) {
+    {
+        std::lock_guard<std::mutex> lock(screenMutex);
+        if (index < 0 || index >= (int)screens.size() || screens[index].brightness < 0) return;
+        screens[index].brightness = screens[index].wanted = std::clamp(percent, 0, 100);
+    }
+    if (screenSignal) SetEvent(screenSignal);
+}
+static int screenBrightness(int index) {
+    std::lock_guard<std::mutex> lock(screenMutex);
+    return index >= 0 && index < (int)screens.size() ? screens[index].brightness : BrightnessNone;
+}
 // ---- Radios (Bluetooth, airplane mode): worker thread ------------------------------------------------------------------------
 static void radiosWorker(HWND notify, int action) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -627,8 +951,22 @@ static void layoutDisplay() {
     items.clear();
     int w = panelWidth, y = px(52);
     items.push_back({RECT{px(8), px(8), px(8) + px(36), px(44)}, PageBack});
-    (void)w;
-    y += px(12);
+    y += px(8);
+    // Monitors: a card per screen (number, name, "primary" on the first line; the brightness slider or "unavailable" under it).
+    // The card is listed (and drawn) before its slider row; the card itself takes no clicks (itemAt skips it).
+    int count = 0;
+    {
+        std::lock_guard<std::mutex> lock(screenMutex);
+        count = (int)screens.size();
+    }
+    for (int i = 0; i < count; ++i) {
+        RECT card{px(8), y, w - px(8), y + px(ScreenCardHeight)};
+        items.push_back({card, ScreenCard + i});
+        items.push_back({RECT{card.left + px(4), card.top + px(38), card.right - px(4), card.bottom - px(6)}, ScreenSlider + i});
+        y = card.bottom + px(8);
+    }
+    if (!count) y += px(ScreenCardHeight) + px(8); // the list is on its way (a few ms): keep the room, so the page does not jump
+    y += px(4);
     contentHeight = y;
     hot.resize(items.size(), 0.f);
     SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
@@ -686,7 +1024,8 @@ static void layoutMedia() {
 // The blocks of the Display page come in one after another, like the groups of the main page.
 static int displayGroupOf(int id) {
     if (id == PageBack) return 0;
-    return 1;
+    if (isScreenCard(id) || isScreenSlider(id)) return 1;
+    return 2;
 }
 // Rows that belong together come in together (the calendar is one group, not 42 steps).
 static int groupOf(const Item& item) {
@@ -753,6 +1092,7 @@ static int itemAt(int x, int y) {
     for (int i = 0; i < (int)items.size(); ++i)
         if (inside(i)) {
             int id = items[i].id;
+            if (isScreenCard(id)) continue; // a monitor card only frames its slider
             if (id >= NoticeBase && id < NoticeClose && i + 1 < (int)items.size() && items[i + 1].id == NoticeClose + (id - NoticeBase) && inside(i + 1))
                 return i + 1;
             return i;
@@ -1070,6 +1410,48 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
 
             ui::pressShade(c, box, ui::radius::Base, held);
             ui::chevron(c, (box.left + box.right) / 2, cy, true, c.fg(.55f + .4f * amount));
+        } else if (isScreenCard(item.id)) {
+            Screen one;
+            {
+                std::lock_guard<std::mutex> lock(screenMutex);
+                int index = item.id - ScreenCard;
+                if (index >= (int)screens.size()) continue;
+                one = screens[index];
+            }
+            auto card = render::rect(item.box);
+            c.fill(card, ui::radius::Card, c.fg(.06f));
+            c.stroke(card, ui::radius::Card, c.fg(.07f));
+            float d = 24 * s, bx = card.left + px(12), by = card.top + px(10); // the number in a small round badge
+            auto badge = D2D1::RectF(bx, by, bx + d, by + d);
+            c.fill(badge, d / 2 / s, one.primary ? c.accent(.22f) : c.fg(.10f));
+            RECT digits{(LONG)badge.left, (LONG)badge.top, (LONG)badge.right, (LONG)badge.bottom};
+            c.text(one.number ? std::to_wstring(one.number) : std::wstring(L"·"), digits, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, one.primary ? c.accent() : c.fg(.9f),
+                   DWRITE_TEXT_ALIGNMENT_CENTER);
+            std::wstring mark = one.primary ? tr::pick(L"Primary", L"Основной") : L"";
+            float markWidth = mark.empty() ? 0.f : ui::measure(c.write, mark, style.face, ui::font::Caption * s) + px(4);
+            RECT name{(LONG)badge.right + px(8), (LONG)badge.top - px(2), (LONG)(card.right - px(12) - markWidth - px(8)), (LONG)badge.bottom + px(2)};
+            c.text(one.name, name, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.95f));
+            if (!mark.empty()) {
+                RECT where{(LONG)(card.right - px(12) - markWidth), name.top, (LONG)card.right - px(12), name.bottom};
+                c.text(mark, where, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.accent(.95f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            }
+        } else if (isScreenSlider(item.id)) {
+            int value = screenBrightness(item.id - ScreenSlider);
+            RECT row = item.box;
+            if (value == BrightnessNone) { // nothing answers for this monitor: a quiet line instead of a slider
+                RECT line{row.left + px(16), row.top, row.right - px(16), row.bottom};
+                c.text(tr::pick(L"Brightness unavailable", L"Яркость недоступна"), line, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+            } else {
+                glyph(c, BrightnessSlider, (float)row.left + px(26), cy, 8 * s, c.fg(.9f));
+                ui::SliderState state;
+                state.hot = amount;
+                state.pressed = dragging == item.id ? 1.f : 0.f;
+                state.disabled = value < 0; // still reading
+                ui::slider(c, render::rect(sliderTrack(row)), value < 0 ? 0.f : value / 100.f, state);
+                RECT percent{row.right - px(84), row.top, row.right - px(16), row.bottom};
+                c.text(value < 0 ? std::wstring(L"…") : std::to_wstring(value) + L" %", percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim),
+                       DWRITE_TEXT_ALIGNMENT_TRAILING);
+            }
         } else if (item.id == PageBack) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             ui::pressShade(c, box, ui::radius::Base, held);
@@ -1386,8 +1768,20 @@ static void setBrightnessFromX(int x) {
     auto track = sliderTrack(items[index].box);
     setBrightness((int)lroundf(std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f) * 100.f));
 }
+// The sliders of the Display page: a monitor's brightness.
+static bool pageSlider(int id) { return isScreenSlider(id) && screenBrightness(id - ScreenSlider) >= 0; }
+static void setPageSliderFromX(int id, int x) {
+    int index = indexOfId(id);
+    if (index < 0) return;
+    auto track = sliderTrack(items[index].box);
+    float value = std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f);
+    if (isScreenSlider(id)) setScreenBrightness(id - ScreenSlider, (int)lroundf(value * 100.f));
+}
 static void adjust(int id, int delta) {
-    if (id == VolumeSlider) {
+    if (isScreenSlider(id)) {
+        int now = screenBrightness(id - ScreenSlider);
+        if (now >= 0) setScreenBrightness(id - ScreenSlider, now + delta);
+    } else if (id == VolumeSlider) {
         bool unmute = muted && delta > 0;
         volume = std::clamp(volume + delta / 100.f, 0.f, 1.f);
         if (unmute) muted = FALSE;
@@ -1541,6 +1935,11 @@ static void openPage(int next) {
     press.up();
     std::fill(appear.begin(), appear.end(), ui::reducedMotion() ? 1.f : 0.f);
     if (page == PageDisplay) startMonitors();
+    else { // back on the main page: its brightness slider shows what the page did to the same monitor
+        std::lock_guard<std::mutex> lock(screenMutex);
+        for (auto& one : screens)
+            if (one.monitor == brightnessMonitor && one.brightness >= 0 && brightness.load() >= 0) brightness = one.brightness;
+    }
     relayout();
 }
 static void activate(int id) {
@@ -1651,7 +2050,7 @@ static void activate(int id) {
     }
     relayout();
 }
-static void startMonitors() {}
+static void startMonitors() { refreshScreens(); }
 static void removeNotice(int index) {
     leavingNotice = -1;
     if (index < 0 || index >= (int)notices.size()) return;
@@ -1797,6 +2196,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case BrightnessReady:
             if (mode == 1) relayout();
             return 0;
+        case ScreensReady:
+            if (mode == 1 && page == PageDisplay) relayout();
+            return 0;
+        case WM_DISPLAYCHANGE: // a monitor came or went: the page lists the screens again
+            if (mode == 1 && page == PageDisplay) refreshScreens();
+            return 0;
         case WM_TIMER:
             if (a == AnimTimer) {
                 frames.ack();
@@ -1822,6 +2227,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             if (dragging == BrightnessSlider) {
                 setBrightnessFromX(x);
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
+            if (dragging && pageSlider(dragging)) {
+                setPageSliderFromX(dragging, x);
                 InvalidateRect(w, nullptr, FALSE);
                 return 0;
             }
@@ -1883,6 +2293,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 if (id == VolumeSlider) setVolumeFromX(x);
                 else setBrightnessFromX(x);
                 InvalidateRect(w, nullptr, FALSE);
+            } else if (mode == 1 && pageSlider(id)) {
+                dragging = id;
+                SetCapture(w);
+                setPageSliderFromX(id, x);
+                InvalidateRect(w, nullptr, FALSE);
+            } else if (mode == 1 && isScreenSlider(id)) { // no brightness to change: the row does nothing
             } else if (mode == 1 && id >= TileWifi && id < TileWifi + TileCount) { // a tile acts on release, unless it was dragged
                 pressId = id;
                 pressAt = POINT{x, y};
@@ -1951,6 +2367,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
                 int count = (int)items.size(), step = a == VK_UP || (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? count - 1 : 1;
                 selected = selected < 0 ? (step == 1 ? 0 : count - 1) : (selected + step) % count;
+                for (int guard = 0; guard < count && (isScreenCard(items[selected].id) || (isScreenSlider(items[selected].id) && !pageSlider(items[selected].id))); ++guard)
+                    selected = (selected + step) % count; // the keyboard visits only what can be changed
                 keyed = true;
                 wake();
             } else if ((a == VK_LEFT || a == VK_RIGHT) && mode == 1 && selected >= 0)
