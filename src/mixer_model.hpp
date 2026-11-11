@@ -63,8 +63,8 @@ struct Merge {
 };
 // Height of the window in logical pixels for `apps` program rows (capped at `maxRows`).
 inline int windowHeight(int apps, int maxRows = 8) {
-    constexpr int pad = 12, row = 56, divider = 9, listEnd = 8, footer = 40;
+    constexpr int header = 52, pad = 12, row = 56, divider = 9, listEnd = 8, footer = 40; // header: "Sound", as network and power
     int rows = std::clamp(apps, 1, maxRows); // an empty list still shows one line of text
-    return pad + row + divider + rows * row + listEnd + footer;
+    return header + pad + row + divider + rows * row + listEnd + footer;
 }
 } // namespace mixer

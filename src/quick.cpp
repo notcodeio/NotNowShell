@@ -928,7 +928,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     ui::Canvas c{rt, device.write, style};
     float s = style.s;
     RECT title{px(16), 0, r.right - px(16) - px(70), px(52)};
-    c.text(tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the header of every tray popup
     if (batteryPercent >= 0) {
         RECT battery{r.right - px(16) - px(70), 0, r.right - px(16), px(52)};
         c.text(std::to_wstring(batteryPercent) + L" %", battery, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
