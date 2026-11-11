@@ -136,6 +136,10 @@ inline HICON iconOf(const std::wstring& target, int size) {
         }
         item->Release();
     }
+    // The image factory gives nothing for some system programs (explorer.exe): without this the pin showed the icon of
+    // NotNow itself, the process that owns the pin's stand-in window.
+    SHFILEINFOW info{};
+    if (!icon && SHGetFileInfoW(target.c_str(), 0, &info, sizeof(info), SHGFI_ICON | SHGFI_LARGEICON) && info.hIcon) icon = info.hIcon;
     return icon;
 }
 // What the user pinned to the Windows taskbar (the shortcuts in "User Pinned\TaskBar"), as pin targets: a Store or

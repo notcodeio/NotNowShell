@@ -371,13 +371,16 @@ static bool writeLaptopBrightness(int percent) {
     CloseHandle(lcd);
     return ok;
 }
+// The monitor the flyout opened on (the panel's own monitor): with two screens the slider used to change the primary one,
+// whichever panel it was opened from (11.11.2026 tester report).
+static HMONITOR brightnessMonitor = nullptr;
 struct Physical {
     std::vector<PHYSICAL_MONITOR> monitors;
     ~Physical() {
         if (!monitors.empty()) DestroyPhysicalMonitors((DWORD)monitors.size(), monitors.data());
     }
     bool open() {
-        HMONITOR m = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+        HMONITOR m = brightnessMonitor ? brightnessMonitor : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
         DWORD count = 0;
         if (!GetNumberOfPhysicalMonitorsFromHMONITOR(m, &count) || !count) return false;
         monitors.resize(count);
@@ -1990,6 +1993,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     calendarMonth = now.wMonth;
     if (mode == 1) {
         brightnessSignal = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        brightnessMonitor = anchored ? MonitorFromPoint(POINT{anchorX, anchorY}, MONITOR_DEFAULTTOPRIMARY)
+                                     : MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY);
         std::thread(brightnessWorker, window).detach();
         startRadios(0);
         startVolume();
