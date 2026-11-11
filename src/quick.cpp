@@ -73,13 +73,17 @@ static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
 // ---- Data of the quick settings ---------------------------------------------------------------------------------------------
 enum {
-    VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys,
-    OpenSettings = 30, Customize = 31, VolumeDevice = 32
+    VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys, TileDisplay,
+    OpenSettings = 30, Customize = 31, VolumeDevice = 32,
+    PageBack = 40 // the arrow in the header of the Display page
 };
+// The window shows one page at a time: the quick settings, or the Display page (monitors, night light, colour filter) a tile opens.
+enum { PageQuick = 0, PageDisplay = 1 };
+static int page = PageQuick;
 // What the user keeps in the panel: sliders (volume, brightness) and tiles, in the order of the TileWifi.. ids.
 static const wchar_t* const sliderNames[] = {L"volume", L"brightness"};
-static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power", L"project", L"focus", L"keyboard"};
-constexpr int TileCount = 9; // TileWifi .. TileKeys
+static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power", L"project", L"focus", L"keyboard", L"display"};
+constexpr int TileCount = 10; // TileWifi .. TileDisplay
 static unsigned shownSliders = 3;
 // ---- Devices: the charge of the wireless keyboard, mouse and controllers (device_battery.hpp), read on a worker thread ----------
 constexpr int DeviceBase = 500, MaxDevices = 6, DeviceRowHeight = 34;
@@ -332,6 +336,16 @@ static void readShown() {
         if (!tileDragging) { // a drag in progress owns the order
             tileOrder.clear();
             for (int i : quick::shown::order(present ? text : L"", present, tileNames, TileCount)) tileOrder.push_back(TileWifi + i);
+            // The Display tile came after people had saved their own list: it is added to that list once, then it is an ordinary
+            // tile (hidden from the "..." list it stays hidden).
+            if (present && !tileShown(TileDisplay) && !GetPrivateProfileIntW(L"quick", L"displayTileAdded", 0, configPath.c_str())) {
+                tileOrder.push_back(TileDisplay);
+                std::vector<int> indices;
+                for (int id : tileOrder) indices.push_back(id - TileWifi);
+                ConfigTransaction tx(configPath.c_str());
+                if (tx.begin() && tx.write(L"quick", L"tiles", quick::shown::joinOrder(indices, tileNames, TileCount)) && tx.write(L"quick", L"displayTileAdded", L"1"))
+                    tx.commit();
+            }
         }
     }
 }
@@ -548,7 +562,12 @@ static RECT sliderTrack(const RECT& row) {
 }
 static std::map<int, RECT> lastBox;
 static std::map<int, D2D1_POINT_2F> slide; // pixels a tile is still away from its slot
+static void layoutDisplay();
 static void layoutQuick() {
+    if (page == PageDisplay) {
+        layoutDisplay();
+        return;
+    }
     items.clear();
     int w = panelWidth, y = px(52);
     auto slider = [&](int muteId, int sliderId) {
@@ -603,6 +622,17 @@ static void layoutQuick() {
         lastBox[item.id] = item.box;
     }
 }
+// The Display page: the header with its back arrow, then the blocks one under another.
+static void layoutDisplay() {
+    items.clear();
+    int w = panelWidth, y = px(52);
+    items.push_back({RECT{px(8), px(8), px(8) + px(36), px(44)}, PageBack});
+    (void)w;
+    y += px(12);
+    contentHeight = y;
+    hot.resize(items.size(), 0.f);
+    SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
+}
 enum { Prev = 1, Next, MonthTitle, ClearAll = 50, DndToggle, MediaCard = 60, MediaPrevious, MediaPlay, MediaNext, MediaSeek, DayBase = 100, NoticeBase = 200, NoticeClose = 400 };
 static int noticeRowHeight() { return px(80); }
 static void layoutCenter() {
@@ -653,9 +683,15 @@ static void layoutMedia() {
     hot.resize(items.size(), 0.f);
     SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
 }
+// The blocks of the Display page come in one after another, like the groups of the main page.
+static int displayGroupOf(int id) {
+    if (id == PageBack) return 0;
+    return 1;
+}
 // Rows that belong together come in together (the calendar is one group, not 42 steps).
 static int groupOf(const Item& item) {
     int id = item.id;
+    if (mode == 1 && page == PageDisplay) return displayGroupOf(id);
     if (mode == 1) {
         if (id == VolumeMute || id == VolumeSlider || id == VolumeDevice) return 0;
         if (id == BrightnessSlider || (id >= DeviceBase && id < DeviceBase + MaxDevices)) return 1;
@@ -700,8 +736,10 @@ static float groupAmount(const Item& item) {
 }
 static void relayout() {
     appear.resize(MaxGroups, ui::reducedMotion() ? 1.f : 0.f);
-    if (mode == 1) layoutQuick();
-    else if (mode == 3) layoutMedia();
+    if (mode == 1) {
+        layoutQuick();
+        SetPropW(window, L"NotNow.Quick.Page", (HANDLE)(INT_PTR)page); // for scripts and tests: which page is up
+    } else if (mode == 3) layoutMedia();
     else layoutCenter();
     applyGeometry();
     InvalidateRect(window, nullptr, FALSE);
@@ -761,6 +799,7 @@ static wchar_t iconCode(int kind) {
         case TileProject: return 0xEBC6;
         case TileFocus: return 0xF182;
         case TileKeys: return 0xE765;
+        case TileDisplay: return 0xE7F4; // TVMonitor
         case VolumeSlider: return 0xE767;
         case VolumeMute: return 0xE74F;
         case BrightnessSlider: return 0xE706;
@@ -813,6 +852,11 @@ static void glyph(const ui::Canvas& c, int kind, float cx, float cy, float r, D2
             ring(c, Pt{cx, cy}, r * .85f, ink, w);
             c.line(Pt{cx - r * .45f, cy}, Pt{cx + r * .45f, cy}, ink, w * 1.3f);
             break;
+        case TileDisplay: // a screen on a foot
+            c.stroke(D2D1::RectF(cx - r * .9f, cy - r * .7f, cx + r * .9f, cy + r * .45f), 2, ink, w);
+            c.line(Pt{cx, cy + r * .45f}, Pt{cx, cy + r * .8f}, ink, w);
+            c.line(Pt{cx - r * .4f, cy + r * .85f}, Pt{cx + r * .4f, cy + r * .85f}, ink, w);
+            break;
         case TilePower: // lightning bolt
             poly(c, {Pt{cx + r * .25f, cy - r * .95f}, Pt{cx - r * .5f, cy + r * .1f}, Pt{cx + r * .05f, cy + r * .1f}, Pt{cx - r * .25f, cy + r * .95f},
                      Pt{cx + r * .5f, cy - r * .15f}, Pt{cx - r * .05f, cy - r * .15f}, Pt{cx + r * .25f, cy - r * .95f}}, ink, w);
@@ -843,6 +887,8 @@ struct TileInfo {
     std::wstring label, state;
     bool on = false, available = true;
 };
+// What the Display tile says under its name.
+static std::wstring displayTileState() { return tr::pick(L"Monitors, colour", L"Мониторы и цвет"); }
 constexpr int FocusMinutes = 25;
 static long long focusEnd() { return (long long)(unsigned)GetPrivateProfileIntW(L"quick", L"focusUntil", 0, configPath.c_str()); }
 static TileInfo tileInfo(int id) {
@@ -901,6 +947,10 @@ static TileInfo tileInfo(int id) {
             t.label = tr::pick(L"Keyboard", L"Клавиатура");
             t.state = tr::pick(L"Open", L"Открыть");
             break;
+        case TileDisplay:
+            t.label = tr::pick(L"Display", L"Экран");
+            t.state = displayTileState();
+            break;
     }
     return t;
 }
@@ -932,9 +982,10 @@ static void drawTile(const ui::Canvas& c, int id, const D2D1_RECT_F& slot, float
 static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     ui::Canvas c{rt, device.write, style};
     float s = style.s;
-    RECT title{px(16), 0, r.right - px(16) - px(70), px(52)};
-    c.text(tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the header of every tray popup
-    if (batteryPercent >= 0) {
+    bool displayPage = page == PageDisplay;
+    RECT title{displayPage ? px(52) : px(16), 0, r.right - px(16) - px(70), px(52)};
+    c.text(displayPage ? tr::pick(L"Display", L"Экран") : tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the header of every tray popup
+    if (batteryPercent >= 0 && !displayPage) {
         RECT battery{r.right - px(16) - px(70), 0, r.right - px(16), px(52)};
         c.text(std::to_wstring(batteryPercent) + L" %", battery, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
     }
@@ -1019,6 +1070,10 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
 
             ui::pressShade(c, box, ui::radius::Base, held);
             ui::chevron(c, (box.left + box.right) / 2, cy, true, c.fg(.55f + .4f * amount));
+        } else if (item.id == PageBack) {
+            if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, box, ui::radius::Base, held);
+            ui::icons::draw(c, ui::icons::Back, box, c.fg(.9f), L"←");
         } else if (item.id == Customize) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             ui::pressShade(c, box, ui::radius::Base, held);
@@ -1476,6 +1531,18 @@ static void chooseOutput(POINT at) {
         relayout();
     }
 }
+static void startMonitors();
+// Switches the page inside the same window: the rows of the new page come in group by group, the card grows or shrinks to it.
+static void openPage(int next) {
+    if (page == next) return;
+    page = next;
+    selected = -1;
+    keyed = false;
+    press.up();
+    std::fill(appear.begin(), appear.end(), ui::reducedMotion() ? 1.f : 0.f);
+    if (page == PageDisplay) startMonitors();
+    relayout();
+}
 static void activate(int id) {
     switch (id) {
         case VolumeMute:
@@ -1575,9 +1642,16 @@ static void activate(int id) {
             launchNow(window, L"ms-settings:");
             startClose();
             return;
+        case TileDisplay:
+            openPage(PageDisplay);
+            return;
+        case PageBack:
+            openPage(PageQuick);
+            return;
     }
     relayout();
 }
+static void startMonitors() {}
 static void removeNotice(int index) {
     leavingNotice = -1;
     if (index < 0 || index >= (int)notices.size()) return;
@@ -1818,7 +1892,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_RBUTTONUP:
-            if (mode == 1 && !dragging) {
+            if (mode == 1 && page == PageQuick && !dragging) {
                 POINT at{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
                 ClientToScreen(w, &at);
                 showCustomize(at);
@@ -1872,7 +1946,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_KEYDOWN:
-            if (a == VK_ESCAPE) startClose();
+            if (a == VK_ESCAPE && mode == 1 && page != PageQuick) openPage(PageQuick); // Esc on a page goes back first
+            else if (a == VK_ESCAPE) startClose();
             else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
                 int count = (int)items.size(), step = a == VK_UP || (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? count - 1 : 1;
                 selected = selected < 0 ? (step == 1 ? 0 : count - 1) : (selected + step) % count;

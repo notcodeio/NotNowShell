@@ -177,6 +177,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"quick/project", {L"Quick settings tile: Project", L"Плитка быстрых настроек: Проецировать"}},
         {L"quick/focus", {L"Quick settings tile: Focus", L"Плитка быстрых настроек: Фокус"}},
         {L"quick/keyboard", {L"Quick settings tile: Keyboard", L"Плитка быстрых настроек: Клавиатура"}},
+        {L"quick/display", {L"Quick settings tile: Display", L"Плитка быстрых настроек: Экран"}},
         {L"@rule/name", {L"Rule name", L"Название правила"}},
         {L"@rule/process", {L"Program (process name, * and ? allowed)", L"Программа (имя процесса, можно * и ?)"}},
         {L"@rule/class", {L"Window class", L"Класс окна"}},

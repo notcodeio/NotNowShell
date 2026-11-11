@@ -145,6 +145,7 @@ inline const std::vector<Field>& fields() {
         {4, L"quick", L"project", L"", Kind::Indicator},
         {4, L"quick", L"focus", L"", Kind::Indicator},
         {4, L"quick", L"keyboard", L"", Kind::Indicator},
+        {4, L"quick", L"display", L"", Kind::Indicator},
         // ---- Launcher
         {5, L"launcher", L"fileIndex", L"1", Kind::Toggle},
         {5, L"launcher", L"calculator", L"1", Kind::Toggle},
@@ -371,7 +372,7 @@ inline std::wstring join(const std::vector<std::wstring>& values) {
     return text;
 }
 // Indicator rows of the section "quick" are the tiles of quick settings; they keep their own list ([quick] tiles=, a missing key = all).
-inline const wchar_t* QuickTilesAll = L"wifi,bluetooth,airplane,night,dnd,power,project,focus,keyboard";
+inline const wchar_t* QuickTilesAll = L"wifi,bluetooth,airplane,night,dnd,power,project,focus,keyboard,display";
 inline bool quickTile(const Field& field) { return field.kind == Kind::Indicator && field.section == L"quick"; }
 inline std::wstring toggleIndicator(const std::wstring& text, const std::wstring& name) {
     auto values = indicators(text);
