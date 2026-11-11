@@ -5,6 +5,7 @@
 // and folds shortly after the pointer has left both. A click on a thumbnail activates the window, the middle button closes it.
 #include "ui_kit.hpp"
 #include "ui_tooltip.hpp" // TipSide
+#include "ui_icons.hpp"
 #include "vsync.hpp"
 #include <dwmapi.h>
 #include <string>
@@ -261,7 +262,7 @@ class TaskPreview {
                 auto cb = render::rect(t.close);
                 c.fill(cb, radius::Button, c.fg(.10f * t.closeHot));
                 RECT x{t.close.left, t.close.top, t.close.right, t.close.bottom};
-                c.text(L"×", x, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f + .5f * t.closeHot), DWRITE_TEXT_ALIGNMENT_CENTER);
+                icons::draw(c, icons::Close, render::rect(x), c.fg(.5f + .5f * t.closeHot), L"×", 10.f);
             }
             if (HICON icon = iconOf(items_[i].window)) {
                 if (auto bitmap = render::iconBitmapOn(context, icon, iconSize, render::rgbOf(style_.bg), 0)) {

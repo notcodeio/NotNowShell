@@ -32,6 +32,9 @@ static float outputLevel = 0;
 static BOOL outputMuted = FALSE;
 static std::vector<audio::AppVolume> apps;
 static int deviceCount = 0; // active outputs; the master row offers a device list when there is more than one
+static int focusRow = -1;
+// Keyboard focus ring (design system, section 7): shown only after a key moved the selection, gone with the mouse.
+static bool keyed = false;
 constexpr int maxRows = 8, iconSize = 64;
 enum Part { PartNone, PartIcon, PartSlider, PartSettings };
 constexpr UINT Tick = 1, Populate = WM_APP + 1, IconReady = WM_APP + 2, FrameMsg = WM_APP + 3;
@@ -464,6 +467,10 @@ static bool draw() {
         ui::icons::emptyState(canvas, line, 0xE767, tr::get(tr::MixerEmpty), std::clamp(openVisibility(), 0.f, 1.f));
     }
     for (int i = 1; i < rowCount(); ++i) drawRow(rt, i, r.right, s);
+    if (keyed && focusRow >= 0 && focusRow < rowCount()) {
+        auto line = rowRect(focusRow, r.right);
+        ui::focusRing(canvas, D2D1::RectF(ui::space::Small * s, line.top + 2 * s, r.right - ui::space::Small * s, line.bottom - 2 * s), ui::radius::Row);
+    }
     rt->PopAxisAlignedClip();
     ui::divider(canvas, 0, (float)r.right, (float)footer.top);
     auto link = settingsRect(r.right);
@@ -485,6 +492,7 @@ static void mouseOver(int x, int y) {
         auto track = trackRect(dragging, r.right);
         setRowLevel(dragging, mixer::levelAt(x, track.left, track.right));
     }
+    if (row != hover) keyed = false;
     hover = row;
     hoverPart = part;
     if (!tracking) {
@@ -529,7 +537,6 @@ static void deviceMenu() {
 }
 // ---- Keyboard and accessibility -----------------------------------------------------------------------------------
 // The row with the keyboard focus is shown like the hovered one; the arrows move it, change the level and mute.
-static int focusRow = -1;
 static a11y::Bridge accessible;
 static std::vector<std::wstring> accessNames, accessValues;
 static std::vector<a11y::Item> accessItems;
@@ -566,6 +573,7 @@ static void focusOn(int row) {
     if (rowCount() == 0) return;
     focusRow = std::clamp(row, 0, rowCount() - 1);
     hover = focusRow;
+    keyed = true;
     hoverPart = PartSlider;
     accessibilitySync();
     kick();

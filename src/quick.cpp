@@ -63,6 +63,8 @@ static std::vector<Item> items;
 static std::vector<float> hot;
 static ui::Press press; // the item under the held button (ui::press rule); keyed by item id
 static int selected = -1, contentHeight = 0;
+// Keyboard focus ring (design system, section 7): shown only after a key moved the selection, gone with the mouse.
+static bool keyed = false;
 // Opening like the other flyouts: the card grows from its first row while the rows come in group by group.
 static float heightShown = 0;
 static std::vector<float> appear;
@@ -1026,6 +1028,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
         }
     }
     fades.end();
+    if (keyed && selected >= 0 && selected < (int)items.size()) ui::focusRing(c, render::rect(items[selected].box), ui::radius::Base);
     if (int at = tileDragging ? indexOfId(tileDragging) : -1; at >= 0) { // the tile follows the pointer, a little lifted
         auto slot = render::rect(items[at].box);
         float dx = dragAt.x - pressAt.x - slot.left, dy = dragAt.y - pressAt.y - slot.top; // pressAt: where the tile was grabbed, relative to it
@@ -1225,7 +1228,13 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     ui::divider(c, 0, (float)r.right, (float)listTop);
     if (!notices.empty() && scrollFirst + visibleNotices < (int)notices.size()) { // more below
         RECT more{px(16), r.bottom - px(22), r.right - px(16), r.bottom - px(4)};
-        c.text(L"▾ " + std::to_wstring((int)notices.size() - scrollFirst - visibleNotices), more, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        // "N more below": a chevron icon before the number (no text triangle)
+        auto count = std::to_wstring((int)notices.size() - scrollFirst - visibleNotices);
+        float wide = ui::measure(c.write, count, style.face, ui::font::Caption * style.s), mid = (more.left + more.right) / 2.f, cy = (more.top + more.bottom) / 2.f;
+        float s = style.s;
+        ui::icons::draw(c, ui::icons::ChevronDown, D2D1::RectF(mid - wide / 2 - 16 * s, cy - 6 * s, mid - wide / 2 - 4 * s, cy + 6 * s), c.fg(.5f), L"▾", 10.f);
+        RECT number{(LONG)(mid - wide / 2), more.top, (LONG)(mid + wide / 2 + 2 * s), more.bottom};
+        c.text(count, number, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 }
 static void draw() {
@@ -1723,6 +1732,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_MOUSEMOVE: {
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
+            if (keyed) { keyed = false; InvalidateRect(w, nullptr, FALSE); }
             if (seekDragging) {
                 seekFromX(x);
                 InvalidateRect(w, nullptr, FALSE);
@@ -1863,6 +1873,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
                 int count = (int)items.size(), step = a == VK_UP || (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? count - 1 : 1;
                 selected = selected < 0 ? (step == 1 ? 0 : count - 1) : (selected + step) % count;
+                keyed = true;
                 wake();
             } else if ((a == VK_LEFT || a == VK_RIGHT) && mode == 1 && selected >= 0)
                 adjust(items[selected].id, a == VK_RIGHT ? 5 : -5), InvalidateRect(w, nullptr, FALSE);

@@ -6,7 +6,8 @@
 namespace ui::icons {
 // Code points (the same in Segoe Fluent Icons and Segoe MDL2 Assets).
 constexpr wchar_t Settings = 0xE713, Close = 0xE711, Back = 0xE72B, ChevronDown = 0xE70D, Check = 0xE73E, More = 0xE712,
-                  Minimize = 0xE921, CloseWindow = 0xE8BB;
+                  Minimize = 0xE921, CloseWindow = 0xE8BB, ChevronUp = 0xE70E, Up = 0xE74A, Down = 0xE74B, Rename = 0xE8AC,
+                  Undo = 0xE7A7;
 // The installed icon family, found once per process: Fluent, else MDL2, else null (callers then draw `fallback`).
 inline const wchar_t* family(IDWriteFactory* write) {
     static int known = -1;

@@ -5,6 +5,7 @@
 #include "ui_kit.hpp"
 #include "vsync.hpp"
 #include "ui_tooltip.hpp"
+#include "ui_icons.hpp"
 #include "flyout_frame.hpp"
 #include <iphlpapi.h>
 #include <powrprof.h>
@@ -56,6 +57,8 @@ static ui::Press press; // the item under the held button (ui::press rule), keye
 static std::vector<float> appear;
 static float heightShown = 0;
 static int selected = -1, contentHeight = 0;
+// Keyboard focus ring (design system, section 7): shown only after a key moved the selection, gone with the mouse.
+static bool keyed = false;
 static bool closing = false, activated = false, anchored = false;
 static flyouts::Placement placement; // under the panel button, or beside a left/right panel (flyout_frame.hpp)
 static flyouts::Shown frameShown;
@@ -509,8 +512,8 @@ static void draw() {
     int y = px(52);
     if (mode == 1) {
         if (!pending && wired.empty() && !wifiPresent) {
-            RECT line{px(16), y, r.right - px(16), y + px(56)};
-            c.text(netError, line, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+            RECT line{px(16), y, r.right - px(16), y + px(56)}; // the shared empty state: an icon over one line (design system, section 9)
+            ui::icons::emptyState(c, line, 0xE839, netError.empty() ? std::wstring(tr::pick(L"No network adapter", L"Нет сетевого адаптера")) : netError);
         }
         if (!pending && wifiPresent && wifiOn && networks.empty() && !items.empty()) {
             int top = items.back().box.top - px(40) - (notice.empty() ? 0 : px(24));
@@ -596,6 +599,8 @@ static void draw() {
         }
     }
     fades.end();
+    if (keyed && selected >= 0 && selected < (int)items.size())
+        ui::focusRing(c, render::rect(items[selected].box), items[selected].id == WindowsSettings ? ui::radius::Base : ui::radius::Row);
     if (!notice.empty()) {
         int top = items.empty() ? 0 : items.back().box.top - px(28);
         RECT line{px(16), top, r.right - px(16), top + px(20)};
@@ -672,6 +677,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             int index = itemAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             if (index != selected) {
                 selected = index;
+                keyed = false;
                 wake();
                 showNameTip(index);
             }
@@ -706,6 +712,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
                 int count = (int)items.size(), step = a == VK_UP || (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? count - 1 : 1;
                 selected = selected < 0 ? (step == 1 ? 0 : count - 1) : (selected + step) % count;
+                keyed = true;
                 wake();
             } else if ((a == VK_RETURN || a == VK_SPACE) && selected >= 0) activate(items[selected].id);
             return 0;
