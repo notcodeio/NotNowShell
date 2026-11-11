@@ -290,7 +290,15 @@ static void loadSettings() {
     middleClose = GetPrivateProfileIntW(L"mouse", L"taskMiddleClose", 0, host.config) != 0;
     clickMinimize = GetPrivateProfileIntW(L"mouse", L"taskClickMinimize", 1, host.config) != 0;
     previewOn = GetPrivateProfileIntW(L"mouse", L"taskPreview", 1, host.config) != 0;
-    pinList = pins::parse(ini(host.config, L"panel", L"pinned", L""));
+    auto pinned = ini(host.config, L"panel", L"pinned", L"?"); // "?" cannot be a path: the key is absent
+    if (pinned == L"?") { // first start: take over what was pinned to the Windows taskbar, once
+        std::wstring imported;
+        for (auto& target : pins::shell::windowsTaskbarPins()) imported += (imported.empty() ? L"" : L"|") + target;
+        pinList = pins::parse(imported);
+        imported = pins::format(pinList);
+        writeConfigValue(host.config, L"panel", L"pinned", imported.c_str()); // "" too: removing every pin later stays removed
+    } else
+        pinList = pins::parse(pinned);
     allSpaces = GetPrivateProfileIntW(L"mouse", L"taskAllSpaces", 0, host.config) != 0;
     groupOn = GetPrivateProfileIntW(L"mouse", L"taskGroup", 1, host.config) != 0;
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
