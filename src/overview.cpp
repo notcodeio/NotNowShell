@@ -297,7 +297,7 @@ static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, boo
     auto box = ui::pressedBox(render::rect(card.box), held, s);
     float hot = card.hot;
     c.fill(box, ui::radius::Row, c.fg(ghost ? .16f : .06f + .08f * hot));
-    if (hot > .01f && !ghost) c.stroke(box, ui::radius::Row, c.accent(.35f + .5f * hot), 1.5f * s);
+    if (hot > .01f && !ghost) c.stroke(box, ui::radius::Row, c.accent(.35f + .5f * hot), (switcher ? 1.5f + 1.f * hot : 1.5f) * s); // the strip: the chosen card gets a thicker frame
     if (!card.live || ghost) { // no thumbnail (hidden or minimized window): a large icon
         if (!card.bitmap && rt) {
             if (bitmapOwner && !bitmapOwner.is(rt)) releaseBitmaps();
@@ -582,9 +582,13 @@ static void switchMark(bool instant = false) {
     InvalidateRect(window, nullptr, FALSE);
 }
 static void switchGlide(float dt) {
-    bool busy = false;
-    for (int i = 0; i < (int)cards.size(); ++i) busy |= ui::approach(cards[i].hot, i == chosen ? 1.f : 0.f, dt, ui::time::Hover);
-    if (busy) InvalidateRect(window, nullptr, FALSE);
+    bool moved = false; // the last step reaches the target and reports "not busy", but it still has to be painted
+    for (int i = 0; i < (int)cards.size(); ++i) {
+        float before = cards[i].hot;
+        ui::approach(cards[i].hot, i == chosen ? 1.f : 0.f, dt, ui::time::Hover);
+        moved |= cards[i].hot != before;
+    }
+    if (moved) InvalidateRect(window, nullptr, FALSE);
 }
 static void switchStep(int direction) {
     int shownCards = 0;
