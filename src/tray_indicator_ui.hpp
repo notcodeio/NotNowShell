@@ -37,12 +37,16 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         percent(i.level, render::color(theme.danger));
         return;
     }
-    if (i.kind == Indicator::Speed) { // one line over the two cells: the busier direction, in the size and ink of the other widgets
+    if (i.kind == Indicator::Speed) { // two short lines over two cells: download above, upload below
         float mx = (icon.x + text.x) / 2.f, my = (icon.y + text.y) / 2.f;
         float w = vertical() ? cell : 2.f * cell, h = vertical() ? 2.f * cell : cell;
-        RECT box{(LONG)(mx - w / 2.f), (LONG)(my - h / 2.f), (LONG)(mx + w / 2.f), (LONG)(my + h / 2.f)};
-        render::text(dc, device.write, i.text, box, fontFace.c_str(), ui::font::scaled(vertical() ? 10.f : 11.5f) * s,
-                     DWRITE_FONT_WEIGHT_SEMI_BOLD, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+        float size = ui::font::scaled(vertical() ? 10.f : 11.5f) * s; // the size of the other widgets' text (layout code, percentages)
+        for (int row = 0; row < 2; ++row) {
+            float top = my - h / 2.f + row * h / 2.f;
+            RECT box{(LONG)(mx - w / 2.f), (LONG)top, (LONG)(mx + w / 2.f), (LONG)(top + h / 2.f)};
+            render::text(dc, device.write, row ? i.text2 : i.text, box, fontFace.c_str(), size, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                         ink, DWRITE_TEXT_ALIGNMENT_CENTER); // the same ink as the other widgets (no accent download line)
+        }
         return;
     }
     if (i.kind == Indicator::System) { // three mini meters side by side: processor, memory, graphics card
