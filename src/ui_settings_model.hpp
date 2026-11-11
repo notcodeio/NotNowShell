@@ -73,7 +73,7 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"motion", L"system", Kind::Choice, 0, 0, {L"system", L"off"}},
         {1, L"windows", L"dragPreview", L"1", Kind::Toggle},
         {1, L"windows", L"gameFloat", L"1", Kind::Toggle},
-        {1, L"windows", L"autoMinimizeGames", L"1", Kind::Toggle},
+        {1, L"windows", L"autoMinimizeGames", L"0", Kind::Toggle}, // off: games behave as in Windows (owner, 11.11.2026)
         // ---- Keys
         // win first: the recommended default (owner, 10.11.2026); it takes the Win key from Windows with a keyboard hook.
         {2, L"keys", L"modifier", L"win", Kind::Choice, 0, 0, {L"win", L"winctrlalt", L"ctrlalt"}},

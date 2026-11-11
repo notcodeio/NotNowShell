@@ -19,7 +19,7 @@ template <class Check> void runAutoMinimizeGamesTests(Check check) {
         if (field.section == L"windows" && field.key == L"autoMinimizeGames") {
             foundInModel = true;
             check(field.group == 1, "settings model: autoMinimizeGames belongs to Windows page (group 1)");
-            check(field.fallback == L"1", "settings model: autoMinimizeGames defaults to 1 (enabled)");
+            check(field.fallback == L"0", "settings model: autoMinimizeGames defaults to 0 (games behave as in Windows)");
             check(field.kind == preferences::Kind::Toggle, "settings model: autoMinimizeGames is a Toggle");
             break;
         }
@@ -41,10 +41,10 @@ template <class Check> void runAutoMinimizeGamesTests(Check check) {
     // 4. Default configuration file check
     wchar_t val[32]{};
     GetPrivateProfileStringW(L"windows", L"autoMinimizeGames", L"missing", val, 32, L".\\config\\notnow.ini");
-    check(std::wstring(val) == L"1", "config: notnow.ini has autoMinimizeGames=1 in [windows]");
+    check(std::wstring(val) == L"0", "config: notnow.ini has autoMinimizeGames=0 in [windows]");
 
     GetPrivateProfileStringW(L"windows", L"autoMinimizeGames", L"missing", val, 32, L".\\config\\notnow.example.ini");
-    check(std::wstring(val) == L"1", "config: notnow.example.ini has autoMinimizeGames=1 in [windows]");
+    check(std::wstring(val) == L"0", "config: notnow.example.ini has autoMinimizeGames=0 in [windows]");
 
     // 5. Game launcher helper process detection (Steam overlay, etc.)
     std::wstring helpers = game::defaultHelpers;
