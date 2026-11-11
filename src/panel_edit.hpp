@@ -318,7 +318,7 @@ static std::vector<RECT> trayChips(const Panel* p) {
     const RECT& block=p->layout.block[(int)panel::Block::Tray];
     if(!editing || panel::isVertical(edge) || widgetOrder.empty() || block.right<=block.left) return out;
     float s=p->dpi/96.f;
-    auto cells=[](const std::wstring& n) { return n==L"speed" || n==L"sound" || n==L"battery" ? 2 : 1; };
+    auto cells=[](const std::wstring& n) { return n==L"sound" || n==L"battery" ? 2 : 1; }; // the speed readout is one cell on a horizontal bar
     float unit=30*s, gap=3*s, total=0;
     for(auto& n:widgetOrder) total+=cells(n)*unit+gap;
     float room=(float)(block.right-block.left)-8*s, scale=total>room && total>0 ? room/total : 1.f;

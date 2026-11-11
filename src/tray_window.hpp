@@ -145,6 +145,11 @@ static bool drawTray() {
         auto c = slotCenter(k, r, indicators[k].cells() > 1 ? 0.f : -1.f);
         auto t = slotCenter(k, r, indicators[k].cells() > 1 ? 1.f : -1.f);
         float start = (float)slotStart(k), length = (float)slotLength(k);
+        if (indicators[k].cells() > 1 && indicators[k].kind != Indicator::Speed) { // icon + percentage read as one group: close up, not a cell apart
+            float pull = 4 * s;
+            (vertical() ? c.y : c.x) += pull;
+            (vertical() ? t.y : t.x) -= pull;
+        }
         auto pill = vertical() ? D2D1::RectF(c.x - slotHalf, start + 2 * s, c.x + slotHalf, start + length - 2 * s)
                                : D2D1::RectF(start + 2 * s, c.y - slotHalf, start + length - 2 * s, c.y + slotHalf);
         float held = stripPress.of(-k - 1);

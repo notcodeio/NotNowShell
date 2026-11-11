@@ -4,6 +4,7 @@
 // Explorer's own system icons are not part of the notification protocol, so with the taskbar gone the panel
 // shows them itself. They are slots before the drawer button; `[tray] indicators=` picks them and their order.
 // Sound and battery are two cells wide (icon, then the percentage).
+static bool vertical();
 struct Indicator {
     enum Kind { Layout, Network, Battery, Sound, Files, Quick, Media, System, Devices, Speed } kind;
     std::wstring text, tip;
@@ -16,7 +17,8 @@ struct Indicator {
     bool playing = false;  // media: a track is playing (the glyph is "pause"), else "play"
     int cpu = 0, memory = 0, gpu = 0; // system: load in percent (three mini bars)
     bool gpuKnown = false;
-    int cells() const { return kind == Battery || kind == Sound || kind == Devices || kind == Speed ? 2 : 1; }
+    // The speed readout is two lines: a column on a vertical panel (two cells high), but on a horizontal one it fits one cell (five characters at most), so the row keeps an even rhythm.
+    int cells() const { return kind == Battery || kind == Sound || kind == Devices || (kind == Speed && vertical()) ? 2 : 1; }
     // "Looks the same": the system meters are three bars a few dozen pixels high, so a change of a percent or two is
     // invisible; the tooltip text with the exact figures does not count either (refreshIndicators copies it in quietly).
     // Without this the tray repainted about twice a second for nothing (7.11.2026).

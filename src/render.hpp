@@ -17,6 +17,7 @@
 #include <dwrite.h>
 #include <dcomp.h>
 #include <atomic>
+#include <map>
 #include <mutex>
 #include <vector>
 
@@ -493,6 +494,36 @@ inline bool text(ID2D1RenderTarget* dc, IDWriteFactory* write, const std::wstrin
     release(ellipsis);
     release(format);
     return true;
+}
+// DirectWrite centres the line box, not the letters: in a font whose capitals sit high in its line (most monospaced ones) a
+// short label of capitals or digits ("RU", "80%") rides above or below a glyph centred on the same line. This is how many pixels
+// down (negative: up) such a label has to move so that the capitals themselves are centred (Segoe UI: about 1 px up at 17 px).
+inline float capShift(IDWriteFactory* write, const wchar_t* face, DWRITE_FONT_WEIGHT weight, float size) {
+    static std::map<std::pair<std::wstring, int>, float> ratios;
+    auto key = std::make_pair(std::wstring(face ? face : L""), (int)weight);
+    auto found = ratios.find(key);
+    if (found == ratios.end()) {
+        float ratio = 0.f;
+        IDWriteFontCollection* collection = nullptr;
+        if (write && face && SUCCEEDED(write->GetSystemFontCollection(&collection, FALSE)) && collection) {
+            UINT32 index = 0;
+            BOOL exists = FALSE;
+            IDWriteFontFamily* family = nullptr;
+            IDWriteFont* font = nullptr;
+            if (SUCCEEDED(collection->FindFamilyName(face, &index, &exists)) && exists && SUCCEEDED(collection->GetFontFamily(index, &family)) && family &&
+                SUCCEEDED(family->GetFirstMatchingFont(weight, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, &font)) && font) {
+                DWRITE_FONT_METRICS metrics{};
+                font->GetMetrics(&metrics);
+                if (metrics.designUnitsPerEm > 0)
+                    ratio = (metrics.capHeight / 2.f - (metrics.ascent - metrics.descent) / 2.f) / (float)metrics.designUnitsPerEm;
+            }
+            release(font);
+            release(family);
+            release(collection);
+        }
+        found = ratios.emplace(key, std::clamp(ratio, -.2f, .2f)).first;
+    }
+    return found->second * size;
 }
 // Word-wrapped text anchored to the top-left of `box`, clipped with an ellipsis at the bottom.
 inline bool paragraph(ID2D1RenderTarget* dc, IDWriteFactory* write, const std::wstring& value, const RECT& box,

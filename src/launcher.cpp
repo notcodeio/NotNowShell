@@ -344,9 +344,18 @@ static std::vector<int> tabWidths() {
     std::vector<int> width(n);
     int natural = 0;
     for (int i = 0; i < n; ++i) natural += width[i] = MulDiv((int)tabs[i].label.size() * 8 + 28, dpi, 96);
-    if (natural <= room) { // stretch: the extra is split equally
-        int extra = room - natural;
-        for (int i = 0; i < n; ++i) width[i] += extra / n + (i < extra % n ? 1 : 0);
+    if (natural <= room) { // every label fits: all chips are as equal as the labels allow (a long label keeps its width, the others level up to one size)
+        int low = 0, high = room;
+        while (low < high) {
+            int middle = (low + high + 1) / 2, sum = 0;
+            for (int i = 0; i < n; ++i) sum += std::max(width[i], middle);
+            if (sum <= room) low = middle;
+            else high = middle - 1;
+        }
+        int used = 0;
+        for (int i = 0; i < n; ++i) used += width[i] = std::max(width[i], low);
+        for (int i = 0; i < n && used < room; ++i)
+            if (width[i] == low) ++width[i], ++used;
         return width;
     }
     int minimum = tabMinWidth();
