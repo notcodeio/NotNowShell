@@ -216,10 +216,10 @@ static POINT flyoutPoint(int along) {
     if (vertical()) return {panelEdge == panel::Edge::Left ? window.right : window.left, window.top + along};
     return {window.left + along, panelEdge == panel::Edge::Bottom ? window.top : window.bottom};
 }
-static void activateIndicator(int slot, bool middle) {
-
-    if (slot < 0 || slot >= lead()) return;
-    const auto& i = indicators[slot];
+// `slot` is the module's place in the tray row, or -1 for a widget on the bar in a window of its own; `anchor` is the screen
+// point on the open side of the bar where its flyout hangs.
+static void activateIndicatorAt(const Indicator& indicator, POINT anchor, bool middle, int slot) {
+    const Indicator i = indicator; // a copy: a refresh may replace the module list meanwhile
     if (!middle) { // opening something: no stale tooltip and no second popup next to it
         tip.hideNow();
         tipMuted = slot;
@@ -248,7 +248,6 @@ static void activateIndicator(int slot, bool middle) {
         SetTimer(tray, IndicatorTimer, 150, nullptr); // look again soon, then back to the slow poll
     } else {
         // The mixer, network and power flyouts open next to the module: pass where its open side is on screen.
-        auto anchor = flyoutPoint(slotStart(slot) + slotLength(slot) / 2);
         int x = anchor.x, y = anchor.y;
         if (i.kind == Indicator::Media) { // the player flyout: cover, title, progress and the buttons
             auto arguments = L"--media --config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(x) + L" " + std::to_wstring(y);
@@ -267,4 +266,8 @@ static void activateIndicator(int slot, bool middle) {
         command(host, i.kind == Indicator::Sound ? OpenSound : i.kind == Indicator::Network || i.kind == Indicator::Speed ? OpenNetwork : OpenPower,
                 MAKELPARAM((short)x, (short)y));
     }
+}
+static void activateIndicator(int slot, bool middle) {
+    if (slot < 0 || slot >= lead()) return;
+    activateIndicatorAt(indicators[slot], flyoutPoint(slotStart(slot) + slotLength(slot) / 2), middle, slot);
 }

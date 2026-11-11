@@ -410,6 +410,29 @@ static void publishTray(Panel* p) {
     if (overflow) SetPropW(p->w, L"NotNow.TrayOverflow", (HANDLE)1);
     else RemovePropW(p->w, L"NotNow.TrayOverflow");
     if (overflow != wasOverflow) PostMessageW(host.window, EV_REFRESH, 0, 0);
+    // Each tray widget pulled out of the tray: the screen rectangle of its block, for the tray's window of that widget
+    // (tray_satellite.hpp). Two properties per widget: the top-left corner and the size, each packed in two 32-bit halves.
+    bool widgetMoved = false;
+    for (int k = 0; k < panel::WidgetCount; ++k) {
+        auto name = std::wstring(panel::widgetOf((panel::Block)(panel::FirstWidget + k)));
+        const RECT& b = p->layout.block[panel::FirstWidget + k];
+        HANDLE at = nullptr, size = nullptr;
+        if (!editing && b.right > b.left && b.bottom > b.top) {
+            at = (HANDLE)(((ULONG_PTR)(UINT)(p->bandRect.top + b.top) << 32) | (ULONG_PTR)(UINT)(p->bandRect.left + b.left));
+            size = (HANDLE)(((ULONG_PTR)(UINT)(b.bottom - b.top) << 32) | (ULONG_PTR)(UINT)(b.right - b.left));
+        }
+        auto atKey = L"NotNow.WidgetAt." + name, sizeKey = L"NotNow.WidgetSize." + name;
+        if (GetPropW(p->w, atKey.c_str()) == at && GetPropW(p->w, sizeKey.c_str()) == size) continue;
+        widgetMoved = true;
+        if (at) {
+            SetPropW(p->w, atKey.c_str(), at);
+            SetPropW(p->w, sizeKey.c_str(), size);
+        } else {
+            RemovePropW(p->w, atKey.c_str());
+            RemovePropW(p->w, sizeKey.c_str());
+        }
+    }
+    if (widgetMoved) PostMessageW(host.window, EV_REFRESH, 0, 0);
     HANDLE now = nullptr;
     const RECT& t = p->layout.tray;
     if (!editing && t.right > t.left && t.bottom > t.top)
@@ -470,6 +493,44 @@ static void dragBlockTo(Panel* p, POINT pt) {
     blockZone[(int)held] = zone;
     blockOrder = next;
     p->blockMoved = true;
+    repaintAll();
+}
+// Edit mode: a tray widget chip carried out of the tray becomes a part of its own; from here on it is dragged like any part.
+static void detachChip(Panel* p, POINT pt) {
+    if (p->dragChip < 0 || p->dragChip >= (int)widgetOrder.size()) return;
+    auto name = widgetOrder[p->dragChip];
+    int b = panel::widgetBlock(name);
+    if (b < 0) return;
+    p->dragChip = -1;
+    editChip = -1;
+    p->dragBlock = b;
+    editSelected = b;
+    p->dragging = true;
+    bool vertical = panel::isVertical(edge);
+    p->pointerAxis = vertical ? pt.y : pt.x;
+    p->grabOffset = MulDiv(15, p->dpi, 96);
+    dragBlockTo(p, pt); // records the undo step with the widget still in the tray row
+    widgetOrder.erase(std::find(widgetOrder.begin(), widgetOrder.end(), name));
+    p->blockMoved = true;
+    editorSync();
+    repaintAll();
+}
+// Edit mode: a widget part let go over the tray goes back into the tray row, at the place the pointer is among the chips.
+static void attachWidget(Panel* p, POINT pt) {
+    auto held = (panel::Block)p->dragBlock;
+    auto at = std::find(blockOrder.begin(), blockOrder.end(), held);
+    if (at == blockOrder.end()) return;
+    rememberGesture(p);
+    blockOrder.erase(at);
+    auto chips = trayChips(p);
+    size_t where = 0;
+    for (size_t i = 0; i < chips.size() && i < widgetOrder.size(); ++i)
+        if ((chips[i].left + chips[i].right) / 2 < pt.x) where = i + 1;
+    widgetOrder.insert(widgetOrder.begin() + std::min(where, widgetOrder.size()), std::wstring(panel::widgetOf(held)));
+    p->blockShift[(int)held] = 0.f;
+    p->dragBlock = -1;
+    p->dragging = false;
+    editorSync();
     repaintAll();
 }
 #include "ui_icons.hpp"

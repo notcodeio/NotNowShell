@@ -59,6 +59,7 @@ static void showTip(const std::wstring& text, int slot) {
     tip.hover(device, tipStyle, text, anchor, side);
 }
 static void closeDrawer();
+static void placeSatellites(HWND ownPanel, bool covered); // tray_satellite.hpp
 // Classes are shared by every running copy. Coordinates, z-order and visibility
 // must all come from the same panel in our process on the target monitor.
 static HWND panelOnMonitor(HMONITOR monitor) {
@@ -137,6 +138,7 @@ static void position() {
                   GetPropW(ownPanel, L"NotNow.PanelEditing") != nullptr ||
                   GetPropW(ownPanel, L"NotNow.TrayOff") != nullptr;
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
+    placeSatellites(ownPanel, covered);
     InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.
     if (!EqualRect(&target, &lastTray) || lastVisible != (count != 0)) {

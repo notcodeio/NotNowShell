@@ -209,6 +209,13 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
     m.cellPercent = (int)(ui::density::Rows * 100.f + .5f); // [appearance] density: workspace and task cells
     m.tray = trayLength(p);
     m.vertical = panel::isVertical(edge);
+    // A tray widget pulled out of the tray: as long as its slots in the tray (30 dp cells; sound and battery are two, the
+    // speed readout two on a column). The tray draws it in a window of its own on this block (tray_satellite.hpp).
+    for (int k = 0; k < panel::WidgetCount; ++k) {
+        auto b = (panel::Block)(panel::FirstWidget + k);
+        bool two = b == panel::Block::WSound || b == panel::Block::WBattery || (b == panel::Block::WSpeed && m.vertical);
+        m.widget[k] = MulDiv(two ? 60 : 30, p->dpi, 96);
+    }
     m.order = order ? *order : blockOrder;
     m.editing = editing;
     m.hidden = partsHidden;

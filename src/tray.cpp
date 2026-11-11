@@ -279,6 +279,7 @@ static void stepAnimations() {
 #include "tray_indicator_ui.hpp"
 #include "tray_editor.hpp"
 #include "tray_window.hpp"
+#include "tray_satellite.hpp"
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
@@ -312,6 +313,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         return FALSE;
     }
     pump.start(tray, FrameMsg);
+    registerSatellites();
     wc.lpszClassName = L"TrayNotifyWnd";
     RegisterClassW(&wc);
     notify = CreateWindowExW(0, wc.lpszClassName, L"", WS_CHILD, 0, 0, 1, 1, tray, nullptr, wc.hInstance, nullptr);
@@ -441,6 +443,7 @@ extern "C" __declspec(dllexport) void Stop() {
     indicators.clear();
     endpoint.close();
     volumeKnown = false;
+    stopSatellites();
     traySurface.detach();
     drawerSurface.detach();
     balloonSurface.detach();

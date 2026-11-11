@@ -37,6 +37,11 @@ constexpr UINT MediaMsg = WM_APP + 32;
 static std::vector<Indicator> indicators;
 static std::vector<battery::Device> deviceList; // the charge of the wireless keyboard, mouse and controllers (UI thread; filled by deviceWorker's messages)
 static std::vector<Indicator::Kind> wantedIndicators;
+// Widgets the user pulled out of the tray onto the bar (`w-<name>` in `[appearance] panelOrder`, not hidden): read with the
+// others, drawn in windows of their own (tray_satellite.hpp), not in the tray row.
+static std::vector<Indicator::Kind> detachedKinds;
+static std::vector<Indicator> satelliteData;
+static void satellitesChanged();
 // Text/glyph colour of each widget (`[tray] <name>Color=` 0 normal, 1 accent, 2 muted), set in the panel editor; index = Indicator::Kind.
 static int indicatorColor[16]{};
 static void loadIndicators() {
@@ -54,7 +59,9 @@ static void loadIndicators() {
         auto text = ini(host.config, L"tray", L"indicators", L"");
         if (!text.empty()) {
             auto names = traylayout::parse(text);
-            if (std::find(names.begin(), names.end(), L"quick") == names.end() && writeConfigValue(host.config, L"tray", L"indicators", (text + L",quick").c_str()))
+            auto order = panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L""));
+            bool onBar = std::find(order.begin(), order.end(), panel::Block::WQuick) != order.end(); // pulled out onto the bar: it is there
+            if (std::find(names.begin(), names.end(), L"quick") == names.end() && !onBar && writeConfigValue(host.config, L"tray", L"indicators", (text + L",quick").c_str()))
                 writeConfigValue(host.config, L"tray", L"quickMigrated", L"1");
         } else
             writeConfigValue(host.config, L"tray", L"quickMigrated", L"1");
@@ -74,6 +81,23 @@ static void loadIndicators() {
             wantedIndicators.push_back(Indicator::System);
         else if (name == L"speed")
             wantedIndicators.push_back(Indicator::Speed);
+    detachedKinds.clear();
+    {
+        auto hidden = ini(host.config, L"appearance", L"panelHidden", L"");
+        unsigned mask = panel::parseMask(hidden);
+        static const std::pair<const wchar_t*, Indicator::Kind> kinds[] = {
+            {L"layout", Indicator::Layout}, {L"network", Indicator::Network}, {L"speed", Indicator::Speed}, {L"sound", Indicator::Sound},
+            {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}};
+        if (panelEnabled)
+            for (auto b : panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L"")))
+                if (panel::isWidget(b) && !(mask & (1u << (int)b)))
+                    for (auto& k : kinds)
+                        if (std::wstring(k.first) == panel::widgetOf(b)) {
+                            detachedKinds.push_back(k.second);
+                            if (std::find(wantedIndicators.begin(), wantedIndicators.end(), k.second) == wantedIndicators.end())
+                                wantedIndicators.push_back(k.second);
+                        }
+    }
     if (GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Devices); // shown only while a device is low
     // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is NotNowQuick --media.
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
@@ -302,6 +326,15 @@ static bool refreshIndicators() {
                     (i.charging ? tr::pick(L", on mains power", L", питание от сети") : L"");
         }
         now.push_back(i);
+    }
+    { // the widgets on the bar leave the row: their figures go to their own windows
+        std::vector<Indicator> row, out;
+        for (auto& i : now) (std::find(detachedKinds.begin(), detachedKinds.end(), i.kind) != detachedKinds.end() ? out : row).push_back(i);
+        bool moved = out.size() != satelliteData.size();
+        for (size_t k = 0; !moved && k < out.size(); ++k) moved = !out[k].same(satelliteData[k]);
+        satelliteData = out;
+        if (moved) satellitesChanged();
+        now = row;
     }
     bool changed = now.size() != indicators.size();
     for (size_t k = 0; !changed && k < now.size(); ++k) changed = !now[k].same(indicators[k]);

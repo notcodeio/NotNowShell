@@ -94,16 +94,22 @@ static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound"
 static bool isWidgetOption(int i) { return i >= ui::PanelEditorCard::OptWidgetLayout && i <= ui::PanelEditorCard::OptWidgetSystem; }
 static int editOptions[ui::PanelEditorCard::OptionCount]{};
 static const wchar_t* autoHideNames[3] = {L"off", L"maximized", L"always"};
+// A tray widget standing on the bar as a part of its own (its block is in the order): it is on, but not in the tray row.
+static bool widgetDetached(const std::wstring& name) {
+    int b = panel::widgetBlock(name);
+    return b >= 0 && std::find(blockOrder.begin(), blockOrder.end(), (panel::Block)b) != blockOrder.end();
+}
 static void readEditOptions() {
     auto widgets = traylayout::parse(ini(host.config, L"tray", L"indicators", L""));
     widgetOrder.clear();
     for (auto& name : widgets)
         for (auto known : widgetNames)
-            if (name == known) widgetOrder.push_back(name);
+            if (name == known && !widgetDetached(name)) widgetOrder.push_back(name);
     for (int i = 0; i < ui::PanelEditorCard::OptionCount; ++i) {
         const auto& k = editOptionKeys[i];
         if (isWidgetOption(i)) {
-            editOptions[i] = std::find(widgets.begin(), widgets.end(), widgetNames[i - ui::PanelEditorCard::OptWidgetLayout]) != widgets.end();
+            std::wstring name = widgetNames[i - ui::PanelEditorCard::OptWidgetLayout];
+            editOptions[i] = std::find(widgets.begin(), widgets.end(), name) != widgets.end() || widgetDetached(name);
         } else if (i == ui::PanelEditorCard::OptAutoHide) {
             auto text = ini(host.config, k.section, k.key, L"off");
             editOptions[i] = text == L"always" ? 2 : text == L"maximized" ? 1 : 0;
@@ -137,8 +143,10 @@ static void applyEditOptions() {
     for (int i = C::OptWidgetLayout; i <= C::OptWidgetSystem; ++i) { // a widget switched on joins the end of the row, one switched off leaves it
         std::wstring name = widgetNames[i - C::OptWidgetLayout];
         auto at = std::find(widgetOrder.begin(), widgetOrder.end(), name);
-        if (editOptions[i] && at == widgetOrder.end()) widgetOrder.push_back(name);
+        if (editOptions[i] && at == widgetOrder.end() && !widgetDetached(name)) widgetOrder.push_back(name);
         else if (!editOptions[i] && at != widgetOrder.end()) widgetOrder.erase(at);
+        else if (!editOptions[i] && widgetDetached(name)) // switched off while on the bar: the part goes too
+            blockOrder.erase(std::find(blockOrder.begin(), blockOrder.end(), (panel::Block)panel::widgetBlock(name)));
     }
     for (auto p : panels) {
         if (!glassOn) p->hideBackdrops();
@@ -403,7 +411,9 @@ static bool finishEditing() {
 static void resetDraftOrder() {
     bool customIcon=logoIconState==1 || (logoIconState==0 && logoIconOn);
     if(blockOrder==panel::defaultOrder() && partsHidden==0 && !zonedBar && logoText==L"NOTNOW" && logoPos==0 && !customIcon)return;
-    rememberEdit(); blockOrder=panel::defaultOrder(); partsHidden=0; zonedBar=false; logoText=L"NOTNOW"; logoPos=0; logoTyping=false;
+    rememberEdit();
+    for(auto b:blockOrder) if(panel::isWidget(b)) widgetOrder.push_back(panel::widgetOf(b)); // widgets on the bar go back into the tray
+    blockOrder=panel::defaultOrder(); partsHidden=0; zonedBar=false; logoText=L"NOTNOW"; logoPos=0; logoTyping=false;
     if(customIcon) logoIconState=2;
     repaintAll();
 }
