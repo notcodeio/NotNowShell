@@ -25,6 +25,16 @@ static HINSTANCE pinInstance() {
     return module;
 }
 static bool isPinProxy(HWND w) { return IsWindow(w) && GetPropW(w, L"NotNow.PinIndex") != nullptr; }
+// The Explorer button (its pin or a folder window): drawn as the panel's own folder, not Explorer's bitmap icon.
+static bool explorerButton(Panel* p, HWND w) {
+    auto pin = p->pinOf.find(w);
+    if (pin != p->pinOf.end() && pin->second >= 0 && pin->second < (int)pinList.size()) {
+        auto& exe = pinList[pin->second].exe;
+        if (exe.size() >= 13 && exe.compare(exe.size() - 13, 13, L"\\explorer.exe") == 0) return true;
+    }
+    wchar_t cls[16]{};
+    return GetClassNameW(w, cls, 16) && !wcscmp(cls, L"CabinetWClass");
+}
 static int pinIndexOfProxy(HWND w) { return (int)(INT_PTR)GetPropW(w, L"NotNow.PinIndex") - 1; }
 static HWND pinProxy(Panel* p, int index) {
     if ((int)p->proxies.size() <= index) { p->proxies.resize(index + 1, nullptr); p->proxyTarget.resize(index + 1); }
