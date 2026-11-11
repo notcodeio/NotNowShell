@@ -257,7 +257,18 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 }
                 bitmap = entry.bitmap;
             }
-            if (bitmap) {
+            if (explorerButton(p, p->tasks[i])) {
+                // Explorer in the panel's own flat style, still read as the Windows folder: a darker back with a tab, the
+                // lighter front and the coloured strip along it (theme warning = the folder yellow, accent = the strip).
+                float k = size / 20.f * (1 - ui::press::Scale * held);
+                bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") && !IsWindowVisible(p->tasks[i]);
+                float a = isPinProxy(p->tasks[i]) || elsewhere ? .55f : focused ? 1.f : .85f;
+                auto back = render::color(ui::blend(t.warning, t.bg, 70), a), front = render::color(t.warning, a);
+                render::fillRound(dc, D2D1::RectF(cx - 9 * k, cy - 7.5f * k, cx - 1 * k, cy - 3 * k), 1.5f * k, back);
+                render::fillRound(dc, D2D1::RectF(cx - 9 * k, cy - 5 * k, cx + 9 * k, cy + 7.5f * k), 2 * k, back);
+                render::fillRound(dc, D2D1::RectF(cx - 9 * k, cy - 2 * k, cx + 9 * k, cy + 7.5f * k), 2 * k, front);
+                render::fillRound(dc, D2D1::RectF(cx - 5 * k, cy + 3.2f * k, cx + 5 * k, cy + 5 * k), .9f * k, render::color(t.accent, a));
+            } else if (bitmap) {
                 float half = size / 2.f * (1 - ui::press::Scale * held);
                 bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") && !IsWindowVisible(p->tasks[i]); // another workspace
                 dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), isPinProxy(p->tasks[i]) || elsewhere ? .5f : focused ? 1.f : .8f,
