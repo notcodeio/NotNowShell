@@ -185,6 +185,64 @@ inline unsigned long rawOf(int percent, unsigned long low, unsigned long high) {
     return low + (unsigned long)std::clamp(percent, 0, 100) * (high - low) / 100;
 }
 } // namespace screens
+// ---- Colour filter and the one colour matrix ([quick] colorFilter=none|gray|invert) -------------------------------------
+// The Magnification API takes one 5x5 matrix for the whole screen, in row-vector form: out[j] = sum over i of in[i] * m[i][j],
+// with in = (r, g, b, a, 1); row 4 adds a constant. The filter and the night light are two such matrices; the screen gets their
+// product, the filter first and the warmth over it, so a grey screen is a warm grey and both work together.
+enum Filter { FilterNone = 0, FilterGray = 1, FilterInvert = 2 };
+constexpr int FilterCount = 3;
+inline const wchar_t* filterName(int filter) {
+    return filter == FilterGray ? L"gray" : filter == FilterInvert ? L"invert" : L"none";
+}
+inline int filterOf(const std::wstring& name) {
+    if (!_wcsicmp(name.c_str(), L"gray") || !_wcsicmp(name.c_str(), L"grey")) return FilterGray;
+    if (!_wcsicmp(name.c_str(), L"invert")) return FilterInvert;
+    return FilterNone;
+}
+struct Matrix {
+    float m[5][5];
+};
+inline Matrix identityMatrix() {
+    Matrix out{};
+    for (int i = 0; i < 5; ++i) out.m[i][i] = 1.f;
+    return out;
+}
+// `a` applied first, then `b`.
+inline Matrix multiply(const Matrix& a, const Matrix& b) {
+    Matrix out{};
+    for (int i = 0; i < 5; ++i)
+        for (int j = 0; j < 5; ++j)
+            for (int k = 0; k < 5; ++k) out.m[i][j] += a.m[i][k] * b.m[k][j];
+    return out;
+}
+inline Matrix filterMatrix(int filter) {
+    Matrix out = identityMatrix();
+    if (filter == FilterGray) { // the luminance of sRGB (Rec. 709) on all three channels
+        const float weight[3] = {.2126f, .7152f, .0722f};
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) out.m[i][j] = weight[i];
+    } else if (filter == FilterInvert) {
+        for (int i = 0; i < 3; ++i) {
+            out.m[i][i] = -1.f;
+            out.m[4][i] = 1.f;
+        }
+    }
+    return out;
+}
+inline Matrix nightMatrix(bool on, int kelvin) {
+    Matrix out = identityMatrix();
+    if (on) nightMultipliers(kelvin, out.m[0][0], out.m[1][1], out.m[2][2]);
+    return out;
+}
+inline Matrix colorMatrix(bool night, int kelvin, int filter) { return multiply(filterMatrix(filter), nightMatrix(night, kelvin)); }
+// One colour through the matrix (alpha 1), for the tests.
+inline void transform(const Matrix& matrix, const float in[3], float out[3]) {
+    const float v[5] = {in[0], in[1], in[2], 1.f, 1.f};
+    for (int j = 0; j < 3; ++j) {
+        out[j] = 0.f;
+        for (int i = 0; i < 5; ++i) out[j] += v[i] * matrix.m[i][j];
+    }
+}
 // The warmth slider of the Display page: 0 = 6000 K (barely warm) .. 1 = 2000 K (warmest), in steps of 100 K.
 inline int kelvinOfWarmth(float warmth) {
     int kelvin = 6000 - (int)std::lround(std::clamp(warmth, 0.f, 1.f) * 4000.f);

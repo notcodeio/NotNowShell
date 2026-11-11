@@ -4,7 +4,8 @@
 // nothing on screen. The effect lives exactly as long as the process that set it, so a small hidden helper
 // (`NotNowQuick.exe --night-hold`, message window `NotNow.NightLight`, one per user) keeps it: `apply()` starts the helper
 // or tells the running one to read the settings again, and closes it when the light goes off. Ending the helper (or its crash)
-// gives the colours back by itself.
+// gives the colours back by itself. The colour filter of the Display page (grey, invert) rides on the same matrix and the same
+// helper: it lives while the night light or a filter is on.
 #include "quick_model.hpp"
 #include <algorithm>
 #include <string>
@@ -16,17 +17,29 @@ struct ColorEffect {
 };
 using InitializeFunction = BOOL(WINAPI*)();
 using EffectFunction = BOOL(WINAPI*)(const ColorEffect*);
-// The matrix for a colour temperature: a diagonal scale of the three channels (never darker than half, see nightMultipliers).
-inline ColorEffect matrix(bool on, int kelvin) {
-    float r = 1, g = 1, b = 1;
-    if (on) quick::nightMultipliers(kelvin, r, g, b);
+// The one matrix of the screen: the colour filter (grey, invert) first, the warmth of the night light over it
+// (quick::colorMatrix, covered by the unit tests). Night light off and no filter = the identity.
+inline ColorEffect matrix(bool night, int kelvin, int filter = quick::FilterNone) {
+    quick::Matrix product = quick::colorMatrix(night, kelvin, filter);
     ColorEffect effect{};
-    effect.transform[0][0] = r;
-    effect.transform[1][1] = g;
-    effect.transform[2][2] = b;
-    effect.transform[3][3] = 1;
-    effect.transform[4][4] = 1;
+    for (int i = 0; i < 5; ++i)
+        for (int j = 0; j < 5; ++j) effect.transform[i][j] = product.m[i][j];
     return effect;
+}
+// What the settings ask for: [quick] nightLight, nightTemperature and colorFilter.
+struct Wanted {
+    bool night = false;
+    int kelvin = 3400, filter = quick::FilterNone;
+    bool any() const { return night || filter != quick::FilterNone; }
+};
+inline Wanted wanted(const wchar_t* config) {
+    Wanted w;
+    w.night = GetPrivateProfileIntW(L"quick", L"nightLight", 0, config) != 0;
+    w.kelvin = std::clamp((int)GetPrivateProfileIntW(L"quick", L"nightTemperature", 3400, config), 2000, 6000);
+    wchar_t name[32]{};
+    GetPrivateProfileStringW(L"quick", L"colorFilter", L"none", name, 32, config);
+    w.filter = quick::filterOf(name);
+    return w;
 }
 inline std::wstring pathOfThisModule() {
     HMODULE module = nullptr;
@@ -38,7 +51,8 @@ inline std::wstring pathOfThisModule() {
     auto cut = directory.find_last_of(L"\\/");
     return cut == std::wstring::npos ? L"" : directory.substr(0, cut);
 }
-// Starts the helper, or wakes the running one, or closes it. Returns false only when the helper could not be started.
+// Starts the helper, or wakes the running one, or closes it. `on`: the night light or a colour filter is wanted (the helper
+// lives while either is on). Returns false only when the helper could not be started.
 inline bool apply(const wchar_t* config, bool on) {
     HWND running = FindWindowExW(HWND_MESSAGE, nullptr, HelperClass, nullptr);
     if (!on) {
@@ -88,10 +102,9 @@ struct Hold {
         return !parent;
     }
     bool read() {
-        bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, config.c_str()) != 0;
-        int kelvin = std::clamp((int)GetPrivateProfileIntW(L"quick", L"nightTemperature", 3400, config.c_str()), 2000, 6000);
-        if (!on || !set) return false;
-        ColorEffect effect = matrix(true, kelvin);
+        Wanted w = wanted(config.c_str());
+        if (!w.any() || !set) return false;
+        ColorEffect effect = matrix(w.night, w.kelvin, w.filter);
         return set(&effect) != 0;
     }
 };
@@ -100,7 +113,7 @@ inline LRESULT CALLBACK holdProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     switch (m) {
         case ReloadMessage:
         case WM_DISPLAYCHANGE: // a new mode or a monitor: the effect is set again
-            if (hold && !hold->read()) DestroyWindow(w); // the light was switched off in the settings (or cannot be applied)
+            if (hold && !hold->read()) DestroyWindow(w); // the light and the filter were switched off (or cannot be applied)
             return 0;
         case WM_TIMER:
             if (hold && hold->orphaned()) DestroyWindow(w);
@@ -114,7 +127,7 @@ inline LRESULT CALLBACK holdProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, m, a, b);
 }
-// Runs until the light goes off. Exit code 0 = ran, 1 = the Magnification API is unavailable.
+// Runs until the light and the filter are off. Exit code 0 = ran, 1 = the Magnification API is unavailable.
 inline int runHold(const wchar_t* config) {
     if (FindWindowExW(HWND_MESSAGE, nullptr, HelperClass, nullptr)) return 0; // one helper per user
     Hold state;

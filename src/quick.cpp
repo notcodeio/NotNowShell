@@ -78,12 +78,14 @@ enum {
     OpenSettings = 30, Customize = 31, VolumeDevice = 32,
     PageBack = 40, // the arrow in the header of the Display page
     NightSwitch = 41, NightWarmth = 42, NightCard = 43, // the night light block of the Display page
+    FilterChoice = 44,                                  // + quick::Filter: None, Gray, Invert
     SectionTitle = 560,                                 // + the block: the small headings over the blocks of the Display page
     ScreenCard = 600, ScreenSlider = 620                // + the index of the screen (MaxScreens)
 };
 constexpr int ScreenCardHeight = 84;
 static bool isScreenCard(int id) { return id >= ScreenCard && id < ScreenCard + 6; }
 static bool isScreenSlider(int id) { return id >= ScreenSlider && id < ScreenSlider + 6; }
+static bool isFilterChoice(int id) { return id >= FilterChoice && id < FilterChoice + quick::FilterCount; }
 // Drawn rows that take no pointer or keyboard: a card that frames controls, a heading.
 static bool inert(int id) { return isScreenCard(id) || id == NightCard || (id >= SectionTitle && id < SectionTitle + 8); }
 // The window shows one page at a time: the quick settings, or the Display page (monitors, night light, colour filter) a tile opens.
@@ -118,6 +120,7 @@ static std::atomic<int> brightnessWanted{-1};
 static std::atomic<bool> brightnessLoaded{false};
 static bool wifiPresent = false, wifiOn = false, nightOn = false, dndOn = false;
 static int nightTemp = 3400, powerMode = -1, batteryPercent = -1;
+static int colorFilter = quick::FilterNone; // [quick] colorFilter: none, gray, invert (the Display page)
 static std::wstring wifiName;
 static int dragging = 0;
 // Windows power overlays (the "power mode" of Settings): efficiency, balanced, better performance, best performance.
@@ -362,6 +365,7 @@ static void readSettings() {
     readShown();
     nightOn = GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str()) != 0;
     nightTemp = number(configPath.c_str(), L"quick", L"nightTemperature", 3400, 2000, 6000);
+    colorFilter = quick::filterOf(ini(configPath.c_str(), L"quick", L"colorFilter", L"none"));
     dndOn = GetPrivateProfileIntW(L"notifications", L"dnd", 0, configPath.c_str()) != 0;
     SYSTEM_POWER_STATUS power{};
     batteryPercent = GetSystemPowerStatus(&power) && !(power.BatteryFlag & 128) && power.BatteryLifePercent <= 100 ? power.BatteryLifePercent : -1;
@@ -984,6 +988,16 @@ static void layoutDisplay() {
         items.push_back({RECT{card.left + px(4), card.top + px(46), card.right - px(4), card.bottom - px(6)}, NightWarmth});
         y = card.bottom + px(8);
     }
+    // Colour filter: none, grey, invert, side by side; the chosen one is lit like a tile that is on.
+    heading(2);
+    {
+        int gap = px(8), each = (w - px(16) - 2 * gap) / quick::FilterCount;
+        for (int k = 0; k < quick::FilterCount; ++k) {
+            int left = px(8) + k * (each + gap);
+            items.push_back({RECT{left, y, left + each, y + px(40)}, FilterChoice + k});
+        }
+        y += px(40) + px(8);
+    }
     y += px(4);
     contentHeight = y;
     hot.resize(items.size(), 0.f);
@@ -1044,7 +1058,8 @@ static int displayGroupOf(int id) {
     if (id == PageBack) return 0;
     if (id == SectionTitle || isScreenCard(id) || isScreenSlider(id)) return 1;
     if (id == SectionTitle + 1 || id == NightCard || id == NightSwitch || id == NightWarmth) return 2;
-    return 3;
+    if (id == SectionTitle + 2 || isFilterChoice(id)) return 3;
+    return 4;
 }
 // Rows that belong together come in together (the calendar is one group, not 42 steps).
 static int groupOf(const Item& item) {
@@ -1247,7 +1262,14 @@ struct TileInfo {
     bool on = false, available = true;
 };
 // What the Display tile says under its name.
-static std::wstring displayTileState() { return tr::pick(L"Monitors, colour", L"Мониторы и цвет"); }
+static std::wstring filterLabel(int filter) {
+    return filter == quick::FilterGray ? tr::pick(L"Grey", L"Серый") : filter == quick::FilterInvert ? tr::pick(L"Invert", L"Инверсия") : tr::pick(L"None", L"Нет");
+}
+// A colour filter changes the whole screen, so the tile names it while it is on.
+static std::wstring displayTileState() {
+    if (colorFilter != quick::FilterNone) return tr::pick(L"Filter: ", L"Фильтр: ") + filterLabel(colorFilter);
+    return tr::pick(L"Monitors, colour", L"Мониторы и цвет");
+}
 constexpr int FocusMinutes = 25;
 static long long focusEnd() { return (long long)(unsigned)GetPrivateProfileIntW(L"quick", L"focusUntil", 0, configPath.c_str()); }
 static TileInfo tileInfo(int id) {
@@ -1309,6 +1331,7 @@ static TileInfo tileInfo(int id) {
         case TileDisplay:
             t.label = tr::pick(L"Display", L"Экран");
             t.state = displayTileState();
+            t.on = colorFilter != quick::FilterNone;
             break;
     }
     return t;
@@ -1434,6 +1457,14 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             static const wchar_t* ru[] = {L"Мониторы", L"Ночной свет", L"Цветовой фильтр"};
             int block = std::min(item.id - SectionTitle, 2);
             c.text(tr::pick(en[block], ru[block]), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(ui::alpha::TextDim));
+        } else if (isFilterChoice(item.id)) {
+            bool chosen = colorFilter == item.id - FilterChoice;
+            c.fill(box, ui::radius::Base, chosen ? c.accent(.20f + .10f * amount) : c.fg(.06f + .06f * amount));
+            if (chosen) c.stroke(box, ui::radius::Base, c.accent(.55f), 1.f);
+            ui::pressShade(c, box, ui::radius::Base, held);
+            RECT label{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
+            c.text(filterLabel(item.id - FilterChoice), label, ui::font::Text, chosen ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+                   chosen ? c.accent() : c.fg(.9f), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id == NightCard) {
             c.fill(render::rect(item.box), ui::radius::Card, c.fg(.06f));
             c.stroke(render::rect(item.box), ui::radius::Card, c.fg(.07f));
@@ -1888,7 +1919,7 @@ static void writeTileOrder() {
     writeSetting(L"quick", L"tiles", quick::shown::joinOrder(indices, tileNames, TileCount).c_str());
 }
 static void applyNight() {
-    nightlight::apply(configPath.c_str(), nightOn);
+    nightlight::apply(configPath.c_str(), nightOn || colorFilter != quick::FilterNone); // the helper keeps both
 }
 // Which sliders and tiles stay in the panel: a ticked list at the pointer (the "..." button or a right click).
 // `aboveRight`: `at` is the top-right corner of the "..." button, so the card stands above it and never under the pointer
@@ -2038,6 +2069,14 @@ static void activate(int id) {
         case TileNight:
         case NightSwitch:
             toggleNight();
+            break;
+        case FilterChoice + quick::FilterNone:
+        case FilterChoice + quick::FilterGray:
+        case FilterChoice + quick::FilterInvert:
+            if (colorFilter == id - FilterChoice) break;
+            colorFilter = id - FilterChoice;
+            writeSetting(L"quick", L"colorFilter", quick::filterName(colorFilter));
+            applyNight(); // the helper takes the new matrix, starts for it, or ends when nothing is left on
             break;
         case TileDnd:
             dndOn = !dndOn;
@@ -2494,8 +2533,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return held;
     }
     if (nightOnly) {
-        bool on = GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str()) != 0;
-        nightlight::apply(configPath.c_str(), on);
+        nightlight::apply(configPath.c_str(), nightlight::wanted(configPath.c_str()).any()); // the night light or a colour filter
         if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }

@@ -1213,6 +1213,43 @@ int main() {
         check(kelvinOfWarmth(0.f) == 6000 && kelvinOfWarmth(1.f) == 2000 && kelvinOfWarmth(.65f) == 3400 && kelvinOfWarmth(-1.f) == 6000 && kelvinOfWarmth(2.f) == 2000 &&
                   kelvinOfWarmth(warmthOfKelvin(3400)) == 3400 && warmthOfKelvin(9000) == 0.f,
               "night light: the warmth slider and the colour temperature");
+        {
+            auto about = [](float a, float b) { return std::fabs(a - b) < .002f; };
+            auto same = [&](const Matrix& a, const Matrix& b) {
+                for (int i = 0; i < 5; ++i)
+                    for (int j = 0; j < 5; ++j)
+                        if (!about(a.m[i][j], b.m[i][j])) return false;
+                return true;
+            };
+            const float white[3] = {1, 1, 1}, black[3] = {0, 0, 0}, red[3] = {1, 0, 0}, grey[3] = {.25f, .5f, .75f};
+            float out[3];
+            check(same(colorMatrix(false, 3400, FilterNone), identityMatrix()) && same(colorMatrix(false, 2000, FilterNone), identityMatrix()),
+                  "colour matrix: no light and no filter leave the screen alone");
+            check(filterOf(L"gray") == FilterGray && filterOf(L"Grey") == FilterGray && filterOf(L"invert") == FilterInvert && filterOf(L"") == FilterNone &&
+                      filterOf(L"sepia") == FilterNone && filterOf(filterName(FilterGray)) == FilterGray && filterOf(filterName(FilterInvert)) == FilterInvert &&
+                      filterOf(filterName(FilterNone)) == FilterNone,
+                  "colour filter: the INI names read and write back");
+            transform(colorMatrix(false, 3400, FilterGray), red, out);
+            bool grayRed = about(out[0], .2126f) && about(out[1], .2126f) && about(out[2], .2126f);
+            transform(colorMatrix(false, 3400, FilterGray), white, out);
+            check(grayRed && about(out[0], 1) && about(out[1], 1) && about(out[2], 1), "grey filter: every channel becomes the luminance, white stays white");
+            transform(colorMatrix(false, 3400, FilterInvert), black, out);
+            bool blackToWhite = about(out[0], 1) && about(out[1], 1) && about(out[2], 1);
+            transform(colorMatrix(false, 3400, FilterInvert), grey, out);
+            check(blackToWhite && about(out[0], .75f) && about(out[1], .5f) && about(out[2], .25f), "invert filter: black becomes white, each channel is 1 - itself");
+            float r, g, b;
+            nightMultipliers(3400, r, g, b);
+            transform(colorMatrix(true, 3400, FilterNone), white, out);
+            bool warmWhite = about(out[0], r) && about(out[1], g) && about(out[2], b);
+            transform(colorMatrix(true, 3400, FilterGray), red, out);
+            check(warmWhite && about(out[0], .2126f * r) && about(out[1], .2126f * g) && about(out[2], .2126f * b) && out[2] < out[0],
+                  "grey and night light together: a warm grey (the filter first, the warmth over it)");
+            transform(colorMatrix(true, 3400, FilterInvert), black, out);
+            check(about(out[0], r) && about(out[1], g) && about(out[2], b), "invert and night light together: black turns into the warm white");
+            check(same(multiply(identityMatrix(), filterMatrix(FilterGray)), filterMatrix(FilterGray)) &&
+                      same(multiply(filterMatrix(FilterInvert), filterMatrix(FilterInvert)), identityMatrix()),
+                  "colour matrix: the identity changes nothing, inverting twice gives the screen back");
+        }
     }
     {   // clipboard history: dedupe, pin, limits, search, kinds, file format
         using namespace clip;
