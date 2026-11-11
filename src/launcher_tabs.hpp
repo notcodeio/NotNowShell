@@ -241,7 +241,7 @@ static void appMenu(size_t index, POINT at) {
         items.push_back(item(99, tabsFull() ? std::wstring(std::wstring(tr::pick(L"Add to a new tab", L"Добавить в новую вкладку")) + tabsFullNote()).c_str()
                                             : tr::pick(L"Add to a new tab", L"Добавить в новую вкладку")));
         items.back().disabled = tabsFull();
-        if (app.custom) items.push_back(item(Remove, tr::pick(L"Remove from the launcher", L"Удалить из лаунчера"), true));
+        if (app.custom) items.push_back(item(Remove, tr::pick(L"Remove from the list", L"Удалить из списка"), true));
         items.push_back(ui::MenuItem::line());
     }
     if (!(onApp && (app.file || app.special != 0))) items.push_back(item(Add, tr::pick(L"Add application…", L"Добавить приложение…")));

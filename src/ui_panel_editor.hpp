@@ -325,10 +325,10 @@ class PanelEditorCard {
             caption(tr::pick(L"Where a shorter panel sits", L"Где стоит короткая панель"));
             chips(Choice, ChPlace, {1, 1, 1});
         } else if (tab == 3) {
-            caption(tr::pick(L"Widgets beside the tray: switch on what you want", L"Виджеты рядом с треем: включите нужные"));
+            caption(tr::pick(L"Widgets beside the tray icons: switch on what you want", L"Виджеты рядом со значками: включите нужные"));
             { // the order is set on the bar
                 Ctl hint{Hint};
-                hint.text = tr::pick(L"The order: drag them inside the Tray frame on the bar.", L"Порядок: тяните их внутри рамки «Трей» на панели.");
+                hint.text = tr::pick(L"The order: drag them inside the Tray icons frame on the bar.", L"Порядок: тяните их внутри рамки «Значки» на панели.");
                 hint.box = {pad, y, w - pad, y + D(20)};
                 out.push_back(hint);
                 y += D(28);
@@ -346,7 +346,7 @@ class PanelEditorCard {
             toggle(OptPreview);
             toggle(OptMiddleClose);
             y += D(8);
-            caption(tr::pick(L"Tray and clock", L"Трей и часы"));
+            caption(tr::pick(L"Tray icons and clock", L"Значки и часы"));
             toggle(OptTrayCollapse);
             toggle(OptClockSeconds);
             toggle(OptClockDate);
@@ -355,7 +355,7 @@ class PanelEditorCard {
         {   // what Done does: everything shows live, two settings wait for Done (panel_edit.hpp, applyEditOptions)
             Ctl note{Hint};
             note.text = tr::pick(L"Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.",
-                                 L"Изменения сразу видны на панели, сохраняет их «Готово». Автоскрытие, ящик трея и виджеты заработают после «Готово».");
+                                 L"Изменения сразу видны на панели, сохраняет их «Готово». Автоскрытие, ящик значков и виджеты заработают после «Готово».");
             int top = bottom ? bottom - pad - D(34) - D(46) : y;
             note.box = {pad, top, w - pad, top + D(36)};
             out.push_back(note);
@@ -491,7 +491,7 @@ class PanelEditorCard {
             case OptAllSpaces: return tr::pick(L"Windows of every desktop", L"Окна со всех рабочих столов");
             case OptPreview: return tr::pick(L"Window thumbnail on hover", L"Миниатюра окна при наведении");
             case OptMiddleClose: return tr::pick(L"The middle mouse button closes a window", L"Средняя кнопка мыши закрывает окно");
-            case OptTrayCollapse: return tr::pick(L"Tray icons in a drawer", L"Прятать значки трея в ящик");
+            case OptTrayCollapse: return tr::pick(L"Tray icons in a drawer", L"Прятать значки в ящик");
             case OptClock12: return tr::pick(L"12-hour time (AM / PM)", L"12-часовое время (AM / PM)");
             case OptWidgetLayout: return tr::pick(L"Keyboard layout (EN / RU)", L"Раскладка клавиатуры (EN / RU)");
             case OptWidgetNetwork: return tr::pick(L"Network (Wi-Fi / Ethernet)", L"Сеть (Wi-Fi / Ethernet)");

@@ -432,7 +432,7 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
                     ui::space::Tiny / 4, canvas.accent(ui::alpha::CheckBorderHot * (1.f - a.mute)));
     }
     RECT percent{width - px(16 + 40), line.top + px(26), width - px(16), line.top + px(46)};
-    canvas.text(std::to_wstring(mixer::percent(level)), percent, ui::font::Caption,
+    canvas.text(std::to_wstring(mixer::percent(level)) + L"%", percent, ui::font::Caption,
                 DWRITE_FONT_WEIGHT_MEDIUM, canvas.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
 }
 static bool draw() {

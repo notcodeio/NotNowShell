@@ -213,7 +213,7 @@ class Sessions {
         }
         return result;
     }
-    static std::wstring fileDescription(const std::wstring& path) {
+    static std::wstring fileDescription(const std::wstring& path, const wchar_t* field = L"FileDescription") {
         DWORD handle = 0, size = GetFileVersionInfoSizeW(path.c_str(), &handle);
         if (!size) return {};
         std::vector<BYTE> data(size);
@@ -226,7 +226,7 @@ class Sessions {
             length < sizeof(Translation))
             return {};
         wchar_t query[64];
-        swprintf(query, 64, L"\\StringFileInfo\\%04x%04x\\FileDescription", translation->language, translation->codepage);
+        swprintf(query, 64, L"\\StringFileInfo\\%04x%04x\\%ls", translation->language, translation->codepage, field);
         wchar_t* text = nullptr;
         if (!VerQueryValueW(data.data(), query, (void**)&text, &length) || !text) return {};
         return text;
@@ -235,9 +235,8 @@ class Sessions {
         for (auto& entry : names)
             if (entry.first == s.key) return entry.second;
         std::wstring name;
-        if (!s.system && !mixer::resourceReference(s.displayName)) name = s.displayName;
-        if (name.empty() && !s.system) name = fileDescription(s.path);
-        if (name.empty() && !s.system) name = mixer::nameFromPath(s.path);
+        if (!s.system)
+            name = mixer::chooseName(s.displayName, fileDescription(s.path), fileDescription(s.path, L"ProductName"), s.path);
         names.emplace_back(s.key, name); // system sounds get their localised caption from the UI
         return name;
     }

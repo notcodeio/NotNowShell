@@ -36,7 +36,7 @@ inline std::wstring groupName(int group) {
     if (group == AdvancedGroup) return tr::pick(L"Advanced", L"Дополнительно");
     if (group == WallpapersGroup) return tr::pick(L"Wallpaper per desktop", L"Обои рабочих столов");
     if (group == 3) return tr::pick(L"Panel", L"Панель");
-    if (group == 4) return tr::pick(L"Tray and notifications", L"Трей и уведомления");
+    if (group == 4) return tr::pick(L"Tray icons & notifications", L"Значки и уведомления");
     return group == RulesGroup ? std::wstring(tr::pick(L"Window rules", L"Правила программ")) : std::wstring(tr::get(groupLabel(group)));
 }
 // Labels that exist in one place only (shortcuts of pin/scratchpad and the rule editor) are written with both languages
@@ -107,7 +107,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"windows/smartMinHeight", {L"Comfortable window height", L"Удобная высота окна"}},
         {L"mouse/workspaceWheel", {L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью переключает рабочие столы"}},
         {L"modules/windows", {L"Window management (tiling)", L"Управление окнами (авто-раскладка)"}},
-        {L"modules/tray", {L"Tray in the panel", L"Трей в панели"}},
+        {L"modules/tray", {L"Tray icons in the panel", L"Значки в панели"}},
         {L"launcher/games", {L"More games for the Games tab", L"Дополнительные игры для вкладки «Игры»"}},
         {L"launcher/fileIndexDrives", {L"Drives to search for files (empty = all)", L"Диски для поиска файлов (пусто — все)"}},
         {L"launcher/fileIndexExclude", {L"Folders left out of the file search", L"Папки, которые не искать"}},
@@ -123,7 +123,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
         {L"keys/clipboard", {L"Clipboard history (turn it on in Privacy)", L"История буфера обмена (включается в «Приватности»)"}},
         {L"keys/snipKey", {L"Second screenshot key (works in games too)", L"Вторая клавиша снимка (работает и в играх)"}},
-        {L"keys/run", {L"Run a command (opens the launcher)", L"Выполнить команду (открывает лаунчер)"}},
+        {L"keys/run", {L"Run a command (opens search)", L"Выполнить команду (открывает поиск)"}},
         {L"keys/terminal", {L"Terminal (Windows Terminal)", L"Терминал (Windows Terminal)"}},
         {L"peek/enabled", {L"Quick preview on Space", L"Быстрый предпросмотр по Space"}},
         {L"keys/peek", {L"Quick preview key", L"Клавиша быстрого предпросмотра"}},
@@ -244,7 +244,7 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     if (found != labels.end()) return tr::get(found->second);
     if (value == L"aether") return L"NotNow Shell Dark";
     if (value == L"light") return L"NotNow Shell Light";
-    if (value == L"material") return L"Material (wallpaper)";
+    if (value == L"material") return tr::pick(L"Material (wallpaper)", L"Material (по обоям)");
     if (value == L"ctrlalt") return L"Ctrl+Alt";
     if (value == L"clarity") return L"Liquid";
     if (value == L"winctrlalt") return L"Win+Ctrl+Alt";

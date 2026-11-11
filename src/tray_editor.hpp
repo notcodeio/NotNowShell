@@ -107,7 +107,7 @@ static void drawEditor() {
     auto list = editorIcons();
     editorKeys.clear();
     RECT title{(LONG)(16 * s), (LONG)(8 * s), r.right - (LONG)(16 * s), (LONG)(32 * s)};
-    c.text(tr::pick(L"Tray icons", L"Значки трея"), title, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(tr::pick(L"Tray icons", L"Значки на панели"), title, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     RECT sub{(LONG)(16 * s), (LONG)(30 * s), r.right - (LONG)(16 * s), (LONG)(50 * s)};
     c.text(collapse ? tr::pick(L"Order, names, and which icons stay on the panel", L"Порядок, имена и какие значки остаются на панели")
                     : tr::pick(L"Order and names of the icons", L"Порядок и имена значков"),
@@ -313,7 +313,7 @@ static void openEditor() {
         editorClass = RegisterClassW(&wc) != 0;
     }
     editor = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.TrayEditor",
-                             tr::pick(L"Tray icons", L"Значки трея"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
+                             tr::pick(L"Tray icons", L"Значки на панели"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
                              editorInstance, nullptr);
     if (!editor) return;
     DWORD corner = 2; // DWMWCP_ROUND

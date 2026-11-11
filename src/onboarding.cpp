@@ -321,7 +321,7 @@ Out flow(const ui::Canvas* c) {
             bool chord;
         };
         const Intro intros[] = {
-            {L"launcher", L"Launcher", L"Лаунчер", L"Start typing and find anything: programs, files and settings.",
+            {L"launcher", L"Search", L"Поиск и запуск", L"Start typing and find anything: programs, files and settings.",
              L"Начните печатать — и найдётся всё: программы, файлы и настройки.", nullptr, nullptr, true},
             {L"panel", L"Panel", L"Панель", L"Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.",
              L"Ваша панель — ваши правила. Переставляйте, растягивайте, прячьте. Редактируйте как хотите.", L"Right-click → Edit panel", L"Правый клик → Редактировать панель", false},
@@ -915,7 +915,7 @@ void activate(int id, int arg) {
 
         addPreset(L"aether", L"NotNow Shell Dark");
         addPreset(L"light", L"NotNow Shell Light");
-        addPreset(L"material", L"Material (wallpaper)");
+        addPreset(L"material", tr::pick(L"Material (wallpaper)", L"Material (по обоям)"));
         addPreset(L"clarity", L"Liquid");
 
         for (size_t i = 0; i < packs.size(); ++i) {

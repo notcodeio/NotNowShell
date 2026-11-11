@@ -170,7 +170,7 @@ static std::wstring hintText() {
             return tr::pick(L"Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close", L"Enter открыть · Ctrl+Enter папка · Alt+Enter путь · Esc закрыть");
     }
     if (queryEmpty())
-        return tr::pick(L"? web search · c text in files · Tab category · Esc close", L"? — в сети · c — в файлах · Tab — вкладка · Esc — закрыть");
+        return tr::pick(L"? web search · c text in files · Tab category · Esc close", L"? — в сети · латинская c — в файлах · Tab — вкладка · Esc — закрыть");
     return tr::get(tr::Hints);
 }
 static const wchar_t* kindOf(const std::wstring& target) {

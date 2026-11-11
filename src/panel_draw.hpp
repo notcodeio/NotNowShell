@@ -388,7 +388,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             if (i == (int)panel::Block::Tray && !vertical) {
                 auto chips = trayChips(p);
                 if (chips.empty())
-                    render::text(dc, write, tr::pick(L"Tray", L"Трей"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
+                    render::text(dc, write, tr::pick(L"Tray icons", L"Значки"), r, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
                                  render::color(t.accent, .8f), DWRITE_TEXT_ALIGNMENT_CENTER);
                 for (size_t c = 0; c < chips.size(); ++c) { // the tray widgets: drag one along the row to put it elsewhere
                     bool held = (int)c == p->dragChip || (int)c == editChip;

@@ -28,6 +28,12 @@ inline std::wstring nameFromPath(const std::wstring& path) {
 inline bool resourceReference(const std::wstring& name) {
     return !name.empty() && name[0] == L'@';
 }
+inline std::wstring chooseName(const std::wstring& sessionName, const std::wstring& description, const std::wstring& product,
+                               const std::wstring& path) {
+    for (const auto* name : {&sessionName, &description, &product})
+        if (!name->empty() && !resourceReference(*name)) return *name;
+    return nameFromPath(path);
+}
 inline int percent(float level) {
     return (int)std::lround(std::clamp(level, 0.f, 1.f) * 100.f);
 }
