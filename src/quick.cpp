@@ -55,7 +55,7 @@ static media::Service mediaService; // the "Now playing" card of the notificatio
 static media::Snapshot mediaNow;
 static bool seekDragging = false; // the seek bar is held: the knob follows the pointer, the player is told on release
 static float seekFraction = 0.f;
-enum : UINT_PTR { AnimTimer = 1, DataTimer = 2, OutsideTimer = 3 };
+enum : UINT_PTR { AnimTimer = 1, DataTimer = 2, OutsideTimer = 3, ConfirmTimer = 4, DpiTimer = 5 }; // DpiTimer: look at the monitor's scale again // ConfirmTimer: the "Keep these settings?" countdown
 struct Item {
     RECT box;
     int id;
@@ -80,15 +80,20 @@ enum {
     NightSwitch = 41, NightWarmth = 42, NightCard = 43, // the night light block of the Display page
     FilterChoice = 44,                                  // + quick::Filter: None, Gray, Invert
     DisplaySettings = 48,                               // the last row of the Display page: Windows' own display settings
+    ConfirmCard = 70, ConfirmKeep = 71, ConfirmRevert = 72, // "Keep these display settings?" after a new resolution or turn
     SectionTitle = 560,                                 // + the block: the small headings over the blocks of the Display page
-    ScreenCard = 600, ScreenSlider = 620                // + the index of the screen (MaxScreens)
+    ScreenCard = 600, ScreenSlider = 620,               // + the index of the screen (MaxScreens)
+    ScreenResolution = 640, ScreenScale = 660, ScreenTurn = 680 // + the index: the rows that open a list of choices
 };
-constexpr int ScreenCardHeight = 84;
+constexpr int ScreenCardHeight = 84 + 3 * 34 + 4, ScreenOptionHeight = 34;
+static bool isScreenOption(int id) {
+    return (id >= ScreenResolution && id < ScreenResolution + 6) || (id >= ScreenScale && id < ScreenScale + 6) || (id >= ScreenTurn && id < ScreenTurn + 6);
+}
 static bool isScreenCard(int id) { return id >= ScreenCard && id < ScreenCard + 6; }
 static bool isScreenSlider(int id) { return id >= ScreenSlider && id < ScreenSlider + 6; }
 static bool isFilterChoice(int id) { return id >= FilterChoice && id < FilterChoice + quick::FilterCount; }
 // Drawn rows that take no pointer or keyboard: a card that frames controls, a heading.
-static bool inert(int id) { return isScreenCard(id) || id == NightCard || (id >= SectionTitle && id < SectionTitle + 8); }
+static bool inert(int id) { return isScreenCard(id) || id == NightCard || id == ConfirmCard || (id >= SectionTitle && id < SectionTitle + 8); }
 // The window shows one page at a time: the quick settings, or the Display page (monitors, night light, colour filter) a tile opens.
 enum { PageQuick = 0, PageDisplay = 1 };
 static int page = PageQuick;
@@ -471,12 +476,54 @@ struct Screen {
     HMONITOR monitor = nullptr;
     int number = 0, brightness = BrightnessReading, wanted = -1;
     bool primary = false, internal = false;
+    // Resolution and orientation: the size in the monitor's own (unturned) orientation, the turn 0..3 (DMDO_*), the sizes it offers.
+    quick::screens::Size size;
+    int orientation = 0;
+    std::vector<quick::screens::Size> sizes;
+    // Scale: the source in the display configuration, and its steps relative to the recommended scale (scaleKnown = Windows answered).
+    LUID adapter{};
+    UINT32 source = 0;
+    bool scaleKnown = false;
+    int scaleMin = 0, scaleNow = 0, scaleMax = 0;
 };
+// Windows' own Settings read and set the scale through two display configuration requests it does not document
+// (types -3 and -4: minimum/current/maximum steps relative to the recommended scale, and the new step). Tools such as
+// SetDpi use the same requests; when a Windows update breaks them the answer is an error and the row opens Settings instead.
+struct ScaleGet {
+    DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+    INT32 minimum, current, maximum;
+};
+struct ScaleSet {
+    DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+    INT32 step;
+};
+static bool readScale(LUID adapter, UINT32 source, int& minimum, int& current, int& maximum) {
+    ScaleGet get{};
+    get.header.type = (DISPLAYCONFIG_DEVICE_INFO_TYPE)-3;
+    get.header.size = sizeof(get);
+    get.header.adapterId = adapter;
+    get.header.id = source;
+    if (DisplayConfigGetDeviceInfo(&get.header) != ERROR_SUCCESS) return false;
+    minimum = get.minimum;
+    current = get.current;
+    maximum = get.maximum;
+    return quick::screens::scalePercent(minimum, current) > 0;
+}
+static bool writeScale(LUID adapter, UINT32 source, int step) {
+    ScaleSet set{};
+    set.header.type = (DISPLAYCONFIG_DEVICE_INFO_TYPE)-4;
+    set.header.size = sizeof(set);
+    set.header.adapterId = adapter;
+    set.header.id = source;
+    set.step = step;
+    return DisplayConfigSetDeviceInfo(&set.header) == ERROR_SUCCESS;
+}
 static std::vector<Screen> screens;
 static std::mutex screenMutex;
 static bool screensListed = false;
 static HANDLE screenSignal = nullptr;
 static std::atomic<bool> screenRelist{false};
+static std::atomic<bool> screenSettle{false}; // a mode switch just happened: monitors answer DDC/CI only after they have resynced
 constexpr UINT ScreensReady = WM_APP + 11;
 namespace wmi {
 // Clang here ignores __declspec(uuid): the ids are given by hand.
@@ -636,7 +683,27 @@ static std::vector<Listed> listScreens() {
                                      tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED || tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS;
             listed.screen.name = target.monitorFriendlyDeviceName;
             listed.path = target.monitorDevicePath;
+            listed.screen.adapter = p.sourceInfo.adapterId;
+            listed.screen.source = p.sourceInfo.id;
+            listed.screen.scaleKnown = readScale(p.sourceInfo.adapterId, p.sourceInfo.id, listed.screen.scaleMin, listed.screen.scaleNow, listed.screen.scaleMax);
         }
+    }
+    for (auto& listed : out) { // resolution and orientation now, and every size the monitor offers
+        DEVMODEW mode{};
+        mode.dmSize = sizeof(mode);
+        if (EnumDisplaySettingsExW(listed.screen.device.c_str(), ENUM_CURRENT_SETTINGS, &mode, 0)) {
+            listed.screen.orientation = (mode.dmFields & DM_DISPLAYORIENTATION) ? (int)mode.dmDisplayOrientation & 3 : 0;
+            listed.screen.size = quick::screens::rotatedSize({(int)mode.dmPelsWidth, (int)mode.dmPelsHeight}, listed.screen.orientation, 0);
+        }
+        std::vector<quick::screens::Size> modes;
+        for (DWORD i = 0; i < 4096; ++i) {
+            DEVMODEW each{};
+            each.dmSize = sizeof(each);
+            if (!EnumDisplaySettingsExW(listed.screen.device.c_str(), i, &each, 0)) break;
+            int turn = (each.dmFields & DM_DISPLAYORIENTATION) ? (int)each.dmDisplayOrientation & 3 : 0;
+            modes.push_back(quick::screens::rotatedSize({(int)each.dmPelsWidth, (int)each.dmPelsHeight}, turn, 0));
+        }
+        listed.screen.sizes = quick::screens::uniqueSizes(modes);
     }
     for (auto& listed : out)
         if (listed.screen.name.empty()) {
@@ -730,6 +797,7 @@ static void screenWorker(HWND notify) {
                 screensListed = true;
             }
             PostMessageW(notify, ScreensReady, 0, 0); // the cards show at once, their sliders wait for the readings
+            if (screenSettle.exchange(false)) Sleep(2500); // right after a new mode a monitor ignores DDC/CI for a second or two
             auto panels = wmi::panels(session.get());
             int internalCount = 0;
             for (auto& one : listed) internalCount += one.screen.internal ? 1 : 0;
@@ -777,6 +845,83 @@ static void setScreenBrightness(int index, int percent) {
 static int screenBrightness(int index) {
     std::lock_guard<std::mutex> lock(screenMutex);
     return index >= 0 && index < (int)screens.size() ? screens[index].brightness : BrightnessNone;
+}
+static bool screenAt(int index, Screen& out) {
+    std::lock_guard<std::mutex> lock(screenMutex);
+    if (index < 0 || index >= (int)screens.size()) return false;
+    out = screens[index];
+    return true;
+}
+// ---- Resolution and orientation: applied on a thread (a mode switch takes a second or two), then kept only when confirmed ----
+// Like Windows' own Settings: after the switch the page asks "Keep these display settings?" and counts 15 s down; no answer,
+// "Revert", Esc or the flyout closing put the old mode back, so a mode the monitor cannot show never stays.
+constexpr UINT ModeApplied = WM_APP + 12, ScaleApplied = WM_APP + 13;
+constexpr double ConfirmMs = 15000;
+struct PendingMode {
+    bool active = false, busy = false; // waiting for "Keep" / a switch is running
+    std::wstring device;
+    quick::screens::Size size; // the old mode, in the monitor's own orientation
+    int orientation = 0;
+    double deadline = 0;
+};
+static PendingMode pendingMode;
+// One display mode: `size` in the monitor's own orientation, turned by `orientation`. The refresh rate stays when the new size has it.
+static bool switchMode(const std::wstring& device, quick::screens::Size size, int orientation) {
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    if (!EnumDisplaySettingsExW(device.c_str(), ENUM_CURRENT_SETTINGS, &mode, 0)) return false;
+    auto turned = quick::screens::rotatedSize(size, 0, orientation);
+    mode.dmPelsWidth = (DWORD)turned.width;
+    mode.dmPelsHeight = (DWORD)turned.height;
+    mode.dmDisplayOrientation = (DWORD)orientation;
+    mode.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYORIENTATION | DM_DISPLAYFREQUENCY;
+    LONG result = ChangeDisplaySettingsExW(device.c_str(), &mode, nullptr, CDS_UPDATEREGISTRY, nullptr);
+    if (result == DISP_CHANGE_BADMODE) { // that refresh rate does not exist at the new size: let Windows pick one
+        mode.dmFields &= ~DM_DISPLAYFREQUENCY;
+        result = ChangeDisplaySettingsExW(device.c_str(), &mode, nullptr, CDS_UPDATEREGISTRY, nullptr);
+    }
+    return result == DISP_CHANGE_SUCCESSFUL;
+}
+static void requestMode(int index, quick::screens::Size size, int orientation) {
+    Screen one;
+    if (pendingMode.active || pendingMode.busy || !screenAt(index, one)) return;
+    if (size == one.size && orientation == one.orientation) return;
+    pendingMode.busy = true;
+    pendingMode.device = one.device;
+    pendingMode.size = one.size;
+    pendingMode.orientation = one.orientation;
+    HWND notify = window;
+    std::thread([notify, device = one.device, size, orientation] {
+        bool ok = switchMode(device, size, orientation);
+        PostMessageW(notify, ModeApplied, ok ? 1 : 0, 0);
+    }).detach();
+}
+// "Revert", the countdown or Esc: the old mode back (`wait` at exit: the flyout is going away and must not leave it to a thread).
+static void revertMode(bool wait = false) {
+    if (!pendingMode.active) return;
+    pendingMode.active = false;
+    KillTimer(window, ConfirmTimer);
+    if (wait) {
+        switchMode(pendingMode.device, pendingMode.size, pendingMode.orientation);
+        return;
+    }
+    pendingMode.busy = true;
+    HWND notify = window;
+    std::thread([notify, device = pendingMode.device, size = pendingMode.size, orientation = pendingMode.orientation] {
+        switchMode(device, size, orientation);
+        PostMessageW(notify, ModeApplied, 2, 0); // 2: the revert is done, nothing to confirm
+    }).detach();
+}
+static void keepMode() {
+    pendingMode.active = false;
+    KillTimer(window, ConfirmTimer);
+}
+static void requestScale(int index, int percent) {
+    Screen one;
+    int step = 0;
+    if (!screenAt(index, one) || !one.scaleKnown || !quick::screens::scaleRelative(percent, one.scaleMin, step) || step == one.scaleNow) return;
+    HWND notify = window;
+    std::thread([notify, adapter = one.adapter, source = one.source, step] { PostMessageW(notify, ScaleApplied, writeScale(adapter, source, step) ? 1 : 0, 0); }).detach();
 }
 // ---- Radios (Bluetooth, airplane mode): worker thread ------------------------------------------------------------------------
 static void radiosWorker(HWND notify, int action) {
@@ -966,6 +1111,14 @@ static void layoutDisplay() {
         y += px(28);
     };
     y += px(4);
+    if (pendingMode.active) { // the question after a new mode stands over everything else
+        RECT card{px(8), y, w - px(8), y + px(96)};
+        items.push_back({card, ConfirmCard});
+        int half = (card.right - card.left - px(12) * 2 - px(8)) / 2;
+        items.push_back({RECT{card.left + px(12), card.bottom - px(12) - px(32), card.left + px(12) + half, card.bottom - px(12)}, ConfirmKeep});
+        items.push_back({RECT{card.right - px(12) - half, card.bottom - px(12) - px(32), card.right - px(12), card.bottom - px(12)}, ConfirmRevert});
+        y = card.bottom + px(8);
+    }
     heading(0);
     // Monitors: a card per screen (number, name, "primary" on the first line; the brightness slider or "unavailable" under it).
     // The card is listed (and drawn) before its slider row; the card itself takes no clicks (itemAt skips it).
@@ -977,7 +1130,13 @@ static void layoutDisplay() {
     for (int i = 0; i < count; ++i) {
         RECT card{px(8), y, w - px(8), y + px(ScreenCardHeight)};
         items.push_back({card, ScreenCard + i});
-        items.push_back({RECT{card.left + px(4), card.top + px(38), card.right - px(4), card.bottom - px(6)}, ScreenSlider + i});
+        int sliderBottom = card.top + px(80);
+        items.push_back({RECT{card.left + px(4), card.top + px(38), card.right - px(4), sliderBottom}, ScreenSlider + i});
+        int row = sliderBottom + px(2);
+        for (int option : {ScreenResolution, ScreenScale, ScreenTurn}) {
+            items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenOptionHeight)}, option + i});
+            row += px(ScreenOptionHeight);
+        }
         y = card.bottom + px(8);
     }
     if (!count) y += px(ScreenCardHeight) + px(8); // the list is on its way (a few ms): keep the room, so the page does not jump
@@ -1060,7 +1219,8 @@ static void layoutMedia() {
 // The blocks of the Display page come in one after another, like the groups of the main page.
 static int displayGroupOf(int id) {
     if (id == PageBack) return 0;
-    if (id == SectionTitle || isScreenCard(id) || isScreenSlider(id)) return 1;
+    if (id == ConfirmCard || id == ConfirmKeep || id == ConfirmRevert) return 1;
+    if (id == SectionTitle || isScreenCard(id) || isScreenSlider(id) || isScreenOption(id)) return 1;
     if (id == SectionTitle + 1 || id == NightCard || id == NightSwitch || id == NightWarmth) return 2;
     if (id == SectionTitle + 2 || isFilterChoice(id)) return 3;
     return 4; // the settings row
@@ -1266,6 +1426,12 @@ struct TileInfo {
     bool on = false, available = true;
 };
 // What the Display tile says under its name.
+static std::wstring screenSizeText(quick::screens::Size size) { return std::to_wstring(size.width) + L" × " + std::to_wstring(size.height); }
+static std::wstring turnName(int turn) {
+    static const wchar_t* en[] = {L"Landscape", L"Portrait", L"Landscape (flipped)", L"Portrait (flipped)"};
+    static const wchar_t* ru[] = {L"Альбомная", L"Книжная", L"Альбомная (перевёрнутая)", L"Книжная (перевёрнутая)"};
+    return tr::pick(en[turn & 3], ru[turn & 3]);
+}
 static std::wstring filterLabel(int filter) {
     return filter == quick::FilterGray ? tr::pick(L"Grey", L"Серый") : filter == quick::FilterInvert ? tr::pick(L"Invert", L"Инверсия") : tr::pick(L"None", L"Нет");
 }
@@ -1519,6 +1685,34 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
                 RECT where{(LONG)(card.right - px(12) - markWidth), name.top, (LONG)card.right - px(12), name.bottom};
                 c.text(mark, where, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.accent(.95f), DWRITE_TEXT_ALIGNMENT_TRAILING);
             }
+        } else if (isScreenOption(item.id)) {
+            int kind = item.id - item.id % 20, index = item.id - kind; // ScreenResolution / ScreenScale / ScreenTurn, and the screen
+            Screen one;
+            if (!screenAt(index, one)) continue;
+            bool usable = kind != ScreenResolution || one.sizes.size() > 1;
+            if (usable && amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            if (usable) ui::pressShade(c, box, ui::radius::Base, held);
+            std::wstring label = kind == ScreenResolution ? tr::pick(L"Resolution", L"Разрешение") : kind == ScreenScale ? tr::pick(L"Scale", L"Масштаб") : tr::pick(L"Orientation", L"Ориентация");
+            std::wstring value = kind == ScreenResolution ? screenSizeText(quick::screens::rotatedSize(one.size, 0, one.orientation))
+                                 : kind == ScreenScale    ? (one.scaleKnown ? std::to_wstring(quick::screens::scalePercent(one.scaleMin, one.scaleNow)) + L" %" : tr::pick(L"In Windows settings", L"В настройках Windows"))
+                                                          : turnName(one.orientation);
+            RECT left{(LONG)box.left + px(12), (LONG)box.top, (LONG)box.right - px(32), (LONG)box.bottom};
+            c.text(label, left, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+            c.text(value, left, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(usable ? .95f : .6f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            if (usable) ui::chevron(c, box.right - px(16), cy, true, c.fg(.55f + .4f * amount));
+        } else if (item.id == ConfirmCard) {
+            auto card = render::rect(item.box);
+            c.fill(card, ui::radius::Card, c.accent(.14f));
+            c.stroke(card, ui::radius::Card, c.accent(.55f));
+            int left = std::max(0, (int)std::ceil((pendingMode.deadline - nowMs()) / 1000.0));
+            RECT line{item.box.left + px(12), item.box.top + px(8), item.box.right - px(12), item.box.top + px(36)};
+            c.text(tr::pick(L"Keep these display settings?", L"Оставить эти параметры экрана?"), line, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+            c.text(std::to_wstring(left) + tr::pick(L" s", L" с"), line, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+        } else if (item.id == ConfirmKeep || item.id == ConfirmRevert) {
+            ui::State state;
+            state.hot = amount;
+            state.pressed = held;
+            ui::button(c, box, item.id == ConfirmKeep ? tr::pick(L"Keep", L"Оставить") : tr::pick(L"Revert", L"Вернуть"), item.id == ConfirmKeep ? ui::Kind::Primary : ui::Kind::Normal, state);
         } else if (isScreenSlider(item.id)) {
             int value = screenBrightness(item.id - ScreenSlider);
             RECT row = item.box;
@@ -2033,6 +2227,55 @@ static void chooseOutput(POINT at) {
         relayout();
     }
 }
+// What a row's list returns: the 1-based size or turn, or the scale in percent.
+static void applyScreenChoice(int id, int chosen) {
+    int kind = id - id % 20, index = id - kind;
+    Screen one;
+    if (chosen <= 0 || !screenAt(index, one)) return;
+    if (kind == ScreenResolution && chosen <= (int)one.sizes.size()) requestMode(index, one.sizes[chosen - 1], one.orientation);
+    else if (kind == ScreenTurn && chosen <= 4) requestMode(index, one.size, chosen - 1);
+    else if (kind == ScreenScale) requestScale(index, chosen);
+    relayout();
+}
+// A row of a monitor card: its list of choices next to the row, the current one ticked.
+static void chooseScreenOption(int id) {
+    int kind = id - id % 20, index = id - kind, at = indexOfId(id);
+    Screen one;
+    if (at < 0 || !screenAt(index, one) || pendingMode.active || pendingMode.busy) return;
+    if (kind == ScreenScale && !one.scaleKnown) { // Windows did not answer: its own page can do it
+        launchNow(window, L"ms-settings:display");
+        startClose();
+        return;
+    }
+    std::vector<ui::MenuItem> list;
+    auto add = [&](int value, const std::wstring& label, bool current) {
+        ui::MenuItem m;
+        m.id = value;
+        m.label = label;
+        m.detail = current ? L"✓" : L"";
+        list.push_back(m);
+    };
+    if (kind == ScreenResolution)
+        for (size_t k = 0; k < one.sizes.size() && k < 16; ++k)
+            add(1 + (int)k, screenSizeText(quick::screens::rotatedSize(one.sizes[k], 0, one.orientation)) + (k == 0 ? tr::pick(L"  (recommended)", L"  (рекомендуется)") : L""),
+                one.sizes[k] == one.size);
+    else if (kind == ScreenScale) {
+        int now = quick::screens::scalePercent(one.scaleMin, one.scaleNow), recommended = quick::screens::recommendedScale(one.scaleMin);
+        for (int percent : quick::screens::scaleChoices(one.scaleMin, one.scaleMax))
+            add(percent, std::to_wstring(percent) + L" %" + (percent == recommended ? tr::pick(L"  (recommended)", L"  (рекомендуется)") : L""), percent == now);
+    } else
+        for (int turn = 0; turn < 4; ++turn) add(1 + turn, turnName(turn), turn == one.orientation);
+    if (list.empty()) return;
+    POINT where{items[at].box.right, items[at].box.bottom};
+    ClientToScreen(window, &where);
+    ui::MenuPlacement spot;
+    spot.at = where;
+    menuOpen = true;
+    int chosen = ui::popup(device, style, window, list, spot);
+    menuOpen = false;
+    returnFocus();
+    applyScreenChoice(id, chosen);
+}
 static void startMonitors();
 // Switches the page inside the same window: the rows of the new page come in group by group, the card grows or shrinks to it.
 static void openPage(int next) {
@@ -2051,6 +2294,10 @@ static void openPage(int next) {
     relayout();
 }
 static void activate(int id) {
+    if (isScreenOption(id)) {
+        chooseScreenOption(id);
+        return;
+    }
     switch (id) {
         case VolumeMute:
             muted = !muted;
@@ -2166,6 +2413,12 @@ static void activate(int id) {
             launchNow(window, L"ms-settings:display");
             startClose();
             return;
+        case ConfirmKeep:
+            keepMode();
+            break;
+        case ConfirmRevert:
+            revertMode();
+            break;
     }
     relayout();
 }
@@ -2270,7 +2523,7 @@ static void seekFromX(int x) {
 // A press anywhere outside the flyout closes it, even when Windows never made it the active window (a focus lock leaves it without the
 // WM_ACTIVATE that does this). The panel and the tray are left to their own click: it toggles the flyout (a second launch closes it).
 static void closeOnOutsidePress() {
-    if (closing || menuOpen || dragging || seekDragging || tileDragging || pressId) return;
+    if (closing || menuOpen || dragging || seekDragging || tileDragging || pressId || pendingMode.active || pendingMode.busy) return;
     if (!((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000)) return;
     POINT at;
     RECT box;
@@ -2279,6 +2532,30 @@ static void closeOnOutsidePress() {
     if (HWND under = GetAncestor(WindowFromPoint(at), GA_ROOT)) GetClassNameW(under, name, 64);
     if (!wcscmp(name, L"NotNow.Panel") || !wcscmp(name, L"Shell_TrayWnd")) return;
     startClose();
+}
+// The scale of the monitor under the flyout now (shcore's GetDpiForMonitor, loaded on first use); `dpi` when it cannot tell.
+static int monitorDpi() {
+    using Get = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static Get get = [] {
+        HMODULE shcore = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return shcore ? (Get)GetProcAddress(shcore, "GetDpiForMonitor") : (Get) nullptr;
+    }();
+    UINT x = 0, y = 0;
+    if (!get || FAILED(get(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), 0, &x, &y)) || !x) return dpi;
+    return (int)x;
+}
+// Draws the flyout for a new scale: sizes, fonts, the card's width and place.
+static void adoptDpi(int next) {
+    if (next <= 0 || next == dpi) return;
+    dpi = next;
+    style.init(configPath.c_str(), dpi);
+    if (mode == 1) panelWidth = px(360);
+    else panelWidth = mode == 3 ? px(400) : px(380);
+    render::release(target.target);
+    relayout();
+    heightShown = (float)contentHeight;
+    place();
+    applyGeometry();
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
@@ -2295,6 +2572,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_APP + 9: // automation: activate an item by id (the tests and scripts drive the flyouts without a pointer)
             onActivate((int)a);
+            return 0;
+        case WM_APP + 14: // automation: pick `b` from the list of the monitor row `a` (as chooseScreenOption would), no menu
+            if (mode == 1 && page == PageDisplay && isScreenOption((int)a)) applyScreenChoice((int)a, (int)b);
             return 0;
         case MediaReady: {
             bool was = mediaNow.present();
@@ -2318,13 +2598,51 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case ScreensReady:
             if (mode == 1 && page == PageDisplay) relayout();
             return 0;
-        case WM_DISPLAYCHANGE: // a monitor came or went: the page lists the screens again
+        case WM_DISPLAYCHANGE: // a monitor came or went, or a new resolution: the page lists the screens again, the flyout finds its place
             if (mode == 1 && page == PageDisplay) refreshScreens();
+            place();
+            applyGeometry();
+            return 0;
+        case WM_DPICHANGED: // the scale of this monitor changed (the Display page can do that): draw at the new size
+            adoptDpi(LOWORD(a));
+            return 0;
+        case ModeApplied:
+            pendingMode.busy = false;
+            if (a == 1) { // the new mode is up: ask whether to keep it
+                pendingMode.active = true;
+                pendingMode.deadline = nowMs() + ConfirmMs;
+                SetTimer(w, ConfirmTimer, 250, nullptr);
+            }
+            screenSettle = true;
+            if (mode == 1 && page == PageDisplay) refreshScreens();
+            relayout();
+            return 0;
+        case ScaleApplied:
+            if (!a) { // Windows refused the request it does not document: its own page
+                launchNow(w, L"ms-settings:display");
+                startClose();
+            } else {
+                if (mode == 1 && page == PageDisplay) refreshScreens();
+                SetTimer(w, DpiTimer, 700, nullptr); // a new scale of our own monitor does not always reach us as WM_DPICHANGED
+            }
             return 0;
         case WM_TIMER:
             if (a == AnimTimer) {
                 frames.ack();
                 step();
+            } else if (a == DpiTimer) {
+                static int looks = 0;
+                adoptDpi(monitorDpi());
+                if (++looks >= 4) { // a few looks over ~3 s, then the timer stops
+                    looks = 0;
+                    KillTimer(w, DpiTimer);
+                }
+            } else if (a == ConfirmTimer) {
+                if (pendingMode.active && nowMs() >= pendingMode.deadline) { // no answer: the old mode comes back
+                    revertMode();
+                    relayout();
+                } else
+                    InvalidateRect(w, nullptr, FALSE); // the seconds count down
             } else if (a == OutsideTimer) {
                 closeOnOutsidePress();
             } else if (a == DataTimer && !closing && dragging == 0) {
@@ -2481,7 +2799,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_KEYDOWN:
-            if (a == VK_ESCAPE && mode == 1 && page != PageQuick) openPage(PageQuick); // Esc on a page goes back first
+            if (a == VK_ESCAPE && pendingMode.active) { // Esc answers "Keep these display settings?" with no
+                revertMode();
+                relayout();
+            } else if (a == VK_ESCAPE && mode == 1 && page != PageQuick) openPage(PageQuick); // Esc on a page goes back first
             else if (a == VK_ESCAPE) startClose();
             else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
                 int count = (int)items.size(), step = a == VK_UP || (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? count - 1 : 1;
@@ -2499,13 +2820,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_ACTIVATE:
             if (LOWORD(a) == WA_INACTIVE) {
-                if (activated && !menuOpen) startClose();
+                if (activated && !menuOpen && !pendingMode.active && !pendingMode.busy) startClose(); // a new mode waits for its answer
             } else
                 activated = true;
             return 0;
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
+            revertMode(true); // closed while "Keep these display settings?" was up: the old mode comes back
             frames.stop();
             KillTimer(w, DataTimer);
             KillTimer(w, OutsideTimer);
