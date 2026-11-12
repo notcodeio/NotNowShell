@@ -12,6 +12,7 @@
 #include "quick_model.hpp"
 #include "notify_history.hpp"
 #include "night_light.hpp"
+#include "windows_mode.hpp"
 #include "radios.hpp"
 #include "flyout_frame.hpp"
 #include "device_battery.hpp"
@@ -75,7 +76,7 @@ static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
 // ---- Data of the quick settings ---------------------------------------------------------------------------------------------
 enum {
-    VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys, TileDisplay,
+    VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys, TileDisplay, TileTheme,
     OpenSettings = 30, Customize = 31, VolumeDevice = 32,
     PageBack = 40, // the arrow in the header of the Display page
     NightSwitch = 41, NightWarmth = 42, NightCard = 43, // the night light block of the Display page
@@ -116,8 +117,8 @@ enum { PageQuick = 0, PageDisplay = 1, PageBluetooth = 2 };
 static int page = PageQuick;
 // What the user keeps in the panel: sliders (volume, brightness) and tiles, in the order of the TileWifi.. ids.
 static const wchar_t* const sliderNames[] = {L"volume", L"brightness"};
-static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power", L"project", L"focus", L"keyboard", L"display"};
-constexpr int TileCount = 10; // TileWifi .. TileDisplay
+static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power", L"project", L"focus", L"keyboard", L"display", L"theme"};
+constexpr int TileCount = 11; // TileWifi .. TileTheme
 static unsigned shownSliders = 3;
 // ---- Devices: the charge of the wireless keyboard, mouse and controllers (device_battery.hpp), read on a worker thread ----------
 constexpr int DeviceBase = 500, MaxDevices = 6, DeviceRowHeight = 34;
@@ -142,6 +143,8 @@ static std::atomic<int> brightness{-1}; // percent; -1: no panel or monitor answ
 static std::atomic<int> brightnessWanted{-1};
 static std::atomic<bool> brightnessLoaded{false};
 static bool wifiPresent = false, wifiOn = false, nightOn = false, dndOn = false;
+static bool windowsLight = false; // Windows' app mode is light (the Theme tile), read with the other settings
+static double themeSwitchedAt = -1e9; // the Theme tile was pressed: Windows takes a moment to write and announce the new mode
 static int nightTemp = 3400, powerMode = -1, batteryPercent = -1;
 static int colorFilter = quick::FilterNone; // [quick] colorFilter: none, gray, invert (the Display page)
 static std::wstring wifiName;
@@ -372,14 +375,15 @@ static void readShown() {
             tileOrder.clear();
             for (int i : quick::shown::order(present ? text : L"", present, tileNames, TileCount))
                 if (TileWifi + i != TileNight) tileOrder.push_back(TileWifi + i); // night light lives on the Display page (owner, 12.11.2026)
-            // The Display tile came after people had saved their own list: it is added to that list once, then it is an ordinary
-            // tile (hidden from the "..." list it stays hidden).
-            if (present && !tileShown(TileDisplay) && !GetPrivateProfileIntW(L"quick", L"displayTileAdded", 0, configPath.c_str())) {
-                tileOrder.push_back(TileDisplay);
+            // Tiles that came after people had saved their own list (Display, Theme): each is added to that list once, then it is
+            // an ordinary tile (hidden from the "..." list it stays hidden).
+            for (auto [id, marker] : {std::pair<int, const wchar_t*>{TileDisplay, L"displayTileAdded"}, {TileTheme, L"themeTileAdded"}}) {
+                if (!present || tileShown(id) || GetPrivateProfileIntW(L"quick", marker, 0, configPath.c_str())) continue;
+                tileOrder.push_back(id);
                 std::vector<int> indices;
-                for (int id : tileOrder) indices.push_back(id - TileWifi);
+                for (int one : tileOrder) indices.push_back(one - TileWifi);
                 ConfigTransaction tx(configPath.c_str());
-                if (tx.begin() && tx.write(L"quick", L"tiles", quick::shown::joinOrder(indices, tileNames, TileCount)) && tx.write(L"quick", L"displayTileAdded", L"1"))
+                if (tx.begin() && tx.write(L"quick", L"tiles", quick::shown::joinOrder(indices, tileNames, TileCount)) && tx.write(L"quick", marker, L"1"))
                     tx.commit();
             }
         }
@@ -390,6 +394,7 @@ static void readSettings() {
     nightOn = GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str()) != 0;
     nightTemp = number(configPath.c_str(), L"quick", L"nightTemperature", 3400, 2000, 6000);
     colorFilter = quick::filterOf(ini(configPath.c_str(), L"quick", L"colorFilter", L"none"));
+    if (nowMs() - themeSwitchedAt > 3000) windowsLight = skin::appsUseLight(); // a switch on its way owns the shown value
     dndOn = GetPrivateProfileIntW(L"notifications", L"dnd", 0, configPath.c_str()) != 0;
     SYSTEM_POWER_STATUS power{};
     batteryPercent = GetSystemPowerStatus(&power) && !(power.BatteryFlag & 128) && power.BatteryLifePercent <= 100 ? power.BatteryLifePercent : -1;
@@ -1401,6 +1406,7 @@ static wchar_t iconCode(int kind) {
         case TileFocus: return 0xF182;
         case TileKeys: return 0xE765;
         case TileDisplay: return 0xE7F4; // TVMonitor
+        case TileTheme: return windowsLight ? 0xE706 : 0xE708; // Brightness (a sun) / QuietHours (a moon)
         case VolumeSlider: return 0xE767;
         case VolumeMute: return 0xE74F;
         case BrightnessSlider: return 0xE706;
@@ -1563,6 +1569,10 @@ static TileInfo tileInfo(int id) {
         case TileKeys:
             t.label = tr::pick(L"Keyboard", L"Клавиатура");
             t.state = tr::pick(L"Open", L"Открыть");
+            break;
+        case TileTheme:
+            t.label = tr::pick(L"Theme", L"Тема");
+            t.state = windowsLight ? tr::pick(L"Light", L"Светлая") : tr::pick(L"Dark", L"Тёмная");
             break;
         case TileDisplay:
             t.label = tr::pick(L"Display", L"Экран");
@@ -2521,6 +2531,15 @@ static void activate(int id) {
             launchNow(window, L"ms-settings:");
             startClose();
             return;
+        case TileTheme: {
+            // Windows' dark/light mode for apps and the system (windows_mode.hpp writes and announces it on a worker thread);
+            // NotNow themes that follow Windows (material, clarity) recolour themselves from that announcement.
+            windowsLight = !windowsLight;
+            themeSwitchedAt = nowMs();
+            int light = windowsLight ? 1 : 0;
+            winmode::applyAsync(winmode::Snapshot{light, light});
+            break;
+        }
         case TileDisplay:
             openPage(PageDisplay);
             return;
@@ -2732,6 +2751,15 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (mode == 1 && page == PageDisplay) refreshScreens();
             place();
             applyGeometry();
+            return 0;
+        case WM_SETTINGCHANGE: // Windows switched dark/light (the Theme tile, or Settings): themes that follow it recolour at once
+            if (b && !wcscmp((const wchar_t*)b, L"ImmersiveColorSet")) {
+                style.init(configPath.c_str(), dpi);
+                COLORREF edge = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
+                if (!flyout.on) DwmSetWindowAttribute(w, 34, &edge, sizeof(edge));
+                if (mode == 1 && nowMs() - themeSwitchedAt > 3000) windowsLight = skin::appsUseLight();
+                InvalidateRect(w, nullptr, FALSE);
+            }
             return 0;
         case WM_DPICHANGED: // the scale of this monitor changed (the Display page can do that): draw at the new size
             adoptDpi(LOWORD(a));

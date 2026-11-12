@@ -181,6 +181,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"quick/focus", {L"Quick settings tile: Focus", L"Плитка быстрых настроек: Фокус"}},
         {L"quick/keyboard", {L"Quick settings tile: Keyboard", L"Плитка быстрых настроек: Клавиатура"}},
         {L"quick/display", {L"Quick settings tile: Display", L"Плитка быстрых настроек: Экран"}},
+        {L"quick/theme", {L"Quick settings tile: Theme (Windows dark / light)", L"Плитка быстрых настроек: Тема (тёмный/светлый Windows)"}},
         {L"@rule/name", {L"Rule name", L"Название правила"}},
         {L"@rule/process", {L"Program (process name, * and ? allowed)", L"Программа (имя процесса, можно * и ?)"}},
         {L"@rule/class", {L"Window class", L"Класс окна"}},
