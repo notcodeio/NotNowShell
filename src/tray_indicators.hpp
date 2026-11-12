@@ -6,7 +6,7 @@
 // Sound and battery are two cells wide (icon, then the percentage).
 static bool vertical();
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Quick, Media, System, Devices, Speed } kind;
+    enum Kind { Layout, Network, Battery, Sound, Quick, Media, System, Devices, Speed, Mic } kind;
     std::wstring text, tip;
     std::wstring text2;    // speed: the upload figure (text holds the download figure)
     int level = 0;         // battery or sound percent
@@ -99,9 +99,14 @@ static void loadIndicators() {
                         }
     }
     if (GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Devices); // shown only while a device is low
+    // `[tray] micIcon=1` (the default): a crossed-out microphone while the microphone is muted (tray_mic.hpp), else nothing.
+    if (GetPrivateProfileIntW(L"tray", L"micIcon", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Mic);
     // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is NotNowQuick --media.
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
 }
+// The default microphone as the mic worker last read it (tray_mic.hpp); never read on this thread.
+static mic::State micShown;
+static void toggleMic(bool fromHotkey); // tray_mic.hpp
 // Master volume behind the sound module. COM is initialised lazily on the tray (UI) thread.
 static audio::Endpoint endpoint;
 static float volumeLevel = 0;
@@ -302,6 +307,12 @@ static bool refreshIndicators() {
             i.level = lowest->percent;
             i.text = lowest->name;
             i.tip = lowest->name + L" " + std::to_wstring(lowest->percent) + L"%" + tr::pick(L", charge it", L", пора зарядить");
+        } else if (kind == Indicator::Mic) {
+            if (!mic::trayIconShown(true, micShown.known, micShown.muted)) continue;
+            i.muted = true;
+            i.text = micShown.name;
+            i.tip = tr::pick(L"Microphone off: ", L"Микрофон выключен: ") + micShown.name +
+                    tr::pick(L". Middle click turns it on", L". Средняя кнопка мыши включает");
         } else if (kind == Indicator::Media) {
             auto now = mediaService.snapshot();
 

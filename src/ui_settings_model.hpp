@@ -90,6 +90,7 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"files", L"Mod+E", Kind::Hotkey},
         {2, L"keys", L"terminal", L"Mod+Enter", Kind::Hotkey},
         {2, L"keys", L"clipboard", L"Mod+V", Kind::Hotkey},
+        {2, L"keys", L"micMute", L"Mod+Alt+K", Kind::Hotkey}, // mic::DefaultHotkey: the microphone off and on (tray_mic.hpp)
         {2, L"keys", L"tile", L"Mod+T", Kind::Hotkey},
         {2, L"keys", L"float", L"Mod+F", Kind::Hotkey},
         {2, L"keys", L"pin", L"Mod+P", Kind::Hotkey},
@@ -140,6 +141,7 @@ inline const std::vector<Field>& fields() {
         {4, L"notifications", L"hideSystem", L"1", Kind::Toggle},
         {4, L"media", L"mode", L"icon", Kind::Choice, 0, 0, {L"icon", L"off"}},
         {4, L"quick", L"devices", L"1", Kind::Toggle},
+        {4, L"tray", L"micIcon", L"1", Kind::Toggle},
         {4, L"quick", L"wifi", L"", Kind::Indicator},
         {4, L"quick", L"bluetooth", L"", Kind::Indicator},
         {4, L"quick", L"airplane", L"", Kind::Indicator},
