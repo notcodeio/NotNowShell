@@ -242,7 +242,9 @@ static void refresh(Panel* p) {
     }
     p->tasks.clear();
     EnumWindows(collect, (LPARAM)p);
-    if (p->customOrder) {
+    {
+        // Buttons keep the order they appeared in (or were dragged to), as in the Windows taskbar: focus changes, which reshuffle
+        // the window list, never move them.
         std::vector<HWND> sorted;
         for (auto w : p->order)
             if (std::find(p->tasks.begin(), p->tasks.end(), w) != p->tasks.end()) sorted.push_back(w);
@@ -385,7 +387,8 @@ static void updatePanelLayout(Panel* p) {
         auto& tasks = p->layout.tasks;
         int index = -1;
         for (size_t i = 0; i < tasks.size() && i < p->tasks.size() && index < 0; ++i)
-            if ((int)i != filesIndex && buttonFocused(p, p->tasks[i])) index = (int)i;
+            // A pinned button never grows or moves (the name stays out of it): the ones behind it would shift on every launch.
+            if ((int)i != filesIndex && p->pinOf.find(p->tasks[i]) == p->pinOf.end() && buttonFocused(p, p->tasks[i])) index = (int)i;
         int lastReal = (int)tasks.size() - 1;
         if (lastReal == filesIndex) --lastReal;
         if (!text.empty() && index >= 0 && lastReal >= 0) {
