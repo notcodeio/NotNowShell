@@ -68,7 +68,7 @@ static void drawSatellite(Satellite& s) {
     RECT r{};
     GetClientRect(s.window, &r);
     float scale = GetDpiForWindow(s.window) / 96.f;
-    // `cell` is the tray's own (the primary monitor's scale): this bar may stand on a monitor with another one.
+    // `cell` is the tray's own (the scale of its monitor): this bar may stand on a monitor with another one.
     struct CellOf {
         int kept;
         explicit CellOf(HWND w) : kept(cell) { cell = MulDiv(30, GetDpiForWindow(w), 96); }
@@ -169,7 +169,7 @@ static std::vector<HWND> ownPanels() {
     return found;
 }
 // Called by position(): one window per widget on every bar, on the rectangle that bar published. `trayPanel` is the bar the
-// tray lives in (the primary monitor's) and `trayCovered` its state: the widgets there are hidden with the tray, the ones on
+// tray lives in (tray_screen.hpp: [tray] monitor) and `trayCovered` its state: the widgets there are hidden with the tray, the ones on
 // another monitor with their own bar (a fullscreen game on that monitor, the bar auto-hidden, sliding or being edited).
 static void placeSatellites(HWND trayPanel, bool trayCovered) {
     auto panels = ownPanels();

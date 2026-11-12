@@ -71,6 +71,7 @@ struct EditSnapshot {
     int logoPos=0; // panelLogoPos
     std::vector<std::wstring> widgets; // the tray widgets that are on, in order
     std::vector<std::wstring> off; // the monitors without a bar (offDraft)
+    std::wstring tray; // the monitor of the tray icons (trayScreenDraft)
     std::vector<Tasks> tasks;
 };
 // The settings of the editor card besides the bar shape (5.11.2026, owner): INI key and range per ui::PanelEditorCard::Option.
@@ -166,7 +167,7 @@ static EditSnapshot snapshotEdit() {
     EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
     s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius; s.edgeValue=(int)edge;
     std::copy(std::begin(editOptions),std::end(editOptions),s.options);
-    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone); s.logoText=logoText; s.logoPos=logoPos; s.widgets=widgetOrder; s.off=offDraft;
+    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone); s.logoText=logoText; s.logoPos=logoPos; s.widgets=widgetOrder; s.off=offDraft; s.tray=trayScreenDraft;
     for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
     return s;
 }
@@ -175,7 +176,7 @@ static void restoreEdit(const EditSnapshot& s) {
     bool moved=(int)edge!=s.edgeValue;
     bool resized=panelHeight!=s.height || moved || panelMargin!=s.options[ui::PanelEditorCard::OptMargin];
     if(moved) edge=(panel::Edge)s.edgeValue;
-    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone); logoText=s.logoText; logoPos=s.logoPos; logoTyping=false; widgetOrder=s.widgets; offDraft=s.off;
+    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone); logoText=s.logoText; logoPos=s.logoPos; logoTyping=false; widgetOrder=s.widgets; offDraft=s.off; trayScreenDraft=s.tray;
     partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
     std::copy(std::begin(s.options),std::end(s.options),editOptions); applyEditOptions();
     for(auto p:panels) {
@@ -257,6 +258,7 @@ static void setEditing(bool on, Panel* at = nullptr) {
     if (on) {
         editPanel = at ? at : panelNear(GetForegroundWindow());
         offDraft = offMonitors;
+        trayScreenDraft = trayScreen;
         readEditOptions(); // the INI values, not the live ones: high contrast forces the opacity to 100
         loadEditThemes();
         editOriginal=snapshotEdit(); editUndo.clear(); editSelected=0; editPreviousFocus=GetForegroundWindow();
@@ -426,6 +428,7 @@ static bool finishEditing() {
             (!lengthChanged || (tx.write(L"appearance",L"panelLength",lengthContent ? L"content" : lengthPercent<100 ? L"percent" : L"full") &&
                                 (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
             (zoneSame(editOriginal) || (zonedBar ? tx.write(L"appearance",L"panelZones",panel::formatZones(blockZone)) : tx.remove(L"appearance",L"panelZones"))) &&
+            (trayScreenDraft==editOriginal.tray || (trayScreenDraft.empty() ? tx.remove(L"tray",L"monitor") : tx.write(L"tray",L"monitor",trayScreenDraft))) &&
             (offDraft==editOriginal.off || (offDraft.empty() ? tx.remove(L"appearance",L"panelOffMonitors") : tx.write(L"appearance",L"panelOffMonitors",panel::formatOffMonitors(offDraft)))) &&
             (logoIconState==0 || ((logoIconState==1 ? tx.write(L"appearance",L"panelLogoIcon",L"1") : tx.remove(L"appearance",L"panelLogoIcon")) &&
                                   tx.remove(L"appearance",L"panelLogoImage"))) && // a picture picked (or removed) here replaces a theme's logo
@@ -458,6 +461,7 @@ static bool finishEditing() {
     if(!saveResult(ok))return false;
     editThemeOriginal=editThemeNow; // kept: Cancel's revert must not undo it
     offMonitors=offDraft; // the bars that were switched off hide as the edit mode ends, before the config reload
+    trayScreen=trayScreenDraft;
     if(logoIconState==1) MoveFileExW(logoicon::draftPath(host.config).c_str(),logoicon::finalPath(host.config).c_str(),MOVEFILE_REPLACE_EXISTING);
     else if(logoIconState==2) DeleteFileW(logoicon::finalPath(host.config).c_str());
     logoIconState=0;
@@ -571,11 +575,21 @@ static void stepEditTheme(int direction) {
 // Done writes it). The bar of the primary monitor holds the tray icons and stays (the card does not offer the switch there).
 static void changeDraftScreen(bool shown) {
     if (!editing || !editPanel || editPanel->monitorKey.empty()) return;
-    if (!shown && primaryPanel(editPanel)) return;
+    if (!shown && holdsTray(editPanel)) return;
     if (shown == !panel::offMonitor(offDraft, editPanel->monitorKey)) return;
     rememberEdit();
     if (shown) offDraft.erase(std::remove(offDraft.begin(), offDraft.end(), editPanel->monitorKey), offDraft.end());
     else offDraft.push_back(editPanel->monitorKey);
+    repaintAll();
+}
+// "Tray icons on this screen": the icons move to the bar being edited (the draft; Done writes it and the tray moves then).
+// The primary monitor is written as no key at all, the default.
+static void changeDraftTray() {
+    if (!editing || !editPanel || editPanel->monitorKey.empty() || holdsTray(editPanel) || offHere(editPanel)) return;
+    rememberEdit();
+    MONITORINFO mi{sizeof(mi)};
+    bool primary = GetMonitorInfoW(editPanel->monitor, &mi) && (mi.dwFlags & MONITORINFOF_PRIMARY);
+    trayScreenDraft = primary ? L"" : editPanel->monitorKey;
     repaintAll();
 }
 static ui::PanelEditorCard::Values editorValues() {
@@ -584,7 +598,9 @@ static ui::PanelEditorCard::Values editorValues() {
     v.screens = (int)panels.size();
     if (editPanel) {
         v.screenShown = !offHere(editPanel);
-        v.screenLocked = primaryPanel(editPanel) || editPanel->monitorKey.empty();
+        v.screenLocked = holdsTray(editPanel) || editPanel->monitorKey.empty();
+        v.trayHere = holdsTray(editPanel);
+        v.trayLocked = v.trayHere || !v.screenShown || editPanel->monitorKey.empty();
     }
     v.content = lengthContent;
     v.percent = lengthPercent;
@@ -644,6 +660,7 @@ static void editorShow() {
     };
     actions.togglePart = [](int part) { changeDraftHidden(part); };
     actions.screen = [](bool shown) { changeDraftScreen(shown); };
+    actions.trayHere = [] { changeDraftTray(); };
     actions.theme = [](int direction) { stepEditTheme(direction); };
     actions.reset = [] { resetDraftOrder(); };
     actions.cancel = [] { setEditing(false); };

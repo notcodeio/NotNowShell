@@ -1,7 +1,7 @@
 #include "common.hpp"
 #include "render.hpp"
 #include "panel_layout.hpp"
-#include "monitor_identity.hpp"
+#include "tray_screen.hpp"
 #include "glyphs.hpp"
 #include "strings.hpp"
 #include "ui_menu.hpp"
@@ -245,10 +245,12 @@ static std::wstring keyOfMonitor(HMONITOR monitor) {
     monitorKeys.refresh(all);
     return monitorKeys.key(monitor);
 }
-// The bar of the primary monitor holds the tray icons (tray_position.hpp): it cannot be switched off.
-static bool primaryPanel(const Panel* p) {
-    MONITORINFO mi{sizeof(mi)};
-    return GetMonitorInfoW(p->monitor, &mi) && (mi.dwFlags & MONITORINFOF_PRIMARY);
+// The monitor of the tray icons ([tray] monitor, tray_screen.hpp): as saved, and the draft of the edit mode (Done writes it).
+static std::wstring trayScreen, trayScreenDraft;
+// The bar that holds the tray icons (in the draft while editing): it keeps the tray's slot and cannot be switched off.
+static bool holdsTray(const Panel* p) {
+    HMONITOR home = editing ? trayscreen::resolve(monitorKeys, trayScreenDraft, offDraft) : trayscreen::resolve(monitorKeys, trayScreen, offMonitors);
+    return p->monitor == home;
 }
 #define NOTNOW_PANEL_SAVE_ERRORS 1
 static ULONGLONG saveFailedUntil = 0;
@@ -292,7 +294,13 @@ static int liveTrayLength(const Panel* p) {
 // Edit mode hides the tray window (its icons would take the pointer from the bar), so its length is kept from before.
 static HMONITOR trayKeptOn = nullptr;
 static int trayLength(const Panel* p) {
-    if (editingOn(p)) return p->monitor == trayKeptOn ? trayKept : 0;
+    if (editingOn(p)) { // the edited bar keeps the tray's slot if the icons are (in the draft) on its monitor, at its own scale
+        if (!holdsTray(p)) return 0;
+        int measured = p->dpi;
+        for (auto q : panels)
+            if (q->monitor == trayKeptOn) measured = q->dpi;
+        return measured ? MulDiv(trayKept, p->dpi, measured) : trayKept;
+    }
     return liveTrayLength(p);
 }
 #include "panel_icons.hpp"
@@ -314,6 +322,7 @@ static void loadSettings() {
     blockOrder = panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L""));
     zonedBar = panel::parseZones(ini(host.config, L"appearance", L"panelZones", L""), blockZone);
     offMonitors = panel::parseOffMonitors(ini(host.config, L"appearance", L"panelOffMonitors", L""));
+    trayScreen = trayscreen::normalized(ini(host.config, L"tray", L"monitor", L""));
     if (zonedBar) blockOrder = panel::zoneSorted(blockOrder, blockZone);
     glassOn = glass::active(host.config);
     panelOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
