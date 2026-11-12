@@ -97,6 +97,24 @@ static void checkTilingCompatibility(HWND first, HWND second, HMONITOR monitor) 
     restorePlacement(probe, original);
     pump();
     check(IsIconic(probe), "release does not unminimize a user's minimized window");
+    {   // A window pinned on top when NotNow died: the watchdog takes it off the top and clears the pin marks.
+        ShowWindow(probe, SW_SHOWNOACTIVATE);
+        remember(probe, original);
+        auto owner = (HANDLE)(UINT_PTR)GetCurrentProcessId();
+        SetPropW(probe, L"NotNow.Pinned", owner);
+        SetPropW(probe, L"NotNow.PinTop", owner);
+        SetWindowPos(probe, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        check((GetWindowLongPtrW(probe, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0, "pin fixture is on top before the crash");
+        recovery::restore(probe, GetCurrentProcessId());
+        bool settled = false;
+        for (int i = 0; i < 100 && !settled; ++i) {
+            pump();
+            settled = (GetWindowLongPtrW(probe, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0;
+            if (!settled) Sleep(20);
+        }
+        check(settled && !GetPropW(probe, L"NotNow.Pinned") && !GetPropW(probe, L"NotNow.PinTop"),
+              "watchdog restoration takes a pinned window off the top and clears the pin marks");
+    }
     DestroyWindow(probe);
     refresh();
     pump();

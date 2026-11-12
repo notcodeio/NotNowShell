@@ -1264,6 +1264,13 @@ int wmain(int argc, wchar_t** argv) {
     SendMessageW(host,EV_COMMAND,MinimizeManaged,LPARAM(userMinimized));
     check(until([&]{return IsIconic(userMinimized)&&!GetPropW(userMinimized,L"NotNow.RibbonParked");}),
           "real core distinguishes user minimization from ribbon parking");
+    auto pinnedCrash = CreateWindowExW(0, wc.lpszClassName, L"Pinned crash fixture", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 210, 210, 480, 320,
+                                       nullptr, nullptr, wc.hInstance, nullptr);
+    PostMessageW(host, EV_REFRESH, 0, 0);
+    check(until([&] { return GetPropW(pinnedCrash, L"NotNow.Managed") != nullptr; }), "pinned crash fixture managed");
+    PostMessageW(host, EV_COMMAND, TogglePin, (LPARAM)pinnedCrash);
+    auto onTop = [](HWND w) { return (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0; };
+    check(until([&] { return GetPropW(pinnedCrash, L"NotNow.Pinned") && onTop(pinnedCrash); }), "crash fixture is pinned on top");
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] { return !IsWindowVisible(recovery); }), "recovery fixture hidden on other workspace");
     check(TerminateProcess(child.hProcess, 99) != 0, "simulate shell crash in isolated desktop");
@@ -1275,6 +1282,9 @@ int wmain(int argc, wchar_t** argv) {
     for(auto window:ribbonRecovery)check(until([&]{return IsWindowVisible(window)&&!GetPropW(window,L"NotNow.Managed")&&
         !GetPropW(window,L"NotNow.RibbonParked")&&(window==userMinimized ? IsIconic(window):!IsIconic(window));}),
         "independent watchdog releases ribbon ownership but preserves user minimize");
+    check(until([&] { return !onTop(pinnedCrash) && !GetPropW(pinnedCrash, L"NotNow.Pinned") && !GetPropW(pinnedCrash, L"NotNow.PinTop"); }),
+          "watchdog takes a pinned window off the top after a crash");
+    DestroyWindow(pinnedCrash);
     for(auto window:ribbonRecovery)DestroyWindow(window);
     WritePrivateProfileStringW(L"windows",L"layout",previousRecoveryLayout.c_str(),config.c_str());
     DestroyWindow(recovery);

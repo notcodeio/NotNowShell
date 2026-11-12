@@ -990,4 +990,6 @@ inline void forget(HWND w) {
     RemovePropW(w, L"NotNow.Floating");
     RemovePropW(w, L"NotNow.Hidden");
     RemovePropW(w, L"NotNow.RibbonParked");
+    RemovePropW(w, L"NotNow.Pinned");
+    RemovePropW(w, L"NotNow.PinTop");
 }

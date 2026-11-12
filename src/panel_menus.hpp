@@ -354,7 +354,8 @@ static void taskMenu(HWND w, HWND task) {
                                   MenuItem::line(), move};
     MenuItem pin;
     pin.id = 7;
-    pin.label = GetPropW(task, L"NotNow.Pinned") ? tr::pick(L"Unpin", L"Открепить") : tr::pick(L"Pin on top", L"Закрепить поверх всех");
+    pin.label = tr::pick(L"Always on top", L"Поверх всех окон");
+    if (GetPropW(task, L"NotNow.Pinned")) pin.detail = tr::pick(L"on", L"включено");
     items.insert(items.begin() + 3, pin);
     MenuItem why;
     why.id = 8;
