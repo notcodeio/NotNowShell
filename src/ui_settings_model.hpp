@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "panel_spaces.hpp"
 
 namespace preferences {
 enum class Kind { Toggle, Number, Choice, Text, Hotkey, Color, Indicator, Preset, Action, Font };
@@ -56,6 +57,7 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"keys", L"run", L"Mod+R", Kind::Hotkey},
         // The mode Windows had before a theme changed it ("apps,system", windows_mode.hpp); never carried by a theme.
         {NoPage, L"appearance", L"windowsModeBefore", L"", Kind::Text},
+        {NoPage, L"appearance", L"windowsModeSet", L"", Kind::Text}, // the mode the last theme gave Windows (apps,system): rememberWindowsMode
         // ---- Appearance
         // The user's own switch, not a key of any theme pack: a theme then also sets Windows' dark or light mode.
         {0, L"appearance", L"themeWindowsMode", L"0", Kind::Toggle},
@@ -78,6 +80,9 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"workspaces", L"5", Kind::Number, 1, 9},
         {1, L"windows", L"activeBorder", L"1", Kind::Toggle},
         {1, L"windows", L"borderWidth", L"2", Kind::Number, 1, 4},
+        {1, L"windows", L"borderColor", L"", Kind::Color},  // the frame of the window in front; empty = the accent (frame_style.hpp)
+        {1, L"windows", L"borderColor2", L"", Kind::Color}, // set: a gradient from borderColor to this one
+        {1, L"windows", L"borderAngle", L"45", Kind::Number, 0, 359},
         {1, L"windows", L"corners", L"system", Kind::Choice, 0, 0, {L"system", L"round", L"small", L"square"}},
         {1, L"windows", L"inactiveOpacity", L"100", Kind::Number, 50, 100},
         {1, L"windows", L"motion", L"system", Kind::Choice, 0, 0, {L"system", L"off"}},
@@ -116,6 +121,8 @@ inline const std::vector<Field>& fields() {
         {3, L"appearance", L"panelLength", L"full", Kind::Choice, 0, 0, {L"full", L"content", L"percent"}},
         {3, L"appearance", L"panelLengthPercent", L"70", Kind::Number, 30, 100},
         {3, L"appearance", L"panelAlign", L"center", Kind::Choice, 0, 0, {L"start", L"center", L"end"}},
+        {3, L"appearance", L"panelSpaces", L"numbers", Kind::Choice, 0, 0, {L"numbers", L"dots", L"pills", L"labels"}}, // panel_spaces.hpp
+        {3, L"appearance", L"panelSpaceLabels", L"", Kind::Text}, // one label per desktop for panelSpaces=labels, "W,C,一"
         {3, L"clock", L"seconds", L"0", Kind::Toggle}, // 5.11.2026, owner: the clock options of the panel editor
         {3, L"clock", L"date", L"1", Kind::Toggle},
         {3, L"clock", L"hour12", L"0", Kind::Toggle}, // 12-hour time (panel editor, Parts tab, clock picked)
@@ -267,9 +274,9 @@ inline bool offPage(const Field& field) {
 // Rows of a page that go under "More settings" whatever their number: the things people change least (the table of block K).
 inline bool secondary(const Field& field) {
     if (field.group == 2) return !fieldIs(field, L"keys", {L"emergency", L"modifier", L"launcher", L"settings", L"overview", L"quick"});
-    return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity"}) ||
+    return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels"}) ||
            fieldIs(field, L"wallpapers", {L"fit", L"liveWallpaper", L"livePause"}) ||
-           fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"corners", L"inactiveOpacity", L"motion", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
+           fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
            field.section == L"mouse" || fieldIs(field, L"keys", {L"winNumbersTasks"}) ||
            fieldIs(field, L"launcher", {L"webSearch", L"width", L"iconShape", L"iconRadius", L"fileIndexDrives", L"fileIndexExclude"}) ||
            fieldIs(field, L"tray", {L"collapse"});
@@ -303,7 +310,7 @@ inline bool integer(const std::wstring& value, int low, int high) {
 // plus "title" and the tray widgets pulled out onto the bar (`w-sound`, ...; panel::blockName).
 inline bool panelOrderValid(const std::wstring& value) {
     static const wchar_t* names[] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock", L"title",
-                                     L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system"};
+                                     L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system", L"files"};
     constexpr int count = (int)(sizeof(names) / sizeof(names[0]));
     bool seen[count]{};
     size_t from = 0;
@@ -321,9 +328,10 @@ inline bool panelOrderValid(const std::wstring& value) {
     return true;
 }
 inline bool valid(const Field& field, const std::wstring& value) {
+    if (field.section == L"appearance" && field.key == L"panelSpaceLabels") return panelspaces::labelsValid(value);
     if (field.section == L"appearance" && field.key == L"panelLogoText") return value.size() <= 14 && value.find_first_of(L"\r\n\t") == std::wstring::npos;
     if (field.section == L"appearance" && field.key == L"panelZones") {
-        if (value.size() > 14) return false; // the seven parts of the bar, then the tray widgets (panel::parseZones)
+        if (value.size() > 15) return false; // the seven parts of the bar, the tray widgets, then the Explorer button (panel::parseZones)
         for (auto c : value) if (c != L'l' && c != L'c' && c != L'r') return false;
         return true;
     }
@@ -334,6 +342,7 @@ inline bool valid(const Field& field, const std::wstring& value) {
     if (field.kind == Kind::Action) return false;
     if (field.kind == Kind::Number) return integer(value, field.low, field.high);
     if (field.kind == Kind::Toggle) return value == L"0" || value == L"1";
+    if (field.kind == Kind::Color && value.empty()) return field.fallback.empty(); // a colour that may stay unset (the frame: the accent)
     if (field.kind == Kind::Color)
         return value.size() == 6 && std::all_of(value.begin(), value.end(), [](auto character) {
             return (character >= L'0' && character <= L'9') || (character >= L'a' && character <= L'f') ||

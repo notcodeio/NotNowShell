@@ -52,6 +52,7 @@ struct Pack {
 };
 inline constexpr size_t MaxIniBytes = 64 * 1024, MaxPacks = 200, MaxPreviewBytes = 2 * 1024 * 1024, MaxWallpaperBytes = 64u * 1024 * 1024,
                         MaxLogoBytes = 2 * 1024 * 1024;
+inline constexpr uintmax_t MaxPicturesBytes = 256ull * 1024 * 1024; // every wallpaper of one pack together
 inline std::wstring lower(std::wstring text) {
     for (auto& c : text) c = (wchar_t)towlower(c);
     return text;
@@ -73,8 +74,12 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"appearance", L"panelLengthPercent"}, {L"appearance", L"panelAlign"}, {L"appearance", L"panelIslands"}, {L"appearance", L"panelLogoText"},
         {L"appearance", L"panelLogoPos"}, {L"appearance", L"settingsOpacity"}, {L"clock", L"seconds"},    {L"clock", L"date"},
         {L"clock", L"color"},             {L"launcher", L"width"},          {L"launcher", L"iconShape"},      {L"launcher", L"iconRadius"},
-        {L"wallpapers", L"default"},      {L"wallpapers", L"fit"},          {L"windows", L"corners"},         {L"windows", L"inactiveOpacity"},
-        {L"windows", L"gap"},             {L"windows", L"activeBorder"},    {L"windows", L"borderWidth"},     {L"appearance", L"panelLogoIcon"},
+        {L"wallpapers", L"default"},      {L"wallpapers", L"fit"},          {L"wallpapers", L"1"},            {L"wallpapers", L"2"},
+        {L"wallpapers", L"3"},            {L"wallpapers", L"4"},            {L"wallpapers", L"5"},            {L"wallpapers", L"6"},
+        {L"wallpapers", L"7"},            {L"wallpapers", L"8"},            {L"wallpapers", L"9"},          {L"windows", L"corners"},         {L"windows", L"inactiveOpacity"},
+        {L"windows", L"gap"},             {L"windows", L"activeBorder"},    {L"windows", L"borderWidth"},     {L"windows", L"borderColor"},     {L"windows", L"borderColor2"},
+        {L"windows", L"borderAngle"},     {L"appearance", L"panelSpaces"},  {L"appearance", L"panelSpaceLabels"}, {L"clock", L"hour12"},
+        {L"appearance", L"panelLogoIcon"},
         {L"appearance", L"panelLogoImage"}};
     // Not theme keys (owner, 12.11.2026): `textScale` and `density` are the user's comfort, not a style; a pack that names
     // them is applied without them. The tray widgets pulled onto the panel stay the user's too (see `forCurrent`).
@@ -104,12 +109,18 @@ inline const std::vector<V2Key>& v2Keys() {
         {L"panel", L"logoText", L"appearance", L"panelLogoText"},     {L"panel", L"logoPos", L"appearance", L"panelLogoPos"},
         {L"panel", L"logoIcon", L"appearance", L"panelLogoIcon"},     {L"panel", L"logoImage", L"appearance", L"panelLogoImage"},
         {L"panel", L"clockSeconds", L"clock", L"seconds"},            {L"panel", L"clockDate", L"clock", L"date"},
-        {L"panel", L"clockColor", L"clock", L"color"},                {L"launcher", L"width", L"launcher", L"width"},
+        {L"panel", L"clockColor", L"clock", L"color"},                {L"panel", L"clock12Hour", L"clock", L"hour12"},
+        {L"panel", L"spaces", L"appearance", L"panelSpaces"},         {L"panel", L"spaceLabels", L"appearance", L"panelSpaceLabels"},                {L"launcher", L"width", L"launcher", L"width"},
         {L"launcher", L"iconShape", L"launcher", L"iconShape"},       {L"launcher", L"iconRadius", L"launcher", L"iconRadius"},
         {L"windows", L"corners", L"windows", L"corners"},             {L"windows", L"inactiveOpacity", L"windows", L"inactiveOpacity"},
         {L"windows", L"gap", L"windows", L"gap"},                     {L"windows", L"border", L"windows", L"activeBorder"},
-        {L"windows", L"borderWidth", L"windows", L"borderWidth"},     {L"wallpaper", L"default", L"wallpapers", L"default"},
-        {L"wallpaper", L"fit", L"wallpapers", L"fit"}};
+        {L"windows", L"borderWidth", L"windows", L"borderWidth"},
+        {L"windows", L"borderColor", L"windows", L"borderColor"},     {L"windows", L"borderColor2", L"windows", L"borderColor2"},
+        {L"windows", L"borderAngle", L"windows", L"borderAngle"},     {L"wallpaper", L"default", L"wallpapers", L"default"},
+        {L"wallpaper", L"fit", L"wallpapers", L"fit"},
+        {L"wallpaper", L"desktop1", L"wallpapers", L"1"}, {L"wallpaper", L"desktop2", L"wallpapers", L"2"}, {L"wallpaper", L"desktop3", L"wallpapers", L"3"},
+        {L"wallpaper", L"desktop4", L"wallpapers", L"4"}, {L"wallpaper", L"desktop5", L"wallpapers", L"5"}, {L"wallpaper", L"desktop6", L"wallpapers", L"6"},
+        {L"wallpaper", L"desktop7", L"wallpapers", L"7"}, {L"wallpaper", L"desktop8", L"wallpapers", L"8"}, {L"wallpaper", L"desktop9", L"wallpapers", L"9"}};
     return keys;
 }
 inline const V2Key* v2Of(const std::wstring& iniSection, const std::wstring& iniKey) {
@@ -157,12 +168,14 @@ inline const wchar_t* lockOf(const std::wstring& section, const std::wstring& ke
 inline constexpr size_t CoreParts = 7; // logo, spaces, tasks, mode, tray, clock, title: the first letters of panelZones
 inline const wchar_t* const* partNames() { // the order of panel::blockName (panel_layout.hpp); tests check they agree
     static const wchar_t* names[] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock", L"title",
-                                     L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system"};
+                                     L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system", L"files"};
     return names;
 }
-inline constexpr size_t PartCount = 14;
+inline constexpr size_t PartCount = 15;
 inline const wchar_t* DefaultPanelOrder = L"logo,spaces,tasks,mode,tray,clock";
-inline bool widgetPart(const std::wstring& word) { return word.size() > 2 && word[0] == L'w' && word[1] == L'-'; }
+// The parts of the bar that are the user's, not a theme's: the tray widgets (`w-...`) and the Explorer button pulled off
+// the window strip (`files`, 13.11.2026). A theme neither adds, moves nor removes them.
+inline bool widgetPart(const std::wstring& word) { return word == L"files" || (word.size() > 2 && word[0] == L'w' && word[1] == L'-'); }
 inline std::vector<std::wstring> splitOrder(const std::wstring& text) {
     std::vector<std::wstring> words;
     for (size_t from = 0; from <= text.size();) {
@@ -233,7 +246,10 @@ inline std::wstring mergePanelZones(const std::wstring& order, const std::wstrin
             if (!widgetPart(words[next])) beside = indexOf(words[next]);
         if (beside >= 0) letters[(size_t)part] = letters[(size_t)beside];
     }
-    return letters;
+    size_t used = CoreParts; // letters only as far as the last part on the bar (an older panel reads at most 14)
+    for (const auto& word : words)
+        if (int part = indexOf(word); part >= 0) used = std::max(used, (size_t)part + 1);
+    return letters.substr(0, used);
 }
 // The changes of a pack as they go into this user's INI: the widgets of the current panelOrder are kept (see above).
 // `read(section, key)` returns the value in the INI now.
@@ -383,16 +399,20 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
             if (!wcscmp(name.iniSection, section) && !wcscmp(name.iniKey, key)) return get(name.section, name.key);
         return L"";
     };
-    bool colours = false;
+    bool colours = false, wallpapers = false;
+    uintmax_t pictures = 0;
     for (const auto& [section, key] : allowedKeys()) {
         auto value = find(section, key);
         if (value.empty()) continue;
         const auto* field = fieldFor(section, key);
-        if (std::wstring(section) == L"wallpapers" && std::wstring(key) == L"default") {
+        if (std::wstring(section) == L"wallpapers" && std::wstring(key) != L"fit") { // default and the pictures of desktops 1..9
             if (folder.empty() || !plainRelative(value) || !pictureName(value)) { pack.problem = L"the wallpaper must be a .jpg, .png or .bmp file inside the theme folder"; continue; }
             auto picture = folder / value;
             if (!fileSizeAtMost(picture, MaxWallpaperBytes)) { pack.problem = L"the wallpaper file is missing or larger than 64 MB"; continue; }
+            std::error_code error;
+            if ((pictures += fs::file_size(picture, error)) > MaxPicturesBytes) { pack.problem = L"the pictures of the theme are larger than 256 MB together"; continue; }
             pack.changes.push_back({section, key, picture.wstring()});
+            wallpapers = true;
             continue;
         }
         if (std::wstring(key) == L"panelLogoImage") { // a picture of the pack replaces the logo diamond; the user's own panel-logo.png stays on disk
@@ -407,9 +427,16 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
         if (!field || !(preferences::valid(*field, value) || (std::wstring(key) == L"palette" && value == L"custom"))) { pack.problem = std::wstring(L"invalid value: ") + key; continue; }
         if (std::wstring(key) == L"panelOrder" && (value = withoutWidgets(value)).empty()) continue; // the tray widgets on the bar are the user's
         if (std::wstring(key) == L"panelZones") value = coreZones(value);
-        if (field->kind == preferences::Kind::Color && std::wstring(key) != L"danger" && std::wstring(key) != L"warning") colours = true; // danger/warning alone keep the palette
+        std::wstring name = key;
+        if (std::wstring(section) == L"appearance" && (name == L"background" || name == L"foreground" || name == L"accent" || name == L"muted"))
+            colours = true; // the four base colours need palette=custom; danger, warning and the frame colours keep the palette
         pack.changes.push_back({section, field->key, value});
     }
+    // A theme's wallpaper is one whole: the desktops it does not give a picture lose the user's own one (else they would hide it).
+    if (wallpapers)
+        for (const auto& [section, key] : allowedKeys())
+            if (std::wstring(section) == L"wallpapers" && std::wstring(key) != L"fit" && pack.value(section, key).empty())
+                pack.changes.push_back({section, key, L""});
     // Colours only make sense with the palette that takes them as written.
     bool hasPalette = false;
     for (const auto& change : pack.changes) hasPalette |= change.key == L"palette";

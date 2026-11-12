@@ -375,6 +375,14 @@ private:
                     if (fit != L"fill") put(L"wallpaper", L"fit", fit);
                 }
             }
+            for (int desktop = 1; desktop <= 9; ++desktop) { // the desktops with a picture of their own go in too (wallpaper-3.jpg)
+                auto key = std::to_wstring(desktop);
+                wchar_t own[MAX_PATH * 2]{};
+                if (!ExpandEnvironmentStringsW(read(L"wallpapers", key, L"").c_str(), own, MAX_PATH * 2) || !*own) continue;
+                if (!themepack::pictureName(own) || !themepack::fileSizeAtMost(own, themepack::MaxWallpaperBytes)) continue;
+                auto target = folder / (L"wallpaper-" + key + themepack::lower(std::filesystem::path(own).extension().wstring()));
+                if (CopyFileW(own, target.c_str(), TRUE)) put(L"wallpaper", L"desktop" + key, target.filename().wstring());
+            }
         }
         if (read(L"appearance", L"panelLogoIcon", L"0") == L"1") { // the logo picture the panel shows goes into the pack as logo.<ext>
             auto source = logoicon::shownPath(host.config);
@@ -467,9 +475,14 @@ private:
     // user's own setting and not a key of a theme pack; the mode Windows had is remembered in the INI the first time.
     bool followsWindowsMode() const { return read(L"appearance", L"themeWindowsMode", L"0") == L"1"; }
     winmode::Snapshot windowsModeNow() const { return winmode::read(HKEY_CURRENT_USER, winmode::key().c_str()); }
+    // The mode to give back is the user's own latest choice (13.11.2026): it is taken again whenever Windows is no longer in the
+    // mode the last theme set (`windowsModeSet`), i.e. the user switched it by hand since.
     void rememberWindowsMode() {
-        if (!read(L"appearance", L"windowsModeBefore", L"").empty()) return;
-        queue(L"appearance", L"windowsModeBefore", winmode::format(windowsModeNow()));
+        auto now = windowsModeNow();
+        winmode::Snapshot ours;
+        bool known = winmode::parse(read(L"appearance", L"windowsModeSet", L""), ours);
+        if (!read(L"appearance", L"windowsModeBefore", L"").empty() && known && ours == now) return; // still the mode a theme set
+        queue(L"appearance", L"windowsModeBefore", winmode::format(now));
     }
     void applyWindowsMode(const std::vector<themepack::Change>& changes) {
         if (!followsWindowsMode()) return;
@@ -482,7 +495,9 @@ private:
         auto mode = winmode::modeOf(palette, background);
         if (mode == winmode::Mode::Keep) return;
         rememberWindowsMode();
-        winmode::applyAsync(winmode::forMode(mode, windowsModeNow()));
+        auto target = winmode::forMode(mode, windowsModeNow());
+        winmode::applyAsync(target);
+        queue(L"appearance", L"windowsModeSet", winmode::format(target));
     }
     bool windowsModeRemembered() const {
         winmode::Snapshot before;
@@ -494,6 +509,7 @@ private:
         if (!winmode::parse(read(L"appearance", L"windowsModeBefore", L""), before)) return false;
         winmode::applyAsync(before);
         queue(L"appearance", L"windowsModeBefore", L"");
+        queue(L"appearance", L"windowsModeSet", L"");
         return true;
     }
     void applyChanges(const std::vector<themepack::Change>& changes, const std::wstring& origin) {
@@ -1224,7 +1240,9 @@ public:
             if (themeConflict) rows.insert(rows.end(), {&editReplaceRow, &editKeepRow});
             for (auto key : {L"background", L"foreground", L"accent", L"muted", L"danger", L"warning"}) // what a theme saves (text size and density are not theme keys)
                 if (auto field = appearanceField(key)) rows.push_back(field);
-            if (!wallpaperSource().empty()) rows.push_back(&editWallpaperRow);
+            bool ownWallpaper = !wallpaperSource().empty();
+            for (int desktop = 1; desktop <= 9 && !ownWallpaper; ++desktop) ownWallpaper = !read(L"wallpapers", std::to_wstring(desktop), L"").empty();
+            if (ownWallpaper) rows.push_back(&editWallpaperRow);
             rows.push_back(&editCancelRow);
             return rows;
         }

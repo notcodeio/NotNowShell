@@ -33,11 +33,14 @@ requires=0.9                     ; optional: the oldest NotNow that understands 
 [fonts]     ui mono
 [surfaces]  glass popupOpacity settingsOpacity
 [panel]     position height margin radius opacity length lengthPercent align order hidden zones islands
-            titleWidth titleColor logoText logoPos logoIcon logoImage=logo.png clockSeconds clockDate clockColor
+            titleWidth titleColor logoText logoPos logoIcon logoImage=logo.png clockSeconds clockDate clockColor clock12Hour
+            spaces=numbers|dots|pills|labels  spaceLabels=W,C,一   ; how the desktops look on the bar; labels: up to 2 characters each
 [launcher]  width iconShape iconRadius
 [windows]   corners inactiveOpacity gap border borderWidth
-[wallpaper] default=wall.jpg fit
+            borderColor=FF2D95 borderColor2=27C8FF borderAngle=45   ; frame of the window in front: own colour (empty = accent), a gradient, its direction (0 left to right, 90 top to bottom)
+[wallpaper] default=wall.jpg fit desktop1=one.jpg ... desktop9=nine.jpg
 ```
+A theme's wallpaper is one whole: when a pack names any picture, the desktops it gives no picture lose the user's own one, so nothing hides the theme's wallpaper (the wallpaper lock keeps all of them). All pictures of one pack together may be at most 256 MB. "Create your own theme" with the wallpaper ticked copies the picture of every desktop that has its own (`wallpaper-3.jpg`).
 Every name stands for one key of format 1 (`[panel] height` = `[appearance] panelHeight`, `[windows] border` = `[windows] activeBorder`, `[panel] clockSeconds` = `[clock] seconds`; the full table is `themepack::v2Keys()` in `src/theme_pack.hpp`) and is checked by the same rules. In a format 2 file the format 1 sections (`[appearance]`...) are ignored.
 
 `logoImage` names a picture inside the pack: applying sets `panelLogoIcon=1` and `panelLogoImage=<that file>`, and the panel shows it instead of the diamond. The user's own `panel-logo.png` is never overwritten: picking or removing a picture in Edit panel drops the theme's logo again.
