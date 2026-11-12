@@ -84,7 +84,7 @@ enum {
     ConfirmCard = 70, ConfirmKeep = 71, ConfirmRevert = 72, // "Keep these display settings?" after a new resolution or turn
     SectionTitle = 560,                                 // + the block: the small headings over the blocks of the Display page
     ScreenCard = 600, ScreenSlider = 620,               // + the index of the screen (MaxScreens)
-    ScreenResolution = 640, ScreenScale = 660, ScreenTurn = 680 // + the index: the rows that open a list of choices
+    ScreenResolution = 640, ScreenScale = 660, ScreenTurn = 680, ScreenRate = 700 // + the index: the rows that open a list of choices
 };
 // The Bluetooth page: the arrow on the Bluetooth tile that opens it, a row per paired device, the empty state, "Add device".
 enum { TileBluetoothMore = 73, BtEmpty = 74, BtAdd = 75, BtDevice = 700 /* + the index of the row */ };
@@ -99,9 +99,9 @@ static bool btRowInert(int id) {
     size_t index = (size_t)(id - BtDevice);
     return index >= btNow.devices.size() || !bt::canToggle(btNow.devices[index]);
 }
-constexpr int ScreenCardHeight = 84 + 3 * 34 + 4, ScreenOptionHeight = 34;
+constexpr int ScreenCardHeight = 84 + 4 * 34 + 4, ScreenOptionHeight = 34;
 static bool isScreenOption(int id) {
-    return (id >= ScreenResolution && id < ScreenResolution + 6) || (id >= ScreenScale && id < ScreenScale + 6) || (id >= ScreenTurn && id < ScreenTurn + 6);
+    return (id >= ScreenResolution && id < ScreenResolution + 6) || (id >= ScreenScale && id < ScreenScale + 6) || (id >= ScreenTurn && id < ScreenTurn + 6) || (id >= ScreenRate && id < ScreenRate + 6);
 }
 static bool isScreenCard(int id) { return id >= ScreenCard && id < ScreenCard + 6; }
 static bool isScreenSlider(int id) { return id >= ScreenSlider && id < ScreenSlider + 6; }
@@ -495,8 +495,9 @@ struct Screen {
     bool primary = false, internal = false;
     // Resolution and orientation: the size in the monitor's own (unturned) orientation, the turn 0..3 (DMDO_*), the sizes it offers.
     quick::screens::Size size;
-    int orientation = 0;
+    int orientation = 0, hz = 0;
     std::vector<quick::screens::Size> sizes;
+    std::vector<quick::screens::Mode> modes; // every size with its refresh rates
     // Scale: the source in the display configuration, and its steps relative to the recommended scale (scaleKnown = Windows answered).
     LUID adapter{};
     UINT32 source = 0;
@@ -711,6 +712,7 @@ static std::vector<Listed> listScreens() {
         if (EnumDisplaySettingsExW(listed.screen.device.c_str(), ENUM_CURRENT_SETTINGS, &mode, 0)) {
             listed.screen.orientation = (mode.dmFields & DM_DISPLAYORIENTATION) ? (int)mode.dmDisplayOrientation & 3 : 0;
             listed.screen.size = quick::screens::rotatedSize({(int)mode.dmPelsWidth, (int)mode.dmPelsHeight}, listed.screen.orientation, 0);
+            listed.screen.hz = (int)mode.dmDisplayFrequency;
         }
         std::vector<quick::screens::Size> modes;
         for (DWORD i = 0; i < 4096; ++i) {
@@ -719,6 +721,7 @@ static std::vector<Listed> listScreens() {
             if (!EnumDisplaySettingsExW(listed.screen.device.c_str(), i, &each, 0)) break;
             int turn = (each.dmFields & DM_DISPLAYORIENTATION) ? (int)each.dmDisplayOrientation & 3 : 0;
             modes.push_back(quick::screens::rotatedSize({(int)each.dmPelsWidth, (int)each.dmPelsHeight}, turn, 0));
+            listed.screen.modes.push_back({modes.back(), (int)each.dmDisplayFrequency});
         }
         listed.screen.sizes = quick::screens::uniqueSizes(modes);
     }
@@ -878,12 +881,13 @@ struct PendingMode {
     bool active = false, busy = false; // waiting for "Keep" / a switch is running
     std::wstring device;
     quick::screens::Size size; // the old mode, in the monitor's own orientation
-    int orientation = 0;
+    int orientation = 0, hz = 0;
     double deadline = 0;
 };
 static PendingMode pendingMode;
-// One display mode: `size` in the monitor's own orientation, turned by `orientation`. The refresh rate stays when the new size has it.
-static bool switchMode(const std::wstring& device, quick::screens::Size size, int orientation) {
+// One display mode: `size` in the monitor's own orientation, turned by `orientation`, at `hz` (0 = keep the current rate when
+// the new size has it, else Windows picks one).
+static bool switchMode(const std::wstring& device, quick::screens::Size size, int orientation, int hz) {
     DEVMODEW mode{};
     mode.dmSize = sizeof(mode);
     if (!EnumDisplaySettingsExW(device.c_str(), ENUM_CURRENT_SETTINGS, &mode, 0)) return false;
@@ -891,25 +895,27 @@ static bool switchMode(const std::wstring& device, quick::screens::Size size, in
     mode.dmPelsWidth = (DWORD)turned.width;
     mode.dmPelsHeight = (DWORD)turned.height;
     mode.dmDisplayOrientation = (DWORD)orientation;
+    if (hz > 0) mode.dmDisplayFrequency = (DWORD)hz;
     mode.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYORIENTATION | DM_DISPLAYFREQUENCY;
     LONG result = ChangeDisplaySettingsExW(device.c_str(), &mode, nullptr, CDS_UPDATEREGISTRY, nullptr);
-    if (result == DISP_CHANGE_BADMODE) { // that refresh rate does not exist at the new size: let Windows pick one
+    if (result == DISP_CHANGE_BADMODE && hz <= 0) { // the current rate does not exist at the new size: let Windows pick one
         mode.dmFields &= ~DM_DISPLAYFREQUENCY;
         result = ChangeDisplaySettingsExW(device.c_str(), &mode, nullptr, CDS_UPDATEREGISTRY, nullptr);
     }
     return result == DISP_CHANGE_SUCCESSFUL;
 }
-static void requestMode(int index, quick::screens::Size size, int orientation) {
+static void requestMode(int index, quick::screens::Size size, int orientation, int hz = 0) {
     Screen one;
     if (pendingMode.active || pendingMode.busy || !screenAt(index, one)) return;
-    if (size == one.size && orientation == one.orientation) return;
+    if (size == one.size && orientation == one.orientation && (hz <= 0 || hz == one.hz)) return;
     pendingMode.busy = true;
     pendingMode.device = one.device;
     pendingMode.size = one.size;
     pendingMode.orientation = one.orientation;
+    pendingMode.hz = one.hz;
     HWND notify = window;
-    std::thread([notify, device = one.device, size, orientation] {
-        bool ok = switchMode(device, size, orientation);
+    std::thread([notify, device = one.device, size, orientation, hz] {
+        bool ok = switchMode(device, size, orientation, hz);
         PostMessageW(notify, ModeApplied, ok ? 1 : 0, 0);
     }).detach();
 }
@@ -919,13 +925,13 @@ static void revertMode(bool wait = false) {
     pendingMode.active = false;
     KillTimer(window, ConfirmTimer);
     if (wait) {
-        switchMode(pendingMode.device, pendingMode.size, pendingMode.orientation);
+        switchMode(pendingMode.device, pendingMode.size, pendingMode.orientation, pendingMode.hz);
         return;
     }
     pendingMode.busy = true;
     HWND notify = window;
-    std::thread([notify, device = pendingMode.device, size = pendingMode.size, orientation = pendingMode.orientation] {
-        switchMode(device, size, orientation);
+    std::thread([notify, device = pendingMode.device, size = pendingMode.size, orientation = pendingMode.orientation, hz = pendingMode.hz] {
+        switchMode(device, size, orientation, hz);
         PostMessageW(notify, ModeApplied, 2, 0); // 2: the revert is done, nothing to confirm
     }).detach();
 }
@@ -1165,7 +1171,7 @@ static void layoutDisplay() {
         int sliderBottom = card.top + px(80);
         items.push_back({RECT{card.left + px(4), card.top + px(38), card.right - px(4), sliderBottom}, ScreenSlider + i});
         int row = sliderBottom + px(2);
-        for (int option : {ScreenResolution, ScreenScale, ScreenTurn}) {
+        for (int option : {ScreenResolution, ScreenRate, ScreenScale, ScreenTurn}) {
             items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenOptionHeight)}, option + i});
             row += px(ScreenOptionHeight);
         }
@@ -1755,11 +1761,12 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             int kind = item.id - item.id % 20, index = item.id - kind; // ScreenResolution / ScreenScale / ScreenTurn, and the screen
             Screen one;
             if (!screenAt(index, one)) continue;
-            bool usable = kind != ScreenResolution || one.sizes.size() > 1;
+            bool usable = kind == ScreenResolution ? one.sizes.size() > 1 : kind == ScreenRate ? quick::screens::ratesAt(one.modes, one.size).size() > 1 : true;
             if (usable && amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             if (usable) ui::pressShade(c, box, ui::radius::Base, held);
-            std::wstring label = kind == ScreenResolution ? tr::pick(L"Resolution", L"Разрешение") : kind == ScreenScale ? tr::pick(L"Scale", L"Масштаб") : tr::pick(L"Orientation", L"Ориентация");
+            std::wstring label = kind == ScreenResolution ? tr::pick(L"Resolution", L"Разрешение") : kind == ScreenRate ? tr::pick(L"Refresh rate", L"Частота") : kind == ScreenScale ? tr::pick(L"Scale", L"Масштаб") : tr::pick(L"Orientation", L"Ориентация");
             std::wstring value = kind == ScreenResolution ? screenSizeText(quick::screens::rotatedSize(one.size, 0, one.orientation))
+                                 : kind == ScreenRate     ? (one.hz > 1 ? std::to_wstring(one.hz) + tr::pick(L" Hz", L" Гц") : std::wstring(L"—"))
                                  : kind == ScreenScale    ? (one.scaleKnown ? std::to_wstring(quick::screens::scalePercent(one.scaleMin, one.scaleNow)) + L" %" : tr::pick(L"In Windows settings", L"В настройках Windows"))
                                                           : turnName(one.orientation);
             RECT left{(LONG)box.left + px(12), (LONG)box.top, (LONG)box.right - px(32), (LONG)box.bottom};
@@ -2330,6 +2337,7 @@ static void applyScreenChoice(int id, int chosen) {
     if (chosen <= 0 || !screenAt(index, one)) return;
     if (kind == ScreenResolution && chosen <= (int)one.sizes.size()) requestMode(index, one.sizes[chosen - 1], one.orientation);
     else if (kind == ScreenTurn && chosen <= 4) requestMode(index, one.size, chosen - 1);
+    else if (kind == ScreenRate) requestMode(index, one.size, one.orientation, chosen); // the rate in Hz
     else if (kind == ScreenScale) requestScale(index, chosen);
     relayout();
 }
@@ -2355,7 +2363,10 @@ static void chooseScreenOption(int id) {
         for (size_t k = 0; k < one.sizes.size() && k < 16; ++k)
             add(1 + (int)k, screenSizeText(quick::screens::rotatedSize(one.sizes[k], 0, one.orientation)) + (k == 0 ? tr::pick(L"  (recommended)", L"  (рекомендуется)") : L""),
                 one.sizes[k] == one.size);
-    else if (kind == ScreenScale) {
+    else if (kind == ScreenRate) {
+        for (int hz : quick::screens::ratesAt(one.modes, one.size)) add(hz, std::to_wstring(hz) + tr::pick(L" Hz", L" Гц"), hz == one.hz);
+        if (list.size() < 2) return;
+    } else if (kind == ScreenScale) {
         int now = quick::screens::scalePercent(one.scaleMin, one.scaleNow), recommended = quick::screens::recommendedScale(one.scaleMin);
         for (int percent : quick::screens::scaleChoices(one.scaleMin, one.scaleMax))
             add(percent, std::to_wstring(percent) + L" %" + (percent == recommended ? tr::pick(L"  (recommended)", L"  (рекомендуется)") : L""), percent == now);

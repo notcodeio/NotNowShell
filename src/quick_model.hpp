@@ -224,6 +224,20 @@ inline std::vector<Size> uniqueSizes(std::vector<Size> modes) {
     modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
     return modes;
 }
+// One entry of a monitor's mode list: the size (own orientation) and the refresh rate in Hz.
+struct Mode {
+    Size size;
+    int hz = 0;
+};
+// The refresh rates the monitor offers at `size`, highest first, each once ("0" and "1" mean "the hardware default": left out).
+inline std::vector<int> ratesAt(const std::vector<Mode>& modes, Size size) {
+    std::vector<int> out;
+    for (auto& m : modes)
+        if (m.size == size && m.hz > 1) out.push_back(m.hz);
+    std::sort(out.begin(), out.end(), [](int a, int b) { return a > b; });
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
 // Turning a screen a quarter (0 = landscape, 1 = portrait, 2 = landscape flipped, 3 = portrait flipped, like DMDO_*):
 // the desktop size swaps its sides when the turn changes between landscape and portrait.
 inline Size rotatedSize(Size size, int from, int to) {
