@@ -276,7 +276,7 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
         m.widget[k] = MulDiv(two ? 60 : 30, p->dpi, 96);
     }
     m.order = order ? *order : blockOrder;
-    m.editing = editing;
+    m.editing = editingOn(p); // the other bars show the draft as it will look
     m.hidden = partsHidden;
     m.zoned = zonedBar;
     m.titleWidth = titleWidth;

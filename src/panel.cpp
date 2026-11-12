@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "render.hpp"
 #include "panel_layout.hpp"
+#include "monitor_identity.hpp"
 #include "glyphs.hpp"
 #include "strings.hpp"
 #include "ui_menu.hpp"
@@ -70,6 +71,7 @@ struct PanelInputShape {
 struct Panel {
     HWND w;
     HMONITOR monitor;
+    std::wstring monitorKey; // the identity of the monitor (monitor_identity.hpp): [appearance] panelOffMonitors names it
     Theme theme;
     ThemeFade themeFade; // new colours fade in (timer 6)
     int dpi, height; // `height` is the band thickness: height of a top/bottom panel, width of a left/right one
@@ -221,6 +223,33 @@ static bool panelIslands = false; // [appearance] panelIslands=1: the bar is dra
 static bool lengthContent = false; // [appearance] panelLength=content
 static int lengthPercent = 100, panelAlign = 1; // panelLength=percent with panelLengthPercent; panelAlign start/center/end = 0/1/2
 static bool editing = false; // edit mode: the parts of the bar are dragged around, nothing else reacts
+// The bar being edited: the one the edit mode was opened on, or the one clicked since (owner, 12.11.2026). It shows the frames,
+// the buttons and the card; the bars on other monitors show the draft as it will look, and a click on one makes it the active bar.
+static Panel* editPanel = nullptr;
+static bool editingOn(const Panel* p) { return editing && p == editPanel; }
+// Monitors without a bar ([appearance] panelOffMonitors, panel_layout.hpp): as saved, and the draft of the edit mode. A bar on
+// such a monitor stays hidden and keeps no band; in edit mode it shows (the draft veiled) so it can be switched on again.
+static std::vector<std::wstring> offMonitors, offDraft;
+static monitorid::Registry monitorKeys;
+static bool offHere(const Panel* p) { return panel::offMonitor(editing ? offDraft : offMonitors, p->monitorKey); }
+// As saved: the work area and the hiding follow this one, so a switch on the card changes nothing for the windows before Done.
+static bool offSaved(const Panel* p) { return panel::offMonitor(offMonitors, p->monitorKey); }
+// The identity key of a monitor, asked among all the monitors there are now.
+static BOOL CALLBACK collectMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM list) {
+    ((std::vector<HMONITOR>*)list)->push_back(monitor);
+    return TRUE;
+}
+static std::wstring keyOfMonitor(HMONITOR monitor) {
+    std::vector<HMONITOR> all;
+    EnumDisplayMonitors(nullptr, nullptr, collectMonitor, (LPARAM)&all);
+    monitorKeys.refresh(all);
+    return monitorKeys.key(monitor);
+}
+// The bar of the primary monitor holds the tray icons (tray_position.hpp): it cannot be switched off.
+static bool primaryPanel(const Panel* p) {
+    MONITORINFO mi{sizeof(mi)};
+    return GetMonitorInfoW(p->monitor, &mi) && (mi.dwFlags & MONITORINFOF_PRIMARY);
+}
 #define NOTNOW_PANEL_SAVE_ERRORS 1
 static ULONGLONG saveFailedUntil = 0;
 static int trayKept = 0; // tray length remembered while edit mode hides the tray window
@@ -263,7 +292,7 @@ static int liveTrayLength(const Panel* p) {
 // Edit mode hides the tray window (its icons would take the pointer from the bar), so its length is kept from before.
 static HMONITOR trayKeptOn = nullptr;
 static int trayLength(const Panel* p) {
-    if (editing) return p->monitor == trayKeptOn ? trayKept : 0;
+    if (editingOn(p)) return p->monitor == trayKeptOn ? trayKept : 0;
     return liveTrayLength(p);
 }
 #include "panel_icons.hpp"
@@ -284,6 +313,7 @@ static void loadSettings() {
     }
     blockOrder = panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L""));
     zonedBar = panel::parseZones(ini(host.config, L"appearance", L"panelZones", L""), blockZone);
+    offMonitors = panel::parseOffMonitors(ini(host.config, L"appearance", L"panelOffMonitors", L""));
     if (zonedBar) blockOrder = panel::zoneSorted(blockOrder, blockZone);
     glassOn = glass::active(host.config);
     panelOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
@@ -372,7 +402,7 @@ static void keepWorkArea(Panel* p) {
     workarea::Monitor mi;
     if (!workarea::info(p->monitor, mi)) return;
     // Auto-hide "always" keeps no band: the whole monitor (an Explorer taskbar strip left in it is taken back too).
-    RECT work = autohide::reservesWorkArea(autoHide) ? panel::without(mi.bounds, p->height, edge) : mi.bounds;
+    RECT work = autohide::reservesWorkArea(autoHide) && !offSaved(p) ? panel::without(mi.bounds, p->height, edge) : mi.bounds;
     p->workReserved = true;
     if (!EqualRect(&mi.work, &work)) {
         // Something keeps resetting it: Explorer settles for a few seconds after start (taskbar auto-hide): pause between bursts instead of writing every tick.
@@ -429,7 +459,7 @@ static void recolour(Panel* p) {
 // The tray window sits where this panel's layout puts it (screen position in the property; tray.cpp reads it).
 static void publishTray(Panel* p) {
     // The tray part is hidden: the tray window is not shown at all (tray.cpp reads this property).
-    bool trayOff = !editing && (partsHidden & (1u << (int)panel::Block::Tray));
+    bool trayOff = !editingOn(p) && (partsHidden & (1u << (int)panel::Block::Tray));
     if ((GetPropW(p->w, L"NotNow.TrayOff") != nullptr) != trayOff) {
         if (trayOff)
             SetPropW(p->w, L"NotNow.TrayOff", (HANDLE)1);
@@ -449,7 +479,7 @@ static void publishTray(Panel* p) {
         auto name = std::wstring(panel::widgetOf((panel::Block)(panel::FirstWidget + k)));
         const RECT& b = p->layout.block[panel::FirstWidget + k];
         HANDLE at = nullptr, size = nullptr;
-        if (!editing && b.right > b.left && b.bottom > b.top) {
+        if (!editingOn(p) && !(editing && offHere(p)) && b.right > b.left && b.bottom > b.top) { // none over a veiled bar
             at = (HANDLE)(((ULONG_PTR)(UINT)(p->bandRect.top + b.top) << 32) | (ULONG_PTR)(UINT)(p->bandRect.left + b.left));
             size = (HANDLE)(((ULONG_PTR)(UINT)(b.bottom - b.top) << 32) | (ULONG_PTR)(UINT)(b.right - b.left));
         }
@@ -467,7 +497,7 @@ static void publishTray(Panel* p) {
     if (widgetMoved) PostMessageW(host.window, EV_REFRESH, 0, 0);
     HANDLE now = nullptr;
     const RECT& t = p->layout.tray;
-    if (!editing && t.right > t.left && t.bottom > t.top)
+    if (!editingOn(p) && t.right > t.left && t.bottom > t.top)
         now = (HANDLE)(((ULONG_PTR)(UINT)(p->bandRect.top + t.top) << 32) | (ULONG_PTR)(UINT)(p->bandRect.left + t.left));
     if (GetPropW(p->w, L"NotNow.TrayAt") == now) return;
     if (now)
@@ -573,11 +603,13 @@ static void attachWidget(Panel* p, POINT pt) {
 static BOOL CALLBACK createPanel(HMONITOR mon, HDC, LPRECT, LPARAM) {
     for (auto p : panels)
         if (p->monitor == mon) {
+            p->monitorKey = keyOfMonitor(mon);
             place(p);
             return TRUE;
         }
     auto p = new Panel{};
     p->monitor = mon;
+    p->monitorKey = keyOfMonitor(mon);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(mon, &mi);
     auto inspect = GetPrivateProfileIntW(L"appearance", L"inspectPanel", 0, host.config);
@@ -595,7 +627,8 @@ static BOOL CALLBACK createPanel(HMONITOR mon, HDC, LPRECT, LPARAM) {
     panels.push_back(p);
     place(p);
     startupLog(host, L"Panel positioned");
-    ShowWindow(w, SW_SHOWNOACTIVATE);
+    if (offSaved(p)) setConcealed(p, true, true); // "show the panel on this screen" is off: it never shows outside the edit mode
+    else ShowWindow(w, SW_SHOWNOACTIVATE);
     startupLog(host, L"Panel shown");
     refresh(p);
     startupLog(host, L"Panel refreshed");
@@ -642,9 +675,11 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         return;
     }
     if (m == EV_COMMAND && (int)a == EditPanel) { // asked by the settings page: the same edit mode as the panel's menu
-        if (!panels.empty() && panels.front()->direct && device.ready()) {
+        // On the bar of the monitor the settings window is on (else the one under the pointer), not always the first bar.
+        Panel* at = panelNear(GetForegroundWindow());
+        if (at && at->direct && device.ready()) {
             editPreviousFocus = GetForegroundWindow();
-            setEditing(true);
+            setEditing(true, at);
         }
         return;
     }

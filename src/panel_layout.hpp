@@ -136,6 +136,34 @@ inline std::wstring formatZones(const int (&zone)[BlockCount]) {
     for (int i = 0; i < BlockCount; ++i) text += zone[i] == 0 ? L'l' : zone[i] == 1 ? L'c' : L'r';
     return text;
 }
+// Monitors without a bar (owner, 12.11.2026: "show the panel on this screen", a switch per monitor): `[appearance]
+// panelOffMonitors=` holds their identity keys (monitor_identity.hpp, `device:<path>`), joined by '|'. A monitor that is
+// unplugged keeps its place in the list, so its choice is back when it returns. Read by the panel and by the tiler (no band there).
+inline std::vector<std::wstring> parseOffMonitors(const std::wstring& text) {
+    std::vector<std::wstring> keys;
+    size_t from = 0;
+    while (from <= text.size()) {
+        size_t bar = text.find(L'|', from);
+        if (bar == std::wstring::npos) bar = text.size();
+        std::wstring key = text.substr(from, bar - from);
+        std::transform(key.begin(), key.end(), key.begin(), [](wchar_t c) { return (wchar_t)towlower(c); });
+        if (!key.empty() && std::find(keys.begin(), keys.end(), key) == keys.end()) keys.push_back(key);
+        from = bar + 1;
+    }
+    return keys;
+}
+inline std::wstring formatOffMonitors(const std::vector<std::wstring>& keys) {
+    std::wstring text;
+    for (const auto& key : keys) {
+        if (key.empty()) continue;
+        if (!text.empty()) text += L'|';
+        text += key;
+    }
+    return text;
+}
+inline bool offMonitor(const std::vector<std::wstring>& keys, const std::wstring& key) {
+    return !key.empty() && std::find(keys.begin(), keys.end(), key) != keys.end();
+}
 // The zones that reproduce the classic one-run bar for `order`: what is before the window strip is left, the strip is middle, the rest is right.
 inline void classicZones(const std::vector<Block>& order, int (&zone)[BlockCount]) {
     bool after = false;

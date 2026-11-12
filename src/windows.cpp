@@ -111,6 +111,7 @@ static bool panelEnabled = true;
 static panel::Edge panelEdge = panel::Edge::Top;
 static int panelHeight = 42, panelMargin = 8;
 static autohide::Mode panelAutoHide = autohide::Mode::Off; // [appearance] panelAutoHide: "always" reserves no band
+static std::vector<std::wstring> panelOffMonitors; // [appearance] panelOffMonitors: monitors without a bar, no band there (panel_layout.hpp)
 static bool panelOwnsWorkArea = false;
 static std::wstring includeProcesses, excludeProcesses;
 // Game mode: windows of processes started by game launchers float by default.
@@ -271,7 +272,8 @@ static RECT workArea(HMONITOR monitor, UINT dpi) {
     MONITORINFO info{sizeof(info)};
     if (!GetMonitorInfoW(monitor, &info)) return {};
     auto area = info.rcWork;
-    bool band = panelEnabled && autohide::reservesBand(panelAutoHide); // an always-hidden panel floats over the tiles
+    bool band = panelEnabled && autohide::reservesBand(panelAutoHide) && // an always-hidden panel floats over the tiles
+                !panel::offMonitor(panelOffMonitors, monitorRegistry.key(monitor)); // "show the panel on this screen" is off
     if (host.shell || panelOwnsWorkArea) {
         area = info.rcMonitor;
         if (band) area = panel::without(area, MulDiv(panelHeight + 2 * panelMargin, dpi, 96), panelEdge);
@@ -2118,6 +2120,7 @@ static void configure() {
     panelMargin = number(h->config, L"appearance", L"panelMargin", 8, 0, 24);
     panelEdge = panel::parseEdge(ini(h->config, L"appearance", L"panelPosition", L"top"));
     panelAutoHide = safemode::active() ? autohide::Mode::Off : autohide::parse(ini(h->config, L"appearance", L"panelAutoHide", L"off"));
+    panelOffMonitors = panel::parseOffMonitors(ini(h->config, L"appearance", L"panelOffMonitors", L""));
     panelOwnsWorkArea = panelEnabled && !safemode::active() &&
                        GetPrivateProfileIntW(L"tray",L"takeover",0,h->config)!=0 &&
                        GetPrivateProfileIntW(L"explorer",L"hideTaskbar",0,h->config)!=0;

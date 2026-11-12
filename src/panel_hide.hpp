@@ -1,7 +1,7 @@
 #pragma once
 // Part of panel.cpp: auto-hide, slide animation, panel placement and work area
 // ---- Auto-hide (panel_autohide.hpp) ----
-constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66, TitleTimer = 11;
+constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66, TitleTimer = 11, EditFocusTimer = 95;
 constexpr UINT MSG_CHOOSE_LOGO = WM_APP + 60; // edit mode: open the file dialog for the picture of the logo (posted, not run inside the capture handler)
 // The name of the application window in front for Block::Title ("" when the desktop, the panel or a system window has the focus).
 static std::wstring frontTitle() {
@@ -128,8 +128,14 @@ static void autoHideTick(Panel* p) {
         fullscreen = now - p->uncoveredSince < 400;
     }
     bool enteredFullscreen = fullscreen && !p->hide.fullscreen;
-    if (editing && !fullscreen) { // editing the bar: it stays in view
+    if (editing && !fullscreen) { // editing the bar: it stays in view (on a switched-off monitor too, so it can be switched on)
         setConcealed(p, false);
+        return;
+    }
+    if (offSaved(p)) { // "show the panel on this screen" is off: hidden, no edge reveal, no poll
+        setConcealed(p, true, true);
+        p->hideWanted = true;
+        autoHideArm(p);
         return;
     }
     MONITORINFO mi{sizeof(mi)};
@@ -174,7 +180,7 @@ static void autoHideTick(Panel* p) {
 // foreground window (its location change reaches the core) and every window refresh call autoHideTick (it used to tick 20
 // times a second all day: ~9 ms of CPU per second live, 7.11.2026).
 static void autoHideArm(Panel* p) {
-    bool poll = gameFront || p->hide.fullscreen || p->hideWanted || p->concealed || !p->hide.shown;
+    bool poll = (gameFront || p->hide.fullscreen || p->hideWanted || p->concealed || !p->hide.shown) && !(offSaved(p) && !editing);
     UINT interval = poll ? (gameFront ? 250 : 50) : 0;
     if (interval == p->autoHideInterval) return;
     p->autoHideInterval = interval;
@@ -200,7 +206,8 @@ static void place(Panel* p) {
         p->appbar = false;
     }
     bool ownTaskbar = ownTaskbarMode();
-    bool reserve = autohide::reservesWorkArea(autoHide); // auto-hide overlays native maximize, with no appbar resize
+    // auto-hide overlays native maximize, with no appbar resize; a monitor without a bar keeps its whole area
+    bool reserve = autohide::reservesWorkArea(autoHide) && !offSaved(p);
     if (p->appbar && (ownTaskbar || !reserve)) {
         taskbar::appBarMessage(ABM_REMOVE, &a);
         p->appbar = false;

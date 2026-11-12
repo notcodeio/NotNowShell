@@ -51,6 +51,7 @@
 #include "panel_autohide_tests.hpp"
 #include "task_notifications_tests.hpp"
 #include "panel_pins_tests.hpp"
+#include "panel_screens_tests.hpp"
 #include "device_battery_tests.hpp"
 #include "bluetooth_tests.hpp"
 #include "record_tests.hpp"
@@ -1660,6 +1661,7 @@ int main() {
     runPanelAutoHideTests(check);
     runTaskNotificationTests(check);
     runPanelPinsTests(check);
+    runPanelScreensTests(check);
     runDeviceBatteryTests(check);
     runBluetoothTests(check);
     runRecordTests(check);

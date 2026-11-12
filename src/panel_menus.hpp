@@ -152,7 +152,7 @@ static void menu(HWND w) {
         openFlyoutAt(w, L"NotNowClip.exe", L"--show", (FlyoutKind)0); // centred by design
     } else if (c == 7010) {
         auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
-        if (panel && panel->direct && device.ready()) {setEditing(true);editPreviousFocus=beforeMenu;}
+        if (panel && panel->direct && device.ready()) {setEditing(true,panel);editPreviousFocus=beforeMenu;}
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
 }
