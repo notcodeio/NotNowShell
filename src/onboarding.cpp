@@ -168,7 +168,7 @@ std::wstring activeThemeName() {
         bool all = true;
         for (const auto& c : pack.changes) {
             auto val = ini(config.c_str(), c.section.c_str(), c.key.c_str(), L"");
-            if (_wcsicmp(val.c_str(), c.value.c_str()) != 0) {
+            if (!themepack::sameAsTheme(c.section, c.key, val, c.value)) {
                 all = false;
                 break;
             }
@@ -898,7 +898,7 @@ void activate(int id, int arg) {
             bool all = true;
             for (const auto& c : packs[i].changes) {
                 auto val = ini(config.c_str(), c.section.c_str(), c.key.c_str(), L"");
-                if (_wcsicmp(val.c_str(), c.value.c_str()) != 0) { all = false; break; }
+                if (!themepack::sameAsTheme(c.section, c.key, val, c.value)) { all = false; break; }
             }
             if (all) { activePack = (int)i; break; }
         }
@@ -964,7 +964,8 @@ void activate(int id, int arg) {
                 }
             } else {
                 const auto& pack = packs[opt.packIndex];
-                for (const auto& ch : pack.changes) {
+                auto current = [&](const wchar_t* section, const wchar_t* key) { return ini(config.c_str(), section, key, L""); };
+                for (const auto& ch : themepack::forCurrent(pack.changes, current)) { // the user's tray widgets on the bar stay
                     writeConfigValue(config.c_str(), ch.section.c_str(), ch.key.c_str(), ch.value.c_str());
                 }
             }

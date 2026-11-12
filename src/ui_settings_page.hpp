@@ -312,16 +312,23 @@ private:
         if (!themepack::trim(editAuthor).empty()) ini += "author=" + utf8(themepack::trim(editAuthor)) + "\n";
         if (!themepack::trim(editDescription).empty()) ini += "description=" + utf8(themepack::trim(editDescription)) + "\n";
         ini += "\n[appearance]\npalette=" + utf8(builtIn ? palette : std::wstring(L"custom")) + "\n";
-        for (const auto& [section, key] : themepack::allowedKeys()) {
-            if (std::wstring(section) != L"appearance" || std::wstring(key) == L"palette") continue;
-            const auto* field = appearanceField(key);
-            if (!field) continue;
-            bool colour = field->key == L"background" || field->key == L"foreground" || field->key == L"accent" || field->key == L"muted";
-            if (colour && builtIn) continue;
-            auto value = read(L"appearance", field->key, field->fallback);
-            if (!colour && value == field->fallback) continue;
-            if (!valid(*field, value)) continue;
-            ini += utf8(field->key) + "=" + utf8(value) + "\n";
+        for (const wchar_t* part : {L"appearance", L"clock", L"launcher", L"windows"}) { // [wallpapers] is written below
+            std::string lines;
+            for (const auto& [section, key] : themepack::allowedKeys()) {
+                if (std::wstring(section) != part || std::wstring(key) == L"palette") continue;
+                const auto* field = themepack::fieldFor(section, key);
+                if (!field) continue;
+                bool colour = field->key == L"background" || field->key == L"foreground" || field->key == L"accent" || field->key == L"muted";
+                if (colour && builtIn) continue;
+                auto value = read(section, field->key, field->fallback);
+                if (field->key == L"panelOrder") value = themepack::withoutWidgets(value); // the tray widgets on the bar are the user's
+                if (field->key == L"panelZones") value = themepack::coreZones(value);
+                if (!colour && value == field->fallback) continue;
+                if (!valid(*field, value)) continue;
+                lines += utf8(field->key) + "=" + utf8(value) + "\n";
+            }
+            if (std::wstring(part) == L"appearance") ini += lines;
+            else if (!lines.empty()) ini += "\n[" + utf8(part) + "]\n" + lines;
         }
         std::error_code error;
         std::filesystem::path root = userThemes(), folder = root / folderNameFor(name);
@@ -402,7 +409,7 @@ private:
         for (size_t index = 0; index < packs.size(); ++index) {
             bool all = packs[index].problem.empty() && !packs[index].changes.empty();
             for (const auto& change : packs[index].changes)
-                if (all && !sameValue(read(change.section, change.key, L"\x01"), change.value)) all = false;
+                if (all && !themepack::sameAsTheme(change.section, change.key, read(change.section, change.key, L"\x01"), change.value)) all = false;
             themeOn[index] = all;
         }
     }
@@ -473,7 +480,8 @@ private:
         return true;
     }
     void applyChanges(const std::vector<themepack::Change>& changes, const std::wstring& origin) {
-        for (const auto& change : changes) queue(change.section, change.key, change.value, origin);
+        auto current = [&](const wchar_t* section, const wchar_t* key) { return read(section, key, L""); };
+        for (const auto& change : themepack::forCurrent(changes, current)) queue(change.section, change.key, change.value, origin); // the user's tray widgets on the bar stay
         markThemes();
     }
     void themeActivate(const Field& field) {

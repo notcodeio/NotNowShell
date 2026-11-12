@@ -44,13 +44,27 @@ glass=0                          ; 0 | 1 (experimental blur, Windows 11)
 danger=EB5C5C                    ; the red of power buttons, errors and a low battery
 warning=FAC24D                   ; the amber of safe mode
 monoFont=Cascadia Mono           ; the code font (empty = automatic); an installed font name
-textScale=100                    ; 85-130: text size of all windows, the panel and the tray
-density=normal                   ; compact | normal | roomy: height of list rows (launcher, settings, menus, clipboard, Files) and the size of the workspace and task cells of the panel
+panelIslands=1                   ; 0 | 1: the bar is drawn as separate floating plates
+panelLogoText=ARC                ; the word beside the logo (at most 14 characters; empty = only the diamond)
+panelLogoPos=0                   ; 0-100: where the logo sits in its field (0 left .. 100 right)
+settingsOpacity=100              ; 85-100: the Settings window
+
+[clock]
+seconds=0                        ; 0 | 1
+date=1                           ; 0 | 1
+color=0                          ; 0 text colour | 1 accent | 2 muted
+
+[launcher]
+width=560                        ; 420-900
+iconShape=original               ; original | round | square | custom
+iconRadius=25                    ; 0-50 (% of the icon, custom only)
 
 [windows]
 corners=round                    ; system | round | small | square: corners of the windows
 inactiveOpacity=92               ; 50-100: windows not in front let the wallpaper through (100 = solid)
 gap=12                           ; 0-100: space between tiled windows
+activeBorder=1                   ; 0 | 1: the frame around the window in front (in the accent colour)
+borderWidth=2                    ; 1-4
 
 [wallpapers]
 default=wall.jpg                 ; a file inside this folder; no paths, no ..
@@ -59,6 +73,8 @@ fit=fill                         ; fill | fit | stretch | center
 Readability: whatever the colours in a pack, text stays readable. When a theme is loaded, `foreground`, `muted`, `accent`, `danger` and `warning` are moved to at least 4.5:1 against `background` (the WCAG AA level for normal text), and secondary text drawn at 72 % of the text colour is made stronger if it would fall below that. Only the lightness changes; the hue and saturation of every colour stay, so a pack keeps its look. A muted grey that is meant to be barely visible will therefore come out a little lighter (on a dark background) or darker (on a light one) than written.
 
 A look (the `look-*` packs that ship) is a pack that sets colours, the panel and the windows together and keeps the user's wallpaper.
+
+What a theme never changes (owner, 12.11.2026): the text size and row density (`textScale`, `density`: the user's comfort, not a style; a pack that names them is applied without them), and the tray widgets the user pulled out onto the panel (`w-sound`, `w-quick`... in `panelOrder`). A pack's `panelOrder` is read without widgets and its `panelZones` without their letters (only the first seven: logo, spaces, tasks, mode, tray, clock, title). On applying, each widget of the user keeps its place next to the part it stood beside (before the part it preceded when the theme lacks the one it followed, else before the tray) and takes that part's zone; a theme still counts as the current one when only the widgets differ. "Create your own theme" does not write widgets either. Code: `themepack::forCurrent`, `mergePanelOrder`, `mergePanelZones`.
 Every key is optional. Only the keys above are read, each one is checked by the same rules as the Settings window; a value that does not pass makes the pack show "Cannot be applied" in the gallery and nothing from it is written. Text may be UTF-8 (with or without BOM), UTF-16 with BOM, or the ANSI code page; the file may be at most 64 KB. Lines starting with `;` or `#` are comments.
 
 ## What applying does
@@ -75,7 +91,7 @@ The mode Windows had is remembered the first time (when the switch is turned on,
 `src/theme_pack.hpp` (scan, parse, validate), `src/theme_preview.hpp` (thumbnails), the Themes page in `src/ui_settings_page.hpp`; tests: `tests/theme_pack_tests.hpp` (format and refusals) and the Themes block of `tests/settings_accessibility.hpp` (apply, undo, broken pack).
 
 ## Making a theme in the program
-Settings > Themes > "Create your own theme from the current look…" opens the editor: a small picture of a desktop at the top follows the colours below it, which are the Appearance fields themselves (so the whole shell restyles while you edit; text size and density too). Fill in a name (author and description are optional), tick "Put a copy of the current wallpaper into the theme" if you want the picture in the pack, and press "Save as a theme pack". The pack goes to your themes folder (`<name>\theme.ini` and `preview.png`, drawn by the program), and appears in the list at once. Only what makes the look different is written: the four colours (palette=custom) or the name of the built-in palette, plus every other look key that is not at its default. The order of the panel parts (`panelOrder`) goes in too when it is not the default. If a pack of the same name is already in your folder, Save does not write anything and shows two rows: "replace it" (the old folder is deleted first) or "keep both" (the new pack gets `-2`, `-3`...). Copy the folder to share it (or, later, upload it to the Steam Workshop).
+Settings > Themes > "Create your own theme from the current look…" opens the editor: a small picture of a desktop at the top follows the colours below it, which are the Appearance fields themselves (so the whole shell restyles while you edit; text size and density too). Fill in a name (author and description are optional), tick "Put a copy of the current wallpaper into the theme" if you want the picture in the pack, and press "Save as a theme pack". The pack goes to your themes folder (`<name>\theme.ini` and `preview.png`, drawn by the program), and appears in the list at once. Only what makes the look different is written: the four colours (palette=custom) or the name of the built-in palette, plus every other theme key that is not at its default, in its own section (`[clock]`, `[launcher]`, `[windows]` too; text size and density never). The order of the panel parts (`panelOrder`, without the tray widgets) goes in too when it is not the default. If a pack of the same name is already in your folder, Save does not write anything and shows two rows: "replace it" (the old folder is deleted first) or "keep both" (the new pack gets `-2`, `-3`...). Copy the folder to share it (or, later, upload it to the Steam Workshop).
 
 ## The shape of the panel (keys a theme may carry)
 `panelLength=full|content|percent` (with `panelLengthPercent=30-100`) makes the bar as long as the edge, as long as its parts need, or a share of the edge; `panelAlign=start|center|end` says where a shorter bar sits; `panelHidden=` lists the parts that are not shown (`logo,spaces,tasks,mode,tray,clock`); `panelRadius` goes up to 100 (above half the bar thickness the ends are fully round). The band along the edge stays reserved for the panel as before, so windows never go under the empty sides. Edit mode (right click on the panel > Edit panel) has the same controls in its right-click menu.

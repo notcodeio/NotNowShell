@@ -17,7 +17,8 @@ static std::vector<themepack::Change> editThemeBackup;
 static int editThemeNow = -1, editThemeOriginal = -1; // the picked one and the one the INI describes (-1: neither is in the list)
 static std::vector<themepack::Change> themeChangesOf(const ThemeChoice& choice) {
     std::vector<themepack::Change> changes;
-    if (choice.pack) return choice.pack->changes;
+    if (choice.pack) // the user's tray widgets on the bar stay where they are (theme_pack.hpp, forCurrent)
+        return themepack::forCurrent(choice.pack->changes, [](const wchar_t* section, const wchar_t* key) { return ini(host.config, section, key, L""); });
     changes.push_back({L"appearance", L"palette", choice.palette});
     for (auto& [key, value] : preferences::themeBundle(choice.palette)) changes.push_back({L"appearance", key, value});
     if (choice.palette == L"aether") { // the one palette that carries its colours in the four keys
@@ -480,7 +481,7 @@ static void loadEditThemes() {
     editThemeOriginal = -1;
     auto same = [&](const themepack::Change& change) {
         const auto* field = themepack::fieldFor(change.section.c_str(), change.key.c_str());
-        return themepack::lower(ini(host.config, change.section.c_str(), change.key.c_str(), field ? field->fallback.c_str() : L"")) == themepack::lower(change.value);
+        return themepack::sameAsTheme(change.section, change.key, ini(host.config, change.section.c_str(), change.key.c_str(), field ? field->fallback.c_str() : L""), change.value);
     };
     for (size_t i = 4; i < editThemes.size() && editThemeOriginal < 0; ++i)
         if (std::all_of(editThemes[i].pack->changes.begin(), editThemes[i].pack->changes.end(), same)) editThemeOriginal = (int)i;

@@ -8,6 +8,9 @@
 //   [theme]       name=, author=, description=, name.ru=, description.ru=   (shown in the gallery; the folder name stands in for a missing name)
 //   [appearance]  palette= background= foreground= accent= muted= font= panelOpacity= popupOpacity= panelHeight= panelMargin=
 //                 panelRadius= panelPosition= glass= panelOrder=logo,spaces,tasks,mode,tray,clock (any order of the six parts) panelHidden=<parts not shown> panelLength=full|content|percent panelLengthPercent= panelAlign=start|center|end
+//                 panelZones= panelTitleWidth= panelTitleColor= panelIslands= panelLogoText= panelLogoPos= settingsOpacity= danger= warning= monoFont=
+//   [clock]       seconds= date= color=        [launcher] width= iconShape= iconRadius=
+//   [windows]     corners= inactiveOpacity= gap= activeBorder= borderWidth=
 //   [wallpapers]  default=<file name in the pack folder>  fit=fill|fit|stretch|center
 // Only the keys above are ever written to the user's INI, each one checked by the settings' own validator (preferences::valid);
 // anything else in the file is ignored. Folders searched: the one next to the program (shipped themes) and `themes` next to the
@@ -42,18 +45,6 @@ struct Pack {
     }
 };
 inline constexpr size_t MaxIniBytes = 64 * 1024, MaxPacks = 200, MaxPreviewBytes = 2 * 1024 * 1024, MaxWallpaperBytes = 64u * 1024 * 1024;
-// The keys a theme may set: section, key (spelled as the settings spell them).
-inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys() {
-    static const std::vector<std::pair<const wchar_t*, const wchar_t*>> keys = {
-        {L"appearance", L"palette"},      {L"appearance", L"background"},   {L"appearance", L"foreground"}, {L"appearance", L"accent"},
-        {L"appearance", L"muted"},        {L"appearance", L"font"},         {L"appearance", L"panelOpacity"}, {L"appearance", L"popupOpacity"},
-        {L"appearance", L"panelHeight"},  {L"appearance", L"panelMargin"},  {L"appearance", L"panelRadius"}, {L"appearance", L"panelPosition"},
-        {L"appearance", L"glass"},        {L"appearance", L"danger"},       {L"appearance", L"warning"},      {L"appearance", L"monoFont"},
-        {L"appearance", L"textScale"},    {L"appearance", L"density"},      {L"appearance", L"panelOrder"},   {L"appearance", L"panelHidden"}, {L"appearance", L"panelZones"}, {L"appearance", L"panelTitleWidth"}, {L"appearance", L"panelTitleColor"}, {L"appearance", L"panelLength"},
-        {L"appearance", L"panelLengthPercent"}, {L"appearance", L"panelAlign"}, {L"wallpapers", L"default"},
-        {L"wallpapers", L"fit"},          {L"windows", L"corners"},        {L"windows", L"inactiveOpacity"}, {L"windows", L"gap"}};
-    return keys;
-}
 inline std::wstring lower(std::wstring text) {
     for (auto& c : text) c = (wchar_t)towlower(c);
     return text;
@@ -63,6 +54,131 @@ inline std::wstring trim(const std::wstring& text) {
     while (first < last && iswspace(text[first])) ++first;
     while (last > first && iswspace(text[last - 1])) --last;
     return text.substr(first, last - first);
+}
+// The keys a theme may set: section, key (spelled as the settings spell them).
+inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys() {
+    static const std::vector<std::pair<const wchar_t*, const wchar_t*>> keys = {
+        {L"appearance", L"palette"},      {L"appearance", L"background"},   {L"appearance", L"foreground"}, {L"appearance", L"accent"},
+        {L"appearance", L"muted"},        {L"appearance", L"font"},         {L"appearance", L"panelOpacity"}, {L"appearance", L"popupOpacity"},
+        {L"appearance", L"panelHeight"},  {L"appearance", L"panelMargin"},  {L"appearance", L"panelRadius"}, {L"appearance", L"panelPosition"},
+        {L"appearance", L"glass"},        {L"appearance", L"danger"},       {L"appearance", L"warning"},      {L"appearance", L"monoFont"},
+        {L"appearance", L"panelOrder"},   {L"appearance", L"panelHidden"},  {L"appearance", L"panelZones"},   {L"appearance", L"panelTitleWidth"}, {L"appearance", L"panelTitleColor"}, {L"appearance", L"panelLength"},
+        {L"appearance", L"panelLengthPercent"}, {L"appearance", L"panelAlign"}, {L"appearance", L"panelIslands"}, {L"appearance", L"panelLogoText"},
+        {L"appearance", L"panelLogoPos"}, {L"appearance", L"settingsOpacity"}, {L"clock", L"seconds"},    {L"clock", L"date"},
+        {L"clock", L"color"},             {L"launcher", L"width"},          {L"launcher", L"iconShape"},      {L"launcher", L"iconRadius"},
+        {L"wallpapers", L"default"},      {L"wallpapers", L"fit"},          {L"windows", L"corners"},         {L"windows", L"inactiveOpacity"},
+        {L"windows", L"gap"},             {L"windows", L"activeBorder"},    {L"windows", L"borderWidth"}};
+    // Not theme keys (owner, 12.11.2026): `textScale` and `density` are the user's comfort, not a style; a pack that names
+    // them is applied without them. The tray widgets pulled onto the panel stay the user's too (see `forCurrent`).
+    return keys;
+}
+// ---- The panel parts of a theme and the user's tray widgets ------------------------------------------------------
+// `panelOrder` may list tray widgets pulled out onto the bar (`w-sound`, ...: panel_layout.hpp), and `panelZones` holds a
+// letter for each of them after the seven of the bar's own parts. Those widgets are the user's (owner, 12.11.2026): a
+// theme orders and zones only logo, spaces, tasks, mode, tray, clock and title. A pack's order is read without widgets and
+// its zones without the widget letters; when it is applied, `forCurrent` puts the user's widgets back next to the part they
+// stood beside (before the tray when that part is not in the theme's order) and gives each the zone of that part.
+inline constexpr size_t CoreParts = 7; // logo, spaces, tasks, mode, tray, clock, title: the first letters of panelZones
+inline const wchar_t* const* partNames() { // the order of panel::blockName (panel_layout.hpp); tests check they agree
+    static const wchar_t* names[] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock", L"title",
+                                     L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system"};
+    return names;
+}
+inline constexpr size_t PartCount = 14;
+inline const wchar_t* DefaultPanelOrder = L"logo,spaces,tasks,mode,tray,clock";
+inline bool widgetPart(const std::wstring& word) { return word.size() > 2 && word[0] == L'w' && word[1] == L'-'; }
+inline std::vector<std::wstring> splitOrder(const std::wstring& text) {
+    std::vector<std::wstring> words;
+    for (size_t from = 0; from <= text.size();) {
+        size_t to = text.find_first_of(L",; ", from);
+        if (to == std::wstring::npos) to = text.size();
+        auto word = lower(text.substr(from, to - from));
+        if (!word.empty() && std::find(words.begin(), words.end(), word) == words.end()) words.push_back(word);
+        from = to + 1;
+    }
+    return words;
+}
+inline std::wstring joinOrder(const std::vector<std::wstring>& words) {
+    std::wstring text;
+    for (const auto& word : words) text += (text.empty() ? L"" : L",") + word;
+    return text;
+}
+inline std::wstring withoutWidgets(const std::wstring& order) {
+    auto words = splitOrder(order);
+    words.erase(std::remove_if(words.begin(), words.end(), widgetPart), words.end());
+    return joinOrder(words);
+}
+inline std::wstring coreZones(const std::wstring& zones) { return zones.substr(0, std::min(zones.size(), CoreParts)); }
+// The theme's order with the user's widgets put back. An order without widgets on either side comes back as the theme wrote it.
+inline std::wstring mergePanelOrder(const std::wstring& user, const std::wstring& theme) {
+    auto mine = splitOrder(user);
+    auto result = splitOrder(withoutWidgets(theme));
+    if (std::none_of(mine.begin(), mine.end(), widgetPart)) return withoutWidgets(theme);
+    if (result.empty()) result = splitOrder(DefaultPanelOrder);
+    for (size_t index = 0; index < mine.size(); ++index) {
+        if (!widgetPart(mine[index])) continue;
+        auto at = result.end();
+        bool placed = false;
+        if (index > 0) { // after the part (or widget, already placed) it followed
+            auto before = std::find(result.begin(), result.end(), mine[index - 1]);
+            if (before != result.end()) at = before + 1, placed = true;
+        }
+        for (size_t next = index + 1; !placed && next < mine.size(); ++next) // or before the part it preceded
+            if (!widgetPart(mine[next])) {
+                auto after = std::find(result.begin(), result.end(), mine[next]);
+                if (after != result.end()) at = after, placed = true;
+                break;
+            }
+        if (!placed) at = std::find(result.begin(), result.end(), std::wstring(L"tray")); // the end when the theme has no tray
+        result.insert(at, mine[index]);
+    }
+    return joinOrder(result);
+}
+// The theme's zones for the bar's own parts; each widget of `order` (already merged) takes the zone of the part before it
+// (or after it, at the start). Empty theme zones stay empty: the classic bar places widgets by the order alone.
+inline std::wstring mergePanelZones(const std::wstring& order, const std::wstring& theme) {
+    auto zones = coreZones(theme);
+    auto words = splitOrder(order);
+    if (zones.empty() || std::none_of(words.begin(), words.end(), widgetPart)) return zones;
+    static const wchar_t classic[] = L"llcrrrr"; // panel::parseZones fills missing letters the same way
+    auto indexOf = [](const std::wstring& word) {
+        for (size_t i = 0; i < PartCount; ++i)
+            if (word == partNames()[i]) return (int)i;
+        return -1;
+    };
+    std::wstring letters(PartCount, L'r');
+    for (size_t i = 0; i < CoreParts; ++i) letters[i] = i < zones.size() ? (wchar_t)towlower(zones[i]) : classic[i];
+    for (size_t at = 0; at < words.size(); ++at) {
+        int part = indexOf(words[at]);
+        if (part < (int)CoreParts) continue;
+        int beside = -1; // (`near` is a Windows macro)
+        for (size_t back = at; back-- > 0 && beside < 0;) beside = indexOf(words[back]); // widgets before were set already
+        for (size_t next = at + 1; next < words.size() && beside < 0; ++next)
+            if (!widgetPart(words[next])) beside = indexOf(words[next]);
+        if (beside >= 0) letters[(size_t)part] = letters[(size_t)beside];
+    }
+    return letters;
+}
+// The changes of a pack as they go into this user's INI: the widgets of the current panelOrder are kept (see above).
+// `read(section, key)` returns the value in the INI now.
+template <class Read> std::vector<Change> forCurrent(std::vector<Change> changes, Read read) {
+    std::wstring order;
+    bool hasOrder = false;
+    for (auto& change : changes)
+        if (change.section == L"appearance" && change.key == L"panelOrder") {
+            change.value = order = mergePanelOrder(read(L"appearance", L"panelOrder"), change.value);
+            hasOrder = true;
+        }
+    if (!hasOrder) order = read(L"appearance", L"panelOrder");
+    for (auto& change : changes)
+        if (change.section == L"appearance" && change.key == L"panelZones") change.value = mergePanelZones(order, change.value);
+    return changes;
+}
+// True when the INI value `current` already says what the theme's `value` says (widgets and their zones aside).
+inline bool sameAsTheme(const std::wstring& section, const std::wstring& key, const std::wstring& current, const std::wstring& value) {
+    if (section == L"appearance" && key == L"panelOrder") return lower(withoutWidgets(current)) == lower(withoutWidgets(value));
+    if (section == L"appearance" && key == L"panelZones") return lower(coreZones(current)) == lower(coreZones(value));
+    return lower(current) == lower(value);
 }
 // UTF-16LE with BOM, UTF-8 (with or without BOM) or, when that is not valid UTF-8, the ANSI code page.
 inline std::wstring decode(const std::string& bytes) {
@@ -182,6 +298,8 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
             continue;
         }
         if (!field || !(preferences::valid(*field, value) || (std::wstring(key) == L"palette" && value == L"custom"))) { pack.problem = std::wstring(L"invalid value: ") + key; continue; }
+        if (std::wstring(key) == L"panelOrder" && (value = withoutWidgets(value)).empty()) continue; // the tray widgets on the bar are the user's
+        if (std::wstring(key) == L"panelZones") value = coreZones(value);
         if (field->kind == preferences::Kind::Color && std::wstring(key) != L"danger" && std::wstring(key) != L"warning") colours = true; // danger/warning alone keep the palette
         pack.changes.push_back({section, field->key, value});
     }

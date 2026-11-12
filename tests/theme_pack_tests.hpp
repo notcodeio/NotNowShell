@@ -69,11 +69,53 @@ template <class Check> void runThemePackTests(Check check) {
     write(root / L"look" / L"a" / L"theme.ini", "[appearance]\ndanger=CC2222\nwarning=DDAA00\ntextScale=115\ndensity=roomy\nmonoFont=Consolas\n");
     write(root / L"look" / L"b" / L"theme.ini", "[appearance]\ntextScale=200\ndensity=huge\ndanger=red\n");
     auto looks = tp::scan({{root / L"look", true}});
-    check(looks.size() == 2 && looks[0].problem.empty() && looks[0].changes.size() == 5 && has(looks[0], L"textScale", L"115") && has(looks[0], L"density", L"roomy") &&
-              has(looks[0], L"monoFont", L"Consolas") && has(looks[0], L"danger", L"CC2222"),
-          "text size, density, danger, warning and the code font are theme keys");
+    check(looks.size() == 2 && looks[0].problem.empty() && looks[0].changes.size() == 3 && has(looks[0], L"monoFont", L"Consolas") &&
+              has(looks[0], L"danger", L"CC2222") && has(looks[0], L"warning", L"DDAA00"),
+          "danger, warning and the code font are theme keys");
+    check(absent(looks[0], L"textScale") && absent(looks[0], L"density"), "text size and density are the user's: a pack that names them is applied without them");
     check(absent(looks[0], L"palette"), "danger and warning alone do not switch to own colours");
-    check(looks[1].problem.size() && looks[1].changes.empty(), "a text size of 200 %, an unknown density and a colour name are refused");
+    check(looks[1].problem.size() && looks[1].changes.empty(), "a colour name is refused (text size and density are not read at all)");
+    // ---- keys added 12.11.2026: islands, logo word, clock, launcher, window frame, settings opacity
+    write(root / L"more" / L"a" / L"theme.ini",
+          "[appearance]\npanelIslands=1\npanelLogoText=ARC\npanelLogoPos=50\nsettingsOpacity=90\n[clock]\nseconds=1\ndate=0\ncolor=2\n"
+          "[launcher]\nwidth=700\niconShape=round\niconRadius=30\nmaxResults=12\n[windows]\nactiveBorder=0\nborderWidth=3\nlayout=grid\n");
+    write(root / L"more" / L"b" / L"theme.ini", "[appearance]\npanelLogoText=FIFTEEN-LETTERS\n");
+    write(root / L"more" / L"c" / L"theme.ini", "[windows]\nborderWidth=9\n");
+    auto more = tp::scan({{root / L"more", true}});
+    check(more.size() == 3 && more[0].problem.empty() && more[0].changes.size() == 12 && has(more[0], L"panelIslands", L"1") && has(more[0], L"panelLogoText", L"ARC") &&
+              has(more[0], L"seconds", L"1") && has(more[0], L"color", L"2") && has(more[0], L"iconShape", L"round") && has(more[0], L"borderWidth", L"3") &&
+              more[0].value(L"launcher", L"width") == L"700" && more[0].value(L"windows", L"activeBorder") == L"0",
+          "islands, the logo word and place, clock, launcher look, window frame and settings opacity are theme keys");
+    check(absent(more[0], L"maxResults") && absent(more[0], L"layout"), "how many results the launcher shows and the tiling layout stay the user's");
+    check(more.size() == 3 && more[1].problem.size() && more[2].problem.size(), "a logo word over 14 characters and a frame of 9 px are refused");
+    // ---- the tray widgets the user pulled onto the bar stay the user's (owner, 12.11.2026)
+    for (size_t i = 0; i < tp::PartCount; ++i) check(std::wstring(tp::partNames()[i]) == panel::blockName((panel::Block)i), "theme_pack knows the panel parts in panel_layout's order");
+    write(root / L"bar" / L"a" / L"theme.ini", "[appearance]\npanelOrder=clock,w-sound,tray,logo\npanelZones=rrrlcclrr\n");
+    write(root / L"bar" / L"b" / L"theme.ini", "[appearance]\npanelOrder=w-sound\n");
+    auto bars = tp::scan({{root / L"bar", true}});
+    check(bars.size() == 2 && bars[0].problem.empty() && bars[0].value(L"appearance", L"panelOrder") == L"clock,tray,logo" && bars[0].value(L"appearance", L"panelZones") == L"rrrlccl",
+          "a pack's order is read without tray widgets and its zones without their letters");
+    check(bars.size() == 2 && absent(bars[1], L"panelOrder"), "an order of widgets only sets nothing");
+    check(tp::mergePanelOrder(L"", L"clock,tray,logo") == L"clock,tray,logo" && tp::mergePanelOrder(L"logo,spaces,tasks,mode,tray,clock", L"tray,clock") == L"tray,clock",
+          "without widgets the theme's order goes in as written");
+    check(tp::mergePanelOrder(L"logo,spaces,tasks,w-sound,w-battery,mode,tray,clock", L"clock,tray,mode,tasks,spaces,logo") == L"clock,tray,mode,tasks,w-sound,w-battery,spaces,logo",
+          "widgets keep their place after the part they followed, in their own order");
+    check(tp::mergePanelOrder(L"w-quick,logo,spaces,tasks,mode,tray,clock", L"clock,tasks,logo") == L"clock,tasks,w-quick,logo",
+          "a widget at the start goes before the part it preceded");
+    check(tp::mergePanelOrder(L"logo,title,w-network,tasks,tray,clock", L"logo,tasks,tray,clock") == L"logo,w-network,tasks,tray,clock" &&
+              tp::mergePanelOrder(L"title,w-network", L"logo,tasks,tray,clock") == L"logo,tasks,w-network,tray,clock",
+          "a widget whose earlier neighbour the theme lacks goes before its later one, or else before the tray");
+    check(tp::mergePanelOrder(L"logo,w-sound,tray", L"") == L"logo,w-sound,spaces,tasks,mode,tray,clock", "the default order (an empty theme value) keeps the widgets too");
+    check(tp::mergePanelZones(L"logo,w-sound,tasks,tray,clock", L"lcrrr") == L"lcrrrrrrrrlrrr", "a widget takes the zone of the part before it");
+    check(tp::mergePanelZones(L"w-quick,logo,tasks", L"cllll") == L"cllllrrrrrrrcr", "a widget at the start takes the zone of the part after it");
+    check(tp::mergePanelZones(L"logo,w-sound", L"") == L"" && tp::mergePanelZones(L"logo,tasks", L"lcr") == L"lcr", "no theme zones stay none; no widgets, the zones as written");
+    auto merged = tp::forCurrent({{L"appearance", L"panelOrder", L"clock,tray,logo"}, {L"appearance", L"panelZones", L"lccrrrr"}, {L"appearance", L"accent", L"112233"}},
+                                 [](const wchar_t*, const wchar_t* key) { return std::wstring(std::wstring(key) == L"panelOrder" ? L"logo,w-sound,tray,clock" : L""); });
+    check(merged.size() == 3 && merged[0].value == L"clock,tray,logo,w-sound" && merged[1].value == L"lccrrrrrrrlrrr" && merged[2].value == L"112233",
+          "applying a pack keeps the user's widgets in order and zones and leaves other keys alone");
+    check(tp::sameAsTheme(L"appearance", L"panelOrder", L"clock,tray,logo,w-sound", L"clock,tray,logo") && tp::sameAsTheme(L"appearance", L"panelZones", L"lccrrrrrrrlrrr", L"lccrrrr") &&
+              !tp::sameAsTheme(L"appearance", L"panelOrder", L"tray,clock,logo", L"clock,tray,logo"),
+          "a theme is still the current one when only the widgets differ");
     write(root / L"look" / L"c" / L"theme.ini", "[appearance]\npalette=custom\nbackground=102030\n");
     check(tp::scan({{root / L"look", true}})[2].problem.empty(), "palette=custom is a valid palette name (what the editor writes)");
     // ---- flat files and encodings
