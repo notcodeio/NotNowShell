@@ -416,9 +416,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             box = D2D1::RectF(box.left + 1 * s, box.top + 1 * s, box.right - 1 * s, box.bottom - 1 * s);
             dc->SetTransform(shiftOf((panel::Block)i));
             bool held = p->dragBlock == i || editSelected==i;
-            render::fillRound(dc, box, ui::radius::Button * s, render::color(t.accent, held ? .24f : .07f));
-            render::strokeRound(dc, D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), ui::radius::Button * s,
-                                render::color(t.accent, held ? .95f : .45f), 1.f);
+            // Parts stay as they are (no frames, owner 13.11.2026); only the one picked or in the hand is tinted, softly.
+            if (held) render::fillRound(dc, box, ui::radius::Button * s, render::color(t.accent, .16f));
             if (i == (int)panel::Block::Tray) {
                 auto chips = trayChips(p);
                 if (chips.empty())
@@ -427,9 +426,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 for (size_t c = 0; c < chips.size(); ++c) { // the tray widgets: drag one along the row to put it elsewhere
                     bool held = (int)c == p->dragChip || (int)c == editChip;
                     auto chip = render::rect(chips[c]);
-                    render::fillRound(dc, chip, ui::radius::Button * s, render::color(t.accent, held ? .34f : .16f));
-                    render::strokeRound(dc, D2D1::RectF(chip.left + .5f, chip.top + .5f, chip.right - .5f, chip.bottom - .5f), ui::radius::Button * s,
-                                        render::color(t.accent, held ? .95f : .5f), 1.f);
+                    render::fillRound(dc, chip, ui::radius::Button * s, render::color(t.accent, held ? .26f : .08f));
                     render::text(dc, write, widgetLabel(widgetOrder[c]), chips[c], face, ui::font::scaled(10.5f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                                  render::color(t.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
