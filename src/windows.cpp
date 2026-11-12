@@ -2045,6 +2045,7 @@ static void reapplyRules() {
 }
 static void configure() {
     bool wasRibbon = (ribbonTiling || groupTiling) && tiling;
+    bool wasTiling = configuredOnce && tiling;
     auto h = &host;
     includeProcesses = ini(h->config, L"windows", L"includeProcesses");
     excludeProcesses = ini(h->config, L"windows", L"excludeProcesses");
@@ -2074,8 +2075,9 @@ static void configure() {
     gridColumns = sharesFrom(ini(h->config, L"windows", L"gridColumns", L""));
     gridRows = sharesFrom(ini(h->config, L"windows", L"gridRows", L""));
     tiling = GetPrivateProfileIntW(L"windows", L"tiling", 1, h->config) != 0;
+    configuredOnce = true;
+    if (tiling && !wasTiling) checkLayoutConflict(); // tiling starts or was switched on: one look at the other programs
     auto configured = ini(h->config, L"windows", L"layout", L"master");
-    bool wasTiling = configuredOnce && tiling;
     smartTiling = configured == L"smart";
     ribbonTiling = configured == L"ribbon";
     groupTiling = configured == L"groups";
@@ -2105,8 +2107,6 @@ static void configure() {
         pad.heightPercent = height;
     }
     floatClasses = ini(h->config, L"windows", L"floatClasses", L"ConsoleWindowClass;TaskManagerWindow");
-    configuredOnce = true;
-    if (tiling && !wasTiling) checkLayoutConflict(); // tiling starts or was switched on: one look at the other programs
     gameFloat = GetPrivateProfileIntW(L"windows", L"gameFloat", 1, h->config) != 0;
     autoMinimizeGames = GetPrivateProfileIntW(L"windows", L"autoMinimizeGames", 0, h->config) != 0;
     UnfocusedGraceMs = (ULONGLONG)number(h->config, L"windows", L"unfocusedGraceMs", 4000, 0, 60000);
@@ -2411,6 +2411,8 @@ extern "C" __declspec(dllexport) BOOL ExecuteGroupCommand(const groupui::Request
 }
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
+    if (conflictWorker.joinable()) conflictWorker.join();
+    configuredOnce = false;
     tilePump.stop();
     resizePump.stop();
     KillTimer(sink, TileTimer);
@@ -2441,8 +2443,6 @@ extern "C" __declspec(dllexport) void Stop() {
             giveBack(c);
             RemovePropW(c.w, L"NotNow.Generation");
             forget(c.w);
-    if (conflictWorker.joinable()) conflictWorker.join();
-    configuredOnce = false;
         }
     clients.clear();
     for (auto& pad : pads) {

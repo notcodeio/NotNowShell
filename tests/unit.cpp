@@ -1605,8 +1605,8 @@ int main() {
     runSafeModeTests(check);
     runSnapTests(check);
     runThemePackTests(check);
-    runLivePauseTests(check);
     runDiagnosticsTests(check);
+    runLivePauseTests(check);
     runTextFieldTests(check);
     runSysmonTests(check);
     runSnipTests(check);
