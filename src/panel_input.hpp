@@ -488,7 +488,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (carried) {
                     bool island = std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files) != blockOrder.end();
                     if (explorerButton(p, dropped)) { // the Explorer button leaves the window strip (a part of its own), or comes back to it
-                        bool onStrip = PtInRect(&p->layout.block[(int)panel::Block::Tasks], pt) != 0;
+                        // On the strip = over the run of buttons (a little beyond its ends) and inside the bar. The empty rest of the
+                        // strip counts as outside: the Explorer button is let go there to become an island.
+                        RECT run{};
+                        for (auto& r : p->taskRects) UnionRect(&run, &run, &r);
+                        int slack = MulDiv(14, p->dpi, 96);
+                        InflateRect(&run, slack, slack);
+                        bool onStrip = PtInRect(&run, pt) && PtInRect(&p->layout.bar, pt);
                         if (!island && !onStrip) { setFilesDetached(p, true, &pt); return 0; }
                         if (island && onStrip) { setFilesDetached(p, false, nullptr); return 0; }
                     }
@@ -525,6 +531,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     } else if (isPinProxy(p->tasks[i])) {
                         p->preview.hideNow();
                         launchPin(pinIndexOfProxy(p->tasks[i]));
+                    } else if (GetKeyState(VK_SHIFT) < 0) { // Shift+click: a new window of the program, as in the Windows taskbar
+                        p->preview.hideNow();
+                        if (auto pinned = p->pinOf.find(p->tasks[i]); pinned != p->pinOf.end()) launchPin(pinned->second);
+                        else newInstanceOf(p->tasks[i]);
+                    } else if (GetKeyState(VK_CONTROL) < 0 && windowsOf(p, p->tasks[i]).size() > 1) { // Ctrl+click: the next window of the group
+                        auto& members = windowsOf(p, p->tasks[i]);
+                        size_t next = 0;
+                        for (size_t k = 0; k < members.size(); ++k) if (isForegroundRoot(members[k])) next = k + 1;
+                        p->preview.hideNow();
+                        activateTask(members[next % members.size()]);
                     } else if (previewOn && windowsOf(p, p->tasks[i]).size() > 1) {
                         // Several windows behind one button: the click opens the thumbnails (a choice, as in Windows).
                         RECT window{}, anchor = p->taskRects[i];
