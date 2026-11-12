@@ -1,5 +1,6 @@
 #include "../src/skin.hpp"
 #include "../src/icon_pixels.hpp"
+#include "../src/windows_mode.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -177,6 +178,48 @@ int main() {
             check(halfAlpha[3] == 128 && halfAlpha[2] > 100 && halfAlpha[2] <= 128, "alpha is kept, colour stays premultiplied");
         }
         check(!skin::seedFromPixels(nullptr, 10, 10).valid && !skin::seedFromPixels(nullptr, 0, 0).valid, "empty input");
+        // Windows dark/light mode that follows the theme (windows_mode.hpp): only a test branch of the registry is written
+        {
+            using winmode::Mode;
+            check(winmode::modeOf(L"light", L"") == Mode::Light, "light palette asks for light");
+            check(winmode::modeOf(L"aether", L"") == Mode::Dark, "aether asks for dark");
+            check(winmode::modeOf(L"material", L"") == Mode::Keep && winmode::modeOf(L"clarity", L"") == Mode::Keep,
+                  "material and clarity follow Windows, they do not set it");
+            check(winmode::modeOf(L"custom", L"EEF0F6") == Mode::Light, "light background asks for light");
+            check(winmode::modeOf(L"custom", L"181B24") == Mode::Dark, "dark background asks for dark");
+            check(winmode::modeOf(L"", L"FFFFFF") == Mode::Light, "colours without a palette read by the background");
+            check(winmode::modeOf(L"", L"") == Mode::Keep && winmode::modeOf(L"custom", L"") == Mode::Keep, "no colours: Windows left alone");
+            check(winmode::modeOf(L"custom", L"zzzzzz") == Mode::Keep && winmode::modeOf(L"custom", L"FFF") == Mode::Keep, "bad colour: left alone");
+            winmode::Snapshot parsed;
+            check(winmode::parse(winmode::format({1, -1}), parsed) && parsed == winmode::Snapshot{1, -1}, "remembered mode round trip");
+            check(!winmode::parse(L"", parsed) && !winmode::parse(L"1", parsed) && !winmode::parse(L"2,0", parsed) && !winmode::parse(L"1,x", parsed),
+                  "damaged memory is refused");
+            const std::wstring branch = L"Software\\NotNowTest\\Personalize" + std::to_wstring(GetCurrentProcessId());
+            SetEnvironmentVariableW(L"NOTNOW_FAKE_PERSONALIZE", branch.c_str());
+            check(winmode::key() == branch, "the test branch is used when named");
+            check(winmode::read(HKEY_CURRENT_USER, branch.c_str()) == winmode::Snapshot{-1, -1}, "a missing branch reads as missing values");
+            check(winmode::write(HKEY_CURRENT_USER, branch.c_str(), {0, 1}) && winmode::read(HKEY_CURRENT_USER, branch.c_str()) == winmode::Snapshot{0, 1},
+                  "write and read back apps=dark system=light");
+            check(winmode::forMode(Mode::Light, {0, 0}) == winmode::Snapshot{1, 1} && winmode::forMode(Mode::Dark, {1, -1}) == winmode::Snapshot{0, 0} &&
+                      winmode::forMode(Mode::Keep, {0, 1}) == winmode::Snapshot{0, 1}, "a mode sets both values, Keep changes nothing");
+            auto settled = [&](const winmode::Snapshot& want) {
+                for (int wait = 0; wait < 200; ++wait) {
+                    if (winmode::read(HKEY_CURRENT_USER, branch.c_str()) == want) return true;
+                    Sleep(10);
+                }
+                return false;
+            };
+            winmode::applyAsync(winmode::forMode(Mode::Light, {}));
+            check(settled({1, 1}), "applyAsync writes light for apps and system");
+            winmode::applyAsync(winmode::forMode(Mode::Dark, {}));
+            check(settled({0, 0}), "applyAsync writes dark for apps and system");
+            winmode::applyAsync({-1, -1}); // giving back a mode that was missing removes the values again
+            check(settled({-1, -1}), "a mode that was missing comes back as missing");
+            check(winmode::key() != winmode::realKey(), "tests never point at the real key");
+            RegDeleteTreeW(HKEY_CURRENT_USER, branch.c_str());
+            RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\NotNowTest"); // only when empty
+            SetEnvironmentVariableW(L"NOTNOW_FAKE_PERSONALIZE", nullptr);
+        }
         std::cout << checks << " skin checks passed\n";
         return 0;
     } catch (const std::exception& e) {

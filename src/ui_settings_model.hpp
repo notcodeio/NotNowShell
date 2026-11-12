@@ -49,7 +49,11 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"modules", L"panel", L"1", Kind::Toggle},
         {NoPage, L"modules", L"launcher", L"1", Kind::Toggle},
         {NoPage, L"keys", L"run", L"Mod+R", Kind::Hotkey},
+        // The mode Windows had before a theme changed it ("apps,system", windows_mode.hpp); never carried by a theme.
+        {NoPage, L"appearance", L"windowsModeBefore", L"", Kind::Text},
         // ---- Appearance
+        // The user's own switch, not a key of any theme pack: a theme then also sets Windows' dark or light mode.
+        {0, L"appearance", L"themeWindowsMode", L"0", Kind::Toggle},
         {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}},
         {0, L"appearance", L"font", L"Segoe UI", Kind::Font},
         {0, L"appearance", L"textScale", L"100", Kind::Number, 85, 130},
