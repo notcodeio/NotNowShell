@@ -13,13 +13,18 @@
 - The mic worker (`src/mic_worker.hpp`) sleeps on the audio service's change notifications; only the mixer, while open, reads the
   peak every 50 ms. Core idle CPU after the change: 109 ms over 10 s (whole core, one sample).
 
-## Bluetooth page of the quick settings: what is not checked on hardware - 12.11.2026
+## Bluetooth page of the quick settings: hardware checks - 12.11.2026
 - The page (`src/bluetooth_devices.hpp`, `src/bluetooth_model.hpp`) connects sound devices with the documented one-shot property of
-  the Bluetooth audio driver (`KSPROPSETID_BtAudio`, reconnect / disconnect) on the filter behind each endpoint. On 12.11.2026 the
-  test PC had no adapter plugged in (the Realtek USB dongle was out; Pixel Buds Pro and OnePlus Buds Pro 3 are paired): real connect /
-  disconnect, a headset that is off, the radio switched off, the HCI events on the radio handle and the charge of a real device are
-  NOT checked yet. Checked: the "no adapter" state live, and every row state, the 25 s limit, retry, closing during an attempt and
-  the window's answer time (worst 7 ms over 25 s) with `NOTNOW_FAKE_BLUETOOTH=1|off|none` (a fake radio, never the real stack).
+  the Bluetooth audio driver (`KSPROPSETID_BtAudio`, reconnect / disconnect) on the filter behind each endpoint.
+- Checked live (Realtek Bluetooth 5.0 USB adapter): both paired headsets listed with a button; Pixel Buds Pro connected from the page
+  (its speaker and hands-free endpoints appeared) and disconnected again (endpoints gone); OnePlus Buds Pro 3 in their case: the
+  driver takes the request, after 25 s "No answer — switch it on" + Retry, the same on repeat; the radio switched off and on with the
+  tile while the page is open: "Bluetooth is off", then the list again; no adapter plugged in: "No Bluetooth adapter found". The
+  window answered within 8 ms at worst during every attempt. Fake radio (`NOTNOW_FAKE_BLUETOOTH=1|off|none`, never the real stack):
+  every row state, a queued second request, closing during an attempt (the process ends at once).
+- Not checked: the charge of a real headset on the page (Pixel Buds showed none: Windows had no battery value for it at that moment),
+  a speaker, a device that connects but drops at once. Once, with the owner handling the headsets at the same time, the OnePlus row
+  ended "Not connected" without a reason after a retry; not reproduced in a watched repeat (most likely it connected for a moment).
 - Not connected from the page (no documented way for a program): mice, keyboards, gamepads (HID), devices with low energy (shown as
   "Paired" with their charge: their connection state is not read either). A radio switched off from Windows' own Settings while the
   page is open is seen only when another event comes (no radio state event is watched yet).
