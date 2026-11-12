@@ -3233,6 +3233,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 style.init(configPath.c_str(), dpi);
                 COLORREF edge = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
                 if (!flyout.on) DwmSetWindowAttribute(w, 34, &edge, sizeof(edge));
+                else flyout.enable(w, style.bg); // the blur under the card takes the new background too (dark text on dark glass otherwise)
                 if (mode == 1 && nowMs() - themeSwitchedAt > 3000) windowsLight = skin::appsUseLight();
                 InvalidateRect(w, nullptr, FALSE);
             }
