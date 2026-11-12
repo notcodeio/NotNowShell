@@ -129,6 +129,23 @@ static void stopWindowsPins() {
     pinScanDone = false;
     pinScanWanted = true;
 }
+// A pinned button dragged to a new place: the pins follow the order on the bar (as in the Windows taskbar), kept in the ini.
+static void persistPinOrder(Panel* p) {
+    std::vector<pins::Pin> reordered;
+    std::vector<bool> taken(pinList.size(), false);
+    for (auto w : p->tasks) {
+        auto found = p->pinOf.find(w);
+        if (found == p->pinOf.end() || found->second < 0 || found->second >= (int)pinList.size() || taken[found->second]) continue;
+        taken[found->second] = true;
+        reordered.push_back(pinList[found->second]);
+    }
+    for (size_t i = 0; i < pinList.size(); ++i)
+        if (!taken[i]) reordered.push_back(pinList[i]);
+    if (pins::format(reordered) == pins::format(pinList)) return;
+    pinList = reordered;
+    savePins();
+    for (auto bar : panels) refresh(bar);
+}
 // One button per program: the first window of a program (in the order of the bar) stands for all of them.
 static void groupTasks(Panel* p) {
     p->members.clear();

@@ -141,7 +141,7 @@ static bool drawDrawer() {
         if (auto bitmap = iconBitmap(dc, *list[k], size)) {
             float scale = (.55f + .45f * entrance) * (1.f + .12f * amount) * (1 - ui::press::Scale * held), half = size * scale / 2;
             float cx = x + cell / 2.f, cy = y + cell / 2.f + (1 - entrance) * 6 * s;
-            dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), entrance,
+            dc->DrawBitmap(bitmap, render::iconRect(cx, cy, half), entrance,
                            D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
         }
     }

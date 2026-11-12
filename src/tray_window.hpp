@@ -200,7 +200,7 @@ static bool drawTray() {
         if (auto bitmap = iconBitmap(dc, i, size)) {
             float scale = (.55f + .45f * entrance) * (1.f + .12f * amount) * (1 - ui::press::Scale * held), half = size * scale / 2;
             float x = center.x, y = center.y - (1 - entrance) * 4 * s;
-            dc->DrawBitmap(bitmap, D2D1::RectF(x - half, y - half, x + half, y + half), entrance,
+            dc->DrawBitmap(bitmap, render::iconRect(x, y, half), entrance,
                            D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
         }
         ++j;

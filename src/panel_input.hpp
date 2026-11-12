@@ -485,6 +485,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 bool carried = p->dragging;
                 releasePanelCapture(w); // A normal drop keeps the draft; unexpected capture loss cancels it.
                 if (carried) {
+                    persistPinOrder(p);
                     InvalidateRect(w, nullptr, FALSE);
                     return 0; // a drop is not a click: the window is not activated
                 }
