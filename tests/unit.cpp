@@ -1236,6 +1236,10 @@ int main() {
             check(screens::ratesAt(modes, {3840, 2160}) == std::vector<int>({144, 120, 60}) && screens::ratesAt(modes, {2560, 1440}) == std::vector<int>({165}) &&
                       screens::ratesAt(modes, {1920, 1080}).empty(),
                   "refresh rate: the rates of the current size, highest first, the hardware default left out");
+            check(screens::sdrPercentOf(1000) == 0 && screens::sdrPercentOf(6000) == 100 && screens::sdrPercentOf(3000) == 40 && screens::sdrPercentOf(500) == 0 &&
+                      screens::sdrPercentOf(9000) == 100 && screens::sdrLevelOf(40) == 3000 && screens::sdrLevelOf(150) == 6000 && screens::sdrLevelOf(-3) == 1000 &&
+                      screens::sdrPercentOf(screens::sdrLevelOf(73)) == 73,
+                  "SDR content brightness: Windows' white level and the 0..100 slider");
         }
         check(kelvinOfWarmth(0.f) == 6000 && kelvinOfWarmth(1.f) == 2000 && kelvinOfWarmth(.65f) == 3400 && kelvinOfWarmth(-1.f) == 6000 && kelvinOfWarmth(2.f) == 2000 &&
                   kelvinOfWarmth(warmthOfKelvin(3400)) == 3400 && warmthOfKelvin(9000) == 0.f,

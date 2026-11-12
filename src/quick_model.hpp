@@ -224,6 +224,10 @@ inline std::vector<Size> uniqueSizes(std::vector<Size> modes) {
     modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
     return modes;
 }
+// "SDR content brightness" (HDR on): Windows keeps an SDR white level where 1000 = 80 nits; its own slider runs 0..100 over
+// 1000..6000 (80..480 nits) in steps of 50.
+inline int sdrPercentOf(unsigned long level) { return std::clamp(((int)std::min<unsigned long>(level, 100000) - 1000 + 25) / 50, 0, 100); }
+inline unsigned long sdrLevelOf(int percent) { return 1000ul + (unsigned long)std::clamp(percent, 0, 100) * 50ul; }
 // One entry of a monitor's mode list: the size (own orientation) and the refresh rate in Hz.
 struct Mode {
     Size size;

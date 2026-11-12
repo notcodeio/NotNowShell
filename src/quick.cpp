@@ -85,7 +85,8 @@ enum {
     ConfirmCard = 70, ConfirmKeep = 71, ConfirmRevert = 72, // "Keep these display settings?" after a new resolution or turn
     SectionTitle = 560,                                 // + the block: the small headings over the blocks of the Display page
     ScreenCard = 600, ScreenSlider = 620,               // + the index of the screen (MaxScreens)
-    ScreenResolution = 640, ScreenScale = 660, ScreenTurn = 680, ScreenRate = 700 // + the index: the rows that open a list of choices
+    ScreenResolution = 640, ScreenScale = 660, ScreenTurn = 680, ScreenRate = 700, // + the index: the rows that open a list of choices
+    ScreenHdr = 720, ScreenSdr = 740 // + the index: the HDR switch (only on a monitor that has HDR) and, with HDR on, SDR brightness
 };
 // The Bluetooth page: the arrow on the Bluetooth tile that opens it, a row per paired device, the empty state, "Add device".
 enum { TileBluetoothMore = 73, BtEmpty = 74, BtAdd = 75, BtDevice = 700 /* + the index of the row */ };
@@ -100,7 +101,9 @@ static bool btRowInert(int id) {
     size_t index = (size_t)(id - BtDevice);
     return index >= btNow.devices.size() || !bt::canToggle(btNow.devices[index]);
 }
-constexpr int ScreenCardHeight = 84 + 4 * 34 + 4, ScreenOptionHeight = 34;
+constexpr int ScreenCardHeight = 84 + 4 * 34 + 4, ScreenOptionHeight = 34, ScreenSdrHeight = 40;
+static bool isScreenHdr(int id) { return id >= ScreenHdr && id < ScreenHdr + 6; }
+static bool isScreenSdr(int id) { return id >= ScreenSdr && id < ScreenSdr + 6; }
 static bool isScreenOption(int id) {
     return (id >= ScreenResolution && id < ScreenResolution + 6) || (id >= ScreenScale && id < ScreenScale + 6) || (id >= ScreenTurn && id < ScreenTurn + 6) || (id >= ScreenRate && id < ScreenRate + 6);
 }
@@ -508,6 +511,11 @@ struct Screen {
     UINT32 source = 0;
     bool scaleKnown = false;
     int scaleMin = 0, scaleNow = 0, scaleMax = 0;
+    // HDR of the monitor (the target in the display configuration) and, while it is on, the SDR content brightness 0..100.
+    LUID targetAdapter{};
+    UINT32 target = 0;
+    bool hdrSupported = false, hdrOn = false;
+    int sdr = -1, sdrWanted = -1;
 };
 // Windows' own Settings read and set the scale through two display configuration requests it does not document
 // (types -3 and -4: minimum/current/maximum steps relative to the recommended scale, and the new step). Tools such as
@@ -531,6 +539,69 @@ static bool readScale(LUID adapter, UINT32 source, int& minimum, int& current, i
     current = get.current;
     maximum = get.maximum;
     return quick::screens::scalePercent(minimum, current) > 0;
+}
+// HDR through the documented display configuration requests: Windows 11 24H2 and later answer the HDR pair (15 read, 16 set:
+// HDR alone, wide colour apart); older systems only the "advanced colour" pair (9 / 10), which is HDR there. Our own structs:
+// the header's versions of the new pair hide behind NTDDI macros. Both pairs name the monitor (target), not the source.
+struct ColorInfoNew {
+    DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+    UINT32 flags, encoding, bits, activeMode; // flags: bit 4 HDR supported, bit 5 HDR switched on by the user
+};
+struct ColorInfoOld {
+    DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+    UINT32 flags, encoding, bits; // flags: bit 0 supported, bit 1 on, bit 3 forced off (by policy or the driver)
+};
+struct ColorSet {
+    DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+    UINT32 on;
+};
+template <typename T>
+static T colorRequest(int type, LUID adapter, UINT32 target) {
+    T request{};
+    request.header.type = (DISPLAYCONFIG_DEVICE_INFO_TYPE)type;
+    request.header.size = sizeof(request);
+    request.header.adapterId = adapter;
+    request.header.id = target;
+    return request;
+}
+static void readHdr(LUID adapter, UINT32 target, bool& supported, bool& on) {
+    supported = on = false;
+    auto fresh = colorRequest<ColorInfoNew>(15, adapter, target);
+    if (DisplayConfigGetDeviceInfo(&fresh.header) == ERROR_SUCCESS) {
+        supported = (fresh.flags >> 4) & 1;
+        on = supported && ((fresh.flags >> 5) & 1);
+        return;
+    }
+    auto old = colorRequest<ColorInfoOld>(9, adapter, target);
+    if (DisplayConfigGetDeviceInfo(&old.header) != ERROR_SUCCESS) return;
+    supported = (old.flags & 1) && !(old.flags & 8);
+    on = supported && (old.flags & 2);
+}
+static bool writeHdr(LUID adapter, UINT32 target, bool on) {
+    auto fresh = colorRequest<ColorSet>(16, adapter, target);
+    fresh.on = on ? 1 : 0;
+    if (DisplayConfigSetDeviceInfo(&fresh.header) == ERROR_SUCCESS) return true;
+    auto old = colorRequest<ColorSet>(10, adapter, target);
+    old.on = on ? 1 : 0;
+    return DisplayConfigSetDeviceInfo(&old.header) == ERROR_SUCCESS;
+}
+// "SDR content brightness": read through the documented request 11; Windows' Settings set it through a request it does not
+// document (-18: the level plus a "final value" flag), as tools like HDRTray do. -1 when there is none (HDR off, refused).
+struct SdrSet {
+    DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+    UINT32 level;
+    BYTE final;
+};
+static int readSdr(LUID adapter, UINT32 target) {
+    auto get = colorRequest<DISPLAYCONFIG_SDR_WHITE_LEVEL>(11, adapter, target);
+    if (DisplayConfigGetDeviceInfo(&get.header) != ERROR_SUCCESS || !get.SDRWhiteLevel) return -1;
+    return quick::screens::sdrPercentOf(get.SDRWhiteLevel);
+}
+static bool writeSdr(LUID adapter, UINT32 target, int percent) {
+    auto set = colorRequest<SdrSet>(-18, adapter, target);
+    set.level = (UINT32)quick::screens::sdrLevelOf(percent);
+    set.final = 1;
+    return DisplayConfigSetDeviceInfo(&set.header) == ERROR_SUCCESS;
 }
 static bool writeScale(LUID adapter, UINT32 source, int step) {
     ScaleSet set{};
@@ -709,6 +780,10 @@ static std::vector<Listed> listScreens() {
             listed.screen.adapter = p.sourceInfo.adapterId;
             listed.screen.source = p.sourceInfo.id;
             listed.screen.scaleKnown = readScale(p.sourceInfo.adapterId, p.sourceInfo.id, listed.screen.scaleMin, listed.screen.scaleNow, listed.screen.scaleMax);
+            listed.screen.targetAdapter = p.targetInfo.adapterId;
+            listed.screen.target = p.targetInfo.id;
+            readHdr(p.targetInfo.adapterId, p.targetInfo.id, listed.screen.hdrSupported, listed.screen.hdrOn);
+            if (listed.screen.hdrOn) listed.screen.sdr = readSdr(p.targetInfo.adapterId, p.targetInfo.id);
         }
     }
     for (auto& listed : out) { // resolution and orientation now, and every size the monitor offers
@@ -839,12 +914,20 @@ static void screenWorker(HWND notify) {
             }
         }
         for (size_t i = 0; i < links.size(); ++i) {
-            int wanted = -1;
+            int wanted = -1, sdr = -1;
+            LUID adapter{};
+            UINT32 target = 0;
             {
                 std::lock_guard<std::mutex> lock(screenMutex);
-                if (i < screens.size()) std::swap(wanted, screens[i].wanted);
+                if (i < screens.size()) {
+                    std::swap(wanted, screens[i].wanted);
+                    std::swap(sdr, screens[i].sdrWanted);
+                    adapter = screens[i].targetAdapter;
+                    target = screens[i].target;
+                }
             }
             if (wanted >= 0) applyScreen(handles[i], links[i], session, wanted);
+            if (sdr >= 0) writeSdr(adapter, target, sdr);
         }
         WaitForSingleObject(screenSignal, INFINITE);
     }
@@ -864,6 +947,18 @@ static void setScreenBrightness(int index, int percent) {
         std::lock_guard<std::mutex> lock(screenMutex);
         if (index < 0 || index >= (int)screens.size() || screens[index].brightness < 0) return;
         screens[index].brightness = screens[index].wanted = std::clamp(percent, 0, 100);
+    }
+    if (screenSignal) SetEvent(screenSignal);
+}
+static int screenSdr(int index) {
+    std::lock_guard<std::mutex> lock(screenMutex);
+    return index >= 0 && index < (int)screens.size() && screens[index].hdrOn ? screens[index].sdr : -1;
+}
+static void setScreenSdr(int index, int percent) {
+    {
+        std::lock_guard<std::mutex> lock(screenMutex);
+        if (index < 0 || index >= (int)screens.size() || screens[index].sdr < 0) return;
+        screens[index].sdr = screens[index].sdrWanted = std::clamp(percent, 0, 100);
     }
     if (screenSignal) SetEvent(screenSignal);
 }
@@ -943,6 +1038,14 @@ static void revertMode(bool wait = false) {
 static void keepMode() {
     pendingMode.active = false;
     KillTimer(window, ConfirmTimer);
+}
+constexpr UINT HdrApplied = WM_APP + 40;
+static void requestHdr(int index) {
+    Screen one;
+    if (pendingMode.busy || !screenAt(index, one) || !one.hdrSupported) return;
+    HWND notify = window;
+    std::thread([notify, adapter = one.targetAdapter, target = one.target, on = !one.hdrOn] { PostMessageW(notify, HdrApplied, writeHdr(adapter, target, on) ? 1 : 0, 0); })
+        .detach();
 }
 static void requestScale(int index, int percent) {
     Screen one;
@@ -1071,6 +1174,7 @@ static RECT sliderTrack(const RECT& row) {
     int cy = (row.top + row.bottom) / 2;
     return RECT{row.left + px(48), cy - px(3), row.right - px(88), cy + px(3)};
 }
+static RECT pageTrack(int id, const RECT& row); // the track of a slider of the Display page
 static std::map<int, RECT> lastBox;
 static std::map<int, D2D1_POINT_2F> slide; // pixels a tile is still away from its slot
 static void layoutDisplay();
@@ -1171,7 +1275,15 @@ static void layoutDisplay() {
         count = (int)screens.size();
     }
     for (int i = 0; i < count; ++i) {
-        RECT card{px(8), y, w - px(8), y + px(ScreenCardHeight)};
+        bool hdr = false, sdr = false;
+        {
+            std::lock_guard<std::mutex> lock(screenMutex);
+            if (i < (int)screens.size()) {
+                hdr = screens[i].hdrSupported;
+                sdr = screens[i].hdrOn && screens[i].sdr >= 0;
+            }
+        }
+        RECT card{px(8), y, w - px(8), y + px(ScreenCardHeight + (hdr ? ScreenOptionHeight : 0) + (sdr ? ScreenSdrHeight : 0))};
         items.push_back({card, ScreenCard + i});
         int sliderBottom = card.top + px(80);
         items.push_back({RECT{card.left + px(4), card.top + px(38), card.right - px(4), sliderBottom}, ScreenSlider + i});
@@ -1180,6 +1292,11 @@ static void layoutDisplay() {
             items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenOptionHeight)}, option + i});
             row += px(ScreenOptionHeight);
         }
+        if (hdr) {
+            items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenOptionHeight)}, ScreenHdr + i});
+            row += px(ScreenOptionHeight);
+        }
+        if (sdr) items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenSdrHeight)}, ScreenSdr + i});
         y = card.bottom + px(8);
     }
     if (!count) y += px(ScreenCardHeight) + px(8); // the list is on its way (a few ms): keep the room, so the page does not jump
@@ -1285,7 +1402,7 @@ static void layoutMedia() {
 static int displayGroupOf(int id) {
     if (id == PageBack) return 0;
     if (id == ConfirmCard || id == ConfirmKeep || id == ConfirmRevert) return 1;
-    if (id == SectionTitle || isScreenCard(id) || isScreenSlider(id) || isScreenOption(id)) return 1;
+    if (id == SectionTitle || isScreenCard(id) || isScreenSlider(id) || isScreenOption(id) || isScreenHdr(id) || isScreenSdr(id)) return 1;
     if (id == SectionTitle + 1 || id == NightCard || id == NightSwitch || id == NightWarmth) return 2;
     if (id == SectionTitle + 2 || isFilterChoice(id)) return 3;
     return 4; // the settings row
@@ -1783,6 +1900,28 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             c.text(label, left, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
             c.text(value, left, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(usable ? .95f : .6f), DWRITE_TEXT_ALIGNMENT_TRAILING);
             if (usable) ui::chevron(c, box.right - px(16), cy, true, c.fg(.55f + .4f * amount));
+        } else if (isScreenHdr(item.id)) {
+            Screen one;
+            if (!screenAt(item.id - ScreenHdr, one)) continue;
+            if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, box, ui::radius::Base, held);
+            RECT left{(LONG)box.left + px(12), (LONG)box.top, (LONG)box.right - px(64), (LONG)box.bottom};
+            c.text(L"HDR", left, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+            float th = 18 * s, tw = 32 * s;
+            ui::State state;
+            state.hot = amount;
+            ui::toggle(c, D2D1::RectF(box.right - px(12) - tw, cy - th / 2, box.right - px(12), cy + th / 2), one.hdrOn, state);
+        } else if (isScreenSdr(item.id)) {
+            int value = screenSdr(item.id - ScreenSdr);
+            RECT row = item.box;
+            RECT left{row.left + px(12), row.top, row.left + px(128), row.bottom};
+            c.text(tr::pick(L"SDR brightness", L"Яркость SDR"), left, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+            ui::SliderState state;
+            state.hot = amount;
+            state.pressed = dragging == item.id ? 1.f : 0.f;
+            ui::slider(c, render::rect(pageTrack(item.id, row)), std::max(0, value) / 100.f, state);
+            RECT percent{row.right - px(68), row.top, row.right - px(16), row.bottom};
+            c.text(std::to_wstring(std::max(0, value)), percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
         } else if (item.id == ConfirmCard) {
             auto card = render::rect(item.box);
             c.fill(card, ui::radius::Card, c.accent(.14f));
@@ -2165,7 +2304,18 @@ static void setBrightnessFromX(int x) {
     setBrightness((int)lroundf(std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f) * 100.f));
 }
 // The sliders of the Display page: a monitor's brightness.
-static bool pageSlider(int id) { return id == NightWarmth || (isScreenSlider(id) && screenBrightness(id - ScreenSlider) >= 0); }
+static bool pageSlider(int id) {
+    return id == NightWarmth || (isScreenSlider(id) && screenBrightness(id - ScreenSlider) >= 0) || (isScreenSdr(id) && screenSdr(id - ScreenSdr) >= 0);
+}
+// The SDR brightness row has its label on the left, so its track starts further in than the glyph rows.
+static RECT pageTrack(int id, const RECT& row) {
+    RECT track = sliderTrack(row);
+    if (isScreenSdr(id)) {
+        track.left = row.left + px(132);
+        track.right = row.right - px(72);
+    }
+    return track;
+}
 static void applyNight();
 static void writeSetting(const wchar_t* section, const wchar_t* key, const wchar_t* value);
 // Night light: the tile and the Display page change the same two settings, so both always show the same.
@@ -2184,15 +2334,19 @@ static void setNightKelvin(int kelvin) {
 static void setPageSliderFromX(int id, int x) {
     int index = indexOfId(id);
     if (index < 0) return;
-    auto track = sliderTrack(items[index].box);
+    auto track = pageTrack(id, items[index].box);
     float value = std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f);
     if (isScreenSlider(id)) setScreenBrightness(id - ScreenSlider, (int)lroundf(value * 100.f));
+    else if (isScreenSdr(id)) setScreenSdr(id - ScreenSdr, (int)lroundf(value * 100.f));
     else if (id == NightWarmth) setNightKelvin(quick::kelvinOfWarmth(value));
 }
 static void adjust(int id, int delta) {
     if (isScreenSlider(id)) {
         int now = screenBrightness(id - ScreenSlider);
         if (now >= 0) setScreenBrightness(id - ScreenSlider, now + delta);
+    } else if (isScreenSdr(id)) {
+        int now = screenSdr(id - ScreenSdr);
+        if (now >= 0) setScreenSdr(id - ScreenSdr, now + delta);
     } else if (id == NightWarmth)
         setNightKelvin(nightTemp - delta * 20); // a step of 5 = 100 K warmer or cooler
     else if (id == VolumeSlider) {
@@ -2417,6 +2571,10 @@ static void openPage(int next) {
 static void activate(int id) {
     if (isScreenOption(id)) {
         chooseScreenOption(id);
+        return;
+    }
+    if (isScreenHdr(id)) { // no "Keep?" question: HDR never leaves a screen unusable, and Windows itself does not ask
+        requestHdr(id - ScreenHdr);
         return;
     }
     if (isBtDevice(id)) { // a sound device: connect or disconnect it on the worker; the row says "Connecting…" at once
@@ -2774,6 +2932,15 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             screenSettle = true;
             if (mode == 1 && page == PageDisplay) refreshScreens();
             relayout();
+            return 0;
+        case HdrApplied: // HDR changes the screen's mode: the monitor resyncs before its brightness is asked again
+            if (!a) {
+                launchNow(w, L"ms-settings:display-hdr");
+                startClose();
+                return 0;
+            }
+            screenSettle = true;
+            if (mode == 1 && page == PageDisplay) refreshScreens();
             return 0;
         case ScaleApplied:
             if (!a) { // Windows refused the request it does not document: its own page
