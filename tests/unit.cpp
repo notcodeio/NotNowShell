@@ -1211,6 +1211,26 @@ int main() {
         check(screens::percentOf(0, 50, 100) == 50 && screens::percentOf(10, 10, 110) == 0 && screens::percentOf(0, 200, 100) == 100 && screens::percentOf(5, 5, 5) == -1 &&
                   screens::rawOf(50, 0, 100) == 50 && screens::rawOf(120, 10, 110) == 110 && screens::rawOf(-5, 10, 110) == 10,
               "screens: DDC/CI raw values and percent");
+        {
+            int relative = 99;
+            check(screens::scalePercent(-2, 0) == 150 && screens::scalePercent(-2, -2) == 100 && screens::scalePercent(0, 0) == 100 &&
+                      screens::scalePercent(-2, 3) == 225 && screens::scalePercent(1, 0) == -1 && screens::scalePercent(-2, -3) == -1 &&
+                      screens::recommendedScale(-1) == 125,
+                  "scale: the current percent from the steps relative to the recommended one");
+            check(screens::scaleChoices(-2, 2) == std::vector<int>({100, 125, 150, 175, 200}) && screens::scaleChoices(0, 0) == std::vector<int>({100}) &&
+                      screens::scaleChoices(-2, 40).size() == (size_t)screens::ScaleStepCount,
+                  "scale: the allowed list runs from 100 % to the monitor's maximum");
+            check(screens::scaleRelative(100, -2, relative) && relative == -2 && screens::scaleRelative(175, -2, relative) && relative == 1 &&
+                      !screens::scaleRelative(110, -2, relative),
+                  "scale: a chosen percent becomes the step to send");
+            auto sizes = screens::uniqueSizes({{1920, 1080}, {2560, 1440}, {1920, 1080}, {640, 400}, {1280, 1024}, {2560, 1080}});
+            check(sizes.size() == 4 && sizes[0] == screens::Size{2560, 1440} && sizes[1] == screens::Size{2560, 1080} && sizes[2] == screens::Size{1920, 1080} &&
+                      sizes[3] == screens::Size{1280, 1024},
+                  "resolution: the mode list folds to each size once, largest first, tiny modes left out");
+            check(screens::rotatedSize({2560, 1440}, 0, 1) == screens::Size{1440, 2560} && screens::rotatedSize({2560, 1440}, 0, 2) == screens::Size{2560, 1440} &&
+                      screens::rotatedSize({1440, 2560}, 3, 2) == screens::Size{2560, 1440},
+                  "orientation: a quarter turn swaps the sides, a half turn does not");
+        }
         check(kelvinOfWarmth(0.f) == 6000 && kelvinOfWarmth(1.f) == 2000 && kelvinOfWarmth(.65f) == 3400 && kelvinOfWarmth(-1.f) == 6000 && kelvinOfWarmth(2.f) == 2000 &&
                   kelvinOfWarmth(warmthOfKelvin(3400)) == 3400 && warmthOfKelvin(9000) == 0.f,
               "night light: the warmth slider and the colour temperature");

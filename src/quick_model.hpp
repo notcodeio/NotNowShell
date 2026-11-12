@@ -184,6 +184,52 @@ inline int percentOf(unsigned long low, unsigned long current, unsigned long hig
 inline unsigned long rawOf(int percent, unsigned long low, unsigned long high) {
     return low + (unsigned long)std::clamp(percent, 0, 100) * (high - low) / 100;
 }
+// Scale ("Make everything bigger"). Windows keeps it per monitor as a step relative to the recommended one: the display
+// configuration answers (minimum, current, maximum) in steps of this list, where the minimum always lands on 100 %.
+constexpr int ScaleSteps[] = {100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500};
+constexpr int ScaleStepCount = (int)(sizeof(ScaleSteps) / sizeof(ScaleSteps[0]));
+inline int recommendedStep(int minimum) { return std::clamp(-minimum, 0, ScaleStepCount - 1); }
+// The current scale in percent, -1 when the answer makes no sense.
+inline int scalePercent(int minimum, int current) {
+    int at = recommendedStep(minimum) + current;
+    return minimum <= 0 && at >= 0 && at < ScaleStepCount ? ScaleSteps[at] : -1;
+}
+inline int recommendedScale(int minimum) { return ScaleSteps[recommendedStep(minimum)]; }
+// The scales the monitor allows, smallest first.
+inline std::vector<int> scaleChoices(int minimum, int maximum) {
+    std::vector<int> out;
+    int last = std::min(recommendedStep(minimum) + maximum, ScaleStepCount - 1);
+    for (int i = 0; i <= last; ++i) out.push_back(ScaleSteps[i]);
+    return out;
+}
+// What to send for `percent`: the step relative to the recommended one; false for a scale that is not in the list.
+inline bool scaleRelative(int percent, int minimum, int& relative) {
+    for (int i = 0; i < ScaleStepCount; ++i)
+        if (ScaleSteps[i] == percent) {
+            relative = i - recommendedStep(minimum);
+            return true;
+        }
+    return false;
+}
+struct Size {
+    int width = 0, height = 0;
+    bool operator==(const Size& o) const { return width == o.width && height == o.height; }
+};
+// The resolutions of a monitor's mode list, largest first, each once (refresh rates and colour depths fold together).
+inline std::vector<Size> uniqueSizes(std::vector<Size> modes) {
+    modes.erase(std::remove_if(modes.begin(), modes.end(), [](const Size& s) { return s.width < 640 || s.height < 480; }), modes.end());
+    std::sort(modes.begin(), modes.end(), [](const Size& a, const Size& b) {
+        return a.width != b.width ? a.width > b.width : a.height > b.height;
+    });
+    modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
+    return modes;
+}
+// Turning a screen a quarter (0 = landscape, 1 = portrait, 2 = landscape flipped, 3 = portrait flipped, like DMDO_*):
+// the desktop size swaps its sides when the turn changes between landscape and portrait.
+inline Size rotatedSize(Size size, int from, int to) {
+    if ((from & 1) != (to & 1)) std::swap(size.width, size.height);
+    return size;
+}
 } // namespace screens
 // ---- Colour filter and the one colour matrix ([quick] colorFilter=none|gray|invert) -------------------------------------
 // The Magnification API takes one 5x5 matrix for the whole screen, in row-vector form: out[j] = sum over i of in[i] * m[i][j],
