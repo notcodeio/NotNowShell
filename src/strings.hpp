@@ -348,7 +348,7 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Питание",
                                        L"Настройки NotNow Shell",
                                        L"Параметры Windows",
-                                       L"Параметры системы",
+                                       L"Настройки Windows",
                                        L"Здесь пусто",
                                        L"Индексирую меню «Пуск»…",
                                        L"Начните вводить",

@@ -239,6 +239,10 @@ static void filter(bool keepSelection) {
         if (startPage && !apps[i].pinned && !apps[i].last) continue;
         auto s = appMatch(apps[i].folded, query);
         if (!apps[i].aliasFolded.empty()) s = std::max(s, appMatch(apps[i].aliasFolded, query));
+        // A Windows settings page has a long list of synonyms: only a real substring hit counts, not a loose letter match.
+        bool page = apps[i].target.size() > 12 && apps[i].target.rfind(L"ms-settings:", 0) == 0;
+        if (page && !browsing && s < 1000) s = -1;
+        if (page && s >= 0 && !browsing) s = std::max(0, s - 150);
         // Programs and games come before NotNow Shell's own actions that match equally well.
         if (s >= 0 && !browsing && apps[i].target.rfind(L"action:", 0) == 0) s = std::max(0, s - 150);
         if (s >= 0) scored.push_back({s, i});

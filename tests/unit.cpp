@@ -36,6 +36,7 @@
 #include "sysmon_tests.hpp"
 #include "../src/logo_icon.hpp"
 #include "snip_tests.hpp"
+#include "winsettings_tests.hpp"
 #include "keyboard_tests.hpp"
 #include "peek_tests.hpp"
 #include "archive_tests.hpp"
@@ -1553,6 +1554,7 @@ int main() {
     runTextFieldTests(check);
     runSysmonTests(check);
     runSnipTests(check);
+    runWinSettingsTests(check);
     runKeyboardTests(check);
     runPeekTests(check);
     runArchiveTests(check);
