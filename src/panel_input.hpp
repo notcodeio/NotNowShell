@@ -378,6 +378,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         if (ui::reducedMotion() || std::fabs(shift) < .5f) shift = 0.f;
                         else { shift -= shift * (1.f - std::exp(-dt * 11.f)); busy = true; }
                     }
+                bool recolouring = p->themeFade.running();
+                if (recolouring) { // a new theme, light/dark or wallpaper hue: the colours cross over in 240 ms
+                    if (p->themeFade.step(p->theme, dt, ui::time::Slow)) busy = true;
+                    else dropIconBitmaps(p); // icons against the final bar colour
+                }
                 if (stepHeld(p, dt)) busy = true;
                 if (!busy) {
                     KillTimer(w, 6);
@@ -385,6 +390,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     p->easeMs = 0;
                 }
                 InvalidateRect(w, nullptr, FALSE);
+                // Every bar, the tray and its widgets recolour at once on one thread: frame messages outrun WM_PAINT and the last
+                // window in the paint order (the primary bar) stood still until the fade was over. Each step is painted here.
+                if (recolouring) UpdateWindow(w);
                 return 0;
             }
             if (a == AutoHideTimer) {

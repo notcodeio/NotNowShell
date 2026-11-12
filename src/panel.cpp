@@ -71,6 +71,7 @@ struct Panel {
     HWND w;
     HMONITOR monitor;
     Theme theme;
+    ThemeFade themeFade; // new colours fade in (timer 6)
     int dpi, height; // `height` is the band thickness: height of a top/bottom panel, width of a left/right one
     bool appbar = false;
     bool workReserved = false; // overlay mode with our own taskbar: the band was cut out of the work area
@@ -408,6 +409,23 @@ static void keepWorkArea(Panel* p) {
 #include "panel_hide.hpp"
 #include "panel_taskbuttons.hpp"
 #include "panel_edit.hpp"
+// Icons are recoloured against the bar: a new palette needs new bitmaps.
+static void dropIconBitmaps(Panel* p) {
+    for (auto& entry : p->icons) {
+        render::release(entry.second.bitmap);
+        render::release(entry.second.overlayBitmap);
+        entry.second.size = 0;
+    }
+}
+// The theme was read again (EV_CONFIG): the bar fades from the colours it shows to the new ones (timer 6 steps it).
+static void recolour(Panel* p) {
+    Theme before = p->theme;
+    p->theme.free();
+    p->theme.init(host.config, p->dpi);
+    dropIconBitmaps(p);
+    // Posted, not a timer: WM_TIMER waits for an empty queue, and the tray's frames of the same crossfade keep it busy.
+    if (p->themeFade.start(before, p->theme, ui::reducedMotion() || !IsWindowVisible(p->w))) PostMessageW(p->w, WM_TIMER, 6, 0);
+}
 // The tray window sits where this panel's layout puts it (screen position in the property; tray.cpp reads it).
 static void publishTray(Panel* p) {
     // The tray part is hidden: the tray window is not shown at all (tray.cpp reads this property).
@@ -713,13 +731,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     if (m == EV_CONFIG && editing && themeReloadGuard) { // a colour theme was picked on the editor card: the bar recolours, the draft stays
         themeReloadGuard = false;
         for (auto p : panels) {
-            p->theme.free();
-            p->theme.init(host.config, p->dpi);
-            for (auto& entry : p->icons) {
-                render::release(entry.second.bitmap);
-                render::release(entry.second.overlayBitmap);
-                entry.second.size = 0;
-            }
+            recolour(p);
             InvalidateRect(p->w, nullptr, FALSE);
         }
         editorShow(); // the card in the new colours
@@ -734,13 +746,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config, L"windows", L"layout") == L"ribbon") tilingNotice.refresh(device, host);
         else tilingNotice.destroy();
         for (auto p : panels) {
-            p->theme.free();
-            p->theme.init(host.config, p->dpi);
-            for (auto& entry : p->icons) { // recoloured against the bar: new palette, new bitmaps
-                render::release(entry.second.bitmap);
-                render::release(entry.second.overlayBitmap);
-                entry.second.size = 0;
-            }
+            recolour(p);
             place(p);
             refresh(p);
         }

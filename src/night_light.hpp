@@ -101,11 +101,68 @@ struct Hold {
         follow(); // a restarted core
         return !parent;
     }
-    bool read() {
+    // The colours never jump (owner, 12.11.2026: "smooth and fast"): the matrix on screen glides to the wanted one in FadeMs,
+    // from wherever it is now (switching on or off, a new warmth while the slider is dragged, a filter). Switching off glides
+    // to the identity and the helper ends there. "Show animations in Windows" off: the new colours are simply there.
+    static constexpr double FadeMs = 280.0;
+    static constexpr UINT_PTR FadeTimer = 2;
+    ColorEffect shown = matrix(false, 6500), from = shown, target = shown;
+    double fadeStart = 0;
+    bool fading = false, leaving = false;
+    static double nowMs() {
+        LARGE_INTEGER count, frequency;
+        QueryPerformanceCounter(&count);
+        QueryPerformanceFrequency(&frequency);
+        return count.QuadPart * 1000.0 / frequency.QuadPart;
+    }
+    static bool reduced() {
+        BOOL animations = TRUE;
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+        return !animations;
+    }
+    bool show(const ColorEffect& effect) {
+        shown = effect;
+        return set && set(&effect) != 0;
+    }
+    // Starts the glide to `to`; `leave` = the helper ends when it gets there. False when the effect cannot be set.
+    bool glide(HWND window, const ColorEffect& to, bool leave) {
+        target = to;
+        leaving = leave;
+        if (reduced()) {
+            fading = false;
+            KillTimer(window, FadeTimer);
+            bool ok = show(to);
+            if (leave) DestroyWindow(window);
+            return ok;
+        }
+        from = shown;
+        fadeStart = nowMs();
+        fading = true;
+        SetTimer(window, FadeTimer, 10, nullptr);
+        return show(shown); // also after a display change: the effect is set again at once
+    }
+    void step(HWND window) {
+        if (!fading) return;
+        float t = (float)std::clamp((nowMs() - fadeStart) / FadeMs, 0.0, 1.0);
+        float k = t * t * (3.f - 2.f * t); // ease in and out: the eye sees neither the start nor the stop
+        ColorEffect mixed{};
+        for (int i = 0; i < 5; ++i)
+            for (int j = 0; j < 5; ++j) mixed.transform[i][j] = from.transform[i][j] + (target.transform[i][j] - from.transform[i][j]) * k;
+        show(t >= 1.f ? target : mixed);
+        if (t < 1.f) return;
+        fading = false;
+        KillTimer(window, FadeTimer);
+        if (leaving) DestroyWindow(window);
+    }
+    // Reads the settings and glides to them. False when nothing is wanted any more (the helper glides out) or the effect fails.
+    bool read(HWND window) {
         Wanted w = wanted(config.c_str());
-        if (!w.any() || !set) return false;
-        ColorEffect effect = matrix(w.night, w.kelvin, w.filter);
-        return set(&effect) != 0;
+        if (!set) return false;
+        if (!w.any()) {
+            glide(window, matrix(false, 6500), true);
+            return true;
+        }
+        return glide(window, matrix(w.night, w.kelvin, w.filter), false);
     }
 };
 inline Hold* hold = nullptr;
@@ -113,13 +170,18 @@ inline LRESULT CALLBACK holdProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     switch (m) {
         case ReloadMessage:
         case WM_DISPLAYCHANGE: // a new mode or a monitor: the effect is set again
-            if (hold && !hold->read()) DestroyWindow(w); // the light and the filter were switched off (or cannot be applied)
+            if (hold && !hold->read(w)) DestroyWindow(w); // it cannot be applied
             return 0;
         case WM_TIMER:
+            if (a == Hold::FadeTimer) {
+                if (hold) hold->step(w);
+                return 0;
+            }
             if (hold && hold->orphaned()) DestroyWindow(w);
             return 0;
-        case WM_CLOSE:
-            DestroyWindow(w);
+        case WM_CLOSE: // switched off: the colours glide back, then the helper ends
+            if (hold && hold->set) hold->glide(w, matrix(false, 6500), true);
+            else DestroyWindow(w);
             return 0;
         case WM_DESTROY:
             PostQuitMessage(0);
@@ -147,7 +209,7 @@ inline int runHold(const wchar_t* config) {
     HWND window = CreateWindowExW(0, HelperClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
     int result = 0;
     state.follow();
-    if (!window || !state.read()) result = 1;
+    if (!window || !nightlight::wanted(config).any() || !state.read(window)) result = 1;
     else {
         SetTimer(window, 1, 2000, nullptr);
         MSG msg;

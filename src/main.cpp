@@ -301,8 +301,8 @@ static void signalShellReady() {
 // `palette=material` takes its hue from the wallpaper: keep the cached seed current. `material` and `clarity` follow the
 // Windows light/dark app mode. True when the colours the windows would pick changed (new wallpaper, or the mode flipped).
 static int seedSpace = 0; // the workspace on screen (EV_STATUS): its own wallpaper is the one `material` follows
+static int lastLight = -1; // the app mode the windows were last coloured for (-1: the theme does not follow it)
 static bool refreshThemeSeed() {
-    static int lastLight = -1;
     auto palette = ini(configPath.c_str(), L"appearance", L"palette", L"custom");
     if (!skin::followsAppMode(palette)) {
         lastLight = -1;
@@ -606,7 +606,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             // at everything again when it leaves (timer 4 and the full refresh of setGame).
             if (gameMode) return 0;
             // A new wallpaper or the app light/dark switch: look again once the burst of notifications is over.
-            if (a == SPI_SETDESKWALLPAPER || (b && !wcscmp((const wchar_t*)b, L"ImmersiveColorSet"))) SetTimer(w, 4, 800, nullptr);
+            if (a == SPI_SETDESKWALLPAPER || (b && !wcscmp((const wchar_t*)b, L"ImmersiveColorSet"))) {
+                SetTimer(w, 4, 800, nullptr);
+                // The light/dark switch itself is already in the registry when it is announced: recolour now, not 800 ms later
+                // (the wait is for a wallpaper file still being written).
+                if (lastLight >= 0 && lastLight != (skin::appsUseLight() ? 1 : 0) && refreshThemeSeed()) {
+                    reloadPending = true;
+                    PostMessageW(w, EV_RELOAD, 0, 0);
+                }
+            }
             PostMessageW(w, EV_REFRESH, 0, 0);
             return 0;
         case WM_DISPLAYCHANGE:

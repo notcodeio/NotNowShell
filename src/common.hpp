@@ -211,6 +211,39 @@ struct Theme {
         brush = nullptr;
     }
 };
+// A colour change is a short crossfade, never a jump (owner, 12.11.2026: light/dark, a new wallpaper hue, a picked theme).
+// `start` keeps where the colours were and puts them back into the theme; `step` moves them to the new ones and returns true
+// while it is still on its way. Linear over `seconds`, eased out; with reduced motion the new colours are simply there.
+struct ThemeFade {
+    COLORREF from[6]{}, to[6]{};
+    float t = 1.f;
+    static void read(const Theme& th, COLORREF* out) {
+        out[0] = th.bg, out[1] = th.fg, out[2] = th.accent, out[3] = th.muted, out[4] = th.danger, out[5] = th.warning;
+    }
+    static void write(Theme& th, const COLORREF* in) {
+        th.bg = in[0], th.fg = in[1], th.accent = in[2], th.muted = in[3], th.danger = in[4], th.warning = in[5];
+    }
+    bool running() const { return t < 1.f; }
+    // `before`: the colours on screen now (a fade cut short hands over its in-between colours). False = nothing changed.
+    bool start(const Theme& before, Theme& now, bool reduced) {
+        read(before, from);
+        read(now, to);
+        bool differs = false;
+        for (int i = 0; i < 6; ++i) differs = differs || from[i] != to[i];
+        t = differs && !reduced ? 0.f : 1.f;
+        if (running()) write(now, from);
+        return running();
+    }
+    bool step(Theme& th, float dt, float seconds) {
+        if (!running()) return false;
+        t = std::min(1.f, t + dt / std::max(.001f, seconds));
+        float k = 1.f - (1.f - t) * (1.f - t) * (1.f - t);
+        COLORREF mixed[6];
+        for (int i = 0; i < 6; ++i) mixed[i] = t >= 1.f ? to[i] : skin::over(to[i], from[i], k);
+        write(th, mixed);
+        return running();
+    }
+};
 inline void label(HDC dc, RECT r, const std::wstring& text, COLORREF c,
                   UINT flags = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS) {
     SetTextColor(dc, c);

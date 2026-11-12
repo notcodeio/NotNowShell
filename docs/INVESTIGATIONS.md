@@ -1,5 +1,13 @@
 # NotNow: расследования и замеры
 
+## Full test run with two monitors connected: four steps fail - 12.11.2026
+One `build.ps1 -Tests -ContinueOnFailure` in `build` with the G27U (4K, 150 %) and an SKG 1440p (100 %) connected, after the widgets-on-every-monitor / colour crossfade / night light glide change. Everything else passed (unit 600967 with the new `ThemeFade` checks, skin 2272, tiling, panel, safe mode, glass, shell).
+- **Crash recovery**: `FAIL journal names the owner, the original taskbar and the original work area`. The check wants `s.monitors.size() == 1` (tests/recovery.cpp); with two monitors the journal has two. The aborted test left its core and watcher running (private desktop, fake stores); killed by hand, the real work areas were untouched.
+- **Integration**: `FAIL the wallpaper window is the lowest child of its host`. `wallpaper_host.hpp` makes one window per monitor, so the first is not the lowest with two.
+- **Tiling feedback UI**: `FAIL: tiling feedback: windows reset commits` (`page.resetSection() && page.flush()`, tests/tiling_ui.cpp). Settings page code, not touched by this change; cause not looked into, not compared with HEAD.
+- **Game idle**: `FAIL with a fullscreen game in front the core uses less than the limit of CPU per second`: 10.0 ms/s with the change, 8.6 ms/s with HEAD built from `git archive` in `%TEMP%` and run in the same minutes (limit 3; one run each). Not caused by the change; with two bars the game-mode cost is well over the limit and is an open item. The first full run also printed `FAIL the core and its watcher are gone`: the recovery test's leftover core.
+Open: make recovery and wallpaper tests two-monitor aware; find what the bars and the tray still do with a game in front on two monitors; a "check again" for a monitor marked `<key>.noGains`; a self-warming monitor's colours are still not given back by "Give Windows back" / the uninstaller.
+
 ## Microphone in the mixer and on the panel: what is not checked on hardware - 12.11.2026
 - The test PC has no active recording device (six endpoints unplugged, AudioBox USB "AUX" disabled in Windows by the owner; not
   enabled for the test). So a real microphone's selection (`audio::setDefaultInput`, PolicyConfig + a check that Windows now names

@@ -4,8 +4,11 @@
 // (`NotNow.WidgetAt.<name>` = top-left, `NotNow.WidgetSize.<name>` = width and height, each packed in two 32-bit halves;
 // panel.cpp publishTray). Here every such widget gets a small window on that block: the same drawing, click, middle click,
 // wheel and right-click menu as its slot in the tray row (`activateIndicatorAt`, `indicatorMenuAt`).
+// Every monitor's bar gets its own set (owner, 12.11.2026: the widgets were empty islands on the second screen): a window per
+// widget and panel, drawn at that monitor's scale; its flyout and menu open on that monitor.
 struct Satellite {
     Indicator::Kind kind{};
+    HWND panel = nullptr; // the bar it stands on
     HWND window = nullptr;
     render::Surface surface;
     bool hot = false;
@@ -37,6 +40,20 @@ static void satellitesChanged() {
     for (auto& s : satellites)
         if (s->window) InvalidateRect(s->window, nullptr, FALSE);
 }
+// While the colours cross over (themeFade) the tray and each widget are painted in turn, one window per frame. Painting a
+// composition window costs about 4.5 ms here whatever its size (measured 12.11.2026, 160 Hz), so all of them in every frame
+// took 30-47 ms and the bars, on the same thread, stood still until the tray was done. The last frame repaints them all.
+static void fadeRepaintNext() {
+    static size_t turn = 0;
+    std::vector<HWND> shown;
+    if (tray && IsWindowVisible(tray)) shown.push_back(tray);
+    for (auto& s : satellites)
+        if (s->window && IsWindowVisible(s->window)) shown.push_back(s->window);
+    if (shown.empty()) return;
+    HWND next = shown[turn++ % shown.size()];
+    InvalidateRect(next, nullptr, FALSE);
+    UpdateWindow(next);
+}
 // The point on the open side of the bar under the middle of the widget, where its flyout or menu hangs.
 static POINT satelliteAnchor(HWND w) {
     RECT r{};
@@ -51,6 +68,12 @@ static void drawSatellite(Satellite& s) {
     RECT r{};
     GetClientRect(s.window, &r);
     float scale = GetDpiForWindow(s.window) / 96.f;
+    // `cell` is the tray's own (the primary monitor's scale): this bar may stand on a monitor with another one.
+    struct CellOf {
+        int kept;
+        explicit CellOf(HWND w) : kept(cell) { cell = MulDiv(30, GetDpiForWindow(w), 96); }
+        ~CellOf() { cell = kept; }
+    } ownCell(s.window);
     if (auto i = satelliteIndicator(s)) {
         // The widget's slots laid out as in the tray row: centred on the block, icon and percentage a cell apart, drawn closer.
         float cx = (r.left + r.right) / 2.f, cy = (r.top + r.bottom) / 2.f, half = cell / 2.f;
@@ -135,45 +158,73 @@ static void dropSatellite(Satellite& s) {
     if (s.window) DestroyWindow(s.window);
     s.window = nullptr;
 }
-// Called by position(): one window per widget on the bar, on the rectangle the panel published, hidden with the tray.
-static void placeSatellites(HWND ownPanel, bool covered) {
-    for (auto it = satellites.begin(); it != satellites.end();) // a widget put back into the tray (or switched off) loses its window
-        if (std::find(detachedKinds.begin(), detachedKinds.end(), (*it)->kind) == detachedKinds.end()) {
+// Our own bars, one per monitor (the classes are shared by every running copy).
+static std::vector<HWND> ownPanels() {
+    std::vector<HWND> found;
+    for (HWND w = FindWindowW(L"NotNow.Panel", nullptr); w; w = FindWindowExW(nullptr, w, L"NotNow.Panel", nullptr)) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid == GetCurrentProcessId()) found.push_back(w);
+    }
+    return found;
+}
+// Called by position(): one window per widget on every bar, on the rectangle that bar published. `trayPanel` is the bar the
+// tray lives in (the primary monitor's) and `trayCovered` its state: the widgets there are hidden with the tray, the ones on
+// another monitor with their own bar (a fullscreen game on that monitor, the bar auto-hidden, sliding or being edited).
+static void placeSatellites(HWND trayPanel, bool trayCovered) {
+    auto panels = ownPanels();
+    for (auto it = satellites.begin(); it != satellites.end();) { // a widget put back into the tray (or switched off), or a bar that is gone
+        bool wanted = std::find(detachedKinds.begin(), detachedKinds.end(), (*it)->kind) != detachedKinds.end();
+        if (!wanted || std::find(panels.begin(), panels.end(), (*it)->panel) == panels.end()) {
             dropSatellite(**it);
             it = satellites.erase(it);
         } else
             ++it;
-    for (auto kind : detachedKinds) {
-        Satellite* s = nullptr;
-        for (auto& each : satellites)
-            if (each->kind == kind) s = each.get();
-        if (!s) {
-            satellites.push_back(std::make_unique<Satellite>());
-            s = satellites.back().get();
-            s->kind = kind;
+    }
+    for (auto panel : panels) {
+        bool covered = trayCovered;
+        if (panel != trayPanel)
+            covered = coveringForeground(MonitorFromWindow(panel, MONITOR_DEFAULTTONEAREST)) != nullptr || !IsWindowVisible(panel) ||
+                      GetPropW(panel, L"NotNow.Concealed") != nullptr || GetPropW(panel, L"NotNow.PanelEditing") != nullptr;
+        for (auto kind : detachedKinds) {
+            Satellite* s = nullptr;
+            for (auto& each : satellites)
+                if (each->kind == kind && each->panel == panel) s = each.get();
+            if (!s) {
+                satellites.push_back(std::make_unique<Satellite>());
+                s = satellites.back().get();
+                s->kind = kind;
+                s->panel = panel;
+            }
+            std::wstring name = satelliteName(kind);
+            auto at = (ULONG_PTR)GetPropW(panel, (L"NotNow.WidgetAt." + name).c_str());
+            auto size = (ULONG_PTR)GetPropW(panel, (L"NotNow.WidgetSize." + name).c_str());
+            bool shown = at && size && !covered && trayDirect && satelliteIndicator(*s);
+            if (!shown) {
+                if (s->window) ShowWindow(s->window, SW_HIDE);
+                continue;
+            }
+            if (!s->window) {
+                s->window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.TrayWidget",
+                                            name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+                if (!s->window) continue;
+            }
+            int x = (int)(UINT)(at & 0xFFFFFFFF), y = (int)(UINT)(at >> 32), width = (int)(UINT)(size & 0xFFFFFFFF), height = (int)(UINT)(size >> 32);
+            RECT was{};
+            GetWindowRect(s->window, &was);
+            bool moved = was.left != x || was.top != y || was.right - was.left != width || was.bottom - was.top != height;
+            if (moved) SetWindowPos(s->window, nullptr, x, y, width, height, SWP_NOACTIVATE | SWP_NOZORDER);
+            // Above its panel, as the tray is; only reordered when the panel has ended up above it.
+            bool above = false;
+            for (HWND w = GetWindow(s->window, GW_HWNDPREV); w && !above; w = GetWindow(w, GW_HWNDPREV)) above = w == panel;
+            if (above) {
+                auto beforePanel = GetWindow(panel, GW_HWNDPREV);
+                SetWindowPos(s->window, beforePanel && beforePanel != s->window ? beforePanel : HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            if (!IsWindowVisible(s->window)) ShowWindow(s->window, SW_SHOWNOACTIVATE);
+            InvalidateRect(s->window, nullptr, FALSE);
         }
-        std::wstring name = satelliteName(kind);
-        auto at = ownPanel ? (ULONG_PTR)GetPropW(ownPanel, (L"NotNow.WidgetAt." + name).c_str()) : 0;
-        auto size = ownPanel ? (ULONG_PTR)GetPropW(ownPanel, (L"NotNow.WidgetSize." + name).c_str()) : 0;
-        bool shown = at && size && !covered && trayDirect && satelliteIndicator(*s);
-        if (!shown) {
-            if (s->window) ShowWindow(s->window, SW_HIDE);
-            continue;
-        }
-        if (!s->window) {
-            s->window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.TrayWidget",
-                                        name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-            if (!s->window) continue;
-        }
-        int x = (int)(UINT)(at & 0xFFFFFFFF), y = (int)(UINT)(at >> 32), width = (int)(UINT)(size & 0xFFFFFFFF), height = (int)(UINT)(size >> 32);
-        SetWindowPos(s->window, nullptr, x, y, width, height, SWP_NOACTIVATE | SWP_NOZORDER);
-        if (ownPanel) { // above its panel, as the tray is
-            auto beforePanel = GetWindow(ownPanel, GW_HWNDPREV);
-            SetWindowPos(s->window, beforePanel && beforePanel != s->window ? beforePanel : HWND_TOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        }
-        ShowWindow(s->window, SW_SHOWNOACTIVATE);
-        InvalidateRect(s->window, nullptr, FALSE);
     }
 }
 static void registerSatellites() {
