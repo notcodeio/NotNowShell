@@ -88,6 +88,7 @@ enum Command {
     Scratchpad = 50, Scratchpad2 = 51, Scratchpad3 = 52, // named scratchpads (windows.cpp)
     TogglePin = 53, // keep the target window above all others on every workspace
     RuleFromWindow = 54, // write a floating rule for the target window's program and class ("Why is this window here?")
+    DisableTiling = 55, // switch tiling off (never on): the "another layout program is running" notice
     Workspace = 100,
     MoveWorkspace = 200,
     Quit = 300,

@@ -93,7 +93,57 @@ static void runNativeRestoreTargetTests(HWND window) {
           "repeated refresh does not fight an application's own restore placement for the same tile goal");
     ShowWindow(window,SW_RESTORE);mode=savedMode;panelAutoHide=savedAutoHide;refresh();pump();
 }
+// Another layout program next to NotNow: a fake process list stands in for the real programs (nothing is installed).
+static void runLayoutConflictTests() {
+    using namespace layoutconflict;
+    check(find({L"explorer.exe", L"chrome.exe"}, L"") == -1, "no layout program running: no notice");
+    int glaze = find({L"explorer.exe", L"GLAZEWM.EXE"}, L"");
+    check(glaze >= 0 && !_wcsicmp(programs()[glaze].id, L"glazewm"), "GlazeWM is found whatever the letter case");
+    check(find({L"PowerToys.FancyZones.exe"}, L"") >= 0, "FancyZones is found");
+    check(find({L"PowerToys.exe"}, L"") == -1, "the PowerToys runner alone is not FancyZones");
+    for (auto& program : programs()) {
+        std::wstring first = program.exe;
+        first = first.substr(0, first.find(L';'));
+        check(find({first}, L"") >= 0, "every listed program is found by its own process name");
+    }
+    check(find({L"glazewm.exe"}, L"glazewm") == -1, "a silenced program gives no notice");
+    check(find({L"glazewm.exe"}, L"komorebi, GlazeWM") == -1, "the silenced list ignores spaces and letter case");
+    check(find({L"glazewm.exe", L"komorebi.exe"}, L"glazewm") == find({L"komorebi.exe"}, L""), "another program is still reported");
+    check(withQuiet(L"", L"a") == L"a" && withQuiet(L"a", L"b") == L"a,b" && withQuiet(L"a,b", L"a") == L"a,b", "silencing is added once");
+    // the whole path: environment fake -> worker thread -> notice message with the program number
+    wchar_t temp[MAX_PATH]{};
+    GetTempPathW(MAX_PATH, temp);
+    std::wstring config = std::wstring(temp) + L"notnow-conflict-test-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+    auto writeIni = [&](const wchar_t* quiet) { WritePrivateProfileStringW(L"windows", L"conflictQuiet", quiet, config.c_str()); };
+    writeIni(L"");
+    auto sinkWindow = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+    check(sinkWindow != nullptr, "message window for the notice");
+    auto savedHost = host;
+    host.window = sinkWindow;
+    host.config = config.c_str();
+    auto notice = [&]() -> WPARAM {
+        checkLayoutConflict();
+        if (conflictWorker.joinable()) conflictWorker.join();
+        MSG message;
+        WPARAM result = 0;
+        while (PeekMessageW(&message, sinkWindow, EV_TILING_NOTICE, EV_TILING_NOTICE, PM_REMOVE)) result = message.wParam;
+        return result;
+    };
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_PROCESSES", L"explorer.exe;komorebi.exe");
+    auto packet = notice();
+    check((packet & 255) == 16 && (int)(packet >> 8) == find({L"komorebi.exe"}, L"") + 1, "komorebi running: one notice, reason 16, its number");
+    writeIni(L"komorebi");
+    check(notice() == 0, "after \"don't show again\" the same program is quiet");
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_PROCESSES", L"explorer.exe");
+    writeIni(L"");
+    check(notice() == 0, "nothing running: no notice");
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_PROCESSES", nullptr);
+    host = savedHost;
+    DestroyWindow(sinkWindow);
+    DeleteFileW(config.c_str());
+}
 int main() {
+    runLayoutConflictTests();
     tiling_test::run();
     scene_test::run();
     for (auto layoutMode : {layout::Mode::Master, layout::Mode::Grid, layout::Mode::Columns, layout::Mode::Monocle})
