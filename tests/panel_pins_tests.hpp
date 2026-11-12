@@ -1,5 +1,6 @@
 #pragma once
 #include "../src/panel_pins.hpp"
+template<class Check> void runPanelPinsMergeTests(Check check);
 template<class Check> void runPanelPinsTests(Check check) {
     using namespace pins;
     auto list = parse(L"C:\\Apps\\Brave\\brave.exe|shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App| C:\\Apps\\Brave\\BRAVE.exe |");
@@ -16,4 +17,18 @@ template<class Check> void runPanelPinsTests(Check check) {
     check(indexOf(list, L"c:\\APPS\\brave\\Brave.exe") == 0 && indexOf(list, L"nothing") == -1, "pins: a target is found without caring for letter case");
     check(targetFor(L"C:\\Apps\\x.exe", L"Vendor.Id") == L"C:\\Apps\\x.exe", "pins: a classic program with a named id is still pinned by its executable");
     check(targetFor(L"C:\\Windows\\ApplicationFrameHost.exe", L"Pkg_abc!App") == L"shell:AppsFolder\\Pkg_abc!App", "pins: a packaged app is pinned by its application id");
+    runPanelPinsMergeTests(check);
+}
+template<class Check> void runPanelPinsMergeTests(Check check) {
+    using namespace pins;
+    std::vector<Pin> list = parse(L"C:/Apps/a.exe"), seen = parse(L"C:/Apps/a.exe");
+    check(!mergeWindowsPins(list, seen, {L"C:/APPS/A.exe"}, false) && list.size() == 1, "pins: a Windows pin already seen changes nothing");
+    check(mergeWindowsPins(list, seen, {L"C:/Apps/a.exe", L"C:/Hermes/hermes.exe"}, false) && list.size() == 2 && seen.size() == 2 &&
+              list[1].target == L"C:/Hermes/hermes.exe", "pins: a new Windows pin joins the panel at the end and is remembered");
+    list.pop_back(); // the user unpins it from the panel
+    check(!mergeWindowsPins(list, seen, {L"C:/Hermes/hermes.exe"}, false) && list.size() == 1, "pins: a program unpinned from the panel does not come back");
+    std::vector<Pin> empty, none;
+    check(mergeWindowsPins(empty, none, {L"C:/Apps/b.exe"}, true) && empty.empty() && none.size() == 1, "pins: the first look only remembers what is pinned in Windows");
+    list = parse(L"C:/Apps/c.exe"); seen.clear();
+    check(mergeWindowsPins(list, seen, {L"C:/APPS/C.exe"}, false) && list.size() == 1 && seen.size() == 1, "pins: a Windows pin that is already on the panel is not added twice");
 }

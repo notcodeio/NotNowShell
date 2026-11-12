@@ -19,6 +19,9 @@
 #include "ui_tiling_groups.hpp"
 #include "tiling_memory_options.hpp"
 #include <map>
+#include <atomic>
+#include <mutex>
+#include <thread>
 #include <shellapi.h>
 #include "taskbar.hpp"
 #include "workarea.hpp"
@@ -192,6 +195,8 @@ static bool glassOn = false; // [appearance] glass=1 (experimental): the bar blu
 static WPARAM occupiedSpaces = 0;
 static panel::Edge edge = panel::Edge::Top;
 static std::vector<pins::Pin> pinList; // [panel] pinned=
+static std::vector<pins::Pin> windowsSeen; // [panel] windowsSeen=: the Windows taskbar pins already offered (panel_taskbuttons.hpp)
+static bool windowsSeenKnown = false;
 static bool allSpaces = false; // [mouse] taskAllSpaces: the buttons of every workspace, not only the shown one
 static HWND pendingActivate = nullptr;
 static bool clockSeconds = false, clockDateShown = true; // [clock] seconds=1 date=0 (5.11.2026, panel editor)
@@ -301,8 +306,17 @@ static void loadSettings() {
         pinList = pins::parse(imported);
         imported = pins::format(pinList);
         writeConfigValue(host.config, L"panel", L"pinned", imported.c_str()); // "" too: removing every pin later stays removed
-    } else
+        std::wstring offered;
+        for (auto& target : pins::shell::windowsTaskbarPins()) offered += (offered.empty() ? L"" : L"|") + target;
+        windowsSeen = pins::parse(offered);
+        windowsSeenKnown = true;
+        writeConfigValue(host.config, L"panel", L"windowsSeen", offered.c_str());
+    } else {
         pinList = pins::parse(pinned);
+        auto seen = ini(host.config, L"panel", L"windowsSeen", L"?");
+        windowsSeenKnown = seen != L"?"; // an older INI: the first look only remembers what is pinned in Windows now
+        windowsSeen = windowsSeenKnown ? pins::parse(seen) : std::vector<pins::Pin>{};
+    }
     allSpaces = GetPrivateProfileIntW(L"mouse", L"taskAllSpaces", 0, host.config) != 0;
     groupOn = GetPrivateProfileIntW(L"mouse", L"taskGroup", 1, host.config) != 0;
     wheelSwitch = GetPrivateProfileIntW(L"mouse", L"workspaceWheel", 1, host.config) != 0;
@@ -788,6 +802,7 @@ extern "C" __declspec(dllexport) void Stop() {
     editorCard.destroy();
     Activity active(host);
     livePause.stop();
+    stopWindowsPins();
     wallpapers.stop();
     tilingGroups.destroy();
     tilingOverlay.destroy();

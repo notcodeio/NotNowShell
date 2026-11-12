@@ -338,6 +338,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_TIMER:
+            if (a == 1) pollWindowsPins(); // programs pinned to the Windows taskbar join the panel's pins
             if (a == 9) { InvalidateRect(w, nullptr, FALSE); return 0; } // indeterminate task progress
             if (a == 10) { // the workspace of a window from another workspace has been shown: bring it up
                 static int tries = 0;
