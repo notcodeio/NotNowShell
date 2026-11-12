@@ -86,7 +86,8 @@ enum {
     ConfirmCard = 70, ConfirmKeep = 71, ConfirmRevert = 72, // "Keep these display settings?" after a new resolution or turn
     SectionTitle = 560,                                 // + the block: the small headings over the blocks of the Display page
     ScreenCard = 600, ScreenSlider = 620,               // + the index of the screen (MaxScreens)
-    ScreenResolution = 640, ScreenScale = 660, ScreenTurn = 680, ScreenRate = 700, // + the index: the rows that open a list of choices
+    ScreenResolution = 640, ScreenScale = 660, ScreenTurn = 680, ScreenRate = 800, // 700.. are the Bluetooth page's device rows (BtDevice)
+    // + the index: the rows that open a list of choices
     ScreenHdr = 720, ScreenSdr = 740, // + the index: the HDR switch (only on a monitor that has HDR) and, with HDR on, SDR brightness
     ScreenNight = 760, ScreenWarm = 780, // + the index: the monitor's own night light switch and, while it is on, its warmth
     FilterHint = 49                      // under the filters: a filter may miss a screen while HDR is on (Windows)
@@ -3382,7 +3383,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 setPageSliderFromX(id, x);
                 InvalidateRect(w, nullptr, FALSE);
             } else if (mode == 1 && isScreenSlider(id)) { // no brightness to change: the row does nothing
-            } else if (mode == 1 && id >= TileWifi && id < TileWifi + TileCount) { // a tile acts on release, unless it was dragged
+            } else if (mode == 1 && (isScreenOption(id) || (id >= TileWifi && id < TileWifi + TileCount))) {
+                // A tile acts on release, unless it was dragged. A row that opens a list does too: opened on the press, the list
+                // stood under the pointer (the flyout sits at the screen's edge) and the release closed it at once (owner, 12.11.2026).
                 pressId = id;
                 pressAt = POINT{x, y};
                 SetCapture(w);
