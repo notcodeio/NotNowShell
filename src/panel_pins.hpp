@@ -73,6 +73,20 @@ inline std::wstring targetFor(const std::wstring& image, const std::wstring& aum
     if (store) return std::wstring(AppsFolder) + aumid;
     return image;
 }
+// The programs pinned to the Windows taskbar (`found`) that this panel has not looked at before (`seen`) are appended to
+// `list`; `seen` grows by everything found, so a program the user unpins from the panel does not come back. A program that
+// is already in `list` is not added twice. `baseline` (no `seen` list yet) only remembers what is there and adds nothing.
+// True when `list` or `seen` changed.
+inline bool mergeWindowsPins(std::vector<Pin>& list, std::vector<Pin>& seen, const std::vector<std::wstring>& found, bool baseline) {
+    bool changed = false;
+    for (auto& target : found) {
+        if (target.empty() || indexOf(seen, target) >= 0) continue;
+        seen.push_back(classify(target));
+        changed = true;
+        if (!baseline && indexOf(list, target) < 0) list.push_back(classify(target));
+    }
+    return changed;
+}
 } // namespace pins
 
 namespace pins::shell {
@@ -142,16 +156,51 @@ inline HICON iconOf(const std::wstring& target, int size) {
     if (!icon && SHGetFileInfoW(target.c_str(), 0, &info, sizeof(info), SHGFI_ICON | SHGFI_LARGEICON) && info.hIcon) icon = info.hIcon;
     return icon;
 }
+// What a shortcut (.lnk) starts: a Store app by "shell:AppsFolder\<application id>", anything else by the executable it
+// points to. "" when the shortcut cannot be read. Slow (COM, disk): not for the UI thread.
+inline std::wstring targetOfLink(const std::wstring& path) {
+    std::wstring target;
+    IShellLinkW* link = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW, (void**)&link)) || !link) return target;
+    IPersistFile* file = nullptr;
+    if (SUCCEEDED(link->QueryInterface(IID_IPersistFile, (void**)&file)) && file) {
+        if (SUCCEEDED(file->Load(path.c_str(), STGM_READ))) {
+            IPropertyStore* store = nullptr;
+            if (SUCCEEDED(link->QueryInterface(IID_IPropertyStore, (void**)&store)) && store) {
+                const PROPERTYKEY key{{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
+                PROPVARIANT value;
+                PropVariantInit(&value);
+                if (SUCCEEDED(store->GetValue(key, &value)) && value.vt == VT_LPWSTR && value.pwszVal && value.pwszVal[0] &&
+                    wcschr(value.pwszVal, L'!'))
+                    target = std::wstring(AppsFolder) + value.pwszVal; // a Store app: started by its id
+                PropVariantClear(&value);
+                store->Release();
+            }
+            if (target.empty()) {
+                wchar_t exe[MAX_PATH]{};
+                if (SUCCEEDED(link->GetPath(exe, MAX_PATH, nullptr, 0)) && exe[0]) target = exe;
+            }
+        }
+        file->Release();
+    }
+    link->Release();
+    return target;
+}
 // What the user pinned to the Windows taskbar (the shortcuts in "User Pinned\TaskBar"), as pin targets: a Store or
 // self-naming app by its application id, everything else by the executable the shortcut starts. Explorer is left out (the
-// panel has its own files button). Read once, when the INI has no `[panel] pinned=` yet: a tester lost FL Studio and every
-// other pinned program on the first start (11.11.2026).
-inline std::vector<std::wstring> windowsTaskbarPins() {
-    std::vector<std::wstring> targets;
+// panel has its own files button). Read on the first start (a tester lost FL Studio and every other pinned program then,
+// 11.11.2026) and again whenever the folder changes: a program pinned to the Windows taskbar later appears on the panel too.
+inline std::wstring windowsTaskbarFolder() {
     PWSTR roaming = nullptr;
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &roaming)) || !roaming) return targets;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &roaming)) || !roaming) return L"";
     std::wstring folder = std::wstring(roaming) + L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\";
     CoTaskMemFree(roaming);
+    return folder;
+}
+inline std::vector<std::wstring> windowsTaskbarPins() {
+    std::vector<std::wstring> targets;
+    auto folder = windowsTaskbarFolder();
+    if (folder.empty()) return targets;
     std::vector<std::wstring> links;
     WIN32_FIND_DATAW found{};
     HANDLE search = FindFirstFileW((folder + L"*.lnk").c_str(), &found);
@@ -161,31 +210,7 @@ inline std::vector<std::wstring> windowsTaskbarPins() {
     FindClose(search);
     std::sort(links.begin(), links.end()); // no order is stored next to the shortcuts: keep it stable at least
     for (auto& path : links) {
-        IShellLinkW* link = nullptr;
-        if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW, (void**)&link)) || !link) continue;
-        IPersistFile* file = nullptr;
-        std::wstring target;
-        if (SUCCEEDED(link->QueryInterface(IID_IPersistFile, (void**)&file)) && file) {
-            if (SUCCEEDED(file->Load(path.c_str(), STGM_READ))) {
-                IPropertyStore* store = nullptr;
-                if (SUCCEEDED(link->QueryInterface(IID_IPropertyStore, (void**)&store)) && store) {
-                    const PROPERTYKEY key{{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
-                    PROPVARIANT value;
-                    PropVariantInit(&value);
-                    if (SUCCEEDED(store->GetValue(key, &value)) && value.vt == VT_LPWSTR && value.pwszVal && value.pwszVal[0] &&
-                        wcschr(value.pwszVal, L'!'))
-                        target = std::wstring(AppsFolder) + value.pwszVal; // a Store app: started by its id
-                    PropVariantClear(&value);
-                    store->Release();
-                }
-                if (target.empty()) {
-                    wchar_t exe[MAX_PATH]{};
-                    if (SUCCEEDED(link->GetPath(exe, MAX_PATH, nullptr, 0)) && exe[0]) target = exe;
-                }
-            }
-            file->Release();
-        }
-        link->Release();
+        auto target = targetOfLink(path);
         auto name = lower(target);
         bool explorer = name.size() >= 12 && name.compare(name.size() - 12, 12, L"explorer.exe") == 0;
         if (!target.empty() && !explorer) targets.push_back(target);

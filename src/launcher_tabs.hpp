@@ -1,6 +1,18 @@
 #pragma once
 // Part of launcher.cpp: custom applications, tab management, chip editing and context menus
+#include "panel_pins.hpp"
 // ---- Own entries: add, pin, hide, remove -------------------------------------------------------------------------------
+// What the panel pins for a launcher entry (panel_pins.hpp): a Store app by its id, a program by its executable, a shortcut by
+// what it starts. "" for anything the panel cannot pin (links, scripts, files, built-in actions).
+static std::wstring panelPinTarget(const App& app) {
+    if (app.file || app.special != 0 || app.target.rfind(L"action:", 0) == 0) return L"";
+    if (app.target.rfind(L"store:", 0) == 0) return std::wstring(pins::AppsFolder) + app.target.substr(6);
+    auto dot = app.target.find_last_of(L'.');
+    auto ext = dot == std::wstring::npos ? std::wstring() : pins::lower(app.target.substr(dot));
+    if (ext == L".exe") return app.target;
+    if (ext == L".lnk") return pins::shell::targetOfLink(app.target); // one small local file, read on a click
+    return L"";
+}
 // Picks a program, shortcut or script and stores it as `[applications] Name=path`.
 static void addApplication() {
     IFileOpenDialog* dialog = nullptr;
@@ -203,7 +215,7 @@ static void appMenu(size_t index, POINT at) {
     App app = onApp ? entry(results[index]) : App{}; // a copy: compose() rebuilds the list
     bool file = onApp && app.target.find(L'\\') != std::wstring::npos && app.target.rfind(L"store:", 0) != 0 &&
                 app.target.rfind(L"action:", 0) != 0 && GetFileAttributesW(app.target.c_str()) != INVALID_FILE_ATTRIBUTES;
-    enum { Open = 1, Pin, Hide, Locate, Remove, Add, CopyPath };
+    enum { Open = 1, Pin, Hide, Locate, Remove, Add, CopyPath, PanelPin };
     auto item = [](int id, const wchar_t* label, bool danger = false) {
         ui::MenuItem entry;
         entry.id = id;
@@ -229,6 +241,11 @@ static void appMenu(size_t index, POINT at) {
     } else if (onApp) {
         items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
         items.push_back(item(Pin, app.pinned ? tr::pick(L"Unpin from the top", L"Открепить") : tr::pick(L"Pin to the top", L"Закрепить вверху")));
+        auto panelTarget = panelPinTarget(app);
+        if (!panelTarget.empty()) {
+            bool onPanel = pins::indexOf(pins::parse(ini(host.config, L"panel", L"pinned", L"")), panelTarget) >= 0;
+            items.push_back(item(PanelPin, onPanel ? tr::pick(L"Unpin from the panel", L"Открепить от панели") : tr::pick(L"Pin to the panel", L"Закрепить на панели")));
+        }
         items.push_back(item(Hide, app.hidden ? tr::pick(L"Show in the list", L"Показывать в списке") : tr::pick(L"Hide from the list", L"Скрыть из списка")));
         if (file) items.push_back(item(Locate, tr::pick(L"Open file location", L"Открыть расположение файла")));
         for (size_t t = 1; t < tabs.size(); ++t)
@@ -267,6 +284,13 @@ static void appMenu(size_t index, POINT at) {
         if (!on) list.push_back(app.target);
         storeTargetList(key, list);
         compose();
+    } else if (id == PanelPin) {
+        auto target = panelPinTarget(app);
+        auto list = pins::parse(ini(host.config, L"panel", L"pinned", L""));
+        auto at = pins::indexOf(list, target);
+        if (at >= 0) list.erase(list.begin() + at);
+        else if (!target.empty()) list.push_back(pins::classify(target));
+        if (writeConfigValue(host.config, L"panel", L"pinned", pins::format(list).c_str())) command(host, ReloadConfig); // the panel reads its pins again
     } else if (id == 99) {
         tab = addTab(tr::pick(L"New tab", L"Вкладка"), app.target);
         filter();

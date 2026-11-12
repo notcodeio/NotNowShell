@@ -70,6 +70,65 @@ static void launchPin(int index) {
 }
 // An empty value, not a removed key: an absent key means "first start" and imports the Windows taskbar pins again.
 static bool savePins() { return writeConfigValue(host.config, L"panel", L"pinned", pins::format(pinList).c_str()); }
+// Programs pinned to the Windows taskbar appear on the panel too (owner, 12.11.2026). The folder is watched with a change
+// handle that is only polled here (once a second, from the clock timer); the shortcuts are read on a worker thread because
+// that is COM and disk work. `[panel] windowsSeen=` remembers what was offered, so an unpinned program stays unpinned.
+static std::thread pinScanThread;
+static std::mutex pinScanLock;
+static std::vector<std::wstring> pinScanFound;
+static std::atomic<bool> pinScanDone{false};
+static bool pinScanWanted = true; // the first look comes right after the start
+static HANDLE pinWatch = nullptr;
+static void pollWindowsPins() {
+    if (pinScanDone.exchange(false)) {
+        if (pinScanThread.joinable()) pinScanThread.join();
+        std::vector<std::wstring> found;
+        {
+            std::lock_guard<std::mutex> hold(pinScanLock);
+            found.swap(pinScanFound);
+        }
+        auto before = pinList.size();
+        bool baseline = !windowsSeenKnown;
+        if (pins::mergeWindowsPins(pinList, windowsSeen, found, baseline) || baseline) {
+            windowsSeenKnown = true;
+            writeConfigValue(host.config, L"panel", L"windowsSeen", pins::format(windowsSeen).c_str());
+            if (pinList.size() != before) {
+                savePins();
+                for (auto p : panels) refresh(p);
+            }
+        }
+    }
+    if (!pinWatch) {
+        auto folder = pins::shell::windowsTaskbarFolder();
+        if (!folder.empty())
+            pinWatch = FindFirstChangeNotificationW(folder.c_str(), FALSE, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE);
+        if (pinWatch == INVALID_HANDLE_VALUE) pinWatch = nullptr;
+    }
+    if (pinWatch && WaitForSingleObject(pinWatch, 0) == WAIT_OBJECT_0) {
+        FindNextChangeNotification(pinWatch);
+        pinScanWanted = true;
+    }
+    if (pinScanWanted && !pinScanThread.joinable()) {
+        pinScanWanted = false;
+        pinScanThread = std::thread([] {
+            CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            auto found = pins::shell::windowsTaskbarPins();
+            CoUninitialize();
+            {
+                std::lock_guard<std::mutex> hold(pinScanLock);
+                pinScanFound = std::move(found);
+            }
+            pinScanDone = true;
+        });
+    }
+}
+static void stopWindowsPins() {
+    if (pinScanThread.joinable()) pinScanThread.join();
+    if (pinWatch) FindCloseChangeNotification(pinWatch);
+    pinWatch = nullptr;
+    pinScanDone = false;
+    pinScanWanted = true;
+}
 // One button per program: the first window of a program (in the order of the bar) stands for all of them.
 static void groupTasks(Panel* p) {
     p->members.clear();
