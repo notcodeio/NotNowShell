@@ -254,6 +254,15 @@ static void compose() {
     // The screenshot tool by search: its keys belong to Windows by default (3.11.2026, owner), so this is the way in without them.
     apps.push_back({tr::pick(L"Screenshot or screen recording", L"Снимок или запись экрана"), L"action:snip"});
     apps.back().alias = L"Screenshot screen recording GIF video снимок скриншот запись гиф видео"; // found in either language
+    // Windows 11 settings pages by name or synonym ("обновления", "printer"): search only (systemRow), behind programs.
+    {
+        unsigned count = 0;
+        auto* table = winsettings::pages(count);
+        for (unsigned i = 0; i < count; ++i) {
+            apps.push_back({tr::pick(table[i].en, table[i].ru), table[i].uri});
+            apps.back().alias = std::wstring(tr::pick(table[i].ru, table[i].en)) + L" " + table[i].words;
+        }
+    }
     memoryActionsIncluded = tilememory::enabled(host.config);
     ribbonActionsIncluded = ribbonActionsEnabled();
     groupActionsIncluded = ini(host.config,L"windows",L"layout")==L"groups" && GetPrivateProfileIntW(L"modules",L"windows",1,host.config);
@@ -280,7 +289,7 @@ static void compose() {
     // The same app reached twice (user and common Start menu, or a shortcut and its Store entry) is listed once:
     // the first of a name wins, a Store entry gives way to a shortcut. Different programs rarely share a name exactly.
     {
-        auto plain = [](const App& app) { return !app.custom && app.target.rfind(L"action:", 0) != 0; };
+        auto plain = [](const App& app) { return !app.custom && app.target.rfind(L"action:", 0) != 0 && app.target.rfind(L"ms-settings:", 0) != 0; };
         std::vector<App> unique;
         for (auto& app : apps) {
             auto same = std::find_if(unique.begin(), unique.end(), [&](const App& other) {

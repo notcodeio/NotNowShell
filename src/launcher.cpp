@@ -16,6 +16,7 @@
 #include "tiling_memory_options.hpp"
 #include "file_index_client.hpp"
 #include "launcher_query.hpp"
+#include "winsettings_pages.hpp"
 #include "launcher_smart.hpp"
 #include "glass.hpp"
 #include "text_field.hpp"
