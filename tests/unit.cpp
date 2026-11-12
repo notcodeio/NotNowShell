@@ -1240,6 +1240,31 @@ int main() {
                       screens::sdrPercentOf(9000) == 100 && screens::sdrLevelOf(40) == 3000 && screens::sdrLevelOf(150) == 6000 && screens::sdrLevelOf(-3) == 1000 &&
                       screens::sdrPercentOf(screens::sdrLevelOf(73)) == 73,
                   "SDR content brightness: Windows' white level and the 0..100 slider");
+            check(screens::nightKey(L"\\\\?\\DISPLAY#GBT2747#5&9f06493&0&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}") == L"DISPLAY_GBT2747_5&9f06493&0&UID4355" &&
+                      screens::nightKey(L"").empty(),
+                  "night per monitor: the INI key is the monitor's device instance");
+            screens::NightSetting fallback{true, 3700};
+            auto parsed = screens::parseNight(L"1,3400", fallback);
+            auto off = screens::parseNight(L"0,9000", fallback);
+            auto broken = screens::parseNight(L"yes,3400", fallback);
+            check(parsed.on && parsed.kelvin == 3400 && !off.on && off.kelvin == 6000 && broken.on && broken.kelvin == 3700 &&
+                      screens::parseNight(L"", fallback).kelvin == 3700 && screens::formatNight({true, 2500}) == L"1,2500" &&
+                      screens::parseNight(screens::formatNight({false, 4100}), fallback).kelvin == 4100,
+                  "night per monitor: on/off and warmth read and write back");
+            screens::Gains gains;
+            check(screens::parseGains(L"47,48,47,12", gains) && gains.red == 47 && gains.green == 48 && gains.blue == 47 && gains.preset == 12 &&
+                      screens::parseGains(L"100,100,100,-1", gains) && gains.preset == -1 && !screens::parseGains(L"1,2,3", gains) &&
+                      !screens::parseGains(L"1,2,3,4,5", gains) && !screens::parseGains(L"a,2,3,4", gains) && !screens::parseGains(L"-1,2,3,4", gains) &&
+                      screens::formatGains({47, 48, 47, 12}) == L"47,48,47,12",
+                  "night per monitor: the monitor's own gains are kept as text and read back");
+            float r, g, b;
+            nightMultipliers(3400, r, g, b);
+            auto warm = screens::warmGains({100, 100, 100, 7}, 3400);
+            auto dim = screens::warmGains({47, 48, 47, 12}, 3400);
+            check(warm.red == (int)std::lround(100 * r) && warm.green == (int)std::lround(100 * g) && warm.blue == (int)std::lround(100 * b) && warm.blue < warm.green &&
+                      warm.green < warm.red + 1 && warm.preset == 7 && dim.red == 47 && dim.blue < 47 && dim.preset == 12 &&
+                      screens::warmGains({100, 100, 100, 7}, 6500).blue >= 97,
+                  "night per monitor: warm gains scale the monitor's own gains, blue drops most");
         }
         check(kelvinOfWarmth(0.f) == 6000 && kelvinOfWarmth(1.f) == 2000 && kelvinOfWarmth(.65f) == 3400 && kelvinOfWarmth(-1.f) == 6000 && kelvinOfWarmth(2.f) == 2000 &&
                   kelvinOfWarmth(warmthOfKelvin(3400)) == 3400 && warmthOfKelvin(9000) == 0.f,

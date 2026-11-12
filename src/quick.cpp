@@ -19,6 +19,7 @@
 #include "bluetooth_devices.hpp"
 #include <wbemcli.h>
 #include <highlevelmonitorconfigurationapi.h>
+#include <lowlevelmonitorconfigurationapi.h>
 #include <physicalmonitorenumerationapi.h>
 #include <powrprof.h>
 #include <wlanapi.h>
@@ -86,7 +87,9 @@ enum {
     SectionTitle = 560,                                 // + the block: the small headings over the blocks of the Display page
     ScreenCard = 600, ScreenSlider = 620,               // + the index of the screen (MaxScreens)
     ScreenResolution = 640, ScreenScale = 660, ScreenTurn = 680, ScreenRate = 700, // + the index: the rows that open a list of choices
-    ScreenHdr = 720, ScreenSdr = 740 // + the index: the HDR switch (only on a monitor that has HDR) and, with HDR on, SDR brightness
+    ScreenHdr = 720, ScreenSdr = 740, // + the index: the HDR switch (only on a monitor that has HDR) and, with HDR on, SDR brightness
+    ScreenNight = 760, ScreenWarm = 780, // + the index: the monitor's own night light switch and, while it is on, its warmth
+    FilterHint = 49                      // under the filters: a filter may miss a screen while HDR is on (Windows)
 };
 // The Bluetooth page: the arrow on the Bluetooth tile that opens it, a row per paired device, the empty state, "Add device".
 enum { TileBluetoothMore = 73, BtEmpty = 74, BtAdd = 75, BtDevice = 700 /* + the index of the row */ };
@@ -104,6 +107,8 @@ static bool btRowInert(int id) {
 constexpr int ScreenCardHeight = 84 + 4 * 34 + 4, ScreenOptionHeight = 34, ScreenSdrHeight = 40;
 static bool isScreenHdr(int id) { return id >= ScreenHdr && id < ScreenHdr + 6; }
 static bool isScreenSdr(int id) { return id >= ScreenSdr && id < ScreenSdr + 6; }
+static bool isScreenNight(int id) { return id >= ScreenNight && id < ScreenNight + 6; }
+static bool isScreenWarm(int id) { return id >= ScreenWarm && id < ScreenWarm + 6; }
 static bool isScreenOption(int id) {
     return (id >= ScreenResolution && id < ScreenResolution + 6) || (id >= ScreenScale && id < ScreenScale + 6) || (id >= ScreenTurn && id < ScreenTurn + 6) || (id >= ScreenRate && id < ScreenRate + 6);
 }
@@ -112,7 +117,7 @@ static bool isScreenSlider(int id) { return id >= ScreenSlider && id < ScreenSli
 static bool isFilterChoice(int id) { return id >= FilterChoice && id < FilterChoice + quick::FilterCount; }
 // Drawn rows that take no pointer or keyboard: a card that frames controls, a heading.
 static bool inert(int id) {
-    return isScreenCard(id) || id == NightCard || id == ConfirmCard || (id >= SectionTitle && id < SectionTitle + 8) || id == BtEmpty || btRowInert(id);
+    return isScreenCard(id) || id == NightCard || id == ConfirmCard || id == FilterHint || (id >= SectionTitle && id < SectionTitle + 8) || id == BtEmpty || btRowInert(id);
 }
 // The window shows one page at a time: the quick settings, the Display page (monitors, night light, colour filter) a tile opens,
 // or the Bluetooth page (paired devices) the arrow of the Bluetooth tile opens.
@@ -147,10 +152,14 @@ static std::atomic<int> brightnessWanted{-1};
 static std::atomic<bool> brightnessLoaded{false};
 static bool wifiPresent = false, wifiOn = false, nightOn = false, dndOn = false;
 static bool windowsLight = false; // Windows' app mode is light (the Theme tile), read with the other settings
+static bool nightAny = false;     // some monitor has its night light on ([night] <key>=1,...), or the whole-desktop light is on
 static double themeSwitchedAt = -1e9; // the Theme tile was pressed: Windows takes a moment to write and announce the new mode
 static int nightTemp = 3400, powerMode = -1, batteryPercent = -1;
 static int colorFilter = quick::FilterNone; // [quick] colorFilter: none, gray, invert (the Display page)
 static std::wstring wifiName;
+// The whole-desktop light is on (a monitor that cannot warm itself asked for it): it already warms every screen, so the
+// monitors that warm themselves give their colours back meanwhile instead of warming twice.
+static std::atomic<bool> wholeDesktopNight{false};
 static int dragging = 0;
 // Windows power overlays (the "power mode" of Settings): efficiency, balanced, better performance, best performance.
 static const GUID overlays[4] = {{0x961CC777, 0x2547, 0x4F9D, {0x81, 0x74, 0x7D, 0x86, 0x18, 0x1B, 0x8A, 0x7A}},
@@ -395,8 +404,19 @@ static void readShown() {
 static void readSettings() {
     readShown();
     nightOn = GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str()) != 0;
+    if (GetPrivateProfileIntW(L"night", L"started", 0, configPath.c_str())) wholeDesktopNight = nightOn; // known before the worker warms anything
     nightTemp = number(configPath.c_str(), L"quick", L"nightTemperature", 3400, 2000, 6000);
     colorFilter = quick::filterOf(ini(configPath.c_str(), L"quick", L"colorFilter", L"none"));
+    {
+        std::vector<wchar_t> section(16384);
+        GetPrivateProfileSectionW(L"night", section.data(), (DWORD)section.size(), configPath.c_str());
+        bool any = false;
+        for (const wchar_t* line = section.data(); *line; line += wcslen(line) + 1) {
+            const wchar_t* equals = wcschr(line, L'=');
+            if (equals && wcsncmp(equals + 1, L"1,", 2) == 0) any = true; // "key=1,3400"; the .orig values start with a gain
+        }
+        nightAny = any || nightOn;
+    }
     if (nowMs() - themeSwitchedAt > 3000) windowsLight = skin::appsUseLight(); // a switch on its way owns the shown value
     dndOn = GetPrivateProfileIntW(L"notifications", L"dnd", 0, configPath.c_str()) != 0;
     SYSTEM_POWER_STATUS power{};
@@ -516,6 +536,12 @@ struct Screen {
     UINT32 target = 0;
     bool hdrSupported = false, hdrOn = false;
     int sdr = -1, sdrWanted = -1;
+    // Night light of this monitor ([night] <key>=on,kelvin). `canWarm`: the monitor takes colour gains over DDC/CI and is warmed
+    // by itself; otherwise its light is the whole-desktop Magnification effect. `gains`: what it has now (read when listed).
+    std::wstring key;
+    quick::screens::NightSetting night;
+    bool probed = false, canWarm = false, nightDirty = false;
+    quick::screens::Gains gains;
 };
 // Windows' own Settings read and set the scale through two display configuration requests it does not document
 // (types -3 and -4: minimum/current/maximum steps relative to the recommended scale, and the new step). Tools such as
@@ -777,6 +803,7 @@ static std::vector<Listed> listScreens() {
                                      tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED || tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS;
             listed.screen.name = target.monitorFriendlyDeviceName;
             listed.path = target.monitorDevicePath;
+            listed.screen.key = quick::screens::nightKey(listed.path);
             listed.screen.adapter = p.sourceInfo.adapterId;
             listed.screen.source = p.sourceInfo.id;
             listed.screen.scaleKnown = readScale(p.sourceInfo.adapterId, p.sourceInfo.id, listed.screen.scaleMin, listed.screen.scaleNow, listed.screen.scaleMax);
@@ -882,6 +909,133 @@ static bool applyScreen(HMONITOR monitor, const ScreenLink& link, wmi::Session& 
         default: return false;
     }
 }
+// ---- Night light per monitor: the monitor's own colour gains over DDC/CI (VCP 0x16/0x18/0x1A, preset 0x14) ----------------
+constexpr UINT NightProbed = WM_APP + 41; // the worker knows which monitors can warm themselves
+static std::atomic<bool> nightApplying{false}; // the worker is talking to a monitor's colours: the process waits for it before it exits
+static bool readGains(HMONITOR monitor, quick::screens::Gains& out) {
+    std::vector<PHYSICAL_MONITOR> physical;
+    if (!openPhysical(monitor, physical)) return false;
+    auto read = [&](BYTE code) {
+        DWORD current = 0, maximum = 0;
+        return GetVCPFeatureAndVCPFeatureReply(physical[0].hPhysicalMonitor, code, nullptr, &current, &maximum) ? (int)current : -1;
+    };
+    quick::screens::Gains g{read(0x16), read(0x18), read(0x1A), read(0x14)};
+    closePhysical(physical);
+    if (!g.known()) return false;
+    out = g;
+    return true;
+}
+// `withPreset`: the colour preset first (giving the old one back), then the gains, which a preset change may have reset.
+static bool writeGains(HMONITOR monitor, const quick::screens::Gains& g, bool withPreset) {
+    std::vector<PHYSICAL_MONITOR> physical;
+    if (!openPhysical(monitor, physical)) return false;
+    bool ok = true;
+    for (auto& one : physical) {
+        if (withPreset && g.preset >= 0) {
+            SetVCPFeature(one.hPhysicalMonitor, 0x14, (DWORD)g.preset);
+            Sleep(800); // the monitor switches its mode before it takes the next command (the G27U needed more than 100 ms)
+        }
+        ok = SetVCPFeature(one.hPhysicalMonitor, 0x16, (DWORD)g.red) && ok;
+        ok = SetVCPFeature(one.hPhysicalMonitor, 0x18, (DWORD)g.green) && ok;
+        ok = SetVCPFeature(one.hPhysicalMonitor, 0x1A, (DWORD)g.blue) && ok;
+    }
+    closePhysical(physical);
+    return ok;
+}
+// Writes warm gains and checks the monitor took them (it may need a few seconds, or its user colour mode first). False when it
+// would not: the monitor then has its colours given back and is treated as one that cannot warm itself.
+// Does the monitor really follow colour gains? Many answer "done" and ignore them (the owner's VG2710PQU), others take them
+// but report their own scale back (the owner's G27U: 60 written reads 88, 80 reads 100), so the check is not "is the value
+// there" but "does the reading move when we write": blue at full first, then the warm gains; the reading must differ.
+static bool followsGains(HMONITOR monitor, const quick::screens::Gains& target) {
+    auto settle = [&](quick::screens::Gains& out, const quick::screens::Gains* differentFrom) {
+        for (int look = 0; look < 5; ++look) { // some monitors glide to a new value over a few seconds
+            Sleep(700);
+            if (!readGains(monitor, out)) return false;
+            if (!differentFrom || out.blue != differentFrom->blue) return true;
+        }
+        return differentFrom == nullptr;
+    };
+    quick::screens::Gains full = target, high, warm;
+    full.blue = 100;
+    if (target.blue >= 100) return true; // nothing to lower
+    writeGains(monitor, full, false);
+    if (!settle(high, nullptr)) return false;
+    writeGains(monitor, target, false);
+    return settle(warm, &high);
+}
+// `userBefore` gets the gains the user mode had when we had to switch to it (given back with the light off).
+static bool warmMonitor(HMONITOR monitor, const quick::screens::Gains& original, const quick::screens::Gains& target, quick::screens::Gains& userBefore) {
+    if (followsGains(monitor, target)) return true;
+    // Many monitors take gains only in their user mode ("User 1"): its own gains are kept, then ours are written there.
+    std::vector<PHYSICAL_MONITOR> physical;
+    if (openPhysical(monitor, physical)) {
+        for (auto& one : physical) SetVCPFeature(one.hPhysicalMonitor, 0x14, (DWORD)quick::screens::UserColourPreset);
+        closePhysical(physical);
+    }
+    Sleep(800);
+    if (readGains(monitor, userBefore)) {
+        userBefore.preset = quick::screens::UserColourPreset;
+        if (followsGains(monitor, target)) return true;
+        writeGains(monitor, userBefore, false);
+    }
+    userBefore = {};
+    writeGains(monitor, original, true);
+    return false;
+}
+// Warms the monitor (keeping its own gains in the INI the first time) or gives them back. Worker thread only. False when the
+// monitor turned out not to take colour gains.
+static bool applyNightOf(HMONITOR monitor, const std::wstring& key, quick::screens::NightSetting night, quick::screens::Gains now) {
+    if (key.empty()) return true;
+    auto origKey = key + L".orig";
+    wchar_t text[96]{};
+    GetPrivateProfileStringW(L"night", origKey.c_str(), L"", text, 96, configPath.c_str());
+    quick::screens::Gains original;
+    bool saved = quick::screens::parseGains(text, original);
+    auto userKey = key + L".user";
+    if (night.on) {
+        auto target = quick::screens::warmGains(original, night.kelvin);
+        if (saved) { // already warm (it followed before): only the new warmth, no check and no flash of full blue
+            writeGains(monitor, target, false);
+            return true;
+        }
+        if (!now.known()) return true;
+        original = now;
+        target = quick::screens::warmGains(original, night.kelvin);
+        if (!writeConfigValue(configPath.c_str(), L"night", origKey.c_str(), quick::screens::formatGains(original).c_str())) return true; // never warm what we could not give back
+        quick::screens::Gains userBefore;
+        if (warmMonitor(monitor, original, target, userBefore)) {
+            if (userBefore.known()) writeConfigValue(configPath.c_str(), L"night", userKey.c_str(), quick::screens::formatGains(userBefore).c_str());
+            return true;
+        }
+        ConfigTransaction tx(configPath.c_str()); // its colours are back already; it is not asked again ("<key>.noGains")
+        if (tx.begin() && tx.remove(L"night", origKey.c_str()) && tx.write(L"night", (key + L".noGains").c_str(), L"1")) tx.commit();
+        return false;
+    }
+    if (saved) {
+        GetPrivateProfileStringW(L"night", userKey.c_str(), L"", text, 96, configPath.c_str());
+        quick::screens::Gains userBefore;
+        if (quick::screens::parseGains(text, userBefore)) {
+            writeGains(monitor, userBefore, true); // the user mode as it was
+            Sleep(1500);                           // stored by the monitor before its mode changes again
+        }
+        writeGains(monitor, original, true);
+        ConfigTransaction tx(configPath.c_str());
+        if (tx.begin() && tx.remove(L"night", origKey.c_str()) && tx.remove(L"night", userKey.c_str())) tx.commit();
+    }
+    return true;
+}
+// Before the per-monitor light existed, [quick] nightLight warmed every screen: until the page has taken over ([night]
+// started=1) a monitor without its own entry starts as that global light was.
+static quick::screens::NightSetting nightOfMonitor(const std::wstring& key) {
+    quick::screens::NightSetting fallback;
+    fallback.kelvin = number(configPath.c_str(), L"quick", L"nightTemperature", 3400, 2000, 6000);
+    fallback.on = !GetPrivateProfileIntW(L"night", L"started", 0, configPath.c_str()) && GetPrivateProfileIntW(L"quick", L"nightLight", 0, configPath.c_str());
+    if (key.empty()) return fallback;
+    wchar_t text[64]{};
+    GetPrivateProfileStringW(L"night", key.c_str(), L"", text, 64, configPath.c_str());
+    return quick::screens::parseNight(text, fallback);
+}
 static void screenWorker(HWND notify) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     wmi::Session session;
@@ -917,6 +1071,21 @@ static void screenWorker(HWND notify) {
                 }
                 PostMessageW(notify, ScreensReady, 0, 0);
             }
+            for (size_t i = 0; i < listed.size(); ++i) { // night light: which monitors warm themselves, and what each asks for
+                quick::screens::Gains gains;
+                bool refused = !listed[i].screen.key.empty() &&
+                               GetPrivateProfileIntW(L"night", (listed[i].screen.key + L".noGains").c_str(), 0, configPath.c_str()) != 0;
+                bool can = !listed[i].screen.internal && !refused && readGains(listed[i].screen.monitor, gains);
+                auto night = nightOfMonitor(listed[i].screen.key);
+                std::lock_guard<std::mutex> lock(screenMutex);
+                if (i >= screens.size()) break;
+                screens[i].canWarm = can;
+                screens[i].gains = gains;
+                screens[i].night = night;
+                screens[i].probed = true;
+                screens[i].nightDirty = can; // warm it or give its colours back, whatever the setting says now
+            }
+            PostMessageW(notify, NightProbed, 0, 0);
         }
         for (size_t i = 0; i < links.size(); ++i) {
             int wanted = -1, sdr = -1;
@@ -933,6 +1102,31 @@ static void screenWorker(HWND notify) {
             }
             if (wanted >= 0) applyScreen(handles[i], links[i], session, wanted);
             if (sdr >= 0) writeSdr(adapter, target, sdr);
+            bool night = false;
+            std::wstring key;
+            quick::screens::NightSetting setting;
+            quick::screens::Gains gains;
+            {
+                std::lock_guard<std::mutex> lock(screenMutex);
+                if (i < screens.size() && screens[i].nightDirty && screens[i].canWarm) {
+                    screens[i].nightDirty = false;
+                    night = true;
+                    key = screens[i].key;
+                    setting = screens[i].night;
+                    setting.on = setting.on && !wholeDesktopNight;
+                    gains = screens[i].gains;
+                }
+            }
+            nightApplying = night;
+            bool took = !night || applyNightOf(handles[i], key, setting, gains);
+            nightApplying = false;
+            if (!took) { // it ignores colour gains: Windows' effect warms it instead
+                {
+                    std::lock_guard<std::mutex> lock(screenMutex);
+                    if (i < screens.size()) screens[i].canWarm = false;
+                }
+                PostMessageW(notify, NightProbed, 0, 0);
+            }
         }
         WaitForSingleObject(screenSignal, INFINITE);
     }
@@ -954,6 +1148,12 @@ static void setScreenBrightness(int index, int percent) {
         screens[index].brightness = screens[index].wanted = std::clamp(percent, 0, 100);
     }
     if (screenSignal) SetEvent(screenSignal);
+}
+static quick::screens::NightSetting screenNight(int index, bool* canWarm = nullptr) {
+    std::lock_guard<std::mutex> lock(screenMutex);
+    if (index < 0 || index >= (int)screens.size()) return {};
+    if (canWarm) *canWarm = screens[index].canWarm;
+    return screens[index].night;
 }
 static int screenSdr(int index) {
     std::lock_guard<std::mutex> lock(screenMutex);
@@ -1280,15 +1480,18 @@ static void layoutDisplay() {
         count = (int)screens.size();
     }
     for (int i = 0; i < count; ++i) {
-        bool hdr = false, sdr = false;
+        bool hdr = false, sdr = false, night = false, warm = false;
         {
             std::lock_guard<std::mutex> lock(screenMutex);
             if (i < (int)screens.size()) {
                 hdr = screens[i].hdrSupported;
                 sdr = screens[i].hdrOn && screens[i].sdr >= 0;
+                night = screens[i].probed;
+                warm = night && screens[i].night.on;
             }
         }
-        RECT card{px(8), y, w - px(8), y + px(ScreenCardHeight + (hdr ? ScreenOptionHeight : 0) + (sdr ? ScreenSdrHeight : 0))};
+        RECT card{px(8), y, w - px(8),
+                  y + px(ScreenCardHeight + (hdr ? ScreenOptionHeight : 0) + (sdr ? ScreenSdrHeight : 0) + (night ? ScreenOptionHeight : 0) + (warm ? ScreenSdrHeight : 0))};
         items.push_back({card, ScreenCard + i});
         int sliderBottom = card.top + px(80);
         items.push_back({RECT{card.left + px(4), card.top + px(38), card.right - px(4), sliderBottom}, ScreenSlider + i});
@@ -1301,19 +1504,20 @@ static void layoutDisplay() {
             items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenOptionHeight)}, ScreenHdr + i});
             row += px(ScreenOptionHeight);
         }
-        if (sdr) items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenSdrHeight)}, ScreenSdr + i});
+        if (sdr) {
+            items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenSdrHeight)}, ScreenSdr + i});
+            row += px(ScreenSdrHeight);
+        }
+        if (night) { // the monitor's own night light (shown once the worker knows how it can be warmed)
+            items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenOptionHeight)}, ScreenNight + i});
+            row += px(ScreenOptionHeight);
+        }
+        if (warm) items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenSdrHeight)}, ScreenWarm + i});
         y = card.bottom + px(8);
     }
     if (!count) y += px(ScreenCardHeight) + px(8); // the list is on its way (a few ms): keep the room, so the page does not jump
-    // Night light: the same switch and warmth as the main page's tile ([quick] nightLight / nightTemperature).
-    heading(1);
-    {
-        RECT card{px(8), y, w - px(8), y + px(92)};
-        items.push_back({card, NightCard});
-        items.push_back({RECT{card.left + px(4), card.top + px(4), card.right - px(4), card.top + px(44)}, NightSwitch});
-        items.push_back({RECT{card.left + px(4), card.top + px(46), card.right - px(4), card.bottom - px(6)}, NightWarmth});
-        y = card.bottom + px(8);
-    }
+    // Night light lives in each monitor's card (owner, 12.11.2026: its own light per screen); [quick] nightLight is now only the
+    // whole-desktop effect for monitors that cannot warm themselves (syncNightFallback).
     // Colour filter: none, grey, invert, side by side; the chosen one is lit like a tile that is on.
     heading(2);
     {
@@ -1323,6 +1527,15 @@ static void layoutDisplay() {
             items.push_back({RECT{left, y, left + each, y + px(40)}, FilterChoice + k});
         }
         y += px(40) + px(8);
+        bool hdrSomewhere = false;
+        {
+            std::lock_guard<std::mutex> lock(screenMutex);
+            for (auto& one : screens) hdrSomewhere = hdrSomewhere || one.hdrOn;
+        }
+        if (hdrSomewhere && count > 1) { // seen on the owner's PC: with HDR on one screen the filter showed only there
+            items.push_back({RECT{px(16), y - px(4), w - px(16), y + px(36)}, FilterHint});
+            y += px(36);
+        }
     }
     y += px(4);
     items.push_back({RECT{0, y, w, y + px(40)}, DisplaySettings}); // like "Windows settings" under the main page
@@ -1407,9 +1620,10 @@ static void layoutMedia() {
 static int displayGroupOf(int id) {
     if (id == PageBack) return 0;
     if (id == ConfirmCard || id == ConfirmKeep || id == ConfirmRevert) return 1;
-    if (id == SectionTitle || isScreenCard(id) || isScreenSlider(id) || isScreenOption(id) || isScreenHdr(id) || isScreenSdr(id)) return 1;
+    if (id == SectionTitle || isScreenCard(id) || isScreenSlider(id) || isScreenOption(id) || isScreenHdr(id) || isScreenSdr(id) || isScreenNight(id) || isScreenWarm(id))
+        return 1;
     if (id == SectionTitle + 1 || id == NightCard || id == NightSwitch || id == NightWarmth) return 2;
-    if (id == SectionTitle + 2 || isFilterChoice(id)) return 3;
+    if (id == SectionTitle + 2 || isFilterChoice(id) || id == FilterHint) return 3;
     return 4; // the settings row
 }
 // Rows that belong together come in together (the calendar is one group, not 42 steps).
@@ -1629,8 +1843,8 @@ static std::wstring filterLabel(int filter) {
 // The night light and a colour filter change the whole screen, so the tile names what is on (the night light has no tile of its own).
 static std::wstring displayTileState() {
     bool filter = colorFilter != quick::FilterNone;
-    if (nightOn && filter) return tr::pick(L"Night, filter", L"Ночной, фильтр");
-    if (nightOn) return tr::pick(L"Night ", L"Ночной ") + std::to_wstring(nightTemp) + L" K";
+    if (nightAny && filter) return tr::pick(L"Night, filter", L"Ночной, фильтр");
+    if (nightAny) return tr::pick(L"Night light on", L"Ночной свет");
     if (filter) return tr::pick(L"Filter: ", L"Фильтр: ") + filterLabel(colorFilter);
     return tr::pick(L"Monitors, colour", L"Мониторы и цвет");
 }
@@ -1699,7 +1913,7 @@ static TileInfo tileInfo(int id) {
         case TileDisplay:
             t.label = tr::pick(L"Display", L"Экран");
             t.state = displayTileState();
-            t.on = nightOn || colorFilter != quick::FilterNone;
+            t.on = nightAny || colorFilter != quick::FilterNone;
             break;
     }
     return t;
@@ -1927,6 +2141,32 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             ui::slider(c, render::rect(pageTrack(item.id, row)), std::max(0, value) / 100.f, state);
             RECT percent{row.right - px(68), row.top, row.right - px(16), row.bottom};
             c.text(std::to_wstring(std::max(0, value)), percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+        } else if (isScreenNight(item.id)) {
+            bool canWarm = false;
+            auto night = screenNight(item.id - ScreenNight, &canWarm);
+            if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            ui::pressShade(c, box, ui::radius::Base, held);
+            RECT left{(LONG)box.left + px(12), (LONG)box.top, (LONG)box.right - px(64), (LONG)box.bottom};
+            c.text(tr::pick(L"Night light", L"Ночной свет"), left, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+            if (!canWarm) // this monitor takes no colour commands: its light is Windows' effect over every screen
+                c.text(tr::pick(L"all screens", L"на всех экранах"), left, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            float th = 18 * s, tw = 32 * s;
+            ui::State state;
+            state.hot = amount;
+            ui::toggle(c, D2D1::RectF(box.right - px(12) - tw, cy - th / 2, box.right - px(12), cy + th / 2), night.on, state);
+        } else if (isScreenWarm(item.id)) {
+            auto night = screenNight(item.id - ScreenWarm);
+            RECT row = item.box;
+            glyph(c, TileNight, (float)row.left + px(26), cy, 8 * s, c.accent());
+            ui::SliderState state;
+            state.hot = amount;
+            state.pressed = dragging == item.id ? 1.f : 0.f;
+            ui::slider(c, render::rect(pageTrack(item.id, row)), quick::warmthOfKelvin(night.kelvin), state);
+            RECT value{row.right - px(84), row.top, row.right - px(16), row.bottom};
+            c.text(std::to_wstring(night.kelvin) + L" K", value, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+        } else if (item.id == FilterHint) {
+            c.paragraph(tr::pick(L"With HDR on, Windows may apply a filter to some screens only.", L"При включённом HDR Windows может применить фильтр не ко всем экранам."), item.box,
+                        ui::font::Caption, c.fg(ui::alpha::TextDim));
         } else if (item.id == ConfirmCard) {
             auto card = render::rect(item.box);
             c.fill(card, ui::radius::Card, c.accent(.14f));
@@ -2310,7 +2550,71 @@ static void setBrightnessFromX(int x) {
 }
 // The sliders of the Display page: a monitor's brightness.
 static bool pageSlider(int id) {
-    return id == NightWarmth || (isScreenSlider(id) && screenBrightness(id - ScreenSlider) >= 0) || (isScreenSdr(id) && screenSdr(id - ScreenSdr) >= 0);
+    return id == NightWarmth || isScreenWarm(id) || (isScreenSlider(id) && screenBrightness(id - ScreenSlider) >= 0) || (isScreenSdr(id) && screenSdr(id - ScreenSdr) >= 0);
+}
+static void applyNight();
+// The whole-desktop light ([quick] nightLight, the --night-hold helper) is only for monitors that cannot warm themselves: it is on
+// when one of them has its light on, at that monitor's warmth. Waits until the worker has looked at every monitor.
+static void syncNightFallback() {
+    bool want = false, ready = true;
+    int kelvin = nightTemp;
+    {
+        std::lock_guard<std::mutex> lock(screenMutex);
+        if (screens.empty()) return;
+        for (auto& one : screens) {
+            ready = ready && one.probed;
+            if (one.probed && !one.canWarm && one.night.on) {
+                want = true;
+                kelvin = one.night.kelvin;
+            }
+        }
+    }
+    if (!ready) return;
+    if (!GetPrivateProfileIntW(L"night", L"started", 0, configPath.c_str())) writeConfigValue(configPath.c_str(), L"night", L"started", L"1");
+    if (wholeDesktopNight.exchange(want) != want) { // the self-warming monitors follow: off while the whole desktop is warm, back on after
+        {
+            std::lock_guard<std::mutex> lock(screenMutex);
+            for (auto& one : screens)
+                if (one.canWarm) one.nightDirty = true;
+        }
+        if (screenSignal) SetEvent(screenSignal);
+    }
+    if (want == nightOn && (!want || kelvin == nightTemp)) return;
+    nightOn = want;
+    nightTemp = kelvin;
+    ConfigTransaction tx(configPath.c_str());
+    if (tx.begin() && tx.write(L"quick", L"nightLight", want ? L"1" : L"0") && tx.write(L"quick", L"nightTemperature", std::to_wstring(kelvin))) tx.commit();
+    applyNight();
+}
+static void writeScreenNight(int index) {
+    std::wstring key, value;
+    {
+        std::lock_guard<std::mutex> lock(screenMutex);
+        if (index < 0 || index >= (int)screens.size() || screens[index].key.empty()) return;
+        screens[index].nightDirty = true;
+        key = screens[index].key;
+        value = quick::screens::formatNight(screens[index].night);
+    }
+    writeConfigValue(configPath.c_str(), L"night", key.c_str(), value.c_str());
+    if (screenSignal) SetEvent(screenSignal);
+    syncNightFallback();
+}
+static void toggleScreenNight(int index) {
+    {
+        std::lock_guard<std::mutex> lock(screenMutex);
+        if (index < 0 || index >= (int)screens.size() || !screens[index].probed) return;
+        screens[index].night.on = !screens[index].night.on;
+    }
+    writeScreenNight(index);
+}
+static void setScreenKelvin(int index, int kelvin) {
+    kelvin = std::clamp(kelvin, 2000, 6000);
+    {
+        std::lock_guard<std::mutex> lock(screenMutex);
+        if (index < 0 || index >= (int)screens.size() || screens[index].night.kelvin == kelvin) return; // a drag writes per 100 K step
+        screens[index].night.kelvin = kelvin;
+    }
+    writeScreenNight(index);
 }
 // The SDR brightness row has its label on the left, so its track starts further in than the glyph rows.
 static RECT pageTrack(int id, const RECT& row) {
@@ -2343,6 +2647,7 @@ static void setPageSliderFromX(int id, int x) {
     float value = std::clamp((x - track.left) / (float)std::max<LONG>(1, track.right - track.left), 0.f, 1.f);
     if (isScreenSlider(id)) setScreenBrightness(id - ScreenSlider, (int)lroundf(value * 100.f));
     else if (isScreenSdr(id)) setScreenSdr(id - ScreenSdr, (int)lroundf(value * 100.f));
+    else if (isScreenWarm(id)) setScreenKelvin(id - ScreenWarm, quick::kelvinOfWarmth(value));
     else if (id == NightWarmth) setNightKelvin(quick::kelvinOfWarmth(value));
 }
 static void adjust(int id, int delta) {
@@ -2352,6 +2657,8 @@ static void adjust(int id, int delta) {
     } else if (isScreenSdr(id)) {
         int now = screenSdr(id - ScreenSdr);
         if (now >= 0) setScreenSdr(id - ScreenSdr, now + delta);
+    } else if (isScreenWarm(id)) {
+        setScreenKelvin(id - ScreenWarm, screenNight(id - ScreenWarm).kelvin - delta * 20);
     } else if (id == NightWarmth)
         setNightKelvin(nightTemp - delta * 20); // a step of 5 = 100 K warmer or cooler
     else if (id == VolumeSlider) {
@@ -2576,6 +2883,11 @@ static void openPage(int next) {
 static void activate(int id) {
     if (isScreenOption(id)) {
         chooseScreenOption(id);
+        return;
+    }
+    if (isScreenNight(id)) {
+        toggleScreenNight(id - ScreenNight);
+        relayout();
         return;
     }
     if (isScreenHdr(id)) { // no "Keep?" question: HDR never leaves a screen unusable, and Windows itself does not ask
@@ -2938,6 +3250,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (mode == 1 && page == PageDisplay) refreshScreens();
             relayout();
             return 0;
+        case NightProbed: // the worker knows which monitors warm themselves: the whole-desktop light follows the rest
+            syncNightFallback();
+            if (mode == 1 && page == PageDisplay) relayout();
+            return 0;
         case HdrApplied: // HDR changes the screen's mode: the monitor resyncs before its brightness is asked again
             if (!a) {
                 launchNow(w, L"ms-settings:display-hdr");
@@ -3288,6 +3604,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    // A monitor half way through its colour change (night light: preset, then gains) must not be left like that.
+    for (int waited = 0; nightApplying && waited < 100; ++waited) Sleep(100);
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
 }

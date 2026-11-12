@@ -224,6 +224,68 @@ inline std::vector<Size> uniqueSizes(std::vector<Size> modes) {
     modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
     return modes;
 }
+// ---- Night light per monitor ([night] section) -------------------------------------------------------------------------
+// A monitor that takes colour gains over DDC/CI (VCP 0x16/0x18/0x1A) is warmed by the monitor itself: its own red/green/blue
+// gains scaled by the night multipliers. Its gains and colour preset (0x14) from before are kept in the INI while it is warm
+// and given back when the light goes off. The INI key of a monitor is its device instance with '\' as '_' (stable across
+// reboots and ports of the same cable).
+inline std::wstring nightKey(const std::wstring& devicePath) {
+    auto key = instanceOfPath(devicePath);
+    for (auto& c : key)
+        if (c == L'\\' || c == L'=' || c == L'[' || c == L']' || c == L';') c = L'_';
+    return key;
+}
+struct NightSetting {
+    bool on = false;
+    int kelvin = 3400;
+};
+// "1,3400" -> on at 3400 K; anything else -> `fallback`.
+inline NightSetting parseNight(const std::wstring& text, NightSetting fallback) {
+    auto comma = text.find(L',');
+    if (comma == std::wstring::npos || comma == 0) return fallback;
+    auto flag = text.substr(0, comma);
+    if (flag != L"0" && flag != L"1") return fallback;
+    wchar_t* end = nullptr;
+    long kelvin = std::wcstol(text.c_str() + comma + 1, &end, 10);
+    if (!end || *end || kelvin <= 0) return fallback;
+    return {flag == L"1", std::clamp((int)kelvin, 2000, 6000)};
+}
+inline std::wstring formatNight(const NightSetting& s) { return std::wstring(s.on ? L"1," : L"0,") + std::to_wstring(std::clamp(s.kelvin, 2000, 6000)); }
+// The monitor's own colour setting before we touched it.
+struct Gains {
+    int red = -1, green = -1, blue = -1, preset = -1; // -1: not known
+    bool known() const { return red >= 0 && green >= 0 && blue >= 0; }
+};
+inline std::wstring formatGains(const Gains& g) {
+    return std::to_wstring(g.red) + L"," + std::to_wstring(g.green) + L"," + std::to_wstring(g.blue) + L"," + std::to_wstring(g.preset);
+}
+inline bool parseGains(const std::wstring& text, Gains& out) {
+    int values[4]{};
+    size_t at = 0;
+    for (int i = 0; i < 4; ++i) {
+        size_t comma = text.find(L',', at);
+        auto part = text.substr(at, comma == std::wstring::npos ? std::wstring::npos : comma - at);
+        if (part.empty()) return false;
+        wchar_t* end = nullptr;
+        long value = std::wcstol(part.c_str(), &end, 10);
+        if (!end || *end || value < -1 || value > 65535) return false;
+        values[i] = (int)value;
+        if ((comma == std::wstring::npos) != (i == 3)) return false; // exactly four numbers
+        if (comma != std::wstring::npos) at = comma + 1;
+    }
+    Gains g{values[0], values[1], values[2], values[3]};
+    if (!g.known()) return false;
+    out = g;
+    return true;
+}
+// The warm gains: each of the monitor's own gains times the night multiplier of its channel (red stays, blue drops most).
+inline Gains warmGains(const Gains& original, int kelvin) {
+    float r = 1, g = 1, b = 1;
+    nightMultipliers(kelvin, r, g, b);
+    auto scale = [](int value, float k) { return std::max(0, (int)std::lround(value * k)); };
+    return {scale(original.red, r), scale(original.green, g), scale(original.blue, b), original.preset};
+}
+constexpr int UserColourPreset = 0x0B; // MCCS "User 1": the mode in which a monitor takes its colour gains
 // "SDR content brightness" (HDR on): Windows keeps an SDR white level where 1000 = 80 nits; its own slider runs 0..100 over
 // 1000..6000 (80..480 nits) in steps of 50.
 inline int sdrPercentOf(unsigned long level) { return std::clamp(((int)std::min<unsigned long>(level, 100000) - 1000 + 25) / 50, 0, 100); }
