@@ -194,10 +194,16 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         auto a = render::rect(l.spaces[lower]), b = render::rect(l.spaces[upper]);
         auto cell = ui::pressedBox(D2D1::RectF(a.left + (b.left - a.left) * part, a.top + (b.top - a.top) * part, a.right + (b.right - a.right) * part,
                                                a.bottom + (b.bottom - a.bottom) * part), p->press.of(PressSpace + current), s);
-        render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .16f));
-        float cx = (cell.left + cell.right) / 2;
-        render::fillRound(dc, D2D1::RectF(cx - 3 * s, cell.bottom - 5 * s, cx + 3 * s, cell.bottom - 3 * s), 1 * s, render::color(t.accent));
+        float cx = (cell.left + cell.right) / 2, cy = (cell.top + cell.bottom) / 2;
+        if (spaceStyle == panelspaces::Style::Dots || spaceStyle == panelspaces::Style::Pills) { // the accent mark itself glides
+            float radius = 4 * s, half = spaceStyle == panelspaces::Style::Pills ? std::max(radius, std::min((cell.right - cell.left) / 2 - 2 * s, 9 * s)) : radius;
+            render::fillRound(dc, D2D1::RectF(cx - half, cy - radius, cx + half, cy + radius), radius, render::color(t.accent));
+        } else {
+            render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.accent, .16f));
+            render::fillRound(dc, D2D1::RectF(cx - 3 * s, cell.bottom - 5 * s, cx + 3 * s, cell.bottom - 3 * s), 1 * s, render::color(t.accent));
+        }
     }
+    bool marks = spaceStyle == panelspaces::Style::Dots || spaceStyle == panelspaces::Style::Pills; // a mark per desktop instead of its number
     for (size_t i = 0; i < l.spaces.size(); ++i) {
         float held = p->press.of(PressSpace + (int)i);
         auto cell = ui::pressedBox(render::rect(l.spaces[i]), held, s);
@@ -206,15 +212,21 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         if (hot > 0) render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
         if (active) {
             // drawn above, before the numbers: it glides
+        } else if (marks) { // a filled dot for a desktop with windows, a ring for an empty one
+            float cx = (cell.left + cell.right) / 2, cy = (cell.top + cell.bottom) / 2, radius = 3 * s;
+            auto dot = D2D1::RectF(cx - radius, cy - radius, cx + radius, cy + radius);
+            if (occupiedSpaces & ((WPARAM)1 << i)) render::fillRound(dc, dot, radius, render::color(t.fg, .7f));
+            else render::strokeRound(dc, D2D1::RectF(dot.left + .6f * s, dot.top + .6f * s, dot.right - .6f * s, dot.bottom - .6f * s), radius, render::color(t.fg, .45f), 1.2f * s);
         } else if (occupiedSpaces & ((WPARAM)1 << i)) {
             float cx = (cell.left + cell.right) / 2;
             render::fillRound(dc, D2D1::RectF(cx - 2 * s, cell.bottom - 6 * s, cx + 2 * s, cell.bottom - 2 * s), 2 * s,
                               render::color(t.fg, .55f));
         }
         if (held > .001f) render::fillRound(dc, cell, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
-        render::text(dc, write, std::to_wstring(i + 1), l.spaces[i], face, ui::font::Paragraph * s,
-                     active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
-                     active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        if (!marks)
+            render::text(dc, write, panelspaces::text(spaceStyle, spaceNames, i), l.spaces[i], face, ui::font::Paragraph * s,
+                         active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+                         active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(shiftOf(panel::Block::Tasks));
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
@@ -480,7 +492,8 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
     bool vertical = panel::isVertical(edge);
     label(dc, l.logo, vertical ? L"S" : L"      " + logoText, p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     for (size_t i = 0; i < l.spaces.size(); ++i)
-        label(dc, l.spaces[i], std::to_wstring(i + 1), (int)i == current ? p->theme.accent : p->theme.muted,
+        label(dc, l.spaces[i], spaceStyle == panelspaces::Style::Dots || spaceStyle == panelspaces::Style::Pills ? std::wstring(L"•") : panelspaces::text(spaceStyle, spaceNames, i),
+              (int)i == current ? p->theme.accent : p->theme.muted,
               DT_CENTER | DT_SINGLELINE | DT_VCENTER);
     auto foreground = GetForegroundWindow();
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {

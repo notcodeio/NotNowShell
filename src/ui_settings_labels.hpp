@@ -107,6 +107,11 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/muted", {L"Muted text", L"Приглушённый текст"}},
         {L"windows/workspaces", {L"Desktops", L"Рабочих столов"}},
         {L"windows/borderWidth", {L"Frame thickness", L"Толщина рамки"}},
+        {L"appearance/panelSpaces", {L"Desktops on the panel", L"Рабочие столы на панели"}},
+        {L"appearance/panelSpaceLabels", {L"Desktop labels, comma separated (up to 2 characters each)", L"Подписи столов через запятую (до 2 знаков)"}},
+        {L"windows/borderColor", {L"Frame colour (empty = accent)", L"Цвет рамки (пусто — акцент)"}},
+        {L"windows/borderColor2", {L"Second frame colour for a gradient (empty = one colour)", L"Второй цвет рамки, переход (пусто — один цвет)"}},
+        {L"windows/borderAngle", {L"Direction of the frame gradient, degrees", L"Направление перехода рамки, градусы"}},
         {L"windows/corners", {L"Window corners", L"Углы окон"}},
         {L"windows/inactiveOpacity", {L"Opacity of windows not in front, % (100 = solid)", L"Непрозрачность окон не в фокусе, % (100 — сплошные)"}},
         {L"windows/smartMinWidth", {L"Comfortable window width", L"Удобная ширина окна"}},
@@ -286,6 +291,9 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"appearance" && field.key == L"panelAlign")
         return value == L"start" ? tr::pick(L"At the start of the edge", L"В начале края")
                : value == L"end" ? tr::pick(L"At the end of the edge", L"В конце края") : tr::pick(L"In the middle", L"По центру");
+    if (field.section == L"appearance" && field.key == L"panelSpaces") // panel_spaces.hpp
+        return value == L"dots" ? tr::pick(L"Dots", L"Точки") : value == L"pills" ? tr::pick(L"Dots, the current one long", L"Точки, текущий — длинный")
+               : value == L"labels" ? tr::pick(L"My labels", L"Свои подписи") : tr::pick(L"Numbers", L"Цифры");
     if (field.section == L"appearance" && field.key == L"panelAutoHide") // panel_autohide.hpp
         return value == L"maximized" ? tr::pick(L"While a window is maximized", L"Когда окно развёрнуто")
                : value == L"always"  ? tr::pick(L"Always (shows at the edge or while Win is held)", L"Всегда (появляется у края или по Win)")

@@ -3,13 +3,16 @@
 #include "strings.hpp"
 #include "ui_kit.hpp"
 #include "vsync.hpp"
+#include "frame_style.hpp"
 
 namespace ui {
 class TilingFrame {
     HWND window_ = nullptr, target_ = nullptr;
     std::uint64_t generation_ = 0;
     std::wstring className_;
-    COLORREF accent_ = 0, ink_ = 0;
+    COLORREF accent_ = 0, ink_ = 0, ink2_ = 0, second_ = 0; // second_: the end of a gradient (borderColor2), ink2_ what is painted
+    bool gradient_ = false;
+    int angle_ = 0;
     int width_ = 2;
     int placedWidth_ = 0;
     bool enabled_ = true, motion_ = true;
@@ -60,9 +63,7 @@ class TilingFrame {
             auto context = BeginPaint(window, &painting);
             RECT bounds{};
             GetClientRect(window, &bounds);
-            auto brush = CreateSolidBrush(self->ink_);
-            FillRect(context, &bounds, brush);
-            DeleteObject(brush);
+            framestyle::paint(context, bounds, self->angle_, self->ink_, self->ink2_); // one colour when both are the same
             EndPaint(window, &painting);
             return 0;
         }
@@ -76,6 +77,9 @@ public:
         width_ = number(host.config, L"windows", L"borderWidth", 2, 1, 4);
         motion_ = ini(host.config, L"windows", L"motion", L"system") != L"off";
         accent_ = color(host.config, L"accent", L"8CAAEE");
+        framestyle::parse(ini(host.config, L"windows", L"borderColor", L""), accent_); // own frame colour; empty = the accent
+        gradient_ = framestyle::parse(ini(host.config, L"windows", L"borderColor2", L""), second_);
+        angle_ = number(host.config, L"windows", L"borderAngle", 45, 0, 359);
         hide();
     }
     void update(bool smartEnabled, HWND foreground) {
@@ -106,8 +110,10 @@ public:
         HIGHCONTRASTW contrast{sizeof(contrast)};
         SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0);
         bool animate = motion_ && !motion::reducedMotion() && !(contrast.dwFlags & HCF_HIGHCONTRASTON);
-        auto previousInk = ink_;
-        ink_ = contrast.dwFlags & HCF_HIGHCONTRASTON ? GetSysColor(COLOR_HIGHLIGHT) : accent_;
+        auto previousInk = ink_, previousInk2 = ink2_;
+        bool contrasted = contrast.dwFlags & HCF_HIGHCONTRASTON;
+        ink_ = contrasted ? GetSysColor(COLOR_HIGHLIGHT) : accent_;
+        ink2_ = contrasted || !gradient_ ? ink_ : second_; // high contrast: the system colour, never a gradient
         bool visible = IsWindowVisible(window_);
         if (changed || !visible) {
             started_ = vsync::nowMs();
@@ -134,7 +140,7 @@ public:
             if (!region()) { hide(); return; }
             placedWidth_ = placedWidth;
         }
-        if (changed || !visible || moved || previousInk != ink_)
+        if (changed || !visible || moved || previousInk != ink_ || previousInk2 != ink2_)
             InvalidateRect(window_, nullptr, FALSE);
         if (!visible) {
             trace(L"frame show");

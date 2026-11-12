@@ -13,6 +13,7 @@
 #include "panel_pins.hpp"
 #include "tray_layout.hpp"
 #include "logo_icon.hpp"
+#include "panel_spaces.hpp"
 #include <shobjidl.h>
 #include <propsys.h>
 #include "ui_tiling_feedback.hpp"
@@ -216,6 +217,8 @@ static std::wstring logoText = L"NOTNOW"; // [appearance] panelLogoText: the wor
 static bool logoTyping = false, logoFresh = false, logoTouched = false; // edit mode: the word is being typed (the first key replaces it)
 static std::wstring logoTypingStart;
 static bool clock12 = false; // [clock] hour12=1: 12-hour time with AM/PM
+static panelspaces::Style spaceStyle = panelspaces::Style::Numbers; // [appearance] panelSpaces, panelSpaceLabels (panel_spaces.hpp)
+static std::vector<std::wstring> spaceNames;
 static int clockColor = 0, titleColor = 0, titleWidth = 220; // text colour of the clock / the title (0 text, 1 accent, 2 muted); title width in dp
 static bool zonedBar = false; // [appearance] panelZones: parts belong to the left / middle / right zone of the bar
 static int blockZone[panel::BlockCount]{}; // the zone of each part while zonedBar (0 left, 1 middle, 2 right)
@@ -375,6 +378,8 @@ static void loadSettings() {
     if (logoText.empty()) logoText = L"NOTNOW";
     if (logoText.size() > 14) logoText.resize(14);
     clockColor = number(host.config, L"clock", L"color", 0, 0, 2);
+    spaceStyle = panelspaces::parse(ini(host.config, L"appearance", L"panelSpaces", L"numbers"));
+    spaceNames = panelspaces::labels(ini(host.config, L"appearance", L"panelSpaceLabels", L""));
     titleColor = number(host.config, L"appearance", L"panelTitleColor", 0, 0, 2);
     titleWidth = number(host.config, L"appearance", L"panelTitleWidth", 220, 120, 400);
     for (auto p : panels) SetTimer(p->w, 1, 1000, nullptr); // the clock picks up the seconds setting on the next tick, not a minute later

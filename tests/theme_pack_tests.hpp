@@ -2,6 +2,8 @@
 // Unit checks for theme_pack.hpp: what a pack may set, what is refused, where packs are found. Files live in a temporary folder.
 #include "../src/theme_pack.hpp"
 #include "../src/skin.hpp"
+#include "../src/frame_style.hpp"
+#include "../src/panel_spaces.hpp"
 #include <cmath>
 #include <fstream>
 
@@ -37,7 +39,7 @@ template <class Check> void runThemePackTests(Check check) {
     check(packs.size() == 1 && packs[0].id == L"dawn" && packs[0].user, "a user pack replaces the shipped pack of the same folder name");
     const auto& dawn = packs[0];
     check(dawn.name == L"\x0420\x0430\x0441\x0441\x0432\x0435\x0442" && dawn.author == L"me", "UTF-8 names with a BOM are read");
-    check(dawn.problem.empty() && dawn.changes.size() == 8, "a valid pack lists exactly the keys it sets plus the palette");
+    check(dawn.problem.empty() && dawn.changes.size() == 8 + 9, "a valid pack lists exactly the keys it sets plus the palette (and, with a wallpaper, the nine desktop pictures it clears)");
     check(!dawn.changes.empty() && dawn.changes[0].key == L"palette" && dawn.changes[0].value == L"custom", "colours without a palette get palette=custom first");
     check(has(dawn, L"background", L"112233") && has(dawn, L"font", L"Segoe UI") && has(dawn, L"fit", L"fit"), "section and key names are case-insensitive, spaces around = are dropped");
     check(has(dawn, L"default", (user / L"dawn" / L"wall.png").c_str()) && !dawn.preview.empty(), "the wallpaper becomes the full path inside the pack, the preview is found");
@@ -89,7 +91,7 @@ template <class Check> void runThemePackTests(Check check) {
     check(absent(more[0], L"maxResults") && absent(more[0], L"layout"), "how many results the launcher shows and the tiling layout stay the user's");
     check(more.size() == 3 && more[1].problem.size() && more[2].problem.size(), "a logo word over 14 characters and a frame of 9 px are refused");
     // ---- the tray widgets the user pulled onto the bar stay the user's (owner, 12.11.2026)
-    for (size_t i = 0; i < tp::PartCount; ++i) check(std::wstring(tp::partNames()[i]) == panel::blockName((panel::Block)i), "theme_pack knows the panel parts in panel_layout's order");
+    for (size_t i = 0; i < std::min(tp::PartCount, (size_t)panel::BlockCount); ++i) check(std::wstring(tp::partNames()[i]) == panel::blockName((panel::Block)i), "theme_pack knows the panel parts in panel_layout's order");
     write(root / L"bar" / L"a" / L"theme.ini", "[appearance]\npanelOrder=clock,w-sound,tray,logo\npanelZones=rrrlcclrr\n");
     write(root / L"bar" / L"b" / L"theme.ini", "[appearance]\npanelOrder=w-sound\n");
     auto bars = tp::scan({{root / L"bar", true}});
@@ -106,12 +108,14 @@ template <class Check> void runThemePackTests(Check check) {
               tp::mergePanelOrder(L"title,w-network", L"logo,tasks,tray,clock") == L"logo,tasks,w-network,tray,clock",
           "a widget whose earlier neighbour the theme lacks goes before its later one, or else before the tray");
     check(tp::mergePanelOrder(L"logo,w-sound,tray", L"") == L"logo,w-sound,spaces,tasks,mode,tray,clock", "the default order (an empty theme value) keeps the widgets too");
-    check(tp::mergePanelZones(L"logo,w-sound,tasks,tray,clock", L"lcrrr") == L"lcrrrrrrrrlrrr", "a widget takes the zone of the part before it");
-    check(tp::mergePanelZones(L"w-quick,logo,tasks", L"cllll") == L"cllllrrrrrrrcr", "a widget at the start takes the zone of the part after it");
+    check(tp::mergePanelZones(L"logo,w-sound,tasks,tray,clock", L"lcrrr") == L"lcrrrrrrrrl", "a widget takes the zone of the part before it");
+    check(tp::mergePanelZones(L"w-quick,logo,tasks", L"cllll") == L"cllllrrrrrrrc", "a widget at the start takes the zone of the part after it");
+    check(tp::mergePanelOrder(L"logo,files,tasks,tray", L"tray,tasks,logo") == L"tray,tasks,logo,files" && tp::mergePanelZones(L"logo,tasks,files", L"lcr").size() == 15,
+          "the Explorer button on the bar is the user's like the tray widgets, and has the last zone letter");
     check(tp::mergePanelZones(L"logo,w-sound", L"") == L"" && tp::mergePanelZones(L"logo,tasks", L"lcr") == L"lcr", "no theme zones stay none; no widgets, the zones as written");
     auto merged = tp::forCurrent({{L"appearance", L"panelOrder", L"clock,tray,logo"}, {L"appearance", L"panelZones", L"lccrrrr"}, {L"appearance", L"accent", L"112233"}},
                                  [](const wchar_t*, const wchar_t* key) { return std::wstring(std::wstring(key) == L"panelOrder" ? L"logo,w-sound,tray,clock" : L""); });
-    check(merged.size() == 3 && merged[0].value == L"clock,tray,logo,w-sound" && merged[1].value == L"lccrrrrrrrlrrr" && merged[2].value == L"112233",
+    check(merged.size() == 3 && merged[0].value == L"clock,tray,logo,w-sound" && merged[1].value == L"lccrrrrrrrl" && merged[2].value == L"112233",
           "applying a pack keeps the user's widgets in order and zones and leaves other keys alone");
     check(tp::sameAsTheme(L"appearance", L"panelOrder", L"clock,tray,logo,w-sound", L"clock,tray,logo") && tp::sameAsTheme(L"appearance", L"panelZones", L"lccrrrrrrrlrrr", L"lccrrrr") &&
               !tp::sameAsTheme(L"appearance", L"panelOrder", L"tray,clock,logo", L"clock,tray,logo"),
@@ -170,6 +174,51 @@ template <class Check> void runThemePackTests(Check check) {
     check(tp::forCurrent(sample, keepNone).size() == sample.size(), "with no lock every change goes in");
     auto keepPanel = [](const wchar_t*, const wchar_t* key) { return std::wstring(std::wstring(key) == L"themeKeepPanel" ? L"1" : L""); };
     check(tp::forCurrent(sample, keepPanel).size() == sample.size() - 2, "the panel lock keeps the panel keys and the clock");
+    // ---- step 3 (13.11.2026): frame colours, wallpapers of every desktop, desktops on the panel
+    write(root / L"s3" / L"a" / L"theme.ini",
+          "[theme]\nformat=2\n[windows]\nborderColor=FF0080\nborderColor2=00C8FF\nborderAngle=90\n[panel]\nspaces=pills\nspaceLabels=W,C\nclock12Hour=1\n"
+          "[wallpaper]\ndefault=all.jpg\ndesktop2=two.png\n");
+    write(root / L"s3" / L"a" / L"all.jpg", "picture");
+    write(root / L"s3" / L"a" / L"two.png", "picture");
+    write(root / L"s3" / L"b" / L"theme.ini", "[windows]\nborderColor=red\n");
+    write(root / L"s3" / L"c" / L"theme.ini", "[appearance]\npanelSpaces=stars\npanelSpaceLabels=abcd\n");
+    auto three = tp::scan({{root / L"s3", true}});
+    check(three.size() == 3 && three[0].problem.empty() && three[0].value(L"windows", L"borderColor") == L"FF0080" &&
+              three[0].value(L"windows", L"borderColor2") == L"00C8FF" && three[0].value(L"windows", L"borderAngle") == L"90" &&
+              three[0].value(L"appearance", L"panelSpaces") == L"pills" && three[0].value(L"appearance", L"panelSpaceLabels") == L"W,C" &&
+              three[0].value(L"clock", L"hour12") == L"1",
+          "frame colours, the desktops on the panel and the 12-hour clock are theme keys");
+    check(three.size() == 3 && absent(three[0], L"palette"), "frame colours alone do not switch the palette to own colours");
+    bool desktops = three.size() == 3 && three[0].value(L"wallpapers", L"2") == (root / L"s3" / L"a" / L"two.png").wstring() &&
+                    three[0].value(L"wallpapers", L"default") == (root / L"s3" / L"a" / L"all.jpg").wstring();
+    int cleared = 0;
+    if (three.size() == 3)
+        for (const auto& change : three[0].changes) cleared += change.section == L"wallpapers" && change.key != L"2" && change.key != L"default" && change.key != L"fit" && change.value.empty();
+    check(desktops && cleared == 8, "a theme's wallpaper is one whole: its desktop pictures go in, the user's other desktop pictures are cleared");
+    check(three.size() == 3 && three[1].problem.size() && three[2].problem.size(), "a colour name, an unknown desktop look and a 4-letter label are refused");
+    // The frame gradient (frame_style.hpp)
+    COLORREF parsed = 0;
+    check(framestyle::parse(L"FF0080", parsed) && parsed == RGB(255, 0, 128) && !framestyle::parse(L"", parsed) && !framestyle::parse(L"12345G", parsed),
+          "frame colours are six hex digits; empty means the accent");
+    COLORREF at[4];
+    framestyle::corners(200, 100, 0, RGB(0, 0, 0), RGB(255, 255, 255), at);
+    check(at[0] == RGB(0, 0, 0) && at[3] == RGB(0, 0, 0) && at[1] == RGB(255, 255, 255) && at[2] == RGB(255, 255, 255), "0 degrees runs left to right");
+    framestyle::corners(200, 100, 90, RGB(0, 0, 0), RGB(255, 255, 255), at);
+    check(at[0] == RGB(0, 0, 0) && at[1] == RGB(0, 0, 0) && at[2] == RGB(255, 255, 255) && at[3] == RGB(255, 255, 255), "90 degrees runs top to bottom");
+    framestyle::corners(200, 100, 45, RGB(0, 0, 0), RGB(200, 200, 200), at);
+    check(at[0] == RGB(0, 0, 0) && at[2] == RGB(200, 200, 200) && GetRValue(at[1]) > 0 && GetRValue(at[1]) < 200, "45 degrees runs from the top-left to the bottom-right corner");
+    check(std::fabs(framestyle::along(200, 100, 30, 100, 50) - .5) < 1e-9, "the middle of the box is the middle of the gradient at any angle");
+    // The desktops on the panel (panel_spaces.hpp)
+    namespace ps = panelspaces;
+    check(ps::parse(L"dots") == ps::Style::Dots && ps::parse(L"pills") == ps::Style::Pills && ps::parse(L"labels") == ps::Style::Labels && ps::parse(L"x") == ps::Style::Numbers,
+          "the desktop looks parse, anything else is numbers");
+    auto names = ps::labels(L" W, ,一 ");
+    check(names.size() == 3 && names[0] == L"W" && names[1].empty() && names[2] == L"一", "labels are trimmed and an empty one is kept");
+    check(ps::text(ps::Style::Labels, names, 0) == L"W" && ps::text(ps::Style::Labels, names, 1) == L"2" && ps::text(ps::Style::Labels, names, 5) == L"6" &&
+              ps::text(ps::Style::Numbers, names, 0) == L"1" && ps::text(ps::Style::Dots, names, 0).empty(),
+          "a desktop without a label keeps its number; dots and pills show no text");
+    check(ps::labelsValid(L"W,C,一") && ps::labelsValid(L"") && !ps::labelsValid(L"abcd") && !ps::labelsValid(L"1,2,3,4,5,6,7,8,9,10") && !ps::labelsValid(L"a\nb"),
+          "at most nine labels of two characters");
     // ---- flat files and encodings
     write(root / L"flat" / L"nord.ini", "[appearance]\nbackground=2E3440\nforeground=D8DEE9\naccent=88C0D0\nmuted=81A1C1\n");
     std::string utf16 = "\xFF\xFE";
