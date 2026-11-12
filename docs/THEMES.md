@@ -64,6 +64,10 @@ Every key is optional. Only the keys above are read, each one is checked by the 
 ## What applying does
 Settings > Themes: Enter or a click on a pack writes its keys into your `notnow.ini` (colours without a palette also set `palette=custom`) and the shell reloads at once. A theme only touches the keys it names, so a colours-only theme keeps your panel size and position. "Go back to the look before the themes" restores the values the keys had when you opened the page; "Default look" sets every key a theme can touch back to the program default (including no wallpaper).
 
+## Dark or light Windows with the theme
+Settings > Appearance, right under the themes: "Change the Windows mode too (dark / light)" (`[appearance] themeWindowsMode`, off by default). It is the user's own setting and is **not** a key of a pack: a downloaded theme can never change Windows by itself, and "Default look" does not touch it. With it on, applying a theme sets `AppsUseLightTheme` and `SystemUsesLightTheme` (HKCU `...\Themes\Personalize`) and broadcasts `WM_SETTINGCHANGE "ImmersiveColorSet"` from a worker thread, so Explorer and programs repaint without a restart. Which mode: `palette=light` light, `palette=aether` dark, own colours by the lightness of `background`; `material` and `clarity` follow Windows and leave it alone, a theme with no colours (panel only) leaves it alone too.
+The mode Windows had is remembered the first time (when the switch is turned on, or at the first change) in `[appearance] windowsModeBefore` (`apps,system`, -1 = the value was missing). "Go back to the look before the themes" and, in "Give Windows back", the row "Give Windows its dark/light mode back" (and "Give everything back and exit") return it and forget it. Code: `src/windows_mode.hpp`; tests in `tests/skin.cpp` write only a test branch (`NOTNOW_FAKE_PERSONALIZE=<subkey of HKCU>`; with it set nothing is broadcast).
+
 ## Preview pictures for the shipped themes
 `dev\build-theme-previews.ps1` draws `preview.png` (a small mock desktop in the pack's colours) for every pack in `config\themes`.
 

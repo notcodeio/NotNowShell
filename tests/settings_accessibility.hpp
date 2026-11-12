@@ -269,6 +269,8 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
         };
         put(L"testpack", "[theme]\nname=Test pack\nauthor=tests\n[appearance]\nbackground=102030\nforeground=EEEEEE\naccent=33AAFF\nmuted=8899AA\npanelRadius=3\n");
         put(L"broken", "[appearance]\naccent=zzzzzz\n");
+        put(L"lightpack", "[theme]\nname=Light pack\n[appearance]\npalette=light\n");
+        put(L"panelonly", "[theme]\nname=Panel only\n[appearance]\npanelRadius=5\n");
         check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(0))) == S_OK && page.group == 0, "the theme gallery is the top of the Appearance page");
         auto find = [&](const wchar_t* key) -> LONG {
             for (auto entry : page.entries()) if (entry->key == key) return page.fieldIdentity(*entry);
@@ -333,6 +335,46 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
             }
             check(refused && taken, "a pack with a repeated or unknown panel part is refused, a short list is taken");
             WritePrivateProfileStringW(L"appearance", L"panelOrder", nullptr, host.config);
+        }
+        {   // Windows dark/light follows the theme only while the user's own switch is on; a test branch of the registry stands in
+            const std::wstring branch = L"Software\\NotNowTest\\PersonalizeUi" + std::to_wstring(GetCurrentProcessId());
+            SetEnvironmentVariableW(L"NOTNOW_FAKE_PERSONALIZE", branch.c_str());
+            winmode::write(HKEY_CURRENT_USER, branch.c_str(), {0, 0}); // Windows is dark
+            auto now = [&] { return winmode::read(HKEY_CURRENT_USER, branch.c_str()); };
+            auto settles = [&](winmode::Snapshot want) {
+                for (int wait = 0; wait < 300; ++wait) { if (now() == want) return true; Sleep(10); }
+                return false;
+            };
+            // rows are pressed the way the keyboard does it (select, activate): the page group is switched under the accessibility tree below
+            auto act = [&](const wchar_t* key) {
+                auto rows = page.entries();
+                bool found = false;
+                for (size_t at = 0; at < rows.size(); ++at) if (rows[at]->key == key) { page.selected = (int)at; found = true; }
+                if (found) page.adjust(1, true);
+                return found && page.flush();
+            };
+            check(find(L"themeWindowsMode") != 0 && ini(host.config, L"appearance", L"themeWindowsMode", L"0") == L"0", "the Windows mode switch is on the Appearance page and starts off");
+            check(act(L"lightpack") && now() == winmode::Snapshot{0, 0} && ini(host.config, L"appearance", L"palette") == L"light", "with the switch off a light theme leaves Windows alone");
+            check(act(L"themeWindowsMode") && ini(host.config, L"appearance", L"themeWindowsMode") == L"1" &&
+                      ini(host.config, L"appearance", L"windowsModeBefore") == L"0,0", "turning the switch on remembers the mode Windows has");
+            check(act(L"lightpack") && settles({1, 1}), "with the switch on a light theme makes Windows light (apps and system)");
+            check(act(L"testpack") && settles({0, 0}), "a dark theme makes Windows dark again");
+            check(act(L"panelonly") && now() == winmode::Snapshot{0, 0}, "a theme with no colours leaves the mode alone");
+            check(act(L"lightpack") && settles({1, 1}), "light again");
+            check(ini(host.config, L"appearance", L"windowsModeBefore") == L"0,0", "the remembered mode is the first one, not the last");
+            page.group = preferences::RestoreGroup;
+            check(find(L"winmode") == 6011, "Give Windows back offers the mode while one is remembered");
+            check(act(L"winmode") && settles({0, 0}) && ini(host.config, L"appearance", L"windowsModeBefore").empty(), "that row gives the remembered mode back and forgets it");
+            check(!find(L"winmode"), "the row is gone once it is given back");
+            page.group = 0;
+            winmode::write(HKEY_CURRENT_USER, branch.c_str(), {1, -1}); // a light Windows with a missing system value
+            check(act(L"themeWindowsMode") && act(L"themeWindowsMode"), "switch off and on");
+            check(act(L"testpack") && settles({0, 0}) && ini(host.config, L"appearance", L"windowsModeBefore") == L"1,-1", "dark theme, the old mode (light, system missing) remembered");
+            check(act(L"undo") && settles({1, -1}) && ini(host.config, L"appearance", L"windowsModeBefore").empty(), "going back before the themes also gives Windows its mode back, a missing value stays missing");
+            check(act(L"themeWindowsMode") && ini(host.config, L"appearance", L"themeWindowsMode") == L"0", "the switch is off again");
+            RegDeleteTreeW(HKEY_CURRENT_USER, branch.c_str());
+            RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\NotNowTest"); // only when empty
+            SetEnvironmentVariableW(L"NOTNOW_FAKE_PERSONALIZE", nullptr);
         }
         check(page.resettable(), "the Appearance page (with the gallery) has a Reset button");
         check(root->accDoDefaultAction(accessibleChild(1)) == S_OK && page.group == -1, "back leaves the Themes page");

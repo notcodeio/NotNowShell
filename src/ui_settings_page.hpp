@@ -15,6 +15,7 @@
 #include "accessibility_types.hpp"
 #include "confirm_dialog.hpp"
 #include "autostart.hpp"
+#include "windows_mode.hpp"
 #include <commdlg.h>
 #include <cmath>
 #include <map>
@@ -112,6 +113,7 @@ private:
     mutable Field foldRow{-1, L"@more", L"closed", L"", Kind::Action}; // "More settings (N)" / "Fewer settings"; N in `fallback`
     Field panelEditRow{3, L"@paneledit", L"open", L"", Kind::Action};
     Field giveKeysRow{RestoreGroup, L"@give", L"keys", L"", Kind::Action}, giveAutostartRow{RestoreGroup, L"@give", L"autostart", L"", Kind::Action};
+    Field giveModeRow{RestoreGroup, L"@give", L"winmode", L"", Kind::Action}; // only while a theme changed the Windows dark/light mode
     Field emergencyRow{RestoreGroup, L"@about", L"emergency", L"", Kind::Text};
     std::set<int> unfolded; // pages whose "More settings" are open; kept while the shell runs
     // The About page: two read-only lines (Text kind, never edited), the language choice (the Appearance field itself) and two buttons.
@@ -367,6 +369,39 @@ private:
             if (const auto* field = themepack::fieldFor(section, key)) lookBefore.push_back({section, field->key, read(section, field->key, field->fallback)});
         rebuildRows();
     }
+    // ---- Windows' dark/light mode follows the theme when the user switched that on (windows_mode.hpp). The switch is the
+    // user's own setting and not a key of a theme pack; the mode Windows had is remembered in the INI the first time.
+    bool followsWindowsMode() const { return read(L"appearance", L"themeWindowsMode", L"0") == L"1"; }
+    winmode::Snapshot windowsModeNow() const { return winmode::read(HKEY_CURRENT_USER, winmode::key().c_str()); }
+    void rememberWindowsMode() {
+        if (!read(L"appearance", L"windowsModeBefore", L"").empty()) return;
+        queue(L"appearance", L"windowsModeBefore", winmode::format(windowsModeNow()));
+    }
+    void applyWindowsMode(const std::vector<themepack::Change>& changes) {
+        if (!followsWindowsMode()) return;
+        std::wstring palette, background;
+        for (const auto& change : changes) {
+            if (change.section != L"appearance") continue;
+            if (change.key == L"palette") palette = change.value;
+            else if (change.key == L"background") background = change.value;
+        }
+        auto mode = winmode::modeOf(palette, background);
+        if (mode == winmode::Mode::Keep) return;
+        rememberWindowsMode();
+        winmode::applyAsync(winmode::forMode(mode, windowsModeNow()));
+    }
+    bool windowsModeRemembered() const {
+        winmode::Snapshot before;
+        return winmode::parse(read(L"appearance", L"windowsModeBefore", L""), before);
+    }
+    // Gives Windows the mode it had before the first theme changed it; false when nothing was remembered.
+    bool restoreWindowsMode() {
+        winmode::Snapshot before;
+        if (!winmode::parse(read(L"appearance", L"windowsModeBefore", L""), before)) return false;
+        winmode::applyAsync(before);
+        queue(L"appearance", L"windowsModeBefore", L"");
+        return true;
+    }
     void applyChanges(const std::vector<themepack::Change>& changes, const std::wstring& origin) {
         for (const auto& change : changes) queue(change.section, change.key, change.value, origin);
         markThemes();
@@ -383,6 +418,7 @@ private:
             auto back = lookBefore;
             lookBefore.clear();
             applyChanges(back, L"theme/undo");
+            restoreWindowsMode();
             rebuildRows();
             notice = tr::pick(L"The look before the themes is back", L"Прежнее оформление возвращено");
             return;
@@ -390,6 +426,7 @@ private:
         if (field.section == L"@themes" && field.key == L"default") {
             rememberLook();
             applyChanges(themepack::defaultLook(), L"theme/default");
+            applyWindowsMode(themepack::defaultLook());
             notice = tr::pick(L"Default look applied", L"Оформление по умолчанию применено");
             return;
         }
@@ -403,6 +440,7 @@ private:
         }
         rememberLook();
         applyChanges(pack->changes, L"theme/" + pack->id);
+        applyWindowsMode(pack->changes);
         notice = tr::pick(L"Theme applied: ", L"Тема применена: ") + pack->name;
     }
     // "licenses" sits next to the program in the shipped package; a development build has none.
@@ -875,6 +913,7 @@ private:
             invalid[name] = true;
         } else {
             queue(field.section, field.key, value);
+            if (field.section == L"appearance" && field.key == L"themeWindowsMode" && value == L"1") rememberWindowsMode(); // the mode before the first change
             // light, material and clarity colour themselves (skin.hpp): nothing is written to the four colour keys
             if (field.kind == Kind::Preset && field.section == L"appearance")
                 for (auto& [key, setting] : themeBundle(value)) queue(L"appearance", key, setting, name);
@@ -1104,6 +1143,7 @@ public:
             rows.push_back(&emergencyRow);
             if (!host.shell && read(L"keys", L"modifier", L"win") == L"win") rows.push_back(&giveKeysRow);
             if (autostart::enabled()) rows.push_back(&giveAutostartRow);
+            if (windowsModeRemembered()) rows.push_back(&giveModeRow);
             rows.push_back(&restoreRow);
             return rows;
         }
@@ -1318,6 +1358,9 @@ public:
                 if (auto modifier = std::find_if(fields().begin(), fields().end(), [](const Field& f) { return f.section == L"keys" && f.key == L"modifier"; });
                     modifier != fields().end())
                     propose(*modifier, L"winctrlalt");
+            } else if (field.key == L"winmode") {
+                restoreWindowsMode();
+                notice = tr::pick(L"The Windows dark/light mode is back as it was", L"Режим Windows (тёмный/светлый) возвращён как был");
             } else if (!autostart::apply(false, L"")) {
                 notice = tr::pick(L"Could not change the start with Windows.", L"Не удалось изменить автозапуск.");
                 noticeBad = true;
@@ -1367,9 +1410,19 @@ public:
                                      L"• снова включится прилипание окон (Snap);\n"
                                      L"• вход в систему снова будет через Проводник, если там был NotNow;\n"
                                      L"• запустится Проводник.\n\nНастройки сохранятся. Продолжить?");
-                if (MessageBoxW(GetActiveWindow(), text, tr::pick(L"Give Windows back", L"Вернуть Windows как было"),
-                                MB_YESNO | MB_ICONQUESTION) == IDYES)
+                std::wstring full = text;
+                bool mode = windowsModeRemembered(); // a theme changed Windows' dark/light mode: it goes back too
+                if (mode) {
+                    std::wstring extra = tr::pick(L"• the Windows dark/light mode returns to what it was;\n", L"• вернётся прежний режим Windows (тёмный/светлый);\n");
+                    auto at = full.find(L"\n\n", 0) + 2;
+                    full.insert(at, extra);
+                }
+                if (MessageBoxW(GetActiveWindow(), full.c_str(), tr::pick(L"Give Windows back", L"Вернуть Windows как было"),
+                                MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                    if (mode) restoreWindowsMode();
+                    flush(); // the shell closes next: the INI must already say the mode is given back
                     command(host, RestoreExplorer);
+                }
             }
             return;
         }
@@ -1591,7 +1644,7 @@ public:
         if (field.section == L"@restore") return 6006;
         if (field.section == L"@more") return 6007;
         if (field.section == L"@paneledit") return 6008;
-        if (field.section == L"@give") return field.key == L"keys" ? 6009 : 6010;
+        if (field.section == L"@give") return field.key == L"keys" ? 6009 : field.key == L"winmode" ? 6011 : 6010;
         if (field.section == L"@go") return field.key == L"guide" ? 6020 : 6021 + _wtoi(field.key.c_str());
         if (field.section == L"@theme") {
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;

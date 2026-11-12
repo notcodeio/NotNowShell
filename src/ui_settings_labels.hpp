@@ -165,6 +165,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"wallpapers/livePause", {L"Live wallpaper behind windows", L"Живые обои под окнами"}},
         {L"appearance/monoFont", {L"Monospace font for code (empty = automatic)", L"Моноширинный шрифт для кода (пусто — сам)"}},
         {L"appearance/textScale", {L"Text size, %", L"Размер текста, %"}},
+        {L"appearance/themeWindowsMode", {L"Change the Windows mode too (dark / light)", L"Менять и режим Windows (тёмный/светлый)"}},
         {L"appearance/density", {L"Row density", L"Плотность строк"}},
         {L"appearance/danger", {L"Danger colour", L"Цвет опасности"}},
         {L"appearance/warning", {L"Warning colour", L"Цвет предупреждения"}},
@@ -226,6 +227,7 @@ inline std::wstring fieldName(const Field& field) {
     if (field.section == L"@paneledit") return tr::pick(L"Edit the panel…", L"Изменить панель…");
     if (field.section == L"@give") {
         if (field.key == L"keys") return tr::pick(L"Give the Win key back to Windows", L"Отдать клавишу Win обратно Windows"); // NotNow keys become Win+Ctrl+Alt
+        if (field.key == L"winmode") return tr::pick(L"Give Windows its dark/light mode back", L"Вернуть Windows прежний режим (тёмный/светлый)");
         return tr::pick(L"Do not start NotNow with Windows", L"Не запускать NotNow вместе с Windows");
     }
     if (field.section == L"@wallpapers") return tr::pick(L"Own wallpaper for each desktop…", L"Свои обои для каждого рабочего стола…");
