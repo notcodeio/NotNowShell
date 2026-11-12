@@ -15,6 +15,7 @@
 #include "radios.hpp"
 #include "flyout_frame.hpp"
 #include "device_battery.hpp"
+#include "bluetooth_devices.hpp"
 #include <wbemcli.h>
 #include <highlevelmonitorconfigurationapi.h>
 #include <physicalmonitorenumerationapi.h>
@@ -85,6 +86,19 @@ enum {
     ScreenCard = 600, ScreenSlider = 620,               // + the index of the screen (MaxScreens)
     ScreenResolution = 640, ScreenScale = 660, ScreenTurn = 680 // + the index: the rows that open a list of choices
 };
+// The Bluetooth page: the arrow on the Bluetooth tile that opens it, a row per paired device, the empty state, "Add device".
+enum { TileBluetoothMore = 73, BtEmpty = 74, BtAdd = 75, BtDevice = 700 /* + the index of the row */ };
+constexpr int MaxBtDevices = 12, BtRowHeight = 52, BtArrowWidth = 28; // the arrow part of the tile: narrow, so "No adapter" still fits
+constexpr UINT BtReady = WM_APP + 15; // the Bluetooth worker read the devices again
+static bt::Service btService;          // starts with the first visit of the page, stops with the window (bluetooth_devices.hpp)
+static bt::Service::Snapshot btNow;    // what the page draws: the worker's last reading
+static bool isBtDevice(int id) { return id >= BtDevice && id < BtDevice + MaxBtDevices; }
+// A row that only shows its state (a mouse, a keyboard, a device with low energy, a row on its way) takes no pointer or keyboard.
+static bool btRowInert(int id) {
+    if (!isBtDevice(id)) return false;
+    size_t index = (size_t)(id - BtDevice);
+    return index >= btNow.devices.size() || !bt::canToggle(btNow.devices[index]);
+}
 constexpr int ScreenCardHeight = 84 + 3 * 34 + 4, ScreenOptionHeight = 34;
 static bool isScreenOption(int id) {
     return (id >= ScreenResolution && id < ScreenResolution + 6) || (id >= ScreenScale && id < ScreenScale + 6) || (id >= ScreenTurn && id < ScreenTurn + 6);
@@ -93,9 +107,12 @@ static bool isScreenCard(int id) { return id >= ScreenCard && id < ScreenCard + 
 static bool isScreenSlider(int id) { return id >= ScreenSlider && id < ScreenSlider + 6; }
 static bool isFilterChoice(int id) { return id >= FilterChoice && id < FilterChoice + quick::FilterCount; }
 // Drawn rows that take no pointer or keyboard: a card that frames controls, a heading.
-static bool inert(int id) { return isScreenCard(id) || id == NightCard || id == ConfirmCard || (id >= SectionTitle && id < SectionTitle + 8); }
-// The window shows one page at a time: the quick settings, or the Display page (monitors, night light, colour filter) a tile opens.
-enum { PageQuick = 0, PageDisplay = 1 };
+static bool inert(int id) {
+    return isScreenCard(id) || id == NightCard || id == ConfirmCard || (id >= SectionTitle && id < SectionTitle + 8) || id == BtEmpty || btRowInert(id);
+}
+// The window shows one page at a time: the quick settings, the Display page (monitors, night light, colour filter) a tile opens,
+// or the Bluetooth page (paired devices) the arrow of the Bluetooth tile opens.
+enum { PageQuick = 0, PageDisplay = 1, PageBluetooth = 2 };
 static int page = PageQuick;
 // What the user keeps in the panel: sliders (volume, brightness) and tiles, in the order of the TileWifi.. ids.
 static const wchar_t* const sliderNames[] = {L"volume", L"brightness"};
@@ -952,6 +969,10 @@ static void radiosWorker(HWND notify, int action) {
             }
         bool radiosOn = true, known = airplane.read(radiosOn);
         radios::release(list);
+        if (auto& fake = bt::win::Fake::get(); fake.active()) { // NOTNOW_FAKE_BLUETOOTH: the tile shows the fake radio of the page
+            present = fake.mode != L"none";
+            on = present && fake.mode != L"off";
+        }
         {
             std::lock_guard<std::mutex> lock(lockData);
             bluetoothPresent = present;
@@ -1042,9 +1063,14 @@ static RECT sliderTrack(const RECT& row) {
 static std::map<int, RECT> lastBox;
 static std::map<int, D2D1_POINT_2F> slide; // pixels a tile is still away from its slot
 static void layoutDisplay();
+static void layoutBluetooth();
 static void layoutQuick() {
     if (page == PageDisplay) {
         layoutDisplay();
+        return;
+    }
+    if (page == PageBluetooth) {
+        layoutBluetooth();
         return;
     }
     items.clear();
@@ -1076,10 +1102,16 @@ static void layoutQuick() {
     if (y > px(52)) y += px(6);
     int tileW
  = (w - px(16) - px(8)) / 2, tileH = px(60), placed = 0;
+    bool btArrow; // the Bluetooth tile shows its arrow unless there is no adapter at all (the page would have nothing to list)
+    {
+        std::lock_guard<std::mutex> lock(lockData);
+        btArrow = bluetoothPresent || !radiosLoaded;
+    }
     for (int id : tileOrder) {
         int col = placed % 2, row = placed / 2;
         int left = px(8) + col * (tileW + px(8)), top = y + row * (tileH + px(8));
         items.push_back({RECT{left, top, left + tileW, top + tileH}, id});
+        if (id == TileBluetooth && btArrow) items.push_back({RECT{left + tileW - px(BtArrowWidth), top, left + tileW, top + tileH}, TileBluetoothMore}); // drawn by drawTile
         ++placed;
     }
     if (placed) y += ((placed + 1) / 2) * tileH + ((placed + 1) / 2 - 1) * px(8) + px(10);
@@ -1166,6 +1198,28 @@ static void layoutDisplay() {
     hot.resize(items.size(), 0.f);
     SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
 }
+// The Bluetooth page: the header with its back arrow, a row per paired device (or one empty state), "Add device" at the bottom.
+static void layoutBluetooth() {
+    items.clear();
+    int w = panelWidth, y = px(52) + px(8);
+    items.push_back({RECT{px(8), px(8), px(8) + px(36), px(44)}, PageBack});
+    if (bt::emptyOf(btNow.loaded, btNow.adapter, btNow.radioOn, btNow.devices.size()) == bt::Empty::None) {
+        int rows = std::min<int>(MaxBtDevices, (int)btNow.devices.size());
+        for (int i = 0; i < rows; ++i) {
+            items.push_back({RECT{px(8), y, w - px(8), y + px(BtRowHeight)}, BtDevice + i});
+            y += px(BtRowHeight);
+        }
+    } else { // reading (nothing drawn, the room is kept), no adapter, Bluetooth off, nothing paired
+        items.push_back({RECT{px(8), y, w - px(8), y + px(136)}, BtEmpty});
+        y += px(136);
+    }
+    y += px(8);
+    items.push_back({RECT{0, y, w, y + px(40)}, BtAdd}); // like "Windows settings" under the main page
+    y += px(40);
+    contentHeight = y;
+    hot.resize(items.size(), 0.f);
+    SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
+}
 enum { Prev = 1, Next, MonthTitle, ClearAll = 50, DndToggle, MediaCard = 60, MediaPrevious, MediaPlay, MediaNext, MediaSeek, DayBase = 100, NoticeBase = 200, NoticeClose = 400 };
 static int noticeRowHeight() { return px(80); }
 static void layoutCenter() {
@@ -1229,6 +1283,7 @@ static int displayGroupOf(int id) {
 static int groupOf(const Item& item) {
     int id = item.id;
     if (mode == 1 && page == PageDisplay) return displayGroupOf(id);
+    if (mode == 1 && page == PageBluetooth) return id == PageBack ? 0 : isBtDevice(id) || id == BtEmpty ? 1 : 2;
     if (mode == 1) {
         if (id == VolumeMute || id == VolumeSlider || id == VolumeDevice) return 0;
         if (id == BrightnessSlider || (id >= DeviceBase && id < DeviceBase + MaxDevices)) return 1;
@@ -1293,6 +1348,8 @@ static int itemAt(int x, int y) {
             if (inert(id)) continue; // a card only frames its controls, a heading is text
             if (id >= NoticeBase && id < NoticeClose && i + 1 < (int)items.size() && items[i + 1].id == NoticeClose + (id - NoticeBase) && inside(i + 1))
                 return i + 1;
+            if (id == TileBluetooth && i + 1 < (int)items.size() && items[i + 1].id == TileBluetoothMore && inside(i + 1)) return i + 1; // the arrow on the tile
+
             return i;
         }
     return -1;
@@ -1528,8 +1585,17 @@ static void drawTile(const ui::Canvas& c, int id, const D2D1_RECT_F& slot, float
         shade();
         glyph(c, id, box.left + px(26), cy, 10 * s, t.available ? (t.on ? c.accent() : c.fg(.9f)) : c.fg(.35f));
     }
-    RECT label{(LONG)box.left + px(48), (LONG)box.top + px(10), (LONG)box.right - px(8), (LONG)cy + px(2)};
-    RECT state{(LONG)box.left + px(48), (LONG)cy, (LONG)box.right - px(8), (LONG)box.bottom - px(8)};
+    float arrow = 0.f; // the Bluetooth tile is split: the arrow at its right opens the Bluetooth page
+    if (int at = id == TileBluetooth ? indexOfId(TileBluetoothMore) : -1; at >= 0) {
+        arrow = (float)px(BtArrowWidth);
+        float more = at >= 0 && at < (int)hot.size() && tileDragging != id ? hot[at] : 0.f;
+        float x = box.right - arrow;
+        if (more > .01f) c.fill(D2D1::RectF(x, box.top, box.right, box.bottom), ui::radius::Base, c.fg(ui::alpha::Selection * more));
+        c.line(D2D1::Point2F(x, box.top + 14 * s), D2D1::Point2F(x, box.bottom - 14 * s), t.on && !style.clarity ? c.accent(.45f) : c.fg(.14f), 1.f);
+        ui::chevron(c, x + arrow / 2, cy, true, c.fg(.55f + .4f * more));
+    }
+    RECT label{(LONG)box.left + px(48), (LONG)box.top + px(10), (LONG)(box.right - arrow) - px(8), (LONG)cy + px(2)};
+    RECT state{(LONG)box.left + px(48), (LONG)cy, (LONG)(box.right - arrow) - px(8), (LONG)box.bottom - px(8)};
     c.text(t.label, label, ui::font::Paragraph, DWRITE_FONT_WEIGHT_MEDIUM, t.available ? c.fg(.95f) : c.fg(.4f));
     c.text(t.state, state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
            t.on && !style.clarity ? c.accent(.9f) : c.fg(t.available ? ui::alpha::TextDim : .3f));
@@ -1537,9 +1603,9 @@ static void drawTile(const ui::Canvas& c, int id, const D2D1_RECT_F& slot, float
 static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     ui::Canvas c{rt, device.write, style};
     float s = style.s;
-    bool displayPage = page == PageDisplay;
+    bool displayPage = page != PageQuick; // a page with a back arrow in its header
     RECT title{displayPage ? px(52) : px(16), 0, r.right - px(16) - px(70), px(52)};
-    c.text(displayPage ? tr::pick(L"Display", L"Экран") : tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the header of every tray popup
+    c.text(page == PageBluetooth ? std::wstring(L"Bluetooth") : displayPage ? tr::pick(L"Display", L"Экран") : tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the header of every tray popup
     if (batteryPercent >= 0 && !displayPage) {
         RECT battery{r.right - px(16) - px(70), 0, r.right - px(16), px(52)};
         c.text(std::to_wstring(batteryPercent) + L" %", battery, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
@@ -1738,6 +1804,36 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             ui::pressShade(c, box, ui::radius::Base, held);
             glyph(c, Customize, (box.left + box.right) / 2, cy, 9 * s, c.fg(.55f + .4f * amount));
+        } else if (isBtDevice(item.id)) {
+            size_t index = (size_t)(item.id - BtDevice);
+            if (index >= btNow.devices.size()) continue;
+            const auto& d = btNow.devices[index];
+            bool pressable = bt::canToggle(d), russian = tr::russian();
+            if (pressable && amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
+            if (pressable) ui::pressShade(c, box, ui::radius::Base, held);
+            wchar_t code = d.kind == bt::Kind::Headphones ? 0xE7F6 : d.kind == bt::Kind::Speaker ? 0xE7F5 : d.kind == bt::Kind::Mouse ? 0xE962
+                         : d.kind == bt::Kind::Keyboard ? 0xE765 : d.kind == bt::Kind::Gamepad ? 0xE7FC : d.kind == bt::Kind::Phone ? 0xE8EA
+                         : d.kind == bt::Kind::Computer ? 0xE7F8 : 0xE702;
+            ui::icons::draw(c, code, D2D1::RectF(box.left, box.top, box.left + px(44), box.bottom), c.fg(.85f), L"•");
+            std::wstring action = bt::actionText(d, russian);
+            float actionWidth = action.empty() ? 0.f : ui::measure(c.write, action, style.face, ui::font::Caption * s) + px(8);
+            RECT name{(LONG)box.left + px(44), (LONG)box.top + px(7), (LONG)(box.right - px(12) - actionWidth), (LONG)cy + px(2)};
+            RECT state{(LONG)box.left + px(44), (LONG)cy, (LONG)(box.right - px(12) - actionWidth), (LONG)box.bottom - px(7)};
+            c.text(d.name, name, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+            auto tone = d.attempt == bt::Attempt::Failed ? render::color(style.danger) : d.connected && d.attempt == bt::Attempt::None ? c.accent(.95f) : c.fg(ui::alpha::TextDim);
+            c.text(bt::stateText(d, russian), state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, tone);
+            if (!action.empty()) {
+                RECT where{(LONG)box.left, (LONG)box.top, (LONG)box.right - px(12), (LONG)box.bottom};
+                c.text(action, where, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(lerp(.85f, 1.f, amount)), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            }
+        } else if (item.id == BtEmpty) {
+            auto empty = bt::emptyOf(btNow.loaded, btNow.adapter, btNow.radioOn, btNow.devices.size());
+            if (empty != bt::Empty::Loading) ui::icons::emptyState(c, item.box, 0xE702, bt::emptyText(empty, tr::russian())); // E702: Bluetooth
+        } else if (item.id == BtAdd) {
+            ui::divider(c, 0, (float)r.right, (float)item.box.top);
+            ui::pressShade(c, box, ui::radius::Base, held);
+            c.text(tr::pick(L"Add device", L"Добавить устройство"), item.box, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(lerp(ui::alpha::TextDim, 1.f, amount)),
+                   DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id == DisplaySettings) {
             ui::divider(c, 0, (float)r.right, (float)item.box.top);
             ui::pressShade(c, box, ui::radius::Base, held);
@@ -2286,7 +2382,11 @@ static void openPage(int next) {
     press.up();
     std::fill(appear.begin(), appear.end(), ui::reducedMotion() ? 1.f : 0.f);
     if (page == PageDisplay) startMonitors();
-    else { // back on the main page: its brightness slider shows what the page did to the same monitor
+    else if (page == PageBluetooth) { // the worker starts with the first visit and reads again on every later one
+        btService.start(window, BtReady);
+        btService.refresh();
+        btNow = btService.snapshot();
+    } else { // back on the main page: its brightness slider shows what the page did to the same monitor
         std::lock_guard<std::mutex> lock(screenMutex);
         for (auto& one : screens)
             if (one.monitor == brightnessMonitor && one.brightness >= 0 && brightness.load() >= 0) brightness = one.brightness;
@@ -2296,6 +2396,13 @@ static void openPage(int next) {
 static void activate(int id) {
     if (isScreenOption(id)) {
         chooseScreenOption(id);
+        return;
+    }
+    if (isBtDevice(id)) { // a sound device: connect or disconnect it on the worker; the row says "Connecting…" at once
+        size_t index = (size_t)(id - BtDevice);
+        if (index < btNow.devices.size() && bt::canToggle(btNow.devices[index]) && btService.request(btNow.devices[index].address, bt::pressWants(btNow.devices[index])))
+            btNow = btService.snapshot();
+        relayout();
         return;
     }
     switch (id) {
@@ -2408,6 +2515,13 @@ static void activate(int id) {
             return;
         case PageBack:
             openPage(PageQuick);
+            return;
+        case TileBluetoothMore:
+            openPage(PageBluetooth);
+            return;
+        case BtAdd: // pairing is Windows' own job
+            launchNow(window, L"ms-settings:bluetooth");
+            startClose();
             return;
         case DisplaySettings:
             launchNow(window, L"ms-settings:display");
@@ -2593,7 +2707,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WifiReady:
         case RadiosReady:
         case BrightnessReady:
+            if (message == RadiosReady) btService.refresh(); // the tile switched the radio: the page reads the devices again
             if (mode == 1) relayout();
+            return 0;
+        case BtReady:
+            btNow = btService.snapshot();
+            if (mode == 1 && page == PageBluetooth) relayout();
             return 0;
         case ScreensReady:
             if (mode == 1 && page == PageDisplay) relayout();
@@ -2828,6 +2947,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
             revertMode(true); // closed while "Keep these display settings?" was up: the old mode comes back
+            btService.stop();  // the Bluetooth worker lets go; an attempt still in the driver is not waited for
             frames.stop();
             KillTimer(w, DataTimer);
             KillTimer(w, OutsideTimer);
