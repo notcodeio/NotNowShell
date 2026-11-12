@@ -39,6 +39,7 @@ static std::wstring partName(panel::Block b) {
         case panel::Block::Tray: return tr::pick(L"Tray icons", L"Значки");
         case panel::Block::Clock: return tr::pick(L"Clock", L"Часы");
         case panel::Block::Title: return tr::pick(L"Window title", L"Заголовок окна");
+        case panel::Block::Files: return tr::pick(L"File Explorer", L"Проводник");
         default: break;
     }
     if (panel::isWidget(b)) { // a tray widget standing on the bar
@@ -266,6 +267,40 @@ static Panel* panelOf(HWND bar) {
 static void refreshPanels() {
     for (auto p : panels) refresh(p);
 }
+// The Explorer button pulled out of the window strip into a part of its own (dragged off the strip, or from its menu), and back.
+// Outside edit mode; it is written at once (`panelOrder`, and `panelZones` on a zoned bar). `at`: where it was let go (screen
+// client coordinates of the bar), null = beside the window strip.
+static void setFilesDetached(Panel* p, bool on, const POINT* at) {
+    if (editing) return;
+    auto found = std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files);
+    if (on == (found != blockOrder.end())) return;
+    if (!on) {
+        blockOrder.erase(found);
+    } else {
+        bool vertical = panel::isVertical(edge);
+        size_t place = blockOrder.size();
+        if (at) {
+            long along = vertical ? at->y : at->x;
+            for (size_t i = 0; i < blockOrder.size(); ++i) {
+                const RECT& r = p->layout.block[(int)blockOrder[i]];
+                if (r.right <= r.left || r.bottom <= r.top) continue;
+                if ((vertical ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2) > along) { place = i; break; }
+            }
+        } else {
+            place = std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Tasks) - blockOrder.begin();
+        }
+        if (zonedBar) {
+            auto neighbour = place < blockOrder.size() ? blockOrder[place] : blockOrder.back();
+            blockZone[(int)panel::Block::Files] = blockZone[(int)neighbour];
+        }
+        blockOrder.insert(blockOrder.begin() + place, panel::Block::Files);
+        if (zonedBar) blockOrder = panel::zoneSorted(blockOrder, blockZone);
+    }
+    bool ok = saveOrder();
+    if (ok && zonedBar) ok = writeConfigValue(host.config, L"appearance", L"panelZones", panel::formatZones(blockZone).c_str());
+    (void)ok;
+    refreshPanels();
+}
 static void pinProgram(HWND task) {
     auto target = pins::targetFor(pins::shell::imageOf(task), pins::shell::aumidOf(task));
     if (target.empty() || pins::indexOf(pinList, target) >= 0) return;
@@ -308,9 +343,18 @@ static void pinMenu(HWND w, HWND task) {
     addRecent(items, pinList[index].aumid, recent);
     items.push_back(MenuItem::line());
     items.push_back(unpin);
+    auto bar = panelOf(w);
+    if (bar && explorerButton(bar, task)) {
+        MenuItem island;
+        island.id = 4;
+        island.label = std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files) != blockOrder.end()
+                           ? tr::pick(L"Back to the window strip", L"Вернуть в ряд окон") : tr::pick(L"Make a separate island", L"Вынести отдельным островом");
+        items.insert(items.begin() + 1, island);
+    }
     int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 1) launchPin(index);
     if (c == 2) unpinProgram(index);
+    if (c == 4 && bar) setFilesDetached(bar, std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files) == blockOrder.end(), nullptr);
     if (c >= 3000 && c < 3000 + (int)recent.size()) run(nullptr, recent[c - 3000].path);
 }
 // Win+N (with [keys] winNumbersTasks=1): the Nth button of the bar under the pointer. A pin that is not running starts; a
@@ -387,11 +431,21 @@ static void taskMenu(HWND w, HWND task) {
     std::vector<pins::shell::Recent> recent;
     addRecent(items, pins::shell::aumidOf(task), recent);
     items.push_back(keep);
+    auto bar = panelOf(w);
+    bool explorerHere = bar && explorerButton(bar, task);
+    if (explorerHere) {
+        MenuItem island;
+        island.id = 22;
+        island.label = std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files) != blockOrder.end()
+                           ? tr::pick(L"Back to the window strip", L"Вернуть в ряд окон") : tr::pick(L"Make a separate island", L"Вынести отдельным островом");
+        items.push_back(island);
+    }
     items.push_back(MenuItem::line());
     items.push_back(close);
     int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 20) { if (pinned >= 0) launchPin(pinned); else newInstanceOf(task); }
     if (c == 21) { if (pinned >= 0) unpinProgram(pinned); else pinProgram(task); }
+    if (c == 22 && bar) setFilesDetached(bar, std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files) == blockOrder.end(), nullptr);
     if (c >= 3000 && c < 3000 + (int)recent.size()) run(nullptr, recent[c - 3000].path);
     if (c == 1) activateTask(task);
     if (c == 2) {

@@ -84,7 +84,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     SetTimer(w, 6, 15, nullptr);
                 }
                 auto from = std::find(p->tasks.begin(), p->tasks.end(), p->dragWindow);
-                if (p->dragging && from != p->tasks.end() && !p->taskRects.empty()) {
+                if (p->dragging && from != p->tasks.end() && !p->taskRects.empty() && !explorerButton(p, p->dragWindow)) {
                     bool vertical = panel::isVertical(edge);
                     long at = vertical ? pt.y : pt.x;
                     size_t best = 0;
@@ -483,8 +483,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (m == WM_LBUTTONUP && p->dragWindow) {
                 bool carried = p->dragging;
+                HWND dropped = p->dragWindow;
                 releasePanelCapture(w); // A normal drop keeps the draft; unexpected capture loss cancels it.
                 if (carried) {
+                    bool island = std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files) != blockOrder.end();
+                    if (explorerButton(p, dropped)) { // the Explorer button leaves the window strip (a part of its own), or comes back to it
+                        bool onStrip = PtInRect(&p->layout.block[(int)panel::Block::Tasks], pt) != 0;
+                        if (!island && !onStrip) { setFilesDetached(p, true, &pt); return 0; }
+                        if (island && onStrip) { setFilesDetached(p, false, nullptr); return 0; }
+                    }
                     persistPinOrder(p);
                     InvalidateRect(w, nullptr, FALSE);
                     return 0; // a drop is not a click: the window is not activated

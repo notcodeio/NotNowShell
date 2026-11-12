@@ -272,6 +272,14 @@ static int pressKeyAt(const Panel* p, POINT pt) {
     return ui::Press::None;
 }
 // `order`: the order to lay out (edit mode asks what the bar would look like without the part being dragged).
+// The Explorer button as a part of its own ("files" in panelOrder): its index among the buttons, -1 when it stays in the strip
+// (not pulled out, or Explorer has no button). The button keeps its place in `tasks`; only its rectangle is the part's.
+static int filesButtonIndex(const Panel* p, const std::vector<panel::Block>& order) {
+    if (std::find(order.begin(), order.end(), panel::Block::Files) == order.end()) return -1;
+    for (size_t i = 0; i < p->tasks.size(); ++i)
+        if (explorerButton(const_cast<Panel*>(p), p->tasks[i])) return (int)i;
+    return -1;
+}
 static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order = nullptr) {
     RECT r;
     GetClientRect(p->w, &r);
@@ -282,6 +290,7 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
     m.margin = panelMargin;
     m.spaces = spaces;
     m.tasks = (int)p->tasks.size();
+    if (filesButtonIndex(p, order ? *order : blockOrder) >= 0) { m.files = true; --m.tasks; }
     m.cellPercent = (int)(ui::density::Rows * 100.f + .5f); // [appearance] density: workspace and task cells
     m.tray = trayLength(p);
     m.vertical = panel::isVertical(edge);
@@ -359,6 +368,12 @@ static bool stepHeld(Panel* p, float dt) {
 }
 static void updatePanelLayout(Panel* p) {
     p->layout = layoutFor(p);
+    int filesIndex = filesButtonIndex(p, blockOrder);
+    if (filesIndex >= 0) {
+        auto& strip = p->layout.tasks;
+        if (p->layout.files.right > p->layout.files.left) strip.insert(strip.begin() + std::min<size_t>(filesIndex, strip.size()), p->layout.files);
+        else filesIndex = -1; // no room for the part: the button goes to "More" with the windows that do not fit
+    }
     p->titleTask = -1;
     p->titleExtra = 0;
     bool titleOn = !panel::isVertical(edge) && !(partsHidden & (1u << (int)panel::Block::Title));
@@ -370,10 +385,12 @@ static void updatePanelLayout(Panel* p) {
         auto& tasks = p->layout.tasks;
         int index = -1;
         for (size_t i = 0; i < tasks.size() && i < p->tasks.size() && index < 0; ++i)
-            if (buttonFocused(p, p->tasks[i])) index = (int)i;
-        if (!text.empty() && index >= 0) {
+            if ((int)i != filesIndex && buttonFocused(p, p->tasks[i])) index = (int)i;
+        int lastReal = (int)tasks.size() - 1;
+        if (lastReal == filesIndex) --lastReal;
+        if (!text.empty() && index >= 0 && lastReal >= 0) {
             int pad = MulDiv(10, p->dpi, 96), step = MulDiv(24, p->dpi, 96);
-            int free = p->layout.block[(int)panel::Block::Tasks].right - MulDiv(4, p->dpi, 96) - tasks.back().right;
+            int free = p->layout.block[(int)panel::Block::Tasks].right - MulDiv(4, p->dpi, 96) - tasks[lastReal].right;
             int width = 0;
             if (auto dc = GetDC(p->w)) {
                 auto old = SelectObject(dc, p->theme.font);
@@ -386,7 +403,8 @@ static void updatePanelLayout(Panel* p) {
             extra = std::min({extra, MulDiv(titleWidth, p->dpi, 96), free});
             if (extra >= MulDiv(48, p->dpi, 96)) {
                 tasks[index].right += extra;
-                for (size_t j = index + 1; j < tasks.size(); ++j) OffsetRect(&tasks[j], extra, 0);
+                for (size_t j = index + 1; j < tasks.size(); ++j)
+                    if ((int)j != filesIndex) OffsetRect(&tasks[j], extra, 0);
                 p->titleTask = index;
                 p->titleExtra = extra;
             }
