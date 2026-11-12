@@ -897,7 +897,8 @@ static void screenWorker(HWND notify) {
                 screensListed = true;
             }
             PostMessageW(notify, ScreensReady, 0, 0); // the cards show at once, their sliders wait for the readings
-            if (screenSettle.exchange(false)) Sleep(2500); // right after a new mode a monitor ignores DDC/CI for a second or two
+            bool settling = screenSettle.exchange(false);
+            if (settling) Sleep(2500); // right after a new mode a monitor ignores DDC/CI for a second or two
             auto panels = wmi::panels(session.get());
             int internalCount = 0;
             for (auto& one : listed) internalCount += one.screen.internal ? 1 : 0;
@@ -905,6 +906,10 @@ static void screenWorker(HWND notify) {
             handles.clear();
             for (size_t i = 0; i < listed.size(); ++i) {
                 int value = connectScreen(listed[i], panels, internalCount, links[i]);
+                for (int retry = 0; settling && value < 0 && !listed[i].screen.internal && retry < 3; ++retry) { // some monitors need longer
+                    Sleep(1500);
+                    value = connectScreen(listed[i], panels, internalCount, links[i]);
+                }
                 handles.push_back(listed[i].screen.monitor);
                 {
                     std::lock_guard<std::mutex> lock(screenMutex);
