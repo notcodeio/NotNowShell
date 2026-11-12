@@ -523,6 +523,32 @@ static bool pinnable(HWND w) {
     return wcscmp(cls, L"Progman") && wcscmp(cls, L"WorkerW") && wcscmp(cls, L"Shell_TrayWnd") &&
            wcscmp(cls, L"Shell_SecondaryTrayWnd") && wcsncmp(cls, L"NotNow Shell.", std::size(L"NotNow Shell.") - 1);
 }
+// A window of an elevated program (or one whose process cannot be queried at all) is out of reach for a shell that is not
+// elevated: Windows refuses its properties and z-order changes. Quick: two handle calls, no window message.
+static bool outOfReach(HWND w) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (!pid) return false;
+    auto elevated = [](HANDLE process) {
+        HANDLE token = nullptr;
+        TOKEN_ELEVATION value{};
+        DWORD size = 0;
+        bool yes = OpenProcessToken(process, TOKEN_QUERY, &token) && GetTokenInformation(token, TokenElevation, &value, sizeof(value), &size) && value.TokenIsElevated;
+        if (token) CloseHandle(token);
+        return yes;
+    };
+    if (elevated(GetCurrentProcess())) return false;
+    auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return true; // access denied: a higher integrity level
+    bool high = elevated(process);
+    if (!high) { // the token of an elevated process often cannot be opened at all: that is the same answer
+        HANDLE token = nullptr;
+        high = !OpenProcessToken(process, TOKEN_QUERY, &token);
+        if (token) CloseHandle(token);
+    }
+    CloseHandle(process);
+    return high;
+}
 static void setPinned(Client& cl, bool on) {
     if (cl.pinned == on || cl.scratchpad || (on && !pinnable(cl.w))) return;
     cl.pinned = on;
@@ -531,11 +557,14 @@ static void setPinned(Client& cl, bool on) {
         cl.wasFloating = cl.floating;
         cl.floating = true;
         SetPropW(cl.w, L"NotNow.Pinned", (HANDLE)(UINT_PTR)GetCurrentProcessId());
+        // Whoever restores the window after a crash (recovery.hpp) takes it off the top only if it was not there before.
+        if (!cl.wasTopmost) SetPropW(cl.w, L"NotNow.PinTop", (HANDLE)(UINT_PTR)GetCurrentProcessId());
         SetWindowPos(cl.w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     } else {
         cl.floating = cl.wasFloating;
         cl.space = current; // the window stays where the user is
         RemovePropW(cl.w, L"NotNow.Pinned");
+        RemovePropW(cl.w, L"NotNow.PinTop");
         if (!cl.wasTopmost)
             SetWindowPos(cl.w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
@@ -1405,7 +1434,8 @@ static void action(int c, HWND target = nullptr) {
         if (client && !client->scratchpad) {
             setPinned(*client, !client->pinned);
             refresh();
-        }
+        } else if (!client && window && appWindow(window) && pinnable(window) && outOfReach(window))
+            PostMessageW(host.window, EV_TILING_NOTICE, 15, 0); // an elevated program: say so, no error
     } else if (c == SaveTilingLayout || c == RestoreTilingLayout)
         smart::memoryCommand(c);
     else if (c >= Workspace && c < Workspace + spaces)

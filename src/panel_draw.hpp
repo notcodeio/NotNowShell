@@ -284,9 +284,13 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 RECT cell{(LONG)bx, (LONG)by, (LONG)(bx + bw), (LONG)(by + bh)};
                 render::text(dc, write, std::to_wstring(std::min<size_t>(count, 9)), cell, face, 9.f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(t.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
-            if (GetPropW(p->tasks[i], L"NotNow.Pinned")) { // a pinned window: small accent dot on the corner of its tile
-                float r = 2.6f * s, px = tile.right - 4 * s, py = tile.top + 4 * s;
+            if (GetPropW(p->tasks[i], L"NotNow.Pinned")) { // a pinned window: a small push-pin badge on the corner of its tile
+                float r = 6.f * s, px = tile.right - r - 1.5f * s, py = tile.top + r + 1.5f * s;
+                auto ink = render::color(skin::onAccent(t.accent));
                 render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r, render::color(t.accent));
+                render::fillRound(dc, D2D1::RectF(px - 1.7f * s, py - 4.f * s, px + 1.7f * s, py - 0.6f * s), .7f * s, ink); // head
+                render::fillRound(dc, D2D1::RectF(px - 3.f * s, py - 0.6f * s, px + 3.f * s, py + .7f * s), .5f * s, ink);    // bar
+                render::fillRound(dc, D2D1::RectF(px - .55f * s, py + .7f * s, px + .55f * s, py + 3.8f * s), .5f * s, ink); // needle
             }
             if (auto state = groupEntry(p, p->tasks[i])) {
                 if (state->attention && !focused) {

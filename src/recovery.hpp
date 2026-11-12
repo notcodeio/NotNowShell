@@ -30,6 +30,9 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
         }
     }
     if (GetPropW(w, L"NotNow.Hidden")) ShowWindowAsync(w, SW_SHOWNA);
+    // A window pinned on top stays on top after a crash: take it off again (asynchronously, the window may be hung).
+    if (GetPropW(w, L"NotNow.PinTop"))
+        SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     forget(w);
     return TRUE;
 }
