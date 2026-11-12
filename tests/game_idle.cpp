@@ -427,6 +427,13 @@ int wmain(int argc, wchar_t** argv) {
         std::cout << "keyboard hook: " << micro << " us per key event (not a chord)" << std::endl;
         check(micro < 20.0, "the keyboard hook spends microseconds on a key that is not a chord");
     }
+    // The core sleeps for a game only with one monitor (main.cpp watchGame: with two, the bar of the other monitor has to stay
+    // alive), so on a PC with several monitors there is no game mode to measure: every check below waits for it. Not a failure.
+    if (GetSystemMetrics(SM_CMONITORS) > 1 && !report && only.empty()) {
+        std::cout << "SKIPPED: " << GetSystemMetrics(SM_CMONITORS) << " monitors are connected; the core sleeps for a game only with one monitor (run with one, or --report to measure anyway)" << std::endl;
+        std::cout << count << " game idle checks passed, the game-mode checks skipped" << std::endl;
+        return 0;
+    }
     wchar_t path[MAX_PATH * 2]{};
     GetModuleFileNameW(nullptr, path, MAX_PATH * 2);
     self = path;

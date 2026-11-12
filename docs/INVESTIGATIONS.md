@@ -1,5 +1,9 @@
 # NotNow: расследования и замеры
 
+## Second full run the same evening: the four failures are gone, two panel suites not judged - 12.11.2026
+After the fixes (recovery and wallpaper tests know two monitors; the microphone chord is `Win+Alt+K`, because `Mod+Alt+K` was the same chord as `Mod+K` with a Ctrl+Alt modifier and made the Keys page reset fail; game idle prints SKIPPED with more than one monitor, where the core does not sleep for a game by design; night light by gamma ramp): recovery, integration, tiling feedback UI and unit pass.
+- **Glass** (`FAIL glass+islands: companion lies inside panel band`) and **panel auto-hide** (`FAIL [always] panel appears`) failed in this run; both passed in the first run of the day. Not judged: the owner's shell was started in the middle of the run at the owner's request, the failed glass test left its core running (the auto-hide failure follows from that), and another session was editing the panel sources (`panel*.hpp`, per-screen editor) in the same tree. A rerun was stopped at the owner's word. Whoever finishes the panel work runs these two suites with the shell closed.
+
 ## Full test run with two monitors connected: four steps fail - 12.11.2026
 One `build.ps1 -Tests -ContinueOnFailure` in `build` with the G27U (4K, 150 %) and an SKG 1440p (100 %) connected, after the widgets-on-every-monitor / colour crossfade / night light glide change. Everything else passed (unit 600967 with the new `ThemeFade` checks, skin 2272, tiling, panel, safe mode, glass, shell).
 - **Crash recovery**: `FAIL journal names the owner, the original taskbar and the original work area`. The check wants `s.monitors.size() == 1` (tests/recovery.cpp); with two monitors the journal has two. The aborted test left its core and watcher running (private desktop, fake stores); killed by hand, the real work areas were untouched.
