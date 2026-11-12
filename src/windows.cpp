@@ -19,6 +19,8 @@
 #include "tiling_group_ui_types.hpp"
 #include "panel_autohide.hpp"
 #include "window_effects.hpp"
+#include "layout_conflict.hpp"
+#include <thread>
 MODULE_ABI_EXPORT
 struct Client {
     HWND w;
@@ -83,6 +85,15 @@ static std::vector<Client> clients;
 static int current = 0, spaces = 5, gap = 10, ratio = 58;
 static bool tiling = true, arranging = false;
 static bool smartTiling = false;
+static bool configuredOnce = false;
+struct ConflictWorker { // looks at the running programs once; Stop() joins it, the destructor only covers a host that never calls Stop
+    std::thread thread;
+    ~ConflictWorker() { if (thread.joinable()) thread.join(); }
+    bool joinable() const { return thread.joinable(); }
+    void join() { thread.join(); }
+    ConflictWorker& operator=(std::thread&& other) { thread = std::move(other); return *this; }
+};
+static ConflictWorker conflictWorker;
 static unsigned displayEpoch = 1; // bumped when monitors or the work area change; deferred windows get another chance
 static bool ribbonTiling = false;
 static bool groupTiling = false;
@@ -365,6 +376,17 @@ static std::wstring processName(DWORD pid) {
         CloseHandle(handle);
     }
     return process;
+}
+// Another layout program next to ours makes windows jump. One look, off the interface thread (a process snapshot can take a
+// moment); the answer comes back as a tiling notice: reason 16, the program's number + 1 in the packet's upper part.
+static void checkLayoutConflict() {
+    if (conflictWorker.joinable()) conflictWorker.join(); // an earlier look is long over (it ends right after the snapshot)
+    auto quiet = ini(host.config, L"windows", layoutconflict::QuietKey);
+    HWND target = host.window;
+    conflictWorker = std::thread([quiet, target] {
+        int found = layoutconflict::find(layoutconflict::runningNames(), quiet);
+        if (found >= 0) PostMessageW(target, EV_TILING_NOTICE, ((WPARAM)(found + 1) << 8) | 16, 0);
+    });
 }
 static bool inScope(const std::wstring& process) {
     return (includeProcesses.empty() || matchesProcessList(includeProcesses, process)) &&
@@ -1398,10 +1420,11 @@ static void action(int c, HWND target = nullptr) {
             }
             refresh();
         }
-    } else if (c == ToggleTile) {
+    } else if (c == ToggleTile || (c == DisableTiling && tiling)) {
         grouped::pendingJoin = 0;
         ribbon::resetTransitions();
-        tiling = !tiling;
+        tiling = c == ToggleTile ? !tiling : false;
+        if (tiling) checkLayoutConflict();
         if (!writeConfigValue(host.config, L"windows", L"tiling", tiling ? L"1" : L"0"))
             startupLog(host, L"Failed to save tiling state.");
         refresh();
@@ -2022,6 +2045,7 @@ static void configure() {
     gridRows = sharesFrom(ini(h->config, L"windows", L"gridRows", L""));
     tiling = GetPrivateProfileIntW(L"windows", L"tiling", 1, h->config) != 0;
     auto configured = ini(h->config, L"windows", L"layout", L"master");
+    bool wasTiling = configuredOnce && tiling;
     smartTiling = configured == L"smart";
     ribbonTiling = configured == L"ribbon";
     groupTiling = configured == L"groups";
@@ -2051,6 +2075,8 @@ static void configure() {
         pad.heightPercent = height;
     }
     floatClasses = ini(h->config, L"windows", L"floatClasses", L"ConsoleWindowClass;TaskManagerWindow");
+    configuredOnce = true;
+    if (tiling && !wasTiling) checkLayoutConflict(); // tiling starts or was switched on: one look at the other programs
     gameFloat = GetPrivateProfileIntW(L"windows", L"gameFloat", 1, h->config) != 0;
     autoMinimizeGames = GetPrivateProfileIntW(L"windows", L"autoMinimizeGames", 0, h->config) != 0;
     UnfocusedGraceMs = (ULONGLONG)number(h->config, L"windows", L"unfocusedGraceMs", 4000, 0, 60000);
@@ -2385,6 +2411,8 @@ extern "C" __declspec(dllexport) void Stop() {
             giveBack(c);
             RemovePropW(c.w, L"NotNow.Generation");
             forget(c.w);
+    if (conflictWorker.joinable()) conflictWorker.join();
+    configuredOnce = false;
         }
     clients.clear();
     for (auto& pad : pads) {

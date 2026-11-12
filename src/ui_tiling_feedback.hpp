@@ -1,5 +1,7 @@
 #pragma once
 #include "ui_kit.hpp"
+#include "config_transaction.hpp"
+#include "layout_conflict.hpp"
 #include "strings.hpp"
 #include "vsync.hpp"
 
@@ -275,8 +277,19 @@ class TilingNotice {
         frames_.enable(true);
     }
 
+    // Reason 16 (another layout program is running): `generation_` carries the program's number + 1 in layoutconflict::programs().
+    bool conflictProgram() const {
+        return reason_ == 16 && generation_ >= 1 && generation_ <= layoutconflict::programs().size();
+    }
+    std::wstring conflictText() const {
+        std::wstring name = layoutconflict::programs()[(size_t)generation_ - 1].name;
+        return tr::pick(L"NotNow is running alongside ", L"Вместе с NotNow работает ") + name +
+               tr::pick(L". Windows may jump around. Turn off tiling in one of the programs.",
+                        L". Окна могут прыгать. Выключите раскладку в одной из программ.");
+    }
     bool validTarget() const {
-        if (reason_ >= 3 && reason_ <= 14 && !target_ && !generation_) return true;
+        if (reason_ == 16) return conflictProgram() && !target_;
+        if (reason_ >= 3 && reason_ <= 15 && !target_ && !generation_) return true;
         return IsWindow(target_) && generation_ &&
                (std::uint64_t)(UINT_PTR)GetPropW(target_, L"NotNow.Generation") == generation_;
     }
@@ -299,6 +312,17 @@ class TilingNotice {
         if (message == WM_COMMAND && HIWORD(first) == BN_CLICKED) {
             if (self->closing_) return 0;
             int action = LOWORD(first);
+            if (self->reason_ == 16) { // NotNow only switches its own tiling off or stays quiet; the other program is never touched
+                if (action == 1) command(self->host_, DisableTiling);
+                if (action == 2 && self->conflictProgram()) {
+                    auto id = layoutconflict::programs()[(size_t)self->generation_ - 1].id;
+                    auto quiet = ini(self->host_.config, L"windows", layoutconflict::QuietKey);
+                    writeConfigValue(self->host_.config, L"windows", layoutconflict::QuietKey,
+                                     layoutconflict::withQuiet(quiet, id).c_str());
+                }
+                self->hide();
+                return 0;
+            }
             if (action == 1 && self->reason_ <= 2 && self->validTarget())
                 command(self->host_, RetryTiling, (LPARAM)self->target_);
             if (action == 2) command(self->host_, ShowSettings);
@@ -386,7 +410,7 @@ public:
         generation_ = (std::uint64_t)(packet >> 8);
         reason_ = (int)(packet & 255);
         target_ = target;
-        if (!validTarget() || reason_ < 1 || reason_ > 14) return;
+        if (!validTarget() || reason_ < 1 || reason_ > 16) return;
         host_ = host;
         device_ = &device;
         WNDCLASSW definition{};
@@ -398,10 +422,13 @@ public:
         const tr::Id messages[] = {tr::SmartNoSpace, tr::SmartRefused, tr::SmartMoveRejected, tr::SmartKeysUnavailable,
             tr::SmartUndoConflict, tr::LayoutSaved, tr::LayoutRestored, tr::LayoutWriteFailed, tr::LayoutMatchFailed,
             tr::LayoutFitFailed, tr::LayoutUnavailable, tr::RibbonUnavailable, tr::GroupUnavailable, tr::GroupRejected};
-        auto text = tr::get(messages[reason_ - 1]);
+        std::wstring text = reason_ == 15 ? std::wstring(tr::pick(L"This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.",
+                                             L"Это окно принадлежит программе, запущенной от имени администратора, и Windows не разрешает NotNow им управлять. Чтобы закрепить такое окно, запустите NotNow тоже от имени администратора."))
+                                        : reason_ == 16 ? conflictText()
+                                        : std::wstring(tr::get(messages[reason_ - 1]));
         window_ = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
                                      WS_EX_CONTROLPARENT,
-                                  definition.lpszClassName, text, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1, 1,
+                                  definition.lpszClassName, text.c_str(), WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1, 1,
                                   nullptr, nullptr, definition.hInstance, this);
         if (!window_) return;
         MONITORINFO monitor{sizeof(monitor)};
@@ -414,7 +441,7 @@ public:
                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style_.face.c_str());
         titleFont_ = CreateFontW(-(int)style_.px(font::Title), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                                  OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, style_.face.c_str());
-        int width = std::min(MulDiv(440, dpi, 96), (int)(monitor.rcWork.right - monitor.rcWork.left) - MulDiv(24, dpi, 96));
+        int width = std::min(MulDiv(reason_ == 16 ? 540 : 440, dpi, 96), (int)(monitor.rcWork.right - monitor.rcWork.left) - MulDiv(24, dpi, 96));
         int height = MulDiv(206, dpi, 96);
         int padding = MulDiv(18, dpi, 96);
         auto control = [&](const wchar_t* type, const wchar_t* caption, DWORD style, int id, int left, int top, int extent, int band) {
@@ -423,12 +450,15 @@ public:
             SendMessageW(child, WM_SETFONT, (WPARAM)(id == 10 ? titleFont_ : font_), TRUE);
             if (id >= 1 && id <= 3) NativeButton::attach(child);
         };
-        control(L"STATIC", tr::get(reason_ == 4 ? tr::PrefKeys : reason_ >= 13 || ini(host.config, L"windows", L"layout") == L"groups" ? tr::GroupsLayout : reason_ == 12 || ini(host.config, L"windows", L"layout") == L"ribbon" ?
+        control(L"STATIC", reason_ == 16 ? tr::pick(L"Another window layout", L"Другая раскладка окон") : reason_ == 15 ? tr::pick(L"Pin on top", L"Поверх всех окон") : tr::get(reason_ == 4 ? tr::PrefKeys : reason_ >= 13 || ini(host.config, L"windows", L"layout") == L"groups" ? tr::GroupsLayout : reason_ == 12 || ini(host.config, L"windows", L"layout") == L"ribbon" ?
             tr::RibbonLayout : tr::MenuLayoutSmart), SS_LEFT, 10, padding, padding, width - 2 * padding, MulDiv(24, dpi, 96));
-        control(L"STATIC", text, SS_LEFT, 11, padding, MulDiv(49, dpi, 96), width - 2 * padding, MulDiv(88, dpi, 96));
+        control(L"STATIC", text.c_str(), SS_LEFT, 11, padding, MulDiv(49, dpi, 96), width - 2 * padding, MulDiv(88, dpi, 96));
         int spacing = MulDiv(8, dpi, 96), buttonWidth = (width - 2 * padding - 2 * spacing) / 3;
-        for (int index = 0; index < 3; ++index) {
-            auto caption = index == 0 ? tr::get(reason_ >= 3 ? tr::SmartAcknowledge : tr::SmartRetry) :
+        if (reason_ == 16) buttonWidth = (width - 2 * padding - spacing) / 2; // two long captions
+        for (int index = 0; index < (reason_ == 16 ? 2 : 3); ++index) {
+            auto caption = reason_ == 16 ? (index == 0 ? tr::pick(L"Turn off NotNow tiling", L"Выключить раскладку NotNow")
+                                                       : tr::pick(L"Don't show again", L"Больше не показывать")) :
+                           index == 0 ? tr::get(reason_ >= 3 ? tr::SmartAcknowledge : tr::SmartRetry) :
                            index == 1 ? tr::pick(L"Settings", L"Настройки") : tr::get(tr::TaskClose);
             control(L"BUTTON", caption, BS_OWNERDRAW | WS_TABSTOP, index + 1,
                      padding + index * (buttonWidth + spacing), MulDiv(152, dpi, 96), buttonWidth, MulDiv(34, dpi, 96));
