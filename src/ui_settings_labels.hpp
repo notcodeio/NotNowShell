@@ -206,10 +206,10 @@ inline std::wstring fieldName(const Field& field) {
         if (field.key == L"licenses") return tr::pick(L"Third-party licenses (opens the folder)", L"Лицензии сторонних библиотек (откроется папка)");
         return tr::pick(L"Open the data folder (settings and logs)", L"Открыть папку данных (настройки и журналы)");
     }
-    if (field.section == L"@theme") return field.fallback; // a theme row is named after the pack (its name sits in `fallback`)
-    if (field.section == L"@edit") {
     if (field.section == L"@diag") // an information row is named in `fallback` (built with the data); the button is fixed
         return field.key == L"collect" ? std::wstring(tr::pick(L"Collect report (a zip on the desktop)", L"Собрать отчёт (zip на рабочий стол)")) : field.fallback;
+    if (field.section == L"@theme") return field.fallback; // a theme row is named after the pack (its name sits in `fallback`)
+    if (field.section == L"@edit") {
         if (field.key == L"name") return tr::pick(L"Theme name", L"Название темы");
         if (field.key == L"author") return tr::pick(L"Author (optional)", L"Автор (по желанию)");
         if (field.key == L"description") return tr::pick(L"Description, one line (optional)", L"Описание, одна строка (по желанию)");
