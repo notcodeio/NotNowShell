@@ -562,6 +562,12 @@ inline void strokeRound(ID2D1RenderTarget* dc, const D2D1_RECT_F& r, float radiu
 // (iconpixels::adaptToBackground) with `foreground`.
 inline bool iconPixelData(HICON icon, int size, uint32_t background, uint32_t foreground, std::vector<uint8_t>& pixels) {
     if (!icon || size <= 0) return false;
+    // GDI stretches an icon badly when `size` is not one of the sizes stored in it (30 px from a 32 px image comes out
+    // jagged): draw at the next standard size, where Windows picks a real image, then shrink smoothly to `size`.
+    const int target = size;
+    for (int standard : {16, 24, 32, 48, 64, 96, 128, 256})
+        if (standard >= target) { size = standard; break; }
+    if (size < target) size = target;
     BITMAPINFO info{};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
     size_t count = (size_t)size * size;
@@ -587,8 +593,36 @@ inline bool iconPixelData(HICON icon, int size, uint32_t background, uint32_t fo
     if (!ok) return false;
     pixels.assign(count * 4, 0);
     iconpixels::resolve(pass[0].data(), pass[1].data(), pixels.data(), count);
+    if (size != target) {
+        // Area average on premultiplied pixels: every source pixel contributes by the share of the target pixel it covers.
+        std::vector<uint8_t> small((size_t)target * target * 4);
+        double scale = (double)size / target;
+        for (int y = 0; y < target; ++y)
+            for (int x = 0; x < target; ++x) {
+                double y0 = y * scale, y1 = (y + 1) * scale, x0 = x * scale, x1 = (x + 1) * scale, sum[4] = {0, 0, 0, 0}, weight = 0;
+                for (int sy = (int)y0; sy < size && sy < y1; ++sy) {
+                    double wy = std::min<double>(sy + 1, y1) - std::max<double>(sy, y0);
+                    for (int sx = (int)x0; sx < size && sx < x1; ++sx) {
+                        double w = wy * (std::min<double>(sx + 1, x1) - std::max<double>(sx, x0));
+                        const uint8_t* s = pixels.data() + ((size_t)sy * size + sx) * 4;
+                        for (int c = 0; c < 4; ++c) sum[c] += s[c] * w;
+                        weight += w;
+                    }
+                }
+                for (int c = 0; c < 4; ++c) small[((size_t)y * target + x) * 4 + c] = (uint8_t)(weight > 0 ? sum[c] / weight + .5 : 0);
+            }
+        pixels.swap(small);
+        size = target;
+        count = (size_t)target * target;
+    }
     if (background != 0xFFFFFFFFu) iconpixels::adaptToBackground(pixels.data(), count, background, foreground);
     return true;
+}
+// Destination of an icon bitmap: its corner on a whole pixel, so a bitmap drawn at its own size lands pixel for pixel
+// (a half-pixel offset smears every edge).
+inline D2D1_RECT_F iconRect(float cx, float cy, float half) {
+    float left = std::floor(cx - half + .5f), top = std::floor(cy - half + .5f);
+    return D2D1::RectF(left, top, left + 2 * half, top + 2 * half);
 }
 inline ID2D1Bitmap* iconBitmap(ID2D1DeviceContext* dc, HICON icon, int size, uint32_t background = 0xFFFFFFFFu, uint32_t foreground = 0) {
     std::vector<uint8_t> pixels;

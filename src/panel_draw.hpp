@@ -262,7 +262,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 // lighter front and the coloured strip along it (theme warning = the folder yellow, accent = the strip).
                 float k = size / 20.f * (1 - ui::press::Scale * held);
                 bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") && !IsWindowVisible(p->tasks[i]);
-                float a = isPinProxy(p->tasks[i]) || elsewhere ? .55f : focused ? 1.f : .85f;
+                float a = elsewhere ? .6f : 1.f;
                 auto back = render::color(ui::blend(t.warning, t.bg, 70), a), front = render::color(t.warning, a);
                 render::fillRound(dc, D2D1::RectF(cx - 9 * k, cy - 7.5f * k, cx - 1 * k, cy - 3 * k), 1.5f * k, back);
                 render::fillRound(dc, D2D1::RectF(cx - 9 * k, cy - 5 * k, cx + 9 * k, cy + 7.5f * k), 2 * k, back);
@@ -271,12 +271,22 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             } else if (bitmap) {
                 float half = size / 2.f * (1 - ui::press::Scale * held);
                 bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") && !IsWindowVisible(p->tasks[i]); // another workspace
-                dc->DrawBitmap(bitmap, D2D1::RectF(cx - half, cy - half, cx + half, cy + half), isPinProxy(p->tasks[i]) || elsewhere ? .5f : focused ? 1.f : .8f,
+                // Full strength like the Windows taskbar (a dimmed icon looks washed out); only another workspace is faded.
+                dc->DrawBitmap(bitmap, render::iconRect((float)cx, (float)cy, half), elsewhere ? .6f : 1.f,
                                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
             } else {
                 auto name = title(p->tasks[i]);
                 render::text(dc, write, name.empty() ? L"?" : name.substr(0, 1), tile, face, ui::font::Title * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                              focused ? render::color(t.fg) : render::color(t.fg, .65f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            if (!isPinProxy(p->tasks[i])) {
+                // A running program, as in the Windows taskbar: a short bar under the icon, longer and in the accent while the
+                // program has focus; several windows add a faint second bar behind it.
+                size_t open = windowsOf(p, p->tasks[i]).size();
+                float barH = std::max(2.f, 3 * s), barW = (focused ? 14.f : 6.f) * s;
+                float bx = (float)((tile.left + tile.right) / 2) - barW / 2, by = (float)tile.bottom - barH - 1.5f * s;
+                if (open > 1) render::fillRound(dc, D2D1::RectF(bx + 3 * s, by, bx + barW + 3 * s, by + barH), barH / 2, render::color(t.fg, .35f));
+                render::fillRound(dc, D2D1::RectF(bx, by, bx + barW, by + barH), barH / 2, focused ? render::color(t.accent) : render::color(t.fg, .7f));
             }
             if (auto count = windowsOf(p, p->tasks[i]).size(); count > 1) { // several windows share this button: how many
                 float bw = 13 * s, bh = 12 * s, bx = (float)tile.left + 2 * s, by = (float)tile.top + 2 * s;

@@ -47,6 +47,8 @@ static std::vector<Wired> wired;
 static std::vector<Network> networks;
 static bool wifiPresent = false, wifiOn = false;
 static GUID wifiInterface{};
+// Why the list is empty: Windows 11 24H2 hides Wi-Fi networks from desktop programs while location access is off.
+static DWORD wifiListError = 0, wifiScanError = 0;
 static std::wstring connectingTo; // SSID of a connection we started, shown until it is up or gives up
 static double connectingSince = 0, lastScan = 0;
 static std::wstring netError, powerHeadline, powerDetail;
@@ -170,6 +172,13 @@ static void readWifi() {
     if (list->dwNumberOfItems) {
         wifiPresent = true;
         wifiInterface = list->InterfaceInfo[0].InterfaceGuid;
+        // Several adapters (a USB stick, a virtual one): the one that sees networks wins, else the first.
+        for (DWORD i = 0; i < list->dwNumberOfItems; ++i) {
+            WLAN_AVAILABLE_NETWORK_LIST* probe = nullptr;
+            bool sees = a.list(wlan::handle, &list->InterfaceInfo[i].InterfaceGuid, 0, nullptr, &probe) == ERROR_SUCCESS && probe && probe->dwNumberOfItems;
+            if (probe) a.free(probe);
+            if (sees) { wifiInterface = list->InterfaceInfo[i].InterfaceGuid; break; }
+        }
     }
     a.free(list);
     if (!wifiPresent) return;
@@ -184,7 +193,8 @@ static void readWifi() {
         wifiOn = true; // radio state unknown: show the networks
     if (!wifiOn) return;
     WLAN_AVAILABLE_NETWORK_LIST* found = nullptr;
-    if (a.list(wlan::handle, &wifiInterface, 0, nullptr, &found) != ERROR_SUCCESS || !found) return;
+    wifiListError = a.list(wlan::handle, &wifiInterface, 0, nullptr, &found);
+    if (wifiListError != ERROR_SUCCESS || !found) return;
     for (DWORD i = 0; i < found->dwNumberOfItems; ++i) {
         const auto& entry = found->Network[i];
         if (!entry.dot11Ssid.uSSIDLength) continue; // hidden network
@@ -217,7 +227,7 @@ static void readWifi() {
 }
 static void scanWifi() {
     if (wifiPresent && wifiOn && wlan::handle && nowMs() - lastScan > 10000) {
-        wlan::api().scan(wlan::handle, &wifiInterface, nullptr, nullptr, nullptr);
+        wifiScanError = wlan::api().scan(wlan::handle, &wifiInterface, nullptr, nullptr, nullptr);
         lastScan = nowMs();
     }
 }
@@ -518,8 +528,15 @@ static void draw() {
         if (!pending && wifiPresent && wifiOn && networks.empty() && !items.empty()) {
             int top = items.back().box.top - px(40) - (notice.empty() ? 0 : px(24));
             RECT line{px(16), top, r.right - px(16), top + px(40)};
-            c.text(tr::pick(L"Looking for networks…", L"Поиск сетей…"), line, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
-                   c.fg(ui::alpha::TextDim));
+            // Nothing came for a while (or Windows refused): say why instead of searching forever.
+            bool refused = wifiListError == ERROR_ACCESS_DENIED || wifiScanError == ERROR_ACCESS_DENIED;
+            bool stale = lastScan > 0 && nowMs() - openedAt > 15000;
+            std::wstring text = refused ? std::wstring(tr::pick(L"Windows hides networks: turn on location access in Settings → Privacy → Location",
+                                                                  L"Windows скрывает сети: включите доступ к геопозиции (Параметры → Конфиденциальность → Расположение)"))
+                              : stale   ? std::wstring(tr::pick(L"No networks found nearby", L"Сети поблизости не найдены"))
+                                        : std::wstring(tr::pick(L"Looking for networks…", L"Поиск сетей…"));
+            if (refused) line.bottom += px(24);
+            c.paragraph(text, line, ui::font::Caption, c.fg(ui::alpha::TextDim));
         }
         if (pending) {
             RECT ask{px(16), y + px(8), r.right - px(16), y + px(64)};
