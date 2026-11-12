@@ -37,6 +37,7 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"appearance", L"panelLogoText", L"NOTNOW", Kind::Text}, // the word beside the logo diamond, typed on the bar in edit mode (at most 14 characters)
         {NoPage, L"appearance", L"panelZones", L"", Kind::Text}, // the zone (l, c, r) of each part of the panel, set by its edit mode and carried by themes
         {NoPage, L"appearance", L"panelHidden", L"", Kind::Text}, // parts of the panel that are not shown (panel edit mode), carried by themes
+        {NoPage, L"appearance", L"panelIslands", L"0", Kind::Toggle}, // 1: the bar is drawn as floating plates (panel edit mode), carried by themes
         {NoPage, L"panel", L"pinned", L"", Kind::Text}, // programs pinned to the panel (panel_pins.hpp)
         // The colours are edited in the theme editor (Themes > Create your own theme), which finds them here.
         {NoPage, L"appearance", L"background", L"181B24", Kind::Color},
@@ -294,17 +295,20 @@ inline bool integer(const std::wstring& value, int low, int high) {
     }
     return result >= low && result <= high;
 }
-// "logo,spaces,tasks,mode,tray,clock" in any order, each part at most once (panel_layout.hpp reads it; empty = the default order).
+// "logo,spaces,tasks,mode,tray,clock" in any order, each part at most once (panel_layout.hpp reads it; empty = the default order),
+// plus "title" and the tray widgets pulled out onto the bar (`w-sound`, ...; panel::blockName).
 inline bool panelOrderValid(const std::wstring& value) {
-    static const wchar_t* names[] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock", L"title"};
-    bool seen[7]{};
+    static const wchar_t* names[] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock", L"title",
+                                     L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system"};
+    constexpr int count = (int)(sizeof(names) / sizeof(names[0]));
+    bool seen[count]{};
     size_t from = 0;
     while (from <= value.size() && !value.empty()) {
         size_t to = value.find(L',', from);
         if (to == std::wstring::npos) to = value.size();
         auto word = value.substr(from, to - from);
         int found = -1;
-        for (int i = 0; i < 7; ++i)
+        for (int i = 0; i < count; ++i)
             if (word == names[i]) found = i;
         if (found < 0 || seen[found]) return false;
         seen[found] = true;
@@ -315,7 +319,7 @@ inline bool panelOrderValid(const std::wstring& value) {
 inline bool valid(const Field& field, const std::wstring& value) {
     if (field.section == L"appearance" && field.key == L"panelLogoText") return value.size() <= 14 && value.find_first_of(L"\r\n\t") == std::wstring::npos;
     if (field.section == L"appearance" && field.key == L"panelZones") {
-        if (value.size() > 7) return false;
+        if (value.size() > 14) return false; // the seven parts of the bar, then the tray widgets (panel::parseZones)
         for (auto c : value) if (c != L'l' && c != L'c' && c != L'r') return false;
         return true;
     }
