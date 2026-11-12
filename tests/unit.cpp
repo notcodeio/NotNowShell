@@ -31,6 +31,7 @@
 #include "safe_mode_tests.hpp"
 #include "snap_tests.hpp"
 #include "theme_pack_tests.hpp"
+#include "diagnostics_tests.hpp"
 #include "live_pause_tests.hpp"
 #include "text_field_tests.hpp"
 #include "sysmon_tests.hpp"
@@ -1571,6 +1572,7 @@ int main() {
     runSnapTests(check);
     runThemePackTests(check);
     runLivePauseTests(check);
+    runDiagnosticsTests(check);
     runTextFieldTests(check);
     runSysmonTests(check);
     runSnipTests(check);

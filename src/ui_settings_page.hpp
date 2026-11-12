@@ -15,6 +15,7 @@
 #include "accessibility_types.hpp"
 #include "confirm_dialog.hpp"
 #include "autostart.hpp"
+#include "diagnostics.hpp"
 #include "windows_mode.hpp"
 #include <commdlg.h>
 #include <cmath>
@@ -49,7 +50,7 @@ class Page {
     }
     a11y::Bridge accessible;
     bool accessPaused = false;
-    static constexpr UINT_PTR WriteTimer = 77;
+    static constexpr UINT_PTR WriteTimer = 77, DiagTimer = 78;
 public:
     // Header and bottom padding in DIP; status messages float above the list instead of owning a footer strip.
     static constexpr int TopDp = 72, FooterDp = 12;
@@ -87,6 +88,7 @@ private:
         auto found = drafts.find(path(section, key));
         if (found != drafts.end()) return found->second;
         if (section == L"@about") return aboutValue(key);
+        if (section == L"@diag") return diagValue(key);
         if (section == L"@edit") return key == L"name" ? editName : key == L"author" ? editAuthor : key == L"description" ? editDescription : key == L"wallpaper" ? std::wstring(editWallpaper ? L"1" : L"0") : std::wstring();
         if (section == L"@wallpapers") return L"";
         if (section == L"@rules") return ruleSummary(key);
@@ -124,6 +126,74 @@ private:
         if (key == L"version") return std::wstring(product::Version) + L" · " + product::Copyright;
         if (key == L"emergency") return ini(host.config, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
         return key == L"config" ? std::wstring(host.config) : L"";
+    }
+    // ---- Diagnostics page (DiagnosticsGroup, diagnostics.hpp): read-only rows built from what a thread of its own gathered when the page
+    // opened (the process list is not asked on the interface thread), and the button that packs the report on another thread.
+    std::shared_ptr<diag::Gathered> gathered;
+    std::shared_ptr<diag::Report> reporting;
+    std::vector<Field> diagRows;
+    std::map<std::wstring, std::wstring> diagValues;
+    Field diagCollectRow{DiagnosticsGroup, L"@diag", L"collect", L"", Kind::Action};
+    std::wstring diagValue(const std::wstring& key) const {
+        auto found = diagValues.find(key);
+        return found == diagValues.end() ? std::wstring() : found->second;
+    }
+    void diagBuild(const std::vector<diag::Row>& rows) {
+        diagRows.clear();
+        diagValues.clear();
+        diagRows.reserve(rows.size() + 1); // the page holds pointers into it
+        for (auto& row : rows) {
+            diagRows.push_back({DiagnosticsGroup, L"@diag", row.id, row.label, Kind::Text});
+            diagValues[row.id] = row.value;
+        }
+    }
+    void diagOpen() {
+        diagBuild({{L"loading", tr::pick(L"Looking at this computer…", L"Смотрим этот компьютер…"), L""}});
+        gathered = diag::gatherAsync();
+        SetTimer(window, DiagTimer, 150, nullptr);
+    }
+    std::wstring installFolder() const {
+        wchar_t module[32768];
+        GetModuleFileNameW(nullptr, module, 32768);
+        return parentFolder(module);
+    }
+    void diagCollect() {
+        if (reporting) return; // one report at a time
+        notice = tr::pick(L"Collecting the report…", L"Собираем отчёт…");
+        noticeBad = false;
+        reporting = diag::reportAsync(host.config, installFolder());
+        SetTimer(window, DiagTimer, 150, nullptr);
+        changed();
+    }
+    // The timer of the page: shows what the gathering thread found, and ends the report (the folder opens with the file selected).
+    void diagPoll() {
+        bool waiting = false;
+        if (gathered) {
+            if (gathered->done) {
+                diagBuild(gathered->rows);
+                gathered.reset();
+                if (group == DiagnosticsGroup) {
+                    auto rows = entries();
+                    selected = std::min(selected, std::max(0, (int)rows.size() - 1));
+                }
+            } else waiting = true;
+        }
+        if (reporting) {
+            if (reporting->done) {
+                auto result = reporting->result;
+                reporting.reset();
+                if (result.ok) {
+                    run(window, L"explorer.exe", (L"/select,\"" + result.path + L"\"").c_str());
+                    notice = tr::pick(L"The report is on the desktop", L"Отчёт лежит на рабочем столе");
+                    noticeBad = false;
+                } else {
+                    notice = tr::pick(L"The report was not made: ", L"Отчёт не собран: ") + result.error;
+                    noticeBad = true;
+                }
+            } else waiting = true;
+        }
+        if (!waiting) KillTimer(window, DiagTimer);
+        changed();
     }
     // ---- Themes page (ThemesGroup): the packs found on disk (theme_pack.hpp), applied by writing their keys through `queue`.
     std::vector<themepack::Pack> packs;
@@ -970,6 +1040,7 @@ private:
         group = next;
         if (next == RulesGroup) reloadRules();
         else ruleRows.clear();
+        if (next == DiagnosticsGroup) diagOpen();
         themeEditor = false;
         if (next == 0) reloadThemes();
         else { themeRows.clear(); gallery.clear(); }
@@ -1151,6 +1222,11 @@ public:
             for (auto& field : fields()) if (field.section == section && field.key == key) return &field;
             return nullptr;
         };
+        if (group == DiagnosticsGroup) {
+            for (auto& field : diagRows) rows.push_back(&field);
+            if (!gathered) rows.push_back(&diagCollectRow);
+            return rows;
+        }
         if (group == AboutGroup) {
             rows = {&aboutVersion};
             if (auto language = fieldOf(L"ui", L"language")) rows.push_back(language); // moved here from Appearance (block K)
@@ -1296,7 +1372,12 @@ public:
         changed();
         return true;
     }
-    bool timer(WPARAM id) { if (id != WriteTimer) return false; flush(); return true; }
+    bool timer(WPARAM id) {
+        if (id == DiagTimer) { diagPoll(); return true; }
+        if (id != WriteTimer) return false;
+        flush();
+        return true;
+    }
     bool step(float dt) {
         bool busy = ui::approach(transition, 1.f, dt, ui::time::Close); // a page change: 120 ms, 8 DIP (block L1)
         busy |= ui::approach(unfolding, 1.f, dt, ui::time::Open);
@@ -1384,6 +1465,11 @@ public:
         if (field.section == L"@theme" || field.section == L"@themes") {
             if (activate) themeActivate(field);
             ensureVisible();
+            changed();
+            return;
+        }
+        if (field.section == L"@diag") {
+            if (activate && field.key == L"collect") diagCollect();
             changed();
             return;
         }
@@ -1652,6 +1738,10 @@ public:
         }
         if (field.section == L"@edit") return field.key == L"name" ? 6300 : field.key == L"author" ? 6301 : field.key == L"description" ? 6302 : field.key == L"wallpaper" ? 6303 : field.key == L"save" ? 6304 : field.key == L"replace" ? 6306 : field.key == L"keep" ? 6307 : 6305;
         if (field.section == L"@themes") return field.key == L"new" ? 6193 : field.key == L"undo" ? 6190 : field.key == L"default" ? 6191 : 6192;
+        if (field.section == L"@diag") {
+            for (size_t index = 0; index < diagRows.size(); ++index) if (diagRows[index].key == field.key) return 6400 + (LONG)index;
+            return 6399; // the button
+        }
         if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
@@ -1722,7 +1812,7 @@ public:
                     detail = std::to_wstring(field.low) + L"…" + std::to_wstring(field.high) + L". " + detail;
                 }
                 if (field.kind == Kind::Action) role = ROLE_SYSTEM_PUSHBUTTON;
-                if (field.section == L"@about" && field.kind != Kind::Action) { role = ROLE_SYSTEM_STATICTEXT; state |= STATE_SYSTEM_READONLY; actions = a11y::Focus; }
+                if ((field.section == L"@about" || field.section == L"@diag") && field.kind != Kind::Action) { role = ROLE_SYSTEM_STATICTEXT; state |= STATE_SYSTEM_READONLY; actions = a11y::Focus; }
                 if (invalid.count(name)) { state |= STATE_SYSTEM_ALERT_HIGH; detail = tr::get(tr::PrefInvalid); }
                 if (failed) detail = tr::get(tr::PrefSaveFailed);
                 add(fieldIdentity(field), role, state, actions, bounds,
@@ -1768,7 +1858,7 @@ public:
             } else adjust(1, true);
             return TRUE;
         }
-        if (request.action != a11y::SetValue || group < 0 || request.length > 4095 || rows[index]->kind == Kind::Action || rows[index]->section == L"@rules" || rows[index]->section == L"@about") return FALSE;
+        if (request.action != a11y::SetValue || group < 0 || request.length > 4095 || rows[index]->kind == Kind::Action || rows[index]->section == L"@rules" || rows[index]->section == L"@about" || rows[index]->section == L"@diag") return FALSE;
         const auto& field = *rows[index];
         auto value = std::wstring(request.value ? request.value : L"", request.length);
         if (field.kind == Kind::Indicator) {
@@ -1831,6 +1921,7 @@ public:
             case RulesGroup: return L"\uE9D5";        // check list
             case PrivacyGroup: return L"\uE72E";      // lock
             case AdvancedGroup: return L"\uE713";     // gear
+            case DiagnosticsGroup: return L"\uE9D9";  // diagnostic
             case ExperimentalGroup: return L"\uE945"; // lightning bolt
             case RestoreGroup: return L"\uE7A7";      // undo
             case MoreGroup: return L"\uE712";         // more (three dots)
