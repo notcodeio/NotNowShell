@@ -39,6 +39,7 @@ inline std::wstring groupName(int group) {
     if (group == ExperimentalGroup) return tr::pick(L"Laboratory (beta)", L"Лаборатория (бета)");
     if (group == SnipGroup) return tr::pick(L"Screenshots and recording", L"Снимки и запись экрана");
     if (group == AdvancedGroup) return tr::pick(L"Advanced", L"Дополнительно");
+    if (group == DiagnosticsGroup) return tr::pick(L"Diagnostics", L"Диагностика");
     if (group == WallpapersGroup) return tr::pick(L"Wallpaper per desktop", L"Обои рабочих столов");
     if (group == 3) return tr::pick(L"Panel", L"Панель");
     if (group == 4) return tr::pick(L"Tray icons & notifications", L"Значки и уведомления");
@@ -204,6 +205,8 @@ inline std::wstring fieldName(const Field& field) {
     }
     if (field.section == L"@theme") return field.fallback; // a theme row is named after the pack (its name sits in `fallback`)
     if (field.section == L"@edit") {
+    if (field.section == L"@diag") // an information row is named in `fallback` (built with the data); the button is fixed
+        return field.key == L"collect" ? std::wstring(tr::pick(L"Collect report (a zip on the desktop)", L"Собрать отчёт (zip на рабочий стол)")) : field.fallback;
         if (field.key == L"name") return tr::pick(L"Theme name", L"Название темы");
         if (field.key == L"author") return tr::pick(L"Author (optional)", L"Автор (по желанию)");
         if (field.key == L"description") return tr::pick(L"Description, one line (optional)", L"Описание, одна строка (по желанию)");

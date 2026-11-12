@@ -234,7 +234,8 @@ inline constexpr int AboutGroup = 11; // the About page: version, language, lice
 // what NotNow changed with a way back for each, "More" leads to the pages an ordinary user rarely needs.
 inline constexpr int RestoreGroup = 15, MoreGroup = 16;
 // The pages behind "More", in this order (the guide is a row of its own after them).
-inline constexpr int MoreOrder[] = {RulesGroup, PrivacyGroup, ExperimentalGroup, AdvancedGroup, AboutGroup};
+inline constexpr int MoreOrder[] = {RulesGroup, PrivacyGroup, ExperimentalGroup, AdvancedGroup, DiagnosticsGroup, AboutGroup};
+inline constexpr int DiagnosticsGroup = 17; // versions, monitors, possible conflicts and the "Collect report" button; rows are built by the page
 inline bool underMore(int group) {
     for (int g : MoreOrder) if (g == group) return true;
     return false;
