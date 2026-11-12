@@ -313,7 +313,7 @@ static bool zoneSame(const EditSnapshot& s) { // the zones of the draft equal th
 static std::wstring logoIconFile() {
     if(editing && logoIconState==1) return logoicon::draftPath(host.config);
     if(editing && logoIconState==2) return L"";
-    return logoIconOn ? logoicon::finalPath(host.config) : L"";
+    return logoIconOn ? logoicon::shownPath(host.config) : L""; // a theme's own logo, else panel-logo.png
 }
 // A click on the picture of the logo (edit mode) or "Choose a picture" in its menu: any picture file, converted to the small PNG the panel keeps.
 static void chooseLogoIcon(HWND w) {
@@ -427,7 +427,8 @@ static bool finishEditing() {
                                 (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
             (zoneSame(editOriginal) || (zonedBar ? tx.write(L"appearance",L"panelZones",panel::formatZones(blockZone)) : tx.remove(L"appearance",L"panelZones"))) &&
             (offDraft==editOriginal.off || (offDraft.empty() ? tx.remove(L"appearance",L"panelOffMonitors") : tx.write(L"appearance",L"panelOffMonitors",panel::formatOffMonitors(offDraft)))) &&
-            (logoIconState==0 || (logoIconState==1 ? tx.write(L"appearance",L"panelLogoIcon",L"1") : tx.remove(L"appearance",L"panelLogoIcon"))) &&
+            (logoIconState==0 || ((logoIconState==1 ? tx.write(L"appearance",L"panelLogoIcon",L"1") : tx.remove(L"appearance",L"panelLogoIcon")) &&
+                                  tx.remove(L"appearance",L"panelLogoImage"))) && // a picture picked (or removed) here replaces a theme's logo
             (logoPos==editOriginal.logoPos || ((logoPos==0 ? tx.remove(L"appearance",L"panelLogoPos") : tx.write(L"appearance",L"panelLogoPos",std::to_wstring(logoPos))) && tx.remove(L"appearance",L"panelLogoAlign"))) &&
             (logoText==editOriginal.logoText || (logoText==L"NOTNOW" ? tx.remove(L"appearance",L"panelLogoText") : tx.write(L"appearance",L"panelLogoText",logoText))) &&
             (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&

@@ -118,6 +118,58 @@ template <class Check> void runThemePackTests(Check check) {
           "a theme is still the current one when only the widgets differ");
     write(root / L"look" / L"c" / L"theme.ini", "[appearance]\npalette=custom\nbackground=102030\n");
     check(tp::scan({{root / L"look", true}})[2].problem.empty(), "palette=custom is a valid palette name (what the editor writes)");
+    // ---- format 2 (13.11.2026): sections by part of the screen, metadata, the logo picture, the locks
+    write(root / L"v2" / L"a" / L"theme.ini",
+          "[theme]\nformat=2\nname=Two\nversion=1.2\ntags=Dark, glass ,dark\nlicense=CC BY 4.0\n"
+          "[colors]\nbackground=101010\naccent=FF8800\n[fonts]\nui=Consolas\nmono=Consolas\n[surfaces]\nglass=1\npopupOpacity=90\n"
+          "[panel]\nposition=bottom\nheight=40\norder=clock,w-sound,tray\nislands=1\nlogoText=TWO\nlogoImage=logo.png\nclockSeconds=1\n"
+          "[launcher]\nwidth=700\n[windows]\nborder=0\nborderWidth=3\ngap=20\n[wallpaper]\nfit=fit\n"
+          "[appearance]\naccent=00FF00\npanelHeight=60\n");
+    write(root / L"v2" / L"a" / L"logo.png", "not really a png, only the size and the name are checked");
+    write(root / L"v2" / L"b" / L"theme.ini", "[theme]\nformat=2\nrequires=99.0\n[colors]\naccent=FF8800\n");
+    write(root / L"v2" / L"c" / L"theme.ini", "[theme]\nformat=2\n[panel]\nlogoImage=..\\evil.png\n");
+    write(root / L"v2" / L"d" / L"theme.ini", "[theme]\nrequires=0.1\n[appearance]\npanelLogoImage=missing.png\n");
+    auto two = tp::scan({{root / L"v2", true}});
+    auto byTwo = [&](const wchar_t* id) -> const tp::Pack* {
+        for (const auto& pack : two) if (pack.id == id) return &pack;
+        return nullptr;
+    };
+    const auto* a2 = byTwo(L"a");
+    check(a2 && a2->problem.empty() && a2->format == 2 && a2->value(L"appearance", L"background") == L"101010" && a2->value(L"appearance", L"accent") == L"FF8800" &&
+              a2->value(L"appearance", L"font") == L"Consolas" && a2->value(L"appearance", L"glass") == L"1" && a2->value(L"appearance", L"panelPosition") == L"bottom" &&
+              a2->value(L"appearance", L"panelHeight") == L"40" && a2->value(L"clock", L"seconds") == L"1" && a2->value(L"launcher", L"width") == L"700" &&
+              a2->value(L"windows", L"activeBorder") == L"0" && a2->value(L"windows", L"gap") == L"20" && a2->value(L"wallpapers", L"fit") == L"fit" &&
+              a2->value(L"appearance", L"palette") == L"custom",
+          "a format 2 pack sets the same INI keys from its own sections");
+    check(a2 && a2->value(L"appearance", L"panelOrder") == L"clock,tray", "format 2 keeps the tray widgets out of the order too");
+    check(a2 && a2->version == L"1.2" && a2->license == L"CC BY 4.0" && a2->tags.size() == 2 && a2->tags[0] == L"dark" && a2->tags[1] == L"glass",
+          "version, licence and tags (lower case, no repeats) are read from [theme]");
+    check(a2 && a2->value(L"appearance", L"panelLogoImage") == (root / L"v2" / L"a" / L"logo.png").wstring() && a2->value(L"appearance", L"panelLogoIcon") == L"1",
+          "a logo picture of the pack becomes its full path and switches the logo picture on");
+    check(byTwo(L"b") && byTwo(L"b")->problem.find(L"99.0") != std::wstring::npos && byTwo(L"b")->changes.empty(), "a pack that needs a newer NotNow says so and sets nothing");
+    check(byTwo(L"c") && byTwo(L"c")->problem.size() && byTwo(L"d") && byTwo(L"d")->problem.size() && byTwo(L"d")->format == 1,
+          "a logo outside the pack or a missing logo file is refused (in both formats)");
+    check(tp::versionAtLeast(L"0.9.0", L"0.9") && tp::versionAtLeast(L"1.10", L"1.9") && !tp::versionAtLeast(L"0.9.0", L"0.10") && tp::versionAtLeast(L"1", L"") &&
+              !tp::versionAtLeast(L"0.9.0", L"1.0beta"),
+          "versions compare number by number");
+    for (const auto& [section, key] : tp::allowedKeys())
+        check(tp::v2Of(section, key) != nullptr, "every theme key has a format 2 name");
+    for (const auto& name : tp::v2Keys()) {
+        bool allowed = false;
+        for (const auto& [section, key] : tp::allowedKeys()) allowed |= !wcscmp(section, name.iniSection) && !wcscmp(key, name.iniKey);
+        check(allowed, "every format 2 name points at a theme key");
+    }
+    // The locks: "keep my wallpaper / panel / fonts" drop those changes when a pack is applied.
+    std::vector<tp::Change> sample = {{L"appearance", L"accent", L"112233"}, {L"appearance", L"font", L"Consolas"}, {L"appearance", L"monoFont", L"Consolas"},
+                                    {L"appearance", L"panelHeight", L"40"}, {L"clock", L"seconds", L"1"},       {L"wallpapers", L"default", L"C:\\x.jpg"},
+                                    {L"wallpapers", L"fit", L"fit"},        {L"windows", L"gap", L"20"}};
+    auto keepAll = [](const wchar_t*, const wchar_t* key) { return std::wstring(std::wstring(key).rfind(L"themeKeep", 0) == 0 ? L"1" : L""); };
+    auto keepNone = [](const wchar_t*, const wchar_t*) { return std::wstring(); };
+    auto kept = tp::forCurrent(sample, keepAll);
+    check(kept.size() == 2 && kept[0].key == L"accent" && kept[1].key == L"gap", "with every lock on, only colours and windows are applied");
+    check(tp::forCurrent(sample, keepNone).size() == sample.size(), "with no lock every change goes in");
+    auto keepPanel = [](const wchar_t*, const wchar_t* key) { return std::wstring(std::wstring(key) == L"themeKeepPanel" ? L"1" : L""); };
+    check(tp::forCurrent(sample, keepPanel).size() == sample.size() - 2, "the panel lock keeps the panel keys and the clock");
     // ---- flat files and encodings
     write(root / L"flat" / L"nord.ini", "[appearance]\nbackground=2E3440\nforeground=D8DEE9\naccent=88C0D0\nmuted=81A1C1\n");
     std::string utf16 = "\xFF\xFE";

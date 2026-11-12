@@ -14,10 +14,38 @@ themes\
     theme.ini       the theme (required)
     preview.png     picture for the gallery (optional, at most 2 MB and 4096 px a side, shown at 160x90)
     wall.jpg        the wallpaper named in theme.ini (optional; .jpg .png .bmp, at most 64 MB)
+    logo.png        the panel logo named in theme.ini (optional; .png .jpg .bmp, at most 2 MB)
 ```
 A single `name.ini` file in `themes\` (colours only, no folder) also works.
 
-## theme.ini
+## theme.ini, format 2 (13.11.2026; what the program writes)
+The keys are grouped by the part of the screen they change. `format=2` in `[theme]` says so; a file without it is read as format 1 (below), so every older theme keeps working.
+```ini
+[theme]
+format=2
+name=Aurora                      ; + name.ru, author, description, description.ru (as in format 1)
+version=1.2                      ; the version of the theme itself
+tags=dark,glass,round            ; words for the gallery and the Workshop (lower case, at most 12)
+license=CC BY 4.0                ; optional, shown in the gallery; none = the Steam Workshop agreement applies
+requires=0.9                     ; optional: the oldest NotNow that understands it; older ones show "needs NotNow 0.9 or newer"
+
+[colors]    palette background foreground accent muted danger warning
+[fonts]     ui mono
+[surfaces]  glass popupOpacity settingsOpacity
+[panel]     position height margin radius opacity length lengthPercent align order hidden zones islands
+            titleWidth titleColor logoText logoPos logoIcon logoImage=logo.png clockSeconds clockDate clockColor
+[launcher]  width iconShape iconRadius
+[windows]   corners inactiveOpacity gap border borderWidth
+[wallpaper] default=wall.jpg fit
+```
+Every name stands for one key of format 1 (`[panel] height` = `[appearance] panelHeight`, `[windows] border` = `[windows] activeBorder`, `[panel] clockSeconds` = `[clock] seconds`; the full table is `themepack::v2Keys()` in `src/theme_pack.hpp`) and is checked by the same rules. In a format 2 file the format 1 sections (`[appearance]`...) are ignored.
+
+`logoImage` names a picture inside the pack: applying sets `panelLogoIcon=1` and `panelLogoImage=<that file>`, and the panel shows it instead of the diamond. The user's own `panel-logo.png` is never overwritten: picking or removing a picture in Edit panel drops the theme's logo again.
+
+## Locks: what a theme leaves alone
+Under the theme list in Settings > Appearance: "Themes keep my wallpaper", "Themes keep my panel", "Themes keep my fonts" (`[appearance] themeKeepWallpaper`, `themeKeepPanel`, `themeKeepFont`; the user's own settings, never keys of a pack). With one on, applying a theme, "Default look" and "Go back" skip those keys: the wallpaper (`[wallpapers]`), every `panel...` key and the clock, `font` and `monoFont`. A theme still shows "✓ applied" when everything it is allowed to change matches.
+
+## theme.ini, format 1
 ```ini
 [theme]
 name=My theme
@@ -91,7 +119,7 @@ The mode Windows had is remembered the first time (when the switch is turned on,
 `src/theme_pack.hpp` (scan, parse, validate), `src/theme_preview.hpp` (thumbnails), the Themes page in `src/ui_settings_page.hpp`; tests: `tests/theme_pack_tests.hpp` (format and refusals) and the Themes block of `tests/settings_accessibility.hpp` (apply, undo, broken pack).
 
 ## Making a theme in the program
-Settings > Themes > "Create your own theme from the current look…" opens the editor: a small picture of a desktop at the top follows the colours below it, which are the Appearance fields themselves (so the whole shell restyles while you edit; text size and density too). Fill in a name (author and description are optional), tick "Put a copy of the current wallpaper into the theme" if you want the picture in the pack, and press "Save as a theme pack". The pack goes to your themes folder (`<name>\theme.ini` and `preview.png`, drawn by the program), and appears in the list at once. Only what makes the look different is written: the four colours (palette=custom) or the name of the built-in palette, plus every other theme key that is not at its default, in its own section (`[clock]`, `[launcher]`, `[windows]` too; text size and density never). The order of the panel parts (`panelOrder`, without the tray widgets) goes in too when it is not the default. If a pack of the same name is already in your folder, Save does not write anything and shows two rows: "replace it" (the old folder is deleted first) or "keep both" (the new pack gets `-2`, `-3`...). Copy the folder to share it (or, later, upload it to the Steam Workshop).
+Settings > Themes > "Create your own theme from the current look…" opens the editor: a small picture of a desktop at the top follows the colours below it, which are the Appearance fields themselves (so the whole shell restyles while you edit). Fill in a name (author and description are optional), tick "Put a copy of the current wallpaper into the theme" if you want the picture in the pack, and press "Save as a theme pack". The pack goes to your themes folder (`<name>\theme.ini` and `preview.png`, drawn by the program), and appears in the list at once. Only what makes the look different is written: the four colours (palette=custom) or the name of the built-in palette, plus every other theme key that is not at its default, written in format 2 (text size and density never; the editor no longer lists them). With the logo picture on, the picture the panel shows is copied into the pack as `logo.<ext>`. The order of the panel parts (`panelOrder`, without the tray widgets) goes in too when it is not the default. If a pack of the same name is already in your folder, Save does not write anything and shows two rows: "replace it" (the old folder is deleted first) or "keep both" (the new pack gets `-2`, `-3`...). Copy the folder to share it (or, later, upload it to the Steam Workshop).
 
 ## The shape of the panel (keys a theme may carry)
 `panelLength=full|content|percent` (with `panelLengthPercent=30-100`) makes the bar as long as the edge, as long as its parts need, or a share of the edge; `panelAlign=start|center|end` says where a shorter bar sits; `panelHidden=` lists the parts that are not shown (`logo,spaces,tasks,mode,tray,clock`); `panelRadius` goes up to 100 (above half the bar thickness the ends are fully round). The band along the edge stays reserved for the panel as before, so windows never go under the empty sides. Edit mode (right click on the panel > Edit panel) has the same controls in its right-click menu.

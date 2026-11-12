@@ -2,13 +2,15 @@
 // Theme packs: a theme is data only (colours, a few panel looks, one wallpaper), never code.
 //   <themes folder>\<name>\theme.ini   the theme            (a folder = one pack)
 //   <themes folder>\<name>\preview.png optional picture shown in the gallery (at most 2 MB, 4096 px)
-//   <themes folder>\<name>\<picture>   the wallpaper named by `[wallpapers] default=<file in this folder>`
+//   <themes folder>\<name>\<picture>   the wallpaper named by `default=` and the logo named by `logoImage=` (files in this folder)
 //   <themes folder>\<name>.ini         a flat file with colours only (the first, plain form: config\themes\*.ini)
-// theme.ini:
-//   [theme]       name=, author=, description=, name.ru=, description.ru=   (shown in the gallery; the folder name stands in for a missing name)
+// theme.ini, format 2 (`[theme] format=2`, what the program writes): sections [colors] [fonts] [surfaces] [panel] [launcher]
+// [windows] [wallpaper], names in v2Keys() below; docs/THEMES.md. Format 1 (no format=, the shipped packs) uses the INI's own names:
+//   [theme]       name=, author=, description=, name.ru=, description.ru=, version=, tags=, license=, requires=  (shown in the gallery)
 //   [appearance]  palette= background= foreground= accent= muted= font= panelOpacity= popupOpacity= panelHeight= panelMargin=
 //                 panelRadius= panelPosition= glass= panelOrder=logo,spaces,tasks,mode,tray,clock (any order of the six parts) panelHidden=<parts not shown> panelLength=full|content|percent panelLengthPercent= panelAlign=start|center|end
-//                 panelZones= panelTitleWidth= panelTitleColor= panelIslands= panelLogoText= panelLogoPos= settingsOpacity= danger= warning= monoFont=
+//                 panelZones= panelTitleWidth= panelTitleColor= panelIslands= panelLogoText= panelLogoPos= panelLogoIcon= panelLogoImage=<file>
+//                 settingsOpacity= danger= warning= monoFont=
 //   [clock]       seconds= date= color=        [launcher] width= iconShape= iconRadius=
 //   [windows]     corners= inactiveOpacity= gap= activeBorder= borderWidth=
 //   [wallpapers]  default=<file name in the pack folder>  fit=fill|fit|stretch|center
@@ -24,6 +26,7 @@
 #include <string>
 #include <vector>
 #include "ui_settings_model.hpp"
+#include "version.hpp"
 namespace themepack {
 namespace fs = std::filesystem;
 struct Change {
@@ -33,6 +36,9 @@ struct Pack {
     std::wstring id, name, author, description, nameRu, descriptionRu; // `name.ru=` and `description.ru=` of [theme]: shown instead when the UI is Russian
     const std::wstring& shownName(bool russian) const { return russian && !nameRu.empty() ? nameRu : name; }
     const std::wstring& shownDescription(bool russian) const { return russian && !descriptionRu.empty() ? descriptionRu : description; }
+    int format = 1;    // [theme] format=2: the sections of v2Keys(); otherwise the INI's own sections
+    std::wstring version, license; // [theme] version= (of the theme itself), license= (optional; none = the Steam Workshop agreement)
+    std::vector<std::wstring> tags; // [theme] tags=dark,glass (lower case, at most 12)
     fs::path folder;   // the pack folder; empty for a flat file
     fs::path preview;  // empty when the pack has none
     bool user = false; // from the user's folder, not the shipped one
@@ -44,7 +50,8 @@ struct Pack {
         return L"";
     }
 };
-inline constexpr size_t MaxIniBytes = 64 * 1024, MaxPacks = 200, MaxPreviewBytes = 2 * 1024 * 1024, MaxWallpaperBytes = 64u * 1024 * 1024;
+inline constexpr size_t MaxIniBytes = 64 * 1024, MaxPacks = 200, MaxPreviewBytes = 2 * 1024 * 1024, MaxWallpaperBytes = 64u * 1024 * 1024,
+                        MaxLogoBytes = 2 * 1024 * 1024;
 inline std::wstring lower(std::wstring text) {
     for (auto& c : text) c = (wchar_t)towlower(c);
     return text;
@@ -67,10 +74,79 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"appearance", L"panelLogoPos"}, {L"appearance", L"settingsOpacity"}, {L"clock", L"seconds"},    {L"clock", L"date"},
         {L"clock", L"color"},             {L"launcher", L"width"},          {L"launcher", L"iconShape"},      {L"launcher", L"iconRadius"},
         {L"wallpapers", L"default"},      {L"wallpapers", L"fit"},          {L"windows", L"corners"},         {L"windows", L"inactiveOpacity"},
-        {L"windows", L"gap"},             {L"windows", L"activeBorder"},    {L"windows", L"borderWidth"}};
+        {L"windows", L"gap"},             {L"windows", L"activeBorder"},    {L"windows", L"borderWidth"},     {L"appearance", L"panelLogoIcon"},
+        {L"appearance", L"panelLogoImage"}};
     // Not theme keys (owner, 12.11.2026): `textScale` and `density` are the user's comfort, not a style; a pack that names
     // them is applied without them. The tray widgets pulled onto the panel stay the user's too (see `forCurrent`).
     return keys;
+}
+// ---- Format 2 (owner, 12.11.2026): the same keys, grouped by the part of the screen they change -------------------
+// [theme] format=2 picks these names; a file without it is read as before (the INI's sections, v1). Inside the program both
+// become the same INI keys, checked by the same rules. The program writes v2 (saveTheme).
+struct V2Key {
+    const wchar_t *section, *key, *iniSection, *iniKey;
+};
+inline const std::vector<V2Key>& v2Keys() {
+    static const std::vector<V2Key> keys = {
+        {L"colors", L"palette", L"appearance", L"palette"},           {L"colors", L"background", L"appearance", L"background"},
+        {L"colors", L"foreground", L"appearance", L"foreground"},     {L"colors", L"accent", L"appearance", L"accent"},
+        {L"colors", L"muted", L"appearance", L"muted"},               {L"colors", L"danger", L"appearance", L"danger"},
+        {L"colors", L"warning", L"appearance", L"warning"},           {L"fonts", L"ui", L"appearance", L"font"},
+        {L"fonts", L"mono", L"appearance", L"monoFont"},              {L"surfaces", L"glass", L"appearance", L"glass"},
+        {L"surfaces", L"popupOpacity", L"appearance", L"popupOpacity"}, {L"surfaces", L"settingsOpacity", L"appearance", L"settingsOpacity"},
+        {L"panel", L"position", L"appearance", L"panelPosition"},     {L"panel", L"height", L"appearance", L"panelHeight"},
+        {L"panel", L"margin", L"appearance", L"panelMargin"},         {L"panel", L"radius", L"appearance", L"panelRadius"},
+        {L"panel", L"opacity", L"appearance", L"panelOpacity"},       {L"panel", L"length", L"appearance", L"panelLength"},
+        {L"panel", L"lengthPercent", L"appearance", L"panelLengthPercent"}, {L"panel", L"align", L"appearance", L"panelAlign"},
+        {L"panel", L"order", L"appearance", L"panelOrder"},           {L"panel", L"hidden", L"appearance", L"panelHidden"},
+        {L"panel", L"zones", L"appearance", L"panelZones"},           {L"panel", L"islands", L"appearance", L"panelIslands"},
+        {L"panel", L"titleWidth", L"appearance", L"panelTitleWidth"}, {L"panel", L"titleColor", L"appearance", L"panelTitleColor"},
+        {L"panel", L"logoText", L"appearance", L"panelLogoText"},     {L"panel", L"logoPos", L"appearance", L"panelLogoPos"},
+        {L"panel", L"logoIcon", L"appearance", L"panelLogoIcon"},     {L"panel", L"logoImage", L"appearance", L"panelLogoImage"},
+        {L"panel", L"clockSeconds", L"clock", L"seconds"},            {L"panel", L"clockDate", L"clock", L"date"},
+        {L"panel", L"clockColor", L"clock", L"color"},                {L"launcher", L"width", L"launcher", L"width"},
+        {L"launcher", L"iconShape", L"launcher", L"iconShape"},       {L"launcher", L"iconRadius", L"launcher", L"iconRadius"},
+        {L"windows", L"corners", L"windows", L"corners"},             {L"windows", L"inactiveOpacity", L"windows", L"inactiveOpacity"},
+        {L"windows", L"gap", L"windows", L"gap"},                     {L"windows", L"border", L"windows", L"activeBorder"},
+        {L"windows", L"borderWidth", L"windows", L"borderWidth"},     {L"wallpaper", L"default", L"wallpapers", L"default"},
+        {L"wallpaper", L"fit", L"wallpapers", L"fit"}};
+    return keys;
+}
+inline const V2Key* v2Of(const std::wstring& iniSection, const std::wstring& iniKey) {
+    for (const auto& name : v2Keys())
+        if (iniSection == name.iniSection && iniKey == name.iniKey) return &name;
+    return nullptr;
+}
+// "1.2" >= "1.10" style comparison of dotted numbers (missing parts are 0; anything after a number is ignored).
+inline bool versionAtLeast(const std::wstring& have, const std::wstring& need) {
+    auto parts = [](const std::wstring& text) {
+        std::vector<long> numbers;
+        for (size_t at = 0; at < text.size();) {
+            long n = 0;
+            size_t start = at;
+            while (at < text.size() && iswdigit(text[at])) n = std::min(n * 10 + (text[at++] - L'0'), 1000000L);
+            if (at == start) break;
+            numbers.push_back(n);
+            if (at < text.size() && text[at] == L'.') ++at;
+            else break;
+        }
+        return numbers;
+    };
+    auto a = parts(have), b = parts(need);
+    for (size_t i = 0; i < std::max(a.size(), b.size()); ++i) {
+        long x = i < a.size() ? a[i] : 0, y = i < b.size() ? b[i] : 0;
+        if (x != y) return x > y;
+    }
+    return true;
+}
+// ---- Locks (owner, 12.11.2026): "keep mine" for the wallpaper, the panel or the fonts --------------------------------
+// `[appearance] themeKeepWallpaper=1`, `themeKeepPanel=1`, `themeKeepFont=1` are the user's settings (switches in the theme
+// gallery). A theme, "Default look" and "Go back" then leave those keys alone.
+inline const wchar_t* lockOf(const std::wstring& section, const std::wstring& key) {
+    if (section == L"wallpapers") return L"themeKeepWallpaper";
+    if (section == L"clock" || (section == L"appearance" && key.rfind(L"panel", 0) == 0)) return L"themeKeepPanel";
+    if (section == L"appearance" && (key == L"font" || key == L"monoFont")) return L"themeKeepFont";
+    return nullptr;
 }
 // ---- The panel parts of a theme and the user's tray widgets ------------------------------------------------------
 // `panelOrder` may list tray widgets pulled out onto the bar (`w-sound`, ...: panel_layout.hpp), and `panelZones` holds a
@@ -162,6 +238,12 @@ inline std::wstring mergePanelZones(const std::wstring& order, const std::wstrin
 // The changes of a pack as they go into this user's INI: the widgets of the current panelOrder are kept (see above).
 // `read(section, key)` returns the value in the INI now.
 template <class Read> std::vector<Change> forCurrent(std::vector<Change> changes, Read read) {
+    changes.erase(std::remove_if(changes.begin(), changes.end(),
+                                 [&](const Change& change) {
+                                     auto lock = lockOf(change.section, change.key);
+                                     return lock && read(L"appearance", lock) == L"1"; // "keep mine" is on for this part
+                                 }),
+                  changes.end());
     std::wstring order;
     bool hasOrder = false;
     for (auto& change : changes)
@@ -285,9 +367,25 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
         auto picture = folder / L"preview.png";
         if (fileSizeAtMost(picture, MaxPreviewBytes)) pack.preview = picture;
     }
+    pack.format = get(L"theme", L"format") == L"2" ? 2 : 1;
+    pack.version = limited(get(L"theme", L"version"), 20);
+    pack.license = limited(get(L"theme", L"license"), 60);
+    for (const auto& tag : splitOrder(limited(get(L"theme", L"tags"), 200)))
+        if (pack.tags.size() < 12) pack.tags.push_back(limited(tag, 24));
+    if (auto needs = get(L"theme", L"requires"); !needs.empty() && !versionAtLeast(product::Version, needs)) {
+        pack.problem = L"needs NotNow " + limited(needs, 20) + L" or newer";
+        return pack;
+    }
+    // Where a key of the settings is found in this file: v2 has its own sections (v2Keys), v1 the INI's.
+    auto find = [&](const wchar_t* section, const wchar_t* key) -> std::wstring {
+        if (pack.format == 1) return get(section, key);
+        for (const auto& name : v2Keys())
+            if (!wcscmp(name.iniSection, section) && !wcscmp(name.iniKey, key)) return get(name.section, name.key);
+        return L"";
+    };
     bool colours = false;
     for (const auto& [section, key] : allowedKeys()) {
-        auto value = get(section, key);
+        auto value = find(section, key);
         if (value.empty()) continue;
         const auto* field = fieldFor(section, key);
         if (std::wstring(section) == L"wallpapers" && std::wstring(key) == L"default") {
@@ -297,6 +395,15 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
             pack.changes.push_back({section, key, picture.wstring()});
             continue;
         }
+        if (std::wstring(key) == L"panelLogoImage") { // a picture of the pack replaces the logo diamond; the user's own panel-logo.png stays on disk
+            if (folder.empty() || !plainRelative(value) || !pictureName(value)) { pack.problem = L"the logo must be a .png, .jpg or .bmp file inside the theme folder"; continue; }
+            auto picture = folder / value;
+            if (!fileSizeAtMost(picture, MaxLogoBytes)) { pack.problem = L"the logo file is missing or larger than 2 MB"; continue; }
+            pack.changes.push_back({section, key, picture.wstring()});
+            pack.changes.push_back({L"appearance", L"panelLogoIcon", L"1"});
+            continue;
+        }
+        if (std::wstring(key) == L"panelLogoIcon" && !find(L"appearance", L"panelLogoImage").empty()) continue; // set with the picture above
         if (!field || !(preferences::valid(*field, value) || (std::wstring(key) == L"palette" && value == L"custom"))) { pack.problem = std::wstring(L"invalid value: ") + key; continue; }
         if (std::wstring(key) == L"panelOrder" && (value = withoutWidgets(value)).empty()) continue; // the tray widgets on the bar are the user's
         if (std::wstring(key) == L"panelZones") value = coreZones(value);
