@@ -24,8 +24,16 @@ inline bool highContrast() {
     HIGHCONTRASTW hc{sizeof(hc)};
     return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON);
 }
+// The Liquid theme (palette=clarity) with glass on looks like Apple's Liquid Glass (owner, 12.11.2026): a much clearer pane, a
+// soft light from above and an edge lit along the top that fades towards the middle. Set by active(); every glass card of the
+// process follows it.
+inline bool liquid = false;
 inline bool active(const wchar_t* config) {
-    return setting(config) && systemTransparency() && !highContrast();
+    bool on = setting(config) && systemTransparency() && !highContrast();
+    wchar_t palette[32]{};
+    GetPrivateProfileStringW(L"appearance", L"palette", L"", palette, 32, config);
+    liquid = on && !_wcsicmp(palette, L"clarity");
+    return on;
 }
 // ---- backdrop -------------------------------------------------------------------------------------------------
 struct AccentPolicy {
@@ -64,7 +72,12 @@ inline ID2D1LinearGradientBrush* gradient(ID2D1RenderTarget* dc, D2D1_POINT_2F f
 }
 // Tint, sheen and lit rim of a glass card. `base` is the palette's background; the window behind it (acrylic) shows
 // through the tint. `s` is the DPI scale.
+inline void liquidDecorate(ID2D1RenderTarget* dc, const D2D1_RECT_F& card, float radius, COLORREF base, float s, float tint);
 inline void decorate(ID2D1RenderTarget* dc, const D2D1_RECT_F& card, float radius, COLORREF base, float s, float tint = .30f) {
+    if (liquid) {
+        liquidDecorate(dc, card, radius, base, s, tint);
+        return;
+    }
     bool dark = !skin::isLight(base);
     auto round = D2D1::RoundedRect(card, radius, radius);
     render::fillRound(dc, card, radius, render::color(base, tint));
@@ -100,6 +113,34 @@ inline void decorate(ID2D1RenderTarget* dc, const D2D1_RECT_F& card, float radiu
         rim->Release();
     }
 }
+// Liquid glass: a thin tint of the palette, light falling from above, and an edge that is bright along the top and fades out
+// towards the middle (with a faint return of light along the bottom), the way Apple's glass catches light. Not a white line
+// around the whole card: that was rejected twice (see decorate).
+inline void liquidDecorate(ID2D1RenderTarget* dc, const D2D1_RECT_F& card, float radius, COLORREF base, float s, float tint) {
+    bool dark = !skin::isLight(base);
+    auto light = [](float a) { return D2D1::ColorF(D2D1::ColorF::White, a); };
+    auto round = D2D1::RoundedRect(card, radius, radius);
+    render::fillRound(dc, card, radius, render::color(base, tint * .5f));
+    float height = card.bottom - card.top;
+    // Light from above: bright at the top edge, gone a little below the middle.
+    if (auto above = gradient(dc, D2D1::Point2F(card.left, card.top), D2D1::Point2F(card.left, card.top + std::max(height * .55f, 24 * s)),
+                              light(dark ? .16f : .30f), light(0.f))) {
+        dc->FillRoundedRectangle(round, above);
+        above->Release();
+    }
+    // The lit edge.
+    float line = std::max(1.f, s);
+    auto rect = D2D1::RoundedRect(D2D1::RectF(card.left + line / 2, card.top + line / 2, card.right - line / 2, card.bottom - line / 2), radius, radius);
+    D2D1_GRADIENT_STOP stops[3]{{0.f, light(dark ? .42f : .70f)}, {.5f, light(0.f)}, {1.f, light(dark ? .10f : .16f)}};
+    ID2D1GradientStopCollection* collection = nullptr;
+    ID2D1LinearGradientBrush* edge = nullptr;
+    if (SUCCEEDED(dc->CreateGradientStopCollection(stops, 3, &collection)) &&
+        SUCCEEDED(dc->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(D2D1::Point2F(card.left, card.top), D2D1::Point2F(card.left, card.bottom)),
+                                                collection, &edge)))
+        dc->DrawRoundedRectangle(rect, edge, line);
+    render::release(edge);
+    render::release(collection);
+}
 // ---- companion window -----------------------------------------------------------------------------------------
 // Corner radius of the backdrop (Windows 11 rounds a top-level window by 8 px with DWMWCP_ROUND); glass cards use it too,
 // so the card's own outline and the blur behind it meet exactly.
@@ -124,7 +165,12 @@ struct Backdrop {
     // the contrast the palette guarantees whatever lies behind the card.
     // A light palette needs more: over a dark wallpaper 70 % white turned into a muddy grey with dark text on it (design pass
     // 7.11.2026, light theme over the owner's night wallpaper), so it gets about 90 %.
-    static unsigned tint(COLORREF base) { return (skin::isLight(base) ? 0xE6000000u : 0xB0000000u) | (base & 0xFFFFFFu); } // 0xAABBGGRR
+    // Liquid: about half as opaque (light 50 %, dark 44 %), so the desktop shows through the blur like Apple's glass; its
+    // decoration (below) adds the light that keeps the edges readable.
+    static unsigned tint(COLORREF base) {
+        unsigned alpha = liquid ? (skin::isLight(base) ? 0x80000000u : 0x70000000u) : (skin::isLight(base) ? 0xE6000000u : 0xB0000000u);
+        return alpha | (base & 0xFFFFFFu); // 0xAABBGGRR
+    }
     // `above`: the window this one sits directly under in z-order. `screen`: the card in screen coordinates.
     void place(HWND above, const RECT& screen, COLORREF paletteBase) {
         if (!window) {
