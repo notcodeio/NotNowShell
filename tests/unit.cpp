@@ -591,11 +591,26 @@ int main() {
             check(empty(panel::compute(m).block[(int)Block::Title]), "title: not on a vertical bar");
             check(panel::parseMask(L"logo,spaces,tasks,mode,tray,clock") == 0 && panel::parseMask(L"title") == (1u << (int)Block::Title), "title: hiding the title alone is allowed");
         }
+        { // files: the Explorer button as a part of its own (13.11.2026): listed = on the bar one task cell long, not listed = no room
+            using panel::Block;
+            panel::Metrics m;
+            m.width = 1600; m.height = 48; m.dpi = 96; m.tasks = 4;
+            auto plain = panel::compute(m);
+            m.order = {Block::Logo, Block::Files, Block::Spaces, Block::Tasks, Block::Mode, Block::Tray, Block::Clock};
+            auto without = panel::compute(m); // listed but the panel did not say it has the button: nothing is placed
+            m.files = true; m.tasks = 3;
+            auto with = panel::compute(m);
+            auto empty = [](const RECT& r) { return r.right <= r.left; };
+            check(empty(plain.block[(int)Block::Files]) && empty(without.block[(int)Block::Files]) && !empty(with.block[(int)Block::Files]) &&
+                      with.files.right - with.files.left > 0 && with.tasks.size() == 3 && panel::parseOrder(L"files").front() == Block::Files &&
+                      !panel::isWidget(Block::Files) && std::wstring(panel::blockName(Block::Files)) == L"files",
+                  "files: the Explorer part takes a cell of its own only when listed and wanted");
+        }
         { // zones: the classic zones (before the windows / the windows / after them) reproduce the one-run bar exactly
             using panel::Block;
             int zones[panel::BlockCount]{};
-            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == L"llccrrrrrrrrrr" &&
-                      !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) && !panel::parseZones(L"lllllllllllllll", zones) &&
+            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == L"llccrrrrrrrrrrr" &&
+                      !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) && !panel::parseZones(L"llllllllllllllll", zones) &&
                       panel::parseZones(L"lc", zones) && zones[0] == 0 && zones[1] == 1 && zones[2] == 1 && zones[5] == 2,
                   "zones: the zone list parses and formats, a short list keeps the classic place of the rest");
             std::vector<std::vector<Block>> orders = {panel::defaultOrder(),
