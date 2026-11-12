@@ -24,6 +24,7 @@
 #include "../src/launcher_query.hpp"
 #include "../src/launcher_smart.hpp"
 #include "../src/quick_model.hpp"
+#include "../src/night_light.hpp"
 #include "../src/clip_model.hpp"
 #include "../src/toast_model.hpp"
 #include "motion_tests.hpp"
@@ -86,6 +87,28 @@ int main() {
         check(!fade.step(now, .5f, .24f) && now.bg == target.bg && now.fg == target.fg, "theme fade: it ends exactly on the new colours");
         now = target;
         check(!fade.start(before, now, true) && now.bg == target.bg, "theme fade: with reduced motion the new colours are simply there");
+    }
+    { // Night light per monitor: which [night] lines are a monitor's switch, and the gamma ramp of a warmth (night_light.hpp)
+        std::wstring key;
+        quick::screens::NightSetting setting;
+        check(nightlight::monitorLine(L"DISPLAY_ABC1234_5&1&0&UID1=1,3400", key, setting) && setting.on && setting.kelvin == 3400 &&
+                  key == L"DISPLAY_ABC1234_5&1&0&UID1",
+              "night light: a monitor's line is read with its switch and warmth");
+        check(nightlight::monitorLine(L"DISPLAY_ABC1234_5&1&0&UID1=0,4200", key, setting) && !setting.on, "night light: a monitor that is off is still a monitor");
+        check(!nightlight::monitorLine(L"started=1", key, setting) && !nightlight::monitorLine(L"DISPLAY_X.orig=100,100,100,7", key, setting) &&
+                  !nightlight::monitorLine(L"DISPLAY_X.follows=2", key, setting) && !nightlight::monitorLine(L"DISPLAY_X.noGains=1", key, setting),
+              "night light: flags and the retired monitor-gain keys are no monitors");
+        WORD ramp[3][256];
+        const float plain[3]{1, 1, 1};
+        nightlight::fillRamp(ramp, plain);
+        check(ramp[0][0] == 0 && ramp[1][128] == 128 * 257 && ramp[2][255] == 65535, "night light: the straight ramp");
+        float r = 1, g = 1, b = 1;
+        quick::nightMultipliers(2000, r, g, b); // the warmest the slider goes
+        const float warm[3]{r, g, b};
+        nightlight::fillRamp(ramp, warm);
+        check(ramp[0][255] == 65535 && ramp[2][255] >= 65535 / 2 - 1 && ramp[2][255] < ramp[1][255] && ramp[1][255] < ramp[0][255],
+              "night light: the warmest ramp keeps red, lowers green, lowers blue most and never goes below half (Windows refuses less)");
+        check(nightlight::Hold::Ramp::plain(plain) && !nightlight::Hold::Ramp::plain(warm), "night light: a straight ramp is told from a warm one");
     }
     { // Steam's app ID must not reach the programs NotNow Shell starts (steam_env.hpp)
         SetEnvironmentVariableW(L"SteamAppId", L"480");

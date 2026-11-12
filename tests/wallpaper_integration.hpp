@@ -61,8 +61,14 @@ static void wallpaperIntegration(HWND host, const std::wstring& config, const st
     wchar_t cls[64]{};
     GetClassNameW(GetParent(layer), cls, 64);
     check(!wcscmp(cls, L"WorkerW") && (GetWindowLongPtrW(layer, GWL_STYLE) & WS_CHILD), "the wallpaper window is a child of the WorkerW below the icons");
-    // the window stays at the bottom of its parent
-    check(GetWindow(layer, GW_HWNDNEXT) == nullptr, "the wallpaper window is the lowest child of its host");
+    // the layers stay at the bottom of their parent (one per monitor: only other layers may lie below this one)
+    bool lowest = true;
+    for (HWND below = GetWindow(layer, GW_HWNDNEXT); below && lowest; below = GetWindow(below, GW_HWNDNEXT)) {
+        wchar_t name[64]{};
+        GetClassNameW(below, name, 64);
+        lowest = !wcscmp(name, L"NotNow.Wallpaper");
+    }
+    check(lowest, "the wallpaper window is the lowest child of its host");
     check(until([&] { return wallpaperProp(L"NotNow.Wallpaper.Front") == 1 && wallpaperProp(L"NotNow.Wallpaper.Amount") == 1000; }),
           "workspace 1 shows its picture after the load on the background thread");
     check(wallpaperProp(L"NotNow.Wallpaper.Images") == 1, "one picture is cached");

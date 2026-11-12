@@ -44,6 +44,12 @@ static workarea::Monitor primary() {
         if (m.primary) return m;
     return {};
 }
+// The journal has an entry per monitor with a bar (two screens: two entries, in the order the bars cut): the primary's.
+static const journal::Monitor* primaryEntry(const journal::State& s, const workarea::Monitor& m) {
+    for (auto& one : s.monitors)
+        if (one.device == m.device) return &one;
+    return nullptr;
+}
 static RECT realWork() {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
@@ -219,14 +225,16 @@ int wmain(int argc, wchar_t** argv) {
         auto pi = spawn(L"--config \"" + config + L"\"");
         bool up = until([&] {
             journal::State s;
-            if (journal::read(journalFile, s) != journal::Load::Ok || s.monitors.empty() || !s.monitors[0].cut || !s.taskbarChanged || !s.trayTaken) return false;
+            auto mine = journal::read(journalFile, s) == journal::Load::Ok ? primaryEntry(s, m) : nullptr;
+            if (!mine || !mine->cut || !s.taskbarChanged || !s.trayTaken) return false;
             auto now = primary();
             return now.work.top > m.bounds.top && flags() == 3 && s.snapChanged && snapIs() == L"0 0 0 0 ";
         });
         check(up, "core cut the work area, hid the taskbar, turned Snap off and journaled it first");
         journal::State s;
-        check(journal::read(journalFile, s) == journal::Load::Ok && s.pid == pi.dwProcessId && s.taskbar == 2 && s.monitors.size() == 1 &&
-                  s.monitors[0].original == journal::box(beside(m, 48)) && journal::box(primary().work) == s.monitors[0].ours,
+        auto mine = journal::read(journalFile, s) == journal::Load::Ok ? primaryEntry(s, m) : nullptr;
+        check(mine && s.pid == pi.dwProcessId && s.taskbar == 2 && s.monitors.size() <= workarea::all().size() &&
+                  mine->original == journal::box(beside(m, 48)) && journal::box(primary().work) == mine->ours,
               "journal names the owner, the original taskbar and the original work area");
         check(s.snap == snap::Values{1, snap::Absent, 1, 0}, "journal keeps the original Snap switches (on, missing value, on, already off)");
         Sleep(300);

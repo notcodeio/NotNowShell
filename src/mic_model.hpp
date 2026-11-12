@@ -59,7 +59,7 @@ inline int sectionHeight(bool notice) { return SectionCaption + Row + SectionEnd
 // ---- Hotkey ---------------------------------------------------------------------------------------------------------------
 // `[keys] micMute=`: Mod+Alt+K is Win+Alt+K with the recommended Win modifier, the chord Windows 11 itself uses for the
 // microphone in calls; an empty value switches the hotkey off.
-inline const wchar_t* DefaultHotkey = L"Mod+Alt+K";
+inline const wchar_t* DefaultHotkey = L"Win+Alt+K";
 
 // ---- Test devices -----------------------------------------------------------------------------------------------------------
 // NOTNOW_FAKE_MIC=<n> (n = 0..4) replaces the real microphones with n test devices kept in memory, so the section can be
