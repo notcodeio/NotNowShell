@@ -73,10 +73,11 @@ static HWND panelOnMonitor(HMONITOR monitor) {
 }
 static void position() {
     if (!tray) return;
-    HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
-    HWND ownPanel = panelEnabled ? panelOnMonitor(primary) : nullptr;
+    HMONITOR home = panelEnabled ? trayscreen::resolve(trayMonitors, trayMonitorKey, trayOffMonitors)
+                                 : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY); // the monitor of the tray icons
+    HWND ownPanel = panelEnabled ? panelOnMonitor(home) : nullptr;
     MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(primary, &mi);
+    GetMonitorInfoW(home, &mi);
     cell = MulDiv(30, GetDpiForWindow(tray), 96);
     // Indicators come first, then the drawer button when some icons sit in the drawer, then the pinned icons.
     int count = leadCells() + (hasChevron() ? 1 : 0);
@@ -130,7 +131,7 @@ static void position() {
                  SWP_NOACTIVATE | SWP_NOZORDER);
     if (insertAfter) SetWindowPos(tray, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     // Hidden while a fullscreen game covers the monitor, and whenever the panel it lives in is hidden.
-    bool covered = coveringForeground(primary) != nullptr;
+    bool covered = coveringForeground(home) != nullptr;
     if (ownPanel)
         // Also while the panel is auto-hidden, sliding or editing, and when the tray is overflowed or a hidden part of the bar.
         covered = covered || !IsWindowVisible(ownPanel) || GetPropW(ownPanel, L"NotNow.Concealed") != nullptr ||

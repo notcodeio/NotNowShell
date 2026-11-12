@@ -65,7 +65,9 @@ class PanelEditorCard {
         std::wstring parts[PartCount];
         int screens = 1;           // monitors with a bar (shown or switched off): the screen switch shows from two on
         bool screenShown = true;   // "show the panel on this screen", for the bar being edited
-        bool screenLocked = false; // the primary monitor: its bar holds the tray icons and cannot be switched off
+        bool screenLocked = false; // the bar holds the tray icons and cannot be switched off
+        bool trayHere = false;     // the tray icons are (in the draft) on this screen
+        bool trayLocked = false;   // the switch cannot be used: the icons are here already, or the bar here is switched off
     };
     struct Actions {
         void (*height)(int value, bool first) = nullptr;
@@ -76,6 +78,7 @@ class PanelEditorCard {
         void (*option)(int which, int value, bool first) = nullptr;
         void (*togglePart)(int part) = nullptr;
         void (*screen)(bool shown) = nullptr; // the screen switch
+        void (*trayHere)() = nullptr;          // "tray icons on this screen" switched on (they leave the other screen)
         void (*theme)(int direction) = nullptr; // -1 the previous colour theme, 1 the next
         void (*reset)() = nullptr;
         void (*cancel)() = nullptr;
@@ -111,7 +114,8 @@ class PanelEditorCard {
         if (!window_ || !visible_) return;
         bool another = (values.selected != values_.selected && (values.selected == TitlePart || values.selected == ClockPart ||
                                                                  values_.selected == TitlePart || values_.selected == ClockPart)) ||
-                       (values.chipWidget >= 0) != (values_.chipWidget >= 0) || values.chipWidget != values_.chipWidget;
+                       (values.chipWidget >= 0) != (values_.chipWidget >= 0) || values.chipWidget != values_.chipWidget ||
+                       values.trayHere != values_.trayHere || values.screenShown != values_.screenShown; // the screen hint changes
         values_ = values;
         if (another) relayout(); // the part picked on the bar has other settings
         InvalidateRect(window_, nullptr, FALSE);
@@ -159,6 +163,7 @@ class PanelEditorCard {
     static constexpr int ClockPart = 5, TitlePart = 6; // panel::Block values of the parts that have settings of their own
     static constexpr int ToggleContent = 100; // the "length follows the content" switch; other toggles carry an Option
     static constexpr int ToggleScreen = 101;  // "show the panel on this screen"
+    static constexpr int ToggleTray = 102;    // "tray icons on this screen"
     struct Ctl {
         Role kind;
         int index = 0;      // Slider: SliderId; Toggle: Option or ToggleContent; Choice: the value; Part: 0..5; Tab: 0..2
@@ -297,11 +302,14 @@ class PanelEditorCard {
         } else if (tab == 1) {
             if (values_.screens > 1) { // a switch per monitor (owner, 12.11.2026); the layout of the bar is the same on all of them
                 toggle(ToggleScreen);
+                toggle(ToggleTray);
                 Ctl hint{Hint};
-                hint.text = values_.screenLocked ? tr::pick(L"The main screen keeps its panel: the tray icons live on it.",
-                                                            L"На главном экране панель остаётся: на ней значки программ.")
-                                                 : tr::pick(L"Off: this screen stays clear. Other settings are shared by all screens.",
-                                                            L"Выключено — экран остаётся чистым. Остальное общее для всех экранов.");
+                hint.text = values_.trayHere ? tr::pick(L"The tray icons live here, so this panel stays. To move them, switch them on for another screen.",
+                                                        L"Здесь живут значки программ, поэтому панель остаётся. Чтобы перенести их, включите их на другом экране.")
+                            : !values_.screenShown ? tr::pick(L"Off: this screen stays clear. Other settings are shared by all screens.",
+                                                              L"Выключено — экран остаётся чистым. Остальное общее для всех экранов.")
+                                                   : tr::pick(L"Tray icons live on one screen only and move after Done. Other settings are shared.",
+                                                              L"Значки программ — только на одном экране, переедут после «Готово». Остальное общее.");
                 hint.box = {pad, y - D(2), w - pad, y + D(32)};
                 out.push_back(hint);
                 y += D(40);
@@ -500,6 +508,7 @@ class PanelEditorCard {
         switch (id) {
             case ToggleContent: return tr::pick(L"Fit content width", L"По ширине содержимого");
             case ToggleScreen: return tr::pick(L"Show the panel on this screen", L"Показывать панель на этом экране");
+            case ToggleTray: return tr::pick(L"Tray icons on this screen", L"Значки программ на этом экране");
             case OptIslands: return tr::pick(L"Floating islands", L"Раздельные островки");
             case OptGlass: return tr::pick(L"Glass (blur background)", L"Размытие фона (Акрил)");
             case OptWheel: return tr::pick(L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью листает столы");
@@ -522,6 +531,7 @@ class PanelEditorCard {
     }
     bool toggleOn(int id) const {
         if (id == ToggleScreen) return values_.screenShown;
+        if (id == ToggleTray) return values_.trayHere;
         return id == ToggleContent ? values_.content : values_.option[id] != 0;
     }
     std::wstring choiceName(const Ctl& c) const {
@@ -550,6 +560,7 @@ class PanelEditorCard {
     bool enabled(const Ctl& c) const {
         if (c.kind == Slider && c.index == SlLength) return !values_.content;
         if (c.kind == Toggle && c.index == ToggleScreen) return !values_.screenLocked;
+        if (c.kind == Toggle && c.index == ToggleTray) return !values_.trayLocked;
         if (c.kind == Choice && c.group == ChPlace) return values_.content || values_.percent < 100;
         return true;
     }
@@ -697,6 +708,11 @@ class PanelEditorCard {
                 } else if (t.index == ToggleScreen) {
                     values_.screenShown = !values_.screenShown;
                     if (actions_.screen) actions_.screen(values_.screenShown);
+                    relayout(); // the hint under the screen switches says something else now
+                } else if (t.index == ToggleTray) {
+                    values_.trayHere = true;
+                    if (actions_.trayHere) actions_.trayHere();
+                    relayout();
                 } else setOption(t.index, values_.option[t.index] ? 0 : 1, true);
                 break;
             case Choice:

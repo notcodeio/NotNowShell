@@ -25,6 +25,7 @@
 #include "vsync.hpp"
 #include <cmath>
 #include "panel_layout.hpp"
+#include "tray_screen.hpp"
 #include <commctrl.h>
 #include <cstring>
 #include <map>
@@ -131,9 +132,12 @@ static void kick() {
     lastTick = vsync::nowMs();
     pump.enable(true);
 }
-// The tray sits inside the panel band on the primary monitor, left of the clock,
-// so tiled windows never end up underneath it.
+// The tray sits inside the panel band of its monitor (tray_screen.hpp: [tray] monitor, the primary one by default), left of
+// the clock, so tiled windows never end up underneath it.
 static bool panelEnabled = true;
+static std::wstring trayMonitorKey;                 // [tray] monitor
+static std::vector<std::wstring> trayOffMonitors;   // [appearance] panelOffMonitors: no bar there, so no tray either
+static monitorid::Registry trayMonitors;
 static panel::Edge panelEdge = panel::Edge::Top;
 static int panelHeight = 42, panelMargin = 8;
 static RECT lastTray{};
@@ -146,6 +150,9 @@ static void loadLayout() {
     panelHeight = number(host.config, L"appearance", L"panelHeight", 42, 28, 90);
     panelMargin = number(host.config, L"appearance", L"panelMargin", 8, 0, 24);
     panelEdge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
+    trayMonitorKey = ini(host.config, L"tray", L"monitor", L"");
+    trayOffMonitors = panel::parseOffMonitors(ini(host.config, L"appearance", L"panelOffMonitors", L""));
+    trayMonitors.invalidate();
     fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
     tipStyle.init(host.config, 96);
     collapse = GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0;
