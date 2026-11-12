@@ -352,8 +352,10 @@ inline TilingPreset tilingPreset(const std::wstring& value) {
 // `clarity` is a thin menu bar along the top edge, flat (glass would force 8 px corners on every card) and Segoe UI Variable.
 inline std::vector<std::pair<std::wstring, std::wstring>> themeBundle(const std::wstring& palette) {
     if (palette != L"clarity") return {};
-    return {{L"panelPosition", L"top"}, {L"panelHeight", L"32"}, {L"panelMargin", L"0"}, {L"panelRadius", L"0"},
-            {L"panelOpacity", L"82"}, {L"popupOpacity", L"97"}, {L"glass", L"0"}, {L"font", L"Segoe UI Variable Text"}};
+    // Liquid (owner, 12.11.2026: "more glass"): a floating see-through bar and blurred popups. Glass needs Windows 11 with
+    // "Transparency effects"; without it the same values give a flat, slightly see-through look.
+    return {{L"panelPosition", L"top"}, {L"panelHeight", L"32"}, {L"panelMargin", L"6"}, {L"panelRadius", L"8"},
+            {L"panelOpacity", L"64"}, {L"popupOpacity", L"88"}, {L"glass", L"1"}, {L"font", L"Segoe UI Variable Text"}};
 }
 inline std::vector<std::wstring> indicators(const std::wstring& text) {
     std::vector<std::wstring> values;
