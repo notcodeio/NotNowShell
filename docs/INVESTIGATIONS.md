@@ -1,5 +1,18 @@
 # NotNow: расследования и замеры
 
+## Microphone in the mixer and on the panel: what is not checked on hardware - 12.11.2026
+- The test PC has no active recording device (six endpoints unplugged, AudioBox USB "AUX" disabled in Windows by the owner; not
+  enabled for the test). So a real microphone's selection (`audio::setDefaultInput`, PolicyConfig + a check that Windows now names
+  it the default), its volume, its mute by `[keys] micMute` and its level meter are NOT checked on hardware. Checked live: the
+  "No microphone found" state in the mixer and as the hotkey hint, and with `NOTNOW_FAKE_MIC=2` (`NOTNOW_FAKE_MIC_FAIL=1`) every
+  state of the "Input" section, the refused switch with its notice, the hotkey (WM_HOTKEY posted to the tray window, no synthetic
+  keys), the hint and the panel icon. Forced kill of the core: Windows sound reads and writes normally afterwards.
+- Open question: whether the capture endpoint's meter (`IAudioMeterInformation`) moves while no program records; if it stays at 0,
+  the meter only shows a level during calls or recordings (NotNow does not open a recording stream of its own: Windows would then
+  show NotNow as using the microphone).
+- The mic worker (`src/mic_worker.hpp`) sleeps on the audio service's change notifications; only the mixer, while open, reads the
+  peak every 50 ms. Core idle CPU after the change: 109 ms over 10 s (whole core, one sample).
+
 ## Bluetooth page of the quick settings: what is not checked on hardware - 12.11.2026
 - The page (`src/bluetooth_devices.hpp`, `src/bluetooth_model.hpp`) connects sound devices with the documented one-shot property of
   the Bluetooth audio driver (`KSPROPSETID_BtAudio`, reconnect / disconnect) on the filter behind each endpoint. On 12.11.2026 the

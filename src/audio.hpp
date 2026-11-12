@@ -22,6 +22,7 @@ namespace audio {
 class ChangeFlag final : public IAudioEndpointVolumeCallback, public IMMNotificationClient {
   public:
     std::atomic<bool> dirty{true};
+    HANDLE wake = nullptr; // optional: an event set with the flag, so a worker can sleep until something changes (not owned)
     STDMETHODIMP QueryInterface(REFIID iid, void** out) override {
         if (iid == IID_IUnknown || iid == __uuidof(IAudioEndpointVolumeCallback)) *out = static_cast<IAudioEndpointVolumeCallback*>(this);
         else if (iid == __uuidof(IMMNotificationClient)) *out = static_cast<IMMNotificationClient*>(this);
@@ -35,20 +36,29 @@ class ChangeFlag final : public IAudioEndpointVolumeCallback, public IMMNotifica
         if (!left) delete this;
         return left;
     }
-    STDMETHODIMP OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA) override { dirty = true; return S_OK; }
-    STDMETHODIMP OnDeviceStateChanged(LPCWSTR, DWORD) override { dirty = true; return S_OK; }
-    STDMETHODIMP OnDeviceAdded(LPCWSTR) override { return S_OK; }
-    STDMETHODIMP OnDeviceRemoved(LPCWSTR) override { dirty = true; return S_OK; }
-    STDMETHODIMP OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override { dirty = true; return S_OK; }
+    STDMETHODIMP OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA) override { return mark(); }
+    STDMETHODIMP OnDeviceStateChanged(LPCWSTR, DWORD) override { return mark(); }
+    STDMETHODIMP OnDeviceAdded(LPCWSTR) override { return mark(); } // a microphone plugged in joins the device list
+    STDMETHODIMP OnDeviceRemoved(LPCWSTR) override { return mark(); }
+    STDMETHODIMP OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override { return mark(); }
     STDMETHODIMP OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override { return S_OK; }
 
   private:
     std::atomic<ULONG> refs_{1};
+    HRESULT mark() {
+        dirty = true;
+        if (wake) SetEvent(wake);
+        return S_OK;
+    }
 };
+// The default device of one direction: playback (eRender, the default) or recording (eCapture, the microphone).
 struct Endpoint {
     IMMDeviceEnumerator* enumerator = nullptr;
     IAudioEndpointVolume* volume = nullptr;
+    IAudioMeter* meter = nullptr;  // only with `metered`: the device's input/output peak
     ChangeFlag* watcher = nullptr; // optional: set before the first connect(); it is released with the endpoint
+    EDataFlow flow = eRender;      // set before the first connect()
+    bool metered = false;          // set before the first connect()
     std::wstring id, name;
     HRESULT lastError = S_OK;
     Endpoint() = default;
@@ -59,13 +69,27 @@ struct Endpoint {
         if (volume && watcher) volume->UnregisterControlChangeNotify(watcher);
         if (enumerator && watcher) enumerator->UnregisterEndpointNotificationCallback(watcher);
         if (volume) volume->Release();
+        if (meter) meter->Release();
         if (enumerator) enumerator->Release();
         if (watcher) watcher->Release();
         watcher = nullptr;
         volume = nullptr;
+        meter = nullptr;
         enumerator = nullptr;
         id.clear();
         name.clear();
+    }
+    // Drops the device (not the enumerator or the watcher): the next call reads the default device again.
+    void forget() {
+        if (volume && watcher) volume->UnregisterControlChangeNotify(watcher);
+        if (volume) volume->Release();
+        if (meter) meter->Release();
+        volume = nullptr;
+        meter = nullptr;
+        id.clear();
+    }
+    const wchar_t* fallbackName() const {
+        return flow == eCapture ? tr::pick(L"Microphone", L"Микрофон") : tr::pick(L"Output device", L"Устройство вывода");
     }
     bool connect() {
         if (!enumerator) {
@@ -75,11 +99,9 @@ struct Endpoint {
             if (watcher) enumerator->RegisterEndpointNotificationCallback(watcher);
         }
         IMMDevice* device = nullptr;
-        lastError = enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &device);
+        lastError = enumerator->GetDefaultAudioEndpoint(flow, eMultimedia, &device);
         if (FAILED(lastError)) {
-            if (volume) volume->Release();
-            volume = nullptr;
-            id.clear();
+            forget();
             return false;
         }
         wchar_t* key = nullptr;
@@ -91,14 +113,13 @@ struct Endpoint {
         std::wstring next = key;
         CoTaskMemFree(key);
         if (next != id || !volume) {
-            if (volume && watcher) volume->UnregisterControlChangeNotify(watcher);
-            if (volume) volume->Release();
-            volume = nullptr;
+            forget();
             id = next;
-            name = tr::pick(L"Output device", L"Устройство вывода");
+            name = fallbackName();
             lastError =
                 device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr, (void**)&volume);
             if (volume && watcher) volume->RegisterControlChangeNotify(watcher);
+            if (metered) device->Activate(iidAudioMeter, CLSCTX_INPROC_SERVER, nullptr, (void**)&meter);
             IPropertyStore* properties = nullptr;
             if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &properties))) {
                 PROPVARIANT text;
@@ -129,6 +150,11 @@ struct Endpoint {
         if (!connect()) return false;
         lastError = volume->SetMute(mute, nullptr);
         return SUCCEEDED(lastError);
+    }
+    // The device's current peak (0..1) without reconnecting (a microphone may stay at 0 while no program records).
+    bool peak(float& value) {
+        value = 0;
+        return meter && SUCCEEDED(meter->GetPeakValue(&value));
     }
 };
 // One slider of the mixer: every audio session of one program on the default output device.
@@ -296,26 +322,31 @@ struct Device {
     std::wstring id, name;
     bool current = false;
 };
-// Active playback devices with their friendly names; `current` marks the default multimedia output.
-inline std::vector<Device> outputs() {
+// The default device of `flow` ("" when there is none).
+inline std::wstring defaultDevice(IMMDeviceEnumerator* enumerator, EDataFlow flow) {
+    std::wstring result;
+    IMMDevice* device = nullptr;
+    if (enumerator && SUCCEEDED(enumerator->GetDefaultAudioEndpoint(flow, eMultimedia, &device))) {
+        wchar_t* key = nullptr;
+        if (SUCCEEDED(device->GetId(&key))) {
+            result = key;
+            CoTaskMemFree(key);
+        }
+        device->Release();
+    }
+    return result;
+}
+// Active devices of `flow` with their friendly names; `current` marks the default multimedia device.
+inline std::vector<Device> devices(EDataFlow flow) {
     std::vector<Device> result;
     IMMDeviceEnumerator* enumerator = nullptr;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IMMDeviceEnumerator),
                                 (void**)&enumerator)))
         return result;
-    std::wstring current;
-    IMMDevice* fallback = nullptr;
-    if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &fallback))) {
-        wchar_t* key = nullptr;
-        if (SUCCEEDED(fallback->GetId(&key))) {
-            current = key;
-            CoTaskMemFree(key);
-        }
-        fallback->Release();
-    }
+    std::wstring current = defaultDevice(enumerator, flow);
     IMMDeviceCollection* collection = nullptr;
     UINT count = 0;
-    if (SUCCEEDED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &collection)) && SUCCEEDED(collection->GetCount(&count)))
+    if (SUCCEEDED(enumerator->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &collection)) && SUCCEEDED(collection->GetCount(&count)))
         for (UINT i = 0; i < count; ++i) {
             IMMDevice* device = nullptr;
             if (FAILED(collection->Item(i, &device))) continue;
@@ -336,7 +367,8 @@ inline std::vector<Device> outputs() {
             }
             device->Release();
             if (entry.id.empty()) continue;
-            if (entry.name.empty()) entry.name = tr::pick(L"Output device", L"Устройство вывода");
+            if (entry.name.empty())
+                entry.name = flow == eCapture ? tr::pick(L"Microphone", L"Микрофон") : tr::pick(L"Output device", L"Устройство вывода");
             entry.current = entry.id == current;
             result.push_back(entry);
         }
@@ -344,6 +376,8 @@ inline std::vector<Device> outputs() {
     enumerator->Release();
     return result;
 }
+inline std::vector<Device> outputs() { return devices(eRender); }
+inline std::vector<Device> inputs() { return devices(eCapture); }
 // Windows has no public call to change the default device; its own sound flyout and settings use the PolicyConfig
 // client (CLSID 870AF99C-171D-4F9E-AF0D-E63DF40C2BC9, IID F8679F50-850A-41CF-9C72-430F290290C8, Windows 7 and later).
 // Only SetDefaultEndpoint is called; the slots before it keep the vtable layout.
@@ -363,8 +397,9 @@ struct IPolicyConfig : public IUnknown {
 };
 inline const GUID clsidPolicyConfig = {0x870AF99C, 0x171D, 0x4F9E, {0xAF, 0x0D, 0xE6, 0x3D, 0xF4, 0x0C, 0x2B, 0xC9}};
 inline const GUID iidPolicyConfig = {0xF8679F50, 0x850A, 0x41CF, {0x9C, 0x72, 0x43, 0x0F, 0x29, 0x02, 0x90, 0xC8}};
-// Makes `id` the default output for every role (console, multimedia, communications), like Windows' own switch.
-inline bool setDefaultOutput(const std::wstring& id) {
+// Makes `id` (a playback or a recording device) the default for every role (console, multimedia, communications), like
+// Windows' own switch.
+inline bool setDefaultDevice(const std::wstring& id) {
     IPolicyConfig* policy = nullptr;
     if (id.empty() || FAILED(CoCreateInstance(clsidPolicyConfig, nullptr, CLSCTX_ALL, iidPolicyConfig, (void**)&policy)) || !policy)
         return false;
@@ -372,5 +407,19 @@ inline bool setDefaultOutput(const std::wstring& id) {
     for (auto role : {eConsole, eMultimedia, eCommunications}) ok = SUCCEEDED(policy->SetDefaultEndpoint(id.c_str(), role)) && ok;
     policy->Release();
     return ok;
+}
+inline bool setDefaultOutput(const std::wstring& id) { return setDefaultDevice(id); }
+// The same for a recording device. The interface is undocumented and may refuse (a future Windows, a policy, a device that
+// just went away), so success is only reported when Windows names `id` as the default input afterwards; a false answer
+// means the default did not change and the caller says so and offers Windows' own sound settings.
+inline bool setDefaultInput(const std::wstring& id) {
+    if (!setDefaultDevice(id)) return false;
+    IMMDeviceEnumerator* enumerator = nullptr;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IMMDeviceEnumerator),
+                                (void**)&enumerator)))
+        return false;
+    bool done = defaultDevice(enumerator, eCapture) == id;
+    enumerator->Release();
+    return done;
 }
 } // namespace audio

@@ -11,6 +11,8 @@
 #include "notify_history.hpp"
 #include "glyphs.hpp"
 #include "audio.hpp"
+#include "mic_worker.hpp"
+#include "ui_osd.hpp"
 #include "ui_tooltip.hpp"
 #include "ui_menu.hpp"
 #include "ui_menu_pages.hpp"
@@ -277,6 +279,7 @@ static void stepAnimations() {
     }
 }
 #include "tray_indicator_ui.hpp"
+#include "tray_mic.hpp"
 #include "tray_editor.hpp"
 #include "tray_window.hpp"
 #include "tray_satellite.hpp"
@@ -346,6 +349,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (takeover || host.shell) tasknotify::announceAllButtons();
     startToasts();
     startDevices();
+    startMic();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
@@ -378,6 +382,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         dropBitmaps(); // icons are recoloured against the bar: a new palette needs new bitmaps
         closeDrawer();
         syncIndicators();
+        bindMic(); // the Keys page may have changed the chord
         if (balloon) InvalidateRect(balloon, nullptr, TRUE);
     }
     if (m == EV_REFRESH && tray) {
@@ -403,6 +408,7 @@ extern "C" __declspec(dllexport) void Stop() {
     // The tray window goes first and the programs are sent back to Explorer at once: stopping the services below waits for
     // their threads (media, toasts, devices), and meanwhile a program updating its icon would wait on a window that no
     // longer answers (5.11.2026: Claude and v2rayN hung after a slow quit).
+    stopMic(); // before the window: its hotkey is unregistered and the worker no longer posts to it
     if (tray) {
         hideDrawerNow();
         destroyEditor();

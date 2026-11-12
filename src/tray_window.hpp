@@ -10,7 +10,7 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
     tipMuted = slot;
     closeDrawer();
     HWND previous = GetForegroundWindow(); // a layout is switched for the window that had the focus
-    enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, MediaPlay, MediaNext, MediaPrevious, MediaHide, OpenTaskManager, Device = 100, Layout = 200 };
+    enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, MediaPlay, MediaNext, MediaPrevious, MediaHide, OpenTaskManager, MicOn, Device = 100, Layout = 200 };
     auto item = [](int id, const wchar_t* label, const std::wstring& detail = L"") {
         ui::MenuItem entry;
         entry.id = id;
@@ -29,6 +29,10 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
             items.push_back(ui::MenuItem::line());
         }
         items.push_back(item(Mute, volumeMuted ? tr::pick(L"Unmute", L"Включить звук") : tr::pick(L"Mute", L"Выключить звук")));
+        items.push_back(item(OpenCard, tr::pick(L"Volume mixer", L"Микшер громкости")));
+        items.push_back(item(SoundSettings, tr::pick(L"Sound settings", L"Параметры звука")));
+    } else if (kind == Indicator::Mic) {
+        items.push_back(item(MicOn, tr::pick(L"Turn the microphone on", L"Включить микрофон"), hotkeyText(host.config, L"micMute", mic::DefaultHotkey, host.shell)));
         items.push_back(item(OpenCard, tr::pick(L"Volume mixer", L"Микшер громкости")));
         items.push_back(item(SoundSettings, tr::pick(L"Sound settings", L"Параметры звука")));
     } else if (kind == Indicator::Network) {
@@ -90,6 +94,8 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
     } else if (id >= Device && id - Device < (int)devices.size()) {
         audio::setDefaultOutput(devices[id - Device].id);
         SetTimer(tray, IndicatorTimer, 150, nullptr); // the module follows the new device
+    } else if (id == MicOn) {
+        toggleMic(false);
     } else if (id == Mute) {
         toggleVolumeMute();
         SetTimer(tray, IndicatorTimer, 30, nullptr);
@@ -402,6 +408,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case ToastMsg: receiveToast((IncomingToast*)b); return 0;
         case DevicesMsg: receiveDevices((std::vector<battery::Device>*)b); return 0;
+        case MicMsg: receiveMic(b); return 0;
+        case WM_HOTKEY:
+            if (a == MicHotkeyId) {
+                toggleMic(true);
+                return 0;
+            }
+            break;
         case MediaMsg:
             if (refreshIndicators()) {
                 position();

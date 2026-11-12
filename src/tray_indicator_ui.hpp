@@ -51,6 +51,17 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         percent(i.level, render::color(theme.danger));
         return;
     }
+    if (i.kind == Indicator::Mic) { // the microphone is muted: a crossed-out microphone in the danger colour (not the colour alone: the slash too)
+        auto danger = render::color(theme.danger, .8f + .2f * amount);
+        RECT box{(LONG)(cx - cell / 2.f), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f), (LONG)(cy + cell / 2.f)};
+        render::text(dc, device.write, std::wstring(1, ui::icons::Microphone), box, L"Segoe Fluent Icons", 16.f * s, DWRITE_FONT_WEIGHT_NORMAL,
+                     danger, DWRITE_TEXT_ALIGNMENT_CENTER);
+        ID2D1SolidColorBrush* brush = nullptr;
+        dc->CreateSolidColorBrush(danger, &brush);
+        if (brush && device.d2dFactory) glyphs::line(dc, device.d2dFactory, brush, D2D1::Point2F(cx - 7 * s, cy - 7 * s), D2D1::Point2F(cx + 7 * s, cy + 7 * s), 1.6f * s);
+        render::release(brush);
+        return;
+    }
     if (i.kind == Indicator::Speed) { // two short lines over two cells: download above, upload below
         float mx = (icon.x + text.x) / 2.f, my = (icon.y + text.y) / 2.f;
         float w = vertical() ? cell : 2.f * cell, h = vertical() ? 2.f * cell : cell;
@@ -231,6 +242,7 @@ static void activateIndicatorAt(const Indicator& indicator, POINT anchor, bool m
             SetTimer(tray, IndicatorTimer, 30, nullptr); // redraw soon with the new state
         }
         if (i.kind == Indicator::Media) mediaService.send(media::Command::Next);
+        if (i.kind == Indicator::Mic) toggleMic(false);
         return;
     }
     if (i.kind == Indicator::Layout) {
@@ -263,7 +275,7 @@ static void activateIndicatorAt(const Indicator& indicator, POINT anchor, bool m
             run(tray, L"NotNowQuick.exe", arguments.c_str());
             return;
         }
-        command(host, i.kind == Indicator::Sound ? OpenSound : i.kind == Indicator::Network || i.kind == Indicator::Speed ? OpenNetwork : OpenPower,
+        command(host, i.kind == Indicator::Sound || i.kind == Indicator::Mic ? OpenSound : i.kind == Indicator::Network || i.kind == Indicator::Speed ? OpenNetwork : OpenPower,
                 MAKELPARAM((short)x, (short)y));
     }
 }

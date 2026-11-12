@@ -2,6 +2,7 @@
 // The window appears at once and is filled afterwards (sessions, icons), and every change eases in:
 // open/close fade and slide, row hover, slider thumb, level and peak meter, mute, list height.
 #include "audio.hpp"
+#include "mic_worker.hpp"
 #include "paths.hpp"
 #include "glyphs.hpp"
 #include "strings.hpp"
@@ -36,8 +37,16 @@ static int focusRow = -1;
 // Keyboard focus ring (design system, section 7): shown only after a key moved the selection, gone with the mouse.
 static bool keyed = false;
 constexpr int maxRows = 8, iconSize = 64;
-enum Part { PartNone, PartIcon, PartSlider, PartSettings };
-constexpr UINT Tick = 1, Populate = WM_APP + 1, IconReady = WM_APP + 2, FrameMsg = WM_APP + 3;
+enum Part { PartNone, PartIcon, PartSlider, PartSettings, PartSoundLink };
+constexpr UINT Tick = 1, Populate = WM_APP + 1, IconReady = WM_APP + 2, FrameMsg = WM_APP + 3, MicMsg = WM_APP + 4;
+// ---- "Input" section: the default microphone, read and changed by a worker thread (mic_worker.hpp) ----
+// The section's row comes after the program rows (row index rowCount()). The window keeps its own level and mute, moved at
+// once by the slider, the wheel and the icon, and takes the worker's reading only when no newer request is pending.
+static mic::Worker micWorker;
+static mic::State micState;
+static bool micLoaded = false;
+static mic::Switch micSwitch = mic::Switch::Idle;
+static const std::wstring micKey = L"\x1mic";
 static vsync::Pump pump; // one frame per display refresh while animating, not a 15 ms timer
 
 // ---- icons: loaded on pool threads, turned into Direct2D bitmaps on the UI thread ----
@@ -158,10 +167,10 @@ struct RowAnim {
     bool fresh = true;
 };
 static std::map<std::wstring, RowAnim> anims; // by program key, "" is the master volume
-static float linkHover = 0, heightShown = 0;
+static float linkHover = 0, soundLinkHover = 0, heightShown = 0;
 static ui::Press press; // held element: pressKey(row, PartIcon) = the mute icon, pressKey(row, PartNone) = the device name, SettingsKey = the link
 static int pressKey(int row, int part) { return row * 8 + part; }
-constexpr int SettingsKey = 1000;
+constexpr int SettingsKey = 1000, SoundLinkKey = 1001;
 static double openedAt = 0, closingAt = 0, lastFrame = 0;
 static flyouts::Placement placement; // under the panel button, or beside a left/right panel (flyout_frame.hpp)
 static flyouts::Shown frameShown;
@@ -178,8 +187,17 @@ static int shownApps() {
 static int rowCount() {
     return 1 + shownApps();
 }
-// Row 0 is the master volume, rows 1.. are programs.
+// Row 0 is the master volume, rows 1.. are programs, and the last row (micRow) is the microphone in the "Input" section.
+static int micRow() { return rowCount(); }
+static int allRows() { return rowCount() + 1; }
+static bool isMic(int row) { return row == micRow(); }
+static int clientHeight();
+static bool micNotice() { return micSwitch == mic::Switch::Failed; }
+// The section stands on the footer, so it follows the window while the program list grows or shrinks.
+static int sectionTop() { return clientHeight() - px(40) - px(mic::sectionHeight(micNotice())); }
+static int goalHeight() { return px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxRows) + mic::sectionHeight(micNotice())); }
 static int rowTop(int row) {
+    if (isMic(row)) return sectionTop() + px(mic::SectionCaption);
     return px(52) + px(12) + (row == 0 ? 0 : px(56) + px(9) + (row - 1) * px(56)); // below the 52 dp header band
 }
 static RECT rowRect(int row, int width) {
@@ -215,6 +233,15 @@ static RECT settingsRect(int width) {
 static bool inside(const RECT& r, int x, int y) {
     return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
 }
+// The notice under the microphone after a refused switch: what happened, and a link to Windows' own sound settings.
+static RECT noticeRect(int width) {
+    int top = rowTop(micRow()) + px(56);
+    return RECT{px(16 + 36 + 14), top, width - px(16), top + px(mic::Notice)};
+}
+static RECT soundLinkRect(int width) {
+    auto n = noticeRect(width);
+    return RECT{n.left - px(4), n.top + px(20), n.right, n.top + px(40)};
+}
 static void hitTest(int x, int y, int width, int& row, int& part) {
     row = -1;
     part = PartNone;
@@ -222,7 +249,13 @@ static void hitTest(int x, int y, int width, int& row, int& part) {
         part = PartSettings;
         return;
     }
-    for (int i = 0; i < rowCount(); ++i) {
+    if (micNotice() && inside(soundLinkRect(width), x, y)) {
+        part = PartSoundLink;
+        return;
+    }
+    for (int k = 0; k < allRows(); ++k) {
+        int i = k == 0 ? micRow() : k - 1; // the microphone first: a program row still sliding away may lie under it
+        if (!isMic(i) && rowRect(i, width).bottom > sectionTop()) continue;
         if (!inside(rowRect(i, width), x, y)) continue;
         row = i;
         if (inside(iconRect(i, width), x, y))
@@ -233,20 +266,31 @@ static void hitTest(int x, int y, int width, int& row, int& part) {
     }
 }
 static std::wstring rowKey(int row) {
+    if (isMic(row)) return micKey;
     return row == 0 ? std::wstring() : apps[row - 1].key;
 }
 static float rowLevel(int row) {
+    if (isMic(row)) return micState.level;
     return row == 0 ? outputLevel : apps[row - 1].level;
 }
 static bool rowMuted(int row) {
+    if (isMic(row)) return micState.muted;
     return row == 0 ? outputMuted != FALSE : apps[row - 1].muted;
 }
 static float rowPeak(int row) {
+    if (isMic(row)) return micState.peak;
     return row == 0 ? 0.f : apps[row - 1].peak;
+}
+static bool rowEnabled(int row) {
+    if (isMic(row)) return micLoaded && micState.known;
+    return row > 0 || outputOk;
 }
 static void setRowLevel(int row, float level) {
     level = std::clamp(level, 0.f, 1.f);
-    if (row == 0) {
+    if (isMic(row)) { // the worker applies it; a muted microphone stays muted (the mute is a deliberate choice)
+        micState.level = level;
+        micWorker.setLevel(level);
+    } else if (row == 0) {
         if (output.setLevel(level)) outputLevel = level;
     } else {
         sessions.apply(apps[row - 1].key, level, -1);
@@ -258,7 +302,10 @@ static void setRowLevel(int row, float level) {
     }
 }
 static void toggleMute(int row) {
-    if (row == 0) {
+    if (isMic(row)) {
+        micState.muted = !micState.muted;
+        micWorker.setMute(micState.muted);
+    } else if (row == 0) {
         if (output.setMute(!outputMuted)) outputMuted = !outputMuted;
     } else {
         bool next = !apps[row - 1].muted;
@@ -272,7 +319,7 @@ static float openVisibility() { return ui::popupVisible(openedAt, closingAt, clo
 static void applyGeometry() {
     float visible = openVisibility();
     int height = (int)lroundf(heightShown);
-    int goal = px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxRows));
+    int goal = goalHeight();
     frameShown.apply(window, flyouts::frame(placement, visible, px(360), height, std::max(goal, height), dpi), visible, !flyout.on);
 }
 // Eases every animated value toward its target; returns true while something is still moving.
@@ -283,18 +330,18 @@ static bool stepAnimations(float dt) {
         if (fabsf(value - goal) < .003f) value = goal;
         busy |= value != goal;
     };
-    for (int i = 0; i < rowCount(); ++i) {
+    for (int i = 0; i < allRows(); ++i) {
         auto key = rowKey(i);
         auto& a = anims[key];
         if (a.fresh) {
             a.fresh = false;
-            a.appear = i == 0 ? 1.f : 0.f;
+            a.appear = i == 0 || isMic(i) ? 1.f : 0.f; // the master and the microphone are there from the start
             a.level = rowLevel(i);
             a.mute = rowMuted(i) ? 1.f : 0.f;
         }
         // Rows come in one after another. Transitions use the kit's shared curve and speeds (ui::approach + ui::ease
         // when drawn); level and peak below track live values and keep their smoothing.
-        bool turn = i <= 1 || anims[rowKey(i - 1)].appear > .35f;
+        bool turn = i <= 1 || isMic(i) || anims[rowKey(i - 1)].appear > .35f;
         busy |= ui::approach(a.appear, turn ? 1.f : 0.f, dt, ui::time::Open);
         busy |= ui::approach(a.hover, hover == i ? 1.f : 0.f, dt, ui::time::Hover);
         busy |= a.slider.animate(dt, hover == i && hoverPart == PartSlider, dragging == i);
@@ -303,15 +350,20 @@ static bool stepAnimations(float dt) {
             a.level = rowLevel(i); // follows the mouse without lag
         else
             approach(a.level, rowLevel(i), 22.f);
-        float peakGoal = rowPeak(i) * rowLevel(i);
-        approach(a.peak, peakGoal, peakGoal > a.peak ? 45.f : 7.f);
+        if (isMic(i)) // the microphone's own input level (mic_model.hpp), not scaled by the slider
+            a.peak = mic::meterStep(a.peak, rowMuted(i) ? 0.f : rowPeak(i), dt), busy |= a.peak != (rowMuted(i) ? 0.f : std::clamp(rowPeak(i), 0.f, 1.f));
+        else {
+            float peakGoal = rowPeak(i) * rowLevel(i);
+            approach(a.peak, peakGoal, peakGoal > a.peak ? 45.f : 7.f);
+        }
     }
     busy |= ui::approach(linkHover, hoverPart == PartSettings ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(soundLinkHover, hoverPart == PartSoundLink ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= press.step(dt, ui::reducedMotion());
-    float goalHeight = (float)px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxRows));
-    approach(heightShown, goalHeight, 16.f);
-    if (fabsf(heightShown - goalHeight) < .6f) heightShown = goalHeight;
-    return busy || heightShown != goalHeight;
+    float goal = (float)goalHeight();
+    approach(heightShown, goal, 16.f);
+    if (fabsf(heightShown - goal) < .6f) heightShown = goal;
+    return busy || heightShown != goal;
 }
 static void kick() {
     if (window) pump.enable(true);
@@ -345,7 +397,8 @@ static void frame() {
 static void accessibilitySync();
 // Re-reads devices and sessions; the row being dragged keeps the value under the mouse.
 static void refresh() {
-    std::wstring dragged = dragging > 0 && dragging <= (int)apps.size() ? apps[dragging - 1].key : L"";
+    bool draggingMic = isMic(dragging); // its index moves with the number of program rows
+    std::wstring dragged = !draggingMic && dragging > 0 && dragging <= (int)apps.size() ? apps[dragging - 1].key : L"";
     float draggedLevel = dragging >= 0 ? rowLevel(dragging) : 0;
     float level = 0;
     BOOL muted = FALSE;
@@ -356,12 +409,14 @@ static void refresh() {
     }
     std::vector<audio::AppVolume> next;
     sessions.snapshot(next);
-    if (dragging > 0)
+    if (dragging > 0 && !draggingMic)
         for (auto& app : next)
             if (app.key == dragged) app.level = draggedLevel;
     apps = std::move(next);
     loaded = true;
-    if (dragging > 0) { // rows may have shifted, or the dragged program may have disappeared
+    if (draggingMic)
+        dragging = micRow();
+    else if (dragging > 0) { // rows may have shifted, or the dragged program may have disappeared
         int index = -1;
         for (int i = 0; i < (int)apps.size() && i < maxRows; ++i)
             if (apps[i].key == dragged) index = i + 1;
@@ -371,6 +426,7 @@ static void refresh() {
     kick();
 }
 static std::wstring rowName(int row) {
+    if (isMic(row)) return !micLoaded ? L"" : micState.known ? micState.name : tr::pick(L"No microphone found", L"Микрофон не найден");
     if (row == 0) return outputOk ? output.name : tr::get(tr::MixerNoDevice);
     auto& app = apps[row - 1];
     return app.system ? std::wstring(tr::get(tr::MixerSystem)) : app.name;
@@ -378,7 +434,7 @@ static std::wstring rowName(int row) {
 static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     auto line = rowRect(row, width);
     auto& a = anims[rowKey(row)];
-    bool enabled = row > 0 || outputOk;
+    bool enabled = rowEnabled(row);
     float level = rowLevel(row), fade = ui::ease(a.appear);
     ui::Canvas canvas{rt, device.write, style};
     // Rows rise a few pixels into place while they fade in.
@@ -395,9 +451,13 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     auto icon = iconRect(row, width);
     auto box = ui::pressedBox(render::rect(icon), press.of(pressKey(row, PartIcon)), s);
     ui::pressShade(canvas, box, ui::radius::Button, press.of(pressKey(row, PartIcon)));
-    ID2D1Bitmap* bitmap = row > 0 && !apps[row - 1].system ? iconFor(rt, apps[row - 1]) : nullptr;
+    ID2D1Bitmap* bitmap = row > 0 && !isMic(row) && !apps[row - 1].system ? iconFor(rt, apps[row - 1]) : nullptr;
     float dim = enabled ? 1.f - (1.f - ui::alpha::Hint) * a.mute : ui::alpha::TextDim;
-    if (bitmap) {
+    if (isMic(row)) { // the microphone glyph in the same accent tile as the speaker of the master row
+        canvas.fill(box, ui::radius::Button, canvas.accent(ui::alpha::Selection * dim));
+        canvas.stroke(box, ui::radius::Button, canvas.fg(ui::alpha::Border));
+        ui::icons::draw(canvas, ui::icons::Microphone, box, canvas.accent(dim), L"", 18.f);
+    } else if (bitmap) {
         float inset = 2 * s;
         rt->DrawBitmap(bitmap, D2D1::RectF(box.left + inset, box.top + inset, box.right - inset, box.bottom - inset),
                        dim, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
@@ -420,9 +480,10 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
     // Name above the slider.
     RECT name{px(16 + 36 + 14), line.top + px(8), width - px(16 + 46), line.top + px(30)};
     auto nameInk = canvas.fg(enabled ? lerp(1.f, ui::alpha::TextDim, a.mute) : ui::alpha::TextDim);
-    auto nameWeight = row == 0 ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM;
+    auto nameWeight = row == 0 || isMic(row) ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM;
     canvas.text(rowName(row), name, ui::font::Text, nameWeight, nameInk);
-    if (row == 0 && deviceCount > 1) { // more than one output: a chevron after the name says the name opens a list
+    bool choice = row == 0 ? deviceCount > 1 : isMic(row) && enabled && mic::menuWanted(micState.devices);
+    if (choice) { // more than one device: a chevron after the name says the name opens a list
         float after = name.left + std::min((float)(name.right - name.left) - 16 * s,
                                            ui::measure(device.write, rowName(row), style.face, ui::font::Text * s) * 1.05f + 8 * s); // measured regular, drawn semibold
         float cy = (name.top + name.bottom) / 2.f;
@@ -454,11 +515,12 @@ static bool draw() {
     if (!flyout.on) rt->Clear(render::color(style.bg));
     if (!flyout.on) ui::card(canvas, render::rect(r));
     auto footer = footerRect(r.right);
-    // Rows are clipped to the area above the footer while the window is still growing.
+    // Rows are clipped to the area above the "Input" section while the window is still growing.
+    int inputTop = sectionTop();
     RECT title{px(16), 0, r.right - px(16), px(52)}; // the same header band as the network and power windows
     canvas.text(tr::pick(L"Sound", L"Звук"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
     ui::divider(canvas, 0, (float)r.right, (float)px(52));
-    rt->PushAxisAlignedClip(D2D1::RectF(0, (float)px(52), (float)r.right, (float)footer.top), D2D1_ANTIALIAS_MODE_ALIASED);
+    rt->PushAxisAlignedClip(D2D1::RectF(0, (float)px(52), (float)r.right, (float)std::max(px(52), inputTop)), D2D1_ANTIALIAS_MODE_ALIASED);
     drawRow(rt, 0, r.right, s);
     float dividerY = (float)rowTop(1) - 5 * s;
     ui::divider(canvas, ui::space::Large * s, r.right - ui::space::Large * s, dividerY);
@@ -467,7 +529,26 @@ static bool draw() {
         ui::icons::emptyState(canvas, line, 0xE767, tr::get(tr::MixerEmpty), std::clamp(openVisibility(), 0.f, 1.f));
     }
     for (int i = 1; i < rowCount(); ++i) drawRow(rt, i, r.right, s);
-    if (keyed && focusRow >= 0 && focusRow < rowCount()) {
+    rt->PopAxisAlignedClip();
+    // "Input": a caption, the microphone row and, after a refused switch, what happened and where to do it instead.
+    rt->PushAxisAlignedClip(D2D1::RectF(0, (float)px(52), (float)r.right, (float)footer.top), D2D1_ANTIALIAS_MODE_ALIASED);
+    ui::divider(canvas, ui::space::Large * s, r.right - ui::space::Large * s, (float)inputTop);
+    RECT caption{px(16), inputTop + px(8), r.right - px(16), inputTop + px(mic::SectionCaption)};
+    canvas.text(tr::pick(L"Input", L"Вход"), caption, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg(ui::alpha::TextDim));
+    drawRow(rt, micRow(), r.right, s);
+    if (micNotice()) {
+        auto notice = noticeRect(r.right);
+        RECT what{notice.left, notice.top, notice.right, notice.top + px(20)};
+        canvas.text(tr::pick(L"Could not switch the microphone.", L"Не удалось сменить устройство."), what, ui::font::Caption,
+                    DWRITE_FONT_WEIGHT_MEDIUM, render::color(style.danger));
+        auto link = soundLinkRect(r.right);
+        float held = press.of(SoundLinkKey);
+        ui::pressShade(canvas, ui::pressedBox(render::rect(link), held, s), ui::radius::Base, held);
+        RECT label{link.left + px(4), link.top, link.right, link.bottom};
+        canvas.text(tr::pick(L"Open Windows sound settings", L"Открыть настройки звука Windows"), label, ui::font::Caption,
+                    DWRITE_FONT_WEIGHT_MEDIUM, canvas.accent(lerp(ui::alpha::TextDim, 1.f, soundLinkHover)));
+    }
+    if (keyed && focusRow >= 0 && focusRow < allRows()) {
         auto line = rowRect(focusRow, r.right);
         ui::focusRing(canvas, D2D1::RectF(ui::space::Small * s, line.top + 2 * s, r.right - ui::space::Small * s, line.bottom - 2 * s), ui::radius::Row);
     }
@@ -503,8 +584,8 @@ static void mouseOver(int x, int y) {
 }
 // ---- Output device ----------------------------------------------------------------------------------------------------
 
-static RECT deviceNameRect(int width) {
-    auto line = rowRect(0, width);
+static RECT deviceNameRect(int width, int row = 0) {
+    auto line = rowRect(row, width);
     return RECT{px(16 + 36 + 14), line.top + px(6), width - px(16 + 46), line.top + px(32)};
 }
 static bool menuOpen = false;
@@ -535,6 +616,51 @@ static void deviceMenu() {
         refresh();
     }
 }
+// ---- Microphone -------------------------------------------------------------------------------------------------------
+// The list comes from the worker's last reading; the switch itself runs on the worker, its answer arrives as MicMsg.
+static void micMenu() {
+    auto devices = micState.devices;
+    if (!micLoaded || !mic::menuWanted(devices)) return;
+    std::vector<ui::MenuItem> items;
+    for (size_t k = 0; k < devices.size() && k < 32; ++k) {
+        ui::MenuItem entry;
+        entry.id = (int)k + 1;
+        entry.label = devices[k].name;
+        entry.detail = devices[k].current ? L"✓" : L"";
+        items.push_back(entry);
+    }
+    RECT client{};
+    GetClientRect(window, &client);
+    auto line = rowRect(micRow(), client.right);
+    ui::MenuPlacement where;
+    where.at = POINT{px(16 + 36 + 14), line.top + px(32)};
+    ClientToScreen(window, &where.at);
+    menuOpen = true;
+    int id = ui::popup(device, style, window, items, where);
+    menuOpen = false;
+    SetForegroundWindow(window);
+    auto target = mic::switchTarget(devices, id - 1);
+    if (target.empty()) return;
+    micSwitch = mic::Switch::Pending;
+    micWorker.select(target);
+    kick();
+}
+static void takeMic(unsigned applied, LPARAM event) {
+    auto next = micWorker.read();
+    bool keep = micLoaded && !mic::takeReading(applied, micWorker.requests(), isMic(dragging)); // a newer request is on its way
+    if (keep) {
+        next.level = micState.level;
+        next.muted = micState.muted;
+    }
+    if (event == mic::SwitchDone || event == mic::SwitchFailed) {
+        micSwitch = mic::afterSwitch(event == mic::SwitchDone);
+        if (event == mic::SwitchDone) anims.erase(micKey); // another device: its level eases in from its own value
+    }
+    micState = std::move(next);
+    micLoaded = true;
+    accessibilitySync();
+    kick();
+}
 // ---- Keyboard and accessibility -----------------------------------------------------------------------------------
 // The row with the keyboard focus is shown like the hovered one; the arrows move it, change the level and mute.
 static a11y::Bridge accessible;
@@ -546,13 +672,13 @@ static void accessibilitySync() {
     accessNames.clear();
     accessValues.clear();
     accessItems.clear();
-    for (int row = 0; row < rowCount(); ++row) {
-        accessNames.push_back(rowName(row));
+    for (int row = 0; row < allRows(); ++row) {
+        accessNames.push_back(isMic(row) ? tr::pick(L"Microphone: ", L"Микрофон: ") + rowName(row) : rowName(row));
         accessValues.push_back(std::to_wstring(mixer::percent(rowLevel(row))) + L"%" +
-                               (rowMuted(row) ? tr::pick(L", muted", L", без звука") : L""));
+                               (!rowMuted(row) ? L"" : isMic(row) ? tr::pick(L", off", L", выключен") : tr::pick(L", muted", L", без звука")));
     }
-    for (int row = 0; row < rowCount(); ++row) {
-        bool enabled = row > 0 || outputOk;
+    for (int row = 0; row < allRows(); ++row) {
+        bool enabled = rowEnabled(row);
         LONG state = enabled ? STATE_SYSTEM_FOCUSABLE : STATE_SYSTEM_UNAVAILABLE;
         if (row == focusRow) state |= STATE_SYSTEM_FOCUSED;
         accessItems.push_back({row + 1, ROLE_SYSTEM_SLIDER, state, enabled ? (UINT)(a11y::Focus | a11y::Activate | a11y::SetValue) : 0u,
@@ -570,8 +696,7 @@ static void accessibilitySync() {
     accessible.update(view);
 }
 static void focusOn(int row) {
-    if (rowCount() == 0) return;
-    focusRow = std::clamp(row, 0, rowCount() - 1);
+    focusRow = std::clamp(row, 0, allRows() - 1);
     hover = focusRow;
     keyed = true;
     hoverPart = PartSlider;
@@ -579,16 +704,17 @@ static void focusOn(int row) {
     kick();
 }
 static bool keyboard(WPARAM key) {
-    int count = rowCount();
+    int count = allRows();
     bool shift = GetKeyState(VK_SHIFT) < 0;
     if (key == VK_DOWN || (key == VK_TAB && !shift)) focusOn(focusRow < 0 ? 0 : (focusRow + 1) % count);
     else if (key == VK_UP || (key == VK_TAB && shift)) focusOn(focusRow < 0 ? count - 1 : (focusRow + count - 1) % count);
-    else if (focusRow < 0 || focusRow >= count || (focusRow == 0 && !outputOk)) return false;
+    else if (focusRow < 0 || focusRow >= count || !rowEnabled(focusRow)) return false;
     else if (key == VK_LEFT || key == VK_RIGHT) setRowLevel(focusRow, mixer::stepped(rowLevel(focusRow), key == VK_RIGHT ? 1 : -1, shift ? 10 : 2));
     else if (key == VK_PRIOR || key == VK_NEXT) setRowLevel(focusRow, mixer::stepped(rowLevel(focusRow), key == VK_PRIOR ? 1 : -1, 10));
     else if (key == VK_HOME || key == VK_END) setRowLevel(focusRow, key == VK_END ? 1.f : 0.f);
     else if (key == 'M' || key == VK_SPACE) toggleMute(focusRow);
     else if (key == VK_RETURN && focusRow == 0) deviceMenu();
+    else if (key == VK_RETURN && isMic(focusRow)) micMenu();
     else return false;
     accessibilitySync();
     kick();
@@ -606,7 +732,7 @@ static void drawGdi(HDC dc) {
     auto old = SelectObject(dc, font);
     SetBkMode(dc, TRANSPARENT);
     auto track = CreateSolidBrush(style.field), fill = CreateSolidBrush(style.accent), dim = CreateSolidBrush(style.muted);
-    for (int row = 0; row < rowCount(); ++row) {
+    for (int row = 0; row < allRows(); ++row) {
         auto line = rowRect(row, r.right);
         if (row == focusRow || row == hover) {
             auto selection = CreateSolidBrush(ui::blend(style.bg, style.fg, 8));
@@ -635,7 +761,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         if (auto object = accessible.object(a, b)) return object;
     if (message == a11y::ActionMessage) {
         a11y::Request request;
-        if (!accessible.request(a, b, request) || request.child < 1 || request.child > rowCount()) return FALSE;
+        if (!accessible.request(a, b, request) || request.child < 1 || request.child > allRows()) return FALSE;
         int row = request.child - 1;
         if (request.action == a11y::Focus) focusOn(row);
         else if (request.action == a11y::Activate) {
@@ -662,6 +788,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case IconReady:
             InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case MicMsg:
+            takeMic((unsigned)a, b);
             return 0;
         case FrameMsg:
             pump.ack();
@@ -693,7 +822,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             GetClientRect(w, &r);
             int row, part;
             hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), r.right, row, part);
-            if (part == PartSlider && (row == 0 ? outputOk : true)) {
+            if (part == PartSlider && rowEnabled(row)) {
                 dragging = row;
                 SetCapture(w);
                 mouseOver(GET_X_LPARAM(b), GET_Y_LPARAM(b));
@@ -701,10 +830,19 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 press.down(pressKey(0, PartNone));
                 kick();
                 deviceMenu();
-            } else if (part == PartIcon && (row == 0 ? outputOk : true)) {
+            } else if (isMic(row) && part == PartNone && rowEnabled(row) && mic::menuWanted(micState.devices) &&
+                       inside(deviceNameRect(r.right, row), GET_X_LPARAM(b), GET_Y_LPARAM(b))) {
+                press.down(pressKey(row, PartNone));
+                kick();
+                micMenu();
+            } else if (part == PartIcon && rowEnabled(row)) {
                 press.down(pressKey(row, PartIcon));
                 toggleMute(row);
                 kick();
+            } else if (part == PartSoundLink) { // after a refused switch: Windows' own page can choose the microphone
+                press.down(SoundLinkKey);
+                launchNow(nullptr, L"ms-settings:sound");
+                startClose();
             } else if (part == PartSettings) {
                 press.down(SettingsKey);
                 // This process exits right after the click: a queued launch (run) could be cut off before the shell took it.
@@ -736,7 +874,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             GetClientRect(w, &r);
             int row, part;
             hitTest(p.x, p.y, r.right, row, part);
-            if (row >= 0 && (row > 0 || outputOk)) {
+            if (row >= 0 && rowEnabled(row)) {
                 setRowLevel(row, mixer::stepped(rowLevel(row), GET_WHEEL_DELTA_WPARAM(a) / WHEEL_DELTA));
                 kick();
             }
@@ -759,6 +897,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             int row, part;
             hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), r.right, row, part);
             if (row == 0) deviceMenu();
+            else if (isMic(row)) micMenu();
             return 0;
         }
         case WM_CLOSE: startClose(); return 0;
@@ -824,6 +963,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     SetForegroundWindow(window);
     PostMessageW(window, Populate, 0, 0);
     SetTimer(window, Tick, 100, nullptr);
+    micWorker.start(window, MicMsg, true, true); // the level meter runs only while this window is open
     pump.start(window, FrameMsg);
     kick();
     MSG message;
@@ -832,6 +972,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         DispatchMessageW(&message);
     }
     pump.stop();
+    micWorker.stop();
     while (iconJobs.load() > 0) Sleep(5); // pool jobs post to the window
     for (auto& entry : icons) render::release(entry.second.bitmap);
     flyout.detach();
