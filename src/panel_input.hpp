@@ -269,6 +269,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_LBUTTONDOWN: {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+            if (editing && !editingOn(p)) { // a bar on another monitor: it becomes the edited one (frames, buttons, card); the next press edits
+                switchEditPanel(p);
+                return 0;
+            }
             if (p->layout.bar.right == 0) p->layout = layoutFor(p);
             p->overflowPressed=PtInRect(&p->layout.more,pt)?1:editing && PtInRect(&p->layout.cancel,pt)?2:editing && PtInRect(&p->layout.reset,pt)?3:0;
             if(p->overflowPressed) {p->press.down(pressKeyAt(p,pt));SetTimer(w,6,15,nullptr);SetCapture(w);return 0;}
@@ -338,6 +342,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_TIMER:
+            if (a == EditFocusTimer) { KillTimer(w, EditFocusTimer); PostMessageW(w, WM_APP + 95, 0, 0); return 0; }
             if (a == 1) pollWindowsPins(); // programs pinned to the Windows taskbar join the panel's pins
             if (a == 9) { InvalidateRect(w, nullptr, FALSE); return 0; } // indeterminate task progress
             if (a == 10) { // the workspace of a window from another workspace has been shown: bring it up
@@ -441,7 +446,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_ACTIVATE:
-            if(editing && LOWORD(a)==WA_INACTIVE) PostMessageW(w,WM_APP+95,0,0);
+            // Another program in front ends the edit mode. Asked a moment later: while the edit mode moves to the bar of another
+            // monitor (switchEditPanel), Windows shows a window of another program in front for an instant (12.11.2026).
+            if(editing && LOWORD(a)==WA_INACTIVE) SetTimer(w,EditFocusTimer,250,nullptr);
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};
                 d.hWnd = w;
@@ -483,6 +490,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }
             }
             if (editing) {
+                if (m != WM_LBUTTONUP && !editingOn(p)) switchEditPanel(p); // a right or middle click on another bar picks it too
                 if (m == WM_LBUTTONUP && p->dragging && panel::isWidget((panel::Block)std::max(0, p->dragBlock)) &&
                     PtInRect(&p->layout.block[(int)panel::Block::Tray], pt))
                     attachWidget(p, pt); // a widget part let go over the tray: back into the tray row

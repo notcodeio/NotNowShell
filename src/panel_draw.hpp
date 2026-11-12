@@ -389,7 +389,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                      partInk(t, clockColor, 1.f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
-    if (editing && p->dragging) { // the thirds of the bar while a part is carried: let go in one of them and it joins that zone
+    if (editingOn(p) && p->dragging) { // the thirds of the bar while a part is carried: let go in one of them and it joins that zone
         for (int third = 1; third <= 2; ++third) {
             float mark = vertical ? l.bar.top + (l.bar.bottom - l.bar.top) * third / 3.f : l.bar.left + (l.bar.right - l.bar.left) * third / 3.f;
             D2D1_RECT_F line = vertical ? D2D1::RectF((float)l.bar.left + 6 * s, mark - .5f, (float)l.bar.right - 6 * s, mark + .5f)
@@ -397,7 +397,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::fillRound(dc, line, 0.f, render::color(t.accent, .35f));
         }
     }
-    if (editing) {
+    if (editingOn(p)) {
         // Every part is a frame to grab; the one in the hand is filled. The tray window is hidden, so its frame is labelled.
         for (int i = 0; i < panel::BlockCount; ++i) {
             RECT r = l.block[i];
@@ -436,6 +436,11 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         }
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    if (editing && !editingOn(p) && offHere(p)) { // another monitor's bar switched off in the draft: veiled, a click picks it to switch it on
+        render::fillRound(dc, bar, radius, render::color(t.bg, .82f));
+        render::text(dc, write, vertical ? tr::pick(L"Off", L"Выкл.") : tr::pick(L"Hidden on this screen: click to change", L"Скрыта на этом экране — нажмите, чтобы изменить"),
+                     l.bar, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .75f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
     if (!p->buttonStyleDpi || p->buttonStyleDpi != p->dpi || GetTickCount64() - p->buttonStyleAt > 1000) {
         p->buttonStyle.init(host.config, p->dpi);
         p->buttonStyleDpi = p->dpi;
@@ -450,7 +455,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         if (glyph) ui::icons::draw(buttons, glyph, render::rect(r), render::color(buttons.st.fg), text);
     };
     button(l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"), PressMore, false, vertical ? ui::icons::More : 0);
-    if (editing) {
+    if (editingOn(p)) {
         button(l.cancel, vertical ? L"×" : tr::pick(L"Cancel", L"Отмена"), PressCancel, false, vertical ? ui::icons::Close : 0);
         button(l.reset, L"↺", PressReset);
         button(l.done, vertical ? tr::pick(L"OK", L"ОК") : tr::pick(L"Done", L"Готово"), PressDone, true);
