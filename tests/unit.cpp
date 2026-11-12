@@ -1232,6 +1232,10 @@ int main() {
             check(screens::rotatedSize({2560, 1440}, 0, 1) == screens::Size{1440, 2560} && screens::rotatedSize({2560, 1440}, 0, 2) == screens::Size{2560, 1440} &&
                       screens::rotatedSize({1440, 2560}, 3, 2) == screens::Size{2560, 1440},
                   "orientation: a quarter turn swaps the sides, a half turn does not");
+            std::vector<screens::Mode> modes = {{{3840, 2160}, 60}, {{3840, 2160}, 144}, {{3840, 2160}, 120}, {{3840, 2160}, 144}, {{2560, 1440}, 165}, {{3840, 2160}, 1}};
+            check(screens::ratesAt(modes, {3840, 2160}) == std::vector<int>({144, 120, 60}) && screens::ratesAt(modes, {2560, 1440}) == std::vector<int>({165}) &&
+                      screens::ratesAt(modes, {1920, 1080}).empty(),
+                  "refresh rate: the rates of the current size, highest first, the hardware default left out");
         }
         check(kelvinOfWarmth(0.f) == 6000 && kelvinOfWarmth(1.f) == 2000 && kelvinOfWarmth(.65f) == 3400 && kelvinOfWarmth(-1.f) == 6000 && kelvinOfWarmth(2.f) == 2000 &&
                   kelvinOfWarmth(warmthOfKelvin(3400)) == 3400 && warmthOfKelvin(9000) == 0.f,
