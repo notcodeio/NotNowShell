@@ -78,6 +78,9 @@ struct Icon {
 static Host host;
 static HWND tray = nullptr, notify = nullptr;
 static Theme theme;
+static ThemeFade themeFade; // new colours fade in together with the panel's (stepAnimations)
+static void satellitesChanged(); // tray_satellite.hpp
+static void fadeRepaintNext();   // tray_satellite.hpp
 static std::vector<Icon> icons;
 static int cell = 30;
 // Direct2D: the tray is a transparent composition layer over the panel bar and the notification a rounded
@@ -265,12 +268,22 @@ static void stepAnimations() {
             if (noticeOut >= 1.f) finishNotice();
         }
     }
+    const bool recolouring = themeFade.running();
+    if (recolouring) {
+        if (themeFade.step(theme, dt, ui::time::Slow)) {
+            active = true;
+            fadeRepaintNext(); // one window per frame, see there
+        } else {
+            dropBitmaps(); // icons against the final bar colour
+            satellitesChanged();
+        }
+    }
     for (auto& i : icons)
         if (i.appear < 1.f) {
             i.appear = ui::reducedMotion() ? 1.f : std::min(1.f, i.appear + dt / ui::time::Slow);
             active = true;
         }
-    InvalidateRect(tray, nullptr, FALSE);
+    if (!themeFade.running()) InvalidateRect(tray, nullptr, FALSE); // during the crossfade the tray takes its turn (fadeRepaintNext)
     if (drawer && IsWindowVisible(drawer)) InvalidateRect(drawer, nullptr, FALSE);
     if (balloon && noticeVisible) InvalidateRect(balloon, nullptr, FALSE);
     if (!active) {
@@ -377,9 +390,12 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         loadLayout();
         sortIcons();
         drawStyleStale = true;
+        Theme before = theme;
         theme.free();
         theme.init(host.config);
         dropBitmaps(); // icons are recoloured against the bar: a new palette needs new bitmaps
+        if (themeFade.start(before, theme, ui::reducedMotion() || gameFront)) kick();
+        else satellitesChanged();
         closeDrawer();
         syncIndicators();
         bindMic(); // the Keys page may have changed the chord

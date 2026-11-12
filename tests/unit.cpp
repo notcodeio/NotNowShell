@@ -71,6 +71,22 @@ int main() {
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     runCodexConfigRegressions(check);
     runCodexArchiveRegressions(check);
+    { // A colour change crosses over instead of jumping (common.hpp ThemeFade: the bar and the tray on a theme or light/dark switch)
+        Theme before{}, now{};
+        before.bg = RGB(0, 0, 0), before.fg = RGB(255, 255, 255), before.accent = before.muted = RGB(10, 20, 30);
+        now = before;
+        ThemeFade fade;
+        check(!fade.start(before, now, false) && !fade.running(), "theme fade: the same colours start nothing");
+        now.bg = RGB(200, 100, 50), now.fg = RGB(0, 0, 0);
+        Theme target = now;
+        check(fade.start(before, now, false) && now.bg == before.bg && now.fg == before.fg, "theme fade: it starts from the colours on screen");
+        check(fade.step(now, .12f, .24f) && now.bg != before.bg && now.bg != target.bg && GetRValue(now.bg) > 100,
+              "theme fade: halfway it is in between, past the middle (eased out)");
+        check(now.accent == target.accent, "theme fade: a colour that did not change stays");
+        check(!fade.step(now, .5f, .24f) && now.bg == target.bg && now.fg == target.fg, "theme fade: it ends exactly on the new colours");
+        now = target;
+        check(!fade.start(before, now, true) && now.bg == target.bg, "theme fade: with reduced motion the new colours are simply there");
+    }
     { // Steam's app ID must not reach the programs NotNow Shell starts (steam_env.hpp)
         SetEnvironmentVariableW(L"SteamAppId", L"480");
         SetEnvironmentVariableW(L"SteamGameId", L"480");

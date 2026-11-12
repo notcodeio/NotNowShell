@@ -85,8 +85,23 @@ inline bool parse(const std::wstring& text, Snapshot& out) {
     return true;
 }
 // Tells every program the colours changed (they repaint without a restart). Waits for slow windows: worker thread only.
+// Our own windows hear it first (the core recolours the bar, the flyout its card): the broadcast goes window by window and
+// a slow program in front of them made the bar follow a second late (owner, 12.11.2026: "fast").
 inline void announce() {
     DWORD_PTR result = 0;
+    // The core first (it recolours the bar), then the rest of our windows (the flyout's card).
+    for (HWND core = FindWindowW(L"NotNow.Controller", nullptr); core; core = FindWindowExW(nullptr, core, L"NotNow.Controller", nullptr))
+        SendMessageTimeoutW(core, WM_SETTINGCHANGE, 0, (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 300, &result);
+    EnumWindows(
+        [](HWND w, LPARAM) -> BOOL {
+            wchar_t name[64]{};
+            GetClassNameW(w, name, 64);
+            DWORD_PTR answer = 0;
+            if (!wcsncmp(name, L"NotNow.", 7) && wcscmp(name, L"NotNow.Controller"))
+                SendMessageTimeoutW(w, WM_SETTINGCHANGE, 0, (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 300, &answer);
+            return TRUE;
+        },
+        0);
     SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 2000, &result);
 }
 // Writes `target` (to the key named by the environment, else the real one) and broadcasts, on a worker thread. A newer

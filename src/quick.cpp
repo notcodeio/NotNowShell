@@ -943,6 +943,27 @@ static bool writeGains(HMONITOR monitor, const quick::screens::Gains& g, bool wi
     closePhysical(physical);
     return ok;
 }
+// The monitor's colours glide instead of jumping (owner, 12.11.2026): the gains go from `from` to `to` in a few steps, only
+// the channels that change (a DDC/CI write takes about 50 ms, so four steps of green and blue are under half a second).
+static bool rampGains(HMONITOR monitor, const quick::screens::Gains& from, const quick::screens::Gains& to) {
+    if (!from.known() || !to.known()) return writeGains(monitor, to, false);
+    std::vector<PHYSICAL_MONITOR> physical;
+    if (!openPhysical(monitor, physical)) return false;
+    BOOL animations = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+    const int steps = animations ? 4 : 1;
+    bool ok = true;
+    for (int k = 1; k <= steps; ++k) {
+        auto mix = [&](int a, int b) { return a + (b - a) * k / steps; };
+        for (auto& one : physical) {
+            if (from.red != to.red) ok = SetVCPFeature(one.hPhysicalMonitor, 0x16, (DWORD)mix(from.red, to.red)) && ok;
+            if (from.green != to.green) ok = SetVCPFeature(one.hPhysicalMonitor, 0x18, (DWORD)mix(from.green, to.green)) && ok;
+            if (from.blue != to.blue) ok = SetVCPFeature(one.hPhysicalMonitor, 0x1A, (DWORD)mix(from.blue, to.blue)) && ok;
+        }
+    }
+    closePhysical(physical);
+    return ok;
+}
 // Writes warm gains and checks the monitor took them (it may need a few seconds, or its user colour mode first). False when it
 // would not: the monitor then has its colours given back and is treated as one that cannot warm itself.
 // Does the monitor really follow colour gains? Many answer "done" and ignore them (the owner's VG2710PQU), others take them
@@ -993,7 +1014,7 @@ static bool applyNightOf(HMONITOR monitor, const std::wstring& key, quick::scree
     GetPrivateProfileStringW(L"night", origKey.c_str(), L"", text, 96, configPath.c_str());
     quick::screens::Gains original;
     bool saved = quick::screens::parseGains(text, original);
-    auto userKey = key + L".user";
+    auto userKey = key + L".user", followsKey = key + L".follows";
     if (night.on) {
         auto target = quick::screens::warmGains(original, night.kelvin);
         if (saved) { // already warm (it followed before): only the new warmth, no check and no flash of full blue
@@ -1005,8 +1026,33 @@ static bool applyNightOf(HMONITOR monitor, const std::wstring& key, quick::scree
         target = quick::screens::warmGains(original, night.kelvin);
         if (!writeConfigValue(configPath.c_str(), L"night", origKey.c_str(), quick::screens::formatGains(original).c_str())) return true; // never warm what we could not give back
         quick::screens::Gains userBefore;
+        // A monitor that followed once ("<key>.follows": 1 = as it is, 2 = in its user mode) is not asked again: the check
+        // shows full blue and waits for the reading, more than a second every time the light went on.
+        int follows = GetPrivateProfileIntW(L"night", followsKey.c_str(), 0, configPath.c_str());
+        if (follows == 1) {
+            rampGains(monitor, original, target);
+            return true;
+        }
+        if (follows == 2) {
+            std::vector<PHYSICAL_MONITOR> physical;
+            if (openPhysical(monitor, physical)) {
+                for (auto& one : physical) SetVCPFeature(one.hPhysicalMonitor, 0x14, (DWORD)quick::screens::UserColourPreset);
+                closePhysical(physical);
+            }
+            Sleep(800);
+            if (readGains(monitor, userBefore)) {
+                userBefore.preset = quick::screens::UserColourPreset;
+                writeConfigValue(configPath.c_str(), L"night", userKey.c_str(), quick::screens::formatGains(userBefore).c_str());
+                rampGains(monitor, userBefore, target);
+            } else
+                writeGains(monitor, target, false);
+            return true;
+        }
         if (warmMonitor(monitor, original, target, userBefore)) {
-            if (userBefore.known()) writeConfigValue(configPath.c_str(), L"night", userKey.c_str(), quick::screens::formatGains(userBefore).c_str());
+            ConfigTransaction tx(configPath.c_str());
+            if (tx.begin() && (!userBefore.known() || tx.write(L"night", userKey.c_str(), quick::screens::formatGains(userBefore).c_str())) &&
+                tx.write(L"night", followsKey.c_str(), userBefore.known() ? L"2" : L"1"))
+                tx.commit();
             return true;
         }
         ConfigTransaction tx(configPath.c_str()); // its colours are back already; it is not asked again ("<key>.noGains")
@@ -1019,8 +1065,13 @@ static bool applyNightOf(HMONITOR monitor, const std::wstring& key, quick::scree
         if (quick::screens::parseGains(text, userBefore)) {
             writeGains(monitor, userBefore, true); // the user mode as it was
             Sleep(1500);                           // stored by the monitor before its mode changes again
+            writeGains(monitor, original, true);
+        } else {
+            // The mode never changed: the colours glide back; the preset is only written when the monitor left it by itself.
+            rampGains(monitor, quick::screens::warmGains(original, night.kelvin), original);
+            quick::screens::Gains after;
+            if (original.preset >= 0 && readGains(monitor, after) && after.preset != original.preset) writeGains(monitor, original, true);
         }
-        writeGains(monitor, original, true);
         ConfigTransaction tx(configPath.c_str());
         if (tx.begin() && tx.remove(L"night", origKey.c_str()) && tx.remove(L"night", userKey.c_str())) tx.commit();
     }
