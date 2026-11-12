@@ -1,5 +1,16 @@
 # NotNow: расследования и замеры
 
+## Bluetooth page of the quick settings: what is not checked on hardware - 12.11.2026
+- The page (`src/bluetooth_devices.hpp`, `src/bluetooth_model.hpp`) connects sound devices with the documented one-shot property of
+  the Bluetooth audio driver (`KSPROPSETID_BtAudio`, reconnect / disconnect) on the filter behind each endpoint. On 12.11.2026 the
+  test PC had no adapter plugged in (the Realtek USB dongle was out; Pixel Buds Pro and OnePlus Buds Pro 3 are paired): real connect /
+  disconnect, a headset that is off, the radio switched off, the HCI events on the radio handle and the charge of a real device are
+  NOT checked yet. Checked: the "no adapter" state live, and every row state, the 25 s limit, retry, closing during an attempt and
+  the window's answer time (worst 7 ms over 25 s) with `NOTNOW_FAKE_BLUETOOTH=1|off|none` (a fake radio, never the real stack).
+- Not connected from the page (no documented way for a program): mice, keyboards, gamepads (HID), devices with low energy (shown as
+  "Paired" with their charge: their connection state is not read either). A radio switched off from Windows' own Settings while the
+  page is open is seen only when another event comes (no radio state event is watched yet).
+
 ## Idle CPU of the core, third pass: wake-ups instead of work - 7.11.2026
 Method (tools in `%TEMP%\nn-idle-tools`, builds in `%TEMP%\nn-idle` and a `git archive HEAD` copy, both `-DebugInfo`): the 2 ms UI-thread sampler of game-idle `--sample` found the UI thread in `NtUserGetMessage` in 963 of 964 samples, so the cost is many short wake-ups, not long work. A WH_GETMESSAGE/WH_CALLWNDPROC hook DLL (`msghook.dll` + `msgrun.exe`, test/own cores only) counted every message of the UI thread and charged the thread's cycles between two messages to the first; `threads.ps1` ran the stack sampler on the busiest other threads.
 Found in the game-idle core (no game, per 20 s): tray indicator timer 1/s (~0.8 Mcycles each: the adapter table every 5 s), controller timer 3 (taskbar conceal, opened Explorer's process every second), timer 5 (palette=material, every 3 s, ~2.7 Mcycles), and two threads: live pause (1 s tick, INI read, a process snapshot every 4 s even on a private desktop with no engine: ~0.7 ms/s) and the desktop-icon nudge retrying COM for 20 s on the test desktop. NVIDIA's driver thread (`nvwgf2umx!NVDEV_Thunk`, ~1 ms/s while the D3D device exists) is not ours; it goes with the device in a game. Live (owner's ini copy, Steam running): the panel auto-hide timer ran 16 times a second all day (`panelAutoHide=maximized`, nothing maximized), the launcher's caret timer 4 times a second while hidden, and the tray repaint for the system-load meters (~4.5 Mcycles per paint, 2 paints/s: GPU present, no single hot function; meters are off by default).

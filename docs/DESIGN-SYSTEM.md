@@ -228,6 +228,7 @@ compact × 0,86 · normal × 1 · roomy × 1,14 — для списков лау
 | Volume / Ringer / Pin / Ethernet | E767 / E7ED / E718 / E839 | пустые состояния: микшер / уведомления / значки трея / сеть без адаптера (`ui::icons::emptyState`) |
 | Minimize / CloseWindow | E921 / E8BB | кнопки заголовка экранной клавиатуры |
 | TVMonitor | E7F4 | плитка «Экран» в быстрых настройках |
+| Bluetooth / Headphone / Speakers / Phone / PC | E702 / E7F6 / E7F5 / E8EA / E7F8 | плитка и страница Bluetooth (вид устройства, пустое состояние); мышь, клавиатура, геймпад — те же E962 / E765 / E7FC, что в карточке заряда |
 
 
 ---
