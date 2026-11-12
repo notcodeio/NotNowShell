@@ -12,6 +12,7 @@
 #include "version.hpp"
 #include "theme_pack.hpp"
 #include "theme_preview.hpp"
+#include "logo_icon.hpp"
 #include "accessibility_types.hpp"
 #include "confirm_dialog.hpp"
 #include "autostart.hpp"
@@ -308,27 +309,31 @@ private:
         }
         auto palette = read(L"appearance", L"palette", L"aether");
         bool builtIn = palette == L"light" || palette == L"material" || palette == L"clarity";
-        std::string ini = "[theme]\nname=" + utf8(name) + "\n";
+        // Format 2 (theme_pack.hpp v2Keys): one section per part of the screen, in this order.
+        std::string ini = "[theme]\nformat=2\nname=" + utf8(name) + "\n";
         if (!themepack::trim(editAuthor).empty()) ini += "author=" + utf8(themepack::trim(editAuthor)) + "\n";
         if (!themepack::trim(editDescription).empty()) ini += "description=" + utf8(themepack::trim(editDescription)) + "\n";
-        ini += "\n[appearance]\npalette=" + utf8(builtIn ? palette : std::wstring(L"custom")) + "\n";
-        for (const wchar_t* part : {L"appearance", L"clock", L"launcher", L"windows"}) { // [wallpapers] is written below
-            std::string lines;
-            for (const auto& [section, key] : themepack::allowedKeys()) {
-                if (std::wstring(section) != part || std::wstring(key) == L"palette") continue;
-                const auto* field = themepack::fieldFor(section, key);
-                if (!field) continue;
-                bool colour = field->key == L"background" || field->key == L"foreground" || field->key == L"accent" || field->key == L"muted";
-                if (colour && builtIn) continue;
-                auto value = read(section, field->key, field->fallback);
-                if (field->key == L"panelOrder") value = themepack::withoutWidgets(value); // the tray widgets on the bar are the user's
-                if (field->key == L"panelZones") value = themepack::coreZones(value);
-                if (!colour && value == field->fallback) continue;
-                if (!valid(*field, value)) continue;
-                lines += utf8(field->key) + "=" + utf8(value) + "\n";
-            }
-            if (std::wstring(part) == L"appearance") ini += lines;
-            else if (!lines.empty()) ini += "\n[" + utf8(part) + "]\n" + lines;
+        std::vector<std::pair<std::wstring, std::string>> parts = {{L"colors", ""}, {L"fonts", ""},   {L"surfaces", ""}, {L"panel", ""},
+                                                                   {L"launcher", ""}, {L"windows", ""}, {L"wallpaper", ""}};
+        auto put = [&](const std::wstring& section, const std::wstring& key, const std::wstring& value) {
+            for (auto& [part, lines] : parts)
+                if (part == section) lines += utf8(key) + "=" + utf8(value) + "\n";
+        };
+        put(L"colors", L"palette", builtIn ? palette : std::wstring(L"custom"));
+        for (const auto& [section, key] : themepack::allowedKeys()) {
+            std::wstring sectionName = section, keyName = key;
+            if (keyName == L"palette" || sectionName == L"wallpapers" || keyName == L"panelLogoIcon" || keyName == L"panelLogoImage") continue; // below
+            const auto* field = themepack::fieldFor(section, key);
+            const auto* v2 = themepack::v2Of(sectionName, keyName);
+            if (!field || !v2) continue;
+            bool colour = field->key == L"background" || field->key == L"foreground" || field->key == L"accent" || field->key == L"muted";
+            if (colour && builtIn) continue;
+            auto value = read(section, field->key, field->fallback);
+            if (field->key == L"panelOrder") value = themepack::withoutWidgets(value); // the tray widgets on the bar are the user's
+            if (field->key == L"panelZones") value = themepack::coreZones(value);
+            if (!colour && value == field->fallback) continue;
+            if (!valid(*field, value)) continue;
+            put(v2->section, v2->key, value);
         }
         std::error_code error;
         std::filesystem::path root = userThemes(), folder = root / folderNameFor(name);
@@ -365,12 +370,21 @@ private:
                 auto target = folder / (L"wallpaper" + themepack::lower(std::filesystem::path(source).extension().wstring()));
                 if (CopyFileW(source.c_str(), target.c_str(), TRUE)) {
                     wallpaperCopied = true;
-                    ini += "\n[wallpapers]\ndefault=" + utf8(target.filename().wstring()) + "\n";
+                    put(L"wallpaper", L"default", target.filename().wstring());
                     auto fit = read(L"wallpapers", L"fit", L"fill");
-                    if (fit != L"fill") ini += "fit=" + utf8(fit) + "\n";
+                    if (fit != L"fill") put(L"wallpaper", L"fit", fit);
                 }
             }
         }
+        if (read(L"appearance", L"panelLogoIcon", L"0") == L"1") { // the logo picture the panel shows goes into the pack as logo.<ext>
+            auto source = logoicon::shownPath(host.config);
+            auto target = folder / (L"logo" + themepack::lower(std::filesystem::path(source).extension().wstring()));
+            if (themepack::pictureName(target.filename().wstring()) && themepack::fileSizeAtMost(source, themepack::MaxLogoBytes) &&
+                CopyFileW(source.c_str(), target.c_str(), TRUE))
+                put(L"panel", L"logoImage", target.filename().wstring());
+        }
+        for (const auto& [part, lines] : parts)
+            if (!lines.empty()) ini += "\n[" + utf8(part) + "]\n" + lines;
         std::wstring file = (folder / L"theme.ini").wstring();
         HANDLE handle = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         DWORD written = 0;
@@ -408,7 +422,8 @@ private:
         themeOn.assign(packs.size(), 0);
         for (size_t index = 0; index < packs.size(); ++index) {
             bool all = packs[index].problem.empty() && !packs[index].changes.empty();
-            for (const auto& change : packs[index].changes)
+            auto current = [&](const wchar_t* section, const wchar_t* key) { return read(section, key, L""); };
+            for (const auto& change : themepack::forCurrent(packs[index].changes, current)) // what the locks leave of it
                 if (all && !themepack::sameAsTheme(change.section, change.key, read(change.section, change.key, L"\x01"), change.value)) all = false;
             themeOn[index] = all;
         }
@@ -419,6 +434,8 @@ private:
         themeRows.clear();
         themeRows.push_back({ThemesGroup, L"@themes", L"new", L"", Kind::Action});
         for (const auto& pack : packs) themeRows.push_back({ThemesGroup, L"@theme", pack.id, pack.shownName(tr::russian()), Kind::Action});
+        for (auto key : {L"themeKeepWallpaper", L"themeKeepPanel", L"themeKeepFont"}) // the locks: ordinary switches of the INI, shown in the gallery
+            themeRows.push_back({ThemesGroup, L"appearance", key, L"0", Kind::Toggle});
         if (!lookBefore.empty()) themeRows.push_back({ThemesGroup, L"@themes", L"undo", L"", Kind::Action});
         themeRows.push_back({ThemesGroup, L"@themes", L"default", L"", Kind::Action});
         themeRows.push_back({ThemesGroup, L"@themes", L"folder", L"", Kind::Action});
@@ -1205,7 +1222,7 @@ public:
         if (group == 0 && themeEditor) { // the theme editor takes the whole page of Appearance while it is open
             rows = {&editNameRow, &editAuthorRow, &editDescriptionRow, &editSaveRow}; // Save sits above the colours: no scrolling to reach it
             if (themeConflict) rows.insert(rows.end(), {&editReplaceRow, &editKeepRow});
-            for (auto key : {L"background", L"foreground", L"accent", L"muted", L"danger", L"warning", L"textScale", L"density"})
+            for (auto key : {L"background", L"foreground", L"accent", L"muted", L"danger", L"warning"}) // what a theme saves (text size and density are not theme keys)
                 if (auto field = appearanceField(key)) rows.push_back(field);
             if (!wallpaperSource().empty()) rows.push_back(&editWallpaperRow);
             rows.push_back(&editCancelRow);
@@ -1280,7 +1297,7 @@ public:
         std::vector<const Field*> top, more;
         int counted = 0;
         for (auto field : rows) {
-            bool gallery = field->section == L"@theme" || field->section == L"@themes";
+            bool gallery = field->group == ThemesGroup || field->section == L"@theme" || field->section == L"@themes";
             bool aside = field == &wallpapersRow || (!gallery && secondary(*field)) ||
                          (group != 4 && !gallery && counted >= TopRows);
             if (aside) more.push_back(field);
@@ -1992,7 +2009,8 @@ public:
             if (applied) line = tr::pick(L"✓ applied", L"✓ применена");
             auto who = pack->author.empty() ? std::wstring() : pack->author;
             if (pack->user) who = who.empty() ? std::wstring(tr::pick(L"yours", L"ваша")) : who + L" · " + tr::pick(L"yours", L"ваша");
-            for (const auto& part : {who, pack->shownDescription(tr::russian())})
+            auto license = pack->license.empty() ? std::wstring() : tr::pick(L"licence: ", L"лицензия: ") + pack->license;
+            for (const auto& part : {who, pack->shownDescription(tr::russian()), license})
                 if (!part.empty()) line += (line.empty() ? L"" : L" · ") + part;
         }
         canvas.text(line, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, bad ? render::color(style.danger) : applied ? canvas.accent() : canvas.fg(ui::alpha::TextDim));

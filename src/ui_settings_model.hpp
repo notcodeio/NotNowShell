@@ -38,6 +38,10 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"appearance", L"panelZones", L"", Kind::Text}, // the zone (l, c, r) of each part of the panel, set by its edit mode and carried by themes
         {NoPage, L"appearance", L"panelHidden", L"", Kind::Text}, // parts of the panel that are not shown (panel edit mode), carried by themes
         {NoPage, L"appearance", L"panelIslands", L"0", Kind::Toggle}, // 1: the bar is drawn as floating plates (panel edit mode), carried by themes
+        {NoPage, L"appearance", L"panelLogoImage", L"", Kind::Text}, // a theme's own logo picture (a file of the pack; with panelLogoIcon=1 it is shown instead of panel-logo.png)
+        {NoPage, L"appearance", L"themeKeepWallpaper", L"0", Kind::Toggle}, // the locks of the theme gallery: themes leave the user's wallpaper,
+        {NoPage, L"appearance", L"themeKeepPanel", L"0", Kind::Toggle},     // panel or fonts alone (theme_pack.hpp lockOf)
+        {NoPage, L"appearance", L"themeKeepFont", L"0", Kind::Toggle},
         {NoPage, L"panel", L"pinned", L"", Kind::Text}, // programs pinned to the panel (panel_pins.hpp)
         // The colours are edited in the theme editor (Themes > Create your own theme), which finds them here.
         {NoPage, L"appearance", L"background", L"181B24", Kind::Color},

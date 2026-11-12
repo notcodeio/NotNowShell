@@ -19,6 +19,14 @@ inline std::wstring folderOf(const std::wstring& config) {
 }
 inline std::wstring finalPath(const std::wstring& config) { return folderOf(config) + L"\\panel-logo.png"; }
 inline std::wstring draftPath(const std::wstring& config) { return folderOf(config) + L"\\panel-logo-draft.png"; }
+// The picture the panel shows with panelLogoIcon=1: a theme's own logo (`[appearance] panelLogoImage`, a file inside the
+// theme pack, theme_pack.hpp) while that file is there, else the user's panel-logo.png. A theme never overwrites the latter.
+inline std::wstring shownPath(const std::wstring& config) {
+    wchar_t text[1024]{};
+    GetPrivateProfileStringW(L"appearance", L"panelLogoImage", L"", text, 1024, config.c_str());
+    if (*text && GetFileAttributesW(text) != INVALID_FILE_ATTRIBUTES) return text;
+    return finalPath(config);
+}
 // Fits (width x height) into the square: the size the picture is scaled to (never zero).
 inline void fit(unsigned width, unsigned height, unsigned& outWidth, unsigned& outHeight) {
     double scale = std::min((double)Side / std::max(1u, width), (double)Side / std::max(1u, height));
