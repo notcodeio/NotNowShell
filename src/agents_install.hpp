@@ -1,0 +1,159 @@
+#pragma once
+// File side of the AI agent status, shared by the tray (tray_agents.hpp) and the card (NotNowAgents.exe, agents_card.cpp):
+// where each agent keeps its hooks, whether it is installed on this PC, connecting it (agents_model.hpp has the JSON part)
+// and reading the session records that NotNowAgent.exe writes into %LOCALAPPDATA%\NotNow\agents.
+#include <windows.h>
+#include "agents_model.hpp"
+#include <string>
+#include <vector>
+namespace agentfiles {
+inline std::wstring env(const wchar_t* name) {
+    wchar_t value[MAX_PATH]{};
+    return GetEnvironmentVariableW(name, value, MAX_PATH) ? std::wstring(value) : std::wstring();
+}
+inline std::wstring home() { return env(L"USERPROFILE"); }
+// The folder that tells an agent is installed for this user.
+inline std::wstring agentHome(agents::Agent a) {
+    switch (a) {
+        case agents::Agent::Claude: {
+            auto dir = env(L"CLAUDE_CONFIG_DIR");
+            return dir.empty() ? home() + L"\\.claude" : dir;
+        }
+        case agents::Agent::Codex: {
+            auto dir = env(L"CODEX_HOME");
+            return dir.empty() ? home() + L"\\.codex" : dir;
+        }
+        default: return home() + L"\\.gemini\\antigravity";
+    }
+}
+inline std::wstring hooksFile(agents::Agent a) {
+    switch (a) {
+        case agents::Agent::Claude: return agentHome(a) + L"\\settings.json";
+        case agents::Agent::Codex: return agentHome(a) + L"\\hooks.json";
+        default: return home() + L"\\.gemini\\config\\hooks.json";
+    }
+}
+inline bool present(agents::Agent a) {
+    auto dir = agentHome(a);
+    DWORD attr = dir.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(dir.c_str());
+    return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
+}
+inline std::string readBytes(const std::wstring& path, size_t limit = 4u << 20) {
+    std::string bytes;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return bytes;
+    char buffer[4096];
+    DWORD got = 0;
+    while (bytes.size() < limit && ReadFile(f, buffer, sizeof(buffer), &got, nullptr) && got) bytes.append(buffer, got);
+    CloseHandle(f);
+    return bytes;
+}
+inline std::wstring wide(const std::string& s) {
+    if (s.empty()) return L"";
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    std::wstring w((size_t)n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), w.data(), n);
+    return w;
+}
+inline std::string utf8(const std::wstring& w) {
+    if (w.empty()) return "";
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string s((size_t)n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), s.data(), n, nullptr, nullptr);
+    return s;
+}
+inline bool connected(agents::Agent a) {
+    agents::Json root;
+    auto text = readBytes(hooksFile(a));
+    return !text.empty() && agents::parse(text, root) && agents::installed(root, agents::specOf(a));
+}
+// NotNowAgent.exe in the folder of the module that holds `anchor` (the tray DLL or the card exe).
+inline std::wstring hookProgram(const void* anchor) {
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)anchor, &self);
+    wchar_t path[MAX_PATH]{};
+    GetModuleFileNameW(self, path, MAX_PATH);
+    std::wstring dir = path;
+    dir.resize(dir.find_last_of(L"\\/") + 1);
+    return dir + L"NotNowAgent.exe";
+}
+// Adds (on) or removes our hooks for one agent. The file is kept as it was first (a copy `<file>.notnow-backup`); a file
+// that does not read as JSON is never written. False, with everything left as it was, on any problem.
+inline bool connect(agents::Agent a, bool on, const std::wstring& exe) {
+    auto path = hooksFile(a);
+    if (path.empty()) return false;
+    auto text = readBytes(path);
+    agents::Json root;
+    if (!text.empty() && !agents::parse(text, root)) return false;
+    auto& spec = agents::specOf(a);
+    if (on) {
+        if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES || !agents::install(root, utf8(exe), spec)) return false;
+    } else {
+        if (text.empty()) return true;
+        agents::uninstall(root, spec);
+    }
+    auto dir = path.substr(0, path.find_last_of(L"\\/"));
+    CreateDirectoryW(dir.c_str(), nullptr);
+    if (!text.empty()) CopyFileW(path.c_str(), (path + L".notnow-backup").c_str(), FALSE);
+    auto out = agents::dump(root);
+    auto temp = path + L".notnow-tmp";
+    HANDLE f = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    DWORD put = 0;
+    bool ok = WriteFile(f, out.data(), (DWORD)out.size(), &put, nullptr) && put == out.size();
+    CloseHandle(f);
+    if (!ok || !MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(temp.c_str());
+        return false;
+    }
+    return connected(a) == on;
+}
+inline std::wstring recordsFolder() {
+    auto base = env(L"LOCALAPPDATA");
+    if (base.empty()) return L"";
+    std::wstring dir = base + L"\\NotNow";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    dir += L"\\agents";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir;
+}
+inline unsigned long long fileTimeNow() {
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    return ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
+}
+// The live sessions. Sessions that ended without a word (their window is gone, or nothing for 12 hours) are deleted.
+inline std::vector<agents::Record> readRecords() {
+    std::vector<agents::Record> records;
+    auto dir = recordsFolder();
+    if (dir.empty()) return records;
+    auto now = fileTimeNow();
+    WIN32_FIND_DATAW found{};
+    HANDLE find = FindFirstFileW((dir + L"\\*.txt").c_str(), &found);
+    if (find == INVALID_HANDLE_VALUE) return records;
+    do {
+        auto path = dir + L"\\" + found.cFileName;
+        agents::Record r;
+        if (!agents::parseRecord(readBytes(path, 65536), r)) continue;
+        if (agents::stale(r, now) || (r.window && !IsWindow((HWND)(UINT_PTR)r.window))) {
+            DeleteFileW(path.c_str());
+            continue;
+        }
+        records.push_back(r);
+    } while (FindNextFileW(find, &found));
+    FindClose(find);
+    agents::sortForCard(records);
+    return records;
+}
+// Brings the window of a session forward (restored if minimized).
+inline void show(const agents::Record& r) {
+    HWND w = (HWND)(UINT_PTR)r.window;
+    if (!w || !IsWindow(w)) return;
+    if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
+    SetForegroundWindow(w);
+}
+inline std::wstring nameOf(const agents::Record& r) {
+    auto name = wide(agents::folderName(r.folder));
+    return name.empty() ? wide(agents::specById(r.agent) ? agents::specById(r.agent)->name : "Agent") : name;
+}
+} // namespace agentfiles

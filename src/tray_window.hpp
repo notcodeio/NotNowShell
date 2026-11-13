@@ -6,11 +6,15 @@
 static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, POINT flyout, int slot) {
     const Indicator shown = indicator; // a copy: the modules may be read again while the menu is open
     auto kind = shown.kind;
+    if (kind == Indicator::Agents) { // no menu: the card has the sessions and the connections
+        activateIndicatorAt(shown, flyout, false, slot);
+        return;
+    }
     tip.hideNow();
     tipMuted = slot;
     closeDrawer();
     HWND previous = GetForegroundWindow(); // a layout is switched for the window that had the focus
-    enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, MediaPlay, MediaNext, MediaPrevious, MediaHide, OpenTaskManager, MicOn, AgentsConnect, AgentsDisconnect, ShelfOpen, ShelfOff, Device = 100, Layout = 200, AgentRow = 300 };
+    enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, MediaPlay, MediaNext, MediaPrevious, MediaHide, OpenTaskManager, MicOn, ShelfOpen, ShelfOff, Device = 100, Layout = 200 };
     auto item = [](int id, const wchar_t* label, const std::wstring& detail = L"") {
         ui::MenuItem entry;
         entry.id = id;
@@ -68,28 +72,6 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
         items.push_back(item(OpenTaskManager, tr::pick(L"Task Manager", L"Диспетчер задач")));
     } else if (kind == Indicator::Quick || kind == Indicator::Devices) {
         items.push_back(item(OpenCard, tr::pick(L"Quick settings", L"Быстрые настройки")));
-    } else if (kind == Indicator::Agents) {
-        agentstatus::poll();
-        for (size_t k = 0; k < agentstatus::records.size() && k < 32; ++k) {
-            auto& r = agentstatus::records[k];
-            auto entry = item(AgentRow + (int)k, agentstatus::nameOf(r).c_str(), agentstatus::stateText(r.state));
-            entry.disabled = !r.window;
-            items.push_back(entry);
-        }
-        if (agentstatus::connected && agentstatus::records.empty()) {
-            ui::MenuItem none;
-            none.info = true;
-            none.label = tr::pick(L"No Claude Code sessions yet", L"Сессий Claude Code пока нет");
-            items.push_back(none);
-        }
-        if (!items.empty()) items.push_back(ui::MenuItem::line());
-        if (agentstatus::connected) items.push_back(item(AgentsDisconnect, tr::pick(L"Disconnect Claude Code", L"Отключить Claude Code")));
-        else {
-            auto entry = item(AgentsConnect, tr::pick(L"Connect Claude Code", L"Подключить Claude Code"));
-            entry.description = tr::pick(L"Adds NotNow to the Claude Code hooks; works for new sessions",
-                                         L"Добавит NotNow в хуки Claude Code; работает для новых сессий");
-            items.push_back(entry);
-        }
     } else if (kind == Indicator::Shelf) {
         items.push_back(item(ShelfOpen, tr::pick(L"Open the shelf", L"Открыть полку")));
         items.push_back(ui::MenuItem::line());
@@ -120,18 +102,6 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
     } else if (id >= Device && id - Device < (int)devices.size()) {
         audio::setDefaultOutput(devices[id - Device].id);
         SetTimer(tray, IndicatorTimer, 150, nullptr); // the module follows the new device
-    } else if (id >= AgentRow && id - AgentRow < (int)agentstatus::records.size()) {
-        agentstatus::show(agentstatus::records[id - AgentRow]);
-    } else if (id == AgentsConnect || id == AgentsDisconnect) {
-        bool on = id == AgentsConnect;
-        if (!agentstatus::connect(on))
-            receiveToast(new IncomingToast{L"NotNow Shell", L"", L"Claude Code",
-                                           tr::pick(L"Could not change the Claude Code settings (settings.json).", L"Не удалось изменить настройки Claude Code (settings.json).")});
-        else if (on)
-            receiveToast(new IncomingToast{L"NotNow Shell", L"", tr::pick(L"Claude Code connected", L"Claude Code подключён"),
-                                           tr::pick(L"New sessions show on the panel. Restart the sessions already open.",
-                                                    L"Новые сессии появятся на панели. Уже открытые сессии перезапустите.")});
-        SetTimer(tray, IndicatorTimer, 30, nullptr);
     } else if (id == ShelfOpen) {
         if (HWND shelf = shelfWindow()) PostMessageW(shelf, WM_APP + 1, (WPARAM)flyout.x, (LPARAM)flyout.y);
     } else if (id == ShelfOff) {
@@ -479,6 +449,23 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     position();
                     kick();
                 }
+                syncAgentSpin();
+                return 0;
+            }
+            if (a == AgentSpinTimer) { // the agents icon turns its ring / blinks: only its own figure changes
+                if (gameFront) {
+                    KillTimer(w, AgentSpinTimer);
+                    return 0;
+                }
+                ++agentstatus::phase;
+                bool inRow = false, onBar = false;
+                for (auto& i : indicators)
+                    if (i.kind == Indicator::Agents && (i.link == 1 || i.link == 2)) i.level = agentstatus::phase, inRow = true;
+                for (auto& i : satelliteData)
+                    if (i.kind == Indicator::Agents && (i.link == 1 || i.link == 2)) i.level = agentstatus::phase, onBar = true;
+                if (inRow) kick();
+                if (onBar) satellitesChanged();
+                if (!inRow && !onBar) syncAgentSpin();
                 return 0;
             }
             if (a == AnimTimer) {

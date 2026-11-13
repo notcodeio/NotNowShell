@@ -327,13 +327,11 @@ static bool refreshIndicators() {
         } else if (kind == Indicator::Agents) {
             agentstatus::poll();
             auto state = agents::summary(agentstatus::records);
-            i.known = agentstatus::connected;
-            i.playing = state == agents::State::Working;
-            i.muted = state == agents::State::Waiting;
-            i.charging = !agentstatus::records.empty();
-            if (i.playing || i.muted) ++agentstatus::phase; // one step a second: the eyes glance, a waiting robot blinks
-            i.level = i.playing || i.muted ? agentstatus::phase : 0; // a new step of the animation repaints
-            i.text = agentstatus::records.size() > 1 ? std::to_wstring(agentstatus::records.size()) : L"";
+            i.known = agentstatus::connected || !agentstatus::records.empty();
+            i.link = (int)state; // agents::State: 0 ready, 1 working, 2 waiting, 3 done
+            i.level = state == agents::State::Working || state == agents::State::Waiting ? agentstatus::phase : 0; // a new step of the animation repaints
+            int waiting = agents::waitingCount(agentstatus::records);
+            i.text = waiting > 0 ? std::to_wstring(waiting) : L"";
             i.tip = agentstatus::tip();
         } else if (kind == Indicator::Shelf) {
             int count = shelfCount();
