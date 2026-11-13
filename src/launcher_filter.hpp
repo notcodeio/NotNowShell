@@ -29,6 +29,7 @@ struct HelperRequest {
 static constexpr UINT_PTR ContentTimer = 8; // content search starts a moment after the last key
 static std::wstring pendingContent;
 static bool contentPending = false;
+static bool contentUnanswered = false; // the last content search got no answer in time (not the same as "found nothing")
 static std::vector<history::Record> recentFiles; // files opened from the launcher (own list: apps keep their history)
 static bool recentFilesLoaded = false;
 static std::wstring recentFilesPath() { return std::wstring(host.config) + L".files.history.ini"; }
@@ -52,11 +53,11 @@ static bool submitPinned(PTP_SIMPLE_CALLBACK callback, void* context) {
     }();
     return TrySubmitThreadpoolCallback(callback, context, &environment) != 0;
 }
-static void ensureIndexHelper() {
+static void ensureIndexHelper(bool mayAsk = true) { // mayAsk: the elevated start of the MFT index may show the UAC prompt
     if (!fileSearch || GetTickCount64() - helperStarted < 30000) return;
     helperStarted = GetTickCount64();
     auto config = new HelperRequest{host.config, helperGeneration.load()};
-    if (GetPrivateProfileIntW(L"launcher", L"fileIndexMft", 0, host.config)) config->config.insert(0, L"\x01"); // elevated start asked for
+    if (mayAsk && GetPrivateProfileIntW(L"launcher", L"fileIndexMft", 0, host.config)) config->config.insert(0, L"\x01"); // elevated start asked for
     if (!submitPinned([](PTP_CALLBACK_INSTANCE, void* context) {
             std::unique_ptr<HelperRequest> config((HelperRequest*)context);
             bool elevated = !config->config.empty() && config->config[0] == L'\x01';
@@ -81,13 +82,29 @@ static void requestFiles(const std::wstring& query, bool content = false) {
     work->generation = ++fileGeneration;
     if (!submitPinned([](PTP_CALLBACK_INSTANCE, void* context) {
             std::unique_ptr<FileReply> work((FileReply*)context);
-            work->answered = fileindex::query(work->query, work->content ? 40 : 60, work->reply, work->content, 1500,
+            // A content search may take the helper up to 8 s: the client waits a little longer than that.
+            work->answered = fileindex::query(work->query, work->content ? 40 : 60, work->reply, work->content, work->content ? 9500 : 1500,
                                               &fileGeneration, work->generation);
             std::lock_guard<std::mutex> lock(fileReplyLock);
             if (work->generation == fileGeneration && work->target == window &&
                 PostMessageW(work->target, FilesReady, 0, (LPARAM)work.get())) work.release();
         }, work))
         delete work;
+}
+// The decimal sign of the user's own number format (the calculator answers the way a spreadsheet of theirs would).
+static wchar_t decimalMark() {
+    wchar_t sign[8]{};
+    if (GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SDECIMAL, sign, 8) > 1 && sign[0] && !sign[1]) return sign[0];
+    return L'.';
+}
+// An unchecked answer to an older query must not be opened for the new one: while the reply is on its way the file rows
+// are held to the new text by name (a longer query only narrows the list), and Enter never runs the typed text meanwhile.
+static bool filesStale = false;
+// A recent file is checked only on a fixed disk: a dead network folder or an unplugged stick can block for seconds.
+static bool cheapToCheck(const std::wstring& path) {
+    if (path.size() < 3 || path[1] != L':') return false;
+    wchar_t root[4] = {path[0], L':', L'\\', 0};
+    return GetDriveTypeW(root) == DRIVE_FIXED;
 }
 static void filter(bool keepSelection) {
     std::wstring preservedTarget;
@@ -109,18 +126,27 @@ static void filter(bool keepSelection) {
     int only = 0;
     std::wstring fileText = raw;
     specials.clear();
-    if (raw.size() >= 2 && (raw[0] == L'c' || raw[0] == L'C') && raw[1] == L' ') { // "c text": file contents
+    filesStale = false;
+    // "c text" searches contents unless "c text" is itself the start of a program name ("C Cleaner"); a lone "c " is a plain query.
+    bool contentPrefix = !lq::contentText(raw).empty();
+    if (contentPrefix && renameTab < 0 && tabKind() == CatAll) {
+        auto whole = searchFold(raw);
+        for (auto& app : apps)
+            if (!app.hidden && !systemRow(app) && appMatch(app.folded, whole) >= 1000) { contentPrefix = false; break; }
+    }
+    if (contentPrefix) { // "c text": file contents
         only = 5;
         fileText = raw.substr(2);
-    } else if (raw.size() > 2 && raw[0] == L'?' && raw[1] == L' ') { // "? text": web search only
+    } else if (!lq::webText(raw).empty()) { // "? text" and "?text": web search only
         only = 4;
         fileText.clear();
+        auto webText = lq::webText(raw);
         App web;
         web.special = 2;
-        web.target = lq::webUrl(webPattern, raw.substr(2));
+        web.target = lq::webUrl(webPattern, webText);
         // the row names the engine the query goes to ("Search Google: …"); a custom address has no name to show
         web.name = (webEngineName.empty() ? std::wstring(tr::pick(L"Search the web for ", L"Искать в сети: "))
-                                          : std::wstring(tr::pick(L"Search ", L"Искать в ")) + webEngineName + L": ") + raw.substr(2);
+                                          : std::wstring(tr::pick(L"Search ", L"Искать в ")) + webEngineName + L": ") + webText;
         web.folded = searchFold(web.name);
         web.detail = tr::pick(L"Web search · Enter opens the browser", L"Веб-поиск · Enter открывает браузер");
         if (!web.target.empty()) specials.push_back(std::move(web));
@@ -143,10 +169,11 @@ static void filter(bool keepSelection) {
         if (lq::convert(raw, converted)) add(1, L"= " + converted, converted, copies(L"Calculator", L"Калькулятор"));
         else if (lq::percent(raw, answer)) add(1, L"= " + answer, answer, copies(L"Percentage", L"Проценты"));
         else if (lq::whenIs(raw, now, tr::russian(), answer)) add(1, answer, answer, copies(L"Date", L"Дата"));
-        else if (lq::Calculator::evaluate(raw, value)) {
-            answer = lq::formatNumber(value);
+        else if (bool divisionByZero = false; lq::Calculator::evaluate(raw, value, &divisionByZero)) {
+            answer = lq::formatNumber(value, decimalMark());
             add(1, L"= " + answer, answer, copies(L"Calculator", L"Калькулятор"));
-        }
+        } else if (divisionByZero)
+            add(3, tr::pick(L"Division by zero", L"Деление на ноль"), L"", tr::pick(L"Calculator", L"Калькулятор"));
         if (lq::emojiQuery(raw, emojiWords))
             for (auto* e : lq::emojiFind(emojiWords)) {
                 std::wstring label; // the first key word in the script of the interface
@@ -171,6 +198,7 @@ static void filter(bool keepSelection) {
         auto marker = L"\x01" + fileText;
         contentPending = hitsQuery != marker;
         if (contentPending) {
+            contentUnanswered = false;
             pendingContent = fileText;
             SetTimer(window, ContentTimer, 350, nullptr);
         }
@@ -178,6 +206,7 @@ static void filter(bool keepSelection) {
         App row;
         row.special = 3;
         row.name = contentPending ? std::wstring(tr::pick(L"Searching file contents…", L"Ищу в содержимом файлов…"))
+                   : contentUnanswered ? std::wstring(tr::pick(L"The search did not finish: try a more exact word", L"Поиск не успел закончиться: уточните слово"))
                    : std::wstring(tr::pick(L"Nothing found in file contents", L"В содержимом файлов ничего не найдено"));
         row.detail = tr::pick(L"Text files in your folders · c text", L"Текстовые файлы в ваших папках · c текст");
         row.folded = searchFold(row.name);
@@ -185,7 +214,10 @@ static void filter(bool keepSelection) {
     } else if (wantFiles) {
         contentPending = false;
         KillTimer(window, ContentTimer);
-        if (hitsQuery != fileText) requestFiles(fileText);
+        if (hitsQuery != fileText) {
+            filesStale = true;
+            requestFiles(fileText);
+        }
     } else {
         contentPending = false;
         KillTimer(window, ContentTimer);
@@ -207,8 +239,11 @@ static void filter(bool keepSelection) {
             std::stable_sort(newest.begin(), newest.end(), [](auto& a, auto& b) { return a.last > b.last; });
             for (auto& r : newest) {
                 if (hits.size() >= 30) break;
-                auto attributes = GetFileAttributesW(r.target.c_str());
-                if (attributes == INVALID_FILE_ATTRIBUTES) continue;
+                DWORD attributes = 0;
+                if (cheapToCheck(r.target)) {
+                    attributes = GetFileAttributesW(r.target.c_str());
+                    if (attributes == INVALID_FILE_ATTRIBUTES) continue;
+                }
                 App hit;
                 auto cut = r.target.find_last_of(L'\\');
                 hit.name = r.target.substr(cut == std::wstring::npos ? 0 : cut + 1);
@@ -240,6 +275,8 @@ static void filter(bool keepSelection) {
         if (startPage && !apps[i].pinned && !apps[i].last) continue;
         auto s = appMatch(apps[i].folded, query);
         if (!apps[i].aliasFolded.empty()) s = std::max(s, appMatch(apps[i].aliasFolded, query));
+        // What is used often and lately beats a shorter name that merely matches as well ("c" → Command Prompt, not Chess).
+        if (s >= 1000 && !browsing) s += lq::usageBonus(apps[i].uses, apps[i].last != 0);
         // A Windows settings page has a long list of synonyms: only a real substring hit counts, not a loose letter match.
         bool page = apps[i].target.size() > 12 && apps[i].target.rfind(L"ms-settings:", 0) == 0;
         if (page && !browsing && s < 1000) s = -1;
@@ -254,20 +291,40 @@ static void filter(bool keepSelection) {
         if (apps[a.second].last != apps[b.second].last) return apps[a.second].last > apps[b.second].last;
         return apps[a.second].uses > apps[b.second].uses;
     });
+    // The index of file names is still being built: an empty answer is not "nothing found". Shown after everything else.
+    size_t buildingRow = SIZE_MAX;
+    if (wantFiles && !filesStale && fileState == 1 && hits.empty() && hitsQuery == fileText) {
+        App row;
+        row.special = 3;
+        row.name = tr::pick(L"Building the file index…", L"Индекс файлов ещё строится…");
+        row.detail = tr::pick(L"Files will appear here in a few minutes", L"Файлы появятся здесь через несколько минут");
+        row.folded = searchFold(row.name);
+        buildingRow = specials.size();
+        specials.push_back(std::move(row));
+    }
     results.clear();
-    for (size_t i = 0; i < specials.size(); ++i) results.push_back(apps.size() + hits.size() + i);
+    // A program that matches the typed text for real ("notes", "today") stays above the helper rows of the calculator and the notes.
+    bool appFirst = !scored.empty() && !only && scored[0].first >= 1000 && !specials.empty() && specials[0].special != 2;
+    for (size_t i = 0; i < specials.size(); ++i)
+        if (i != buildingRow) results.push_back(apps.size() + hits.size() + i);
     // With files on the way the apps keep the first rows (at most a handful) and the files follow.
     size_t appLimit = wantFiles && !only ? 8 : startPage ? 12 : 300;
+    size_t shownApps = 0;
     for (auto p : scored) {
-        results.push_back(p.second);
+        results.insert(results.begin() + (appFirst && shownApps == 0 ? 0 : results.size()), p.second);
+        ++shownApps;
         if (results.size() <= (size_t)maxResults) requestIcon(apps[p.second].target);
         if (results.size() >= appLimit + specials.size()) break;
     }
+    auto staleText = filesStale ? searchFold(fileText) : std::wstring();
+    auto answersNow = [&](const App& hit) { return lq::answersText(searchFold(hit.target), staleText); }; // every word is in the name or the folder
     if (wantFiles || wantContent || recentView)
         for (size_t i = 0; i < hits.size() && results.size() < 300; ++i) {
+            if (filesStale && !answersNow(hits[i])) continue; // an answer to an older query
             results.push_back(apps.size() + i);
             if (results.size() <= (size_t)maxResults) requestIcon(hits[i].target);
         }
+    if (buildingRow != SIZE_MAX) results.push_back(apps.size() + hits.size() + buildingRow);
     if (keepSelection && !preservedTarget.empty()) {
         bool found = false;
         for (size_t i = 0; i < results.size(); ++i) {
@@ -311,12 +368,12 @@ static std::wstring notesPath() {
     CoTaskMemFree(folder);
     return path;
 }
-static void saveNote(const std::wstring& text) {
+static void saveNote(const std::wstring& text) { // empty text: the file is only created, with no entry that says nothing
     auto path = notesPath();
     if (path.empty()) return;
     SYSTEMTIME clock;
     GetLocalTime(&clock);
-    auto line = lq::noteLine({clock.wYear, clock.wMonth, clock.wDay, clock.wHour, clock.wMinute}, text);
+    auto line = text.empty() ? std::wstring() : lq::noteLine({clock.wYear, clock.wMonth, clock.wDay, clock.wHour, clock.wMinute}, text);
     std::string utf8((size_t)WideCharToMultiByte(CP_UTF8, 0, line.c_str(), (int)line.size(), nullptr, 0, nullptr, nullptr), '\0');
     WideCharToMultiByte(CP_UTF8, 0, line.c_str(), (int)line.size(), utf8.data(), (int)utf8.size(), nullptr, nullptr);
     HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);

@@ -734,6 +734,9 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         OutputDebugStringW(L"NotNow Shell: launcher hotkey unavailable; open it from the panel.\n");
     applyNightLight();
     startClipboardWatcher();
+    // The MFT index asks for administrator rights: the prompt belongs to the start of the shell, not to the first search hotkey.
+    if (GetPrivateProfileIntW(L"launcher", L"fileIndex", 1, host.config) && GetPrivateProfileIntW(L"launcher", L"fileIndexMft", 0, host.config))
+        ensureIndexHelper();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {

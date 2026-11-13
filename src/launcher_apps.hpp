@@ -194,6 +194,18 @@ static void acceptScan(UINT_PTR generation) {
 }
 // Rebuilds the visible index from cached shortcuts, INI entries, built-in actions
 // and the last Store index. Cheap: no file system scan.
+// Names the system programs are known by in the other language: "calc" finds Калькулятор, "блокнот" finds Notepad.
+static std::wstring knownAlias(const std::wstring& target) {
+    static const std::pair<const wchar_t*, const wchar_t*> table[] = {
+        {L"windowscalculator", L"Calculator calc калькулятор"}, {L"calc.exe", L"Calculator calc калькулятор"},
+        {L"notepad", L"Notepad блокнот"}, {L"mspaint", L"Paint пейнт рисование"}, {L"windowspaint", L"Paint пейнт рисование"},
+        {L"snippingtool", L"Snipping Tool ножницы скриншот"}, {L"taskmgr", L"Task Manager диспетчер задач"},
+        {L"cmd.exe", L"Command Prompt командная строка"}, {L"control.exe", L"Control Panel панель управления"}};
+    auto lowered = searchFold(target);
+    for (auto& entry : table)
+        if (lowered.find(entry.first) != std::wstring::npos) return entry.second;
+    return {};
+}
 static void compose() {
     apps = shortcuts;
     wchar_t entries[16384];
@@ -286,6 +298,7 @@ static void compose() {
     };
     for (auto& app : apps) {
         app.folded = searchFold(app.name);
+        if (app.alias.empty()) app.alias = knownAlias(app.target);
         app.aliasFolded = searchFold(app.alias);
         app.category = app.game || listedGame(app.folded) ? CatGames : CatApps;
         for (auto& entry : recent)
@@ -295,7 +308,7 @@ static void compose() {
                 break;
             }
     }
-    filter();
+    filter(true); // a rescan that ends while a row is chosen keeps the choice (Enter must open what was selected)
 }
 static void indexApps() {
     if (indexed) return;

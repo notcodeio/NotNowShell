@@ -20,7 +20,7 @@ struct PipeDeadline {
     const std::atomic<unsigned>* generation;
     unsigned expected;
     explicit PipeDeadline(DWORD timeout, const std::atomic<unsigned>* value = nullptr, unsigned mine = 0)
-        : end(GetTickCount64() + std::min<DWORD>(timeout, 2000)), generation(value), expected(mine) {}
+        : end(GetTickCount64() + std::min<DWORD>(timeout, 10000)), generation(value), expected(mine) {}
     DWORD left() const {
         if (generation && generation->load() != expected) return 0;
         auto now = GetTickCount64();

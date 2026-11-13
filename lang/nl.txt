@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	Pijltjestoetsen wijzigen het volume, M dem
 Mute or unmute	Dempen of dempen opheffen
 Welcome to NotNow Shell	Welkom bij NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Een shell die zich aan u aanpast: vensters schikken zichzelf en alles wat u nodig heeft, is één toets verwijderd.
-Start typing and find anything: programs, files and settings.	Begin te typen en vind alles: programma's, bestanden en instellingen.
+Start typing and find anything: programs and files.	Begin te typen en vind alles: programma's en bestanden.
 Panel	Paneel
 Right-click → Edit panel	Rechtsklik → Paneel bewerken
 Themes	Thema's
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Een klik op de knop van
 Show the windows of every workspace on the panel.	De vensters van elke werkruimte in het paneel tonen.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Sneltoetsen met cijfers 1…9 drukken op de eerste negen knoppen van het paneel.
 One search box for programs, files and sums.	Eén zoekvak voor programma's, bestanden en berekeningen.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Druk op de zoektoets, typ een paar letters en druk op Enter. Het vindt programma's, bestanden en instellingen en kan ook rekenen. Nooit meer zoeken door menu's.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Druk op de zoektoets, typ een paar letters en druk op Enter. Het vindt programma's en bestanden en kan ook rekenen. Nooit meer zoeken door menu's.
 Open search	Zoeken openen
 Run a command from search	Een opdracht uitvoeren via zoeken
 Open the clipboard history	Klembordgeschiedenis openen
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Dit is geen NotNow-instellingenbestand
 Could not write the settings file	Instellingenbestand kon niet worden geschreven
 Help	Help
 Your settings	Uw instellingen
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Snelle voorvertoning: druk op Spatie bij een bestand en het ligt voor u.\nKnipprogramma: schermafbeeldingen, GIF's en schermopname.
+Scissors: screenshots, GIFs and screen recording.	Knipprogramma: schermafbeeldingen, GIF's en schermopname.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Jouw paneel, jouw regels: verplaats het naar elke rand, rek het uit, verberg pictogrammen, groepeer ze in eilanden, kies je eigen lettertype en kleuren.
 YOUR PANEL, YOUR WAY	JOUW PANEEL, JOUW MANIER
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klik met rechts op een lege plek van het paneel en kies ‘Paneel bewerken’. Alles hieronder doe je daar en je ziet het resultaat meteen.

@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	As setas ajustam o volume, M silencia
 Mute or unmute	Silenciar ou ativar o som
 Welcome to NotNow Shell	Bem-vindo ao NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Um shell que se adapta a você: as janelas se organizam sozinhas e tudo o que você precisa está a uma tecla de distância.
-Start typing and find anything: programs, files and settings.	Comece a digitar e encontre tudo: programas, arquivos e configurações.
+Start typing and find anything: programs and files.	Comece a digitar e encontre tudo: programas e arquivos.
 Panel	Painel
 Right-click → Edit panel	Botão direito → Editar painel
 Themes	Temas
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Clicar no botão da jan
 Show the windows of every workspace on the panel.	Mostrar no painel as janelas de todas as áreas de trabalho.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Atalhos com os dígitos 1…9 acionam os nove primeiros botões do painel.
 One search box for programs, files and sums.	Uma só caixa de pesquisa para programas, arquivos e contas.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Pressione a tecla de pesquisa, digite algumas letras e aperte Enter. Ela encontra programas, arquivos e configurações, e também faz contas. Chega de procurar em menus.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Pressione a tecla de pesquisa, digite algumas letras e aperte Enter. Ela encontra programas e arquivos, e também faz contas. Chega de procurar em menus.
 Open search	Abrir a pesquisa
 Run a command from search	Executar um comando pela pesquisa
 Open the clipboard history	Abrir o histórico da Área de Transferência
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Este não é um arquivo de configurações do
 Could not write the settings file	Não foi possível gravar o arquivo de configurações
 Help	Ajuda
 Your settings	Suas configurações
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Visualização rápida: pressione Espaço em um arquivo e ele aparece na sua frente.\nRecorte: capturas de tela, GIFs e gravação de tela.
+Scissors: screenshots, GIFs and screen recording.	Recorte: capturas de tela, GIFs e gravação de tela.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Seu painel, suas regras: mova para qualquer borda, estique, oculte ícones, agrupe em ilhas, escolha sua fonte e suas cores.
 YOUR PANEL, YOUR WAY	SEU PAINEL, DO SEU JEITO
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Clique com o botão direito em um espaço vazio do painel e escolha “Editar painel”. Tudo abaixo é feito lá e o resultado aparece na hora.

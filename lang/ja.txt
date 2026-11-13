@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	矢印キーで音量を変更、M でミ�
 Mute or unmute	ミュートとミュート解除
 Welcome to NotNow Shell	NotNow Shell へようこそ
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	あなたに合わせるシェル。ウィンドウは自動的に整列し、必要なものはキー 1 つで開けます。
-Start typing and find anything: programs, files and settings.	入力するだけで、プログラム、ファイル、設定を何でも見つけられます。
+Start typing and find anything: programs and files.	入力するだけで、プログラムやファイルを何でも見つけられます。
 Panel	パネル
 Right-click → Edit panel	右クリック → パネルを編集
 Themes	テーマ
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	アクティブなウ�
 Show the windows of every workspace on the panel.	すべてのワークスペースのウィンドウをパネルに表示します。
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	数字 1…9 のショートカットで、パネルの最初の 9 個のボタンを押します。
 One search box for programs, files and sums.	プログラム、ファイル、計算を 1 つの検索ボックスで。
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	検索キーを押し、数文字入力して Enter を押します。プログラム、ファイル、設定を見つけ、計算もできます。メニューを探し回る必要はありません。
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	検索キーを押し、数文字入力して Enter を押します。プログラムやファイルを見つけ、計算もできます。メニューを探し回る必要はありません。
 Open search	検索を開く
 Run a command from search	検索からコマンドを実行
 Open the clipboard history	クリップボードの履歴を開く
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	NotNow の設定ファイルではありま�
 Could not write the settings file	設定ファイルを書き込めませんでした
 Help	ヘルプ
 Your settings	あなたの設定
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	クイック プレビュー: ファイルで Space を押すとすぐ表示。\n切り取り: スクリーンショット、GIF、画面録画。
+Scissors: screenshots, GIFs and screen recording.	切り取り: スクリーンショット、GIF、画面録画。
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	パネルは自由自在：好きな端へ移動、引き伸ばし、アイコンを隠し、島にまとめ、フォントと色も自分好みに。
 YOUR PANEL, YOUR WAY	パネルを自分流に
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	パネルの空いている場所を右クリックして「パネルを編集」を選びます。以下はすべてそこで行え、結果はすぐに見えます。

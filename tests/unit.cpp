@@ -1206,6 +1206,33 @@ int main() {
         check(!calc(L"2024") && !calc(L"7zip") && !calc(L"1/0") && !calc(L"(1+2") && !calc(L"dota 2") && !calc(L"") && !calc(L"2+"),
               "plain numbers, names, division by zero and broken input are not calculations");
         check(lq::formatNumber(2.5) == L"2.5" && lq::formatNumber(8) == L"8" && lq::formatNumber(1.0 / 3) == L"0.3333333333", "number formatting");
+        // launcher QA fixes (R13, R20, R87, R17)
+        check(calc(L"-2^2") && v == -4 && calc(L"2^-1") && v == 0.5 && calc(L"(-2)^2") && v == 4 && calc(L"2*-3") && v == -6, "calculator: minus binds weaker than ^");
+        check(!calc(L"e") && !calc(L"pi") && !calc(L"π") && calc(L"e*2") && calc(L"sqrt(2)"), "calculator: a bare constant is a program name, not a calculation");
+        check(!calc(L"12-05-2026") && !calc(L"2026-05-12") && !calc(L"555-1234") && !calc(L"8-800-555-35-35") && calc(L"10-5") && v == 5 && calc(L"100 - 25") && v == 75,
+              "calculator: dates and phone numbers are not sums");
+        {
+            bool zero = false;
+            check(!lq::Calculator::evaluate(L"5/0", v, &zero) && zero && !lq::Calculator::evaluate(L"5+", v, &zero) && !zero && lq::Calculator::evaluate(L"6/3", v, &zero) && !zero,
+                  "calculator: division by zero is reported, other failures are not");
+        }
+        check(lq::formatNumber(2.5, L',') == L"2,5" && lq::formatNumber(-0.25, L',') == L"-0,25" && lq::formatNumber(1000, L',') == L"1000", "number formatting with the user's decimal sign");
+        {
+            std::wstring big;
+            check(lq::convert(L"5 КМ в М", big) && big == L"5000 м", "units: capital Cyrillic letters");
+        }
+        check(fileindex::foldText(L"Łódź") == fileindex::foldText(L"łódź") && fileindex::foldText(L"Їжа") == fileindex::foldText(L"їжа") &&
+                  fileindex::foldText(L"Šablona") == L"šablona" && fileindex::foldText(L"İstanbul") == L"istanbul" && fileindex::foldText(L"Ґанок") == L"ґанок" &&
+                  fileindex::foldText(L"Ёлка") == fileindex::foldText(L"елка") && fileindex::foldText(L"ŁÓDŹ") == L"łódź" && fileindex::foldText(L"Ĺ") == L"ĺ",
+              "file index folds capitals of Ukrainian, Polish, Czech and Turkish names");
+        check(lq::contentText(L"c договор") == L"договор" && lq::contentText(L"C x") == L"x" && lq::contentText(L"c ").empty() && lq::contentText(L"c   ").empty() &&
+                  lq::contentText(L"cx").empty() && lq::contentText(L"c").empty(),
+              "launcher: the c prefix needs text after it");
+        check(lq::webText(L"? кошки") == L"кошки" && lq::webText(L"?кошки") == L"кошки" && lq::webText(L"? ").empty() && lq::webText(L"?").empty() && lq::webText(L"a?b").empty(),
+              "launcher: web search with or without a space after the question mark");
+        check(lq::answersText(L"c:/docs/report2.txt", L"report2") && !lq::answersText(L"c:/docs/report.txt", L"report2") && lq::answersText(L"c:/docs/a b.txt", L"docs b") && !lq::answersText(L"x", L" "),
+              "launcher: a row of an older answer is kept only while it fits the new text");
+        check(lq::usageBonus(0, false) == 0 && lq::usageBonus(0, true) == 30 && lq::usageBonus(3, true) == 66 && lq::usageBonus(500, true) == 150, "launcher: usage bonus grows with launches and stays bounded");
         std::wstring out;
         check(lq::convert(L"5 km to mi", out) && out.rfind(L"3.10685", 0) == 0 && out.find(L" mi") != std::wstring::npos, "km to miles");
         check(lq::convert(L"100 f в c", out) && out.rfind(L"37.77", 0) == 0, "Fahrenheit to Celsius, Russian link word");

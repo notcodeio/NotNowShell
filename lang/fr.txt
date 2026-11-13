@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	Les flèches règlent le volume, M coupe l
 Mute or unmute	Couper ou rétablir le son
 Welcome to NotNow Shell	Bienvenue dans NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Une interface qui s’adapte à vous : les fenêtres se placent toutes seules et tout ce qu’il vous faut est à une touche.
-Start typing and find anything: programs, files and settings.	Commencez à taper pour tout trouver : programmes, fichiers et paramètres.
+Start typing and find anything: programs and files.	Commencez à taper pour tout trouver : programmes et fichiers.
 Panel	Panneau
 Right-click → Edit panel	Clic droit → Modifier le panneau
 Themes	Thèmes
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Un clic sur le bouton d
 Show the windows of every workspace on the panel.	Afficher sur le panneau les fenêtres de tous les bureaux.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Les raccourcis avec les chiffres 1…9 activent les neuf premiers boutons du panneau.
 One search box for programs, files and sums.	Une seule zone de recherche pour programmes, fichiers et calculs.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Appuyez sur la touche de recherche, tapez quelques lettres puis Entrée. Elle trouve programmes, fichiers et paramètres, et fait aussi des calculs. Plus besoin de fouiller dans les menus.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Appuyez sur la touche de recherche, tapez quelques lettres puis Entrée. Elle trouve programmes et fichiers, et fait aussi des calculs. Plus besoin de fouiller dans les menus.
 Open search	Ouvrir la recherche
 Run a command from search	Exécuter une commande depuis la recherche
 Open the clipboard history	Ouvrir l’historique du presse-papiers
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Ce n'est pas un fichier de paramètres NotNow
 Could not write the settings file	Impossible d'écrire le fichier de paramètres
 Help	Aide
 Your settings	Vos paramètres
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Aperçu rapide : appuyez sur Espace sur un fichier pour le voir.\nCapture : captures d’écran, GIF et enregistrement d’écran.
+Scissors: screenshots, GIFs and screen recording.	Capture : captures d’écran, GIF et enregistrement d’écran.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Votre panneau, vos règles : déplacez-le sur n’importe quel bord, étirez-le, masquez des icônes, groupez-les en îlots, choisissez votre police et vos couleurs.
 YOUR PANEL, YOUR WAY	VOTRE PANNEAU, À VOTRE FAÇON
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Faites un clic droit sur un espace vide du panneau et choisissez « Modifier le panneau ». Tout ce qui suit se fait là, le résultat est immédiat.

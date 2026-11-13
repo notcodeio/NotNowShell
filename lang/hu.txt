@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	A nyílbillentyűk módosítják a hanger�
 Mute or unmute	Némítás vagy feloldás
 Welcome to NotNow Shell	Üdvözli a NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Felület, amely alkalmazkodik Önhöz: az ablakok maguktól a helyükre kerülnek, és minden, amire szüksége van, egy billentyűnyomásra van.
-Start typing and find anything: programs, files and settings.	Kezdjen el gépelni, és megtalál mindent: programokat, fájlokat és beállításokat.
+Start typing and find anything: programs and files.	Kezdjen el gépelni, és megtalál mindent: programokat és fájlokat.
 Panel	Panel
 Right-click → Edit panel	Jobb kattintás → Panel szerkesztése
 Themes	Témák
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Az aktív ablak gombjá
 Show the windows of every workspace on the panel.	Minden munkaterület ablakainak megjelenítése a panelen.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Az 1…9 számjegyes billentyűkombinációk a panel első kilenc gombját nyomják meg.
 One search box for programs, files and sums.	Egy keresőmező programokhoz, fájlokhoz és számításokhoz.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Nyomja meg a keresés billentyűt, írjon be néhány betűt, és nyomjon Entert. Programokat, fájlokat és beállításokat talál, sőt számol is. Nem kell többé menükben keresgélni.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Nyomja meg a keresés billentyűt, írjon be néhány betűt, és nyomjon Entert. Programokat és fájlokat talál, sőt számol is. Nem kell többé menükben keresgélni.
 Open search	Keresés megnyitása
 Run a command from search	Parancs futtatása a keresőből
 Open the clipboard history	Vágólap-előzmények megnyitása
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Ez nem NotNow beállításfájl
 Could not write the settings file	A beállításfájl nem írható
 Help	Súgó
 Your settings	Az Ön beállításai
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Gyors előnézet: nyomja meg a szóközt egy fájlon, és máris előtte van.\nKivágóeszköz: képernyőképek, GIF-ek és képernyőfelvétel.
+Scissors: screenshots, GIFs and screen recording.	Kivágóeszköz: képernyőképek, GIF-ek és képernyőfelvétel.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	A te paneled, a te szabályaid: vidd bármelyik szélre, nyújtsd, rejtsd el az ikonokat, csoportosítsd szigetekbe, válassz saját betűtípust és színeket.
 YOUR PANEL, YOUR WAY	A TE PANELED, A TE MÓDODON
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Kattints jobb gombbal a panel egy üres részére, és válaszd a „Panel szerkesztése” parancsot. Minden alábbi ott történik, az eredmény azonnal látszik.

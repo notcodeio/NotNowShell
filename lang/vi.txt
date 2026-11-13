@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	Phím mũi tên đổi âm lượng, M t�
 Mute or unmute	Tắt hoặc bật tiếng
 Welcome to NotNow Shell	Chào mừng đến với NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Một shell thích ứng với bạn: cửa sổ tự vào đúng vị trí, và mọi thứ bạn cần chỉ cách một phím bấm.
-Start typing and find anything: programs, files and settings.	Bắt đầu gõ để tìm mọi thứ: chương trình, tệp và cài đặt.
+Start typing and find anything: programs and files.	Bắt đầu gõ để tìm mọi thứ: chương trình và tệp.
 Panel	Thanh
 Right-click → Edit panel	Nhấp chuột phải → Chỉnh sửa thanh
 Themes	Giao diện
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Nhấp vào nút của 
 Show the windows of every workspace on the panel.	Hiện cửa sổ của mọi màn hình ảo trên thanh.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Phím tắt với chữ số 1…9 bấm chín nút đầu tiên trên thanh.
 One search box for programs, files and sums.	Một ô tìm kiếm cho chương trình, tệp và phép tính.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Nhấn phím tìm kiếm, gõ vài chữ cái rồi nhấn Enter. Nó tìm chương trình, tệp và cài đặt, và còn tính toán nữa. Không cần lục tìm trong menu nữa.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Nhấn phím tìm kiếm, gõ vài chữ cái rồi nhấn Enter. Nó tìm chương trình và tệp, và còn tính toán nữa. Không cần lục tìm trong menu nữa.
 Open search	Mở tìm kiếm
 Run a command from search	Chạy lệnh từ tìm kiếm
 Open the clipboard history	Mở lịch sử bảng nhớ tạm
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Đây không phải tệp cài đặt NotNow
 Could not write the settings file	Không thể ghi tệp cài đặt
 Help	Trợ giúp
 Your settings	Cài đặt của bạn
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Xem nhanh: nhấn Space trên tệp là xem ngay.\nKéo cắt: ảnh chụp, GIF và quay màn hình.
+Scissors: screenshots, GIFs and screen recording.	Kéo cắt: ảnh chụp, GIF và quay màn hình.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Thanh của bạn, quy tắc của bạn: chuyển đến mọi cạnh, kéo dài, ẩn biểu tượng, gom thành các đảo, chọn phông chữ và màu riêng.
 YOUR PANEL, YOUR WAY	THANH CỦA BẠN, THEO Ý BẠN
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Bấm chuột phải vào chỗ trống trên thanh rồi chọn “Chỉnh sửa thanh”. Mọi thứ dưới đây làm ở đó và thấy kết quả ngay.

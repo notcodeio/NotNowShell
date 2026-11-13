@@ -1,10 +1,21 @@
 #pragma once
 // Part of launcher.cpp: result execution, launcher opening, settings page and item text drawing
-static void execute() {
+// "Copied": a copied result closes the window only after a moment, so the footer can say what happened.
+static constexpr UINT_PTR CopiedTimer = 10;
+static bool copiedFlash = false;
+// `administrator`: Ctrl+Shift+Enter and the menu item run a program with the elevation prompt, as in the Start menu.
+static void execute(bool administrator = false) {
+    if (!results.empty() && selected >= (int)results.size()) selected = 0;
     if (!results.empty() && entry(results[selected]).special) {
         auto row = entry(results[selected]); // a copy
         if (row.special == 3) return; // a status row
-        if (row.special == 1 || row.special == 6) copyText(row.target);
+        if (row.special == 1 || row.special == 6) {
+            copyText(row.target);
+            copiedFlash = true;
+            SetTimer(window, CopiedTimer, 700, nullptr);
+            InvalidateRect(window, nullptr, FALSE);
+            return;
+        }
         else if (row.special == 4) saveNote(row.target);
         else if (row.special == 5) {
             auto path = notesPath();
@@ -56,7 +67,7 @@ static void execute() {
             auto activation = L"--activate \"" + target.substr(6) + L"\" --language " + tr::code();
             launched = run(window, L"NotNowApps.exe", activation.c_str());
         } else
-            launched = run(window, target);
+            launched = run(window, target, nullptr, administrator ? L"runas" : L"open");
         if (launched && GetPrivateProfileIntW(L"launcher", L"history", 1, host.config)) {
             history::record(recent, target);
             history::save(std::wstring(host.config) + L".history.ini", recent);
@@ -70,9 +81,22 @@ static void execute() {
                         }
         }
     } else {
+        // Nothing matched: the typed text is run as a command, but only on the "All" tab, where the window says so, and
+        // not while an answer of the file index is still on its way (it may be exactly the file that was meant).
         auto s = queryText();
-        if (!s.empty()) {
+        if (!s.empty() && tabKind() == CatAll && !filesStale && !contentPending) {
             // Explicit input may be a URL, executable, or quoted command with arguments.
+            std::wstring whole = s;
+            while (!whole.empty() && iswspace(whole.back())) whole.pop_back();
+            // An unquoted path with spaces (drive, folder with a space in it) is one file, not a program and its arguments.
+            if (whole.size() > 3 && whole[1] == L':' && whole[2] == L'\\' && whole[0] != L'"' && whole.find(L' ') != std::wstring::npos) {
+                wchar_t root[4] = {whole[0], L':', L'\\', 0};
+                if (GetDriveTypeW(root) != DRIVE_REMOTE && GetFileAttributesW(whole.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    run(window, whole);
+                    hideWindow();
+                    return;
+                }
+            }
             int argc = 0;
             auto argv = CommandLineToArgvW(s.c_str(), &argc);
             if (argv && argc) {
@@ -85,7 +109,8 @@ static void execute() {
                 run(window, file, args.empty() ? nullptr : args.c_str()); // worker thread; a failure comes back as EV_LAUNCH_FAILED
             }
             if (argv) LocalFree(argv);
-        }
+        } else if (!s.empty())
+            return; // the window stays: nothing was run
     }
     hideWindow();
 }
@@ -99,11 +124,22 @@ static void open(bool force = false) {
     if (indexed && (memoryActionsIncluded != tilememory::enabled(host.config) || ribbonActionsIncluded != ribbonActionsEnabled() ||
         groupActionsIncluded != (ini(host.config,L"windows",L"layout")==L"groups" && GetPrivateProfileIntW(L"modules",L"windows",1,host.config)))) compose();
     indexApps();
-    ensureIndexHelper();
+    ensureIndexHelper(false); // the elevation prompt of the MFT index belongs to the start of the shell, not to the hotkey
+    // The screen of the window being worked in (the keyboard way: the mouse may rest on the other screen); the desktop, the
+    // taskbar and an empty desktop have no say, then the cursor decides.
     POINT pt;
     GetCursorPos(&pt);
+    HMONITOR monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    if (HWND active = GetForegroundWindow(); active && active != window && IsWindowVisible(active) && !IsIconic(active)) {
+        wchar_t name[40]{};
+        GetClassNameW(active, name, 40);
+        if (_wcsicmp(name, L"Progman") && _wcsicmp(name, L"WorkerW") && _wcsicmp(name, L"Shell_TrayWnd") && _wcsicmp(name, L"Shell_SecondaryTrayWnd"))
+            monitor = MonitorFromWindow(active, MONITOR_DEFAULTTONEAREST);
+    }
     MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi);
+    GetMonitorInfoW(monitor, &mi);
+    copiedFlash = false;
+    KillTimer(window, CopiedTimer);
     renameTab = -1;
     loadTabs();
     tab = 0;
@@ -131,6 +167,7 @@ static void openSettings(int group) {
 }
 // Footer: the keys that matter for the selected row.
 static std::wstring hintText() {
+    if (copiedFlash) return tr::pick(L"Copied to the clipboard", L"Скопировано в буфер обмена");
     if (renameTab >= 0) return tr::pick(L"Type a name · Enter save · Esc cancel", L"Введите имя · Enter сохранить · Esc отмена");
     if (plusOver) return tabsFull() ? tr::pick(L"No room for more tabs", L"Для новых вкладок нет места") : tr::pick(L"New tab · Ctrl+T", L"Новая вкладка · Ctrl+T");
     if (terminalOver) return tr::pick(L"Terminal · Ctrl+Shift+T · right click: as administrator", L"Терминал · Ctrl+Shift+T · правый клик: от администратора");

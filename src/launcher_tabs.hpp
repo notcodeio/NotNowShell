@@ -215,7 +215,7 @@ static void appMenu(size_t index, POINT at) {
     App app = onApp ? entry(results[index]) : App{}; // a copy: compose() rebuilds the list
     bool file = onApp && app.target.find(L'\\') != std::wstring::npos && app.target.rfind(L"store:", 0) != 0 &&
                 app.target.rfind(L"action:", 0) != 0 && GetFileAttributesW(app.target.c_str()) != INVALID_FILE_ATTRIBUTES;
-    enum { Open = 1, Pin, Hide, Locate, Remove, Add, CopyPath, PanelPin };
+    enum { Open = 1, Pin, Hide, Locate, Remove, Add, CopyPath, PanelPin, RunAdmin };
     auto item = [](int id, const wchar_t* label, bool danger = false) {
         ui::MenuItem entry;
         entry.id = id;
@@ -240,6 +240,9 @@ static void appMenu(size_t index, POINT at) {
         items.push_back(item(CopyPath, tr::pick(L"Copy path", L"Копировать путь")));
     } else if (onApp) {
         items.push_back(item(Open, tr::pick(L"Open", L"Открыть")));
+        if (app.target.rfind(L"action:", 0) != 0 && app.target.rfind(L"store:", 0) != 0 && app.target.rfind(L"ms-settings:", 0) != 0 &&
+            app.target.rfind(L"shell:", 0) != 0)
+            items.push_back(item(RunAdmin, tr::pick(L"Run as administrator", L"Запуск от имени администратора"))); // Ctrl+Shift+Enter
         items.push_back(item(Pin, app.pinned ? tr::pick(L"Unpin from the top", L"Открепить") : tr::pick(L"Pin to the top", L"Закрепить вверху")));
         auto panelTarget = panelPinTarget(app);
         if (!panelTarget.empty()) {
@@ -273,9 +276,14 @@ static void appMenu(size_t index, POINT at) {
     animKick();
     SetForegroundWindow(window);
     focusQuery();
-    if (id == Open) {
-        selected = (int)index;
-        execute();
+    if (id == Open || id == RunAdmin) {
+        // The list may have been replaced while the menu was open: the row is found again by what it is, not by its place.
+        bool found = false;
+        for (size_t i = 0; i < results.size() && onApp; ++i) {
+            auto& now = entry(results[i]);
+            if (now.target == app.target && now.special == app.special && now.file == app.file) { selected = (int)i; found = true; break; }
+        }
+        if (found) execute(id == RunAdmin);
     } else if (id == Pin || id == Hide) {
         auto key = id == Pin ? L"pinned" : L"hidden";
         bool on = id == Pin ? app.pinned : app.hidden;

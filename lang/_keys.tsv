@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	Стрелки меняют громкос
 Mute or unmute	Выключить или включить звук
 Welcome to NotNow Shell	Добро пожаловать в NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Оболочка, которая подстраивается под вас: окна встают на места сами, а всё нужное лежит в одной клавише от вас.
-Start typing and find anything: programs, files and settings.	Начните печатать — и найдётся всё: программы, файлы и настройки.
+Start typing and find anything: programs and files.	Начните печатать — и найдётся всё: программы и файлы.
 Panel	Панель
 Right-click → Edit panel	Правый клик → Редактировать панель
 Themes	Темы
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Нажатие на к�
 Show the windows of every workspace on the panel.	Показывать на панели окна всех рабочих столов.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Сочетания с цифрами 1…9 нажимают первые девять кнопок панели.
 One search box for programs, files and sums.	Одно поле для программ, файлов и вычислений.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Нажмите клавишу поиска, введите пару букв и нажмите Enter. Он находит программы, файлы и настройки, а ещё считает. Больше не нужно искать нужное по меню.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Нажмите клавишу поиска, введите пару букв и нажмите Enter. Он находит программы и файлы, а ещё считает. Больше не нужно искать нужное по меню.
 Open search	Открыть поиск
 Run a command from search	Выполнить команду в поиске
 Open the clipboard history	Открыть историю буфера обмена
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Это не файл настроек NotNow
 Could not write the settings file	Не удалось записать файл настроек
 Help	Справка
 Your settings	Ваши настройки
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Быстрый просмотр: пробел по файлу — и он перед глазами.\nНожницы: снимок, GIF и запись экрана.
+Scissors: screenshots, GIFs and screen recording.	Ножницы: снимок, GIF и запись экрана.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Ваша панель — ваши правила: переносите к любому краю, растягивайте, прячьте значки, собирайте их в острова, выбирайте свой шрифт и цвета.
 YOUR PANEL, YOUR WAY	ВАША ПАНЕЛЬ — КАК ВАМ УДОБНО
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Нажмите правой кнопкой на пустое место панели и выберите «Редактировать панель». Всё ниже делается там, результат виден сразу.
