@@ -55,6 +55,7 @@ static std::atomic<bool> urgentRefreshPosted{false}, lazyRefreshPosted{false};
 static UINT shellMessage;
 static bool pending = false, pendingLazy = false, shellMode = false;
 static bool hotSwapMode = false, sessionEnding = false;
+static std::wstring endSessionJournal; // recovery journal of this run: given back at once when the session or a package update ends us
 static std::wstring configPath;
 static std::wstring root;
 // The guide opens by itself at sign-in: the first time, and once after an update that has news. Hidden unless `[onboarding] enabled=1`.
@@ -850,6 +851,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_ENDSESSION:
             if (a) {
                 sessionEnding = true;
+                // Windows may end the process as soon as this returns (sign-out, shutdown, a package update or removal asks
+                // for ENDSESSION_CLOSEAPP): give the taskbar, work area and Snap back now, before the normal exit path, so a
+                // dead core never leaves the screen without a taskbar (review 13.11.2026, item 1). The next start and the
+                // watcher find the journal settled and do nothing.
+                if (!endSessionJournal.empty()) recovery::restoreJournal(endSessionJournal, GetCurrentProcessId(), false);
                 DestroyWindow(w);
             }
             return 0;
@@ -1181,6 +1187,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     // A journal whose owner died (power cut, the watcher killed with it) is undone before this run changes anything.
     auto journalFile = journal::path(configPath);
+    endSessionJournal = journalFile;
     {
         auto healed = recovery::healBounded(journalFile, cuttingConfig(configPath.c_str(), shellMode));
         if (healed.found || healed.workAreas)

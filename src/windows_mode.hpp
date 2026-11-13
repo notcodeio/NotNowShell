@@ -13,6 +13,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include "package_breakaway.hpp"
 #include "skin.hpp"
 namespace winmode {
 enum class Mode { Keep, Light, Dark };
@@ -57,6 +58,11 @@ inline bool writeValue(HKEY handle, const wchar_t* name, int value) {
     return RegSetValueExW(handle, name, 0, REG_DWORD, (const BYTE*)&data, sizeof(data)) == ERROR_SUCCESS;
 }
 inline bool write(HKEY root, const wchar_t* subkey, const Snapshot& state) {
+    // A Store copy: its own HKCU\Software writes land in the package's private registry, Windows would never see them.
+    if (storepkg::packaged() && root == HKEY_CURRENT_USER && !wcscmp(subkey, realKey())) {
+        bool ok = pkgbreak::setUserDword(subkey, L"AppsUseLightTheme", state.apps);
+        return pkgbreak::setUserDword(subkey, L"SystemUsesLightTheme", state.system) && ok;
+    }
     HKEY handle = nullptr;
     if (RegCreateKeyExW(root, subkey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &handle, nullptr) != ERROR_SUCCESS) return false;
     bool ok = writeValue(handle, L"AppsUseLightTheme", state.apps);

@@ -10,6 +10,7 @@
 // Task View on Win+Tab has no switch of its own: the keyboard hook (winkeys, common.hpp) takes the chord.
 // The first half is pure (planning: unit-tested); the second reads and writes the system or, for tests, a fake file.
 #include "common.hpp"
+#include "package_breakaway.hpp"
 #include <cstdlib>
 #include <string>
 namespace snap {
@@ -64,6 +65,8 @@ inline int readRegistry(const wchar_t* name) {
     return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? Absent : Unknown;
 }
 inline bool writeRegistry(const wchar_t* name, int value) {
+    // A Store copy: its own HKCU\Software writes land in the package's private registry, Explorer would never see them.
+    if (storepkg::packaged()) return pkgbreak::setUserDword(advancedKey(), name, value == Absent ? -1 : value);
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, advancedKey(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return false;
     LSTATUS error;
