@@ -1259,3 +1259,4 @@ Show all	Show all
 + Custom	+ Custom
 Add preset or custom agent:	Add preset or custom agent:
 Copied: 	Copied: 
+Restore removed	Restore removed

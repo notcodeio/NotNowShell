@@ -1259,3 +1259,4 @@ Show all	Hiện tất cả
 + Custom	+ Tùy chỉnh
 Add preset or custom agent:	Chọn mẫu có sẵn hoặc thêm của bạn:
 Copied: 	Đã sao chép: 
+Restore removed	Khôi phục đã gỡ

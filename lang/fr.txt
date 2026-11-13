@@ -1259,3 +1259,4 @@ Show all	Tout afficher
 + Custom	+ Perso
 Add preset or custom agent:	Choisir un modèle ou ajouter le vôtre :
 Copied: 	Copié : 
+Restore removed	Restaurer les agents retirés

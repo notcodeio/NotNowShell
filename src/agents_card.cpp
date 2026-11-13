@@ -40,6 +40,7 @@ static double nowMs() { return vsync::nowMs(); }
 static std::vector<agents::Record> records; // what the card lists: all sessions, or only those of `filterAgent`
 static std::string filterAgent;             // `--agent <id>`: the card of one pinned agent (title = its name, "Show all" link)
 static std::vector<std::string> pins;       // `[agents] pinned=`
+static std::vector<std::string> hiddenAgents; // `[agents] hidden=`: built-in agents the user removed from the list
 static ui::Tooltip tip;
 struct Connection {
     bool isCustom = false;
@@ -53,10 +54,10 @@ static std::vector<Connection> connections;
 static bool addingAgent = false;
 static float addHot = 0.f;
 static float presetHot[5] = {0.f};
-static float showAllHot = 0.f;
+static float showAllHot = 0.f, restoreHot = 0.f;
 
 // Hit targets: rows of sessions, the "Open" button of a waiting row, the connect switches.
-enum class Part { None, Row, Open, Connect, Pin, CustomRow, AddBar, Preset, CancelAdd, ShowAll };
+enum class Part { None, Row, Open, Connect, Pin, Hide, Restore, CustomRow, AddBar, Preset, CancelAdd, ShowAll };
 static Part hoverPart = Part::None, pressPart = Part::None;
 static int hoverIndex = -1, pressIndex = -1;
 static std::vector<float> rowHot, linkHot, pinHot;
@@ -82,6 +83,13 @@ static void readPins() {
     wchar_t value[1024]{};
     GetPrivateProfileStringW(L"agents", L"pinned", L"", value, 1024, configPath.c_str());
     pins = agents::parsePins(agentfiles::utf8(value));
+    wchar_t hidden[1024]{};
+    GetPrivateProfileStringW(L"agents", L"hidden", L"", hidden, 1024, configPath.c_str());
+    hiddenAgents = agents::parsePins(agentfiles::utf8(hidden));
+}
+static bool saveList(const wchar_t* key, const std::vector<std::string>& list) {
+    auto value = agents::formatPins(list);
+    return writeConfigValue(configPath.c_str(), L"agents", key, value.empty() ? nullptr : agentfiles::wide(value).c_str());
 }
 static bool filtered() { return !filterAgent.empty(); }
 static void load() {
@@ -91,7 +99,7 @@ static void load() {
     readPins();
     std::vector<Connection> next;
     for (auto& s : agents::agentSpecs())
-        if (agentfiles::present(s.agent)) {
+        if (agentfiles::present(s.agent) && !agents::isPinned(hiddenAgents, s.id)) {
             Connection c;
             c.isCustom = false;
             c.agent = s.agent;
@@ -136,7 +144,7 @@ static RECT presetRect(int index) {
     for (int i = 0; i < index && i < 5; ++i) x += px(widths[i]) + px(6);
     return {x, y, x + px(widths[index]), y + px(28)};
 }
-static int addHeight() { return px(addingAgent ? 56 : 32); }
+static int addHeight() { return px(addingAgent ? (hiddenAgents.empty() ? 56 : 92) : 32); }
 static int measureHeight() {
     if (filtered()) return px(HeaderH) + listHeight() + px(Gap + 4);
     return addBarTop() + addHeight() + px(14);
@@ -163,6 +171,11 @@ static RECT pinRect(int k) {
     return {l.left - px(6) - px(PinSize), cy - px(PinSize) / 2, l.left - px(6), cy + px(PinSize) / 2};
 }
 static bool pinnable(const Connection& c) { return c.isCustom || c.on; }
+static bool hideable(const Connection& c) { return !c.isCustom && !c.on; } // a connected built-in is removed by its own button (disconnect + hide)
+static RECT restoreRect() {
+    int y = addBarTop() + px(24) + px(28) + px(8);
+    return {px(Side), y, px(Side) + px(150), y + px(28)};
+}
 static RECT showAllRect() { return {cardWidth - px(Side) - px(110), px(12), cardWidth - px(Side), px(HeaderH) - px(12)}; }
 static bool inside(const RECT& r, int x, int y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 static void hitTest(int x, int y, Part& part, int& index) {
@@ -190,6 +203,11 @@ static void hitTest(int x, int y, Part& part, int& index) {
             part = Part::Pin;
             return;
         }
+        if (hideable(connections[k]) && inside(pinRect(k), x, y)) {
+            index = k;
+            part = Part::Hide;
+            return;
+        }
         if (connections[k].isCustom && inside(connectionRect(k), x, y)) {
             index = k;
             part = Part::CustomRow;
@@ -211,6 +229,10 @@ static void hitTest(int x, int y, Part& part, int& index) {
         }
         if (inside(presetRect(4), x, y)) {
             part = Part::CancelAdd;
+            return;
+        }
+        if (!hiddenAgents.empty() && inside(restoreRect(), x, y)) {
+            part = Part::Restore;
             return;
         }
     }
@@ -321,7 +343,7 @@ static void drawRow(const ui::Canvas& c, int k, unsigned long long now) {
     bool ru = tr::russian();
     // the right column: the "Open" button of a waiting row, else a pill (how long it works, or that it is done); both centred on the row
     std::wstring pill = working ? agents::durationText(r.since, now, ru) : done ? tr::pick(L"done", L"готово") : tr::pick(L"ready", L"готов");
-    float pillW = ui::measure(c.write, pill, style.face, ui::font::Caption * s * style.text) + px(16);
+    float pillW = ui::measure(c.write, pill, style.face, ui::font::Caption * s * style.text) + px(4);
     float rightLimit = waiting ? (float)(edge - px(OpenW)) : edge - pillW;
     float textRight = rightLimit - px(Gap);
     RECT title{(LONG)left, (LONG)cy - px(19), (LONG)textRight, (LONG)cy + px(1)};
@@ -347,10 +369,9 @@ static void drawRow(const ui::Canvas& c, int k, unsigned long long now) {
         ui::pressShade(c, pressed, ui::radius::Button, down ? 1.f : 0.f);
         c.text(tr::pick(L"Open", L"Открыть"), o, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(style.warning)), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else {
-        auto pb = D2D1::RectF(edge - pillW, cy - px(11), edge, cy + px(11));
-        c.fill(pb, 99, done ? c.accent(.18f) : c.fg(.07f));
-        RECT label{(LONG)pb.left, (LONG)pb.top, (LONG)pb.right, (LONG)pb.bottom};
-        c.text(pill, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, done ? c.accent() : c.fg(.65f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        // plain caption, right-aligned on the card edge: no filled oval (it looked foreign next to the buttons)
+        RECT label{(LONG)(edge - pillW), (LONG)cy - px(11), (LONG)edge, (LONG)cy + px(11)};
+        c.text(pill, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, done ? c.accent() : c.fg(.6f), DWRITE_TEXT_ALIGNMENT_TRAILING);
     }
 }
 static void drawConnection(const ui::Canvas& c, int k) {
@@ -378,11 +399,17 @@ static void drawConnection(const ui::Canvas& c, int k) {
         else if (hot > .01f) c.fill(box, ui::radius::Button, c.fg(ui::alpha::Hover * hot));
         glyph(c, pinned ? 0xE842 : 0xE718, (pr.left + pr.right) / 2.f, (pr.top + pr.bottom) / 2.f, 14 * s, pinned ? c.accent() : c.fg(.55f + .3f * hot));
     }
+    if (hideable(cn)) { // not connected: a small cross takes the place of the pin
+        float hotX = k < (int)pinHot.size() ? pinHot[k] : 0.f;
+        bool downX = pressPart == Part::Hide && pressIndex == k;
+        auto boxX = ui::pressedBox(D2D1::RectF((float)pr.left, (float)pr.top, (float)pr.right, (float)pr.bottom), downX ? 1.f : 0.f, s);
+        if (hotX > .01f) c.fill(boxX, ui::radius::Button, c.fg(ui::alpha::Hover * hotX));
+        glyph(c, 0xE711, (pr.left + pr.right) / 2.f, (pr.top + pr.bottom) / 2.f, 12 * s, c.fg(.5f + .3f * hotX));
+    }
     auto l = linkRect(k);
     float hot = k < (int)linkHot.size() ? linkHot[k] : 0.f;
     bool down = pressPart == Part::Connect && pressIndex == k;
-    if (cn.isCustom) actionButton(c, l, tr::pick(L"Remove", L"Удалить"), Role::Danger, hot, down);
-    else if (cn.on) actionButton(c, l, tr::pick(L"Disconnect", L"Отключить"), Role::Ghost, hot, down);
+    if (cn.isCustom || cn.on) actionButton(c, l, tr::pick(L"Remove", L"Удалить"), Role::Danger, hot, down); // one button: disconnects and removes
     else actionButton(c, l, tr::pick(L"Connect", L"Подключить"), Role::Accent, hot, down);
     if (!cn.note.empty()) {
         RECT note{(LONG)nameLeft, row.top + px(ConnRowDip) - px(6), cardWidth - px(Side), row.top + px(ConnRowDip) + px(NoteDip) - px(2)};
@@ -444,6 +471,14 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
         c.text(tr::pick(L"Add preset or custom agent:", L"Выберите или добавьте свой:"), hintRect, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.6f));
         static const wchar_t* const labelsRu[] = {L"+ Aider", L"+ Goose", L"+ Cursor", L"+ Свой", L"✕"};
         static const wchar_t* const labelsEn[] = {L"+ Aider", L"+ Goose", L"+ Cursor", L"+ Custom", L"✕"};
+        if (!hiddenAgents.empty()) {
+            auto rr = restoreRect();
+            auto box = D2D1::RectF((float)rr.left, (float)rr.top, (float)rr.right, (float)rr.bottom);
+            auto pressed = ui::pressedBox(box, pressPart == Part::Restore ? 1.f : 0.f, s);
+            c.fill(pressed, ui::radius::Button, c.fg(.08f + .1f * restoreHot));
+            c.stroke(pressed, ui::radius::Button, c.fg(ui::alpha::Border));
+            c.text(tr::pick(L"Restore removed", L"Вернуть убранных"), rr, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
         for (int p = 0; p < 5; ++p) {
             auto pr = presetRect(p);
             auto box = D2D1::RectF((float)pr.left, (float)pr.top, (float)pr.right, (float)pr.bottom);
@@ -482,7 +517,8 @@ static void step() {
     for (int k = 0; k < (int)rowHot.size(); ++k)
         busy |= ui::approach(rowHot[k], (hoverPart == Part::Row || hoverPart == Part::Open) && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
     for (int k = 0; k < (int)linkHot.size(); ++k) busy |= ui::approach(linkHot[k], hoverPart == Part::Connect && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
-    for (int k = 0; k < (int)pinHot.size(); ++k) busy |= ui::approach(pinHot[k], hoverPart == Part::Pin && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
+    for (int k = 0; k < (int)pinHot.size(); ++k) busy |= ui::approach(pinHot[k], (hoverPart == Part::Pin || hoverPart == Part::Hide) && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(restoreHot, hoverPart == Part::Restore ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(showAllHot, hoverPart == Part::ShowAll ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(addHot, hoverPart == Part::AddBar ? 1.f : 0.f, dt, ui::time::Hover);
     for (int i = 0; i < 5; ++i) {
@@ -519,9 +555,18 @@ static void activate(Part part, int index) {
         relayout();
     } else if (part == Part::Pin && index >= 0 && index < (int)connections.size()) {
         auto next = agents::togglePin(pins, idOf(connections[index]));
-        auto value = agents::formatPins(next);
-        if (writeConfigValue(configPath.c_str(), L"agents", L"pinned", value.empty() ? nullptr : agentfiles::wide(value).c_str())) pins = next;
+        if (saveList(L"pinned", next)) pins = next;
         wake();
+    } else if (part == Part::Hide && index >= 0 && index < (int)connections.size()) {
+        hiddenAgents = agents::togglePin(hiddenAgents, idOf(connections[index]));
+        saveList(L"hidden", hiddenAgents);
+        load();
+        relayout();
+    } else if (part == Part::Restore) {
+        hiddenAgents.clear();
+        saveList(L"hidden", hiddenAgents);
+        load();
+        relayout();
     } else if (part == Part::CustomRow && index >= 0 && index < (int)connections.size()) {
         auto& cn = connections[index];
         std::wstring cmd = L"notnow-agent.exe report --agent " + agentfiles::wide(cn.customId) + L" --status working";
@@ -538,6 +583,17 @@ static void activate(Part part, int index) {
         }
         bool on = !cn.on;
         bool ok = agentfiles::connect(cn.agent, on, agentfiles::hookProgram((const void*)&configPath));
+        if (ok && !on) { // "Remove": the hooks are off; the agent leaves the list and the panel
+            hiddenAgents = agents::togglePin(hiddenAgents, idOf(cn));
+            saveList(L"hidden", hiddenAgents);
+            if (agents::isPinned(pins, idOf(cn))) {
+                pins = agents::togglePin(pins, idOf(cn));
+                saveList(L"pinned", pins);
+            }
+            load();
+            relayout();
+            return;
+        }
         cn.on = agentfiles::connected(cn.agent);
         if (!ok) cn.note = tr::pick(L"Could not change its settings file", L"Не удалось изменить файл настроек");
         else if (on && cn.agent == agents::Agent::Codex) cn.note = tr::pick(L"Codex asks once to trust the hooks: confirm in /hooks", L"Codex один раз спросит, доверять ли хукам: подтвердите в /hooks");
@@ -600,12 +656,13 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (part != hoverPart || index != hoverIndex) {
                 hoverPart = part;
                 hoverIndex = index;
-                if (part == Part::Pin && index >= 0 && index < (int)connections.size()) {
+                if ((part == Part::Pin || part == Part::Hide) && index >= 0 && index < (int)connections.size()) {
                     POINT origin{0, 0};
                     ClientToScreen(w, &origin);
                     auto pr = pinRect(index);
                     RECT anchor{pr.left + origin.x, pr.top + origin.y, pr.right + origin.x, pr.bottom + origin.y};
                     tip.hover(device, style,
+                              part == Part::Hide ? tr::pick(L"Remove from the list", L"Удалить из списка") :
                               agents::isPinned(pins, idOf(connections[index])) ? tr::pick(L"Unpin from panel", L"Открепить от панели") : tr::pick(L"Pin to panel", L"Закрепить на панели"),
                               anchor, ui::TipSide::Above);
                 } else

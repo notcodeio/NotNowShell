@@ -1259,3 +1259,4 @@ Show all	Tampilkan semua
 + Custom	+ Kustom
 Add preset or custom agent:	Pilih bawaan atau tambahkan sendiri:
 Copied: 	Disalin: 
+Restore removed	Pulihkan yang dihapus

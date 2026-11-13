@@ -1259,3 +1259,4 @@ Show all	Tümünü göster
 + Custom	+ Özel
 Add preset or custom agent:	Hazır birini seçin veya kendinizinkini ekleyin:
 Copied: 	Kopyalandı: 
+Restore removed	Kaldırılanları geri getir

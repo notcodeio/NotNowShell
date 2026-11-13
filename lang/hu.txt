@@ -1259,3 +1259,4 @@ Show all	Összes megjelenítése
 + Custom	+ Saját
 Add preset or custom agent:	Válasszon előre beállítottat, vagy adjon hozzá sajátot:
 Copied: 	Másolva: 
+Restore removed	Eltávolítottak visszaállítása
