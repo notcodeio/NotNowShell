@@ -51,6 +51,7 @@ int wmain(int argc, wchar_t** argv) {
         put(L"modules", L"tray", L"0");
         put(L"keys", L"emergency", L"Ctrl+Alt+Shift+F10");
         put(L"recovery", L"explorerOnCrash", L"0");
+        put(L"appearance", L"palette", glass ? L"clarity" : L"aether"); // the blur belongs to the Liquid theme only
         put(L"appearance", L"glass", glass ? L"1" : L"0");
         put(L"appearance", L"panelIslands", islands ? L"1" : L"0");
         STARTUPINFOW si{sizeof(si)};

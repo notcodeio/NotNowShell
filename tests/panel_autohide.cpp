@@ -186,7 +186,7 @@ int wmain(int argc, wchar_t** argv) {
             check(panelShown(panel), say("auto-hide off: panel stays even over a maximized window").c_str());
             RECT client{};GetClientRect(panel,&client);
             put(L"appearance",L"panelLength",L"percent");put(L"appearance",L"panelLengthPercent",L"30");
-            put(L"appearance",L"panelAlign",L"center");put(L"appearance",L"glass",L"1");
+            put(L"appearance",L"panelAlign",L"center");put(L"appearance",L"palette",L"clarity");put(L"appearance",L"glass",L"1");
             PostMessageW(FindWindowW(L"NotNow.Controller",nullptr),EV_COMMAND,ReloadConfig,0);
             check(until([&]{auto r=inputBounds(panel);return r.left>client.right/10&&r.right-r.left<client.right*8/10;}),
                   say("compact panel has a native input region matching its visible length").c_str());

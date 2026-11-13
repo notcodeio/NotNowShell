@@ -1385,6 +1385,7 @@ public:
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields()) {
             if (field.group != group || (field.section == L"tray" && field.key == L"pinned") || offPage(field)) continue;
+            if (field.section == L"appearance" && field.key == L"glass" && read(L"appearance", L"palette", L"aether") != L"clarity") continue; // the blur is Liquid's own
             if (field.section == L"launcher" && field.key == L"webSearch" && read(L"launcher", L"webEngine", L"google") != L"custom") continue; // the address is only for "Custom"
             if (group == WallpapersGroup && field.key[0] - L'0' > desktops) continue;
             rows.push_back(&field);

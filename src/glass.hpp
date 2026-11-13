@@ -1,5 +1,5 @@
 #pragma once
-// Experimental "glass" look (`[appearance] glass=1`): translucent surfaces that blur what lies behind them, a faint
+// The "glass" look of the Liquid theme (`[appearance] glass=0` turns it off): translucent surfaces that blur what lies behind them, a faint
 // diagonal sheen, and a lit rim. Two parts:
 //   * backdrop: DWM acrylic (SetWindowCompositionAttribute, undocumented but stable since Windows 10 1803) in a small
 //     companion window exactly under the card (window regions are ignored by acrylic, the system backdrop needs an active window);
@@ -10,8 +10,11 @@
 #include "skin.hpp"
 #include <dwmapi.h>
 namespace glass {
+// The blur belongs to the Liquid theme only (palette=clarity, owner 13.11.2026); `glass=0` is its switch (on when the INI has none).
 inline bool setting(const wchar_t* config) {
-    return GetPrivateProfileIntW(L"appearance", L"glass", 0, config) != 0;
+    wchar_t palette[32]{};
+    GetPrivateProfileStringW(L"appearance", L"palette", L"", palette, 32, config);
+    return !_wcsicmp(palette, L"clarity") && GetPrivateProfileIntW(L"appearance", L"glass", 1, config) != 0;
 }
 // Windows' own switch (Settings > Personalization > Colors > Transparency effects).
 inline bool systemTransparency() {
@@ -30,9 +33,7 @@ inline bool highContrast() {
 inline bool liquid = false;
 inline bool active(const wchar_t* config) {
     bool on = setting(config) && systemTransparency() && !highContrast();
-    wchar_t palette[32]{};
-    GetPrivateProfileStringW(L"appearance", L"palette", L"", palette, 32, config);
-    liquid = on && !_wcsicmp(palette, L"clarity");
+    liquid = on; // setting() is true for Liquid only
     return on;
 }
 // ---- backdrop -------------------------------------------------------------------------------------------------
