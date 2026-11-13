@@ -83,6 +83,10 @@ static bool clarityLook = false; // palette=clarity: solid accent selection bar 
 static void themeChanged(const wchar_t* config) {
     ui::follow(config);
     clarityLook = ui::clarity(config);
+    if (window) { // the launcher lives for the whole session: its corners follow `cornerRadius` on every reload, not only when created
+        DWORD corner = ui::radius::windowCorners();
+        DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+    }
 }
 static std::vector<App> apps;
 static std::vector<size_t> results; // index into apps, then (>= apps.size()) into hits
