@@ -251,7 +251,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             float slide = gliding == p->taskShift.end() ? 0.f : gliding->second;
             dc->SetTransform(D2D1::Matrix3x2F::Translation(vertical ? 0.f : slide, vertical ? slide : 0.f) * shiftOf(panel::Block::Tasks));
         }
-        if (dividerButton(p, p->tasks[i])) { // between two groups of pins: a thin line across the strip
+        if (dividerButton(p, p->tasks[i])) { // between two groups of pins: a thin line across the strip (islands: the gap between plates is the divider)
+            if (!l.islands.empty()) continue;
             const RECT& slot = l.tasks[i];
             float mid = vertical ? (slot.top + slot.bottom) / 2.f : (slot.left + slot.right) / 2.f;
             float across = vertical ? (slot.left + slot.right) / 2.f : (slot.top + slot.bottom) / 2.f;
@@ -377,6 +378,19 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             }
             continue;
         }
+    }
+    dc->SetTransform(shiftOf(panel::Block::Desktop));
+    if (shownPart(panel::Block::Desktop)) { // the show-desktop corner: a thin line, a soft tint under the pointer
+        const RECT& slot = l.desktop;
+        float hot = p->hoverAmounts[PressDesktop];
+        auto box = render::rect(slot);
+        if (hot > 0) render::fillRound(dc, box, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
+        float mid = vertical ? (slot.top + slot.bottom) / 2.f : (slot.left + slot.right) / 2.f;
+        float across = vertical ? (slot.left + slot.right) / 2.f : (slot.top + slot.bottom) / 2.f;
+        float half = std::max(6.f * s, (vertical ? slot.right - slot.left : slot.bottom - slot.top) * .28f), thick = std::max(1.f, 1.5f * s);
+        D2D1_RECT_F line = vertical ? D2D1::RectF(across - half, mid - thick / 2, across + half, mid + thick / 2)
+                                    : D2D1::RectF(mid - thick / 2, across - half, mid + thick / 2, across + half);
+        render::fillRound(dc, line, thick / 2, render::color(t.fg, .45f + .4f * hot));
     }
     dc->SetTransform(shiftOf(panel::Block::Mode));
     if (windowModule && shownPart(panel::Block::Mode) && l.mode.right>l.mode.left) {

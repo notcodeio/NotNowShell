@@ -265,7 +265,7 @@ static void refresh(Panel* p) {
     updatePanelLayout(p);
     InvalidateRect(p->w, nullptr, FALSE);
 }
-constexpr int PressClock = 1, PressMode = 2, PressMore = 3, PressCancel = 4, PressReset = 5, PressDone = 6, PressSpace = 100, PressTask = 1000;
+constexpr int PressClock = 1, PressMode = 2, PressMore = 3, PressCancel = 4, PressReset = 5, PressDone = 6, PressDesktop = 7, PressSpace = 100, PressTask = 1000;
 // What lies under `pt` for the press rule (None: nothing that reacts).
 static int pressKeyAt(const Panel* p, POINT pt) {
     if (PtInRect(&p->layout.more, pt)) return PressMore;
@@ -274,6 +274,7 @@ static int pressKeyAt(const Panel* p, POINT pt) {
     if (editing && PtInRect(&p->layout.done, pt)) return PressDone;
     if (windowModule && PtInRect(&p->layout.mode, pt)) return PressMode;
     if (PtInRect(&p->layout.clock, pt)) return PressClock;
+    if (!editing && PtInRect(&p->layout.desktop, pt)) return PressDesktop;
     for (size_t i = 0; i < p->layout.spaces.size(); ++i)
         if (PtInRect(&p->layout.spaces[i], pt)) return PressSpace + (int)i;
     for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
@@ -311,6 +312,7 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
         m.widget[k] = MulDiv(two ? 60 : 30, p->dpi, 96);
     }
     m.order = order ? *order : blockOrder;
+    m.desktop = std::find(m.order.begin(), m.order.end(), panel::Block::Desktop) != m.order.end();
     m.editing = editingOn(p); // the other bars show the draft as it will look
     m.hidden = partsHidden;
     m.zoned = zonedBar;
@@ -444,6 +446,30 @@ static void updatePanelLayout(Panel* p) {
             if (vertical) tasks[i].bottom -= cut; else tasks[i].right -= cut;
             for (size_t j = i + 1; j < tasks.size(); ++j)
                 if ((int)j != filesIndex) OffsetRect(&tasks[j], vertical ? 0 : -cut, vertical ? -cut : 0); // the Explorer island stays where it is
+        }
+    }
+    // Islands: the plate under the window strip is cut at every divider, so each group of pins stands on its own plate.
+    if (!p->layout.islands.empty()) {
+        bool vertical = panel::isVertical(edge);
+        std::vector<RECT> cuts; // the divider slots, in bar order
+        for (size_t i = 0; i < p->layout.tasks.size() && i < p->tasks.size(); ++i)
+            if (dividerButton(p, p->tasks[i])) cuts.push_back(p->layout.tasks[i]);
+        for (size_t k = 0; k < p->layout.islands.size() && !cuts.empty(); ++k) {
+            RECT plate = p->layout.islands[k];
+            POINT first{(cuts[0].left + cuts[0].right) / 2, (cuts[0].top + cuts[0].bottom) / 2};
+            if (!PtInRect(&plate, first)) continue;
+            std::vector<RECT> pieces;
+            RECT piece = plate;
+            for (auto& cut : cuts) {
+                RECT before = piece;
+                if (vertical) { before.bottom = cut.top; piece.top = cut.bottom; } else { before.right = cut.left; piece.left = cut.right; }
+                if (before.right > before.left && before.bottom > before.top) pieces.push_back(before);
+            }
+            if (piece.right > piece.left && piece.bottom > piece.top) pieces.push_back(piece);
+            if (pieces.empty()) break;
+            p->layout.islands.erase(p->layout.islands.begin() + k);
+            p->layout.islands.insert(p->layout.islands.begin() + k, pieces.begin(), pieces.end());
+            break;
         }
     }
     p->taskRects = p->layout.tasks;

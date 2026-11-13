@@ -605,6 +605,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 safeMenu(w);
                 return 0;
             }
+            if (!editing && PtInRect(&p->layout.desktop, pt)) { // the corner of the bar: every window away, again: back
+                p->tip.hideNow();
+                toggleShowDesktop();
+                return 0;
+            }
             if (p->modePressed) {
                 p->modePressed = false;
                 InvalidateRect(w, nullptr, FALSE);
