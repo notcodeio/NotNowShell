@@ -53,6 +53,8 @@ static void loadIndicators() {
                                       {L"soundColor", Indicator::Sound},   {L"batteryColor", Indicator::Battery},
                                       {L"quickColor", Indicator::Quick},   {L"systemColor", Indicator::System}};
         for (auto& n : names) indicatorColor[n.kind] = (int)GetPrivateProfileIntW(L"tray", n.key, 0, host.config) % 3;
+        // The agent icons follow the colour the other modules use (the keyboard layout's choice) until `[tray] agentsColor=` says otherwise, so they change with the theme like their neighbours.
+        indicatorColor[Indicator::Agents] = indicatorColor[Indicator::AgentPin] = (int)GetPrivateProfileIntW(L"tray", L"agentsColor", indicatorColor[Indicator::Layout], host.config) % 3;
     }
     // One-time migration: a panel set up before the quick settings existed gets the new module once (the marker keeps it
     // from coming back when the user removes it).
