@@ -3,6 +3,7 @@
 #include "desktop_icons.hpp"
 #include <commctrl.h>
 #include <exdisp.h>
+#include <map>
 #include <shlobj.h>
 #include <shobjidl.h>
 namespace desktopicons {
@@ -57,7 +58,8 @@ inline bool nudge(const RECT& monitor, const RECT& barRect, int thickness, panel
     RECT origin{};
     GetWindowRect(list, &origin);
     auto shifted = [&](RECT r) { OffsetRect(&r, -origin.left, -origin.top); return r; };
-    RECT actualBar = (barRect.right > barRect.left && barRect.bottom > barRect.top) ? barRect : panel::band(monitor, thickness, edge);
+    (void)barRect; // the whole strip the panel reserves, as the work area does (an icon beside a short bar is still outside the work area)
+    RECT actualBar = panel::band(monitor, thickness, edge);
     auto band = shifted(actualBar), work = shifted(panel::without(monitor, thickness, edge));
     LRESULT spacing = SendMessageW(list, LVM_GETITEMSPACING, FALSE, 0);
     SIZE cell{LOWORD(spacing), HIWORD(spacing)};
@@ -116,10 +118,12 @@ inline DWORD WINAPI nudgeThread(void* value) {
     return 0;
 }
 inline void nudgePanel(const RECT& monitor, const RECT& barRect, int thickness, panel::Edge edge) {
-    static ULONGLONG lastNudge = 0;
+    // One debounce per monitor: every screen has a bar of its own and all of them are looked at (every two seconds).
+    static std::map<LONG, ULONGLONG> lastNudge;
     ULONGLONG now = GetTickCount64();
-    if (now - lastNudge < 500) return; // debounce rapid layout events
-    lastNudge = now;
+    auto& last = lastNudge[monitor.left * 31 + monitor.top];
+    if (now - last < 500) return; // debounce rapid layout events
+    last = now;
 
     wchar_t desk[64]{};
     DWORD n = 0;

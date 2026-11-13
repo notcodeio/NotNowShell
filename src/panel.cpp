@@ -455,7 +455,8 @@ static void keepWorkArea(Panel* p) {
         workarea::set(mi, work, false);
         tellDesktop();
     }
-    if (!host.shell && mi.primary) {
+    // Every screen with a bar that keeps a band: icons never stand in it (not while the bar is being edited: the height changes live).
+    if (!host.shell && !editing && autohide::reservesWorkArea(autoHide) && !offSaved(p)) {
         RECT barScreen = p->layout.bar;
         OffsetRect(&barScreen, p->bandRect.left, p->bandRect.top);
         desktopicons::nudgePanel(mi.bounds, barScreen, p->height, edge);

@@ -17,51 +17,44 @@ struct Item {
 inline bool overlaps(const RECT& a, const RECT& b) {
     return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
-// `band` is the strip under the panel and `work` the area left for icons, both in view coordinates; `cell` is the grid
-// spacing. When any icon touches the band, the whole grid moves away from the panel by the number of cells that clears
-// it; an icon whose new place would leave the work area stays where it is. Returns true when something moves.
+// `band` is the strip the panel reserves and `work` the area left for icons, both in view coordinates; `cell` is the grid
+// spacing. As with the Windows taskbar only the icons that stand in the band move (an icon never leaves its place for another
+// reason): each goes away from the panel to the nearest grid cell that is free and inside the work area. An icon that has no
+// such cell stays where it is. Returns true when something moves.
 inline bool plan(std::vector<Item>& items, SIZE cell, const RECT& band, const RECT& work, panel::Edge edge) {
     if (cell.cx <= 0 || cell.cy <= 0) return false;
     auto cellRect = [&](POINT p) { return RECT{p.x, p.y, p.x + cell.cx, p.y + cell.cy}; };
-    bool touches = std::any_of(items.begin(), items.end(), [&](auto& i) { return overlaps(cellRect(i.at), band); });
-    if (!touches) return false;
-    int bandX = band.right - band.left, bandY = band.bottom - band.top;
-    POINT shift{};
-    if (edge == panel::Edge::Left) shift.x = ((bandX + cell.cx - 1) / cell.cx) * cell.cx;
-    else if (edge == panel::Edge::Right) shift.x = -((bandX + cell.cx - 1) / cell.cx) * cell.cx;
-    else if (edge == panel::Edge::Top) shift.y = ((bandY + cell.cy - 1) / cell.cy) * cell.cy;
-    else shift.y = -((bandY + cell.cy - 1) / cell.cy) * cell.cy;
-
-    bool fullSpan = false;
-    if (edge == panel::Edge::Top || edge == panel::Edge::Bottom) {
-        fullSpan = (band.left <= work.left && band.right >= work.right);
-    } else {
-        fullSpan = (band.top <= work.top && band.bottom >= work.bottom);
-    }
-
-    bool any = false;
+    POINT step{};
+    if (edge == panel::Edge::Left) step.x = cell.cx;
+    else if (edge == panel::Edge::Right) step.x = -cell.cx;
+    else if (edge == panel::Edge::Top) step.y = cell.cy;
+    else step.y = -cell.cy;
     for (auto& item : items) {
-        RECT r = cellRect(item.at);
-        bool inSpan = fullSpan;
-        if (!inSpan) {
-            if (edge == panel::Edge::Top || edge == panel::Edge::Bottom) {
-                inSpan = (r.left < band.right && r.right > band.left);
-            } else {
-                inSpan = (r.top < band.bottom && r.bottom > band.top);
-            }
+        item.move = false;
+        item.moved = item.at;
+    }
+    bool any = false;
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (!overlaps(cellRect(items[i].moved), band)) continue;
+        int limit = std::max<int>(1, (int)((work.right - work.left) / cell.cx + (work.bottom - work.top) / cell.cy));
+        for (int k = 1; k <= limit; ++k) {
+            POINT target{items[i].at.x + step.x * k, items[i].at.y + step.y * k};
+            auto rect = cellRect(target);
+            bool vertical = edge == panel::Edge::Left || edge == panel::Edge::Right;
+            bool acrossOut = vertical ? (rect.top < work.top || rect.bottom > work.bottom) : (rect.left < work.left || rect.right > work.right);
+            bool farOut = edge == panel::Edge::Left ? rect.right > work.right : edge == panel::Edge::Right ? rect.left < work.left
+                        : edge == panel::Edge::Top ? rect.bottom > work.bottom : rect.top < work.top;
+            if (acrossOut || farOut) break; // no room that way
+            if (overlaps(rect, band) || rect.left < work.left || rect.top < work.top || rect.right > work.right || rect.bottom > work.bottom) continue;
+            bool taken = false;
+            for (size_t j = 0; j < items.size() && !taken; ++j)
+                if (j != i && overlaps(rect, cellRect(items[j].moved))) taken = true;
+            if (taken) continue;
+            items[i].moved = target;
+            items[i].move = true;
+            any = true;
+            break;
         }
-        if (!inSpan) {
-            item.move = false;
-            item.moved = item.at;
-            continue;
-        }
-
-        POINT target{item.at.x + shift.x, item.at.y + shift.y};
-        auto rect = cellRect(target);
-        bool inside = rect.left >= work.left && rect.top >= work.top && rect.right <= work.right && rect.bottom <= work.bottom;
-        item.move = inside;
-        item.moved = target;
-        any = any || inside;
     }
     return any;
 }
