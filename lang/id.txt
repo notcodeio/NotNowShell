@@ -1260,3 +1260,6 @@ Show all	Tampilkan semua
 Add preset or custom agent:	Pilih bawaan atau tambahkan sendiri:
 Copied: 	Disalin: 
 Restore removed	Pulihkan yang dihapus
+Agent name	Nama agen
+How the card and the panel call it	Nama ini tampil di kartu dan di panel
+Add	Tambah

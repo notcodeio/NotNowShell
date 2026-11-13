@@ -1260,3 +1260,6 @@ Show all	Alle anzeigen
 Add preset or custom agent:	Vorlage wählen oder eigenen Agenten hinzufügen:
 Copied: 	Kopiert: 
 Restore removed	Entfernte wiederherstellen
+Agent name	Name des Agenten
+How the card and the panel call it	So heißt er in der Karte und auf der Leiste
+Add	Hinzufügen

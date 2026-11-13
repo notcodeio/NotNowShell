@@ -1260,3 +1260,6 @@ Show all	Tout afficher
 Add preset or custom agent:	Choisir un modèle ou ajouter le vôtre :
 Copied: 	Copié : 
 Restore removed	Restaurer les agents retirés
+Agent name	Nom de l'agent
+How the card and the panel call it	Nom affiché dans la carte et sur la barre
+Add	Ajouter

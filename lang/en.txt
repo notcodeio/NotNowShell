@@ -1260,3 +1260,6 @@ Show all	Show all
 Add preset or custom agent:	Add preset or custom agent:
 Copied: 	Copied: 
 Restore removed	Restore removed
+Agent name	Agent name
+How the card and the panel call it	How the card and the panel call it
+Add	Add

@@ -1260,3 +1260,6 @@ Show all	Hiện tất cả
 Add preset or custom agent:	Chọn mẫu có sẵn hoặc thêm của bạn:
 Copied: 	Đã sao chép: 
 Restore removed	Khôi phục đã gỡ
+Agent name	Tên tác tử
+How the card and the panel call it	Tên hiển thị trong thẻ và trên thanh
+Add	Thêm
