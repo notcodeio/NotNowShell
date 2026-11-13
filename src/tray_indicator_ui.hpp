@@ -75,12 +75,13 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         render::text(dc, device.write, count.size() > 2 ? std::wstring(L"99") : count, box, fontFace.c_str(), size, DWRITE_FONT_WEIGHT_BOLD,
                      render::color(skin::onAccent(fillColor)), DWRITE_TEXT_ALIGNMENT_CENTER);
     };
-    if (i.kind == Indicator::Agents) {
+    if (i.kind == Indicator::Agents || i.kind == Indicator::AgentPin) {
         // A robot head. Not connected: dim. Working: a ring of dots turns around it (accent). Waiting for you: a warning-coloured
         // plate behind it, the robot in that colour, blinking slowly, with the number of sessions waiting. Done: an accent tick.
         const int state = i.link; // agents::State
         const bool working = state == 1, waiting = state == 2, done = state == 3;
-        float a = !i.known ? alpha * .5f : alpha;
+        const bool pin = i.kind == Indicator::AgentPin;
+        float a = !i.known ? alpha * .5f : pin && !working && !waiting && !done ? alpha * .6f : alpha;
         if (waiting) {
             float glow = (i.level / 12) % 2 ? .45f : 1.f; // about 0.7 s on, 0.7 s dimmer
             render::fillRound(dc, D2D1::RectF(cx - cell / 2.f + 1 * s, cy - cell / 2.f + 2 * s, cx + cell / 2.f - 1 * s, cy + cell / 2.f - 2 * s), ui::radius::Button * s,
@@ -89,7 +90,16 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         }
         ID2D1SolidColorBrush* line = nullptr;
         dc->CreateSolidColorBrush(waiting ? render::color(theme.warning, a) : inkOf(a), &line);
-        if (line && device.d2dFactory) {
+        if (pin) { // a pinned agent: its initial inside a circle (the same ring, tick and warning plate as the general icon)
+            if (line) dc->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 8.f * s * (working ? .82f : 1.f), 8.f * s * (working ? .82f : 1.f)), line, 1.5f * s);
+            std::wstring initials = i.text.empty() ? std::wstring(L"?") : std::wstring(1, (wchar_t)towupper(i.text[0])); // two letters: Claude and Codex differ
+            if (i.text.size() > 1) initials += (wchar_t)towlower(i.text[1]);
+            float size = ui::font::scaled(initials.size() > 1 ? 9.5f : 11.f) * s;
+            LONG down = lift(size);
+            RECT box{(LONG)(cx - 10 * s), (LONG)(cy - 9 * s) + down, (LONG)(cx + 10 * s), (LONG)(cy + 9 * s) + down};
+            render::text(dc, device.write, initials, box, fontFace.c_str(), size,
+                         DWRITE_FONT_WEIGHT_BOLD, waiting ? render::color(theme.warning, a) : inkOf(a), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else if (line && device.d2dFactory) {
             float w = 1.6f * s;
             float shrink = working ? .82f : 1.f; // room for the ring
             auto at = [&](float x, float y) { return D2D1::Point2F(cx + x * s * shrink, cy + y * s * shrink); };
@@ -128,7 +138,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
             }
             render::release(fill);
         }
-        if (waiting) badge(i.text, theme.warning);
+        if (waiting && !pin) badge(i.text, theme.warning);
         return;
     }
     if (i.kind == Indicator::Shelf) { // a tray with a sheet in it, and the number of files on the shelf
@@ -242,7 +252,7 @@ static void syncAgentSpin() {
     if (!tray) return;
     bool spin = false;
     for (auto* list : {&indicators, &satelliteData})
-        for (auto& i : *list) spin |= i.kind == Indicator::Agents && (i.link == 1 || i.link == 2);
+        for (auto& i : *list) spin |= (i.kind == Indicator::Agents || i.kind == Indicator::AgentPin) && (i.link == 1 || i.link == 2);
     if (spin && !gameFront) SetTimer(tray, AgentSpinTimer, 85, nullptr); // called about once a second: restarting it costs nothing
     else KillTimer(tray, AgentSpinTimer);
 }
@@ -345,6 +355,15 @@ static void activateIndicatorAt(const Indicator& indicator, POINT anchor, bool m
         }
         if (i.kind == Indicator::Media) mediaService.send(media::Command::Next);
         if (i.kind == Indicator::Mic) toggleMic(false);
+        return;
+    }
+    if (i.kind == Indicator::AgentPin) { // one session waiting for an answer: straight to its window; otherwise the card of this agent
+        if (auto only = agents::onlyWaiting(agentstatus::records, i.agent)) {
+            agentfiles::show(*only);
+            return;
+        }
+        auto arguments = L"--config \"" + std::wstring(host.config) + L"\" --agent " + agentfiles::wide(i.agent) + L" --anchor " + std::to_wstring(anchor.x) + L" " + std::to_wstring(anchor.y);
+        run(tray, L"NotNowAgents.exe", arguments.c_str());
         return;
     }
     if (i.kind == Indicator::Agents) { // the card of the sessions (NotNowAgents.exe) hangs under the icon, centred on it

@@ -1252,3 +1252,10 @@ Game bar	Game bar
 Multitasking	Multitasking
 Remote Desktop	Remote Desktop
 USB	USB
+Show all	Show all
+  active	  active
+  custom	  custom
++ Add agent	+ Add agent
++ Custom	+ Custom
+Add preset or custom agent:	Add preset or custom agent:
+Copied: 	Copied: 

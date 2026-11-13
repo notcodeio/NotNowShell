@@ -1252,3 +1252,10 @@ Game bar	Xbox Game Bar
 Multitasking	Multitugas
 Remote Desktop	Desktop Jarak Jauh
 USB	USB
+Show all	Tampilkan semua
+  active	  aktif
+  custom	  kustom
++ Add agent	+ Tambah agen
++ Custom	+ Kustom
+Add preset or custom agent:	Pilih bawaan atau tambahkan sendiri:
+Copied: 	Disalin: 

@@ -1252,3 +1252,10 @@ Game bar	Barra de jogo
 Multitasking	Multitarefa
 Remote Desktop	Área de Trabalho Remota
 USB	USB
+Show all	Mostrar tudo
+  active	  ativo
+  custom	  próprio
++ Add agent	+ Adicionar agente
++ Custom	+ Próprio
+Add preset or custom agent:	Escolha um ou adicione o seu:
+Copied: 	Copiado: 

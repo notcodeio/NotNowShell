@@ -623,6 +623,80 @@ inline State summary(const std::vector<Record>& records) {
 inline int waitingCount(const std::vector<Record>& records) {
     return (int)std::count_if(records.begin(), records.end(), [](const Record& r) { return r.state == State::Waiting; });
 }
+// The same session can reach us as two files (a script that reports with a changing key). Records that agree on agent, folder,
+// window, state and line are one session: the newest stays. Run before sortForCard.
+inline void dedupe(std::vector<Record>& records) {
+    std::vector<Record> kept;
+    for (auto& r : records) {
+        auto same = [&](const Record& o) {
+            return o.agent == r.agent && o.folder == r.folder && o.window == r.window && o.state == r.state && o.detail == r.detail;
+        };
+        auto it = std::find_if(kept.begin(), kept.end(), same);
+        if (it == kept.end()) kept.push_back(r);
+        else if (r.time > it->time) *it = r;
+    }
+    records = kept;
+}
+// The key of a session that a direct `report` makes when the caller gives none: the agent and the folder (stable between calls;
+// the parent process of a script changes with every call and used to make one file per call).
+inline std::string reportSessionId(const std::string& agent, const std::string& folder) {
+    unsigned long long h = 1469598103934665603ull; // FNV-1a
+    for (unsigned char c : folder) h = (h ^ (c >= 'A' && c <= 'Z' ? c + 32 : c)) * 1099511628211ull;
+    static const char* hex = "0123456789abcdef";
+    std::string out = agent + "-";
+    for (int s = 60; s >= 0; s -= 4) out += hex[(h >> s) & 15];
+    return out;
+}
+// Agents pinned to the panel: `[agents] pinned=claude,codex`.
+inline std::vector<std::string> parsePins(const std::string& text) {
+    std::vector<std::string> list;
+    size_t start = 0;
+    while (start <= text.size()) {
+        auto end = text.find(',', start);
+        if (end == std::string::npos) end = text.size();
+        std::string id = text.substr(start, end - start);
+        while (!id.empty() && id.front() == ' ') id.erase(0, 1);
+        while (!id.empty() && id.back() == ' ') id.pop_back();
+        if (!id.empty() && std::find(list.begin(), list.end(), id) == list.end()) list.push_back(id);
+        start = end + 1;
+    }
+    return list;
+}
+inline std::string formatPins(const std::vector<std::string>& list) {
+    std::string out;
+    for (auto& id : list) out += (out.empty() ? "" : ",") + id;
+    return out;
+}
+inline bool isPinned(const std::vector<std::string>& list, const std::string& id) { return std::find(list.begin(), list.end(), id) != list.end(); }
+inline std::vector<std::string> togglePin(std::vector<std::string> list, const std::string& id) {
+    auto it = std::find(list.begin(), list.end(), id);
+    if (it != list.end()) list.erase(it);
+    else list.push_back(id);
+    return list;
+}
+// What one agent's panel icon shows: its sessions only. A finished turn shows the tick for a minute, then the icon rests.
+constexpr unsigned long long DoneTickFor = 60ull * 10000000;
+inline State summaryFor(const std::vector<Record>& records, const std::string& agent, unsigned long long now) {
+    std::vector<Record> mine;
+    for (auto& r : records)
+        if (r.agent == agent) mine.push_back(r);
+    State s = summary(mine);
+    if (s == State::Done) {
+        bool fresh = std::any_of(mine.begin(), mine.end(), [&](const Record& r) { return r.state == State::Done && now >= r.since && now - r.since < DoneTickFor; });
+        if (!fresh) s = State::Idle;
+    }
+    return s;
+}
+// The one session of `agent` that waits for an answer, or nullptr when there are none or several.
+inline const Record* onlyWaiting(const std::vector<Record>& records, const std::string& agent) {
+    const Record* found = nullptr;
+    for (auto& r : records)
+        if (r.agent == agent && r.state == State::Waiting) {
+            if (found) return nullptr;
+            found = &r;
+        }
+    return found;
+}
 // The card order: waiting first, then working, finished, ready; newest first inside each.
 inline void sortForCard(std::vector<Record>& records) {
     auto rank = [](State s) { return s == State::Waiting ? 0 : s == State::Working ? 1 : s == State::Done ? 2 : 3; };

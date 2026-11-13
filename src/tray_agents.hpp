@@ -10,6 +10,7 @@ static std::vector<agents::Record> records; // the live sessions, in card order
 static bool connected = false;             // at least one agent has our hooks
 static int phase = 0;                      // animation step of the icon (ring, blink)
 static HANDLE change = INVALID_HANDLE_VALUE;
+static std::vector<std::string> pins; // the agents pinned to the panel (`[agents] pinned=`)
 static bool loaded = false;
 static ULONGLONG connectedAt = 0;
 static void stop() {
@@ -42,6 +43,11 @@ static bool poll() {
     loaded = true;
     records = agentfiles::readRecords();
     return true;
+}
+static void readPins(const wchar_t* config) {
+    wchar_t value[1024]{};
+    GetPrivateProfileStringW(L"agents", L"pinned", L"", value, 1024, config);
+    pins = agents::parsePins(agentfiles::utf8(value));
 }
 static std::wstring stateText(agents::State s) {
     switch (s) {

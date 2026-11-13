@@ -1252,3 +1252,10 @@ Game bar	Game Bar
 Multitasking	Çoklu görev
 Remote Desktop	Uzak Masaüstü
 USB	USB
+Show all	Tümünü göster
+  active	  etkin
+  custom	  özel
++ Add agent	+ Ajan ekle
++ Custom	+ Özel
+Add preset or custom agent:	Hazır birini seçin veya kendinizinkini ekleyin:
+Copied: 	Kopyalandı: 

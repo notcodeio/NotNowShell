@@ -1252,3 +1252,10 @@ Game bar	Xbox Game Bar
 Multitasking	マルチタスク
 Remote Desktop	リモート デスクトップ
 USB	USB
+Show all	すべて表示
+  active	  有効
+  custom	  カスタム
++ Add agent	+ エージェントを追加
++ Custom	+ カスタム
+Add preset or custom agent:	プリセットを選ぶか、独自のエージェントを追加：
+Copied: 	コピーしました：
