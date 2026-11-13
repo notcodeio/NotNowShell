@@ -12,6 +12,7 @@
 #include "ui_panel_editor.hpp"
 #include "panel_pins.hpp"
 #include "tray_layout.hpp"
+#include "agents_install.hpp"
 #include "logo_icon.hpp"
 #include "panel_spaces.hpp"
 #include "clock_format.hpp"
@@ -501,7 +502,8 @@ static void publishTray(Panel* p) {
     // Each tray widget pulled out of the tray: the screen rectangle of its block, for the tray's window of that widget
     // (tray_satellite.hpp). Two properties per widget: the top-left corner and the size, each packed in two 32-bit halves.
     bool widgetMoved = false;
-    for (int k = 0; k < panel::WidgetCount; ++k) {
+    for (int k = 0; k < panel::WidgetSlots; ++k) {
+        if (!panel::isWidget((panel::Block)(panel::FirstWidget + k))) continue;
         auto name = std::wstring(panel::widgetOf((panel::Block)(panel::FirstWidget + k)));
         const RECT& b = p->layout.block[panel::FirstWidget + k];
         HANDLE at = nullptr, size = nullptr;

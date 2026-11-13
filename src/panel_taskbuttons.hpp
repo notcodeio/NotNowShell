@@ -290,6 +290,23 @@ static int filesButtonIndex(const Panel* p, const std::vector<panel::Block>& ord
         if (explorerButton(const_cast<Panel*>(p), p->tasks[i])) return (int)i;
     return -1;
 }
+// The AI agents island holds the general icon and one icon per agent pinned in the card (`[agents] pinned=`); none when the
+// icons are off (`[tray] agents=0`). Read from the INI at most once a second: a layout is asked for often.
+static int agentIslandCells() {
+    static ULONGLONG at = 0;
+    static int cells = 0;
+    auto tick = GetTickCount64();
+    if (!at || tick - at > 1000) {
+        at = tick;
+        cells = 0;
+        if (GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0) {
+            wchar_t value[1024]{};
+            GetPrivateProfileStringW(L"agents", L"pinned", L"", value, 1024, host.config);
+            cells = 1 + (int)agents::parsePins(agentfiles::utf8(value)).size();
+        }
+    }
+    return cells;
+}
 static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order = nullptr) {
     RECT r;
     GetClientRect(p->w, &r);
@@ -311,6 +328,7 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
         bool two = b == panel::Block::WSound || b == panel::Block::WBattery || (b == panel::Block::WSpeed && m.vertical);
         m.widget[k] = MulDiv(two ? 60 : 30, p->dpi, 96);
     }
+    m.widget[(int)panel::Block::WAgents - panel::FirstWidget] = MulDiv(30 * agentIslandCells(), p->dpi, 96);
     m.order = order ? *order : blockOrder;
     m.desktop = std::find(m.order.begin(), m.order.end(), panel::Block::Desktop) != m.order.end();
     m.editing = editingOn(p); // the other bars show the draft as it will look

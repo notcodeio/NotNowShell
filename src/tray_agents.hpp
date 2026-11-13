@@ -47,7 +47,10 @@ static bool poll() {
 static void readPins(const wchar_t* config) {
     wchar_t value[1024]{};
     GetPrivateProfileStringW(L"agents", L"pinned", L"", value, 1024, config);
-    pins = agents::parsePins(agentfiles::utf8(value));
+    auto next = agents::parsePins(agentfiles::utf8(value));
+    bool changed = next != pins;
+    pins = next;
+    if (changed && loaded) PostMessageW(host.window, EV_REFRESH, 0, 0); // the agents island on the bar changes its length: the panel lays out again
 }
 static std::wstring stateText(agents::State s) {
     switch (s) {

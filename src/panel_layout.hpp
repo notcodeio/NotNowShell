@@ -20,21 +20,23 @@ namespace panel {
 // none is in the default order, so an INI without them lays out the bar as before, pixel for pixel.
 // Files (13.11.2026, owner): the Explorer button pulled off the window strip, an island of its own; like a widget it is on the bar
 // exactly when `panelOrder` lists it. Last in the enum so the letters of older zone lists keep their parts.
-enum class Block { Logo, Spaces, Tasks, Mode, Tray, Clock, Title, WLayout, WNetwork, WSpeed, WSound, WBattery, WQuick, WSystem, Files, Desktop };
-constexpr int BlockCount = 16; // Desktop (13.11.2026): the thin "show desktop" corner button, on the bar exactly when `panelOrder` lists it
+enum class Block { Logo, Spaces, Tasks, Mode, Tray, Clock, Title, WLayout, WNetwork, WSpeed, WSound, WBattery, WQuick, WSystem, Files, Desktop, WAgents };
+constexpr int BlockCount = 17; // WAgents (13.11.2026): the AI agent icons as one island, last so saved masks and zone letters keep their parts.
+//  Desktop (13.11.2026): the thin "show desktop" corner button, on the bar exactly when `panelOrder` lists it
 constexpr int FirstWidget = (int)Block::WLayout, WidgetCount = (int)Block::WSystem - FirstWidget + 1;
+constexpr int WidgetSlots = BlockCount - FirstWidget; // m.widget[] is indexed by block - FirstWidget, so it also covers Files, Desktop and WAgents
 constexpr unsigned CoreParts = (1u << 6) - 1; // logo .. clock: a bar never hides all of them
 inline bool isWidget(Block b) { return (int)b >= FirstWidget && b != Block::Files && b != Block::Desktop; }
 inline const wchar_t* blockName(Block b) {
     static const wchar_t* names[BlockCount] = {L"logo",     L"spaces",    L"tasks",   L"mode",    L"tray",      L"clock",   L"title",
-                                               L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system", L"files", L"desktop"};
+                                               L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system", L"files", L"desktop", L"w-agents"};
     return names[(int)b];
 }
 // The tray's own name of a widget block ("sound" for w-sound), "" for the other parts.
 inline const wchar_t* widgetOf(Block b) { return isWidget(b) ? blockName(b) + 2 : L""; }
 inline int widgetBlock(const std::wstring& name) { // the block of the tray widget `name`, -1 when it has none
-    for (int i = FirstWidget; i < FirstWidget + WidgetCount; ++i)
-        if (name == widgetOf((Block)i)) return i;
+    for (int i = FirstWidget; i < BlockCount; ++i)
+        if (isWidget((Block)i) && name == widgetOf((Block)i)) return i;
     return -1;
 }
 inline std::vector<Block> defaultOrder() {
@@ -116,7 +118,7 @@ struct Metrics {
     int zone[BlockCount]{};
     bool files = false; // the Explorer button stands as a part of its own (one task cell long)
     bool desktop = false; // the show-desktop corner button is on the bar (a thin strip, 12 dp)
-    int widget[WidgetCount]{}; // length of each detached tray widget along the bar in px (the panel asks the tray's cell size)
+    int widget[WidgetSlots]{}; // length of each detached tray widget along the bar in px (the panel asks the tray's cell size)
     int titleWidth = 220; // dp: the window title part (`[appearance] panelTitleWidth`, 120..400)
     int logoWidth = 138;  // dp: the logo part along a horizontal bar (the panel measures its mark and word; 138 = the old fixed field)
     int clockWidth = 72;  // dp: the clock part along a horizontal bar (the panel measures its lines; [clock] dateFormat)
@@ -125,7 +127,7 @@ struct Metrics {
 // A part the text does not reach keeps the place it has in the classic bar.
 inline bool parseZones(const std::wstring& text, int (&zone)[BlockCount]) {
     if (text.empty() || text.size() > (size_t)BlockCount) return false;
-    static const int classic[BlockCount] = {0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}; // logo, spaces | tasks | mode, tray, clock, title, widgets
+    static const int classic[BlockCount] = {0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}; // logo, spaces | tasks | mode, tray, clock, title, widgets
     int out[BlockCount]{};
     for (int i = 0; i < BlockCount; ++i) {
         if (i >= (int)text.size()) { out[i] = classic[i]; continue; }
@@ -538,7 +540,8 @@ inline Layout compute(const Metrics& m) {
         sizes[(int)Block::Clock] = v ? scale(40,m.dpi) : scale(m.clockWidth,m.dpi);
         sizes[(int)Block::Tray] = std::max(0,m.tray);
         sizes[(int)Block::Title] = title;
-        for (int k = 0; k < WidgetCount; ++k) sizes[FirstWidget + k] = std::max(0, m.widget[k]);
+        for (int k = 0; k < WidgetSlots; ++k)
+            if (isWidget((Block)(FirstWidget + k))) sizes[FirstWidget + k] = std::max(0, m.widget[k]);
         sizes[(int)Block::Files] = m.files ? taskCell : 0;
         sizes[(int)Block::Desktop] = m.desktop ? scale(12, m.dpi) : 0;
         for (int i = 0; i < BlockCount; ++i)
@@ -585,7 +588,7 @@ inline Layout compute(const Metrics& m) {
         int excess = total()-available;
         if (taskCount) taskCount -= std::min(taskCount,(std::max(0,excess)+taskCell-1)/taskCell);
         // Whole blocks that cannot be clicked comfortably move into More. The tray is kept last.
-        for (auto b : {Block::Title,Block::Desktop,Block::Files,Block::WSystem,Block::WSpeed,Block::WBattery,Block::WNetwork,Block::WLayout,Block::WQuick,Block::WSound,Block::Logo,Block::Spaces,Block::Mode,Block::Clock,Block::Tasks,Block::Tray}) {
+        for (auto b : {Block::Title,Block::Desktop,Block::Files,Block::WAgents,Block::WSystem,Block::WSpeed,Block::WBattery,Block::WNetwork,Block::WLayout,Block::WQuick,Block::WSound,Block::Logo,Block::Spaces,Block::Mode,Block::Clock,Block::Tasks,Block::Tray}) {
             if (total() <= available) break;
             hidden[(int)b] = true;
         }
