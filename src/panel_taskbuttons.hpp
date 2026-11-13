@@ -314,6 +314,17 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
         float word = ui::measure(device.write, logoTyping ? logoText + L"|" : logoText, fontFace, ui::font::Paragraph);
         m.logoWidth = std::clamp((int)std::ceil(30.f + word + (logoTyping ? 6.f : 0.f) + 14.f), 48, 180);
     }
+    // The clock part is as wide as its longer line (13.11.2026: [clock] dateFormat may be longer than "Fri 13 Nov"): the time
+    // is measured with zeros (its width must not change every second), the date as it reads today; 72 dp at least.
+    if (device.write && !safemode::active() && !m.vertical) {
+        SYSTEMTIME today{};
+        GetLocalTime(&today);
+        wchar_t date[64]{};
+        float dateWidth = clockDateShown && GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &today, clockPicture.c_str(), date, 64, nullptr)
+                              ? ui::measure(device.write, date, fontFace, ui::font::scaled(11.f)) : 0.f;
+        float timeWidth = ui::measure(device.write, clockSeconds ? L"00:00:00" : clock12 ? L"00:00 PM" : L"00:00", fontFace, ui::font::scaled(14.f)) * 1.08f;
+        m.clockWidth = std::clamp((int)std::ceil(std::max(dateWidth, timeWidth) + 18.f), 72, 220);
+    }
     std::copy(std::begin(blockZone), std::end(blockZone), std::begin(m.zone));
     m.lengthContent = lengthContent;
     m.lengthPercent = lengthPercent;

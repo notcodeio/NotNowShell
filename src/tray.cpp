@@ -153,7 +153,7 @@ static void loadLayout() {
     trayMonitorKey = ini(host.config, L"tray", L"monitor", L"");
     trayOffMonitors = panel::parseOffMonitors(ini(host.config, L"appearance", L"panelOffMonitors", L""));
     trayMonitors.invalidate();
-    fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
+    fontFace = panelFontName(host.config); // the tray is on the panel: [appearance] panelFont, else the font of every window
     tipStyle.init(host.config, 96);
     collapse = GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0;
     pinned = traylayout::parse(ini(host.config, L"tray", L"pinned", L""));
@@ -312,7 +312,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     takeover = GetPrivateProfileIntW(L"tray", L"takeover", 0, h->config) != 0 && !safemode::active(); // safe mode leaves the notification area to Explorer
     if (!h->shell && !takeover) return TRUE;
     if (!takeover && FindWindowW(L"Shell_TrayWnd", nullptr)) return TRUE;
-    theme.init(h->config);
+    theme.init(h->config, 96, 14, true); // the tray is drawn on the panel: its colours and font
     loadLayout();
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_WIN95_CLASSES};
     InitCommonControlsEx(&controls);
@@ -399,7 +399,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         drawStyleStale = true;
         Theme before = theme;
         theme.free();
-        theme.init(host.config);
+        theme.init(host.config, 96, 14, true); // the tray is drawn on the panel: its colours and font
         dropBitmaps(); // icons are recoloured against the bar: a new palette needs new bitmaps
         if (themeFade.start(before, theme, ui::reducedMotion() || gameFront)) kick();
         else satellitesChanged();

@@ -79,6 +79,8 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"wallpapers", L"7"},            {L"wallpapers", L"8"},            {L"wallpapers", L"9"},          {L"windows", L"corners"},         {L"windows", L"inactiveOpacity"},
         {L"windows", L"gap"},             {L"windows", L"activeBorder"},    {L"windows", L"borderWidth"},     {L"windows", L"borderColor"},     {L"windows", L"borderColor2"},
         {L"windows", L"borderAngle"},     {L"appearance", L"panelSpaces"},  {L"appearance", L"panelSpaceLabels"}, {L"clock", L"hour12"},
+        {L"clock", L"dateFormat"},        {L"appearance", L"panelFont"},    {L"appearance", L"panelBackground"}, {L"appearance", L"panelText"},
+        {L"appearance", L"panelBorder"},  {L"appearance", L"panelBorderColor"}, {L"appearance", L"panelShadow"},
         {L"appearance", L"cornerRadius"}, {L"appearance", L"accentFrom"},   {L"appearance", L"motionSpeed"},  {L"appearance", L"panelLogoIcon"},
         {L"appearance", L"panelLogoImage"}};
     // Not theme keys (owner, 12.11.2026): `textScale` and `density` are the user's comfort, not a style; a pack that names
@@ -101,6 +103,10 @@ inline const std::vector<V2Key>& v2Keys() {
         {L"surfaces", L"popupOpacity", L"appearance", L"popupOpacity"}, {L"surfaces", L"settingsOpacity", L"appearance", L"settingsOpacity"},
         {L"surfaces", L"radius", L"appearance", L"cornerRadius"},     {L"colors", L"accentFrom", L"appearance", L"accentFrom"},
         {L"motion", L"speed", L"appearance", L"motionSpeed"},
+        {L"panel", L"clockDateFormat", L"clock", L"dateFormat"},     {L"fonts", L"panel", L"appearance", L"panelFont"},
+        {L"panel", L"background", L"appearance", L"panelBackground"}, {L"panel", L"text", L"appearance", L"panelText"},
+        {L"panel", L"border", L"appearance", L"panelBorder"},         {L"panel", L"borderColor", L"appearance", L"panelBorderColor"},
+        {L"panel", L"shadow", L"appearance", L"panelShadow"},
         {L"panel", L"position", L"appearance", L"panelPosition"},     {L"panel", L"height", L"appearance", L"panelHeight"},
         {L"panel", L"margin", L"appearance", L"panelMargin"},         {L"panel", L"radius", L"appearance", L"panelRadius"},
         {L"panel", L"opacity", L"appearance", L"panelOpacity"},       {L"panel", L"length", L"appearance", L"panelLength"},

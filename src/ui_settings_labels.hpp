@@ -110,6 +110,13 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/accentFrom", {L"Accent colour", L"Цвет акцента"}},
         {L"appearance/cornerRadius", {L"Corner rounding of menus, buttons and cards (0 = square)", L"Скругление меню, кнопок и карточек (0 — острые)"}},
         {L"appearance/motionSpeed", {L"Animation speed", L"Скорость анимаций"}},
+        {L"clock/dateFormat", {L"Date on the clock", L"Дата на часах"}},
+        {L"appearance/panelFont", {L"Panel font (empty = as in every window)", L"Шрифт панели (пусто — как во всех окнах)"}},
+        {L"appearance/panelBackground", {L"Panel colour (empty = the theme's)", L"Цвет панели (пусто — из темы)"}},
+        {L"appearance/panelText", {L"Panel text colour (empty = the theme's)", L"Цвет текста панели (пусто — из темы)"}},
+        {L"appearance/panelBorder", {L"Panel edge, px (0 = a thin line)", L"Обводка панели, px (0 — тонкая линия)"}},
+        {L"appearance/panelBorderColor", {L"Panel edge colour (empty = accent)", L"Цвет обводки панели (пусто — акцент)"}},
+        {L"appearance/panelShadow", {L"Panel shadow, %", L"Тень панели, %"}},
         {L"appearance/panelSpaces", {L"Desktops on the panel", L"Рабочие столы на панели"}},
         {L"appearance/panelSpaceLabels", {L"Desktop labels, comma separated (up to 2 characters each)", L"Подписи столов через запятую (до 2 знаков)"}},
         {L"windows/borderColor", {L"Frame colour (empty = accent)", L"Цвет рамки (пусто — акцент)"}},
@@ -294,6 +301,12 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"appearance" && field.key == L"panelAlign")
         return value == L"start" ? tr::pick(L"At the start of the edge", L"В начале края")
                : value == L"end" ? tr::pick(L"At the end of the edge", L"В конце края") : tr::pick(L"In the middle", L"По центру");
+    if (field.section == L"clock" && field.key == L"dateFormat") { // clock_format.hpp: today's date in that picture
+        SYSTEMTIME now{};
+        GetLocalTime(&now);
+        wchar_t text[64]{};
+        return GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, value.c_str(), text, 64, nullptr) ? std::wstring(text) : value;
+    }
     if (field.section == L"appearance" && field.key == L"accentFrom") // skin::wallpaperAccent
         return value == L"wallpaper" ? tr::pick(L"From the wallpaper", L"Из обоев") : tr::pick(L"From the theme", L"Из темы");
     if (field.section == L"appearance" && field.key == L"motionSpeed") // motion::useSpeed

@@ -14,6 +14,7 @@
 #include "tray_layout.hpp"
 #include "logo_icon.hpp"
 #include "panel_spaces.hpp"
+#include "clock_format.hpp"
 #include <shobjidl.h>
 #include <propsys.h>
 #include "ui_tiling_feedback.hpp"
@@ -265,6 +266,9 @@ static void editorShow();
 static void editorSync();
 static std::wstring partName(panel::Block b);
 static std::wstring fontFace = L"Segoe UI";
+static std::wstring clockPicture = L"ddd d MMM"; // [clock] dateFormat: the date line of the clock (a Windows date picture)
+static int panelBorder = 0, panelShadow = 0;      // [appearance] panelBorder 0-3 dp (0 = the hairline), panelShadow 0-100
+static std::wstring panelBorderColor;              // [appearance] panelBorderColor, empty = the accent
 static render::Device device;
 static ui::TilingOverlay tilingOverlay;
 static ui::TilingNotice tilingNotice;
@@ -330,7 +334,12 @@ static void loadSettings() {
     glassOn = glass::active(host.config);
     panelOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     ui::follow(host.config); // text size and density of this module (the bar draws with the kit tokens)
-    fontFace = ini(host.config, L"appearance", L"font", L"Segoe UI");
+    fontFace = panelFontName(host.config); // [appearance] panelFont, else the font of every window
+    clockPicture = ini(host.config, L"clock", L"dateFormat", L"ddd d MMM"); // the date line (clock_format.hpp)
+    if (!clockformat::valid(clockPicture) || clockPicture.empty()) clockPicture = L"ddd d MMM";
+    panelBorder = number(host.config, L"appearance", L"panelBorder", 0, 0, 3);
+    panelShadow = number(host.config, L"appearance", L"panelShadow", 0, 0, 100);
+    panelBorderColor = ini(host.config, L"appearance", L"panelBorderColor", L"");
     tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
     edge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
     reserveWorkArea = GetPrivateProfileIntW(L"appearance", L"reserveWorkArea", 0, host.config) != 0;
@@ -465,7 +474,7 @@ static void dropIconBitmaps(Panel* p) {
 static void recolour(Panel* p) {
     Theme before = p->theme;
     p->theme.free();
-    p->theme.init(host.config, p->dpi);
+    p->theme.init(host.config, p->dpi, 14, true); // the bar may have colours and a font of its own
     dropIconBitmaps(p);
     // Posted, not a timer: WM_TIMER waits for an empty queue, and the tray's frames of the same crossfade keep it busy.
     if (p->themeFade.start(before, p->theme, ui::reducedMotion() || !IsWindowVisible(p->w))) PostMessageW(p->w, WM_TIMER, 6, 0);

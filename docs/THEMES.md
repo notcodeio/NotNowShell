@@ -30,11 +30,14 @@ license=CC BY 4.0                ; optional, shown in the gallery; none = the St
 requires=0.9                     ; optional: the oldest NotNow that understands it; older ones show "needs NotNow 0.9 or newer"
 
 [colors]    palette background foreground accent muted danger warning accentFrom=theme|wallpaper ; wallpaper: any palette, the accent takes the wallpaper hue
-[fonts]     ui mono
+[fonts]     ui mono panel                    ; panel: the font of the panel and the tray on it (empty = ui)
 [surfaces]  glass popupOpacity settingsOpacity radius=8   ; radius 0-16: corners of cards, buttons, menus and our windows (0 square)
 [panel]     position height margin radius opacity length lengthPercent align order hidden zones islands
             titleWidth titleColor logoText logoPos logoIcon logoImage=logo.png clockSeconds clockDate clockColor clock12Hour
             spaces=numbers|dots|pills|labels  spaceLabels=W,C,一   ; how the desktops look on the bar; labels: up to 2 characters each
+            clockDateFormat=ddd d MMM          ; the date line of the clock, a Windows date picture (d M y g, 'quoted words'); the clock widens to fit
+            background=1B1030 text=FFE3F2      ; the bar's own colours (empty = the theme's); its text still reads at 4.5:1
+            border=0-3 borderColor=FF5FA2 shadow=0-100   ; the edge in px (0 = the hairline; colour empty = accent), a soft shadow
 [launcher]  width iconShape iconRadius
 [windows]   corners inactiveOpacity gap border borderWidth
             borderColor=FF2D95 borderColor2=27C8FF borderAngle=45   ; frame of the window in front: own colour (empty = accent), a gradient, its direction (0 left to right, 90 top to bottom)

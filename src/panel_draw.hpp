@@ -20,7 +20,7 @@ static D2D1_COLOR_F partInk(const Theme& t, int mode, float alpha) {
 }
 static std::wstring clockDate(const SYSTEMTIME& now) {
     wchar_t text[64]{};
-    if (!GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"ddd d MMM", text, 64, nullptr))
+    if (!GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, clockPicture.c_str(), text, 64, nullptr)) // [clock] dateFormat
         swprintf(text, 64, L"%02d.%02d", now.wDay, now.wMonth);
     return text;
 }
@@ -123,10 +123,26 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         p->hideBackdrops();
         for (auto& plate : plates) {
             float plateRadius = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
+            if (panelShadow > 0) // [appearance] panelShadow: a soft shadow under each plate, five widening rings (no effect objects)
+                for (int ring = 5; ring >= 1; --ring) {
+                    float grow = ring * 1.6f * s, drop = 1.f * s;
+                    auto shade = D2D1::RectF(plate.left - grow, plate.top - grow + drop, plate.right + grow, plate.bottom + grow + drop);
+                    render::fillRound(dc, shade, plateRadius + grow, render::color(RGB(0, 0, 0), panelShadow / 100.f * .07f));
+                }
             render::fillRound(dc, plate, plateRadius, render::color(t.bg, panelOpacity / 100.f));
+        }
+    }
+    for (auto& plate : plates) { // the edge: the usual hairline, or [appearance] panelBorder (1-3 dp) in panelBorderColor / the accent
+        float plateRadius = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
+        if (panelBorder > 0) {
+            COLORREF ink = t.accent;
+            framestyle::parse(panelBorderColor, ink);
+            float w = panelBorder * s;
+            render::strokeRound(dc, D2D1::RectF(plate.left + w / 2, plate.top + w / 2, plate.right - w / 2, plate.bottom - w / 2), std::max(0.f, plateRadius - w / 2),
+                                render::color(ink), w);
+        } else if (!glassOn)
             render::strokeRound(dc, D2D1::RectF(plate.left + .5f, plate.top + .5f, plate.right - .5f, plate.bottom - .5f), plateRadius,
                                 render::color(t.fg, .08f), 1.f);
-        }
     }
     // Logo: a diamond outline with a filled core, then the wordmark.
     if (shownPart(panel::Block::Logo)) {

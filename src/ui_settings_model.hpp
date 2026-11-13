@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 #include "panel_spaces.hpp"
+#include "clock_format.hpp"
 
 namespace preferences {
 enum class Kind { Toggle, Number, Choice, Text, Hotkey, Color, Indicator, Preset, Action, Font };
@@ -126,6 +127,13 @@ inline const std::vector<Field>& fields() {
         {3, L"appearance", L"panelAlign", L"center", Kind::Choice, 0, 0, {L"start", L"center", L"end"}},
         {3, L"appearance", L"panelSpaces", L"numbers", Kind::Choice, 0, 0, {L"numbers", L"dots", L"pills", L"labels"}}, // panel_spaces.hpp
         {3, L"appearance", L"panelSpaceLabels", L"", Kind::Text}, // one label per desktop for panelSpaces=labels, "W,C,一"
+        {3, L"clock", L"dateFormat", L"ddd d MMM", Kind::Choice, 0, 0, {L"ddd d MMM", L"d MMMM", L"dddd", L"dd.MM", L"dd.MM.yyyy", L"MMM d", L"ddd dd.MM"}}, // clock_format.hpp; any valid picture may be typed in the INI or a theme
+        {3, L"appearance", L"panelFont", L"", Kind::Font},          // the font of the panel and the tray on it (empty = the font of every window)
+        {3, L"appearance", L"panelBackground", L"", Kind::Color},   // colours of the bar itself (empty = the theme's background and text)
+        {3, L"appearance", L"panelText", L"", Kind::Color},
+        {3, L"appearance", L"panelBorder", L"0", Kind::Number, 0, 3}, // the edge of the bar in dp (0 = the usual hairline)
+        {3, L"appearance", L"panelBorderColor", L"", Kind::Color},  // empty = the accent
+        {3, L"appearance", L"panelShadow", L"0", Kind::Number, 0, 100},
         {3, L"clock", L"seconds", L"0", Kind::Toggle}, // 5.11.2026, owner: the clock options of the panel editor
         {3, L"clock", L"date", L"1", Kind::Toggle},
         {3, L"clock", L"hour12", L"0", Kind::Toggle}, // 12-hour time (panel editor, Parts tab, clock picked)
@@ -277,7 +285,8 @@ inline bool offPage(const Field& field) {
 // Rows of a page that go under "More settings" whatever their number: the things people change least (the table of block K).
 inline bool secondary(const Field& field) {
     if (field.group == 2) return !fieldIs(field, L"keys", {L"emergency", L"modifier", L"launcher", L"settings", L"overview", L"quick"});
-    return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels", L"cornerRadius", L"motionSpeed"}) ||
+    return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels", L"cornerRadius", L"motionSpeed", L"panelFont", L"panelBackground", L"panelText",
+                                                L"panelBorder", L"panelBorderColor", L"panelShadow"}) ||
            fieldIs(field, L"wallpapers", {L"fit", L"liveWallpaper", L"livePause"}) ||
            fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
            field.section == L"mouse" || fieldIs(field, L"keys", {L"winNumbersTasks"}) ||
@@ -332,6 +341,7 @@ inline bool panelOrderValid(const std::wstring& value) {
 }
 inline bool valid(const Field& field, const std::wstring& value) {
     if (field.section == L"appearance" && field.key == L"panelSpaceLabels") return panelspaces::labelsValid(value);
+    if (field.section == L"clock" && field.key == L"dateFormat") return !value.empty() && clockformat::valid(value); // presets in the list, any picture in the INI
     if (field.section == L"appearance" && field.key == L"panelLogoText") return value.size() <= 14 && value.find_first_of(L"\r\n\t") == std::wstring::npos;
     if (field.section == L"appearance" && field.key == L"panelZones") {
         if (value.size() > 15) return false; // the seven parts of the bar, the tray widgets, then the Explorer button (panel::parseZones)
