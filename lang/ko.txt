@@ -1275,3 +1275,5 @@ Settings saved to the file	설정을 파일에 저장했습니다
 Settings loaded from the file	파일에서 설정을 불러왔습니다
 This is not a NotNow settings file	NotNow 설정 파일이 아닙니다
 Could not write the settings file	설정 파일을 쓸 수 없습니다
+Help	도움말
+Your settings	내 설정

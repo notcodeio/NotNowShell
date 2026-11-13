@@ -1275,3 +1275,5 @@ Settings saved to the file	设置已保存到文件
 Settings loaded from the file	已从文件加载设置
 This is not a NotNow settings file	这不是 NotNow 设置文件
 Could not write the settings file	无法写入设置文件
+Help	帮助
+Your settings	你的设置

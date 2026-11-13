@@ -1275,3 +1275,5 @@ Settings saved to the file	Nastavení uloženo do souboru
 Settings loaded from the file	Nastavení načteno ze souboru
 This is not a NotNow settings file	Toto není soubor nastavení NotNow
 Could not write the settings file	Soubor nastavení se nepodařilo zapsat
+Help	Nápověda
+Your settings	Vaše nastavení

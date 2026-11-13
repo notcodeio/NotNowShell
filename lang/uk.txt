@@ -1275,3 +1275,5 @@ Settings saved to the file	Налаштування збережено у фай
 Settings loaded from the file	Налаштування завантажено з файлу
 This is not a NotNow settings file	Це не файл налаштувань NotNow
 Could not write the settings file	Не вдалося записати файл налаштувань
+Help	Довідка
+Your settings	Ваші налаштування

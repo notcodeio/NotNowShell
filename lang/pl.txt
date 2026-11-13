@@ -1275,3 +1275,5 @@ Settings saved to the file	Ustawienia zapisane w pliku
 Settings loaded from the file	Ustawienia wczytane z pliku
 This is not a NotNow settings file	To nie jest plik ustawień NotNow
 Could not write the settings file	Nie można zapisać pliku ustawień
+Help	Pomoc
+Your settings	Twoje ustawienia

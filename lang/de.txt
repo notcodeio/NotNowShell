@@ -1275,3 +1275,5 @@ Settings saved to the file	Einstellungen in der Datei gespeichert
 Settings loaded from the file	Einstellungen aus der Datei geladen
 This is not a NotNow settings file	Das ist keine NotNow-Einstellungsdatei
 Could not write the settings file	Einstellungsdatei konnte nicht geschrieben werden
+Help	Hilfe
+Your settings	Ihre Einstellungen
