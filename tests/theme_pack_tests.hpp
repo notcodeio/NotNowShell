@@ -5,6 +5,7 @@
 #include "../src/frame_style.hpp"
 #include "../src/panel_spaces.hpp"
 #include "../src/motion.hpp"
+#include "../src/clock_format.hpp"
 #include <cmath>
 #include <fstream>
 
@@ -240,6 +241,23 @@ template <class Check> void runThemePackTests(Check check) {
     auto onDark = skin::wallpaperAccent(seed, RGB(0x18, 0x1B, 0x24)), onLight = skin::wallpaperAccent(seed, RGB(0xF5, 0xF5, 0xF0));
     check(skin::contrast(onDark, RGB(0x18, 0x1B, 0x24)) >= 4.7f && skin::contrast(onLight, RGB(0xF5, 0xF5, 0xF0)) >= 4.7f && GetRValue(onDark) > GetBValue(onDark),
           "the accent from the wallpaper takes its hue and reads on dark and light backgrounds");
+    // ---- step 4, part 2 (13.11.2026): the panel's clock date, font, colours, edge and shadow
+    write(root / L"s5" / L"a" / L"theme.ini",
+          "[theme]\nformat=2\n[panel]\nclockDateFormat=d MMMM 'week'\nbackground=101010\ntext=F0F0F0\nborder=2\nborderColor=FF8800\nshadow=60\n"
+          "[fonts]\npanel=Cascadia Mono\n");
+    write(root / L"s5" / L"b" / L"theme.ini", "[clock]\ndateFormat=HH:mm\n");
+    write(root / L"s5" / L"c" / L"theme.ini", "[appearance]\npanelBorder=5\n");
+    auto five = tp::scan({{root / L"s5", true}});
+    check(five.size() == 3 && five[0].problem.empty() && five[0].value(L"clock", L"dateFormat") == L"d MMMM 'week'" &&
+              five[0].value(L"appearance", L"panelBackground") == L"101010" && five[0].value(L"appearance", L"panelText") == L"F0F0F0" &&
+              five[0].value(L"appearance", L"panelBorder") == L"2" && five[0].value(L"appearance", L"panelBorderColor") == L"FF8800" &&
+              five[0].value(L"appearance", L"panelShadow") == L"60" && five[0].value(L"appearance", L"panelFont") == L"Cascadia Mono" && absent(five[0], L"palette"),
+          "the clock date, the panel's font, colours, edge and shadow are theme keys (and keep the palette)");
+    check(five.size() == 3 && five[1].problem.size() && five[2].problem.size(), "a time picture on the date line and an edge of 5 px are refused");
+    check(clockformat::valid(L"ddd d MMM") && clockformat::valid(L"dd.MM.yyyy") && clockformat::valid(L"d MMMM 'week' yy") && clockformat::valid(L"ddd, d") &&
+              !clockformat::valid(L"HH:mm") && !clockformat::valid(L"d 'open") && !clockformat::valid(std::wstring(40, L'd')),
+          "the date line takes date letters, quoted words and punctuation; no time letters, no open quote, at most 32 characters");
+    for (size_t i = 0; clockformat::presets()[i]; ++i) check(clockformat::valid(clockformat::presets()[i]), "every date preset is valid");
     // ---- flat files and encodings
     write(root / L"flat" / L"nord.ini", "[appearance]\nbackground=2E3440\nforeground=D8DEE9\naccent=88C0D0\nmuted=81A1C1\n");
     std::string utf16 = "\xFF\xFE";

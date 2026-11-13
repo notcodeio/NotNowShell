@@ -183,14 +183,23 @@ inline std::wstring monoFontName(const wchar_t* f) { // `[appearance] monoFont=`
     auto face = ini(f, L"appearance", L"monoFont", L"");
     return face.empty() ? L"Cascadia Mono" : face;
 }
+// The font of the panel and the tray on it: `[appearance] panelFont=` (13.11.2026), empty = the font of every window.
+inline std::wstring panelFontName(const wchar_t* f) {
+    auto face = ini(f, L"appearance", L"panelFont", L"");
+    return face.empty() ? ini(f, L"appearance", L"font", L"Segoe UI") : face;
+}
 struct Theme {
     COLORREF bg, fg, accent, muted;
     COLORREF danger = RGB(235, 92, 92), warning = RGB(250, 194, 77); // `danger=` / `warning=` of [appearance]
     HFONT font = nullptr;
     HBRUSH brush = nullptr;
-    void init(const wchar_t* f, int dpi = 96, int size = 14) {
+    // `bar`: the panel and the tray on it, which may have colours and a font of their own (`[appearance] panelBackground`,
+    // `panelText`, `panelFont`; empty = the theme's). The text still reads at 4.5:1 on the bar's own background.
+    void init(const wchar_t* f, int dpi = 96, int size = 14, bool bar = false) {
         bg = color(f, L"background", L"181B24");
         fg = color(f, L"foreground", L"C6D0F5");
+        if (bar && ini(f, L"appearance", L"panelBackground", L"").size() == 6) bg = color(f, L"panelBackground", L"181B24");
+        if (bar && ini(f, L"appearance", L"panelText", L"").size() == 6) fg = color(f, L"panelText", L"C6D0F5");
         accent = color(f, L"accent", L"8CAAEE");
         muted = color(f, L"muted", L"8B91AD");
         danger = color(f, L"danger", L"EB5C5C");
@@ -204,7 +213,7 @@ struct Theme {
             accent = GetSysColor(COLOR_HOTLIGHT);
             muted = GetSysColor(COLOR_GRAYTEXT);
         }
-        auto face = ini(f, L"appearance", L"font", L"Segoe UI");
+        auto face = bar ? panelFontName(f) : ini(f, L"appearance", L"font", L"Segoe UI");
         font = CreateFontW(-MulDiv(size, dpi, 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face.c_str());
         brush = CreateSolidBrush(bg);
