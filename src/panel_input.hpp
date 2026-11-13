@@ -53,9 +53,27 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->theme.init(host.config, p->dpi);
             if (editing) SetPropW(w, L"NotNow.PanelEditing", (HANDLE)1);
             SetPropW(w, L"NotNow.PanelIconState", p->iconState.get());
+            DragAcceptFiles(w, TRUE); // a file let go on a button opens in that program (WM_DROPFILES)
             SetTimer(w, 1, clockSeconds ? 1000 : 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
             SetTimer(w, 5, 5000, nullptr);
             return 0;
+        case WM_DROPFILES: {
+            POINT at{};
+            DragQueryPoint((HDROP)a, &at);
+            std::vector<std::wstring> files;
+            UINT count = DragQueryFileW((HDROP)a, 0xFFFFFFFF, nullptr, 0);
+            for (UINT k = 0; k < count && k < 32; ++k) {
+                wchar_t path[MAX_PATH * 2]{};
+                if (DragQueryFileW((HDROP)a, k, path, MAX_PATH * 2)) files.push_back(path);
+            }
+            DragFinish((HDROP)a);
+            for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
+                if (PtInRect(&p->taskRects[i], at)) {
+                    openFilesWith(p, p->tasks[i], files);
+                    break;
+                }
+            return 0;
+        }
         case WM_SETTINGCHANGE:
             if (a == SPI_SETWORKAREA) SetTimer(w, 5, 300, nullptr); // debounced: our own write comes back here too
             return 0;
@@ -385,6 +403,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         if (ui::reducedMotion() || std::fabs(shift) < .5f) shift = 0.f;
                         else { shift -= shift * (1.f - std::exp(-dt * 11.f)); busy = true; }
                     }
+                for (auto it = p->taskShift.begin(); it != p->taskShift.end();) { // task buttons that changed place (a swap, a closed window)
+                    auto& shift = it->second;
+                    if (ui::reducedMotion() || std::fabs(shift) < .5f) { it = p->taskShift.erase(it); continue; }
+                    shift -= shift * (1.f - std::exp(-dt * 14.f));
+                    busy = true;
+                    ++it;
+                }
                 bool recolouring = p->themeFade.running();
                 if (recolouring) { // a new theme, light/dark or wallpaper hue: the colours cross over in 240 ms
                     if (p->themeFade.step(p->theme, dt, ui::time::Slow)) busy = true;
@@ -531,6 +556,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         if (middleClose) PostMessageW(p->tasks[i], WM_CLOSE, 0, 0);
                         else if (auto pinned = p->pinOf.find(p->tasks[i]); pinned != p->pinOf.end()) launchPin(pinned->second);
                         else newInstanceOf(p->tasks[i]);
+                    } else if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_SHIFT) < 0 && !dividerButton(p, p->tasks[i])) {
+                        p->preview.hideNow();
+                        runAsAdmin(p, p->tasks[i]);
                     } else if (isPinProxy(p->tasks[i])) {
                         p->preview.hideNow();
                         launchPin(pinIndexOfProxy(p->tasks[i]));

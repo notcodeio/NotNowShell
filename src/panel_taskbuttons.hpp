@@ -447,6 +447,21 @@ static void updatePanelLayout(Panel* p) {
         }
     }
     p->taskRects = p->layout.tasks;
+    {
+        // A button that moved (two icons swapped, a window closed) starts where it stood and glides to its slot.
+        bool vertical = panel::isVertical(edge), glide = false;
+        std::map<HWND, long> now;
+        for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i) now[p->tasks[i]] = vertical ? p->taskRects[i].top : p->taskRects[i].left;
+        for (auto& [button, place] : now) {
+            auto before = p->taskPos.find(button);
+            if (before != p->taskPos.end() && before->second != place && !ui::reducedMotion())
+                p->taskShift[button] = std::clamp(p->taskShift[button] + (float)(before->second - place), -3000.f, 3000.f);
+        }
+        for (auto it = p->taskShift.begin(); it != p->taskShift.end();)
+            if (now.find(it->first) == now.end()) it = p->taskShift.erase(it); else { glide |= std::fabs(it->second) >= .5f; ++it; }
+        p->taskPos = std::move(now);
+        if (glide) SetTimer(p->w, 6, 15, nullptr);
+    }
     trackBlockMotion(p);
     if (titleOn) SetTimer(p->w, TitleTimer, 500, nullptr); // the name changes by itself (a tab, a document): read twice a second
     else KillTimer(p->w, TitleTimer);
