@@ -1252,3 +1252,10 @@ Game bar	Xbox Game Bar
 Multitasking	Több feladat egyidejű végrehajtása
 Remote Desktop	Távoli asztal
 USB	USB
+Show all	Összes megjelenítése
+  active	  aktív
+  custom	  saját
++ Add agent	+ Ügynök hozzáadása
++ Custom	+ Saját
+Add preset or custom agent:	Válasszon előre beállítottat, vagy adjon hozzá sajátot:
+Copied: 	Másolva: 

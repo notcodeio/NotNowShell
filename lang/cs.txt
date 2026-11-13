@@ -1252,3 +1252,10 @@ Game bar	Herní panel
 Multitasking	Multitasking
 Remote Desktop	Vzdálená plocha
 USB	USB
+Show all	Zobrazit vše
+  active	  aktivní
+  custom	  vlastní
++ Add agent	+ Přidat agenta
++ Custom	+ Vlastní
+Add preset or custom agent:	Vyberte předvolbu nebo přidejte vlastního:
+Copied: 	Zkopírováno: 

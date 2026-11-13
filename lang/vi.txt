@@ -1252,3 +1252,10 @@ Game bar	Xbox Game Bar
 Multitasking	Đa nhiệm
 Remote Desktop	Máy tính từ xa
 USB	USB
+Show all	Hiện tất cả
+  active	  đang bật
+  custom	  tùy chỉnh
++ Add agent	+ Thêm tác tử
++ Custom	+ Tùy chỉnh
+Add preset or custom agent:	Chọn mẫu có sẵn hoặc thêm của bạn:
+Copied: 	Đã sao chép: 

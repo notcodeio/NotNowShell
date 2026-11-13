@@ -6,7 +6,7 @@
 static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, POINT flyout, int slot) {
     const Indicator shown = indicator; // a copy: the modules may be read again while the menu is open
     auto kind = shown.kind;
-    if (kind == Indicator::Agents) { // no menu: the card has the sessions and the connections
+    if (kind == Indicator::Agents || kind == Indicator::AgentPin) { // no menu: the card has the sessions and the connections
         activateIndicatorAt(shown, flyout, false, slot);
         return;
     }
@@ -460,9 +460,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 ++agentstatus::phase;
                 bool inRow = false, onBar = false;
                 for (auto& i : indicators)
-                    if (i.kind == Indicator::Agents && (i.link == 1 || i.link == 2)) i.level = agentstatus::phase, inRow = true;
+                    if ((i.kind == Indicator::Agents || i.kind == Indicator::AgentPin) && (i.link == 1 || i.link == 2)) i.level = agentstatus::phase, inRow = true;
                 for (auto& i : satelliteData)
-                    if (i.kind == Indicator::Agents && (i.link == 1 || i.link == 2)) i.level = agentstatus::phase, onBar = true;
+                    if ((i.kind == Indicator::Agents || i.kind == Indicator::AgentPin) && (i.link == 1 || i.link == 2)) i.level = agentstatus::phase, onBar = true;
                 if (inRow) kick();
                 if (onBar) satellitesChanged();
                 if (!inRow && !onBar) syncAgentSpin();

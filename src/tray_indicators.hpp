@@ -6,8 +6,9 @@
 // Sound and battery are two cells wide (icon, then the percentage).
 static bool vertical();
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Quick, Media, System, Devices, Speed, Mic, Agents, Shelf } kind;
+    enum Kind { Layout, Network, Battery, Sound, Quick, Media, System, Devices, Speed, Mic, Agents, Shelf, AgentPin } kind;
     std::wstring text, tip;
+    std::string agent;     // AgentPin: the pinned agent (its id)
     std::wstring text2;    // speed: the upload figure (text holds the download figure)
     int level = 0;         // battery or sound percent
     bool charging = false; // battery: on mains power
@@ -27,7 +28,7 @@ struct Indicator {
         bool meters = kind == System ? meterStep(cpu) == meterStep(o.cpu) && meterStep(memory) == meterStep(o.memory) &&
                                            meterStep(gpu) == meterStep(o.gpu)
                                      : tip == o.tip && cpu == o.cpu && memory == o.memory && gpu == o.gpu;
-        return kind == o.kind && text == o.text && text2 == o.text2 && meters && level == o.level && charging == o.charging && link == o.link &&
+        return kind == o.kind && agent == o.agent && text == o.text && text2 == o.text2 && meters && level == o.level && charging == o.charging && link == o.link &&
                muted == o.muted && known == o.known && playing == o.playing && gpuKnown == o.gpuKnown;
     }
 };
@@ -104,8 +105,11 @@ static void loadIndicators() {
     // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is NotNowQuick --media.
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
     // `[tray] agents=1` (panel editor, Widgets tab; off by default): the AI agent status (tray_agents.hpp).
-    if (GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0) wantedIndicators.push_back(Indicator::Agents);
-    else agentstatus::stop();
+    if (GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0) {
+        wantedIndicators.push_back(Indicator::Agents);
+        wantedIndicators.push_back(Indicator::AgentPin); // one icon per agent pinned in the card (`[agents] pinned=`); none while nothing is pinned
+    } else
+        agentstatus::stop();
     // `[shelf] enabled=1` (the default; panel editor, Widgets tab): NotNowShelf.exe runs; its icon shows while files lie on the shelf.
     if (GetPrivateProfileIntW(L"shelf", L"enabled", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Shelf);
 }
@@ -258,6 +262,22 @@ static bool refreshIndicators() {
     std::vector<Indicator> now;
     for (auto kind : wantedIndicators) {
         Indicator i{kind};
+        if (kind == Indicator::AgentPin) {
+            agentstatus::poll();
+            agentstatus::readPins(host.config);
+            auto stamp = agentfiles::fileTimeNow();
+            for (auto& id : agentstatus::pins) {
+                Indicator p{kind};
+                p.agent = id;
+                auto state = agents::summaryFor(agentstatus::records, id, stamp);
+                p.link = (int)state; // agents::State: 0 ready, 1 working, 2 waiting, 3 done
+                p.level = state == agents::State::Working || state == agents::State::Waiting ? agentstatus::phase : 0;
+                p.text = agentfiles::agentDisplayName(id);
+                p.tip = p.text + L" — " + agentstatus::stateText(state);
+                now.push_back(p);
+            }
+            continue;
+        }
         if (kind == Indicator::Layout) {
             std::wstring name;
             i.text = layoutCode(&name);

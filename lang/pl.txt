@@ -1252,3 +1252,10 @@ Game bar	Xbox Game Bar
 Multitasking	Wielozadaniowość
 Remote Desktop	Pulpit zdalny
 USB	USB
+Show all	Pokaż wszystkie
+  active	  aktywny
+  custom	  własny
++ Add agent	+ Dodaj agenta
++ Custom	+ Własny
+Add preset or custom agent:	Wybierz gotowego lub dodaj własnego:
+Copied: 	Skopiowano: 

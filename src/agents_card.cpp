@@ -7,6 +7,8 @@
 #include "flyout_frame.hpp"
 #include "crash_handler.hpp"
 #include "agents_install.hpp"
+#include "config_transaction.hpp"
+#include "ui_tooltip.hpp"
 #include <shellapi.h>
 #include <cmath>
 // The AI agents card (NotNowAgents.exe): opened by the agents icon of the panel (`--anchor x y`), it hangs under the icon,
@@ -29,10 +31,16 @@ static double openedAt = 0, closingAt = 0, lastTick = 0;
 static float heightShown = 0;
 static int contentHeight = 0;
 enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
-constexpr int CardW = 380, HeaderH = 52, RowDip = 58, AgentRowDip = 40, MaxRows = 6, EmptyH = 96, Pad = 10;
+// Layout in DIP. Text and controls sit on one left/right edge (Side = the Large spacing token); the hover boxes of session rows
+// reach Bleed (Small) from the card edge, so a row's content lines up with the header, the divider and the add bar.
+constexpr int CardW = 400, Side = 16, Bleed = 8, HeaderH = 52, RowDip = 58, ConnRowDip = 44, NoteDip = 16, MaxRows = 6, EmptyH = 96;
+constexpr int ButtonW = 96, ButtonH = 28, PinSize = 28, Gap = 8, StatusW = 64, OpenW = 80;
 static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
-static std::vector<agents::Record> records;
+static std::vector<agents::Record> records; // what the card lists: all sessions, or only those of `filterAgent`
+static std::string filterAgent;             // `--agent <id>`: the card of one pinned agent (title = its name, "Show all" link)
+static std::vector<std::string> pins;       // `[agents] pinned=`
+static ui::Tooltip tip;
 struct Connection {
     bool isCustom = false;
     agents::Agent agent = agents::Agent::Claude;
@@ -45,12 +53,13 @@ static std::vector<Connection> connections;
 static bool addingAgent = false;
 static float addHot = 0.f;
 static float presetHot[5] = {0.f};
+static float showAllHot = 0.f;
 
 // Hit targets: rows of sessions, the "Open" button of a waiting row, the connect switches.
-enum class Part { None, Row, Open, Connect, CustomRow, AddBar, Preset, CancelAdd };
+enum class Part { None, Row, Open, Connect, Pin, CustomRow, AddBar, Preset, CancelAdd, ShowAll };
 static Part hoverPart = Part::None, pressPart = Part::None;
 static int hoverIndex = -1, pressIndex = -1;
-static std::vector<float> rowHot, linkHot;
+static std::vector<float> rowHot, linkHot, pinHot;
 static float spin = 0; // the ring of working rows, in turns
 static void copyToClipboard(HWND owner, const std::wstring& text) {
     if (OpenClipboard(owner)) {
@@ -67,8 +76,19 @@ static void copyToClipboard(HWND owner, const std::wstring& text) {
         CloseClipboard();
     }
 }
+static std::string idOf(const Connection& c) { return c.isCustom ? c.customId : std::string(agents::specOf(c.agent).id); }
+static std::wstring nameOfConnection(const Connection& c) { return c.isCustom ? agentfiles::wide(c.customName) : agentfiles::wide(agents::specOf(c.agent).name); }
+static void readPins() {
+    wchar_t value[1024]{};
+    GetPrivateProfileStringW(L"agents", L"pinned", L"", value, 1024, configPath.c_str());
+    pins = agents::parsePins(agentfiles::utf8(value));
+}
+static bool filtered() { return !filterAgent.empty(); }
 static void load() {
     records = agentfiles::readRecords();
+    if (filtered())
+        records.erase(std::remove_if(records.begin(), records.end(), [](const agents::Record& r) { return r.agent != filterAgent; }), records.end());
+    readPins();
     std::vector<Connection> next;
     for (auto& s : agents::agentSpecs())
         if (agentfiles::present(s.agent)) {
@@ -80,12 +100,13 @@ static void load() {
                 if (!old.isCustom && old.agent == s.agent) c.note = old.note;
             next.push_back(c);
         }
+    auto all = filtered() ? agentfiles::readRecords() : records;
     for (auto& ca : agentfiles::readCustomAgents()) {
         Connection c;
         c.isCustom = true;
         c.customId = ca.id;
         c.customName = ca.name;
-        c.on = std::any_of(records.begin(), records.end(), [&](const agents::Record& r) { return r.agent == ca.id; });
+        c.on = std::any_of(all.begin(), all.end(), [&](const agents::Record& r) { return r.agent == ca.id; });
         for (auto& old : connections)
             if (old.isCustom && old.customId == ca.id) c.note = old.note;
         next.push_back(c);
@@ -93,65 +114,80 @@ static void load() {
     connections = next;
     rowHot.resize(std::min<size_t>(records.size(), MaxRows), 0.f);
     linkHot.resize(connections.size(), 0.f);
+    pinHot.resize(connections.size(), 0.f);
 }
 static int listHeight() { return records.empty() ? px(EmptyH) : px(RowDip) * (int)std::min<size_t>(records.size(), MaxRows); }
-static int footerTop() { return px(HeaderH) + listHeight() + px(8); }
-static int connectionHeight(const Connection& c) { return px(AgentRowDip) + (c.note.empty() ? 0 : px(18)); }
+static int footerTop() { return px(HeaderH) + listHeight() + px(Gap); }
+static int connectionHeight(const Connection& c) { return px(ConnRowDip) + (c.note.empty() ? 0 : px(NoteDip)); }
 static int addBarTop() {
-    int y = footerTop() + px(6);
+    int y = footerTop() + px(Gap);
     for (auto& c : connections) y += connectionHeight(c);
-    if (connections.empty()) y += px(AgentRowDip);
-    return y + px(4);
+    if (connections.empty()) y += px(ConnRowDip);
+    return y + px(Gap);
 }
 static RECT addBarRect() {
     int y = addBarTop();
-    return {px(Pad), y, cardWidth - px(Pad), y + px(28)};
+    return {px(Side), y, cardWidth - px(Side), y + px(32)};
 }
 static RECT presetRect(int index) {
-    int y = addBarTop() + px(20);
-    static const int widths[] = {56, 56, 58, 68, 26};
-    int x = px(Pad) + px(4);
+    int y = addBarTop() + px(24);
+    static const int widths[] = {56, 56, 58, 68, 28};
+    int x = px(Side);
     for (int i = 0; i < index && i < 5; ++i) x += px(widths[i]) + px(6);
-    return {x, y, x + px(widths[index]), y + px(24)};
+    return {x, y, x + px(widths[index]), y + px(28)};
 }
-static int addHeight() { return px(addingAgent ? 52 : 36); }
+static int addHeight() { return px(addingAgent ? 56 : 32); }
 static int measureHeight() {
-    int h = footerTop() + px(6);
-    for (auto& c : connections) h += connectionHeight(c);
-    if (connections.empty()) h += px(AgentRowDip);
-    h += addHeight();
-    return h + px(8);
+    if (filtered()) return px(HeaderH) + listHeight() + px(Gap + 4);
+    return addBarTop() + addHeight() + px(14);
 }
-static RECT rowRect(int k) { return {px(Pad), px(HeaderH) + k * px(RowDip), cardWidth - px(Pad), px(HeaderH) + (k + 1) * px(RowDip)}; }
+static RECT rowRect(int k) { return {px(Bleed), px(HeaderH) + k * px(RowDip), cardWidth - px(Bleed), px(HeaderH) + (k + 1) * px(RowDip)}; }
 static RECT openRect(int k) {
     auto r = rowRect(k);
-    int cy = (r.top + r.bottom) / 2;
-    return {r.right - px(86), cy - px(15), r.right - px(10), cy + px(15)};
+    int cy = (r.top + r.bottom) / 2, right = cardWidth - px(Side);
+    return {right - px(OpenW), cy - px(ButtonH) / 2, right, cy + px(ButtonH) / 2};
 }
 static RECT connectionRect(int k) {
-    int y = footerTop() + px(6);
+    int y = footerTop() + px(Gap);
     for (int i = 0; i < k; ++i) y += connectionHeight(connections[i]);
-    return {px(Pad), y, cardWidth - px(Pad), y + connectionHeight(connections[k])};
+    return {px(Bleed), y, cardWidth - px(Bleed), y + connectionHeight(connections[k])};
 }
-static RECT linkRect(int k) {
-    auto r = connectionRect(k);
-    int cy = r.top + px(AgentRowDip) / 2;
-    return {r.right - px(120), cy - px(14), r.right - px(6), cy + px(14)};
+static int connectionCenter(int k) { return connectionRect(k).top + px(ConnRowDip) / 2; }
+static RECT linkRect(int k) { // the action button, the same size in every row
+    int cy = connectionCenter(k), right = cardWidth - px(Side);
+    return {right - px(ButtonW), cy - px(ButtonH) / 2, right, cy + px(ButtonH) / 2};
 }
+static RECT pinRect(int k) {
+    auto l = linkRect(k);
+    int cy = connectionCenter(k);
+    return {l.left - px(6) - px(PinSize), cy - px(PinSize) / 2, l.left - px(6), cy + px(PinSize) / 2};
+}
+static bool pinnable(const Connection& c) { return c.isCustom || c.on; }
+static RECT showAllRect() { return {cardWidth - px(Side) - px(110), px(12), cardWidth - px(Side), px(HeaderH) - px(12)}; }
 static bool inside(const RECT& r, int x, int y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 static void hitTest(int x, int y, Part& part, int& index) {
     part = Part::None;
     index = -1;
+    if (filtered() && inside(showAllRect(), x, y)) {
+        part = Part::ShowAll;
+        return;
+    }
     for (int k = 0; k < (int)rowHot.size(); ++k)
         if (inside(rowRect(k), x, y)) {
             index = k;
             part = records[k].state == agents::State::Waiting && inside(openRect(k), x, y) ? Part::Open : Part::Row;
             return;
         }
+    if (filtered()) return;
     for (int k = 0; k < (int)connections.size(); ++k) {
         if (inside(linkRect(k), x, y)) {
             index = k;
             part = Part::Connect;
+            return;
+        }
+        if (pinnable(connections[k]) && inside(pinRect(k), x, y)) {
+            index = k;
+            part = Part::Pin;
             return;
         }
         if (connections[k].isCustom && inside(connectionRect(k), x, y)) {
@@ -225,9 +261,48 @@ static void ring(const ui::Canvas& c, float cx, float cy, float radius, float tu
     }
     render::release(dot);
 }
-static std::wstring agentName(const std::string& id) {
-    auto spec = agents::specById(id);
-    return agentfiles::wide(spec ? spec->name : "Agent");
+static std::wstring agentName(const std::string& id) { return agentfiles::agentDisplayName(id); }
+// A glued fragment ("Asks: " + text): a translation may have lost its trailing space.
+static std::wstring spaced(std::wstring s) {
+    if (!s.empty() && s.back() != L' ') s += L' ';
+    return s;
+}
+static std::wstring trimmed(std::wstring s) {
+    while (!s.empty() && s.front() == L' ') s.erase(0, 1);
+    return s;
+}
+// `text` cut with an ellipsis so it fits `width` pixels (long names in German or custom agents never run into the next column).
+static std::wstring fit(const ui::Canvas& c, std::wstring text, float dip, float width) {
+    float size = dip * style.s * style.text;
+    if (ui::measure(c.write, text, style.face, size) <= width) return text;
+    while (text.size() > 1) {
+        text.pop_back();
+        if (ui::measure(c.write, text + L"…", style.face, size) <= width) break;
+    }
+    return text + L"…";
+}
+enum class Role { Ghost, Accent, Danger };
+// The one button of this card: the same height everywhere, drawn by role (Disconnect = ghost, Connect = accent, Remove = danger outline).
+static void actionButton(const ui::Canvas& c, const RECT& r, const std::wstring& caption, Role role, float hot, bool down) {
+    float s = style.s;
+    auto full = D2D1::RectF((float)r.left, (float)r.top, (float)r.right, (float)r.bottom);
+    auto box = ui::pressedBox(full, down ? 1.f : 0.f, s);
+    D2D1_COLOR_F ink;
+    if (role == Role::Accent) {
+        c.fill(box, ui::radius::Button, c.accent(.88f + .12f * hot));
+        ink = render::color(skin::onAccent(style.accent));
+    } else if (role == Role::Danger) {
+        c.fill(box, ui::radius::Button, render::color(style.danger, .08f + .14f * hot));
+        c.stroke(box, ui::radius::Button, render::color(style.danger, .45f));
+        ink = render::color(style.danger);
+    } else {
+        c.fill(box, ui::radius::Button, c.fg(ui::alpha::Hover * hot));
+        c.stroke(box, ui::radius::Button, c.fg(ui::alpha::FieldBorder));
+        ink = c.fg(.8f);
+    }
+    ui::pressShade(c, box, ui::radius::Button, down ? 1.f : 0.f);
+    RECT label{r.left + px(6), r.top, r.right - px(6), r.bottom};
+    c.text(fit(c, caption, ui::font::Caption, (float)(label.right - label.left)), label, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 static void drawRow(const ui::Canvas& c, int k, unsigned long long now) {
     auto& r = records[k];
@@ -238,56 +313,106 @@ static void drawRow(const ui::Canvas& c, int k, unsigned long long now) {
     auto warn = render::color(style.warning);
     if (waiting) c.fill(box, ui::radius::Base, render::color(style.warning, .16f + .06f * amount));
     else if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Hover * amount));
-    float cy = (box.top + box.bottom) / 2, ix = box.left + px(20);
+    float cy = (box.top + box.bottom) / 2, ix = (float)px(Side + 10), left = (float)px(Side + 28), edge = (float)(cardWidth - px(Side));
     if (waiting) glyph(c, 0xE7BA, ix, cy, 16 * s, warn);
     else if (working) ring(c, ix, cy, 7.5f * s, spin);
     else if (done) glyph(c, 0xE930, ix, cy, 16 * s, c.accent());
     else glyph(c, 0xE99A, ix, cy, 16 * s, c.fg(.55f));
-    float right = box.right - px(waiting ? 96 : 76);
-    RECT title{(LONG)(box.left + px(40)), (LONG)box.top + px(8), (LONG)right, (LONG)cy + px(2)};
-    RECT line{(LONG)(box.left + px(40)), (LONG)cy + px(1), (LONG)right, (LONG)box.bottom - px(6)};
-    auto ink = waiting ? mix(c.fg(), warn, .55f) : c.fg(.95f);
-    c.text(agentfiles::nameOf(r) + L"  ·  " + agentName(r.agent), title, ui::font::Paragraph, DWRITE_FONT_WEIGHT_MEDIUM, ink);
-    std::wstring second = agentfiles::wide(r.detail);
     bool ru = tr::russian();
-    if (done) second = tr::pick(L"Finished ", L"Закончил ") + agents::durationText(r.since, now, ru) + (agents::durationText(r.since, now, ru) == (ru ? L"сейчас" : L"now") ? L"" : tr::pick(L" ago", L" назад"));
+    // the right column: the "Open" button of a waiting row, else a pill (how long it works, or that it is done); both centred on the row
+    std::wstring pill = working ? agents::durationText(r.since, now, ru) : done ? tr::pick(L"done", L"готово") : tr::pick(L"ready", L"готов");
+    float pillW = ui::measure(c.write, pill, style.face, ui::font::Caption * s * style.text) + px(16);
+    float rightLimit = waiting ? (float)(edge - px(OpenW)) : edge - pillW;
+    float textRight = rightLimit - px(Gap);
+    RECT title{(LONG)left, (LONG)cy - px(19), (LONG)textRight, (LONG)cy + px(1)};
+    RECT line{(LONG)left, (LONG)cy + px(1), (LONG)textRight, (LONG)cy + px(19)};
+    auto ink = waiting ? mix(c.fg(), warn, .55f) : c.fg(.95f);
+    float width = textRight - left;
+    c.text(fit(c, agentfiles::nameOf(r) + L"  ·  " + agentName(r.agent), ui::font::Paragraph, width), title, ui::font::Paragraph, DWRITE_FONT_WEIGHT_MEDIUM, ink);
+    std::wstring second = agentfiles::wide(r.detail);
+    if (done) {
+        std::wstring took = agents::durationText(r.since, now, ru);
+        bool justNow = took == agents::durationText(0, 0, ru); // "now" in whatever language
+        second = spaced(tr::pick(L"Finished ", L"Закончил ")) + took + (justNow ? L"" : tr::pick(L" ago", L" назад"));
+    }
     else if (second.empty()) second = waiting ? tr::pick(L"Waiting for your answer", L"Ждёт вашего ответа") : working ? tr::pick(L"Thinking", L"Думает") : tr::pick(L"Ready for a task", L"Готов к задаче");
-    else if (waiting) second = tr::pick(L"Asks: ", L"Спрашивает: ") + second;
-    c.text(second, line, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, waiting ? mix(c.fg(.7f), warn, .5f) : c.fg(.6f));
-    if (waiting) { // the "Open" button
+    else if (waiting) second = spaced(tr::pick(L"Asks: ", L"Спрашивает: ")) + second;
+    c.text(fit(c, second, ui::font::Label, width), line, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, waiting ? mix(c.fg(.7f), warn, .5f) : c.fg(.6f));
+    if (waiting) {
         auto o = openRect(k);
         auto ob = D2D1::RectF((float)o.left, (float)o.top, (float)o.right, (float)o.bottom);
         bool hot = hoverPart == Part::Open && hoverIndex == k, down = pressPart == Part::Open && pressIndex == k;
-        c.fill(ui::pressedBox(ob, down ? 1.f : 0.f, s), ui::radius::Base, render::color(style.warning, hot ? 1.f : .85f));
-        RECT label{o.left, o.top, o.right, o.bottom};
-        c.text(tr::pick(L"Open", L"Открыть"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(style.warning)),
-               DWRITE_TEXT_ALIGNMENT_CENTER);
-    } else { // a pill: for how long it works, or that it is done
-        std::wstring pill = working ? agents::durationText(r.since, now, ru) : done ? tr::pick(L"done", L"готово") : tr::pick(L"ready", L"готов");
-        float w = ui::measure(c.write, pill, style.face, ui::font::Caption * s) + px(16);
-        auto pb = D2D1::RectF(box.right - px(10) - w, cy - px(11), box.right - px(10), cy + px(11));
+        auto pressed = ui::pressedBox(ob, down ? 1.f : 0.f, s);
+        c.fill(pressed, ui::radius::Button, render::color(style.warning, hot ? 1.f : .85f));
+        ui::pressShade(c, pressed, ui::radius::Button, down ? 1.f : 0.f);
+        c.text(tr::pick(L"Open", L"Открыть"), o, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(style.warning)), DWRITE_TEXT_ALIGNMENT_CENTER);
+    } else {
+        auto pb = D2D1::RectF(edge - pillW, cy - px(11), edge, cy + px(11));
         c.fill(pb, 99, done ? c.accent(.18f) : c.fg(.07f));
         RECT label{(LONG)pb.left, (LONG)pb.top, (LONG)pb.right, (LONG)pb.bottom};
         c.text(pill, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, done ? c.accent() : c.fg(.65f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+}
+static void drawConnection(const ui::Canvas& c, int k) {
+    auto& cn = connections[k];
+    auto row = connectionRect(k);
+    float s = style.s, cy = (float)connectionCenter(k);
+    float nameLeft = (float)px(Side + 18);
+    auto pr = pinRect(k);
+    float statusRight = (float)pr.left - px(Gap), statusLeft = statusRight - px(StatusW);
+    // dot | name | status (muted caption column, the same place in every row) | pin | action button
+    auto dot = render::color(cn.on ? style.accent : style.fg, cn.on ? 1.f : .3f);
+    c.fill(D2D1::RectF((float)px(Side), cy - px(4), (float)px(Side + 8), cy + px(4)), 99, dot);
+    RECT name{(LONG)nameLeft, (LONG)cy - px(12), (LONG)statusLeft - px(Gap), (LONG)cy + px(12)};
+    c.text(fit(c, nameOfConnection(cn), ui::font::Paragraph, (float)(name.right - name.left)), name, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, cn.on ? c.fg(.9f) : c.fg(.6f));
+    std::wstring status = cn.on ? trimmed(tr::pick(L"  active", L"  активен")) : cn.isCustom ? trimmed(tr::pick(L"  custom", L"  свой")) : L"";
+    RECT st{(LONG)statusLeft, (LONG)cy - px(12), (LONG)statusRight, (LONG)cy + px(12)};
+    c.text(fit(c, status, ui::font::Caption, (float)(st.right - st.left)), st, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f));
+    if (pinnable(cn)) {
+        bool pinned = agents::isPinned(pins, idOf(cn));
+        float hot = k < (int)pinHot.size() ? pinHot[k] : 0.f;
+        bool down = pressPart == Part::Pin && pressIndex == k;
+        auto full = D2D1::RectF((float)pr.left, (float)pr.top, (float)pr.right, (float)pr.bottom);
+        auto box = ui::pressedBox(full, down ? 1.f : 0.f, s);
+        if (pinned) c.fill(box, ui::radius::Button, c.accent(.16f + .12f * hot));
+        else if (hot > .01f) c.fill(box, ui::radius::Button, c.fg(ui::alpha::Hover * hot));
+        glyph(c, pinned ? 0xE842 : 0xE718, (pr.left + pr.right) / 2.f, (pr.top + pr.bottom) / 2.f, 14 * s, pinned ? c.accent() : c.fg(.55f + .3f * hot));
+    }
+    auto l = linkRect(k);
+    float hot = k < (int)linkHot.size() ? linkHot[k] : 0.f;
+    bool down = pressPart == Part::Connect && pressIndex == k;
+    if (cn.isCustom) actionButton(c, l, tr::pick(L"Remove", L"Удалить"), Role::Danger, hot, down);
+    else if (cn.on) actionButton(c, l, tr::pick(L"Disconnect", L"Отключить"), Role::Ghost, hot, down);
+    else actionButton(c, l, tr::pick(L"Connect", L"Подключить"), Role::Accent, hot, down);
+    if (!cn.note.empty()) {
+        RECT note{(LONG)nameLeft, row.top + px(ConnRowDip) - px(6), cardWidth - px(Side), row.top + px(ConnRowDip) + px(NoteDip) - px(2)};
+        c.text(fit(c, cn.note, ui::font::Label, (float)(note.right - note.left)), note, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
     }
 }
 static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     ui::Canvas c{rt, device.write, style};
     float s = style.s;
     auto now = agentfiles::fileTimeNow();
-    RECT title{px(18), px(4), r.right - px(130), px(HeaderH)};
-    c.text(tr::pick(L"AI agents", L"ИИ-агенты"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    int side = px(Side);
+    std::wstring heading = filtered() ? agentName(filterAgent) : tr::pick(L"AI agents", L"ИИ-агенты");
+    RECT title{side, px(2), r.right - side - px(filtered() ? 112 : 130), px(HeaderH)};
+    c.text(fit(c, heading, ui::font::Heading, (float)(title.right - title.left)), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     int waiting = agents::waitingCount(records);
-    std::wstring count = records.empty() ? L""
-                         : waiting ? tr::pick(L"waiting: ", L"ждут: ") + std::to_wstring(waiting)
-                                   : std::to_wstring(records.size()) + (records.size() == 1 ? tr::pick(L" session", L" сессия")
-                                                                        : records.size() < 5 ? tr::pick(L" sessions", L" сессии") : tr::pick(L" sessions", L" сессий"));
-    RECT side{r.right - px(150), px(4), r.right - px(18), px(HeaderH)};
-    c.text(count, side, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, waiting ? render::color(style.warning) : c.fg(.5f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    if (filtered()) {
+        auto sa = showAllRect();
+        c.text(tr::pick(L"Show all", L"Показать все"), sa, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.75f + .25f * showAllHot), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    } else {
+        std::wstring count = records.empty() ? L""
+                             : waiting ? tr::pick(L"waiting: ", L"ждут: ") + std::to_wstring(waiting)
+                                       : std::to_wstring(records.size()) + (records.size() == 1 ? tr::pick(L" session", L" сессия")
+                                                                            : records.size() < 5 ? tr::pick(L" sessions", L" сессии") : tr::pick(L" sessions", L" сессий"));
+        RECT side2{r.right - side - px(130), px(2), r.right - side, px(HeaderH)};
+        c.text(count, side2, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, waiting ? render::color(style.warning) : c.fg(.5f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
     if (records.empty()) {
-        RECT head{px(18), px(HeaderH) + px(14), r.right - px(18), px(HeaderH) + px(40)};
-        RECT hint{px(18), px(HeaderH) + px(40), r.right - px(18), px(HeaderH) + px(EmptyH) - px(8)};
-        bool any = std::any_of(connections.begin(), connections.end(), [](const Connection& x) { return x.on; });
+        RECT head{side, px(HeaderH) + px(14), r.right - side, px(HeaderH) + px(40)};
+        RECT hint{side, px(HeaderH) + px(40), r.right - side, px(HeaderH) + px(EmptyH) - px(8)};
+        bool any = filtered() || std::any_of(connections.begin(), connections.end(), [](const Connection& x) { return x.on; });
         c.text(any ? tr::pick(L"No sessions right now", L"Сейчас сессий нет") : tr::pick(L"Connect an agent below", L"Подключите агента ниже"), head,
                ui::font::Paragraph, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
         c.text(any ? tr::pick(L"Start a task in a connected agent: it shows here.", L"Начните задачу в подключённом агенте — она появится здесь.")
@@ -295,58 +420,27 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
                hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     for (int k = 0; k < (int)rowHot.size(); ++k) drawRow(c, k, now);
+    if (filtered()) return;
     float ft = (float)footerTop();
-    ui::divider(c, 0, (float)r.right, ft);
+    ui::divider(c, (float)side, (float)(r.right - side), ft);
     if (connections.empty()) {
-        RECT none{px(18), (LONG)ft + px(6), r.right - px(18), (LONG)ft + px(6 + AgentRowDip)};
+        RECT none{side, (LONG)ft + px(Gap), r.right - side, (LONG)ft + px(Gap + ConnRowDip)};
         c.text(tr::pick(L"No supported agent found on this PC", L"На этом ПК нет поддерживаемых агентов"), none, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f));
     }
-    for (int k = 0; k < (int)connections.size(); ++k) {
-        auto& cn = connections[k];
-        auto row = connectionRect(k);
-        float cy = row.top + px(AgentRowDip) / 2.f;
-        auto dot = render::color(cn.on ? style.accent : style.fg, cn.on ? 1.f : .3f);
-        c.fill(D2D1::RectF(row.left + px(8), cy - px(4), row.left + px(16), cy + px(4)), 99, dot);
-        RECT name{row.left + px(26), (LONG)cy - px(12), row.right - px(110), (LONG)cy + px(12)};
-        std::wstring displayName = cn.isCustom ? agentfiles::wide(cn.customName) : agentfiles::wide(agents::specOf(cn.agent).name);
-        std::wstring statusTag = cn.on ? tr::pick(L"  active", L"  активен") : (cn.isCustom ? tr::pick(L"  custom", L"  свой") : (cn.on ? tr::pick(L"  connected", L"  подключён") : L""));
-        c.text(displayName + statusTag, name, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, cn.on ? c.fg(.9f) : c.fg(.6f));
-
-        auto l = linkRect(k);
-        auto lb = D2D1::RectF((float)l.left, (float)l.top, (float)l.right, (float)l.bottom);
-        float hot = k < (int)linkHot.size() ? linkHot[k] : 0.f;
-        bool down = pressPart == Part::Connect && pressIndex == k;
-        if (cn.isCustom) {
-            c.fill(ui::pressedBox(lb, down ? 1.f : 0.f, s), ui::radius::Base, render::color(style.danger, .12f + .15f * hot));
-            c.stroke(lb, ui::radius::Base, render::color(style.danger, .3f));
-            c.text(tr::pick(L"Remove", L"Удалить"), l, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
-                   render::color(style.danger), DWRITE_TEXT_ALIGNMENT_CENTER);
-        } else if (cn.on) {
-            if (hot > .01f) c.fill(ui::pressedBox(lb, down ? 1.f : 0.f, s), ui::radius::Base, c.fg(ui::alpha::Hover * hot));
-            c.text(tr::pick(L"Disconnect", L"Отключить"), l, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
-                   c.fg(.6f), DWRITE_TEXT_ALIGNMENT_CENTER);
-        } else {
-            c.fill(ui::pressedBox(lb, down ? 1.f : 0.f, s), ui::radius::Base, c.accent(.85f + .15f * hot));
-            c.text(tr::pick(L"Connect", L"Подключить"), l, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
-                   render::color(skin::onAccent(style.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
-        }
-        if (!cn.note.empty()) {
-            RECT note{row.left + px(26), (LONG)cy + px(10), row.right - px(6), (LONG)cy + px(30)};
-            c.text(cn.note, note, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
-        }
-    }
+    for (int k = 0; k < (int)connections.size(); ++k) drawConnection(c, k);
     // Add agent section
     if (!addingAgent) {
         auto ab = addBarRect();
         auto box = D2D1::RectF((float)ab.left, (float)ab.top, (float)ab.right, (float)ab.bottom);
         bool hot = hoverPart == Part::AddBar, down = pressPart == Part::AddBar;
-        if (addHot > .01f) c.fill(ui::pressedBox(box, down ? 1.f : 0.f, s), ui::radius::Base, c.fg(ui::alpha::Hover * addHot));
-        c.stroke(box, ui::radius::Base, c.fg(ui::alpha::Border));
+        auto pressed = ui::pressedBox(box, down ? 1.f : 0.f, s);
+        if (addHot > .01f) c.fill(pressed, ui::radius::Button, c.fg(ui::alpha::Hover * addHot));
+        c.stroke(pressed, ui::radius::Button, c.fg(ui::alpha::Border));
         c.text(tr::pick(L"+ Add agent", L"+ Добавить агента"), ab, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
                hot ? c.accent() : c.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else {
         int y = addBarTop();
-        RECT hintRect{px(Pad) + px(4), y, cardWidth - px(Pad), y + px(18)};
+        RECT hintRect{side, y, cardWidth - side, y + px(20)};
         c.text(tr::pick(L"Add preset or custom agent:", L"Выберите или добавьте свой:"), hintRect, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.6f));
         static const wchar_t* const labelsRu[] = {L"+ Aider", L"+ Goose", L"+ Cursor", L"+ Свой", L"✕"};
         static const wchar_t* const labelsEn[] = {L"+ Aider", L"+ Goose", L"+ Cursor", L"+ Custom", L"✕"};
@@ -355,10 +449,10 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
             auto box = D2D1::RectF((float)pr.left, (float)pr.top, (float)pr.right, (float)pr.bottom);
             float hot = presetHot[p];
             bool down = (p < 4 && pressPart == Part::Preset && pressIndex == p) || (p == 4 && pressPart == Part::CancelAdd);
-            c.fill(ui::pressedBox(box, down ? 1.f : 0.f, s), ui::radius::Base, p == 4 ? c.fg(.08f + .1f * hot) : c.accent(.12f + .15f * hot));
-            c.stroke(box, ui::radius::Base, p == 4 ? c.fg(ui::alpha::Border) : c.accent(.3f));
-            c.text(tr::pick(labelsEn[p], labelsRu[p]), pr, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                   p == 4 ? c.fg(.7f) : c.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
+            auto pressed = ui::pressedBox(box, down ? 1.f : 0.f, s);
+            c.fill(pressed, ui::radius::Button, p == 4 ? c.fg(.08f + .1f * hot) : c.accent(.12f + .15f * hot));
+            c.stroke(pressed, ui::radius::Button, p == 4 ? c.fg(ui::alpha::Border) : c.accent(.3f));
+            c.text(tr::pick(labelsEn[p], labelsRu[p]), pr, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, p == 4 ? c.fg(.7f) : c.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
 }
@@ -388,6 +482,8 @@ static void step() {
     for (int k = 0; k < (int)rowHot.size(); ++k)
         busy |= ui::approach(rowHot[k], (hoverPart == Part::Row || hoverPart == Part::Open) && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
     for (int k = 0; k < (int)linkHot.size(); ++k) busy |= ui::approach(linkHot[k], hoverPart == Part::Connect && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
+    for (int k = 0; k < (int)pinHot.size(); ++k) busy |= ui::approach(pinHot[k], hoverPart == Part::Pin && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(showAllHot, hoverPart == Part::ShowAll ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(addHot, hoverPart == Part::AddBar ? 1.f : 0.f, dt, ui::time::Hover);
     for (int i = 0; i < 5; ++i) {
         bool hover = (i < 4 && hoverPart == Part::Preset && hoverIndex == i) || (i == 4 && hoverPart == Part::CancelAdd);
@@ -417,6 +513,15 @@ static void activate(Part part, int index) {
     if ((part == Part::Row || part == Part::Open) && index >= 0 && index < (int)records.size()) {
         agentfiles::show(records[index]);
         startClose();
+    } else if (part == Part::ShowAll) {
+        filterAgent.clear();
+        load();
+        relayout();
+    } else if (part == Part::Pin && index >= 0 && index < (int)connections.size()) {
+        auto next = agents::togglePin(pins, idOf(connections[index]));
+        auto value = agents::formatPins(next);
+        if (writeConfigValue(configPath.c_str(), L"agents", L"pinned", value.empty() ? nullptr : agentfiles::wide(value).c_str())) pins = next;
+        wake();
     } else if (part == Part::CustomRow && index >= 0 && index < (int)connections.size()) {
         auto& cn = connections[index];
         std::wstring cmd = L"notnow-agent.exe report --agent " + agentfiles::wide(cn.customId) + L" --status working";
@@ -495,6 +600,16 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (part != hoverPart || index != hoverIndex) {
                 hoverPart = part;
                 hoverIndex = index;
+                if (part == Part::Pin && index >= 0 && index < (int)connections.size()) {
+                    POINT origin{0, 0};
+                    ClientToScreen(w, &origin);
+                    auto pr = pinRect(index);
+                    RECT anchor{pr.left + origin.x, pr.top + origin.y, pr.right + origin.x, pr.bottom + origin.y};
+                    tip.hover(device, style,
+                              agents::isPinned(pins, idOf(connections[index])) ? tr::pick(L"Unpin from panel", L"Открепить от панели") : tr::pick(L"Pin to panel", L"Закрепить на панели"),
+                              anchor, ui::TipSide::Above);
+                } else
+                    tip.leave();
                 SetCursor(LoadCursorW(nullptr, part == Part::None ? IDC_ARROW : IDC_HAND));
                 wake();
             }
@@ -509,11 +624,13 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             break;
         case WM_MOUSELEAVE:
+            tip.leave();
             hoverPart = Part::None;
             hoverIndex = -1;
             wake();
             return 0;
         case WM_LBUTTONDOWN:
+            tip.hideNow();
             hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), pressPart, pressIndex);
             SetCapture(w);
             wake();
@@ -543,6 +660,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
             frames.stop();
+            tip.destroy();
             KillTimer(w, DataTimer);
             flyout.detach();
             render::release(target.target);
@@ -565,6 +683,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (args) {
         for (int i = 1; i < argc; ++i) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
+            else if (!wcscmp(args[i], L"--agent") && i + 1 < argc) filterAgent = agentfiles::utf8(args[++i]);
             else if (!wcscmp(args[i], L"--anchor") && i + 2 < argc) {
                 anchorX = _wtoi(args[++i]);
                 anchorY = _wtoi(args[++i]);

@@ -1252,3 +1252,10 @@ Game bar	Xbox Game Bar
 Multitasking	Multitasking
 Remote Desktop	Fjärrskrivbord
 USB	USB
+Show all	Visa alla
+  active	  aktiv
+  custom	  egen
++ Add agent	+ Lägg till agent
++ Custom	+ Egen
+Add preset or custom agent:	Välj en färdig eller lägg till en egen:
+Copied: 	Kopierat: 

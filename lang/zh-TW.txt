@@ -1252,3 +1252,10 @@ Game bar	Xbox Game Bar
 Multitasking	多工
 Remote Desktop	遠端桌面
 USB	USB
+Show all	顯示全部
+  active	  已啟用
+  custom	  自訂
++ Add agent	+ 新增代理
++ Custom	+ 自訂
+Add preset or custom agent:	選擇預設或新增自訂代理：
+Copied: 	已複製：

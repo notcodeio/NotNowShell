@@ -1252,3 +1252,10 @@ Game bar	Xbox Game Bar
 Multitasking	Multitasking
 Remote Desktop	Remotedesktop
 USB	USB
+Show all	Alle anzeigen
+  active	  aktiv
+  custom	  eigener
++ Add agent	+ Agent hinzufügen
++ Custom	+ Eigener
+Add preset or custom agent:	Vorlage wählen oder eigenen Agenten hinzufügen:
+Copied: 	Kopiert: 

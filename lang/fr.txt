@@ -1252,3 +1252,10 @@ Game bar	Barre de jeu
 Multitasking	Multitâche
 Remote Desktop	Bureau à distance
 USB	USB
+Show all	Tout afficher
+  active	  actif
+  custom	  perso
++ Add agent	+ Ajouter un agent
++ Custom	+ Perso
+Add preset or custom agent:	Choisir un modèle ou ajouter le vôtre :
+Copied: 	Copié : 

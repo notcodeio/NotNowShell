@@ -147,6 +147,7 @@ inline std::vector<agents::Record> readRecords() {
         records.push_back(r);
     } while (FindNextFileW(find, &found));
     FindClose(find);
+    agents::dedupe(records);
     agents::sortForCard(records);
     return records;
 }

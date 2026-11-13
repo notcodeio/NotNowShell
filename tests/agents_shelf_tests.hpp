@@ -98,6 +98,28 @@ template <class Check> void runAgentsShelfTests(Check check) {
     Record old;
     old.time = 1;
     check(stale(old, StaleAfter + 2) && !stale(old, 2) && !stale(Record{}, StaleAfter * 2), "records untouched for 12 hours are stale");
+    // one session must not show twice; pins; per-agent icon state
+    std::vector<Record> twins(3);
+    for (int k = 0; k < 3; ++k) twins[k].state = State::Working, twins[k].agent = "aider", twins[k].folder = "C:\\notnow", twins[k].detail = "Refactoring", twins[k].time = 10 + k;
+    twins[2].agent = "goose";
+    dedupe(twins);
+    check(twins.size() == 2 && twins[0].time == 11 && twins[1].agent == "goose", "the same session in two files is listed once (the newest stays)");
+    check(reportSessionId("aider", "C:\\Notnow") == reportSessionId("aider", "c:\\notnow") && reportSessionId("aider", "C:\\a") != reportSessionId("aider", "C:\\b") &&
+              reportSessionId("aider", "C:\\a") != reportSessionId("goose", "C:\\a") && fileNameOf(reportSessionId("aider", "C:\\a")) == reportSessionId("aider", "C:\\a"),
+          "a report without a session id is keyed by agent and folder, not by the calling process");
+    auto pins = parsePins("claude, codex,,claude");
+    check(pins.size() == 2 && formatPins(pins) == "claude,codex" && isPinned(pins, "codex"), "pins read from the ini value");
+    check(formatPins(togglePin(pins, "codex")) == "claude" && formatPins(togglePin(pins, "aider")) == "claude,codex,aider", "a pin toggles");
+    std::vector<Record> mine(3);
+    mine[0].agent = "claude", mine[0].state = State::Working;
+    mine[1].agent = "codex", mine[1].state = State::Waiting, mine[1].since = 1000;
+    mine[2].agent = "aider", mine[2].state = State::Done, mine[2].since = 1000;
+    check(summaryFor(mine, "claude", 5) == State::Working && summaryFor(mine, "codex", 5) == State::Waiting && summaryFor(mine, "goose", 5) == State::Idle,
+          "an agent's icon looks at its own sessions only");
+    check(summaryFor(mine, "aider", 1000 + DoneTickFor - 1) == State::Done && summaryFor(mine, "aider", 1000 + DoneTickFor + 1) == State::Idle, "the done tick shows briefly");
+    check(onlyWaiting(mine, "codex") == &mine[1] && onlyWaiting(mine, "claude") == nullptr, "one waiting session is found; none gives nothing");
+    mine.push_back(mine[1]);
+    check(onlyWaiting(mine, "codex") == nullptr, "two waiting sessions are not guessed between");
     // custom agents
     std::vector<CustomAgent> ca = {{"aider", "Aider"}, {"mybot", "My Bot"}};
     auto formatted = formatCustomAgents(ca);

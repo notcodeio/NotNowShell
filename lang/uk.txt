@@ -1252,3 +1252,10 @@ Game bar	Game Bar
 Multitasking	Багатозадачність
 Remote Desktop	Віддалений робочий стіл
 USB	USB
+Show all	Показати всі
+  active	  активний
+  custom	  власний
++ Add agent	+ Додати агента
++ Custom	+ Власний
+Add preset or custom agent:	Оберіть або додайте свого:
+Copied: 	Скопійовано: 

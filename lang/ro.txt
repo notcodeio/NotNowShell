@@ -1252,3 +1252,10 @@ Game bar	Bară jocuri
 Multitasking	Multitasking
 Remote Desktop	Desktop la distanță
 USB	USB
+Show all	Afișează tot
+  active	  activ
+  custom	  propriu
++ Add agent	+ Adaugă agent
++ Custom	+ Propriu
+Add preset or custom agent:	Alegeți unul presetat sau adăugați-l pe al dumneavoastră:
+Copied: 	Copiat: 

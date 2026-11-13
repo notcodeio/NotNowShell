@@ -1252,3 +1252,10 @@ Game bar	Gamebalk
 Multitasking	Multitasking
 Remote Desktop	Extern bureaublad
 USB	USB
+Show all	Alles tonen
+  active	  actief
+  custom	  eigen
++ Add agent	+ Agent toevoegen
++ Custom	+ Eigen
+Add preset or custom agent:	Kies een voorinstelling of voeg er zelf een toe:
+Copied: 	Gekopieerd: 

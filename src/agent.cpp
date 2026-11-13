@@ -7,7 +7,6 @@
 // The panel (tray_agents.hpp) installs and removes the hooks itself; this program only writes records.
 #include <windows.h>
 #include <shellapi.h>
-#include <tlhelp32.h>
 #include "agents_install.hpp"
 #include <string>
 static std::wstring wide(const std::string& s) {
@@ -97,22 +96,6 @@ static int hook(const std::string& stateName, const agents::AgentSpec& spec) {
     writeAtomic(file, agents::format(record));
     return 0;
 }
-static DWORD parentPid() {
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return 0;
-    PROCESSENTRY32W pe{sizeof(pe)};
-    DWORD myPid = GetCurrentProcessId(), ppid = 0;
-    if (Process32FirstW(snap, &pe)) {
-        do {
-            if (pe.th32ProcessID == myPid) {
-                ppid = pe.th32ParentProcessID;
-                break;
-            }
-        } while (Process32NextW(snap, &pe));
-    }
-    CloseHandle(snap);
-    return ppid;
-}
 static int reportDirect(const std::string& agent, const std::string& statusName, const std::string& detail,
                         const std::string& sessionArg, const std::wstring& folderArg, const std::string& nameArg) {
     if (agent.empty() || statusName.empty()) return 1;
@@ -120,11 +103,14 @@ static int reportDirect(const std::string& agent, const std::string& statusName,
         std::string displayName = nameArg.empty() ? agent : nameArg;
         agentfiles::addCustomAgent(agent, displayName);
     }
-    std::string session = sessionArg;
-    if (session.empty()) {
-        DWORD ppid = parentPid();
-        session = agent + "-" + std::to_string(ppid ? ppid : GetCurrentProcessId());
+    // Without --session the key is the agent and the folder: the parent process is a new short-lived shell on every call, so
+    // keying by it made one file (one card row) per call for the same session.
+    std::wstring keyFolder = folderArg;
+    if (keyFolder.empty()) {
+        wchar_t cwd[MAX_PATH]{};
+        if (GetCurrentDirectoryW(MAX_PATH, cwd)) keyFolder = cwd;
     }
+    std::string session = sessionArg.empty() ? agents::reportSessionId(agent, agentfiles::utf8(keyFolder)) : sessionArg;
     session = agents::fileNameOf(session);
     if (session.empty()) return 1;
 
