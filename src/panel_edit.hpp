@@ -92,7 +92,8 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"clock", L"hour12", 0, 0, 1}, {L"appearance", L"panelTitleWidth", 220, 120, 400}, {L"appearance", L"panelTitleColor", 0, 0, 2}, {L"clock", L"color", 0, 0, 2},
     // The colour of each tray widget, in the order of widgetNames.
     {L"tray", L"layoutColor", 0, 0, 2}, {L"tray", L"networkColor", 0, 0, 2}, {L"tray", L"speedColor", 0, 0, 2}, {L"tray", L"soundColor", 0, 0, 2},
-    {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2}};
+    {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2},
+    {L"appearance", L"", 0, 0, 1}}; // the show-desktop button: written with panelOrder
 static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system"};
 static bool isWidgetOption(int i) { return i >= ui::PanelEditorCard::OptWidgetLayout && i <= ui::PanelEditorCard::OptWidgetSystem; }
 static int editOptions[ui::PanelEditorCard::OptionCount]{};
@@ -113,6 +114,8 @@ static void readEditOptions() {
         if (isWidgetOption(i)) {
             std::wstring name = widgetNames[i - ui::PanelEditorCard::OptWidgetLayout];
             editOptions[i] = std::find(widgets.begin(), widgets.end(), name) != widgets.end() || widgetDetached(name);
+        } else if (i == ui::PanelEditorCard::OptDesktopButton) {
+            editOptions[i] = std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Desktop) != blockOrder.end();
         } else if (i == ui::PanelEditorCard::OptAutoHide) {
             auto text = ini(host.config, k.section, k.key, L"off");
             editOptions[i] = text == L"always" ? 2 : text == L"maximized" ? 1 : 0;
@@ -143,6 +146,14 @@ static void applyEditOptions() {
     titleWidth = editOptions[C::OptTitleWidth];
     titleColor = editOptions[C::OptTitleColor];
     clockColor = editOptions[C::OptClockColor];
+    { // the show-desktop corner is a part of the bar: the draft order gains or loses it at once
+        auto at = std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Desktop);
+        if (editOptions[C::OptDesktopButton] && at == blockOrder.end()) {
+            blockOrder.push_back(panel::Block::Desktop);
+            if (zonedBar) { blockZone[(int)panel::Block::Desktop] = 2; blockOrder = panel::zoneSorted(blockOrder, blockZone); }
+        } else if (!editOptions[C::OptDesktopButton] && at != blockOrder.end())
+            blockOrder.erase(at);
+    }
     for (int i = C::OptWidgetLayout; i <= C::OptWidgetSystem; ++i) { // a widget switched on joins the end of the row, one switched off leaves it
         std::wstring name = widgetNames[i - C::OptWidgetLayout];
         auto at = std::find(widgetOrder.begin(), widgetOrder.end(), name);
@@ -452,7 +463,7 @@ static bool finishEditing() {
         }
     }
     for(int i=0; ok && i<ui::PanelEditorCard::OptionCount; ++i) {
-        if(isWidgetOption(i)) continue;
+        if(isWidgetOption(i) || i==ui::PanelEditorCard::OptDesktopButton) continue;
         if(editOptions[i]==editOriginal.options[i]) continue;
         auto value=i==ui::PanelEditorCard::OptAutoHide ? std::wstring(autoHideNames[std::clamp(editOptions[i],0,2)]) : std::to_wstring(editOptions[i]);
         ok=tx.write(editOptionKeys[i].section,editOptionKeys[i].key,value);
@@ -473,7 +484,7 @@ static void resetDraftOrder() {
     if(blockOrder==panel::defaultOrder() && partsHidden==0 && !zonedBar && logoText==L"NOTNOW" && logoPos==0 && !customIcon)return;
     rememberEdit();
     for(auto b:blockOrder) if(panel::isWidget(b)) widgetOrder.push_back(panel::widgetOf(b)); // widgets on the bar go back into the tray
-    blockOrder=panel::defaultOrder(); partsHidden=0; zonedBar=false; logoText=L"NOTNOW"; logoPos=0; logoTyping=false;
+    blockOrder=panel::defaultOrder(); editOptions[ui::PanelEditorCard::OptDesktopButton]=0; partsHidden=0; zonedBar=false; logoText=L"NOTNOW"; logoPos=0; logoTyping=false;
     if(customIcon) logoIconState=2;
     repaintAll();
 }

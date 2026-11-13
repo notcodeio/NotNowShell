@@ -40,6 +40,7 @@ static std::wstring partName(panel::Block b) {
         case panel::Block::Clock: return tr::pick(L"Clock", L"Часы");
         case panel::Block::Title: return tr::pick(L"Window title", L"Заголовок окна");
         case panel::Block::Files: return tr::pick(L"File Explorer", L"Проводник");
+        case panel::Block::Desktop: return tr::pick(L"Show desktop", L"Показать рабочий стол");
         default: break;
     }
     if (panel::isWidget(b)) { // a tray widget standing on the bar
@@ -60,6 +61,26 @@ static bool explorerSignsIn() {
     std::wstring shell = value;
     auto name = shell.substr(shell.find_last_of(L"\\/") == std::wstring::npos ? 0 : shell.find_last_of(L"\\/") + 1);
     return !_wcsicmp(name.c_str(), L"explorer.exe") || !_wcsicmp(name.c_str(), L"explorer");
+}
+static void refreshPanels();
+static void minimizeTask(HWND task);
+// The show-desktop corner of the bar: every window of the programs goes to the taskbar, the second click brings back exactly those.
+static std::vector<HWND> desktopHidden;
+static BOOL CALLBACK collectForDesktop(HWND w, LPARAM list) {
+    if (appWindow(w) && !IsIconic(w)) ((std::vector<HWND>*)list)->push_back(w);
+    return TRUE;
+}
+static void toggleShowDesktop() {
+    if (!desktopHidden.empty()) {
+        for (auto w : desktopHidden)
+            if (IsWindow(w) && IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
+        desktopHidden.clear();
+        return;
+    }
+    std::vector<HWND> found;
+    EnumWindows(collectForDesktop, (LPARAM)&found);
+    for (auto w : found) minimizeTask(w);
+    desktopHidden = found;
 }
 static void menu(HWND w) {
     HWND beforeMenu=GetForegroundWindow();

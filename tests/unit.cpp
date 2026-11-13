@@ -606,11 +606,25 @@ int main() {
                       !panel::isWidget(Block::Files) && std::wstring(panel::blockName(Block::Files)) == L"files",
                   "files: the Explorer part takes a cell of its own only when listed and wanted");
         }
+        { // desktop: the show-desktop corner (13.11.2026), a thin strip, on the bar only when listed and wanted
+            using panel::Block;
+            panel::Metrics m;
+            m.width = 1600; m.height = 48; m.dpi = 96; m.tasks = 3;
+            m.order = {Block::Logo, Block::Spaces, Block::Tasks, Block::Mode, Block::Tray, Block::Clock, Block::Desktop};
+            auto without = panel::compute(m);
+            m.desktop = true;
+            auto with = panel::compute(m);
+            auto empty = [](const RECT& r) { return r.right <= r.left; };
+            check(empty(without.block[(int)Block::Desktop]) && !empty(with.block[(int)Block::Desktop]) && !empty(with.desktop) &&
+                      with.desktop.right - with.desktop.left <= 16 && with.desktop.left >= with.clock.right - 2 && !panel::isWidget(Block::Desktop) &&
+                      std::wstring(panel::blockName(Block::Desktop)) == L"desktop" && panel::parseOrder(L"desktop").front() == Block::Desktop,
+                  "desktop: the show-desktop corner is a thin strip after the clock, only when listed and wanted");
+        }
         { // zones: the classic zones (before the windows / the windows / after them) reproduce the one-run bar exactly
             using panel::Block;
             int zones[panel::BlockCount]{};
-            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == L"llccrrrrrrrrrrr" &&
-                      !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) && !panel::parseZones(L"llllllllllllllll", zones) &&
+            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == L"llccrrrrrrrrrrrr" &&
+                      !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) && !panel::parseZones(L"lllllllllllllllll", zones) &&
                       panel::parseZones(L"lc", zones) && zones[0] == 0 && zones[1] == 1 && zones[2] == 1 && zones[5] == 2,
                   "zones: the zone list parses and formats, a short list keeps the classic place of the rest");
             std::vector<std::vector<Block>> orders = {panel::defaultOrder(),

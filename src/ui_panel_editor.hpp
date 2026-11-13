@@ -48,6 +48,7 @@ class PanelEditorCard {
         OptClockColor,
         OptWidgetColorFirst, // the colour of each tray widget (7 of them, in the order of the Widgets tab): 0 normal, 1 accent, 2 muted
         OptWidgetColorLast = OptWidgetColorFirst + 6,
+        OptDesktopButton, // the show-desktop corner of the bar: a part in `panelOrder` (the order is the draft), not a key of its own
         OptionCount
     };
     struct Values {
@@ -368,6 +369,7 @@ class PanelEditorCard {
             toggle(OptAllSpaces);
             toggle(OptPreview);
             toggle(OptMiddleClose);
+            toggle(OptDesktopButton);
             y += D(8);
             caption(tr::pick(L"Tray icons and clock", L"Значки и часы"));
             toggle(OptTrayCollapse);
@@ -516,6 +518,7 @@ class PanelEditorCard {
             case OptAllSpaces: return tr::pick(L"Windows of every desktop", L"Окна со всех рабочих столов");
             case OptPreview: return tr::pick(L"Window thumbnail on hover", L"Миниатюра окна при наведении");
             case OptMiddleClose: return tr::pick(L"The middle mouse button closes a window", L"Средняя кнопка мыши закрывает окно");
+            case OptDesktopButton: return tr::pick(L"Show desktop button in the corner", L"Кнопка «Показать рабочий стол» в углу");
             case OptTrayCollapse: return tr::pick(L"Tray icons in a drawer", L"Прятать значки в ящик");
             case OptClock12: return tr::pick(L"12-hour time (AM / PM)", L"12-часовое время (AM / PM)");
             case OptWidgetLayout: return tr::pick(L"Keyboard layout (EN / RU)", L"Раскладка клавиатуры (EN / RU)");
