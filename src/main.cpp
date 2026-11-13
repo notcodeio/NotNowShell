@@ -1039,6 +1039,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     auto mutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
         if (mutex) CloseHandle(mutex);
+        // NotNow already runs and is started again without any option (the Start menu tile, a double click): that opens the settings
+        // window of the running one instead of nothing (Store review item 4). A start with other options (a restart, tests) stays silent.
+        bool plain = std::all_of(arguments.begin(), arguments.end(), [](const std::wstring& argument) { return argument == L"--user-config"; });
+        if (plain) {
+            if (auto existing = FindWindowW(L"NotNow.Controller", nullptr)) {
+                AllowSetForegroundWindow(ASFW_ANY); // the settings window of the running copy may come to the front
+                PostMessageW(existing, EV_COMMAND, ShowSettings, 0);
+            }
+        }
         return 1;
     }
     wchar_t path[32768];

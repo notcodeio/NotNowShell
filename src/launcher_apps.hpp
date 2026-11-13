@@ -211,58 +211,22 @@ static void compose() {
             }
         }
     }
-    // The configured "Settings=ms-settings:" entry is Windows' own settings app: localize it like the actions.
-    for (auto& app : apps)
-        if (app.target == L"ms-settings:" && _wcsicmp(app.name.c_str(), L"Settings") == 0) {
-            app.name = tr::get(tr::WinSettings);
-            app.alias = tr::get(tr::WinSettings, !tr::russian());
-        }
+    // Windows settings are not a search result (owner, 13.11.2026): an old configured "Settings=ms-settings:" entry is dropped too.
+    apps.erase(std::remove_if(apps.begin(), apps.end(), [](const App& app) { return app.target.rfind(L"ms-settings:", 0) == 0; }), apps.end());
     // NotNow Shell's own actions: shown in the UI language, still found by their name in the other one.
     const struct {
         const wchar_t* target;
         tr::Id id;
-        // Sound, network and power are on the panel and in the quick settings: not repeated here. Settings and Windows settings
-        // come from the gear in the footer; typing "settings" still finds both.
-    } actions[] = {{L"action:files", tr::ActFiles}, {L"action:settings", tr::ActSettings}};
+        // Sound, network and power are on the panel and in the quick settings: not repeated here. NotNow Shell's settings (their
+        // own window) and Windows settings come from the gear in the footer, not from the search (owner, 13.11.2026).
+    } actions[] = {{L"action:files", tr::ActFiles}};
     for (auto& action : actions) {
-        if (!wcscmp(action.target, L"action:settings") && !GetPrivateProfileIntW(L"modules", L"settings", 1, host.config)) continue;
         apps.push_back({tr::get(action.id), action.target});
         apps.back().alias = tr::get(action.id, !tr::russian());
-    }
-    // NotNow Shell's own settings by name: typing "transparency" or "прозрачность" finds the row and opens its page. Search only (systemRow), behind programs.
-    {
-        auto languageNow = tr::forced();
-        std::set<std::wstring> seen;
-        for (auto& field : preferences::fields()) {
-            if (field.group == preferences::NoPage || field.section.empty() || field.section[0] == L'@') continue;
-            auto name = preferences::fieldName(field);
-            if (name.empty() || name == tr::get(tr::ActSettings) || !seen.insert(name).second) continue;
-            tr::forced() = tr::russian() ? 1 : 2; // the same name in the other language, so both find it
-            auto other = preferences::fieldName(field);
-            tr::forced() = languageNow;
-            int page = field.group; // a row shown on another page (block K) opens that page; a row left to the INI is not offered
-            if (preferences::offPage(field)) {
-                if (field.section == L"ui") page = preferences::AboutGroup;
-                else if (field.section == L"explorer" || field.section == L"modules") page = preferences::AdvancedGroup;
-                else if (field.section != L"appearance" && field.section != L"clock") continue; // the panel's look: the Panel page and its editor
-            }
-            apps.push_back({name, L"action:setting:" + std::to_wstring(page)});
-            apps.back().alias = other + L" " + preferences::groupName(page);
-        }
-        tr::forced() = languageNow;
     }
     // The screenshot tool by search: its keys belong to Windows by default (3.11.2026, owner), so this is the way in without them.
     apps.push_back({tr::pick(L"Screenshot or screen recording", L"Снимок или запись экрана"), L"action:snip"});
     apps.back().alias = L"Screenshot screen recording GIF video снимок скриншот запись гиф видео"; // found in either language
-    // Windows 11 settings pages by name or synonym ("обновления", "printer"): search only (systemRow), behind programs.
-    {
-        unsigned count = 0;
-        auto* table = winsettings::pages(count);
-        for (unsigned i = 0; i < count; ++i) {
-            apps.push_back({tr::pick(table[i].en, table[i].ru), table[i].uri});
-            apps.back().alias = std::wstring(tr::pick(table[i].ru, table[i].en)) + L" " + table[i].words;
-        }
-    }
     memoryActionsIncluded = tilememory::enabled(host.config);
     ribbonActionsIncluded = ribbonActionsEnabled();
     groupActionsIncluded = ini(host.config,L"windows",L"layout")==L"groups" && GetPrivateProfileIntW(L"modules",L"windows",1,host.config);

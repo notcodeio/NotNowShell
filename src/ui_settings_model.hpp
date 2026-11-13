@@ -180,6 +180,7 @@ inline const std::vector<Field>& fields() {
         {5, L"launcher", L"calculator", L"1", Kind::Toggle},
         {5, L"launcher", L"history", L"1", Kind::Toggle},
         {5, L"launcher", L"storeApps", L"1", Kind::Toggle},
+        {5, L"launcher", L"webEngine", L"google", Kind::Choice, 0, 0, {L"google", L"bing", L"duckduckgo", L"yandex", L"custom"}},
         {5, L"launcher", L"webSearch", L"https://www.google.com/search?q=%s", Kind::Text},
         {5, L"launcher", L"maxResults", L"9", Kind::Number, 3, 15},
         {5, L"launcher", L"width", L"560", Kind::Number, 420, 900},
@@ -290,7 +291,7 @@ inline bool secondary(const Field& field) {
            fieldIs(field, L"wallpapers", {L"fit", L"liveWallpaper", L"livePause"}) ||
            fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
            field.section == L"mouse" || fieldIs(field, L"keys", {L"winNumbersTasks"}) ||
-           fieldIs(field, L"launcher", {L"webSearch", L"width", L"iconShape", L"iconRadius", L"fileIndexDrives", L"fileIndexExclude"}) ||
+           fieldIs(field, L"launcher", {L"width", L"iconShape", L"iconRadius", L"fileIndexDrives", L"fileIndexExclude"}) ||
            fieldIs(field, L"tray", {L"collapse"});
 }
 // The four layouts an ordinary user is offered (owner, R7: "four simple ones"); smart, ribbon and groups stay valid values

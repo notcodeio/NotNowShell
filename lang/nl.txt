@@ -1260,6 +1260,12 @@ Show all	Alles tonen
 Add preset or custom agent:	Kies een voorinstelling of voeg er zelf een toe:
 Copied: 	Gekopieerd: 
 Restore removed	Verwijderde herstellen
+Search settings	Instellingen zoeken
+Search 	Zoeken met 
+Web search engine	Zoekmachine voor het web
+Privacy policy (opens the web page)	Privacybeleid (opent de webpagina)
+Licence	Licentie
+Commercial software, all rights reserved	Commerciële software, alle rechten voorbehouden
 Agent name	Naam van de agent
 How the card and the panel call it	Zo zie je hem in de kaart en op de balk
 Add	Toevoegen

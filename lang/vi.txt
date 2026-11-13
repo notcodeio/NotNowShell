@@ -1260,6 +1260,12 @@ Show all	Hiện tất cả
 Add preset or custom agent:	Chọn mẫu có sẵn hoặc thêm của bạn:
 Copied: 	Đã sao chép: 
 Restore removed	Khôi phục đã gỡ
+Search settings	Tìm cài đặt
+Search 	Tìm trên 
+Web search engine	Công cụ tìm kiếm web
+Privacy policy (opens the web page)	Chính sách quyền riêng tư (mở trang web)
+Licence	Giấy phép
+Commercial software, all rights reserved	Phần mềm thương mại, bảo lưu mọi quyền
 Agent name	Tên tác tử
 How the card and the panel call it	Tên hiển thị trong thẻ và trên thanh
 Add	Thêm

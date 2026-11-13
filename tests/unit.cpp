@@ -22,6 +22,7 @@
 #include "../src/mixer_model.hpp"
 #include "../src/file_index.hpp"
 #include "../src/launcher_query.hpp"
+#include "../src/web_search.hpp"
 #include "../src/launcher_smart.hpp"
 #include "../src/quick_model.hpp"
 #include "../src/night_light.hpp"
@@ -1212,6 +1213,12 @@ int main() {
         check(!lq::convert(L"5 kg to m", out) && !lq::convert(L"5 km", out) && !lq::convert(L"abc to d", out), "mixed or incomplete conversions are refused");
         check(lq::urlEncode(L"a \x0431&c") == L"a+%D0%B1%26c", "URL encoding is UTF-8 percent encoding");
         check(lq::webUrl(L"https://x/?q=%s&l=1", L"a b") == L"https://x/?q=a+b&l=1" && lq::webUrl(L"https://x", L"a").empty(), "web search URL");
+        check(websearch::resolveId(L"", L"") == L"google" && websearch::resolveId(L"", websearch::DefaultPattern) == L"google" && websearch::resolveId(L"", L"https://x/?q=%s") == L"custom" &&
+                  websearch::resolveId(L"bing", L"https://x/?q=%s") == L"bing" && websearch::resolveId(L"nonsense", L"") == L"google" && websearch::resolveId(L"custom", L"") == L"custom",
+              "web search engine: default, old custom address, choice");
+        check(websearch::nameFor(L"duckduckgo") == L"DuckDuckGo" && websearch::nameFor(L"custom").empty() && websearch::patternFor(L"yandex", L"").find(L"%s") != std::wstring::npos &&
+                  websearch::patternFor(L"custom", L"https://x/?q=%s") == L"https://x/?q=%s",
+              "web search engine: name in the row, address of each engine");
     }
     {   // the smart line: percentages, dates in words, emoji, notes
         std::wstring out;

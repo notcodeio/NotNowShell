@@ -3,7 +3,7 @@
 Вынесено из CLAUDE.md 22.10.2026 дословно. Читать при работе с соответствующим модулем.
 
 ## Layout
-- `src/main.cpp` core + module host; modules `windows`, `panel`, `launcher`, `tray` (DLLs, ABI in common.hpp). Settings live inside the launcher; there is no settings DLL.
+- `src/main.cpp` core + module host; modules `windows`, `panel`, `launcher`, `tray` (DLLs, ABI in common.hpp). Settings are a window of their own, "NotNow Shell settings" (`src/settings_window.hpp`, built into the launcher module; class `NotNow.SettingsWindow`, single instance, size and place remembered in `<ini>.settings-window.ini`): sections on the left with a search box, the page of the section on the right (`preferences::Page` in `wide` mode). There is no settings DLL and no settings page inside the launcher any more (13.11.2026). Every `ShowSettings` command (panel menu, tray, hotkey, guide, `--settings`, a second plain start of NotNow) opens that window.
 - Rendering: `render.hpp` (Direct2D/DirectWrite; DirectComposition surfaces, HwndTarget for windows with GDI children),
   `panel_layout.hpp` pure geometry. Panel, launcher, tray, notifications and settings are on Direct2D (launcher: category tabs, animations, shell icons loaded on pool threads;
   tray = transparent composition layer over the panel bar, icons converted to D2D bitmaps by `icon_pixels.hpp` (black/white pass); notification = rounded card with shadow margin;

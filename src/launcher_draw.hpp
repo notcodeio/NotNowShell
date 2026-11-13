@@ -145,19 +145,6 @@ static bool drawDirect() {
     if (!rt) return false;
     RECT r;
     GetClientRect(window, &r);
-    if (settingsPage.active) {
-        settingsPage.cardDrawn = flyout.on;
-        settingsPage.draw(rt, r);
-        endTarget();
-        return true;
-    }
-    bool returning = settingsPage.returning && settingsPage.transition < 1.f;
-    if (returning) {
-        auto amount = ui::ease(settingsPage.transition);
-        rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - amount) * ui::space::Large * dpi / 96.f, 0));
-        rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                           D2D1::IdentityMatrix(), amount, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
-    }
     float s = dpi / 96.f;
     auto face = fontFace.c_str();
     auto write = device.write;
@@ -324,7 +311,6 @@ static bool drawDirect() {
     shadeAt(press.of(PressPower), pbox, ui::radius::Button * s);
     glyphs::draw(rt, device.d2dFactory, glyphs::Kind::Power, pbox, s * .8f,
                  powerHot > .01f ? render::color(theme.accent, .7f + .3f * powerHot) : render::color(theme.fg, soft(.72f)));
-    if (returning) { rt->PopLayer(); rt->SetTransform(D2D1::Matrix3x2F::Identity()); }
     endTarget();
     return true;
 }

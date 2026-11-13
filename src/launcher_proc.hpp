@@ -73,7 +73,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         return 0;
     }
-    if (m == WM_RBUTTONUP && !settingsPage.active) {
+    if (m == WM_RBUTTONUP) {
         int y = GET_Y_LPARAM(b), i = (y - listTop()) / row + scroll;
         POINT at{GET_X_LPARAM(b), y};
         {
@@ -144,21 +144,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_WINDOWPOSCHANGED: // the caret blinks only while the launcher is on screen (it ticked 4 times a second hidden, 7.11.2026)
             if (glassOn && (((WINDOWPOS*)b)->flags & SWP_SHOWWINDOW)) SetTimer(w, CaretTimer, 265, nullptr);
             break; // DefWindowProc still sends WM_SIZE/WM_MOVE
-        case WM_GETOBJECT:
-            if (auto object = settingsPage.accessibilityObject(a, b)) return object;
-            break;
-        case WM_NCDESTROY:
-            settingsPage.accessibilityDetach();
-            break;
-        case a11y::ActionMessage: {
-            bool wasActive = settingsPage.active;
-            auto accepted = settingsPage.accessibilityAction(a, b);
-            if (accepted && wasActive) {
-                if (!settingsPage.active) finishSettings();
-                fitHeight(); animKick();
-            }
-            return accepted;
-        }
         case WM_HOTKEY:
             if (a == 2) openSettings();
             else if (a == 3) openFlyout(L"NotNowQuick.exe", L"--quick", FlyoutQuick);
@@ -179,21 +164,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back
             applyNightLight();
             return 0;
-        case preferences::CaptureMessage:
-            if (settingsPage.active) settingsPage.key((UINT)a, (UINT)b);
-            return 0;
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN:
-            if (settingsPage.active) {
-                settingsPage.key((UINT)a);
-                if (!settingsPage.active) finishSettings();
-                fitHeight(); animKick();
-                return 0;
-            }
             if (glassOn && fieldVisible && (fieldKey((UINT)a) || launcherKey((UINT)a))) return 0;
             break;
         case WM_CHAR:
-            if (settingsPage.active) { settingsPage.character((wchar_t)a); return 0; }
             if (glassOn && fieldVisible) {
                 fieldChar((wchar_t)a);
                 return 0;
@@ -202,22 +177,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_SETFOCUS:
         case WM_KILLFOCUS:
             if (glassOn) fieldTouched(false);
-            settingsPage.accessibilitySync();
             break;
         case WM_ACTIVATE:
             if (LOWORD(a) != WA_INACTIVE) {
                 if (IsWindowVisible(w) && !wantShown) { wantShown = true; animKick(); }
-                if (settingsPage.active) settingsPage.resume();
-            } else if (!menuOpen && !settingsPage.popupOpen) hideWindow();
+            } else if (!menuOpen) hideWindow();
             return 0;
         case WM_MOUSEMOVE: {
             RECT client;
             GetClientRect(w, &client);
-            if (settingsPage.active) {
-                if (settingsPage.dragging) settingsPage.drag(GET_X_LPARAM(b), client);
-                else settingsPage.mouse(GET_X_LPARAM(b), GET_Y_LPARAM(b), client, false);
-                return 0;
-            }
             auto power = powerRect(client);
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (glassOn && fieldDragging) { // dragging out a selection in the search box
@@ -250,7 +218,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSELEAVE:
-            if (settingsPage.active) settingsPage.pointerLeave();
             if (press.held) {
                 press.up();
                 animKick();
@@ -265,7 +232,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (edit)
                 MoveWindow(edit, MulDiv(52, dpi, 96), (headerHeight() - MulDiv(30, dpi, 96)) / 2,
                            LOWORD(b) - MulDiv(52 + 124, dpi, 96), MulDiv(30, dpi, 96), TRUE);
-            settingsPage.accessibilitySync();
             InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_DPICHANGED:
@@ -274,7 +240,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             theme.free();
             theme.init(host.config, dpi, (int)(18 * number(host.config, L"appearance", L"textScale", 100, 85, 130) / 100.f + .5f));
             themeChanged(host.config);
-            settingsPage.refresh();
             SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
             {
                 auto r = (RECT*)b;
@@ -283,7 +248,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 SetWindowPos(w, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top,
                              SWP_NOZORDER | SWP_NOACTIVATE);
             }
-            if (settingsPage.active) fitHeight();
             return 0;
         case WM_CTLCOLOREDIT: {
             auto dc = (HDC)a;
@@ -301,7 +265,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_TIMER:
             if (a == CaretTimer) { // blinking caret of the glass search box
                 if (!glassOn || !IsWindowVisible(w)) KillTimer(w, CaretTimer); // a hidden launcher: started again when it shows
-                else if (fieldVisible && !settingsPage.active) InvalidateRect(w, nullptr, FALSE);
+                else if (fieldVisible) InvalidateRect(w, nullptr, FALSE);
                 return 0;
             }
             if (a == ContentTimer) {
@@ -309,7 +273,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (contentPending && !pendingContent.empty()) requestFiles(pendingContent, true);
                 return 0;
             }
-            if (settingsPage.timer(a)) return 0;
             if (a == AnimTimer) animStep();
             return 0;
         case WM_COMMAND:
@@ -318,13 +281,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_ERASEBKGND: return 1;
         case WM_LBUTTONDOWN:
             footerTip.hideNow(); // a click opens a menu or a tab: the name card must not sit over it
-            if (settingsPage.active) {
-                RECT client;
-                GetClientRect(w, &client);
-                if (settingsPage.beginDrag(GET_X_LPARAM(b), GET_Y_LPARAM(b), client)) SetCapture(w);
-                else settingsPage.holdAt(GET_X_LPARAM(b), GET_Y_LPARAM(b), client);
-                return 0;
-            }
             if (glassOn && fieldVisible) { // caret by click, a drag selects, a double click takes the word
                 POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
                 RECT fr = fieldRect();
@@ -360,9 +316,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             break;
         case WM_CAPTURECHANGED:
-            settingsPage.dragging = false;
-            settingsPage.picking = false;
-            settingsPage.pressEnd();
             press.up();
             animKick();
             return 0;
@@ -434,26 +387,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             POINT click{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             RECT client;
             GetClientRect(w, &client);
-            if (glassOn && (fieldDragging || GetCapture() == w) && !settingsPage.active) { // end of a drag in the search box
+            if (glassOn && (fieldDragging || GetCapture() == w)) { // end of a drag in the search box
                 bool inField = fieldDragging;
                 fieldDragging = false;
                 if (GetCapture() == w) ReleaseCapture();
                 if (inField) return 0;
-            }
-            if (settingsPage.active) {
-                settingsPage.pressEnd();
-                if (settingsPage.dragging) {
-                    settingsPage.drag(click.x, client);
-                    settingsPage.endDrag(); // a window pick (rules page) ends where the button is released
-                    settingsPage.dragging = false;
-                    ReleaseCapture();
-                    animKick();
-                    return 0;
-                }
-                settingsPage.mouse(click.x, click.y, client, true);
-                if (!settingsPage.active) finishSettings();
-                fitHeight(); animKick();
-                return 0;
             }
             auto power = powerRect(client);
             if (PtInRect(&power, click)) {
@@ -492,7 +430,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSEWHEEL:
-            if (settingsPage.active) { settingsPage.wheel(GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1); return 0; }
             if (!results.empty()) {
                 selected = std::clamp(selected + (GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1), 0, (int)results.size() - 1);
                 ensureVisible();

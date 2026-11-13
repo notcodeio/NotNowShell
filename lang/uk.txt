@@ -1260,6 +1260,12 @@ Show all	Показати всі
 Add preset or custom agent:	Оберіть або додайте свого:
 Copied: 	Скопійовано: 
 Restore removed	Повернути вилучених
+Search settings	Пошук налаштувань
+Search 	Шукати в 
+Web search engine	Пошукова система для вебу
+Privacy policy (opens the web page)	Політика конфіденційності (відкриється сторінка)
+Licence	Ліцензія
+Commercial software, all rights reserved	Комерційна програма, усі права захищено
 Agent name	Назва агента
 How the card and the panel call it	Так його буде видно в картці та на панелі
 Add	Додати

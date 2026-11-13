@@ -1260,6 +1260,12 @@ Show all	Összes megjelenítése
 Add preset or custom agent:	Válasszon előre beállítottat, vagy adjon hozzá sajátot:
 Copied: 	Másolva: 
 Restore removed	Eltávolítottak visszaállítása
+Search settings	Beállítások keresése
+Search 	Keresés: 
+Web search engine	Webes keresőmotor
+Privacy policy (opens the web page)	Adatvédelmi irányelvek (megnyitja a weboldalt)
+Licence	Licenc
+Commercial software, all rights reserved	Kereskedelmi szoftver, minden jog fenntartva
 Agent name	Az ügynök neve
 How the card and the panel call it	Így jelenik meg a kártyán és a panelen
 Add	Hozzáadás

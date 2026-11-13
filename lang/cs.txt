@@ -1260,6 +1260,12 @@ Show all	Zobrazit vše
 Add preset or custom agent:	Vyberte předvolbu nebo přidejte vlastního:
 Copied: 	Zkopírováno: 
 Restore removed	Obnovit odstraněné
+Search settings	Hledat v nastavení
+Search 	Hledat v 
+Web search engine	Webový vyhledávač
+Privacy policy (opens the web page)	Zásady ochrany osobních údajů (otevře webovou stránku)
+Licence	Licence
+Commercial software, all rights reserved	Komerční software, všechna práva vyhrazena
 Agent name	Název agenta
 How the card and the panel call it	Takto se zobrazí v kartě a na panelu
 Add	Přidat
