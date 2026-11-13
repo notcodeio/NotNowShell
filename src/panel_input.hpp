@@ -292,6 +292,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
                     if (PtInRect(&p->taskRects[i], pt)) {
                         p->dragWindow = p->tasks[i];
+                        p->dragFrom = pt;
+                        p->dragging = false;
                         SetCapture(w);
                         return 0;
                     }
@@ -497,6 +499,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         bool onStrip = PtInRect(&run, pt) && PtInRect(&p->layout.bar, pt);
                         if (!island && !onStrip) { setFilesDetached(p, true, &pt); return 0; }
                         if (island && onStrip) { setFilesDetached(p, false, nullptr); return 0; }
+                        if (island && !onStrip) { setFilesDetached(p, true, &pt); return 0; } // the island let go elsewhere: moved there
                     }
                     persistPinOrder(p);
                     InvalidateRect(w, nullptr, FALSE);

@@ -271,9 +271,9 @@ static void refreshPanels() {
 // Outside edit mode; it is written at once (`panelOrder`, and `panelZones` on a zoned bar). `at`: where it was let go (screen
 // client coordinates of the bar), null = beside the window strip.
 static void setFilesDetached(Panel* p, bool on, const POINT* at) {
-    if (editing) return;
     auto found = std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files);
-    if (on == (found != blockOrder.end())) return;
+    if (on == (found != blockOrder.end()) && !(on && at)) return; // a pointer position moves an island that already stands
+    if (on && found != blockOrder.end()) blockOrder.erase(found);
     if (!on) {
         blockOrder.erase(found);
     } else {
@@ -296,6 +296,7 @@ static void setFilesDetached(Panel* p, bool on, const POINT* at) {
         blockOrder.insert(blockOrder.begin() + place, panel::Block::Files);
         if (zonedBar) blockOrder = panel::zoneSorted(blockOrder, blockZone);
     }
+    if (editing) { refreshPanels(); return; } // the draft is written by Done
     bool ok = saveOrder();
     if (ok && zonedBar) ok = writeConfigValue(host.config, L"appearance", L"panelZones", panel::formatZones(blockZone).c_str());
     (void)ok;
