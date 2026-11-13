@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Software comercial, toate drepturile re
 Agent name	Numele agentului
 How the card and the panel call it	Astfel apare în card și pe panou
 Add	Adaugă
+Save settings to a file…	Salvează setările într-un fișier…
+Load settings from a file…	Încarcă setările dintr-un fișier…
+Settings saved to the file	Setările au fost salvate în fișier
+Settings loaded from the file	Setările au fost încărcate din fișier
+This is not a NotNow settings file	Acesta nu este un fișier de setări NotNow
+Could not write the settings file	Fișierul de setări nu a putut fi scris

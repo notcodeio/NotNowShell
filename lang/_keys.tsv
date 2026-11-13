@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Коммерческая програм
 Agent name	Название агента
 How the card and the panel call it	Так его будет видно в карточке и на панели
 Add	Добавить
+Save settings to a file…	Сохранить настройки в файл…
+Load settings from a file…	Загрузить настройки из файла…
+Settings saved to the file	Настройки сохранены в файл
+Settings loaded from the file	Настройки загружены из файла
+This is not a NotNow settings file	Это не файл настроек NotNow
+Could not write the settings file	Не удалось записать файл настроек

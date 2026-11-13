@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	商业软件，保留所有权利
 Agent name	代理名称
 How the card and the panel call it	在卡片和面板上显示的名称
 Add	添加
+Save settings to a file…	将设置保存到文件…
+Load settings from a file…	从文件加载设置…
+Settings saved to the file	设置已保存到文件
+Settings loaded from the file	已从文件加载设置
+This is not a NotNow settings file	这不是 NotNow 设置文件
+Could not write the settings file	无法写入设置文件

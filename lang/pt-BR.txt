@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Software comercial, todos os direitos r
 Agent name	Nome do agente
 How the card and the panel call it	Como aparecerá no cartão e na barra
 Add	Adicionar
+Save settings to a file…	Salvar configurações em um arquivo…
+Load settings from a file…	Carregar configurações de um arquivo…
+Settings saved to the file	Configurações salvas no arquivo
+Settings loaded from the file	Configurações carregadas do arquivo
+This is not a NotNow settings file	Este não é um arquivo de configurações do NotNow
+Could not write the settings file	Não foi possível gravar o arquivo de configurações

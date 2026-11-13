@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Kommerzielle Software, alle Rechte vorb
 Agent name	Name des Agenten
 How the card and the panel call it	So heißt er in der Karte und auf der Leiste
 Add	Hinzufügen
+Save settings to a file…	Einstellungen in Datei speichern…
+Load settings from a file…	Einstellungen aus Datei laden…
+Settings saved to the file	Einstellungen in der Datei gespeichert
+Settings loaded from the file	Einstellungen aus der Datei geladen
+This is not a NotNow settings file	Das ist keine NotNow-Einstellungsdatei
+Could not write the settings file	Einstellungsdatei konnte nicht geschrieben werden

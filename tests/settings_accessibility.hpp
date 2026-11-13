@@ -241,9 +241,9 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
                   root->accDoDefaultAction(accessibleChild(6021 + preferences::AboutGroup)) == S_OK && page.group == preferences::AboutGroup,
               "the About page is reachable through More");
         auto rows = page.entries();
-        check(rows.size() == 8 && rows[0]->key == L"version" && rows[1]->key == L"licence" && rows[2]->key == L"language" && rows[3]->key == L"config" &&
-                  rows[4]->section == L"@learning" && rows[5]->key == L"licenses" && rows[6]->key == L"privacy" && rows[7]->key == L"data",
-              "About lists version, licence, language, settings file, the guide and three buttons (licenses, privacy policy, data folder)");
+        check(rows.size() == 10 && rows[0]->key == L"version" && rows[1]->key == L"licence" && rows[2]->key == L"language" && rows[3]->key == L"config" &&
+                  rows[4]->section == L"@learning" && rows[5]->key == L"licenses" && rows[6]->key == L"privacy" && rows[7]->key == L"data" && rows[8]->key == L"save" && rows[9]->key == L"load",
+              "About lists version, licence, language, settings file, the guide and five buttons (licenses, privacy policy, data folder, save and load settings)");
         rows.erase(rows.begin() + 1, rows.begin() + 3); // the checks below read the version and the path
         check(accessibleText(root, page.fieldIdentity(*rows[0]), true) == std::wstring(product::Version) + L" · " + product::Copyright,
               "About shows the product version and the copyright");

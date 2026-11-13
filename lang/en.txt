@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Commercial software, all rights reserve
 Agent name	Agent name
 How the card and the panel call it	How the card and the panel call it
 Add	Add
+Save settings to a file…	Save settings to a file…
+Load settings from a file…	Load settings from a file…
+Settings saved to the file	Settings saved to the file
+Settings loaded from the file	Settings loaded from the file
+This is not a NotNow settings file	This is not a NotNow settings file
+Could not write the settings file	Could not write the settings file

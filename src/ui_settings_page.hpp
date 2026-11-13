@@ -125,13 +125,14 @@ private:
     // The About page: two read-only lines (Text kind, never edited), the language choice (the Appearance field itself) and two buttons.
     Field aboutVersion{AboutGroup, L"@about", L"version", L"", Kind::Text}, aboutConfig{AboutGroup, L"@about", L"config", L"", Kind::Text};
     Field aboutLicenses{AboutGroup, L"@about", L"licenses", L"", Kind::Action}, aboutData{AboutGroup, L"@about", L"data", L"", Kind::Action};
+    Field aboutSave{AboutGroup, L"@about", L"save", L"", Kind::Action}, aboutLoad{AboutGroup, L"@about", L"load", L"", Kind::Action}; // a copy of the ini to and from a file (the Store build removes its settings with the app)
     Field aboutLicence{AboutGroup, L"@about", L"licence", L"", Kind::Text}, aboutPrivacy{AboutGroup, L"@about", L"privacy", L"", Kind::Action};
     static std::wstring parentFolder(const std::wstring& file) { return file.substr(0, file.find_last_of(L"\\/")); }
     std::wstring aboutValue(const std::wstring& key) const {
         if (key == L"version") return std::wstring(product::Version) + L" · " + product::Copyright;
         if (key == L"emergency") return ini(host.config, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
         if (key == L"licence") return tr::pick(L"Commercial software, all rights reserved", L"Коммерческая программа, все права защищены");
-        return key == L"config" ? std::wstring(host.config) : L"";
+        return key == L"config" ? storepkg::realFolder(host.config) : L""; // the real place, as Explorer shows it
     }
     // ---- Diagnostics page (DiagnosticsGroup, diagnostics.hpp): read-only rows built from what a thread of its own gathered when the page
     // opened (the process list is not asked on the interface thread), and the button that packs the report on another thread.
@@ -563,7 +564,9 @@ private:
     void openAbout(const std::wstring& key) {
         std::wstring target;
         if (key == L"privacy") target = L"https://marksheindes.github.io/notnow-privacy/";
-        else if (key == L"data") target = parentFolder(host.config);
+        else if (key == L"data") target = storepkg::realFolder(parentFolder(host.config)); // a Store copy keeps it in the package's private AppData
+        else if (key == L"save") return saveSettingsFile();
+        else if (key == L"load") return loadSettingsFile();
         else {
             wchar_t module[32768];
             GetModuleFileNameW(nullptr, module, 32768);
@@ -575,6 +578,74 @@ private:
             }
         }
         run(window, target);
+    }
+    // A file dialog for the settings copy; `save` = "save as" (asks before replacing), else "open" (the file must exist). "" = cancelled.
+    std::wstring askSettingsFile(bool save) {
+        IFileDialog* dialog = nullptr;
+        if (FAILED(CoCreateInstance(save ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return L"";
+        COMDLG_FILTERSPEC filters[] = {{L"NotNow (*.ini)", L"*.ini"}};
+        dialog->SetFileTypes(1, filters);
+        dialog->SetDefaultExtension(L"ini");
+        if (save) dialog->SetFileName(L"NotNow-settings.ini");
+        dialog->SetTitle(save ? tr::pick(L"Save settings to a file…", L"Сохранить настройки в файл…") : tr::pick(L"Load settings from a file…", L"Загрузить настройки из файла…"));
+        FILEOPENDIALOGOPTIONS options = 0;
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR | (save ? FOS_OVERWRITEPROMPT : FOS_FILEMUSTEXIST));
+        std::wstring path;
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dialog->Show(window)) && SUCCEEDED(dialog->GetResult(&item))) {
+            PWSTR text = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &text))) {
+                path = text;
+                CoTaskMemFree(text);
+            }
+            item->Release();
+        }
+        dialog->Release();
+        return path;
+    }
+    // About > "Save settings to a file…": a copy of the ini (the Store build removes its settings together with the app).
+    void saveSettingsFile() {
+        auto path = askSettingsFile(true);
+        if (path.empty()) return;
+        flush(); // edits that wait for their write go into the copy too
+        noticeBad = !CopyFileW(host.config, path.c_str(), FALSE);
+        notice = noticeBad ? tr::pick(L"Could not write the settings file", L"Не удалось записать файл настроек") : tr::pick(L"Settings saved to the file", L"Настройки сохранены в файл");
+    }
+    // A UTF-16 ini (the format NotNow writes) with at least one section; anything else is refused before it can replace the settings.
+    static bool looksLikeSettings(const std::wstring& path) {
+        HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return false;
+        BYTE head[2]{};
+        DWORD got = 0;
+        bool bom = ReadFile(file, head, 2, &got, nullptr) && got == 2 && head[0] == 0xFF && head[1] == 0xFE;
+        LARGE_INTEGER size{};
+        bool sane = GetFileSizeEx(file, &size) && size.QuadPart > 8 && size.QuadPart < (16 << 20);
+        CloseHandle(file);
+        if (!bom || !sane) return false;
+        wchar_t names[256]{};
+        return GetPrivateProfileSectionNamesW(names, 256, path.c_str()) > 2;
+    }
+    // About > "Load settings from a file…": replaces the ini in one atomic step, keeps the old one as `.before-load.bak`, then every window reloads.
+    void loadSettingsFile() {
+        auto path = askSettingsFile(false);
+        if (path.empty()) return;
+        if (!looksLikeSettings(path)) {
+            notice = tr::pick(L"This is not a NotNow settings file", L"Это не файл настроек NotNow");
+            noticeBad = true;
+            return;
+        }
+        flush();
+        auto backup = std::wstring(host.config) + L".before-load.bak";
+        ConfigTransaction transaction(host.config);
+        bool done = transaction.begin() && CopyFileW(host.config, backup.c_str(), FALSE) &&
+                    CopyFileW(path.c_str(), transaction.workingPath().c_str(), FALSE) && transaction.commit();
+        noticeBad = !done;
+        notice = done ? tr::pick(L"Settings loaded from the file", L"Настройки загружены из файла") : tr::pick(L"Could not write the settings file", L"Не удалось записать файл настроек");
+        if (done) {
+            drafts.clear();
+            PostMessageW(host.window, EV_COMMAND, ReloadConfig, 0);
+        }
     }
     bool editor = false;
     int editIndex = -1;                  // index in ruleList, -1 for a new rule
@@ -1302,6 +1373,8 @@ public:
             rows.push_back(&aboutLicenses);
             rows.push_back(&aboutPrivacy);
             rows.push_back(&aboutData);
+            rows.push_back(&aboutSave);
+            rows.push_back(&aboutLoad);
             return rows;
         }
         if (group == AdvancedGroup) // the switches that can take a whole part of the shell away moved here from Panel (block K)
@@ -1837,7 +1910,7 @@ public:
             for (size_t index = 0; index < diagRows.size(); ++index) if (diagRows[index].key == field.key) return 6400 + (LONG)index;
             return 6399; // the button
         }
-        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : field.key == L"licence" ? 6105 : field.key == L"privacy" ? 6106 : 6103;
+        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : field.key == L"licence" ? 6105 : field.key == L"privacy" ? 6106 : field.key == L"save" ? 6107 : field.key == L"load" ? 6108 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
                 if (ruleRows[index].section == field.section && ruleRows[index].key == field.key) return 5000 + (LONG)index;

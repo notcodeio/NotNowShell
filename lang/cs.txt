@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Komerční software, všechna práva vy
 Agent name	Název agenta
 How the card and the panel call it	Takto se zobrazí v kartě a na panelu
 Add	Přidat
+Save settings to a file…	Uložit nastavení do souboru…
+Load settings from a file…	Načíst nastavení ze souboru…
+Settings saved to the file	Nastavení uloženo do souboru
+Settings loaded from the file	Nastavení načteno ze souboru
+This is not a NotNow settings file	Toto není soubor nastavení NotNow
+Could not write the settings file	Soubor nastavení se nepodařilo zapsat

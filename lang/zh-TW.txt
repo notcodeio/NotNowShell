@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	商業軟體，保留所有權利
 Agent name	代理名稱
 How the card and the panel call it	在卡片和面板上顯示的名稱
 Add	新增
+Save settings to a file…	將設定儲存到檔案…
+Load settings from a file…	從檔案載入設定…
+Settings saved to the file	設定已儲存到檔案
+Settings loaded from the file	已從檔案載入設定
+This is not a NotNow settings file	這不是 NotNow 設定檔
+Could not write the settings file	無法寫入設定檔
