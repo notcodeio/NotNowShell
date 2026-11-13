@@ -1275,3 +1275,5 @@ Settings saved to the file	Setările au fost salvate în fișier
 Settings loaded from the file	Setările au fost încărcate din fișier
 This is not a NotNow settings file	Acesta nu este un fișier de setări NotNow
 Could not write the settings file	Fișierul de setări nu a putut fi scris
+Help	Ajutor
+Your settings	Setările tale

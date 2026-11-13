@@ -76,7 +76,27 @@ public:
     }
 private:
     static std::wstring path(const std::wstring& section, const std::wstring& key) { return section + L"/" + key; }
+    // The About page of the settings window has rows of two heights: buttons and group headings are shorter than the rows with a value
+    // under their name. `heights` (px per row, empty = every row `rowHeight`) is rebuilt whenever the page changes.
+    std::vector<int> heights;
+    void rebuildHeights() {
+        heights.clear();
+        if (!wide || group != AboutGroup) return;
+        for (auto field : entries())
+            heights.push_back(field->section == L"@about" && field->key.rfind(L"h-", 0) == 0 ? (int)style.px(36)
+                              : field->kind == Kind::Action ? (int)style.px(42) : rowHeight);
+    }
+    int heightOf(int index) const { return index >= 0 && index < (int)heights.size() ? heights[index] : rowHeight; }
+    // Distance of row `index` (a fraction too, for the gliding highlight) from the first row.
+    float offsetOf(float index) const {
+        if (heights.empty()) return index * rowHeight;
+        int whole = std::clamp((int)std::floor(index), 0, (int)heights.size());
+        float offset = 0;
+        for (int row = 0; row < whole; ++row) offset += heights[row];
+        return offset + (index - whole) * heightOf(whole);
+    }
     void changed(bool publish = true) {
+        rebuildHeights();
         SetPropW(window, L"NotNow.SettingsMode", (HANDLE)(UINT_PTR)(active ? 1 : 0));
         SetPropW(window, L"NotNow.SettingsPage", (HANDLE)(UINT_PTR)(group + 2));
         SetPropW(window, L"NotNow.SettingsSelected", (HANDLE)(UINT_PTR)(selected + 1));
@@ -126,6 +146,7 @@ private:
     Field aboutVersion{AboutGroup, L"@about", L"version", L"", Kind::Text}, aboutConfig{AboutGroup, L"@about", L"config", L"", Kind::Text};
     Field aboutLicenses{AboutGroup, L"@about", L"licenses", L"", Kind::Action}, aboutData{AboutGroup, L"@about", L"data", L"", Kind::Action};
     Field aboutSave{AboutGroup, L"@about", L"save", L"", Kind::Action}, aboutLoad{AboutGroup, L"@about", L"load", L"", Kind::Action}; // a copy of the ini to and from a file (the Store build removes its settings with the app)
+    Field aboutHelp{AboutGroup, L"@about", L"h-help", L"", Kind::Text}, aboutMine{AboutGroup, L"@about", L"h-mine", L"", Kind::Text}; // headings of the two groups of buttons
     Field aboutLicence{AboutGroup, L"@about", L"licence", L"", Kind::Text}, aboutPrivacy{AboutGroup, L"@about", L"privacy", L"", Kind::Action};
     static std::wstring parentFolder(const std::wstring& file) { return file.substr(0, file.find_last_of(L"\\/")); }
     std::wstring aboutValue(const std::wstring& key) const {
@@ -1179,13 +1200,21 @@ public:
     }
 private:
     int at(int y) const {
+        if (!heights.empty()) {
+            float at = y - listTop() + scrollShown * rowHeight;
+            for (int row = 0; row < (int)heights.size(); ++row) {
+                if (at < heights[row]) return y >= listTop() && at >= 0 && row < count() ? row : -1;
+                at -= heights[row];
+            }
+            return -1;
+        }
         int index = (int)((y - listTop()) / (float)rowHeight + scrollShown);
         return y >= listTop() && index >= 0 && index < count() ? index : -1;
     }
     RECT rowBox(int index, const RECT& client) const {
         int inset = (int)style.px(ui::space::Small);
-        int y = listTop() + (int)((index - scrollShown) * rowHeight);
-        return {inset, y, client.right - inset, y + rowHeight};
+        int y = listTop() + (int)(offsetOf((float)index) - scrollShown * rowHeight);
+        return {inset, y, client.right - inset, y + heightOf(index)};
     }
     // Theme-aware colour editor; no system common-dialog chrome over the settings page.
     bool pickColor(const Field& field) {
@@ -1369,9 +1398,11 @@ public:
             rows = {&aboutVersion, &aboutLicence};
             if (auto language = fieldOf(L"ui", L"language")) rows.push_back(language); // moved here from Appearance (block K)
             rows.push_back(&aboutConfig);
+            rows.push_back(&aboutHelp);
             if (read(L"onboarding", L"enabled", L"1") == L"1") rows.push_back(&learningRow);
-            rows.push_back(&aboutLicenses);
             rows.push_back(&aboutPrivacy);
+            rows.push_back(&aboutLicenses);
+            rows.push_back(&aboutMine);
             rows.push_back(&aboutData);
             rows.push_back(&aboutSave);
             rows.push_back(&aboutLoad);
@@ -1911,7 +1942,7 @@ public:
             for (size_t index = 0; index < diagRows.size(); ++index) if (diagRows[index].key == field.key) return 6400 + (LONG)index;
             return 6399; // the button
         }
-        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : field.key == L"licence" ? 6105 : field.key == L"privacy" ? 6106 : field.key == L"save" ? 6107 : field.key == L"load" ? 6108 : 6103;
+        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : field.key == L"licence" ? 6105 : field.key == L"privacy" ? 6106 : field.key == L"save" ? 6107 : field.key == L"load" ? 6108 : field.key == L"h-help" ? 6109 : field.key == L"h-mine" ? 6110 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
                 if (ruleRows[index].section == field.section && ruleRows[index].key == field.key) return 5000 + (LONG)index;
@@ -1949,8 +1980,7 @@ public:
                     {tr::get(tr::SmartReset), L"", tr::get(tr::SmartResetHint), tr::get(tr::SmartReset), L"Ctrl+R"});
             auto rows = entries();
             for (int index = 0; index < count(); ++index) {
-                RECT bounds{(LONG)style.px(8), listTop() + (index - scroll) * rowHeight, client.right - (LONG)style.px(8),
-                            listTop() + (index - scroll + 1) * rowHeight};
+                RECT bounds = rowBox(index, client);
                 LONG state = STATE_SYSTEM_FOCUSABLE;
                 if (bounds.top < listTop() || bounds.bottom > client.bottom - (LONG)style.px(FooterDp)) state |= STATE_SYSTEM_OFFSCREEN;
                 if (group < 0) {
@@ -2215,8 +2245,9 @@ public:
         rt->PushAxisAlignedClip(D2D1::RectF(0, listTop() - style.px(5), (float)client.right,
                                           client.bottom - style.px(FooterDp)), D2D1_ANTIALIAS_MODE_ALIASED);
         auto highlight = rowBox(0, client);
-        float highlightTop = listTop() + (selection - scrollShown) * rowHeight;
-        canvas.fill(D2D1::RectF((float)highlight.left, highlightTop + style.px(2), (float)highlight.right, highlightTop + rowHeight - style.px(2)),
+        float highlightTop = listTop() + offsetOf(selection) - scrollShown * rowHeight;
+        float highlightHeight = heights.empty() ? (float)rowHeight : heightOf((int)std::floor(selection)) + (heightOf((int)std::ceil(selection)) - heightOf((int)std::floor(selection))) * (selection - std::floor(selection));
+        canvas.fill(D2D1::RectF((float)highlight.left, highlightTop + style.px(2), (float)highlight.right, highlightTop + highlightHeight - style.px(2)),
                     ui::radius::Row, canvas.accent(ui::alpha::Selection));
         ui::FadeLayers unfoldFade(rt); // the rows under an opened "More settings" fade in together, not one by one
         int foldAt = -1;
@@ -2260,6 +2291,21 @@ public:
                 auto frame = D2D1::RectF((float)box.left, (float)box.top + style.px(2), (float)box.right, (float)box.bottom - style.px(2));
                 canvas.fill(frame, ui::radius::Row, render::color(style.warning, ui::alpha::Selection));
                 canvas.stroke(frame, ui::radius::Row, render::color(style.warning, .7f));
+            }
+            if (field.section == L"@about" && field.key.rfind(L"h-", 0) == 0) { // the heading of a group of buttons: small, no row of its own
+                RECT heading{box.left + (LONG)style.px(ui::space::Medium), box.top + (LONG)style.px(ui::space::Medium), box.right, box.bottom};
+                canvas.text(fieldName(field), heading, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg(ui::alpha::TextDim));
+                continue;
+            }
+            if ((field.section == L"@about" || field.section == L"@learning") && field.kind == Kind::Action) { // the actions of About are buttons, as wide as their text
+                auto name = fieldName(field);
+                float width = std::min(ui::measure(canvas.write, name, style.face, style.px(ui::font::Text)) + style.px(2 * ui::space::Large), (float)(box.right - box.left) - style.px(2 * ui::space::Medium));
+                float left = box.left + style.px(ui::space::Medium);
+                ui::State buttonState;
+                buttonState.hot = state.hot;
+                buttonState.pressed = state.pressed;
+                ui::button(canvas, D2D1::RectF(left, box.top + style.px(5), left + width, box.bottom - style.px(5)), name, ui::Kind::Normal, buttonState);
+                continue;
             }
             ui::row(canvas, render::rect(box), L"", L"", nullptr, false, pressState(index), error);
             if (error) canvas.stroke(render::rect(box), ui::radius::Row, render::color(style.danger));

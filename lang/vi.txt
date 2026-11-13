@@ -1275,3 +1275,5 @@ Settings saved to the file	Đã lưu cài đặt vào tệp
 Settings loaded from the file	Đã tải cài đặt từ tệp
 This is not a NotNow settings file	Đây không phải tệp cài đặt NotNow
 Could not write the settings file	Không thể ghi tệp cài đặt
+Help	Trợ giúp
+Your settings	Cài đặt của bạn
