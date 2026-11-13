@@ -1260,3 +1260,6 @@ Show all	모두 보기
 Add preset or custom agent:	프리셋을 고르거나 직접 추가하세요:
 Copied: 	복사됨: 
 Restore removed	제거한 항목 복원
+Agent name	에이전트 이름
+How the card and the panel call it	카드와 패널에 표시되는 이름
+Add	추가

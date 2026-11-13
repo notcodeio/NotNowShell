@@ -1260,3 +1260,6 @@ Show all	Visa alla
 Add preset or custom agent:	Välj en färdig eller lägg till en egen:
 Copied: 	Kopierat: 
 Restore removed	Återställ borttagna
+Agent name	Agentens namn
+How the card and the panel call it	Så visas den i kortet och i panelen
+Add	Lägg till

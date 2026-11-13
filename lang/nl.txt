@@ -1260,3 +1260,6 @@ Show all	Alles tonen
 Add preset or custom agent:	Kies een voorinstelling of voeg er zelf een toe:
 Copied: 	Gekopieerd: 
 Restore removed	Verwijderde herstellen
+Agent name	Naam van de agent
+How the card and the panel call it	Zo zie je hem in de kaart en op de balk
+Add	Toevoegen

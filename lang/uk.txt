@@ -1260,3 +1260,6 @@ Show all	Показати всі
 Add preset or custom agent:	Оберіть або додайте свого:
 Copied: 	Скопійовано: 
 Restore removed	Повернути вилучених
+Agent name	Назва агента
+How the card and the panel call it	Так його буде видно в картці та на панелі
+Add	Додати

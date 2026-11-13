@@ -1260,3 +1260,6 @@ Show all	Mostra tutto
 Add preset or custom agent:	Scegli un preset o aggiungi il tuo:
 Copied: 	Copiato: 
 Restore removed	Ripristina rimossi
+Agent name	Nome dell'agente
+How the card and the panel call it	Come verrà mostrato nella scheda e nella barra
+Add	Aggiungi

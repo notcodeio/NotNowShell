@@ -1260,3 +1260,6 @@ Show all	显示全部
 Add preset or custom agent:	选择预设或添加自定义代理：
 Copied: 	已复制：
 Restore removed	恢复已移除项
+Agent name	代理名称
+How the card and the panel call it	在卡片和面板上显示的名称
+Add	添加

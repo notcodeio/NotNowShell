@@ -1260,3 +1260,6 @@ Show all	すべて表示
 Add preset or custom agent:	プリセットを選ぶか、独自のエージェントを追加：
 Copied: 	コピーしました：
 Restore removed	削除したものを戻す
+Agent name	エージェント名
+How the card and the panel call it	カードとパネルに表示される名前
+Add	追加
