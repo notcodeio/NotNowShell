@@ -160,7 +160,7 @@ static void layout() {
             if (cards[i].space == s) members.push_back((int)i);
         int shown = std::min<int>((int)members.size(), 9);
         int cols = shown <= 1 ? 1 : shown <= 4 ? 2 : 3, rows = shown ? (shown + cols - 1) / cols : 0;
-        int pad = px(10);
+        int pad = px((int)ui::space::Small);
         RECT area{panels[s].box.left + pad, panels[s].header.bottom + pad / 2, panels[s].box.right - pad, panels[s].box.bottom - pad};
         int cw = cols ? (area.right - area.left - (cols - 1) * pad) / cols : 0;
         int ch = rows ? std::min<int>(cw * 3 / 4 + px(30), ((int)(area.bottom - area.top) - (rows - 1) * pad) / rows) : 0;
@@ -554,7 +554,7 @@ static POINT pointerFirst{LONG_MIN, LONG_MIN};
 static DWORD parentProcess = 0;
 static void switchLayout() {
     int width = screen.right - screen.left, height = screen.bottom - screen.top;
-    int cw = px(220), ch = px(168), gap = px(12), pad = px(18);
+    int cw = px(220), ch = px(168), gap = px((int)ui::space::Medium), pad = px((int)ui::space::Large);
     int maxWidth = width - px(80);
     int perRow = std::max(1, (maxWidth - 2 * pad + gap) / (cw + gap));
     int maxRows = std::max(1, (height - px(120) - 2 * pad) / (ch + gap));

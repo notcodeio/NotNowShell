@@ -964,7 +964,7 @@ struct Bar {
 static Bar mediaBar() {
     auto body = bodyRect();
     Bar b{};
-    int h = px(44), margin = px(12), side = px(14);
+    int h = px(44), margin = px((int)ui::space::Medium), side = px((int)ui::space::Medium);
     b.whole = RECT{body.left + side, body.bottom - h - margin, body.right - side, body.bottom - margin};
     int wholeW = b.whole.right - b.whole.left;
     int mid = (b.whole.top + b.whole.bottom) / 2, pad = px(8);

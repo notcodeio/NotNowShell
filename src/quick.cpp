@@ -1662,7 +1662,7 @@ static void layoutCenter() {
 // The player flyout (`--media`): the card and its three buttons; the buttons come first, the first item under the pointer wins.
 static void layoutMedia() {
     items.clear();
-    int w = panelWidth, side = px(34), margin = px(14), cover = px(72), left = w - margin - 3 * side, mid = margin + cover / 2;
+    int w = panelWidth, side = px(34), margin = px((int)ui::space::Large), cover = px(72), left = w - margin - 3 * side, mid = margin + cover / 2;
     items.push_back({RECT{left, mid - side / 2, left + side, mid + side / 2}, MediaPrevious});
     items.push_back({RECT{left + side, mid - side / 2, left + 2 * side, mid + side / 2}, MediaPlay});
     items.push_back({RECT{left + 2 * side, mid - side / 2, left + 3 * side, mid + side / 2}, MediaNext});
@@ -2361,7 +2361,7 @@ static void drawMediaCard(const ui::Canvas& c, const D2D1_RECT_F& box) {
         c.fill(cover, ui::radius::Card, c.fg(.08f));
         drawMediaGlyph(c, MediaPlay, (cover.left + cover.right) / 2, (cover.top + cover.bottom) / 2, 13 * s, c.fg(.45f), true);
     }
-    float textLeft = cover.right + 14 * s, textRight = box.right - 3 * 34 * s - 8 * s, top = box.top;
+    float textLeft = cover.right + ui::space::Medium * s, textRight = box.right - 3 * 34 * s - 8 * s, top = box.top;
     RECT title{(LONG)textLeft, (LONG)(top + 4 * s), (LONG)textRight, (LONG)(top + 28 * s)};
     RECT artist{(LONG)textLeft, (LONG)(top + 28 * s), (LONG)textRight, (LONG)(top + 48 * s)};
     RECT app{(LONG)textLeft, (LONG)(top + 48 * s), (LONG)textRight, (LONG)(top + 68 * s)};
