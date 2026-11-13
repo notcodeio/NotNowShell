@@ -35,7 +35,7 @@ int hot = 0, focus = 0;
 bool focusShown = false; // the ring appears only after the keyboard was used
 motion::Press press;
 int theme = -1, packs = 0;
-bool tilingOn = true, winKey = true, autostartOn = false, configGiven = false;
+bool tilingOn = true, winKey = true, autostartOn = false, configGiven = false, autostartShown = false;
 bool tried = false;
 float triedAmount = 0.f, cardAge = 9.f;
 Result result = Result::Closed;
@@ -62,7 +62,11 @@ void readChoices() {
     theme = palette == L"light" ? 1 : palette == L"material" ? 2 : palette == L"clarity" ? 3 : palette == L"aether" ? 0 : -1;
     tilingOn = GetPrivateProfileIntW(L"windows", L"tiling", 1, config.c_str()) != 0;
     winKey = ini(config.c_str(), L"keys", L"modifier", L"win") == L"win";
-    autostartOn = configGiven ? GetPrivateProfileIntW(L"general", L"autostart", 0, config.c_str()) == 1 : autostart::enabled();
+    if (storepkg::packaged()) { // the manifest StartupTask ships disabled: pre-selected "on" while it was never switched by anyone
+        int state = autostart::taskState(), fromConfig = (int)GetPrivateProfileIntW(L"general", L"autostart", -1, config.c_str());
+        autostartOn = fromConfig >= 0 ? fromConfig == 1 : (state == autostart::TaskDisabled || autostart::taskOn(state));
+    } else
+        autostartOn = configGiven ? GetPrivateProfileIntW(L"general", L"autostart", 0, config.c_str()) == 1 : autostart::enabled();
     packs = 0;
     for (auto& pack : availableThemePacks())
         if (pack.problem.empty() && !pack.changes.empty()) ++packs;
@@ -432,6 +436,7 @@ void go(int next) {
     direction = next > step ? 1 : -1;
     leaving = step;
     step = next;
+    if (step == Steps - 1) autostartShown = true;
     change = 0.f;
     age = 0.f;
     cardAge = 9.f;
@@ -476,7 +481,8 @@ void activateItem(int id) {
         DestroyWindow(wnd);
     } else if (id == Autostart && step == 4) {
         autostartOn = !autostartOn;
-        if (configGiven) writeConfigValue(config.c_str(), L"general", L"autostart", autostartOn ? L"1" : L"0"); // a test or portable configuration: the Run key of the user is not ours to change
+        if (storepkg::packaged()) writeConfigValue(config.c_str(), L"general", L"autostart", autostartOn ? L"1" : L"0"); // applied to the StartupTask when the wizard closes
+        else if (configGiven) writeConfigValue(config.c_str(), L"general", L"autostart", autostartOn ? L"1" : L"0"); // a test or portable configuration: the Run key of the user is not ours to change
         else if (!autostart::apply(autostartOn, autostart::command(root + L"\\NotNow.exe", true, L""))) autostartOn = !autostartOn;
     } else if (id >= Card && id < Card + 4) {
         int n = id - Card;
@@ -648,6 +654,8 @@ LRESULT CALLBACK procedure(HWND w, UINT m, WPARAM a, LPARAM b) {
             InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_DESTROY:
+            // A Store copy: the box the user was shown (ticked by default) becomes the StartupTask state now, however the wizard closes.
+            if (storepkg::packaged() && autostartShown && autostartOn != autostart::enabled()) autostart::apply(autostartOn, L"");
             pump.stop();
             KillTimer(w, 1);
             wnd = nullptr;
