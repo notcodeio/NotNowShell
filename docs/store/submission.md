@@ -31,10 +31,10 @@ low-level keyboard hook for user-configured window shortcuts, and starting with 
 The app does not access the network, does not collect data, and restores the Windows taskbar when it exits.
 
 ## Notes for certification (paste into "Notes for certification")
-- After the first launch NotNow Shell replaces the Windows taskbar with its own panel at the bottom of the screen.
+- After the first launch NotNow Shell replaces the Windows taskbar with its own panel.
   This is the intended behaviour. To return to the normal Windows taskbar: the panel menu → "Exit NotNow", or press
   Ctrl+Alt+Shift+Escape (emergency exit, works at any moment).
-- Main features to test: the launcher (Win+R), window tiling (shortcuts are listed in the app's settings, Keys page),
+- Main features to test: the launcher (Win+Space or Win+R), window tiling (shortcuts are listed in the app's settings, Keys page),
   the quick settings and volume on the panel, the AI agents icon (empty unless an AI coding tool such as Claude Code
   is installed).
 - No account, sign-in or network connection is needed.
