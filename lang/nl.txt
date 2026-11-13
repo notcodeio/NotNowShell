@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Commerciële software, alle rechten voo
 Agent name	Naam van de agent
 How the card and the panel call it	Zo zie je hem in de kaart en op de balk
 Add	Toevoegen
+Save settings to a file…	Instellingen opslaan in een bestand…
+Load settings from a file…	Instellingen laden uit een bestand…
+Settings saved to the file	Instellingen opgeslagen in het bestand
+Settings loaded from the file	Instellingen geladen uit het bestand
+This is not a NotNow settings file	Dit is geen NotNow-instellingenbestand
+Could not write the settings file	Instellingenbestand kon niet worden geschreven

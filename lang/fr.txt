@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Logiciel commercial, tous droits réser
 Agent name	Nom de l'agent
 How the card and the panel call it	Nom affiché dans la carte et sur la barre
 Add	Ajouter
+Save settings to a file…	Enregistrer les paramètres dans un fichier…
+Load settings from a file…	Charger les paramètres depuis un fichier…
+Settings saved to the file	Paramètres enregistrés dans le fichier
+Settings loaded from the file	Paramètres chargés depuis le fichier
+This is not a NotNow settings file	Ce n'est pas un fichier de paramètres NotNow
+Could not write the settings file	Impossible d'écrire le fichier de paramètres

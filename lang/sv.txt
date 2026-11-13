@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Kommersiell programvara, alla rättighe
 Agent name	Agentens namn
 How the card and the panel call it	Så visas den i kortet och i panelen
 Add	Lägg till
+Save settings to a file…	Spara inställningar till fil…
+Load settings from a file…	Läs in inställningar från fil…
+Settings saved to the file	Inställningarna sparades i filen
+Settings loaded from the file	Inställningarna lästes in från filen
+This is not a NotNow settings file	Det här är inte en NotNow-inställningsfil
+Could not write the settings file	Det gick inte att skriva inställningsfilen

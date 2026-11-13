@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Perangkat lunak komersial, hak cipta di
 Agent name	Nama agen
 How the card and the panel call it	Nama ini tampil di kartu dan di panel
 Add	Tambah
+Save settings to a file…	Simpan pengaturan ke file…
+Load settings from a file…	Muat pengaturan dari file…
+Settings saved to the file	Pengaturan disimpan ke file
+Settings loaded from the file	Pengaturan dimuat dari file
+This is not a NotNow settings file	Ini bukan file pengaturan NotNow
+Could not write the settings file	Tidak dapat menulis file pengaturan

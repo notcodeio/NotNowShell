@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	商用ソフトウェア。すべての
 Agent name	エージェント名
 How the card and the panel call it	カードとパネルに表示される名前
 Add	追加
+Save settings to a file…	設定をファイルに保存…
+Load settings from a file…	ファイルから設定を読み込む…
+Settings saved to the file	設定をファイルに保存しました
+Settings loaded from the file	ファイルから設定を読み込みました
+This is not a NotNow settings file	NotNow の設定ファイルではありません
+Could not write the settings file	設定ファイルを書き込めませんでした

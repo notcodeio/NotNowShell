@@ -236,6 +236,8 @@ inline std::wstring fieldName(const Field& field) {
         if (field.key == L"licence") return tr::pick(L"Licence", L"Лицензия");
         if (field.key == L"privacy") return tr::pick(L"Privacy policy (opens the web page)", L"Политика конфиденциальности (откроется страница)");
         if (field.key == L"licenses") return tr::pick(L"Third-party licenses (opens the folder)", L"Лицензии сторонних библиотек (откроется папка)");
+        if (field.key == L"save") return tr::pick(L"Save settings to a file…", L"Сохранить настройки в файл…");
+        if (field.key == L"load") return tr::pick(L"Load settings from a file…", L"Загрузить настройки из файла…");
         return tr::pick(L"Open the data folder (settings and logs)", L"Открыть папку данных (настройки и журналы)");
     }
     if (field.section == L"@diag") // an information row is named in `fallback` (built with the data); the button is fixed

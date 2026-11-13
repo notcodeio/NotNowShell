@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Комерційна програма, 
 Agent name	Назва агента
 How the card and the panel call it	Так його буде видно в картці та на панелі
 Add	Додати
+Save settings to a file…	Зберегти налаштування у файл…
+Load settings from a file…	Завантажити налаштування з файлу…
+Settings saved to the file	Налаштування збережено у файл
+Settings loaded from the file	Налаштування завантажено з файлу
+This is not a NotNow settings file	Це не файл налаштувань NotNow
+Could not write the settings file	Не вдалося записати файл налаштувань

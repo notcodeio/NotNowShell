@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	상용 소프트웨어, 모든 권리 �
 Agent name	에이전트 이름
 How the card and the panel call it	카드와 패널에 표시되는 이름
 Add	추가
+Save settings to a file…	설정을 파일로 저장…
+Load settings from a file…	파일에서 설정 불러오기…
+Settings saved to the file	설정을 파일에 저장했습니다
+Settings loaded from the file	파일에서 설정을 불러왔습니다
+This is not a NotNow settings file	NotNow 설정 파일이 아닙니다
+Could not write the settings file	설정 파일을 쓸 수 없습니다

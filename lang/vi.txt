@@ -1269,3 +1269,9 @@ Commercial software, all rights reserved	Phần mềm thương mại, bảo lưu
 Agent name	Tên tác tử
 How the card and the panel call it	Tên hiển thị trong thẻ và trên thanh
 Add	Thêm
+Save settings to a file…	Lưu cài đặt vào tệp…
+Load settings from a file…	Tải cài đặt từ tệp…
+Settings saved to the file	Đã lưu cài đặt vào tệp
+Settings loaded from the file	Đã tải cài đặt từ tệp
+This is not a NotNow settings file	Đây không phải tệp cài đặt NotNow
+Could not write the settings file	Không thể ghi tệp cài đặt
