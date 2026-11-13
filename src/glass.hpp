@@ -131,7 +131,7 @@ inline void liquidDecorate(ID2D1RenderTarget* dc, const D2D1_RECT_F& card, float
     // The lit edge.
     float line = std::max(1.f, s);
     auto rect = D2D1::RoundedRect(D2D1::RectF(card.left + line / 2, card.top + line / 2, card.right - line / 2, card.bottom - line / 2), radius, radius);
-    D2D1_GRADIENT_STOP stops[3]{{0.f, light(dark ? .42f : .70f)}, {.5f, light(0.f)}, {1.f, light(dark ? .10f : .16f)}};
+    D2D1_GRADIENT_STOP stops[3]{{0.f, light(dark ? .55f : .80f)}, {.5f, light(dark ? .06f : .10f)}, {1.f, light(dark ? .16f : .22f)}};
     ID2D1GradientStopCollection* collection = nullptr;
     ID2D1LinearGradientBrush* edge = nullptr;
     if (SUCCEEDED(dc->CreateGradientStopCollection(stops, 3, &collection)) &&
@@ -165,10 +165,10 @@ struct Backdrop {
     // the contrast the palette guarantees whatever lies behind the card.
     // A light palette needs more: over a dark wallpaper 70 % white turned into a muddy grey with dark text on it (design pass
     // 7.11.2026, light theme over the owner's night wallpaper), so it gets about 90 %.
-    // Liquid: about half as opaque (light 50 %, dark 44 %), so the desktop shows through the blur like Apple's glass; its
+    // Liquid: well under half opaque (light 44 %, dark 36 %; 13.11.2026, owner's reference: wallpaper clearly visible), so the desktop shows through the blur like Apple's glass; its
     // decoration (below) adds the light that keeps the edges readable.
     static unsigned tint(COLORREF base) {
-        unsigned alpha = liquid ? (skin::isLight(base) ? 0x80000000u : 0x70000000u) : (skin::isLight(base) ? 0xE6000000u : 0xB0000000u);
+        unsigned alpha = liquid ? (skin::isLight(base) ? 0x70000000u : 0x5C000000u) : (skin::isLight(base) ? 0xE6000000u : 0xB0000000u);
         return alpha | (base & 0xFFFFFFu); // 0xAABBGGRR
     }
     // `above`: the window this one sits directly under in z-order. `screen`: the card in screen coordinates.
