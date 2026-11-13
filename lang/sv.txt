@@ -1259,3 +1259,4 @@ Show all	Visa alla
 + Custom	+ Egen
 Add preset or custom agent:	Välj en färdig eller lägg till en egen:
 Copied: 	Kopierat: 
+Restore removed	Återställ borttagna

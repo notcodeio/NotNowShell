@@ -1259,3 +1259,4 @@ Show all	显示全部
 + Custom	+ 自定义
 Add preset or custom agent:	选择预设或添加自定义代理：
 Copied: 	已复制：
+Restore removed	恢复已移除项

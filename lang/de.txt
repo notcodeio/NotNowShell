@@ -1259,3 +1259,4 @@ Show all	Alle anzeigen
 + Custom	+ Eigener
 Add preset or custom agent:	Vorlage wählen oder eigenen Agenten hinzufügen:
 Copied: 	Kopiert: 
+Restore removed	Entfernte wiederherstellen

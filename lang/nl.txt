@@ -1259,3 +1259,4 @@ Show all	Alles tonen
 + Custom	+ Eigen
 Add preset or custom agent:	Kies een voorinstelling of voeg er zelf een toe:
 Copied: 	Gekopieerd: 
+Restore removed	Verwijderde herstellen

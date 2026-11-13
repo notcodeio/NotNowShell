@@ -1259,3 +1259,4 @@ Show all	Zobrazit vše
 + Custom	+ Vlastní
 Add preset or custom agent:	Vyberte předvolbu nebo přidejte vlastního:
 Copied: 	Zkopírováno: 
+Restore removed	Obnovit odstraněné

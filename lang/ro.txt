@@ -1259,3 +1259,4 @@ Show all	Afișează tot
 + Custom	+ Propriu
 Add preset or custom agent:	Alegeți unul presetat sau adăugați-l pe al dumneavoastră:
 Copied: 	Copiat: 
+Restore removed	Restaurează cele eliminate
