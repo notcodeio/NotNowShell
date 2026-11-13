@@ -107,6 +107,7 @@ template <class Check> void runAgentsShelfTests(Check check) {
     check(reportSessionId("aider", "C:\\Notnow") == reportSessionId("aider", "c:\\notnow") && reportSessionId("aider", "C:\\a") != reportSessionId("aider", "C:\\b") &&
               reportSessionId("aider", "C:\\a") != reportSessionId("goose", "C:\\a") && fileNameOf(reportSessionId("aider", "C:\\a")) == reportSessionId("aider", "C:\\a"),
           "a report without a session id is keyed by agent and folder, not by the calling process");
+    check(slugOf("My Bot!") == "my-bot" && slugOf("Мой агент").empty() && slugOf("  a  b ") == "a-b", "an agent's id is a short ASCII slug of its name");
     auto pins = parsePins("claude, codex,,claude");
     check(pins.size() == 2 && formatPins(pins) == "claude,codex" && isPinned(pins, "codex"), "pins read from the ini value");
     check(formatPins(togglePin(pins, "codex")) == "claude" && formatPins(togglePin(pins, "aider")) == "claude,codex,aider", "a pin toggles");
