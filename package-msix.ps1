@@ -6,8 +6,17 @@ param(
     [string]$Publisher = 'CN=NotNowDev',
     [string]$PublisherDisplayName = 'NotNow',
     [string]$Version = '',
-    [string]$Output = 'dist\NotNowShell-x64.msix'
+    [string]$Output = 'dist\NotNowShell-x64.msix',
+    # -Store: the real identity of the reserved product "NotNow Shell" (Store ID 9NJM75WF4LQM,
+    # PFN NotNow.NotNowShell_n8qzvpev0sh7j). Only the Store can sign such a package; use it for the upload.
+    [switch]$Store
 )
+if ($Store) {
+    $IdentityName = 'NotNow.NotNowShell'
+    $Publisher = 'CN=DC3C893C-F32A-419E-99A3-AE6DB0F90B25'
+    $PublisherDisplayName = 'NotNow'
+    if ($Output -eq 'dist\NotNowShell-x64.msix') { $Output = 'dist\NotNowShell-x64-store.msix' }
+}
 # Builds the Microsoft Store package (MSIX) from $BuildDirectory: the same programs and files as the installer
 # (package-setup.ps1), plus packaging\msix (manifest and logos). The Store signs the package on upload, so it is not
 # signed here. Needs the Windows SDK (makeappx.exe). See docs/STORE.md.
