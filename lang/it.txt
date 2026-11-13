@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	I tasti freccia cambiano il volume, M disa
 Mute or unmute	Disattiva o riattiva l'audio
 Welcome to NotNow Shell	Benvenuto in NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Una shell che si adatta a te: le finestre si dispongono da sole e tutto ciò che ti serve è a un tasto di distanza.
-Start typing and find anything: programs, files and settings.	Inizia a digitare e trova tutto: programmi, file e impostazioni.
+Start typing and find anything: programs and files.	Inizia a digitare e trova tutto: programmi e file.
 Panel	Pannello
 Right-click → Edit panel	Clic destro → Modifica pannello
 Themes	Temi
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Un clic sul pulsante de
 Show the windows of every workspace on the panel.	Mostra nel pannello le finestre di tutti i desktop.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Le scorciatoie con le cifre 1…9 premono i primi nove pulsanti del pannello.
 One search box for programs, files and sums.	Un solo campo di ricerca per programmi, file e calcoli.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Premi il tasto di ricerca, digita qualche lettera e premi Invio. Trova programmi, file e impostazioni e fa anche i calcoli. Basta cercare tra i menu.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Premi il tasto di ricerca, digita qualche lettera e premi Invio. Trova programmi e file e fa anche i calcoli. Basta cercare tra i menu.
 Open search	Apri la ricerca
 Run a command from search	Esegui un comando dalla ricerca
 Open the clipboard history	Apri la cronologia degli appunti
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Questo non è un file di impostazioni di NotN
 Could not write the settings file	Impossibile scrivere il file delle impostazioni
 Help	Guida
 Your settings	Le tue impostazioni
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Anteprima rapida: premi Spazio su un file e lo hai davanti.\nSnipping: screenshot, GIF e registrazione dello schermo.
+Scissors: screenshots, GIFs and screen recording.	Snipping: screenshot, GIF e registrazione dello schermo.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Il tuo pannello, le tue regole: spostalo su qualsiasi bordo, allungalo, nascondi le icone, raggruppale in isole, scegli font e colori.
 YOUR PANEL, YOUR WAY	IL TUO PANNELLO, A TUO MODO
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Fai clic destro su uno spazio vuoto del pannello e scegli «Modifica pannello». Tutto il resto si fa lì e il risultato si vede subito.

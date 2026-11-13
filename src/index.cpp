@@ -215,6 +215,7 @@ static void added(const std::wstring& full) {
     }
 }
 static void watch(std::wstring root) {
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // a build or a checkout writes thousands of files: the disk and the search come first
     HANDLE dir = CreateFileW(root.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                              OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
     if (dir == INVALID_HANDLE_VALUE) return;
@@ -243,11 +244,12 @@ static void indexThread() {
     std::vector<std::thread> watchers;
     for (auto& root : fixedDrives()) watchers.emplace_back(watch, root);
     for (auto& w : watchers) w.detach();
-    // A full pass again twice a day, or right away when a watcher lost events.
+    // A full pass again twice a day, or when a watcher lost events (not more often than every 10 minutes: a long build
+    // overflows the buffer again and again).
     ULONGLONG last = GetTickCount64();
     for (;;) {
         Sleep(30000);
-        if (rescanWanted || GetTickCount64() - last > 12ull * 3600 * 1000) {
+        if ((rescanWanted && GetTickCount64() - last > 10ull * 60 * 1000) || GetTickCount64() - last > 12ull * 3600 * 1000) {
             rescanWanted = false;
             scanAll(false);
             last = GetTickCount64();

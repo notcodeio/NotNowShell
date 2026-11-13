@@ -265,7 +265,7 @@ static bool drawDirect() {
     if (results.empty()) {
         auto line = row_(0);
         auto typed = queryText();
-        bool noMatch = tabKind() == CatAll && !typed.empty(); // the typed text can still be run as a command
+        bool noMatch = tabKind() == CatAll && !typed.empty() && !filesStale && !contentPending; // the typed text can still be run as a command
         icon(line, noMatch ? L"∅" : tabKind() == CatAll ? L"›" : L"∅", false);
         RECT label{line.left + (LONG)(62 * s), line.top, line.right - (LONG)(12 * s), line.bottom};
         if (noMatch) {
@@ -342,7 +342,7 @@ static bool launcherKey(UINT a) {
         return true;
     }
     if (a == VK_RETURN) {
-        execute();
+        execute(ctrl && GetKeyState(VK_SHIFT) < 0); // Ctrl+Shift+Enter: as administrator, like in the Start menu
         return true;
     }
     if (a == VK_APPS || (a == VK_F10 && GetKeyState(VK_SHIFT) < 0)) { // the keyboard way to the result's menu

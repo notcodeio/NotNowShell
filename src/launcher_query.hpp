@@ -1,6 +1,7 @@
 #pragma once
 // Pure helpers for the launcher's search box: a calculator, a small unit converter and URL building for web search.
 // No Win32 calls, so everything here is unit-tested.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cwctype>
@@ -14,7 +15,27 @@
 #endif
 #include <windows.h>
 namespace lq {
-inline std::wstring formatNumber(double value) {
+// A letter in lower case for any script: towlower leaves Cyrillic alone in the "C" locale.
+inline wchar_t lowerChar(wchar_t c) {
+    if (c < 128) return (c >= L'A' && c <= L'Z') ? (wchar_t)(c + 32) : c;
+    CharLowerBuffW(&c, 1);
+    return c;
+}
+// "12-05-2026", "2026-05-12", "8-800-555-35-35", "555-1234": digits glued with dashes are a date or a phone number, not a sum.
+inline bool dashedDigits(const std::wstring& text) {
+    size_t dashes = 0, digits = 0;
+    for (size_t i = 0; i < text.size(); ++i) {
+        wchar_t c = text[i];
+        if (c == L'-') {
+            if (i == 0 || i + 1 == text.size() || text[i - 1] == L'-') return false;
+            ++dashes;
+        } else if (iswdigit(c)) ++digits;
+        else return false;
+    }
+    return dashes >= 2 || (dashes == 1 && digits >= 7);
+}
+// `mark`: the decimal sign of the answer (the user's own, so a pasted result means the same thing in a spreadsheet).
+inline std::wstring formatNumber(double value, wchar_t mark = L'.') {
     if (value == 0) return L"0";
     wchar_t text[64];
     swprintf(text, 64, std::fabs(value) >= 1e15 || std::fabs(value) < 1e-9 ? L"%.10g" : L"%.10f", value);
@@ -23,17 +44,28 @@ inline std::wstring formatNumber(double value) {
         while (s.back() == L'0') s.pop_back();
         if (s.back() == L'.') s.pop_back();
     }
-    return s == L"-0" ? L"0" : s;
+    if (s == L"-0") return L"0";
+    if (mark != L'.') std::replace(s.begin(), s.end(), L'.', mark);
+    return s;
 }
 class Calculator {
   public:
     // True when `text` is a complete expression that actually calculates something (a bare number is not).
-    static bool evaluate(const std::wstring& text, double& result) {
+    // `divisionByZero` (optional) is set when the expression is fine except for a division by zero, so the caller can say so.
+    static bool evaluate(const std::wstring& text, double& result, bool* divisionByZero = nullptr) {
+        if (divisionByZero) *divisionByZero = false;
+        {
+            size_t a = 0, b = text.size();
+            while (a < b && iswspace(text[a])) ++a;
+            while (b > a && iswspace(text[b - 1])) --b;
+            if (dashedDigits(text.substr(a, b - a))) return false;
+        }
         Calculator c(text);
         c.skip();
         if (c.at < c.s.size() && c.s[c.at] == L'=') ++c.at;
         double v = c.sum();
         c.skip();
+        if (divisionByZero && c.divZero && c.at == c.s.size()) *divisionByZero = true;
         if (!c.ok || c.at != c.s.size() || !c.active || !std::isfinite(v)) return false;
         result = v;
         return true;
@@ -43,7 +75,7 @@ class Calculator {
     explicit Calculator(const std::wstring& text) : s(text) {}
     const std::wstring& s;
     size_t at = 0;
-    bool ok = true, active = false; // active: an operator, a function or a constant was used
+    bool ok = true, active = false, divZero = false; // active: an operator or a function was used (a bare constant is not a calculation)
     void skip() {
         while (at < s.size() && iswspace(s[at])) ++at;
     }
@@ -64,34 +96,35 @@ class Calculator {
         }
     }
     double product() {
-        double v = power();
+        double v = unary();
         for (;;) {
-            if (take(L'*') || take(L'×')) { active = true; v *= power(); }
+            if (take(L'*') || take(L'×')) { active = true; v *= unary(); }
             else if (take(L'/') || take(L'÷')) {
                 active = true;
-                double d = power();
-                if (d == 0) ok = false;
+                double d = unary();
+                if (d == 0) { ok = false; divZero = true; }
                 else v /= d;
             } else if (take(L'%')) {
                 active = true;
-                double d = power();
-                if (d == 0) ok = false;
+                double d = unary();
+                if (d == 0) { ok = false; divZero = true; }
                 else v = std::fmod(v, d);
             } else return v;
         }
     }
+    // The minus sign binds weaker than ^ ("-2^2" is -4), the exponent may carry its own sign ("2^-1").
     double power() {
-        double base = unary();
+        double base = primary();
         if (take(L'^')) {
             active = true;
-            return std::pow(base, power());
+            return std::pow(base, unary());
         }
         return base;
     }
     double unary() {
         if (take(L'-')) { active = true; return -unary(); }
         if (take(L'+')) return unary();
-        return primary();
+        return power();
     }
     double primary() {
         skip();
@@ -118,9 +151,9 @@ class Calculator {
         }
         if (iswalpha(s[at])) {
             std::wstring name;
-            while (at < s.size() && iswalpha(s[at])) name += (wchar_t)towlower(s[at++]);
-            if (name == L"pi" || name == L"π") { active = true; return 3.14159265358979323846; }
-            if (name == L"e") { active = true; return 2.71828182845904523536; }
+            while (at < s.size() && iswalpha(s[at])) name += lowerChar(s[at++]);
+            if (name == L"pi" || name == L"π") return 3.14159265358979323846; // alone it is no calculation: "e" and "pi" are also program names
+            if (name == L"e") return 2.71828182845904523536;
             if (!take(L'(')) { ok = false; return 0; }
             double v = sum();
             if (!take(L')')) ok = false;
@@ -193,7 +226,7 @@ inline bool convert(const std::wstring& text, std::wstring& out) {
         skip();
         std::wstring w;
         while (at < text.size() && !iswspace(text[at]) && text[at] != L'=' && !(text[at] == L'-' && at + 1 < text.size() && text[at + 1] == L'>'))
-            w += (wchar_t)towlower(text[at++]);
+            w += lowerChar(text[at++]);
         return w;
     };
     auto from = word(), link = word();
@@ -217,6 +250,43 @@ inline bool convert(const std::wstring& text, std::wstring& out) {
         value = amount * a->factor / b->factor;
     out = formatNumber(value) + L" " + to;
     return true;
+}
+// ---- Prefixes and file rows of the search box (the launcher's filter uses them; unit-tested here) ---------------------------------
+inline std::wstring trimmed(const std::wstring& text) {
+    size_t a = 0, b = text.size();
+    while (a < b && iswspace(text[a])) ++a;
+    while (b > a && iswspace(text[b - 1])) --b;
+    return text.substr(a, b - a);
+}
+// "c text": the text of a file contents search, or empty ("c " alone and "c" are ordinary queries).
+inline std::wstring contentText(const std::wstring& raw) {
+    if (raw.size() < 3 || (raw[0] != L'c' && raw[0] != L'C') || raw[1] != L' ') return {};
+    return trimmed(raw.substr(2)).empty() ? std::wstring() : raw.substr(2);
+}
+// "? text" and "?text": the text of a web search, or empty.
+inline std::wstring webText(const std::wstring& raw) {
+    if (raw.size() < 2 || raw[0] != L'?') return {};
+    return trimmed(raw.substr(1));
+}
+// Whether a file row (folded path) still answers the new, folded text while the reply for it is on its way: every word is in it.
+inline bool answersText(const std::wstring& foldedPath, const std::wstring& foldedText) {
+    size_t at = 0;
+    bool any = false;
+    while (at < foldedText.size()) {
+        while (at < foldedText.size() && iswspace(foldedText[at])) ++at;
+        size_t end = at;
+        while (end < foldedText.size() && !iswspace(foldedText[end])) ++end;
+        if (end > at) {
+            any = true;
+            if (foldedPath.find(foldedText.substr(at, end - at)) == std::wstring::npos) return false;
+        }
+        at = end;
+    }
+    return any;
+}
+// What a program used often earns on top of a name match, so "c" opens Command Prompt before Chess (a prefix match still wins over a mid-word hit).
+inline int usageBonus(unsigned uses, bool usedBefore) {
+    return uses || usedBefore ? std::min(150, 30 + (int)std::min<unsigned>(uses, 10) * 12) : 0;
 }
 inline std::wstring urlEncode(const std::wstring& text) {
     std::string utf8(WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0, nullptr, nullptr), '\0');

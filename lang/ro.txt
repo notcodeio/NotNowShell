@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	Tastele săgeți schimbă volumul, M dezac
 Mute or unmute	Dezactivează sau activează sunetul
 Welcome to NotNow Shell	Bun venit la NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Un shell care se adaptează la dvs.: ferestrele se așază singure, iar tot ce vă trebuie e la o tastă distanță.
-Start typing and find anything: programs, files and settings.	Începeți să tastați și găsiți orice: programe, fișiere și setări.
+Start typing and find anything: programs and files.	Începeți să tastați și găsiți orice: programe și fișiere.
 Panel	Panou
 Right-click → Edit panel	Clic dreapta → Editează panoul
 Themes	Teme
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Un clic pe butonul fere
 Show the windows of every workspace on the panel.	Arată pe panou ferestrele din toate spațiile de lucru.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Comenzile rapide cu cifrele 1…9 apasă primele nouă butoane ale panoului.
 One search box for programs, files and sums.	O singură casetă de căutare pentru programe, fișiere și calcule.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Apăsați tasta de căutare, tastați câteva litere și apăsați Enter. Găsește programe, fișiere și setări și face și calcule. Gata cu căutatul prin meniuri.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Apăsați tasta de căutare, tastați câteva litere și apăsați Enter. Găsește programe și fișiere și face și calcule. Gata cu căutatul prin meniuri.
 Open search	Deschide căutarea
 Run a command from search	Rulează o comandă din căutare
 Open the clipboard history	Deschide istoricul clipboardului
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Acesta nu este un fișier de setări NotNow
 Could not write the settings file	Fișierul de setări nu a putut fi scris
 Help	Ajutor
 Your settings	Setările tale
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Previzualizare rapidă: apăsați Space pe un fișier și îl aveți în față.\nNoțiuni de decupare: capturi, GIF-uri și înregistrare de ecran.
+Scissors: screenshots, GIFs and screen recording.	Noțiuni de decupare: capturi, GIF-uri și înregistrare de ecran.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panoul tău, regulile tale: mută-l la orice margine, întinde-l, ascunde pictograme, grupează-le în insule, alege fontul și culorile tale.
 YOUR PANEL, YOUR WAY	PANOUL TĂU, CUM VREI TU
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Dă clic dreapta pe un loc liber al panoului și alege „Editare panou”. Tot ce urmează se face acolo, iar rezultatul se vede imediat.

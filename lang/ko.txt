@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	화살표 키로 볼륨 조절, M으로 �
 Mute or unmute	음소거 또는 해제
 Welcome to NotNow Shell	NotNow Shell에 오신 것을 환영합니다
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	사용자에게 맞춰지는 셸: 창이 알아서 제자리를 찾고, 필요한 모든 기능이 키 하나로 가까이에 있습니다.
-Start typing and find anything: programs, files and settings.	입력만 시작하면 프로그램, 파일, 설정 등 무엇이든 찾을 수 있습니다.
+Start typing and find anything: programs and files.	입력만 시작하면 프로그램과 파일 등 무엇이든 찾을 수 있습니다.
 Panel	패널
 Right-click → Edit panel	오른쪽 클릭 → 패널 편집
 Themes	테마
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	활성 창의 단추를
 Show the windows of every workspace on the panel.	모든 작업 영역의 창을 패널에 표시합니다.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	숫자 1…9와 함께 쓰는 바로 가기는 패널의 처음 아홉 개 단추를 누릅니다.
 One search box for programs, files and sums.	프로그램, 파일, 계산을 한 검색 상자에서 처리합니다.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	검색 키를 누르고 몇 글자를 입력한 다음 Enter를 누르세요. 프로그램, 파일, 설정을 찾아 주고 계산도 해 줍니다. 더 이상 메뉴를 뒤질 필요가 없습니다.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	검색 키를 누르고 몇 글자를 입력한 다음 Enter를 누르세요. 프로그램과 파일을 찾아 주고 계산도 해 줍니다. 더 이상 메뉴를 뒤질 필요가 없습니다.
 Open search	검색 열기
 Run a command from search	검색에서 명령 실행
 Open the clipboard history	클립보드 기록 열기
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	NotNow 설정 파일이 아닙니다
 Could not write the settings file	설정 파일을 쓸 수 없습니다
 Help	도움말
 Your settings	내 설정
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	빠른 미리 보기: 파일에서 Space를 누르면 바로 표시됩니다.\n캡처 도구: 스크린샷, GIF, 화면 녹화.
+Scissors: screenshots, GIFs and screen recording.	캡처 도구: 스크린샷, GIF, 화면 녹화.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	내 패널, 내 규칙: 원하는 가장자리로 옮기고, 늘리고, 아이콘을 숨기고, 섬으로 묶고, 글꼴과 색을 직접 고르세요.
 YOUR PANEL, YOUR WAY	내 패널, 내 방식대로
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	패널의 빈 곳을 마우스 오른쪽 버튼으로 누르고 “패널 편집”을 선택하세요. 아래 모든 작업이 거기서 이루어지고 결과가 바로 보입니다.

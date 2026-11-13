@@ -136,6 +136,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             std::stable_sort(hits.begin(), hits.end(), [](const App& a, const App& b) { return a.last != b.last ? a.last > b.last : false; });
         hitsQuery = (work->content ? L"\x01" : L"") + work->query;
         contentPending = false;
+        contentUnanswered = work->content && !work->answered;
         if (!work->answered) ensureIndexHelper();
         filter(true);
         return 0;
@@ -266,6 +267,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == CaretTimer) { // blinking caret of the glass search box
                 if (!glassOn || !IsWindowVisible(w)) KillTimer(w, CaretTimer); // a hidden launcher: started again when it shows
                 else if (fieldVisible) InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
+            if (a == CopiedTimer) {
+                KillTimer(w, CopiedTimer);
+                copiedFlash = false;
+                hideWindow();
                 return 0;
             }
             if (a == ContentTimer) {

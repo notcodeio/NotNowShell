@@ -326,14 +326,14 @@ Out flow(const ui::Canvas* c) {
             bool chord;
         };
         const Intro intros[] = {
-            {L"launcher", L"Search", L"Поиск и запуск", L"Start typing and find anything: programs, files and settings.",
-             L"Начните печатать — и найдётся всё: программы, файлы и настройки.", nullptr, nullptr, true},
+            {L"launcher", L"Search", L"Поиск и запуск", L"Start typing and find anything: programs and files.",
+             L"Начните печатать — и найдётся всё: программы и файлы.", nullptr, nullptr, true},
             {L"panel", L"Panel", L"Панель", L"Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.",
              L"Ваша панель — ваши правила: переносите к любому краю, растягивайте, прячьте значки, собирайте их в острова, выбирайте свой шрифт и цвета.", L"Right-click → Edit panel", L"Правый клик → Редактировать панель", false},
             {L"looks", L"Themes", L"Темы", L"Recolour everything in one click: ready-made themes or the colours of your wallpaper.",
              L"Перекрасьте всё одним щелчком: готовые темы или цвета ваших обоев.", L"Settings → Appearance", L"Настройки → Внешний вид", false},
-            {L"snip", L"Always at hand", L"Всё под рукой", L"Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.",
-             L"Быстрый просмотр: пробел по файлу — и он перед глазами.\nНожницы: снимок, GIF и запись экрана.", nullptr, nullptr, false}};
+            {L"snip", L"Always at hand", L"Всё под рукой", L"Scissors: screenshots, GIFs and screen recording.",
+             L"Ножницы: снимок, GIF и запись экрана.", nullptr, nullptr, false}};
         int gap = px(10), icols = cw >= px(1000) ? 4 : 2, introW = (cw - (icols - 1) * gap) / icols, innerW = introW - px(28);
         int introH = 0;
         for (auto& in : intros) { // every card is as tall as the tallest one

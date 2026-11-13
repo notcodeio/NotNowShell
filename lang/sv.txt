@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	Piltangenterna ändrar volymen, M stänger
 Mute or unmute	Stäng av eller slå på ljudet
 Welcome to NotNow Shell	Välkommen till NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Ett skal som anpassar sig efter dig: fönstren hamnar på plats av sig själva, och allt du behöver är en tangent bort.
-Start typing and find anything: programs, files and settings.	Börja skriva och hitta allt: program, filer och inställningar.
+Start typing and find anything: programs and files.	Börja skriva och hitta allt: program och filer.
 Panel	Panel
 Right-click → Edit panel	Högerklicka → Redigera panel
 Themes	Teman
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Ett klick på det aktiv
 Show the windows of every workspace on the panel.	Visa fönster från alla skrivbord på panelen.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Genvägar med siffrorna 1…9 trycker på panelens första nio knappar.
 One search box for programs, files and sums.	En sökruta för program, filer och uträkningar.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Tryck på söktangenten, skriv några bokstäver och tryck på Enter. Den hittar program, filer och inställningar, och den räknar också. Ingen mer jakt genom menyer.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Tryck på söktangenten, skriv några bokstäver och tryck på Enter. Den hittar program och filer, och den räknar också. Ingen mer jakt genom menyer.
 Open search	Öppna sökning
 Run a command from search	Kör ett kommando från sökningen
 Open the clipboard history	Öppna urklippshistoriken
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Det här är inte en NotNow-inställningsfil
 Could not write the settings file	Det gick inte att skriva inställningsfilen
 Help	Hjälp
 Your settings	Dina inställningar
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Snabbvisning: tryck på Space på en fil så har du den framför dig.\nSax: skärmbilder, GIF och skärminspelning.
+Scissors: screenshots, GIFs and screen recording.	Sax: skärmbilder, GIF och skärminspelning.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Din panel, dina regler: flytta den till valfri kant, sträck ut den, dölj ikoner, gruppera dem i öar, välj eget typsnitt och egna färger.
 YOUR PANEL, YOUR WAY	DIN PANEL, PÅ DITT SÄTT
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Högerklicka på en tom plats på panelen och välj ”Redigera panelen”. Allt nedan görs där och du ser resultatet direkt.

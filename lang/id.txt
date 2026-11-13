@@ -184,7 +184,7 @@ Arrow keys change the volume, M mutes	Tombol panah mengubah volume, M membisukan
 Mute or unmute	Bisukan atau aktifkan suara
 Welcome to NotNow Shell	Selamat datang di NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Shell yang menyesuaikan diri dengan Anda: jendela menempati posisinya sendiri, dan semua yang Anda butuhkan hanya sejauh satu tombol.
-Start typing and find anything: programs, files and settings.	Mulai mengetik dan temukan apa saja: program, file, dan pengaturan.
+Start typing and find anything: programs and files.	Mulai mengetik dan temukan apa saja: program dan file.
 Panel	Panel
 Right-click → Edit panel	Klik kanan → Edit panel
 Themes	Tema
@@ -279,7 +279,7 @@ A click on the button of the active window minimizes it.	Klik pada tombol jendel
 Show the windows of every workspace on the panel.	Tampilkan jendela dari semua ruang kerja di panel.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Pintasan dengan angka 1…9 menekan sembilan tombol pertama di panel.
 One search box for programs, files and sums.	Satu kotak pencarian untuk program, file, dan hitungan.
-Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Tekan tombol pencarian, ketik beberapa huruf, lalu tekan Enter. Pencarian menemukan program, file, dan pengaturan, dan bisa berhitung juga. Tak perlu lagi mencari di antara menu.
+Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Tekan tombol pencarian, ketik beberapa huruf, lalu tekan Enter. Pencarian menemukan program dan file, dan bisa berhitung juga. Tak perlu lagi mencari di antara menu.
 Open search	Buka pencarian
 Run a command from search	Jalankan perintah dari pencarian
 Open the clipboard history	Buka riwayat papan klip
@@ -1272,7 +1272,7 @@ This is not a NotNow settings file	Ini bukan file pengaturan NotNow
 Could not write the settings file	Tidak dapat menulis file pengaturan
 Help	Bantuan
 Your settings	Pengaturan Anda
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Pratinjau cepat: tekan Spasi pada file dan file itu langsung tampil.\nGunting: tangkapan layar, GIF, dan rekaman layar.
+Scissors: screenshots, GIFs and screen recording.	Gunting: tangkapan layar, GIF, dan rekaman layar.
 Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panelmu, aturanmu: pindahkan ke tepi mana pun, regangkan, sembunyikan ikon, kelompokkan menjadi pulau, pilih font dan warna sendiri.
 YOUR PANEL, YOUR WAY	PANELMU, CARAMU
 Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klik kanan di area kosong panel lalu pilih “Edit panel”. Semua di bawah dilakukan di sana dan hasilnya langsung terlihat.

@@ -20,6 +20,19 @@ inline wchar_t fold(wchar_t c) {
     if (c >= 0x0410 && c <= 0x042F) return (wchar_t)(c + 32); // Cyrillic capitals
     if (c >= 0x00C0 && c <= 0x00DE && c != 0x00D7) return (wchar_t)(c + 32);
     if (c >= 0x0391 && c <= 0x03A9) return (wchar_t)(c + 32);
+    if (c < 0x0100) return c;
+    // Latin Extended-A (Polish, Czech, Turkish, Hungarian, Romanian...): upper and lower case alternate; a few break the pattern.
+    if (c <= 0x017F) {
+        if (c == 0x0130) return L'i'; // Turkish dotted capital I
+        if (c == 0x0178) return 0x00FF;
+        if (c == 0x0131 || c == 0x0138 || c == 0x0149 || c == 0x017F) return c;
+        bool oddIsUpper = (c >= 0x0139 && c <= 0x0148) || (c >= 0x0179 && c <= 0x017E);
+        return (wchar_t)((c & 1) == (oddIsUpper ? 1 : 0) ? c + 1 : c);
+    }
+    if (c == 0x01A0 || c == 0x01AF || c == 0x0218 || c == 0x021A) return (wchar_t)(c + 1); // Vietnamese Ơ Ư, Romanian Ș Ț
+    if (c >= 0x0400 && c <= 0x040F) return (wchar_t)(c + 80); // Ukrainian, Serbian, Belarusian capitals (Ё is handled above)
+    if (c >= 0x0490 && c <= 0x04BF) return (wchar_t)(c | 1); // Ґ and the rest of the extended Cyrillic pairs
+    if (c >= 0x1EA0 && c <= 0x1EF9) return (wchar_t)(c | 1); // Vietnamese stacked marks
     return c;
 }
 inline std::wstring foldText(const std::wstring& text) {
