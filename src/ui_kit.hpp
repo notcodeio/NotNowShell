@@ -27,6 +27,13 @@ inline void use(bool graded, float base = glass::Radius) {
     } else
         Base = Card = Button = Field = Row = Chip = base;
 }
+// Liquid (clarity with glass on, owner 13.11.2026): the top-level windows keep the 8 px DWM cuts the blur with, but
+// everything drawn inside them (islands, tiles, tray cards, menu rows, fields) gets the large soft corners of Apple's
+// glass. `base` (`cornerRadius`, 8 by default) still scales them, so the look stays editable.
+inline void useLiquid(float base) {
+    float k = base / glass::Radius;
+    Base = 14 * k, Card = 22 * k, Button = 12 * k, Field = 12 * k, Row = 10 * k, Chip = 10 * k;
+}
 // The corners Windows gives our own top-level windows to match: none for square cards, small ones for 1-5 px.
 inline DWORD windowCorners() { return Base <= 0 ? 1u /* DWMWCP_DONOTROUND */ : Base <= 5 ? 3u /* DWMWCP_ROUNDSMALL */ : 2u /* DWMWCP_ROUND */; }
 }
@@ -97,7 +104,11 @@ inline bool clarity(const wchar_t* config) {
 // before it builds a Style (the launcher list) calls it itself after reading its colours.
 inline void follow(const wchar_t* config) {
     bool glassy = glass::active(config); // the acrylic backdrop is cut by DWM with 8 px corners: cards keep those
-    radius::use(clarity(config) && !glassy, glassy ? glass::Radius : (float)number(config, L"appearance", L"cornerRadius", 8, 0, 16));
+    float corner = (float)number(config, L"appearance", L"cornerRadius", 8, 0, 16);
+    if (glassy && clarity(config))
+        radius::useLiquid(corner);
+    else
+        radius::use(clarity(config) && !glassy, glassy ? glass::Radius : corner);
     motion::useSpeed(::ini(config, L"appearance", L"motionSpeed", L"normal"));
     font::use(number(config, L"appearance", L"textScale", 100, 85, 130));
     density::use(::ini(config, L"appearance", L"density", L"normal"));
