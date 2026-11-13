@@ -81,6 +81,14 @@ static void layoutPage() {
 static void placeEdit() {
     auto box = searchBox();
     int height = px(22);
+    if (editFont) { // the line is as tall as the font: a single-line EDIT puts its text at the top, so any spare height shows as text sitting high
+        HDC dc = GetDC(edit);
+        HGDIOBJ old = SelectObject(dc, editFont);
+        TEXTMETRICW metrics{};
+        if (GetTextMetricsW(dc, &metrics)) height = metrics.tmHeight;
+        SelectObject(dc, old);
+        ReleaseDC(edit, dc);
+    }
     MoveWindow(edit, box.left + px(36), box.top + (box.bottom - box.top - height) / 2, box.right - box.left - px(36) - px(10), height, TRUE);
 }
 static void skinEdit() {
