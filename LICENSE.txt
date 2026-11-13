@@ -1,8 +1,9 @@
 NotNow Shell
 Copyright (c) 2026 NotNow. All rights reserved.
 
-NotNow Shell is commercial software. It is licensed, not sold, to the person who obtained it through Steam (or another
-channel authorised by NotNow), under the terms of that channel (for Steam: the Steam Subscriber Agreement).
+NotNow Shell is commercial software. It is licensed, not sold, to the person who obtained it through the Microsoft Store (or
+another channel authorised by NotNow), under the terms of that channel (for the Microsoft Store: the Microsoft Store
+terms of use and the standard application licence terms).
 
 Without written permission of NotNow you may not copy, redistribute, sell, rent, or publish this software or its
 parts, except as the law of your country allows. The source code is not public.

@@ -5,7 +5,7 @@
 #   ru Заголовок | одно-два предложения
 # Write in plain words, a verb first for actions, no "please" and no "successfully".
 
-release 1 0.9.0
+release 1 1.0.0
 en A guide to every feature | This window: what each feature is, which keys to press and the settings that matter, all on one page.
 ru Обучение по каждой возможности | Это окно: что за возможность, какие клавиши нажимать и какие настройки важны, всё на одной странице.
 en Window previews on the panel | Point at a program button to see a live preview of its window. Several windows of one program can share a button.
