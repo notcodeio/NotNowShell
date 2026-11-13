@@ -16,8 +16,8 @@ All are DPI aware (screen 3840x2160 at 150%; coordinates are physical pixels).
 
 ## 2. Open a window
 - Commands to the running copy: `./build/NotNow.exe --settings` (settings window), `--launcher`, `--quit`.
-- Window classes (for the scripts below): `NotNow.SettingsWindow`, `NotNow.Launcher`, `NotNow.Panel`, `NotNow.AgentsCard`, `NotNow.Control` (quick settings), `NotNow.Mixer`, `NotNow.TrayDrawer`, `NotNow.Overview`, `NotNow.Menu`. Others: `grep -rn "lpszClassName" src`.
-- Popups that open from a panel icon (agents card, quick settings, mixer): click the icon on `NotNow.Panel` with `click-window.ps1` (find its position on a panel shot first).
+- Window classes (for the scripts below): `NotNow.SettingsWindow`, `NotNow.Launcher`, `NotNow.Panel`, `NotNow.AgentsCard`, `NotNow.Quick` (quick settings), `NotNow.Mixer`, `NotNow.TrayDrawer`, `NotNow.Overview`, `NotNow.Menu`. Others: `grep -rn "lpszClassName" src`.
+- There is one `NotNow.Panel` per monitor and `FindWindow` returns any of them: list them with `dev/list-windows.ps1 NotNow` (also shows which popup class is open). Popups that open from a panel icon (agents card `NotNow.AgentsCard`, quick settings `NotNow.Quick`, mixer `NotNow.Mixer`): shoot the primary panel with `dev/shot-region.ps1 -Out p.png -X 0 -Y 0 -W 3840 -H 72`, then click the icon with `dev/click-at.ps1 -X <x> -Y <y> -Button left` (absolute physical pixels).
 
 ## 3. Screenshot
 `dev/shot-window.ps1 -Class NotNow.SettingsWindow [-Out path.png] [-Margin 20]`
