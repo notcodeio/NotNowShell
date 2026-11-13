@@ -25,7 +25,7 @@ Lightweight Windows 11 shell (C++17, Win32, Direct2D) that runs next to Explorer
 - `-OutputDirectory <dir>` builds elsewhere; `-DebugInfo` adds PDBs. Format with the repo `.clang-format` (no include sorting).
 
 ## Live check on the owner's desktop
-- Allowed without asking, also elevated. Every visible change is checked on screen and shown to the owner as a screenshot.
+- Allowed without asking, also elevated. Every visible change is checked on screen and shown to the owner as a screenshot: skill `live-check` (`dev/shot-window.ps1`, `dev/click-window.ps1`).
 - The screen is 3840x2160 at 150%: capture with a DPI-aware script.
 - Never send synthetic keys (SendKeys/keybd_event, Esc) to the desktop: they go to whatever has focus. Post messages to your own windows; close test instances with `WM_CLOSE` (`NotNow.Controller`); use a temp ini copy. Fixture windows must not be `WS_EX_NOACTIVATE`.
 - Preview hotkeys: Ctrl+Alt+Space is the Claude app, Ctrl+Alt+L/J/K other tools; local `build/notnow.ini` uses `launcher=Ctrl+Alt+G` (see `<ini>.log` for `cannot register hotkey`). Use F9 in fixtures for the emergency chord. `./start-preview.ps1` runs next to Explorer, `./start-hot-swap.ps1` replaces it.
