@@ -9,6 +9,7 @@
 #include "agents_install.hpp"
 #include "config_transaction.hpp"
 #include "ui_tooltip.hpp"
+#include "confirm_dialog.hpp"
 #include <shellapi.h>
 #include <cmath>
 // The AI agents card (NotNowAgents.exe): opened by the agents icon of the panel (`--anchor x y`), it hangs under the icon,
@@ -26,7 +27,7 @@ static flyouts::Placement placement;
 static flyouts::Shown frameShown;
 static vsync::Pump frames;
 static int dpi = 96, cardWidth = 0, anchorX = 0, anchorY = 0;
-static bool anchored = false, closing = false, activated = false;
+static bool anchored = false, closing = false, activated = false, modalOpen = false; // modalOpen: the name dialog has the focus
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static float heightShown = 0;
 static int contentHeight = 0;
@@ -546,18 +547,34 @@ static void activate(Part part, int index) {
         else if (on) cn.note = tr::pick(L"Works for sessions started from now on", L"Работает для сессий, начатых с этого момента");
         else cn.note.clear();
         relayout();
-    } else if (part == Part::AddBar) { // a new custom agent; the command that reports its state goes to the clipboard
+    } else if (part == Part::AddBar) { // ask for a name, then make the agent; the command that reports its state goes to the clipboard
         auto list = agentfiles::readCustomAgents();
-        for (int n = 1;; ++n) {
-            std::string id = "agent" + std::to_string(n);
-            if (std::any_of(list.begin(), list.end(), [&](const agents::CustomAgent& ca) { return ca.id == id; })) continue;
-            agentfiles::addCustomAgent(id, tr::russian() ? "Мой агент " + std::to_string(n) : "Custom agent " + std::to_string(n));
+        int n = 1;
+        while (std::any_of(list.begin(), list.end(), [&](const agents::CustomAgent& ca) { return ca.id == "agent" + std::to_string(n); })) ++n;
+        std::wstring name = tr::pick(L"Custom agent ", L"Мой агент ") + std::to_wstring(n);
+        filesdialog::Spec spec{tr::pick(L"Agent name", L"Название агента"), tr::pick(L"How the card and the panel call it", L"Так его будет видно в карточке и на панели"),
+                               tr::pick(L"Add", L"Добавить"), tr::get(tr::Cancel)};
+        spec.input = &name;
+        spec.primary = true;
+        tip.hideNow();
+        modalOpen = true;
+        bool accepted = filesdialog::ask(device, style, window, spec);
+        modalOpen = false;
+        SetForegroundWindow(window);
+        for (auto& ch : name)
+            if (ch == L'\t' || ch == L'\r' || ch == L'\n') ch = L' ';
+        while (!name.empty() && name.back() == L' ') name.pop_back();
+        while (!name.empty() && name.front() == L' ') name.erase(0, 1);
+        if (accepted && !name.empty()) {
+            std::string id = agents::slugOf(agentfiles::utf8(name));
+            if (id.empty() || agents::specById(id)) id = "agent" + std::to_string(n);
+            for (int k = 2; std::any_of(list.begin(), list.end(), [&](const agents::CustomAgent& ca) { return ca.id == id; }); ++k) id = id.substr(0, id.find_last_of('-')) + "-" + std::to_string(k);
+            agentfiles::addCustomAgent(id, agentfiles::utf8(name));
             std::wstring cmd = L"notnow-agent.exe report --agent " + agentfiles::wide(id) + L" --status working";
             copyToClipboard(window, cmd);
             load();
             for (auto& cn : connections)
                 if (cn.isCustom && cn.customId == id) cn.note = tr::pick(L"Copied: ", L"Скопировано: ") + cmd;
-            break;
         }
         relayout();
     }
@@ -641,7 +658,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_ACTIVATE:
             if (LOWORD(a) == WA_INACTIVE) {
-                if (activated) startClose();
+                if (activated && !modalOpen) startClose();
             } else
                 activated = true;
             return 0;

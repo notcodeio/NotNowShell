@@ -647,6 +647,17 @@ inline std::string reportSessionId(const std::string& agent, const std::string& 
     for (int s = 60; s >= 0; s -= 4) out += hex[(h >> s) & 15];
     return out;
 }
+// A short ASCII id from a name ("My Bot!" -> "my-bot"); "" when the name has no letters or digits of ASCII.
+inline std::string slugOf(const std::string& name) {
+    std::string out;
+    for (unsigned char c : name) {
+        if (isalnum(c) && c < 128) out += (char)tolower(c);
+        else if (!out.empty() && out.back() != '-') out += '-';
+    }
+    while (!out.empty() && out.back() == '-') out.pop_back();
+    if (out.size() > 24) out.resize(24);
+    return out;
+}
 // Agents pinned to the panel: `[agents] pinned=claude,codex`.
 inline std::vector<std::string> parsePins(const std::string& text) {
     std::vector<std::string> list;
