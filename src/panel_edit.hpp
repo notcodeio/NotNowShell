@@ -95,7 +95,7 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2},
     {L"appearance", L"", 0, 0, 1}, // the show-desktop button: written with panelOrder
     {L"tray", L"agents", 0, 0, 1}, {L"shelf", L"enabled", 1, 0, 1}}; // the tools of the Widgets tab: the core reloads after Done
-static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system"};
+static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system", L"agents"}; // "agents" is not a `[tray] indicators=` name: its chip stands for `[tray] agents=1`
 static bool isWidgetOption(int i) { return i >= ui::PanelEditorCard::OptWidgetLayout && i <= ui::PanelEditorCard::OptWidgetSystem; }
 static int editOptions[ui::PanelEditorCard::OptionCount]{};
 static const wchar_t* autoHideNames[3] = {L"off", L"maximized", L"always"};
@@ -110,6 +110,7 @@ static void readEditOptions() {
     for (auto& name : widgets)
         for (auto known : widgetNames)
             if (name == known && !widgetDetached(name)) widgetOrder.push_back(name);
+    if (GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0 && !widgetDetached(L"agents")) widgetOrder.push_back(L"agents");
     for (int i = 0; i < ui::PanelEditorCard::OptionCount; ++i) {
         const auto& k = editOptionKeys[i];
         if (isWidgetOption(i)) {
@@ -162,6 +163,13 @@ static void applyEditOptions() {
         else if (!editOptions[i] && at != widgetOrder.end()) widgetOrder.erase(at);
         else if (!editOptions[i] && widgetDetached(name)) // switched off while on the bar: the part goes too
             blockOrder.erase(std::find(blockOrder.begin(), blockOrder.end(), (panel::Block)panel::widgetBlock(name)));
+    }
+    { // the AI agents icons: their switch on the Widgets tab adds or takes away the chip (and the island, when it stands on the bar)
+        auto at = std::find(widgetOrder.begin(), widgetOrder.end(), L"agents");
+        if (editOptions[C::OptAgents] && at == widgetOrder.end() && !widgetDetached(L"agents")) widgetOrder.push_back(L"agents");
+        else if (!editOptions[C::OptAgents] && at != widgetOrder.end()) widgetOrder.erase(at);
+        else if (!editOptions[C::OptAgents] && widgetDetached(L"agents"))
+            blockOrder.erase(std::find(blockOrder.begin(), blockOrder.end(), panel::Block::WAgents));
     }
     for (auto p : panels) {
         if (!glassOn) p->hideBackdrops();
@@ -380,9 +388,9 @@ static bool editChar(wchar_t c) {
 // The widgets beside the tray as chips inside the tray frame while editing (the tray window itself is hidden then): drag a chip along the row to
 // change the order of the widgets. Horizontal bars only.
 static const wchar_t* widgetLabel(const std::wstring& name) {
-    static const wchar_t* ru[7] = {L"Яз", L"Сет", L"Скор", L"Звук", L"Бат", L"Быс", L"ЦП"};
-    static const wchar_t* en[7] = {L"Ln", L"Net", L"Spd", L"Vol", L"Bat", L"Qck", L"CPU"};
-    for(int i=0;i<7;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
+    static const wchar_t* ru[8] = {L"Яз", L"Сет", L"Скор", L"Звук", L"Бат", L"Быс", L"ЦП", L"ИИ"};
+    static const wchar_t* en[8] = {L"Ln", L"Net", L"Spd", L"Vol", L"Bat", L"Qck", L"CPU", L"AI"};
+    for(int i=0;i<8;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
     return L"?";
 }
 static std::vector<RECT> trayChips(const Panel* p) {
@@ -392,7 +400,7 @@ static std::vector<RECT> trayChips(const Panel* p) {
     // A row on a horizontal bar, a column on a vertical one (there the speed readout is two cells, as in the tray).
     bool v=panel::isVertical(edge);
     float s=p->dpi/96.f;
-    auto cells=[v](const std::wstring& n) { return n==L"sound" || n==L"battery" || (v && n==L"speed") ? 2 : 1; };
+    auto cells=[v](const std::wstring& n) { return n==L"agents" ? std::max(1,agentIslandCells()) : n==L"sound" || n==L"battery" || (v && n==L"speed") ? 2 : 1; };
     float unit=30*s, gap=3*s, total=0;
     for(auto& n:widgetOrder) total+=cells(n)*unit+gap;
     float room=(float)(v ? block.bottom-block.top : block.right-block.left)-8*s, scale=total>room && total>0 ? room/total : 1.f;
@@ -454,7 +462,8 @@ static bool finishEditing() {
         for(int i=0; i<ui::PanelEditorCard::OptionCount; ++i)
             if(isWidgetOption(i) && editOptions[i]!=editOriginal.options[i]) changed=true;
         if(ok && changed) { // the dragged order, then whatever else the list held (names this editor does not know stay)
-            std::vector<std::wstring> names=widgetOrder;
+            std::vector<std::wstring> names;
+            for(auto& n:widgetOrder) if(n!=L"agents") names.push_back(n);
             for(auto& name:traylayout::parse(ini(host.config,L"tray",L"indicators",L""))) {
                 bool known=false;
                 for(auto w:widgetNames) known|=name==w;

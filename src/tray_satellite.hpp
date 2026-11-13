@@ -12,6 +12,7 @@ struct Satellite {
     HWND window = nullptr;
     render::Surface surface;
     bool hot = false;
+    int hotItem = 0; // the agents island holds several icons side by side: the one under the pointer
 };
 static std::vector<std::unique_ptr<Satellite>> satellites;
 static const wchar_t* satelliteName(Indicator::Kind kind) {
@@ -23,6 +24,7 @@ static const wchar_t* satelliteName(Indicator::Kind kind) {
         case Indicator::Battery: return L"battery";
         case Indicator::Quick: return L"quick";
         case Indicator::System: return L"system";
+        case Indicator::Agents: return L"agents";
         default: return L"";
     }
 }
@@ -35,6 +37,34 @@ static const Indicator* satelliteIndicator(const Satellite& s) {
     for (auto& i : satelliteData)
         if (i.kind == s.kind) return &i;
     return nullptr;
+}
+// The icons a widget window shows: one, except the agents island (the general icon and one per pinned agent, side by side).
+static std::vector<const Indicator*> satelliteItems(const Satellite& s) {
+    std::vector<const Indicator*> out;
+    for (auto& i : satelliteData)
+        if (i.kind == s.kind || (s.kind == Indicator::Agents && i.kind == Indicator::AgentPin)) out.push_back(&i);
+    return out;
+}
+// Which icon of the window a client point (packed lParam) is over.
+static int satelliteItemAt(HWND w, const Satellite& s, LPARAM point) {
+    if (s.kind != Indicator::Agents) return 0;
+    int unit = MulDiv(30, GetDpiForWindow(w), 96);
+    int along = vertical() ? GET_Y_LPARAM(point) : GET_X_LPARAM(point);
+    return std::max(0, along / std::max(1, unit));
+}
+// The screen rectangle of icon `item` of the window.
+static RECT satelliteItemRect(HWND w, int item) {
+    RECT r{};
+    GetWindowRect(w, &r);
+    int unit = MulDiv(30, GetDpiForWindow(w), 96);
+    if (vertical()) {
+        r.top += item * unit;
+        r.bottom = r.top + unit;
+    } else {
+        r.left += item * unit;
+        r.right = r.left + unit;
+    }
+    return r;
 }
 static void satellitesChanged() {
     for (auto& s : satellites)
@@ -74,7 +104,17 @@ static void drawSatellite(Satellite& s) {
         explicit CellOf(HWND w) : kept(cell) { cell = MulDiv(30, GetDpiForWindow(w), 96); }
         ~CellOf() { cell = kept; }
     } ownCell(s.window);
-    if (auto i = satelliteIndicator(s)) {
+    if (s.kind == Indicator::Agents) {
+        auto items = satelliteItems(s);
+        float x0 = 0, y0 = 0;
+        for (size_t n = 0; n < items.size(); ++n) {
+            float cx = vertical() ? (r.left + r.right) / 2.f : r.left + (n + .5f) * cell + x0;
+            float cy = vertical() ? r.top + (n + .5f) * cell + y0 : (r.top + r.bottom) / 2.f;
+            float slotHalf = (cell - 4 * scale) / 2;
+            auto pill = D2D1::RectF(cx - slotHalf, cy - slotHalf, cx + slotHalf, cy + slotHalf);
+            drawIndicator(dc, *items[n], D2D1::Point2F(cx, cy), D2D1::Point2F(cx, cy), pill, scale, s.hot && s.hotItem == (int)n ? 1.f : 0.f);
+        }
+    } else if (auto i = satelliteIndicator(s)) {
         // The widget's slots laid out as in the tray row: centred on the block, icon and percentage a cell apart, drawn closer.
         float cx = (r.left + r.right) / 2.f, cy = (r.top + r.bottom) / 2.f, half = cell / 2.f;
         auto icon = D2D1::Point2F(cx, cy), text = icon;
@@ -109,14 +149,16 @@ static LRESULT CALLBACK satelliteProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_ERASEBKGND: return 1;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
         case WM_MOUSEMOVE:
-            if (s && !s->hot) {
+            if (s && (!s->hot || s->hotItem != satelliteItemAt(w, *s, b))) {
                 s->hot = true;
+                s->hotItem = satelliteItemAt(w, *s, b);
                 TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
                 TrackMouseEvent(&track);
                 InvalidateRect(w, nullptr, FALSE);
-                if (auto i = satelliteIndicator(*s)) {
-                    RECT anchor{};
-                    GetWindowRect(w, &anchor);
+                auto shown = satelliteItems(*s);
+                if (s->hotItem < (int)shown.size()) {
+                    auto i = shown[s->hotItem];
+                    RECT anchor = satelliteItemRect(w, s->hotItem);
                     tipStyle.s = GetDpiForWindow(w) / 96.f;
                     auto side = vertical() ? (panelEdge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
                                            : (panelEdge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
@@ -131,17 +173,29 @@ static LRESULT CALLBACK satelliteProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_LBUTTONUP:
         case WM_MBUTTONUP:
-            if (s)
-                if (auto i = satelliteIndicator(*s)) activateIndicatorAt(*i, satelliteAnchor(w), m == WM_MBUTTONUP, -1);
+            if (s) {
+                auto shown = satelliteItems(*s);
+                int item = satelliteItemAt(w, *s, b);
+                if (item < (int)shown.size()) {
+                    RECT cellRect = satelliteItemRect(w, item);
+                    POINT anchor = vertical() ? POINT{panelEdge == panel::Edge::Left ? cellRect.right : cellRect.left, (cellRect.top + cellRect.bottom) / 2}
+                                              : POINT{(cellRect.left + cellRect.right) / 2, panelEdge == panel::Edge::Bottom ? cellRect.top : cellRect.bottom};
+                    activateIndicatorAt(*shown[item], anchor, m == WM_MBUTTONUP, -1);
+                }
+            }
             return 0;
         case WM_RBUTTONUP:
-            if (s)
-                if (auto i = satelliteIndicator(*s)) {
-                    RECT bar{};
-                    GetWindowRect(w, &bar);
+            if (s) {
+                auto shown = satelliteItems(*s);
+                int item = satelliteItemAt(w, *s, b);
+                if (item < (int)shown.size()) {
+                    RECT bar = satelliteItemRect(w, item);
                     POINT at = vertical() ? POINT{bar.left, (bar.top + bar.bottom) / 2} : POINT{(bar.left + bar.right) / 2, bar.top};
-                    indicatorMenuAt(*i, at, bar, satelliteAnchor(w), -1);
+                    POINT anchor = vertical() ? POINT{panelEdge == panel::Edge::Left ? bar.right : bar.left, (bar.top + bar.bottom) / 2}
+                                              : POINT{(bar.left + bar.right) / 2, panelEdge == panel::Edge::Bottom ? bar.top : bar.bottom};
+                    indicatorMenuAt(*shown[item], at, bar, anchor, -1);
                 }
+            }
             return 0;
         case WM_MOUSEWHEEL:
             if (s && s->kind == Indicator::Sound) {

@@ -90,12 +90,13 @@ static void loadIndicators() {
         unsigned mask = panel::parseMask(hidden);
         static const std::pair<const wchar_t*, Indicator::Kind> kinds[] = {
             {L"layout", Indicator::Layout}, {L"network", Indicator::Network}, {L"speed", Indicator::Speed}, {L"sound", Indicator::Sound},
-            {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}};
+            {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}, {L"agents", Indicator::Agents}};
+        const bool agentsOn = GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0;
         if (panelEnabled)
             for (auto b : panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L"")))
                 if (panel::isWidget(b) && !(mask & (1u << (int)b)))
                     for (auto& k : kinds)
-                        if (std::wstring(k.first) == panel::widgetOf(b)) {
+                        if (std::wstring(k.first) == panel::widgetOf(b) && (k.second != Indicator::Agents || agentsOn)) {
                             detachedKinds.push_back(k.second);
                             if (std::find(wantedIndicators.begin(), wantedIndicators.end(), k.second) == wantedIndicators.end())
                                 wantedIndicators.push_back(k.second);
@@ -108,7 +109,7 @@ static void loadIndicators() {
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
     // `[tray] agents=1` (panel editor, Widgets tab; off by default): the AI agent status (tray_agents.hpp).
     if (GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0) {
-        wantedIndicators.push_back(Indicator::Agents);
+        if (std::find(wantedIndicators.begin(), wantedIndicators.end(), Indicator::Agents) == wantedIndicators.end()) wantedIndicators.push_back(Indicator::Agents); // already there when the island stands on the bar
         wantedIndicators.push_back(Indicator::AgentPin); // one icon per agent pinned in the card (`[agents] pinned=`); none while nothing is pinned
     } else
         agentstatus::stop();
@@ -388,7 +389,9 @@ static bool refreshIndicators() {
     }
     { // the widgets on the bar leave the row: their figures go to their own windows
         std::vector<Indicator> row, out;
-        for (auto& i : now) (std::find(detachedKinds.begin(), detachedKinds.end(), i.kind) != detachedKinds.end() ? out : row).push_back(i);
+        bool agentsOut = std::find(detachedKinds.begin(), detachedKinds.end(), Indicator::Agents) != detachedKinds.end();
+        for (auto& i : now) // the pinned agents travel with the general agents icon
+            ((std::find(detachedKinds.begin(), detachedKinds.end(), i.kind) != detachedKinds.end() || (i.kind == Indicator::AgentPin && agentsOut)) ? out : row).push_back(i);
         bool moved = out.size() != satelliteData.size();
         for (size_t k = 0; !moved && k < out.size(); ++k) moved = !out[k].same(satelliteData[k]);
         satelliteData = out;

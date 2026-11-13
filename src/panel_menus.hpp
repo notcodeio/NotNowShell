@@ -43,6 +43,7 @@ static std::wstring partName(panel::Block b) {
         case panel::Block::Desktop: return tr::pick(L"Show desktop", L"Показать рабочий стол");
         default: break;
     }
+    if (b == panel::Block::WAgents) return tr::pick(L"AI agents", L"ИИ-агенты");
     if (panel::isWidget(b)) { // a tray widget standing on the bar
         static const wchar_t* en[panel::WidgetCount] = {L"Keyboard layout", L"Network", L"Network speed", L"Sound", L"Battery", L"Quick settings", L"System load"};
         static const wchar_t* ru[panel::WidgetCount] = {L"Раскладка", L"Сеть", L"Скорость сети", L"Звук", L"Батарея", L"Быстрые настройки", L"Нагрузка"};

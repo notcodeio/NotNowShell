@@ -652,7 +652,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             RemovePropW(w, L"NotNow.TrayOverflow");
             RemovePropW(w, L"NotNow.PanelIconState");
             RemovePropW(w, L"NotNow.TrayAt");
-            for (int k = 0; k < panel::WidgetCount; ++k) {
+            for (int k = 0; k < panel::WidgetSlots; ++k) {
+                if (!panel::isWidget((panel::Block)(panel::FirstWidget + k))) continue;
                 auto name = std::wstring(panel::widgetOf((panel::Block)(panel::FirstWidget + k)));
                 RemovePropW(w, (L"NotNow.WidgetAt." + name).c_str());
                 RemovePropW(w, (L"NotNow.WidgetSize." + name).c_str());
