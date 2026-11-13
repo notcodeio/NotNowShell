@@ -142,7 +142,7 @@ inline void paint(HWND window, State& d) {
         if (d.st.glass) // the same sheen and hairline as every glass card; the window stays opaque because its controls are native
             glass::decorate(context, D2D1::RectF(0, 0, (float)client.right, (float)client.bottom), glass::Radius * d.st.s, d.st.bg, d.st.s, 0.f);
         float s = d.st.s;
-        int pad = (int)(22 * s + .5f);
+        int pad = (int)(ui::space::Large * s + .5f);
         canvas.text(d.spec->title, {pad, pad, client.right - pad, pad + d.titleHeight}, ui::font::Heading + 1,
                     DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
         int textTop = pad + d.titleHeight + (int)(8 * s + .5f);
@@ -275,7 +275,7 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
     d.device = &device;
     d.target.software = true;
     float s = st.s;
-    int width = (int)(420 * s + .5f), pad = (int)(22 * s + .5f), inner = width - 2 * pad;
+    int width = (int)(420 * s + .5f), pad = (int)(ui::space::Large * s + .5f), inner = width - 2 * pad;
     d.titleHeight = (int)(std::max(26.f, ui::font::Heading * 1.4f) * s + .5f);
     d.textHeight = (int)(ui::font::Paragraph * 1.5f * s + 4 * s + .5f);
     IDWriteTextFormat* format = nullptr;

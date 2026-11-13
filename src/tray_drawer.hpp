@@ -13,8 +13,8 @@ struct DrawerMetrics {
 static DrawerMetrics drawerMetrics(int count) {
     DrawerMetrics d{};
     d.s = GetDpiForWindow(tray) / 96.f;
-    d.margin = 10 * d.s;
-    d.pad = 8 * d.s;
+    d.margin = ui::space::Medium * d.s;
+    d.pad = ui::space::Small * d.s;
     d.caption = 24 * d.s;
     auto g = traylayout::grid(count);
     d.columns = std::max(1, g.columns);
@@ -130,8 +130,8 @@ static bool drawDrawer() {
     int size = std::max(16, (int)(20 * s + .5f));
     for (size_t k = 0; k < list.size(); ++k) {
         float x = margin + pad + (k % d.columns) * (float)cell, y = margin + pad + (k / d.columns) * (float)cell;
-        // Icons pop in one after another; the hovered one swells a little.
-        float entrance = ui::ease(motion::staggerProgress(drawerT, k)), amount = k < 256 ? drawerAmt[k] : 0.f;
+        // The icons come with the card (one movement, like every other popup); the hovered one swells a little.
+        float amount = k < 256 ? drawerAmt[k] : 0.f;
         float held = drawerPress.of(iconMotionId(*list[k]));
         auto backing = ui::pressedBox(D2D1::RectF(x + 2 * s, y + 2 * s, x + cell - 2 * s, y + cell - 2 * s), held, s);
         if (amount > .01f)
@@ -139,9 +139,9 @@ static bool drawDrawer() {
                               render::color(theme.fg, .12f * amount));
         ui::pressShade(canvas, backing, ui::radius::Button, held);
         if (auto bitmap = iconBitmap(dc, *list[k], size)) {
-            float scale = (.55f + .45f * entrance) * (1.f + .12f * amount) * (1 - ui::press::Scale * held), half = size * scale / 2;
-            float cx = x + cell / 2.f, cy = y + cell / 2.f + (1 - entrance) * 6 * s;
-            dc->DrawBitmap(bitmap, render::iconRect(cx, cy, half), entrance,
+            float scale = (1.f + .12f * amount) * (1 - ui::press::Scale * held), half = size * scale / 2;
+            float cx = x + cell / 2.f, cy = y + cell / 2.f;
+            dc->DrawBitmap(bitmap, render::iconRect(cx, cy, half), 1.f,
                            D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
         }
     }
