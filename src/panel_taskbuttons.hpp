@@ -50,10 +50,12 @@ static HWND pinProxy(Panel* p, int index) {
     RegisterClassW(&wc);
     auto& exe = pinList[index].exe;
     bool explorer = exe.size() >= 13 && exe.compare(exe.size() - 13, 13, L"\\explorer.exe") == 0;
-    auto name = explorer ? std::wstring(tr::pick(L"File Explorer", L"Проводник")) : pins::shell::displayName(pinList[index].target);
+    bool divider = pins::isDivider(pinList[index]);
+    auto name = divider ? std::wstring() : explorer ? std::wstring(tr::pick(L"File Explorer", L"Проводник")) : pins::shell::displayName(pinList[index].target);
     proxy = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
     if (proxy) {
         SetPropW(proxy, L"NotNow.PinIndex", (HANDLE)(INT_PTR)(index + 1));
+        if (divider) return proxy;
         if (auto icon = pins::shell::iconOf(pinList[index].target, 32)) SetPropW(proxy, L"NotNow.PinIcon", icon);
     }
     return proxy;
@@ -66,7 +68,12 @@ static void dropProxies(Panel* p, size_t keep) {
         }
 }
 static void launchPin(int index) {
-    if (index >= 0 && index < (int)pinList.size()) run(nullptr, pinList[index].target);
+    if (index >= 0 && index < (int)pinList.size() && !pins::isDivider(pinList[index])) run(nullptr, pinList[index].target);
+}
+// The thin line between two groups of pins: a button of the strip that is not a program.
+static bool dividerButton(const Panel* p, HWND w) {
+    auto pin = p->pinOf.find(w);
+    return pin != p->pinOf.end() && pin->second >= 0 && pin->second < (int)pinList.size() && pins::isDivider(pinList[pin->second]);
 }
 // An empty value, not a removed key: an absent key means "first start" and imports the Windows taskbar pins again.
 static bool savePins() { return writeConfigValue(host.config, L"panel", L"pinned", pins::format(pinList).c_str()); }
@@ -422,6 +429,21 @@ static void updatePanelLayout(Panel* p) {
                 p->titleTask = index;
                 p->titleExtra = extra;
             }
+        }
+    }
+    {
+        // A divider is a narrow slot, not a full cell: the buttons behind it come closer.
+        auto& tasks = p->layout.tasks;
+        bool vertical = panel::isVertical(edge);
+        int slot = MulDiv(14, p->dpi, 96);
+        for (size_t i = 0; i < tasks.size() && i < p->tasks.size(); ++i) {
+            if (!dividerButton(p, p->tasks[i])) continue;
+            int length = vertical ? tasks[i].bottom - tasks[i].top : tasks[i].right - tasks[i].left;
+            int cut = length - slot;
+            if (cut <= 0) continue;
+            if (vertical) tasks[i].bottom -= cut; else tasks[i].right -= cut;
+            for (size_t j = i + 1; j < tasks.size(); ++j)
+                if ((int)j != filesIndex) OffsetRect(&tasks[j], vertical ? 0 : -cut, vertical ? -cut : 0); // the Explorer island stays where it is
         }
     }
     p->taskRects = p->layout.tasks;
