@@ -233,7 +233,7 @@ static void place(Panel* p) {
     // Icons the user left in the strip the panel now covers move out of it (the work area alone does not move them).
     RECT barScreen = p->layout.bar;
     OffsetRect(&barScreen, p->bandRect.left, p->bandRect.top);
-    if (!host.shell && !safemode::active() && (MONITORINFOF_PRIMARY & mi.dwFlags)) {
+    if (!host.shell && !safemode::active() && !editing && autohide::reservesWorkArea(autoHide)) {
         desktopicons::nudgePanel(mi.rcMonitor, barScreen, p->height, edge);
     }
 }
