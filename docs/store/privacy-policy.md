@@ -36,9 +36,15 @@ All settings, caches, and session data are stored strictly on your local disk wi
 To avoid any ambiguity, the following interactions with the Windows operating system are clarified:
 - **Wi-Fi & Network Controls:** The quick settings flyout uses the local Windows Native Wi-Fi API (`wlanapi.dll`) solely to query local Wi-Fi interface status, display available networks, and allow you to toggle Wi-Fi or switch connections. No network telemetry or scanning data is sent externally.
 - **Web Search & URL Launching:** When you explicitly trigger an internet search (e.g., typing `? search query` in the launcher) or open a web URL, NotNow Shell delegates the request to your default web browser via the standard Windows `ShellExecuteW` API. NotNow Shell does not perform the web request itself.
+- **Web search:** The search query goes to the search engine you choose in Settings > Search and launch (Google by default; Bing, DuckDuckGo, Yandex or your own address). The query is sent only when you pick the web search row, and only through your browser.
+- **Windows notifications:** If the notification card is on (`[notifications] systemToasts=1`), NotNow Shell reads the notifications other apps show, read-only, from the Windows notification database on your PC, to show them near the panel. They are not sent anywhere. Turn it off in Settings > Icons and notifications.
+- **Microphone level:** The volume mixer shows the live level of your microphone only while the mixer window is open. Sound is not recorded or stored.
+- **Screenshots:** Screenshots you take with NotNow are saved only where you choose or copied to the clipboard.
 - **Audio Sessions:** The volume mixer interacts locally with the Windows Core Audio API to monitor and adjust volume levels of running processes.
 
 ### 5. Data Deletion and Uninstallation
+Microsoft Store version: uninstalling NotNow Shell in Windows Settings > Apps removes the program together with all its settings and histories. Before uninstalling you can keep your settings with Settings > About > Save settings to a file.
+
 Because all data resides exclusively on your local device, uninstalling NotNow Shell via Windows Settings > Installed Apps removes the application binaries. To completely remove all user data and preferences, delete the `%LOCALAPPDATA%\NotNow` and `%APPDATA%\NotNow` directories.
 
 ### 6. Contact Information
@@ -79,9 +85,15 @@ NotNow Shell разработана на C++17, Win32 API и Direct2D. Архи�
 Для абсолютной прозрачности описаны следующие системные взаимодействия:
 - **Управление Wi-Fi:** Виджет быстрых настроек использует локальный системный API Windows Native Wi-Fi (`wlanapi.dll`) исключительно для опроса состояния адаптера, отображения списка сетей и переключения соединений по вашей команде. Данные сканирования никуда не передаются.
 - **Веб-поиск и ссылки:** При явном выборе веб-поиска (например, ввод `? запрос` в строке лаунчера) или открытии URL-адреса NotNow Shell вызывает стандартный системный вызов `ShellExecuteW`, открывая ваш браузер по умолчанию. Сетевой запрос делает браузер, а не NotNow Shell.
+- **Веб-поиск:** Запрос уходит в поисковую систему, которую вы выбрали в Настройках > Поиск и запуск (по умолчанию Google; также Bing, DuckDuckGo, Яндекс или свой адрес). Запрос отправляется только когда вы выбрали строку веб-поиска, и только через ваш браузер.
+- **Уведомления Windows:** Если включена карточка уведомлений (`[notifications] systemToasts=1`), NotNow Shell читает уведомления других программ — только чтение — из базы уведомлений Windows на вашем ПК, чтобы показать их у панели. Никуда они не передаются. Отключается в Настройках > Значки и уведомления.
+- **Уровень микрофона:** Микшер громкости показывает уровень микрофона только пока окно микшера открыто. Звук не записывается и не сохраняется.
+- **Снимки экрана:** Снимки экрана, сделанные в NotNow, сохраняются только туда, куда вы укажете, или копируются в буфер обмена.
 - **Управление громкостью:** Микшер взаимодействует с Windows Core Audio API для локального отображения и регулировки уровня звука запущенных программ.
 
 ### 5. Удаление данных и деинсталляция
+Версия из Microsoft Store: удаление NotNow Shell через Параметры Windows > Приложения удаляет программу вместе со всеми настройками и историями. Перед удалением настройки можно сохранить: Настройки > О программе > Сохранить настройки в файл.
+
 Поскольку все данные хранятся только локально, стандартное удаление программы через «Параметры Windows» > «Установленные приложения» удаляет исполняемые файлы. Для полного удаления пользовательских настроек и историй достаточно удалить папки `%LOCALAPPDATA%\NotNow` и `%APPDATA%\NotNow`.
 
 ### 6. Контакты
