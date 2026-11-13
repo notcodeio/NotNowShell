@@ -298,37 +298,85 @@ inline std::string text(const Json& object, const char* key) {
     return j && j->type == Json::String ? unescape(j->raw) : std::string();
 }
 
-// ---- Hooks in the Claude Code settings ----------------------------------------------------------------------------------
-// Event -> the state our command writes. SessionEnd removes the record.
+// ---- Agents and their hooks ---------------------------------------------------------------------------------------------
+// Each supported agent has a hooks file and a list of events. Our command per event is `NotNowAgent.exe --hook <state>`
+// (plus `--agent <id>` for every agent but Claude Code, whose hooks were written before there were others).
+//  * Claude Code: %USERPROFILE%\.claude\settings.json, {"hooks": {"<Event>": [{"hooks": [handler]}]}}.
+//  * Codex: %USERPROFILE%\.codex\hooks.json, the same shape. Codex asks the user once to trust new hooks (its /hooks review).
+//  * Antigravity (IDE, app and CLI): %USERPROFILE%\.gemini\config\hooks.json, {"<hook name>": {"<Event>": [...]}}: ours is one
+//    named entry, "notnow-status". Tool events wrap handlers in {"matcher", "hooks"}, the others list handlers directly.
+//    It has no "waiting for you" event, so its sessions only work and finish.
+enum class Agent { Claude, Codex, Antigravity };
 struct HookEvent {
     const char* event;
-    const char* state;
+    const char* state;   // the state written; "end" removes the record
+    bool matcher = false; // Antigravity: a tool event (handlers inside a matcher group)
 };
-inline const std::vector<HookEvent>& hookEvents() {
-    static const std::vector<HookEvent> list = {{"SessionStart", "idle"},    {"UserPromptSubmit", "working"}, {"PreToolUse", "working"},
-                                                {"PostToolUse", "working"},  {"Notification", "waiting"},     {"Stop", "done"},
-                                                {"SubagentStop", "working"}, {"SessionEnd", "end"}};
+struct AgentSpec {
+    Agent agent;
+    const char* id;   // `--agent` value and record field
+    const char* name; // shown to the user
+    std::vector<HookEvent> events;
+    bool named = false; // Antigravity layout: one named entry instead of per-event lists under "hooks"
+};
+inline const std::vector<AgentSpec>& agentSpecs() {
+    static const std::vector<AgentSpec> list = {
+        {Agent::Claude, "claude", "Claude Code",
+         {{"SessionStart", "idle"}, {"UserPromptSubmit", "working"}, {"PreToolUse", "working"}, {"PostToolUse", "working"},
+          {"Notification", "waiting"}, {"Stop", "done"}, {"SubagentStop", "working"}, {"SessionEnd", "end"}}},
+        {Agent::Codex, "codex", "Codex",
+         {{"SessionStart", "idle"}, {"UserPromptSubmit", "working"}, {"PreToolUse", "working"}, {"PostToolUse", "working"},
+          {"PermissionRequest", "waiting"}, {"Stop", "done"}, {"SessionEnd", "end"}}},
+        {Agent::Antigravity, "antigravity", "Antigravity",
+         {{"SessionStart", "idle"}, {"PreInvocation", "working"}, {"PostToolUse", "working", true}, {"Stop", "done"}},
+         true},
+    };
     return list;
 }
+inline const AgentSpec& specOf(Agent a) {
+    for (auto& s : agentSpecs())
+        if (s.agent == a) return s;
+    return agentSpecs().front();
+}
+inline const AgentSpec* specById(const std::string& id) {
+    for (auto& s : agentSpecs())
+        if (id == s.id) return &s;
+    return nullptr;
+}
+// The old name of the Claude Code list (kept for the tests and callers that only know Claude).
+inline const std::vector<HookEvent>& hookEvents() { return specOf(Agent::Claude).events; }
 constexpr const char* ProgramName = "NotNowAgent.exe";
+constexpr const char* NamedEntry = "notnow-status";
 // The command for one event. `exe` is the full path in UTF-8; forward slashes, so it runs the same through Git Bash
-// (Claude Code on Windows uses it when present) and through cmd.
-inline std::string hookCommand(std::string exe, const char* state) {
+// (Claude Code on Windows uses it when present), sh and cmd.
+inline std::string hookCommand(std::string exe, const char* state, const char* agent = "claude") {
     std::replace(exe.begin(), exe.end(), '\\', '/');
-    return "\"" + exe + "\" --hook " + state;
+    std::string line = "\"" + exe + "\" --hook " + state;
+    if (std::string(agent) != "claude") line += std::string(" --agent ") + agent;
+    return line;
 }
 inline bool isOurs(const Json& group) {
     auto hooks = group.find("hooks");
-    if (!hooks || hooks->type != Json::Array) return false;
+    if (!hooks || hooks->type != Json::Array) return text(group, "command").find(ProgramName) != std::string::npos; // a flat handler
     for (auto& h : hooks->items)
         if (text(h, "command").find(ProgramName) != std::string::npos) return true;
     return false;
 }
-// True when every event has our command (a settings file from an older install with a missing event reads as "not connected").
-inline bool installed(const Json& root) {
-    auto hooks = root.find("hooks");
+inline Json handler(const std::string& exe, const HookEvent& e, const char* agent) {
+    Json command = Json::object();
+    command.members.push_back({"type", Json::str("command")});
+    command.members.push_back({"command", Json::str(hookCommand(exe, e.state, agent))});
+    Json timeout;
+    timeout.type = Json::Number;
+    timeout.raw = "5";
+    command.members.push_back({"timeout", timeout});
+    return command;
+}
+// True when every event of `spec` has our command (an older install with a missing event reads as "not connected").
+inline bool installed(const Json& root, const AgentSpec& spec) {
+    auto hooks = root.find(spec.named ? NamedEntry : "hooks");
     if (!hooks || hooks->type != Json::Object) return false;
-    for (auto& e : hookEvents()) {
+    for (auto& e : spec.events) {
         auto list = hooks->find(e.event);
         if (!list || list->type != Json::Array) return false;
         bool found = false;
@@ -337,8 +385,16 @@ inline bool installed(const Json& root) {
     }
     return true;
 }
+inline bool installed(const Json& root) { return installed(root, specOf(Agent::Claude)); }
 // Takes our hooks out (other hooks stay); events and the "hooks" object left empty by that go too.
-inline void uninstall(Json& root) {
+inline void uninstall(Json& root, const AgentSpec& spec) {
+    auto drop = [&](const char* key) {
+        root.members.erase(std::remove_if(root.members.begin(), root.members.end(), [&](const auto& m) { return m.first == key; }), root.members.end());
+    };
+    if (spec.named) {
+        drop(NamedEntry);
+        return;
+    }
     auto hooks = root.find("hooks");
     if (!hooks || hooks->type != Json::Object) return;
     for (auto& m : hooks->members) {
@@ -350,34 +406,39 @@ inline void uninstall(Json& root) {
     }
     hooks->members.erase(std::remove_if(hooks->members.begin(), hooks->members.end(), [](const auto& m) { return m.first.empty(); }),
                          hooks->members.end());
-    if (hooks->members.empty())
-        root.members.erase(std::remove_if(root.members.begin(), root.members.end(), [](const auto& m) { return m.first == "hooks"; }),
-                           root.members.end());
+    if (hooks->members.empty()) drop("hooks");
 }
+inline void uninstall(Json& root) { uninstall(root, specOf(Agent::Claude)); }
 // Puts our hooks in (replacing older ones of ours, e.g. with another program path). False when the root is not an object.
-inline bool install(Json& root, const std::string& exe) {
+inline bool install(Json& root, const std::string& exe, const AgentSpec& spec) {
     if (root.type == Json::Null) root = Json::object();
     if (root.type != Json::Object) return false;
-    uninstall(root);
-    auto& hooks = root.at("hooks", Json::Object);
+    uninstall(root, spec);
+    auto& hooks = root.at(spec.named ? NamedEntry : "hooks", Json::Object);
     if (hooks.type != Json::Object) return false;
-    for (auto& e : hookEvents()) {
+    for (auto& e : spec.events) {
         auto& list = hooks.at(e.event, Json::Array);
         if (list.type != Json::Array) return false;
-        Json command = Json::object();
-        command.members.push_back({"type", Json::str("command")});
-        command.members.push_back({"command", Json::str(hookCommand(exe, e.state))});
-        Json timeout;
-        timeout.type = Json::Number;
-        timeout.raw = "5";
-        command.members.push_back({"timeout", timeout});
+        Json one = handler(exe, e, spec.id);
+        if (spec.named && !e.matcher) { // a flat event
+            list.items.push_back(one);
+            continue;
+        }
         Json group = Json::object();
+        if (spec.named) group.members.push_back({"matcher", Json::str(".*")});
         Json inner = Json::array();
-        inner.items.push_back(command);
+        inner.items.push_back(one);
         group.members.push_back({"hooks", inner});
         list.items.push_back(group);
     }
     return true;
+}
+inline bool install(Json& root, const std::string& exe) { return install(root, exe, specOf(Agent::Claude)); }
+// What a hook must print: Antigravity reads a decision from Stop ("continue" would keep it running) and an object from the
+// others; Claude Code and Codex want nothing.
+inline std::string hookOutput(const AgentSpec& spec, const std::string& event) {
+    if (spec.agent != Agent::Antigravity) return "";
+    return event == "Stop" ? "{\"decision\": \"stop\"}" : "{}";
 }
 
 // ---- Session records ----------------------------------------------------------------------------------------------------
@@ -393,15 +454,32 @@ inline bool stateFrom(const std::string& name, State& out) {
 inline const char* stateName(State s) {
     return s == State::Working ? "working" : s == State::Waiting ? "waiting" : s == State::Done ? "done" : "idle";
 }
-// One record per session: four lines of UTF-8 (state, project folder, the window as a number, the time as Windows file time).
+// One record per session, lines of UTF-8: state, project folder, the window as a number, the time of the last event (Windows
+// file time); then (newer records) the agent id, a short line of what it does or asks, and when the current state began.
 struct Record {
     State state = State::Idle;
     std::string folder;            // the working folder of the session (UTF-8)
     unsigned long long window = 0; // the window the prompt was typed in (0 = not known)
     unsigned long long time = 0;   // file time of the last event
+    std::string agent = "claude";
+    std::string detail;            // "Edits shelf.cpp", the question it asks; one line
+    unsigned long long since = 0;  // file time the current state began
 };
+inline std::string oneLine(std::string s, size_t limit = 140) {
+    for (auto& c : s)
+        if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+    while (s.find("  ") != std::string::npos) s.erase(s.find("  "), 1);
+    while (!s.empty() && s.front() == ' ') s.erase(0, 1);
+    if (s.size() > limit) {
+        size_t cut = limit;
+        while (cut > 0 && ((unsigned char)s[cut] & 0xC0) == 0x80) --cut; // not inside a UTF-8 letter
+        s = s.substr(0, cut) + "\xE2\x80\xA6";
+    }
+    return s;
+}
 inline std::string format(const Record& r) {
-    return std::string(stateName(r.state)) + "\n" + r.folder + "\n" + std::to_string(r.window) + "\n" + std::to_string(r.time) + "\n";
+    return std::string(stateName(r.state)) + "\n" + r.folder + "\n" + std::to_string(r.window) + "\n" + std::to_string(r.time) + "\n" + r.agent + "\n" +
+           oneLine(r.detail) + "\n" + std::to_string(r.since) + "\n";
 }
 inline bool parseRecord(const std::string& text, Record& r) {
     std::vector<std::string> lines;
@@ -418,9 +496,13 @@ inline bool parseRecord(const std::string& text, Record& r) {
     r.folder = lines[1];
     r.window = strtoull(lines[2].c_str(), nullptr, 10);
     r.time = strtoull(lines[3].c_str(), nullptr, 10);
+    r.agent = lines.size() > 4 && specById(lines[4]) ? lines[4] : "claude";
+    r.detail = lines.size() > 5 ? lines[5] : "";
+    r.since = lines.size() > 6 ? strtoull(lines[6].c_str(), nullptr, 10) : r.time;
+    if (!r.since) r.since = r.time;
     return true;
 }
-// A safe file name for a session id (Claude Code uses UUIDs; anything else is reduced to letters, digits and '-').
+// A safe file name for a session id (UUIDs; anything else is reduced to letters, digits and '-').
 inline std::string fileNameOf(const std::string& session) {
     std::string out;
     for (char c : session)
@@ -438,14 +520,61 @@ inline State next(State before, State incoming, const std::string& notificationT
     }
     return incoming;
 }
-// The last part of a folder path ("C:\dev\Shop" -> "Shop").
-inline std::string folderName(const std::string& path) {
+// What one event says about the session, whatever agent sent it: the session id, the folder, and a line for the card.
+struct EventInfo {
+    std::string session, folder, eventName, detail, notificationType, message;
+};
+inline std::string lastPart(const std::string& path) {
     auto end = path.find_last_not_of("\\/");
     if (end == std::string::npos) return path;
     auto slash = path.find_last_of("\\/", end);
     size_t from = slash == std::string::npos ? 0 : slash + 1;
     return path.substr(from, end - from + 1);
 }
+// A short description of a tool call: "Edit shelf.cpp", "Bash: npm test".
+inline std::string toolLine(const std::string& tool, const Json* input) {
+    if (tool.empty()) return "";
+    std::string what;
+    if (input && input->type == Json::Object) {
+        for (auto key : {"file_path", "path", "notebook_path", "AbsolutePath", "TargetFile", "file"}) {
+            auto v = text(*input, key);
+            if (!v.empty()) {
+                what = lastPart(v);
+                break;
+            }
+        }
+        if (what.empty())
+            for (auto key : {"command", "CommandLine", "cmd", "pattern", "query", "url", "description"}) {
+                auto v = text(*input, key);
+                if (!v.empty()) {
+                    what = v;
+                    break;
+                }
+            }
+    }
+    return oneLine(what.empty() ? tool : tool + ": " + what, 90);
+}
+inline EventInfo eventInfo(const Json& event, const AgentSpec& spec) {
+    EventInfo info;
+    info.session = text(event, "session_id");
+    if (info.session.empty()) info.session = text(event, "conversationId");
+    info.folder = text(event, "cwd");
+    if (info.folder.empty())
+        if (auto ws = event.find("workspacePaths"); ws && ws->type == Json::Array && !ws->items.empty() && ws->items[0].type == Json::String)
+            info.folder = unescape(ws->items[0].raw);
+    info.eventName = text(event, "hook_event_name");
+    info.notificationType = text(event, "notification_type");
+    info.message = text(event, "message");
+    if (spec.agent == Agent::Antigravity) {
+        if (auto call = event.find("toolCall"); call && call->type == Json::Object) info.detail = toolLine(text(*call, "name"), call->find("args"));
+    } else
+        info.detail = toolLine(text(event, "tool_name"), event.find("tool_input"));
+    if (info.detail.empty() && !info.message.empty()) info.detail = oneLine(info.message, 120);
+    if (info.detail.empty() && !text(event, "prompt").empty()) info.detail = oneLine(text(event, "prompt"), 90);
+    return info;
+}
+// The last part of a folder path ("C:\dev\Shop" -> "Shop").
+inline std::string folderName(const std::string& path) { return lastPart(path); }
 // What the panel icon shows for all sessions together: someone waiting beats working, working beats the rest.
 inline State summary(const std::vector<Record>& records) {
     State s = State::Idle;
@@ -455,6 +584,23 @@ inline State summary(const std::vector<Record>& records) {
         else if (r.state == State::Done && s != State::Working) s = State::Done;
     }
     return s;
+}
+inline int waitingCount(const std::vector<Record>& records) {
+    return (int)std::count_if(records.begin(), records.end(), [](const Record& r) { return r.state == State::Waiting; });
+}
+// The card order: waiting first, then working, finished, ready; newest first inside each.
+inline void sortForCard(std::vector<Record>& records) {
+    auto rank = [](State s) { return s == State::Waiting ? 0 : s == State::Working ? 1 : s == State::Done ? 2 : 3; };
+    std::stable_sort(records.begin(), records.end(), [&](const Record& a, const Record& b) {
+        return rank(a.state) != rank(b.state) ? rank(a.state) < rank(b.state) : a.time > b.time;
+    });
+}
+// "4 min", "1 h 5 min" / "4 мин", "1 ч 5 мин" between two file times.
+inline std::wstring durationText(unsigned long long from, unsigned long long now, bool russian) {
+    unsigned long long minutes = now > from ? (now - from) / 600000000ull : 0;
+    if (minutes < 1) return russian ? L"сейчас" : L"now";
+    if (minutes < 60) return std::to_wstring(minutes) + (russian ? L" мин" : L" min");
+    return std::to_wstring(minutes / 60) + (russian ? L" ч " : L" h ") + std::to_wstring(minutes % 60) + (russian ? L" мин" : L" min");
 }
 // A record not touched for this long is a session that ended without saying so (a closed terminal): 12 hours in file time.
 constexpr unsigned long long StaleAfter = 12ull * 3600 * 10000000;

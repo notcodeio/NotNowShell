@@ -62,37 +62,73 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         render::release(brush);
         return;
     }
-    // A small count in the corner of a glyph (sessions, files on the shelf): accent circle, text in its readable ink.
-    auto badge = [&](const std::wstring& count) {
+    // A small count in the corner of a glyph (sessions waiting, files on the shelf): a filled circle, text in its readable ink.
+    auto badge = [&](const std::wstring& count, COLORREF fillColor) {
         if (count.empty()) return;
         float r = 5.5f * s, bx = cx + 7.f * s, by = cy - 6.f * s, size = 8.5f * s;
         ID2D1SolidColorBrush* fill = nullptr;
-        dc->CreateSolidColorBrush(render::color(theme.accent), &fill);
+        dc->CreateSolidColorBrush(render::color(fillColor), &fill);
         if (fill) dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx, by), r, r), fill);
         render::release(fill);
         LONG down = lift(size);
         RECT box{(LONG)(bx - 8 * s), (LONG)(by - r) + down, (LONG)(bx + 8 * s), (LONG)(by + r) + down};
         render::text(dc, device.write, count.size() > 2 ? std::wstring(L"99") : count, box, fontFace.c_str(), size, DWRITE_FONT_WEIGHT_BOLD,
-                     render::color(skin::onAccent(theme.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
+                     render::color(skin::onAccent(fillColor)), DWRITE_TEXT_ALIGNMENT_CENTER);
     };
-    if (i.kind == Indicator::Agents) { // a robot head: dim until connected; the eyes glance while a session works; accent and blinking while one waits for you
-        float a = !i.known ? alpha * .5f : i.muted ? (i.level % 2 ? .45f : 1.f) : i.charging ? alpha : alpha * .6f;
+    if (i.kind == Indicator::Agents) {
+        // A robot head. Not connected: dim. Working: a ring of dots turns around it (accent). Waiting for you: a warning-coloured
+        // plate behind it, the robot in that colour, blinking slowly, with the number of sessions waiting. Done: an accent tick.
+        const int state = i.link; // agents::State
+        const bool working = state == 1, waiting = state == 2, done = state == 3;
+        float a = !i.known ? alpha * .5f : alpha;
+        if (waiting) {
+            float glow = (i.level / 12) % 2 ? .45f : 1.f; // about 0.7 s on, 0.7 s dimmer
+            render::fillRound(dc, D2D1::RectF(cx - cell / 2.f + 1 * s, cy - cell / 2.f + 2 * s, cx + cell / 2.f - 1 * s, cy + cell / 2.f - 2 * s), ui::radius::Button * s,
+                              render::color(theme.warning, .22f));
+            a = glow;
+        }
         ID2D1SolidColorBrush* line = nullptr;
-        dc->CreateSolidColorBrush(i.muted ? render::color(theme.accent, a) : inkOf(a), &line);
+        dc->CreateSolidColorBrush(waiting ? render::color(theme.warning, a) : inkOf(a), &line);
         if (line && device.d2dFactory) {
             float w = 1.6f * s;
-            dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 7 * s, cy - 4 * s, cx + 7 * s, cy + 6.5f * s), 3 * s, 3 * s), line, w);
-            glyphs::line(dc, device.d2dFactory, line, D2D1::Point2F(cx, cy - 4 * s), D2D1::Point2F(cx, cy - 7 * s), w);
-            dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy - 8 * s), 1.6f * s, 1.6f * s), line);
-            float look = i.playing ? (i.level % 4 == 1 ? -1.5f : i.level % 4 == 3 ? 1.5f : 0.f) * s : 0.f;
-            ID2D1SolidColorBrush* eyes = nullptr;
-            dc->CreateSolidColorBrush(i.playing ? render::color(theme.accent, std::max(a, .9f)) : i.muted ? render::color(theme.accent, a) : inkOf(a), &eyes);
-            if (eyes)
-                for (float side : {-1.f, 1.f}) dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + side * 3 * s + look, cy + 1.2f * s), 1.7f * s, 1.7f * s), eyes);
-            render::release(eyes);
+            float shrink = working ? .82f : 1.f; // room for the ring
+            auto at = [&](float x, float y) { return D2D1::Point2F(cx + x * s * shrink, cy + y * s * shrink); };
+            dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(at(-7, -4).x, at(-7, -4).y, at(7, 6.5f).x, at(7, 6.5f).y), 3 * s * shrink, 3 * s * shrink), line, w);
+            glyphs::line(dc, device.d2dFactory, line, at(0, -4), at(0, -7), w);
+            dc->FillEllipse(D2D1::Ellipse(at(0, -8), 1.6f * s * shrink, 1.6f * s * shrink), line);
+            for (float side : {-1.f, 1.f}) dc->FillEllipse(D2D1::Ellipse(at(side * 3, 1.2f), 1.7f * s * shrink, 1.7f * s * shrink), line);
         }
         render::release(line);
-        badge(i.text);
+        if (working) { // eight dots on a circle, the brightest one going round
+            ID2D1SolidColorBrush* dot = nullptr;
+            dc->CreateSolidColorBrush(render::color(theme.accent), &dot);
+            if (dot) {
+                float radius = 11.5f * s;
+                int head = i.level % 8;
+                for (int k = 0; k < 8; ++k) {
+                    int behind = (head - k + 8) % 8;
+                    dot->SetOpacity(behind == 0 ? 1.f : std::max(.12f, .85f - behind * .14f));
+                    float angle = (float)k / 8.f * 6.2831853f - 1.5707963f;
+                    dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + cosf(angle) * radius, cy + sinf(angle) * radius), 1.4f * s, 1.4f * s), dot);
+                }
+            }
+            render::release(dot);
+        }
+        if (done) { // a small accent circle with a tick, lower right
+            float bx = cx + 7.5f * s, by = cy + 6.f * s, r = 4.8f * s;
+            ID2D1SolidColorBrush* fill = nullptr;
+            dc->CreateSolidColorBrush(render::color(theme.accent), &fill);
+            if (fill) {
+                dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx, by), r, r), fill);
+                fill->SetColor(render::color(skin::onAccent(theme.accent)));
+                if (device.d2dFactory) {
+                    glyphs::line(dc, device.d2dFactory, fill, D2D1::Point2F(bx - 2.2f * s, by + .1f * s), D2D1::Point2F(bx - .5f * s, by + 1.8f * s), 1.3f * s);
+                    glyphs::line(dc, device.d2dFactory, fill, D2D1::Point2F(bx - .5f * s, by + 1.8f * s), D2D1::Point2F(bx + 2.4f * s, by - 1.6f * s), 1.3f * s);
+                }
+            }
+            render::release(fill);
+        }
+        if (waiting) badge(i.text, theme.warning);
         return;
     }
     if (i.kind == Indicator::Shelf) { // a tray with a sheet in it, and the number of files on the shelf
@@ -106,7 +142,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
             dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 3.5f * s, cy - 6 * s, cx + 3.5f * s, cy + 3 * s), 1.5f * s, 1.5f * s), line, w);
         }
         render::release(line);
-        badge(i.text);
+        badge(i.text, theme.accent);
         return;
     }
     if (i.kind == Indicator::Speed) { // two short lines over two cells: download above, upload below
@@ -201,6 +237,15 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     render::release(brush);
 }
 constexpr UINT_PTR IndicatorTimer = 101;
+constexpr UINT_PTR AgentSpinTimer = 102; // ~12 steps a second while an agent works or waits (tray_window.hpp)
+static void syncAgentSpin() {
+    if (!tray) return;
+    bool spin = false;
+    for (auto* list : {&indicators, &satelliteData})
+        for (auto& i : *list) spin |= i.kind == Indicator::Agents && (i.link == 1 || i.link == 2);
+    if (spin && !gameFront) SetTimer(tray, AgentSpinTimer, 85, nullptr); // called about once a second: restarting it costs nothing
+    else KillTimer(tray, AgentSpinTimer);
+}
 static void syncIndicators() {
     if (!tray) return;
     tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
@@ -302,10 +347,9 @@ static void activateIndicatorAt(const Indicator& indicator, POINT anchor, bool m
         if (i.kind == Indicator::Mic) toggleMic(false);
         return;
     }
-    if (i.kind == Indicator::Agents) { // the sessions in a menu: a click brings one forward; also connect / disconnect
-        RECT bar{};
-        GetWindowRect(tray, &bar);
-        indicatorMenuAt(i, anchor, bar, anchor, slot);
+    if (i.kind == Indicator::Agents) { // the card of the sessions (NotNowAgents.exe) hangs under the icon, centred on it
+        auto arguments = L"--config \"" + std::wstring(host.config) + L"\" --anchor " + std::to_wstring(anchor.x) + L" " + std::to_wstring(anchor.y);
+        run(tray, L"NotNowAgents.exe", arguments.c_str());
         return;
     }
     if (i.kind == Indicator::Shelf) { // the shelf card opens next to the icon

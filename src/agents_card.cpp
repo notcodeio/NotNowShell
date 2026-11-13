@@ -1,0 +1,463 @@
+#include <winsock2.h>
+#include "common.hpp"
+#include "strings.hpp"
+#include "ui_kit.hpp"
+#include "ui_icons.hpp"
+#include "vsync.hpp"
+#include "flyout_frame.hpp"
+#include "crash_handler.hpp"
+#include "agents_install.hpp"
+#include <shellapi.h>
+#include <cmath>
+// The AI agents card (NotNowAgents.exe): opened by the agents icon of the panel (`--anchor x y`), it hangs under the icon,
+// centred on it, like the other flyouts. Rows, in this order: sessions waiting for you (warning tint, what they ask, "Open"),
+// working ones (a turning ring, what they do, for how long), finished and ready ones. A row click brings the session's window
+// forward. The footer lists the agents installed on this PC with "Connect" / "Disconnect" (agents_install.hpp). The card
+// closes when it loses the focus, on Esc, or when the icon is clicked again (a second launch closes the first).
+static std::wstring configPath;
+static HWND window = nullptr;
+static ui::Style style;
+static render::Device device;
+static render::HwndTarget target;
+static glass::Flyout flyout;
+static flyouts::Placement placement;
+static flyouts::Shown frameShown;
+static vsync::Pump frames;
+static int dpi = 96, cardWidth = 0, anchorX = 0, anchorY = 0;
+static bool anchored = false, closing = false, activated = false;
+static double openedAt = 0, closingAt = 0, lastTick = 0;
+static float heightShown = 0;
+static int contentHeight = 0;
+enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
+constexpr int CardW = 380, HeaderH = 52, RowDip = 58, AgentRowDip = 40, MaxRows = 6, EmptyH = 96, Pad = 10;
+static int px(int n) { return MulDiv(n, dpi, 96); }
+static double nowMs() { return vsync::nowMs(); }
+static std::vector<agents::Record> records;
+struct Connection {
+    agents::Agent agent;
+    bool on;
+    std::wstring note; // after connecting Codex: how to trust the hooks; after a failure: what went wrong
+};
+static std::vector<Connection> connections;
+// Hit targets: rows of sessions, the "Open" button of a waiting row, the connect switches.
+enum class Part { None, Row, Open, Connect };
+static Part hoverPart = Part::None, pressPart = Part::None;
+static int hoverIndex = -1, pressIndex = -1;
+static std::vector<float> rowHot, linkHot;
+static float spin = 0; // the ring of working rows, in turns
+static void load() {
+    records = agentfiles::readRecords();
+    std::vector<Connection> next;
+    for (auto& s : agents::agentSpecs())
+        if (agentfiles::present(s.agent)) {
+            Connection c{s.agent, agentfiles::connected(s.agent), L""};
+            for (auto& old : connections)
+                if (old.agent == s.agent) c.note = old.note;
+            next.push_back(c);
+        }
+    connections = next;
+    rowHot.resize(std::min<size_t>(records.size(), MaxRows), 0.f);
+    linkHot.resize(connections.size(), 0.f);
+}
+static int listHeight() { return records.empty() ? px(EmptyH) : px(RowDip) * (int)std::min<size_t>(records.size(), MaxRows); }
+static int footerTop() { return px(HeaderH) + listHeight() + px(8); }
+static int connectionHeight(const Connection& c) { return px(AgentRowDip) + (c.note.empty() ? 0 : px(18)); }
+static int measureHeight() {
+    int h = footerTop() + px(6);
+    for (auto& c : connections) h += connectionHeight(c);
+    if (connections.empty()) h += px(AgentRowDip);
+    return h + px(8);
+}
+static RECT rowRect(int k) { return {px(Pad), px(HeaderH) + k * px(RowDip), cardWidth - px(Pad), px(HeaderH) + (k + 1) * px(RowDip)}; }
+static RECT openRect(int k) {
+    auto r = rowRect(k);
+    int cy = (r.top + r.bottom) / 2;
+    return {r.right - px(86), cy - px(15), r.right - px(10), cy + px(15)};
+}
+static RECT connectionRect(int k) {
+    int y = footerTop() + px(6);
+    for (int i = 0; i < k; ++i) y += connectionHeight(connections[i]);
+    return {px(Pad), y, cardWidth - px(Pad), y + connectionHeight(connections[k])};
+}
+static RECT linkRect(int k) {
+    auto r = connectionRect(k);
+    int cy = r.top + px(AgentRowDip) / 2;
+    return {r.right - px(120), cy - px(14), r.right - px(6), cy + px(14)};
+}
+static bool inside(const RECT& r, int x, int y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
+static void hitTest(int x, int y, Part& part, int& index) {
+    part = Part::None;
+    index = -1;
+    for (int k = 0; k < (int)rowHot.size(); ++k)
+        if (inside(rowRect(k), x, y)) {
+            index = k;
+            part = records[k].state == agents::State::Waiting && inside(openRect(k), x, y) ? Part::Open : Part::Row;
+            return;
+        }
+    for (int k = 0; k < (int)connections.size(); ++k)
+        if (inside(linkRect(k), x, y)) {
+            index = k;
+            part = Part::Connect;
+            return;
+        }
+}
+static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
+static void applyGeometry() {
+    float visible = openVisibility();
+    int height = std::max(1, heightShown > 0 ? (int)lroundf(heightShown) : contentHeight);
+    frameShown.apply(window, flyouts::frame(placement, visible, cardWidth, height, contentHeight, dpi), visible, !flyout.on);
+}
+static void wake() {
+    if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
+    frames.enable(true);
+}
+static void startClose() {
+    if (closing) return;
+    closing = true;
+    closingAt = nowMs();
+    wake();
+}
+static void relayout() {
+    contentHeight = measureHeight();
+    InvalidateRect(window, nullptr, FALSE);
+    wake();
+}
+// ---- Drawing ----------------------------------------------------------------------------------------------------------
+static void glyph(const ui::Canvas& c, wchar_t code, float cx, float cy, float size, D2D1_COLOR_F ink) {
+    const wchar_t* face = ui::icons::family(c.write);
+    if (!face) return;
+    float half = size * 1.3f;
+    RECT box{(LONG)lroundf(cx - half), (LONG)lroundf(cy - half), (LONG)lroundf(cx + half), (LONG)lroundf(cy + half)};
+    render::text(c.rt, c.write, std::wstring(1, code), box, face, size, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+}
+static D2D1_COLOR_F mix(D2D1_COLOR_F a, D2D1_COLOR_F b, float t) {
+    return D2D1::ColorF(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t);
+}
+// Eight dots on a circle with the brightest one going round: the same ring as the panel icon.
+static void ring(const ui::Canvas& c, float cx, float cy, float radius, float turns) {
+    ID2D1SolidColorBrush* dot = nullptr;
+    c.rt->CreateSolidColorBrush(c.accent(), &dot);
+    if (!dot) return;
+    int head = (int)(turns * 8.f) % 8;
+    for (int k = 0; k < 8; ++k) {
+        int behind = (head - k + 8) % 8;
+        dot->SetOpacity(behind == 0 ? 1.f : std::max(.12f, .85f - behind * .14f));
+        float angle = (float)k / 8.f * 6.2831853f - 1.5707963f;
+        c.rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + cosf(angle) * radius, cy + sinf(angle) * radius), 1.6f * style.s, 1.6f * style.s), dot);
+    }
+    render::release(dot);
+}
+static std::wstring agentName(const std::string& id) {
+    auto spec = agents::specById(id);
+    return agentfiles::wide(spec ? spec->name : "Agent");
+}
+static void drawRow(const ui::Canvas& c, int k, unsigned long long now) {
+    auto& r = records[k];
+    auto row = rowRect(k);
+    float s = style.s, amount = rowHot[k];
+    auto box = D2D1::RectF((float)row.left, (float)row.top + 2, (float)row.right, (float)row.bottom - 2);
+    bool waiting = r.state == agents::State::Waiting, working = r.state == agents::State::Working, done = r.state == agents::State::Done;
+    auto warn = render::color(style.warning);
+    if (waiting) c.fill(box, ui::radius::Base, render::color(style.warning, .16f + .06f * amount));
+    else if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Hover * amount));
+    float cy = (box.top + box.bottom) / 2, ix = box.left + px(20);
+    if (waiting) glyph(c, 0xE7BA, ix, cy, 16 * s, warn);
+    else if (working) ring(c, ix, cy, 7.5f * s, spin);
+    else if (done) glyph(c, 0xE930, ix, cy, 16 * s, c.accent());
+    else glyph(c, 0xE99A, ix, cy, 16 * s, c.fg(.55f));
+    float right = box.right - px(waiting ? 96 : 76);
+    RECT title{(LONG)(box.left + px(40)), (LONG)box.top + px(8), (LONG)right, (LONG)cy + px(2)};
+    RECT line{(LONG)(box.left + px(40)), (LONG)cy + px(1), (LONG)right, (LONG)box.bottom - px(6)};
+    auto ink = waiting ? mix(c.fg(), warn, .55f) : c.fg(.95f);
+    c.text(agentfiles::nameOf(r) + L"  ·  " + agentName(r.agent), title, ui::font::Paragraph, DWRITE_FONT_WEIGHT_MEDIUM, ink);
+    std::wstring second = agentfiles::wide(r.detail);
+    bool ru = tr::russian();
+    if (done) second = tr::pick(L"Finished ", L"Закончил ") + agents::durationText(r.since, now, ru) + (agents::durationText(r.since, now, ru) == (ru ? L"сейчас" : L"now") ? L"" : tr::pick(L" ago", L" назад"));
+    else if (second.empty()) second = waiting ? tr::pick(L"Waiting for your answer", L"Ждёт вашего ответа") : working ? tr::pick(L"Thinking", L"Думает") : tr::pick(L"Ready for a task", L"Готов к задаче");
+    else if (waiting) second = tr::pick(L"Asks: ", L"Спрашивает: ") + second;
+    c.text(second, line, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, waiting ? mix(c.fg(.7f), warn, .5f) : c.fg(.6f));
+    if (waiting) { // the "Open" button
+        auto o = openRect(k);
+        auto ob = D2D1::RectF((float)o.left, (float)o.top, (float)o.right, (float)o.bottom);
+        bool hot = hoverPart == Part::Open && hoverIndex == k, down = pressPart == Part::Open && pressIndex == k;
+        c.fill(ui::pressedBox(ob, down ? 1.f : 0.f, s), ui::radius::Base, render::color(style.warning, hot ? 1.f : .85f));
+        RECT label{o.left, o.top, o.right, o.bottom};
+        c.text(tr::pick(L"Open", L"Открыть"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(style.warning)),
+               DWRITE_TEXT_ALIGNMENT_CENTER);
+    } else { // a pill: for how long it works, or that it is done
+        std::wstring pill = working ? agents::durationText(r.since, now, ru) : done ? tr::pick(L"done", L"готово") : tr::pick(L"ready", L"готов");
+        float w = ui::measure(c.write, pill, style.face, ui::font::Caption * s) + px(16);
+        auto pb = D2D1::RectF(box.right - px(10) - w, cy - px(11), box.right - px(10), cy + px(11));
+        c.fill(pb, 99, done ? c.accent(.18f) : c.fg(.07f));
+        RECT label{(LONG)pb.left, (LONG)pb.top, (LONG)pb.right, (LONG)pb.bottom};
+        c.text(pill, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, done ? c.accent() : c.fg(.65f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+}
+static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
+    ui::Canvas c{rt, device.write, style};
+    float s = style.s;
+    auto now = agentfiles::fileTimeNow();
+    RECT title{px(18), px(4), r.right - px(130), px(HeaderH)};
+    c.text(tr::pick(L"AI agents", L"ИИ-агенты"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    int waiting = agents::waitingCount(records);
+    std::wstring count = records.empty() ? L""
+                         : waiting ? (tr::russian() ? L"ждут: " : L"waiting: ") + std::to_wstring(waiting)
+                                   : std::to_wstring(records.size()) + tr::pick(records.size() == 1 ? L" session" : L" sessions",
+                                                                                records.size() == 1 ? L" сессия" : records.size() < 5 ? L" сессии" : L" сессий");
+    RECT side{r.right - px(150), px(4), r.right - px(18), px(HeaderH)};
+    c.text(count, side, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, waiting ? render::color(style.warning) : c.fg(.5f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    if (records.empty()) {
+        RECT head{px(18), px(HeaderH) + px(14), r.right - px(18), px(HeaderH) + px(40)};
+        RECT hint{px(18), px(HeaderH) + px(40), r.right - px(18), px(HeaderH) + px(EmptyH) - px(8)};
+        bool any = std::any_of(connections.begin(), connections.end(), [](const Connection& x) { return x.on; });
+        c.text(any ? tr::pick(L"No sessions right now", L"Сейчас сессий нет") : tr::pick(L"Connect an agent below", L"Подключите агента ниже"), head,
+               ui::font::Paragraph, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        c.text(any ? tr::pick(L"Start a task in a connected agent: it shows here.", L"Начните задачу в подключённом агенте — она появится здесь.")
+                   : tr::pick(L"Then you see here what it does and when it needs you.", L"Тогда здесь будет видно, что он делает и когда ждёт вас."),
+               hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    for (int k = 0; k < (int)rowHot.size(); ++k) drawRow(c, k, now);
+    float ft = (float)footerTop();
+    ui::divider(c, 0, (float)r.right, ft);
+    if (connections.empty()) {
+        RECT none{px(18), (LONG)ft + px(6), r.right - px(18), (LONG)ft + px(6 + AgentRowDip)};
+        c.text(tr::pick(L"No supported agent found on this PC", L"На этом ПК нет поддерживаемых агентов"), none, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f));
+    }
+    for (int k = 0; k < (int)connections.size(); ++k) {
+        auto& cn = connections[k];
+        auto row = connectionRect(k);
+        float cy = row.top + px(AgentRowDip) / 2.f;
+        auto dot = render::color(cn.on ? style.accent : style.fg, cn.on ? 1.f : .3f);
+        c.fill(D2D1::RectF(row.left + px(8), cy - px(4), row.left + px(16), cy + px(4)), 99, dot);
+        RECT name{row.left + px(26), (LONG)cy - px(12), row.right - px(130), (LONG)cy + px(12)};
+        c.text(agentfiles::wide(agents::specOf(cn.agent).name) + (cn.on ? tr::pick(L"  connected", L"  подключён") : L""), name, ui::font::Paragraph,
+               DWRITE_FONT_WEIGHT_NORMAL, cn.on ? c.fg(.9f) : c.fg(.6f));
+        auto l = linkRect(k);
+        auto lb = D2D1::RectF((float)l.left, (float)l.top, (float)l.right, (float)l.bottom);
+        float hot = k < (int)linkHot.size() ? linkHot[k] : 0.f;
+        bool down = pressPart == Part::Connect && pressIndex == k;
+        if (cn.on) {
+            if (hot > .01f) c.fill(ui::pressedBox(lb, down ? 1.f : 0.f, s), ui::radius::Base, c.fg(ui::alpha::Hover * hot));
+        } else
+            c.fill(ui::pressedBox(lb, down ? 1.f : 0.f, s), ui::radius::Base, c.accent(.85f + .15f * hot));
+        RECT label{l.left, l.top, l.right, l.bottom};
+        c.text(cn.on ? tr::pick(L"Disconnect", L"Отключить") : tr::pick(L"Connect", L"Подключить"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
+               cn.on ? c.fg(.6f) : render::color(skin::onAccent(style.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
+        if (!cn.note.empty()) {
+            RECT note{row.left + px(26), (LONG)cy + px(10), row.right - px(6), (LONG)cy + px(30)};
+            c.text(cn.note, note, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
+        }
+    }
+}
+static void draw() {
+    RECT r;
+    GetClientRect(window, &r);
+    if (flyout.on) {
+        auto rt = flyout.begin(device, window, std::clamp(openVisibility(), 0.f, 1.f), style.bg, style.s);
+        if (!rt) return;
+        drawContent(rt, r);
+        flyout.end();
+        return;
+    }
+    auto rt = target.begin(device, window);
+    if (!rt) return;
+    ui::Canvas c{rt, device.write, style};
+    rt->Clear(render::color(style.bg));
+    ui::card(c, render::rect(r));
+    drawContent(rt, r);
+    target.end();
+}
+static void step() {
+    double now = nowMs();
+    float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
+    lastTick = now;
+    bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
+    for (int k = 0; k < (int)rowHot.size(); ++k)
+        busy |= ui::approach(rowHot[k], (hoverPart == Part::Row || hoverPart == Part::Open) && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
+    for (int k = 0; k < (int)linkHot.size(); ++k) busy |= ui::approach(linkHot[k], hoverPart == Part::Connect && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
+    bool anyWorking = std::any_of(records.begin(), records.end(), [](const agents::Record& r) { return r.state == agents::State::Working; });
+    if (anyWorking && !ui::reducedMotion()) {
+        spin += dt * .9f;
+        busy = true;
+    }
+    float goal = (float)contentHeight;
+    heightShown = ui::reducedMotion() ? goal : heightShown + (goal - heightShown) * (1.f - expf(-16.f * dt));
+    if (fabsf(heightShown - goal) < .6f) heightShown = goal;
+    busy |= heightShown != goal;
+    applyGeometry();
+    InvalidateRect(window, nullptr, FALSE);
+    if (ui::popupGone(openedAt, closingAt, closing, now)) {
+        DestroyWindow(window);
+        return;
+    }
+    if (!busy) {
+        frames.enable(false);
+        lastTick = 0;
+    }
+}
+static void activate(Part part, int index) {
+    if ((part == Part::Row || part == Part::Open) && index >= 0 && index < (int)records.size()) {
+        agentfiles::show(records[index]);
+        startClose();
+    } else if (part == Part::Connect && index >= 0 && index < (int)connections.size()) {
+        auto& cn = connections[index];
+        bool on = !cn.on;
+        bool ok = agentfiles::connect(cn.agent, on, agentfiles::hookProgram((const void*)&configPath));
+        cn.on = agentfiles::connected(cn.agent);
+        if (!ok) cn.note = tr::pick(L"Could not change its settings file", L"Не удалось изменить файл настроек");
+        else if (on && cn.agent == agents::Agent::Codex) cn.note = tr::pick(L"Codex asks once to trust the hooks: confirm in /hooks", L"Codex один раз спросит, доверять ли хукам: подтвердите в /hooks");
+        else if (on) cn.note = tr::pick(L"Works for sessions started from now on", L"Работает для сессий, начатых с этого момента");
+        else cn.note.clear();
+        relayout();
+    }
+}
+static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    switch (message) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            draw();
+            EndPaint(w, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND: return 1;
+        case WM_TIMER:
+            if (a == AnimTimer) {
+                frames.ack();
+                step();
+            } else if (a == DataTimer && !closing) {
+                load();
+                relayout();
+            }
+            return 0;
+        case WM_MOUSEMOVE: {
+            Part part;
+            int index;
+            hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), part, index);
+            if (part != hoverPart || index != hoverIndex) {
+                hoverPart = part;
+                hoverIndex = index;
+                SetCursor(LoadCursorW(nullptr, part == Part::None ? IDC_ARROW : IDC_HAND));
+                wake();
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_SETCURSOR:
+            if (LOWORD(b) == HTCLIENT) {
+                SetCursor(LoadCursorW(nullptr, hoverPart == Part::None ? IDC_ARROW : IDC_HAND));
+                return TRUE;
+            }
+            break;
+        case WM_MOUSELEAVE:
+            hoverPart = Part::None;
+            hoverIndex = -1;
+            wake();
+            return 0;
+        case WM_LBUTTONDOWN:
+            hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), pressPart, pressIndex);
+            SetCapture(w);
+            wake();
+            return 0;
+        case WM_LBUTTONUP: {
+            if (GetCapture() == w) ReleaseCapture();
+            Part part;
+            int index;
+            hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), part, index);
+            bool same = part == pressPart && index == pressIndex;
+            pressPart = Part::None;
+            pressIndex = -1;
+            wake();
+            if (same) activate(part, index); // the press rule: acts on release over the same target
+            return 0;
+        }
+        case WM_KEYDOWN:
+            if (a == VK_ESCAPE) startClose();
+            return 0;
+        case WM_ACTIVATE:
+            if (LOWORD(a) == WA_INACTIVE) {
+                if (activated) startClose();
+            } else
+                activated = true;
+            return 0;
+        case WM_MOUSEACTIVATE: return MA_ACTIVATE;
+        case WM_CLOSE: startClose(); return 0;
+        case WM_DESTROY:
+            frames.stop();
+            KillTimer(w, DataTimer);
+            flyout.detach();
+            render::release(target.target);
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(w, message, a, b);
+}
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    crash::install(L"NotNowAgents", &configPath);
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    wchar_t path[32768];
+    GetModuleFileNameW(nullptr, path, 32768);
+    configPath = path;
+    configPath.resize(configPath.find_last_of(L"\\/"));
+    configPath += L"\\notnow.ini";
+    int argc = 0;
+    auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (args) {
+        for (int i = 1; i < argc; ++i) {
+            if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
+            else if (!wcscmp(args[i], L"--anchor") && i + 2 < argc) {
+                anchorX = _wtoi(args[++i]);
+                anchorY = _wtoi(args[++i]);
+                anchored = true;
+            }
+        }
+        LocalFree(args);
+    }
+    if (auto open = FindWindowW(L"NotNow.AgentsCard", nullptr)) { // a second click on the icon closes the card
+        PostMessageW(open, WM_CLOSE, 0, 0);
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 0;
+    }
+    tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    target.software = true;
+    WNDCLASSW wc{};
+    wc.hInstance = instance;
+    wc.lpfnWndProc = proc;
+    wc.lpszClassName = L"NotNow.AgentsCard";
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    RegisterClassW(&wc);
+    bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready();
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), wc.lpszClassName,
+                             tr::pick(L"NotNow Shell — AI agents", L"NotNow Shell — ИИ-агенты"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+    if (!window) {
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 1;
+    }
+    dpi = GetDpiForWindow(window);
+    style.init(configPath.c_str(), dpi);
+    if (glassOn) flyout.enable(window, style.bg);
+    cardWidth = px(CardW);
+    DWORD corner = ui::radius::windowCorners();
+    DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
+    COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
+    if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border));
+    load();
+    contentHeight = measureHeight();
+    heightShown = (float)contentHeight;
+    placement = flyouts::placeNow(configPath.c_str(), anchored, POINT{anchorX, anchorY}, cardWidth, dpi);
+    openedAt = nowMs();
+    applyGeometry();
+    ShowWindow(window, SW_SHOWNA);
+    SetForegroundWindow(window);
+    SetTimer(window, DataTimer, 1000, nullptr);
+    wake();
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}

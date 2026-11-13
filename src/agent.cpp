@@ -47,11 +47,19 @@ static HWND typingWindow() {
     HWND w = GetForegroundWindow();
     return w ? GetAncestor(w, GA_ROOTOWNER) : nullptr;
 }
-static int hook(const std::string& stateName) {
+static void print(const std::string& text) {
+    if (text.empty()) return;
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD put = 0;
+    if (out && out != INVALID_HANDLE_VALUE) WriteFile(out, text.data(), (DWORD)text.size(), &put, nullptr);
+}
+static int hook(const std::string& stateName, const agents::AgentSpec& spec) {
+    print(agents::hookOutput(spec, stateName == "done" ? "Stop" : "")); // first: whatever happens below, the agent gets its answer
     std::string input = readInput();
     agents::Json event;
     if (!agents::parse(input, event) || event.type != agents::Json::Object) return 0;
-    auto session = agents::fileNameOf(agents::text(event, "session_id"));
+    auto info = agents::eventInfo(event, spec);
+    auto session = agents::fileNameOf(info.session);
     if (session.empty()) return 0;
     wchar_t base[MAX_PATH]{};
     if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH)) return 0;
@@ -69,26 +77,37 @@ static int hook(const std::string& stateName) {
     agents::Record record;
     bool known = agents::parseRecord(readFile(file), record);
     if (!known) record = {};
-    record.state = known ? agents::next(record.state, incoming, agents::text(event, "notification_type"), agents::text(event, "message")) : incoming;
-    auto folder = agents::text(event, "cwd");
-    if (!folder.empty()) record.folder = folder;
-    bool prompt = agents::text(event, "hook_event_name") == "UserPromptSubmit";
+    auto before = record.state;
+    record.state = known ? agents::next(record.state, incoming, info.notificationType, info.message) : incoming;
+    record.agent = spec.id;
+    if (!info.folder.empty()) record.folder = info.folder;
+    bool changed = !known || record.state != before;
+    if (!info.detail.empty() && (record.state != agents::State::Done || changed)) record.detail = info.detail;
+    if (record.state == agents::State::Done && changed) record.detail.clear(); // a finished turn shows when it finished, not the last tool
+    bool prompt = info.eventName == "UserPromptSubmit" || (stateName == "working" && before != agents::State::Working);
     if (prompt || !record.window || !IsWindow((HWND)(UINT_PTR)record.window))
         if (HWND w = typingWindow()) record.window = (unsigned long long)(UINT_PTR)w;
     FILETIME now;
     GetSystemTimeAsFileTime(&now);
     record.time = ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
+    if (changed || !record.since) record.since = record.time;
     writeAtomic(file, agents::format(record));
     return 0;
 }
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
+    auto ascii = [](const wchar_t* w) {
+        std::string s;
+        for (; *w; ++w) s += (char)(*w < 128 ? *w : '?');
+        return s;
+    };
     if (args && argc >= 3 && !wcscmp(args[1], L"--hook")) {
-        std::wstring state = args[2];
-        std::string name;
-        for (wchar_t c : state) name += (char)(c < 128 ? c : '?');
-        hook(name);
+        const agents::AgentSpec* spec = &agents::specOf(agents::Agent::Claude);
+        for (int i = 3; i + 1 < argc; ++i)
+            if (!wcscmp(args[i], L"--agent"))
+                if (auto found = agents::specById(ascii(args[i + 1]))) spec = found;
+        hook(ascii(args[2]), *spec);
     }
     if (args) LocalFree(args);
     return 0;
