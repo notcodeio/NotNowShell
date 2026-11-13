@@ -186,13 +186,11 @@ Welcome to NotNow Shell	Benvenuto in NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Una shell che si adatta a te: le finestre si dispongono da sole e tutto ciò che ti serve è a un tasto di distanza.
 Start typing and find anything: programs, files and settings.	Inizia a digitare e trova tutto: programmi, file e impostazioni.
 Panel	Pannello
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Il tuo pannello, le tue regole. Spostalo, allargalo, nascondine delle parti. Modificalo come preferisci.
 Right-click → Edit panel	Clic destro → Modifica pannello
 Themes	Temi
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Cambia i colori di tutto con un clic: temi pronti o i colori dello sfondo.
 Settings → Appearance	Impostazioni → Aspetto
 Always at hand	Sempre a portata di mano
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Anteprima rapida: premi Spazio su un file e lo hai davanti.\nSnipping: screenshot, GIF e registrazione dello schermo.\nAppunti: tutto ciò che hai copiato, con Win+V.
 Find and start anything	Trova e avvia qualsiasi cosa
 WHAT NOTNOW CAN DO	COSA SA FARE NOTNOW
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nulla nella guida modifica i tuoi file o le tue finestre. Puoi riaprirla dal menu del pannello o da Impostazioni, Informazioni.
@@ -202,13 +200,11 @@ VERSION 	VERSIONE
 GESTURES	GESTI
 KEYS	TASTI
 SETTINGS	IMPOSTAZIONI
-All settings of this section…	Tutte le impostazioni di questa sezione…
 Start	Inizia
 Next: 	Avanti:
 Done	Fine
 Close	Chiudi
 Start tiling	Attiva tiling
-All settings…	Tutte le impostazioni…
 on	attivo
 off	disattivo
 Material (wallpaper)	Material (dallo sfondo)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	Programmi, desktop, area di not
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Il pannello mostra i programmi in esecuzione e aggiunti, i desktop e l'area di notifica. Passa il mouse su un pulsante per vedere l'anteprima dal vivo della finestra; più finestre dello stesso programma possono condividere un pulsante. Una barra sottile sotto il pulsante indica che il programma è occupato. Il pannello è tuo da personalizzare: dimensioni, angoli, trasparenza, lato dello schermo e ogni sua parte si possono cambiare.
 Point at a button: a preview of the window opens above it.	Passa il mouse su un pulsante: sopra si apre l'anteprima della finestra.
 Click the button of the active window to minimize it.	Fai clic sul pulsante della finestra attiva per ridurla a icona.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Fai clic destro su uno spazio vuoto del pannello e scegli Modifica pannello: trascina le sue parti, cambia l'aspetto, il lato e ciò che mostra.
 Point at a button to see the window.	Passa il mouse su un pulsante per vedere la finestra.
 Windows of one program share a single button.	Le finestre di un programma condividono un solo pulsante.
 A click on the button of the active window minimizes it.	Un clic sul pulsante della finestra attiva la riduce a icona.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	Questo non è un file di impostazioni di NotN
 Could not write the settings file	Impossibile scrivere il file delle impostazioni
 Help	Guida
 Your settings	Le tue impostazioni
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Anteprima rapida: premi Spazio su un file e lo hai davanti.\nSnipping: screenshot, GIF e registrazione dello schermo.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Il tuo pannello, le tue regole: spostalo su qualsiasi bordo, allungalo, nascondi le icone, raggruppale in isole, scegli font e colori.
+YOUR PANEL, YOUR WAY	IL TUO PANNELLO, A TUO MODO
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Fai clic destro su uno spazio vuoto del pannello e scegli «Modifica pannello». Tutto il resto si fa lì e il risultato si vede subito.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Sposta il pannello su qualsiasi bordo dello schermo, allungalo su tutto il bordo o adattalo al contenuto, imposta la distanza dal bordo.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Trascina le parti lungo la barra (logo, desktop, programmi, area di notifica, orologio) e fai clic su una parte per nasconderla o mostrarla.
+Floating islands: the bar falls apart into separate floating plates.	Isole fluttuanti: la barra si divide in piastre fluttuanti separate.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Isola degli agenti IA: cosa fanno i tuoi agenti; si attiva nell’editor.
+Your own font and colours for the panel are in Settings → Panel.	Font e colori del pannello si trovano in Impostazioni → Pannello.
+Off for now: turn it on with the button below or in Settings → Laboratory.	Per ora disattivato: attivalo con il pulsante qui sotto o in Impostazioni → Laboratorio.
+Use NotNow screenshots	Usa gli screenshot di NotNow
+Turn on clipboard history	Attiva la cronologia degli appunti

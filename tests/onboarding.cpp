@@ -98,7 +98,7 @@ static void pages(const std::wstring& exeFolder) {
     st.contrast = false;
     st.accent = RGB(10, 20, 30);
     st.switchOn = RGB(40, 50, 60);
-    check(look::plaque(st, 2) != look::plaque(st, 3), "neighbouring plaques differ");
+    check(look::plaque(st, 2) == st.accent && look::plaque(st, 3) == st.accent, "every plaque uses the theme accent (as the settings window)");
     // the news file ships next to the exe
     auto text = readText(newsPath(exeFolder));
     check(!parseNews(text).empty(), "the shipped what's-new file has a release");

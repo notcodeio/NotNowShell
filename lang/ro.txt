@@ -186,13 +186,11 @@ Welcome to NotNow Shell	Bun venit la NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Un shell care se adaptează la dvs.: ferestrele se așază singure, iar tot ce vă trebuie e la o tastă distanță.
 Start typing and find anything: programs, files and settings.	Începeți să tastați și găsiți orice: programe, fișiere și setări.
 Panel	Panou
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Panoul dvs., regulile dvs. Mutați-l, întindeți-l, ascundeți părți din el. Editați-l cum doriți.
 Right-click → Edit panel	Clic dreapta → Editează panoul
 Themes	Teme
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Recolorați totul dintr-un clic: teme gata făcute sau culorile fundalului.
 Settings → Appearance	Setări → Aspect
 Always at hand	Mereu la îndemână
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Previzualizare rapidă: apăsați Space pe un fișier și îl aveți în față.\nNoțiuni de decupare: capturi, GIF-uri și înregistrare de ecran.\nClipboard: tot ce ați copiat, pe Win+V.
 Find and start anything	Găsiți și porniți orice
 WHAT NOTNOW CAN DO	CE POATE FACE NOTNOW
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nimic din ghid nu atinge fișierele sau ferestrele dvs. Deschideți-l din nou din meniul panoului sau din Setări, Despre.
@@ -202,13 +200,11 @@ VERSION 	VERSIUNEA
 GESTURES	GESTURI
 KEYS	TASTE
 SETTINGS	SETĂRI
-All settings of this section…	Toate setările acestei secțiuni…
 Start	Start
 Next: 	Următorul:
 Done	Gata
 Close	Închide
 Start tiling	Pornește mozaicul
-All settings…	Toate setările…
 on	activat
 off	dezactivat
 Material (wallpaper)	Material (după fundal)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	Programe, spații de lucru, zon
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panoul arată programele rulate și fixate, spațiile de lucru și zona de notificare. Treceți cu mouse-ul peste butonul unui program pentru o previzualizare live a ferestrei; mai multe ferestre ale aceluiași program pot partaja un buton. O bară subțire sub buton înseamnă că programul e ocupat. Panoul se modelează după dorință: dimensiunea, colțurile, transparența, marginea ecranului și fiecare parte din el pot fi schimbate.
 Point at a button: a preview of the window opens above it.	Treceți peste un buton: deasupra lui se deschide o previzualizare a ferestrei.
 Click the button of the active window to minimize it.	Faceți clic pe butonul ferestrei active pentru a o minimiza.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Faceți clic dreapta pe un loc gol de pe panou și alegeți Editează panoul: trageți părțile, schimbați aspectul, marginea și ce afișează.
 Point at a button to see the window.	Treceți peste un buton pentru a vedea fereastra.
 Windows of one program share a single button.	Ferestrele unui program partajează un singur buton.
 A click on the button of the active window minimizes it.	Un clic pe butonul ferestrei active o minimizează.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	Acesta nu este un fișier de setări NotNow
 Could not write the settings file	Fișierul de setări nu a putut fi scris
 Help	Ajutor
 Your settings	Setările tale
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Previzualizare rapidă: apăsați Space pe un fișier și îl aveți în față.\nNoțiuni de decupare: capturi, GIF-uri și înregistrare de ecran.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panoul tău, regulile tale: mută-l la orice margine, întinde-l, ascunde pictograme, grupează-le în insule, alege fontul și culorile tale.
+YOUR PANEL, YOUR WAY	PANOUL TĂU, CUM VREI TU
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Dă clic dreapta pe un loc liber al panoului și alege „Editare panou”. Tot ce urmează se face acolo, iar rezultatul se vede imediat.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Mută panoul la orice margine a ecranului, întinde-l pe toată marginea sau potrivește-l conținutului, stabilește distanța față de margine.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Trage părțile de-a lungul barei (logo, desktopuri, programe, zona de notificare, ceas) și dă clic pe o parte ca să o ascunzi sau să o arăți.
+Floating islands: the bar falls apart into separate floating plates.	Insule plutitoare: bara se desparte în plăci plutitoare separate.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Insula agenților AI: ce fac agenții tăi; se pornește în editor.
+Your own font and colours for the panel are in Settings → Panel.	Fontul și culorile proprii ale panoului sunt în Setări → Panou.
+Off for now: turn it on with the button below or in Settings → Laboratory.	Momentan oprit: pornește-l cu butonul de mai jos sau din Setări → Laborator.
+Use NotNow screenshots	Folosește capturile NotNow
+Turn on clipboard history	Pornește istoricul clipboardului

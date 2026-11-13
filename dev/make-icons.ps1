@@ -12,7 +12,6 @@ $apps = @(
   @('NotNowKeys',       0xE765, '6F86B0', '46577F'),
   @('NotNowQuick',      0xE9E9, '3CC9B5', '1E8F8F'),
   @('NotNowMixer',      0xE767, 'F06FA0', 'C23B7A'),
-  @('NotNowOnboarding', 0xE897, '55B6F2', '2D84C8'),
   @('NotNowOverview',   0xE7C4, 'A06BF0', '6B3FC2'),
   @('NotNowPeek',       0xE7B3, '5FCB7B', '2E9A52'),
   @('NotNowSnip',       0xE8C6, 'EF5B6B', 'B02848'),

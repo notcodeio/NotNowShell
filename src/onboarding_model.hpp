@@ -33,6 +33,12 @@ struct Section {
     std::vector<Line> gestures;
     std::vector<Key> keys;
     std::vector<Setting> fields;
+    std::vector<Line> ownWay; // an extra card "your panel, your way" before the keys (the panel page only)
+};
+// The one thing a page can switch on for you (the primary button of the footer, shown only while it is off).
+struct Action {
+    const wchar_t *id, *section, *key;
+    Line label;
 };
 inline const wchar_t* groupName(int group) {
     static const wchar_t* en[] = {L"WINDOWS", L"PANEL AND LAUNCH", L"TOOLS"};
@@ -108,12 +114,19 @@ inline const std::vector<Section>& sections() {
          {L"The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.",
           L"Панель показывает запущенные и закреплённые программы, рабочие столы и значки уведомлений. Наведите курсор на кнопку программы, и появится живой предпросмотр её окна. Несколько окон одной программы могут делить одну кнопку. Полоска под кнопкой значит, что программа занята. Панель можно настроить под себя: размер, углы, прозрачность, край экрана и каждую часть на ней."},
          {{L"Point at a button: a preview of the window opens above it.", L"Наведите курсор на кнопку: над ней откроется предпросмотр окна."},
-          {L"Click the button of the active window to minimize it.", L"Нажмите кнопку активного окна, чтобы свернуть его."},
-          {L"Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.",
-           L"Нажмите правой кнопкой на пустое место панели и выберите «Редактировать панель»: перетаскивайте части, меняйте вид, край экрана и что на ней видно."}},
+          {L"Click the button of the active window to minimize it.", L"Нажмите кнопку активного окна, чтобы свернуть его."}},
          {{L"Open the settings", L"Открыть настройки", L"settings", L"Mod+S"},
           {L"Show all windows at once", L"Показать все окна сразу", L"overview", L"Mod+Tab"}},
-         {{L"mouse", L"taskPreview", L"Point at a button to see the window.", L"Наведите курсор на кнопку, чтобы увидеть окно."}, {L"mouse", L"taskGroup", L"Windows of one program share a single button.", L"Окна одной программы делят одну кнопку."}, {L"mouse", L"taskClickMinimize", L"A click on the button of the active window minimizes it.", L"Нажатие на кнопку активного окна сворачивает его."}, {L"mouse", L"taskAllSpaces", L"Show the windows of every workspace on the panel.", L"Показывать на панели окна всех рабочих столов."}, {L"keys", L"winNumbersTasks", L"Shortcuts with digits 1…9 press the first nine buttons of the panel.", L"Сочетания с цифрами 1…9 нажимают первые девять кнопок панели."}}},
+         {{L"mouse", L"taskPreview", L"Point at a button to see the window.", L"Наведите курсор на кнопку, чтобы увидеть окно."}, {L"mouse", L"taskGroup", L"Windows of one program share a single button.", L"Окна одной программы делят одну кнопку."}, {L"mouse", L"taskClickMinimize", L"A click on the button of the active window minimizes it.", L"Нажатие на кнопку активного окна сворачивает его."}, {L"mouse", L"taskAllSpaces", L"Show the windows of every workspace on the panel.", L"Показывать на панели окна всех рабочих столов."}, {L"keys", L"winNumbersTasks", L"Shortcuts with digits 1…9 press the first nine buttons of the panel.", L"Сочетания с цифрами 1…9 нажимают первые девять кнопок панели."}},
+         {{L"Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.",
+           L"Нажмите правой кнопкой на пустое место панели и выберите «Редактировать панель». Всё ниже делается там, результат виден сразу."},
+          {L"Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.",
+           L"Перенесите панель к любому краю экрана, растяните на весь край или сожмите по содержимому, задайте отступ от края."},
+          {L"Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.",
+           L"Перетаскивайте части по панели (логотип, столы, программы, значки, часы) и нажимайте на часть, чтобы скрыть или показать её."},
+          {L"Floating islands: the bar falls apart into separate floating plates.", L"Острова: панель распадается на отдельные парящие плашки."},
+          {L"AI agents island: what your coding agents are doing; switch it on in the editor.", L"Остров ИИ-агентов: что делают ваши агенты; включается в редакторе."},
+          {L"Your own font and colours for the panel are in Settings → Panel.", L"Свой шрифт и цвета панели — в «Настройки → Панель»."}}},
         {L"launcher", 1, 5, L"\uE721", Art::Launcher,
          {L"Search", L"Поиск и запуск"},
          {L"One search box for programs, files and sums.", L"Одно поле для программ, файлов и вычислений."},
@@ -121,8 +134,7 @@ inline const std::vector<Section>& sections() {
           L"Нажмите клавишу поиска, введите пару букв и нажмите Enter. Он находит программы, файлы и настройки, а ещё считает. Больше не нужно искать нужное по меню."},
          {},
          {{L"Open search", L"Открыть поиск", L"launcher", L"Mod+Space"},
-          {L"Run a command from search", L"Выполнить команду в поиске", L"run", L"Mod+R"},
-          {L"Open the clipboard history", L"Открыть историю буфера обмена", L"clipboard", L"Mod+V"}},
+          {L"Run a command from search", L"Выполнить команду в поиске", L"run", L"Mod+R"}},
          {{L"launcher", L"fileIndex", L"Find files on your disks by name.", L"Искать файлы на дисках по имени."}, {L"launcher", L"calculator", L"Type a sum and search gives the answer.", L"Введите пример, и поиск даст ответ."}, {L"launcher", L"storeApps", L"Find apps from the Microsoft Store too.", L"Находить и приложения из Microsoft Store."}, {L"launcher", L"history", L"Remember what you start and offer it first.", L"Запоминать, что вы запускаете, и предлагать это первым."}, {L"launcher", L"maxResults", L"How many results the list shows.", L"Сколько результатов показывает список."}}},
         {L"quick", 1, 4, L"\uE9E9", Art::Quick,
          {L"Quick settings", L"Быстрые настройки"},
@@ -162,6 +174,16 @@ inline const std::vector<Section>& sections() {
          {{L"Open the clipboard history", L"Открыть историю буфера обмена", L"clipboard", L"Mod+V"}},
          {{L"clipboard", L"enabled", L"NotNow keeps the history and opens it with its shortcut (Keys page).", L"NotNow хранит историю и открывает её своим сочетанием (страница «Клавиши»)."}, {L"clipboard", L"persist", L"Keep the history on the disk after you quit.", L"Оставлять историю на диске после выхода."}, {L"clipboard", L"limit", L"How many entries are kept.", L"Сколько записей хранится."}, {L"clipboard", L"days", L"Entries older than this many days are deleted.", L"Записи старше этого числа дней удаляются."}}}};
     return all;
+}
+// What a page can switch on for the user: tiling, NotNow's screenshot keys, the clipboard history. Null for every other page.
+inline const Action* actionOf(const wchar_t* id) {
+    static const Action all[] = {
+        {L"tiling", L"windows", L"tiling", {L"Start tiling", L"Включить авто-раскладку"}},
+        {L"snip", L"snip", L"hotkeys", {L"Use NotNow screenshots", L"Включить снимки NotNow"}},
+        {L"clipboard", L"clipboard", L"enabled", {L"Turn on clipboard history", L"Включить историю буфера"}}};
+    for (auto& a : all)
+        if (!wcscmp(a.id, id)) return &a;
+    return nullptr;
 }
 inline int pageCount() { return FirstSection + (int)sections().size(); }
 inline const Section* sectionOf(int page) {

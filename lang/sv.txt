@@ -186,13 +186,11 @@ Welcome to NotNow Shell	Välkommen till NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Ett skal som anpassar sig efter dig: fönstren hamnar på plats av sig själva, och allt du behöver är en tangent bort.
 Start typing and find anything: programs, files and settings.	Börja skriva och hitta allt: program, filer och inställningar.
 Panel	Panel
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Din panel, dina regler. Flytta den, dra ut den, dölj delar av den. Redigera den som du vill.
 Right-click → Edit panel	Högerklicka → Redigera panel
 Themes	Teman
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Byt alla färger med ett klick: färdiga teman eller färgerna från ditt bakgrundsbild.
 Settings → Appearance	Inställningar → Utseende
 Always at hand	Alltid till hands
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Snabbvisning: tryck på Space på en fil så har du den framför dig.\nSax: skärmbilder, GIF och skärminspelning.\nUrklipp: allt du kopierat, på Win+V.
 Find and start anything	Hitta och starta vad som helst
 WHAT NOTNOW CAN DO	VAD NOTNOW KAN GÖRA
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Ingenting i guiden rör dina filer eller fönster. Öppna den igen från panelmenyn eller från Inställningar, Om.
@@ -202,13 +200,11 @@ VERSION 	VERSION
 GESTURES	GESTER
 KEYS	TANGENTER
 SETTINGS	INSTÄLLNINGAR
-All settings of this section…	Alla inställningar i det här avsnittet…
 Start	Starta
 Next: 	Nästa:
 Done	Klart
 Close	Stäng
 Start tiling	Starta tiling
-All settings…	Alla inställningar…
 on	på
 off	av
 Material (wallpaper)	Material (bakgrund)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	Program, skrivbord, systemfält
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panelen visar dina körande och fästa program, skrivborden och systemfältet. Peka på en programknapp för att se en live-förhandsvisning av dess fönster; flera fönster från ett program kan dela en knapp. Ett tunt streck under en knapp betyder att programmet är upptaget. Panelen kan du forma själv: storlek, hörn, transparens, skärmkant och varje del på den kan ändras.
 Point at a button: a preview of the window opens above it.	Peka på en knapp: en förhandsvisning av fönstret öppnas ovanför.
 Click the button of the active window to minimize it.	Klicka på det aktiva fönstrets knapp för att minimera det.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Högerklicka på en tom plats på panelen och välj Redigera panel: dra delarna, ändra utseendet, kanten och vad som visas.
 Point at a button to see the window.	Peka på en knapp för att se fönstret.
 Windows of one program share a single button.	Fönster från ett program delar en knapp.
 A click on the button of the active window minimizes it.	Ett klick på det aktiva fönstrets knapp minimerar det.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	Det här är inte en NotNow-inställningsfil
 Could not write the settings file	Det gick inte att skriva inställningsfilen
 Help	Hjälp
 Your settings	Dina inställningar
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Snabbvisning: tryck på Space på en fil så har du den framför dig.\nSax: skärmbilder, GIF och skärminspelning.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Din panel, dina regler: flytta den till valfri kant, sträck ut den, dölj ikoner, gruppera dem i öar, välj eget typsnitt och egna färger.
+YOUR PANEL, YOUR WAY	DIN PANEL, PÅ DITT SÄTT
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Högerklicka på en tom plats på panelen och välj ”Redigera panelen”. Allt nedan görs där och du ser resultatet direkt.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Flytta panelen till valfri skärmkant, sträck ut den över hela kanten eller anpassa den efter innehållet och ställ in avståndet från kanten.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Dra delarna längs fältet (logotyp, skrivbord, program, systemfält, klocka) och klicka på en del för att dölja eller visa den.
+Floating islands: the bar falls apart into separate floating plates.	Flytande öar: fältet delas upp i separata flytande plattor.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Ö för AI-agenter: vad dina agenter gör; slås på i redigeraren.
+Your own font and colours for the panel are in Settings → Panel.	Eget typsnitt och egna färger för panelen finns i Inställningar → Panel.
+Off for now: turn it on with the button below or in Settings → Laboratory.	Av för tillfället: slå på med knappen nedan eller i Inställningar → Laboratorium.
+Use NotNow screenshots	Använd NotNow-skärmbilder
+Turn on clipboard history	Slå på urklippshistorik

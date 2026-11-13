@@ -186,13 +186,11 @@ Welcome to NotNow Shell	NotNow Shell'e hoş geldiniz
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Size uyum sağlayan bir kabuk: pencereler kendiliğinden yerine oturur, ihtiyacınız olan her şey tek tuş uzağınızda.
 Start typing and find anything: programs, files and settings.	Yazmaya başlayın, her şeyi bulun: programlar, dosyalar ve ayarlar.
 Panel	Panel
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Panel sizin, kurallar sizin. Taşıyın, uzatın, parçalarını gizleyin. Dilediğiniz gibi düzenleyin.
 Right-click → Edit panel	Sağ tık → Paneli düzenle
 Themes	Temalar
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Her şeyi tek tıkla yeniden renklendirin: hazır temalar veya duvar kâğıdınızın renkleri.
 Settings → Appearance	Ayarlar → Görünüm
 Always at hand	Her zaman elinizin altında
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Hızlı önizleme: bir dosyada Boşluk'a basın, gözünüzün önünde.\nKesme aracı: ekran görüntüsü, GIF ve ekran kaydı.\nPano: kopyaladığınız her şey, Win+V ile.
 Find and start anything	Her şeyi bulun ve başlatın
 WHAT NOTNOW CAN DO	NOTNOW NELER YAPAR
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Kılavuz dosyalarınıza veya pencerelerinize dokunmaz. Panel menüsünden veya Ayarlar'daki Hakkında bölümünden yeniden açabilirsiniz.
@@ -202,13 +200,11 @@ VERSION 	SÜRÜM
 GESTURES	hareketler
 KEYS	TUŞLAR
 SETTINGS	AYARLAR
-All settings of this section…	Bu bölümün tüm ayarları…
 Start	Başla
 Next: 	Sonraki:
 Done	Bitti
 Close	Kapat
 Start tiling	Döşemeyi başlat
-All settings…	Tüm ayarlar…
 on	açık
 off	kapalı
 Material (wallpaper)	Material (duvar kâğıdı)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	Programlar, çalışma alanlar�
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panel, çalışan ve sabitlenmiş programları, çalışma alanlarını ve tepsiyi gösterir. Bir program düğmesine gelince penceresinin canlı önizlemesi açılır; bir programın birden çok penceresi tek düğmeyi paylaşabilir. Düğmenin altındaki ince çizgi programın meşgul olduğunu gösterir. Panel size göre şekillenir: boyutu, köşeleri, saydamlığı, ekran kenarı ve üzerindeki her parça değiştirilebilir.
 Point at a button: a preview of the window opens above it.	Bir düğmeye gelin: üzerinde pencere önizlemesi açılır.
 Click the button of the active window to minimize it.	Etkin pencerenin düğmesine tıklayarak küçültün.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Panelde boş bir yere sağ tıklayıp Paneli düzenle'yi seçin: parçaları sürükleyin, görünümü, kenarı ve gösterilenleri değiştirin.
 Point at a button to see the window.	Pencereyi görmek için düğmeye gelin.
 Windows of one program share a single button.	Bir programın pencereleri tek düğmeyi paylaşır.
 A click on the button of the active window minimizes it.	Etkin pencerenin düğmesine tıklamak onu küçültür.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	Bu bir NotNow ayar dosyası değil
 Could not write the settings file	Ayar dosyası yazılamadı
 Help	Yardım
 Your settings	Ayarlarınız
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Hızlı önizleme: bir dosyada Boşluk'a basın, gözünüzün önünde.\nKesme aracı: ekran görüntüsü, GIF ve ekran kaydı.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panel senin, kurallar senin: istediğin kenara taşı, uzat, simgeleri gizle, adalar halinde grupla, kendi yazı tipini ve renklerini seç.
+YOUR PANEL, YOUR WAY	PANELİNİZ, SİZİN TARZINIZ
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Panelde boş bir yere sağ tıklayıp “Paneli düzenle”yi seçin. Aşağıdakilerin hepsi orada yapılır, sonuç hemen görünür.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Paneli ekranın istediğiniz kenarına taşıyın, tüm kenara uzatın veya içeriğe göre daraltın, kenardan uzaklığı ayarlayın.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Parçaları çubuk boyunca sürükleyin (logo, masaüstleri, programlar, sistem tepsisi, saat) ve gizlemek ya da göstermek için bir parçaya tıklayın.
+Floating islands: the bar falls apart into separate floating plates.	Yüzen adalar: çubuk ayrı yüzen levhalara bölünür.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Yapay zekâ ajanları adası: ajanlarınızın ne yaptığı; düzenleyicide açılır.
+Your own font and colours for the panel are in Settings → Panel.	Panelin kendi yazı tipi ve renkleri Ayarlar → Panel içindedir.
+Off for now: turn it on with the button below or in Settings → Laboratory.	Şimdilik kapalı: aşağıdaki düğmeyle veya Ayarlar → Laboratuvar içinde açın.
+Use NotNow screenshots	NotNow ekran görüntülerini kullan
+Turn on clipboard history	Pano geçmişini aç

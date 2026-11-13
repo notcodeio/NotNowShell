@@ -186,13 +186,11 @@ Welcome to NotNow Shell	NotNow Shell에 오신 것을 환영합니다
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	사용자에게 맞춰지는 셸: 창이 알아서 제자리를 찾고, 필요한 모든 기능이 키 하나로 가까이에 있습니다.
 Start typing and find anything: programs, files and settings.	입력만 시작하면 프로그램, 파일, 설정 등 무엇이든 찾을 수 있습니다.
 Panel	패널
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	패널은 원하는 대로. 옮기고, 늘리고, 일부를 숨기는 등 마음대로 편집하세요.
 Right-click → Edit panel	오른쪽 클릭 → 패널 편집
 Themes	테마
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	클릭 한 번으로 모든 색을 바꿉니다. 기본 제공 테마 또는 배경 화면 색을 사용하세요.
 Settings → Appearance	설정 → 모양
 Always at hand	항상 가까이에
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	빠른 미리 보기: 파일에서 Space를 누르면 바로 표시됩니다.\n캡처 도구: 스크린샷, GIF, 화면 녹화.\n클립보드: 복사한 모든 항목을 Win+V로 확인합니다.
 Find and start anything	무엇이든 찾아서 실행
 WHAT NOTNOW CAN DO	NOTNOW 기능
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	이 안내는 파일이나 창에 영향을 주지 않습니다. 패널 메뉴 또는 설정의 정보에서 다시 열 수 있습니다.
@@ -202,13 +200,11 @@ VERSION 	버전
 GESTURES	제스처
 KEYS	키
 SETTINGS	설정
-All settings of this section…	이 섹션의 모든 설정…
 Start	시작
 Next: 	다음:
 Done	완료
 Close	닫기
 Start tiling	타일링 시작
-All settings…	모든 설정…
 on	켬
 off	끔
 Material (wallpaper)	Material(배경 화면)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	프로그램, 작업 영역, �
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	패널에는 실행 중이거나 고정한 프로그램, 작업 영역, 트레이가 표시됩니다. 프로그램 단추를 가리키면 창의 실시간 미리 보기가 나타나며, 한 프로그램의 여러 창이 단추 하나를 공유할 수 있습니다. 단추 아래의 가는 막대는 프로그램이 작업 중임을 뜻합니다. 패널은 크기, 모서리, 투명도, 화면 위치, 각 구성 요소까지 원하는 대로 바꿀 수 있습니다.
 Point at a button: a preview of the window opens above it.	단추를 가리키면 위쪽에 창 미리 보기가 열립니다.
 Click the button of the active window to minimize it.	활성 창의 단추를 클릭하면 창이 최소화됩니다.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	패널의 빈 곳을 마우스 오른쪽 단추로 클릭하고 패널 편집을 선택하세요. 구성 요소를 끌어 옮기고 모양, 위치, 표시 항목을 바꿀 수 있습니다.
 Point at a button to see the window.	단추를 가리키면 창을 볼 수 있습니다.
 Windows of one program share a single button.	한 프로그램의 창이 단추 하나를 공유합니다.
 A click on the button of the active window minimizes it.	활성 창의 단추를 클릭하면 최소화됩니다.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	NotNow 설정 파일이 아닙니다
 Could not write the settings file	설정 파일을 쓸 수 없습니다
 Help	도움말
 Your settings	내 설정
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	빠른 미리 보기: 파일에서 Space를 누르면 바로 표시됩니다.\n캡처 도구: 스크린샷, GIF, 화면 녹화.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	내 패널, 내 규칙: 원하는 가장자리로 옮기고, 늘리고, 아이콘을 숨기고, 섬으로 묶고, 글꼴과 색을 직접 고르세요.
+YOUR PANEL, YOUR WAY	내 패널, 내 방식대로
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	패널의 빈 곳을 마우스 오른쪽 버튼으로 누르고 “패널 편집”을 선택하세요. 아래 모든 작업이 거기서 이루어지고 결과가 바로 보입니다.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	패널을 화면의 어느 가장자리로든 옮기고, 가장자리 전체로 늘리거나 내용에 맞게 줄이고, 가장자리와의 간격을 정하세요.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	막대를 따라 요소(로고, 데스크톱, 프로그램, 트레이, 시계)를 끌어 옮기고, 요소를 눌러 숨기거나 표시하세요.
+Floating islands: the bar falls apart into separate floating plates.	떠 있는 섬: 막대가 떨어져 있는 별도의 판들로 나뉩니다.
+AI agents island: what your coding agents are doing; switch it on in the editor.	AI 에이전트 섬: 에이전트가 하는 일을 보여 줍니다. 편집기에서 켭니다.
+Your own font and colours for the panel are in Settings → Panel.	패널 전용 글꼴과 색은 “설정 → 패널”에 있습니다.
+Off for now: turn it on with the button below or in Settings → Laboratory.	지금은 꺼져 있음: 아래 버튼이나 “설정 → 실험실”에서 켜세요.
+Use NotNow screenshots	NotNow 스크린샷 사용
+Turn on clipboard history	클립보드 기록 켜기
