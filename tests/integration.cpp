@@ -776,40 +776,26 @@ int wmain(int argc, wchar_t** argv) {
     CloseHandle(request.hThread);
     check(requestExit == 0, "settings CLI delivers request to running shell");
     check(until([] {
-              auto launcher = locate(L"NotNow.Launcher");
-              return launcher && IsWindowVisible(launcher) && GetPropW(launcher, L"NotNow.SettingsMode");
-          }), "settings CLI opens preferences inside launcher");
-    auto settings = locate(L"NotNow.Launcher");
+              auto window = locate(L"NotNow.SettingsWindow");
+              return window && IsWindowVisible(window) && GetPropW(window, L"NotNow.SettingsMode");
+          }), "settings CLI opens the settings window");
+    auto settings = locate(L"NotNow.SettingsWindow");
+    check(!IsWindowVisible(locate(L"NotNow.Launcher")), "settings are not inside the launcher any more");
+    check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 2, "the settings window opens on Appearance");
     IAccessible* externalSettings = nullptr;
     check(SUCCEEDED(AccessibleObjectFromWindow(settings, OBJID_CLIENT, IID_IAccessible, (void**)&externalSettings)) && externalSettings,
-          "external process retrieves settings accessibility from real launcher and core");
-    VARIANT section{}; section.vt = VT_I4; section.lVal = 1002; // row 2 of the root list is Windows and tiling (RootOrder; the themes left the list)
-    check(externalSettings->accDoDefaultAction(section) == S_OK &&
-              (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3,
-          "marshaled section action reaches actual settings page");
-    section.lVal = 1;
-    check(externalSettings->accDoDefaultAction(section) == S_OK &&
-              (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 1,
-          "marshaled back action returns to section list");
-    SendMessageW(settings, WM_ACTIVATE, WA_INACTIVE, 0);
-    SendMessageW(settings, WM_ACTIVATE, WA_ACTIVE, 0);
-    auto reactivatedAt = GetTickCount64();
-    check(until([&] { return GetTickCount64() - reactivatedAt >= 250 && IsWindowVisible(settings); }),
-          "reactivating preferences during fade cancels stale hide");
-    VARIANT reactivatedRole{}; section.lVal = 1003;
-    check(externalSettings->get_accState(section, &reactivatedRole) == S_OK && !(reactivatedRole.lVal & STATE_SYSTEM_UNAVAILABLE),
-          "reactivating page resumes actual accessibility actions");
+          "external process retrieves settings accessibility from real settings window and core");
     externalSettings->Release();
     check(!locate(L"NotNow.Settings") && !hasModule(child.dwProcessId, L"settings.dll"),
-          "settings have no separate native window or DLL");
+          "settings have no separate native window class or DLL");
+    SendMessageW(host, EV_COMMAND, ShowSettings, 0);
+    check(locate(L"NotNow.SettingsWindow") == settings, "a second open brings the same settings window forward");
+    SendMessageW(host, EV_COMMAND, ShowSettings, 2); // the learning window opens the section of its page: Windows and tiling
+    check(until([&] { return (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3; }), "a command opens the section it names");
     auto settingsKey = [&](UINT key) { SendMessageW(settings, WM_KEYDOWN, key, 0); };
     auto settingsText = [&](const wchar_t* value) {
         for (auto character = value; *character; ++character) SendMessageW(settings, WM_CHAR, *character, 0);
     };
-    check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 3,
-          "back to the section list leaves the cursor on the section that was open");
-    settingsKey(VK_RETURN);
-    check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3, "keyboard enters Windows preferences section");
     settingsKey(VK_DOWN); // tiling, then the gap number (the Snap toggle follows "Games float")
     check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 2, "the cursor stands on the gap row");
     settingsKey(VK_RETURN);
@@ -847,31 +833,19 @@ int wmain(int argc, wchar_t** argv) {
     settingsText(L"15");
     settingsKey(VK_RETURN);
     settingsKey(VK_ESCAPE);
-    check(GetPropW(settings, L"NotNow.SettingsMode") && (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 1,
-          "Escape in a preferences section returns to the section list");
-    settingsKey(VK_ESCAPE);
-    check(until([&] { return ini(config.c_str(), L"windows", L"gap") == L"15" && IsWindowVisible(settings) &&
-                             !GetPropW(settings, L"NotNow.SettingsMode"); }),
-          "returning to results flushes pending changes without closing launcher");
-    SendMessageW(host, EV_COMMAND, ShowSettings, 0);
-    settingsKey(VK_DOWN);
-    settingsKey(VK_DOWN); // Appearance, Panel, then Windows and tiling (the themes left the root list)
-    settingsKey(VK_RETURN);
-    settingsKey(VK_DOWN); // tiling, then the gap number
+    check(GetPropW(settings, L"NotNow.SettingsMode") && (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3 && IsWindowVisible(settings),
+          "Escape in a preferences section neither leaves it nor closes the window");
+    check(until([&] { return ini(config.c_str(), L"windows", L"gap") == L"15"; }), "the number committed before Escape is saved");
     settingsKey(VK_RETURN);
     settingsText(L"99");
     settingsKey(VK_ESCAPE);
-    check(GetPropW(settings, L"NotNow.SettingsMode") && (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3,
-          "Escape cancels an uncommitted edit and stays in the section");
-    settingsKey(VK_ESCAPE);
-    settingsKey(VK_ESCAPE);
     Sleep(350);
     pump();
-    check(!GetPropW(settings, L"NotNow.SettingsMode") && ini(config.c_str(), L"windows", L"gap") == L"15",
-          "Escape steps back to application results without the cancelled edit");
-    SendMessageW(host, EV_COMMAND, ShowSettings, 0);
-    for (int tab = 0; tab < 4; ++tab) settingsKey(VK_TAB); // the fourth page of the root list is Keys
-    check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 4, "Tab switches preferences sections");
+    check(GetPropW(settings, L"NotNow.SettingsMode") && (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3 &&
+              ini(config.c_str(), L"windows", L"gap") == L"15",
+          "Escape cancels an uncommitted edit and stays in the section");
+    SendMessageW(host, EV_COMMAND, ShowSettings, 3); // Keys
+    check(until([&] { return (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 4; }), "a command switches the section");
     settingsKey(VK_DOWN); // the emergency exit, the main key, then the search shortcut (block K: the emergency row comes first)
     settingsKey(VK_DOWN);
     auto originalLauncherKey = ini(config.c_str(), L"keys", L"launcher", L"Mod+Space");
@@ -882,14 +856,21 @@ int wmain(int argc, wchar_t** argv) {
     check(ini(config.c_str(), L"keys", L"launcher", L"Mod+Space") == originalLauncherKey,
           "shortcut conflict leaves live binding unchanged");
     settingsKey(VK_ESCAPE);
-    check((UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 1 &&
-              (UINT_PTR)GetPropW(settings, L"NotNow.SettingsSelected") == 4,
-          "Escape back to the section list keeps the cursor on the section that was open");
-    settingsKey(VK_ESCAPE);
-    check(!GetPropW(settings, L"NotNow.SettingsMode") && IsWindowVisible(settings),
-          "targeted Escape returns to application results");
-    SendMessageW(GetDlgItem(settings, 1), WM_KEYDOWN, VK_ESCAPE, 0);
-    check(until([&] { return !IsWindowVisible(settings); }), "second targeted Escape closes launcher");
+    PostMessageW(settings, WM_CLOSE, 0, 0);
+    check(until([&] { return !locate(L"NotNow.SettingsWindow"); }), "closing the settings window closes it for good");
+    // The Start menu tile starts NotNow again while it runs: the running one opens its settings window (Store review, item 4).
+    {
+        wchar_t plainCmd[] = L"NotNow.exe";
+        PROCESS_INFORMATION again{};
+        check(CreateProcessW(exe.c_str(), plainCmd, nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &again) != 0, "second plain start launched");
+        WaitForSingleObject(again.hProcess, 5000);
+        CloseHandle(again.hProcess);
+        CloseHandle(again.hThread);
+        check(until([] { auto window = locate(L"NotNow.SettingsWindow"); return window && IsWindowVisible(window); }),
+              "starting NotNow again without options opens the settings window of the running one");
+        PostMessageW(locate(L"NotNow.SettingsWindow"), WM_CLOSE, 0, 0);
+        check(until([] { return !locate(L"NotNow.SettingsWindow"); }), "the settings window of the second start closes");
+    }
     WritePrivateProfileStringW(L"appearance", L"panelPosition", L"bottom", config.c_str());
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
     check(until([&] {
@@ -915,10 +896,10 @@ int wmain(int argc, wchar_t** argv) {
     check(until([&] { return hasModule(child.dwProcessId, L"launcher.dll") && locate(L"NotNow.Launcher"); }),
           "live module enable loads launcher DLL");
     PostMessageW(host, EV_COMMAND, ShowSettings, 0);
-    check(until([] { return GetPropW(locate(L"NotNow.Launcher"), L"NotNow.SettingsMode") != nullptr; }),
+    check(until([] { return GetPropW(locate(L"NotNow.SettingsWindow"), L"NotNow.SettingsMode") != nullptr; }),
           "preferences reopen after launcher DLL reload");
     IAccessible* retainedSettings = nullptr;
-    check(SUCCEEDED(AccessibleObjectFromWindow(locate(L"NotNow.Launcher"), OBJID_CLIENT, IID_IAccessible, (void**)&retainedSettings)) && retainedSettings,
+    check(SUCCEEDED(AccessibleObjectFromWindow(locate(L"NotNow.SettingsWindow"), OBJID_CLIENT, IID_IAccessible, (void**)&retainedSettings)) && retainedSettings,
           "accessibility client retains interface across launcher unload");
     WritePrivateProfileStringW(L"modules", L"launcher", L"0", config.c_str());
     PostMessageW(host, EV_COMMAND, ReloadConfig, 0);
@@ -930,15 +911,15 @@ int wmain(int argc, wchar_t** argv) {
           "retained marshaled accessibility safely disconnects after DLL is absent");
     SysFreeString(retainedName);
     PostMessageW(host, EV_COMMAND, ShowSettings, 0);
-    check(until([] { return GetPropW(locate(L"NotNow.Launcher"), L"NotNow.SettingsMode") != nullptr; }),
+    check(until([] { return GetPropW(locate(L"NotNow.SettingsWindow"), L"NotNow.SettingsMode") != nullptr; }),
           "settings command loads launcher on demand when its module was disabled");
-    retainedSelf.lVal = 1001;
+    retainedSelf.lVal = 100;
     check(retainedSettings->accDoDefaultAction(retainedSelf) == CO_E_OBJNOTCONNECTED,
           "old accessibility client cannot operate reloaded launcher lifetime");
     retainedSettings->Release();
     WritePrivateProfileStringW(L"modules", L"launcher", L"1", config.c_str());
     SendMessageW(host, EV_COMMAND, ReloadConfig, 0);
-    PostMessageW(locate(L"NotNow.Launcher"), WM_CLOSE, 0, 0);
+    PostMessageW(locate(L"NotNow.SettingsWindow"), WM_CLOSE, 0, 0);
     WritePrivateProfileStringW(L"rule:wrong", L"process", L"not-this-process.exe", config.c_str());
     WritePrivateProfileStringW(L"rule:wrong", L"workspace", L"3", config.c_str());
     WritePrivateProfileStringW(L"rule:fixture", L"process", L"integration-tests.exe", config.c_str());

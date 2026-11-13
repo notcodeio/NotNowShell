@@ -90,7 +90,6 @@ static void requestFiles(const std::wstring& query, bool content = false) {
         delete work;
 }
 static void filter(bool keepSelection) {
-    if (settingsPage.active) { selectionHint.clear(); fitHeight(); return; }
     std::wstring preservedTarget;
     preservedTarget.swap(selectionHint);
     if (!keepSelection) preservedTarget.clear();
@@ -119,7 +118,9 @@ static void filter(bool keepSelection) {
         App web;
         web.special = 2;
         web.target = lq::webUrl(webPattern, raw.substr(2));
-        web.name = std::wstring(tr::pick(L"Search the web for ", L"Искать в сети: ")) + raw.substr(2);
+        // the row names the engine the query goes to ("Search Google: …"); a custom address has no name to show
+        web.name = (webEngineName.empty() ? std::wstring(tr::pick(L"Search the web for ", L"Искать в сети: "))
+                                          : std::wstring(tr::pick(L"Search ", L"Искать в ")) + webEngineName + L": ") + raw.substr(2);
         web.folded = searchFold(web.name);
         web.detail = tr::pick(L"Web search · Enter opens the browser", L"Веб-поиск · Enter открывает браузер");
         if (!web.target.empty()) specials.push_back(std::move(web));
@@ -163,7 +164,7 @@ static void filter(bool keepSelection) {
     auto query = searchFold(only ? std::wstring() : raw);
     int tabNow = tabKind();
     bool filesAllowed = tabNow == CatAll || tabNow == CatFiles;
-    bool wantFiles = fileSearch && !settingsPage.active && only != 4 && only != 5 && fileText.size() >= 2 && filesAllowed;
+    bool wantFiles = fileSearch && only != 4 && only != 5 && fileText.size() >= 2 && filesAllowed;
     bool wantContent = fileSearch && only == 5 && fileText.size() >= 2 && filesAllowed;
     bool recentView = false; // the Files tab with an empty box: files opened from here lately
     if (wantContent) {

@@ -1260,6 +1260,12 @@ Show all	Tampilkan semua
 Add preset or custom agent:	Pilih bawaan atau tambahkan sendiri:
 Copied: 	Disalin: 
 Restore removed	Pulihkan yang dihapus
+Search settings	Cari pengaturan
+Search 	Cari di 
+Web search engine	Mesin pencari web
+Privacy policy (opens the web page)	Kebijakan privasi (membuka halaman web)
+Licence	Lisensi
+Commercial software, all rights reserved	Perangkat lunak komersial, hak cipta dilindungi
 Agent name	Nama agen
 How the card and the panel call it	Nama ini tampil di kartu dan di panel
 Add	Tambah

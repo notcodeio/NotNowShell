@@ -10,13 +10,13 @@
 #include "ui_tooltip.hpp"
 #include "vsync.hpp"
 #include "ui_settings_page.hpp"
+#include "web_search.hpp"
 #include "ui_tiling_feedback.hpp"
 #include "ui_tiling_frame.hpp"
 #include "ui_tiling_groups.hpp"
 #include "tiling_memory_options.hpp"
 #include "file_index_client.hpp"
 #include "launcher_query.hpp"
-#include "winsettings_pages.hpp"
 #include "launcher_smart.hpp"
 #include "glass.hpp"
 #include "text_field.hpp"
@@ -93,7 +93,12 @@ static std::vector<size_t> results; // index into apps, then (>= apps.size()) in
 static std::vector<App> hits; // file index results for hitsQuery
 static std::vector<App> specials; // calculator, unit conversion and web search rows (listed first)
 static bool calculatorOn = true;
-static std::wstring webPattern = L"https://www.google.com/search?q=%s";
+static std::wstring webPattern = websearch::DefaultPattern, webEngineName = L"Google"; // [launcher] webEngine / webSearch (web_search.hpp)
+static void loadWebSearch() {
+    auto id = websearch::resolveId(ini(host.config, L"launcher", L"webEngine", L""), ini(host.config, L"launcher", L"webSearch", L""));
+    webPattern = websearch::patternFor(id, ini(host.config, L"launcher", L"webSearch", L""));
+    webEngineName = websearch::nameFor(id);
+}
 static std::wstring hitsQuery;
 static int maxResults = 9, dpi = 96;
 static render::Device device;
@@ -103,7 +108,6 @@ static ui::TilingGroups fallbackGroups{L"NotNow.LauncherGroupTabs"};
 static render::HwndTarget target;
 static std::wstring fontFace = L"Segoe UI";
 static std::wstring monoFont = L"Cascadia Mono"; // [appearance] monoFont: the hotkey badge
-static preferences::Page settingsPage;
 static int launcherOpacity = 100;
 // [launcher] iconShape=original|round|square|custom, iconRadius=0..50 (% of the icon size, custom only): corner radius as a fraction of the
 // icon edge, -1 = the icon as it is.
@@ -447,7 +451,6 @@ static void animStep() {
     float dt = (float)std::min(now - animLast, 50.0) / 1000.f;
     animLast = now;
     bool busy = false;
-    busy |= settingsPage.step(dt);
     float goal = wantShown ? 1.f : 0.f;
     if (shown != goal) {
         motion::popupStep(shown, wantShown, dt, ui::reducedMotion()); // shared with every popup
@@ -492,13 +495,10 @@ static void hideWindow() {
     if (!IsWindowVisible(window) || !wantShown) return;
     footerTip.hideNow();
     footerTipOn = -1;
-    settingsPage.flush();
-    settingsPage.pause();
     wantShown = false;
     animKick();
 }
 static void hideNow() {
-    settingsPage.pause();
     wantShown = false;
     shown = 0;
     if (animRunning) {
@@ -612,27 +612,12 @@ static void fitHeight() {
     GetWindowRect(window, &r);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi);
-    bool page = settingsPage.active;
-    int pageTop = MulDiv(preferences::Page::TopDp, dpi, 96), pageFooter = MulDiv(preferences::Page::FooterDp, dpi, 96);
-    int rows = page ? std::max(maxResults, 11) : std::max<int>(1, std::min<int>((int)results.size(), maxResults));
-    int top = page ? pageTop + settingsPage.editorExtra() : listTop(), footer = page ? pageFooter : footerHeight();
-    int rowPx = page ? MulDiv(ui::density::rows(50), dpi, 96) : row; // settings rows are denser than launcher results
-    int height = top + rows * rowPx + MulDiv(8, dpi, 96) + footer;
+    int rows = std::max<int>(1, std::min<int>((int)results.size(), maxResults));
+    int height = listTop() + rows * row + MulDiv(8, dpi, 96) + footerHeight();
     height = std::min<int>(height, mi.rcWork.bottom - r.top - 12);
-    settingsPage.top = pageTop;
-    settingsPage.rowHeight = page ? rowPx : row;
-    settingsPage.visibleRows = std::max(1, (height - pageTop - settingsPage.editorExtra() - pageFooter) / rowPx);
-    if (page) settingsPage.ensureVisible();
-    int width = r.right - r.left;
-    if (settingsPage.active) {
-        int requested = std::min<int>(MulDiv((int)(number(host.config, L"launcher", L"width", 560, 420, 900) * std::max(1.f, ui::font::Percent / 100.f)), dpi, 96),
-                                      mi.rcWork.right - mi.rcWork.left - 24);
-        baseX += (width - requested) / 2;
-        width = requested;
-    }
-    SetWindowPos(window, nullptr, settingsPage.active ? baseX : r.left, r.top, width, height,
-                 SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(window, nullptr, r.left, r.top, r.right - r.left, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }
+#include "settings_window.hpp"
 #include "launcher_filter.hpp"
 #include "launcher_actions.hpp"
 #include "launcher_draw.hpp"
@@ -663,7 +648,7 @@ static bool createWindow(const wchar_t* config) {
     row = MulDiv(ui::density::rows(56), dpi, 96); // density may have changed with the theme
     launcherOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
     loadIconShape();
-    settingsPage.init(host, window, device, animKick);
+    loadWebSearch();
     if (glassOn) {
         flyout.enable(window, theme.bg);
         glassOpacity = 0.f;
@@ -683,7 +668,6 @@ static bool createWindow(const wchar_t* config) {
 }
 static void destroyWindow() {
     cancelFileRequests();
-    settingsPage.stop();
     unbindAll(window);
     if (glassOn) KillTimer(window, CaretTimer);
     flyout.detach();
@@ -699,11 +683,10 @@ static void destroyWindow() {
 // [appearance] glass changed while the launcher lives: same state, new window. The query, the open settings page and the
 // visible/hidden state carry over.
 static void rebuildWindow() {
-    bool visible = IsWindowVisible(window) && wantShown, page = settingsPage.active;
+    bool visible = IsWindowVisible(window) && wantShown;
     auto query = queryText();
     RECT where;
     GetWindowRect(window, &where);
-    settingsPage.pause();
     destroyWindow();
     field.clear();
     if (!createWindow(host.config)) return;
@@ -715,14 +698,11 @@ static void rebuildWindow() {
         baseY = where.top;
         wantShown = true;
         shown = 1; // no fade-in again: the user is looking at it
-        showQuery(!page);
         setQuery(query);
         applyWindowAnim();
         ShowWindow(window, SW_SHOWNA);
-        settingsPage.resume();
-        if (page) fitHeight();
         SetForegroundWindow(window);
-        page ? (void)SetFocus(window) : focusQuery();
+        focusQuery();
         animKick();
     } else {
         wantShown = false;
@@ -759,6 +739,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == EV_GAME) {
+        if (a) settingswin::gameStarted();
         // A game in front: the GPU device goes back (a launcher that is open stays as it is and keeps its device).
         if (a && !(wantShown && IsWindowVisible(window))) {
             {
@@ -798,7 +779,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         row = MulDiv(ui::density::rows(56), dpi, 96);
         launcherOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
         loadIconShape();
-        settingsPage.refresh();
+        settingswin::refresh();
         if (IsWindowVisible(window) && wantShown) applyWindowAnim(); // a new opacity applies at once, not on the next open
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         bindKeys(window, host.config, host.shell);
@@ -823,10 +804,11 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 helperStarted = GetTickCount64() - 28000;
             indexSignature = signature;
         }
-        webPattern = ini(host.config, L"launcher", L"webSearch", L"https://www.google.com/search?q=%s");
+        loadWebSearch();
         maxResults = number(host.config, L"launcher", L"maxResults", 9, 3, 15);
         if (wantShown && IsWindowVisible(window)) {
-            if (!settingsPage.active) { indexApps(); filter(); }
+            indexApps();
+            filter();
             fitHeight();
             applyWindowAnim();
             InvalidateRect(window, nullptr, FALSE);
@@ -845,7 +827,7 @@ extern "C" __declspec(dllexport) void Stop() {
     fallbackNotice.destroy();
     fallbackFrame.destroy();
     footerTip.destroy();
-    settingsPage.stop();
+    settingswin::destroy();
     stopScan();
     stopStore();
     unbindAll(window);

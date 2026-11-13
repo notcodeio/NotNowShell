@@ -81,13 +81,6 @@ static void fieldChar(wchar_t c) {
 }
 static LRESULT CALLBACK editProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
-    if (settingsPage.active && (m == WM_KEYDOWN || m == WM_CHAR)) {
-        if (m == WM_KEYDOWN) settingsPage.key((UINT)a);
-        else settingsPage.character((wchar_t)a);
-        if (!settingsPage.active) finishSettings();
-        fitHeight(); animKick();
-        return 0;
-    }
     if (m == WM_CHAR && (a == VK_TAB || a == 1 || a == 0x10 || a == 0x14)) return 0; // Ctrl+A, Ctrl+P, Ctrl+T: keys here, not characters
     if (m == WM_PAINT || m == WM_ERASEBKGND) { // placeholder while empty (the native cue banner needs visual styles)
         LRESULT result = CallWindowProcW(oldEdit, w, m, a, b);

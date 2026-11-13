@@ -1260,6 +1260,12 @@ Show all	Tümünü göster
 Add preset or custom agent:	Hazır birini seçin veya kendinizinkini ekleyin:
 Copied: 	Kopyalandı: 
 Restore removed	Kaldırılanları geri getir
+Search settings	Ayarlarda ara
+Search 	Web araması · 
+Web search engine	Web arama motoru
+Privacy policy (opens the web page)	Gizlilik ilkesi (web sayfasını açar)
+Licence	Lisans
+Commercial software, all rights reserved	Ticari yazılım, tüm hakları saklıdır
 Agent name	Ajan adı
 How the card and the panel call it	Kartta ve panelde bu adla görünür
 Add	Ekle

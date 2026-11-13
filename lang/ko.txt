@@ -1260,6 +1260,12 @@ Show all	모두 보기
 Add preset or custom agent:	프리셋을 고르거나 직접 추가하세요:
 Copied: 	복사됨: 
 Restore removed	제거한 항목 복원
+Search settings	설정 검색
+Search 	검색: 
+Web search engine	웹 검색 엔진
+Privacy policy (opens the web page)	개인정보 처리방침(웹 페이지 열기)
+Licence	라이선스
+Commercial software, all rights reserved	상용 소프트웨어, 모든 권리 보유
 Agent name	에이전트 이름
 How the card and the panel call it	카드와 패널에 표시되는 이름
 Add	추가

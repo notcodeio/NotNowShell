@@ -1260,6 +1260,12 @@ Show all	Show all
 Add preset or custom agent:	Add preset or custom agent:
 Copied: 	Copied: 
 Restore removed	Restore removed
+Search settings	Search settings
+Search 	Search 
+Web search engine	Web search engine
+Privacy policy (opens the web page)	Privacy policy (opens the web page)
+Licence	Licence
+Commercial software, all rights reserved	Commercial software, all rights reserved
 Agent name	Agent name
 How the card and the panel call it	How the card and the panel call it
 Add	Add

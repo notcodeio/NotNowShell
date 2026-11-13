@@ -24,6 +24,17 @@ inline int rootRow(int group) {
         if (RootOrder[row] == group) return row;
     return 0; // (the themes gallery belongs to Appearance, row 0)
 }
+// The settings window lists every section beside the page (no "More"): the everyday ones first, then the rarer ones.
+inline constexpr int WideCount = 13;
+inline constexpr int WideOrder[WideCount] = {0, 3, 1, 2, 5, 4, RulesGroup, PrivacyGroup,
+                                             ExperimentalGroup, AdvancedGroup, DiagnosticsGroup, RestoreGroup, AboutGroup};
+// The row of `group` in WideOrder (the wallpaper sub-page belongs to Appearance), -1 when the window has no such section.
+inline int wideRow(int group) {
+    if (group == WallpapersGroup || group == ThemesGroup) group = 0;
+    for (int row = 0; row < WideCount; ++row)
+        if (WideOrder[row] == group) return row;
+    return -1;
+}
 inline tr::Id groupLabel(int group) {
     const tr::Id labels[] = {tr::SettingsAppearance, tr::PrefWindows, tr::PrefKeys, tr::PrefPanelModules,
                             tr::PrefTray, tr::PrefLauncher};
@@ -129,6 +140,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"mouse/workspaceWheel", {L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью переключает рабочие столы"}},
         {L"modules/windows", {L"Window management (tiling)", L"Управление окнами (авто-раскладка)"}},
         {L"modules/tray", {L"Tray icons in the panel", L"Значки в панели"}},
+        {L"launcher/webEngine", {L"Web search engine", L"Поисковая система для веба"}},
         {L"launcher/games", {L"More games for the Games tab", L"Дополнительные игры для вкладки «Игры»"}},
         {L"launcher/fileIndexDrives", {L"Drives to search for files (empty = all)", L"Диски для поиска файлов (пусто — все)"}},
         {L"launcher/fileIndexExclude", {L"Folders left out of the file search", L"Папки, которые не искать"}},
@@ -221,6 +233,8 @@ inline std::wstring fieldName(const Field& field) {
         if (field.key == L"version") return tr::pick(L"Version", L"Версия");
         if (field.key == L"config") return tr::pick(L"Settings file", L"Файл настроек");
         if (field.key == L"emergency") return tr::pick(L"Emergency exit, at any moment", L"Аварийный выход — в любой момент");
+        if (field.key == L"licence") return tr::pick(L"Licence", L"Лицензия");
+        if (field.key == L"privacy") return tr::pick(L"Privacy policy (opens the web page)", L"Политика конфиденциальности (откроется страница)");
         if (field.key == L"licenses") return tr::pick(L"Third-party licenses (opens the folder)", L"Лицензии сторонних библиотек (откроется папка)");
         return tr::pick(L"Open the data folder (settings and logs)", L"Открыть папку данных (настройки и журналы)");
     }
@@ -284,6 +298,10 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     };
     auto found = labels.find(value);
     if (found != labels.end()) return tr::get(found->second);
+    if (value == L"google") return L"Google";
+    if (value == L"bing") return L"Bing";
+    if (value == L"duckduckgo") return L"DuckDuckGo";
+    if (value == L"yandex") return L"Yandex";
     if (value == L"aether") return L"NotNow Shell Dark";
     if (value == L"light") return L"NotNow Shell Light";
     if (value == L"material") return tr::pick(L"Material (wallpaper)", L"Material (по обоям)");

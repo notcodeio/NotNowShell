@@ -1260,6 +1260,12 @@ Show all	Mostra tutto
 Add preset or custom agent:	Scegli un preset o aggiungi il tuo:
 Copied: 	Copiato: 
 Restore removed	Ripristina rimossi
+Search settings	Cerca impostazioni
+Search 	Cerca con 
+Web search engine	Motore di ricerca web
+Privacy policy (opens the web page)	Informativa sulla privacy (apre la pagina web)
+Licence	Licenza
+Commercial software, all rights reserved	Software commerciale, tutti i diritti riservati
 Agent name	Nome dell'agente
 How the card and the panel call it	Come verrà mostrato nella scheda e nella barra
 Add	Aggiungi

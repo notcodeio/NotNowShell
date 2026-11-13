@@ -1260,6 +1260,12 @@ Show all	显示全部
 Add preset or custom agent:	选择预设或添加自定义代理：
 Copied: 	已复制：
 Restore removed	恢复已移除项
+Search settings	搜索设置
+Search 	搜索 
+Web search engine	网页搜索引擎
+Privacy policy (opens the web page)	隐私政策（打开网页）
+Licence	许可
+Commercial software, all rights reserved	商业软件，保留所有权利
 Agent name	代理名称
 How the card and the panel call it	在卡片和面板上显示的名称
 Add	添加

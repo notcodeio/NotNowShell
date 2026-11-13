@@ -1260,6 +1260,12 @@ Show all	すべて表示
 Add preset or custom agent:	プリセットを選ぶか、独自のエージェントを追加：
 Copied: 	コピーしました：
 Restore removed	削除したものを戻す
+Search settings	設定を検索
+Search 	検索: 
+Web search engine	Web検索エンジン
+Privacy policy (opens the web page)	プライバシーポリシー（Webページを開く）
+Licence	ライセンス
+Commercial software, all rights reserved	商用ソフトウェア。すべての権利を保有します
 Agent name	エージェント名
 How the card and the panel call it	カードとパネルに表示される名前
 Add	追加

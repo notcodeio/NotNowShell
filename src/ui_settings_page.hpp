@@ -18,6 +18,7 @@
 #include "autostart.hpp"
 #include "diagnostics.hpp"
 #include "windows_mode.hpp"
+#include "web_search.hpp"
 #include <commdlg.h>
 #include <cmath>
 #include <map>
@@ -62,7 +63,7 @@ public:
     void holdAt(int x, int y, const RECT& client) {
         int key = ui::Press::None;
         if (resettable() && y < (int)style.px(64) && x > client.right - (int)style.px(132)) key = PressReset;
-        else if (y < (int)style.px(64) && x < (int)style.px(56)) key = PressBack;
+        else if (!wide && y < (int)style.px(64) && x < (int)style.px(56)) key = PressBack;
         else if (y < client.bottom - (int)style.px(FooterDp) && at(y) >= 0) key = at(y);
         if (key == ui::Press::None) return;
         press.down(key);
@@ -88,6 +89,8 @@ private:
     std::wstring read(const std::wstring& section, const std::wstring& key, const std::wstring& fallback) const {
         auto found = drafts.find(path(section, key));
         if (found != drafts.end()) return found->second;
+        if (section == L"launcher" && key == L"webEngine") // an INI without the key: the old web address says which engine it was
+            return websearch::resolveId(ini(host.config, L"launcher", L"webEngine", L""), ini(host.config, L"launcher", L"webSearch", L""));
         if (section == L"@about") return aboutValue(key);
         if (section == L"@diag") return diagValue(key);
         if (section == L"@edit") return key == L"name" ? editName : key == L"author" ? editAuthor : key == L"description" ? editDescription : key == L"wallpaper" ? std::wstring(editWallpaper ? L"1" : L"0") : std::wstring();
@@ -122,10 +125,12 @@ private:
     // The About page: two read-only lines (Text kind, never edited), the language choice (the Appearance field itself) and two buttons.
     Field aboutVersion{AboutGroup, L"@about", L"version", L"", Kind::Text}, aboutConfig{AboutGroup, L"@about", L"config", L"", Kind::Text};
     Field aboutLicenses{AboutGroup, L"@about", L"licenses", L"", Kind::Action}, aboutData{AboutGroup, L"@about", L"data", L"", Kind::Action};
+    Field aboutLicence{AboutGroup, L"@about", L"licence", L"", Kind::Text}, aboutPrivacy{AboutGroup, L"@about", L"privacy", L"", Kind::Action};
     static std::wstring parentFolder(const std::wstring& file) { return file.substr(0, file.find_last_of(L"\\/")); }
     std::wstring aboutValue(const std::wstring& key) const {
         if (key == L"version") return std::wstring(product::Version) + L" · " + product::Copyright;
         if (key == L"emergency") return ini(host.config, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
+        if (key == L"licence") return tr::pick(L"Commercial software, all rights reserved", L"Коммерческая программа, все права защищены");
         return key == L"config" ? std::wstring(host.config) : L"";
     }
     // ---- Diagnostics page (DiagnosticsGroup, diagnostics.hpp): read-only rows built from what a thread of its own gathered when the page
@@ -557,7 +562,8 @@ private:
     // "licenses" sits next to the program in the shipped package; a development build has none.
     void openAbout(const std::wstring& key) {
         std::wstring target;
-        if (key == L"data") target = parentFolder(host.config);
+        if (key == L"privacy") target = L"https://marksheindes.github.io/notnow-privacy/";
+        else if (key == L"data") target = parentFolder(host.config);
         else {
             wchar_t module[32768];
             GetModuleFileNameW(nullptr, module, 32768);
@@ -771,11 +777,10 @@ private:
         items[0].danger = true;
         items[1].id = 2;
         items[1].label = tr::get(tr::Cancel);
-        RECT client{};
-        GetClientRect(window, &client);
+        RECT client = pane();
         auto row = rowBox(std::clamp(selected, 0, std::max(0, count() - 1)), client);
         POINT anchor{row.right, row.bottom};
-        ClientToScreen(window, &anchor);
+        screenPoint(anchor);
         ui::MenuPlacement placement;
         placement.at = anchor;
         popupOpen = true;
@@ -903,11 +908,10 @@ private:
             hit.description = describeRule(ruleList[hits[n]]);
             items.push_back(hit);
         }
-        RECT client{};
-        GetClientRect(window, &client);
+        RECT client = pane();
         auto row = rowBox(std::clamp(selected, 0, std::max(0, count() - 1)), client);
         POINT anchor{row.right, row.bottom};
-        ClientToScreen(window, &anchor);
+        screenPoint(anchor);
         ui::MenuPlacement placement;
         placement.at = anchor;
         popupOpen = true;
@@ -949,6 +953,7 @@ private:
     // Back on the section list the cursor stays on the section that was open.
     void back() {
         if (group == 0 && themeEditor) { closeThemeEditor(); return; }
+        if (wide && !(group == RulesGroup && editor) && group != WallpapersGroup) return; // the sections are always listed: nothing above
         if (group == RulesGroup && editor) closeEditor();
         else if (group == WallpapersGroup) { // the sub-page goes back to Appearance, on the row that opened it
             selectGroup(0);
@@ -1059,10 +1064,9 @@ private:
         items[0].id = 1; items[0].label = tr::get(tr::SmartReset); items[0].danger = true;
         items[0].detail = tr::get(tr::SmartResetHint);
         items[1].id = 2; items[1].label = tr::get(tr::Cancel);
-        RECT client{};
-        GetClientRect(window, &client);
+        RECT client = pane();
         POINT anchor{client.right - (LONG)style.px(12), (LONG)style.px(52)};
-        ClientToScreen(window, &anchor);
+        screenPoint(anchor);
         ui::MenuPlacement placement;
         placement.at = anchor;
         popupOpen = true;
@@ -1204,7 +1208,7 @@ private:
         }
         auto row = rowBox(selected, client);
         POINT position{row.right, row.bottom};
-        ClientToScreen(window, &position);
+        screenPoint(position);
         ui::MenuPlacement placement;
         placement.at = position;
         popupOpen = true;
@@ -1219,6 +1223,22 @@ private:
 
 public:
     bool active = false, returning = false, popupOpen = false, dragging = false, picking = false;
+    // The settings window (settings_window.hpp): the sections are listed beside the page, so there is no root list, no back
+    // arrow and no folded "More settings". The page draws at `originX` and its `client` rectangles are `pane()` (the window
+    // without the list); the host passes pointer x already minus `originX`.
+    bool wide = false;
+    int originX = 0;
+    bool typing() const { return editing || capturing; }
+    RECT pane() const {
+        RECT client{};
+        GetClientRect(window, &client);
+        client.right = std::max<LONG>(0, client.right - originX);
+        return client;
+    }
+    void screenPoint(POINT& point) const {
+        point.x += originX;
+        ClientToScreen(window, &point);
+    }
     bool fontsLoaded = false;
     std::vector<std::wstring> fontNames;
     int group = -1, selected = 0, visibleRows = 9, top = 108, rowHeight = 50;
@@ -1275,11 +1295,12 @@ public:
             return rows;
         }
         if (group == AboutGroup) {
-            rows = {&aboutVersion};
+            rows = {&aboutVersion, &aboutLicence};
             if (auto language = fieldOf(L"ui", L"language")) rows.push_back(language); // moved here from Appearance (block K)
             rows.push_back(&aboutConfig);
             if (read(L"onboarding", L"enabled", L"1") == L"1") rows.push_back(&learningRow);
             rows.push_back(&aboutLicenses);
+            rows.push_back(&aboutPrivacy);
             rows.push_back(&aboutData);
             return rows;
         }
@@ -1291,6 +1312,7 @@ public:
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields()) {
             if (field.group != group || (field.section == L"tray" && field.key == L"pinned") || offPage(field)) continue;
+            if (field.section == L"launcher" && field.key == L"webSearch" && read(L"launcher", L"webEngine", L"google") != L"custom") continue; // the address is only for "Custom"
             if (group == WallpapersGroup && field.key[0] - L'0' > desktops) continue;
             rows.push_back(&field);
             if (field.section == L"wallpapers" && field.key == L"fit") rows.push_back(&wallpapersRow); // right under the common wallpaper
@@ -1315,7 +1337,7 @@ public:
     // folded "More settings (N)" row. The rows named by preferences::secondary always go there; on the tray page (its icon
     // and tile lists are switched on and off as one list) only they do.
     std::vector<const Field*> folded(const std::vector<const Field*>& rows) const {
-        if (group < 0 || group == WallpapersGroup || group == RulesGroup) return rows;
+        if (wide || group < 0 || group == WallpapersGroup || group == RulesGroup) return rows; // the window has room: nothing is folded away
         std::vector<const Field*> top, more;
         int counted = 0;
         for (auto field : rows) {
@@ -1356,6 +1378,23 @@ public:
             }
         }
         return read(field.section, field.key, field.fallback);
+    }
+    // The settings window: open on section `first` (any section of WideOrder, else Appearance).
+    void enterWide(int first = -1) {
+        wide = true;
+        active = true; accessPaused = false; returning = false; failed = false; lookBefore.clear();
+        selectGroup(wideRow(first) >= 0 ? first : 0);
+    }
+    // A found setting: its section opens with the row selected (the window's search box).
+    void reveal(int target, const std::wstring& section, const std::wstring& key) {
+        selectGroup(target);
+        auto rows = entries();
+        for (int index = 0; index < (int)rows.size(); ++index)
+            if (rows[index]->section == section && rows[index]->key == key) selected = index;
+        selection = (float)selected;
+        ensureVisible();
+        scrollShown = (float)scroll;
+        changed();
     }
     void enter(int first = -1) {
         active = true; accessPaused = false; returning = false; failed = false; lookBefore.clear();
@@ -1476,7 +1515,7 @@ public:
         if (field.section == L"@paneledit") { // the panel's own editor (shape, opacity, clock, order of the parts)
             if (activate) {
                 command(host, EditPanel);
-                leave();
+                if (!wide) leave(); // the settings window stays open beside the panel editor
             }
             return;
         }
@@ -1578,7 +1617,7 @@ public:
         else if (field.kind == Kind::Color && activate && pickColor(field)) {
         }
         else if (field.kind == Kind::Font) {
-            if (activate) { RECT client{}; GetClientRect(window, &client); choose(field, client); }
+            if (activate) choose(field, pane());
         } else if (field.kind == Kind::Choice || field.kind == Kind::Preset) {
             auto found = std::find(field.options.begin(), field.options.end(), current);
             int index = found == field.options.end() ? 0 : (int)(found - field.options.begin());
@@ -1599,7 +1638,11 @@ public:
         }
         bool ctrl = GetKeyState(VK_CONTROL) < 0;
         if (ctrl && key == 'R' && !capturing && !editing && group >= 0) { requestReset(); return true; }
-        if (ctrl && key >= '1' && key <= '9' && !capturing) { selectGroup(rootGroup((int)key - '1')); return true; }
+        if (ctrl && key >= '1' && key <= '9' && !capturing) {
+            if (wide) { if ((int)key - '1' < WideCount) selectGroup(WideOrder[key - '1']); }
+            else selectGroup(rootGroup((int)key - '1'));
+            return true;
+        }
         if (capturing) {
             if (key == VK_ESCAPE) { cancelEdit(); changed(); return true; }
             if (key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU || key == VK_LWIN || key == VK_RWIN) return true;
@@ -1672,6 +1715,11 @@ public:
         }
         if (group == RulesGroup && ruleListKey(key, ctrl)) return true;
         if (key == VK_ESCAPE || key == VK_BACK) { back(); return true; }
+        if (key == VK_TAB && wide) { // the next section of the list
+            int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
+            selectGroup(WideOrder[(wideRow(group == WallpapersGroup ? 0 : group) + direction + WideCount) % WideCount]);
+            return true;
+        }
         if (key == VK_TAB) {
             int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
             selectGroup(rootGroup(group < 0 ? (direction > 0 ? 0 : RootCount - 1) : (rootRow(group == WallpapersGroup ? 0 : group) + direction + RootCount) % RootCount)); return true;
@@ -1736,7 +1784,7 @@ public:
     }
     void mouse(int x, int y, const RECT& client, bool click) {
         hover = at(y);
-        if (group > 0 && y < (int)style.px(64) && x < (int)style.px(56)) hover = PressBack;
+        if (!wide && group > 0 && y < (int)style.px(64) && x < (int)style.px(56)) hover = PressBack;
         else if (resettable() && y < (int)style.px(64) && x > client.right - (int)style.px(132)) hover = PressReset;
         if (y >= client.bottom - (int)style.px(FooterDp)) hover = -1;
         if (!click) { if (hover >= 0 && hover != selected && !editing && !capturing) selected = hover; // one highlight: the pointer moves the selection
@@ -1744,7 +1792,7 @@ public:
         if (resettable() && y < (int)style.px(64) && x > client.right - (int)style.px(132)) {
             requestReset(); return;
         }
-        if (y < (int)style.px(64) && x < (int)style.px(56)) {
+        if (!wide && y < (int)style.px(64) && x < (int)style.px(56)) {
             back();
             return;
         }
@@ -1789,7 +1837,7 @@ public:
             for (size_t index = 0; index < diagRows.size(); ++index) if (diagRows[index].key == field.key) return 6400 + (LONG)index;
             return 6399; // the button
         }
-        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : 6103;
+        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : field.key == L"licence" ? 6105 : field.key == L"privacy" ? 6106 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
                 if (ruleRows[index].section == field.section && ruleRows[index].key == field.key) return 5000 + (LONG)index;
@@ -1811,12 +1859,14 @@ public:
         strings.reserve(fields().size() + 12); items.reserve(fields().size() + 12);
         auto add = [&](LONG id, LONG role, LONG state, UINT actions, RECT bounds, Text text) {
             strings.push_back(std::move(text));
+            bounds.left += originX; bounds.right += originX; // the pane sits right of the section list in the settings window
             auto& labels = strings.back();
             items.push_back({id, role, state, actions, bounds, labels.name.c_str(), labels.value.c_str(),
                              labels.description.c_str(), labels.action.c_str(), labels.shortcut.c_str()});
         };
-        RECT client{}; GetClientRect(window, &client);
+        RECT client = pane();
         if (active) {
+            if (!wide)
             add(1, ROLE_SYSTEM_PUSHBUTTON, 0, a11y::Activate,
                 {0, 0, (LONG)style.px(56), (LONG)style.px(64)}, {tr::get(tr::FilesBack), L"", L"", tr::get(tr::FilesBack), L"Alt+Left"});
             if (resettable())
@@ -1884,7 +1934,7 @@ public:
     LRESULT accessibilityAction(WPARAM cookie, LPARAM token) {
         a11y::Request request;
         if (!active || accessPaused || popupOpen || dragging || !accessible.request(cookie, token, request)) return FALSE;
-        if (request.child == 1 && request.action == a11y::Activate) {
+        if (!wide && request.child == 1 && request.action == a11y::Activate) {
             back(); return TRUE;
         }
         if (request.child == 2 && resettable() && request.action == a11y::Activate) { requestReset(); return TRUE; }
@@ -1901,7 +1951,7 @@ public:
         if (request.action == a11y::Activate) {
             if (group < 0) selectGroup(rootGroup(index));
             else if (listed(rows[index]->kind)) {
-                RECT client{}; GetClientRect(window, &client); choose(*rows[index], client);
+                choose(*rows[index], pane());
             } else adjust(1, true);
             return TRUE;
         }
@@ -2049,26 +2099,28 @@ public:
     void draw(ID2D1RenderTarget* rt, const RECT& client) {
         ui::Canvas canvas{rt, device->write, style};
         previewsPending = false;
-        if (!cardDrawn) rt->Clear(render::color(style.bg)); // glass launcher: it already drew the card
+        if (!cardDrawn && !wide) rt->Clear(render::color(style.bg)); // glass launcher: it already drew the card
         float shown = ui::ease(transition);
-        rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - shown) * style.px(ui::space::Small) * travel, 0));
+        rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - shown) * style.px(ui::space::Small) * travel + originX, 0));
         rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                            D2D1::IdentityMatrix(), shown, nullptr, D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE), nullptr);
         RECT back{(LONG)style.px(ui::space::Small), 0, (LONG)style.px(52), (LONG)style.px(64)};
+        if (wide) back.right = (LONG)style.px(ui::space::Small); // no arrow: the title starts at the edge
         float held = press.of(PressBack);
         auto backBox = ui::pressedBox(D2D1::RectF((float)back.left, style.px(12), (float)back.right, style.px(52)), held, style.s);
-        if (backHot > .001f || held > .001f)
+        if (!wide && (backHot > .001f || held > .001f))
             canvas.fill(backBox, ui::radius::Row, canvas.fg(ui::alpha::Hover * backHot));
         ui::pressShade(canvas, backBox, ui::radius::Row, held);
         RECT backText{(LONG)backBox.left, (LONG)back.top, (LONG)backBox.right, (LONG)back.bottom};
         const wchar_t* backFace = iconFace(canvas.write);
-        if (backFace)
+        if (wide) {
+        } else if (backFace)
             render::text(canvas.rt, canvas.write, L"\uE72B", backText, backFace, ui::font::Heading * style.s,
                          DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
         else
             canvas.text(L"←", backText, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
         bool hasReset = resettable();
-        RECT heading{back.right, 0, client.right - (LONG)style.px(hasReset ? 136 : ui::space::Large), back.bottom};
+        RECT heading{back.right + (wide ? (LONG)style.px(ui::space::Large) : 0), 0, client.right - (LONG)style.px(hasReset ? 136 : ui::space::Large), back.bottom};
         canvas.text(group == RulesGroup && editor ? (editIndex >= 0 ? ruleDraft.name : std::wstring(tr::pick(L"New rule", L"Новое правило"))) : group == 0 && themeEditor ? std::wstring(tr::pick(L"New theme", L"Новая тема")) : groupName(group),
                     heading, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, canvas.fg());
         if (hasReset) {
@@ -2099,7 +2151,7 @@ public:
         for (int index = 0; index < count(); ++index) {
             auto box = rowBox(index, client);
             if (box.bottom <= listTop() || box.top >= client.bottom - style.px(FooterDp)) continue;
-            unfoldFade.row(foldAt >= 0 && index > foldAt ? ui::ease(unfolding) : 1.f, 0, 0);
+            unfoldFade.row(foldAt >= 0 && index > foldAt ? ui::ease(unfolding) : 1.f, (float)originX, 0);
             ui::State state;
             state.hot = index < (int)hovered.size() ? hovered[index] : 0;
             state.pressed = press.of(index);
@@ -2250,6 +2302,7 @@ public:
                         error ? render::color(style.danger) : canvas.fg(ui::alpha::TextDim));
         }
         unfoldFade.end();
+        rt->SetTransform(D2D1::Matrix3x2F::Translation((float)originX, 0)); // (end() put the identity back)
         rt->PopAxisAlignedClip();
         if (count() > visibleRows) { // thin scroll thumb, only when the page is longer than the window
             float track = client.bottom - style.px(FooterDp) - listTop(), size = std::max(style.px(24), track * visibleRows / count());

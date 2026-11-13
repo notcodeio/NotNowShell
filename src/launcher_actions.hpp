@@ -32,8 +32,6 @@ static void execute() {
     }
     if (!results.empty()) {
         auto target = apps[results[selected]].target;
-        if (target == L"action:settings") { openSettings(); return; }
-        if (target.rfind(L"action:setting:", 0) == 0) { openSettings(_wtoi(target.c_str() + 15)); return; } // a NotNow setting found by name: its page
         if (target == L"action:snip") { hideNow(); openFlyout(L"NotNowSnip.exe", L""); return; } // the launcher must not be in the shot
         if (target == L"action:group-windows") {
             if(menuOpen)return;
@@ -92,11 +90,6 @@ static void execute() {
     hideWindow();
 }
 static void open(bool force = false) {
-    if (!force && settingsPage.active) {
-        settingsPage.leave();
-        showQuery(true);
-        force = true;
-    }
     if (IsWindowVisible(window) && wantShown && !force) {
         hideWindow();
         return;
@@ -131,25 +124,10 @@ static void open(bool force = false) {
     SetForegroundWindow(window);
     focusQuery();
 }
+// NotNow Shell's settings are a window of their own (settings_window.hpp); `group` opens one section (-1: the first).
 static void openSettings(int group) {
-    if (!device.factories()) {
-        run(window, L"notepad.exe", (L"\"" + std::wstring(host.config) + L"\"").c_str());
-        return;
-    }
-    settingsPage.enter(group);
-    open(true);
-    showQuery(false);
-    SetFocus(window);
-    fitHeight();
-    animKick();
-}
-static void finishSettings() {
-    showQuery(true);
-    setQuery(L"");
-    indexApps();
-    filter();
-    focusQuery();
-    animKick();
+    hideNow(); // a launcher that is open when the gear or the hotkey is used steps aside
+    settingswin::open(group);
 }
 // Footer: the keys that matter for the selected row.
 static std::wstring hintText() {

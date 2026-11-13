@@ -1260,6 +1260,12 @@ Show all	Alle anzeigen
 Add preset or custom agent:	Vorlage wählen oder eigenen Agenten hinzufügen:
 Copied: 	Kopiert: 
 Restore removed	Entfernte wiederherstellen
+Search settings	Einstellungen durchsuchen
+Search 	Suche mit 
+Web search engine	Suchmaschine für die Websuche
+Privacy policy (opens the web page)	Datenschutzerklärung (öffnet die Webseite)
+Licence	Lizenz
+Commercial software, all rights reserved	Kommerzielle Software, alle Rechte vorbehalten
 Agent name	Name des Agenten
 How the card and the panel call it	So heißt er in der Karte und auf der Leiste
 Add	Hinzufügen
