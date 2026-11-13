@@ -4,6 +4,7 @@
 // and reading the session records that NotNowAgent.exe writes into %LOCALAPPDATA%\NotNow\agents.
 #include <windows.h>
 #include "agents_model.hpp"
+#include "store_package.hpp"
 #include <string>
 #include <vector>
 namespace agentfiles {
@@ -69,6 +70,10 @@ inline bool connected(agents::Agent a) {
 }
 // NotNowAgent.exe in the folder of the module that holds `anchor` (the tray DLL or the card exe).
 inline std::wstring hookProgram(const void* anchor) {
+    if (storepkg::packaged()) { // the versioned WindowsApps folder changes with every update: the execution alias does not
+        auto alias = storepkg::aliasPath(L"notnow-agent.exe");
+        if (GetFileAttributesW(alias.c_str()) != INVALID_FILE_ATTRIBUTES) return alias;
+    }
     HMODULE self = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)anchor, &self);
     wchar_t path[MAX_PATH]{};
@@ -152,8 +157,64 @@ inline void show(const agents::Record& r) {
     if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
     SetForegroundWindow(w);
 }
+// Custom user-defined agents stored in %LOCALAPPDATA%\NotNow\custom_agents.tsv
+inline std::wstring customAgentsFile() {
+    auto base = env(L"LOCALAPPDATA");
+    if (base.empty()) return L"";
+    std::wstring dir = base + L"\\NotNow";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir + L"\\custom_agents.tsv";
+}
+inline std::vector<agents::CustomAgent> readCustomAgents() {
+    auto file = customAgentsFile();
+    if (file.empty()) return {};
+    auto text = readBytes(file, 65536);
+    return agents::parseCustomAgents(text);
+}
+inline bool saveCustomAgents(const std::vector<agents::CustomAgent>& list) {
+    auto file = customAgentsFile();
+    if (file.empty()) return false;
+    auto text = agents::formatCustomAgents(list);
+    auto temp = file + L".notnow-tmp";
+    HANDLE f = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    DWORD put = 0;
+    bool ok = WriteFile(f, text.data(), (DWORD)text.size(), &put, nullptr) && put == text.size();
+    CloseHandle(f);
+    if (!ok || !MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(temp.c_str());
+        return false;
+    }
+    return true;
+}
+inline bool addCustomAgent(const std::string& id, const std::string& name) {
+    if (id.empty()) return false;
+    auto list = readCustomAgents();
+    for (auto& a : list) {
+        if (a.id == id) {
+            a.name = name.empty() ? id : name;
+            return saveCustomAgents(list);
+        }
+    }
+    list.push_back({id, name.empty() ? id : name});
+    return saveCustomAgents(list);
+}
+inline bool removeCustomAgent(const std::string& id) {
+    auto list = readCustomAgents();
+    auto it = std::remove_if(list.begin(), list.end(), [&](const agents::CustomAgent& a) { return a.id == id; });
+    if (it == list.end()) return false;
+    list.erase(it, list.end());
+    return saveCustomAgents(list);
+}
+inline std::wstring agentDisplayName(const std::string& id) {
+    auto spec = agents::specById(id);
+    if (spec) return wide(spec->name);
+    for (auto& a : readCustomAgents())
+        if (a.id == id) return wide(a.name);
+    return wide(id);
+}
 inline std::wstring nameOf(const agents::Record& r) {
     auto name = wide(agents::folderName(r.folder));
-    return name.empty() ? wide(agents::specById(r.agent) ? agents::specById(r.agent)->name : "Agent") : name;
+    return name.empty() ? agentDisplayName(r.agent) : name;
 }
 } // namespace agentfiles

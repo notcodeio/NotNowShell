@@ -1,0 +1,1254 @@
+Finished 	Befejezve
+ ago	 ezelőtt
+Waiting for your answer	Válaszra vár
+Thinking	Gondolkodik
+Ready for a task	Feladatra kész
+Asks: 	Kérdése:
+Open	Megnyitás
+done	kész
+ready	kész
+AI agents	MI-ügynökök
+waiting: 	várakozik: 
+ session	 munkamenet
+ sessions	 munkamenet
+No sessions right now	Jelenleg nincs munkamenet
+Connect an agent below	Csatlakoztasson ügynököt alább
+Start a task in a connected agent: it shows here.	Indítson feladatot egy csatlakoztatott ügynökben: itt megjelenik.
+Then you see here what it does and when it needs you.	Itt látható lesz, mit csinál, és mikor van rá szüksége.
+No supported agent found on this PC	Nem található támogatott ügynök ezen a gépen
+  connected	  csatlakoztatva
+Disconnect	Leválasztás
+Connect	Csatlakoztatás
+Could not change its settings file	A beállításfájl nem módosítható
+Codex asks once to trust the hooks: confirm in /hooks	A Codex egyszer rákérdez a hookok megbízhatóságára: erősítse meg a /hooks parancsban
+Works for sessions started from now on	A mostantól indított munkamenetekre érvényes
+NotNow Shell — AI agents	NotNow Shell — MI-ügynökök
+now	most
+ min	 perc
+ h 	 óra 
+Windows could not start the Store app.\nError code: 0x%08lX	A Windows nem tudta elindítani a Store alkalmazást.\nHibakód: 0x%08lX
+— Slide 	— Dia 
+Microphone	Mikrofon
+Output device	Kimeneti eszköz
+Connecting…	Csatlakozás…
+Disconnecting…	Leválasztás…
+No answer — switch it on	Nem válaszol — kapcsolja be
+Bluetooth is off	A Bluetooth ki van kapcsolva
+Could not disconnect	A leválasztás nem sikerült
+Windows could not connect it	A Windows nem tudta csatlakoztatni
+Connected	Csatlakoztatva
+Paired	Párosítva
+Not connected	Nincs csatlakoztatva
+Retry	Újra
+No Bluetooth adapter found	Nem található Bluetooth-adapter
+No paired devices	Nincsenek párosított eszközök
+Pinned	Kitűzve
+Recent	Legutóbbiak
+ item	 elem
+ items	 elem
+Image 	Kép
+ and 	 és még 
+Nothing copied yet	Még nincs semmi másolva
+Nothing found	Nincs találat
+Text, files and images you copy appear here.	A másolt szövegek, fájlok és képek itt jelennek meg.
+Clipboard	Vágólap
+Search	Keresés
+Clear	Törlés
+NotNow Shell — clipboard	NotNow Shell — vágólap
+ more	
+Could not launch: 	Az indítás nem sikerült:
+Disconnect from %s?	Leválasztja a következőről: %s?
+Could not disconnect.	A leválasztás nem sikerült.
+This network could not be added.	A hálózat nem adható hozzá.
+Could not connect.	A csatlakozás nem sikerült.
+Wi-Fi could not be switched. Use Windows settings.	A Wi-Fi nem kapcsolható át. Használja a Windows beállításait.
+No network adapter	Nincs hálózati adapter
+Windows hides networks: turn on location access in Settings → Privacy → Location	A Windows elrejti a hálózatokat: kapcsolja be a helyhozzáférést (Beállítások → Adatvédelem → Hely)
+No networks found nearby	Nem található hálózat a közelben
+Looking for networks…	Hálózatok keresése…
+Saved	Mentett
+Secured	Védett
+, build 	, build
+NotNow Shell version	NotNow Shell verziója
+Monitor 	Monitor
+ (main)	 (elsődleges)
+scale 	skála
+Hz	Hz
+Possible conflicts	Lehetséges ütközések
+None found	Nincs találat
+Possible conflict	Lehetséges ütközés
+ (running)	 (fut)
+Diagnostics	Diagnosztika
+The desktop folder was not found	Az asztal mappa nem található
+Cannot make a temporary folder	Az ideiglenes mappa nem hozható létre
+Windows could not pack the files (tar.exe)	A Windows nem tudta becsomagolni a fájlokat (tar.exe)
+Cannot start the work	A művelet nem indítható el
+Keyboard	Billentyűzet
+NotNow Shell — keyboard	NotNow Shell — billentyűzet
+uninstall	eltávolítás
+All	Mind
+Programs	Programok
+Games	Játékok
+Files	Fájlok
+Type a file or folder name	Írjon be egy fájl- vagy mappanevet
+Empty tab: right-click a program and add it here	Üres lap: kattintson jobb gombbal egy programra, és adja hozzá
+OK	OK
+Type a name · Enter save · Esc cancel	Írjon be nevet · Enter mentés · Esc mégse
+No room for more tabs	Nincs hely több lapnak
+New tab · Ctrl+T	Új lap · Ctrl+T
+Terminal · Ctrl+Shift+T · right click: as administrator	Terminál · Ctrl+Shift+T · jobb kattintás: rendszergazdaként
+Settings · Ctrl+,	Beállítások · Ctrl+,
+Lock, sleep, restart, shut down · Ctrl+P	Zárolás, alvó mód, újraindítás, leállítás · Ctrl+P
+Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close	Enter megnyitás · Ctrl+Enter mappa · Alt+Enter elérési út · Esc bezárás
+Enter copies the result · Esc close	Enter másolja az eredményt · Esc bezárás
+Enter saves the note · Esc close	Enter menti a jegyzetet · Esc bezárás
+Enter opens the notes file · Esc close	Enter megnyitja a jegyzetfájlt · Esc bezárás
+? web search · c text in files · Tab category · Esc close	? webes keresés · c szöveg fájlokban · Tab kategória · Esc bezárás
+NotNow setting	NotNow beállítás
+Screenshot or screen recording	Képernyőkép vagy képernyőfelvétel
+Search apps and files	Alkalmazások és fájlok keresése
+Search apps	Alkalmazások keresése
+Pinned · 	Kitűzve ·
+Hidden · 	Rejtett ·
+Search the web for 	Keresés a weben:
+Web search · Enter opens the browser	Webes keresés · Enter megnyitja a böngészőt
+ · Enter copies the result	 · Enter másolja az eredményt
+Calculator	Számológép
+Percentage	Százalék
+Date	Dátum
+Emoji	Emodzsi
+Save note: 	Jegyzet mentése:
+Notes · Enter adds it to the notes file in Documents	Jegyzetek · Enter hozzáadja a Dokumentumok mappa jegyzetfájljához
+Open the notes file	Jegyzetfájl megnyitása
+Notes · Enter opens it	Jegyzetek · Enter megnyitja
+Searching file contents…	Keresés a fájlok tartalmában…
+Nothing found in file contents	Nincs találat a fájlok tartalmában
+Text files in your folders · c text	Szövegfájlok a mappáiban · c szöveg
+Type text to look for inside files	Írja be a fájlokban keresett szöveget
+c text · text files in your folders	c szöveg · szövegfájlok a mappáiban
+Open terminal	Terminál megnyitása
+Run as administrator	Futtatás rendszergazdaként
+NotNow Shell settings (panel, windows, keys)	NotNow Shell beállításai (panel, ablakok, billentyűk)
+Windows settings (network, display, accounts)	Windows-beállítások (hálózat, megjelenítés, fiókok)
+New tab: no room for more tabs	Új lap: nincs hely több lapnak
+New tab (Ctrl+T)	Új lap (Ctrl+T)
+Terminal (Ctrl+Shift+T)	Terminál (Ctrl+Shift+T)
+Settings (Ctrl+,)	Beállítások (Ctrl+,)
+Power (Ctrl+P)	Energia (Ctrl+P)
+of 	–
+emoji 	emodzsi
+note 	jegyzet
+Programs and shortcuts	Programok és parancsikonok
+All files	Minden fájl
+Add application	Alkalmazás hozzáadása
+New tab	Új lap
+ (at most 	 (legfeljebb
+ tabs fit)	 lap fér el)
+New tab «	Új lap «
+Rename (or double-click)	Átnevezés (vagy dupla kattintás)
+Move left	Mozgatás balra
+Move right	Mozgatás jobbra
+Delete tab	Lap törlése
+Hide tab	Lap elrejtése
+Bring back standard tabs	Alapértelmezett lapok visszaállítása
+Copy result	Eredmény másolása
+Open in browser	Megnyitás böngészőben
+Copy URL	URL másolása
+Show in folder	Megjelenítés a mappában
+Copy path	Elérési út másolása
+Unpin from the top	Kitűzés megszüntetése
+Pin to the top	Kitűzés felülre
+Unpin from the panel	Leoldás a panelről
+Pin to the panel	Rögzítés a panelen
+Show in the list	Megjelenítés a listában
+Hide from the list	Elrejtés a listából
+Open file location	Fájl helyének megnyitása
+Remove from tab «	Eltávolítás a lapról «
+Add to tab «	Hozzáadás a laphoz «
+Add to a new tab	Hozzáadás új laphoz
+Remove from the list	Eltávolítás a listából
+Add application…	Alkalmazás hozzáadása…
+NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	A NotNow Shell többször egymás után váratlanul leállt. Elindítja csökkentett módban (billentyűzet- és egérhookok nélkül, az Explorer tálcája érintetlenül, csempézés nélkül)? A csökkentett mód 10 másodperc múlva magától elindul.
+Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Az Explorer még fut. Használja az előnézeti módot, vagy indítsa a --shell kapcsolóval, miután a NotNow Shell-lel mint felülettel bejelentkezett.
+Module failed to start: 	A modul nem indult el:
+. Check that the matching DLL is beside NotNow.exe.	. Ellenőrizze, hogy a megfelelő DLL a NotNow.exe mellett van.
+No microphone found	Nem található mikrofon
+Sound	Hang
+Input	Bemenet
+Could not switch the microphone.	A mikrofon nem váltható át.
+Open Windows sound settings	Windows hangbeállítások megnyitása
+Microphone: 	Mikrofon:
+, off	, kikapcsolva
+, muted	, némítva
+Arrow keys change the volume, M mutes	A nyílbillentyűk módosítják a hangerőt, az M némít
+Mute or unmute	Némítás vagy feloldás
+Welcome to NotNow Shell	Üdvözli a NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Felület, amely alkalmazkodik Önhöz: az ablakok maguktól a helyükre kerülnek, és minden, amire szüksége van, egy billentyűnyomásra van.
+Start typing and find anything: programs, files and settings.	Kezdjen el gépelni, és megtalál mindent: programokat, fájlokat és beállításokat.
+Panel	Panel
+Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Az Ön panelje, az Ön szabályai. Mozgassa, nyújtsa, rejtse el részeit. Szerkessze tetszése szerint.
+Right-click → Edit panel	Jobb kattintás → Panel szerkesztése
+Themes	Témák
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Színezzen át mindent egy kattintással: kész témákkal vagy a háttérkép színeivel.
+Settings → Appearance	Beállítások → Megjelenés
+Always at hand	Mindig kéznél
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Gyors előnézet: nyomja meg a szóközt egy fájlon, és máris előtte van.\nKivágóeszköz: képernyőképek, GIF-ek és képernyőfelvétel.\nVágólap: minden másolt elem a Win+V billentyűvel.
+Find and start anything	Bármi megkeresése és indítása
+WHAT NOTNOW CAN DO	MIRE KÉPES A NOTNOW
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Az útmutató semmit sem módosít a fájljaiban és ablakaiban. Újra megnyithatja a panel menüjéből vagy a Beállítások Névjegy részéből.
+What's new	Újdonságok
+Nothing new yet.	Még nincs újdonság.
+VERSION 	VERZIÓ
+GESTURES	GESZTUSOK
+KEYS	BILLENTYŰK
+SETTINGS	BEÁLLÍTÁSOK
+All settings of this section…	A szakasz összes beállítása…
+Start	Indítás
+Next: 	Következő:
+Done	Kész
+Close	Bezárás
+Start tiling	Csempézés bekapcsolása
+All settings…	Összes beállítás…
+on	be
+off	ki
+Material (wallpaper)	Material (háttérkép alapján)
+Could not save the setting. Check access to the settings folder.	A beállítás mentése nem sikerült. Ellenőrizze a beállítások mappájának elérését.
+Changes apply at once.	A módosítások azonnal érvénybe lépnek.
+Find a feature	Funkció keresése
+NotNow Shell · getting started	NotNow Shell · első lépések
+All settings	Összes beállítás
+en	hu
+en-	hu-
+Video	Videó
+NEW	ÚJ
+WINDOWS	ABLAKOK
+PANEL AND LAUNCH	PANEL ÉS INDÍTÁS
+TOOLS	ESZKÖZÖK
+Tiling	Csempézés
+Windows arrange themselves and never cover each other.	Az ablakok maguktól elrendeződnek, és nem takarják egymást.
+Normally every window has to be dragged and resized by hand. With tiling a new window takes a free spot and the others make room, so everything stays in view. Close a window and the rest grow back.	Általában minden ablakot kézzel kell húzni és átméretezni. Csempézéssel az új ablak szabad helyet foglal, a többi pedig helyet csinál neki, így minden látható marad. Ha bezár egy ablakot, a többi újra megnő.
+Open a program: its window takes its place by itself.	Nyisson meg egy programot: az ablaka magától a helyére kerül.
+Turn tiling on or off	Csempézés be- vagy kikapcsolása
+Next layout	Következő elrendezés
+Focus the next or previous window	Következő vagy előző ablak kiemelése
+Make the main window wider or narrower	A fő ablak szélesítése vagy szűkítése
+Arrange windows automatically.	Ablakok automatikus elrendezése.
+How windows share the screen: a main window and a stack, a grid, columns and more.	Hogyan osztoznak az ablakok a képernyőn: fő ablak és oszlop, rács, oszlopok és más.
+Space between windows, in pixels.	Az ablakok közti hely képpontban.
+A coloured frame around the window you work in.	Színes keret a munkaablak körül.
+Windows glide to their places or jump.	Az ablakok a helyükre csúsznak vagy ugranak.
+Workspaces	Munkaterületek
+A separate set of windows for every task.	Külön ablakkészlet minden feladathoz.
+Workspaces are separate groups of windows on the same screen. Keep mail and chat on one, work on another, and switch with one key press. Nothing is closed: windows wait on their workspace until you come back. The same keys work with the numbers 1 to 9.	A munkaterületek ugyanazon a képernyőn lévő különálló ablakcsoportok. Tartsa az e-mailt és a csevegést az egyiken, a munkát a másikon, és váltson egy billentyűnyomással. Semmi sem záródik be: az ablakok a munkaterületükön várnak, amíg vissza nem tér. Ugyanezek a billentyűk az 1–9 számokkal is működnek.
+Click a number on the panel, or scroll the wheel over it.	Kattintson egy számra a panelen, vagy görgessen rajta az egérkerékkel.
+Go to workspace 2	Ugrás a 2. munkaterületre
+Send the window to workspace 2	Ablak küldése a 2. munkaterületre
+How many workspaces there are, 1 to 9.	A munkaterületek száma, 1 és 9 között.
+Scrolling the wheel over the panel switches workspaces.	Az egérkerék görgetése a panelen munkaterületet vált.
+Keep on top	Mindig felül
+A window that never hides behind the others.	Ablak, amely soha nem bújik el a többi mögé.
+Pin a small window, such as a video, notes or a calculator, and it stays above everything on every workspace. A floating window moves and resizes freely, and tiling leaves it alone. Press the key again to let it go.	Rögzítsen egy kis ablakot, például videót, jegyzeteket vagy számológépet, és az minden munkaterületen mindenek felett marad. A lebegő ablak szabadon mozgatható és átméretezhető, a csempézés nem érinti. A felengedéshez nyomja meg újra a billentyűt.
+Keep the window on top	Ablak mindig felül
+Make the window float	Ablak lebegővé tétele
+Show or hide the scratchpad	Jegyzettömb megjelenítése vagy elrejtése
+Games and fullscreen programs stay out of tiling.	A játékok és teljes képernyős programok kimaradnak a csempézésből.
+Dragging windows	Ablakok húzása
+Move a window with the mouse and it finds its place.	Mozgasson egy ablakot az egérrel, és az megtalálja a helyét.
+Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Fogja meg a csempézett ablakot a címsoránál, és vigye: a kiemelés mutatja, hova kerülne, és elengedéskor helyet cserél az ottani ablakkal. A képernyő széléhez vitt lebegő ablak ott csatlakozik az elrendezéshez.
+Drag a tiled window onto another one: they swap places.	Húzzon egy csempézett ablakot egy másikra: helyet cserélnek.
+Drag a floating window to a screen edge: it joins the layout.	Húzzon egy lebegő ablakot a képernyő szélére: csatlakozik az elrendezéshez.
+Highlight the place a dragged window would take.	A húzott ablak leendő helyének kiemelése.
+Overview	Áttekintés
+Every workspace and window on one screen.	Minden munkaterület és ablak egy képernyőn.
+Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Nyomja meg az áttekintés billentyűt, és minden munkaterület panelként jelenik meg ablakainak élő képeivel, még a más munkaterületeken rejtettekével is. Kattintson egy ablakra, hogy közvetlenül oda ugorjon, vagy húzza egy másik panelre, hogy áthelyezze. Az Esc bezárja az áttekintést.
+Click a window to go to it; middle click closes it.	Kattintson egy ablakra az átváltáshoz; a középső kattintás bezárja.
+Drag a window onto another panel to move it there.	Húzzon egy ablakot egy másik panelre az áthelyezéséhez.
+Show all windows at once	Az összes ablak megjelenítése egyszerre
+Appearance	Megjelenés
+Theme, window style and panel look in one click.	Téma, ablakstílus és panelkinézet egy kattintással.
+Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Válasszon színtémát, vagy módosítsa az ablakok és a panel megjelenését. A Beállításokban böngészheti a teljes galériát, és saját témákat hozhat létre.
+Press "All settings of the section" for theme gallery.	A témagalériához nyomja meg a „A szakasz összes beállítása” gombot.
+Open the settings	Beállítások megnyitása
+Colour theme of the shell.	A felület színtémája.
+Font for interface and menus.	A felület és a menük betűtípusa.
+Round, slightly round or square corners of windows.	Kerek, enyhén kerek vagy szögletes ablaksarkok.
+Windows not in front let the wallpaper through (100 = solid).	A nem előtérben lévő ablakok átengedik a háttérképet (100 = tömör).
+Programs, workspaces, tray and clock in one bar.	Programok, munkaterületek, értesítési terület és óra egy sávban.
+The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	A panel a futó és kitűzött programokat, a munkaterületeket és az értesítési területet mutatja. Mutasson egy programgombra az ablak élő előnézetéhez; egy program több ablaka osztozhat egy gombon. A gomb alatti vékony sáv azt jelzi, hogy a program dolgozik. A panelt Ön alakíthatja: a mérete, sarkai, átlátszósága, a képernyő oldala és minden eleme módosítható.
+Point at a button: a preview of the window opens above it.	Mutasson egy gombra: fölötte megnyílik az ablak előnézete.
+Click the button of the active window to minimize it.	Kattintson az aktív ablak gombjára a minimalizáláshoz.
+Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Kattintson jobb gombbal a panel üres helyére, és válassza a Panel szerkesztése lehetőséget: húzza az elemeket, módosítsa a kinézetet, az oldalt és a megjelenített elemeket.
+Point at a button to see the window.	Mutasson egy gombra az ablak megtekintéséhez.
+Windows of one program share a single button.	Egy program ablakai egyetlen gombon osztoznak.
+A click on the button of the active window minimizes it.	Az aktív ablak gombjára kattintva az minimalizálódik.
+Show the windows of every workspace on the panel.	Minden munkaterület ablakainak megjelenítése a panelen.
+Shortcuts with digits 1…9 press the first nine buttons of the panel.	Az 1…9 számjegyes billentyűkombinációk a panel első kilenc gombját nyomják meg.
+One search box for programs, files and sums.	Egy keresőmező programokhoz, fájlokhoz és számításokhoz.
+Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Nyomja meg a keresés billentyűt, írjon be néhány betűt, és nyomjon Entert. Programokat, fájlokat és beállításokat talál, sőt számol is. Nem kell többé menükben keresgélni.
+Open search	Keresés megnyitása
+Run a command from search	Parancs futtatása a keresőből
+Open the clipboard history	Vágólap-előzmények megnyitása
+Find files on your disks by name.	Fájlok keresése a lemezeken név szerint.
+Type a sum and search gives the answer.	Írjon be egy műveletet, és a keresés megadja az eredményt.
+Find apps from the Microsoft Store too.	A Microsoft Store alkalmazásainak keresése is.
+Remember what you start and offer it first.	Az indított elemek megjegyzése és előre helyezése.
+How many results the list shows.	Hány találatot mutat a lista.
+Quick settings	Gyorsbeállítások
+Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, hang, éjszakai fény és értesítések kéznél.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Kis kártya a gyakran használt kapcsolókkal: Wi-Fi, Bluetooth, éjszakai fény, ne zavarjanak és képernyő-billentyűzet. Az értesítési központ megőrzi a programok üzeneteit, így semmi sem vész el.
+Open quick settings	Gyorsbeállítások megnyitása
+Open the notification center	Értesítési központ megnyitása
+Notifications of programs appear as a card near the panel.	A programok értesítései kártyaként jelennek meg a panel mellett.
+The standard Windows banner is not shown.	A szokásos Windows-szalagcím nem jelenik meg.
+A player card with the track that is playing.	Lejátszókártya a szóló számmal.
+Screenshots and recording	Képernyőképek és felvétel
+A picture, a GIF or a video of any part of the screen.	Kép, GIF vagy videó a képernyő bármely részéről.
+NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	A NotNow képernyőkép-eszköze többet tud a Windowsénál: jelölje meg a felvételt nyíllal, kerettel, tollal vagy elmosással közvetlenül a képernyőn, másolja, mentse, vagy rögzítse az ablakok fölé. A GIF és Videó gombok a kijelölt területet rögzítik: GIF a csevegéshez egy kattintással, videó a számítógép hangjával és igény szerint a mikrofonnal. A második billentyű, a PrintScreen, játékokban is működik. Alapértelmezés szerint a billentyűk a Windows eszközéhez tartoznak; a NotNow eszközét alább kapcsolhatja be.
+Select an area with the mouse, then pick a tool on the bar under it.	Jelöljön ki egy területet az egérrel, majd válasszon eszközt az alatta lévő sávon.
+Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Nyomja meg a GIF vagy Videó gombot: a felvétel 3 másodperc múlva indul. A leállításhoz kattintson az időzítőre; a fájl a Videók mappa Recordings almappájába kerül.
+Screenshot (once switched on below)	Képernyőkép (alább bekapcsolva)
+Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	A Win+Shift+S és a PrintScreen a Windows eszköze helyett a NotNow eszközét nyitja meg.
+What plays on the computer is recorded with the video.	A számítógépen szóló hang a videóval együtt rögzül.
+Your voice is recorded with the video too.	A hangja is rögzül a videóval.
+On-screen keyboard	Képernyő-billentyűzet
+Type with the mouse or a touch screen.	Gépeljen egérrel vagy érintőképernyővel.
+A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Angol és orosz kiosztású kis billentyűzet marad a képernyőn, és soha nem veszi el a fókuszt attól a programtól, amelybe gépel. Nyissa meg a gyorsbeállításokból, húzza bárhová, és méretezze át a széleinél fogva.
+Paste something you copied a while ago.	Illesszen be valamit, amit korábban másolt.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	Minden másolt elem megmarad, így megnyithatja a listát, kiválaszthat egy régebbi szöveget vagy képet, és beillesztheti. A jelszókezelőből másolt jelszavakat a program soha nem őrzi meg. Alapértelmezés szerint az előzmények csak a memóriában élnek, és kilépéskor eltűnnek; megtarthatja őket a lemezen, vagy kikapcsolhatja.
+NotNow keeps the history and opens it with its shortcut (Keys page).	A NotNow őrzi az előzményeket, és a saját billentyűkombinációjával nyitja meg (Billentyűk oldal).
+Keep the history on the disk after you quit.	Az előzmények megtartása a lemezen kilépés után.
+How many entries are kept.	Hány bejegyzés maradjon meg.
+Entries older than this many days are deleted.	Az ennél a napszámnál régebbi bejegyzések törlődnek.
+Welcome	Üdvözöljük
+Dark	Sötét
+Light	Világos
+From wallpaper	Háttérképhez igazodó
+NotNow replaced the taskbar	A NotNow felváltotta a tálcát
+Windows itself is untouched. Three things work differently now:	Maga a Windows változatlan maradt. Három dolog működik most másként:
+The Windows taskbar is hidden; the NotNow panel is at the top	A Windows tálcája el van rejtve, helyette felül a NotNow panel látható
+The Win key opens the search for programs and files	A Win billentyű megnyitja a programok és fájlok keresését
+Windows take their places side by side by themselves	Az ablakok maguktól egymás mellé rendeződnek, és nem fedik egymást
+Take everything back	Minden visszaállítása az eredetire
+at any moment, or right-click the panel and choose 	bármikor, vagy kattintson a panelre a jobb gombbal, és válassza: 
+Choose a look	Válasszon kinézetet
+The panel behind this window changes at once. You can pick another one at any time.	Az ablak mögötti panel azonnal módosul. Bármikor választhat másikat.
+More themes (%s) are in Settings, Appearance.	További témák (%s): Beállítások, Megjelenés.
+How should windows be arranged?	Hogyan rendeződjenek az ablakok?
+NotNow can put every new window next to the others, so nothing is hidden behind anything.	A NotNow minden új ablakot automatikusan a többi mellé helyezhet, így semmi sem takaródik el.
+Automatically	Automatikusan
+As in Windows	Mint a Windowsban
+Windows share the screen. Recommended	Az ablakok megosztják a képernyőt. Ajánlott
+I move and resize windows myself	Magam mozgatom és méretezem az ablakokat
+Switch it later with	Későbbi átváltás:
+The main key	A főbillentyű
+Every NotNow shortcut starts with it.	Minden NotNow billentyűparancs ezzel kezdődik.
+Recommended. Short shortcuts: Win + Space opens the search.	Ajánlott. Rövid billentyűk: a Win + Szóköz megnyitja a keresőt.
+Nothing is taken from Windows; the shortcuts are longer.	A Windowstól semmit sem veszünk el; a billentyűparancsok hosszabbak.
+It worked. Esc closes the search.	Sikerült. Az Esc bezárja a keresést.
+Try it now: press	Próbálja ki most: nyomja meg
+This step can be skipped.	Ez a lépés kihagyható.
+All set	Minden kész
+Three things to start with:	Három dolog a kezdéshez:
+find and start anything	bármit megkereshet és elindíthat
+go to another desktop	átválthat egy másik asztalra
+see every window at once	az összes ablakot egyszerre láthatja
+Start NotNow together with Windows	A NotNow indítása a Windowsszal együtt
+Open the guide to everything  ›	A teljes útmutató megnyitása  ›
+Settings and this guide: right-click the panel.	Beállítások és útmutató: jobb kattintás a panelre.
+Skip	Kihagyás
+Back	Vissza
+Next	Tovább
+Windows and workspaces	Ablakok és munkaterületek
+ window	 ablak
+ windows	 ablak
+Empty	Üres
+Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Kattintás: váltás · húzás: másik munkaterületre · középső gomb: bezárás · 1–9: munkaterület · Esc: bezárás
+NotNow Shell — overview	NotNow Shell — ablakok áttekintése
+Tray icons	Tálcaikonok
+hidden	rejtett
+Off	Ki
+Hidden on this screen: click to change	Ezen a képernyőn rejtett: kattintson a módosításhoz
+More	Továbbiak
+Cancel	Mégse
+TILE	CSEMP
+FREE	SZAB
+Ln	Nyelv
+Net	Háló
+Spd	Seb
+Vol	Hang
+Bat	Akku
+Qck	Gyors
+CPU	CPU
+Could not save	Nem sikerült menteni
+Pictures	Képek
+Picture for the logo	Kép a logóhoz
+Calendar and notifications	Naptár és értesítések
+Tiling is on. Click to pause	Csempézés bekapcsolva. Kattintson a szüneteltetéshez
+Windows are free. Click to tile them	Szabad ablakok. Kattintson a csempézéshez
+Keyboard layout	Billentyűzetkiosztás
+Network	Hálózat
+Network speed	Hálózati sebesség
+Battery	Akkumulátor
+System load	Rendszerterhelés
+Exit safe mode (restart)	Kilépés a csökkentett módból (újraindítás)
+Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	A csökkentett mód billentyűhookok, tálcamódosítások, tálcaikon-átvétel és csempézés nélkül fut
+Logo	Logó
+Windows	Ablakok
+Tiling badge	Csempézés jelvény
+Clock	Óra
+Window title	Ablak címe
+File Explorer	Fájlkezelő
+Show desktop	Asztal megjelenítése
+Restart NotNow	NotNow újraindítása
+Edit panel	Panel szerkesztése
+Restart in safe mode	Újraindítás csökkentett módban
+Recovery	Helyreállítás
+Select block	Blokk kijelölése
+Workspace 	Munkaterület 
+Toggle tiling	Csempézés ki-/bekapcsolása
+Remove divider	Elválasztó eltávolítása
+Unpin from panel	Leoldás a panelről
+Add a divider after	Elválasztó hozzáadása utána
+Back to the window strip	Vissza az ablaksávba
+Make a separate island	Különálló sziget létrehozása
+Always on top	Mindig legfelül
+Why is it here?	Miért van itt?
+New window	Új ablak
+Pin to panel	Rögzítés a panelre
+today at 	ma ekkor: 
+The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	A 7-Zip archívum fájllistájának fejléce nem olvasható: nincs megjelenítve.
+folder	mappa
+folders	mappa
+The file is empty.	A fájl üres.
+The file is not available.	A fájl nem érhető el.
+This picture can't be shown.	Ez a kép nem jeleníthető meg.
++ lines	+ sor
+ lines	 sor
+This PDF can't be shown (it may be protected).	Ez a PDF nem jeleníthető meg (lehet, hogy védett).
+ pages	 oldal
+No text could be read from this document.	Nem sikerült szöveget olvasni ebből a dokumentumból.
+The contents of this archive can't be listed.	Az archívum tartalma nem listázható.
+There is no preview for this file.	Ehhez a fájlhoz nincs előnézet.
+Windows can't play this file here. Enter opens it in your player.	A Windows nem tudja lejátszani ezt a fájlt itt. Az Enter megnyitja a lejátszóban.
+… the first 64 KB are shown	… az első 64 KB látható
+The folder is empty.	A mappa üres.
+Loading…	Betöltés…
+NotNow Shell — preview	NotNow Shell — előnézet
+Folder	Mappa
+Text	Szöveg
+Log	Napló
+Icon	Ikon
+File	Fájl
+file	fájl
+files	fájl
+Power saver	Energiatakarékos
+Balanced	Kiegyensúlyozott
+Better performance	Jobb teljesítmény
+Best performance	Legjobb teljesítmény
+Landscape	Fekvő
+Portrait	Álló
+Landscape (flipped)	Fekvő (megfordított)
+Portrait (flipped)	Álló (megfordított)
+Monitors	Monitorok
+Night light	Éjszakai fény
+Colour filter	Színszűrő
+Built-in display	Beépített kijelző
+Display	Kijelző
+Grey	Szürke
+Invert	Megfordítás
+None	Nincs
+Night, filter	Éjszakai, szűrő
+Night light on	Éjszakai fény be
+Filter: 	Szűrő: 
+Monitors, colour	Monitorok, szín
+No adapter	Nincs adapter
+On	Be
+Airplane mode	Repülési üzemmód
+Unavailable	Nem érhető el
+Do not disturb	Ne zavarjanak
+Power mode	Energiagazdálkodási mód
+Project	Kivetítés
+ display	 kijelző
+Focus	Fókusz
+ min left	 perc van hátra
+Theme	Téma
+ h	 óra
+ d	 nap
+Primary	Elsődleges
+Resolution	Felbontás
+Refresh rate	Frissítési gyakoriság
+Scale	Méretarány
+Orientation	Tájolás
+ Hz	 Hz
+In Windows settings	A Windows beállításaiban
+SDR brightness	SDR-fényerő
+all screens	minden képernyőn
+With HDR on, Windows may apply a filter to some screens only.	Bekapcsolt HDR esetén a Windows előfordulhat, hogy csak néhány képernyőre alkalmazza a szűrőt.
+Keep these display settings?	Megtartja ezeket a képernyőbeállításokat?
+ s	 mp
+Keep	Megtartás
+Revert	Visszaállítás
+Brightness unavailable	A fényerő nem érhető el
+Add device	Eszköz hozzáadása
+Windows display settings	Windows megjelenítési beállításai
+Nothing is playing	Semmi sem szól
+Clear all	Összes törlése
+No notifications	Nincsenek értesítések
+Show	Megjelenítés
+Volume	Hangerő
+Brightness	Fényerő
+PC screen only	Csak a számítógép képernyője
+Duplicate	Megkettőzés
+Extend	Kiterjesztés
+Second screen only	Csak a második képernyő
+  (recommended)	  (ajánlott)
+NotNow Shell — quick settings	NotNow Shell — gyorsbeállítások
+NotNow Shell — now playing	NotNow Shell — most játszott
+NotNow Shell — notifications	NotNow Shell — értesítések
+Uninstall 	Eltávolítás 
+The installer is damaged	A telepítő sérült
+Download it again.	Töltse le újra.
+Folder: 	Mappa: 
+Install 	Telepítés 
+Install	Telepítés
+Start with Windows	Indítás a Windowsszal együtt
+NotNow Shell is still running	A NotNow Shell még fut
+Close it and run the installer again.	Zárja be, majd futtassa újra a telepítőt.
+Could not write a file	Nem sikerült fájlt írni
+Tiling shell next to Explorer	Csempéző felület az Explorer mellett
+Remove NotNow Shell	A NotNow Shell eltávolítása
+Installation complete	A telepítés befejeződött
+Finish	Befejezés
+Launch NotNow Shell	NotNow Shell indítása
+Remove 	Eltávolítás 
+The program and its settings will be removed.	A program és beállításai törlődnek.
+Remove	Eltávolítás
+Close it and try again.	Zárja be, majd próbálja újra.
+ is removed	 el lett távolítva
+Could not remove everything	Nem sikerült mindent eltávolítani
+Shelf	Polc
+Drop files here	Húzza ide a fájlokat
+Drag all	Összes húzása
+The files stay where they are	A fájlok a helyükön maradnak
+Drag a row into any program	Húzza a sort bármely programba
+NotNow Shell — shelf	NotNow Shell — polc
+ file	 fájl
+ files	 fájl
+NotNow Shell — pinned picture	NotNow Shell — rögzített kép
+Frame	Keret
+Arrow	Nyíl
+Blur	Elmosás
+Pen	Toll
+Pin	Rögzítés
+Save	Mentés
+Copy	Másolás
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Húzással jelöljön ki területet  ·  F teljes képernyő  ·  Esc mégse
+Recording starts in 	A felvétel indul: 
+Stop	Leállítás
+Saving…	Mentés…
+No video encoder — try GIF	Nincs videókódoló — próbálja a GIF-et
+Could not record	Nem sikerült a rögzítés
+NotNow Shell — recording	NotNow Shell — képernyőrögzítés
+Select a larger area to record	Jelöljön ki nagyobb területet a rögzítéshez
+Saved: 	Mentve: 
+Couldn't save the picture	Nem sikerült menteni a képet
+NotNow Shell — screenshot	NotNow Shell — képernyőkép
+Apps	Alkalmazások
+AI	MI
+System	Rendszer
+NotNow Shell action	NotNow Shell művelet
+Store app	Store-alkalmazás
+Link	Hivatkozás
+Application	Alkalmazás
+Game	Játék
+Power	Főkapcsoló
+NotNow Shell Settings	NotNow Shell beállítások
+Windows Settings	Windows Gépház
+Windows setting	Windows-beállítás
+Nothing here	Itt nincs semmi
+Indexing Start menu…	A Start menü indexelése…
+Type to search	Gépeljen a kereséshez
+Run “%s”  —  Enter	„%s” futtatása  —  Enter
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ kiválasztás   Enter megnyitás   Tab kategória   F5 frissítés   Esc bezárás
+No app is playing sound	Egyetlen alkalmazás sem játszik le hangot
+System sounds	Rendszerhangok
+Sound settings	Hangbeállítások
+Output device unavailable	A kimeneti eszköz nem érhető el
+NotNow Shell — sound	NotNow Shell — hang
+Launch application	Alkalmazás indítása
+Pause tiling	Csempézés szüneteltetése
+Enable tiling	Csempézés engedélyezése
+Layout	Elrendezés
+Master / stack	Főablak és köteg
+Grid	Rács
+Columns	Oszlopok
+Monocle	Egyetlen ablak
+File manager	Fájlkezelő
+Power settings	Energiagazdálkodás
+NotNow Shell settings	NotNow Shell beállítások
+Restore Windows Explorer & Exit	Eredeti Explorer visszaállítása és kilépés
+Exit NotNow	Kilépés a NotNow-ból
+Activate	Megnyitás
+Minimize	Kis méret
+Move to workspace	Áthelyezés munkaterületre
+Workspace %s	%s. munkaterület
+NotNow Shell — network	NotNow Shell — hálózat
+NotNow Shell — power	NotNow Shell — tápellátás
+Actions	Műveletek
+Running on mains power	Hálózati tápellátás
+Running on battery	Akkumulátoros működés
+Power source unknown	Ismeretlen áramforrás
+Power information unavailable.	Tápellátási adatok nem érhetők el.
+Battery charge: %s %	Akkumulátortöltöttség: %s %
+Lock	Zárolás
+Sleep	Alvó mód
+Restart	Újraindítás
+Shut down	Leállítás
+Sign out	Kijelentkezés
+Lock this computer?	Zárolja ezt a számítógépet?
+Put the computer to sleep?	Alvó módba helyezi a számítógépet?
+Restart the computer? Save your open documents.	Újraindítja a számítógépet? Mentse a nyitott dokumentumokat.
+Shut down the computer? Save your open documents.	Leállítja a számítógépet? Mentse a nyitott dokumentumokat.
+Sign out? Save your open documents.	Kijelentkezik? Mentse a nyitott dokumentumokat.
+Windows did not allow the action. Applications are not closed by force.	A Windows nem engedélyezte a műveletet. Az alkalmazások nem záródnak be kényszerítve.
+Confirm	Megerősítés
+Refresh	Frissítés
+Windows settings	Windows-beállítások
+Could not read the network interfaces.	Nem sikerült beolvasni a hálózati csatolókat.
+Network adapter	Hálózati kártya
+No connection	Nincs kapcsolat
+No network interfaces found.	Nem találhatók hálózati illesztők.
+Restart now?	Újraindítás most?
+Shut down now?	Leállítás most?
+Sign out now?	Kijelentkezés most?
+Sound: %s	Hang: %s
+Sound muted	Hang elnémítva
+Sound device unavailable	A hangeszköz nem érhető el
+Hidden icons	Rejtett ikonok
+NotNow Shell — settings	NotNow Shell — beállítások
+Settings	Beállítások
+Check the values	Ellenőrizze az értékeket
+Height: 28–90; gaps: 0–100; master: 20–80%; workspaces: 1–9.	Magasság: 28–90; rések: 0–100; főablak: 20–80%; munkaterületek: 1–9.
+Check shortcuts, for example Mod+Space or Ctrl+Alt+F2. Mod follows the modifier selected in the configuration. Shortcuts must not conflict with one another, the emergency shortcut, settings, window switching or workspaces.	Ellenőrizze a billentyűparancsokat: pl. Mod+Szóköz vagy Ctrl+Alt+F2. A Mod a konfigurációban kiválasztott módosítót követi. A parancsok nem ütközhetnek egymással, a vészbillentyűvel, a beállításokkal, az ablakváltással vagy a munkaterületekkel.
+Could not write the configuration. The original INI is unchanged.	Nem sikerült írni a konfigurációt. Az eredeti INI változatlan maradt.
+Could not back up the INI. Settings are unchanged.	Nem sikerült menteni az INI másolatát. A beállítások változatlanok.
+Could not prepare a temporary INI. Settings are unchanged.	Nem sikerült előkészíteni az ideiglenes INI-t. A beállítások változatlanok.
+Could not replace the INI. Original settings are unchanged; check file access.	Nem sikerült lecserélni az INI-t. Az eredeti beállítások változatlanok; ellenőrizze a fájlhozzáférést.
+Colour theme	Színtéma
+Keep current theme	Jelenlegi megtartása
+Panel position	Panel pozíciója
+Top	Fent
+Bottom	Lent
+Left	Balra
+Right	Jobbra
+Panel height	Panel magassága
+Window gaps	Ablakok közötti rések
+Master window, %	Főablak aránya, %
+SHORTCUTS AND APPS	BILLENTYŰK ÉS ALKALMAZÁSOK
+Floating window	Lebegő ablak
+BEHAVIOUR	VISELKEDÉS
+Wheel switches workspaces	A görgetőkerék munkaterületet vált
+Middle click closes a task (off: opens a new window)	A középső kattintás bezárja a feladatot (ki: új ablakot nyit)
+Launch history	Indítási előzmények
+LOADABLE MODULES	BETÖLTHETŐ MODULOK
+NOTE	MEGJEGYZÉS
+Disabling the Settings module also removes this window. Re-enable it in the INI. Explorer is unchanged.	A Beállítások modul letiltása ezt az ablakot is eltávolítja. Újra engedélyezheti az INI-ben. Az Explorer változatlan marad.
+Apply	Alkalmaz
+Windows and tiling	Ablakok és csempézés
+Shortcuts	Billentyűk
+Panel and modules	Panel és modulok
+Tray icons & notifications	Ikonok és értesítések
+Language	Nyelv
+Background (hex)	Háttér (hex)
+Foreground (hex)	Szöveg (hex)
+Accent (hex)	Kiemelés (hex)
+Muted text (hex)	Halvány szöveg (hex)
+Font	Betűtípus
+Panel opacity, %	Panel átlátszatlansága, %
+Popup opacity, %	Felugró ablakok átlátszatlansága, %
+Search window opacity, %	Keresőablak átlátszatlansága, %
+Automatic tiling	Automatikus ablakelrendezés
+Float games	Játékok lebegő ablakként
+Minimize borderless games on focus loss	Keret nélküli játékok kis méretűvé tétele a fókusz elvesztésekor
+Main modifier	Fő módosítóbillentyű
+Next window	Következő ablak
+Previous window	Előző ablak
+Grow master	Főablak növelése
+Shrink master	Főablak csökkentése
+Emergency exit	Vészkilépés
+Panel margin	Panel margója
+Panel radius	Panel lekerekítése
+Collapse icons	Ikonok összecsukása
+Take over Explorer notification area	Az Explorer értesítési területének átvétele
+Pinned icons (comma-separated)	Rögzített ikonok (vesszővel elválasztva)
+AI programs (semicolon-separated)	MI-programok (pontosvesszővel elválasztva)
+Games (semicolon-separated)	Játékok (pontosvesszővel elválasztva)
+Include Store apps	Store-alkalmazások belefoglalása
+Window width	Ablak szélessége
+Visible results	Látható találatok
+Refresh interval, seconds	Frissítési időköz, másodperc
+Search files and folders	Fájlok és mappák keresése
+Indexed drives, e.g. C:;D: (empty = all)	Indexelt meghajtók, pl. C:;D: (üres = mindegyik)
+Folders left out of the file index (names, semicolon-separated)	A fájlindexből kihagyott mappák (nevek pontosvesszővel elválasztva)
+Web search address (%s = the query)	Webes keresési cím (%s = a lekérdezés)
+Calculator and unit converter	Számológép és mértékegység-átváltó
+Read the NTFS file table for a fast file index (asks for administrator rights)	Gyors fájlindex az NTFS fájltáblán keresztül (rendszergazdai jogot kér)
+Folders for content search (semicolon-separated; empty = your user folder)	Mappák tartalmi kereséshez (pontosvesszővel elválasztva; üres = felhasználói mappa)
+Notifications and calendar	Értesítések és naptár
+Window overview	Ablakok áttekintése
+Follow Windows	Mint a Windowsban
+English	Angol
+Russian	Orosz
+Enabled	Engedélyezve
+Disabled	Letiltva
+Not set	Nincs megadva
+Type a value · Enter finishes editing	Írjon be egy értéket · Az Enter befejezi a szerkesztést
+Press a shortcut · Esc cancels	Nyomjon billentyűt · Az Esc mégse
+Invalid value — not saved. Check range, hex or shortcut conflicts.	Érvénytelen érték — nincs mentve. Ellenőrizze a tartományt, hex kódot vagy billentyűütközést.
+Could not save. Changes were rolled back; check file access.	Nem sikerült menteni. A változtatások vissza lettek vonva; ellenőrizze a hozzáférést.
+Changes save automatically · Esc returns to apps	A módosítások azonnal mentődnek · Az Esc visszatér az alkalmazásokhoz
+↑ ↓ select · Enter open · Tab section · Ctrl+1…7	↑ ↓ kiválasztás · Enter megnyitás · Tab szakasz · Ctrl+1…7
+Enter toggles a module · ← → changes its order · right-side arrows move it	Az Enter be-/kikapcsolja a modult · a ← → módosítja a sorrendet · a jobb oldali nyilak mozgatják
+The panel and search must stay enabled: they hold the settings and every control.	A panelnek és a keresésnek engedélyezve kell maradnia: ezek tartalmazzák a beállításokat és az összes vezérlőt.
+Forward	Előre
+Smart tiling	Okos csempézés
+Comfortable width, px	Kényelmes szélesség, px
+Comfortable height, px	Kényelmes magasság, px
+Undo layout change	Elrendezés módosításának visszavonása
+Return to tiling	Visszaállítás a csempézésbe
+Focus window	Ugrás az ablakra
+Swap window	Ablak felcserélése
+There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.	Nincs elég hely ehhez az ablakhoz. Lebegő marad. Zárjon be egy másik ablakot, vagy módosítsa a kényelmes minimumot a Beállításokban.
+This application did not accept its tiled size. The window remains floating and usable.	Az alkalmazás nem fogadta el a csempeméretet. Az ablak lebegő és használható marad.
+This arrangement cannot fit the windows. Your previous layout has been kept.	Az ablakok nem férnek el a választott elrendezésben. Az előző elrendezés megmaradt.
+Retry tiling	Csempézés újrapróbálása
+Not enough room	Nincs elég hely
+Edge: insert  ·  Center: swap	Szél: beszúrás  ·  Közép: csere
+Move to this display	Áthelyezés erre a kijelzőre
+Tiling preset	Csempézési profil
+Custom settings	Egyéni beállítások
+Comfortable	Kényelmes
+Compact	Kompakt
+Spacious	Tágas
+New window split	Új ablak felosztása
+Side by side	Egymás mellett
+Top and bottom	Egymás alatt
+Only these apps (.exe; .exe)	Csak ezek az alkalmazások (.exe; .exe)
+Excluded apps (.exe; .exe)	Kizárt alkalmazások (.exe; .exe)
+Reset section	Szakasz visszaállítása
+Only this section will return to its defaults.	Csak ez a szakasz áll vissza az alapértelmezett értékekre.
+Focus left	Fókusz balra
+Focus right	Fókusz jobbra
+Focus above	Fókusz felfelé
+Focus below	Fókusz lefelé
+Swap left	Csere balra
+Swap right	Csere jobbra
+Swap above	Csere felfelé
+Swap below	Csere lefelé
+Press a shortcut · Delete disables · Esc cancels	Nyomjon billentyűt · A Delete letiltja · Az Esc mégse
+Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.	Néhány választható billentyűparancs foglalt vagy nem biztonságos. Válasszon másikat a Beállításokban. A normál betűk módosító nélkül nem kerülnek elfogásra.
+Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back	Nyilak — szerkesztés · Enter — megnyitás · Ctrl+R — visszaállítás · Esc — vissza
+Adapt to window shape	Ablak alakjához igazodó
+Active window border	Aktív ablak szegélye
+Border width, px	Szegély vastagsága, px
+Motion	Animációk
+Follow system	Rendszer szerint
+This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Ez a visszavonás egy másik munkaterületet is érint. Először vonja vissza az ottani újabb módosításokat. Ha az előzmények lejártak, ez az áthelyezés már nem vonható vissza.
+Got it	Értem
+Change	Módosítás
+Smart layout templates (experimental)	Okos elrendezési sablonok (kísérleti)
+Save this workspace layout	Munkaterület elrendezésének mentése
+Restore this workspace layout	Munkaterület elrendezésének visszaállítása
+Panel menu / search · apps only, no documents	Panelmenü / keresés · csak alkalmazások, dokumentumok nélkül
+Workspace layout saved. The template contains app identities and splits, not document names.	A munkaterület elrendezése mentve. A sablon alkalmazásokat és felosztásokat tartalmaz, dokumentumneveket nem.
+Workspace layout restored. Undo is available from the panel menu.	A munkaterület elrendezése visszaállítva. A visszavonás a panel menüjéből érhető el.
+Could not save the layout file. The live layout is unchanged; the previous template remains in the file or its .bak backup.	Nem sikerült menteni az elrendezési fájlt. Az élő elrendezés változatlan; az előző sablon a fájlban vagy a .bak másolatban maradt.
+The layout cannot be matched safely. Open the saved apps, avoid duplicate windows of the same app/class, and connect the saved monitors. No windows were moved.	Az elrendezés nem egyeztethető biztonságosan. Nyissa meg a mentett alkalmazásokat, kerülje az azonos osztályú duplikált ablakokat, és csatlakoztassa a mentett monitorokat. Egyetlen ablak sem mozdult el.
+The saved layout does not fit current window limits or monitors. The live layout was not changed.	A mentett elrendezés nem fér el a jelenlegi ablakhatárokkal vagy monitorokkal. Az élő elrendezés nem módosult.
+No valid layout is saved for this workspace. Save a new template first.	Nincs érvényes elrendezés mentve ehhez a munkaterülethez. Először mentsen el egy új sablont.
+Ribbon (experimental)	Szalag (kísérleti)
+Ribbon column width, %	Szalag oszlopszélessége, %
+Previous ribbon window	Előző ablak a szalagon
+Next ribbon window	Következő ablak a szalagon
+Undo ribbon change	Szalagmódosítás visszavonása
+Off-view windows are minimized, not moved off-screen. Select one on the panel to bring it back.	A nézeten kívüli ablakok kis méretűek, nincsenek elmozgatva a képernyőről. Kattintson egyre a panelen a visszahozatalához.
+This window could not be minimized or restored safely. It remains available outside the ribbon. Use its task menu to try again.	Ezt az ablakot nem sikerült biztonságosan kis méretűvé tenni vagy visszaállítani. A szalagon kívül elérhető marad. Próbálja újra a feladatmenüből.
+Window groups (experimental)	Ablakcsoportok (kísérleti)
+This window could not be minimized or restored safely. It remains available outside its group.	Ezt az ablakot nem sikerült biztonságosan kis méretűvé tenni vagy visszaállítani. A csoporton kívül elérhető marad.
+These windows cannot be grouped here. Check their workspace, monitor and minimum sizes. The layout was not changed.	Ezeket az ablakokat nem lehet itt csoportosítani. Ellenőrizze a munkaterületet, a monitort és a minimális méreteket. Az elrendezés nem módosult.
+Previous tab	Előző lap
+Next tab	Következő lap
+All tabs	Minden lap
+Detach tab	Lap leválasztása
+Ungroup windows	Ablakok csoportosításának megszüntetése
+Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.	A nyilak lapokat választanak ki. Jobb kattintás: leválasztás és visszavonás. A kézzel kis méretűvé tett ablakok a feladatpanelről állíthatók vissza.
+Group windows…	Ablakok csoportosítása…
+Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.	Ablakok csoportosítása egy képernyőn lapokként. Az inaktív lapok kis méretűek, és a feladatpanelen maradnak. A csoportosítás mindig kifejezett.
+Untitled window	Névtelen ablak
+Choose a window to group	Válasszon ablakot a csoportosításhoz
+Choose its destination	Válassza ki a célablakot
+Middle click pins to the panel	Középső kattintás: rögzítés a panelre
+Search apps, files and commands	Alkalmazások, fájlok és parancsok keresése
+Enter runs the text as a command	Enter: a szöveg futtatása parancsként
+Click on the active task minimizes it	Az aktív feladatra kattintva kis méretűvé válik
+Window previews on hover	Ablak előnézete rámutatáskor
+One button per program	Egy gomb programonként
+Panel shows the windows of every workspace	A panel minden munkaterület ablakait mutatja
+Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Az 1…9 billentyűparancsok a panel gombjait nyomják meg (ki: munkaterületek)
+Show where a dragged window will land	Húzott ablak célhelyének megjelenítése
+Tile here	Csempézés ide
+Show the charge of keyboard, mouse and gamepad	Billentyűzet, egér és játékvezérlő töltöttségének megjelenítése
+ of 	 / 
+memory	memória
+GPU	GPU
+working	dolgozik
+waiting for you	válaszra vár
+AI agents: click to connect	MI-ágensek: kattintson a csatlakozáshoz
+AI agents: no sessions	MI-ágensek: nincsenek munkamenetek
+Order, names, and which icons stay on the panel	Sorrend, nevek és a panelen maradó ikonok
+Order and names of the icons	Az ikonok sorrendje és neve
+No application icons yet	Még nincsenek alkalmazásikonok
+Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close	Ctrl+↑↓ sorrend · Szóköz panel/fiók · F2 átnevezés · Esc bezárás
+Ctrl+↑↓ order · F2 rename · Esc close	Ctrl+↑↓ sorrend · F2 átnevezés · Esc bezárás
+Icon name	Ikon neve
+Leave empty to restore the application's name.	Hagyja üresen az alkalmazás nevének visszaállításához.
+The battery is low: time to charge it.	Az akkumulátor lemerülőben van: ideje feltölteni.
+Keyboard layout: 	Kiosztás: 
+Network: Wi-Fi	Hálózat: Wi-Fi
+Network: Ethernet	Hálózat: Ethernet
+No network connection	Nincs hálózati kapcsolat
+Network speed: 	Hálózati sebesség: 
+, charge it	, ideje feltölteni
+Microphone off: 	Mikrofon kikapcsolva: 
+. Middle click turns it on	. A középső kattintás bekapcsolja
+Shelf: 	Polc: 
+. Click to open	. Kattintson a megnyitáshoz
+Battery 	Akkumulátor 
+, on mains power	, hálózati tápellátás
+Microphone off	Mikrofon kikapcsolva
+Microphone on	Mikrofon bekapcsolva
+Unmute	Némítás feloldása
+Mute	Némítás
+Volume mixer	Hangerőkeverő
+Turn the microphone on	Mikrofon bekapcsolása
+Networks and Wi-Fi	Hálózatok és Wi-Fi
+Network settings	Hálózati beállítások
+Wi-Fi settings	Wi-Fi beállítások
+Power and battery settings	Főkapcsoló és akkumulátor beállításai
+Language and keyboard settings	Nyelvi és billentyűzet-beállítások
+Task Manager	Feladatkezelő
+Open the shelf	Polc megnyitása
+Turn the shelf off	Polc kikapcsolása
+Pause	Szünet
+Play	Lejátszás
+Next track	Következő szám
+Previous track	Előző szám
+Hide the player	Lejátszó elrejtése
+Context menu	Helyi menü
+ · right click: arrange	 · jobb gomb: testreszabás
+Style	Stílus
+Elements	Elemek
+Behavior	Viselkedés
+Widgets	Vezérlők
+Theme: 	Téma: 
+Auto-hide the panel	Panel automatikus elrejtése
+The tray icons live here, so this panel stays. To move them, switch them on for another screen.	A tálcaikonok itt találhatók, ezért ez a panel megmarad. Áthelyezésükhöz engedélyezze őket egy másik képernyőn.
+Off: this screen stays clear. Other settings are shared by all screens.	Ki: ez a képernyő üres marad. A többi beállítás közös minden képernyőn.
+Tray icons live on one screen only and move after Done. Other settings are shared.	A tálcaikonok csak egy képernyőn jelennek meg, és a Kész gomb után kerülnek át. A többi beállítás közös.
+Side of the screen	Képernyő széle
+Drag the elements along the bar. Logo: click = picture or name, drag = place.	Húzza az elemeket a sáv mentén. Logó: kattintás = kép vagy név, húzás = elhelyezés.
+Elements on the bar: click to show or hide	Elemek a sávon: kattintson a megjelenítéshez vagy elrejtéshez
+Colour: 	Szín: 
+Window title: width and colour	Ablak címe: szélesség és szín
+Clock: time format and colour	Óra: időformátum és szín
+Where a shorter panel sits	Rövidebb panel elhelyezkedése
+Widgets beside the tray icons: switch on what you want	Vezérlők az ikonok mellett: kapcsolja be a kívántakat
+The order: drag them inside the Tray icons frame on the bar.	Sorrend: húzza őket a panel Tálcaikonok keretén belül.
+Tools	Eszközök
+Desktops	Munkaterületek
+Windows on the panel	Ablakok a panelen
+Tray icons and clock	Tálcaikonok és óra
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	A változtatások azonnal megjelennek a panelen, és a Kész gomb menti őket. Az elrejtés, a tálcafiók és a vezérlők a Kész után lépnek érvénybe.
+Fits the content	Tartalomhoz igazodó
+Whole edge	Teljes szegély
+Square	Szögletes
+Minimal	Minimális
+Standard	Szokásos
+Round	Kerek
+Capsule	Kapszula
+Solid	Egyszínű
+At the edge	A szegélynél
+Panel width	Panel szélessége
+Corner radius	Saroklekerekítés
+Opacity	Átlátszatlanság
+Distance from edge	Távolság a széltől
+Width	Szélesség
+How many desktops	Munkaterületek száma
+Fit content width	Tartalom szélességéhez igazítás
+Show the panel on this screen	Panel megjelenítése ezen a képernyőn
+Tray icons on this screen	Tálcaikonok ezen a képernyőn
+Floating islands	Lebegő szigetek
+Glass (blur background)	Üveg (háttér elmosása)
+The mouse wheel over the panel switches desktops	Az egérgörgő a panel felett munkaterületet vált
+Windows of one program share a button	Egy program ablakai egy gombot kapnak
+Windows of every desktop	Minden munkaterület ablakai
+Window thumbnail on hover	Ablak miniatűrje rámutatáskor
+The middle mouse button closes a window	A középső egérgomb bezárja az ablakot
+Show desktop button in the corner	Asztal megjelenítése gomb a sarokban
+AI agents: what Claude Code is doing	MI-ágensek: mit csinál a Claude Code
+File shelf at the screen edge	Fájlpolc a képernyő szélén
+Tray icons in a drawer	Ikonok elrejtése fiókba
+12-hour time (AM / PM)	12 órás időkijelzés (AM / PM)
+Keyboard layout (EN / RU)	Billentyűzetkiosztás (EN / RU)
+Network (Wi-Fi / Ethernet)	Hálózat (Wi-Fi / Ethernet)
+Network speed (down / up)	Hálózati sebesség (le / fel)
+Sound volume	Hangerő
+System load (CPU, memory, GPU)	Rendszerterhelés (CPU, memória, GPU)
+Seconds on the clock	Másodpercek az órán
+Date under the clock	Dátum az óra alatt
+Normal	Normál
+Accent	Kiemelés
+Muted	Halvány
+‹ Previous	‹ Előző
+Next ›	Következő ›
+Middle	Középen
+End	Végén
+When window maximized	Ha az ablak teljes méretű
+Always	Mindig
+Edit the panel	Panelszerkesztő
+Reset	Alaphelyzet
+Give Windows back	Windows visszaállítása
+Privacy	Adatvédelem
+About	Névjegy
+Laboratory (beta)	Laboratórium (béta)
+Advanced	Speciális
+Wallpaper per desktop	Munkaterületenkénti háttérkép
+Window rules	Ablakszabályok
+Background	Háttér
+Muted text	Halvány szöveg
+Frame thickness	Keret vastagsága
+Accent colour	Kiemelőszín
+Corner rounding of menus, buttons and cards (0 = square)	Menük, gombok és kártyák lekerekítése (0 = éles)
+Animation speed	Animáció sebessége
+Date on the clock	Dátum az órán
+Panel font (empty = as in every window)	Panel betűtípusa (üres = mint minden ablakban)
+Panel colour (empty = the theme's)	Panel színe (üres = a témáé)
+Panel text colour (empty = the theme's)	Panel szövegszíne (üres = a témáé)
+Panel edge, px (0 = a thin line)	Panel szegélye, px (0 = vékony vonal)
+Panel edge colour (empty = accent)	Panel szegélyszíne (üres = kiemelés)
+Panel shadow, %	Panel árnyéka, %
+Desktops on the panel	Munkaterületek a panelen
+Desktop labels, comma separated (up to 2 characters each)	Munkaterület-címkék vesszővel elválasztva (max. 2 karakter)
+Frame colour (empty = accent)	Keret színe (üres = kiemelés)
+Second frame colour for a gradient (empty = one colour)	Második keretszín az átmenethez (üres = egyszínű)
+Direction of the frame gradient, degrees	Keretátmenet iránya, fok
+Window corners	Ablaksarkok
+Opacity of windows not in front, % (100 = solid)	Nem fókuszban lévő ablakok átlátszatlansága, % (100 = tömör)
+Comfortable window width	Kényelmes ablakszélesség
+Comfortable window height	Kényelmes ablakmagasság
+Window management (tiling)	Ablakkezelés (csempézés)
+Tray icons in the panel	Tálcaikonok a panelen
+More games for the Games tab	További játékok a Játékok fülhöz
+Drives to search for files (empty = all)	Meghajtók a fájlkereséshez (üres = mindegyik)
+Folders left out of the file search	Fájlkeresésből kihagyott mappák
+Folders to search inside files (empty = your user folder)	Mappák a fájlokon belüli kereséshez (üres = felhasználói mappa)
+Refresh the program list, seconds	Programlista frissítése, másodperc
+Glass look (experimental)	Üveg kinézet: elmosás a panel és a menü alatt (kísérleti)
+Hide the panel	Panel elrejtése
+Panel length	Panel hossza
+Panel length, % of the edge (for the percent mode)	Panel hossza, a szegély %-a (százalékos módban)
+Show Windows notifications in NotNow Shell's card	Windows-értesítések megjelenítése a NotNow Shell kártyáján
+Hide the Windows banner of those notifications	A Windows rendszerszalag elrejtése ezeknél az értesítéseknél
+Now playing player	„Most játszott” lejátszó
+Clipboard history (turn it on in Privacy)	Vágólap előzményei (az Adatvédelemben kapcsolható be)
+Second screenshot key (works in games too)	Második képernyőkép-billentyű (játékokban is működik)
+Run a command (opens search)	Parancs futtatása (megnyitja a keresést)
+Terminal (Windows Terminal)	Terminál (Windows Terminal)
+Microphone off / on	Mikrofon ki / be
+Show an icon while the microphone is off	Ikon megjelenítése, amíg a mikrofon ki van kapcsolva
+Quick preview on Space	Gyors előnézet a Szóköz billentyűvel
+Quick preview key	Gyors előnézet billentyűje
+Quick preview on Space in Windows Explorer and on the desktop	Gyors előnézet a Szóközzel az Explorerben és az asztalon
+Programs whose full screen is no game (NotNow shortcuts keep working there)	Programok, amelyek teljes képernyője nem játék (a NotNow billentyűk ott is működnek)
+NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow képernyőképek a Windows eszköze helyett (Win+Shift+S és PrintScreen)
+Screenshot	Képernyőkép
+Computer sound in screen videos	Számítógép hangja a képernyővideókban
+Microphone in screen videos	Mikrofon a képernyővideókban
+System load (processor, memory, graphics card)	Rendszerterhelés (processzor, memória, videokártya)
+Network speed (download and upload)	Hálózati sebesség (letöltés és feltöltés)
+Keep the Windows Start menu (Win key) with the taskbar hidden	A Windows Start menü megtartása (Win billentyű) rejtett tálca mellett
+Keep the notification history on disk	Értesítési előzmények megőrzése a lemezen
+Keep a clipboard history	Vágólap-előzmények vezetése
+Clipboard entries kept	Megőrzött vágólap-bejegyzések
+Clipboard history age, days (0 = no limit)	Vágólap-előzmények megőrzése, nap (0 = nincs korlát)
+Keep the clipboard history after a restart	Vágólap-előzmények megőrzése újraindítás után
+Application icon shape	Alkalmazásikonok alakja
+Corner radius for custom icons, % of the size (0 square, 50 circle)	Egyéni ikonok saroklekerekítése, a méret %-ában (0 négyzet, 50 kör)
+Seconds on the panel clock	Másodpercek a panel óráján
+Date under the panel clock	Dátum a panel órája alatt
+12-hour panel clock (AM / PM)	12 órás panelóra (AM / PM)
+Windows shortcuts NotNow switches off	A NotNow által letiltott Windows billentyűparancsok
+Pin window on top	Ablak rögzítése legfelül
+Floating console (show or hide)	Lebegő konzol (megjelenítés vagy elrejtés)
+Scratchpad 2	Scratchpad 2
+Scratchpad 3	Scratchpad 3
+How many windows glide at once (0 = none)	Egyszerre elcsúszó ablakok száma (0 = egy sem)
+Wallpaper (a picture for every desktop)	Háttérkép (kép minden munkaterülethez)
+Wallpaper fit	Háttérkép illesztése
+Next to a live-wallpaper program	Élő háttérkép program mellett
+Live wallpaper behind windows	Élő háttérkép az ablakok mögött
+Monospace font for code (empty = automatic)	Rögzített szélességű betűtípus kódhoz (üres = automatikus)
+Text size, %	Szövegméret, %
+Change the Windows mode too (dark / light)	A Windows módjának módosítása is (sötét / világos)
+Themes keep my wallpaper	A témák megtartják a háttérképemet
+Themes keep my panel	A témák megtartják a panelemet
+Themes keep my fonts	A témák megtartják a betűtípusaimat
+Row density	Sorsűrűség
+Danger colour	Veszély színe
+Warning colour	Figyelmeztetés színe
+Quick settings tile: Wi-Fi	Gyorsbeállítás-csempe: Wi-Fi
+Quick settings tile: Bluetooth	Gyorsbeállítás-csempe: Bluetooth
+Quick settings tile: Airplane mode	Gyorsbeállítás-csempe: Repülési üzemmód
+Quick settings tile: Do not disturb	Gyorsbeállítás-csempe: Ne zavarjanak
+Quick settings tile: Power mode	Gyorsbeállítás-csempe: Energiagazdálkodási mód
+Quick settings tile: Project	Gyorsbeállítás-csempe: Kivetítés
+Quick settings tile: Focus	Gyorsbeállítás-csempe: Fókusz
+Quick settings tile: Keyboard	Gyorsbeállítás-csempe: Billentyűzet
+Quick settings tile: Display	Gyorsbeállítás-csempe: Kijelző
+Quick settings tile: Theme (Windows dark / light)	Gyorsbeállítás-csempe: Téma (Windows sötét / világos)
+Rule name	Szabály neve
+Program (process name, * and ? allowed)	Program (folyamatnév, * és ? megengedett)
+Window class	Ablak osztálya
+Capture window: hold here and drag onto it	Ablak befogása: tartsa lenyomva itt, és húzza rá
+Window mode	Ablakmód
+Desktop (0 = leave as is)	Munkaterület (0 = változatlan)
+Monitor (0 = leave as is)	Monitor (0 = változatlan)
+Width, % of the screen (0 = leave as is)	Szélesség, a képernyő %-a (0 = változatlan)
+Height, % of the screen (0 = leave as is)	Magasság, a képernyő %-a (0 = változatlan)
+Pin on top of all windows	Rögzítés minden ablak fölé
+Ignore: never manage this window	Mellőzés: soha ne kezelje ezt az ablakot
+Save rule	Szabály mentése
+Delete rule	Szabály törlése
+Add rule	Szabály hozzáadása
+Check rules: hold here and drag onto a window	Szabályok ellenőrzése: tartsa lenyomva itt, és húzza egy ablakra
+Version	Verzió
+Settings file	Beállításfájl
+Emergency exit, at any moment	Vészhelyzeti kilépés — bármikor
+Third-party licenses (opens the folder)	Harmadik féltől származó licencek (megnyitja a mappát)
+Open the data folder (settings and logs)	Adatmappa megnyitása (beállítások és naplók)
+Collect report (a zip on the desktop)	Jelentés készítése (zip az asztalra)
+Theme name	Téma neve
+Author (optional)	Szerző (nem kötelező)
+Description, one line (optional)	Leírás, egy sor (nem kötelező)
+Put a copy of the current wallpaper into the theme	A jelenlegi háttérkép másolatának elhelyezése a témában
+A theme with this name exists: replace it	Már létezik ilyen nevű téma: felülírás
+A theme with this name exists: keep both (the new one gets a number)	Már létezik ilyen nevű téma: mindkettő megtartása (az új számot kap)
+Save as a theme pack	Mentés témacsomagként
+Create your own theme from the current look…	Saját téma létrehozása a jelenlegi megjelenésből…
+Go back to the look before the themes	Visszatérés a témák előtti megjelenéshez
+Default look	Alapértelmezett megjelenés
+Open the themes folder (your own themes go there)	Témák mappájának megnyitása (ide kerülnek a saját témák)
+Show the guide	Útmutató megjelenítése
+Guide	Útmutató
+Fewer settings	Kevesebb beállítás
+More settings (	További beállítások (
+Edit the panel…	Panel szerkesztése…
+Give the Win key back to Windows	A Win billentyű visszaadása a Windowsnak
+Give Windows its dark/light mode back	A Windows módjának visszaállítása (sötét/világos)
+Do not start NotNow with Windows	Ne induljon el a NotNow a Windowsszal
+Own wallpaper for each desktop…	Egyéni háttérkép minden munkaterülethez…
+Give everything back and exit (taskbar, Snap, Explorer)	Minden visszaállítása és kilépés (tálca, Snap, Explorer)
+Wallpaper, desktop 	Háttérkép, asztal 
+Leave as is	Változatlanul hagyás
+Tiled	Csempézett
+Floating	Lebegő
+Custom	Egyéni
+Win (recommended)	Win (ajánlott)
+Hidden	Rejtett
+Icon with a player window	Ikon lejátszóablakkal
+Just what is on it	Tartalom szerint
+A share of the edge	A szegély egy része
+The whole edge	A teljes szegély
+At the start of the edge	A szegély elején
+At the end of the edge	A szegély végén
+In the middle	Középen
+From the wallpaper	A háttérképből
+From the theme	A témából
+Calm	Nyugodt
+Snappy	Gyors
+Dots	Pontok
+Dots, the current one long	Pontok, a jelenlegi hosszú
+My labels	Saját címkék
+Numbers	Számok
+While a window is maximized	Amikor az ablak teljes méretű
+Always (shows at the edge or while Win is held)	Mindig (megjelenik a szélénél vagy a Win nyomva tartásakor)
+Never	Soha
+Slightly round	Enyhén lekerekített
+As Windows draws them	Ahogy a Windows rajzolja
+Whole picture	Teljes kép
+Stretch	Nyújtás
+Centre	Középre
+Fill (cropped)	Kitöltés (körbevágva)
+As they are	Eredeti méret
+Roomy	Tágas
+Never pause it	Soha ne szüneteltesse
+Pause while windows cover the desktop	Szüneteltetés, amíg ablakok fedik az asztalt
+Hide mine while it runs	Sajátjaim elrejtése a futása közben
+Below its picture	A képe alatt
+Looking at this computer…	Számítógép vizsgálata…
+Collecting the report…	Jelentés összeállítása…
+The report is on the desktop	A jelentés az asztalon található
+The report was not made: 	A jelentés nem készült el: 
+Give the theme a name first	Először adjon nevet a témának
+A theme with this name already exists: replace it or keep both	Már létezik ilyen nevű téma: felülírás vagy mindkettő megtartása
+Cannot replace the old theme (a file in it is in use)	Nem sikerült lecserélni a régi témát (egy fájl használatban van)
+Cannot create the theme folder	Nem sikerült létrehozni a témamappát
+Cannot write theme.ini	Nem sikerült írni a theme.ini fájlt
+Theme saved: 	Téma mentve: 
+ (no preview picture)	 (nincs előnézeti kép)
+The look before the themes is back	A témák előtti kinézet visszaállt
+Default look applied	Alapértelmezett kinézet alkalmazva
+This theme cannot be applied: 	Ez a téma nem alkalmazható: 
+Theme applied: 	Téma alkalmazva: 
+This build has no licenses folder	Ebben a verzióban nincs licenses mappa
+ignored	kihagyva
+floating	lebegő
+tiled	csempézett
+desktop 	munkaterület 
+monitor 	monitor 
+pinned	rögzítve
+The name must be 1–64 characters, without [ ]	A név 1–64 karakter hosszú lehet, [ ] nélkül
+A rule with this name already exists	Már létezik szabály ilyen névvel
+A pattern has unusable characters	A minta érvénytelen karaktereket tartalmaz
+Name a program, a class or a title: a rule for everything is not allowed	Adjon meg programot, osztályt vagy címet: mindenre érvényes szabály nem engedélyezett
+A number is out of range	Egy szám kívül esik a megengedett tartományon
+Fix the highlighted fields first	Először javítsa a kiemelt mezőket
+Release the button over another program's window	Engedje fel a gombot egy másik program ablaka felett
+Program and class filled in	Program és osztály kitöltve
+No rule matches this window	Egyetlen szabály sem illeszkedik erre az ablakra
+✓ applied	✓ alkalmazva
+covered by an earlier rule	egy korábbi szabály felülírja
+Hold the mouse button on this row and release it over a window	Tartsa lenyomva az egérgombot ezen a soron, és engedje fel egy ablak felett
+Choose a colour or enter six hex digits.	Válasszon színt, vagy adjon meg hat hexadecimális számjegyet.
+Automatic	Automatikus
+The Windows dark/light mode is back as it was	A Windows korábbi módja (sötét/világos) visszaállt
+Could not change the start with Windows.	Nem sikerült módosítani a Windowsszal való indulást.
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Ez bezárja a NotNow Shellt, és visszaállítja a Windowst az eredeti állapotába:\n\n• visszatér a Windows tálcája és az asztal területe;\n• az ablakok dokkolása (Snap) újra bekapcsol;\n• a bejelentkezési felület beállítása visszaáll az Explorerre, ha a NotNow volt megadva;\n• elindul az Explorer.\n\nA beállításai megmaradnak. Folytatja?
+• the Windows dark/light mode returns to what it was;\n	• visszaáll a Windows korábbi módja (sötét/világos);\n
+Release the button over the window	Engedje fel a gombot az ablak felett
+Programs and files	Programok és fájlok
+ on the panel	 a panelen
+Cannot be applied: 	Nem alkalmazható: 
+yours	saját
+licence: 	licenc: 
+New rule	Új szabály
+New theme	Új téma
+NotNow is running alongside 	A NotNow mellett fut a(z) 
+. Windows may jump around. Turn off tiling in one of the programs.	. Az ablakok ugrálhatnak. Kapcsolja ki a csempézést az egyik programban.
+This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Ez az ablak egy rendszergazdaként futó programhoz tartozik, és a Windows nem engedi a NotNow-nak módosítani. Ha legfelül szeretné tartani, indítsa a NotNow-t is rendszergazdaként.
+Another window layout	Másik ablakelrendezés
+Pin on top	Rögzítés legfelül
+Turn off NotNow tiling	A NotNow csempézésének kikapcsolása
+Don't show again	Ne jelenjen meg újra
+Exclude from tiling	Kizárás a csempézésből
+Create a rule from this window	Szabály létrehozása ebből az ablakból
+Try again	Próbálja újra
+Tiling is not running	A csempézés nem fut
+The windows module is off (or in safe mode), so no window is placed or moved.	Az ablakmodul ki van kapcsolva (vagy csökkentett módban van), így egyetlen ablak sem kerül elhelyezésre vagy mozgatásra.
+Ignored by a rule	Szabály által mellőzve
+The rule 	A(z) 
+ has ignore=1: the window is not managed at all.	 szabály ignore=1 értékű: az ablak egyáltalán nincs kezelve.
+Outside the tiled programs	A csempézett programok listáján kívüli
+[windows] includeProcesses / excludeProcesses leave this program out.	A [windows] includeProcesses / excludeProcesses beállítások kizárják ezt a programot.
+Not a window to tile	Nem csempézhető ablak
+NotNow Shell does not manage tool windows, its own windows or the shell.	A NotNow Shell nem kezeli az eszközkészlet-ablakokat, a saját ablakait vagy a felületet.
+A scratchpad window floats, follows you to every workspace and hides on its key.	A scratchpad ablak lebeg, minden munkaterületre követi Önt, és a saját billentyűjével elrejthető.
+Pinned on top	Legfelül rögzítve
+ has pin=1. 	 szabály pin=1 értékű. 
+A pinned window floats above the others on every workspace; unpin it to tile it again.	A rögzített ablak a többi felett lebeg minden munkaterületen; oldja le a csempézésbe való visszaállításhoz.
+Tiling is switched off	A csempézés ki van kapcsolva
+With tiling off every window keeps the place you gave it.	Kikapcsolt csempézés mellett minden ablak megőrzi a neki adott helyet.
+Floating by your choice	Saját döntés alapján lebegő
+You switched this window to floating. Return it to the tiling to place it again.	Ezt az ablakot lebegőre állította. Állítsa vissza a csempézésbe az ismételt elhelyezéshez.
+Floating by a rule	Szabály alapján lebegő
+ has floating=1, so this window is not tiled.	 szabály floating=1 értékű, így ez az ablak nincs csempézve.
+Floating: window class	Lebegő: ablakosztály
+Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).	Az ablakosztálya szerepel a [windows] floatClasses listában (a konzolok és hasonló ablakok nincsenek csempézve).
+Floating: fixed size	Lebegő: rögzített méret
+The window has no sizing border (dialogs and fixed-size windows), so it cannot be resized to a tile.	Az ablaknak nincs átméretezhető szegélye (párbeszédpanelek és rögzített méretű ablakok): nem méretezhető át csempévé.
+Floating: game or launcher	Lebegő: játék vagy indítóprogram
+Windows of games and the launchers that started them are left alone ([windows] gameFloat).	A játékok és az azokat indító programok ablakai érintetlenek maradnak ([windows] gameFloat).
+Floating: not enough room	Lebegő: nincs elég hely
+The window needs at least 	Az ablaknak legalább ennyi hely kell: 
+The window's minimum size	Az ablak minimális mérete
+, and the layout has no cell that big on this monitor. It tries again after a display or layout change.	, és az elrendezésben ezen a monitoron nincs ekkora cella. Kijelző- vagy elrendezésváltás után újra megpróbálja.
+Floating: the window refused the layout	Lebegő: az ablak elutasította az elrendezést
+It ignored the size or position the layout gave it (or stayed maximized), so it was left floating.	Figyelmen kívül hagyta az elrendezés által adott méretet vagy pozíciót (vagy teljes méretű maradt), ezért lebegő maradt.
+Floating: could not be parked	Lebegő: nem sikerült a szalagba helyezni
+Ribbon or group parking of this window was unsafe, so it stays visible and floating.	Az ablak szalagba vagy csoportba helyezése nem volt biztonságos, ezért látható és lebegő marad.
+Placed by the tiling	Csempézés által elhelyezve
+The window sits in a tile of the current layout.	Az ablak a jelenlegi elrendezés egy csempéjében helyezkedik el.
+ (not the one shown)	 (nem a megjelenített)
+Where	Hol
+Monitor	Monitor
+State	Állapot
+Minimized	Kis méretű
+Minimum size	Minimális méret
+Rule	Szabály
+  (matches, acts on new windows only)	  (illeszkedik, csak az új ablakokra érvényes)
+none matched	egyik sem illeszkedett
+Program	Program
+Scratchpad 	Scratchpad 
+NotNow Shell is made and tested for Windows 11.\n\nOn Windows 10 it will run, but some things may look or work differently (rounded corners, blur, the notification area). If something goes wrong, you can always quit it: Windows gets its own taskbar back.	A NotNow Shell a Windows 11-hez készült és tesztelték.\n\nWindows 10-en is elindul, de néhány dolog másként nézhet ki vagy működhet (lekerekített sarkok, elmosás, értesítési terület). Ha bármi probléma adódna, bármikor kiléphet belőle: a Windows visszakapja a saját tálcáját.
+NotNow Shell on Windows 10	NotNow Shell Windows 10-en
+Printers & scanners	Nyomtatók és szkennerek
+Windows Update	Windows Update
+Update history	Frissítési előzmények
+Mouse	Egér
+Touchpad	Érintőpárna
+Typing	Gépelés
+Date & time	Dátum és idő
+Region	Régió
+Language & region	Nyelv és régió
+Your info	Az Ön adatai
+Email & accounts	E-mail és fiókok
+Family & other users	Családtagok és más felhasználók
+Sign-in options	Bejelentkezési lehetőségek
+Default apps	Alapértelmezett alkalmazások
+Installed apps	Telepített alkalmazások
+Startup apps	Automatikusan induló alkalmazások
+Storage	Tárterület
+Disks & volumes	Lemezek és kötetek
+Bluetooth & devices	Bluetooth és eszközök
+AutoPlay	Automatikus lejátszás
+Network & internet	Hálózat és internet
+Wi-Fi	Wi-Fi
+VPN	VPN
+Proxy	Proxy
+Notifications	Értesítések
+Power & battery	Főkapcsoló és akkumulátor
+Personalization	Személyre szabás
+Colors	Színek
+Lock screen	Zárolási képernyő
+Taskbar	Tálca
+Fonts	Betűtípusok
+Text size & display accessibility	Akadálymentesítés: szövegméret
+Magnifier	Nagyító
+Narrator	Narrátor
+Color filters	Színszűrők
+Contrast themes	Kontrasztos témák
+Accessibility: keyboard	Akadálymentesítés: billentyűzet
+Microphone privacy	Adatvédelem: mikrofon
+Camera privacy	Adatvédelem: kamera
+Cameras	Kamerák
+Location privacy	Adatvédelem: helyadatok
+Privacy & security	Adatvédelem és biztonság
+Windows Security	Windows Biztonság
+Troubleshoot	Hibaelhárítás
+Activation	Aktiválás
+For developers	Fejlesztőknek
+Game Mode	Játék üzemmód
+Game bar	Xbox Game Bar
+Multitasking	Több feladat egyidejű végrehajtása
+Remote Desktop	Távoli asztal
+USB	USB

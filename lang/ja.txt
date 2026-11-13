@@ -1,0 +1,1254 @@
+Finished 	完了
+ ago	 前
+Waiting for your answer	回答待ち
+Thinking	思考中
+Ready for a task	タスク待機中
+Asks: 	質問:
+Open	開く
+done	完了
+ready	準備完了
+AI agents	AI エージェント
+waiting: 	待機中: 
+ session	 セッション
+ sessions	 セッション
+No sessions right now	現在セッションはありません
+Connect an agent below	下でエージェントを接続してください
+Start a task in a connected agent: it shows here.	接続したエージェントでタスクを開始すると、ここに表示されます。
+Then you see here what it does and when it needs you.	作業内容や、操作が必要なタイミングがここに表示されます。
+No supported agent found on this PC	この PC に対応エージェントがありません
+  connected	  接続済み
+Disconnect	接続解除
+Connect	接続
+Could not change its settings file	設定ファイルを変更できませんでした
+Codex asks once to trust the hooks: confirm in /hooks	Codex が一度フックの信頼を確認します。/hooks で承認してください
+Works for sessions started from now on	今後開始するセッションで有効です
+NotNow Shell — AI agents	NotNow Shell — AI エージェント
+now	たった今
+ min	 分
+ h 	 時間 
+Windows could not start the Store app.\nError code: 0x%08lX	Windows が Store アプリを起動できませんでした。\nエラー コード: 0x%08lX
+— Slide 	— スライド 
+Microphone	マイク
+Output device	出力デバイス
+Connecting…	接続中…
+Disconnecting…	接続解除中…
+No answer — switch it on	応答なし — 電源を入れてください
+Bluetooth is off	Bluetooth はオフです
+Could not disconnect	接続を解除できませんでした
+Windows could not connect it	Windows が接続できませんでした
+Connected	接続済み
+Paired	ペアリング済み
+Not connected	未接続
+Retry	再試行
+No Bluetooth adapter found	Bluetooth アダプターが見つかりません
+No paired devices	ペアリングされたデバイスはありません
+Pinned	ピン留め済み
+Recent	最近
+ item	 項目
+ items	 項目
+Image 	画像
+ and 	 と他 
+Nothing copied yet	まだコピーされていません
+Nothing found	見つかりません
+Text, files and images you copy appear here.	コピーしたテキスト、ファイル、画像がここに表示されます。
+Clipboard	クリップボード
+Search	検索
+Clear	クリア
+NotNow Shell — clipboard	NotNow Shell — クリップボード
+ more	 件
+Could not launch: 	起動できませんでした:
+Disconnect from %s?	%s から切断しますか?
+Could not disconnect.	切断できませんでした。
+This network could not be added.	このネットワークを追加できませんでした。
+Could not connect.	接続できませんでした。
+Wi-Fi could not be switched. Use Windows settings.	Wi-Fi を切り替えられませんでした。Windows の設定を使用してください。
+No network adapter	ネットワーク アダプターがありません
+Windows hides networks: turn on location access in Settings → Privacy → Location	Windows がネットワークを表示していません。設定 → プライバシー → 位置情報 で位置情報へのアクセスをオンにしてください
+No networks found nearby	近くにネットワークが見つかりません
+Looking for networks…	ネットワークを検索中…
+Saved	保存済み
+Secured	セキュリティ保護あり
+, build 	、ビルド
+NotNow Shell version	NotNow Shell のバージョン
+Monitor 	モニター
+ (main)	 (メイン)
+scale 	拡大率
+Hz	Hz
+Possible conflicts	競合の可能性
+None found	見つかりません
+Possible conflict	競合の可能性
+ (running)	 (実行中)
+Diagnostics	診断
+The desktop folder was not found	デスクトップ フォルダーが見つかりません
+Cannot make a temporary folder	一時フォルダーを作成できません
+Windows could not pack the files (tar.exe)	Windows がファイルを圧縮できませんでした (tar.exe)
+Cannot start the work	作業を開始できません
+Keyboard	キーボード
+NotNow Shell — keyboard	NotNow Shell — キーボード
+uninstall	アンインストール
+All	すべて
+Programs	プログラム
+Games	ゲーム
+Files	ファイル
+Type a file or folder name	ファイルまたはフォルダーの名前を入力
+Empty tab: right-click a program and add it here	空のタブ: プログラムを右クリックしてここに追加
+OK	OK
+Type a name · Enter save · Esc cancel	名前を入力 · Enter 保存 · Esc キャンセル
+No room for more tabs	これ以上タブを追加できません
+New tab · Ctrl+T	新しいタブ · Ctrl+T
+Terminal · Ctrl+Shift+T · right click: as administrator	ターミナル · Ctrl+Shift+T · 右クリック: 管理者として実行
+Settings · Ctrl+,	設定 · Ctrl+,
+Lock, sleep, restart, shut down · Ctrl+P	ロック、スリープ、再起動、シャットダウン · Ctrl+P
+Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close	Enter 開く · Ctrl+Enter フォルダー · Alt+Enter パス · Esc 閉じる
+Enter copies the result · Esc close	Enter で結果をコピー · Esc 閉じる
+Enter saves the note · Esc close	Enter でメモを保存 · Esc 閉じる
+Enter opens the notes file · Esc close	Enter でメモ ファイルを開く · Esc 閉じる
+? web search · c text in files · Tab category · Esc close	? Web 検索 · c ファイル内テキスト · Tab 分類 · Esc 閉じる
+NotNow setting	NotNow の設定
+Screenshot or screen recording	スクリーンショットまたは画面録画
+Search apps and files	アプリとファイルを検索
+Search apps	アプリを検索
+Pinned · 	ピン留め ·
+Hidden · 	非表示 ·
+Search the web for 	Web で検索:
+Web search · Enter opens the browser	Web 検索 · Enter でブラウザーを開く
+ · Enter copies the result	 · Enter で結果をコピー
+Calculator	電卓
+Percentage	パーセント
+Date	日付
+Emoji	絵文字
+Save note: 	メモを保存:
+Notes · Enter adds it to the notes file in Documents	メモ · Enter でドキュメントのメモ ファイルに追加
+Open the notes file	メモ ファイルを開く
+Notes · Enter opens it	メモ · Enter で開く
+Searching file contents…	ファイルの内容を検索中…
+Nothing found in file contents	ファイルの内容に見つかりません
+Text files in your folders · c text	フォルダー内のテキスト ファイル · c テキスト
+Type text to look for inside files	ファイル内を検索するテキストを入力
+c text · text files in your folders	c テキスト · フォルダー内のテキスト ファイル
+Open terminal	ターミナルを開く
+Run as administrator	管理者として実行
+NotNow Shell settings (panel, windows, keys)	NotNow Shell の設定 (パネル、ウィンドウ、キー)
+Windows settings (network, display, accounts)	Windows の設定 (ネットワーク、ディスプレイ、アカウント)
+New tab: no room for more tabs	新しいタブ: これ以上追加できません
+New tab (Ctrl+T)	新しいタブ (Ctrl+T)
+Terminal (Ctrl+Shift+T)	ターミナル (Ctrl+Shift+T)
+Settings (Ctrl+,)	設定 (Ctrl+,)
+Power (Ctrl+P)	電源 (Ctrl+P)
+of 	/
+emoji 	絵文字
+note 	メモ
+Programs and shortcuts	プログラムとショートカット
+All files	すべてのファイル
+Add application	アプリを追加
+New tab	新しいタブ
+ (at most 	 (最大
+ tabs fit)	 個まで)
+New tab «	新しいタブ «
+Rename (or double-click)	名前の変更 (またはダブルクリック)
+Move left	左へ移動
+Move right	右へ移動
+Delete tab	タブを削除
+Hide tab	タブを非表示
+Bring back standard tabs	標準のタブを元に戻す
+Copy result	結果をコピー
+Open in browser	ブラウザーで開く
+Copy URL	URL をコピー
+Show in folder	フォルダーで表示
+Copy path	パスをコピー
+Unpin from the top	先頭から外す
+Pin to the top	先頭にピン留め
+Unpin from the panel	パネルから外す
+Pin to the panel	パネルにピン留め
+Show in the list	一覧に表示
+Hide from the list	一覧から非表示
+Open file location	ファイルの場所を開く
+Remove from tab «	タブから削除 «
+Add to tab «	タブに追加 «
+Add to a new tab	新しいタブに追加
+Remove from the list	一覧から削除
+Add application…	アプリを追加…
+NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell が連続して異常終了しました。セーフ モード (キーボードとマウスのフックなし、エクスプローラーのタスク バーはそのまま、タイル表示なし) で起動しますか? 10 秒後にセーフ モードで自動的に起動します。
+Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	エクスプローラーがまだ実行中です。プレビュー モードを使用するか、NotNow Shell をシェルとしてサインインしてから --shell で起動してください。
+Module failed to start: 	モジュールを起動できませんでした:
+. Check that the matching DLL is beside NotNow.exe.	。対応する DLL が NotNow.exe と同じ場所にあるか確認してください。
+No microphone found	マイクが見つかりません
+Sound	サウンド
+Input	入力
+Could not switch the microphone.	マイクを切り替えられませんでした。
+Open Windows sound settings	Windows のサウンド設定を開く
+Microphone: 	マイク:
+, off	、オフ
+, muted	、ミュート
+Arrow keys change the volume, M mutes	矢印キーで音量を変更、M でミュート
+Mute or unmute	ミュートとミュート解除
+Welcome to NotNow Shell	NotNow Shell へようこそ
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	あなたに合わせるシェル。ウィンドウは自動的に整列し、必要なものはキー 1 つで開けます。
+Start typing and find anything: programs, files and settings.	入力するだけで、プログラム、ファイル、設定を何でも見つけられます。
+Panel	パネル
+Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	パネルは自由に。移動、拡大、一部の非表示など、好きなように編集できます。
+Right-click → Edit panel	右クリック → パネルを編集
+Themes	テーマ
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	ワンクリックで全体の色を変更。用意されたテーマや壁紙の色が使えます。
+Settings → Appearance	設定 → 個人用設定
+Always at hand	いつでも手元に
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	クイック プレビュー: ファイルで Space を押すとすぐ表示。\n切り取り: スクリーンショット、GIF、画面録画。\nクリップボード: コピーした内容を Win+V で表示。
+Find and start anything	何でも検索して起動
+WHAT NOTNOW CAN DO	NOTNOW でできること
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	ガイドがファイルやウィンドウを変更することはありません。パネルのメニューまたは 設定 の バージョン情報 からもう一度開けます。
+What's new	新機能
+Nothing new yet.	新機能はまだありません。
+VERSION 	バージョン
+GESTURES	操作
+KEYS	キー
+SETTINGS	設定
+All settings of this section…	このセクションのすべての設定…
+Start	開始
+Next: 	次へ:
+Done	完了
+Close	閉じる
+Start tiling	タイル表示を開始
+All settings…	すべての設定…
+on	オン
+off	オフ
+Material (wallpaper)	Material (壁紙)
+Could not save the setting. Check access to the settings folder.	設定を保存できませんでした。設定フォルダーへのアクセスを確認してください。
+Changes apply at once.	変更はすぐに反映されます。
+Find a feature	機能を検索
+NotNow Shell · getting started	NotNow Shell · はじめに
+All settings	すべての設定
+en	ja
+en-	ja-
+Video	ビデオ
+NEW	新着
+WINDOWS	ウィンドウ
+PANEL AND LAUNCH	パネルと起動
+TOOLS	ツール
+Tiling	タイル表示
+Windows arrange themselves and never cover each other.	ウィンドウが自動で並び、重なりません。
+Normally every window has to be dragged and resized by hand. With tiling a new window takes a free spot and the others make room, so everything stays in view. Close a window and the rest grow back.	通常、ウィンドウは手動で移動やサイズ変更が必要です。タイル表示では、新しいウィンドウが空きに入り、他のウィンドウが場所を空けるので、すべてが見えたままです。ウィンドウを閉じると、残りが広がります。
+Open a program: its window takes its place by itself.	プログラムを開くと、ウィンドウが自動で配置されます。
+Turn tiling on or off	タイル表示のオン/オフ
+Next layout	次のレイアウト
+Focus the next or previous window	次または前のウィンドウに移動
+Make the main window wider or narrower	メイン ウィンドウの幅を広げる/狭める
+Arrange windows automatically.	ウィンドウを自動で整列します。
+How windows share the screen: a main window and a stack, a grid, columns and more.	画面の分割方法: メインとスタック、グリッド、列など。
+Space between windows, in pixels.	ウィンドウの間隔 (ピクセル)。
+A coloured frame around the window you work in.	作業中のウィンドウを囲む色付きの枠。
+Windows glide to their places or jump.	ウィンドウが滑らかに、または即座に移動します。
+Workspaces	ワークスペース
+A separate set of windows for every task.	作業ごとに独立したウィンドウ セット。
+Workspaces are separate groups of windows on the same screen. Keep mail and chat on one, work on another, and switch with one key press. Nothing is closed: windows wait on their workspace until you come back. The same keys work with the numbers 1 to 9.	ワークスペースは同じ画面上の独立したウィンドウ グループです。メールとチャット、仕事など用途別に分け、キー 1 つで切り替えられます。何も閉じられず、ウィンドウは戻るまで待機します。1 から 9 の数字キーでも同様に操作できます。
+Click a number on the panel, or scroll the wheel over it.	パネルの番号をクリックするか、その上でホイールを回します。
+Go to workspace 2	ワークスペース 2 に移動
+Send the window to workspace 2	ウィンドウをワークスペース 2 に送る
+How many workspaces there are, 1 to 9.	ワークスペースの数 (1 ～ 9)。
+Scrolling the wheel over the panel switches workspaces.	パネル上でホイールを回すとワークスペースを切り替えます。
+Keep on top	常に手前に表示
+A window that never hides behind the others.	他のウィンドウの背面に隠れないウィンドウ。
+Pin a small window, such as a video, notes or a calculator, and it stays above everything on every workspace. A floating window moves and resizes freely, and tiling leaves it alone. Press the key again to let it go.	ビデオ、メモ、電卓などの小さなウィンドウを固定すると、すべてのワークスペースで最前面に残ります。フローティング ウィンドウは自由に移動やサイズ変更ができ、タイル表示の対象外です。もう一度キーを押すと解除されます。
+Keep the window on top	ウィンドウを常に手前に表示
+Make the window float	ウィンドウをフローティングにする
+Show or hide the scratchpad	スクラッチパッドの表示/非表示
+Games and fullscreen programs stay out of tiling.	ゲームと全画面プログラムはタイル表示の対象外です。
+Dragging windows	ウィンドウのドラッグ
+Move a window with the mouse and it finds its place.	マウスで動かすと、ウィンドウが配置先を見つけます。
+Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	タイル表示中のウィンドウのタイトル バーをつかんで動かすと、配置先が強調表示され、放すとそのウィンドウと入れ替わります。フローティング ウィンドウを画面の端へ動かすと、そこでレイアウトに加わります。
+Drag a tiled window onto another one: they swap places.	タイル表示のウィンドウを別のウィンドウへドラッグすると、位置が入れ替わります。
+Drag a floating window to a screen edge: it joins the layout.	フローティング ウィンドウを画面の端へドラッグすると、レイアウトに加わります。
+Highlight the place a dragged window would take.	ドラッグ中のウィンドウの配置先を強調表示します。
+Overview	概要
+Every workspace and window on one screen.	すべてのワークスペースとウィンドウを 1 画面に表示。
+Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	概要キーを押すと、各ワークスペースがパネルとして表示され、他のワークスペースで隠れているものも含めてウィンドウのライブ画像が見られます。ウィンドウをクリックすると移動し、別のパネルへドラッグするとそこへ移せます。Esc で概要を閉じます。
+Click a window to go to it; middle click closes it.	ウィンドウをクリックで移動、中クリックで閉じます。
+Drag a window onto another panel to move it there.	ウィンドウを別のパネルへドラッグして移動します。
+Show all windows at once	すべてのウィンドウを一度に表示
+Appearance	個人用設定
+Theme, window style and panel look in one click.	テーマ、ウィンドウ スタイル、パネルの見た目をワンクリックで。
+Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	カラー テーマを選んだり、ウィンドウやパネルの外観を変更したりできます。設定ではギャラリー全体の閲覧やカスタム テーマの作成が可能です。
+Press "All settings of the section" for theme gallery.	テーマ ギャラリーは「このセクションのすべての設定」を押してください。
+Open the settings	設定を開く
+Colour theme of the shell.	シェルのカラー テーマ。
+Font for interface and menus.	インターフェイスとメニューのフォント。
+Round, slightly round or square corners of windows.	ウィンドウの角: 丸、やや丸、四角。
+Windows not in front let the wallpaper through (100 = solid).	前面以外のウィンドウは壁紙を透過します (100 = 不透明)。
+Programs, workspaces, tray and clock in one bar.	プログラム、ワークスペース、トレイ、時計を 1 つのバーに。
+The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	パネルには、実行中およびピン留めしたプログラム、ワークスペース、トレイが表示されます。プログラムのボタンをポイントするとウィンドウのライブ プレビューが表示され、同じプログラムの複数のウィンドウは 1 つのボタンにまとめられます。ボタンの下の細いバーは、プログラムが処理中であることを示します。パネルのサイズ、角、透明度、画面上の位置、各パーツを自由に変更できます。
+Point at a button: a preview of the window opens above it.	ボタンをポイントすると、上にウィンドウのプレビューが表示されます。
+Click the button of the active window to minimize it.	アクティブなウィンドウのボタンをクリックすると最小化します。
+Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	パネルの空いている場所を右クリックして「パネルを編集」を選ぶと、パーツのドラッグ、見た目、位置、表示内容を変更できます。
+Point at a button to see the window.	ボタンをポイントするとウィンドウが表示されます。
+Windows of one program share a single button.	同じプログラムのウィンドウは 1 つのボタンにまとめられます。
+A click on the button of the active window minimizes it.	アクティブなウィンドウのボタンをクリックすると最小化します。
+Show the windows of every workspace on the panel.	すべてのワークスペースのウィンドウをパネルに表示します。
+Shortcuts with digits 1…9 press the first nine buttons of the panel.	数字 1…9 のショートカットで、パネルの最初の 9 個のボタンを押します。
+One search box for programs, files and sums.	プログラム、ファイル、計算を 1 つの検索ボックスで。
+Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	検索キーを押し、数文字入力して Enter を押します。プログラム、ファイル、設定を見つけ、計算もできます。メニューを探し回る必要はありません。
+Open search	検索を開く
+Run a command from search	検索からコマンドを実行
+Open the clipboard history	クリップボードの履歴を開く
+Find files on your disks by name.	ディスク上のファイルを名前で検索します。
+Type a sum and search gives the answer.	式を入力すると、検索が答えを表示します。
+Find apps from the Microsoft Store too.	Microsoft Store のアプリも検索します。
+Remember what you start and offer it first.	起動したものを記憶し、先頭に表示します。
+How many results the list shows.	一覧に表示する結果の数。
+Quick settings	クイック設定
+Wi-Fi, sound, night light and notifications at hand.	Wi-Fi、サウンド、夜間モード、通知を手元に。
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Wi-Fi、Bluetooth、夜間モード、応答不可、スクリーン キーボードなど、よく使うスイッチをまとめた小さなカードです。通知センターにはプログラムからの通知が残るので、見逃しません。
+Open quick settings	クイック設定を開く
+Open the notification center	通知センターを開く
+Notifications of programs appear as a card near the panel.	プログラムの通知はパネルの近くにカードで表示されます。
+The standard Windows banner is not shown.	Windows 標準のバナーは表示されません。
+A player card with the track that is playing.	再生中のトラックを表示するプレーヤー カード。
+Screenshots and recording	スクリーンショットと録画
+A picture, a GIF or a video of any part of the screen.	画面の好きな範囲を画像、GIF、ビデオで。
+NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	NotNow のスクリーンショット ツールは Windows 標準より高機能です。画面上で矢印、枠、ペン、ぼかしを追加し、コピー、保存、ウィンドウの手前へのピン留めができます。GIF とビデオのボタンで選択範囲を録画でき、GIF はワンクリックでチャット向けに、ビデオは PC の音声と、必要に応じてマイクも録音します。2 つ目のキー PrintScreen はゲーム中でも動作します。既定では Windows のツールがキーを使うため、NotNow のツールは下でオンにしてください。
+Select an area with the mouse, then pick a tool on the bar under it.	マウスで範囲を選択し、下のバーでツールを選びます。
+Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	GIF またはビデオを押すと、3 秒後に録画を開始します。タイマーをクリックすると停止し、ファイルはビデオの Recordings フォルダーに保存されます。
+Screenshot (once switched on below)	スクリーンショット (下でオンにした場合)
+Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S と PrintScreen で Windows のツールの代わりに NotNow のツールを開きます。
+What plays on the computer is recorded with the video.	PC で再生されている音声もビデオと一緒に録音します。
+Your voice is recorded with the video too.	あなたの声もビデオと一緒に録音します。
+On-screen keyboard	スクリーン キーボード
+Type with the mouse or a touch screen.	マウスやタッチ スクリーンで入力できます。
+A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	英語とロシア語配列の小さなキーボードが画面に表示され、入力中のプログラムからフォーカスを奪いません。クイック設定から開き、好きな場所へドラッグし、端でサイズを変更できます。
+Paste something you copied a while ago.	少し前にコピーした内容を貼り付けます。
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	コピーした内容はすべて記憶されるので、一覧を開いて以前のテキストや画像を選んで貼り付けられます。パスワード マネージャーからコピーしたパスワードは保存されません。既定では履歴はメモリ内のみで、終了すると消えます。ディスクに残すことも、オフにすることもできます。
+NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow が履歴を保持し、ショートカットで開きます (キーのページ)。
+Keep the history on the disk after you quit.	終了後も履歴をディスクに残します。
+How many entries are kept.	保持する履歴の項目数。
+Entries older than this many days are deleted.	この日数を超えた古い項目は削除されます。
+Welcome	ようこそ
+Dark	ダーク
+Light	ライト
+From wallpaper	壁紙から取得
+NotNow replaced the taskbar	NotNow がタスクバーを置き換えました
+Windows itself is untouched. Three things work differently now:	Windows 自体はそのままです。次の 3 つの動作が変わります:
+The Windows taskbar is hidden; the NotNow panel is at the top	Windows のタスクバーを非表示にし、上部に NotNow パネルを表示します
+The Win key opens the search for programs and files	Win キーでアプリやファイルの検索を開きます
+Windows take their places side by side by themselves	ウィンドウが自動的に並んで配置されます
+Take everything back	すべて元に戻す
+at any moment, or right-click the panel and choose 	、いつでも可能です。またはパネルを右クリックして選択: 
+Choose a look	外観の選択
+The panel behind this window changes at once. You can pick another one at any time.	ウィンドウの背後にあるパネルがすぐに切り替わります。いつでも変更できます。
+More themes (%s) are in Settings, Appearance.	その他のテーマ (%s) は「設定」の「外観」にあります。
+How should windows be arranged?	ウィンドウをどのように整列しますか?
+NotNow can put every new window next to the others, so nothing is hidden behind anything.	NotNow は新しいウィンドウを自動で並べ、他のウィンドウに隠れないように配置できます。
+Automatically	自動
+As in Windows	Windows 標準
+Windows share the screen. Recommended	画面を自動で分割配置 (推奨)
+I move and resize windows myself	手動で移動・サイズ変更
+Switch it later with	後で切り替える方法:
+The main key	メインキー
+Every NotNow shortcut starts with it.	NotNow のすべてのショートカットはこのキーから始まります。
+Recommended. Short shortcuts: Win + Space opens the search.	推奨。短いショートカット: Win + Space で検索を開きます。
+Nothing is taken from Windows; the shortcuts are longer.	Windows の既存キーと競合しませんが、ショートカットは長くなります。
+It worked. Esc closes the search.	完了しました。Esc で検索を閉じます。
+Try it now: press	今すぐお試しください:
+This step can be skipped.	この手順はスキップできます。
+All set	準備完了
+Three things to start with:	まず試してほしい 3 つの操作:
+find and start anything	あらゆるものを検索して起動
+go to another desktop	別のデスクトップへ切り替え
+see every window at once	すべてのウィンドウを一覧表示
+Start NotNow together with Windows	Windows 起動時に NotNow を開始する
+Open the guide to everything  ›	すべてのガイドを開く  ›
+Settings and this guide: right-click the panel.	設定とガイド: パネルを右クリックしてください。
+Skip	スキップ
+Back	戻る
+Next	次へ
+Windows and workspaces	ウィンドウとワークスペース
+ window	 ウィンドウ
+ windows	 ウィンドウ
+Empty	空
+Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	クリック: 切り替え · ドラッグ: ワークスペース移動 · 中クリック: 閉じる · 1–9: ワークスペース · Esc: 閉じる
+NotNow Shell — overview	NotNow Shell — 概要
+Tray icons	トレイ アイコン
+hidden	非表示
+Off	オフ
+Hidden on this screen: click to change	この画面では非表示です: クリックして変更
+More	その他
+Cancel	キャンセル
+TILE	タイル
+FREE	自由
+Ln	言語
+Net	通信
+Spd	速度
+Vol	音量
+Bat	電池
+Qck	クイック
+CPU	CPU
+Could not save	保存できませんでした
+Pictures	ピクチャ
+Picture for the logo	ロゴ画像
+Calendar and notifications	カレンダーと通知
+Tiling is on. Click to pause	タイル配置が有効です。クリックして一時停止
+Windows are free. Click to tile them	ウィンドウは自由配置です。クリックしてタイル配置
+Keyboard layout	キーボード レイアウト
+Network	ネットワーク
+Network speed	ネットワーク速度
+Battery	バッテリー
+System load	システム負荷
+Exit safe mode (restart)	セーフ モードを終了 (再起動)
+Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	セーフ モードではキーボード フック、タスクバーの変更、トレイの制御、タイル配置を無効にして動作します
+Logo	ロゴ
+Windows	ウィンドウ
+Tiling badge	タイル配置バッジ
+Clock	時計
+Window title	ウィンドウ タイトル
+File Explorer	エクスプローラー
+Show desktop	デスクトップを表示
+Restart NotNow	NotNow を再起動
+Edit panel	パネルを編集
+Restart in safe mode	セーフ モードで再起動
+Recovery	復元
+Select block	ブロックを選択
+Workspace 	ワークスペース 
+Toggle tiling	タイル配置の切り替え
+Remove divider	区切り線を削除
+Unpin from panel	パネルからピン留めを外す
+Add a divider after	後ろに区切り線を追加
+Back to the window strip	ウィンドウ一覧に戻す
+Make a separate island	独立したアイランドにする
+Always on top	常に最前面に表示
+Why is it here?	なぜここに配置されているのか?
+New window	新しいウィンドウ
+Pin to panel	パネルにピン留め
+today at 	今日 
+The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	この 7-Zip アーカイブのファイル一覧は読み取れないヘッダー構造のため、表示されません。
+folder	フォルダー
+folders	フォルダー
+The file is empty.	ファイルは空です。
+The file is not available.	ファイルを利用できません。
+This picture can't be shown.	この画像を表示できません。
++ lines	+ 行
+ lines	 行
+This PDF can't be shown (it may be protected).	この PDF を表示できません (保護されている可能性があります)。
+ pages	 ページ
+No text could be read from this document.	このドキュメントからテキストを読み取れませんでした。
+The contents of this archive can't be listed.	このアーカイブの内容を一覧表示できません。
+There is no preview for this file.	このファイルのプレビューはありません。
+Windows can't play this file here. Enter opens it in your player.	Windows はこのファイルをここで再生できません。Enter で既定のプレーヤーで開きます。
+… the first 64 KB are shown	… 最初の 64 KB を表示中
+The folder is empty.	フォルダーは空です。
+Loading…	読み込み中…
+NotNow Shell — preview	NotNow Shell — プレビュー
+Folder	フォルダー
+Text	テキスト
+Log	ログ
+Icon	アイコン
+File	ファイル
+file	ファイル
+files	ファイル
+Power saver	トップ クラスの電力効率
+Balanced	バランス
+Better performance	パフォーマンス優先
+Best performance	最適なパフォーマンス
+Landscape	横
+Portrait	縦
+Landscape (flipped)	横 (反対向き)
+Portrait (flipped)	縦 (反対向き)
+Monitors	モニター
+Night light	夜間モード
+Colour filter	カラー フィルター
+Built-in display	内蔵ディスプレイ
+Display	ディスプレイ
+Grey	グレースケール
+Invert	反転
+None	なし
+Night, filter	夜間、フィルター
+Night light on	夜間モード有効
+Filter: 	フィルター: 
+Monitors, colour	ディスプレイと色
+No adapter	アダプターなし
+On	オン
+Airplane mode	機内モード
+Unavailable	利用不可
+Do not disturb	応答不可
+Power mode	電源モード
+Project	表示
+ display	 画面
+Focus	フォーカス
+ min left	 分残り
+Theme	テーマ
+ h	 時間
+ d	 日
+Primary	メイン
+Resolution	解像度
+Refresh rate	リフレッシュ レート
+Scale	拡大/縮小
+Orientation	向き
+ Hz	 Hz
+In Windows settings	Windows の設定で
+SDR brightness	SDR の明るさ
+all screens	すべての画面
+With HDR on, Windows may apply a filter to some screens only.	HDR が有効な場合、Windows は一部の画面にのみフィルターを適用することがあります。
+Keep these display settings?	これらのディスプレイ設定を保持しますか?
+ s	 秒
+Keep	変更を維持
+Revert	元に戻す
+Brightness unavailable	明るさは利用できません
+Add device	デバイスの追加
+Windows display settings	Windows のディスプレイ設定
+Nothing is playing	何も再生されていません
+Clear all	すべてクリア
+No notifications	新しい通知はありません
+Show	表示
+Volume	音量
+Brightness	明るさ
+PC screen only	PC 画面のみ
+Duplicate	複製
+Extend	拡張
+Second screen only	セカンド スクリーンのみ
+  (recommended)	  (推奨)
+NotNow Shell — quick settings	NotNow Shell — クイック設定
+NotNow Shell — now playing	NotNow Shell — メディア再生中
+NotNow Shell — notifications	NotNow Shell — 通知
+Uninstall 	アンインストール 
+The installer is damaged	インストーラーが破損しています
+Download it again.	もう一度ダウンロードしてください。
+Folder: 	フォルダー: 
+Install 	インストール 
+Install	インストール
+Start with Windows	Windows と一緒に起動
+NotNow Shell is still running	NotNow Shell はまだ実行中です
+Close it and run the installer again.	終了してからもう一度インストーラーを実行してください。
+Could not write a file	ファイルを書き込めませんでした
+Tiling shell next to Explorer	エクスプローラーと連携するタイル型シェル
+Remove NotNow Shell	NotNow Shell の削除
+Installation complete	インストールが完了しました
+Finish	完了
+Launch NotNow Shell	NotNow Shell を起動
+Remove 	削除 
+The program and its settings will be removed.	プログラムとその設定が削除されます。
+Remove	削除
+Close it and try again.	終了してからもう一度お試しください。
+ is removed	 が削除されました
+Could not remove everything	すべてを削除することはできませんでした
+Shelf	シェルフ
+Drop files here	ここにファイルをドロップ
+Drag all	すべてドラッグ
+The files stay where they are	元のファイルはその場に残ります
+Drag a row into any program	行を任意のアプリへドラッグ
+NotNow Shell — shelf	NotNow Shell — シェルフ
+ file	 ファイル
+ files	 ファイル
+NotNow Shell — pinned picture	NotNow Shell — ピン留め画像
+Frame	枠線
+Arrow	矢印
+Blur	ぼかし
+Pen	ペン
+Pin	ピン留め
+Save	保存
+Copy	コピー
+Drag to select an area  ·  F whole screen  ·  Esc cancel	ドラッグで領域選択  ·  F 全画面  ·  Esc キャンセル
+Recording starts in 	録画開始まで: 
+Stop	停止
+Saving…	保存中…
+No video encoder — try GIF	動画エンコーダーがありません — GIF をお試しください
+Could not record	録画できませんでした
+NotNow Shell — recording	NotNow Shell — 画面録画
+Select a larger area to record	録画する領域を広げてください
+Saved: 	保存完了: 
+Couldn't save the picture	画像を保存できませんでした
+NotNow Shell — screenshot	NotNow Shell — スクリーンショット
+Apps	アプリ
+AI	AI
+System	システム
+NotNow Shell action	NotNow Shell アクション
+Store app	Store アプリ
+Link	リンク
+Application	アプリケーション
+Game	ゲーム
+Power	電源
+NotNow Shell Settings	NotNow Shell の設定
+Windows Settings	Windows の設定
+Windows setting	Windows 設定
+Nothing here	何も見つかりませんでした
+Indexing Start menu…	スタート メニューのインデックスを作成中…
+Type to search	検索するテキストを入力
+Run “%s”  —  Enter	“%s” を実行  —  Enter
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ 選択   Enter 開く   Tab カテゴリ   F5 更新   Esc 閉じる
+No app is playing sound	再生中のアプリはありません
+System sounds	システム音
+Sound settings	サウンドの設定
+Output device unavailable	出力デバイスを利用できません
+NotNow Shell — sound	NotNow Shell — サウンド
+Launch application	アプリケーションの起動
+Pause tiling	タイル配置の一時停止
+Enable tiling	タイル配置を有効化
+Layout	レイアウト
+Master / stack	マスター / スタック
+Grid	グリッド
+Columns	カラム
+Monocle	モノクル
+File manager	ファイル マネージャー
+Power settings	電源設定
+NotNow Shell settings	NotNow Shell 設定
+Restore Windows Explorer & Exit	Windows エクスプローラーを復元して終了
+Exit NotNow	NotNow を終了
+Activate	アクティブ化
+Minimize	最小化
+Move to workspace	ワークスペースへ移動
+Workspace %s	ワークスペース %s
+NotNow Shell — network	NotNow Shell — ネットワーク
+NotNow Shell — power	NotNow Shell — 電源
+Actions	操作
+Running on mains power	電源に接続
+Running on battery	バッテリー動作中
+Power source unknown	電源状態不明
+Power information unavailable.	電源情報を取得できません。
+Battery charge: %s %	バッテリー残量: %s %
+Lock	ロック
+Sleep	スリープ
+Restart	再起動
+Shut down	シャットダウン
+Sign out	サインアウト
+Lock this computer?	この PC をロックしますか?
+Put the computer to sleep?	コンピューターをスリープ状態にしますか?
+Restart the computer? Save your open documents.	コンピューターを再起動しますか? 作業中のファイルを保存してください。
+Shut down the computer? Save your open documents.	コンピューターをシャットダウンしますか? 作業中のファイルを保存してください。
+Sign out? Save your open documents.	サインアウトしますか? 作業中のファイルを保存してください。
+Windows did not allow the action. Applications are not closed by force.	Windows により操作が拒否されました。アプリは強制終了されません。
+Confirm	確認
+Refresh	更新
+Windows settings	Windows の設定
+Could not read the network interfaces.	ネットワーク インターフェイスを読み取れませんでした。
+Network adapter	ネットワーク アダプター
+No connection	接続なし
+No network interfaces found.	ネットワーク インターフェイスが見つかりません。
+Restart now?	今すぐ再起動しますか?
+Shut down now?	今すぐシャットダウンしますか?
+Sign out now?	今すぐサインアウトしますか?
+Sound: %s	音量: %s
+Sound muted	ミュート中
+Sound device unavailable	オーディオ デバイスを利用できません
+Hidden icons	隠れているインジケーター
+NotNow Shell — settings	NotNow Shell — 設定
+Settings	設定
+Check the values	設定値を確認してください
+Height: 28–90; gaps: 0–100; master: 20–80%; workspaces: 1–9.	高さ: 28–90、余白: 0–100、マスター: 20–80%、ワークスペース: 1–9。
+Check shortcuts, for example Mod+Space or Ctrl+Alt+F2. Mod follows the modifier selected in the configuration. Shortcuts must not conflict with one another, the emergency shortcut, settings, window switching or workspaces.	ショートカットを確認してください (例: Mod+Space、Ctrl+Alt+F2)。Mod は設定で選択した修飾キーです。ショートカット同士、緊急終了、設定、ウィンドウ切り替え、ワークスペースと重複してはいけません。
+Could not write the configuration. The original INI is unchanged.	設定を書き込めませんでした。元の INI ファイルは変更されていません。
+Could not back up the INI. Settings are unchanged.	INI ファイルをバックアップできませんでした。設定は変更されていません。
+Could not prepare a temporary INI. Settings are unchanged.	一時 INI ファイルを準備できませんでした。設定は変更されていません。
+Could not replace the INI. Original settings are unchanged; check file access.	INI ファイルを置き換えることができませんでした。元の設定は保持されています。アクセス権を確認してください。
+Colour theme	カラー テーマ
+Keep current theme	現在のテーマを保持
+Panel position	パネルの位置
+Top	上
+Bottom	下
+Left	左
+Right	右
+Panel height	パネルの高さ
+Window gaps	ウィンドウの間隔
+Master window, %	マスター ウィンドウの割合 (%)
+SHORTCUTS AND APPS	ショートカットとアプリ
+Floating window	フローティング ウィンドウ
+BEHAVIOUR	動作
+Wheel switches workspaces	ホイールでワークスペースを切り替え
+Middle click closes a task (off: opens a new window)	中クリックでタスクを閉じる (オフ: 新しいウィンドウを開く)
+Launch history	起動履歴
+LOADABLE MODULES	読み込み可能なモジュール
+NOTE	注記
+Disabling the Settings module also removes this window. Re-enable it in the INI. Explorer is unchanged.	「設定」モジュールを無効にするとこのウィンドウも削除されます。INI から再度有効にできます。エクスプローラーは変更されません。
+Apply	適用
+Windows and tiling	ウィンドウとタイル配置
+Shortcuts	ショートカット
+Panel and modules	パネルとモジュール
+Tray icons & notifications	トレイ アイコンと通知
+Language	言語
+Background (hex)	背景色 (hex)
+Foreground (hex)	前景色 (hex)
+Accent (hex)	アクセント カラー (hex)
+Muted text (hex)	控えめな文字 (hex)
+Font	フォント
+Panel opacity, %	パネルの不透明度 (%)
+Popup opacity, %	ポップアップの不透明度 (%)
+Search window opacity, %	検索ウィンドウの不透明度 (%)
+Automatic tiling	自動タイル配置
+Float games	ゲームをフローティングにする
+Minimize borderless games on focus loss	フォーカス喪失時にボーダレス ゲームを最小化
+Main modifier	メイン修飾キー
+Next window	次のウィンドウ
+Previous window	前のウィンドウ
+Grow master	マスターを拡大
+Shrink master	マスターを縮小
+Emergency exit	緊急終了
+Panel margin	パネルの余白
+Panel radius	パネルの角丸
+Collapse icons	アイコンを折りたたむ
+Take over Explorer notification area	エクスプローラーの通知領域を乗っ取る
+Pinned icons (comma-separated)	ピン留めアイコン (カンマ区切り)
+AI programs (semicolon-separated)	AI アプリ (セミコロン区切り)
+Games (semicolon-separated)	ゲーム (セミコロン区切り)
+Include Store apps	Store アプリを含める
+Window width	ウィンドウの幅
+Visible results	表示件数
+Refresh interval, seconds	更新間隔 (秒)
+Search files and folders	ファイルとフォルダーを検索
+Indexed drives, e.g. C:;D: (empty = all)	インデックス対象ドライブ (例: C:;D:、空欄 = すべて)
+Folders left out of the file index (names, semicolon-separated)	インデックスから除外するフォルダー (セミコロン区切り)
+Web search address (%s = the query)	Web 検索アドレス (%s = 検索語)
+Calculator and unit converter	電卓と単位換算
+Read the NTFS file table for a fast file index (asks for administrator rights)	高速検索のため NTFS ファイル テーブルを読み取る (管理者権限が必要)
+Folders for content search (semicolon-separated; empty = your user folder)	コンテンツ検索対象フォルダー (セミコロン区切り、空欄 = ユーザー フォルダー)
+Notifications and calendar	通知とカレンダー
+Window overview	ウィンドウの概要
+Follow Windows	Windows に従う
+English	英語
+Russian	ロシア語
+Enabled	有効
+Disabled	無効
+Not set	未設定
+Type a value · Enter finishes editing	値を入力 · Enter で編集を完了
+Press a shortcut · Esc cancels	ショートカットを入力 · Esc でキャンセル
+Invalid value — not saved. Check range, hex or shortcut conflicts.	値が無効です — 保存されませんでした。範囲、16 進数値、または競合を確認してください。
+Could not save. Changes were rolled back; check file access.	保存できませんでした。変更は元に戻されました。ファイルへのアクセス権を確認してください。
+Changes save automatically · Esc returns to apps	変更は自動的に保存されます · Esc でアプリに戻る
+↑ ↓ select · Enter open · Tab section · Ctrl+1…7	↑ ↓ 選択 · Enter 開く · Tab セクション · Ctrl+1…7
+Enter toggles a module · ← → changes its order · right-side arrows move it	Enter でモジュール切り替え · ← → で順序変更 · 右側の矢印で移動
+The panel and search must stay enabled: they hold the settings and every control.	パネルと検索は有効にしておく必要があります: 設定やすべてのコントロールが含まれています。
+Forward	進む
+Smart tiling	スマート タイル配置
+Comfortable width, px	快適な幅 (px)
+Comfortable height, px	快適な高さ (px)
+Undo layout change	レイアウトの変更を元に戻す
+Return to tiling	タイル配置に戻す
+Focus window	ウィンドウにフォーカス
+Swap window	ウィンドウの位置を入れ替え
+There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.	このウィンドウを配置する十分な領域がありません。フローティングのままになります。他のウィンドウを閉じるか、設定で最小サイズを調整してください。
+This application did not accept its tiled size. The window remains floating and usable.	このアプリはタイル配置のサイズを受け入れませんでした。ウィンドウはフローティングのまま利用できます。
+This arrangement cannot fit the windows. Your previous layout has been kept.	この配置ではウィンドウを収められません。以前のレイアウトが保持されました。
+Retry tiling	タイル配置を再試行
+Not enough room	領域が足りません
+Edge: insert  ·  Center: swap	端: 挿入  ·  中央: 入れ替え
+Move to this display	このディスプレイへ移動
+Tiling preset	タイル配置プリセット
+Custom settings	カスタム設定
+Comfortable	快適
+Compact	コンパクト
+Spacious	広々
+New window split	新規ウィンドウの分割方向
+Side by side	左右に並べる
+Top and bottom	上下に並べる
+Only these apps (.exe; .exe)	対象アプリのみ (.exe; .exe)
+Excluded apps (.exe; .exe)	除外アプリ (.exe; .exe)
+Reset section	セクションをリセット
+Only this section will return to its defaults.	このセクションのみが初期値に戻ります。
+Focus left	左のウィンドウへ移動
+Focus right	右のウィンドウへ移動
+Focus above	上のウィンドウへ移動
+Focus below	下のウィンドウへ移動
+Swap left	左と入れ替え
+Swap right	右と入れ替え
+Swap above	上と入れ替え
+Swap below	下と入れ替え
+Press a shortcut · Delete disables · Esc cancels	ショートカットを入力 · Delete で無効化 · Esc でキャンセル
+Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.	一部のショートカットは利用不可または危険です。設定で別の組み合わせを選択してください。通常の文字キー単体は登録されません。
+Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back	方向キー: 編集 · Enter: 開く · Ctrl+R: リセット · Esc: 戻る
+Adapt to window shape	ウィンドウ形状に合わせる
+Active window border	アクティブ ウィンドウの枠線
+Border width, px	枠線の太さ (px)
+Motion	アニメーション
+Follow system	システムに従う
+This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	この元に戻す操作は別のワークスペースにも影響します。まずそのワークスペースの新しい変更を元に戻してください。履歴が消去された場合は取り消せません。
+Got it	了解
+Change	変更
+Smart layout templates (experimental)	スマート レイアウト テンプレート (試験段階)
+Save this workspace layout	このワークスペースのレイアウトを保存
+Restore this workspace layout	このワークスペースのレイアウトを復元
+Panel menu / search · apps only, no documents	パネル メニュー / 検索 · アプリのみ、ドキュメントは対象外
+Workspace layout saved. The template contains app identities and splits, not document names.	ワークスペースのレイアウトが保存されました。テンプレートにはアプリと分割構成のみが含まれ、ファイル名は含まれません。
+Workspace layout restored. Undo is available from the panel menu.	ワークスペースのレイアウトが復元されました。パネル メニューから元に戻せます。
+Could not save the layout file. The live layout is unchanged; the previous template remains in the file or its .bak backup.	レイアウト ファイルを保存できませんでした。現在のレイアウトは変更されていません。以前のテンプレートはファイルまたは .bak バックアップに残っています。
+The layout cannot be matched safely. Open the saved apps, avoid duplicate windows of the same app/class, and connect the saved monitors. No windows were moved.	レイアウトを安全に適用できませんでした。保存されたアプリを開き、同じクラスの重複ウィンドウを避け、保存されたモニターを接続してください。ウィンドウは移動されていません。
+The saved layout does not fit current window limits or monitors. The live layout was not changed.	保存されたレイアウトは現在のウィンドウ制限またはモニターに適合しません。現在のレイアウトは変更されませんでした。
+No valid layout is saved for this workspace. Save a new template first.	このワークスペースに保存された有効なレイアウトがありません。先に新しいテンプレートを保存してください。
+Ribbon (experimental)	リボン (試験段階)
+Ribbon column width, %	リボンの列幅 (%)
+Previous ribbon window	リボンの前のウィンドウ
+Next ribbon window	リボンの次のウィンドウ
+Undo ribbon change	リボンの変更を元に戻す
+Off-view windows are minimized, not moved off-screen. Select one on the panel to bring it back.	画面外のウィンドウは画面外に移動されるのではなく最小化されます。パネルで選択して戻してください。
+This window could not be minimized or restored safely. It remains available outside the ribbon. Use its task menu to try again.	このウィンドウを安全に最小化または復元できませんでした。リボンの外で利用可能なままになります。タスク メニューから再試行してください。
+Window groups (experimental)	ウィンドウ グループ (試験段階)
+This window could not be minimized or restored safely. It remains available outside its group.	このウィンドウを安全に最小化または復元できませんでした。グループの外で利用可能なままになります。
+These windows cannot be grouped here. Check their workspace, monitor and minimum sizes. The layout was not changed.	これらのウィンドウをここでグループ化できません。ワークスペース、モニター、最小サイズを確認してください。レイアウトは変更されませんでした。
+Previous tab	前のタブ
+Next tab	次のタブ
+All tabs	すべてのタブ
+Detach tab	タブを切り離す
+Ungroup windows	ウィンドウのグループ化を解除
+Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.	方向キーでタブを選択。右クリックで切り離しと元に戻す。手動で最小化したウィンドウはタスク パネルから復元できます。
+Group windows…	ウィンドウをグループ化…
+Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.	同一画面上のウィンドウをタブとしてグループ化します。非アクティブなタブは最小化され、タスク パネルに残ります。グループ化は常に明示的です。
+Untitled window	無題のウィンドウ
+Choose a window to group	グループ化するウィンドウを選択
+Choose its destination	結合先のウィンドウを選択
+Middle click pins to the panel	中クリックでパネルにピン留め
+Search apps, files and commands	アプリ、ファイル、コマンドを検索
+Enter runs the text as a command	Enter で入力テキストをコマンドとして実行
+Click on the active task minimizes it	アクティブなタスクをクリックして最小化
+Window previews on hover	ホバー時にウィンドウのプレビューを表示
+One button per program	プログラムごとに 1 つのボタン
+Panel shows the windows of every workspace	パネルに全ワークスペースのウィンドウを表示
+Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	数字 1…9 のショートカットでパネル ボタンを押す (オフ: ワークスペース)
+Show where a dragged window will land	ドラッグ中のウィンドウの配置先を表示
+Tile here	ここにタイル配置
+Show the charge of keyboard, mouse and gamepad	キーボード、マウス、ゲームパッドの充電残量を表示
+ of 	 / 
+memory	メモリ
+GPU	GPU
+working	実行中
+waiting for you	応答待ち
+AI agents: click to connect	AI エージェント: クリックして接続
+AI agents: no sessions	AI エージェント: セッションなし
+Order, names, and which icons stay on the panel	アイコンの順序、名前、パネルに常駐させる項目
+Order and names of the icons	アイコンの順序と名前
+No application icons yet	アプリ アイコンはまだありません
+Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close	Ctrl+↑↓ 順序 · Space パネル/引き出し · F2 名前変更 · Esc 閉じる
+Ctrl+↑↓ order · F2 rename · Esc close	Ctrl+↑↓ 順序 · F2 名前変更 · Esc 閉じる
+Icon name	アイコン名
+Leave empty to restore the application's name.	空欄にするとアプリの元の名前に戻ります。
+The battery is low: time to charge it.	バッテリー残量が少なくなっています。充電してください。
+Keyboard layout: 	キーボード レイアウト: 
+Network: Wi-Fi	ネットワーク: Wi-Fi
+Network: Ethernet	ネットワーク: イーサネット
+No network connection	ネットワーク接続なし
+Network speed: 	ネットワーク速度: 
+, charge it	、充電してください
+Microphone off: 	マイク オフ: 
+. Middle click turns it on	。中クリックでオンにします
+Shelf: 	シェルフ: 
+. Click to open	。クリックして開く
+Battery 	バッテリー 
+, on mains power	、電源に接続中
+Microphone off	マイクはオフです
+Microphone on	マイクはオンです
+Unmute	ミュート解除
+Mute	ミュート
+Volume mixer	音量ミキサー
+Turn the microphone on	マイクをオンにする
+Networks and Wi-Fi	ネットワークと Wi-Fi
+Network settings	ネットワークの設定
+Wi-Fi settings	Wi-Fi の設定
+Power and battery settings	電源とバッテリーの設定
+Language and keyboard settings	言語とキーボードの設定
+Task Manager	タスク マネージャー
+Open the shelf	シェルフを開く
+Turn the shelf off	シェルフを閉じる
+Pause	一時停止
+Play	再生
+Next track	次の曲
+Previous track	前の曲
+Hide the player	プレーヤーを非表示
+Context menu	コンテキスト メニュー
+ · right click: arrange	 · 右クリック: 配置
+Style	スタイル
+Elements	要素
+Behavior	動作
+Widgets	ウィジェット
+Theme: 	テーマ: 
+Auto-hide the panel	パネルを自動的に隠す
+The tray icons live here, so this panel stays. To move them, switch them on for another screen.	トレイ アイコンがここにあるため、このパネルは維持されます。移動するには別の画面でオンにしてください。
+Off: this screen stays clear. Other settings are shared by all screens.	オフ: この画面には表示しません。その他の設定は全画面共通です。
+Tray icons live on one screen only and move after Done. Other settings are shared.	トレイ アイコンは 1 画面にのみ表示され、「完了」後に移動します。他の設定は共有されます。
+Side of the screen	画面の端の位置
+Drag the elements along the bar. Logo: click = picture or name, drag = place.	バーに沿って要素をドラッグします。ロゴ: クリック = 画像/名前、ドラッグ = 配置。
+Elements on the bar: click to show or hide	バー上の要素: クリックして表示/非表示
+Colour: 	色: 
+Window title: width and colour	ウィンドウ タイトル: 幅と色
+Clock: time format and colour	時計: 時刻形式と色
+Where a shorter panel sits	短いパネルの配置位置
+Widgets beside the tray icons: switch on what you want	トレイ アイコンの横のウィジェット: 必要な項目をオンにします
+The order: drag them inside the Tray icons frame on the bar.	順序: バー上の「トレイ アイコン」枠内でドラッグして並べ替えます。
+Tools	ツール
+Desktops	デスクトップ
+Windows on the panel	パネル上のウィンドウ
+Tray icons and clock	トレイ アイコンと時計
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	変更はすぐにパネルに反映され、「完了」で保存されます。自動非表示、引き出し、ウィジェットは完了後に動作します。
+Fits the content	コンテンツに合わせる
+Whole edge	画面の端全体
+Square	四角
+Minimal	最小限
+Standard	標準
+Round	丸型
+Capsule	カプセル
+Solid	単色
+At the edge	端に密着
+Panel width	パネルの幅
+Corner radius	角丸の半径
+Opacity	不透明度
+Distance from edge	端からの距離
+Width	幅
+How many desktops	デスクトップの数
+Fit content width	コンテンツ幅に合わせる
+Show the panel on this screen	この画面にパネルを表示
+Tray icons on this screen	この画面にトレイ アイコンを表示
+Floating islands	フローティング アイランド
+Glass (blur background)	グラス (背景ぼかし)
+The mouse wheel over the panel switches desktops	パネル上でのマウス ホイール操作でデスクトップ切り替え
+Windows of one program share a button	同じアプリのウィンドウを 1 つのボタンにまとめる
+Windows of every desktop	すべてのデスクトップのウィンドウを表示
+Window thumbnail on hover	ホバー時にウィンドウのサムネイルを表示
+The middle mouse button closes a window	マウスの中クリックでウィンドウを閉じる
+Show desktop button in the corner	画面隅に「デスクトップの表示」ボタンを配置
+AI agents: what Claude Code is doing	AI エージェント: Claude Code の動作状況
+File shelf at the screen edge	画面端のファイル シェルフ
+Tray icons in a drawer	トレイ アイコンを引き出しに格納
+12-hour time (AM / PM)	12 時間形式 (午前/午後)
+Keyboard layout (EN / RU)	キーボード レイアウト (EN / RU)
+Network (Wi-Fi / Ethernet)	ネットワーク (Wi-Fi / イーサネット)
+Network speed (down / up)	通信速度 (下り / 上り)
+Sound volume	音量
+System load (CPU, memory, GPU)	システム負荷 (CPU、メモリ、GPU)
+Seconds on the clock	時計に秒を表示
+Date under the clock	時計の下に日付を表示
+Normal	通常
+Accent	アクセント
+Muted	控えめ
+‹ Previous	‹ 前へ
+Next ›	次へ ›
+Middle	中央
+End	末尾
+When window maximized	ウィンドウ最大化時
+Always	常に
+Edit the panel	パネルを編集
+Reset	リセット
+Give Windows back	Windows を元の状態に戻す
+Privacy	プライバシー
+About	バージョン情報
+Laboratory (beta)	ラボ (ベータ版)
+Advanced	詳細設定
+Wallpaper per desktop	デスクトップごとの壁紙
+Window rules	ウィンドウ ルール
+Background	背景
+Muted text	控えめな文字
+Frame thickness	枠線の太さ
+Accent colour	アクセント カラー
+Corner rounding of menus, buttons and cards (0 = square)	メニュー、ボタン、カードの角丸 (0 = 直角)
+Animation speed	アニメーション速度
+Date on the clock	時計の日付
+Panel font (empty = as in every window)	パネル フォント (空欄 = 標準ウィンドウと同一)
+Panel colour (empty = the theme's)	パネル色 (空欄 = テーマ標準)
+Panel text colour (empty = the theme's)	パネル文字色 (空欄 = テーマ標準)
+Panel edge, px (0 = a thin line)	パネルの境界線 (px、0 = 細い線)
+Panel edge colour (empty = accent)	パネル境界線の色 (空欄 = アクセント)
+Panel shadow, %	パネルの影 (%)
+Desktops on the panel	パネル上のデスクトップ
+Desktop labels, comma separated (up to 2 characters each)	デスクトップ ラベル (カンマ区切り、各最大 2 文字)
+Frame colour (empty = accent)	枠線の色 (空欄 = アクセント)
+Second frame colour for a gradient (empty = one colour)	グラデーション用の第 2 枠線色 (空欄 = 単色)
+Direction of the frame gradient, degrees	枠線グラデーションの角度 (度)
+Window corners	ウィンドウの角
+Opacity of windows not in front, % (100 = solid)	非アクティブ ウィンドウの不透明度 (%) (100 = 不透明)
+Comfortable window width	適切なウィンドウ幅
+Comfortable window height	適切なウィンドウの高さ
+Window management (tiling)	ウィンドウ管理 (タイル配置)
+Tray icons in the panel	パネル内のトレイ アイコン
+More games for the Games tab	「ゲーム」タブに追加するゲーム
+Drives to search for files (empty = all)	ファイル検索対象ドライブ (空欄 = すべて)
+Folders left out of the file search	ファイル検索から除外するフォルダー
+Folders to search inside files (empty = your user folder)	ファイル内テキスト検索対象フォルダー (空欄 = ユーザー フォルダー)
+Refresh the program list, seconds	アプリ一覧の更新間隔 (秒)
+Glass look (experimental)	グラス効果 (試験段階)
+Hide the panel	パネルを隠す
+Panel length	パネルの長さ
+Panel length, % of the edge (for the percent mode)	パネルの長さ (画面端に対する %、パーセント モード用)
+Show Windows notifications in NotNow Shell's card	Windows の通知を NotNow Shell のカードで表示
+Hide the Windows banner of those notifications	Windows 標準の通知バナーを非表示にする
+Now playing player	「再生中」プレーヤー
+Clipboard history (turn it on in Privacy)	クリップボードの履歴 (「プライバシー」で有効化)
+Second screenshot key (works in games too)	第 2 スクリーンショット キー (ゲーム内でも有効)
+Run a command (opens search)	コマンドを実行 (検索を開く)
+Terminal (Windows Terminal)	ターミナル (Windows ターミナル)
+Microphone off / on	マイクのオン/オフ
+Show an icon while the microphone is off	マイクがオフのときにアイコンを表示
+Quick preview on Space	Space でクイック プレビュー
+Quick preview key	クイック プレビュー キー
+Quick preview on Space in Windows Explorer and on the desktop	エクスプローラーとデスクトップで Space によるクイック プレビューを有効化
+Programs whose full screen is no game (NotNow shortcuts keep working there)	全画面表示でもゲームではないアプリ (NotNow のショートカットが動作)
+NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Windows ツールに代わり NotNow スクリーンショットを使用 (Win+Shift+S、PrintScreen)
+Screenshot	スクリーンショット
+Computer sound in screen videos	画面録画に PC の音声を含める
+Microphone in screen videos	画面録画にマイク音声を含める
+System load (processor, memory, graphics card)	システム負荷 (CPU、メモリ、GPU)
+Network speed (download and upload)	ネットワーク速度 (ダウンロードとアップロード)
+Keep the Windows Start menu (Win key) with the taskbar hidden	タスクバー非表示時も Windows スタート メニュー (Win キー) を保持
+Keep the notification history on disk	通知履歴をディスクに保存する
+Keep a clipboard history	クリップボードの履歴を有効にする
+Clipboard entries kept	保持するクリップボード項目数
+Clipboard history age, days (0 = no limit)	クリップボード履歴の保持日数 (0 = 無制限)
+Keep the clipboard history after a restart	再起動後もクリップボードの履歴を保持する
+Application icon shape	アプリ アイコンの形状
+Corner radius for custom icons, % of the size (0 square, 50 circle)	カスタム アイコンの角丸 (%、0 = 正方形、50 = 円)
+Seconds on the panel clock	パネル時計に秒を表示
+Date under the panel clock	パネル時計の下に日付を表示
+12-hour panel clock (AM / PM)	パネル時計を 12 時間形式にする (午前/午後)
+Windows shortcuts NotNow switches off	NotNow が無効化する Windows ショートカット
+Pin window on top	ウィンドウを最前面に固定
+Floating console (show or hide)	フローティング コンソール (表示/非表示)
+Scratchpad 2	スクラッチパッド 2
+Scratchpad 3	スクラッチパッド 3
+How many windows glide at once (0 = none)	同時にスライドするウィンドウ数 (0 = なし)
+Wallpaper (a picture for every desktop)	壁紙 (全デスクトップ共通の画像)
+Wallpaper fit	壁紙の配置
+Next to a live-wallpaper program	ライブ壁紙アプリとの連携
+Live wallpaper behind windows	ウィンドウの背後にライブ壁紙を表示
+Monospace font for code (empty = automatic)	コード用等幅フォント (空欄 = 自動)
+Text size, %	文字サイズ (%)
+Change the Windows mode too (dark / light)	Windows のモードも変更する (ダーク/ライト)
+Themes keep my wallpaper	テーマ変更時も現在の壁紙を維持
+Themes keep my panel	テーマ変更時も現在のパネル設定を維持
+Themes keep my fonts	テーマ変更時も現在のフォントを維持
+Row density	行の密度
+Danger colour	警告色 (高)
+Warning colour	警告色
+Quick settings tile: Wi-Fi	クイック設定タイル: Wi-Fi
+Quick settings tile: Bluetooth	クイック設定タイル: Bluetooth
+Quick settings tile: Airplane mode	クイック設定タイル: 機内モード
+Quick settings tile: Do not disturb	クイック設定タイル: 応答不可
+Quick settings tile: Power mode	クイック設定タイル: 電源モード
+Quick settings tile: Project	クイック設定タイル: 表示
+Quick settings tile: Focus	クイック設定タイル: フォーカス
+Quick settings tile: Keyboard	クイック設定タイル: キーボード
+Quick settings tile: Display	クイック設定タイル: ディスプレイ
+Quick settings tile: Theme (Windows dark / light)	クイック設定タイル: テーマ (Windows ダーク/ライト)
+Rule name	ルール名
+Program (process name, * and ? allowed)	プログラム (プロセス名、* と ? を使用可能)
+Window class	ウィンドウ クラス
+Capture window: hold here and drag onto it	ウィンドウの取得: ここを押したまま対象へドラッグ
+Window mode	ウィンドウ モード
+Desktop (0 = leave as is)	デスクトップ (0 = 変更しない)
+Monitor (0 = leave as is)	モニター (0 = 変更しない)
+Width, % of the screen (0 = leave as is)	幅 (画面に対する %、0 = 変更しない)
+Height, % of the screen (0 = leave as is)	高さ (画面に対する %、0 = 変更しない)
+Pin on top of all windows	すべてのウィンドウの最前面に固定
+Ignore: never manage this window	無視: このウィンドウを管理しない
+Save rule	ルールを保存
+Delete rule	ルールを削除
+Add rule	ルールを追加
+Check rules: hold here and drag onto a window	ルールの確認: ここを押したままウィンドウへドラッグ
+Version	バージョン
+Settings file	設定ファイル
+Emergency exit, at any moment	緊急終了 (いつでも使用可能)
+Third-party licenses (opens the folder)	サードパーティ製ライセンス (フォルダーを開く)
+Open the data folder (settings and logs)	データ フォルダーを開く (設定とログ)
+Collect report (a zip on the desktop)	レポートの作成 (デスクトップに zip を作成)
+Theme name	テーマ名
+Author (optional)	作成者 (省略可能)
+Description, one line (optional)	説明 (1 行、省略可能)
+Put a copy of the current wallpaper into the theme	現在の壁紙のコピーをテーマに含める
+A theme with this name exists: replace it	同名のテーマが存在します: 上書きする
+A theme with this name exists: keep both (the new one gets a number)	同名のテーマが存在します: 両方保持 (新しい方に番号を追加)
+Save as a theme pack	テーマ パックとして保存
+Create your own theme from the current look…	現在の外観から新しいテーマを作成…
+Go back to the look before the themes	テーマ適用前の外観に戻す
+Default look	既定の外観
+Open the themes folder (your own themes go there)	テーマ フォルダーを開く (カスタム テーマの保存場所)
+Show the guide	ガイドを表示
+Guide	ガイド
+Fewer settings	折りたたむ
+More settings (	その他の設定 (
+Edit the panel…	パネルを編集…
+Give the Win key back to Windows	Win キーの割り当てを Windows に戻す
+Give Windows its dark/light mode back	ダーク/ライト モードを Windows の設定に戻す
+Do not start NotNow with Windows	Windows 起動時に NotNow を開始しない
+Own wallpaper for each desktop…	デスクトップごとの壁紙を設定…
+Give everything back and exit (taskbar, Snap, Explorer)	すべて元に戻して終了 (タスクバー、スナップ、エクスプローラー)
+Wallpaper, desktop 	壁紙、デスクトップ 
+Leave as is	変更しない
+Tiled	タイル配置
+Floating	フローティング
+Custom	カスタム
+Win (recommended)	Win (推奨)
+Hidden	非表示
+Icon with a player window	プレーヤー ウィンドウ付きアイコン
+Just what is on it	コンテンツに応じたサイズ
+A share of the edge	画面端の一定割合
+The whole edge	画面端全体
+At the start of the edge	画面端の先頭
+At the end of the edge	画面端の末尾
+In the middle	中央揃え
+From the wallpaper	壁紙から抽出
+From the theme	テーマから抽出
+Calm	おだやか
+Snappy	すばやく
+Dots	ドット
+Dots, the current one long	ドット (現在地は長方形)
+My labels	独自のラベル
+Numbers	数字
+While a window is maximized	ウィンドウが最大化されている間
+Always (shows at the edge or while Win is held)	常に (画面端に触れるか Win キー長押しで表示)
+Never	表示しない
+Slightly round	わずかに丸く
+As Windows draws them	Windows 標準の描画
+Whole picture	画像全体を表示
+Stretch	画面に合わせて伸縮
+Centre	中央に配置
+Fill (cropped)	ページ幅に合わせて調整 (トリミング)
+As they are	元のサイズ
+Roomy	ゆったり
+Never pause it	一時停止しない
+Pause while windows cover the desktop	ウィンドウがデスクトップを覆っている間は一時停止
+Hide mine while it runs	動作中は自身の壁紙を非表示
+Below its picture	画像の下
+Looking at this computer…	この PC の構成を確認中…
+Collecting the report…	レポートを収集中…
+The report is on the desktop	レポートをデスクトップに保存しました
+The report was not made: 	レポートを作成できませんでした: 
+Give the theme a name first	まずテーマの名前を入力してください
+A theme with this name already exists: replace it or keep both	同名のテーマが既に存在します: 上書きするか両方保持してください
+Cannot replace the old theme (a file in it is in use)	古いテーマを上書きできません (ファイルが使用中)
+Cannot create the theme folder	テーマ フォルダーを作成できません
+Cannot write theme.ini	theme.ini を書き込めません
+Theme saved: 	テーマを保存しました: 
+ (no preview picture)	 (プレビュー画像なし)
+The look before the themes is back	テーマ適用前の外観に戻しました
+Default look applied	既定の外観を適用しました
+This theme cannot be applied: 	このテーマを適用できません: 
+Theme applied: 	テーマを適用しました: 
+This build has no licenses folder	このビルドには licenses フォルダーがありません
+ignored	除外
+floating	フローティング
+tiled	タイル配置
+desktop 	デスクトップ 
+monitor 	モニター 
+pinned	ピン留め済み
+The name must be 1–64 characters, without [ ]	名前は 1–64 文字で、[ ] を含めることはできません
+A rule with this name already exists	同名のルールが既に存在します
+A pattern has unusable characters	パターンに使用できない文字が含まれています
+Name a program, a class or a title: a rule for everything is not allowed	プログラム、クラス、またはタイトルを指定してください: すべてを対象とするルールは許可されません
+A number is out of range	数値が有効範囲外です
+Fix the highlighted fields first	強調表示された項目を修正してください
+Release the button over another program's window	他のアプリのウィンドウ上でボタンを離してください
+Program and class filled in	プログラムとクラスを取得しました
+No rule matches this window	このウィンドウに一致するルールはありません
+✓ applied	✓ 適用中
+covered by an earlier rule	優先度の高いルールが適用されています
+Hold the mouse button on this row and release it over a window	この行でマウス ボタンを長押しし、対象ウィンドウの上で離します
+Choose a colour or enter six hex digits.	色を選択するか、6 桁の 16 進数を入力してください。
+Automatic	自動
+The Windows dark/light mode is back as it was	Windows のダーク/ライト モードを元に戻しました
+Could not change the start with Windows.	Windows 起動時の設定を変更できませんでした。
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	NotNow Shell を終了し、Windows を元の状態に戻します:\n\n• Windows タスクバーとデスクトップ領域が復元されます\n• スナップ機能 (Snap) が再び有効になります\n• サインイン時のシェル設定がエクスプローラーに戻ります\n• エクスプローラーが起動します\n\n設定内容は保持されます。続行しますか?
+• the Windows dark/light mode returns to what it was;\n	• Windows のダーク/ライト モードが元に戻ります\n
+Release the button over the window	ウィンドウの上でボタンを離します
+Programs and files	アプリとファイル
+ on the panel	 パネル上
+Cannot be applied: 	適用できません: 
+yours	ユーザー作成
+licence: 	ライセンス: 
+New rule	新しいルール
+New theme	新しいテーマ
+NotNow is running alongside 	NotNow と競合するアプリが実行中です: 
+. Windows may jump around. Turn off tiling in one of the programs.	。ウィンドウの位置が乱れる場合があります。どちらか一方のタイル配置をオフにしてください。
+This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	このウィンドウは管理者権限で実行中のアプリに属しており、Windows の制限により NotNow から変更できません。最前面に固定するには NotNow も管理者として実行してください。
+Another window layout	別のウィンドウ レイアウト
+Pin on top	最前面に固定
+Turn off NotNow tiling	NotNow のタイル配置をオフにする
+Don't show again	今後表示しない
+Exclude from tiling	タイル配置から除外
+Create a rule from this window	このウィンドウからルールを作成
+Try again	再試行
+Tiling is not running	タイル配置は実行されていません
+The windows module is off (or in safe mode), so no window is placed or moved.	ウィンドウ モジュールがオフ (またはセーフ モード) のため、ウィンドウの配置や移動は行われません。
+Ignored by a rule	ルールにより除外中
+The rule 	ルール 
+ has ignore=1: the window is not managed at all.	 に ignore=1 が設定されています: ウィンドウは管理されません。
+Outside the tiled programs	タイル配置対象外のアプリ
+[windows] includeProcesses / excludeProcesses leave this program out.	[windows] includeProcesses / excludeProcesses によりこのアプリは除外されています。
+Not a window to tile	タイル配置対象外のウィンドウ
+NotNow Shell does not manage tool windows, its own windows or the shell.	NotNow Shell はツール ウィンドウ、自身のウィンドウ、シェルを管理しません。
+A scratchpad window floats, follows you to every workspace and hides on its key.	スクラッチパッド ウィンドウは浮動し、全ワークスペースに追従し、キーで表示/非表示を切り替えられます。
+Pinned on top	最前面に固定済み
+ has pin=1. 	 に pin=1 が設定されています。 
+A pinned window floats above the others on every workspace; unpin it to tile it again.	ピン留めされたウィンドウは全ワークスペースで最前面に浮動します。ピン留めを解除すると再びタイル配置されます。
+Tiling is switched off	タイル配置はオフです
+With tiling off every window keeps the place you gave it.	タイル配置がオフの場合、各ウィンドウは配置された位置を維持します。
+Floating by your choice	手動でフローティングに設定
+You switched this window to floating. Return it to the tiling to place it again.	このウィンドウをフローティングに切り替えました。再び整列するにはタイル配置に戻してください。
+Floating by a rule	ルールによりフローティング
+ has floating=1, so this window is not tiled.	 に floating=1 が設定されているため、このウィンドウはタイル配置されません。
+Floating: window class	フローティング: ウィンドウ クラス
+Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).	ウィンドウ クラスが [windows] floatClasses に含まれています (コンソール等はタイル配置されません)。
+Floating: fixed size	フローティング: 固定サイズ
+The window has no sizing border (dialogs and fixed-size windows), so it cannot be resized to a tile.	サイズ変更可能な枠線がありません (ダイアログや固定サイズ)。タイル サイズに変更できません。
+Floating: game or launcher	フローティング: ゲームまたはランチャー
+Windows of games and the launchers that started them are left alone ([windows] gameFloat).	ゲームとそのランチャーのウィンドウは自動配置されません ([windows] gameFloat)。
+Floating: not enough room	フローティング: 領域不足
+The window needs at least 	このウィンドウには最低限必要な領域があります: 
+The window's minimum size	ウィンドウの最小サイズ
+, and the layout has no cell that big on this monitor. It tries again after a display or layout change.	。このモニターのレイアウトに十分な大きさのセルがありません。表示やレイアウト変更後に再試行されます。
+Floating: the window refused the layout	フローティング: ウィンドウがレイアウトを拒否しました
+It ignored the size or position the layout gave it (or stayed maximized), so it was left floating.	レイアウトによるサイズや位置の指定を無視したため (または最大化のまま)、フローティングのままになりました。
+Floating: could not be parked	フローティング: 格納できませんでした
+Ribbon or group parking of this window was unsafe, so it stays visible and floating.	リボンまたはグループへのウィンドウ格納が安全に行えなかったため、表示されたままフローティングになっています。
+Placed by the tiling	タイル配置により配置済み
+The window sits in a tile of the current layout.	ウィンドウは現在のレイアウトのタイルに収まっています。
+ (not the one shown)	 (表示中のものではありません)
+Where	場所
+Monitor	モニター
+State	状態
+Minimized	最小化
+Minimum size	最小サイズ
+Rule	ルール
+  (matches, acts on new windows only)	  (一致、新規ウィンドウにのみ適用)
+none matched	一致なし
+Program	プログラム
+Scratchpad 	スクラッチパッド 
+NotNow Shell is made and tested for Windows 11.\n\nOn Windows 10 it will run, but some things may look or work differently (rounded corners, blur, the notification area). If something goes wrong, you can always quit it: Windows gets its own taskbar back.	NotNow Shell は Windows 11 向けに設計・テストされています。\n\nWindows 10 でも動作しますが、一部の表示や機能が異なる場合があります (角丸、ぼかし効果、通知領域)。問題が発生した場合はいつでも終了できます。Windows の標準タスクバーに戻ります。
+NotNow Shell on Windows 10	Windows 10 での NotNow Shell
+Printers & scanners	プリンターとスキャナー
+Windows Update	Windows Update
+Update history	更新履歴
+Mouse	マウス
+Touchpad	タッチパッド
+Typing	入力
+Date & time	日付と時刻
+Region	地域
+Language & region	言語と地域
+Your info	アカウントの情報
+Email & accounts	メールとアカウント
+Family & other users	家族とその他のユーザー
+Sign-in options	サインイン オプション
+Default apps	既定のアプリ
+Installed apps	インストールされているアプリ
+Startup apps	スタートアップ アプリ
+Storage	ストレージ
+Disks & volumes	ディスクとボリューム
+Bluetooth & devices	Bluetooth とデバイス
+AutoPlay	自動再生
+Network & internet	ネットワークとインターネット
+Wi-Fi	Wi-Fi
+VPN	VPN
+Proxy	プロキシ
+Notifications	通知
+Power & battery	電源とバッテリー
+Personalization	個人用設定
+Colors	色
+Lock screen	ロック画面
+Taskbar	タスクバー
+Fonts	フォント
+Text size & display accessibility	文字サイズと視覚アクセシビリティ
+Magnifier	拡大鏡
+Narrator	ナレーター
+Color filters	カラー フィルター
+Contrast themes	コントラスト テーマ
+Accessibility: keyboard	アクセシビリティ: キーボード
+Microphone privacy	マイクのプライバシー
+Camera privacy	カメラのプライバシー
+Cameras	カメラ
+Location privacy	位置情報のプライバシー
+Privacy & security	プライバシーとセキュリティ
+Windows Security	Windows セキュリティ
+Troubleshoot	トラブルシューティング
+Activation	ライセンス認証
+For developers	開発者向け
+Game Mode	ゲーム モード
+Game bar	Xbox Game Bar
+Multitasking	マルチタスク
+Remote Desktop	リモート デスクトップ
+USB	USB

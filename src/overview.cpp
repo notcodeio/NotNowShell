@@ -343,7 +343,7 @@ static void draw() {
         c.text(std::to_wstring(i + 1), name, ui::font::scaled(18.f), DWRITE_FONT_WEIGHT_SEMI_BOLD, isCurrent ? c.accent() : c.fg(.85f));
         RECT sub{p.header.left + px(40), p.header.top, p.header.right - px(14), p.header.bottom};
         c.text(count ? std::to_wstring(count) + (tr::russian() ? (count % 10 == 1 && count % 100 != 11 ? L" окно" : (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 >= 20)) ? L" окна" : L" окон")
-                                                    : (count == 1 ? L" window" : L" windows"))
+                                                    : (count == 1 ? tr::pick(L" window", L" окно") : tr::pick(L" windows", L" окон")))
                 : std::wstring(tr::pick(L"Empty", L"Пусто")), sub,
                ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
         ui::divider(c, box.left + px(10), box.right - px(10), (float)p.header.bottom);

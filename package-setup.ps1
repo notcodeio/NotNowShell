@@ -30,7 +30,7 @@ $files.Add(@{ Name = 'licenses\LICENSE.txt'; Path = (Join-Path $root 'LICENSE.tx
 foreach ($notice in Get-ChildItem -LiteralPath (Join-Path $root 'docs\licenses') -Filter '*.txt') { # compiler runtime notices
     $files.Add(@{ Name = (Join-Path 'licenses' $notice.Name); Path = $notice.FullName })
 }
-foreach ($folder in @(@{ From = 'assets\onboarding'; To = 'onboarding' }, @{ From = 'config\themes'; To = 'themes' })) {
+foreach ($folder in @(@{ From = 'assets\onboarding'; To = 'onboarding' }, @{ From = 'config\themes'; To = 'themes' }, @{ From = 'lang'; To = 'lang' })) {
     $base = Join-Path $root $folder.From
     foreach ($item in Get-ChildItem -LiteralPath $base -Recurse -File) {
         $relative = $item.FullName.Substring($base.Length).TrimStart('\')

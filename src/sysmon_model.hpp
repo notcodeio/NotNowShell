@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "strings.hpp"
 
 namespace sysmon {
 struct Snapshot {
@@ -58,13 +59,13 @@ inline std::wstring sizeText(unsigned long long bytes, bool russian) {
     return out + (russian ? L" ГБ" : L" GB");
 }
 inline std::wstring memoryText(unsigned long long used, unsigned long long total, bool russian) {
-    return sizeText(used, russian) + (russian ? L" из " : L" of ") + sizeText(total, russian);
+    return sizeText(used, russian) + (russian ? L" из " : tr::translate(L" of ")) + sizeText(total, russian);
 }
 // "CPU 12%, memory 41%, GPU 8%" for the tooltip of the module.
 inline std::wstring tipText(const Snapshot& s, bool russian) {
     auto part = [](const wchar_t* name, int value) { return std::wstring(name) + L" " + std::to_wstring(value) + L"%"; };
-    std::wstring out = part(russian ? L"Процессор" : L"CPU", s.cpu) + L", " + part(russian ? L"память" : L"memory", s.memory);
-    if (s.gpuKnown) out += L", " + part(russian ? L"видеокарта" : L"GPU", s.gpu);
+    std::wstring out = part(russian ? L"Процессор" : tr::translate(L"CPU"), s.cpu) + L", " + part(russian ? L"память" : tr::translate(L"memory"), s.memory);
+    if (s.gpuKnown) out += L", " + part(russian ? L"видеокарта" : tr::translate(L"GPU"), s.gpu);
     return out;
 }
 // Network speed module. Bytes per second from two readings of an adapter counter; the counters are 32-bit and wrap,

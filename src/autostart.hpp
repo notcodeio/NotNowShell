@@ -2,6 +2,7 @@
 // Start NotNow Shell at sign-in through the per-user Run key (no administrator rights, no shell replacement).
 // The registry key is a parameter so tests and `--autostart-key` can use a throw-away key.
 #include "common.hpp"
+#include "store_package.hpp"
 namespace autostart {
 inline const wchar_t* defaultKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 inline const wchar_t* valueName = L"NotNow";
@@ -22,6 +23,7 @@ inline bool enabled(const std::wstring& key = defaultKey) {
 }
 // Writes (enable) or deletes the Run value; returns false when the registry refuses.
 inline bool apply(bool enable, const std::wstring& commandLine, const std::wstring& key = defaultKey) {
+    if (storepkg::packaged() && key == defaultKey) return true; // a Store copy starts through its StartupTask (store_package.hpp)
     HKEY handle = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &handle, nullptr) != ERROR_SUCCESS)
         return false;
@@ -35,6 +37,7 @@ inline bool apply(bool enable, const std::wstring& commandLine, const std::wstri
 // reinstalled elsewhere) -> only the path is rewritten, the options after it stay. A value that is missing or points at
 // something that is not NotNow.exe is left alone. True when the value was changed.
 inline bool refresh(const std::wstring& executable, const std::wstring& key = defaultKey) {
+    if (storepkg::packaged() && key == defaultKey) return false; // nothing to repoint: the Store copy has no Run value
     HKEY handle = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &handle) != ERROR_SUCCESS) return false;
     wchar_t buffer[2048];

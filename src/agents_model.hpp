@@ -17,6 +17,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "strings.hpp"
 namespace agents {
 // ---- JSON ---------------------------------------------------------------------------------------------------------------
 struct Json {
@@ -343,9 +344,43 @@ inline const AgentSpec* specById(const std::string& id) {
         if (id == s.id) return &s;
     return nullptr;
 }
+// Custom user-defined agents (added from the card or CLI).
+struct CustomAgent {
+    std::string id;
+    std::string name;
+};
+inline std::string formatCustomAgents(const std::vector<CustomAgent>& list) {
+    std::string out;
+    for (auto& a : list)
+        if (!a.id.empty()) out += a.id + "\t" + (a.name.empty() ? a.id : a.name) + "\n";
+    return out;
+}
+inline std::vector<CustomAgent> parseCustomAgents(const std::string& text) {
+    std::vector<CustomAgent> list;
+    size_t start = 0;
+    while (start < text.size()) {
+        auto end = text.find('\n', start);
+        if (end == std::string::npos) end = text.size();
+        auto line = text.substr(start, end - start);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        start = end + 1;
+        if (line.empty() || line[0] == '#') continue;
+        auto tab = line.find('\t');
+        if (tab != std::string::npos) {
+            auto id = line.substr(0, tab);
+            auto name = line.substr(tab + 1);
+            if (!id.empty()) list.push_back({id, name.empty() ? id : name});
+        } else if (!line.empty()) {
+            list.push_back({line, line});
+        }
+    }
+    return list;
+}
 // The old name of the Claude Code list (kept for the tests and callers that only know Claude).
 inline const std::vector<HookEvent>& hookEvents() { return specOf(Agent::Claude).events; }
 constexpr const char* ProgramName = "NotNowAgent.exe";
+constexpr const char* AliasName = "notnow-agent.exe"; // the Store copy's execution alias (store_package.hpp)
+inline bool mentionsUs(const std::string& command) { return command.find(ProgramName) != std::string::npos || command.find(AliasName) != std::string::npos; }
 constexpr const char* NamedEntry = "notnow-status";
 // The command for one event. `exe` is the full path in UTF-8; forward slashes, so it runs the same through Git Bash
 // (Claude Code on Windows uses it when present), sh and cmd.
@@ -357,9 +392,9 @@ inline std::string hookCommand(std::string exe, const char* state, const char* a
 }
 inline bool isOurs(const Json& group) {
     auto hooks = group.find("hooks");
-    if (!hooks || hooks->type != Json::Array) return text(group, "command").find(ProgramName) != std::string::npos; // a flat handler
+    if (!hooks || hooks->type != Json::Array) return mentionsUs(text(group, "command")); // a flat handler
     for (auto& h : hooks->items)
-        if (text(h, "command").find(ProgramName) != std::string::npos) return true;
+        if (mentionsUs(text(h, "command"))) return true;
     return false;
 }
 inline Json handler(const std::string& exe, const HookEvent& e, const char* agent) {
@@ -496,17 +531,17 @@ inline bool parseRecord(const std::string& text, Record& r) {
     r.folder = lines[1];
     r.window = strtoull(lines[2].c_str(), nullptr, 10);
     r.time = strtoull(lines[3].c_str(), nullptr, 10);
-    r.agent = lines.size() > 4 && specById(lines[4]) ? lines[4] : "claude";
+    r.agent = lines.size() > 4 && !lines[4].empty() ? lines[4] : "claude";
     r.detail = lines.size() > 5 ? lines[5] : "";
     r.since = lines.size() > 6 ? strtoull(lines[6].c_str(), nullptr, 10) : r.time;
     if (!r.since) r.since = r.time;
     return true;
 }
-// A safe file name for a session id (UUIDs; anything else is reduced to letters, digits and '-').
+// A safe file name for a session id (UUIDs; anything else is reduced to letters, digits, '-' and '_').
 inline std::string fileNameOf(const std::string& session) {
     std::string out;
     for (char c : session)
-        if (isalnum((unsigned char)c) || c == '-') out += c;
+        if (isalnum((unsigned char)c) || c == '-' || c == '_') out += c;
     if (out.size() > 80) out.resize(80);
     return out;
 }
@@ -598,9 +633,9 @@ inline void sortForCard(std::vector<Record>& records) {
 // "4 min", "1 h 5 min" / "4 мин", "1 ч 5 мин" between two file times.
 inline std::wstring durationText(unsigned long long from, unsigned long long now, bool russian) {
     unsigned long long minutes = now > from ? (now - from) / 600000000ull : 0;
-    if (minutes < 1) return russian ? L"сейчас" : L"now";
-    if (minutes < 60) return std::to_wstring(minutes) + (russian ? L" мин" : L" min");
-    return std::to_wstring(minutes / 60) + (russian ? L" ч " : L" h ") + std::to_wstring(minutes % 60) + (russian ? L" мин" : L" min");
+    if (minutes < 1) return russian ? L"сейчас" : tr::translate(L"now");
+    if (minutes < 60) return std::to_wstring(minutes) + (russian ? L" мин" : tr::translate(L" min"));
+    return std::to_wstring(minutes / 60) + (russian ? L" ч " : tr::translate(L" h ")) + std::to_wstring(minutes % 60) + (russian ? L" мин" : tr::translate(L" min"));
 }
 // A record not touched for this long is a session that ended without saying so (a closed terminal): 12 hours in file time.
 constexpr unsigned long long StaleAfter = 12ull * 3600 * 10000000;

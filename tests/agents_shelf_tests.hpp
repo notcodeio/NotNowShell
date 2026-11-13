@@ -98,6 +98,13 @@ template <class Check> void runAgentsShelfTests(Check check) {
     Record old;
     old.time = 1;
     check(stale(old, StaleAfter + 2) && !stale(old, 2) && !stale(Record{}, StaleAfter * 2), "records untouched for 12 hours are stale");
+    // custom agents
+    std::vector<CustomAgent> ca = {{"aider", "Aider"}, {"mybot", "My Bot"}};
+    auto formatted = formatCustomAgents(ca);
+    check(formatted.find("aider\tAider\n") != std::string::npos, "custom agents format as tsv");
+    auto parsed = parseCustomAgents(formatted);
+    check(parsed.size() == 2 && parsed[0].id == "aider" && parsed[1].name == "My Bot", "custom agents parse back");
+    check(parseCustomAgents("single\n").size() == 1 && parseCustomAgents("single\n")[0].name == "single", "single-token lines use id as name");
     // the shelf
     std::vector<std::wstring> items;
     check(shelf::add(items, {L"C:\\a.txt", L"C:\\B.png"}) == 2 && shelf::add(items, {L"c:\\A.TXT", L"", L"C:\\c"}) == 1 && items.size() == 3,

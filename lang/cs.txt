@@ -1,0 +1,1254 @@
+Finished 	Dokončeno
+ ago	 zpět
+Waiting for your answer	Čeká na vaši odpověď
+Thinking	Přemýšlí
+Ready for a task	Připraven na úkol
+Asks: 	Ptá se:
+Open	Otevřít
+done	hotovo
+ready	připraven
+AI agents	AI agenti
+waiting: 	čekají: 
+ session	 relace
+ sessions	 relací
+No sessions right now	Žádné relace
+Connect an agent below	Připojte agenta níže
+Start a task in a connected agent: it shows here.	Spusťte úkol v připojeném agentovi – zobrazí se zde.
+Then you see here what it does and when it needs you.	Pak tu uvidíte, co dělá a kdy vás potřebuje.
+No supported agent found on this PC	V tomto počítači nebyl nalezen žádný podporovaný agent
+  connected	  připojeno
+Disconnect	Odpojit
+Connect	Připojit
+Could not change its settings file	Soubor nastavení se nepodařilo změnit
+Codex asks once to trust the hooks: confirm in /hooks	Codex se jednou zeptá, zda důvěřovat hákům: potvrďte v /hooks
+Works for sessions started from now on	Platí pro relace spuštěné od teď
+NotNow Shell — AI agents	NotNow Shell — AI agenti
+now	nyní
+ min	 min
+ h 	 h 
+Windows could not start the Store app.\nError code: 0x%08lX	Windows nemohl spustit aplikaci z Microsoft Store.\nChybový kód: 0x%08lX
+— Slide 	— Snímek 
+Microphone	Mikrofon
+Output device	Výstupní zařízení
+Connecting…	Připojování…
+Disconnecting…	Odpojování…
+No answer — switch it on	Žádná odpověď – zapněte ho
+Bluetooth is off	Bluetooth je vypnutý
+Could not disconnect	Odpojení se nezdařilo
+Windows could not connect it	Windows se nepodařilo připojit
+Connected	Připojeno
+Paired	Spárováno
+Not connected	Nepřipojeno
+Retry	Opakovat
+No Bluetooth adapter found	Nebyl nalezen adaptér Bluetooth
+No paired devices	Žádná spárovaná zařízení
+Pinned	Připnuto
+Recent	Nedávné
+ item	 položka
+ items	 položek
+Image 	Obrázek
+ and 	 a ještě 
+Nothing copied yet	Zatím nic nezkopírováno
+Nothing found	Nic nenalezeno
+Text, files and images you copy appear here.	Zkopírované texty, soubory a obrázky se zobrazí zde.
+Clipboard	Schránka
+Search	Hledat
+Clear	Vymazat
+NotNow Shell — clipboard	NotNow Shell — schránka
+ more	
+Could not launch: 	Nelze spustit:
+Disconnect from %s?	Odpojit od sítě %s?
+Could not disconnect.	Odpojení se nezdařilo.
+This network could not be added.	Tuto síť se nepodařilo přidat.
+Could not connect.	Připojení se nezdařilo.
+Wi-Fi could not be switched. Use Windows settings.	Wi-Fi se nepodařilo přepnout. Použijte nastavení Windows.
+No network adapter	Žádný síťový adaptér
+Windows hides networks: turn on location access in Settings → Privacy → Location	Windows skrývá sítě: zapněte přístup k poloze v Nastavení → Soukromí → Poloha
+No networks found nearby	V okolí nejsou žádné sítě
+Looking for networks…	Hledání sítí…
+Saved	Uložená
+Secured	Zabezpečená
+, build 	, sestavení
+NotNow Shell version	Verze NotNow Shell
+Monitor 	Monitor
+ (main)	 (hlavní)
+scale 	měřítko
+Hz	Hz
+Possible conflicts	Možné konflikty
+None found	Nic nenalezeno
+Possible conflict	Možný konflikt
+ (running)	 (spuštěno)
+Diagnostics	Diagnostika
+The desktop folder was not found	Složka plochy nebyla nalezena
+Cannot make a temporary folder	Nelze vytvořit dočasnou složku
+Windows could not pack the files (tar.exe)	Windows nemohl soubory zabalit (tar.exe)
+Cannot start the work	Práci nelze zahájit
+Keyboard	Klávesnice
+NotNow Shell — keyboard	NotNow Shell — klávesnice
+uninstall	odinstalovat
+All	Vše
+Programs	Programy
+Games	Hry
+Files	Soubory
+Type a file or folder name	Zadejte název souboru nebo složky
+Empty tab: right-click a program and add it here	Prázdná karta: klikněte pravým na program a přidejte ho sem
+OK	OK
+Type a name · Enter save · Esc cancel	Zadejte název · Enter uložit · Esc zrušit
+No room for more tabs	Pro další karty není místo
+New tab · Ctrl+T	Nová karta · Ctrl+T
+Terminal · Ctrl+Shift+T · right click: as administrator	Terminál · Ctrl+Shift+T · pravé tlačítko: jako správce
+Settings · Ctrl+,	Nastavení · Ctrl+,
+Lock, sleep, restart, shut down · Ctrl+P	Zamknout, spánek, restart, vypnout · Ctrl+P
+Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close	Enter otevřít · Ctrl+Enter složka · Alt+Enter cesta · Esc zavřít
+Enter copies the result · Esc close	Enter zkopíruje výsledek · Esc zavřít
+Enter saves the note · Esc close	Enter uloží poznámku · Esc zavřít
+Enter opens the notes file · Esc close	Enter otevře soubor poznámek · Esc zavřít
+? web search · c text in files · Tab category · Esc close	? web · c text v souborech · Tab kategorie · Esc zavřít
+NotNow setting	Nastavení NotNow
+Screenshot or screen recording	Snímek nebo záznam obrazovky
+Search apps and files	Hledat aplikace a soubory
+Search apps	Hledat aplikace
+Pinned · 	Připnuto ·
+Hidden · 	Skryto ·
+Search the web for 	Hledat na webu:
+Web search · Enter opens the browser	Hledání na webu · Enter otevře prohlížeč
+ · Enter copies the result	 · Enter zkopíruje výsledek
+Calculator	Kalkulačka
+Percentage	Procenta
+Date	Datum
+Emoji	Emoji
+Save note: 	Uložit poznámku:
+Notes · Enter adds it to the notes file in Documents	Poznámky · Enter přidá do souboru poznámek v Dokumentech
+Open the notes file	Otevřít soubor poznámek
+Notes · Enter opens it	Poznámky · Enter otevře soubor
+Searching file contents…	Prohledávání obsahu souborů…
+Nothing found in file contents	V obsahu souborů nic nenalezeno
+Text files in your folders · c text	Textové soubory ve vašich složkách · c text
+Type text to look for inside files	Zadejte text k hledání uvnitř souborů
+c text · text files in your folders	c text · textové soubory ve vašich složkách
+Open terminal	Otevřít terminál
+Run as administrator	Spustit jako správce
+NotNow Shell settings (panel, windows, keys)	Nastavení NotNow Shell (panel, okna, klávesy)
+Windows settings (network, display, accounts)	Nastavení Windows (síť, displej, účty)
+New tab: no room for more tabs	Nová karta: žádné další se nevejdou
+New tab (Ctrl+T)	Nová karta (Ctrl+T)
+Terminal (Ctrl+Shift+T)	Terminál (Ctrl+Shift+T)
+Settings (Ctrl+,)	Nastavení (Ctrl+,)
+Power (Ctrl+P)	Napájení (Ctrl+P)
+of 	z
+emoji 	emoji
+note 	poznámka
+Programs and shortcuts	Programy a zástupci
+All files	Všechny soubory
+Add application	Přidat aplikaci
+New tab	Nová karta
+ (at most 	 (vejde se nejvýše
+ tabs fit)	 karet)
+New tab «	Nová karta «
+Rename (or double-click)	Přejmenovat (nebo dvojklik)
+Move left	Posunout doleva
+Move right	Posunout doprava
+Delete tab	Odstranit kartu
+Hide tab	Skrýt kartu
+Bring back standard tabs	Obnovit standardní karty
+Copy result	Kopírovat výsledek
+Open in browser	Otevřít v prohlížeči
+Copy URL	Kopírovat adresu URL
+Show in folder	Zobrazit ve složce
+Copy path	Kopírovat cestu
+Unpin from the top	Odepnout shora
+Pin to the top	Připnout nahoru
+Unpin from the panel	Odepnout z panelu
+Pin to the panel	Připnout na panel
+Show in the list	Zobrazit v seznamu
+Hide from the list	Skrýt ze seznamu
+Open file location	Otevřít umístění souboru
+Remove from tab «	Odebrat z karty «
+Add to tab «	Přidat na kartu «
+Add to a new tab	Přidat na novou kartu
+Remove from the list	Odebrat ze seznamu
+Add application…	Přidat aplikaci…
+NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell se několikrát za sebou neočekávaně ukončil. Spustit v nouzovém režimu (bez zachytávání klávesnice a myši, hlavní panel Průzkumníka zůstane beze změny, bez dlaždicového uspořádání)? Nouzový režim se spustí sám za 10 sekund.
+Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Průzkumník stále běží. Použijte režim náhledu nebo spusťte --shell po přihlášení s NotNow Shell jako vaším shellem.
+Module failed to start: 	Modul se nepodařilo spustit:
+. Check that the matching DLL is beside NotNow.exe.	. Zkontrolujte, zda je odpovídající DLL vedle NotNow.exe.
+No microphone found	Mikrofon nenalezen
+Sound	Zvuk
+Input	Vstup
+Could not switch the microphone.	Mikrofon se nepodařilo přepnout.
+Open Windows sound settings	Otevřít nastavení zvuku Windows
+Microphone: 	Mikrofon:
+, off	, vypnuto
+, muted	, ztlumeno
+Arrow keys change the volume, M mutes	Šipky mění hlasitost, M ztlumí
+Mute or unmute	Ztlumit nebo zrušit ztlumení
+Welcome to NotNow Shell	Vítejte v NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Shell, který se přizpůsobí vám: okna se uspořádají samy a vše potřebné je na jedno stisknutí klávesy.
+Start typing and find anything: programs, files and settings.	Začněte psát a najdete cokoli: programy, soubory i nastavení.
+Panel	Panel
+Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Váš panel, vaše pravidla. Přesouvejte ho, roztahujte, skrývejte jeho části. Upravte ho, jak chcete.
+Right-click → Edit panel	Pravé tlačítko → Upravit panel
+Themes	Motivy
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Přebarvěte vše jedním kliknutím: hotové motivy nebo barvy vaší tapety.
+Settings → Appearance	Nastavení → Vzhled
+Always at hand	Vždy po ruce
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Rychlý náhled: stiskněte mezerník na souboru a máte ho před sebou.\nNůžky: snímky, GIFy a záznam obrazovky.\nSchránka: vše, co jste zkopírovali, na Win+V.
+Find and start anything	Najděte a spusťte cokoli
+WHAT NOTNOW CAN DO	CO NOTNOW UMÍ
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nic v průvodci se nedotkne vašich souborů ani oken. Znovu ho otevřete z nabídky panelu nebo v Nastavení, O aplikaci.
+What's new	Co je nového
+Nothing new yet.	Zatím nic nového.
+VERSION 	VERZE
+GESTURES	GESTA
+KEYS	KLÁVESY
+SETTINGS	NASTAVENÍ
+All settings of this section…	Všechna nastavení této sekce…
+Start	Začít
+Next: 	Další:
+Done	Hotovo
+Close	Zavřít
+Start tiling	Zapnout dlaždice
+All settings…	Všechna nastavení…
+on	zapnuto
+off	vypnuto
+Material (wallpaper)	Material (podle tapety)
+Could not save the setting. Check access to the settings folder.	Nastavení se nepodařilo uložit. Zkontrolujte přístup ke složce nastavení.
+Changes apply at once.	Změny se použijí okamžitě.
+Find a feature	Najít funkci
+NotNow Shell · getting started	NotNow Shell · první kroky
+All settings	Všechna nastavení
+en	cs
+en-	cs-
+Video	Video
+NEW	NOVÉ
+WINDOWS	OKNA
+PANEL AND LAUNCH	PANEL A SPOUŠTĚNÍ
+TOOLS	NÁSTROJE
+Tiling	Dlaždice
+Windows arrange themselves and never cover each other.	Okna se uspořádají sama a nikdy se nepřekrývají.
+Normally every window has to be dragged and resized by hand. With tiling a new window takes a free spot and the others make room, so everything stays in view. Close a window and the rest grow back.	Obvykle je nutné každé okno přesouvat a měnit jeho velikost ručně. S dlaždicemi nové okno zaujme volné místo a ostatní mu uvolní prostor, takže vše zůstane na očích. Zavřete okno a ostatní se zase zvětší.
+Open a program: its window takes its place by itself.	Otevřete program: jeho okno zaujme své místo samo.
+Turn tiling on or off	Zapnout nebo vypnout dlaždice
+Next layout	Další rozložení
+Focus the next or previous window	Přejít na další nebo předchozí okno
+Make the main window wider or narrower	Zvětšit nebo zmenšit šířku hlavního okna
+Arrange windows automatically.	Uspořádat okna automaticky.
+How windows share the screen: a main window and a stack, a grid, columns and more.	Jak se okna dělí o obrazovku: hlavní okno a zásobník, mřížka, sloupce a další.
+Space between windows, in pixels.	Mezera mezi okny v pixelech.
+A coloured frame around the window you work in.	Barevný rámeček kolem okna, ve kterém pracujete.
+Windows glide to their places or jump.	Okna na svá místa plynule sklouznou, nebo skočí.
+Workspaces	Plochy
+A separate set of windows for every task.	Samostatná sada oken pro každý úkol.
+Workspaces are separate groups of windows on the same screen. Keep mail and chat on one, work on another, and switch with one key press. Nothing is closed: windows wait on their workspace until you come back. The same keys work with the numbers 1 to 9.	Plochy jsou samostatné skupiny oken na jedné obrazovce. Na jedné mějte poštu a chat, na jiné práci a přepínejte jedním stisknutím klávesy. Nic se nezavírá: okna čekají na své ploše, dokud se nevrátíte. Stejné klávesy fungují s čísly 1 až 9.
+Click a number on the panel, or scroll the wheel over it.	Klikněte na číslo na panelu nebo nad ním otočte kolečkem.
+Go to workspace 2	Přejít na plochu 2
+Send the window to workspace 2	Poslat okno na plochu 2
+How many workspaces there are, 1 to 9.	Počet ploch, 1 až 9.
+Scrolling the wheel over the panel switches workspaces.	Otáčení kolečka nad panelem přepíná plochy.
+Keep on top	Vždy nahoře
+A window that never hides behind the others.	Okno, které se neschová za ostatní.
+Pin a small window, such as a video, notes or a calculator, and it stays above everything on every workspace. A floating window moves and resizes freely, and tiling leaves it alone. Press the key again to let it go.	Připněte malé okno, například video, poznámky nebo kalkulačku, a zůstane nad vším na každé ploše. Plovoucí okno lze volně přesouvat a měnit jeho velikost, dlaždice se ho netýkají. Dalším stisknutím klávesy ho uvolníte.
+Keep the window on top	Ponechat okno nahoře
+Make the window float	Nastavit okno jako plovoucí
+Show or hide the scratchpad	Zobrazit nebo skrýt odkládací okno
+Games and fullscreen programs stay out of tiling.	Hry a celoobrazovkové programy se do dlaždic nezařazují.
+Dragging windows	Přetahování oken
+Move a window with the mouse and it finds its place.	Přesuňte okno myší a samo najde své místo.
+Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Uchopte dlaždicové okno za záhlaví a přenášejte ho: zvýraznění ukáže, kam dopadne, a po uvolnění se vymění s tím oknem. Plovoucí okno přenesené k okraji obrazovky se tam zařadí do rozložení.
+Drag a tiled window onto another one: they swap places.	Přetáhněte dlaždicové okno na jiné: vymění si místa.
+Drag a floating window to a screen edge: it joins the layout.	Přetáhněte plovoucí okno k okraji obrazovky: zařadí se do rozložení.
+Highlight the place a dragged window would take.	Zvýraznit místo, které by přetahované okno zaujalo.
+Overview	Přehled
+Every workspace and window on one screen.	Všechny plochy a okna na jedné obrazovce.
+Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Stiskněte klávesu přehledu a každá plocha se zobrazí jako panel s živými náhledy jejích oken, i těch skrytých na jiných plochách. Kliknutím na okno na něj rovnou přejdete, nebo ho přetažením na jiný panel tam přesunete. Esc přehled zavře.
+Click a window to go to it; middle click closes it.	Kliknutím na okno na něj přejdete; prostřední tlačítko ho zavře.
+Drag a window onto another panel to move it there.	Přetažením okna na jiný panel ho tam přesunete.
+Show all windows at once	Zobrazit všechna okna najednou
+Appearance	Vzhled
+Theme, window style and panel look in one click.	Motiv, styl oken a vzhled panelu jedním kliknutím.
+Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Vyberte barevný motiv nebo změňte vzhled oken a panelu. V Nastavení najdete celou galerii a můžete vytvářet vlastní motivy.
+Press "All settings of the section" for theme gallery.	Galerii motivů otevřete tlačítkem „Všechna nastavení této sekce“.
+Open the settings	Otevřít nastavení
+Colour theme of the shell.	Barevný motiv shellu.
+Font for interface and menus.	Písmo rozhraní a nabídek.
+Round, slightly round or square corners of windows.	Kulaté, mírně zaoblené nebo hranaté rohy oken.
+Windows not in front let the wallpaper through (100 = solid).	Okna, která nejsou vpředu, propouštějí tapetu (100 = plná).
+Programs, workspaces, tray and clock in one bar.	Programy, plochy, oznamovací oblast a hodiny v jednom pruhu.
+The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panel zobrazuje spuštěné a připnuté programy, plochy a oznamovací oblast. Najetím na tlačítko programu zobrazíte živý náhled jeho okna; více oken jednoho programu může sdílet jedno tlačítko. Tenký proužek pod tlačítkem znamená, že je program zaneprázdněn. Panel si můžete upravit: velikost, rohy, průhlednost, okraj obrazovky i každou jeho část.
+Point at a button: a preview of the window opens above it.	Najeďte na tlačítko: nad ním se otevře náhled okna.
+Click the button of the active window to minimize it.	Kliknutím na tlačítko aktivního okna ho minimalizujete.
+Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Klikněte pravým tlačítkem na prázdné místo panelu a zvolte Upravit panel: přetahujte jeho části, měňte vzhled, okraj a co se zobrazuje.
+Point at a button to see the window.	Najetím na tlačítko zobrazíte okno.
+Windows of one program share a single button.	Okna jednoho programu sdílejí jedno tlačítko.
+A click on the button of the active window minimizes it.	Kliknutí na tlačítko aktivního okna ho minimalizuje.
+Show the windows of every workspace on the panel.	Zobrazit na panelu okna všech ploch.
+Shortcuts with digits 1…9 press the first nine buttons of the panel.	Zkratky s číslicemi 1…9 stisknou prvních devět tlačítek panelu.
+One search box for programs, files and sums.	Jedno pole pro programy, soubory i výpočty.
+Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Stiskněte klávesu hledání, napište pár písmen a stiskněte Enter. Najde programy, soubory i nastavení a umí také počítat. Už žádné hledání v nabídkách.
+Open search	Otevřít hledání
+Run a command from search	Spustit příkaz z hledání
+Open the clipboard history	Otevřít historii schránky
+Find files on your disks by name.	Hledat soubory na discích podle názvu.
+Type a sum and search gives the answer.	Napište příklad a hledání vám dá výsledek.
+Find apps from the Microsoft Store too.	Hledat i aplikace z Microsoft Store.
+Remember what you start and offer it first.	Pamatovat si, co spouštíte, a nabízet to jako první.
+How many results the list shows.	Kolik výsledků seznam zobrazí.
+Quick settings	Rychlé nastavení
+Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, zvuk, noční osvětlení a oznámení po ruce.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Malá karta s přepínači, které často potřebujete: Wi-Fi, Bluetooth, noční osvětlení, Nerušit a klávesnice na obrazovce. Centrum oznámení uchovává, co vám programy sdělily, takže nic nepřijdete.
+Open quick settings	Otevřít rychlé nastavení
+Open the notification center	Otevřít centrum oznámení
+Notifications of programs appear as a card near the panel.	Oznámení programů se zobrazují jako karta u panelu.
+The standard Windows banner is not shown.	Standardní banner Windows se nezobrazuje.
+A player card with the track that is playing.	Karta přehrávače s aktuálně hrající skladbou.
+Screenshots and recording	Snímky a záznam obrazovky
+A picture, a GIF or a video of any part of the screen.	Obrázek, GIF nebo video libovolné části obrazovky.
+NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	Nástroj NotNow pro snímky umí víc než ten ve Windows: snímek můžete rovnou na obrazovce označit šipkou, rámečkem, perem nebo rozmazáním, zkopírovat, uložit nebo připnout nad okna. Tlačítka GIF a Video nahrávají vybranou oblast: GIF do chatu jedním kliknutím, video se zvukem počítače a podle přání i s mikrofonem. Druhá klávesa, PrintScreen, funguje i ve hrách. Ve výchozím stavu klávesy patří nástroji Windows; nástroj NotNow zapnete níže.
+Select an area with the mouse, then pick a tool on the bar under it.	Vyberte myší oblast a poté zvolte nástroj na liště pod ní.
+Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Stiskněte GIF nebo Video: nahrávání začne za 3 sekundy. Kliknutím na časovač ho zastavíte; soubor se uloží do Videí, do složky Recordings.
+Screenshot (once switched on below)	Snímek obrazovky (po zapnutí níže)
+Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S a PrintScreen otevřou nástroj NotNow místo nástroje Windows.
+What plays on the computer is recorded with the video.	Zvuk z počítače se nahrává spolu s videem.
+Your voice is recorded with the video too.	Váš hlas se nahrává spolu s videem také.
+On-screen keyboard	Klávesnice na obrazovce
+Type with the mouse or a touch screen.	Pište myší nebo na dotykové obrazovce.
+A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Malá klávesnice s anglickým a ruským rozložením zůstává na obrazovce a nikdy nebere fokus programu, do kterého píšete. Otevřete ji v rychlém nastavení, přetáhněte kamkoli a velikost měňte za okraje.
+Paste something you copied a while ago.	Vložte něco, co jste zkopírovali před časem.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	Vše, co zkopírujete, se zapamatuje, takže můžete otevřít seznam, vybrat starší text nebo obrázek a vložit ho. Hesla zkopírovaná ze správce hesel se nikdy neukládají. Ve výchozím stavu je historie jen v paměti a po ukončení zmizí; můžete ji ponechat na disku nebo vypnout.
+NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow uchovává historii a otevírá ji svou zkratkou (stránka Klávesy).
+Keep the history on the disk after you quit.	Ponechat historii na disku po ukončení.
+How many entries are kept.	Kolik položek se uchovává.
+Entries older than this many days are deleted.	Položky starší než tento počet dní se smažou.
+Welcome	Vítejte
+Dark	Tmavý
+Light	Světlý
+From wallpaper	Podle tapety
+NotNow replaced the taskbar	NotNow nahradil hlavní panel
+Windows itself is untouched. Three things work differently now:	Samotný systém Windows zůstal beze změny. Tři věci nyní fungují jinak:
+The Windows taskbar is hidden; the NotNow panel is at the top	Hlavní panel Windows je skrytý, nahoře je místo něj panel NotNow
+The Win key opens the search for programs and files	Klávesa Win otevírá hledání programů a souborů
+Windows take their places side by side by themselves	Okna se automaticky řadí vedle sebe a nepřekrývají se
+Take everything back	Vrátit vše do původního stavu
+at any moment, or right-click the panel and choose 	kdykoli, nebo klikněte pravým tlačítkem na panel a zvolte 
+Choose a look	Vyberte vzhled
+The panel behind this window changes at once. You can pick another one at any time.	Panel za tímto oknem se okamžitě změní. Vzhled můžete kdykoli změnit.
+More themes (%s) are in Settings, Appearance.	Další motivy (%s): Nastavení, Vzhled.
+How should windows be arranged?	Jak uspořádat okna?
+NotNow can put every new window next to the others, so nothing is hidden behind anything.	NotNow může automaticky umístit každé nové okno vedle ostatních, aby se nic neskrývalo.
+Automatically	Automaticky
+As in Windows	Jako ve Windows
+Windows share the screen. Recommended	Okna sdílejí obrazovku. Doporučeno
+I move and resize windows myself	Posouvám a měním velikost oken ručně
+Switch it later with	Přepnout později pomocí:
+The main key	Hlavní klávesa
+Every NotNow shortcut starts with it.	Začínají jí všechny zkratky NotNow.
+Recommended. Short shortcuts: Win + Space opens the search.	Doporučeno. Krátké zkratky: Win + Mezerník otevře hledání.
+Nothing is taken from Windows; the shortcuts are longer.	Ze systému Windows se nic nebere; zkratky jsou delší.
+It worked. Esc closes the search.	Povedlo se. Klávesa Esc zavře hledání.
+Try it now: press	Vyzkoušejte hned: stiskněte
+This step can be skipped.	Tento krok lze přeskočit.
+All set	Vše je připraveno
+Three things to start with:	Tři věci pro začátek:
+find and start anything	najít a spustit cokoli
+go to another desktop	přejít na jinou plochu
+see every window at once	vidět všechna okna najednou
+Start NotNow together with Windows	Spouštět NotNow se systémem Windows
+Open the guide to everything  ›	Otevřít průvodce vším  ›
+Settings and this guide: right-click the panel.	Nastavení a průvodce: klikněte pravým tlačítkem na panel.
+Skip	Přeskočit
+Back	Zpět
+Next	Další
+Windows and workspaces	Okna a plochy
+ window	 okno
+ windows	 oken
+Empty	Prázdné
+Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Kliknutí: přejít · přetažení: na jinou plochu · prostřední tlačítko: zavřít · 1–9: plocha · Esc: zavřít
+NotNow Shell — overview	NotNow Shell — přehled oken
+Tray icons	Ikony v oznamovací oblasti
+hidden	skryto
+Off	Vypnuto
+Hidden on this screen: click to change	Na této obrazovce skryto: klikněte pro změnu
+More	Více
+Cancel	Storno
+TILE	DLAŽ
+FREE	VOLN
+Ln	Jaz
+Net	Síť
+Spd	Rych
+Vol	Hlas
+Bat	Bat
+Qck	Rych
+CPU	CPU
+Could not save	Nepodařilo se uložit
+Pictures	Obrázky
+Picture for the logo	Obrázek pro logo
+Calendar and notifications	Kalendář a oznámení
+Tiling is on. Click to pause	Dlaždicování je zapnuto. Klikněte pro pozastavení
+Windows are free. Click to tile them	Okna jsou volná. Klikněte pro dlaždicové uspořádání
+Keyboard layout	Rozložení klávesnice
+Network	Síť
+Network speed	Rychlost sítě
+Battery	Baterie
+System load	Využití systému
+Exit safe mode (restart)	Ukončit nouzový režim (restart)
+Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Nouzový režim běží bez zachytávání klávesnice, změn hlavního panelu, ikon a dlaždicování
+Logo	Logo
+Windows	Okna
+Tiling badge	Odznak dlaždicování
+Clock	Hodiny
+Window title	Název okna
+File Explorer	Průzkumník souborů
+Show desktop	Zobrazit plochu
+Restart NotNow	Restartovat NotNow
+Edit panel	Upravit panel
+Restart in safe mode	Restartovat v nouzovém režimu
+Recovery	Obnovení
+Select block	Vybrat blok
+Workspace 	Plocha 
+Toggle tiling	Přepnout dlaždicování
+Remove divider	Odebrat oddělovač
+Unpin from panel	Odepnout z panelu
+Add a divider after	Přidat oddělovač za
+Back to the window strip	Vrátit do pásu oken
+Make a separate island	Vytvořit samostatný ostrov
+Always on top	Vždy navrchu
+Why is it here?	Proč je to tady?
+New window	Nové okno
+Pin to panel	Připnout na panel
+today at 	dnes v 
+The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Seznam souborů v tomto archivu 7-Zip používá rozvržení záhlaví, které nelze přečíst: nezobrazeno.
+folder	složka
+folders	složek
+The file is empty.	Soubor je prázdný.
+The file is not available.	Soubor není k dispozici.
+This picture can't be shown.	Tento obrázek nelze zobrazit.
++ lines	+ řádků
+ lines	 řádků
+This PDF can't be shown (it may be protected).	Tento soubor PDF nelze zobrazit (může být chráněn).
+ pages	 str.
+No text could be read from this document.	Z tohoto dokumentu se nepodařilo přečíst žádný text.
+The contents of this archive can't be listed.	Obsah tohoto archivu nelze vypsat.
+There is no preview for this file.	Pro tento soubor není k dispozici náhled.
+Windows can't play this file here. Enter opens it in your player.	Systém Windows zde nemůže přehrát tento soubor. Klávesa Enter jej otevře v přehrávači.
+… the first 64 KB are shown	… zobrazuje se prvních 64 KB
+The folder is empty.	Složka je prázdná.
+Loading…	Načítání…
+NotNow Shell — preview	NotNow Shell — náhled
+Folder	Složka
+Text	Text
+Log	Protokol
+Icon	Ikona
+File	Soubor
+file	soubor
+files	souborů
+Power saver	Úspora baterie
+Balanced	Rovnováha
+Better performance	Vyšší výkon
+Best performance	Nejvyšší výkon
+Landscape	Na šířku
+Portrait	Na výšku
+Landscape (flipped)	Na šířku (převrácené)
+Portrait (flipped)	Na výšku (převrácené)
+Monitors	Monitory
+Night light	Noční osvětlení
+Colour filter	Barevný filtr
+Built-in display	Vestavěný displej
+Display	Displej
+Grey	Šedá
+Invert	Inverze
+None	Žádný
+Night, filter	Noční, filtr
+Night light on	Noční osvětlení zapnuto
+Filter: 	Filtr: 
+Monitors, colour	Monitory a barvy
+No adapter	Žádný adaptér
+On	Zapnuto
+Airplane mode	Režim v letadle
+Unavailable	Nedostupné
+Do not disturb	Nerušit
+Power mode	Režim napájení
+Project	Promítat
+ display	 displej
+Focus	Soustředění
+ min left	 min zbývá
+Theme	Motiv
+ h	 h
+ d	 dní
+Primary	Hlavní
+Resolution	Rozlišení
+Refresh rate	Obnovovací frekvence
+Scale	Měřítko
+Orientation	Orientace
+ Hz	 Hz
+In Windows settings	V nastavení Windows
+SDR brightness	Jas SDR
+all screens	na všech obrazovkách
+With HDR on, Windows may apply a filter to some screens only.	Při zapnutém HDR může systém Windows použít filtr jen na některé obrazovky.
+Keep these display settings?	Ponechat toto nastavení zobrazení?
+ s	 s
+Keep	Ponechat
+Revert	Vrátit
+Brightness unavailable	Jas není k dispozici
+Add device	Přidat zařízení
+Windows display settings	Nastavení zobrazení Windows
+Nothing is playing	Nic se nepřehrává
+Clear all	Vymazat vše
+No notifications	Žádná oznámení
+Show	Zobrazit
+Volume	Hlasitost
+Brightness	Jas
+PC screen only	Jenom obrazovka počítače
+Duplicate	Duplikovat
+Extend	Rozšířit
+Second screen only	Jenom druhá obrazovka
+  (recommended)	  (doporučeno)
+NotNow Shell — quick settings	NotNow Shell — rychlé nastavení
+NotNow Shell — now playing	NotNow Shell — právě hraje
+NotNow Shell — notifications	NotNow Shell — oznámení
+Uninstall 	Odinstalovat 
+The installer is damaged	Instalační program je poškozený
+Download it again.	Stáhněte jej znovu.
+Folder: 	Složka: 
+Install 	Nainstalovat 
+Install	Nainstalovat
+Start with Windows	Spouštět se systémem Windows
+NotNow Shell is still running	NotNow Shell stále běží
+Close it and run the installer again.	Zavřete jej a spusťte instalaci znovu.
+Could not write a file	Nepodařilo se zapsat soubor
+Tiling shell next to Explorer	Dlaždicové rozhraní vedle Průzkumníka
+Remove NotNow Shell	Odinstalovat NotNow Shell
+Installation complete	Instalace byla dokončena
+Finish	Dokončit
+Launch NotNow Shell	Spustit NotNow Shell
+Remove 	Odebrat 
+The program and its settings will be removed.	Program a jeho nastavení budou odstraněny.
+Remove	Odebrat
+Close it and try again.	Zavřete jej a zkuste to znovu.
+ is removed	 je odebrán
+Could not remove everything	Nepodařilo se odebrat vše
+Shelf	Polička
+Drop files here	Přetáhněte soubory sem
+Drag all	Přetáhnout vše
+The files stay where they are	Soubory zůstanou na svých původních místech
+Drag a row into any program	Přetáhněte řádek do libovolného programu
+NotNow Shell — shelf	NotNow Shell — polička
+ file	 soubor
+ files	 souborů
+NotNow Shell — pinned picture	NotNow Shell — připnutý snímek
+Frame	Rámeček
+Arrow	Šipka
+Blur	Rozostření
+Pen	Pero
+Pin	Připnout
+Save	Uložit
+Copy	Kopírovat
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Vyberte oblast tažením  ·  F celá obrazovka  ·  Esc zrušit
+Recording starts in 	Nahrávání začne za 
+Stop	Zastavit
+Saving…	Ukládání…
+No video encoder — try GIF	Žádný kodér videa — zkuste GIF
+Could not record	Nahrávání se nezdařilo
+NotNow Shell — recording	NotNow Shell — záznam obrazovky
+Select a larger area to record	Vyberte větší oblast pro záznam
+Saved: 	Uloženo: 
+Couldn't save the picture	Obrázek se nepodařilo uložit
+NotNow Shell — screenshot	NotNow Shell — snímek obrazovky
+Apps	Aplikace
+AI	AI
+System	Systém
+NotNow Shell action	Akce NotNow Shell
+Store app	Aplikace ze Store
+Link	Odkaz
+Application	Aplikace
+Game	Hra
+Power	Napájení
+NotNow Shell Settings	Nastavení NotNow Shell
+Windows Settings	Nastavení Windows
+Windows setting	Nastavení Windows
+Nothing here	Zde nic není
+Indexing Start menu…	Indexování nabídky Start…
+Type to search	Zadejte hledaný text
+Run “%s”  —  Enter	Spustit „%s“  —  Enter
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ výběr   Enter otevřít   Tab kategorie   F5 obnovit   Esc zavřít
+No app is playing sound	Žádná aplikace nepřehrává zvuk
+System sounds	Systémové zvuky
+Sound settings	Nastavení zvuku
+Output device unavailable	Výstupní zařízení není k dispozici
+NotNow Shell — sound	NotNow Shell — zvuk
+Launch application	Spustit aplikaci
+Pause tiling	Pozastavit dlaždicování
+Enable tiling	Zapnout dlaždicování
+Layout	Rozvržení
+Master / stack	Hlavní okno a zásobník
+Grid	Mřížka
+Columns	Sloupce
+Monocle	Jedno okno
+File manager	Správce souborů
+Power settings	Napájení
+NotNow Shell settings	Nastavení NotNow Shell
+Restore Windows Explorer & Exit	Obnovit výchozí Explorer a ukončit
+Exit NotNow	Ukončit NotNow
+Activate	Otevřít
+Minimize	Minimalizovat
+Move to workspace	Přesunout na plochu
+Workspace %s	Plocha %s
+NotNow Shell — network	NotNow Shell — síť
+NotNow Shell — power	NotNow Shell — napájení
+Actions	Akce
+Running on mains power	Napájení ze sítě
+Running on battery	Napájení z baterie
+Power source unknown	Zdroj napájení není znám
+Power information unavailable.	Informace o napájení nejsou k dispozici.
+Battery charge: %s %	Úroveň nabití baterie: %s %
+Lock	Uzamknout
+Sleep	Režim spánku
+Restart	Restartovat
+Shut down	Vypnout
+Sign out	Odhlásit se
+Lock this computer?	Uzamknout tuto pracovní stanici?
+Put the computer to sleep?	Uvést počítač do režimu spánku?
+Restart the computer? Save your open documents.	Restartovat počítač? Uložte otevřené dokumenty.
+Shut down the computer? Save your open documents.	Vypnout počítač? Uložte otevřené dokumenty.
+Sign out? Save your open documents.	Odhlásit se? Uložte otevřené dokumenty.
+Windows did not allow the action. Applications are not closed by force.	Systém Windows tuto akci nepovolil. Aplikace se neukončují vynuceně.
+Confirm	Potvrdit
+Refresh	Obnovit
+Windows settings	Nastavení Windows
+Could not read the network interfaces.	Nepodařilo se načíst síťová rozhraní.
+Network adapter	Síťový adaptér
+No connection	Není připojeno
+No network interfaces found.	Nebyla nalezena žádná síťová rozhraní.
+Restart now?	Restartovat nyní?
+Shut down now?	Vypnout nyní?
+Sign out now?	Odhlásit se nyní?
+Sound: %s	Zvuk: %s
+Sound muted	Zvuk ztlumen
+Sound device unavailable	Zvukové zařízení není k dispozici
+Hidden icons	Skryté ikony
+NotNow Shell — settings	NotNow Shell — nastavení
+Settings	Nastavení
+Check the values	Zkontrolujte hodnoty
+Height: 28–90; gaps: 0–100; master: 20–80%; workspaces: 1–9.	Výška: 28–90; mezery: 0–100; hlavní: 20–80%; plochy: 1–9.
+Check shortcuts, for example Mod+Space or Ctrl+Alt+F2. Mod follows the modifier selected in the configuration. Shortcuts must not conflict with one another, the emergency shortcut, settings, window switching or workspaces.	Zkontrolujte zkratky: např. Mod+Space nebo Ctrl+Alt+F2. Mod odpovídá modifikátoru z konfigurace. Zkratky nesmí kolidovat mezi sebou, nouzovou klávesou, nastavením, přepínáním oken ani ploch.
+Could not write the configuration. The original INI is unchanged.	Nepodařilo se zapsat konfiguraci. Původní INI zůstal beze změny.
+Could not back up the INI. Settings are unchanged.	Nepodařilo se vytvořit zálohu INI. Nastavení se nezměnilo.
+Could not prepare a temporary INI. Settings are unchanged.	Nepodařilo se připravit dočasný INI. Nastavení se nezměnilo.
+Could not replace the INI. Original settings are unchanged; check file access.	Nepodařilo se nahradit soubor INI. Původní nastavení zůstalo beze změny; zkontrolujte přístup k souboru.
+Colour theme	Barevný motiv
+Keep current theme	Ponechat aktuální motiv
+Panel position	Umístění panelu
+Top	Nahoře
+Bottom	Dole
+Left	Vlevo
+Right	Vpravo
+Panel height	Výška panelu
+Window gaps	Mezery mezi okny
+Master window, %	Podíl hlavního okna, %
+SHORTCUTS AND APPS	KLÁVESY A APLIKACE
+Floating window	Plovoucí okno
+BEHAVIOUR	CHOVÁNÍ
+Wheel switches workspaces	Kolečko myši přepíná plochy
+Middle click closes a task (off: opens a new window)	Prostřední tlačítko zavírá úlohu (vypnuto: otevře nové okno)
+Launch history	Historie spouštění
+LOADABLE MODULES	NAČÍTANÉ MODULY
+NOTE	POZNÁMKA
+Disabling the Settings module also removes this window. Re-enable it in the INI. Explorer is unchanged.	Vypnutím modulu Nastavení odeberete i toto okno. Znovu jej povolíte v souboru INI. Explorer zůstává beze změny.
+Apply	Použít
+Windows and tiling	Okna a dlaždicování
+Shortcuts	Klávesy
+Panel and modules	Panel a moduly
+Tray icons & notifications	Ikony a oznámení
+Language	Jazyk
+Background (hex)	Pozadí (hex)
+Foreground (hex)	Text (hex)
+Accent (hex)	Zvýraznění (hex)
+Muted text (hex)	Tlumený text (hex)
+Font	Písmo
+Panel opacity, %	Průhlednost panelu, %
+Popup opacity, %	Průhlednost oken, %
+Search window opacity, %	Průhlednost vyhledávacího okna, %
+Automatic tiling	Automatické uspořádání oken
+Float games	Hry v plovoucích oknech
+Minimize borderless games on focus loss	Minimalizovat bezrámečkové hry při ztrátě fokusu
+Main modifier	Hlavní modifikátor
+Next window	Další okno
+Previous window	Předchozí okno
+Grow master	Zvětšit hlavní okno
+Shrink master	Zmenšit hlavní okno
+Emergency exit	Nouzové ukončení
+Panel margin	Okraj panelu
+Panel radius	Zaoblení panelu
+Collapse icons	Sbalit ikony
+Take over Explorer notification area	Převzít oznamovací oblast Explorer
+Pinned icons (comma-separated)	Připnuté ikony (oddělené čárkami)
+AI programs (semicolon-separated)	Programy AI (oddělené středníky)
+Games (semicolon-separated)	Hry (oddělené středníky)
+Include Store apps	Zahrnout aplikace ze Store
+Window width	Šířka okna
+Visible results	Viditelných výsledků
+Refresh interval, seconds	Interval obnovení, sekundy
+Search files and folders	Hledat soubory a složky
+Indexed drives, e.g. C:;D: (empty = all)	Disky pro index, např. C:;D: (prázdné = všechny)
+Folders left out of the file index (names, semicolon-separated)	Složky vynechané z indexu souborů (názvy oddělené středníky)
+Web search address (%s = the query)	Adresa webového vyhledávání (%s = dotaz)
+Calculator and unit converter	Kalkulačka a převodník jednotek
+Read the NTFS file table for a fast file index (asks for administrator rights)	Rychlý index souborů přes tabulku NTFS (vyžaduje práva správce)
+Folders for content search (semicolon-separated; empty = your user folder)	Složky pro vyhledávání obsahu (oddělené středníky; prázdné = vaše složka uživatele)
+Notifications and calendar	Oznámení a kalendář
+Window overview	Přehled oken
+Follow Windows	Podle Windows
+English	Angličtina
+Russian	Ruština
+Enabled	Povoleno
+Disabled	Zakázáno
+Not set	Nenastaveno
+Type a value · Enter finishes editing	Zadejte hodnotu · Enter dokončí úpravy
+Press a shortcut · Esc cancels	Stiskněte zkratku · Esc zruší
+Invalid value — not saved. Check range, hex or shortcut conflicts.	Neplatná hodnota — neuloženo. Zkontrolujte rozsah, hex kód nebo konflikt kláves.
+Could not save. Changes were rolled back; check file access.	Nepodařilo se uložit. Změny byly vráceny; zkontrolujte přístup k souboru.
+Changes save automatically · Esc returns to apps	Změny se ukládají automaticky · Esc vrátí k aplikacím
+↑ ↓ select · Enter open · Tab section · Ctrl+1…7	↑ ↓ výběr · Enter otevřít · Tab sekce · Ctrl+1…7
+Enter toggles a module · ← → changes its order · right-side arrows move it	Enter přepne modul · ← → změní pořadí · šipky vpravo posunou
+The panel and search must stay enabled: they hold the settings and every control.	Panel a vyhledávání musí zůstat zapnuté: obsahují nastavení a všechny ovládací prvky.
+Forward	Vpřed
+Smart tiling	Chytré dlaždicování
+Comfortable width, px	Pohodlná šířka, px
+Comfortable height, px	Pohodlná výška, px
+Undo layout change	Vrátit změnu rozvržení
+Return to tiling	Vrátit do dlaždicování
+Focus window	Přejít na okno
+Swap window	Vyměnit okno
+There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.	Pro toto okno není dostatek místa. Zůstává plovoucí. Zavřete jiné okno nebo upravte pohodlné minimum v Nastavení.
+This application did not accept its tiled size. The window remains floating and usable.	Aplikace nepřijala velikost dlaždice. Okno zůstává plovoucí a použitelné.
+This arrangement cannot fit the windows. Your previous layout has been kept.	Do vybraného rozvržení se okna nevejdou. Předchozí rozvržení bylo zachováno.
+Retry tiling	Zkusit znovu
+Not enough room	Není dost místa
+Edge: insert  ·  Center: swap	Okraj — vložit  ·  Střed — vyměnit
+Move to this display	Přesunout na tento monitor
+Tiling preset	Profil rozvržení
+Custom settings	Vlastní nastavení
+Comfortable	Pohodlný
+Compact	Kompaktní
+Spacious	Prostorný
+New window split	Rozdělení pro nové okno
+Side by side	Vedle sebe
+Top and bottom	Nad sebou
+Only these apps (.exe; .exe)	Pouze tyto aplikace (.exe; .exe)
+Excluded apps (.exe; .exe)	Vyloučené aplikace (.exe; .exe)
+Reset section	Obnovit sekci
+Only this section will return to its defaults.	Pouze tato sekce se vrátí k výchozím hodnotám.
+Focus left	Fokus vlevo
+Focus right	Fokus vpravo
+Focus above	Fokus nahoru
+Focus below	Fokus dolů
+Swap left	Přesunout vlevo
+Swap right	Přesunout vpravo
+Swap above	Přesunout nahoru
+Swap below	Přesunout dolů
+Press a shortcut · Delete disables · Esc cancels	Stiskněte zkratku · Delete vypne · Esc zruší
+Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.	Některé doplňkové zkratky jsou obsazené nebo nebezpečné. Vyberte jiné v Nastavení. Běžné klávesy bez modifikátorů se nezachycují.
+Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back	Šipky — upravit · Enter — otevřít · Ctrl+R — obnovit · Esc — zpět
+Adapt to window shape	Podle tvaru okna
+Active window border	Rámeček aktivního okna
+Border width, px	Tloušťka rámečku, px
+Motion	Animace
+Follow system	Podle systému
+This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Toto vrácení ovlivňuje jinou plochu. Nejprve vraťte novější změny na ní. Pokud její historie vypršela, tento přesun již nelze vrátit.
+Got it	Rozumím
+Change	Změnit
+Smart layout templates (experimental)	Šablony chytrého rozvržení (experiment)
+Save this workspace layout	Uložit rozvržení plochy
+Restore this workspace layout	Obnovit rozvržení plochy
+Panel menu / search · apps only, no documents	Nabídka panelu / hledání · aplikace, bez dokumentů
+Workspace layout saved. The template contains app identities and splits, not document names.	Rozvržení plochy uloženo. V šabloně jsou aplikace a rozdělení, bez názvů dokumentů.
+Workspace layout restored. Undo is available from the panel menu.	Rozvržení plochy obnoveno. Vrácení změn je k dispozici v nabídce panelu.
+Could not save the layout file. The live layout is unchanged; the previous template remains in the file or its .bak backup.	Nepodařilo se uložit soubor rozvržení. Aktuální rozvržení se nezměnilo; předchozí šablona zůstává v souboru nebo v záloze .bak.
+The layout cannot be matched safely. Open the saved apps, avoid duplicate windows of the same app/class, and connect the saved monitors. No windows were moved.	Rozvržení nelze bezpečně aplikovat. Otevřete uložené aplikace, vyhněte se duplicitním oknům stejné aplikace/třídy a připojte uložené monitory. Žádná okna nebyla přesunuta.
+The saved layout does not fit current window limits or monitors. The live layout was not changed.	Uložené rozvržení neodpovídá aktuálním limitům oken nebo monitorům. Aktuální rozvržení se nezměnilo.
+No valid layout is saved for this workspace. Save a new template first.	Pro tuto plochu není uloženo žádné platné rozvržení. Nejprve uložte rozvržení.
+Ribbon (experimental)	Pás karet (experiment)
+Ribbon column width, %	Šířka sloupce pásu, %
+Previous ribbon window	Předchozí okno pásu
+Next ribbon window	Další okno pásu
+Undo ribbon change	Vrátit změnu pásu
+Off-view windows are minimized, not moved off-screen. Select one on the panel to bring it back.	Okna mimo zobrazení jsou minimalizována, nikoli odsunuta mimo obrazovku. Vyberte okno na panelu pro jeho zobrazení.
+This window could not be minimized or restored safely. It remains available outside the ribbon. Use its task menu to try again.	Toto okno se nepodařilo bezpečně minimalizovat nebo obnovit. Zůstává k dispozici mimo pás karet. Zkuste to znovu přes nabídku úlohy.
+Window groups (experimental)	Skupiny oken (experiment)
+This window could not be minimized or restored safely. It remains available outside its group.	Toto okno se nepodařilo bezpečně minimalizovat nebo obnovit. Zůstává k dispozici mimo skupinu.
+These windows cannot be grouped here. Check their workspace, monitor and minimum sizes. The layout was not changed.	Tato okna zde nelze sloučit do skupiny. Zkontrolujte jejich plochu, monitor a minimální rozměry. Rozvržení se nezměnilo.
+Previous tab	Předchozí karta
+Next tab	Další karta
+All tabs	Všechny karty
+Detach tab	Oddělit kartu
+Ungroup windows	Zrušit seskupení oken
+Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.	Šipky vybírají karty. Pravé tlačítko — oddělení a vrácení zpět. Ručně minimalizovaná okna lze obnovit z hlavního panelu.
+Group windows…	Seskupit okna…
+Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.	Seskupujte okna na jedné obrazovce jako karty. Neaktivní karty jsou minimalizovány a zůstávají na hlavním panelu. Skupiny se vytvářejí vždy explicitně.
+Untitled window	Okno bez názvu
+Choose a window to group	Vyberte okno k seskupení
+Choose its destination	Vyberte cílové okno
+Middle click pins to the panel	Prostřední tlačítko — připnout na panel
+Search apps, files and commands	Hledat aplikace, soubory a příkazy
+Enter runs the text as a command	Enter — spustit text jako příkaz
+Click on the active task minimizes it	Kliknutí na aktivní okno jej minimalizuje
+Window previews on hover	Náhledy oken při najetí myší
+One button per program	Jedno tlačítko pro každý program
+Panel shows the windows of every workspace	Panel zobrazuje okna ze všech ploch
+Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Zkratky s číslicemi 1…9 stisknou tlačítka panelu (vypnuto: plochy)
+Show where a dragged window will land	Zobrazovat cílové umístění přetahovaného okna
+Tile here	Uspořádat do dlaždic
+Show the charge of keyboard, mouse and gamepad	Zobrazovat stav baterie klávesnice, myši a ovladače
+ of 	 z 
+memory	paměť
+GPU	grafická karta
+working	pracuje
+waiting for you	čeká na odpověď
+AI agents: click to connect	Agenti AI: klikněte pro připojení
+AI agents: no sessions	Agenti AI: žádné relace
+Order, names, and which icons stay on the panel	Pořadí, názvy a ikony zobrazené na panelu
+Order and names of the icons	Pořadí a názvy ikon
+No application icons yet	Zatím žádné ikony aplikací
+Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close	Ctrl+↑↓ pořadí · Mezerník panel/zásuvka · F2 přejmenovat · Esc zavřít
+Ctrl+↑↓ order · F2 rename · Esc close	Ctrl+↑↓ pořadí · F2 přejmenovat · Esc zavřít
+Icon name	Název ikony
+Leave empty to restore the application's name.	Ponechte prázdné pro obnovení názvu aplikace.
+The battery is low: time to charge it.	Baterie je téměř vybitá: je čas ji nabít.
+Keyboard layout: 	Rozložení klávesnice: 
+Network: Wi-Fi	Síť: Wi-Fi
+Network: Ethernet	Síť: Ethernet
+No network connection	Není připojení k síti
+Network speed: 	Rychlost sítě: 
+, charge it	, je třeba nabít
+Microphone off: 	Mikrofon vypnut: 
+. Middle click turns it on	. Prostřední tlačítko myši jej zapne
+Shelf: 	Polička: 
+. Click to open	. Kliknutím otevřete
+Battery 	Baterie 
+, on mains power	, napájení ze sítě
+Microphone off	Mikrofon vypnut
+Microphone on	Mikrofon zapnut
+Unmute	Zapnout zvuk
+Mute	Ztlumit
+Volume mixer	Směšovač hlasitosti
+Turn the microphone on	Zapnout mikrofon
+Networks and Wi-Fi	Sítě a Wi-Fi
+Network settings	Nastavení sítě
+Wi-Fi settings	Nastavení Wi-Fi
+Power and battery settings	Nastavení napájení a baterie
+Language and keyboard settings	Nastavení jazyka a klávesnice
+Task Manager	Správce úloh
+Open the shelf	Otevřít poličku
+Turn the shelf off	Vypnout poličku
+Pause	Pozastavit
+Play	Přehrát
+Next track	Další skladba
+Previous track	Předchozí skladba
+Hide the player	Skrýt přehrávač
+Context menu	Místní nabídka
+ · right click: arrange	 · pravé tlačítko: přizpůsobit
+Style	Styl
+Elements	Prvky
+Behavior	Chování
+Widgets	Widgety
+Theme: 	Motiv: 
+Auto-hide the panel	Automaticky skrývat panel
+The tray icons live here, so this panel stays. To move them, switch them on for another screen.	Zde jsou umístěny ikony oznamovací oblasti, proto tento panel zůstává. Chcete-li je přesunout, povolte je na jiné obrazovce.
+Off: this screen stays clear. Other settings are shared by all screens.	Vypnuto: tato obrazovka zůstane prázdná. Ostatní nastavení jsou sdílena všemi obrazovkami.
+Tray icons live on one screen only and move after Done. Other settings are shared.	Ikony oznamovací oblasti jsou jen na jedné obrazovce a přesunou se po kliknutí na Hotovo. Ostatní nastavení jsou sdílená.
+Side of the screen	Strana obrazovky
+Drag the elements along the bar. Logo: click = picture or name, drag = place.	Přetahujte prvky podél panelu. Logo: kliknutí = obrázek nebo název, přetažení = pozice.
+Elements on the bar: click to show or hide	Prvky na panelu: kliknutím zobrazíte nebo skryjete
+Colour: 	Barva: 
+Window title: width and colour	Název okna: šířka a barva
+Clock: time format and colour	Hodiny: formát času a barva
+Where a shorter panel sits	Umístění kratšího panelu
+Widgets beside the tray icons: switch on what you want	Widgety vedle ikon: zapněte ty, které chcete
+The order: drag them inside the Tray icons frame on the bar.	Pořadí: přetahujte je uvnitř rámečku ikon na panelu.
+Tools	Nástroje
+Desktops	Plochy
+Windows on the panel	Okna na panelu
+Tray icons and clock	Ikony a hodiny
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	Změny se na panelu projeví ihned a uloží se tlačítkem Hotovo. Skrývání, zásuvka ikon a widgety se aktivují po dokončení.
+Fits the content	Podle obsahu
+Whole edge	Celá hrana
+Square	Rovné
+Minimal	Minimální
+Standard	Standardní
+Round	Kulaté
+Capsule	Kapsle
+Solid	Plný
+At the edge	U okraje
+Panel width	Šířka panelu
+Corner radius	Poloměr zaoblení
+Opacity	Průhlednost
+Distance from edge	Vzdálenost od okraje
+Width	Šířka
+How many desktops	Počet ploch
+Fit content width	Podle šířky obsahu
+Show the panel on this screen	Zobrazit panel na této obrazovce
+Tray icons on this screen	Ikony oznamovací oblasti na této obrazovce
+Floating islands	Samostatné ostrůvky
+Glass (blur background)	Sklo (rozostření pozadí)
+The mouse wheel over the panel switches desktops	Kolečko myši nad panelem přepíná plochy
+Windows of one program share a button	Okna jednoho programu sdílejí jedno tlačítko
+Windows of every desktop	Okna ze všech ploch
+Window thumbnail on hover	Miniatura okna při najetí myší
+The middle mouse button closes a window	Prostřední tlačítko myši zavírá okno
+Show desktop button in the corner	Tlačítko Zobrazit plochu v rohu
+AI agents: what Claude Code is doing	Agenti AI: co dělá Claude Code
+File shelf at the screen edge	Polička na soubory u okraje obrazovky
+Tray icons in a drawer	Schovat ikony do zásuvky
+12-hour time (AM / PM)	12hodinový čas (AM / PM)
+Keyboard layout (EN / RU)	Rozložení klávesnice (EN / RU)
+Network (Wi-Fi / Ethernet)	Síť (Wi-Fi / Ethernet)
+Network speed (down / up)	Rychlost sítě (stahování / odesílání)
+Sound volume	Hlasitost zvuku
+System load (CPU, memory, GPU)	Využití systému (procesor, paměť, GPU)
+Seconds on the clock	Sekundy na hodinách
+Date under the clock	Datum pod hodinami
+Normal	Normální
+Accent	Zvýraznění
+Muted	Tlumený
+‹ Previous	‹ Předchozí
+Next ›	Další ›
+Middle	Střed
+End	Konec
+When window maximized	Při maximalizovaném okně
+Always	Vždy
+Edit the panel	Editor panelu
+Reset	Resetovat
+Give Windows back	Vrátit původní Windows
+Privacy	Soukromí
+About	O aplikaci
+Laboratory (beta)	Laboratoř (beta)
+Advanced	Upřesnit
+Wallpaper per desktop	Tapeta pro každou plochu
+Window rules	Pravidla pro okna
+Background	Pozadí
+Muted text	Tlumený text
+Frame thickness	Tloušťka rámečku
+Accent colour	Barva zvýraznění
+Corner rounding of menus, buttons and cards (0 = square)	Zaoblení nabídek, tlačítek a karet (0 = ostré)
+Animation speed	Rychlost animací
+Date on the clock	Datum na hodinách
+Panel font (empty = as in every window)	Písmo panelu (prázdné = jako ve všech oknech)
+Panel colour (empty = the theme's)	Barva panelu (prázdné = z motivu)
+Panel text colour (empty = the theme's)	Barva textu panelu (prázdné = z motivu)
+Panel edge, px (0 = a thin line)	Ohraničení panelu, px (0 = tenká čára)
+Panel edge colour (empty = accent)	Barva ohraničení panelu (prázdné = zvýraznění)
+Panel shadow, %	Stín panelu, %
+Desktops on the panel	Plochy na panelu
+Desktop labels, comma separated (up to 2 characters each)	Popisky ploch oddělené čárkami (až 2 znaky)
+Frame colour (empty = accent)	Barva rámečku (prázdné = zvýraznění)
+Second frame colour for a gradient (empty = one colour)	Druhá barva rámečku pro přechod (prázdné = jedna barva)
+Direction of the frame gradient, degrees	Směr přechodu rámečku, stupně
+Window corners	Rohy oken
+Opacity of windows not in front, % (100 = solid)	Neprůhlednost neaktivních oken, % (100 = plná)
+Comfortable window width	Pohodlná šířka okna
+Comfortable window height	Pohodlná výška okna
+Window management (tiling)	Správa oken (dlaždicování)
+Tray icons in the panel	Ikony oznamovací oblasti v panelu
+More games for the Games tab	Další hry pro kartu Hry
+Drives to search for files (empty = all)	Jednotky pro hledání souborů (prázdné = vše)
+Folders left out of the file search	Složky vynechané z hledání souborů
+Folders to search inside files (empty = your user folder)	Složky pro hledání v souborech (prázdné = vaše složka uživatele)
+Refresh the program list, seconds	Obnovovat seznam programů, sekundy
+Glass look (experimental)	Sklo: rozostření pod panelem a nabídkou (experimentální)
+Hide the panel	Skrývat panel
+Panel length	Délka panelu
+Panel length, % of the edge (for the percent mode)	Délka panelu, % hrany (pro procentuální režim)
+Show Windows notifications in NotNow Shell's card	Zobrazovat oznámení Windows v kartě NotNow Shell
+Hide the Windows banner of those notifications	Skrýt při tom systémový banner Windows
+Now playing player	Přehrávač „Právě hraje“
+Clipboard history (turn it on in Privacy)	Historie schránky (zapíná se v Soukromí)
+Second screenshot key (works in games too)	Druhá klávesa snímku (funguje i ve hrách)
+Run a command (opens search)	Spustit příkaz (otevře hledání)
+Terminal (Windows Terminal)	Terminál (Windows Terminal)
+Microphone off / on	Vypnout / zapnout mikrofon
+Show an icon while the microphone is off	Zobrazovat ikonu, když je mikrofon vypnutý
+Quick preview on Space	Rychlý náhled pomocí klávesy Mezerník
+Quick preview key	Klávesa rychlého náhledu
+Quick preview on Space in Windows Explorer and on the desktop	Rychlý náhled Mezerníkem v Průzkumníku a na ploše
+Programs whose full screen is no game (NotNow shortcuts keep working there)	Programy na celou obrazovku, které nejsou hrami (zkratky NotNow fungují dál)
+NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Snímky NotNow místo nástroje Windows (Win+Shift+S a PrintScreen)
+Screenshot	Snímek obrazovky
+Computer sound in screen videos	Zvuk počítače ve videozáznamech
+Microphone in screen videos	Zvuk mikrofonu ve videozáznamech
+System load (processor, memory, graphics card)	Využití systému (procesor, paměť, grafická karta)
+Network speed (download and upload)	Rychlost sítě (stahování a odesílání)
+Keep the Windows Start menu (Win key) with the taskbar hidden	Ponechat nabídku Start Windows (klávesa Win) při skrytém hlavním panelu
+Keep the notification history on disk	Uchovávat historii oznámení na disku
+Keep a clipboard history	Uchovávat historii schránky
+Clipboard entries kept	Uchovávaných položek ve schránce
+Clipboard history age, days (0 = no limit)	Doba uchovávání historie schránky, dny (0 = bez omezení)
+Keep the clipboard history after a restart	Uchovávat historii schránky po restartu
+Application icon shape	Tvar ikon aplikací
+Corner radius for custom icons, % of the size (0 square, 50 circle)	Zaoblení vlastních ikon, % velikosti (0 = čtverec, 50 = kruh)
+Seconds on the panel clock	Sekundy na hodinách panelu
+Date under the panel clock	Datum pod hodinami panelu
+12-hour panel clock (AM / PM)	12hodinový čas panelu (AM / PM)
+Windows shortcuts NotNow switches off	Zkratky Windows, které NotNow vypíná
+Pin window on top	Připnout okno navrch
+Floating console (show or hide)	Plovoucí konzole (zobrazit nebo skrýt)
+Scratchpad 2	Scratchpad 2
+Scratchpad 3	Scratchpad 3
+How many windows glide at once (0 = none)	Kolik oken se posouvá najednou (0 = žádné)
+Wallpaper (a picture for every desktop)	Tapeta (obrázek pro každou plochu)
+Wallpaper fit	Přizpůsobení tapety
+Next to a live-wallpaper program	Vedle programu pro animované tapety
+Live wallpaper behind windows	Animovaná tapeta pod okny
+Monospace font for code (empty = automatic)	Neproporcionální písmo pro kód (prázdné = automaticky)
+Text size, %	Velikost textu, %
+Change the Windows mode too (dark / light)	Měnit také režim Windows (tmavý / světlý)
+Themes keep my wallpaper	Motivy nemění moji tapetu
+Themes keep my panel	Motivy nemění můj panel
+Themes keep my fonts	Motivy nemění moje písma
+Row density	Hustota řádků
+Danger colour	Barva nebezpečí
+Warning colour	Barva varování
+Quick settings tile: Wi-Fi	Dlaždice rychlého nastavení: Wi-Fi
+Quick settings tile: Bluetooth	Dlaždice rychlého nastavení: Bluetooth
+Quick settings tile: Airplane mode	Dlaždice rychlého nastavení: Režim v letadle
+Quick settings tile: Do not disturb	Dlaždice rychlého nastavení: Nerušit
+Quick settings tile: Power mode	Dlaždice rychlého nastavení: Režim napájení
+Quick settings tile: Project	Dlaždice rychlého nastavení: Promítat
+Quick settings tile: Focus	Dlaždice rychlého nastavení: Soustředění
+Quick settings tile: Keyboard	Dlaždice rychlého nastavení: Klávesnice
+Quick settings tile: Display	Dlaždice rychlého nastavení: Displej
+Quick settings tile: Theme (Windows dark / light)	Dlaždice rychlého nastavení: Motiv (tmavý / světlý Windows)
+Rule name	Název pravidla
+Program (process name, * and ? allowed)	Program (název procesu, lze použít * a ?)
+Window class	Třída okna
+Capture window: hold here and drag onto it	Zachytit okno: podržte zde a přetáhněte na okno
+Window mode	Režim okna
+Desktop (0 = leave as is)	Plocha (0 = neměnit)
+Monitor (0 = leave as is)	Monitor (0 = neměnit)
+Width, % of the screen (0 = leave as is)	Šířka, % obrazovky (0 = neměnit)
+Height, % of the screen (0 = leave as is)	Výška, % obrazovky (0 = neměnit)
+Pin on top of all windows	Připnout navrch všech oken
+Ignore: never manage this window	Ignorovat: nikdy nespravovat toto okno
+Save rule	Uložit pravidlo
+Delete rule	Odstranit pravidlo
+Add rule	Přidat pravidlo
+Check rules: hold here and drag onto a window	Kontrola pravidel: podržte zde a přetáhněte na okno
+Version	Verze
+Settings file	Soubor nastavení
+Emergency exit, at any moment	Nouzové ukončení — kdykoli
+Third-party licenses (opens the folder)	Licence třetích stran (otevře složku)
+Open the data folder (settings and logs)	Otevřít složku dat (nastavení a protokoly)
+Collect report (a zip on the desktop)	Vytvořit zprávu (soubor zip na ploše)
+Theme name	Název motivu
+Author (optional)	Autor (volitelné)
+Description, one line (optional)	Popis, jeden řádek (volitelné)
+Put a copy of the current wallpaper into the theme	Vložit do motivu kopii aktuální tapety
+A theme with this name exists: replace it	Motiv s tímto názvem již existuje: nahradit jej
+A theme with this name exists: keep both (the new one gets a number)	Motiv s tímto názvem již existuje: ponechat oba (nový získá číslo)
+Save as a theme pack	Uložit jako balíček motivu
+Create your own theme from the current look…	Vytvořit vlastní motiv z aktuálního vzhledu…
+Go back to the look before the themes	Vrátit vzhled před použitím motivů
+Default look	Výchozí vzhled
+Open the themes folder (your own themes go there)	Otevřít složku motivů (sem vkládejte vlastní motivy)
+Show the guide	Zobrazit průvodce
+Guide	Průvodce
+Fewer settings	Méně nastavení
+More settings (	Více nastavení (
+Edit the panel…	Upravit panel…
+Give the Win key back to Windows	Vrátit klávesu Win systému Windows
+Give Windows its dark/light mode back	Vrátit systému Windows jeho režim (tmavý/světlý)
+Do not start NotNow with Windows	Nespouštět NotNow se systémem Windows
+Own wallpaper for each desktop…	Vlastní tapeta pro každou plochu…
+Give everything back and exit (taskbar, Snap, Explorer)	Vrátit vše a ukončit (hlavní panel, Snap, Průzkumník)
+Wallpaper, desktop 	Tapeta, plocha 
+Leave as is	Ponechat beze změny
+Tiled	V rozvržení
+Floating	Plovoucí
+Custom	Vlastní
+Win (recommended)	Win (doporučeno)
+Hidden	Skrytý
+Icon with a player window	Ikona s oknem přehrávače
+Just what is on it	Podle obsahu
+A share of the edge	Část hrany obrazovky
+The whole edge	Celá hrana obrazovky
+At the start of the edge	Na začátku hrany
+At the end of the edge	Na konci hrany
+In the middle	Uprostřed
+From the wallpaper	Z tapety
+From the theme	Z motivu
+Calm	Klidný
+Snappy	Rychlý
+Dots	Tečky
+Dots, the current one long	Tečky, aktuální dlouhá
+My labels	Vlastní popisky
+Numbers	Čísla
+While a window is maximized	Při maximalizovaném okně
+Always (shows at the edge or while Win is held)	Vždy (zobrazí se u okraje nebo při stisknutém Win)
+Never	Nikdy
+Slightly round	Mírně zaoblené
+As Windows draws them	Jak je vykresluje Windows
+Whole picture	Celý obrázek
+Stretch	Roztáhnout
+Centre	Na střed
+Fill (cropped)	Vyplnit (oříznuté)
+As they are	Původní
+Roomy	Prostorné
+Never pause it	Nikdy nepozastavovat
+Pause while windows cover the desktop	Pozastavit, když okna zakrývají plochu
+Hide mine while it runs	Skrýt moje, dokud běží
+Below its picture	Pod jeho obrázkem
+Looking at this computer…	Zjišťování informací o počítači…
+Collecting the report…	Vytváření zprávy…
+The report is on the desktop	Zpráva je uložena na ploše
+The report was not made: 	Zpráva nebyla vytvořena: 
+Give the theme a name first	Nejprve zadejte název motivu
+A theme with this name already exists: replace it or keep both	Motiv s tímto názvem již existuje: nahradit, nebo ponechat oba
+Cannot replace the old theme (a file in it is in use)	Starý motiv nelze nahradit (soubor se používá)
+Cannot create the theme folder	Nelze vytvořit složku motivu
+Cannot write theme.ini	Nelze zapsat theme.ini
+Theme saved: 	Motiv byl uložen: 
+ (no preview picture)	 (bez náhledového obrázku)
+The look before the themes is back	Původní vzhled před motivy byl obnoven
+Default look applied	Výchozí vzhled byl aplikován
+This theme cannot be applied: 	Tento motiv nelze použít: 
+Theme applied: 	Motiv byl použit: 
+This build has no licenses folder	Toto sestavení neobsahuje složku licenses
+ignored	ignorováno
+floating	plovoucí
+tiled	v rozvržení
+desktop 	plocha 
+monitor 	monitor 
+pinned	připnuto
+The name must be 1–64 characters, without [ ]	Název musí mít 1–64 znaků, bez [ ]
+A rule with this name already exists	Pravidlo s tímto názvem již existuje
+A pattern has unusable characters	Vzor obsahuje nepovolené znaky
+Name a program, a class or a title: a rule for everything is not allowed	Uveďte program, třídu nebo název: pravidlo pro všechno není povoleno
+A number is out of range	Číslo je mimo povolený rozsah
+Fix the highlighted fields first	Nejprve opravte zvýrazněná pole
+Release the button over another program's window	Uvolněte tlačítko nad oknem jiného programu
+Program and class filled in	Program a třída byly vyplněny
+No rule matches this window	Tomuto oknu neodpovídá žádné pravidlo
+✓ applied	✓ použito
+covered by an earlier rule	překryto dřívějším pravidlem
+Hold the mouse button on this row and release it over a window	Podržte tlačítko myši na tomto řádku a uvolněte jej nad oknem
+Choose a colour or enter six hex digits.	Vyberte barvu nebo zadejte šest hexadecimálních číslic.
+Automatic	Automaticky
+The Windows dark/light mode is back as it was	Byl obnoven předchozí režim Windows (tmavý/světlý)
+Could not change the start with Windows.	Nepodařilo se změnit spouštění se systémem Windows.
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Tímto se ukončí NotNow Shell a systém Windows se vrátí do původního stavu:\n\n• obnoví se hlavní panel Windows a pracovní plocha;\n• znovu se zapne přichytávání oken (Snap);\n• výchozí prostředí při přihlášení se vrátí na Explorer, pokud tam byl NotNow;\n• spustí se Explorer.\n\nVaše nastavení zůstane zachováno. Pokračovat?
+• the Windows dark/light mode returns to what it was;\n	• vrátí se předchozí režim Windows (tmavý/světlý);\n
+Release the button over the window	Uvolněte tlačítko nad požadovaným oknem
+Programs and files	Programy a soubory
+ on the panel	 na panelu
+Cannot be applied: 	Nelze použít: 
+yours	vaše
+licence: 	licence: 
+New rule	Nové pravidlo
+New theme	Nový motiv
+NotNow is running alongside 	Souběžně s NotNow běží 
+. Windows may jump around. Turn off tiling in one of the programs.	. Okna mohou poskakovat. Vypněte rozvržení v jednom z programů.
+This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Toto okno patří programu spuštěnému jako správce a systém Windows nedovoluje NotNow jej měnit. Chcete-li je udržet navrchu, spusťte NotNow také jako správce.
+Another window layout	Jiné rozvržení oken
+Pin on top	Připnout navrch
+Turn off NotNow tiling	Vypnout dlaždicování NotNow
+Don't show again	Znovu nezobrazovat
+Exclude from tiling	Vyloučit z dlaždicování
+Create a rule from this window	Vytvořit pravidlo z tohoto okna
+Try again	Zkusit znovu
+Tiling is not running	Dlaždicování neběží
+The windows module is off (or in safe mode), so no window is placed or moved.	Modul oken je vypnutý (nebo v nouzovém režimu), žádné okno se neumisťuje ani neposouvá.
+Ignored by a rule	Ignorováno pravidlem
+The rule 	Pravidlo 
+ has ignore=1: the window is not managed at all.	 má ignore=1: okno se vůbec nespravuje.
+Outside the tiled programs	Program mimo seznam pro dlaždicování
+[windows] includeProcesses / excludeProcesses leave this program out.	[windows] includeProcesses / excludeProcesses tento program nezahrnují.
+Not a window to tile	Toto okno se neuspořádává
+NotNow Shell does not manage tool windows, its own windows or the shell.	NotNow Shell nespravuje panelová okna nástrojů, vlastní okna ani prostředí.
+A scratchpad window floats, follows you to every workspace and hides on its key.	Okno scratchpad plave, následuje vás na každou plochu a skrývá se svou klávesou.
+Pinned on top	Připnuto navrchu
+ has pin=1. 	 má pin=1. 
+A pinned window floats above the others on every workspace; unpin it to tile it again.	Připnuté okno plave nad ostatními na všech plochách; odepnutím jej vrátíte do rozvržení.
+Tiling is switched off	Dlaždicování je vypnuté
+With tiling off every window keeps the place you gave it.	Při vypnutém dlaždicování zůstává každé okno tam, kam jste jej umístili.
+Floating by your choice	Plovoucí podle vaší volby
+You switched this window to floating. Return it to the tiling to place it again.	Přepnuli jste toto okno na plovoucí. Vraťte jej do rozvržení, aby bylo znovu uspořádáno.
+Floating by a rule	Plovoucí podle pravidla
+ has floating=1, so this window is not tiled.	 má floating=1: okno není v rozvržení.
+Floating: window class	Plovoucí: třída okna
+Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).	Třída okna je v [windows] floatClasses (konzole a podobná okna nejsou v rozvržení).
+Floating: fixed size	Plovoucí: pevná velikost
+The window has no sizing border (dialogs and fixed-size windows), so it cannot be resized to a tile.	Okno nemá rámeček pro změnu velikosti (dialogy a okna s pevnou velikostí): nelze změnit jeho velikost na dlaždici.
+Floating: game or launcher	Plovoucí: hra nebo spouštěč
+Windows of games and the launchers that started them are left alone ([windows] gameFloat).	Okna her a jejich spouštěčů zůstávají nedotčena ([windows] gameFloat).
+Floating: not enough room	Plovoucí: nedostatek místa
+The window needs at least 	Okno potřebuje alespoň 
+The window's minimum size	Minimální velikost okna
+, and the layout has no cell that big on this monitor. It tries again after a display or layout change.	, a rozvržení na tomto monitoru nemá tak velkou buňku. Zkusí to znovu po změně zobrazení nebo rozvržení.
+Floating: the window refused the layout	Plovoucí: okno odmítlo rozvržení
+It ignored the size or position the layout gave it (or stayed maximized), so it was left floating.	Ignorovalo velikost nebo pozici z rozvržení (nebo zůstalo maximalizované), proto bylo ponecháno jako plovoucí.
+Floating: could not be parked	Plovoucí: nepodařilo se umístit do pásu
+Ribbon or group parking of this window was unsafe, so it stays visible and floating.	Umístění tohoto okna do pásu nebo skupiny nebylo bezpečné, proto zůstává viditelné a plovoucí.
+Placed by the tiling	Umístěno dlaždicováním
+The window sits in a tile of the current layout.	Okno je umístěno v dlaždici aktuálního rozvržení.
+ (not the one shown)	 (není to zobrazené)
+Where	Kde
+Monitor	Monitor
+State	Stav
+Minimized	Minimalizováno
+Minimum size	Minimální velikost
+Rule	Pravidlo
+  (matches, acts on new windows only)	  (odpovídá, platí jen pro nová okna)
+none matched	žádné neodpovídá
+Program	Program
+Scratchpad 	Scratchpad 
+NotNow Shell is made and tested for Windows 11.\n\nOn Windows 10 it will run, but some things may look or work differently (rounded corners, blur, the notification area). If something goes wrong, you can always quit it: Windows gets its own taskbar back.	NotNow Shell je vytvořen a testován pro Windows 11.\n\nV systému Windows 10 bude fungovat, ale některé prvky mohou vypadat nebo fungovat odlišně (zaoblené rohy, rozostření, oznamovací oblast). Pokud se něco pokazí, můžete jej kdykoli ukončit: Windows získá zpět svůj hlavní panel.
+NotNow Shell on Windows 10	NotNow Shell ve Windows 10
+Printers & scanners	Tiskárny a skenery
+Windows Update	Windows Update
+Update history	Historie aktualizací
+Mouse	Myš
+Touchpad	Touchpad
+Typing	Psaní
+Date & time	Datum a čas
+Region	Oblast
+Language & region	Jazyk a oblast
+Your info	Vaše informace
+Email & accounts	E-mail a účty
+Family & other users	Rodina a ostatní uživatelé
+Sign-in options	Možnosti přihlášení
+Default apps	Výchozí aplikace
+Installed apps	Nainstalované aplikace
+Startup apps	Aplikace spouštěné při startu
+Storage	Úložiště
+Disks & volumes	Disky a svazky
+Bluetooth & devices	Bluetooth a zařízení
+AutoPlay	Přehrát automaticky
+Network & internet	Síť a internet
+Wi-Fi	Wi-Fi
+VPN	VPN
+Proxy	Proxy server
+Notifications	Oznámení
+Power & battery	Napájení a baterie
+Personalization	Přizpůsobení
+Colors	Barvy
+Lock screen	Zamykací obrazovka
+Taskbar	Hlavní panel
+Fonts	Písma
+Text size & display accessibility	Usnadnění přístupu: velikost textu
+Magnifier	Lupa
+Narrator	Předčítání
+Color filters	Barevné filtry
+Contrast themes	Kontrastní motivy
+Accessibility: keyboard	Usnadnění přístupu: klávesnice
+Microphone privacy	Ochrana soukromí: mikrofon
+Camera privacy	Ochrana soukromí: kamera
+Cameras	Kamery
+Location privacy	Ochrana soukromí: poloha
+Privacy & security	Ochrana osobních údajů a zabezpečení
+Windows Security	Zabezpečení Windows
+Troubleshoot	Odstranit potíže
+Activation	Aktivace
+For developers	Pro vývojáře
+Game Mode	Herní režim
+Game bar	Herní panel
+Multitasking	Multitasking
+Remote Desktop	Vzdálená plocha
+USB	USB

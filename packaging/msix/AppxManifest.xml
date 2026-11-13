@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Microsoft Store (MSIX) package of NotNow Shell. package-msix.ps1 fills the $...$ fields: the identity comes from Partner
+     Center (Product management > Product identity) and must match it exactly, or the Store refuses the upload. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop rescap">
+  <Identity Name="$IdentityName$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>NotNow Shell</DisplayName>
+    <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>A light shell for Windows: panel, tray, tiling, launcher.</Description>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="ru-ru" />
+  </Resources>
+  <Applications>
+    <Application Id="NotNowShell" Executable="NotNow.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="NotNow Shell" Description="NotNow Shell" BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- Start at sign-in (replaces the Run key of the other builds; the user switches it in Settings > Apps > Startup). -->
+        <desktop:Extension Category="windows.startupTask" Executable="NotNow.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="NotNowShellStartup" Enabled="true" DisplayName="NotNow Shell" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+    <!-- The hook program of the AI agent status: Claude Code, Codex and Antigravity run it through this alias, whose path
+         (%LOCALAPPDATA%\Microsoft\WindowsApps\notnow-agent.exe) stays the same across updates. -->
+    <Application Id="NotNowAgent" Executable="NotNowAgent.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="NotNow agent hook" Description="NotNow agent hook" BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" AppListEntry="none" />
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="NotNowAgent.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="notnow-agent.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

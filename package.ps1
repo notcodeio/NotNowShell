@@ -19,7 +19,8 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\TESTERS.txt') -Destination
 $licenses = Join-Path $package 'licenses'
 New-Item -ItemType Directory -Force -Path $licenses | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\THIRD-PARTY.md') -Destination $licenses -Force
-New-Item -ItemType Directory -Force -Path (Join-Path $package 'build\themes') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $package 'build\themes'), (Join-Path $package 'build\lang') | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $package 'build\themes') -Recurse -Force
+Copy-Item (Join-Path $PSScriptRoot 'lang\*') -Destination (Join-Path $package 'build\lang') -Recurse -Force
 Compress-Archive -LiteralPath $package -DestinationPath (Join-Path $dist 'NotNow-portable-x64.zip') -Force
 Write-Host (Join-Path $dist 'NotNow-portable-x64.zip')

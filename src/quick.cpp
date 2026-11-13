@@ -170,7 +170,7 @@ static const GUID overlays[4] = {{0x961CC777, 0x2547, 0x4F9D, {0x81, 0x74, 0x7D,
 static std::wstring powerModeName(int index) {
     static const wchar_t* en[] = {L"Power saver", L"Balanced", L"Better performance", L"Best performance"};
     static const wchar_t* ru[] = {L"Экономия", L"Баланс", L"Производительность", L"Максимум"};
-    return index >= 0 && index < 4 ? (tr::russian() ? ru[index] : en[index]) : L"";
+    return index >= 0 && index < 4 ? tr::pick(en[index], ru[index]) : L"";
 }
 namespace wlan {
 struct Api {
@@ -1947,8 +1947,8 @@ static TileInfo tileInfo(int id) {
         case TileProject: {
             t.label = tr::pick(L"Project", L"Проецировать");
             int screens = GetSystemMetrics(SM_CMONITORS);
-            t.state = tr::russian() ? std::to_wstring(screens) + (screens == 1 ? L" экран" : screens < 5 ? L" экрана" : L" экранов")
-                                    : std::to_wstring(screens) + (screens == 1 ? L" display" : L" displays");
+            t.state = std::to_wstring(screens) + (screens == 1 ? tr::pick(L" display", L" экран")
+                                                               : tr::pick(L" displays", screens < 5 ? L" экрана" : L" экранов"));
             break;
         }
         case TileFocus: {
@@ -2318,17 +2318,17 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
 }
 static std::wstring monthName(int month, bool abbreviated = false) {
     wchar_t text[64]{};
-    GetLocaleInfoEx(tr::russian() ? L"ru-RU" : L"en-US", (abbreviated ? LOCALE_SABBREVMONTHNAME1 : LOCALE_SMONTHNAME1) + month - 1, text, 64);
+    GetLocaleInfoEx(tr::localeName().c_str(), (abbreviated ? LOCALE_SABBREVMONTHNAME1 : LOCALE_SMONTHNAME1) + month - 1, text, 64);
     return text;
 }
 static std::wstring weekdayName(int mondayBased) { // 0 = Monday
     wchar_t text[64]{};
-    GetLocaleInfoEx(tr::russian() ? L"ru-RU" : L"en-US", LOCALE_SABBREVDAYNAME1 + mondayBased, text, 64);
+    GetLocaleInfoEx(tr::localeName().c_str(), LOCALE_SABBREVDAYNAME1 + mondayBased, text, 64);
     return text;
 }
 static int firstDayOfWeek() {
     DWORD value = 0;
-    if (!GetLocaleInfoEx(tr::russian() ? L"ru-RU" : L"en-US", LOCALE_IFIRSTDAYOFWEEK | LOCALE_RETURN_NUMBER, (LPWSTR)&value, sizeof(value) / sizeof(wchar_t)))
+    if (!GetLocaleInfoEx(tr::localeName().c_str(), LOCALE_IFIRSTDAYOFWEEK | LOCALE_RETURN_NUMBER, (LPWSTR)&value, sizeof(value) / sizeof(wchar_t)))
         return 0;
     return (int)value; // 0 = Monday
 }

@@ -612,7 +612,7 @@ static void icon(const ui::Canvas& c, wchar_t code, float cx, float cy, float si
     render::text(c.rt, c.write, std::wstring(1, code), box, face, size, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 static std::wstring countText(size_t n) {
-    if (!tr::russian()) return std::to_wstring(n) + (n == 1 ? L" item" : L" items");
+    if (!tr::russian()) return std::to_wstring(n) + (n == 1 ? tr::pick(L" item", L" запись") : tr::pick(L" items", L" записей"));
     size_t m10 = n % 10, m100 = n % 100;
     return std::to_wstring(n) + (m10 == 1 && m100 != 11 ? L" запись" : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? L" записи" : L" записей");
 }
@@ -625,7 +625,7 @@ static std::wstring titleOf(const clip::Entry& e) {
         auto first = e.text.substr(0, e.text.find(L'\n'));
         auto slash = first.find_last_of(L"\\/");
         auto name = slash == std::wstring::npos ? first : first.substr(slash + 1);
-        return e.count > 1 ? name + (tr::russian() ? L" и ещё " : L" and ") + std::to_wstring(e.count - 1) + (tr::russian() ? L"" : L" more") : name;
+        return e.count > 1 ? name + tr::pick(L" and ", L" и ещё ") + std::to_wstring(e.count - 1) + tr::pick(L" more", L"") : name;
     }
     return clip::preview(e);
 }

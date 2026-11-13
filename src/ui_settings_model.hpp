@@ -62,7 +62,7 @@ inline const std::vector<Field>& fields() {
         // ---- Appearance
         // The user's own switch, not a key of any theme pack: a theme then also sets Windows' dark or light mode.
         {0, L"appearance", L"themeWindowsMode", L"0", Kind::Toggle},
-        {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru"}},
+        {0, L"ui", L"language", L"auto", Kind::Choice, 0, 0, {L"auto", L"en", L"ru", L"uk", L"de", L"fr", L"es", L"pt-BR", L"it", L"pl", L"tr", L"nl", L"sv", L"cs", L"hu", L"ro", L"id", L"vi", L"zh-CN", L"zh-TW", L"ja", L"ko"}},
         {0, L"appearance", L"font", L"Segoe UI", Kind::Font},
         {0, L"appearance", L"textScale", L"100", Kind::Number, 85, 130},
         {0, L"appearance", L"density", L"normal", Kind::Choice, 0, 0, {L"compact", L"normal", L"roomy"}},

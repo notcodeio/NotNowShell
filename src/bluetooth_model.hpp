@@ -7,6 +7,7 @@
 #include <cwctype>
 #include <string>
 #include <vector>
+#include "strings.hpp"
 namespace bt {
 enum class Kind { Other, Headphones, Speaker, Mouse, Keyboard, Gamepad, Phone, Computer };
 // Class of Device of classic Bluetooth (Bluetooth Assigned Numbers, "Baseband"): major class in bits 8..12, minor in bits 2..7.
@@ -86,7 +87,7 @@ inline bool canToggle(const Device& d) {
 inline std::wstring chargeText(int percent) { return percent >= 0 ? std::to_wstring(std::min(percent, 100)) + L" %" : L""; }
 // The second line of a row.
 inline std::wstring stateText(const Device& d, bool russian) {
-    auto pick = [&](const wchar_t* en, const wchar_t* ru) { return std::wstring(russian ? ru : en); };
+    auto pick = [&](const wchar_t* en, const wchar_t* ru) { return std::wstring(russian ? ru : tr::translate(en)); };
     switch (d.attempt) {
         case Attempt::Connecting: return pick(L"Connecting…", L"Подключение…");
         case Attempt::Disconnecting: return pick(L"Disconnecting…", L"Отключение…");
@@ -107,8 +108,8 @@ inline std::wstring stateText(const Device& d, bool russian) {
 inline std::wstring actionText(const Device& d, bool russian) {
     if (d.endpoints <= 0 || d.lowEnergy) return L"";
     if (d.attempt == Attempt::Connecting || d.attempt == Attempt::Disconnecting) return L"";
-    if (d.attempt == Attempt::Failed) return russian ? L"Повторить" : L"Retry";
-    return d.connected ? (russian ? L"Отключить" : L"Disconnect") : (russian ? L"Подключить" : L"Connect");
+    if (d.attempt == Attempt::Failed) return russian ? L"Повторить" : tr::translate(L"Retry");
+    return d.connected ? (russian ? L"Отключить" : tr::translate(L"Disconnect")) : (russian ? L"Подключить" : tr::translate(L"Connect"));
 }
 // What a press on the row asks for: connect a device that is not connected, disconnect one that is; a failed attempt repeats.
 inline bool pressWants(const Device& d) {
@@ -154,9 +155,9 @@ inline Empty emptyOf(bool loaded, bool adapter, bool radioOn, size_t count) {
 }
 inline std::wstring emptyText(Empty e, bool russian) {
     switch (e) {
-        case Empty::NoAdapter: return russian ? L"Bluetooth-адаптер не найден" : L"No Bluetooth adapter found";
-        case Empty::RadioOff: return russian ? L"Bluetooth выключен" : L"Bluetooth is off"; // the tile that switches it on is one step back
-        case Empty::NoDevices: return russian ? L"Нет сопряжённых устройств" : L"No paired devices";
+        case Empty::NoAdapter: return russian ? L"Bluetooth-адаптер не найден" : tr::translate(L"No Bluetooth adapter found");
+        case Empty::RadioOff: return russian ? L"Bluetooth выключен" : tr::translate(L"Bluetooth is off"); // the tile that switches it on is one step back
+        case Empty::NoDevices: return russian ? L"Нет сопряжённых устройств" : tr::translate(L"No paired devices");
         default: return L"";
     }
 }

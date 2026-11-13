@@ -22,6 +22,7 @@ static void readConnected() {
     connected = false;
     for (auto& s : agents::agentSpecs())
         if (agentfiles::present(s.agent) && agentfiles::connected(s.agent)) connected = true;
+    if (!agentfiles::readCustomAgents().empty()) connected = true;
     connectedAt = GetTickCount64();
 }
 // Called by every indicator refresh while the icon is on: true when the records were read again.

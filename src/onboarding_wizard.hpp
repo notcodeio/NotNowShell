@@ -290,8 +290,8 @@ void drawStep(const ui::Canvas& c, int n, float t) {
             else heroStack(c, art, chosen);
             RECT name{(LONG)(b.left + pad), (LONG)(b.bottom - 66 * c.st.s), (LONG)(b.right - pad), (LONG)(b.bottom - 40 * c.st.s)};
             RECT note{name.left, name.bottom, name.right, (LONG)(b.bottom - 14 * c.st.s)};
-            c.text(names[i][tr::russian()], name, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, chosen ? c.accent() : c.fg());
-            c.text(notes[i][tr::russian()], note, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+            c.text(tr::pick(names[i][0], names[i][1]), name, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, chosen ? c.accent() : c.fg());
+            c.text(tr::pick(notes[i][0], notes[i][1]), note, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
         }
         auto keys = keyOf(L"tile", L"Mod+T");
         int w = look::keysWidth(c.write, c.st, keys);
@@ -315,7 +315,7 @@ void drawStep(const ui::Canvas& c, int n, float t) {
             RECT name{(LONG)(b.left + 54 * c.st.s), (LONG)(b.top + 12 * c.st.s), (LONG)(b.right - 16 * c.st.s), (LONG)(b.top + 38 * c.st.s)};
             RECT note{name.left, name.bottom, name.right, (LONG)(b.bottom - 10 * c.st.s)};
             c.text(names[i], name, ui::font::Title, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-            c.text(notes[i][tr::russian()], note, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+            c.text(tr::pick(notes[i][0], notes[i][1]), note, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
         }
         auto tryBox = render::rect(box(Side, 336, inner, 132));
         c.fill(tryBox, ui::radius::Card, render::color(ui::blend(c.st.chrome, c.st.accent, (int)(6 + 8 * triedAmount))));

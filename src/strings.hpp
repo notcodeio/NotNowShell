@@ -3,6 +3,7 @@
 // config forces `en` or `ru`. Names that users search for (launcher actions) are also searchable in the
 // other language, see `get(id, russian)`.
 #include <string>
+#include <unordered_map>
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -615,28 +616,168 @@ inline const wchar_t* get(Id id, bool russian) {
                                        L"Показывать заряд клавиатуры, мыши и геймпада"};
     return id >= 0 && id < Count ? (russian ? ru : en)[id] : L"";
 }
-inline int& forced() { // 0 = follow Windows, 1 = English, 2 = Russian
+// ---- More languages: `lang/<code>.txt` next to the exe (UTF-8, one `English<TAB>translation` per line, `\n` `\t` `\\`
+// escaped, `#` comments). The key is the English text exactly as written in the code, so every `tr::pick(en, ru)` and
+// table entry works unchanged. English and Russian stay in the code; any other language is looked up in its file and
+// falls back to English when a line or the file is missing. See `tools/i18n/` and `tests/i18n_tests.py`.
+struct Catalog {
+    std::wstring requested = L"auto"; // `[ui] language` as given
+    std::wstring code;                // resolved: en, ru, uk, de, ...
+    bool resolved = false;
+    std::unordered_map<std::wstring, std::wstring> lines; // only for languages other than en/ru
+};
+inline Catalog& catalog() {
+    static Catalog value;
+    return value;
+}
+// Languages shipped with the product, in the order of the settings choice (codes match `lang/<code>.txt`).
+inline const wchar_t* const* languageCodes(int& count) {
+    static const wchar_t* codes[] = {L"en", L"ru", L"uk", L"de", L"fr", L"es", L"pt-BR", L"it", L"pl", L"tr", L"nl",
+                                     L"sv", L"cs", L"hu", L"ro", L"id", L"vi", L"zh-CN", L"zh-TW", L"ja", L"ko"};
+    count = (int)(sizeof(codes) / sizeof(codes[0]));
+    return codes;
+}
+inline bool knownCode(const std::wstring& code) {
+    int count = 0;
+    auto codes = languageCodes(count);
+    for (int i = 0; i < count; ++i)
+        if (code == codes[i]) return true;
+    return false;
+}
+inline const wchar_t* nativeName(const std::wstring& code) {
+    struct Name { const wchar_t* code; const wchar_t* name; };
+    static const Name names[] = {{L"en", L"English"}, {L"ru", L"Русский"}, {L"uk", L"Українська"}, {L"de", L"Deutsch"},
+        {L"fr", L"Français"}, {L"es", L"Español"}, {L"pt-BR", L"Português (Brasil)"}, {L"it", L"Italiano"},
+        {L"pl", L"Polski"}, {L"tr", L"Türkçe"}, {L"nl", L"Nederlands"}, {L"sv", L"Svenska"}, {L"cs", L"Čeština"},
+        {L"hu", L"Magyar"}, {L"ro", L"Română"}, {L"id", L"Bahasa Indonesia"}, {L"vi", L"Tiếng Việt"},
+        {L"zh-CN", L"简体中文"}, {L"zh-TW", L"繁體中文"}, {L"ja", L"日本語"}, {L"ko", L"한국어"}};
+    for (auto& n : names)
+        if (code == n.code) return n.name;
+    return code.c_str();
+}
+// Windows display language -> one of our codes (English when we have none).
+inline std::wstring windowsCode() {
+    wchar_t name[LOCALE_NAME_MAX_LENGTH] = {};
+    if (!GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH)) return L"en";
+    std::wstring full = name;
+    auto dash = full.find(L'-');
+    std::wstring primary = full.substr(0, dash);
+    if (primary == L"nb" || primary == L"nn") return L"en";
+    if (primary == L"pt") return L"pt-BR";
+    if (primary == L"zh") {
+        bool traditional = full.find(L"TW") != std::wstring::npos || full.find(L"HK") != std::wstring::npos ||
+                           full.find(L"MO") != std::wstring::npos || full.find(L"Hant") != std::wstring::npos;
+        return traditional ? L"zh-TW" : L"zh-CN";
+    }
+    return knownCode(primary) ? primary : L"en";
+}
+inline std::wstring exeFolder() {
+    wchar_t path[MAX_PATH * 2] = {};
+    DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH * 2);
+    std::wstring p(path, n);
+    auto slash = p.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? L"." : p.substr(0, slash);
+}
+inline std::wstring unescapeLine(const std::string& utf8) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), (int)utf8.size(), nullptr, 0);
+    std::wstring w(n > 0 ? n : 0, L'\0');
+    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, utf8.data(), (int)utf8.size(), &w[0], n);
+    std::wstring out;
+    for (size_t i = 0; i < w.size(); ++i) {
+        if (w[i] == L'\\' && i + 1 < w.size()) {
+            wchar_t c = w[++i];
+            out += c == L'n' ? L'\n' : c == L't' ? L'\t' : c == L'r' ? L'\r' : c;
+        } else out += w[i];
+    }
+    return out;
+}
+inline void loadLines(Catalog& c) {
+    c.lines.clear();
+    if (c.code == L"en" || c.code == L"ru") return;
+    HANDLE file = CreateFileW((exeFolder() + L"\\lang\\" + c.code + L".txt").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        file = CreateFileW((exeFolder() + L"\\..\\lang\\" + c.code + L".txt").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+    if (file == INVALID_HANDLE_VALUE) return;
+    std::string data;
+    char buffer[65536];
+    DWORD got = 0;
+    while (ReadFile(file, buffer, sizeof(buffer), &got, nullptr) && got) data.append(buffer, got);
+    CloseHandle(file);
+    size_t at = data.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
+    while (at < data.size()) {
+        size_t end = data.find('\n', at);
+        if (end == std::string::npos) end = data.size();
+        std::string line = data.substr(at, end - at);
+        at = end + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        size_t tab = line.find('\t'); // the key never holds a raw tab (it is escaped)
+        if (tab == std::string::npos || tab + 1 >= line.size()) continue;
+        c.lines[unescapeLine(line.substr(0, tab))] = unescapeLine(line.substr(tab + 1));
+    }
+}
+inline Catalog& current() {
+    Catalog& c = catalog();
+    if (!c.resolved) {
+        c.code = knownCode(c.requested) ? c.requested : windowsCode();
+        loadLines(c);
+        c.resolved = true;
+    }
+    return c;
+}
+inline int& forced() { // 0 = as configured, 1 = English, 2 = Russian (used briefly to read the other language's text)
     static int value = 0;
     return value;
 }
-inline bool windowsRussian() {
-    static const bool russian = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN;
-    return russian;
-}
 inline bool russian() {
-    return forced() == 2 || (forced() == 0 && windowsRussian());
+    return forced() == 2 || (forced() == 0 && current().code == L"ru");
 }
-// Applies `[ui] language`: "en", "ru" or anything else (auto).
+inline bool english() {
+    return forced() == 1 || (forced() == 0 && current().code == L"en");
+}
+// The code of the language in use: "en", "ru", "de", ...
+inline const std::wstring& code() {
+    return current().code;
+}
+// The Windows locale name of the language in use (month and day names, calendar rules).
+inline std::wstring localeName() {
+    const std::wstring& c = current().code;
+    if (forced() == 1) return L"en-US";
+    if (forced() == 2) return L"ru-RU";
+    static const struct { const wchar_t* code; const wchar_t* locale; } map[] = {{L"en", L"en-US"}, {L"ru", L"ru-RU"},
+        {L"uk", L"uk-UA"}, {L"de", L"de-DE"}, {L"fr", L"fr-FR"}, {L"es", L"es-ES"}, {L"pt-BR", L"pt-BR"}, {L"it", L"it-IT"},
+        {L"pl", L"pl-PL"}, {L"tr", L"tr-TR"}, {L"nl", L"nl-NL"}, {L"sv", L"sv-SE"}, {L"cs", L"cs-CZ"}, {L"hu", L"hu-HU"},
+        {L"ro", L"ro-RO"}, {L"id", L"id-ID"}, {L"vi", L"vi-VN"}, {L"zh-CN", L"zh-CN"}, {L"zh-TW", L"zh-TW"},
+        {L"ja", L"ja-JP"}, {L"ko", L"ko-KR"}};
+    for (auto& m : map)
+        if (c == m.code) return m.locale;
+    return L"en-US";
+}
+// Applies `[ui] language`: "auto" (the Windows language) or one of languageCodes().
 inline void setLanguage(const std::wstring& value) {
-    forced() = value == L"en" ? 1 : value == L"ru" ? 2 : 0;
+    Catalog& c = catalog();
+    c.requested = value.empty() ? L"auto" : value;
+    c.resolved = false;
+}
+// English text -> text in the current language (the text itself when there is no translation).
+inline const wchar_t* translate(const wchar_t* english) {
+    if (forced() != 0) return english;
+    Catalog& c = current();
+    if (c.lines.empty()) return english;
+    auto it = c.lines.find(english);
+    return it == c.lines.end() ? english : it->second.c_str();
 }
 inline const wchar_t* get(Id id) {
-    return get(id, russian());
+    return russian() ? get(id, true) : translate(get(id, false));
 }
 // Text used in one place only: both languages stay side by side at the call site and follow `[ui] language` like the
 // table above (the table is positional, so growing it for single strings risks shifting every later translation).
+// Every other language is found by the English text.
 inline const wchar_t* pick(const wchar_t* english, const wchar_t* russianText) {
-    return russian() ? russianText : english;
+    return russian() ? russianText : translate(english);
 }
 // Replaces the first %s of a template with `text`.
 inline std::wstring format(const wchar_t* pattern, const std::wstring& text) {
