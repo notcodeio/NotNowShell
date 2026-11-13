@@ -62,6 +62,53 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         render::release(brush);
         return;
     }
+    // A small count in the corner of a glyph (sessions, files on the shelf): accent circle, text in its readable ink.
+    auto badge = [&](const std::wstring& count) {
+        if (count.empty()) return;
+        float r = 5.5f * s, bx = cx + 7.f * s, by = cy - 6.f * s, size = 8.5f * s;
+        ID2D1SolidColorBrush* fill = nullptr;
+        dc->CreateSolidColorBrush(render::color(theme.accent), &fill);
+        if (fill) dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx, by), r, r), fill);
+        render::release(fill);
+        LONG down = lift(size);
+        RECT box{(LONG)(bx - 8 * s), (LONG)(by - r) + down, (LONG)(bx + 8 * s), (LONG)(by + r) + down};
+        render::text(dc, device.write, count.size() > 2 ? std::wstring(L"99") : count, box, fontFace.c_str(), size, DWRITE_FONT_WEIGHT_BOLD,
+                     render::color(skin::onAccent(theme.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
+    };
+    if (i.kind == Indicator::Agents) { // a robot head: dim until connected; the eyes glance while a session works; accent and blinking while one waits for you
+        float a = !i.known ? alpha * .5f : i.muted ? (i.level % 2 ? .45f : 1.f) : i.charging ? alpha : alpha * .6f;
+        ID2D1SolidColorBrush* line = nullptr;
+        dc->CreateSolidColorBrush(i.muted ? render::color(theme.accent, a) : inkOf(a), &line);
+        if (line && device.d2dFactory) {
+            float w = 1.6f * s;
+            dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 7 * s, cy - 4 * s, cx + 7 * s, cy + 6.5f * s), 3 * s, 3 * s), line, w);
+            glyphs::line(dc, device.d2dFactory, line, D2D1::Point2F(cx, cy - 4 * s), D2D1::Point2F(cx, cy - 7 * s), w);
+            dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy - 8 * s), 1.6f * s, 1.6f * s), line);
+            float look = i.playing ? (i.level % 4 == 1 ? -1.5f : i.level % 4 == 3 ? 1.5f : 0.f) * s : 0.f;
+            ID2D1SolidColorBrush* eyes = nullptr;
+            dc->CreateSolidColorBrush(i.playing ? render::color(theme.accent, std::max(a, .9f)) : i.muted ? render::color(theme.accent, a) : inkOf(a), &eyes);
+            if (eyes)
+                for (float side : {-1.f, 1.f}) dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + side * 3 * s + look, cy + 1.2f * s), 1.7f * s, 1.7f * s), eyes);
+            render::release(eyes);
+        }
+        render::release(line);
+        badge(i.text);
+        return;
+    }
+    if (i.kind == Indicator::Shelf) { // a tray with a sheet in it, and the number of files on the shelf
+        ID2D1SolidColorBrush* line = nullptr;
+        dc->CreateSolidColorBrush(ink, &line);
+        if (line && device.d2dFactory) {
+            float w = 1.6f * s;
+            glyphs::line(dc, device.d2dFactory, line, D2D1::Point2F(cx - 7 * s, cy), D2D1::Point2F(cx - 7 * s, cy + 6 * s), w);
+            glyphs::line(dc, device.d2dFactory, line, D2D1::Point2F(cx - 7 * s, cy + 6 * s), D2D1::Point2F(cx + 7 * s, cy + 6 * s), w);
+            glyphs::line(dc, device.d2dFactory, line, D2D1::Point2F(cx + 7 * s, cy + 6 * s), D2D1::Point2F(cx + 7 * s, cy), w);
+            dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 3.5f * s, cy - 6 * s, cx + 3.5f * s, cy + 3 * s), 1.5f * s, 1.5f * s), line, w);
+        }
+        render::release(line);
+        badge(i.text);
+        return;
+    }
     if (i.kind == Indicator::Speed) { // two short lines over two cells: download above, upload below
         float mx = (icon.x + text.x) / 2.f, my = (icon.y + text.y) / 2.f;
         float w = vertical() ? cell : 2.f * cell, h = vertical() ? 2.f * cell : cell;
@@ -165,6 +212,15 @@ static void syncIndicators() {
     else systemSampler.stop();
     if (std::find(wantedIndicators.begin(), wantedIndicators.end(), Indicator::Network) != wantedIndicators.end()) netwatch::start();
     else netwatch::stop();
+    { // the file shelf runs as a process of its own while it is on (src/shelf.cpp)
+        bool want = std::find(wantedIndicators.begin(), wantedIndicators.end(), Indicator::Shelf) != wantedIndicators.end();
+        HWND shelf = shelfWindow();
+        if (want && !shelf && !safemode::active() && realDesktop()) {
+            auto arguments = L"--config \"" + std::wstring(host.config) + L"\" --parent " + std::to_wstring(GetCurrentProcessId());
+            run(tray, L"NotNowShelf.exe", arguments.c_str());
+        } else if (!want && shelf)
+            PostMessageW(shelf, WM_CLOSE, 0, 0);
+    }
     if (wantedIndicators.empty())
         KillTimer(tray, IndicatorTimer);
     else
@@ -229,6 +285,7 @@ static POINT flyoutPoint(int along) {
 }
 // `slot` is the module's place in the tray row, or -1 for a widget on the bar in a window of its own; `anchor` is the screen
 // point on the open side of the bar where its flyout hangs.
+static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, POINT flyout, int slot); // tray_window.hpp
 static void activateIndicatorAt(const Indicator& indicator, POINT anchor, bool middle, int slot) {
     const Indicator i = indicator; // a copy: a refresh may replace the module list meanwhile
     if (!middle) { // opening something: no stale tooltip and no second popup next to it
@@ -243,6 +300,16 @@ static void activateIndicatorAt(const Indicator& indicator, POINT anchor, bool m
         }
         if (i.kind == Indicator::Media) mediaService.send(media::Command::Next);
         if (i.kind == Indicator::Mic) toggleMic(false);
+        return;
+    }
+    if (i.kind == Indicator::Agents) { // the sessions in a menu: a click brings one forward; also connect / disconnect
+        RECT bar{};
+        GetWindowRect(tray, &bar);
+        indicatorMenuAt(i, anchor, bar, anchor, slot);
+        return;
+    }
+    if (i.kind == Indicator::Shelf) { // the shelf card opens next to the icon
+        if (HWND shelf = shelfWindow()) PostMessageW(shelf, WM_APP + 1, (WPARAM)anchor.x, (LPARAM)anchor.y);
         return;
     }
     if (i.kind == Indicator::Layout) {

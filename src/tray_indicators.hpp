@@ -6,7 +6,7 @@
 // Sound and battery are two cells wide (icon, then the percentage).
 static bool vertical();
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Quick, Media, System, Devices, Speed, Mic } kind;
+    enum Kind { Layout, Network, Battery, Sound, Quick, Media, System, Devices, Speed, Mic, Agents, Shelf } kind;
     std::wstring text, tip;
     std::wstring text2;    // speed: the upload figure (text holds the download figure)
     int level = 0;         // battery or sound percent
@@ -103,6 +103,17 @@ static void loadIndicators() {
     if (GetPrivateProfileIntW(L"tray", L"micIcon", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Mic);
     // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is NotNowQuick --media.
     if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
+    // `[tray] agents=1` (panel editor, Widgets tab; off by default): the AI agent status (tray_agents.hpp).
+    if (GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0) wantedIndicators.push_back(Indicator::Agents);
+    else agentstatus::stop();
+    // `[shelf] enabled=1` (the default; panel editor, Widgets tab): NotNowShelf.exe runs; its icon shows while files lie on the shelf.
+    if (GetPrivateProfileIntW(L"shelf", L"enabled", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Shelf);
+}
+// The file shelf (NotNowShelf.exe, src/shelf.cpp): its window says how many files lie on it in a window property.
+static HWND shelfWindow() { return FindWindowW(L"NotNow.Shelf", nullptr); }
+static int shelfCount() {
+    HWND w = shelfWindow();
+    return w ? (int)(INT_PTR)GetPropW(w, L"NotNow.Shelf.Count") : 0;
 }
 // The default microphone as the mic worker last read it (tray_mic.hpp); never read on this thread.
 static mic::State micShown;
@@ -313,6 +324,23 @@ static bool refreshIndicators() {
             i.text = micShown.name;
             i.tip = tr::pick(L"Microphone off: ", L"Микрофон выключен: ") + micShown.name +
                     tr::pick(L". Middle click turns it on", L". Средняя кнопка мыши включает");
+        } else if (kind == Indicator::Agents) {
+            agentstatus::poll();
+            auto state = agents::summary(agentstatus::records);
+            i.known = agentstatus::connected;
+            i.playing = state == agents::State::Working;
+            i.muted = state == agents::State::Waiting;
+            i.charging = !agentstatus::records.empty();
+            if (i.playing || i.muted) ++agentstatus::phase; // one step a second: the eyes glance, a waiting robot blinks
+            i.level = i.playing || i.muted ? agentstatus::phase : 0; // a new step of the animation repaints
+            i.text = agentstatus::records.size() > 1 ? std::to_wstring(agentstatus::records.size()) : L"";
+            i.tip = agentstatus::tip();
+        } else if (kind == Indicator::Shelf) {
+            int count = shelfCount();
+            if (count <= 0) continue; // an empty shelf has no icon: it slides out when a file is dragged to the screen edge
+            i.level = count;
+            i.text = std::to_wstring(count);
+            i.tip = tr::pick(L"Shelf: ", L"Полка: ") + shelf::countText((size_t)count, tr::russian()) + tr::pick(L". Click to open", L". Щёлкните, чтобы открыть");
         } else if (kind == Indicator::Media) {
             auto now = mediaService.snapshot();
 

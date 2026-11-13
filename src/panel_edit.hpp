@@ -93,7 +93,8 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     // The colour of each tray widget, in the order of widgetNames.
     {L"tray", L"layoutColor", 0, 0, 2}, {L"tray", L"networkColor", 0, 0, 2}, {L"tray", L"speedColor", 0, 0, 2}, {L"tray", L"soundColor", 0, 0, 2},
     {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2},
-    {L"appearance", L"", 0, 0, 1}}; // the show-desktop button: written with panelOrder
+    {L"appearance", L"", 0, 0, 1}, // the show-desktop button: written with panelOrder
+    {L"tray", L"agents", 0, 0, 1}, {L"shelf", L"enabled", 1, 0, 1}}; // the tools of the Widgets tab: the core reloads after Done
 static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system"};
 static bool isWidgetOption(int i) { return i >= ui::PanelEditorCard::OptWidgetLayout && i <= ui::PanelEditorCard::OptWidgetSystem; }
 static int editOptions[ui::PanelEditorCard::OptionCount]{};

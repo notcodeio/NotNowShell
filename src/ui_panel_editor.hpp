@@ -49,6 +49,8 @@ class PanelEditorCard {
         OptWidgetColorFirst, // the colour of each tray widget (7 of them, in the order of the Widgets tab): 0 normal, 1 accent, 2 muted
         OptWidgetColorLast = OptWidgetColorFirst + 6,
         OptDesktopButton, // the show-desktop corner of the bar: a part in `panelOrder` (the order is the draft), not a key of its own
+        OptAgents,        // `[tray] agents`: the AI agent status icon (tray_agents.hpp)
+        OptShelf,         // `[shelf] enabled`: the file shelf at the screen edge (NotNowShelf.exe)
         OptionCount
     };
     struct Values {
@@ -359,6 +361,10 @@ class PanelEditorCard {
             }
             for (int id : {OptWidgetLayout, OptWidgetNetwork, OptWidgetSpeed, OptWidgetSound, OptWidgetBattery, OptWidgetQuick, OptWidgetSystem})
                 toggle(id);
+            y += D(8);
+            caption(tr::pick(L"Tools", L"Инструменты"));
+            toggle(OptAgents);
+            toggle(OptShelf);
         } else {
             caption(tr::pick(L"Desktops", L"Рабочие столы"));
             slider(SlDesktops);
@@ -519,6 +525,8 @@ class PanelEditorCard {
             case OptPreview: return tr::pick(L"Window thumbnail on hover", L"Миниатюра окна при наведении");
             case OptMiddleClose: return tr::pick(L"The middle mouse button closes a window", L"Средняя кнопка мыши закрывает окно");
             case OptDesktopButton: return tr::pick(L"Show desktop button in the corner", L"Кнопка «Показать рабочий стол» в углу");
+            case OptAgents: return tr::pick(L"AI agents: what Claude Code is doing", L"ИИ-агенты: что делает Claude Code");
+            case OptShelf: return tr::pick(L"File shelf at the screen edge", L"Полка для файлов у края экрана");
             case OptTrayCollapse: return tr::pick(L"Tray icons in a drawer", L"Прятать значки в ящик");
             case OptClock12: return tr::pick(L"12-hour time (AM / PM)", L"12-часовое время (AM / PM)");
             case OptWidgetLayout: return tr::pick(L"Keyboard layout (EN / RU)", L"Раскладка клавиатуры (EN / RU)");
