@@ -79,7 +79,7 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"wallpapers", L"7"},            {L"wallpapers", L"8"},            {L"wallpapers", L"9"},          {L"windows", L"corners"},         {L"windows", L"inactiveOpacity"},
         {L"windows", L"gap"},             {L"windows", L"activeBorder"},    {L"windows", L"borderWidth"},     {L"windows", L"borderColor"},     {L"windows", L"borderColor2"},
         {L"windows", L"borderAngle"},     {L"appearance", L"panelSpaces"},  {L"appearance", L"panelSpaceLabels"}, {L"clock", L"hour12"},
-        {L"appearance", L"panelLogoIcon"},
+        {L"appearance", L"cornerRadius"}, {L"appearance", L"accentFrom"},   {L"appearance", L"motionSpeed"},  {L"appearance", L"panelLogoIcon"},
         {L"appearance", L"panelLogoImage"}};
     // Not theme keys (owner, 12.11.2026): `textScale` and `density` are the user's comfort, not a style; a pack that names
     // them is applied without them. The tray widgets pulled onto the panel stay the user's too (see `forCurrent`).
@@ -99,6 +99,8 @@ inline const std::vector<V2Key>& v2Keys() {
         {L"colors", L"warning", L"appearance", L"warning"},           {L"fonts", L"ui", L"appearance", L"font"},
         {L"fonts", L"mono", L"appearance", L"monoFont"},              {L"surfaces", L"glass", L"appearance", L"glass"},
         {L"surfaces", L"popupOpacity", L"appearance", L"popupOpacity"}, {L"surfaces", L"settingsOpacity", L"appearance", L"settingsOpacity"},
+        {L"surfaces", L"radius", L"appearance", L"cornerRadius"},     {L"colors", L"accentFrom", L"appearance", L"accentFrom"},
+        {L"motion", L"speed", L"appearance", L"motionSpeed"},
         {L"panel", L"position", L"appearance", L"panelPosition"},     {L"panel", L"height", L"appearance", L"panelHeight"},
         {L"panel", L"margin", L"appearance", L"panelMargin"},         {L"panel", L"radius", L"appearance", L"panelRadius"},
         {L"panel", L"opacity", L"appearance", L"panelOpacity"},       {L"panel", L"length", L"appearance", L"panelLength"},

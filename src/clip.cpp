@@ -1186,7 +1186,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     style.init(configPath.c_str(), dpi);
     if (glassOn) flyout.enable(window, style.bg);
     panelWidth = px(360);
-    DWORD corner = 2; // DWMWCP_ROUND
+    DWORD corner = ui::radius::windowCorners(); // as round as the cards inside ([appearance] cornerRadius)
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
     if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border)); // glass: no system line, the card draws its own edge

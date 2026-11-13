@@ -19,12 +19,16 @@ namespace radius {
 inline float Base = glass::Radius, Card = Base, Button = Base, Field = Base, Row = Base, Chip = Base;
 constexpr float Check = 5;            // a check box is 16 px: Base would make it a circle
 constexpr float Window = glass::Radius; // a frame hugging a top-level window: Windows 11 rounds those by 8 px
-inline void use(bool graded) {
+// `base`: `[appearance] cornerRadius` (0-16, 13.11.2026; 8 = as Windows 11 rounds windows). Clarity's grades scale with it.
+inline void use(bool graded, float base = glass::Radius) {
+    float k = base / glass::Radius;
     if (graded) {
-        Base = 10, Card = 14, Button = 8, Field = 7, Row = 6, Chip = 6;
+        Base = 10 * k, Card = 14 * k, Button = 8 * k, Field = 7 * k, Row = 6 * k, Chip = 6 * k;
     } else
-        Base = Card = Button = Field = Row = Chip = glass::Radius;
+        Base = Card = Button = Field = Row = Chip = base;
 }
+// The corners Windows gives our own top-level windows to match: none for square cards, small ones for 1-5 px.
+inline DWORD windowCorners() { return Base <= 0 ? 1u /* DWMWCP_DONOTROUND */ : Base <= 5 ? 3u /* DWMWCP_ROUNDSMALL */ : 2u /* DWMWCP_ROUND */; }
 }
 namespace space {
 constexpr float Tiny = 4, Small = 8, Medium = 12, Large = 16;
@@ -58,8 +62,10 @@ namespace press { // the one press rule: a held element shrinks by Scale (of its
 constexpr float Scale = motion::PressScale;
 }
 namespace time { // seconds; the three speeds every window shares (fast = hover, base = open, slow = large moves)
-constexpr float Fast = motion::Fast, Base = motion::Base, Slow = motion::Slow;
-constexpr float Hover = Fast, Open = motion::Open, Close = motion::Close, Press = motion::PressTime; // every window opens in Open and closes in Close
+// References, not copies: `[appearance] motionSpeed` changes motion::Fast/Base/Slow when the module reads its settings.
+inline const float &Fast = motion::Fast, &Base = motion::Base, &Slow = motion::Slow;
+inline const float &Hover = motion::Fast, &Open = motion::Open, &Close = motion::Close; // every window opens in Open and closes in Close
+constexpr float Press = motion::PressTime;
 }
 namespace popuprule { // one rule for every popup (menu, tooltip, flyouts, launcher, tray drawer): fade plus a slide towards its edge
 constexpr float Slide = motion::Slide; // px at 96 dpi
@@ -90,7 +96,9 @@ inline bool clarity(const wchar_t* config) {
 // Sets the module's corner radii for the theme in `config`. Style::init calls it; a module that draws with the radii
 // before it builds a Style (the launcher list) calls it itself after reading its colours.
 inline void follow(const wchar_t* config) {
-    radius::use(clarity(config) && !glass::active(config));
+    bool glassy = glass::active(config); // the acrylic backdrop is cut by DWM with 8 px corners: cards keep those
+    radius::use(clarity(config) && !glassy, glassy ? glass::Radius : (float)number(config, L"appearance", L"cornerRadius", 8, 0, 16));
+    motion::useSpeed(::ini(config, L"appearance", L"motionSpeed", L"normal"));
     font::use(number(config, L"appearance", L"textScale", 100, 85, 130));
     density::use(::ini(config, L"appearance", L"density", L"normal"));
 }

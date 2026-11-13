@@ -4,6 +4,7 @@
 #include "../src/skin.hpp"
 #include "../src/frame_style.hpp"
 #include "../src/panel_spaces.hpp"
+#include "../src/motion.hpp"
 #include <cmath>
 #include <fstream>
 
@@ -219,6 +220,26 @@ template <class Check> void runThemePackTests(Check check) {
           "a desktop without a label keeps its number; dots and pills show no text");
     check(ps::labelsValid(L"W,C,一") && ps::labelsValid(L"") && !ps::labelsValid(L"abcd") && !ps::labelsValid(L"1,2,3,4,5,6,7,8,9,10") && !ps::labelsValid(L"a\nb"),
           "at most nine labels of two characters");
+    // ---- step 4 (13.11.2026): corner rounding, animation speed, the accent from the wallpaper
+    write(root / L"s4" / L"a" / L"theme.ini", "[theme]\nformat=2\n[surfaces]\nradius=0\n[colors]\naccentFrom=wallpaper\n[motion]\nspeed=snappy\n");
+    write(root / L"s4" / L"b" / L"theme.ini", "[appearance]\ncornerRadius=40\n");
+    auto four = tp::scan({{root / L"s4", true}});
+    check(four.size() == 2 && four[0].problem.empty() && four[0].value(L"appearance", L"cornerRadius") == L"0" &&
+              four[0].value(L"appearance", L"accentFrom") == L"wallpaper" && four[0].value(L"appearance", L"motionSpeed") == L"snappy" && absent(four[0], L"palette"),
+          "corner rounding, the accent from the wallpaper and the animation speed are theme keys (and keep the palette)");
+    check(four.size() == 2 && four[1].problem.size(), "a rounding above 16 px is refused");
+    motion::useSpeed(L"snappy");
+    bool snappy = std::fabs(motion::Base - .18f * .7f) < 1e-6f && std::fabs(motion::Open - motion::Base) < 1e-6f && std::fabs(motion::TileMaxMs - 126) < 1e-9;
+    motion::useSpeed(L"calm");
+    bool calm = std::fabs(motion::Fast - .12f * 1.35f) < 1e-6f && motion::Close == motion::Fast;
+    motion::useSpeed(L"anything");
+    check(snappy && calm && motion::Base == .18f && motion::TileMinMs == 120 && motion::PressTime == .06f,
+          "the animation speed scales the three speeds and the tiling glide; press feedback keeps its own; anything else is normal");
+    skin::Seed seed;
+    seed.valid = true, seed.hue = 30.f, seed.chroma = .12f; // a warm orange wallpaper
+    auto onDark = skin::wallpaperAccent(seed, RGB(0x18, 0x1B, 0x24)), onLight = skin::wallpaperAccent(seed, RGB(0xF5, 0xF5, 0xF0));
+    check(skin::contrast(onDark, RGB(0x18, 0x1B, 0x24)) >= 4.7f && skin::contrast(onLight, RGB(0xF5, 0xF5, 0xF0)) >= 4.7f && GetRValue(onDark) > GetBValue(onDark),
+          "the accent from the wallpaper takes its hue and reads on dark and light backgrounds");
     // ---- flat files and encodings
     write(root / L"flat" / L"nord.ini", "[appearance]\nbackground=2E3440\nforeground=D8DEE9\naccent=88C0D0\nmuted=81A1C1\n");
     std::string utf16 = "\xFF\xFE";

@@ -342,7 +342,7 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
         ui::NativeButton::attach(d.nativeButtons[index]);
     }
     EnableWindow(d.nativeButtons[0], d.valid);
-    DWORD rounding = 2;
+    DWORD rounding = ui::radius::windowCorners(); // as round as the cards inside ([appearance] cornerRadius)
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &rounding, sizeof(rounding));
     COLORREF border = ui::blend(st.bg, st.fg, (int)(ui::alpha::Border * 100)); // the hairline every other window has
     if (st.glass) glass::noBorder(window); // glass: the card draws its own edge (no second, brighter system line)

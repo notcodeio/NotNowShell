@@ -71,6 +71,8 @@ inline const std::vector<Field>& fields() {
         {0, L"wallpapers", L"livePause", L"auto", Kind::Choice, 0, 0, {L"auto", L"off"}},
         {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},
         {0, L"appearance", L"settingsOpacity", L"100", Kind::Number, 85, 100},
+        {0, L"appearance", L"accentFrom", L"theme", Kind::Choice, 0, 0, {L"theme", L"wallpaper"}}, // the accent from the wallpaper with any palette (skin::wallpaperAccent)
+        {0, L"appearance", L"cornerRadius", L"8", Kind::Number, 0, 16}, // corners of cards, buttons, menus and our windows (ui::radius::use)
         // ---- Windows and tiling (tiling and gap stay the first two rows: tests/integration.cpp walks to the gap)
         {1, L"windows", L"tiling", L"1", Kind::Toggle},
         {1, L"windows", L"gap", L"10", Kind::Number, 0, 100},
@@ -86,6 +88,7 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"corners", L"system", Kind::Choice, 0, 0, {L"system", L"round", L"small", L"square"}},
         {1, L"windows", L"inactiveOpacity", L"100", Kind::Number, 50, 100},
         {1, L"windows", L"motion", L"system", Kind::Choice, 0, 0, {L"system", L"off"}},
+        {1, L"appearance", L"motionSpeed", L"normal", Kind::Choice, 0, 0, {L"calm", L"normal", L"snappy"}}, // motion::useSpeed
         {1, L"windows", L"dragPreview", L"1", Kind::Toggle},
         {1, L"windows", L"gameFloat", L"1", Kind::Toggle},
         {1, L"windows", L"autoMinimizeGames", L"0", Kind::Toggle}, // off: games behave as in Windows (owner, 11.11.2026)
@@ -274,7 +277,7 @@ inline bool offPage(const Field& field) {
 // Rows of a page that go under "More settings" whatever their number: the things people change least (the table of block K).
 inline bool secondary(const Field& field) {
     if (field.group == 2) return !fieldIs(field, L"keys", {L"emergency", L"modifier", L"launcher", L"settings", L"overview", L"quick"});
-    return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels"}) ||
+    return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels", L"cornerRadius", L"motionSpeed"}) ||
            fieldIs(field, L"wallpapers", {L"fit", L"liveWallpaper", L"livePause"}) ||
            fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
            field.section == L"mouse" || fieldIs(field, L"keys", {L"winNumbersTasks"}) ||
