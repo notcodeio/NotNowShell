@@ -182,7 +182,7 @@ static void moreMenu(Panel* p) {
         if(id>=9000 && id<9000+panel::BlockCount && editing) {editSelected=id-9000;SetForegroundWindow(p->w);SetFocus(p->w);repaintAll();}
         return;
     }
-    for (size_t i=p->layout.tasks.size();i<tasks.size();++i) add(10000+(int)i,title(tasks[i]));
+    for (size_t i=p->layout.tasks.size();i<tasks.size();++i) if (!dividerButton(p, tasks[i])) add(10000+(int)i,title(tasks[i]));
     if(!items.empty()) {
         ui::MenuItem windows;windows.label=tr::pick(L"Windows",L"Окна");
         windows.sub=ui::menuPages(windows.label,std::move(items));items.clear();items.push_back(std::move(windows));
@@ -315,6 +315,14 @@ static void unpinProgram(int index) {
     savePins();
     refreshPanels();
 }
+// A divider after pin `index` (the thin line between two groups of pins); a second one in a row is not added.
+static void addDividerAfter(int index) {
+    if (index < 0 || index >= (int)pinList.size()) return;
+    if (index + 1 < (int)pinList.size() && pins::isDivider(pinList[index + 1])) return;
+    pinList.insert(pinList.begin() + index + 1, pins::classify(pins::DividerTarget));
+    savePins();
+    refreshPanels();
+}
 // The recent documents of a program (only those that name themselves to the shell), as menu rows 3000...
 static void addRecent(std::vector<ui::MenuItem>& items, const std::wstring& aumid, std::vector<pins::shell::Recent>& recent) {
     recent = pins::shell::recentOf(aumid);
@@ -334,6 +342,14 @@ static void pinMenu(HWND w, HWND task) {
     int index = pinIndexOfProxy(task);
     if (index < 0 || index >= (int)pinList.size()) return;
     using ui::MenuItem;
+    if (pins::isDivider(pinList[index])) { // a divider has one action
+        MenuItem remove;
+        remove.id = 1;
+        remove.label = tr::pick(L"Remove divider", L"Убрать разделитель");
+        std::vector<MenuItem> only = {remove};
+        if (ui::popup(device, menuStyle(w), w, only, menuPlacement(w)) == 1) unpinProgram(index);
+        return;
+    }
     MenuItem open, unpin;
     open.id = 1;
     open.label = tr::pick(L"Open", L"Открыть");
@@ -344,6 +360,10 @@ static void pinMenu(HWND w, HWND task) {
     addRecent(items, pinList[index].aumid, recent);
     items.push_back(MenuItem::line());
     items.push_back(unpin);
+    MenuItem divide;
+    divide.id = 5;
+    divide.label = tr::pick(L"Add a divider after", L"Добавить разделитель после");
+    items.push_back(divide);
     auto bar = panelOf(w);
     if (bar && explorerButton(bar, task)) {
         MenuItem island;
@@ -355,6 +375,7 @@ static void pinMenu(HWND w, HWND task) {
     int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 1) launchPin(index);
     if (c == 2) unpinProgram(index);
+    if (c == 5) addDividerAfter(index);
     if (c == 4 && bar) setFilesDetached(bar, std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files) == blockOrder.end(), nullptr);
     if (c >= 3000 && c < 3000 + (int)recent.size()) run(nullptr, recent[c - 3000].path);
 }
@@ -366,8 +387,13 @@ static void activateNumber(int n) {
     auto monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
     Panel* bar = panels.empty() ? nullptr : panels.front();
     for (auto p : panels) if (p->monitor == monitor) bar = p;
-    if (!bar || n < 0 || n >= (int)bar->tasks.size()) return;
-    HWND button = bar->tasks[n];
+    if (!bar || n < 0) return;
+    HWND button = nullptr; // dividers are not counted
+    for (auto candidate : bar->tasks) {
+        if (dividerButton(bar, candidate)) continue;
+        if (n-- == 0) { button = candidate; break; }
+    }
+    if (!button) return;
     if (isPinProxy(button)) { launchPin(pinIndexOfProxy(button)); return; }
     auto members = windowsOf(bar, button);
     if (members.size() == 1 && clickMinimize && isActiveTask(button)) { minimizeTask(button); return; }
@@ -432,6 +458,12 @@ static void taskMenu(HWND w, HWND task) {
     std::vector<pins::shell::Recent> recent;
     addRecent(items, pins::shell::aumidOf(task), recent);
     items.push_back(keep);
+    if (pinned >= 0) {
+        MenuItem divide;
+        divide.id = 23;
+        divide.label = tr::pick(L"Add a divider after", L"Добавить разделитель после");
+        items.push_back(divide);
+    }
     auto bar = panelOf(w);
     bool explorerHere = bar && explorerButton(bar, task);
     if (explorerHere) {
@@ -446,6 +478,7 @@ static void taskMenu(HWND w, HWND task) {
     int c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
     if (c == 20) { if (pinned >= 0) launchPin(pinned); else newInstanceOf(task); }
     if (c == 21) { if (pinned >= 0) unpinProgram(pinned); else pinProgram(task); }
+    if (c == 23) addDividerAfter(pinned);
     if (c == 22 && bar) setFilesDetached(bar, std::find(blockOrder.begin(), blockOrder.end(), panel::Block::Files) == blockOrder.end(), nullptr);
     if (c >= 3000 && c < 3000 + (int)recent.size()) run(nullptr, recent[c - 3000].path);
     if (c == 1) activateTask(task);

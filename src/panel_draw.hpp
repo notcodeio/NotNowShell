@@ -246,6 +246,16 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     dc->SetTransform(shiftOf(panel::Block::Tasks));
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
+        if (dividerButton(p, p->tasks[i])) { // between two groups of pins: a thin line across the strip
+            const RECT& slot = l.tasks[i];
+            float mid = vertical ? (slot.top + slot.bottom) / 2.f : (slot.left + slot.right) / 2.f;
+            float across = vertical ? (slot.left + slot.right) / 2.f : (slot.top + slot.bottom) / 2.f;
+            float half = 9.f * s, thick = std::max(1.f, 1.5f * s);
+            D2D1_RECT_F line = vertical ? D2D1::RectF(across - half, mid - thick / 2, across + half, mid + thick / 2)
+                                        : D2D1::RectF(mid - thick / 2, across - half, mid + thick / 2, across + half);
+            render::fillRound(dc, line, thick / 2, render::color(t.fg, .3f));
+            continue;
+        }
         bool focused = buttonFocused(p, p->tasks[i]);
         {
             // A window is its icon: a square tile centred in the row, tinted while it has focus.

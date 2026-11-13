@@ -23,15 +23,19 @@ inline std::wstring lower(std::wstring text) {
     return text;
 }
 constexpr const wchar_t* AppsFolder = L"shell:AppsFolder\\";
+// "--" in the list is a divider between groups of pins, not a program.
+constexpr const wchar_t* DividerTarget = L"--";
 inline Pin classify(const std::wstring& target) {
     Pin pin;
     pin.target = target;
+    if (target == DividerTarget) return pin;
     if (target.size() > wcslen(AppsFolder) && !_wcsnicmp(target.c_str(), AppsFolder, wcslen(AppsFolder)))
         pin.aumid = target.substr(wcslen(AppsFolder));
     else
         pin.exe = lower(target);
     return pin;
 }
+inline bool isDivider(const Pin& pin) { return pin.target == DividerTarget; }
 // "|" cannot be part of a Windows path: it separates the pins in the INI value. Empty parts and repeats are dropped.
 inline std::vector<Pin> parse(const std::wstring& text) {
     std::vector<Pin> list;
@@ -44,7 +48,7 @@ inline std::vector<Pin> parse(const std::wstring& text) {
         while (!part.empty() && iswspace(part.back())) part.pop_back();
         if (!part.empty()) {
             auto pin = classify(part);
-            bool known = std::any_of(list.begin(), list.end(), [&](const Pin& other) { return lower(other.target) == lower(pin.target); });
+            bool known = pin.target != DividerTarget && std::any_of(list.begin(), list.end(), [&](const Pin& other) { return lower(other.target) == lower(pin.target); });
             if (!known) list.push_back(pin);
         }
         at = bar + 1;
