@@ -51,13 +51,11 @@ struct Connection {
     std::wstring note; // after connecting Codex: how to trust the hooks; after a failure: what went wrong
 };
 static std::vector<Connection> connections;
-static bool addingAgent = false;
 static float addHot = 0.f;
-static float presetHot[5] = {0.f};
 static float showAllHot = 0.f, restoreHot = 0.f;
 
 // Hit targets: rows of sessions, the "Open" button of a waiting row, the connect switches.
-enum class Part { None, Row, Open, Connect, Pin, Hide, Restore, CustomRow, AddBar, Preset, CancelAdd, ShowAll };
+enum class Part { None, Row, Open, Connect, Pin, Hide, Restore, CustomRow, AddBar, ShowAll };
 static Part hoverPart = Part::None, pressPart = Part::None;
 static int hoverIndex = -1, pressIndex = -1;
 static std::vector<float> rowHot, linkHot, pinHot;
@@ -137,14 +135,7 @@ static RECT addBarRect() {
     int y = addBarTop();
     return {px(Side), y, cardWidth - px(Side), y + px(32)};
 }
-static RECT presetRect(int index) {
-    int y = addBarTop() + px(24);
-    static const int widths[] = {56, 56, 58, 68, 28};
-    int x = px(Side);
-    for (int i = 0; i < index && i < 5; ++i) x += px(widths[i]) + px(6);
-    return {x, y, x + px(widths[index]), y + px(28)};
-}
-static int addHeight() { return px(addingAgent ? (hiddenAgents.empty() ? 56 : 92) : 32); }
+static int addHeight() { return px(32) + (hiddenAgents.empty() ? 0 : px(Gap + 32)); }
 static int measureHeight() {
     if (filtered()) return px(HeaderH) + listHeight() + px(Gap + 4);
     return addBarTop() + addHeight() + px(14);
@@ -172,9 +163,9 @@ static RECT pinRect(int k) {
 }
 static bool pinnable(const Connection& c) { return c.isCustom || c.on; }
 static bool hideable(const Connection& c) { return !c.isCustom && !c.on; } // a connected built-in is removed by its own button (disconnect + hide)
-static RECT restoreRect() {
-    int y = addBarTop() + px(24) + px(28) + px(8);
-    return {px(Side), y, px(Side) + px(150), y + px(28)};
+static RECT restoreRect() { // under the add bar, the same size, only while some built-in agent is removed
+    int y = addBarTop() + px(32) + px(Gap);
+    return {px(Side), y, cardWidth - px(Side), y + px(32)};
 }
 static RECT showAllRect() { return {cardWidth - px(Side) - px(110), px(12), cardWidth - px(Side), px(HeaderH) - px(12)}; }
 static bool inside(const RECT& r, int x, int y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
@@ -214,28 +205,11 @@ static void hitTest(int x, int y, Part& part, int& index) {
             return;
         }
     }
-    if (!addingAgent) {
-        if (inside(addBarRect(), x, y)) {
-            part = Part::AddBar;
-            return;
-        }
-    } else {
-        for (int p = 0; p < 4; ++p) {
-            if (inside(presetRect(p), x, y)) {
-                part = Part::Preset;
-                index = p;
-                return;
-            }
-        }
-        if (inside(presetRect(4), x, y)) {
-            part = Part::CancelAdd;
-            return;
-        }
-        if (!hiddenAgents.empty() && inside(restoreRect(), x, y)) {
-            part = Part::Restore;
-            return;
-        }
+    if (inside(addBarRect(), x, y)) {
+        part = Part::AddBar;
+        return;
     }
+    if (!hiddenAgents.empty() && inside(restoreRect(), x, y)) part = Part::Restore;
 }
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void applyGeometry() {
@@ -455,41 +429,17 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
         c.text(tr::pick(L"No supported agent found on this PC", L"На этом ПК нет поддерживаемых агентов"), none, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.5f));
     }
     for (int k = 0; k < (int)connections.size(); ++k) drawConnection(c, k);
-    // Add agent section
-    if (!addingAgent) {
-        auto ab = addBarRect();
-        auto box = D2D1::RectF((float)ab.left, (float)ab.top, (float)ab.right, (float)ab.bottom);
-        bool hot = hoverPart == Part::AddBar, down = pressPart == Part::AddBar;
-        auto pressed = ui::pressedBox(box, down ? 1.f : 0.f, s);
-        if (addHot > .01f) c.fill(pressed, ui::radius::Button, c.fg(ui::alpha::Hover * addHot));
-        c.stroke(pressed, ui::radius::Button, c.fg(ui::alpha::Border));
-        c.text(tr::pick(L"+ Add agent", L"+ Добавить агента"), ab, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
-               hot ? c.accent() : c.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
-    } else {
-        int y = addBarTop();
-        RECT hintRect{side, y, cardWidth - side, y + px(20)};
-        c.text(tr::pick(L"Add preset or custom agent:", L"Выберите или добавьте свой:"), hintRect, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.6f));
-        static const wchar_t* const labelsRu[] = {L"+ Aider", L"+ Goose", L"+ Cursor", L"+ Свой", L"✕"};
-        static const wchar_t* const labelsEn[] = {L"+ Aider", L"+ Goose", L"+ Cursor", L"+ Custom", L"✕"};
-        if (!hiddenAgents.empty()) {
-            auto rr = restoreRect();
-            auto box = D2D1::RectF((float)rr.left, (float)rr.top, (float)rr.right, (float)rr.bottom);
-            auto pressed = ui::pressedBox(box, pressPart == Part::Restore ? 1.f : 0.f, s);
-            c.fill(pressed, ui::radius::Button, c.fg(.08f + .1f * restoreHot));
-            c.stroke(pressed, ui::radius::Button, c.fg(ui::alpha::Border));
-            c.text(tr::pick(L"Restore removed", L"Вернуть убранных"), rr, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
-        }
-        for (int p = 0; p < 5; ++p) {
-            auto pr = presetRect(p);
-            auto box = D2D1::RectF((float)pr.left, (float)pr.top, (float)pr.right, (float)pr.bottom);
-            float hot = presetHot[p];
-            bool down = (p < 4 && pressPart == Part::Preset && pressIndex == p) || (p == 4 && pressPart == Part::CancelAdd);
-            auto pressed = ui::pressedBox(box, down ? 1.f : 0.f, s);
-            c.fill(pressed, ui::radius::Button, p == 4 ? c.fg(.08f + .1f * hot) : c.accent(.12f + .15f * hot));
-            c.stroke(pressed, ui::radius::Button, p == 4 ? c.fg(ui::alpha::Border) : c.accent(.3f));
-            c.text(tr::pick(labelsEn[p], labelsRu[p]), pr, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, p == 4 ? c.fg(.7f) : c.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
-        }
-    }
+    // Add agent section: one bar (adds a custom agent) and, while some built-in agent is removed, a bar to bring it back
+    auto bar = [&](const RECT& rc, const std::wstring& caption, float hot, bool hovered, bool pressed) {
+        auto box = D2D1::RectF((float)rc.left, (float)rc.top, (float)rc.right, (float)rc.bottom);
+        auto shrunk = ui::pressedBox(box, pressed ? 1.f : 0.f, s);
+        if (hot > .01f) c.fill(shrunk, ui::radius::Button, c.fg(ui::alpha::Hover * hot));
+        c.stroke(shrunk, ui::radius::Button, c.fg(ui::alpha::Border));
+        c.text(caption, rc, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, hovered ? c.accent() : c.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    };
+    bar(addBarRect(), tr::pick(L"+ Add agent", L"+ Добавить агента"), addHot, hoverPart == Part::AddBar, pressPart == Part::AddBar);
+    if (!hiddenAgents.empty())
+        bar(restoreRect(), tr::pick(L"Restore removed", L"Вернуть убранных"), restoreHot, hoverPart == Part::Restore, pressPart == Part::Restore);
 }
 static void draw() {
     RECT r;
@@ -521,10 +471,6 @@ static void step() {
     busy |= ui::approach(restoreHot, hoverPart == Part::Restore ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(showAllHot, hoverPart == Part::ShowAll ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(addHot, hoverPart == Part::AddBar ? 1.f : 0.f, dt, ui::time::Hover);
-    for (int i = 0; i < 5; ++i) {
-        bool hover = (i < 4 && hoverPart == Part::Preset && hoverIndex == i) || (i == 4 && hoverPart == Part::CancelAdd);
-        busy |= ui::approach(presetHot[i], hover ? 1.f : 0.f, dt, ui::time::Hover);
-    }
     bool anyWorking = std::any_of(records.begin(), records.end(), [](const agents::Record& r) { return r.state == agents::State::Working; });
     if (anyWorking && !ui::reducedMotion()) {
         spin += dt * .9f;
@@ -600,33 +546,19 @@ static void activate(Part part, int index) {
         else if (on) cn.note = tr::pick(L"Works for sessions started from now on", L"Работает для сессий, начатых с этого момента");
         else cn.note.clear();
         relayout();
-    } else if (part == Part::AddBar) {
-        addingAgent = true;
-        relayout();
-    } else if (part == Part::CancelAdd) {
-        addingAgent = false;
-        relayout();
-    } else if (part == Part::Preset) {
-        addingAgent = false;
-        if (index == 0) agentfiles::addCustomAgent("aider", "Aider");
-        else if (index == 1) agentfiles::addCustomAgent("goose", "Goose");
-        else if (index == 2) agentfiles::addCustomAgent("cursor", "Cursor");
-        else if (index == 3) {
-            auto list = agentfiles::readCustomAgents();
-            int n = 1;
-            while (true) {
-                std::string id = "agent" + std::to_string(n);
-                if (std::none_of(list.begin(), list.end(), [&](const agents::CustomAgent& ca) { return ca.id == id; })) {
-                    std::string name = tr::russian() ? "Мой агент " + std::to_string(n) : "Custom Agent " + std::to_string(n);
-                    agentfiles::addCustomAgent(id, name);
-                    std::wstring cmd = L"notnow-agent.exe report --agent " + agentfiles::wide(id) + L" --status working";
-                    copyToClipboard(window, cmd);
-                    break;
-                }
-                ++n;
-            }
+    } else if (part == Part::AddBar) { // a new custom agent; the command that reports its state goes to the clipboard
+        auto list = agentfiles::readCustomAgents();
+        for (int n = 1;; ++n) {
+            std::string id = "agent" + std::to_string(n);
+            if (std::any_of(list.begin(), list.end(), [&](const agents::CustomAgent& ca) { return ca.id == id; })) continue;
+            agentfiles::addCustomAgent(id, tr::russian() ? "Мой агент " + std::to_string(n) : "Custom agent " + std::to_string(n));
+            std::wstring cmd = L"notnow-agent.exe report --agent " + agentfiles::wide(id) + L" --status working";
+            copyToClipboard(window, cmd);
+            load();
+            for (auto& cn : connections)
+                if (cn.isCustom && cn.customId == id) cn.note = tr::pick(L"Copied: ", L"Скопировано: ") + cmd;
+            break;
         }
-        load();
         relayout();
     }
 }
