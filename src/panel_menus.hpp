@@ -260,6 +260,31 @@ static void newInstanceOf(HWND task) {
     auto slash = wcsrchr(path, L'\\');
     if (ok && _wcsicmp(slash ? slash + 1 : path, L"ApplicationFrameHost.exe")) run(nullptr, path);
 }
+// The executable behind a button: its pin, else the program of its window ("" for a Store app or a divider).
+static std::wstring executableOf(Panel* p, HWND task) {
+    if (auto pin = p->pinOf.find(task); pin != p->pinOf.end() && pin->second >= 0 && pin->second < (int)pinList.size()) {
+        auto& entry = pinList[pin->second];
+        return entry.aumid.empty() && !pins::isDivider(entry) ? entry.target : std::wstring();
+    }
+    if (isPinProxy(task)) return {};
+    auto image = pins::shell::imageOf(task);
+    auto slash = image.find_last_of(L'\\');
+    if (!_wcsicmp(slash == std::wstring::npos ? image.c_str() : image.c_str() + slash + 1, L"ApplicationFrameHost.exe")) return {};
+    return image;
+}
+// Ctrl+Shift+click: the program starts again with administrator rights (Windows asks for the confirmation itself).
+static void runAsAdmin(Panel* p, HWND task) {
+    auto exe = executableOf(p, task);
+    if (!exe.empty()) ShellExecuteW(nullptr, L"runas", exe.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+// Files let go on a button: the program opens them, as in the Windows taskbar.
+static void openFilesWith(Panel* p, HWND task, const std::vector<std::wstring>& files) {
+    auto exe = executableOf(p, task);
+    if (exe.empty() || files.empty()) return;
+    std::wstring parameters;
+    for (auto& file : files) parameters += (parameters.empty() ? L"\"" : L" \"") + file + L"\"";
+    ShellExecuteW(nullptr, L"open", exe.c_str(), parameters.c_str(), nullptr, SW_SHOWNORMAL);
+}
 static Panel* panelOf(HWND bar) {
     for (auto p : panels) if (p->w == bar) return p;
     return nullptr;

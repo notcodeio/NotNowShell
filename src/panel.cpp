@@ -110,6 +110,8 @@ struct Panel {
     // Edit-mode motion: where each part stood in the last layout (along the bar), how far it still has to glide to its new place,
     // and for the held part where the pointer is and where it was grabbed.
     float blockShift[panel::BlockCount]{};
+    std::map<HWND, float> taskShift; // buttons that changed place glide from where they stood (timer 6 eases it to 0)
+    std::map<HWND, long> taskPos;    // where each button stood at the last layout
     long blockPos[panel::BlockCount]{};
     bool blockPosKnown = false;
     std::wstring shownTitle; // the window title on the bar (Block::Title is a switch only: the name sits inside the button of the window in front)

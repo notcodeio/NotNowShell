@@ -246,6 +246,11 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     dc->SetTransform(shiftOf(panel::Block::Tasks));
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
+        {
+            auto gliding = p->taskShift.find(p->tasks[i]); // a button on its way to a new place
+            float slide = gliding == p->taskShift.end() ? 0.f : gliding->second;
+            dc->SetTransform(D2D1::Matrix3x2F::Translation(vertical ? 0.f : slide, vertical ? slide : 0.f) * shiftOf(panel::Block::Tasks));
+        }
         if (dividerButton(p, p->tasks[i])) { // between two groups of pins: a thin line across the strip
             const RECT& slot = l.tasks[i];
             float mid = vertical ? (slot.top + slot.bottom) / 2.f : (slot.left + slot.right) / 2.f;
