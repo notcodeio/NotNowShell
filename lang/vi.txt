@@ -186,13 +186,11 @@ Welcome to NotNow Shell	Chào mừng đến với NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Một shell thích ứng với bạn: cửa sổ tự vào đúng vị trí, và mọi thứ bạn cần chỉ cách một phím bấm.
 Start typing and find anything: programs, files and settings.	Bắt đầu gõ để tìm mọi thứ: chương trình, tệp và cài đặt.
 Panel	Thanh
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Thanh của bạn, quy tắc của bạn. Di chuyển, kéo giãn, ẩn bớt các phần. Chỉnh sửa tùy ý.
 Right-click → Edit panel	Nhấp chuột phải → Chỉnh sửa thanh
 Themes	Giao diện
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Đổi màu mọi thứ chỉ với một cú nhấp: giao diện dựng sẵn hoặc màu theo hình nền.
 Settings → Appearance	Cài đặt → Giao diện
 Always at hand	Luôn trong tầm tay
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Xem nhanh: nhấn Space trên tệp là xem ngay.\nKéo cắt: ảnh chụp, GIF và quay màn hình.\nBảng nhớ tạm: mọi thứ bạn đã sao chép, trên Win+V.
 Find and start anything	Tìm và mở mọi thứ
 WHAT NOTNOW CAN DO	NOTNOW LÀM ĐƯỢC GÌ
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Hướng dẫn không động đến tệp hay cửa sổ của bạn. Mở lại từ menu của thanh hoặc trong Cài đặt, Giới thiệu.
@@ -202,13 +200,11 @@ VERSION 	PHIÊN BẢN
 GESTURES	CỬ CHỈ
 KEYS	PHÍM
 SETTINGS	CÀI ĐẶT
-All settings of this section…	Tất cả cài đặt của mục này…
 Start	Bắt đầu
 Next: 	Tiếp theo:
 Done	Xong
 Close	Đóng
 Start tiling	Bật xếp ô cửa sổ
-All settings…	Tất cả cài đặt…
 on	bật
 off	tắt
 Material (wallpaper)	Material (theo hình nền)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	Chương trình, màn hình ả
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Thanh hiển thị các chương trình đang chạy và đã ghim, các màn hình ảo và khay hệ thống. Trỏ vào nút chương trình để xem trước trực tiếp cửa sổ của nó; nhiều cửa sổ của một chương trình có thể dùng chung một nút. Một vạch mỏng dưới nút nghĩa là chương trình đang bận. Bạn tùy chỉnh thanh theo ý: kích thước, góc, độ trong suốt, cạnh màn hình và từng phần trên đó đều có thể thay đổi.
 Point at a button: a preview of the window opens above it.	Trỏ vào một nút: bản xem trước của cửa sổ sẽ mở phía trên.
 Click the button of the active window to minimize it.	Nhấp nút của cửa sổ đang hoạt động để thu nhỏ nó.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Nhấp chuột phải vào chỗ trống trên thanh và chọn Chỉnh sửa thanh: kéo các phần, đổi diện mạo, cạnh màn hình và nội dung hiển thị.
 Point at a button to see the window.	Trỏ vào nút để xem cửa sổ.
 Windows of one program share a single button.	Các cửa sổ của một chương trình dùng chung một nút.
 A click on the button of the active window minimizes it.	Nhấp vào nút của cửa sổ đang hoạt động sẽ thu nhỏ nó.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	Đây không phải tệp cài đặt NotNow
 Could not write the settings file	Không thể ghi tệp cài đặt
 Help	Trợ giúp
 Your settings	Cài đặt của bạn
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Xem nhanh: nhấn Space trên tệp là xem ngay.\nKéo cắt: ảnh chụp, GIF và quay màn hình.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Thanh của bạn, quy tắc của bạn: chuyển đến mọi cạnh, kéo dài, ẩn biểu tượng, gom thành các đảo, chọn phông chữ và màu riêng.
+YOUR PANEL, YOUR WAY	THANH CỦA BẠN, THEO Ý BẠN
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Bấm chuột phải vào chỗ trống trên thanh rồi chọn “Chỉnh sửa thanh”. Mọi thứ dưới đây làm ở đó và thấy kết quả ngay.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Chuyển thanh đến bất kỳ cạnh nào của màn hình, kéo dài hết cạnh hoặc thu theo nội dung, đặt khoảng cách tới cạnh.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Kéo các phần dọc theo thanh (logo, màn hình làm việc, chương trình, khay hệ thống, đồng hồ) và bấm vào một phần để ẩn hoặc hiện.
+Floating islands: the bar falls apart into separate floating plates.	Đảo nổi: thanh tách thành các tấm nổi riêng biệt.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Đảo tác nhân AI: các tác nhân của bạn đang làm gì; bật trong trình chỉnh sửa.
+Your own font and colours for the panel are in Settings → Panel.	Phông chữ và màu riêng của thanh nằm trong Cài đặt → Thanh.
+Off for now: turn it on with the button below or in Settings → Laboratory.	Hiện đang tắt: bật bằng nút bên dưới hoặc trong Cài đặt → Phòng thử nghiệm.
+Use NotNow screenshots	Dùng ảnh chụp màn hình của NotNow
+Turn on clipboard history	Bật lịch sử bộ nhớ tạm

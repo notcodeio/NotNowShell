@@ -186,13 +186,11 @@ Welcome to NotNow Shell	Добро пожаловать в NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Оболочка, которая подстраивается под вас: окна встают на места сами, а всё нужное лежит в одной клавише от вас.
 Start typing and find anything: programs, files and settings.	Начните печатать — и найдётся всё: программы, файлы и настройки.
 Panel	Панель
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Ваша панель — ваши правила. Переставляйте, растягивайте, прячьте. Редактируйте как хотите.
 Right-click → Edit panel	Правый клик → Редактировать панель
 Themes	Темы
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Перекрасьте всё одним щелчком: готовые темы или цвета ваших обоев.
 Settings → Appearance	Настройки → Внешний вид
 Always at hand	Всё под рукой
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Быстрый просмотр: пробел по файлу — и он перед глазами.\nНожницы: снимок, GIF и запись экрана.\nБуфер: всё скопированное, на Win+V.
 Find and start anything	Найти и запустить что угодно
 WHAT NOTNOW CAN DO	ЧТО УМЕЕТ NOTNOW
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Обучение ничего не меняет в ваших файлах и окнах. Открыть его снова можно из меню панели или в настройках, «О программе».
@@ -202,13 +200,11 @@ VERSION 	ВЕРСИЯ
 GESTURES	ЖЕСТЫ
 KEYS	КЛАВИШИ
 SETTINGS	НАСТРОЙКИ
-All settings of this section…	Все настройки раздела…
 Start	Начать
 Next: 	Дальше: 
 Done	Готово
 Close	Закрыть
 Start tiling	Включить авто-раскладку
-All settings…	Все настройки…
 on	включено
 off	выключено
 Material (wallpaper)	Material (по обоям)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	Программы, столы,
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Панель показывает запущенные и закреплённые программы, рабочие столы и значки уведомлений. Наведите курсор на кнопку программы, и появится живой предпросмотр её окна. Несколько окон одной программы могут делить одну кнопку. Полоска под кнопкой значит, что программа занята. Панель можно настроить под себя: размер, углы, прозрачность, край экрана и каждую часть на ней.
 Point at a button: a preview of the window opens above it.	Наведите курсор на кнопку: над ней откроется предпросмотр окна.
 Click the button of the active window to minimize it.	Нажмите кнопку активного окна, чтобы свернуть его.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Нажмите правой кнопкой на пустое место панели и выберите «Редактировать панель»: перетаскивайте части, меняйте вид, край экрана и что на ней видно.
 Point at a button to see the window.	Наведите курсор на кнопку, чтобы увидеть окно.
 Windows of one program share a single button.	Окна одной программы делят одну кнопку.
 A click on the button of the active window minimizes it.	Нажатие на кнопку активного окна сворачивает его.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	Это не файл настроек NotNow
 Could not write the settings file	Не удалось записать файл настроек
 Help	Справка
 Your settings	Ваши настройки
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Быстрый просмотр: пробел по файлу — и он перед глазами.\nНожницы: снимок, GIF и запись экрана.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Ваша панель — ваши правила: переносите к любому краю, растягивайте, прячьте значки, собирайте их в острова, выбирайте свой шрифт и цвета.
+YOUR PANEL, YOUR WAY	ВАША ПАНЕЛЬ — КАК ВАМ УДОБНО
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Нажмите правой кнопкой на пустое место панели и выберите «Редактировать панель». Всё ниже делается там, результат виден сразу.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Перенесите панель к любому краю экрана, растяните на весь край или сожмите по содержимому, задайте отступ от края.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Перетаскивайте части по панели (логотип, столы, программы, значки, часы) и нажимайте на часть, чтобы скрыть или показать её.
+Floating islands: the bar falls apart into separate floating plates.	Острова: панель распадается на отдельные парящие плашки.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Остров ИИ-агентов: что делают ваши агенты; включается в редакторе.
+Your own font and colours for the panel are in Settings → Panel.	Свой шрифт и цвета панели — в «Настройки → Панель».
+Off for now: turn it on with the button below or in Settings → Laboratory.	Сейчас выключено: включите кнопкой внизу или в «Настройки → Лаборатория».
+Use NotNow screenshots	Включить снимки NotNow
+Turn on clipboard history	Включить историю буфера

@@ -186,13 +186,11 @@ Welcome to NotNow Shell	NotNow Shell へようこそ
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	あなたに合わせるシェル。ウィンドウは自動的に整列し、必要なものはキー 1 つで開けます。
 Start typing and find anything: programs, files and settings.	入力するだけで、プログラム、ファイル、設定を何でも見つけられます。
 Panel	パネル
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	パネルは自由に。移動、拡大、一部の非表示など、好きなように編集できます。
 Right-click → Edit panel	右クリック → パネルを編集
 Themes	テーマ
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	ワンクリックで全体の色を変更。用意されたテーマや壁紙の色が使えます。
 Settings → Appearance	設定 → 個人用設定
 Always at hand	いつでも手元に
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	クイック プレビュー: ファイルで Space を押すとすぐ表示。\n切り取り: スクリーンショット、GIF、画面録画。\nクリップボード: コピーした内容を Win+V で表示。
 Find and start anything	何でも検索して起動
 WHAT NOTNOW CAN DO	NOTNOW でできること
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	ガイドがファイルやウィンドウを変更することはありません。パネルのメニューまたは 設定 の バージョン情報 からもう一度開けます。
@@ -202,13 +200,11 @@ VERSION 	バージョン
 GESTURES	操作
 KEYS	キー
 SETTINGS	設定
-All settings of this section…	このセクションのすべての設定…
 Start	開始
 Next: 	次へ:
 Done	完了
 Close	閉じる
 Start tiling	タイル表示を開始
-All settings…	すべての設定…
 on	オン
 off	オフ
 Material (wallpaper)	Material (壁紙)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	プログラム、ワークス�
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	パネルには、実行中およびピン留めしたプログラム、ワークスペース、トレイが表示されます。プログラムのボタンをポイントするとウィンドウのライブ プレビューが表示され、同じプログラムの複数のウィンドウは 1 つのボタンにまとめられます。ボタンの下の細いバーは、プログラムが処理中であることを示します。パネルのサイズ、角、透明度、画面上の位置、各パーツを自由に変更できます。
 Point at a button: a preview of the window opens above it.	ボタンをポイントすると、上にウィンドウのプレビューが表示されます。
 Click the button of the active window to minimize it.	アクティブなウィンドウのボタンをクリックすると最小化します。
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	パネルの空いている場所を右クリックして「パネルを編集」を選ぶと、パーツのドラッグ、見た目、位置、表示内容を変更できます。
 Point at a button to see the window.	ボタンをポイントするとウィンドウが表示されます。
 Windows of one program share a single button.	同じプログラムのウィンドウは 1 つのボタンにまとめられます。
 A click on the button of the active window minimizes it.	アクティブなウィンドウのボタンをクリックすると最小化します。
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	NotNow の設定ファイルではありま�
 Could not write the settings file	設定ファイルを書き込めませんでした
 Help	ヘルプ
 Your settings	あなたの設定
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	クイック プレビュー: ファイルで Space を押すとすぐ表示。\n切り取り: スクリーンショット、GIF、画面録画。
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	パネルは自由自在：好きな端へ移動、引き伸ばし、アイコンを隠し、島にまとめ、フォントと色も自分好みに。
+YOUR PANEL, YOUR WAY	パネルを自分流に
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	パネルの空いている場所を右クリックして「パネルを編集」を選びます。以下はすべてそこで行え、結果はすぐに見えます。
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	パネルを画面のどの端にも移動でき、端全体に伸ばすことも内容に合わせて縮めることも、端からの距離を決めることもできます。
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	パネル上のパーツ（ロゴ、デスクトップ、プログラム、トレイ、時計）をドラッグして並べ替え、クリックで表示/非表示を切り替えます。
+Floating islands: the bar falls apart into separate floating plates.	フローティング島：バーが独立した浮かぶプレートに分かれます。
+AI agents island: what your coding agents are doing; switch it on in the editor.	AI エージェント島：エージェントの作業状況を表示します。エディターでオンにします。
+Your own font and colours for the panel are in Settings → Panel.	パネル専用のフォントと色は「設定 → パネル」にあります。
+Off for now: turn it on with the button below or in Settings → Laboratory.	現在はオフ：下のボタン、または「設定 → ラボ」でオンにします。
+Use NotNow screenshots	NotNow のスクリーンショットを使う
+Turn on clipboard history	クリップボード履歴をオンにする

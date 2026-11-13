@@ -186,13 +186,11 @@ Welcome to NotNow Shell	Welkom bij NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Een shell die zich aan u aanpast: vensters schikken zichzelf en alles wat u nodig heeft, is één toets verwijderd.
 Start typing and find anything: programs, files and settings.	Begin te typen en vind alles: programma's, bestanden en instellingen.
 Panel	Paneel
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Uw paneel, uw regels. Verplaats het, rek het uit, verberg onderdelen. Bewerk het zoals u wilt.
 Right-click → Edit panel	Rechtsklik → Paneel bewerken
 Themes	Thema's
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Geef alles met één klik een nieuwe kleur: kant-en-klare thema's of de kleuren van uw achtergrond.
 Settings → Appearance	Instellingen → Weergave
 Always at hand	Altijd bij de hand
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Snelle voorvertoning: druk op Spatie bij een bestand en het ligt voor u.\nKnipprogramma: schermafbeeldingen, GIF's en schermopname.\nKlembord: alles wat u kopieerde, met Win+V.
 Find and start anything	Alles zoeken en starten
 WHAT NOTNOW CAN DO	WAT NOTNOW KAN
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Niets in de handleiding raakt uw bestanden of vensters aan. Open hem opnieuw via het paneelmenu of via Instellingen, Info.
@@ -202,13 +200,11 @@ VERSION 	VERSIE
 GESTURES	GEBAREN
 KEYS	TOETSEN
 SETTINGS	INSTELLINGEN
-All settings of this section…	Alle instellingen van dit onderdeel…
 Start	Starten
 Next: 	Volgende:
 Done	Klaar
 Close	Sluiten
 Start tiling	Tegelen starten
-All settings…	Alle instellingen…
 on	aan
 off	uit
 Material (wallpaper)	Material (achtergrond)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	Programma's, werkruimtes, syste
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Het paneel toont uw actieve en vastgemaakte programma's, de werkruimtes en het systeemvak. Wijs een programmaknop aan voor een live voorvertoning van het venster; meerdere vensters van één programma kunnen een knop delen. Een dun streepje onder een knop betekent dat het programma bezig is. U bepaalt zelf de vorm van het paneel: grootte, hoeken, transparantie, schermzijde en elk onderdeel kunt u aanpassen.
 Point at a button: a preview of the window opens above it.	Wijs een knop aan: erboven opent een voorvertoning van het venster.
 Click the button of the active window to minimize it.	Klik op de knop van het actieve venster om het te minimaliseren.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Klik met rechts op een lege plek in het paneel en kies Paneel bewerken: sleep onderdelen, wijzig het uiterlijk, de zijde en wat er wordt getoond.
 Point at a button to see the window.	Wijs een knop aan om het venster te zien.
 Windows of one program share a single button.	Vensters van één programma delen één knop.
 A click on the button of the active window minimizes it.	Een klik op de knop van het actieve venster minimaliseert het.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	Dit is geen NotNow-instellingenbestand
 Could not write the settings file	Instellingenbestand kon niet worden geschreven
 Help	Help
 Your settings	Uw instellingen
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Snelle voorvertoning: druk op Spatie bij een bestand en het ligt voor u.\nKnipprogramma: schermafbeeldingen, GIF's en schermopname.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Jouw paneel, jouw regels: verplaats het naar elke rand, rek het uit, verberg pictogrammen, groepeer ze in eilanden, kies je eigen lettertype en kleuren.
+YOUR PANEL, YOUR WAY	JOUW PANEEL, JOUW MANIER
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klik met rechts op een lege plek van het paneel en kies ‘Paneel bewerken’. Alles hieronder doe je daar en je ziet het resultaat meteen.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Verplaats het paneel naar elke rand van het scherm, rek het uit over de hele rand of pas het aan de inhoud aan, stel de afstand tot de rand in.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Sleep de onderdelen langs de balk (logo, bureaubladen, programma’s, systeemvak, klok) en klik op een onderdeel om het te verbergen of te tonen.
+Floating islands: the bar falls apart into separate floating plates.	Zwevende eilanden: de balk valt uiteen in aparte zwevende vlakken.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Eiland van AI-agents: wat je agents doen; schakel het in de editor in.
+Your own font and colours for the panel are in Settings → Panel.	Eigen lettertype en kleuren van het paneel staan in Instellingen → Paneel.
+Off for now: turn it on with the button below or in Settings → Laboratory.	Nu uit: schakel het in met de knop hieronder of in Instellingen → Laboratorium.
+Use NotNow screenshots	NotNow-schermafbeeldingen gebruiken
+Turn on clipboard history	Klembordgeschiedenis inschakelen

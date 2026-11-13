@@ -186,13 +186,11 @@ Welcome to NotNow Shell	欢迎使用 NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	一个顺应你习惯的外壳：窗口自动就位，所需功能一键即达。
 Start typing and find anything: programs, files and settings.	开始输入，即可找到程序、文件和设置。
 Panel	面板
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	你的面板，你做主。可移动、拉伸、隐藏部分内容，随意编辑。
 Right-click → Edit panel	右键单击 → 编辑面板
 Themes	主题
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	一键换色：使用现成主题或壁纸颜色。
 Settings → Appearance	设置 → 外观
 Always at hand	随手可得
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	快速预览：选中文件按空格即可查看。\n截图工具：截图、GIF 和屏幕录制。\n剪贴板：你复制的所有内容，按 Win+V 打开。
 Find and start anything	查找并启动任何内容
 WHAT NOTNOW CAN DO	NOTNOW 能做什么
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	本指南不会改动你的文件或窗口。可从面板菜单或“设置”的“关于”中再次打开。
@@ -202,13 +200,11 @@ VERSION 	版本
 GESTURES	手势
 KEYS	按键
 SETTINGS	设置
-All settings of this section…	此部分的所有设置…
 Start	开始
 Next: 	下一步：
 Done	完成
 Close	关闭
 Start tiling	开启平铺
-All settings…	所有设置…
 on	开
 off	关
 Material (wallpaper)	Material（取自壁纸）
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	程序、工作区、托盘和�
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	面板显示正在运行和已固定的程序、工作区以及托盘。将鼠标指向程序按钮可查看其窗口的实时预览；同一程序的多个窗口可共用一个按钮。按钮下方的细条表示程序正忙。面板可按你的喜好定制：大小、圆角、透明度、屏幕边缘以及其上的每个部分都可更改。
 Point at a button: a preview of the window opens above it.	指向按钮：其上方会显示窗口预览。
 Click the button of the active window to minimize it.	单击活动窗口的按钮可将其最小化。
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	右键单击面板空白处并选择“编辑面板”：可拖动各部分，更改外观、屏幕边缘和显示内容。
 Point at a button to see the window.	指向按钮即可查看窗口。
 Windows of one program share a single button.	同一程序的窗口共用一个按钮。
 A click on the button of the active window minimizes it.	单击活动窗口的按钮会将其最小化。
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	这不是 NotNow 设置文件
 Could not write the settings file	无法写入设置文件
 Help	帮助
 Your settings	你的设置
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	快速预览：选中文件按空格即可查看。\n截图工具：截图、GIF 和屏幕录制。
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	面板由你做主：移到任意边缘、拉伸、隐藏图标、分组成岛、选择自己的字体和颜色。
+YOUR PANEL, YOUR WAY	你的面板，你说了算
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	在面板空白处右键，选择“编辑面板”。下面的一切都在那里完成，效果立即可见。
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	把面板移到屏幕任意边缘，拉伸到整条边或按内容收缩，并设置与边缘的距离。
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	沿面板拖动各部分（徽标、桌面、程序、托盘、时钟），点击某一部分即可隐藏或显示。
+Floating islands: the bar falls apart into separate floating plates.	悬浮岛：面板分成彼此独立的悬浮板块。
+AI agents island: what your coding agents are doing; switch it on in the editor.	AI 代理岛：显示你的代理正在做什么；在编辑器中开启。
+Your own font and colours for the panel are in Settings → Panel.	面板专用的字体和颜色在“设置 → 面板”中。
+Off for now: turn it on with the button below or in Settings → Laboratory.	目前已关闭：用下方按钮或在“设置 → 实验室”中开启。
+Use NotNow screenshots	使用 NotNow 截图
+Turn on clipboard history	开启剪贴板历史

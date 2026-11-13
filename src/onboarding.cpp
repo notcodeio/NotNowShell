@@ -15,7 +15,7 @@
 
 namespace {
 using namespace onboarding;
-enum Id { FooterAll = 10, FooterNext = 11, FooterClose = 12, AllSettings = 13, FooterTile = 14, NavBase = 100, Search = 200, SettingBase = 300 };
+enum Id { FooterNext = 11, FooterClose = 12, AllSettings = 13, PageSettings = 15, NavBase = 100, Search = 200, SettingBase = 300 };
 constexpr int MaxSettings = 8;
 constexpr UINT FrameMessage = WM_APP + 60, CaptureMessage = WM_APP + 92, SettingMessage = WM_APP + 94;
 constexpr const wchar_t *NavClass = L"NotNow.Onboarding.Nav", *BodyClass = L"NotNow.Onboarding.Body";
@@ -37,7 +37,6 @@ HBRUSH controlBrush = nullptr;
 vsync::Pump frames;
 double lastFrame = 0;
 float pageAge = 99.f; // seconds since the welcome page was shown: its parts arrive one after another (Reveal in flow)
-float tileAge = 99.f; // seconds since the welcome page was shown: the "Start tiling" button fades in after about a third of a second
 bool recordReveal = false;
 std::vector<std::pair<int, RECT>> revealRects;
 ID2D1Bitmap* revealBitmap = nullptr;
@@ -60,6 +59,8 @@ unsigned visited = 0;
 std::vector<const preferences::Field*> fields; // the settings of the open page, in row order
 std::vector<std::wstring> values;
 std::vector<RECT> controlRects; // content coordinates of the controls, from the last layout
+RECT openRect{};                // the "Open the settings" button of the page (content coordinates), when the page has one
+bool openShown = false;
 struct NavEntry {
     int page; // -1: a group heading
     std::wstring text;
@@ -73,10 +74,11 @@ RECT shifted(RECT r, int dy) {
     OffsetRect(&r, 0, dy);
     return r;
 }
-int navWidth() { return px(240); }
+int navWidth() { return px(264); } // as the settings window
 int footerHeight() { return px(60); }
 bool isSetting(int id) { return id >= SettingBase && id < SettingBase + MaxSettings; }
 bool unreadNews() { return progress.news < latestNews; }
+const Action* pageAction(); // what the open page can switch on (defined with the footer)
 
 constexpr float SlideDip = 14.f;
 float incoming() { return ui::ease(std::clamp((fade - .25f) / .75f, 0.f, 1.f)); }
@@ -214,6 +216,8 @@ void store() { onboarding::store(config, progress); }
 struct Out {
     int height = 0;
     std::vector<RECT> controls;
+    RECT open{}; // the "Open the settings" button of a section page, content coordinates
+    bool hasOpen = false;
 };
 RECT bodyClient() {
     RECT r{};
@@ -324,12 +328,12 @@ Out flow(const ui::Canvas* c) {
         const Intro intros[] = {
             {L"launcher", L"Search", L"Поиск и запуск", L"Start typing and find anything: programs, files and settings.",
              L"Начните печатать — и найдётся всё: программы, файлы и настройки.", nullptr, nullptr, true},
-            {L"panel", L"Panel", L"Панель", L"Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.",
-             L"Ваша панель — ваши правила. Переставляйте, растягивайте, прячьте. Редактируйте как хотите.", L"Right-click → Edit panel", L"Правый клик → Редактировать панель", false},
+            {L"panel", L"Panel", L"Панель", L"Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.",
+             L"Ваша панель — ваши правила: переносите к любому краю, растягивайте, прячьте значки, собирайте их в острова, выбирайте свой шрифт и цвета.", L"Right-click → Edit panel", L"Правый клик → Редактировать панель", false},
             {L"looks", L"Themes", L"Темы", L"Recolour everything in one click: ready-made themes or the colours of your wallpaper.",
              L"Перекрасьте всё одним щелчком: готовые темы или цвета ваших обоев.", L"Settings → Appearance", L"Настройки → Внешний вид", false},
-            {L"snip", L"Always at hand", L"Всё под рукой", L"Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.",
-             L"Быстрый просмотр: пробел по файлу — и он перед глазами.\nНожницы: снимок, GIF и запись экрана.\nБуфер: всё скопированное, на Win+V.", nullptr, nullptr, false}};
+            {L"snip", L"Always at hand", L"Всё под рукой", L"Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.",
+             L"Быстрый просмотр: пробел по файлу — и он перед глазами.\nНожницы: снимок, GIF и запись экрана.", nullptr, nullptr, false}};
         int gap = px(10), icols = cw >= px(1000) ? 4 : 2, introW = (cw - (icols - 1) * gap) / icols, innerW = introW - px(28);
         int introH = 0;
         for (auto& in : intros) { // every card is as tall as the tallest one
@@ -465,18 +469,26 @@ Out flow(const ui::Canvas* c) {
     } else if (auto s = sectionOf(page)) {
         int icon = px(44), titleH = (int)(ui::font::scaled(21) * style.s * 1.35f), givesH = (int)(ui::font::Text * style.s * 1.45f), block = std::max(icon, titleH + givesH);
         mark(RECT{x0, y, x0 + cw, y + block});
+        int openW = std::max(px(120), (int)ceilf(ui::measure(device.write, title(buttons[PageSettings]), style.face, ui::font::Text * style.s)) + px(36)), textRight = x0 + cw - openW - px(16);
+        out.open = RECT{x0 + cw - openW, y + (block - px(36)) / 2, x0 + cw, y + (block - px(36)) / 2 + px(36)};
+        out.hasOpen = true;
         if (c) {
             RECT plate = shifted(RECT{x0, y, x0 + icon, y + icon}, dy);
             COLORREF fill = plaque(style, page);
             c->fill(render::rect(plate), 11.f, render::color(fill));
             if (iconsKnown) glyph(*c, s->glyph, plate, 22, render::color(skin::onAccent(fill)));
             else c->text(pick(s->name.en, s->name.ru).substr(0, 1), plate, ui::font::scaled(20), DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(fill)), DWRITE_TEXT_ALIGNMENT_CENTER);
-            c->text(pick(s->name), shifted(RECT{x0 + icon + px(14), y, x0 + cw, y + titleH}, dy), ui::font::scaled(21), DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
-            c->text(pick(s->gives), shifted(RECT{x0 + icon + px(14), y + titleH, x0 + cw, y + titleH + givesH}, dy), ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.7f));
+            c->text(pick(s->name), shifted(RECT{x0 + icon + px(14), y, textRight, y + titleH}, dy), ui::font::scaled(21), DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
+            c->text(pick(s->gives), shifted(RECT{x0 + icon + px(14), y + titleH, textRight, y + titleH + givesH}, dy), ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.7f));
         }
         y += block + px(16);
         art(s->art);
         para(pick(s->what), x0 + px(4), cw - px(8), ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, .8f);
+        if (pageAction()) { // the feature is off for now: say how to turn it on
+            y += px(8);
+            para(pick(L"Off for now: turn it on with the button below or in Settings → Laboratory.", L"Сейчас выключено: включите кнопкой внизу или в «Настройки → Лаборатория»."), x0 + px(4), cw - px(8), ui::font::Text,
+                 DWRITE_FONT_WEIGHT_SEMI_BOLD, .7f);
+        }
         y += px(20);
         int pad = px(16);
         std::vector<Row> list;
@@ -489,6 +501,15 @@ Out flow(const ui::Canvas* c) {
         for (auto& g : s->gestures) {
             auto label = pick(g);
             list.push_back({label, L"", std::max(px(48), height(label, cw - 2 * pad - px(16), ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL) + px(20)), true});
+        }
+        if (!s->ownWay.empty()) { // the panel page: what can be changed, in plain words
+            std::vector<Row> own;
+            for (auto& g : s->ownWay) {
+                auto label = pick(g);
+                own.push_back({label, L"", std::max(px(48), height(label, cw - 2 * pad - px(16), ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL) + px(20)), true});
+            }
+            caption(pick(L"YOUR PANEL, YOUR WAY", L"ВАША ПАНЕЛЬ — КАК ВАМ УДОБНО"));
+            rows(own, pad);
         }
         if (!list.empty()) {
             caption(s->keys.empty() ? pick(L"GESTURES", L"ЖЕСТЫ") : pick(L"KEYS", L"КЛАВИШИ"));
@@ -536,9 +557,21 @@ Out flow(const ui::Canvas* c) {
 }
 
 // ---- layout of the window ---------------------------------------------------------------------------------------------
-RECT searchRect() {
-    int editH = (int)(ui::font::Text * style.s * 1.45f);
-    return RECT{px(12), px(12), navWidth() - px(12), px(12) + std::max(px(32), editH + px(12))};
+RECT searchRect() { return RECT{px(12), px(12), navWidth() - px(12), px(48)}; } // as the search box of the settings window
+// The text line is as tall as the font (a single-line EDIT puts its text at the top, spare height would show as text sitting high); it
+// starts right of the magnifier and is centred in the box.
+void placeSearch() {
+    auto s = searchRect();
+    int editH = px(22);
+    if (controlFont) {
+        HDC dc = GetDC(searchBox);
+        HGDIOBJ old = SelectObject(dc, controlFont);
+        TEXTMETRICW metrics{};
+        if (GetTextMetricsW(dc, &metrics)) editH = metrics.tmHeight;
+        SelectObject(dc, old);
+        ReleaseDC(searchBox, dc);
+    }
+    SetWindowPos(searchBox, nullptr, s.left + px(36), s.top + (s.bottom - s.top - editH) / 2, s.right - s.left - px(36) - px(10), editH, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 void placeButton(int id, int x, int y, int w, int h, bool visible) {
     SetWindowPos(buttons[id], nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
@@ -562,7 +595,7 @@ void placeNav() {
 }
 void rebuildNav() {
     nav.clear();
-    int y = px(4), itemH = px(36);
+    int y = px(4), itemH = px((float)ui::density::rows(36));
     bool filtering = false;
     for (auto ch : query) filtering |= !iswspace(ch);
     auto item = [&](int p) {
@@ -604,60 +637,55 @@ void placeBody() {
         } else
             placeButton(SettingBase + j, 0, 0, 1, 1, false);
     }
+    if (openShown && !buttonsHeld) {
+        RECT b = shifted(openRect, -bodyScroll);
+        placeButton(PageSettings, b.left, b.top, b.right - b.left, b.bottom - b.top, true);
+    } else
+        placeButton(PageSettings, 0, 0, 1, 1, false);
     InvalidateRect(bodyView, nullptr, FALSE);
 }
 void layoutBody() {
     auto out = flow(nullptr);
     bodyContent = out.height;
     controlRects = out.controls;
+    openRect = out.open;
+    openShown = out.hasOpen;
     placeBody();
 }
-// The guide window floats (the tiler leaves it alone: windows.cpp, excluded). On the welcome page, once its pieces are in, a button comes in that puts the window
-// into the layout: the first taste of tiling. It needs the core running with the window module on.
-bool tileDone = false;
-bool tileOffer() {
-    return page == WelcomePage && !tileDone && FindWindowW(L"NotNow.Controller", nullptr) && GetPrivateProfileIntW(L"windows", L"tiling", 1, config.c_str()) != 0 &&
-           GetPrivateProfileIntW(L"modules", L"windows", 1, config.c_str()) != 0;
+// The primary button of the footer: what the page can switch on for you (only while it is off), else the way on.
+const Action* pageAction() {
+    auto s = sectionOf(page);
+    auto action = s ? actionOf(s->id) : nullptr;
+    if (!action) return nullptr;
+    auto field = fieldOf(Setting{action->section, action->key, nullptr, nullptr});
+    return field && valueOf(config.c_str(), *field) == L"0" ? action : nullptr;
 }
+std::wstring primaryText() {
+    if (auto action = pageAction()) return pick(action->label);
+    if (!sectionOf(page)) return pick(L"Start", L"Начать");
+    if (page + 1 < pageCount()) return pick(L"Next: ", L"Дальше: ") + pageName(page + 1);
+    return pick(L"Done", L"Готово");
+}
+// Two buttons, one primary: the page's action (or "Start" / "Next: ...") and a plain "Close"; the way to the settings of a page is the
+// button in the page itself, "All settings" stays under the list.
 void updateFooter() {
     RECT r{};
     GetClientRect(window, &r);
-    auto sec = sectionOf(page);
-    std::wstring next, all = pick(L"All settings of this section…", L"Все настройки раздела…");
-    if (!sec) next = pick(L"Start", L"Начать");
-    else if (page + 1 < pageCount()) next = pick(L"Next: ", L"Дальше: ") + pageName(page + 1);
-    else next = pick(L"Done", L"Готово");
-    SetWindowTextW(buttons[FooterNext], next.c_str());
-    SetWindowTextW(buttons[FooterAll], all.c_str());
+    SetWindowTextW(buttons[FooterNext], primaryText().c_str());
     SetWindowTextW(buttons[FooterClose], pick(L"Close", L"Закрыть").c_str());
-    SetWindowTextW(buttons[FooterTile], pick(L"Start tiling", L"Включить авто-раскладку").c_str());
     int h = px(36), y = r.bottom - footerHeight() + (footerHeight() - h) / 2, right = r.right - px(24), gap = px(8);
-    auto width = [&](int id) { return std::max(px(96), (int)ceilf(ui::measure(device.write, title(buttons[id]), style.face, ui::font::Text * style.s)) + px(36)); };
-    // The widths do not depend on the page: the buttons stay where they are while the "Next: ..." text changes.
+    // The widths do not depend on the page: the buttons stay where they are while the text changes.
     auto textWidth = [&](const std::wstring& t) { return (int)ceilf(ui::measure(device.write, t, style.face, ui::font::Text * style.s)) + px(36); };
     int w = std::max(px(96), textWidth(pick(L"Start", L"Начать")));
     w = std::max(w, textWidth(pick(L"Done", L"Готово")));
     for (int p = 1; p < pageCount(); ++p) w = std::max(w, textWidth(pick(L"Next: ", L"Дальше: ") + pageName(p)));
-    // Large text in the smallest window: the two buttons do not fit right of the list. The second one takes its short
-    // name, the first one gives up the rest (its text is clipped, the page name is in the list anyway).
+    for (auto id : {L"tiling", L"snip", L"clipboard"}) w = std::max(w, textWidth(pick(actionOf(id)->label)));
+    int closeW = std::max(px(96), textWidth(pick(L"Close", L"Закрыть")));
+    // Large text in the smallest window: the primary button gives up the rest (its text is clipped, the page name is in the list anyway).
     int room = right - (navWidth() + px(16));
-    int other = std::max(width(FooterAll), width(FooterClose));
-    if (w + gap + other > room) {
-        SetWindowTextW(buttons[FooterAll], pick(L"All settings…", L"Все настройки…").c_str());
-        other = std::max(width(FooterAll), width(FooterClose));
-        w = std::max(px(96), std::min(w, room - gap - other));
-    }
+    if (w + gap + closeW > room) w = std::max(px(96), room - gap - closeW);
     placeButton(FooterNext, right - w, y, w, h, true);
-    right -= w + gap;
-    int second = sec ? FooterAll : FooterClose;
-    w = other;
-    placeButton(second, right - w, y, w, h, true);
-    placeButton(sec ? FooterClose : FooterAll, 0, 0, 1, 1, false);
-    if (tileOffer()) {
-        int tw = std::max(px(96), textWidth(pick(L"Start tiling", L"Включить авто-раскладку")));
-        placeButton(FooterTile, right - w - gap - tw, y, tw, h, true);
-    } else
-        placeButton(FooterTile, 0, 0, 1, 1, false);
+    placeButton(FooterClose, right - w - gap - closeW, y, closeW, h, true);
 }
 void arrange() {
     if (!window) return;
@@ -665,8 +693,7 @@ void arrange() {
     GetClientRect(window, &r);
     int navW = navWidth(), bottom = px(56);
     auto s = searchRect();
-    int editH = (int)(ui::font::Text * style.s * 1.45f);
-    SetWindowPos(searchBox, nullptr, s.left + px(10), s.top + (s.bottom - s.top - editH) / 2, s.right - s.left - px(20), editH, SWP_NOZORDER | SWP_NOACTIVATE);
+    placeSearch();
     SetWindowPos(navView, nullptr, 0, s.bottom + px(8), navW, std::max(10L, r.bottom - (s.bottom + px(8)) - bottom), SWP_NOZORDER | SWP_NOACTIVATE);
     SetWindowPos(bodyView, nullptr, navW, 0, std::max(10L, r.right - navW), std::max(10L, r.bottom - footerHeight()), SWP_NOZORDER | SWP_NOACTIVATE);
     placeButton(AllSettings, px(12), r.bottom - bottom + px(10), navW - px(24), px(36), true);
@@ -758,8 +785,6 @@ void showPage(int next) {
     }
     SetWindowTextW(bodyView, (pageName(page) + L". " + (sectionOf(page) ? pick(sectionOf(page)->gives) : std::wstring())).c_str());
     pageAge = 99.f; // the page appears at once (the piece-by-piece fade-in was taken out: it showed late and lagged)
-    tileAge = page == WelcomePage && !ui::reducedMotion() ? 0.f : 99.f;
-    if (tileAge < 1.f) { lastFrame = 0; wake(); }
     startFade(from);
     rebuildNav();
     layoutBody();
@@ -794,6 +819,7 @@ void retheme() {
     controlFont = CreateFontW(-px(ui::font::Text), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                               CLEARTYPE_QUALITY, DEFAULT_PITCH, style.face.c_str());
     SendMessageW(searchBox, WM_SETFONT, (WPARAM)controlFont, TRUE);
+    placeSearch();
     loadValues();
     for (size_t j = 0; j < fields.size(); ++j) {
         auto label = settingTitle(*fields[j]) + L": " + (fields[j]->kind == preferences::Kind::Toggle ? (values[j] == L"1" ? pick(L"on", L"включено") : pick(L"off", L"выключено")) : shown(*fields[j], values[j]));
@@ -1021,17 +1047,17 @@ void command(int id) {
     }
     switch (id) {
         case FooterNext:
-            if (!sectionOf(page)) showPage(FirstSection);
+            if (auto action = pageAction()) { // the switch of the page, then the button becomes "Next"
+                for (size_t j = 0; j < fields.size(); ++j)
+                    if (fields[j]->section == action->section && fields[j]->key == action->key) writeSetting(j, L"1");
+                updateFooter();
+                InvalidateRect(buttons[FooterNext], nullptr, FALSE);
+            } else if (!sectionOf(page)) showPage(FirstSection);
             else if (page + 1 < pageCount()) showPage(page + 1);
             else requestClose();
             break;
         case FooterClose: requestClose(); break;
-        case FooterTile:
-            if (auto controller = FindWindowW(L"NotNow.Controller", nullptr)) PostMessageW(controller, EV_COMMAND, ToggleFloat, (LPARAM)window); // the window joins the layout
-            tileDone = true;
-            updateFooter();
-            break;
-        case FooterAll:
+        case PageSettings:
             if (auto s = sectionOf(page)) openSettings(s->settings);
             break;
         case AllSettings: openSettings(-1); break;
@@ -1045,34 +1071,27 @@ void drawScrollbar(const ui::Canvas& c, const RECT& view, int scroll, int conten
     float top = px(4) + (track - thumb) * scroll / std::max(1, content - (int)view.bottom);
     c.fill(D2D1::RectF((float)view.right - px(6), top, (float)view.right - px(2), top + thumb), 2.f, c.fg(.28f));
 }
+// A row of the page list: the same row as in the settings window (fill and a short accent bar on the chosen one, an accent-tinted plaque).
 void drawNavButton(const ui::Canvas& c, int p, D2D1_RECT_F full, const ui::State& state) {
-    auto box = ui::pressedBox(full, state.press(), style.s);
     bool active = p == page;
-    float chosen = navAmount[std::clamp(p, 0, 63)], amount = std::max(state.hot, chosen);
-    if (amount > .01f) c.fill(box, ui::radius::Row, c.fg(ui::alpha::Selection * amount));
-    if (chosen > .01f) c.stroke(box, ui::radius::Row, c.accent(.55f * chosen));
-    ui::pressShade(c, box, ui::radius::Row, state.press());
-    float pad = px(8), side = px(24);
-    RECT plate{(LONG)(box.left + pad), (LONG)((box.top + box.bottom - side) / 2), (LONG)(box.left + pad + side), (LONG)((box.top + box.bottom + side) / 2)};
-    COLORREF fill = look::plaque(style, p);
-    c.fill(render::rect(plate), 7.f, render::color(fill));
-    std::wstring code = p == WelcomePage ? L"\uE80F" : p == NewsPage ? L"\uE789" : sectionOf(p)->glyph;
-    if (iconsKnown) glyph(c, code, plate, 13, render::color(skin::onAccent(fill)));
-    else c.text(pageName(p).substr(0, 1), plate, ui::font::Label, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(fill)), DWRITE_TEXT_ALIGNMENT_CENTER);
-    bool tick = p >= FirstSection && (visited & (1u << (p - FirstSection)));
-    RECT text{plate.right + px(9), (LONG)box.top, (LONG)(box.right - px(26)), (LONG)box.bottom};
-    c.text(pageName(p), text, ui::font::Text, active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
-    RECT mark{(LONG)(box.right - px(28)), (LONG)box.top, (LONG)(box.right - px(8)), (LONG)box.bottom};
-    COLORREF ok = style.contrast ? style.fg : style.switchOn;
-    if (tick) {
-        if (iconsKnown) glyph(c, L"\uE73E", mark, 12, render::color(ok));
-        else {
-            float cx = (mark.left + mark.right) / 2.f, cy = (mark.top + mark.bottom) / 2.f;
-            c.line(D2D1::Point2F(cx - 4 * style.s, cy), D2D1::Point2F(cx - 1 * style.s, cy + 3 * style.s), render::color(ok), 1.8f * style.s);
-            c.line(D2D1::Point2F(cx - 1 * style.s, cy + 3 * style.s), D2D1::Point2F(cx + 4 * style.s, cy - 3 * style.s), render::color(ok), 1.8f * style.s);
-        }
-    } else if (p == NewsPage && unreadNews())
-        render::fillRound(c.rt, D2D1::RectF(mark.left + px(8), (float)(mark.top + mark.bottom) / 2 - px(4), mark.left + px(16), (float)(mark.top + mark.bottom) / 2 + px(4)), px(4), c.accent());
+    float plate = 26 * style.s, pad = style.px(ui::space::Medium);
+    ui::row(c, full, pageName(p), L"", nullptr, active, state, false, plate + pad);
+    auto box = ui::pressedBox(full, state.press(), style.s);
+    float cy = (box.top + box.bottom) / 2.f, left = box.left + pad;
+    auto square = D2D1::RectF(left, cy - plate / 2, left + plate, cy + plate / 2);
+    bool solid = style.filled(active); // clarity: the chosen row is a solid accent bar, its symbol is drawn in the on-accent colour
+    c.fill(square, ui::radius::Row, solid ? c.onAccent(ui::alpha::OnAccentTile) : c.accent(ui::alpha::Selection));
+    RECT inner{(LONG)square.left, (LONG)square.top, (LONG)square.right, (LONG)square.bottom};
+    D2D1_COLOR_F ink = solid ? c.onAccent() : c.accent();
+    std::wstring code = p == WelcomePage ? L"" : p == NewsPage ? L"" : sectionOf(p)->glyph;
+    if (iconsKnown && !code.empty()) render::text(c.rt, c.write, code, inner, iconFace.c_str(), 14 * style.s, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+    else render::text(c.rt, c.write, pageName(p).substr(0, 1), inner, style.face.c_str(), 12 * style.s, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+    if (active && !style.filled(true)) { // Windows 11: a short accent bar at the left edge of the chosen row
+        float bar = style.px(3), height = style.px(16), edge = box.left + style.px(1);
+        c.fill(D2D1::RectF(edge, cy - height / 2, edge + bar, cy + height / 2), 2, c.accent());
+    }
+    if (p == NewsPage && unreadNews())
+        render::fillRound(c.rt, D2D1::RectF(box.right - px(20), cy - px(4), box.right - px(12), cy + px(4)), px(4), c.accent());
     if (state.focus) c.stroke(box, ui::radius::Row, render::color(style.accent, .9f), 1.5f);
 }
 void drawSetting(const ui::Canvas& c, size_t j, D2D1_RECT_F box, const ui::State& state) {
@@ -1105,12 +1124,11 @@ void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus) {
     auto box = render::rect(bounds);
     c.fill(box, 0, render::color(isSetting(id) ? style.bg : style.chrome)); // the colour behind the control: a setting sits on a card, the rest on the window (a different one shows as a box around it)
     ui::FadeLayers layers(rt);
-    if (id == FooterTile && tileAge < 1.f) layers.row(ui::ease(std::clamp((tileAge - .35f) / .5f, 0.f, 1.f)), 0, 0); // the button comes in a moment after the page
-    else if (isSetting(id) && fade < .999f) layers.row(incoming(), 0, 0); // row() also sets the transform: only when there is something to fade
-    else if (isSetting(id) && pageAge < revealEnd) layers.row(ui::ease(std::clamp((pageAge - (revealEnd - .5f)) / .35f, 0.f, 1.f)), 0, 0); // the controls come in with the last pieces of their page
+    if ((isSetting(id) || id == PageSettings) && fade < .999f) layers.row(incoming(), 0, 0); // row() also sets the transform: only when there is something to fade
+    else if ((isSetting(id) || id == PageSettings) && pageAge < revealEnd) layers.row(ui::ease(std::clamp((pageAge - (revealEnd - .5f)) / .35f, 0.f, 1.f)), 0, 0); // the controls come in with the last pieces of their page
     if (id >= NavBase && id < NavBase + pageCount()) drawNavButton(c, id - NavBase, box, state);
     else if (isSetting(id)) drawSetting(c, id - SettingBase, box, state);
-    else ui::button(c, box, title(h), id == FooterTile || (id == FooterNext && !tileOffer()) ? ui::Kind::Primary : ui::Kind::Normal, state);
+    else ui::button(c, box, title(h), id == FooterNext ? ui::Kind::Primary : ui::Kind::Normal, state);
     layers.end();
 }
 void paintNav(ID2D1RenderTarget* rt) {
@@ -1120,7 +1138,7 @@ void paintNav(ID2D1RenderTarget* rt) {
     rt->Clear(render::color(style.chrome));
     for (auto& e : nav)
         if (e.page < 0)
-            c.text(e.text, RECT{px(18), e.y - navScroll, r.right - px(10), e.y - navScroll + e.h}, ui::font::Label, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.5f));
+            c.text(e.text, RECT{px(8) + (int)style.px(ui::space::Medium), e.y - navScroll, r.right - px(10), e.y - navScroll + e.h}, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(ui::alpha::TextDim));
     drawScrollbar(c, r, navScroll, navContent);
 }
 void paintBody(ID2D1RenderTarget* rt) {
@@ -1150,6 +1168,8 @@ void paintMain(ID2D1RenderTarget* rt) {
     rt->Clear(render::color(style.chrome));
     auto s = searchRect();
     ui::field(c, render::rect(s), GetFocus() == searchBox);
+    if (iconsKnown) // the magnifier left of the text, as in the settings window
+        render::text(c.rt, c.write, L"", RECT{s.left + px(6), s.top, s.left + px(34), s.bottom}, iconFace.c_str(), 13 * style.s, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_CENTER);
     c.fill(D2D1::RectF((float)navWidth() - 1, 0, (float)navWidth(), (float)r.bottom), 0, c.fg(ui::alpha::Border));
     int base = r.bottom - footerHeight(), left = navWidth() + px(24);
     ui::divider(c, (float)navWidth(), (float)r.right, (float)base);
@@ -1162,7 +1182,7 @@ void paintMain(ID2D1RenderTarget* rt) {
         note = pick(L"Changes apply at once.", L"Изменения применяются сразу.");
     if (!note.empty()) {
         RECT other{};
-        GetWindowRect(buttons[sectionOf(page) ? FooterAll : FooterClose], &other);
+        GetWindowRect(buttons[FooterClose], &other);
         MapWindowPoints(nullptr, window, (POINT*)&other, 2);
         c.text(note, RECT{left, base, other.left - px(12), r.bottom}, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, ink);
     }
@@ -1415,11 +1435,6 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             float dt = (float)std::clamp((now - (lastFrame ? lastFrame : now)) / 1000.0, 0.0, .05);
             lastFrame = now;
             bool red = ui::reducedMotion(), moving = false, redraw = false;
-            if (tileAge < 1.f) { // only the "Start tiling" button fades in (the pieces of the page appear at once: the fade-in of every piece was taken out)
-                tileAge += dt;
-                moving = true;
-                InvalidateRect(buttons[FooterTile], nullptr, FALSE);
-            }
             if (fade < 1.f) {
                 moving |= ui::approach(fade, 1.f, dt, ui::time::Slow);
                 redraw = true;
@@ -1532,7 +1547,7 @@ LRESULT CALLBACK searchProc(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR, DWORD_
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, ui::blend(style.field, style.fg, 50));
         auto cue = pick(L"Find a feature", L"Найти возможность");
-        DrawTextW(dc, cue.c_str(), -1, &r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+        DrawTextW(dc, cue.c_str(), -1, &r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
         ReleaseDC(w, dc);
     }
     return result;
@@ -1697,7 +1712,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     bodyView = CreateWindowExW(WS_EX_CONTROLPARENT, BodyClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 1, 1, window, nullptr, instance, nullptr);
     for (int p = 0; p < pageCount(); ++p) makeButton(navView, NavBase + p, instance);
     for (int j = 0; j < MaxSettings; ++j) makeButton(bodyView, SettingBase + j, instance);
-    for (int id : {FooterAll, FooterNext, FooterClose, AllSettings, FooterTile}) makeButton(window, id, instance);
+    for (int id : {FooterNext, FooterClose, AllSettings}) makeButton(window, id, instance);
+    makeButton(bodyView, PageSettings, instance);
+    SetWindowTextW(buttons[PageSettings], pick(L"Open the settings", L"Открыть настройки").c_str());
     SetWindowTextW(buttons[AllSettings], pick(L"All settings", L"Все настройки").c_str());
     MONITORINFO monitor{sizeof(monitor)};
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor);

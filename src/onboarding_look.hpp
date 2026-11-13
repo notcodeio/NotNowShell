@@ -42,19 +42,8 @@ inline void wrap(const ui::Canvas& c, const std::wstring& value, const RECT& r, 
     render::release(brush);
     render::release(format);
 }
-// The colour of a page's plaque: spread over the theme's own colours, one system colour in high contrast.
-inline COLORREF plaque(const ui::Style& st, int page) {
-    if (st.contrast) return st.accent;
-    const COLORREF palette[] = {st.accent,
-                                st.switchOn,
-                                st.warning,
-                                st.danger,
-                                ui::blend(st.accent, st.danger, 50),
-                                ui::blend(st.accent, st.switchOn, 50),
-                                ui::blend(st.warning, st.danger, 50),
-                                ui::blend(st.accent, st.fg, 60)};
-    return palette[(unsigned)std::max(page, 0) % 8];
-}
+// The colour of a page's plaque: the accent of the theme for every page, as in the settings window (no rainbow).
+inline COLORREF plaque(const ui::Style& st, int) { return st.accent; }
 
 // ---- keys -------------------------------------------------------------------------------------------------------------
 struct KeyRun {

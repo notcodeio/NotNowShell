@@ -186,13 +186,11 @@ Welcome to NotNow Shell	Welcome to NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.
 Start typing and find anything: programs, files and settings.	Start typing and find anything: programs, files and settings.
 Panel	Panel
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.
 Right-click → Edit panel	Right-click → Edit panel
 Themes	Themes
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Recolour everything in one click: ready-made themes or the colours of your wallpaper.
 Settings → Appearance	Settings → Appearance
 Always at hand	Always at hand
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.
 Find and start anything	Find and start anything
 WHAT NOTNOW CAN DO	WHAT NOTNOW CAN DO
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.
@@ -202,13 +200,11 @@ VERSION 	VERSION
 GESTURES	GESTURES
 KEYS	KEYS
 SETTINGS	SETTINGS
-All settings of this section…	All settings of this section…
 Start	Start
 Next: 	Next: 
 Done	Done
 Close	Close
 Start tiling	Start tiling
-All settings…	All settings…
 on	on
 off	off
 Material (wallpaper)	Material (wallpaper)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	Programs, workspaces, tray and 
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.
 Point at a button: a preview of the window opens above it.	Point at a button: a preview of the window opens above it.
 Click the button of the active window to minimize it.	Click the button of the active window to minimize it.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.
 Point at a button to see the window.	Point at a button to see the window.
 Windows of one program share a single button.	Windows of one program share a single button.
 A click on the button of the active window minimizes it.	A click on the button of the active window minimizes it.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	This is not a NotNow settings file
 Could not write the settings file	Could not write the settings file
 Help	Help
 Your settings	Your settings
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.
+YOUR PANEL, YOUR WAY	YOUR PANEL, YOUR WAY
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.
+Floating islands: the bar falls apart into separate floating plates.	Floating islands: the bar falls apart into separate floating plates.
+AI agents island: what your coding agents are doing; switch it on in the editor.	AI agents island: what your coding agents are doing; switch it on in the editor.
+Your own font and colours for the panel are in Settings → Panel.	Your own font and colours for the panel are in Settings → Panel.
+Off for now: turn it on with the button below or in Settings → Laboratory.	Off for now: turn it on with the button below or in Settings → Laboratory.
+Use NotNow screenshots	Use NotNow screenshots
+Turn on clipboard history	Turn on clipboard history

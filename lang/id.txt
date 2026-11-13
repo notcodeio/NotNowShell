@@ -186,13 +186,11 @@ Welcome to NotNow Shell	Selamat datang di NotNow Shell
 A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Shell yang menyesuaikan diri dengan Anda: jendela menempati posisinya sendiri, dan semua yang Anda butuhkan hanya sejauh satu tombol.
 Start typing and find anything: programs, files and settings.	Mulai mengetik dan temukan apa saja: program, file, dan pengaturan.
 Panel	Panel
-Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Panel Anda, aturan Anda. Pindahkan, regangkan, sembunyikan bagiannya. Ubah sesuka Anda.
 Right-click → Edit panel	Klik kanan → Edit panel
 Themes	Tema
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Warnai ulang semuanya dengan satu klik: tema siap pakai atau warna wallpaper Anda.
 Settings → Appearance	Pengaturan → Tampilan
 Always at hand	Selalu dalam jangkauan
-Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Pratinjau cepat: tekan Spasi pada file dan file itu langsung tampil.\nGunting: tangkapan layar, GIF, dan rekaman layar.\nPapan klip: semua yang Anda salin, di Win+V.
 Find and start anything	Temukan dan jalankan apa saja
 WHAT NOTNOW CAN DO	YANG BISA DILAKUKAN NOTNOW
 Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Panduan ini tidak mengubah file atau jendela Anda. Buka lagi dari menu panel atau dari Pengaturan, Tentang.
@@ -202,13 +200,11 @@ VERSION 	VERSI
 GESTURES	GESTUR
 KEYS	TOMBOL
 SETTINGS	PENGATURAN
-All settings of this section…	Semua pengaturan bagian ini…
 Start	Mulai
 Next: 	Berikutnya:
 Done	Selesai
 Close	Tutup
 Start tiling	Mulai tiling
-All settings…	Semua pengaturan…
 on	aktif
 off	nonaktif
 Material (wallpaper)	Material (wallpaper)
@@ -277,7 +273,6 @@ Programs, workspaces, tray and clock in one bar.	Program, ruang kerja, tray, dan
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panel menampilkan program yang berjalan dan disematkan, ruang kerja, dan tray. Arahkan kursor ke tombol program untuk melihat pratinjau langsung jendelanya; beberapa jendela dari satu program dapat berbagi satu tombol. Garis tipis di bawah tombol berarti program sedang sibuk. Panel dapat Anda atur sendiri: ukuran, sudut, transparansi, sisi layar, dan setiap bagiannya dapat diubah.
 Point at a button: a preview of the window opens above it.	Arahkan ke tombol: pratinjau jendela terbuka di atasnya.
 Click the button of the active window to minimize it.	Klik tombol jendela aktif untuk meminimalkannya.
-Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Klik kanan area kosong di panel dan pilih Edit panel: seret bagiannya, ubah tampilan, sisi layar, dan isi yang ditampilkan.
 Point at a button to see the window.	Arahkan ke tombol untuk melihat jendela.
 Windows of one program share a single button.	Jendela dari satu program berbagi satu tombol.
 A click on the button of the active window minimizes it.	Klik pada tombol jendela aktif akan meminimalkannya.
@@ -1277,3 +1272,15 @@ This is not a NotNow settings file	Ini bukan file pengaturan NotNow
 Could not write the settings file	Tidak dapat menulis file pengaturan
 Help	Bantuan
 Your settings	Pengaturan Anda
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.	Pratinjau cepat: tekan Spasi pada file dan file itu langsung tampil.\nGunting: tangkapan layar, GIF, dan rekaman layar.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panelmu, aturanmu: pindahkan ke tepi mana pun, regangkan, sembunyikan ikon, kelompokkan menjadi pulau, pilih font dan warna sendiri.
+YOUR PANEL, YOUR WAY	PANELMU, CARAMU
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klik kanan di area kosong panel lalu pilih “Edit panel”. Semua di bawah dilakukan di sana dan hasilnya langsung terlihat.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Pindahkan panel ke tepi layar mana pun, regangkan sepanjang tepi atau sesuaikan dengan isinya, atur jarak dari tepi.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Seret bagian di sepanjang bilah (logo, desktop, program, baki, jam) dan klik satu bagian untuk menyembunyikan atau menampilkannya.
+Floating islands: the bar falls apart into separate floating plates.	Pulau melayang: bilah terpecah menjadi pelat melayang yang terpisah.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Pulau agen AI: apa yang dikerjakan agenmu; aktifkan di editor.
+Your own font and colours for the panel are in Settings → Panel.	Font dan warna panel sendiri ada di Pengaturan → Panel.
+Off for now: turn it on with the button below or in Settings → Laboratory.	Saat ini mati: aktifkan dengan tombol di bawah atau di Pengaturan → Laboratorium.
+Use NotNow screenshots	Pakai tangkapan layar NotNow
+Turn on clipboard history	Aktifkan riwayat papan klip
