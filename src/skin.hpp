@@ -204,6 +204,12 @@ inline Seed seedFromPixels(const uint32_t* bgra, int w, int h) {
     seed.valid = true;
     return seed;
 }
+// `[appearance] accentFrom=wallpaper` (13.11.2026): any palette keeps its surfaces and text, the accent takes the hue of the
+// wallpaper, as light or dark as the background needs, and reads at 4.8:1 on it like the accent of `material`.
+inline COLORREF wallpaperAccent(const Seed& seed, COLORREF bg) {
+    float chroma = std::clamp(seed.chroma * 1.1f, 0.08f, 0.17f);
+    return withContrast(fromLchClamped(isLight(bg) ? 0.52f : 0.78f, chroma, seed.hue), bg, 4.8f);
+}
 // ---- Settings -------------------------------------------------------------------------------------------------
 inline std::wstring cachePath() {
     wchar_t base[MAX_PATH]{};

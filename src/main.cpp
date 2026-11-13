@@ -304,11 +304,12 @@ static int seedSpace = 0; // the workspace on screen (EV_STATUS): its own wallpa
 static int lastLight = -1; // the app mode the windows were last coloured for (-1: the theme does not follow it)
 static bool refreshThemeSeed() {
     auto palette = ini(configPath.c_str(), L"appearance", L"palette", L"custom");
+    bool accent = ini(configPath.c_str(), L"appearance", L"accentFrom", L"theme") == L"wallpaper"; // any palette, accent from the wallpaper
     if (!skin::followsAppMode(palette)) {
         lastLight = -1;
-        return false;
+        return accent && wallpaperseed::refresh(configPath.c_str(), seedSpace);
     }
-    bool changed = palette == L"material" && wallpaperseed::refresh(configPath.c_str(), seedSpace); // clarity only follows the app mode
+    bool changed = (palette == L"material" || accent) && wallpaperseed::refresh(configPath.c_str(), seedSpace); // clarity only follows the app mode
     int light = skin::appsUseLight() ? 1 : 0;
     if (lastLight >= 0 && lastLight != light) changed = true;
     lastLight = light;
@@ -821,7 +822,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             // Another workspace with its own wallpaper: `material` colours follow it once the switching settles (timer 4).
             if (m == EV_STATUS && (int)a != seedSpace) {
                 seedSpace = (int)a;
-                if (ini(configPath.c_str(), L"appearance", L"palette", L"custom") == L"material") SetTimer(w, 4, 400, nullptr);
+                if (ini(configPath.c_str(), L"appearance", L"palette", L"custom") == L"material" ||
+                    ini(configPath.c_str(), L"appearance", L"accentFrom", L"theme") == L"wallpaper")
+                    SetTimer(w, 4, 400, nullptr);
             }
             return 0;
         case EV_LAUNCH_FAILED: // the launch worker already showed the box; only the error code arrives here

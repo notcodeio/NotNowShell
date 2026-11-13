@@ -162,7 +162,12 @@ inline int number(const wchar_t* f, const wchar_t* s, const wchar_t* k, int d, i
 }
 inline COLORREF color(const wchar_t* f, const wchar_t* key, const wchar_t* def) {
     skin::Palette palette; // `palette=light` and `palette=material` supply the four base colours themselves
-    if (skin::resolve(ini(f, L"appearance", L"palette", L"custom"), palette)) {
+    auto name = ini(f, L"appearance", L"palette", L"custom");
+    if (!wcscmp(key, L"accent") && name != L"material" && ini(f, L"appearance", L"accentFrom", L"theme") == L"wallpaper") {
+        auto seed = skin::readSeed(); // the hue the core takes from the wallpaper on screen (main.cpp refreshThemeSeed)
+        if (seed.valid) return skin::wallpaperAccent(seed, color(f, L"background", L"181B24"));
+    }
+    if (skin::resolve(name, palette)) {
         if (!wcscmp(key, L"background")) return palette.bg;
         if (!wcscmp(key, L"foreground")) return palette.fg;
         if (!wcscmp(key, L"accent")) return palette.accent;

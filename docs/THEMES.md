@@ -29,9 +29,9 @@ tags=dark,glass,round            ; words for the gallery and the Workshop (lower
 license=CC BY 4.0                ; optional, shown in the gallery; none = the Steam Workshop agreement applies
 requires=0.9                     ; optional: the oldest NotNow that understands it; older ones show "needs NotNow 0.9 or newer"
 
-[colors]    palette background foreground accent muted danger warning
+[colors]    palette background foreground accent muted danger warning accentFrom=theme|wallpaper ; wallpaper: any palette, the accent takes the wallpaper hue
 [fonts]     ui mono
-[surfaces]  glass popupOpacity settingsOpacity
+[surfaces]  glass popupOpacity settingsOpacity radius=8   ; radius 0-16: corners of cards, buttons, menus and our windows (0 square)
 [panel]     position height margin radius opacity length lengthPercent align order hidden zones islands
             titleWidth titleColor logoText logoPos logoIcon logoImage=logo.png clockSeconds clockDate clockColor clock12Hour
             spaces=numbers|dots|pills|labels  spaceLabels=W,C,一   ; how the desktops look on the bar; labels: up to 2 characters each
@@ -39,6 +39,7 @@ requires=0.9                     ; optional: the oldest NotNow that understands 
 [windows]   corners inactiveOpacity gap border borderWidth
             borderColor=FF2D95 borderColor2=27C8FF borderAngle=45   ; frame of the window in front: own colour (empty = accent), a gradient, its direction (0 left to right, 90 top to bottom)
 [wallpaper] default=wall.jpg fit desktop1=one.jpg ... desktop9=nine.jpg
+[motion]    speed=calm|normal|snappy           ; every animation and the tiling glide (x1.35 / x1 / x0.7); "no animations" stays the user's
 ```
 A theme's wallpaper is one whole: when a pack names any picture, the desktops it gives no picture lose the user's own one, so nothing hides the theme's wallpaper (the wallpaper lock keeps all of them). All pictures of one pack together may be at most 256 MB. "Create your own theme" with the wallpaper ticked copies the picture of every desktop that has its own (`wallpaper-3.jpg`).
 Every name stands for one key of format 1 (`[panel] height` = `[appearance] panelHeight`, `[windows] border` = `[windows] activeBorder`, `[panel] clockSeconds` = `[clock] seconds`; the full table is `themepack::v2Keys()` in `src/theme_pack.hpp`) and is checked by the same rules. In a format 2 file the format 1 sections (`[appearance]`...) are ignored.

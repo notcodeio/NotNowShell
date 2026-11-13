@@ -645,7 +645,7 @@ static bool createWindow(const wchar_t* config) {
     pump.start(window, FrameMsg);
     if (!glassOn) SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
     // Windows 11 rounds the corners and draws a soft shadow; earlier versions ignore these attributes.
-    DWORD corner = 2; // DWMWCP_ROUND
+    DWORD corner = ui::radius::windowCorners(); // as round as the cards inside ([appearance] cornerRadius)
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     fontFace = ini(config, L"appearance", L"font", L"Segoe UI");
     monoFont = monoFontName(config);

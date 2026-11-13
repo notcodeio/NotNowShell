@@ -2066,6 +2066,7 @@ static void configure() {
     gap = number(h->config, L"windows", L"gap", 10, 0, 100);
     tileMotionOn = ini(h->config, L"windows", L"motion", L"system") != L"off";
     tileMotionLimit = number(h->config, L"windows", L"motionLimit", motion::DefaultLimit, 0, 128);
+    motion::useSpeed(ini(h->config, L"appearance", L"motionSpeed", L"normal")); // the tiling glide follows motionSpeed too
     if (!tileMotionOn) {
         tileGlide.clear(); tilePump.enable(false); KillTimer(sink, TileTimer);
         if (tileOverlaysHidden && host.window) { // no tick will come to show the active-window frame again

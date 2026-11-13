@@ -107,6 +107,9 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/muted", {L"Muted text", L"Приглушённый текст"}},
         {L"windows/workspaces", {L"Desktops", L"Рабочих столов"}},
         {L"windows/borderWidth", {L"Frame thickness", L"Толщина рамки"}},
+        {L"appearance/accentFrom", {L"Accent colour", L"Цвет акцента"}},
+        {L"appearance/cornerRadius", {L"Corner rounding of menus, buttons and cards (0 = square)", L"Скругление меню, кнопок и карточек (0 — острые)"}},
+        {L"appearance/motionSpeed", {L"Animation speed", L"Скорость анимаций"}},
         {L"appearance/panelSpaces", {L"Desktops on the panel", L"Рабочие столы на панели"}},
         {L"appearance/panelSpaceLabels", {L"Desktop labels, comma separated (up to 2 characters each)", L"Подписи столов через запятую (до 2 знаков)"}},
         {L"windows/borderColor", {L"Frame colour (empty = accent)", L"Цвет рамки (пусто — акцент)"}},
@@ -291,6 +294,10 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"appearance" && field.key == L"panelAlign")
         return value == L"start" ? tr::pick(L"At the start of the edge", L"В начале края")
                : value == L"end" ? tr::pick(L"At the end of the edge", L"В конце края") : tr::pick(L"In the middle", L"По центру");
+    if (field.section == L"appearance" && field.key == L"accentFrom") // skin::wallpaperAccent
+        return value == L"wallpaper" ? tr::pick(L"From the wallpaper", L"Из обоев") : tr::pick(L"From the theme", L"Из темы");
+    if (field.section == L"appearance" && field.key == L"motionSpeed") // motion::useSpeed
+        return value == L"calm" ? tr::pick(L"Calm", L"Спокойно") : value == L"snappy" ? tr::pick(L"Snappy", L"Быстро") : tr::pick(L"Normal", L"Обычно");
     if (field.section == L"appearance" && field.key == L"panelSpaces") // panel_spaces.hpp
         return value == L"dots" ? tr::pick(L"Dots", L"Точки") : value == L"pills" ? tr::pick(L"Dots, the current one long", L"Точки, текущий — длинный")
                : value == L"labels" ? tr::pick(L"My labels", L"Свои подписи") : tr::pick(L"Numbers", L"Цифры");

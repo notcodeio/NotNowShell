@@ -9,6 +9,7 @@
 #include <cmath>
 #include <climits>
 #include <cstdint>
+#include <string>
 #include <vector>
 #include <windows.h>
 
@@ -27,8 +28,11 @@ inline bool reducedMotion() {
     return reduced;
 }
 // ---- Speeds (seconds) -----------------------------------------------------------------------------------------
-constexpr float Fast = .12f, Base = .18f, Slow = .24f; // hover, open, large moves
-constexpr float Open = Base, Close = Fast;
+// `[appearance] motionSpeed=calm|normal|snappy` (13.11.2026, customization plan item 10) scales the three speeds and the
+// tiling glide (useSpeed, called by ui::follow and the windows module); press feedback and the wallpaper fade keep theirs.
+// Per module (inline variables of a header, like ui::radius): each one sets them from the INI on start and on reload.
+inline float Fast = .12f, Base = .18f, Slow = .24f; // hover, open, large moves
+inline float Open = Base, Close = Fast;
 constexpr float WallpaperFade = .14f; // crossfade when the workspace changes
 // ---- Curve ----------------------------------------------------------------------------------------------------
 inline float ease(float t) {
@@ -144,7 +148,14 @@ struct DirectedSlide {
 };
 
 // ---- Tiling ---------------------------------------------------------------------------------------------------
-constexpr double TileMinMs = 120, TileMaxMs = 180;
+inline double TileMinMs = 120, TileMaxMs = 180;
+inline float speedFactor(const std::wstring& name) { return name == L"calm" ? 1.35f : name == L"snappy" ? .7f : 1.f; }
+inline void useSpeed(const std::wstring& name) {
+    float k = speedFactor(name);
+    Fast = .12f * k, Base = .18f * k, Slow = .24f * k;
+    Open = Base, Close = Fast;
+    TileMinMs = 120 * k, TileMaxMs = 180 * k;
+}
 constexpr int DefaultLimit = 64;    // animate a whole layout; an explicit lower motionLimit remains supported
 constexpr int NoticeablePx = 3;     // a move shorter than this on every edge is not worth animating
 struct Edges {

@@ -496,7 +496,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     panelWidth = (int)lround(px(baseDp) * zoom);
     state.lang = ini(configPath.c_str(), L"keyboard", L"layout", tr::russian() ? L"ru" : L"en") == L"en" ? osk::Lang::En : osk::Lang::Ru;
     relayout();
-    DWORD corner = 2; // DWMWCP_ROUND
+    DWORD corner = ui::radius::windowCorners(); // as round as the cards inside ([appearance] cornerRadius)
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
     DwmSetWindowAttribute(window, 34, &border, sizeof(border));
