@@ -29,6 +29,7 @@
 #include "../src/toast_model.hpp"
 #include "motion_tests.hpp"
 #include "media_tests.hpp"
+#include "agents_shelf_tests.hpp"
 #include "safe_mode_tests.hpp"
 #include "snap_tests.hpp"
 #include "theme_pack_tests.hpp"
@@ -1671,6 +1672,7 @@ int main() {
                   preferences::valid(field,L"128") && !preferences::valid(field,L"129"),
               "gliding preferences agree with the runtime cohort budget and upper bound");
     runMediaTests(check);
+    runAgentsShelfTests(check);
     runSafeModeTests(check);
     runSnapTests(check);
     runThemePackTests(check);

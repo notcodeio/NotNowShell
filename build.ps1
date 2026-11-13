@@ -50,6 +50,10 @@ try {
     & $Compiler c++ @common src/overview.cpp assets/icons/NotNowOverview.rc -o "$out\NotNowOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     & $Compiler c++ @common src/clip.cpp assets/icons/NotNowClip.rc -o "$out\NotNowClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'Window overview build failed' }
+    & $Compiler c++ @common src/shelf.cpp -o "$out\NotNowShelf.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    if ($LASTEXITCODE) { throw 'File shelf build failed' }
+    & $Compiler c++ @common src/agent.cpp -o "$out\NotNowAgent.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
+    if ($LASTEXITCODE) { throw 'AI agent hook build failed' }
     & $Compiler c++ @common src/keyboard.cpp assets/icons/NotNowKeys.rc -o "$out\NotNowKeys.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'On-screen keyboard build failed' }
     & $Compiler c++ @common src/peek.cpp assets/icons/NotNowPeek.rc -o "$out\NotNowPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmf

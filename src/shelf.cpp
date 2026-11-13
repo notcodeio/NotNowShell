@@ -1,0 +1,613 @@
+#include <winsock2.h>
+#include "common.hpp"
+#include "strings.hpp"
+#include "ui_kit.hpp"
+#include "ui_icons.hpp"
+#include "vsync.hpp"
+#include "crash_handler.hpp"
+#include "shelf_model.hpp"
+#include <shellapi.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+// File shelf (NotNowShelf.exe). The tray module starts it while `[shelf] enabled=1` and closes it with the core.
+//  * While the left button is held and the pointer moves (any drag), a thin, almost invisible strip appears on the right
+//    edge of the screen (the left one when the panel is on the right). A drag that reaches it slides the card out.
+//  * Files dropped on the card stay on the shelf (as references: nothing is copied or moved). The panel shows an icon
+//    with their number (window property `NotNow.Shelf.Count`); a click on it opens the card (WM_APP+1, x/y anchor).
+//  * A row, or the "drag all" handle in the header, is dragged out into any program; files delivered leave the shelf.
+// Nothing is polled while no button is held but one cheap key-state read every 60 ms; nothing shows over a fullscreen game.
+static std::wstring configPath;
+static HWND card = nullptr, strip = nullptr;
+static DWORD parentPid = 0;
+static std::vector<std::wstring> items;
+static ui::Style style;
+static render::Device device;
+static render::HwndTarget target;
+static vsync::Pump frames;
+static int dpi = 96;
+static bool leftEdge = false;
+static bool shown = false, closing = false, dropHover = false, draggingOut = false;
+static double openedAt = 0, closingAt = 0, lastTick = 0, leftAt = 0;
+static POINT downAt{};
+static bool buttonWasDown = false, dragSeen = false;
+static int hoverRow = -1, hoverPart = -1; // part: -1 nothing, 0 row, 1 remove, 2 clear, 3 drag all
+static int pressRow = -1, pressPart = -1;
+static std::vector<float> hot;
+static float clearHot = 0, allHot = 0;
+static bool dropDone = false; // files came in: the card goes once the pointer leaves it
+static bool byDrag = false;   // opened by a drag at the edge (goes by itself) or from the panel icon (stays until a click elsewhere)
+enum : UINT_PTR { PollTimer = 1, AnimTimer = 2 };
+constexpr int CardW = 320, HeaderH = 56, RowDip = 46, FooterH = 42, MaxRows = 7, EmptyH = 110;
+static int px(int n) { return MulDiv(n, dpi, 96); }
+static double nowMs() { return vsync::nowMs(); }
+static int listHeight() { return items.empty() ? px(EmptyH) : px(RowDip) * std::min<int>((int)items.size(), MaxRows); }
+static int cardHeight() { return px(HeaderH) + listHeight() + (items.empty() ? 0 : px(FooterH)); } // an empty shelf has no footer
+static void publishCount() { SetPropW(card, L"NotNow.Shelf.Count", (HANDLE)(INT_PTR)items.size()); }
+static void wake() {
+    if (!frames.running()) frames.start(card, WM_TIMER, AnimTimer);
+    frames.enable(true);
+}
+static bool fullscreenInFront() {
+    QUERY_USER_NOTIFICATION_STATE state{};
+    return SUCCEEDED(SHQueryUserNotificationState(&state)) && (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_BUSY || state == QUNS_PRESENTATION_MODE);
+}
+static void dropMissing() {
+    items.erase(std::remove_if(items.begin(), items.end(), [](const std::wstring& p) { return GetFileAttributesW(p.c_str()) == INVALID_FILE_ATTRIBUTES; }), items.end());
+    publishCount();
+}
+// ---- Placement --------------------------------------------------------------------------------------------------------
+static RECT placeAt(POINT at, bool anchored) {
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST), &mi);
+    int w = px(CardW), h = cardHeight();
+    if (!anchored) return shelf::card(mi.rcWork, leftEdge, at.y, w, h, px(12));
+    // from the panel icon: under (or above, beside) it, as the other flyouts
+    auto edge = ini(configPath.c_str(), L"appearance", L"panelPosition", L"top");
+    int x = std::clamp((int)at.x - w / 2, (int)mi.rcWork.left + px(12), (int)mi.rcWork.right - w - px(12));
+    int y = !_wcsicmp(edge.c_str(), L"bottom") ? (int)mi.rcWork.bottom - h - px(8) : (int)mi.rcWork.top + px(8);
+    int sideY = std::clamp((int)at.y - h / 2, (int)mi.rcWork.top + px(8), std::max((int)mi.rcWork.top + px(8), (int)mi.rcWork.bottom - h - px(8)));
+    if (!_wcsicmp(edge.c_str(), L"left")) x = mi.rcWork.left + px(8), y = sideY;
+    if (!_wcsicmp(edge.c_str(), L"right")) x = mi.rcWork.right - w - px(8), y = sideY;
+    return {x, y, x + w, y + h};
+}
+static RECT restRect{};
+static float visibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
+static void applyFrame() {
+    float v = std::clamp(visibility(), 0.f, 1.f);
+    int slide = (int)lroundf((1.f - ui::ease(v)) * px(24)) * (leftEdge ? -1 : 1);
+    SetWindowPos(card, HWND_TOPMOST, restRect.left + slide, restRect.top, restRect.right - restRect.left, cardHeight(), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetLayeredWindowAttributes(card, 0, (BYTE)lroundf(v * 255.f), LWA_ALPHA);
+}
+static void open(POINT at, bool anchored) {
+    dpi = GetDpiForWindow(card);
+    style.init(configPath.c_str(), dpi);
+    tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    dropMissing();
+    restRect = placeAt(at, anchored);
+    if (!shown || closing) {
+        openedAt = ui::reducedMotion() ? nowMs() - 1000 : nowMs();
+        closing = false;
+    }
+    shown = true;
+    byDrag = !anchored;
+    dropDone = false;
+    leftAt = 0;
+    hot.assign(items.size(), 0.f);
+    applyFrame();
+    InvalidateRect(card, nullptr, FALSE);
+    wake();
+}
+static void startClose() {
+    if (!shown || closing) return;
+    closing = true;
+    closingAt = ui::reducedMotion() ? nowMs() - 1000 : nowMs();
+    wake();
+}
+static void relayout() {
+    hot.resize(items.size(), 0.f);
+    publishCount();
+    if (shown) {
+        RECT r = restRect;
+        r.bottom = r.top + cardHeight();
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(MonitorFromRect(&restRect, MONITOR_DEFAULTTONEAREST), &mi);
+        if (r.bottom > mi.rcWork.bottom - px(8)) OffsetRect(&r, 0, mi.rcWork.bottom - px(8) - r.bottom);
+        restRect = r;
+        applyFrame();
+    }
+    InvalidateRect(card, nullptr, FALSE);
+    wake();
+}
+// ---- Hit testing ------------------------------------------------------------------------------------------------------
+static RECT rowRect(int k) { return {px(8), px(HeaderH) + k * px(RowDip), px(CardW) - px(8), px(HeaderH) + (k + 1) * px(RowDip)}; }
+static RECT removeRect(int k) {
+    auto r = rowRect(k);
+    int cy = (r.top + r.bottom) / 2;
+    return {r.right - px(36), cy - px(14), r.right - px(8), cy + px(14)};
+}
+static RECT clearRect() {
+    int top = px(HeaderH) + listHeight();
+    return {px(CardW) - px(120), top, px(CardW) - px(10), top + px(FooterH)};
+}
+static RECT allRect() { return {px(CardW) - px(134), px(12), px(CardW) - px(12), px(44)}; }
+static bool inside(const RECT& r, POINT p) { return PtInRect(&r, p) != FALSE; }
+static void hitTest(int x, int y, int& row, int& part) {
+    row = -1;
+    part = -1;
+    POINT p{x, y};
+    if (!items.empty() && inside(clearRect(), p)) {
+        part = 2;
+        return;
+    }
+    if (!items.empty() && inside(allRect(), p)) {
+        part = 3;
+        return;
+    }
+    for (int k = 0; k < (int)items.size() && k < MaxRows; ++k)
+        if (inside(rowRect(k), p)) {
+            row = k;
+            part = inside(removeRect(k), p) ? 1 : 0;
+            return;
+        }
+}
+// ---- Drawing ----------------------------------------------------------------------------------------------------------
+static void glyph(const ui::Canvas& c, wchar_t code, float cx, float cy, float size, D2D1_COLOR_F ink) {
+    const wchar_t* face = ui::icons::family(c.write);
+    if (!face) return;
+    float half = size * 1.3f;
+    RECT box{(LONG)lroundf(cx - half), (LONG)lroundf(cy - half), (LONG)lroundf(cx + half), (LONG)lroundf(cy + half)};
+    render::text(c.rt, c.write, std::wstring(1, code), box, face, size, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+}
+static wchar_t kindGlyph(int kind) {
+    static const wchar_t glyphs[] = {0xE8A5, 0xE8B7, 0xEB9F, 0xE8B2, 0xF012, 0xE8A5};
+    return glyphs[std::clamp(kind, 0, 5)];
+}
+static void draw() {
+    auto rt = target.begin(device, card);
+    if (!rt) return;
+    RECT r;
+    GetClientRect(card, &r);
+    ui::Canvas c{rt, device.write, style};
+    float s = style.s;
+    rt->Clear(render::color(style.bg));
+    ui::card(c, render::rect(r));
+    if (dropHover) { // a drag over the card: an accent frame says "let go here"
+        ID2D1SolidColorBrush* frame = nullptr;
+        rt->CreateSolidColorBrush(c.accent(), &frame);
+        if (frame)
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(2 * s, 2 * s, r.right - 2 * s, r.bottom - 2 * s), ui::radius::Base * s, ui::radius::Base * s), frame,
+                                     2 * s);
+        render::release(frame);
+    }
+    RECT title{px(18), px(8), r.right - px(140), px(32)};
+    c.text(tr::pick(L"Shelf", L"Полка"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    RECT sub{px(18), px(30), r.right - px(140), px(50)};
+    c.text(items.empty() ? std::wstring(tr::pick(L"Drop files here", L"Бросьте сюда файлы")) : shelf::countText(items.size(), tr::russian()), sub,
+           ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+    if (!items.empty()) { // the "drag all" handle
+        auto box = allRect();
+        auto f = D2D1::RectF((float)box.left, (float)box.top, (float)box.right, (float)box.bottom);
+        c.fill(f, ui::radius::Base, c.fg(.06f + ui::alpha::Hover * allHot));
+        glyph(c, 0xE759, f.left + px(16), (f.top + f.bottom) / 2, 13 * s, c.fg(.8f));
+        RECT label{(LONG)f.left + px(28), (LONG)f.top, (LONG)f.right - px(6), (LONG)f.bottom};
+        c.text(tr::pick(L"Drag all", L"Тащить все"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    ui::divider(c, 0, (float)r.right, (float)px(HeaderH) - 1);
+    if (items.empty()) {
+        float cx = r.right / 2.f, top = (float)px(HeaderH);
+        glyph(c, 0xE896, cx, top + px(36), 22 * s, dropHover ? c.accent() : c.fg(.45f));
+        RECT hint{px(16), (LONG)top + px(62), r.right - px(16), (LONG)top + px(96)};
+        c.text(tr::pick(L"The files stay where they are", L"Файлы останутся на своих местах"), hint,
+               ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    for (int k = 0; k < (int)items.size() && k < MaxRows; ++k) {
+        auto row = rowRect(k);
+        float amount = k < (int)hot.size() ? hot[k] : 0.f;
+        auto box = D2D1::RectF((float)row.left, (float)row.top + 2, (float)row.right, (float)row.bottom - 2);
+        if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Hover * amount));
+        auto& path = items[k];
+        DWORD attr = GetFileAttributesW(path.c_str());
+        int kind = shelf::kindOf(path, attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY));
+        float cy = (box.top + box.bottom) / 2, tx = box.left + px(8);
+        auto tile = D2D1::RectF(tx, cy - px(15), tx + px(30), cy + px(15));
+        c.fill(tile, ui::radius::Base, c.accent(.16f));
+        glyph(c, kindGlyph(kind), tx + px(15), cy, 15 * s, c.accent());
+        float right = box.right - px(amount > .3f ? 44 : 10);
+        RECT name{(LONG)(tx + px(40)), (LONG)box.top + px(4), (LONG)right, (LONG)cy + px(2)};
+        RECT where{(LONG)(tx + px(40)), (LONG)cy, (LONG)right, (LONG)box.bottom - px(4)};
+        c.text(shelf::nameOf(path), name, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+        c.text(shelf::folderOf(path), where, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
+        if (amount > .3f) {
+            auto x = removeRect(k);
+            auto xb = D2D1::RectF((float)x.left, (float)x.top, (float)x.right, (float)x.bottom);
+            if (hoverRow == k && hoverPart == 1) c.fill(xb, ui::radius::Base, c.fg(ui::alpha::Hover));
+            glyph(c, 0xE711, (xb.left + xb.right) / 2, (xb.top + xb.bottom) / 2, 12 * s, c.fg(.75f * amount));
+        }
+    }
+    float footerTop = (float)(px(HeaderH) + listHeight());
+    if (!items.empty()) ui::divider(c, 0, (float)r.right, footerTop);
+    RECT more{px(18), (LONG)footerTop, r.right - px(110), (LONG)footerTop + px(FooterH)};
+    if ((int)items.size() > MaxRows)
+        c.text(L"+" + std::to_wstring(items.size() - MaxRows) + tr::pick(L" more", L" ещё"), more, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
+    else if (!items.empty())
+        c.text(tr::pick(L"Drag a row into any program", L"Тяните строку в любую программу"), more, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.45f));
+    auto cr = clearRect();
+    if (!items.empty() && clearHot > .01f) {
+        float w = ui::measure(c.write, tr::pick(L"Clear", L"Очистить"), style.face, ui::font::Caption * s), mid = (cr.top + cr.bottom) / 2.f;
+        c.fill(D2D1::RectF(cr.right - w - px(10), mid - px(13), (float)cr.right + px(4), mid + px(13)), ui::radius::Base, c.fg(ui::alpha::Hover * clearHot));
+    }
+    RECT clearText{cr.left, cr.top, cr.right - px(4), cr.bottom};
+    if (!items.empty())
+        c.text(tr::pick(L"Clear", L"Очистить"), clearText, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.85f + .15f * clearHot), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    target.end();
+}
+static void step() {
+    double now = nowMs();
+    float dt = lastTick ? (float)std::min((now - lastTick) / 1000.0, .05) : .016f;
+    lastTick = now;
+    bool busy = shown && ui::popupMoving(openedAt, closingAt, closing, now);
+    for (size_t k = 0; k < hot.size(); ++k) busy |= ui::approach(hot[k], (int)k == hoverRow ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(clearHot, hoverPart == 2 ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(allHot, hoverPart == 3 ? 1.f : 0.f, dt, ui::time::Hover);
+    if (shown) applyFrame();
+    if (closing && visibility() <= 0.f) {
+        shown = closing = false;
+        ShowWindow(card, SW_HIDE);
+        busy = false;
+    }
+    if (shown) draw();
+    if (!busy) {
+        frames.enable(false);
+        lastTick = 0;
+    }
+}
+// ---- Drag and drop ----------------------------------------------------------------------------------------------------
+static std::vector<std::wstring> pathsOf(IDataObject* data) {
+    std::vector<std::wstring> paths;
+    FORMATETC format{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM medium{};
+    if (FAILED(data->GetData(&format, &medium))) return paths;
+    auto drop = (HDROP)GlobalLock(medium.hGlobal);
+    if (drop) {
+        UINT n = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+        for (UINT k = 0; k < n; ++k) {
+            UINT len = DragQueryFileW(drop, k, nullptr, 0);
+            std::wstring p(len, L'\0');
+            DragQueryFileW(drop, k, p.data(), len + 1);
+            paths.push_back(p);
+        }
+        GlobalUnlock(medium.hGlobal);
+    }
+    ReleaseStgMedium(&medium);
+    return paths;
+}
+static bool hasFiles(IDataObject* data) {
+    FORMATETC format{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    return SUCCEEDED(data->QueryGetData(&format));
+}
+// One drop target class for the strip and the card. The effect offered is "copy": the source never deletes anything.
+struct Target final : IDropTarget {
+    LONG refs = 1;
+    bool isStrip;
+    bool accepts = false;
+    explicit Target(bool strip) : isStrip(strip) {}
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        if (id == IID_IUnknown || id == IID_IDropTarget) {
+            *out = this;
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        auto n = InterlockedDecrement(&refs);
+        if (!n) delete this;
+        return n;
+    }
+    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data, DWORD, POINTL at, DWORD* effect) override {
+        accepts = !draggingOut && hasFiles(data);
+        *effect = accepts ? DROPEFFECT_COPY : DROPEFFECT_NONE;
+        if (!accepts) return S_OK;
+        if (isStrip) open(POINT{at.x, at.y}, false); // the drag reached the edge: the card slides out beside the pointer
+        else {
+            dropHover = true;
+            leftAt = 0;
+            InvalidateRect(card, nullptr, FALSE);
+            wake();
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL, DWORD* effect) override {
+        *effect = accepts ? DROPEFFECT_COPY : DROPEFFECT_NONE;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE DragLeave() override {
+        if (!isStrip) {
+            dropHover = false;
+            leftAt = nowMs();
+            InvalidateRect(card, nullptr, FALSE);
+            wake();
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE Drop(IDataObject* data, DWORD, POINTL at, DWORD* effect) override {
+        *effect = DROPEFFECT_NONE;
+        dropHover = false;
+        if (!accepts) return S_OK;
+        shelf::add(items, pathsOf(data));
+        *effect = DROPEFFECT_COPY;
+        if (isStrip) open(POINT{at.x, at.y}, false);
+        dropDone = true;
+        leftAt = 0;
+        relayout();
+        return S_OK;
+    }
+};
+struct Source final : IDropSource {
+    LONG refs = 1;
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        if (id == IID_IUnknown || id == IID_IDropSource) {
+            *out = this;
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        auto n = InterlockedDecrement(&refs);
+        if (!n) delete this;
+        return n;
+    }
+    HRESULT STDMETHODCALLTYPE QueryContinueDrag(BOOL escape, DWORD keys) override {
+        if (escape) return DRAGDROP_S_CANCEL;
+        if (!(keys & MK_LBUTTON)) return DRAGDROP_S_DROP;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GiveFeedback(DWORD) override { return DRAGDROP_S_USEDEFAULTCURSORS; }
+};
+// Drags `paths` out of the shelf (files of different folders together); the ones delivered leave the shelf.
+static void dragOut(std::vector<std::wstring> paths) {
+    std::vector<PIDLIST_ABSOLUTE> lists;
+    for (auto& p : paths)
+        if (auto id = ILCreateFromPathW(p.c_str())) lists.push_back(id);
+    if (lists.empty()) return;
+    IShellItemArray* array = nullptr;
+    IDataObject* data = nullptr;
+    if (SUCCEEDED(SHCreateShellItemArrayFromIDLists((UINT)lists.size(), (PCIDLIST_ABSOLUTE_ARRAY)lists.data(), &array)) && array)
+        array->BindToHandler(nullptr, BHID_DataObject, IID_IDataObject, (void**)&data);
+    for (auto id : lists) ILFree(id);
+    if (array) array->Release();
+    if (!data) return;
+    auto source = new Source;
+    DWORD effect = DROPEFFECT_NONE;
+    draggingOut = true;
+    HRESULT result = DoDragDrop(data, source, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK, &effect);
+    draggingOut = false;
+    source->Release();
+    data->Release();
+    if (result == DRAGDROP_S_DROP && effect != DROPEFFECT_NONE) {
+        for (auto& p : paths)
+            items.erase(std::remove_if(items.begin(), items.end(), [&](const std::wstring& q) { return _wcsicmp(q.c_str(), p.c_str()) == 0; }), items.end());
+        relayout();
+        if (items.empty()) startClose();
+    }
+    dropMissing();
+}
+// ---- The edge strip ---------------------------------------------------------------------------------------------------
+// Every 60 ms: is a drag going on (the left button held and moved)? Then the strip waits at the edge, else it hides.
+static void poll() {
+    if (parentPid) { // the core went: so does the shelf (checked about once a second)
+        static int every = 0;
+        if (++every % 16 == 0) {
+            HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, parentPid);
+            bool alive = p && WaitForSingleObject(p, 0) == WAIT_TIMEOUT;
+            if (p) CloseHandle(p);
+            if (!alive) {
+                PostMessageW(card, WM_CLOSE, 0, 0);
+                return;
+            }
+        }
+    }
+    bool down = (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0;
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    if (down && !buttonWasDown) {
+        downAt = cursor;
+        dragSeen = false;
+    }
+    if (down && !dragSeen && !draggingOut && shelf::dragging(downAt, cursor, GetSystemMetrics(SM_CXDRAG) * 2) && !fullscreenInFront()) {
+        dragSeen = true;
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &mi);
+        UINT stripDpi = GetDpiForWindow(strip);
+        auto r = shelf::strip(mi.rcMonitor, leftEdge, MulDiv(8, stripDpi ? (int)stripDpi : 96, 96));
+        SetWindowPos(strip, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+    if (!down && buttonWasDown) {
+        if (IsWindowVisible(strip)) ShowWindow(strip, SW_HIDE);
+        dragSeen = false;
+    }
+    buttonWasDown = down;
+    // The card that opened for a drag goes when the pointer has left it a moment (sooner after a drop), or on a click elsewhere.
+    if (shown && !closing && !draggingOut) {
+        RECT r{};
+        GetWindowRect(card, &r);
+        bool in = PtInRect(&r, cursor) != FALSE;
+        if (in || dropHover) leftAt = 0;
+        else if (!leftAt) leftAt = nowMs();
+        if (byDrag && !in && !down && leftAt && nowMs() - leftAt > (dropDone ? 900 : 1600)) startClose();
+        if (!in && down && !dragSeen && !dropHover) startClose();
+    }
+}
+// ---- Window procedures ------------------------------------------------------------------------------------------------
+static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    switch (m) {
+        case WM_TIMER:
+            if (a == PollTimer) poll();
+            else if (a == AnimTimer) {
+                frames.ack();
+                step();
+            }
+            return 0;
+        case WM_APP + 1: // the panel icon: open (or close) the card next to it
+            if (shown && !closing) startClose();
+            else open(POINT{(int)a, (int)b}, true);
+            return 0;
+        case WM_MOUSEMOVE: {
+            int row, part;
+            hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);
+            if (row != hoverRow || part != hoverPart) {
+                hoverRow = row;
+                hoverPart = part;
+                wake();
+            }
+            if ((a & MK_LBUTTON) && GetCapture() == w && (pressPart == 3 || (pressPart == 0 && pressRow >= 0))) {
+                POINT now{};
+                GetCursorPos(&now);
+                if (shelf::dragging(downAt, now, GetSystemMetrics(SM_CXDRAG))) {
+                    ReleaseCapture();
+                    int row0 = pressRow, part0 = pressPart;
+                    pressRow = pressPart = -1;
+                    if (part0 == 3) dragOut(items);
+                    else if (row0 < (int)items.size()) dragOut({items[row0]});
+                }
+            }
+            TRACKMOUSEEVENT t{sizeof(t), TME_LEAVE, w, 0};
+            TrackMouseEvent(&t);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            hoverRow = -1;
+            hoverPart = -1;
+            wake();
+            return 0;
+        case WM_LBUTTONDOWN:
+            hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), pressRow, pressPart);
+            GetCursorPos(&downAt);
+            SetCapture(w);
+            return 0;
+        case WM_LBUTTONUP: {
+            if (GetCapture() == w) ReleaseCapture();
+            int row, part;
+            hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);
+            bool same = part == pressPart && row == pressRow;
+            pressRow = pressPart = -1;
+            if (!same) return 0; // released elsewhere
+            if (part == 1 && row >= 0 && row < (int)items.size()) {
+                items.erase(items.begin() + row);
+                relayout();
+            } else if (part == 2 && !items.empty()) {
+                items.clear();
+                relayout();
+                startClose();
+            } else if (part == 0 && row >= 0 && row < (int)items.size()) { // a click shows the file in Explorer
+                if (auto id = ILCreateFromPathW(items[row].c_str())) {
+                    SHOpenFolderAndSelectItems(id, 0, nullptr, 0);
+                    ILFree(id);
+                }
+            }
+            return 0;
+        }
+        case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_DPICHANGED:
+            dpi = HIWORD(a);
+            style.init(configPath.c_str(), dpi);
+            relayout();
+            return 0;
+        case WM_SETTINGCHANGE:
+        case WM_THEMECHANGED:
+            style.init(configPath.c_str(), dpi);
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(w, &ps);
+            EndPaint(w, &ps);
+            if (shown) draw();
+            return 0;
+        }
+        case WM_CLOSE: DestroyWindow(w); return 0;
+        case WM_DESTROY:
+            RevokeDragDrop(w);
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(w, m, a, b);
+}
+static LRESULT CALLBACK stripProc(HWND w, UINT m, WPARAM a, LPARAM b) {
+    if (m == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    return DefWindowProcW(w, m, a, b);
+}
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    crash::install(L"NotNowShelf", &configPath);
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (FAILED(OleInitialize(nullptr))) return 1;
+    wchar_t path[32768];
+    GetModuleFileNameW(nullptr, path, 32768);
+    configPath = path;
+    configPath.resize(configPath.find_last_of(L"\\/"));
+    configPath += L"\\notnow.ini";
+    int argc = 0;
+    auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (args) {
+        for (int i = 1; i < argc; ++i) {
+            if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
+            else if (!wcscmp(args[i], L"--parent") && i + 1 < argc) parentPid = (DWORD)_wtoi(args[++i]);
+        }
+        LocalFree(args);
+    }
+    if (FindWindowW(L"NotNow.Shelf", nullptr)) { // one shelf per user session
+        OleUninitialize();
+        return 0;
+    }
+    tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
+    leftEdge = !_wcsicmp(ini(configPath.c_str(), L"appearance", L"panelPosition", L"top").c_str(), L"right");
+    target.software = true;
+    WNDCLASSW wc{};
+    wc.hInstance = instance;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpfnWndProc = cardProc;
+    wc.lpszClassName = L"NotNow.Shelf";
+    RegisterClassW(&wc);
+    wc.lpfnWndProc = stripProc;
+    wc.lpszClassName = L"NotNow.ShelfStrip";
+    RegisterClassW(&wc);
+    card = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE, L"NotNow.Shelf",
+                           tr::pick(L"NotNow Shell — shelf", L"NotNow Shell — полка"), WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
+    // The strip is all but invisible (alpha 1 of 255: a fully transparent window would not receive the drop).
+    strip = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE, L"NotNow.ShelfStrip", L"", WS_POPUP, 0, 0, 8, 8,
+                            nullptr, nullptr, instance, nullptr);
+    if (!card || !strip) {
+        OleUninitialize();
+        return 1;
+    }
+    SetLayeredWindowAttributes(strip, 0, 1, LWA_ALPHA);
+    dpi = GetDpiForWindow(card);
+    style.init(configPath.c_str(), dpi);
+    DWORD corner = ui::radius::windowCorners();
+    DwmSetWindowAttribute(card, 33, &corner, sizeof(corner));
+    COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
+    DwmSetWindowAttribute(card, 34, &border, sizeof(border));
+    auto cardTarget = new Target(false), stripTarget = new Target(true);
+    RegisterDragDrop(card, cardTarget);
+    RegisterDragDrop(strip, stripTarget);
+    publishCount();
+    SetTimer(card, PollTimer, 60, nullptr);
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    if (IsWindow(strip)) {
+        RevokeDragDrop(strip);
+        DestroyWindow(strip);
+    }
+    cardTarget->Release();
+    stripTarget->Release();
+    OleUninitialize();
+    return 0;
+}

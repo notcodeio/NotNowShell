@@ -239,6 +239,8 @@ static bool inDrawerIcon(const Icon& i) {
 static bool hasChevron() {
     return std::any_of(icons.begin(), icons.end(), [](const Icon& i) { return inDrawerIcon(i); });
 }
+#include "shelf_model.hpp"
+#include "tray_agents.hpp"
 #include "tray_indicators.hpp"
 #include "tray_position.hpp"
 #include "tray_icons.hpp"
@@ -459,6 +461,8 @@ extern "C" __declspec(dllexport) void Stop() {
             journal::setTrayTaken(journal::path(host.config), false);
         }
     }
+    if (HWND shelf = shelfWindow()) PostMessageW(shelf, WM_CLOSE, 0, 0); // the shelf ends with the tray (it also watches the core)
+    agentstatus::stop();
     mediaService.stop();
     systemSampler.stop();
     netwatch::stop();

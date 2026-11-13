@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
 $files = New-Object System.Collections.Generic.List[object] # @{ Name = relative name in the install folder; Path = source }
 foreach ($file in @('NotNow.exe', 'NotNowControl.exe', 'NotNowMixer.exe', 'NotNowApps.exe', 'NotNowIndex.exe', 'NotNowQuick.exe',
-                    'NotNowOverview.exe', 'NotNowClip.exe', 'NotNowKeys.exe', 'NotNowSnip.exe', 'NotNowPeek.exe',
+                    'NotNowOverview.exe', 'NotNowClip.exe','NotNowShelf.exe','NotNowAgent.exe', 'NotNowKeys.exe', 'NotNowSnip.exe', 'NotNowPeek.exe',
                     'NotNowOnboarding.exe', 'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')) {
     $source = Join-Path $build $file
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }

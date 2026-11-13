@@ -10,7 +10,7 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
     tipMuted = slot;
     closeDrawer();
     HWND previous = GetForegroundWindow(); // a layout is switched for the window that had the focus
-    enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, MediaPlay, MediaNext, MediaPrevious, MediaHide, OpenTaskManager, MicOn, Device = 100, Layout = 200 };
+    enum { OpenCard = 1, SoundSettings, NetworkSettings, WifiSettings, PowerSettings, LanguageSettings, Mute, MediaPlay, MediaNext, MediaPrevious, MediaHide, OpenTaskManager, MicOn, AgentsConnect, AgentsDisconnect, ShelfOpen, ShelfOff, Device = 100, Layout = 200, AgentRow = 300 };
     auto item = [](int id, const wchar_t* label, const std::wstring& detail = L"") {
         ui::MenuItem entry;
         entry.id = id;
@@ -68,6 +68,32 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
         items.push_back(item(OpenTaskManager, tr::pick(L"Task Manager", L"Диспетчер задач")));
     } else if (kind == Indicator::Quick || kind == Indicator::Devices) {
         items.push_back(item(OpenCard, tr::pick(L"Quick settings", L"Быстрые настройки")));
+    } else if (kind == Indicator::Agents) {
+        agentstatus::poll();
+        for (size_t k = 0; k < agentstatus::records.size() && k < 32; ++k) {
+            auto& r = agentstatus::records[k];
+            auto entry = item(AgentRow + (int)k, agentstatus::nameOf(r).c_str(), agentstatus::stateText(r.state));
+            entry.disabled = !r.window;
+            items.push_back(entry);
+        }
+        if (agentstatus::connected && agentstatus::records.empty()) {
+            ui::MenuItem none;
+            none.info = true;
+            none.label = tr::pick(L"No Claude Code sessions yet", L"Сессий Claude Code пока нет");
+            items.push_back(none);
+        }
+        if (!items.empty()) items.push_back(ui::MenuItem::line());
+        if (agentstatus::connected) items.push_back(item(AgentsDisconnect, tr::pick(L"Disconnect Claude Code", L"Отключить Claude Code")));
+        else {
+            auto entry = item(AgentsConnect, tr::pick(L"Connect Claude Code", L"Подключить Claude Code"));
+            entry.description = tr::pick(L"Adds NotNow to the Claude Code hooks; works for new sessions",
+                                         L"Добавит NotNow в хуки Claude Code; работает для новых сессий");
+            items.push_back(entry);
+        }
+    } else if (kind == Indicator::Shelf) {
+        items.push_back(item(ShelfOpen, tr::pick(L"Open the shelf", L"Открыть полку")));
+        items.push_back(ui::MenuItem::line());
+        items.push_back(item(ShelfOff, tr::pick(L"Turn the shelf off", L"Выключить полку")));
     } else if (kind == Indicator::Media) {
         auto now = mediaService.snapshot();
         items.push_back(item(MediaPlay, now.playing() ? tr::pick(L"Pause", L"Пауза") : tr::pick(L"Play", L"Играть")));
@@ -94,6 +120,23 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
     } else if (id >= Device && id - Device < (int)devices.size()) {
         audio::setDefaultOutput(devices[id - Device].id);
         SetTimer(tray, IndicatorTimer, 150, nullptr); // the module follows the new device
+    } else if (id >= AgentRow && id - AgentRow < (int)agentstatus::records.size()) {
+        agentstatus::show(agentstatus::records[id - AgentRow]);
+    } else if (id == AgentsConnect || id == AgentsDisconnect) {
+        bool on = id == AgentsConnect;
+        if (!agentstatus::connect(on))
+            receiveToast(new IncomingToast{L"NotNow Shell", L"", L"Claude Code",
+                                           tr::pick(L"Could not change the Claude Code settings (settings.json).", L"Не удалось изменить настройки Claude Code (settings.json).")});
+        else if (on)
+            receiveToast(new IncomingToast{L"NotNow Shell", L"", tr::pick(L"Claude Code connected", L"Claude Code подключён"),
+                                           tr::pick(L"New sessions show on the panel. Restart the sessions already open.",
+                                                    L"Новые сессии появятся на панели. Уже открытые сессии перезапустите.")});
+        SetTimer(tray, IndicatorTimer, 30, nullptr);
+    } else if (id == ShelfOpen) {
+        if (HWND shelf = shelfWindow()) PostMessageW(shelf, WM_APP + 1, (WPARAM)flyout.x, (LPARAM)flyout.y);
+    } else if (id == ShelfOff) {
+        writeConfigValue(host.config, L"shelf", L"enabled", L"0");
+        command(host, ReloadConfig);
     } else if (id == MicOn) {
         toggleMic(false);
     } else if (id == Mute) {
