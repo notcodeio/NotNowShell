@@ -89,6 +89,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     std::vector<D2D1_RECT_F> plates;
     for (auto& r : l.islands) plates.push_back(render::rect(r));
     if (plates.empty()) plates.push_back(bar);
+    // Acrylic cannot be cut to a shape (a window region does not clip it): DWM rounds the blur window by a fixed 8 px (4 px, or square).
+    // With glass on, every plate takes the nearest of those, so the card, its edge and the blur are one shape (13.11.2026, owner: capsule
+    // plates over a square-cornered blur looked wrong).
+    auto plateRadiusOf = [&](const D2D1_RECT_F& plate) {
+        float wanted = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
+        if (!glassOn) return wanted;
+        return wanted < 2.f * s ? 0.f : wanted < 6.f * s ? 4.f * s : 8.f * s;
+    };
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
     if (glassOn) {
         // Blur lives in companion windows under each plate; the bar window only adds tint, sheen and the lit rim.
@@ -101,19 +109,11 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         HWND prev = p->w;
         for (size_t i = 0; i < plates.size(); ++i) {
             const auto& plate = plates[i];
-            float plateRadius = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
+            float plateRadius = plateRadiusOf(plate);
             RECT shape{window.left + (LONG)plate.left, window.top + (LONG)plate.top, window.left + (LONG)plate.right, window.top + (LONG)plate.bottom};
-            // Windows rounds the blur window by a fixed 8 px (square, 4 px or 8 px: the closest to the corners the user chose); a rounder
-            // bar pulls the blur in so its corners stay inside the card instead of showing beyond it.
-            int corner = plateRadius < 2.f * s ? 1 : plateRadius < 6.f * s ? 3 : 2;
-            int pull = corner == 2 ? (int)std::ceil(std::max(0.f, .2929f * plateRadius - 2.343f * s)) : 0;
-            InflateRect(&shape, -pull, -pull);
-            p->backdrops[i]->corner = corner;
+            p->backdrops[i]->corner = plateRadius < 2.f * s ? 1 : plateRadius < 6.f * s ? 3 : 2;
             p->backdrops[i]->place(prev, shape, t.bg);
             if (p->backdrops[i]->window) prev = p->backdrops[i]->window;
-            int inHalf = std::max(0L, std::min((LONG)(plate.right - plate.left), (LONG)(plate.bottom - plate.top)) / 2);
-            int inRadius = p->direct ? std::min(inHalf, MulDiv(panelRadius, p->dpi, 96)) : 0;
-            p->backdropInputShapes[i]->apply(p->backdrops[i]->window, RECT{0, 0, shape.right - shape.left, shape.bottom - shape.top}, std::max(0, inRadius - pull));
             glass::decorate(dc, plate, plateRadius, t.bg, s, .18f * panelOpacity / 88.f);
         }
         for (size_t i = plates.size(); i < p->backdrops.size(); ++i) {
@@ -122,7 +122,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     } else {
         p->hideBackdrops();
         for (auto& plate : plates) {
-            float plateRadius = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
+            float plateRadius = plateRadiusOf(plate);
             if (panelShadow > 0) // [appearance] panelShadow: a soft shadow under each plate, five widening rings (no effect objects)
                 for (int ring = 5; ring >= 1; --ring) {
                     float grow = ring * 1.6f * s, drop = 1.f * s;
@@ -133,7 +133,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         }
     }
     for (auto& plate : plates) { // the edge: the usual hairline, or [appearance] panelBorder (1-3 dp) in panelBorderColor / the accent
-        float plateRadius = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
+        float plateRadius = plateRadiusOf(plate);
         if (panelBorder > 0) {
             COLORREF ink = t.accent;
             framestyle::parse(panelBorderColor, ink);
