@@ -172,7 +172,18 @@ int main() {
         check(std::wstring(tr::pick(L"Open", L"Открыть")) == L"Open", "pick follows English");
         tr::setLanguage(L"ru");
         check(std::wstring(tr::pick(L"Open", L"Открыть")) == L"Открыть", "pick follows Russian");
+        int langCount = 0;
+        auto langCodes = tr::languageCodes(langCount);
+        check(langCount == 21 && langCodes && std::wstring(langCodes[0]) == L"en", "21 supported languages");
+        check(tr::knownCode(L"de") && tr::knownCode(L"uk") && tr::knownCode(L"zh-CN") && tr::knownCode(L"ja"),
+              "known language codes recognized");
+        check(!tr::knownCode(L"invalid_code"), "unknown language code rejected");
+        check(std::wstring(tr::nativeName(L"de")) == L"Deutsch", "native name Deutsch");
+        check(std::wstring(tr::nativeName(L"ja")) == L"日本語", "native name Japanese");
+        check(std::wstring(tr::nativeName(L"zh-CN")) == L"简体中文", "native name Simplified Chinese");
+        check(std::wstring(tr::nativeName(L"uk")) == L"Українська", "native name Ukrainian");
         tr::forced() = forced;
+        tr::setLanguage(L"auto");
         int languageGroup = -1;
         for (auto& field : preferences::fields())
             if (field.section == L"ui" && field.key == L"language") languageGroup = field.group;

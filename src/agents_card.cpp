@@ -34,27 +34,62 @@ static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
 static std::vector<agents::Record> records;
 struct Connection {
-    agents::Agent agent;
-    bool on;
+    bool isCustom = false;
+    agents::Agent agent = agents::Agent::Claude;
+    std::string customId;
+    std::string customName;
+    bool on = false;
     std::wstring note; // after connecting Codex: how to trust the hooks; after a failure: what went wrong
 };
 static std::vector<Connection> connections;
+static bool addingAgent = false;
+static float addHot = 0.f;
+static float presetHot[5] = {0.f};
+
 // Hit targets: rows of sessions, the "Open" button of a waiting row, the connect switches.
-enum class Part { None, Row, Open, Connect };
+enum class Part { None, Row, Open, Connect, CustomRow, AddBar, Preset, CancelAdd };
 static Part hoverPart = Part::None, pressPart = Part::None;
 static int hoverIndex = -1, pressIndex = -1;
 static std::vector<float> rowHot, linkHot;
 static float spin = 0; // the ring of working rows, in turns
+static void copyToClipboard(HWND owner, const std::wstring& text) {
+    if (OpenClipboard(owner)) {
+        EmptyClipboard();
+        HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t));
+        if (h) {
+            auto ptr = (wchar_t*)GlobalLock(h);
+            if (ptr) {
+                wcscpy(ptr, text.c_str());
+                GlobalUnlock(h);
+                SetClipboardData(CF_UNICODETEXT, h);
+            }
+        }
+        CloseClipboard();
+    }
+}
 static void load() {
     records = agentfiles::readRecords();
     std::vector<Connection> next;
     for (auto& s : agents::agentSpecs())
         if (agentfiles::present(s.agent)) {
-            Connection c{s.agent, agentfiles::connected(s.agent), L""};
+            Connection c;
+            c.isCustom = false;
+            c.agent = s.agent;
+            c.on = agentfiles::connected(s.agent);
             for (auto& old : connections)
-                if (old.agent == s.agent) c.note = old.note;
+                if (!old.isCustom && old.agent == s.agent) c.note = old.note;
             next.push_back(c);
         }
+    for (auto& ca : agentfiles::readCustomAgents()) {
+        Connection c;
+        c.isCustom = true;
+        c.customId = ca.id;
+        c.customName = ca.name;
+        c.on = std::any_of(records.begin(), records.end(), [&](const agents::Record& r) { return r.agent == ca.id; });
+        for (auto& old : connections)
+            if (old.isCustom && old.customId == ca.id) c.note = old.note;
+        next.push_back(c);
+    }
     connections = next;
     rowHot.resize(std::min<size_t>(records.size(), MaxRows), 0.f);
     linkHot.resize(connections.size(), 0.f);
@@ -62,10 +97,29 @@ static void load() {
 static int listHeight() { return records.empty() ? px(EmptyH) : px(RowDip) * (int)std::min<size_t>(records.size(), MaxRows); }
 static int footerTop() { return px(HeaderH) + listHeight() + px(8); }
 static int connectionHeight(const Connection& c) { return px(AgentRowDip) + (c.note.empty() ? 0 : px(18)); }
+static int addBarTop() {
+    int y = footerTop() + px(6);
+    for (auto& c : connections) y += connectionHeight(c);
+    if (connections.empty()) y += px(AgentRowDip);
+    return y + px(4);
+}
+static RECT addBarRect() {
+    int y = addBarTop();
+    return {px(Pad), y, cardWidth - px(Pad), y + px(28)};
+}
+static RECT presetRect(int index) {
+    int y = addBarTop() + px(20);
+    static const int widths[] = {56, 56, 58, 68, 26};
+    int x = px(Pad) + px(4);
+    for (int i = 0; i < index && i < 5; ++i) x += px(widths[i]) + px(6);
+    return {x, y, x + px(widths[index]), y + px(24)};
+}
+static int addHeight() { return px(addingAgent ? 52 : 36); }
 static int measureHeight() {
     int h = footerTop() + px(6);
     for (auto& c : connections) h += connectionHeight(c);
     if (connections.empty()) h += px(AgentRowDip);
+    h += addHeight();
     return h + px(8);
 }
 static RECT rowRect(int k) { return {px(Pad), px(HeaderH) + k * px(RowDip), cardWidth - px(Pad), px(HeaderH) + (k + 1) * px(RowDip)}; }
@@ -94,12 +148,36 @@ static void hitTest(int x, int y, Part& part, int& index) {
             part = records[k].state == agents::State::Waiting && inside(openRect(k), x, y) ? Part::Open : Part::Row;
             return;
         }
-    for (int k = 0; k < (int)connections.size(); ++k)
+    for (int k = 0; k < (int)connections.size(); ++k) {
         if (inside(linkRect(k), x, y)) {
             index = k;
             part = Part::Connect;
             return;
         }
+        if (connections[k].isCustom && inside(connectionRect(k), x, y)) {
+            index = k;
+            part = Part::CustomRow;
+            return;
+        }
+    }
+    if (!addingAgent) {
+        if (inside(addBarRect(), x, y)) {
+            part = Part::AddBar;
+            return;
+        }
+    } else {
+        for (int p = 0; p < 4; ++p) {
+            if (inside(presetRect(p), x, y)) {
+                part = Part::Preset;
+                index = p;
+                return;
+            }
+        }
+        if (inside(presetRect(4), x, y)) {
+            part = Part::CancelAdd;
+            return;
+        }
+    }
 }
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void applyGeometry() {
@@ -201,9 +279,9 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     c.text(tr::pick(L"AI agents", L"ИИ-агенты"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     int waiting = agents::waitingCount(records);
     std::wstring count = records.empty() ? L""
-                         : waiting ? (tr::russian() ? L"ждут: " : L"waiting: ") + std::to_wstring(waiting)
-                                   : std::to_wstring(records.size()) + tr::pick(records.size() == 1 ? L" session" : L" sessions",
-                                                                                records.size() == 1 ? L" сессия" : records.size() < 5 ? L" сессии" : L" сессий");
+                         : waiting ? tr::pick(L"waiting: ", L"ждут: ") + std::to_wstring(waiting)
+                                   : std::to_wstring(records.size()) + (records.size() == 1 ? tr::pick(L" session", L" сессия")
+                                                                        : records.size() < 5 ? tr::pick(L" sessions", L" сессии") : tr::pick(L" sessions", L" сессий"));
     RECT side{r.right - px(150), px(4), r.right - px(18), px(HeaderH)};
     c.text(count, side, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, waiting ? render::color(style.warning) : c.fg(.5f), DWRITE_TEXT_ALIGNMENT_TRAILING);
     if (records.empty()) {
@@ -229,23 +307,58 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
         float cy = row.top + px(AgentRowDip) / 2.f;
         auto dot = render::color(cn.on ? style.accent : style.fg, cn.on ? 1.f : .3f);
         c.fill(D2D1::RectF(row.left + px(8), cy - px(4), row.left + px(16), cy + px(4)), 99, dot);
-        RECT name{row.left + px(26), (LONG)cy - px(12), row.right - px(130), (LONG)cy + px(12)};
-        c.text(agentfiles::wide(agents::specOf(cn.agent).name) + (cn.on ? tr::pick(L"  connected", L"  подключён") : L""), name, ui::font::Paragraph,
-               DWRITE_FONT_WEIGHT_NORMAL, cn.on ? c.fg(.9f) : c.fg(.6f));
+        RECT name{row.left + px(26), (LONG)cy - px(12), row.right - px(110), (LONG)cy + px(12)};
+        std::wstring displayName = cn.isCustom ? agentfiles::wide(cn.customName) : agentfiles::wide(agents::specOf(cn.agent).name);
+        std::wstring statusTag = cn.on ? tr::pick(L"  active", L"  активен") : (cn.isCustom ? tr::pick(L"  custom", L"  свой") : (cn.on ? tr::pick(L"  connected", L"  подключён") : L""));
+        c.text(displayName + statusTag, name, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, cn.on ? c.fg(.9f) : c.fg(.6f));
+
         auto l = linkRect(k);
         auto lb = D2D1::RectF((float)l.left, (float)l.top, (float)l.right, (float)l.bottom);
         float hot = k < (int)linkHot.size() ? linkHot[k] : 0.f;
         bool down = pressPart == Part::Connect && pressIndex == k;
-        if (cn.on) {
+        if (cn.isCustom) {
+            c.fill(ui::pressedBox(lb, down ? 1.f : 0.f, s), ui::radius::Base, render::color(style.danger, .12f + .15f * hot));
+            c.stroke(lb, ui::radius::Base, render::color(style.danger, .3f));
+            c.text(tr::pick(L"Remove", L"Удалить"), l, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
+                   render::color(style.danger), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else if (cn.on) {
             if (hot > .01f) c.fill(ui::pressedBox(lb, down ? 1.f : 0.f, s), ui::radius::Base, c.fg(ui::alpha::Hover * hot));
-        } else
+            c.text(tr::pick(L"Disconnect", L"Отключить"), l, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
+                   c.fg(.6f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else {
             c.fill(ui::pressedBox(lb, down ? 1.f : 0.f, s), ui::radius::Base, c.accent(.85f + .15f * hot));
-        RECT label{l.left, l.top, l.right, l.bottom};
-        c.text(cn.on ? tr::pick(L"Disconnect", L"Отключить") : tr::pick(L"Connect", L"Подключить"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
-               cn.on ? c.fg(.6f) : render::color(skin::onAccent(style.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
+            c.text(tr::pick(L"Connect", L"Подключить"), l, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
+                   render::color(skin::onAccent(style.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
         if (!cn.note.empty()) {
             RECT note{row.left + px(26), (LONG)cy + px(10), row.right - px(6), (LONG)cy + px(30)};
             c.text(cn.note, note, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
+        }
+    }
+    // Add agent section
+    if (!addingAgent) {
+        auto ab = addBarRect();
+        auto box = D2D1::RectF((float)ab.left, (float)ab.top, (float)ab.right, (float)ab.bottom);
+        bool hot = hoverPart == Part::AddBar, down = pressPart == Part::AddBar;
+        if (addHot > .01f) c.fill(ui::pressedBox(box, down ? 1.f : 0.f, s), ui::radius::Base, c.fg(ui::alpha::Hover * addHot));
+        c.stroke(box, ui::radius::Base, c.fg(ui::alpha::Border));
+        c.text(tr::pick(L"+ Add agent", L"+ Добавить агента"), ab, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
+               hot ? c.accent() : c.fg(.7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    } else {
+        int y = addBarTop();
+        RECT hintRect{px(Pad) + px(4), y, cardWidth - px(Pad), y + px(18)};
+        c.text(tr::pick(L"Add preset or custom agent:", L"Выберите или добавьте свой:"), hintRect, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.6f));
+        static const wchar_t* const labelsRu[] = {L"+ Aider", L"+ Goose", L"+ Cursor", L"+ Свой", L"✕"};
+        static const wchar_t* const labelsEn[] = {L"+ Aider", L"+ Goose", L"+ Cursor", L"+ Custom", L"✕"};
+        for (int p = 0; p < 5; ++p) {
+            auto pr = presetRect(p);
+            auto box = D2D1::RectF((float)pr.left, (float)pr.top, (float)pr.right, (float)pr.bottom);
+            float hot = presetHot[p];
+            bool down = (p < 4 && pressPart == Part::Preset && pressIndex == p) || (p == 4 && pressPart == Part::CancelAdd);
+            c.fill(ui::pressedBox(box, down ? 1.f : 0.f, s), ui::radius::Base, p == 4 ? c.fg(.08f + .1f * hot) : c.accent(.12f + .15f * hot));
+            c.stroke(box, ui::radius::Base, p == 4 ? c.fg(ui::alpha::Border) : c.accent(.3f));
+            c.text(tr::pick(labelsEn[p], labelsRu[p]), pr, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                   p == 4 ? c.fg(.7f) : c.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
 }
@@ -275,6 +388,11 @@ static void step() {
     for (int k = 0; k < (int)rowHot.size(); ++k)
         busy |= ui::approach(rowHot[k], (hoverPart == Part::Row || hoverPart == Part::Open) && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
     for (int k = 0; k < (int)linkHot.size(); ++k) busy |= ui::approach(linkHot[k], hoverPart == Part::Connect && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(addHot, hoverPart == Part::AddBar ? 1.f : 0.f, dt, ui::time::Hover);
+    for (int i = 0; i < 5; ++i) {
+        bool hover = (i < 4 && hoverPart == Part::Preset && hoverIndex == i) || (i == 4 && hoverPart == Part::CancelAdd);
+        busy |= ui::approach(presetHot[i], hover ? 1.f : 0.f, dt, ui::time::Hover);
+    }
     bool anyWorking = std::any_of(records.begin(), records.end(), [](const agents::Record& r) { return r.state == agents::State::Working; });
     if (anyWorking && !ui::reducedMotion()) {
         spin += dt * .9f;
@@ -299,8 +417,20 @@ static void activate(Part part, int index) {
     if ((part == Part::Row || part == Part::Open) && index >= 0 && index < (int)records.size()) {
         agentfiles::show(records[index]);
         startClose();
+    } else if (part == Part::CustomRow && index >= 0 && index < (int)connections.size()) {
+        auto& cn = connections[index];
+        std::wstring cmd = L"notnow-agent.exe report --agent " + agentfiles::wide(cn.customId) + L" --status working";
+        copyToClipboard(window, cmd);
+        cn.note = tr::pick(L"Copied: ", L"Скопировано: ") + cmd;
+        relayout();
     } else if (part == Part::Connect && index >= 0 && index < (int)connections.size()) {
         auto& cn = connections[index];
+        if (cn.isCustom) {
+            agentfiles::removeCustomAgent(cn.customId);
+            load();
+            relayout();
+            return;
+        }
         bool on = !cn.on;
         bool ok = agentfiles::connect(cn.agent, on, agentfiles::hookProgram((const void*)&configPath));
         cn.on = agentfiles::connected(cn.agent);
@@ -308,6 +438,34 @@ static void activate(Part part, int index) {
         else if (on && cn.agent == agents::Agent::Codex) cn.note = tr::pick(L"Codex asks once to trust the hooks: confirm in /hooks", L"Codex один раз спросит, доверять ли хукам: подтвердите в /hooks");
         else if (on) cn.note = tr::pick(L"Works for sessions started from now on", L"Работает для сессий, начатых с этого момента");
         else cn.note.clear();
+        relayout();
+    } else if (part == Part::AddBar) {
+        addingAgent = true;
+        relayout();
+    } else if (part == Part::CancelAdd) {
+        addingAgent = false;
+        relayout();
+    } else if (part == Part::Preset) {
+        addingAgent = false;
+        if (index == 0) agentfiles::addCustomAgent("aider", "Aider");
+        else if (index == 1) agentfiles::addCustomAgent("goose", "Goose");
+        else if (index == 2) agentfiles::addCustomAgent("cursor", "Cursor");
+        else if (index == 3) {
+            auto list = agentfiles::readCustomAgents();
+            int n = 1;
+            while (true) {
+                std::string id = "agent" + std::to_string(n);
+                if (std::none_of(list.begin(), list.end(), [&](const agents::CustomAgent& ca) { return ca.id == id; })) {
+                    std::string name = tr::russian() ? "Мой агент " + std::to_string(n) : "Custom Agent " + std::to_string(n);
+                    agentfiles::addCustomAgent(id, name);
+                    std::wstring cmd = L"notnow-agent.exe report --agent " + agentfiles::wide(id) + L" --status working";
+                    copyToClipboard(window, cmd);
+                    break;
+                }
+                ++n;
+            }
+        }
+        load();
         relayout();
     }
 }

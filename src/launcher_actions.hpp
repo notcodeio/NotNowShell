@@ -55,7 +55,7 @@ static void execute() {
                                                         : 0;
             if (action) launched = PostMessageW(host.window, EV_COMMAND, action, 0) != 0;
         } else if (target.rfind(L"store:", 0) == 0) {
-            auto activation = L"--activate \"" + target.substr(6) + L"\" --language " + (tr::russian() ? L"ru" : L"en");
+            auto activation = L"--activate \"" + target.substr(6) + L"\" --language " + tr::code();
             launched = run(window, L"NotNowApps.exe", activation.c_str());
         } else
             launched = run(window, target);

@@ -15,6 +15,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include "strings.hpp"
 namespace quick {
 // ---- Calendar ----------------------------------------------------------------------------------------------------------
 namespace cal {
@@ -127,10 +128,10 @@ inline std::wstring ageText(unsigned long long now, unsigned long long then, boo
     if (then == 0 || now < then) return L"";
     unsigned long long seconds = (now - then) / 10000000ull;
     auto number = [](unsigned long long n) { return std::to_wstring(n); };
-    if (seconds < 60) return russian ? L"сейчас" : L"now";
-    if (seconds < 3600) return number(seconds / 60) + (russian ? L" мин" : L" min");
-    if (seconds < 86400) return number(seconds / 3600) + (russian ? L" ч" : L" h");
-    return number(seconds / 86400) + (russian ? L" дн" : L" d");
+    if (seconds < 60) return russian ? L"сейчас" : tr::translate(L"now");
+    if (seconds < 3600) return number(seconds / 60) + (russian ? L" мин" : tr::translate(L" min"));
+    if (seconds < 86400) return number(seconds / 3600) + (russian ? L" ч" : tr::translate(L" h"));
+    return number(seconds / 86400) + (russian ? L" дн" : tr::translate(L" d"));
 }
 // ---- Night light ---------------------------------------------------------------------------------------------------------
 // Colour temperature (Kelvin) to channel multipliers 0..1 (Tanner Helland's fit), never darker than half so that the

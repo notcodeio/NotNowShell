@@ -73,6 +73,9 @@ try {
     # Theme packs (docs/THEMES.md): the gallery in Settings reads <exe folder>\themes
     New-Item -ItemType Directory -Force -Path (Join-Path $out 'themes') | Out-Null
     Copy-Item -Path (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $out 'themes') -Recurse -Force
+    # Language packs: the catalog reads <exe folder>\lang\<code>.txt
+    New-Item -ItemType Directory -Force -Path (Join-Path $out 'lang') | Out-Null
+    Copy-Item -Path (Join-Path $PSScriptRoot 'lang\*') -Destination (Join-Path $out 'lang') -Recurse -Force
     # Seed only: an existing notnow.ini in the output folder is the owner's and is never overwritten.
     if (!(Test-Path -LiteralPath (Join-Path $out 'notnow.ini'))) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\notnow.ini') -Destination (Join-Path $out 'notnow.ini') }
     if ($Tests) {
@@ -80,6 +83,10 @@ try {
         Invoke-TestStep 'Hard-coded colour check failed' {
             & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'dev\check-hardcoded-colors.ps1')
             if ($LASTEXITCODE) { throw 'Hard-coded colour check failed' }
+        }
+        Invoke-TestStep 'i18n validation tests failed' {
+            & python (Join-Path $PSScriptRoot 'tests\i18n_tests.py')
+            if ($LASTEXITCODE) { throw 'i18n validation tests failed' }
         }
         Invoke-TestStep 'Learning centre test build failed' {
             & $Compiler c++ @common tests/onboarding.cpp -o "$out\onboarding-tests.exe" -municode @libs

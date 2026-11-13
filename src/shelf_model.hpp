@@ -3,6 +3,7 @@
 // catches a drag, where the card stands, the texts. No window and no file access: unit-tested in tests/unit.cpp.
 // The shelf keeps references (paths), never copies: a file dragged out of it is delivered from where it lies.
 #include <windows.h>
+#include "strings.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <cwctype>
@@ -54,7 +55,7 @@ inline int kindOf(const std::wstring& path, bool directory) {
 }
 // "3 files" / "3 файла".
 inline std::wstring countText(size_t n, bool russian) {
-    if (!russian) return std::to_wstring(n) + (n == 1 ? L" file" : L" files");
+    if (!russian) return std::to_wstring(n) + (n == 1 ? tr::translate(L" file") : tr::translate(L" files"));
     size_t m10 = n % 10, m100 = n % 100;
     return std::to_wstring(n) + (m10 == 1 && m100 != 11 ? L" файл" : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? L" файла" : L" файлов");
 }

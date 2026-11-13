@@ -95,7 +95,7 @@ static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
 constexpr int HeaderH = 32;
 static bool russian() { return tr::russian(); }
-static std::wstring either(const wchar_t* english, const wchar_t* russianText) { return russian() ? russianText : english; }
+static std::wstring either(const wchar_t* english, const wchar_t* russianText) { return tr::pick(english, russianText); }
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void wake() {
     if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
@@ -614,7 +614,7 @@ static bool listArchive(const std::wstring& path, Content& c, std::wstring& note
         (item.directory ? folders : files) += 1;
         total += item.size;
     }
-    c.meta = peek::filesText(files, russian()) + (folders ? L" · " + peek::countText(folders, russian(), L"папка", L"папки", L"папок", L"folder", L"folders") : L"") + L" · " + peek::sizeText(total, russian());
+    c.meta = peek::filesText(files, russian()) + (folders ? L" · " + peek::countText(folders, russian(), L"папка", L"папки", L"папок", tr::pick(L"folder", L"папка"), tr::pick(L"folders", L"папок")) : L"") + L" · " + peek::sizeText(total, russian());
     return true;
 }
 // The text of a Word / Excel / PowerPoint / OpenDocument / RTF file.
@@ -699,7 +699,7 @@ static Content load(const std::wstring& path, UINT32 pageIndex) {
                     break;
                 }
         c.entries = std::move(sorted);
-        extra = peek::filesText(files, russian()) + (folders ? L" · " + peek::countText(folders, russian(), L"папка", L"папки", L"папок", L"folder", L"folders") : L"") + L" · " + peek::sizeText(total, russian());
+        extra = peek::filesText(files, russian()) + (folders ? L" · " + peek::countText(folders, russian(), L"папка", L"папки", L"папок", tr::pick(L"folder", L"папка"), tr::pick(L"folders", L"папок")) : L"") + L" · " + peek::sizeText(total, russian());
     } else if (c.kind == Kind::Image) {
         if (!decodeFile(path, c) && !shellPicture(path, c) && !decodeEmbeddedJpeg(path, c)) {
             c.failed = true;
@@ -751,7 +751,7 @@ static Content load(const std::wstring& path, UINT32 pageIndex) {
                 if (c.lines.size() >= 3000) break;
             }
             if (!line.empty() || c.lines.empty()) flush();
-            extra = std::to_wstring(c.lines.size()) + either(c.truncated ? L"+ lines" : L" lines", c.truncated ? L"+ строк" : L" строк") + L" · " + peek::sizeText(size, russian());
+            extra = std::to_wstring(c.lines.size()) + (c.truncated ? tr::pick(L"+ lines", L"+ строк") : tr::pick(L" lines", L" строк")) + L" · " + peek::sizeText(size, russian());
         }
     } else if (c.kind == Kind::Pdf) {
         // Windows.Data.Pdf completes its asynchronous calls on the multithreaded apartment: a thread of its own (the loader is STA for the shell).

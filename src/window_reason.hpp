@@ -4,6 +4,7 @@
 // sense. Pure: no Win32, no strings table; `russian` picks the language. Unit-tested in tests/unit.cpp.
 #include <string>
 #include <vector>
+#include "strings.hpp"
 namespace whyhere {
 // Why a managed window floats (Client::floatSource in windows.cpp).
 enum FloatSource { SourceNone = 0, SourceClass, SourceFrame, SourceGame, SourceRule, SourceUser };
@@ -74,7 +75,7 @@ inline Verdict verdictOf(const Facts& f) {
     return Verdict::Tiled;
 }
 inline Explanation explain(const Facts& f, bool russian) {
-    auto pick = [&](const wchar_t* en, const wchar_t* ru) { return std::wstring(russian ? ru : en); };
+    auto pick = [&](const wchar_t* en, const wchar_t* ru) { return std::wstring(russian ? ru : tr::translate(en)); };
     Explanation e;
     e.verdict = verdictOf(f);
     std::wstring rule = f.rule, ruleNow = f.ruleNow, process = f.process;

@@ -6,6 +6,7 @@
 #include <cwctype>
 #include <string>
 #include <vector>
+#include "strings.hpp"
 
 namespace peek {
 enum class Kind { Image, Text, Pdf, Folder, Media, Archive, Document, Other };
@@ -67,7 +68,7 @@ inline Kind classify(const std::wstring& path, bool isDirectory) {
 }
 // A short name for the header: "PNG", "C++", "PDF", "Folder".
 inline std::wstring typeName(const std::wstring& path, Kind kind, bool russian) {
-    if (kind == Kind::Folder) return russian ? L"Папка" : L"Folder";
+    if (kind == Kind::Folder) return russian ? L"Папка" : tr::translate(L"Folder");
     auto e = extension(path);
     struct Pair {
         const wchar_t* ext;
@@ -78,18 +79,18 @@ inline std::wstring typeName(const std::wstring& path, Kind kind, bool russian) 
                                  {L".py", L"Python"}, {L".ps1", L"PowerShell"}, {L".json", L"JSON"}, {L".md", L"Markdown"}, {L".html", L"HTML"},
                                  {L".htm", L"HTML"}, {L".css", L"CSS"}, {L".xml", L"XML"}, {L".yaml", L"YAML"}, {L".yml", L"YAML"}, {L".ini", L"INI"},
                                  {L".sh", L"Shell"}, {L".bat", L"Batch"}, {L".cmd", L"Batch"}, {L".sql", L"SQL"}, {L".rs", L"Rust"}, {L".go", L"Go"},
-                                 {L".java", L"Java"}, {L".txt", russian ? L"Текст" : L"Text"}, {L".log", russian ? L"Журнал" : L"Log"}, {L".csv", L"CSV"},
+                                 {L".java", L"Java"}, {L".txt", russian ? L"Текст" : tr::translate(L"Text")}, {L".log", russian ? L"Журнал" : tr::translate(L"Log")}, {L".csv", L"CSV"},
                                  {L".docx", L"Word"}, {L".docm", L"Word"}, {L".dotx", L"Word"}, {L".xlsx", L"Excel"}, {L".xlsm", L"Excel"}, {L".pptx", L"PowerPoint"},
                                  {L".pptm", L"PowerPoint"}, {L".odt", L"OpenDocument"}, {L".ods", L"OpenDocument"}, {L".odp", L"OpenDocument"}, {L".rtf", L"RTF"},
                                  {L".zip", L"ZIP"}, {L".rar", L"RAR"}, {L".7z", L"7-Zip"}, {L".tar", L"TAR"}, {L".gz", L"GZIP"}, {L".tgz", L"TAR.GZ"}, {L".iso", L"ISO"},
                                  {L".epub", L"EPUB"}, {L".jar", L"JAR"}, {L".apk", L"APK"}, {L".cab", L"CAB"},
                                  {L".pdf", L"PDF"}, {L".jpg", L"JPEG"}, {L".jpeg", L"JPEG"}, {L".png", L"PNG"}, {L".gif", L"GIF"}, {L".bmp", L"BMP"},
-                                 {L".webp", L"WebP"}, {L".ico", russian ? L"Значок" : L"Icon"}, {L".tif", L"TIFF"}, {L".tiff", L"TIFF"},
+                                 {L".webp", L"WebP"}, {L".ico", russian ? L"Значок" : tr::translate(L"Icon")}, {L".tif", L"TIFF"}, {L".tiff", L"TIFF"},
                                  {L".dng", L"DNG"}, {L".raw", L"RAW"}, {L".cr2", L"Canon RAW"}, {L".cr3", L"Canon RAW"}, {L".nef", L"Nikon RAW"},
                                  {L".arw", L"Sony RAW"}, {L".orf", L"Olympus RAW"}, {L".rw2", L"Panasonic RAW"}, {L".raf", L"Fujifilm RAW"}, {L".pef", L"Pentax RAW"}};
     for (auto& n : names)
         if (e == n.ext) return n.name;
-    if (e.empty()) return russian ? L"Файл" : L"File";
+    if (e.empty()) return russian ? L"Файл" : tr::translate(L"File");
     std::wstring upper = e.substr(1);
     std::transform(upper.begin(), upper.end(), upper.begin(), towupper);
     return upper;
@@ -112,7 +113,7 @@ inline std::wstring sizeText(unsigned long long bytes, bool russian) {
 }
 // "3 files", "1 file", "2 файла", "5 файлов" ...
 inline std::wstring countText(unsigned long long n, bool russian, const wchar_t* one, const wchar_t* few, const wchar_t* many, const wchar_t* oneEn, const wchar_t* manyEn) {
-    if (!russian) return std::to_wstring(n) + L" " + (n == 1 ? oneEn : manyEn);
+    if (!russian) return std::to_wstring(n) + L" " + (n == 1 ? tr::translate(oneEn) : tr::translate(manyEn));
     unsigned long long m10 = n % 10, m100 = n % 100;
     return std::to_wstring(n) + L" " + (m10 == 1 && m100 != 11 ? one : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? few : many);
 }

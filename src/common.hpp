@@ -929,7 +929,7 @@ inline bool launchNow(HWND owner, const std::wstring& target, const wchar_t* arg
         target.find(L'"') == std::wstring::npos && !arguments && !_wcsicmp(verb, L"open")) {
         auto helper = resolveTarget(L"NotNowApps.exe");
         if (helper != L"NotNowApps.exe") { // found beside this program
-            auto activation = L"--activate \"" + target.substr(appsFolder.size()) + L"\" --language " + (tr::russian() ? L"ru" : L"en");
+            auto activation = L"--activate \"" + target.substr(appsFolder.size()) + L"\" --language " + tr::code();
             return launchNow(owner, helper, activation.c_str(), error, L"open");
         }
     }

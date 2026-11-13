@@ -1,0 +1,1254 @@
+Finished 	Completato
+ ago	 fa
+Waiting for your answer	In attesa della tua risposta
+Thinking	Sta pensando
+Ready for a task	Pronto per un'attività
+Asks: 	Chiede:
+Open	Apri
+done	fatto
+ready	pronto
+AI agents	Agenti IA
+waiting: 	in attesa: 
+ session	 sessione
+ sessions	 sessioni
+No sessions right now	Nessuna sessione al momento
+Connect an agent below	Collega un agente qui sotto
+Start a task in a connected agent: it shows here.	Avvia un'attività in un agente collegato: comparirà qui.
+Then you see here what it does and when it needs you.	Qui vedrai cosa fa e quando ha bisogno di te.
+No supported agent found on this PC	Nessun agente supportato trovato su questo PC
+  connected	  collegato
+Disconnect	Scollega
+Connect	Collega
+Could not change its settings file	Impossibile modificare il file delle impostazioni
+Codex asks once to trust the hooks: confirm in /hooks	Codex chiede una sola volta di considerare attendibili gli hook: conferma in /hooks
+Works for sessions started from now on	Vale per le sessioni avviate da ora in poi
+NotNow Shell — AI agents	NotNow Shell — Agenti IA
+now	adesso
+ min	 min
+ h 	 h 
+Windows could not start the Store app.\nError code: 0x%08lX	Windows non è riuscito ad avviare l'app dello Store.\nCodice errore: 0x%08lX
+— Slide 	— Diapositiva 
+Microphone	Microfono
+Output device	Dispositivo di uscita
+Connecting…	Connessione…
+Disconnecting…	Disconnessione…
+No answer — switch it on	Nessuna risposta — accendilo
+Bluetooth is off	Bluetooth disattivato
+Could not disconnect	Impossibile scollegare
+Windows could not connect it	Windows non è riuscito a collegarlo
+Connected	Connesso
+Paired	Associato
+Not connected	Non connesso
+Retry	Riprova
+No Bluetooth adapter found	Nessun adattatore Bluetooth trovato
+No paired devices	Nessun dispositivo associato
+Pinned	Aggiunti
+Recent	Recenti
+ item	 elemento
+ items	 elementi
+Image 	Immagine
+ and 	 e 
+Nothing copied yet	Ancora nulla copiato
+Nothing found	Nessun risultato
+Text, files and images you copy appear here.	Testo, file e immagini copiati compaiono qui.
+Clipboard	Appunti
+Search	Cerca
+Clear	Cancella
+NotNow Shell — clipboard	NotNow Shell — appunti
+ more	 altri
+Could not launch: 	Impossibile avviare:
+Disconnect from %s?	Disconnettere da %s?
+Could not disconnect.	Impossibile disconnettere.
+This network could not be added.	Impossibile aggiungere questa rete.
+Could not connect.	Impossibile connettersi.
+Wi-Fi could not be switched. Use Windows settings.	Impossibile cambiare lo stato del Wi-Fi. Usa le impostazioni di Windows.
+No network adapter	Nessuna scheda di rete
+Windows hides networks: turn on location access in Settings → Privacy → Location	Windows nasconde le reti: attiva l'accesso alla posizione in Impostazioni → Privacy → Posizione
+No networks found nearby	Nessuna rete trovata nelle vicinanze
+Looking for networks…	Ricerca delle reti…
+Saved	Salvata
+Secured	Protetta
+, build 	, build
+NotNow Shell version	Versione di NotNow Shell
+Monitor 	Monitor
+ (main)	 (principale)
+scale 	scala
+Hz	Hz
+Possible conflicts	Possibili conflitti
+None found	Nessuno trovato
+Possible conflict	Possibile conflitto
+ (running)	 (in esecuzione)
+Diagnostics	Diagnostica
+The desktop folder was not found	Cartella del desktop non trovata
+Cannot make a temporary folder	Impossibile creare una cartella temporanea
+Windows could not pack the files (tar.exe)	Windows non è riuscito a comprimere i file (tar.exe)
+Cannot start the work	Impossibile avviare l'operazione
+Keyboard	Tastiera
+NotNow Shell — keyboard	NotNow Shell — tastiera
+uninstall	disinstalla
+All	Tutte
+Programs	Programmi
+Games	Giochi
+Files	File
+Type a file or folder name	Digita il nome di un file o di una cartella
+Empty tab: right-click a program and add it here	Scheda vuota: clic destro su un programma e aggiungilo qui
+OK	OK
+Type a name · Enter save · Esc cancel	Digita un nome · Invio salva · Esc annulla
+No room for more tabs	Spazio esaurito per altre schede
+New tab · Ctrl+T	Nuova scheda · Ctrl+T
+Terminal · Ctrl+Shift+T · right click: as administrator	Terminale · Ctrl+Shift+T · clic destro: come amministratore
+Settings · Ctrl+,	Impostazioni · Ctrl+,
+Lock, sleep, restart, shut down · Ctrl+P	Blocca, sospendi, riavvia, arresta · Ctrl+P
+Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close	Invio apre · Ctrl+Invio cartella · Alt+Invio percorso · Esc chiude
+Enter copies the result · Esc close	Invio copia il risultato · Esc chiude
+Enter saves the note · Esc close	Invio salva la nota · Esc chiude
+Enter opens the notes file · Esc close	Invio apre il file delle note · Esc chiude
+? web search · c text in files · Tab category · Esc close	? ricerca web · c testo nei file · Tab categoria · Esc chiude
+NotNow setting	Impostazione di NotNow
+Screenshot or screen recording	Screenshot o registrazione dello schermo
+Search apps and files	Cerca app e file
+Search apps	Cerca app
+Pinned · 	Aggiunto ·
+Hidden · 	Nascosto ·
+Search the web for 	Cerca sul web:
+Web search · Enter opens the browser	Ricerca web · Invio apre il browser
+ · Enter copies the result	 · Invio copia il risultato
+Calculator	Calcolatrice
+Percentage	Percentuale
+Date	Data
+Emoji	Emoji
+Save note: 	Salva nota:
+Notes · Enter adds it to the notes file in Documents	Note · Invio la aggiunge al file delle note in Documenti
+Open the notes file	Apri il file delle note
+Notes · Enter opens it	Note · Invio lo apre
+Searching file contents…	Ricerca nel contenuto dei file…
+Nothing found in file contents	Nessun risultato nel contenuto dei file
+Text files in your folders · c text	File di testo nelle tue cartelle · c testo
+Type text to look for inside files	Digita il testo da cercare nei file
+c text · text files in your folders	c testo · file di testo nelle tue cartelle
+Open terminal	Apri terminale
+Run as administrator	Esegui come amministratore
+NotNow Shell settings (panel, windows, keys)	Impostazioni di NotNow Shell (pannello, finestre, tasti)
+Windows settings (network, display, accounts)	Impostazioni di Windows (rete, schermo, account)
+New tab: no room for more tabs	Nuova scheda: spazio esaurito
+New tab (Ctrl+T)	Nuova scheda (Ctrl+T)
+Terminal (Ctrl+Shift+T)	Terminale (Ctrl+Shift+T)
+Settings (Ctrl+,)	Impostazioni (Ctrl+,)
+Power (Ctrl+P)	Alimentazione (Ctrl+P)
+of 	di
+emoji 	emoji
+note 	nota
+Programs and shortcuts	Programmi e collegamenti
+All files	Tutti i file
+Add application	Aggiungi app
+New tab	Nuova scheda
+ (at most 	 (al massimo
+ tabs fit)	 schede)
+New tab «	Nuova scheda «
+Rename (or double-click)	Rinomina (o doppio clic)
+Move left	Sposta a sinistra
+Move right	Sposta a destra
+Delete tab	Elimina scheda
+Hide tab	Nascondi scheda
+Bring back standard tabs	Ripristina le schede standard
+Copy result	Copia risultato
+Open in browser	Apri nel browser
+Copy URL	Copia URL
+Show in folder	Mostra nella cartella
+Copy path	Copia percorso
+Unpin from the top	Rimuovi dall'alto
+Pin to the top	Fissa in alto
+Unpin from the panel	Rimuovi dal pannello
+Pin to the panel	Aggiungi al pannello
+Show in the list	Mostra nell'elenco
+Hide from the list	Nascondi dall'elenco
+Open file location	Apri percorso file
+Remove from tab «	Rimuovi dalla scheda «
+Add to tab «	Aggiungi alla scheda «
+Add to a new tab	Aggiungi a una nuova scheda
+Remove from the list	Rimuovi dall'elenco
+Add application…	Aggiungi app…
+NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell si è chiuso in modo imprevisto più volte di seguito. Avviare in modalità provvisoria (senza hook di tastiera e mouse, barra delle applicazioni di Explorer lasciata intatta, senza tiling)? La modalità provvisoria si avvia da sola tra 10 secondi.
+Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Explorer è ancora in esecuzione. Usa la modalità anteprima oppure avvia --shell dopo aver effettuato l'accesso con NotNow Shell come shell.
+Module failed to start: 	Impossibile avviare il modulo:
+. Check that the matching DLL is beside NotNow.exe.	. Verifica che la DLL corrispondente si trovi accanto a NotNow.exe.
+No microphone found	Nessun microfono trovato
+Sound	Audio
+Input	Ingresso
+Could not switch the microphone.	Impossibile cambiare il microfono.
+Open Windows sound settings	Apri le impostazioni audio di Windows
+Microphone: 	Microfono:
+, off	, disattivato
+, muted	, disattivato
+Arrow keys change the volume, M mutes	I tasti freccia cambiano il volume, M disattiva l'audio
+Mute or unmute	Disattiva o riattiva l'audio
+Welcome to NotNow Shell	Benvenuto in NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Una shell che si adatta a te: le finestre si dispongono da sole e tutto ciò che ti serve è a un tasto di distanza.
+Start typing and find anything: programs, files and settings.	Inizia a digitare e trova tutto: programmi, file e impostazioni.
+Panel	Pannello
+Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Il tuo pannello, le tue regole. Spostalo, allargalo, nascondine delle parti. Modificalo come preferisci.
+Right-click → Edit panel	Clic destro → Modifica pannello
+Themes	Temi
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Cambia i colori di tutto con un clic: temi pronti o i colori dello sfondo.
+Settings → Appearance	Impostazioni → Aspetto
+Always at hand	Sempre a portata di mano
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Anteprima rapida: premi Spazio su un file e lo hai davanti.\nSnipping: screenshot, GIF e registrazione dello schermo.\nAppunti: tutto ciò che hai copiato, con Win+V.
+Find and start anything	Trova e avvia qualsiasi cosa
+WHAT NOTNOW CAN DO	COSA SA FARE NOTNOW
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nulla nella guida modifica i tuoi file o le tue finestre. Puoi riaprirla dal menu del pannello o da Impostazioni, Informazioni.
+What's new	Novità
+Nothing new yet.	Ancora nessuna novità.
+VERSION 	VERSIONE
+GESTURES	GESTI
+KEYS	TASTI
+SETTINGS	IMPOSTAZIONI
+All settings of this section…	Tutte le impostazioni di questa sezione…
+Start	Inizia
+Next: 	Avanti:
+Done	Fine
+Close	Chiudi
+Start tiling	Attiva tiling
+All settings…	Tutte le impostazioni…
+on	attivo
+off	disattivo
+Material (wallpaper)	Material (dallo sfondo)
+Could not save the setting. Check access to the settings folder.	Impossibile salvare l'impostazione. Verifica l'accesso alla cartella delle impostazioni.
+Changes apply at once.	Le modifiche si applicano subito.
+Find a feature	Trova una funzione
+NotNow Shell · getting started	NotNow Shell · primi passi
+All settings	Tutte le impostazioni
+en	en
+en-	en-
+Video	Video
+NEW	NOVITÀ
+WINDOWS	FINESTRE
+PANEL AND LAUNCH	PANNELLO E AVVIO
+TOOLS	STRUMENTI
+Tiling	Tiling
+Windows arrange themselves and never cover each other.	Le finestre si dispongono da sole e non si sovrappongono mai.
+Normally every window has to be dragged and resized by hand. With tiling a new window takes a free spot and the others make room, so everything stays in view. Close a window and the rest grow back.	Di solito ogni finestra va trascinata e ridimensionata a mano. Con il tiling una nuova finestra occupa un posto libero e le altre si fanno spazio, così tutto resta in vista. Chiudi una finestra e le altre si riespandono.
+Open a program: its window takes its place by itself.	Apri un programma: la sua finestra prende posto da sola.
+Turn tiling on or off	Attiva o disattiva il tiling
+Next layout	Layout successivo
+Focus the next or previous window	Porta in primo piano la finestra successiva o precedente
+Make the main window wider or narrower	Allarga o restringi la finestra principale
+Arrange windows automatically.	Disponi le finestre automaticamente.
+How windows share the screen: a main window and a stack, a grid, columns and more.	Come le finestre si dividono lo schermo: finestra principale e pila, griglia, colonne e altro.
+Space between windows, in pixels.	Spazio tra le finestre, in pixel.
+A coloured frame around the window you work in.	Un bordo colorato attorno alla finestra in uso.
+Windows glide to their places or jump.	Le finestre scivolano al loro posto oppure scattano.
+Workspaces	Desktop
+A separate set of windows for every task.	Un gruppo di finestre separato per ogni attività.
+Workspaces are separate groups of windows on the same screen. Keep mail and chat on one, work on another, and switch with one key press. Nothing is closed: windows wait on their workspace until you come back. The same keys work with the numbers 1 to 9.	I desktop sono gruppi di finestre separati sullo stesso schermo. Tieni posta e chat su uno, il lavoro su un altro e passa dall'uno all'altro con un solo tasto. Nulla viene chiuso: le finestre restano sul loro desktop finché non torni. Gli stessi tasti funzionano con i numeri da 1 a 9.
+Click a number on the panel, or scroll the wheel over it.	Fai clic su un numero nel pannello oppure ruota la rotellina del mouse su di esso.
+Go to workspace 2	Vai al desktop 2
+Send the window to workspace 2	Sposta la finestra sul desktop 2
+How many workspaces there are, 1 to 9.	Quanti desktop ci sono, da 1 a 9.
+Scrolling the wheel over the panel switches workspaces.	La rotellina del mouse sul pannello cambia desktop.
+Keep on top	Sempre in primo piano
+A window that never hides behind the others.	Una finestra che non si nasconde mai dietro le altre.
+Pin a small window, such as a video, notes or a calculator, and it stays above everything on every workspace. A floating window moves and resizes freely, and tiling leaves it alone. Press the key again to let it go.	Fissa una piccola finestra, come un video, delle note o la calcolatrice, e resterà sopra tutto su ogni desktop. Una finestra mobile si sposta e si ridimensiona liberamente e il tiling non la tocca. Premi di nuovo il tasto per rilasciarla.
+Keep the window on top	Mantieni la finestra in primo piano
+Make the window float	Rendi la finestra mobile
+Show or hide the scratchpad	Mostra o nascondi lo scratchpad
+Games and fullscreen programs stay out of tiling.	Giochi e programmi a schermo intero restano fuori dal tiling.
+Dragging windows	Trascinamento delle finestre
+Move a window with the mouse and it finds its place.	Sposta una finestra con il mouse e troverà il suo posto.
+Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Afferra una finestra in tiling per la barra del titolo e trascinala: un'evidenziazione mostra dove si posizionerà e, rilasciandola, scambia posto con quella finestra. Una finestra mobile portata al bordo dello schermo entra nel layout in quel punto.
+Drag a tiled window onto another one: they swap places.	Trascina una finestra in tiling su un'altra: si scambiano di posto.
+Drag a floating window to a screen edge: it joins the layout.	Trascina una finestra mobile al bordo dello schermo: entra nel layout.
+Highlight the place a dragged window would take.	Evidenzia il posto che occuperebbe la finestra trascinata.
+Overview	Panoramica
+Every workspace and window on one screen.	Tutti i desktop e le finestre in una sola schermata.
+Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Premi il tasto della panoramica e ogni desktop appare come un riquadro con le anteprime dal vivo delle sue finestre, anche di quelle nascoste su altri desktop. Fai clic su una finestra per passare subito ad essa oppure trascinala su un altro riquadro per spostarla lì. Esc chiude la panoramica.
+Click a window to go to it; middle click closes it.	Fai clic su una finestra per passare ad essa; il clic centrale la chiude.
+Drag a window onto another panel to move it there.	Trascina una finestra su un altro riquadro per spostarla lì.
+Show all windows at once	Mostra tutte le finestre insieme
+Appearance	Aspetto
+Theme, window style and panel look in one click.	Tema, stile delle finestre e aspetto del pannello con un clic.
+Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Scegli un tema colore o cambia l'aspetto di finestre e pannello. In Impostazioni puoi esplorare l'intera galleria e creare temi personalizzati.
+Press "All settings of the section" for theme gallery.	Premi «Tutte le impostazioni di questa sezione» per la galleria dei temi.
+Open the settings	Apri le impostazioni
+Colour theme of the shell.	Tema colore della shell.
+Font for interface and menus.	Carattere di interfaccia e menu.
+Round, slightly round or square corners of windows.	Angoli delle finestre arrotondati, leggermente arrotondati o squadrati.
+Windows not in front let the wallpaper through (100 = solid).	Le finestre non in primo piano lasciano vedere lo sfondo (100 = opache).
+Programs, workspaces, tray and clock in one bar.	Programmi, desktop, area di notifica e orologio in un'unica barra.
+The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Il pannello mostra i programmi in esecuzione e aggiunti, i desktop e l'area di notifica. Passa il mouse su un pulsante per vedere l'anteprima dal vivo della finestra; più finestre dello stesso programma possono condividere un pulsante. Una barra sottile sotto il pulsante indica che il programma è occupato. Il pannello è tuo da personalizzare: dimensioni, angoli, trasparenza, lato dello schermo e ogni sua parte si possono cambiare.
+Point at a button: a preview of the window opens above it.	Passa il mouse su un pulsante: sopra si apre l'anteprima della finestra.
+Click the button of the active window to minimize it.	Fai clic sul pulsante della finestra attiva per ridurla a icona.
+Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Fai clic destro su uno spazio vuoto del pannello e scegli Modifica pannello: trascina le sue parti, cambia l'aspetto, il lato e ciò che mostra.
+Point at a button to see the window.	Passa il mouse su un pulsante per vedere la finestra.
+Windows of one program share a single button.	Le finestre di un programma condividono un solo pulsante.
+A click on the button of the active window minimizes it.	Un clic sul pulsante della finestra attiva la riduce a icona.
+Show the windows of every workspace on the panel.	Mostra nel pannello le finestre di tutti i desktop.
+Shortcuts with digits 1…9 press the first nine buttons of the panel.	Le scorciatoie con le cifre 1…9 premono i primi nove pulsanti del pannello.
+One search box for programs, files and sums.	Un solo campo di ricerca per programmi, file e calcoli.
+Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Premi il tasto di ricerca, digita qualche lettera e premi Invio. Trova programmi, file e impostazioni e fa anche i calcoli. Basta cercare tra i menu.
+Open search	Apri la ricerca
+Run a command from search	Esegui un comando dalla ricerca
+Open the clipboard history	Apri la cronologia degli appunti
+Find files on your disks by name.	Cerca i file nei dischi per nome.
+Type a sum and search gives the answer.	Digita un calcolo e la ricerca dà il risultato.
+Find apps from the Microsoft Store too.	Trova anche le app del Microsoft Store.
+Remember what you start and offer it first.	Ricorda ciò che avvii e lo propone per primo.
+How many results the list shows.	Quanti risultati mostra l'elenco.
+Quick settings	Impostazioni rapide
+Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, audio, luce notturna e notifiche a portata di mano.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Una piccola scheda con gli interruttori che usi spesso: Wi-Fi, Bluetooth, luce notturna, Non disturbare e tastiera su schermo. Il centro notifiche conserva ciò che ti hanno comunicato i programmi, così nulla va perso.
+Open quick settings	Apri le impostazioni rapide
+Open the notification center	Apri il centro notifiche
+Notifications of programs appear as a card near the panel.	Le notifiche dei programmi appaiono come una scheda vicino al pannello.
+The standard Windows banner is not shown.	Il banner standard di Windows non viene mostrato.
+A player card with the track that is playing.	Una scheda del lettore con il brano in riproduzione.
+Screenshots and recording	Screenshot e registrazione
+A picture, a GIF or a video of any part of the screen.	Un'immagine, una GIF o un video di qualsiasi parte dello schermo.
+NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	Lo strumento screenshot di NotNow fa più di quello di Windows: annota lo scatto con una freccia, un riquadro, una penna o la sfocatura direttamente sullo schermo, copialo, salvalo o fissalo sopra le finestre. I pulsanti GIF e Video registrano l'area scelta: una GIF per la chat con un clic, un video con l'audio del computer e, se vuoi, il microfono. Il secondo tasto, Stamp, funziona anche nei giochi. Per impostazione predefinita i tasti appartengono allo strumento di Windows; attiva quello di NotNow qui sotto.
+Select an area with the mouse, then pick a tool on the bar under it.	Seleziona un'area con il mouse, poi scegli uno strumento sulla barra sottostante.
+Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Premi GIF o Video: la registrazione parte dopo 3 secondi. Fai clic sul timer per fermarla; il file va in Video, cartella Recordings.
+Screenshot (once switched on below)	Screenshot (una volta attivato qui sotto)
+Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S e Stamp aprono lo strumento di NotNow al posto di quello di Windows.
+What plays on the computer is recorded with the video.	Ciò che viene riprodotto dal computer viene registrato con il video.
+Your voice is recorded with the video too.	Anche la tua voce viene registrata con il video.
+On-screen keyboard	Tastiera su schermo
+Type with the mouse or a touch screen.	Scrivi con il mouse o con uno schermo touch.
+A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Una piccola tastiera con layout inglese e russo resta sullo schermo e non toglie mai il focus al programma in cui scrivi. Aprila dalle impostazioni rapide, trascinala dove vuoi e ridimensionala dai bordi.
+Paste something you copied a while ago.	Incolla qualcosa che hai copiato tempo fa.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	Tutto ciò che copi viene ricordato: puoi aprire l'elenco, scegliere un testo o un'immagine meno recente e incollarlo. Le password copiate da un gestore di password non vengono mai conservate. Per impostazione predefinita la cronologia resta solo in memoria e sparisce all'uscita; puoi lasciarla sul disco o disattivarla.
+NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow conserva la cronologia e la apre con la sua scorciatoia (pagina Tasti).
+Keep the history on the disk after you quit.	Conserva la cronologia sul disco dopo l'uscita.
+How many entries are kept.	Quante voci vengono conservate.
+Entries older than this many days are deleted.	Le voci più vecchie di questo numero di giorni vengono eliminate.
+Welcome	Benvenuto
+Dark	Scuro
+Light	Chiaro
+From wallpaper	Dallo sfondo
+NotNow replaced the taskbar	NotNow ha sostituito la barra delle applicazioni
+Windows itself is untouched. Three things work differently now:	Windows in sé non è stato modificato. Ora tre cose funzionano in modo diverso:
+The Windows taskbar is hidden; the NotNow panel is at the top	La barra delle applicazioni di Windows è nascosta; il pannello NotNow è in alto
+The Win key opens the search for programs and files	Il tasto Win apre la ricerca di programmi e file
+Windows take their places side by side by themselves	Le finestre si dispongono da sole una accanto all'altra
+Take everything back	Ripristina tutto
+at any moment, or right-click the panel and choose 	in qualsiasi momento, oppure fai clic destro sul pannello e scegli
+Choose a look	Scegli un aspetto
+The panel behind this window changes at once. You can pick another one at any time.	Il pannello dietro questa finestra cambia subito. Puoi sceglierne un altro in qualsiasi momento.
+More themes (%s) are in Settings, Appearance.	Altri temi (%s) in Impostazioni, Aspetto.
+How should windows be arranged?	Come disporre le finestre?
+NotNow can put every new window next to the others, so nothing is hidden behind anything.	NotNow può mettere ogni nuova finestra accanto alle altre, così nulla resta nascosto.
+Automatically	Automaticamente
+As in Windows	Come in Windows
+Windows share the screen. Recommended	Le finestre si dividono lo schermo. Consigliato
+I move and resize windows myself	Sposto e ridimensiono le finestre io
+Switch it later with	Cambia in seguito con
+The main key	Il tasto principale
+Every NotNow shortcut starts with it.	Ogni scorciatoia di NotNow inizia con questo tasto.
+Recommended. Short shortcuts: Win + Space opens the search.	Consigliato. Scorciatoie brevi: Win + Spazio apre la ricerca.
+Nothing is taken from Windows; the shortcuts are longer.	Nulla viene tolto a Windows; le scorciatoie sono più lunghe.
+It worked. Esc closes the search.	Ha funzionato. Esc chiude la ricerca.
+Try it now: press	Provalo ora: premi
+This step can be skipped.	Questo passaggio può essere saltato.
+All set	Tutto pronto
+Three things to start with:	Tre cose da cui iniziare:
+find and start anything	trova e avvia qualsiasi cosa
+go to another desktop	passa a un altro desktop
+see every window at once	vedi tutte le finestre insieme
+Start NotNow together with Windows	Avvia NotNow insieme a Windows
+Open the guide to everything  ›	Apri la guida completa  ›
+Settings and this guide: right-click the panel.	Impostazioni e guida: clic destro sul pannello.
+Skip	Salta
+Back	Indietro
+Next	Avanti
+Windows and workspaces	Finestre e desktop
+ window	 finestra
+ windows	 finestre
+Empty	Vuoto
+Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Clic: vai · trascina: sposta su un altro desktop · clic centrale: chiudi · 1–9: desktop · Esc: chiudi
+NotNow Shell — overview	NotNow Shell — panoramica
+Tray icons	Icone di notifica
+hidden	nascosto
+Off	No
+Hidden on this screen: click to change	Nascosto su questo schermo: fai clic per cambiare
+More	Altro
+Cancel	Annulla
+TILE	TILE
+FREE	LIBERO
+Ln	Lin
+Net	Rete
+Spd	Vel
+Vol	Vol
+Bat	Bat
+Qck	Rap
+CPU	CPU
+Could not save	Impossibile salvare
+Pictures	Immagini
+Picture for the logo	Immagine per il logo
+Calendar and notifications	Calendario e notifiche
+Tiling is on. Click to pause	Tiling attivo. Fai clic per sospendere
+Windows are free. Click to tile them	Finestre libere. Fai clic per disporle
+Keyboard layout	Layout della tastiera
+Network	Rete
+Network speed	Velocità di rete
+Battery	Batteria
+System load	Carico di sistema
+Exit safe mode (restart)	Esci dalla modalità provvisoria (riavvio)
+Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	La modalità provvisoria funziona senza hook di tastiera, modifiche alla barra delle applicazioni, gestione dell'area di notifica e tiling
+Logo	Logo
+Windows	Finestre
+Tiling badge	Indicatore tiling
+Clock	Orologio
+Window title	Titolo finestra
+File Explorer	Esplora file
+Show desktop	Mostra desktop
+Restart NotNow	Riavvia NotNow
+Edit panel	Modifica pannello
+Restart in safe mode	Riavvia in modalità provvisoria
+Recovery	Ripristino
+Select block	Seleziona blocco
+Workspace 	Desktop
+Toggle tiling	Attiva/disattiva tiling
+Remove divider	Rimuovi separatore
+Unpin from panel	Rimuovi dal pannello
+Add a divider after	Aggiungi un separatore dopo
+Back to the window strip	Torna alla barra delle finestre
+Make a separate island	Crea un'isola separata
+Always on top	Sempre in primo piano
+Why is it here?	Perché è qui?
+New window	Nuova finestra
+Pin to panel	Fissa al pannello
+today at 	oggi alle
+The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	L'elenco dei file di questo archivio 7-Zip usa una struttura di intestazione non leggibile: non viene mostrato.
+folder	cartella
+folders	cartelle
+The file is empty.	Il file è vuoto.
+The file is not available.	Il file non è disponibile.
+This picture can't be shown.	Impossibile mostrare questa immagine.
++ lines	+ righe
+ lines	 righe
+This PDF can't be shown (it may be protected).	Impossibile mostrare questo PDF (potrebbe essere protetto).
+ pages	 pag.
+No text could be read from this document.	Impossibile leggere testo da questo documento.
+The contents of this archive can't be listed.	Impossibile elencare il contenuto di questo archivio.
+There is no preview for this file.	Nessuna anteprima per questo file.
+Windows can't play this file here. Enter opens it in your player.	Windows non può riprodurre questo file qui. Invio lo apre nel tuo lettore.
+… the first 64 KB are shown	… sono mostrati i primi 64 KB
+The folder is empty.	La cartella è vuota.
+Loading…	Caricamento…
+NotNow Shell — preview	NotNow Shell — anteprima
+Folder	Cartella
+Text	Testo
+Log	Registro
+Icon	Icona
+File	File
+file	file
+files	file
+Power saver	Risparmio energia
+Balanced	Bilanciato
+Better performance	Prestazioni migliori
+Best performance	Massime prestazioni
+Landscape	Orizzontale
+Portrait	Verticale
+Landscape (flipped)	Orizzontale (capovolto)
+Portrait (flipped)	Verticale (capovolto)
+Monitors	Monitor
+Night light	Luce notturna
+Colour filter	Filtro colore
+Built-in display	Schermo integrato
+Display	Schermo
+Grey	Grigio
+Invert	Inverti
+None	Nessuno
+Night, filter	Notte, filtro
+Night light on	Luce notturna attiva
+Filter: 	Filtro:
+Monitors, colour	Monitor e colore
+No adapter	Nessuna scheda
+On	Attivo
+Airplane mode	Modalità aereo
+Unavailable	Non disponibile
+Do not disturb	Non disturbare
+Power mode	Modalità risparmio
+Project	Proietta
+ display	 schermo
+Focus	Focus
+ min left	 min rimasti
+Theme	Tema
+ h	 h
+ d	 g
+Primary	Principale
+Resolution	Risoluzione
+Refresh rate	Frequenza
+Scale	Scala
+Orientation	Orientamento
+ Hz	 Hz
+In Windows settings	Nelle impostazioni di Windows
+SDR brightness	Luminosità SDR
+all screens	tutti gli schermi
+With HDR on, Windows may apply a filter to some screens only.	Con HDR attivo, Windows può applicare un filtro solo ad alcuni schermi.
+Keep these display settings?	Mantenere queste impostazioni dello schermo?
+ s	 s
+Keep	Mantieni
+Revert	Ripristina
+Brightness unavailable	Luminosità non disponibile
+Add device	Aggiungi dispositivo
+Windows display settings	Impostazioni schermo di Windows
+Nothing is playing	Nessuna riproduzione
+Clear all	Cancella tutto
+No notifications	Nessuna notifica
+Show	Mostra
+Volume	Volume
+Brightness	Luminosità
+PC screen only	Solo schermo PC
+Duplicate	Duplica
+Extend	Estendi
+Second screen only	Solo secondo schermo
+  (recommended)	  (consigliato)
+NotNow Shell — quick settings	NotNow Shell — impostazioni rapide
+NotNow Shell — now playing	NotNow Shell — in riproduzione
+NotNow Shell — notifications	NotNow Shell — notifiche
+Uninstall 	Disinstalla
+The installer is damaged	Il programma di installazione è danneggiato
+Download it again.	Scaricalo di nuovo.
+Folder: 	Cartella:
+Install 	Installa
+Install	Installa
+Start with Windows	Avvia con Windows
+NotNow Shell is still running	NotNow Shell è ancora in esecuzione
+Close it and run the installer again.	Chiudilo e riavvia l'installazione.
+Could not write a file	Impossibile scrivere un file
+Tiling shell next to Explorer	Shell con tiling accanto a Explorer
+Remove NotNow Shell	Rimuovi NotNow Shell
+Installation complete	Installazione completata
+Finish	Fine
+Launch NotNow Shell	Avvia NotNow Shell
+Remove 	Rimuovi
+The program and its settings will be removed.	Il programma e le sue impostazioni verranno rimossi.
+Remove	Rimuovi
+Close it and try again.	Chiudilo e riprova.
+ is removed	 è stato rimosso
+Could not remove everything	Impossibile rimuovere tutto
+Shelf	Mensola
+Drop files here	Rilascia qui i file
+Drag all	Trascina tutto
+The files stay where they are	I file restano dove sono
+Drag a row into any program	Trascina una riga in qualsiasi programma
+NotNow Shell — shelf	NotNow Shell — mensola
+ file	 file
+ files	 file
+NotNow Shell — pinned picture	NotNow Shell — immagine fissata
+Frame	Riquadro
+Arrow	Freccia
+Blur	Sfoca
+Pen	Penna
+Pin	Fissa
+Save	Salva
+Copy	Copia
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Trascina per selezionare un'area  ·  F schermo intero  ·  Esc annulla
+Recording starts in 	La registrazione inizia tra
+Stop	Stop
+Saving…	Salvataggio…
+No video encoder — try GIF	Nessun codificatore video — prova GIF
+Could not record	Impossibile registrare
+NotNow Shell — recording	NotNow Shell — registrazione
+Select a larger area to record	Seleziona un'area più grande da registrare
+Saved: 	Salvato:
+Couldn't save the picture	Impossibile salvare l'immagine
+NotNow Shell — screenshot	NotNow Shell — screenshot
+Apps	App
+AI	IA
+System	Sistema
+NotNow Shell action	Azione di NotNow Shell
+Store app	App dello Store
+Link	Collegamento
+Application	Applicazione
+Game	Gioco
+Power	Alimentazione
+NotNow Shell Settings	Impostazioni di NotNow Shell
+Windows Settings	Impostazioni di Windows
+Windows setting	Impostazione di Windows
+Nothing here	Nessun elemento
+Indexing Start menu…	Indicizzazione del menu Start…
+Type to search	Digita per cercare
+Run “%s”  —  Enter	Esegui “%s”  —  Invio
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ seleziona   Invio apre   Tab categoria   F5 aggiorna   Esc chiude
+No app is playing sound	Nessuna app sta riproducendo audio
+System sounds	Suoni di sistema
+Sound settings	Impostazioni audio
+Output device unavailable	Dispositivo di uscita non disponibile
+NotNow Shell — sound	NotNow Shell — audio
+Launch application	Avvia applicazione
+Pause tiling	Sospendi tiling
+Enable tiling	Attiva tiling
+Layout	Layout
+Master / stack	Principale / pila
+Grid	Griglia
+Columns	Colonne
+Monocle	Finestra singola
+File manager	Gestione file
+Power settings	Alimentazione
+NotNow Shell settings	Impostazioni di NotNow Shell
+Restore Windows Explorer & Exit	Ripristina Explorer ed esci
+Exit NotNow	Esci da NotNow
+Activate	Attiva
+Minimize	Riduci a icona
+Move to workspace	Sposta sul desktop
+Workspace %s	Desktop %s
+NotNow Shell — network	NotNow Shell — rete
+NotNow Shell — power	NotNow Shell — alimentazione
+Actions	Azioni
+Running on mains power	Alimentazione da rete elettrica
+Running on battery	Alimentazione a batteria
+Power source unknown	Fonte di alimentazione sconosciuta
+Power information unavailable.	Informazioni sull'alimentazione non disponibili.
+Battery charge: %s %	Carica della batteria: %s %
+Lock	Blocca
+Sleep	Sospendi
+Restart	Riavvia
+Shut down	Arresta
+Sign out	Esci
+Lock this computer?	Bloccare il computer?
+Put the computer to sleep?	Mettere il computer in sospensione?
+Restart the computer? Save your open documents.	Riavviare il computer? Salva i documenti aperti.
+Shut down the computer? Save your open documents.	Arrestare il computer? Salva i documenti aperti.
+Sign out? Save your open documents.	Uscire? Salva i documenti aperti.
+Windows did not allow the action. Applications are not closed by force.	Windows non ha consentito l'azione. Le applicazioni non vengono chiuse forzatamente.
+Confirm	Conferma
+Refresh	Aggiorna
+Windows settings	Impostazioni di Windows
+Could not read the network interfaces.	Impossibile leggere le interfacce di rete.
+Network adapter	Scheda di rete
+No connection	Nessuna connessione
+No network interfaces found.	Nessuna interfaccia di rete trovata.
+Restart now?	Riavviare ora?
+Shut down now?	Arrestare ora?
+Sign out now?	Uscire ora?
+Sound: %s	Audio: %s
+Sound muted	Audio disattivato
+Sound device unavailable	Dispositivo audio non disponibile
+Hidden icons	Icone nascoste
+NotNow Shell — settings	NotNow Shell — impostazioni
+Settings	Impostazioni
+Check the values	Controlla i valori
+Height: 28–90; gaps: 0–100; master: 20–80%; workspaces: 1–9.	Altezza: 28–90; spazi: 0–100; principale: 20–80%; desktop: 1–9.
+Check shortcuts, for example Mod+Space or Ctrl+Alt+F2. Mod follows the modifier selected in the configuration. Shortcuts must not conflict with one another, the emergency shortcut, settings, window switching or workspaces.	Controlla le scorciatoie, ad esempio Mod+Space o Ctrl+Alt+F2. Mod segue il modificatore scelto nella configurazione. Le scorciatoie non devono entrare in conflitto tra loro, con quella di emergenza, con le impostazioni, con il cambio di finestra o di desktop.
+Could not write the configuration. The original INI is unchanged.	Impossibile scrivere la configurazione. L'INI originale non è stato modificato.
+Could not back up the INI. Settings are unchanged.	Impossibile eseguire il backup dell'INI. Le impostazioni non sono state modificate.
+Could not prepare a temporary INI. Settings are unchanged.	Impossibile preparare un INI temporaneo. Le impostazioni non sono state modificate.
+Could not replace the INI. Original settings are unchanged; check file access.	Impossibile sostituire l'INI. Le impostazioni originali non sono state modificate; verifica l'accesso al file.
+Colour theme	Tema colore
+Keep current theme	Mantieni il tema attuale
+Panel position	Posizione del pannello
+Top	In alto
+Bottom	In basso
+Left	A sinistra
+Right	A destra
+Panel height	Altezza del pannello
+Window gaps	Spazi tra le finestre
+Master window, %	Finestra principale, %
+SHORTCUTS AND APPS	SCORCIATOIE E APP
+Floating window	Finestra mobile
+BEHAVIOUR	COMPORTAMENTO
+Wheel switches workspaces	La rotellina cambia desktop
+Middle click closes a task (off: opens a new window)	Il clic centrale chiude un'attività (disattivato: apre una nuova finestra)
+Launch history	Cronologia avvii
+LOADABLE MODULES	MODULI CARICABILI
+NOTE	NOTA
+Disabling the Settings module also removes this window. Re-enable it in the INI. Explorer is unchanged.	La disattivazione del modulo Impostazioni rimuove anche questa finestra. Riattivalo nell'INI. Explorer resta invariato.
+Apply	Applica
+Windows and tiling	Finestre e tiling
+Shortcuts	Scorciatoie
+Panel and modules	Pannello e moduli
+Tray icons & notifications	Icone di notifica e avvisi
+Language	Lingua
+Background (hex)	Sfondo (hex)
+Foreground (hex)	Testo (hex)
+Accent (hex)	Accento (hex)
+Muted text (hex)	Testo attenuato (hex)
+Font	Carattere
+Panel opacity, %	Opacità del pannello, %
+Popup opacity, %	Opacità dei popup, %
+Search window opacity, %	Opacità della finestra di ricerca, %
+Automatic tiling	Tiling automatico
+Float games	Giochi in finestre mobili
+Minimize borderless games on focus loss	Riduci a icona i giochi senza bordi quando perdono lo stato attivo
+Main modifier	Modificatore principale
+Next window	Finestra successiva
+Previous window	Finestra precedente
+Grow master	Ingrandisci finestra principale
+Shrink master	Riduci finestra principale
+Emergency exit	Uscita di emergenza
+Panel margin	Margine del pannello
+Panel radius	Raggio del pannello
+Collapse icons	Comprimi icone
+Take over Explorer notification area	Gestisci l'area di notifica di Explorer
+Pinned icons (comma-separated)	Icone fissate (separate da virgola)
+AI programs (semicolon-separated)	Programmi IA (separati da punto e virgola)
+Games (semicolon-separated)	Giochi (separati da punto e virgola)
+Include Store apps	Includi app dello Store
+Window width	Larghezza finestra
+Visible results	Risultati visibili
+Refresh interval, seconds	Intervallo di aggiornamento, secondi
+Search files and folders	Cerca file e cartelle
+Indexed drives, e.g. C:;D: (empty = all)	Unità indicizzate, es. C:;D: (vuoto = tutte)
+Folders left out of the file index (names, semicolon-separated)	Cartelle escluse dall'indice dei file (nomi separati da punto e virgola)
+Web search address (%s = the query)	Indirizzo di ricerca web (%s = query)
+Calculator and unit converter	Calcolatrice e convertitore di unità
+Read the NTFS file table for a fast file index (asks for administrator rights)	Leggi la tabella file NTFS per un indice rapido (richiede diritti di amministratore)
+Folders for content search (semicolon-separated; empty = your user folder)	Cartelle per la ricerca nel contenuto (separate da punto e virgola; vuoto = cartella utente)
+Notifications and calendar	Notifiche e calendario
+Window overview	Panoramica finestre
+Follow Windows	Come in Windows
+English	Inglese
+Russian	Russo
+Enabled	Abilitato
+Disabled	Disabilitato
+Not set	Non impostato
+Type a value · Enter finishes editing	Digita un valore · Invio completa la modifica
+Press a shortcut · Esc cancels	Premi una scorciatoia · Esc annulla
+Invalid value — not saved. Check range, hex or shortcut conflicts.	Valore non valido — non salvato. Verifica intervallo, hex o conflitti di scorciatoie.
+Could not save. Changes were rolled back; check file access.	Impossibile salvare. Le modifiche sono state annullate; verifica l'accesso al file.
+Changes save automatically · Esc returns to apps	Le modifiche vengono salvate automaticamente · Esc torna alle app
+↑ ↓ select · Enter open · Tab section · Ctrl+1…7	↑ ↓ seleziona · Invio apri · Tab sezione · Ctrl+1…7
+Enter toggles a module · ← → changes its order · right-side arrows move it	Invio attiva/disattiva un modulo · ← → cambia l'ordine · le frecce a destra lo spostano
+The panel and search must stay enabled: they hold the settings and every control.	Il pannello e la ricerca devono restare abilitati: contengono le impostazioni e ogni controllo.
+Forward	Avanti
+Smart tiling	Tiling intelligente
+Comfortable width, px	Larghezza ottimale, px
+Comfortable height, px	Altezza ottimale, px
+Undo layout change	Annulla modifica layout
+Return to tiling	Torna al tiling
+Focus window	Attiva finestra
+Swap window	Scambia finestra
+There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.	Spazio insufficiente per questa finestra. Rimane mobile. Chiudi un'altra finestra o regola il minimo ottimale in Impostazioni.
+This application did not accept its tiled size. The window remains floating and usable.	Questa applicazione non ha accettato le dimensioni del riquadro. La finestra rimane mobile e utilizzabile.
+This arrangement cannot fit the windows. Your previous layout has been kept.	Questa disposizione non può contenere le finestre. Il layout precedente è stato mantenuto.
+Retry tiling	Riprova tiling
+Not enough room	Spazio insufficiente
+Edge: insert  ·  Center: swap	Bordo: inserisci  ·  Centro: scambia
+Move to this display	Sposta su questo schermo
+Tiling preset	Preset di tiling
+Custom settings	Impostazioni personalizzate
+Comfortable	Ottimale
+Compact	Compatto
+Spacious	Spazioso
+New window split	Divisione nuova finestra
+Side by side	Fianco a fianco
+Top and bottom	In alto e in basso
+Only these apps (.exe; .exe)	Solo queste app (.exe; .exe)
+Excluded apps (.exe; .exe)	App escluse (.exe; .exe)
+Reset section	Ripristina sezione
+Only this section will return to its defaults.	Solo questa sezione tornerà ai valori predefiniti.
+Focus left	Attiva a sinistra
+Focus right	Attiva a destra
+Focus above	Attiva sopra
+Focus below	Attiva sotto
+Swap left	Scambia a sinistra
+Swap right	Scambia a destra
+Swap above	Scambia sopra
+Swap below	Scambia sotto
+Press a shortcut · Delete disables · Esc cancels	Premi una scorciatoia · Canc disabilita · Esc annulla
+Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.	Alcune scorciatoie opzionali non sono disponibili o non sono sicure. Scegli un'altra combinazione in Impostazioni. I normali tasti di digitazione non vengono mai registrati da soli.
+Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back	Frecce: modifica · Invio: apri · Ctrl+R: ripristina sezione · Esc: indietro
+Adapt to window shape	Adatta alla forma della finestra
+Active window border	Bordo della finestra attiva
+Border width, px	Spessore del bordo, px
+Motion	Animazioni
+Follow system	Come nel sistema
+This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Questo annullamento influisce anche su un altro desktop. Annulla prima le sue modifiche più recenti. Se la sua cronologia è scaduta, questo trasferimento non può più essere annullato.
+Got it	Ho capito
+Change	Cambia
+Smart layout templates (experimental)	Modelli di layout intelligente (sperimentale)
+Save this workspace layout	Salva il layout di questo desktop
+Restore this workspace layout	Ripristina il layout di questo desktop
+Panel menu / search · apps only, no documents	Menu del pannello / ricerca · solo app, nessun documento
+Workspace layout saved. The template contains app identities and splits, not document names.	Layout del desktop salvato. Il modello contiene identità delle app e divisioni, non nomi di documenti.
+Workspace layout restored. Undo is available from the panel menu.	L'annullamento è disponibile dal menu del pannello.
+Could not save the layout file. The live layout is unchanged; the previous template remains in the file or its .bak backup.	Impossibile salvare il file di layout. Il layout attivo è invariato; il modello precedente rimane nel file o nel relativo backup .bak.
+The layout cannot be matched safely. Open the saved apps, avoid duplicate windows of the same app/class, and connect the saved monitors. No windows were moved.	Impossibile applicare il layout in modo sicuro. Apri le app salvate, evita finestre duplicate della stessa app/classe e collega i monitor salvati. Nessuna finestra è stata spostata.
+The saved layout does not fit current window limits or monitors. The live layout was not changed.	Il layout salvato non si adatta ai limiti delle finestre o ai monitor correnti. Il layout attivo non è stato modificato.
+No valid layout is saved for this workspace. Save a new template first.	Nessun layout valido salvato per questo desktop. Salva prima un nuovo modello.
+Ribbon (experimental)	Barra multifunzione (sperimentale)
+Ribbon column width, %	Larghezza colonna barra, %
+Previous ribbon window	Finestra precedente della barra
+Next ribbon window	Finestra successiva della barra
+Undo ribbon change	Annulla modifica barra
+Off-view windows are minimized, not moved off-screen. Select one on the panel to bring it back.	Le finestre fuori vista vengono ridotte a icona, non spostate fuori dallo schermo. Selezionane una sul pannello per ripristinarla.
+This window could not be minimized or restored safely. It remains available outside the ribbon. Use its task menu to try again.	Questa finestra non è stata ridotta a icona o ripristinata in modo sicuro. Rimane disponibile all'esterno della barra. Usa il menu attività per riprovare.
+Window groups (experimental)	Gruppi di finestre (sperimentale)
+This window could not be minimized or restored safely. It remains available outside its group.	Questa finestra non è stata ridotta a icona o ripristinata in modo sicuro. Rimane disponibile all'esterno del gruppo.
+These windows cannot be grouped here. Check their workspace, monitor and minimum sizes. The layout was not changed.	Queste finestre non possono essere raggruppate qui. Verifica desktop, monitor e dimensioni minime. Il layout non è stato modificato.
+Previous tab	Scheda precedente
+Next tab	Scheda successiva
+All tabs	Tutte le schede
+Detach tab	Separa scheda
+Ungroup windows	Separa finestre
+Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.	I tasti freccia selezionano le schede. Clic destro per separare e annullare. Le finestre ridotte a icona manualmente possono essere ripristinate dal pannello attività.
+Group windows…	Raggruppa finestre…
+Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.	Raggruppa le finestre su uno schermo come schede. Le schede inattive vengono ridotte a icona e rimangono sul pannello attività. Il raggruppamento è sempre esplicito.
+Untitled window	Finestra senza titolo
+Choose a window to group	Scegli una finestra da raggruppare
+Choose its destination	Scegli la destinazione
+Middle click pins to the panel	Il clic centrale fissa al pannello
+Search apps, files and commands	Cerca app, file e comandi
+Enter runs the text as a command	Invio esegue il testo come comando
+Click on the active task minimizes it	Il clic sull'attività attiva la riduce a icona
+Window previews on hover	Anteprime delle finestre al passaggio del mouse
+One button per program	Un pulsante per programma
+Panel shows the windows of every workspace	Il pannello mostra le finestre di tutti i desktop
+Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Le scorciatoie con cifre 1…9 premono i pulsanti del pannello (disattivato: desktop)
+Show where a dragged window will land	Mostra dove si posizionerà la finestra trascinata
+Tile here	Posiziona qui
+Show the charge of keyboard, mouse and gamepad	Mostra la carica di tastiera, mouse e controller
+ of 	 di 
+memory	memoria
+GPU	GPU
+working	in corso
+waiting for you	in attesa di risposta
+AI agents: click to connect	Agenti IA: fai clic per connettere
+AI agents: no sessions	Agenti IA: nessuna sessione
+Order, names, and which icons stay on the panel	Ordine, nomi e quali icone restano sul pannello
+Order and names of the icons	Ordine e nomi delle icone
+No application icons yet	Nessuna icona di app presente
+Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close	Ctrl+↑↓ ordine · Spazio pannello/cassetto · F2 rinomina · Esc chiudi
+Ctrl+↑↓ order · F2 rename · Esc close	Ctrl+↑↓ ordine · F2 rinomina · Esc chiudi
+Icon name	Nome icona
+Leave empty to restore the application's name.	Lascia vuoto per ripristinare il nome dell'applicazione.
+The battery is low: time to charge it.	La batteria è scarica: è ora di ricaricarla.
+Keyboard layout: 	Layout della tastiera: 
+Network: Wi-Fi	Rete: Wi-Fi
+Network: Ethernet	Rete: Ethernet
+No network connection	Nessuna connessione di rete
+Network speed: 	Velocità di rete: 
+, charge it	, ricaricala
+Microphone off: 	Microfono disattivato: 
+. Middle click turns it on	. Il clic centrale lo attiva
+Shelf: 	Mensola: 
+. Click to open	. Fai clic per aprire
+Battery 	Batteria 
+, on mains power	, alimentazione da rete
+Microphone off	Microfono disattivato
+Microphone on	Microfono attivo
+Unmute	Riattiva audio
+Mute	Disattiva audio
+Volume mixer	Mixer volume
+Turn the microphone on	Attiva il microfono
+Networks and Wi-Fi	Reti e Wi-Fi
+Network settings	Impostazioni di rete
+Wi-Fi settings	Impostazioni Wi-Fi
+Power and battery settings	Impostazioni di alimentazione e batteria
+Language and keyboard settings	Impostazioni lingua e tastiera
+Task Manager	Gestione attività
+Open the shelf	Apri la mensola
+Turn the shelf off	Disattiva la mensola
+Pause	Pausa
+Play	Riproduci
+Next track	Traccia successiva
+Previous track	Traccia precedente
+Hide the player	Nascondi il lettore
+Context menu	Menu contestuale
+ · right click: arrange	 · clic destro: disponi
+Style	Stile
+Elements	Elementi
+Behavior	Comportamento
+Widgets	Widget
+Theme: 	Tema: 
+Auto-hide the panel	Nascondi automaticamente il pannello
+The tray icons live here, so this panel stays. To move them, switch them on for another screen.	Le icone di notifica si trovano qui, quindi questo pannello rimane. Per spostarle, attivale per un altro schermo.
+Off: this screen stays clear. Other settings are shared by all screens.	Disattivato: questo schermo rimane libero. Le altre impostazioni sono condivise da tutti gli schermi.
+Tray icons live on one screen only and move after Done. Other settings are shared.	Le icone di notifica si trovano su un solo schermo e si spostano dopo Fine. Le altre impostazioni sono condivise.
+Side of the screen	Lato dello schermo
+Drag the elements along the bar. Logo: click = picture or name, drag = place.	Trascina gli elementi lungo la barra. Logo: clic = immagine o nome, trascina = posizione.
+Elements on the bar: click to show or hide	Elementi sulla barra: fai clic per mostrare o nascondere
+Colour: 	Colore: 
+Window title: width and colour	Titolo della finestra: larghezza e colore
+Clock: time format and colour	Orologio: formato dell'ora e colore
+Where a shorter panel sits	Posizione di un pannello più corto
+Widgets beside the tray icons: switch on what you want	Widget accanto alle icone di notifica: attiva ciò che desideri
+The order: drag them inside the Tray icons frame on the bar.	L'ordine: trascinali nella cornice Icone di notifica sulla barra.
+Tools	Strumenti
+Desktops	Desktop
+Windows on the panel	Finestre sul pannello
+Tray icons and clock	Icone di notifica e orologio
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	Le modifiche compaiono subito sul pannello e vengono salvate da Fine. Il nascondimento, il cassetto della barra e i widget si avviano dopo Fine.
+Fits the content	Si adatta al contenuto
+Whole edge	Bordo intero
+Square	Squadrato
+Minimal	Minimo
+Standard	Standard
+Round	Arrotondato
+Capsule	Capsula
+Solid	Opaco
+At the edge	Al bordo
+Panel width	Larghezza del pannello
+Corner radius	Raggio degli angoli
+Opacity	Opacità
+Distance from edge	Distanza dal bordo
+Width	Larghezza
+How many desktops	Quanti desktop
+Fit content width	Adatta alla larghezza del contenuto
+Show the panel on this screen	Mostra il pannello su questo schermo
+Tray icons on this screen	Icone di notifica su questo schermo
+Floating islands	Isole mobili
+Glass (blur background)	Vetro (sfoca sfondo)
+The mouse wheel over the panel switches desktops	La rotellina del mouse sul pannello cambia desktop
+Windows of one program share a button	Le finestre dello stesso programma condividono un pulsante
+Windows of every desktop	Finestre di tutti i desktop
+Window thumbnail on hover	Anteprima della finestra al passaggio del mouse
+The middle mouse button closes a window	Il pulsante centrale del mouse chiude la finestra
+Show desktop button in the corner	Pulsante Mostra desktop nell'angolo
+AI agents: what Claude Code is doing	Agenti IA: cosa sta facendo Claude Code
+File shelf at the screen edge	Mensola file al bordo dello schermo
+Tray icons in a drawer	Icone di notifica in un cassetto
+12-hour time (AM / PM)	Formato 12 ore (AM / PM)
+Keyboard layout (EN / RU)	Layout tastiera (EN / RU)
+Network (Wi-Fi / Ethernet)	Rete (Wi-Fi / Ethernet)
+Network speed (down / up)	Velocità di rete (down / up)
+Sound volume	Volume audio
+System load (CPU, memory, GPU)	Carico di sistema (CPU, memoria, GPU)
+Seconds on the clock	Secondi sull'orologio
+Date under the clock	Data sotto l'orologio
+Normal	Normale
+Accent	Accento
+Muted	Attenuato
+‹ Previous	‹ Precedente
+Next ›	Successivo ›
+Middle	Centro
+End	Fine
+When window maximized	Quando la finestra è ingrandita
+Always	Sempre
+Edit the panel	Modifica il pannello
+Reset	Ripristina
+Give Windows back	Ripristina Windows com'era
+Privacy	Privacy
+About	Informazioni
+Laboratory (beta)	Laboratorio (beta)
+Advanced	Avanzate
+Wallpaper per desktop	Sfondo per desktop
+Window rules	Regole finestre
+Background	Sfondo
+Muted text	Testo attenuato
+Frame thickness	Spessore cornice
+Accent colour	Colore accento
+Corner rounding of menus, buttons and cards (0 = square)	Arrotondamento angoli di menu, pulsanti e schede (0 = squadrato)
+Animation speed	Velocità animazione
+Date on the clock	Data sull'orologio
+Panel font (empty = as in every window)	Carattere del pannello (vuoto = come in ogni finestra)
+Panel colour (empty = the theme's)	Colore del pannello (vuoto = del tema)
+Panel text colour (empty = the theme's)	Colore testo del pannello (vuoto = del tema)
+Panel edge, px (0 = a thin line)	Bordo del pannello, px (0 = linea sottile)
+Panel edge colour (empty = accent)	Colore bordo pannello (vuoto = accento)
+Panel shadow, %	Ombra del pannello, %
+Desktops on the panel	Desktop sul pannello
+Desktop labels, comma separated (up to 2 characters each)	Etichette desktop separate da virgola (fino a 2 caratteri ciascuna)
+Frame colour (empty = accent)	Colore cornice (vuoto = accento)
+Second frame colour for a gradient (empty = one colour)	Secondo colore della cornice per gradiente (vuoto = colore singolo)
+Direction of the frame gradient, degrees	Direzione del gradiente della cornice, gradi
+Window corners	Angoli delle finestre
+Opacity of windows not in front, % (100 = solid)	Opacità delle finestre non in primo piano, % (100 = solido)
+Comfortable window width	Larghezza ottimale della finestra
+Comfortable window height	Altezza ottimale della finestra
+Window management (tiling)	Gestione finestre (tiling)
+Tray icons in the panel	Icone di notifica nel pannello
+More games for the Games tab	Altri giochi per la scheda Giochi
+Drives to search for files (empty = all)	Unità in cui cercare file (vuoto = tutte)
+Folders left out of the file search	Cartelle escluse dalla ricerca file
+Folders to search inside files (empty = your user folder)	Cartelle per la ricerca nei file (vuoto = cartella utente)
+Refresh the program list, seconds	Aggiorna elenco programmi, secondi
+Glass look (experimental)	Effetto vetro (sperimentale)
+Hide the panel	Nascondi il pannello
+Panel length	Lunghezza del pannello
+Panel length, % of the edge (for the percent mode)	Lunghezza del pannello, % del bordo (per la modalità percentuale)
+Show Windows notifications in NotNow Shell's card	Mostra notifiche di Windows nella scheda di NotNow Shell
+Hide the Windows banner of those notifications	Nascondi il banner di Windows di tali notifiche
+Now playing player	Lettore In riproduzione
+Clipboard history (turn it on in Privacy)	Cronologia degli appunti (attivala in Privacy)
+Second screenshot key (works in games too)	Seconda scorciatoia per screenshot (funziona anche nei giochi)
+Run a command (opens search)	Esegui un comando (apre la ricerca)
+Terminal (Windows Terminal)	Terminale (Windows Terminal)
+Microphone off / on	Microfono disattivato / attivato
+Show an icon while the microphone is off	Mostra un'icona quando il microfono è disattivato
+Quick preview on Space	Anteprima rapida con Spazio
+Quick preview key	Tasto anteprima rapida
+Quick preview on Space in Windows Explorer and on the desktop	Anteprima rapida con Spazio in Windows Explorer e sul desktop
+Programs whose full screen is no game (NotNow shortcuts keep working there)	Programmi il cui schermo intero non è un gioco (le scorciatoie di NotNow continuano a funzionare)
+NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Screenshot di NotNow invece dello strumento Windows (Win+Shift+S e Stamp)
+Screenshot	Screenshot
+Computer sound in screen videos	Audio del computer nei video dello schermo
+Microphone in screen videos	Microfono nei video dello schermo
+System load (processor, memory, graphics card)	Carico di sistema (processore, memoria, scheda grafica)
+Network speed (download and upload)	Velocità di rete (download e upload)
+Keep the Windows Start menu (Win key) with the taskbar hidden	Mantieni il menu Start di Windows (tasto Win) con la barra delle applicazioni nascosta
+Keep the notification history on disk	Conserva la cronologia delle notifiche su disco
+Keep a clipboard history	Mantieni una cronologia degli appunti
+Clipboard entries kept	Voci degli appunti conservate
+Clipboard history age, days (0 = no limit)	Età cronologia appunti, giorni (0 = nessun limite)
+Keep the clipboard history after a restart	Conserva la cronologia degli appunti dopo il riavvio
+Application icon shape	Forma delle icone delle applicazioni
+Corner radius for custom icons, % of the size (0 square, 50 circle)	Raggio angoli per icone personalizzate, % della dimensione (0 quadrato, 50 cerchio)
+Seconds on the panel clock	Secondi sull'orologio del pannello
+Date under the panel clock	Data sotto l'orologio del pannello
+12-hour panel clock (AM / PM)	Orologio del pannello a 12 ore (AM / PM)
+Windows shortcuts NotNow switches off	Scorciatoie di Windows disattivate da NotNow
+Pin window on top	Fissa la finestra in primo piano
+Floating console (show or hide)	Console mobile (mostra o nascondi)
+Scratchpad 2	Scratchpad 2
+Scratchpad 3	Scratchpad 3
+How many windows glide at once (0 = none)	Quante finestre scorrono contemporaneamente (0 = nessuna)
+Wallpaper (a picture for every desktop)	Sfondo (un'immagine per ogni desktop)
+Wallpaper fit	Adattamento dello sfondo
+Next to a live-wallpaper program	Accanto a un programma di sfondi animati
+Live wallpaper behind windows	Sfondo animato dietro le finestre
+Monospace font for code (empty = automatic)	Carattere a spaziatura fissa per codice (vuoto = automatico)
+Text size, %	Dimensioni del testo, %
+Change the Windows mode too (dark / light)	Cambia anche la modalità di Windows (scuro / chiaro)
+Themes keep my wallpaper	I temi mantengono il mio sfondo
+Themes keep my panel	I temi mantengono il mio pannello
+Themes keep my fonts	I temi mantengono i miei caratteri
+Row density	Densità delle righe
+Danger colour	Colore pericolo
+Warning colour	Colore avviso
+Quick settings tile: Wi-Fi	Riquadro impostazioni rapide: Wi-Fi
+Quick settings tile: Bluetooth	Riquadro impostazioni rapide: Bluetooth
+Quick settings tile: Airplane mode	Riquadro impostazioni rapide: Modalità aereo
+Quick settings tile: Do not disturb	Riquadro impostazioni rapide: Non disturbare
+Quick settings tile: Power mode	Riquadro impostazioni rapide: Modalità risparmio
+Quick settings tile: Project	Riquadro impostazioni rapide: Proietta
+Quick settings tile: Focus	Riquadro impostazioni rapide: Focus
+Quick settings tile: Keyboard	Riquadro impostazioni rapide: Tastiera
+Quick settings tile: Display	Riquadro impostazioni rapide: Schermo
+Quick settings tile: Theme (Windows dark / light)	Riquadro impostazioni rapide: Tema (Windows scuro / chiaro)
+Rule name	Nome della regola
+Program (process name, * and ? allowed)	Programma (nome del processo, * e ? consentiti)
+Window class	Classe della finestra
+Capture window: hold here and drag onto it	Cattura finestra: tieni premuto qui e trascina sopra
+Window mode	Modalità finestra
+Desktop (0 = leave as is)	Desktop (0 = lascia invariato)
+Monitor (0 = leave as is)	Monitor (0 = lascia invariato)
+Width, % of the screen (0 = leave as is)	Larghezza, % dello schermo (0 = lascia invariato)
+Height, % of the screen (0 = leave as is)	Altezza, % dello schermo (0 = lascia invariato)
+Pin on top of all windows	Fissa sopra tutte le finestre
+Ignore: never manage this window	Ignora: non gestire mai questa finestra
+Save rule	Salva regola
+Delete rule	Elimina regola
+Add rule	Aggiungi regola
+Check rules: hold here and drag onto a window	Verifica regole: tieni premuto qui e trascina su una finestra
+Version	Versione
+Settings file	File delle impostazioni
+Emergency exit, at any moment	Uscita di emergenza, in qualsiasi momento
+Third-party licenses (opens the folder)	Licenze di terze parti (apre la cartella)
+Open the data folder (settings and logs)	Apri la cartella dati (impostazioni e log)
+Collect report (a zip on the desktop)	Raccogli rapporto (uno zip sul desktop)
+Theme name	Nome del tema
+Author (optional)	Autore (opzionale)
+Description, one line (optional)	Descrizione, una riga (opzionale)
+Put a copy of the current wallpaper into the theme	Includi una copia dello sfondo corrente nel tema
+A theme with this name exists: replace it	Esiste già un tema con questo nome: sostituiscilo
+A theme with this name exists: keep both (the new one gets a number)	Esiste già un tema con questo nome: mantieni entrambi (il nuovo riceve un numero)
+Save as a theme pack	Salva come pacchetto di temi
+Create your own theme from the current look…	Crea il tuo tema dall'aspetto attuale…
+Go back to the look before the themes	Torna all'aspetto precedente ai temi
+Default look	Aspetto predefinito
+Open the themes folder (your own themes go there)	Apri la cartella dei temi (i tuoi temi vanno qui)
+Show the guide	Mostra la guida
+Guide	Guida
+Fewer settings	Meno impostazioni
+More settings (	Altre impostazioni (
+Edit the panel…	Modifica il pannello…
+Give the Win key back to Windows	Restituisci il tasto Win a Windows
+Give Windows its dark/light mode back	Ripristina la modalità scuro/chiaro di Windows
+Do not start NotNow with Windows	Non avviare NotNow con Windows
+Own wallpaper for each desktop…	Sfondo personalizzato per ogni desktop…
+Give everything back and exit (taskbar, Snap, Explorer)	Ripristina tutto ed esci (barra delle applicazioni, Snap, Explorer)
+Wallpaper, desktop 	Sfondo, desktop 
+Leave as is	Lascia invariato
+Tiled	A riquadri
+Floating	Mobile
+Custom	Personalizzato
+Win (recommended)	Win (consigliato)
+Hidden	Nascosto
+Icon with a player window	Icona con finestra del lettore
+Just what is on it	Solo il contenuto
+A share of the edge	Una parte del bordo
+The whole edge	L'intero bordo
+At the start of the edge	All'inizio del bordo
+At the end of the edge	Alla fine del bordo
+In the middle	Al centro
+From the wallpaper	Dallo sfondo
+From the theme	Dal tema
+Calm	Calmo
+Snappy	Rapido
+Dots	Punti
+Dots, the current one long	Punti, quello corrente allungato
+My labels	Le mie etichette
+Numbers	Numeri
+While a window is maximized	Mentre una finestra è ingrandita
+Always (shows at the edge or while Win is held)	Sempre (appare al bordo o tenendo premuto Win)
+Never	Mai
+Slightly round	Leggermente arrotondato
+As Windows draws them	Come disegnato da Windows
+Whole picture	Immagine intera
+Stretch	Estendi
+Centre	Al centro
+Fill (cropped)	Riempi (ritagliato)
+As they are	Come sono
+Roomy	Ampio
+Never pause it	Non mettere mai in pausa
+Pause while windows cover the desktop	Metti in pausa mentre le finestre coprono il desktop
+Hide mine while it runs	Nascondi i miei durante l'esecuzione
+Below its picture	Sotto l'immagine
+Looking at this computer…	Esame del computer in corso…
+Collecting the report…	Raccolta del rapporto in corso…
+The report is on the desktop	Il rapporto è sul desktop
+The report was not made: 	Il rapporto non è stato creato: 
+Give the theme a name first	Assegna prima un nome al tema
+A theme with this name already exists: replace it or keep both	Esiste già un tema con questo nome: sostituiscilo o mantieni entrambi
+Cannot replace the old theme (a file in it is in use)	Impossibile sostituire il vecchio tema (un file è in uso)
+Cannot create the theme folder	Impossibile creare la cartella del tema
+Cannot write theme.ini	Impossibile scrivere theme.ini
+Theme saved: 	Tema salvato: 
+ (no preview picture)	 (nessuna immagine di anteprima)
+The look before the themes is back	L'aspetto precedente ai temi è stato ripristinato
+Default look applied	Aspetto predefinito applicato
+This theme cannot be applied: 	Impossibile applicare questo tema: 
+Theme applied: 	Tema applicato: 
+This build has no licenses folder	Questa build non ha la cartella licenses
+ignored	ignorato
+floating	mobile
+tiled	a riquadri
+desktop 	desktop 
+monitor 	monitor 
+pinned	fissato
+The name must be 1–64 characters, without [ ]	Il nome deve contenere 1–64 caratteri, senza [ ]
+A rule with this name already exists	Esiste già una regola con questo nome
+A pattern has unusable characters	Un pattern contiene caratteri non utilizzabili
+Name a program, a class or a title: a rule for everything is not allowed	Indica un programma, una classe o un titolo: non è consentita una regola universale
+A number is out of range	Un numero è fuori intervallo
+Fix the highlighted fields first	Correggi prima i campi evidenziati
+Release the button over another program's window	Rilascia il pulsante sulla finestra di un altro programma
+Program and class filled in	Programma e classe compilati
+No rule matches this window	Nessuna regola corrisponde a questa finestra
+✓ applied	✓ applicato
+covered by an earlier rule	coperto da una regola precedente
+Hold the mouse button on this row and release it over a window	Tieni premuto il pulsante del mouse su questa riga e rilascialo su una finestra
+Choose a colour or enter six hex digits.	Scegli un colore o inserisci sei cifre esadecimali.
+Automatic	Automatico
+The Windows dark/light mode is back as it was	La modalità scuro/chiaro di Windows è tornata com'era
+Could not change the start with Windows.	Impossibile modificare l'avvio con Windows.
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Questo chiuderà NotNow Shell e ripristinerà Windows com'era:\n\n• la barra delle applicazioni e l'area desktop di Windows ritornano;\n• l'ancoraggio delle finestre (Snap) viene riattivato;\n• l'impostazione della shell di accesso torna a Explorer, se NotNow era impostato lì;\n• Explorer viene avviato.\n\nLe tue impostazioni vengono mantenute. Continuare?
+• the Windows dark/light mode returns to what it was;\n	• la modalità scura/chiara di Windows torna com'era;\n
+Release the button over the window	Rilascia il pulsante sulla finestra
+Programs and files	Programmi e file
+ on the panel	 sul pannello
+Cannot be applied: 	Impossibile applicare: 
+yours	tuo
+licence: 	licenza: 
+New rule	Nuova regola
+New theme	Nuovo tema
+NotNow is running alongside 	NotNow è in esecuzione insieme a 
+. Windows may jump around. Turn off tiling in one of the programs.	. Le finestre potrebbero saltare. Disattiva il tiling in uno dei programmi.
+This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Questa finestra appartiene a un programma eseguito come amministratore e Windows non consente a NotNow di modificarla. Per mantenerla in primo piano, avvia anche NotNow come amministratore.
+Another window layout	Un altro layout di finestre
+Pin on top	Fissa in primo piano
+Turn off NotNow tiling	Disattiva tiling di NotNow
+Don't show again	Non mostrare più
+Exclude from tiling	Escludi dal tiling
+Create a rule from this window	Crea una regola da questa finestra
+Try again	Riprova
+Tiling is not running	Il tiling non è in esecuzione
+The windows module is off (or in safe mode), so no window is placed or moved.	Il modulo finestre è disattivato (o in modalità provvisoria), quindi nessuna finestra viene posizionata o spostata.
+Ignored by a rule	Ignorato da una regola
+The rule 	La regola 
+ has ignore=1: the window is not managed at all.	 ha ignore=1: la finestra non viene gestita affatto.
+Outside the tiled programs	Fuori dai programmi in tiling
+[windows] includeProcesses / excludeProcesses leave this program out.	[windows] includeProcesses / excludeProcesses escludono questo programma.
+Not a window to tile	Non è una finestra da disporre
+NotNow Shell does not manage tool windows, its own windows or the shell.	NotNow Shell non gestisce le finestre degli strumenti, le proprie finestre o la shell.
+A scratchpad window floats, follows you to every workspace and hides on its key.	Una finestra scratchpad è mobile, ti segue in ogni desktop e si nasconde con il suo tasto.
+Pinned on top	Fissato in primo piano
+ has pin=1. 	 ha pin=1. 
+A pinned window floats above the others on every workspace; unpin it to tile it again.	Una finestra fissata fluttua sopra le altre in ogni desktop; rimuovi il fissaggio per disporla di nuovo.
+Tiling is switched off	Il tiling è disattivato
+With tiling off every window keeps the place you gave it.	Con il tiling disattivato, ogni finestra mantiene la posizione assegnata.
+Floating by your choice	Mobile per tua scelta
+You switched this window to floating. Return it to the tiling to place it again.	Hai impostato questa finestra come mobile. Riportala nel tiling per posizionarla di nuovo.
+Floating by a rule	Mobile per una regola
+ has floating=1, so this window is not tiled.	 ha floating=1, quindi questa finestra non viene disposta.
+Floating: window class	Mobile: classe della finestra
+Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).	La classe della finestra è in [windows] floatClasses (console e finestre simili non vengono disposte).
+Floating: fixed size	Mobile: dimensioni fisse
+The window has no sizing border (dialogs and fixed-size windows), so it cannot be resized to a tile.	La finestra non ha un bordo ridimensionabile (finestre di dialogo e a dimensione fissa), quindi non può essere adattata a un riquadro.
+Floating: game or launcher	Mobile: gioco o launcher
+Windows of games and the launchers that started them are left alone ([windows] gameFloat).	Le finestre dei giochi e dei launcher che li hanno avviati non vengono toccate ([windows] gameFloat).
+Floating: not enough room	Mobile: spazio insufficiente
+The window needs at least 	La finestra richiede almeno 
+The window's minimum size	Dimensioni minime della finestra
+, and the layout has no cell that big on this monitor. It tries again after a display or layout change.	, e il layout non ha una cella così grande su questo monitor. Riproverà dopo una modifica dello schermo o del layout.
+Floating: the window refused the layout	Mobile: la finestra ha rifiutato il layout
+It ignored the size or position the layout gave it (or stayed maximized), so it was left floating.	Ha ignorato le dimensioni o la posizione assegnate dal layout (o è rimasta ingrandita), quindi è stata lasciata mobile.
+Floating: could not be parked	Mobile: impossibile posizionare
+Ribbon or group parking of this window was unsafe, so it stays visible and floating.	Il posizionamento nella barra o nel gruppo di questa finestra non era sicuro, quindi rimane visibile e mobile.
+Placed by the tiling	Posizionata dal tiling
+The window sits in a tile of the current layout.	La finestra si trova in un riquadro del layout corrente.
+ (not the one shown)	 (non quella mostrata)
+Where	Dove
+Monitor	Monitor
+State	Stato
+Minimized	Ridotto a icona
+Minimum size	Dimensioni minime
+Rule	Regola
+  (matches, acts on new windows only)	  (corrisponde, agisce solo sulle nuove finestre)
+none matched	nessuna corrispondenza
+Program	Programma
+Scratchpad 	Scratchpad 
+NotNow Shell is made and tested for Windows 11.\n\nOn Windows 10 it will run, but some things may look or work differently (rounded corners, blur, the notification area). If something goes wrong, you can always quit it: Windows gets its own taskbar back.	NotNow Shell è sviluppato e testato per Windows 11.\n\nSu Windows 10 funzionerà, ma alcune cose potrebbero apparire o funzionare diversamente (angoli arrotondati, sfocatura, area di notifica). In caso di problemi, puoi sempre chiuderlo: Windows ripristinerà la propria barra delle applicazioni.
+NotNow Shell on Windows 10	NotNow Shell su Windows 10
+Printers & scanners	Stampanti e scanner
+Windows Update	Windows Update
+Update history	Cronologia degli aggiornamenti
+Mouse	Mouse
+Touchpad	Touchpad
+Typing	Digitazione
+Date & time	Data e ora
+Region	Area geografica
+Language & region	Lingua e area geografica
+Your info	Le tue info
+Email & accounts	Posta elettronica e account
+Family & other users	Famiglia e altri utenti
+Sign-in options	Opzioni di accesso
+Default apps	App predefinite
+Installed apps	App installate
+Startup apps	App di avvio
+Storage	Archiviazione
+Disks & volumes	Dischi e volumi
+Bluetooth & devices	Bluetooth e dispositivi
+AutoPlay	AutoPlay
+Network & internet	Rete e Internet
+Wi-Fi	Wi-Fi
+VPN	VPN
+Proxy	Proxy
+Notifications	Notifiche
+Power & battery	Alimentazione e batteria
+Personalization	Personalizzazione
+Colors	Colori
+Lock screen	Schermata di blocco
+Taskbar	Barra delle applicazioni
+Fonts	Caratteri
+Text size & display accessibility	Dimensioni del testo e accessibilità dello schermo
+Magnifier	Lente di ingrandimento
+Narrator	Assistente vocale
+Color filters	Filtri colore
+Contrast themes	Temi a contrasto
+Accessibility: keyboard	Accessibilità: tastiera
+Microphone privacy	Privacy microfono
+Camera privacy	Privacy della fotocamera
+Cameras	Fotocamere
+Location privacy	Privacy della posizione
+Privacy & security	Privacy e sicurezza
+Windows Security	Sicurezza di Windows
+Troubleshoot	Risoluzione problemi
+Activation	Attivazione
+For developers	Per sviluppatori
+Game Mode	Modalità gioco
+Game bar	Barra dei giochi
+Multitasking	Multitasking
+Remote Desktop	Desktop remoto
+USB	USB

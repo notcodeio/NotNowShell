@@ -1,0 +1,1254 @@
+Finished 	Avslutade
+ ago	 sedan
+Waiting for your answer	Väntar på ditt svar
+Thinking	Tänker
+Ready for a task	Redo för en uppgift
+Asks: 	Frågar:
+Open	Öppna
+done	klar
+ready	redo
+AI agents	AI-agenter
+waiting: 	väntar: 
+ session	 session
+ sessions	 sessioner
+No sessions right now	Inga sessioner just nu
+Connect an agent below	Anslut en agent nedan
+Start a task in a connected agent: it shows here.	Starta en uppgift i en ansluten agent så visas den här.
+Then you see here what it does and when it needs you.	Då ser du här vad den gör och när den behöver dig.
+No supported agent found on this PC	Ingen agent som stöds hittades på den här datorn
+  connected	  ansluten
+Disconnect	Koppla från
+Connect	Anslut
+Could not change its settings file	Det gick inte att ändra inställningsfilen
+Codex asks once to trust the hooks: confirm in /hooks	Codex frågar en gång om hookarna ska betros: bekräfta i /hooks
+Works for sessions started from now on	Gäller sessioner som startas från och med nu
+NotNow Shell — AI agents	NotNow Shell — AI-agenter
+now	nu
+ min	 min
+ h 	 tim 
+Windows could not start the Store app.\nError code: 0x%08lX	Windows kunde inte starta Store-appen.\nFelkod: 0x%08lX
+— Slide 	— Bild 
+Microphone	Mikrofon
+Output device	Utdataenhet
+Connecting…	Ansluter…
+Disconnecting…	Kopplar från…
+No answer — switch it on	Inget svar — slå på den
+Bluetooth is off	Bluetooth är av
+Could not disconnect	Det gick inte att koppla från
+Windows could not connect it	Windows kunde inte ansluta den
+Connected	Ansluten
+Paired	Parkopplad
+Not connected	Inte ansluten
+Retry	Försök igen
+No Bluetooth adapter found	Ingen Bluetooth-adapter hittades
+No paired devices	Inga parkopplade enheter
+Pinned	Fästa
+Recent	Senaste
+ item	 objekt
+ items	 objekt
+Image 	Bild
+ and 	 och 
+Nothing copied yet	Inget kopierat ännu
+Nothing found	Inget hittades
+Text, files and images you copy appear here.	Text, filer och bilder du kopierar visas här.
+Clipboard	Urklipp
+Search	Sök
+Clear	Rensa
+NotNow Shell — clipboard	NotNow Shell — urklipp
+ more	 mer
+Could not launch: 	Det gick inte att starta:
+Disconnect from %s?	Koppla från %s?
+Could not disconnect.	Det gick inte att koppla från.
+This network could not be added.	Nätverket kunde inte läggas till.
+Could not connect.	Det gick inte att ansluta.
+Wi-Fi could not be switched. Use Windows settings.	Wi-Fi kunde inte växlas. Använd Windows-inställningar.
+No network adapter	Ingen nätverksadapter
+Windows hides networks: turn on location access in Settings → Privacy → Location	Windows döljer nätverk: aktivera platsåtkomst i Inställningar → Sekretess → Plats
+No networks found nearby	Inga nätverk hittades i närheten
+Looking for networks…	Söker efter nätverk…
+Saved	Sparat
+Secured	Skyddat
+, build 	, bygge
+NotNow Shell version	NotNow Shell-version
+Monitor 	Skärm
+ (main)	 (huvud)
+scale 	skala
+Hz	Hz
+Possible conflicts	Möjliga konflikter
+None found	Inga hittades
+Possible conflict	Möjlig konflikt
+ (running)	 (körs)
+Diagnostics	Diagnostik
+The desktop folder was not found	Skrivbordsmappen hittades inte
+Cannot make a temporary folder	Det gick inte att skapa en tillfällig mapp
+Windows could not pack the files (tar.exe)	Windows kunde inte packa filerna (tar.exe)
+Cannot start the work	Det gick inte att starta arbetet
+Keyboard	Tangentbord
+NotNow Shell — keyboard	NotNow Shell — tangentbord
+uninstall	avinstallera
+All	Alla
+Programs	Program
+Games	Spel
+Files	Filer
+Type a file or folder name	Ange ett fil- eller mappnamn
+Empty tab: right-click a program and add it here	Tom flik: högerklicka på ett program och lägg till det här
+OK	OK
+Type a name · Enter save · Esc cancel	Ange ett namn · Enter spara · Esc avbryt
+No room for more tabs	Ingen plats för fler flikar
+New tab · Ctrl+T	Ny flik · Ctrl+T
+Terminal · Ctrl+Shift+T · right click: as administrator	Terminal · Ctrl+Shift+T · högerklick: som administratör
+Settings · Ctrl+,	Inställningar · Ctrl+,
+Lock, sleep, restart, shut down · Ctrl+P	Lås, viloläge, starta om, stäng av · Ctrl+P
+Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close	Enter öppna · Ctrl+Enter mapp · Alt+Enter sökväg · Esc stäng
+Enter copies the result · Esc close	Enter kopierar resultatet · Esc stäng
+Enter saves the note · Esc close	Enter sparar anteckningen · Esc stäng
+Enter opens the notes file · Esc close	Enter öppnar anteckningsfilen · Esc stäng
+? web search · c text in files · Tab category · Esc close	? webbsökning · c text i filer · Tab kategori · Esc stäng
+NotNow setting	NotNow-inställning
+Screenshot or screen recording	Skärmbild eller skärminspelning
+Search apps and files	Sök efter appar och filer
+Search apps	Sök efter appar
+Pinned · 	Fäst ·
+Hidden · 	Dold ·
+Search the web for 	Sök på webben efter
+Web search · Enter opens the browser	Webbsökning · Enter öppnar webbläsaren
+ · Enter copies the result	 · Enter kopierar resultatet
+Calculator	Kalkylator
+Percentage	Procent
+Date	Datum
+Emoji	Emoji
+Save note: 	Spara anteckning:
+Notes · Enter adds it to the notes file in Documents	Anteckningar · Enter lägger till i anteckningsfilen i Dokument
+Open the notes file	Öppna anteckningsfilen
+Notes · Enter opens it	Anteckningar · Enter öppnar den
+Searching file contents…	Söker i filinnehåll…
+Nothing found in file contents	Inget hittades i filinnehållet
+Text files in your folders · c text	Textfiler i dina mappar · c text
+Type text to look for inside files	Skriv text att söka efter i filer
+c text · text files in your folders	c text · textfiler i dina mappar
+Open terminal	Öppna terminal
+Run as administrator	Kör som administratör
+NotNow Shell settings (panel, windows, keys)	NotNow Shell-inställningar (panel, fönster, tangenter)
+Windows settings (network, display, accounts)	Windows-inställningar (nätverk, skärm, konton)
+New tab: no room for more tabs	Ny flik: ingen plats för fler flikar
+New tab (Ctrl+T)	Ny flik (Ctrl+T)
+Terminal (Ctrl+Shift+T)	Terminal (Ctrl+Shift+T)
+Settings (Ctrl+,)	Inställningar (Ctrl+,)
+Power (Ctrl+P)	Ström (Ctrl+P)
+of 	av
+emoji 	emoji
+note 	anteckning
+Programs and shortcuts	Program och genvägar
+All files	Alla filer
+Add application	Lägg till program
+New tab	Ny flik
+ (at most 	 (högst
+ tabs fit)	 flikar ryms)
+New tab «	Ny flik «
+Rename (or double-click)	Byt namn (eller dubbelklicka)
+Move left	Flytta åt vänster
+Move right	Flytta åt höger
+Delete tab	Ta bort flik
+Hide tab	Dölj flik
+Bring back standard tabs	Återställ standardflikar
+Copy result	Kopiera resultat
+Open in browser	Öppna i webbläsare
+Copy URL	Kopiera URL
+Show in folder	Visa i mapp
+Copy path	Kopiera sökväg
+Unpin from the top	Lossa från toppen
+Pin to the top	Fäst överst
+Unpin from the panel	Lossa från panelen
+Pin to the panel	Fäst på panelen
+Show in the list	Visa i listan
+Hide from the list	Dölj från listan
+Open file location	Öppna filens plats
+Remove from tab «	Ta bort från flik «
+Add to tab «	Lägg till i flik «
+Add to a new tab	Lägg till i ny flik
+Remove from the list	Ta bort från listan
+Add application…	Lägg till program…
+NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell avslutades oväntat flera gånger i rad. Starta i felsäkert läge (inga tangentbords- eller musbrytare, Utforskarens aktivitetsfält lämnas orört, ingen tiling)? Felsäkert läge startar automatiskt om 10 sekunder.
+Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Utforskaren körs fortfarande. Använd förhandsvisningsläget eller starta --shell efter inloggning med NotNow Shell som skal.
+Module failed to start: 	Modulen kunde inte startas:
+. Check that the matching DLL is beside NotNow.exe.	. Kontrollera att rätt DLL ligger bredvid NotNow.exe.
+No microphone found	Ingen mikrofon hittades
+Sound	Ljud
+Input	Indata
+Could not switch the microphone.	Det gick inte att byta mikrofon.
+Open Windows sound settings	Öppna Windows ljudinställningar
+Microphone: 	Mikrofon:
+, off	, av
+, muted	, ljudlös
+Arrow keys change the volume, M mutes	Piltangenterna ändrar volymen, M stänger av ljudet
+Mute or unmute	Stäng av eller slå på ljudet
+Welcome to NotNow Shell	Välkommen till NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Ett skal som anpassar sig efter dig: fönstren hamnar på plats av sig själva, och allt du behöver är en tangent bort.
+Start typing and find anything: programs, files and settings.	Börja skriva och hitta allt: program, filer och inställningar.
+Panel	Panel
+Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Din panel, dina regler. Flytta den, dra ut den, dölj delar av den. Redigera den som du vill.
+Right-click → Edit panel	Högerklicka → Redigera panel
+Themes	Teman
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Byt alla färger med ett klick: färdiga teman eller färgerna från ditt bakgrundsbild.
+Settings → Appearance	Inställningar → Utseende
+Always at hand	Alltid till hands
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Snabbvisning: tryck på Space på en fil så har du den framför dig.\nSax: skärmbilder, GIF och skärminspelning.\nUrklipp: allt du kopierat, på Win+V.
+Find and start anything	Hitta och starta vad som helst
+WHAT NOTNOW CAN DO	VAD NOTNOW KAN GÖRA
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Ingenting i guiden rör dina filer eller fönster. Öppna den igen från panelmenyn eller från Inställningar, Om.
+What's new	Nyheter
+Nothing new yet.	Inget nytt ännu.
+VERSION 	VERSION
+GESTURES	GESTER
+KEYS	TANGENTER
+SETTINGS	INSTÄLLNINGAR
+All settings of this section…	Alla inställningar i det här avsnittet…
+Start	Starta
+Next: 	Nästa:
+Done	Klart
+Close	Stäng
+Start tiling	Starta tiling
+All settings…	Alla inställningar…
+on	på
+off	av
+Material (wallpaper)	Material (bakgrund)
+Could not save the setting. Check access to the settings folder.	Det gick inte att spara inställningen. Kontrollera åtkomsten till inställningsmappen.
+Changes apply at once.	Ändringar tillämpas direkt.
+Find a feature	Hitta en funktion
+NotNow Shell · getting started	NotNow Shell · kom igång
+All settings	Alla inställningar
+en	sv
+en-	sv-
+Video	Video
+NEW	NYTT
+WINDOWS	FÖNSTER
+PANEL AND LAUNCH	PANEL OCH START
+TOOLS	VERKTYG
+Tiling	Tiling
+Windows arrange themselves and never cover each other.	Fönster ordnar sig själva och täcker aldrig varandra.
+Normally every window has to be dragged and resized by hand. With tiling a new window takes a free spot and the others make room, so everything stays in view. Close a window and the rest grow back.	Normalt måste varje fönster dras och ändras i storlek för hand. Med tiling tar ett nytt fönster en ledig plats och de andra gör plats, så att allt syns. Stäng ett fönster så växer de andra tillbaka.
+Open a program: its window takes its place by itself.	Öppna ett program: dess fönster tar sin plats av sig självt.
+Turn tiling on or off	Slå på eller av tiling
+Next layout	Nästa layout
+Focus the next or previous window	Fokusera nästa eller föregående fönster
+Make the main window wider or narrower	Gör huvudfönstret bredare eller smalare
+Arrange windows automatically.	Ordna fönster automatiskt.
+How windows share the screen: a main window and a stack, a grid, columns and more.	Hur fönster delar skärmen: ett huvudfönster och en stapel, ett rutnät, kolumner med mera.
+Space between windows, in pixels.	Avstånd mellan fönster, i pixlar.
+A coloured frame around the window you work in.	En färgad ram runt fönstret du arbetar i.
+Windows glide to their places or jump.	Fönster glider till sina platser eller hoppar.
+Workspaces	Skrivbord
+A separate set of windows for every task.	En egen uppsättning fönster för varje uppgift.
+Workspaces are separate groups of windows on the same screen. Keep mail and chat on one, work on another, and switch with one key press. Nothing is closed: windows wait on their workspace until you come back. The same keys work with the numbers 1 to 9.	Skrivbord är separata grupper av fönster på samma skärm. Ha e-post och chatt på ett, arbete på ett annat och växla med ett tangenttryck. Inget stängs: fönster väntar på sitt skrivbord tills du kommer tillbaka. Samma tangenter fungerar med siffrorna 1 till 9.
+Click a number on the panel, or scroll the wheel over it.	Klicka på en siffra på panelen eller rulla med hjulet över den.
+Go to workspace 2	Gå till skrivbord 2
+Send the window to workspace 2	Skicka fönstret till skrivbord 2
+How many workspaces there are, 1 to 9.	Hur många skrivbord det finns, 1 till 9.
+Scrolling the wheel over the panel switches workspaces.	Att rulla med hjulet över panelen växlar skrivbord.
+Keep on top	Alltid överst
+A window that never hides behind the others.	Ett fönster som aldrig döljs bakom de andra.
+Pin a small window, such as a video, notes or a calculator, and it stays above everything on every workspace. A floating window moves and resizes freely, and tiling leaves it alone. Press the key again to let it go.	Fäst ett litet fönster, som en video, anteckningar eller en kalkylator, så ligger det över allt på alla skrivbord. Ett flytande fönster kan flyttas och ändras fritt, och tiling lämnar det ifred. Tryck på tangenten igen för att släppa det.
+Keep the window on top	Behåll fönstret överst
+Make the window float	Gör fönstret flytande
+Show or hide the scratchpad	Visa eller dölj anteckningsytan
+Games and fullscreen programs stay out of tiling.	Spel och helskärmsprogram ingår inte i tiling.
+Dragging windows	Dra fönster
+Move a window with the mouse and it finds its place.	Flytta ett fönster med musen så hittar det sin plats.
+Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Ta tag i ett tilat fönster i dess namnlist och bär det: en markering visar var det hamnar, och när du släpper byter det plats med det fönstret. Ett flytande fönster som förs till en skärmkant går med i layouten där.
+Drag a tiled window onto another one: they swap places.	Dra ett tilat fönster till ett annat: de byter plats.
+Drag a floating window to a screen edge: it joins the layout.	Dra ett flytande fönster till en skärmkant: det går med i layouten.
+Highlight the place a dragged window would take.	Markera platsen som ett draget fönster skulle ta.
+Overview	Översikt
+Every workspace and window on one screen.	Alla skrivbord och fönster på en skärm.
+Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Tryck på översiktstangenten så visas varje skrivbord som en panel med live-bilder av dess fönster, även de som är dolda på andra skrivbord. Klicka på ett fönster för att gå direkt till det, eller dra det till en annan panel för att flytta det dit. Esc stänger översikten.
+Click a window to go to it; middle click closes it.	Klicka på ett fönster för att gå till det; mittenklick stänger det.
+Drag a window onto another panel to move it there.	Dra ett fönster till en annan panel för att flytta det dit.
+Show all windows at once	Visa alla fönster samtidigt
+Appearance	Utseende
+Theme, window style and panel look in one click.	Tema, fönsterstil och panelutseende med ett klick.
+Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Välj ett färgtema eller ändra utseendet på fönster och panel. I Inställningar kan du utforska hela galleriet och skapa egna teman.
+Press "All settings of the section" for theme gallery.	Tryck på ”Alla inställningar i avsnittet” för temagalleriet.
+Open the settings	Öppna inställningarna
+Colour theme of the shell.	Skalets färgtema.
+Font for interface and menus.	Teckensnitt för gränssnitt och menyer.
+Round, slightly round or square corners of windows.	Runda, lätt rundade eller fyrkantiga hörn på fönster.
+Windows not in front let the wallpaper through (100 = solid).	Fönster som inte är i fokus släpper igenom bakgrunden (100 = ogenomskinliga).
+Programs, workspaces, tray and clock in one bar.	Program, skrivbord, systemfält och klocka i ett fält.
+The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panelen visar dina körande och fästa program, skrivborden och systemfältet. Peka på en programknapp för att se en live-förhandsvisning av dess fönster; flera fönster från ett program kan dela en knapp. Ett tunt streck under en knapp betyder att programmet är upptaget. Panelen kan du forma själv: storlek, hörn, transparens, skärmkant och varje del på den kan ändras.
+Point at a button: a preview of the window opens above it.	Peka på en knapp: en förhandsvisning av fönstret öppnas ovanför.
+Click the button of the active window to minimize it.	Klicka på det aktiva fönstrets knapp för att minimera det.
+Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Högerklicka på en tom plats på panelen och välj Redigera panel: dra delarna, ändra utseendet, kanten och vad som visas.
+Point at a button to see the window.	Peka på en knapp för att se fönstret.
+Windows of one program share a single button.	Fönster från ett program delar en knapp.
+A click on the button of the active window minimizes it.	Ett klick på det aktiva fönstrets knapp minimerar det.
+Show the windows of every workspace on the panel.	Visa fönster från alla skrivbord på panelen.
+Shortcuts with digits 1…9 press the first nine buttons of the panel.	Genvägar med siffrorna 1…9 trycker på panelens första nio knappar.
+One search box for programs, files and sums.	En sökruta för program, filer och uträkningar.
+Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Tryck på söktangenten, skriv några bokstäver och tryck på Enter. Den hittar program, filer och inställningar, och den räknar också. Ingen mer jakt genom menyer.
+Open search	Öppna sökning
+Run a command from search	Kör ett kommando från sökningen
+Open the clipboard history	Öppna urklippshistoriken
+Find files on your disks by name.	Hitta filer på dina diskar efter namn.
+Type a sum and search gives the answer.	Skriv en uträkning så ger sökningen svaret.
+Find apps from the Microsoft Store too.	Hitta även appar från Microsoft Store.
+Remember what you start and offer it first.	Kom ihåg vad du startar och erbjud det först.
+How many results the list shows.	Hur många resultat listan visar.
+Quick settings	Snabbinställningar
+Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, ljud, nattljus och aviseringar till hands.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Ett litet kort med de reglage du ofta behöver: Wi-Fi, Bluetooth, nattljus, stör ej och skärmtangentbordet. Aviseringscentret sparar det som dina program meddelat, så inget går förlorat.
+Open quick settings	Öppna snabbinställningar
+Open the notification center	Öppna aviseringscentret
+Notifications of programs appear as a card near the panel.	Programaviseringar visas som ett kort vid panelen.
+The standard Windows banner is not shown.	Windows standardbanner visas inte.
+A player card with the track that is playing.	Ett spelarkort med spåret som spelas.
+Screenshots and recording	Skärmbilder och inspelning
+A picture, a GIF or a video of any part of the screen.	En bild, en GIF eller en video av valfri del av skärmen.
+NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	NotNows skärmbildsverktyg kan mer än Windows eget: markera bilden med en pil, en ram, en penna eller oskärpa direkt på skärmen, kopiera den, spara den eller fäst den ovanpå fönstren. Knapparna GIF och Video spelar in det valda området: en GIF för en chatt med ett klick, en video med datorns ljud och, om du vill, mikrofonen. Den andra tangenten, PrintScreen, fungerar även i spel. Som standard tillhör tangenterna Windows verktyg; slå på NotNows nedan.
+Select an area with the mouse, then pick a tool on the bar under it.	Markera ett område med musen och välj sedan ett verktyg i fältet under det.
+Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Tryck på GIF eller Video: inspelningen startar om 3 sekunder. Klicka på timern för att stoppa; filen hamnar i Videor, mappen Recordings.
+Screenshot (once switched on below)	Skärmbild (när den slagits på nedan)
+Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S och PrintScreen öppnar NotNows verktyg i stället för Windows.
+What plays on the computer is recorded with the video.	Det som spelas på datorn spelas in tillsammans med videon.
+Your voice is recorded with the video too.	Din röst spelas också in tillsammans med videon.
+On-screen keyboard	Skärmtangentbord
+Type with the mouse or a touch screen.	Skriv med musen eller en pekskärm.
+A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Ett litet tangentbord med engelsk och rysk layout ligger kvar på skärmen och tar aldrig fokus från programmet du skriver i. Öppna det från snabbinställningar, dra det var som helst och ändra storlek med kanterna.
+Paste something you copied a while ago.	Klistra in något du kopierade för en stund sedan.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	Allt du kopierar kommer ihåg, så du kan öppna listan, välja en äldre text eller bild och klistra in den. Lösenord som kopierats från en lösenordshanterare sparas aldrig. Som standard finns historiken bara i minnet och försvinner när du avslutar; du kan låta den ligga kvar på disken eller stänga av den.
+NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow sparar historiken och öppnar den med sin genväg (sidan Tangenter).
+Keep the history on the disk after you quit.	Behåll historiken på disken efter att du avslutat.
+How many entries are kept.	Hur många poster som sparas.
+Entries older than this many days are deleted.	Poster äldre än så här många dagar tas bort.
+Welcome	Välkommen
+Dark	Mörkt
+Light	Ljust
+From wallpaper	Från bakgrundsbild
+NotNow replaced the taskbar	NotNow ersatte aktivitetsfältet
+Windows itself is untouched. Three things work differently now:	Själva Windows är orört. Tre saker fungerar annorlunda nu:
+The Windows taskbar is hidden; the NotNow panel is at the top	Aktivitetsfältet i Windows är dolt; NotNow-panelen är högst upp
+The Win key opens the search for programs and files	Win-tangenten öppnar sökningen efter program och filer
+Windows take their places side by side by themselves	Fönster ordnas automatiskt sida vid sida
+Take everything back	Återställ allt
+at any moment, or right-click the panel and choose 	när som helst, eller högerklicka på panelen och välj 
+Choose a look	Välj ett utseende
+The panel behind this window changes at once. You can pick another one at any time.	Panelen bakom det här fönstret ändras direkt. Du kan välja ett annat när som helst.
+More themes (%s) are in Settings, Appearance.	Fler teman (%s) finns i Inställningar, Utseende.
+How should windows be arranged?	Hur ska fönster ordnas?
+NotNow can put every new window next to the others, so nothing is hidden behind anything.	NotNow kan placera varje nytt fönster bredvid de andra, så att inget döljs bakom något annat.
+Automatically	Automatiskt
+As in Windows	Som i Windows
+Windows share the screen. Recommended	Fönster delar skärmen. Rekommenderas
+I move and resize windows myself	Jag flyttar och ändrar storlek på fönster själv
+Switch it later with	Växla det senare med
+The main key	Huvudtangenten
+Every NotNow shortcut starts with it.	Alla NotNow-kortkommandon börjar med den.
+Recommended. Short shortcuts: Win + Space opens the search.	Rekommenderas. Korta kortkommandon: Win + Space öppnar sökningen.
+Nothing is taken from Windows; the shortcuts are longer.	Inget tas från Windows; kortkommandona är längre.
+It worked. Esc closes the search.	Det fungerade. Esc stänger sökningen.
+Try it now: press	Prova nu: tryck på
+This step can be skipped.	Det här steget kan hoppas över.
+All set	Klart
+Three things to start with:	Tre saker att börja med:
+find and start anything	hitta och starta vad som helst
+go to another desktop	gå till ett annat skrivbord
+see every window at once	se alla fönster samtidigt
+Start NotNow together with Windows	Starta NotNow tillsammans med Windows
+Open the guide to everything  ›	Öppna guiden till allt  ›
+Settings and this guide: right-click the panel.	Inställningar och den här guiden: högerklicka på panelen.
+Skip	Hoppa över
+Back	Tillbaka
+Next	Nästa
+Windows and workspaces	Fönster och skrivbord
+ window	 fönster
+ windows	 fönster
+Empty	Tomt
+Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Klick: gå till · dra: flytta till annat skrivbord · mittenklick: stäng · 1–9: skrivbord · Esc: stäng
+NotNow Shell — overview	NotNow Shell — översikt
+Tray icons	Systemfältsikoner
+hidden	dold
+Off	Av
+Hidden on this screen: click to change	Dold på den här skärmen: klicka för att ändra
+More	Mer
+Cancel	Avbryt
+TILE	TILE
+FREE	FRI
+Ln	Spr
+Net	Nät
+Spd	Hast
+Vol	Vol
+Bat	Bat
+Qck	Snb
+CPU	CPU
+Could not save	Kunde inte spara
+Pictures	Bilder
+Picture for the logo	Bild för logotypen
+Calendar and notifications	Kalender och aviseringar
+Tiling is on. Click to pause	Tiling är på. Klicka för att pausa
+Windows are free. Click to tile them	Fönster är fria. Klicka för tiling
+Keyboard layout	Tangentbordslayout
+Network	Nätverk
+Network speed	Nätverkshastighet
+Battery	Batteri
+System load	Systembelastning
+Exit safe mode (restart)	Avsluta felsäkert läge (starta om)
+Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Felsäkert läge körs utan tangentbordsbrytare, ändringar i aktivitetsfältet, systemfältsövertagande och tiling
+Logo	Logotyp
+Windows	Fönster
+Tiling badge	Tiling-ikon
+Clock	Klocka
+Window title	Fönstertitel
+File Explorer	Utforskaren
+Show desktop	Visa skrivbordet
+Restart NotNow	Starta om NotNow
+Edit panel	Redigera panelen
+Restart in safe mode	Starta om i felsäkert läge
+Recovery	Återställning
+Select block	Välj block
+Workspace 	Skrivbord 
+Toggle tiling	Växla tiling
+Remove divider	Ta bort avgränsare
+Unpin from panel	Lossa från panelen
+Add a divider after	Lägg till avgränsare efter
+Back to the window strip	Tillbaka till fönsterraden
+Make a separate island	Gör till en separat ö
+Always on top	Alltid överst
+Why is it here?	Varför är den här?
+New window	Nytt fönster
+Pin to panel	Fäst på panelen
+today at 	i dag kl. 
+The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Fillistan i detta 7-Zip-arkiv har en rubriklayout som inte kan läsas: visas inte.
+folder	mapp
+folders	mappar
+The file is empty.	Filen är tom.
+The file is not available.	Filen är inte tillgänglig.
+This picture can't be shown.	Den här bilden kan inte visas.
++ lines	+ rader
+ lines	 rader
+This PDF can't be shown (it may be protected).	Den här PDF-filen kan inte visas (den kan vara skyddad).
+ pages	 sidor
+No text could be read from this document.	Ingen text kunde läsas från det här dokumentet.
+The contents of this archive can't be listed.	Innehållet i det här arkivet kan inte visas.
+There is no preview for this file.	Det finns ingen förhandsvisning för den här filen.
+Windows can't play this file here. Enter opens it in your player.	Windows kan inte spela upp den här filen här. Enter öppnar den i din mediespelare.
+… the first 64 KB are shown	… de första 64 KB visas
+The folder is empty.	Mappen är tom.
+Loading…	Läser in…
+NotNow Shell — preview	NotNow Shell — förhandsvisning
+Folder	Mapp
+Text	Text
+Log	Logg
+Icon	Ikon
+File	Fil
+file	fil
+files	filer
+Power saver	Energisparläge
+Balanced	Balanserat
+Better performance	Bättre prestanda
+Best performance	Bästa prestanda
+Landscape	Liggande
+Portrait	Stående
+Landscape (flipped)	Liggande (vänd)
+Portrait (flipped)	Stående (vänd)
+Monitors	Bildskärmar
+Night light	Nattljus
+Colour filter	Färgfilter
+Built-in display	Inbyggd bildskärm
+Display	Bildskärm
+Grey	Grå
+Invert	Invertera
+None	Ingen
+Night, filter	Natt, filter
+Night light on	Nattljus på
+Filter: 	Filter: 
+Monitors, colour	Bildskärmar, färg
+No adapter	Ingen adapter
+On	På
+Airplane mode	Flygplansläge
+Unavailable	Inte tillgänglig
+Do not disturb	Stör ej
+Power mode	Energiläge
+Project	Projicera
+ display	 bildskärm
+Focus	Fokus
+ min left	 min kvar
+Theme	Tema
+ h	 tim
+ d	 d
+Primary	Primär
+Resolution	Upplösning
+Refresh rate	Uppdateringsfrekvens
+Scale	Skala
+Orientation	Orientering
+ Hz	 Hz
+In Windows settings	I Windows-inställningar
+SDR brightness	SDR-ljusstyrka
+all screens	alla skärmar
+With HDR on, Windows may apply a filter to some screens only.	När HDR är på kan Windows tillämpa ett filter på endast vissa skärmar.
+Keep these display settings?	Behålla dessa bildskärmsinställningar?
+ s	 s
+Keep	Behåll
+Revert	Återställ
+Brightness unavailable	Ljusstyrka är inte tillgänglig
+Add device	Lägg till enhet
+Windows display settings	Bildskärmsinställningar i Windows
+Nothing is playing	Inget spelas upp
+Clear all	Rensa alla
+No notifications	Inga aviseringar
+Show	Visa
+Volume	Volym
+Brightness	Ljusstyrka
+PC screen only	Endast datorskärm
+Duplicate	Duplicera
+Extend	Utvidga
+Second screen only	Endast andra skärmen
+  (recommended)	  (rekommenderas)
+NotNow Shell — quick settings	NotNow Shell — snabbinställningar
+NotNow Shell — now playing	NotNow Shell — spelas nu
+NotNow Shell — notifications	NotNow Shell — aviseringar
+Uninstall 	Avinstallera 
+The installer is damaged	Installationsprogrammet är skadat
+Download it again.	Ladda ned det igen.
+Folder: 	Mapp: 
+Install 	Installera 
+Install	Installera
+Start with Windows	Starta med Windows
+NotNow Shell is still running	NotNow Shell körs fortfarande
+Close it and run the installer again.	Stäng det och kör installationsprogrammet igen.
+Could not write a file	Kunde inte skriva till filen
+Tiling shell next to Explorer	Tiling-gränssnitt bredvid Utforskaren
+Remove NotNow Shell	Ta bort NotNow Shell
+Installation complete	Installationen är klar
+Finish	Slutför
+Launch NotNow Shell	Starta NotNow Shell
+Remove 	Ta bort 
+The program and its settings will be removed.	Programmet och dess inställningar tas bort.
+Remove	Ta bort
+Close it and try again.	Stäng det och försök igen.
+ is removed	 har tagits bort
+Could not remove everything	Kunde inte ta bort allt
+Shelf	Hylla
+Drop files here	Släpp filer här
+Drag all	Dra alla
+The files stay where they are	Filerna stannar där de är
+Drag a row into any program	Dra en rad till valfritt program
+NotNow Shell — shelf	NotNow Shell — hylla
+ file	 fil
+ files	 filer
+NotNow Shell — pinned picture	NotNow Shell — fäst bild
+Frame	Ram
+Arrow	Pil
+Blur	Oskärpa
+Pen	Penna
+Pin	Fäst
+Save	Spara
+Copy	Kopiera
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Dra för att markera ett område  ·  F hela skärmen  ·  Esc avbryt
+Recording starts in 	Inspelningen startar om 
+Stop	Stopp
+Saving…	Sparar…
+No video encoder — try GIF	Ingen videokodare — prova GIF
+Could not record	Kunde inte spela in
+NotNow Shell — recording	NotNow Shell — skärminspelning
+Select a larger area to record	Markera ett större område att spela in
+Saved: 	Sparad: 
+Couldn't save the picture	Kunde inte spara bilden
+NotNow Shell — screenshot	NotNow Shell — skärmbild
+Apps	Appar
+AI	AI
+System	System
+NotNow Shell action	NotNow Shell-åtgärd
+Store app	Store-app
+Link	Länk
+Application	Program
+Game	Spel
+Power	Ström
+NotNow Shell Settings	Inställningar för NotNow Shell
+Windows Settings	Windows-inställningar
+Windows setting	Windows-inställning
+Nothing here	Inget här
+Indexing Start menu…	Indexerar Start-menyn…
+Type to search	Skriv för att söka
+Run “%s”  —  Enter	Kör ”%s”  —  Enter
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ välj   Enter öppna   Tab kategori   F5 uppdatera   Esc stäng
+No app is playing sound	Ingen app spelar upp ljud
+System sounds	Systemljud
+Sound settings	Ljudinställningar
+Output device unavailable	Utdataenhet är inte tillgänglig
+NotNow Shell — sound	NotNow Shell — ljud
+Launch application	Starta program
+Pause tiling	Pausa tiling
+Enable tiling	Aktivera tiling
+Layout	Layout
+Master / stack	Huvudfönster / stapel
+Grid	Rutnät
+Columns	Kolumner
+Monocle	Enskilt fönster
+File manager	Filhanterare
+Power settings	Ströminställningar
+NotNow Shell settings	Inställningar för NotNow Shell
+Restore Windows Explorer & Exit	Återställ Utforskaren i Windows och avsluta
+Exit NotNow	Avsluta NotNow
+Activate	Aktivera
+Minimize	Minimera
+Move to workspace	Flytta till skrivbord
+Workspace %s	Skrivbord %s
+NotNow Shell — network	NotNow Shell — nätverk
+NotNow Shell — power	NotNow Shell — ström
+Actions	Åtgärder
+Running on mains power	Körs på nätström
+Running on battery	Körs på batteri
+Power source unknown	Okänd strömkälla
+Power information unavailable.	Ströminformation är inte tillgänglig.
+Battery charge: %s %	Batteriladdning: %s %
+Lock	Lås
+Sleep	Viloläge
+Restart	Starta om
+Shut down	Stäng av
+Sign out	Logga ut
+Lock this computer?	Låsa den här datorn?
+Put the computer to sleep?	Sätta datorn i viloläge?
+Restart the computer? Save your open documents.	Starta om datorn? Spara dina öppna dokument.
+Shut down the computer? Save your open documents.	Stänga av datorn? Spara dina öppna dokument.
+Sign out? Save your open documents.	Logga ut? Spara dina öppna dokument.
+Windows did not allow the action. Applications are not closed by force.	Windows tillät inte åtgärden. Program stängs inte med tvång.
+Confirm	Bekräfta
+Refresh	Uppdatera
+Windows settings	Windows-inställningar
+Could not read the network interfaces.	Kunde inte läsa nätverksgränssnitten.
+Network adapter	Nätverksadapter
+No connection	Ingen anslutning
+No network interfaces found.	Inga nätverksgränssnitt hittades.
+Restart now?	Starta om nu?
+Shut down now?	Stäng av nu?
+Sign out now?	Logga ut nu?
+Sound: %s	Ljud: %s
+Sound muted	Ljudet är avstängt
+Sound device unavailable	Ljudenhet är inte tillgänglig
+Hidden icons	Dolda ikoner
+NotNow Shell — settings	NotNow Shell — inställningar
+Settings	Inställningar
+Check the values	Kontrollera värdena
+Height: 28–90; gaps: 0–100; master: 20–80%; workspaces: 1–9.	Höjd: 28–90; mellanrum: 0–100; huvudfönster: 20–80 %; skrivbord: 1–9.
+Check shortcuts, for example Mod+Space or Ctrl+Alt+F2. Mod follows the modifier selected in the configuration. Shortcuts must not conflict with one another, the emergency shortcut, settings, window switching or workspaces.	Kontrollera kortkommandon, till exempel Mod+Space eller Ctrl+Alt+F2. Mod följer modifieraren som valts i konfigurationen. Kortkommandon får inte krocka med varandra, nödtangenten, inställningar, fönsterväxling eller skrivbord.
+Could not write the configuration. The original INI is unchanged.	Kunde inte skriva konfigurationen. Den ursprungliga INI-filen är oförändrad.
+Could not back up the INI. Settings are unchanged.	Kunde inte säkerhetskopiera INI-filen. Inställningarna är oförändrade.
+Could not prepare a temporary INI. Settings are unchanged.	Kunde inte förbereda en tillfällig INI-fil. Inställningarna är oförändrade.
+Could not replace the INI. Original settings are unchanged; check file access.	Kunde inte ersätta INI-filen. De ursprungliga inställningarna är oförändrade; kontrollera filåtkomst.
+Colour theme	Färgtema
+Keep current theme	Behåll nuvarande tema
+Panel position	Panelposition
+Top	Överst
+Bottom	Nederst
+Left	Vänster
+Right	Höger
+Panel height	Panelhöjd
+Window gaps	Fönstermellanrum
+Master window, %	Huvudfönster, %
+SHORTCUTS AND APPS	KORTKOMMANDON OCH APPAR
+Floating window	Flytande fönster
+BEHAVIOUR	BETEENDE
+Wheel switches workspaces	Rullhjulet växlar skrivbord
+Middle click closes a task (off: opens a new window)	Mittenklick stänger en uppgift (av: öppnar ett nytt fönster)
+Launch history	Starthistorik
+LOADABLE MODULES	LADDNINGSBARA MODULER
+NOTE	OBS
+Disabling the Settings module also removes this window. Re-enable it in the INI. Explorer is unchanged.	Om inställningsmodulen inaktiveras tas även det här fönstret bort. Återaktivera den i INI-filen. Explorer är oförändrad.
+Apply	Tillämpa
+Windows and tiling	Fönster och tiling
+Shortcuts	Kortkommandon
+Panel and modules	Panel och moduler
+Tray icons & notifications	Systemfältsikoner och aviseringar
+Language	Språk
+Background (hex)	Bakgrund (hex)
+Foreground (hex)	Förgrund (hex)
+Accent (hex)	Accent (hex)
+Muted text (hex)	Dämpad text (hex)
+Font	Teckensnitt
+Panel opacity, %	Panelens opacitet, %
+Popup opacity, %	Popup-fönstrens opacitet, %
+Search window opacity, %	Sökfönstrets opacitet, %
+Automatic tiling	Automatisk tiling
+Float games	Flytande fönster för spel
+Minimize borderless games on focus loss	Minimera ramlösa spel vid förlorat fokus
+Main modifier	Huvudmodifierare
+Next window	Nästa fönster
+Previous window	Föregående fönster
+Grow master	Förstora huvudfönster
+Shrink master	Förminska huvudfönster
+Emergency exit	Nödavslut
+Panel margin	Panelmarginal
+Panel radius	Panelradie
+Collapse icons	Fäll ihop ikoner
+Take over Explorer notification area	Ta över meddelandefältet från Explorer
+Pinned icons (comma-separated)	Fästa ikoner (kommaseparerade)
+AI programs (semicolon-separated)	AI-program (semikolonseparerade)
+Games (semicolon-separated)	Spel (semikolonseparerade)
+Include Store apps	Inkludera Store-appar
+Window width	Fönsterbredd
+Visible results	Synliga resultat
+Refresh interval, seconds	Uppdateringsintervall, sekunder
+Search files and folders	Sök filer och mappar
+Indexed drives, e.g. C:;D: (empty = all)	Indexerade enheter, t.ex. C:;D: (tomt = alla)
+Folders left out of the file index (names, semicolon-separated)	Mappar som utesluts från filindexet (namn, semikolonseparerade)
+Web search address (%s = the query)	Adress för webbsökning (%s = sökfrågan)
+Calculator and unit converter	Kalkylator och enhetsomvandlare
+Read the NTFS file table for a fast file index (asks for administrator rights)	Läs NTFS-filtabellen för snabb filindexering (kräver administratörsbehörighet)
+Folders for content search (semicolon-separated; empty = your user folder)	Mappar för innehållssökning (semikolonseparerade; tomt = din användarmapp)
+Notifications and calendar	Aviseringar och kalender
+Window overview	Fönsteröversikt
+Follow Windows	Följ Windows
+English	Engelska
+Russian	Ryska
+Enabled	Aktiverad
+Disabled	Inaktiverad
+Not set	Inte inställd
+Type a value · Enter finishes editing	Ange ett värde · Enter avslutar redigering
+Press a shortcut · Esc cancels	Tryck på ett kortkommando · Esc avbryter
+Invalid value — not saved. Check range, hex or shortcut conflicts.	Ogiltigt värde — sparades inte. Kontrollera intervall, hex eller kortkommandokonflikter.
+Could not save. Changes were rolled back; check file access.	Kunde inte spara. Ändringarna återställdes; kontrollera filåtkomst.
+Changes save automatically · Esc returns to apps	Ändringar sparas automatiskt · Esc återgår till appar
+↑ ↓ select · Enter open · Tab section · Ctrl+1…7	↑ ↓ välj · Enter öppna · Tab avsnitt · Ctrl+1…7
+Enter toggles a module · ← → changes its order · right-side arrows move it	Enter växlar en modul · ← → ändrar ordningen · pilar till höger flyttar den
+The panel and search must stay enabled: they hold the settings and every control.	Panelen och sökningen måste vara aktiverade: de innehåller inställningarna och alla reglage.
+Forward	Framåt
+Smart tiling	Smart tiling
+Comfortable width, px	Bekväm bredd, px
+Comfortable height, px	Bekväm höjd, px
+Undo layout change	Ångra layoutändring
+Return to tiling	Återgå till tiling
+Focus window	Fokusera fönster
+Swap window	Byt plats på fönster
+There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.	Det finns inte tillräckligt med utrymme för det här fönstret. Det förblir flytande. Stäng ett annat fönster eller justera bekvämt minimum i Inställningar.
+This application did not accept its tiled size. The window remains floating and usable.	Det här programmet accepterade inte sin fönsterstorlek. Fönstret förblir flytande och användbart.
+This arrangement cannot fit the windows. Your previous layout has been kept.	Det här arrangemanget rymmer inte fönstren. Din tidigare layout har behållits.
+Retry tiling	Försök igen med tiling
+Not enough room	Inte tillräckligt med utrymme
+Edge: insert  ·  Center: swap	Kant: infoga  ·  Mitten: byt plats
+Move to this display	Flytta till den här bildskärmen
+Tiling preset	Tiling-profil
+Custom settings	Egna inställningar
+Comfortable	Bekväm
+Compact	Kompakt
+Spacious	Rymlig
+New window split	Delning för nytt fönster
+Side by side	Sida vid sida
+Top and bottom	Över och under
+Only these apps (.exe; .exe)	Endast dessa appar (.exe; .exe)
+Excluded apps (.exe; .exe)	Uteslutna appar (.exe; .exe)
+Reset section	Återställ avsnitt
+Only this section will return to its defaults.	Endast det här avsnittet återställs till standardvärden.
+Focus left	Fokusera till vänster
+Focus right	Fokusera till höger
+Focus above	Fokusera ovanför
+Focus below	Fokusera nedanför
+Swap left	Byt plats åt vänster
+Swap right	Byt plats åt höger
+Swap above	Byt plats uppåt
+Swap below	Byt plats nedåt
+Press a shortcut · Delete disables · Esc cancels	Tryck på ett kortkommando · Delete inaktiverar · Esc avbryter
+Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.	Vissa valfria kortkommandon är inte tillgängliga eller osäkra. Välj en annan kombination i Inställningar. Vanliga skrivtangenter registreras aldrig ensamma.
+Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back	Pilar: redigera · Enter: öppna · Ctrl+R: återställ avsnitt · Esc: tillbaka
+Adapt to window shape	Anpassa efter fönsterform
+Active window border	Ram runt aktivt fönster
+Border width, px	Rambredd, px
+Motion	Animeringar
+Follow system	Följ systemet
+This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Den här ångringen påverkar även ett annat skrivbord. Ångra dess senare ändringar först. Om dess historik har upphört kan den här flytten inte längre ångras.
+Got it	Uppfattat
+Change	Ändra
+Smart layout templates (experimental)	Smarta layoutmallar (experimentellt)
+Save this workspace layout	Spara detta skrivbords layout
+Restore this workspace layout	Återställ detta skrivbords layout
+Panel menu / search · apps only, no documents	Panelmeny / sökning · endast appar, inga dokument
+Workspace layout saved. The template contains app identities and splits, not document names.	Skrivbordslayout sparad. Mallen innehåller appidentifierare och delningar, inte dokumentnamn.
+Workspace layout restored. Undo is available from the panel menu.	Skrivbordslayout återställd. Ångra är tillgängligt från panelmenyn.
+Could not save the layout file. The live layout is unchanged; the previous template remains in the file or its .bak backup.	Kunde inte spara layoutfilen. Den aktiva layouten är oförändrad; den tidigare mallen finns kvar i filen eller dess .bak-kopia.
+The layout cannot be matched safely. Open the saved apps, avoid duplicate windows of the same app/class, and connect the saved monitors. No windows were moved.	Layouten kan inte matchas på ett säkert sätt. Öppna de sparade apparna, undvik dubbla fönster för samma app/klass och anslut de sparade bildskärmarna. Inga fönster flyttades.
+The saved layout does not fit current window limits or monitors. The live layout was not changed.	Den sparade layouten ryms inte med aktuella fönstergränser eller bildskärmar. Den aktiva layouten ändrades inte.
+No valid layout is saved for this workspace. Save a new template first.	Ingen giltig layout har sparats för detta skrivbord. Spara en ny mall först.
+Ribbon (experimental)	Ribbon (experimentellt)
+Ribbon column width, %	Ribbon-kolumnbredd, %
+Previous ribbon window	Föregående ribbon-fönster
+Next ribbon window	Nästa ribbon-fönster
+Undo ribbon change	Ångra ribbon-ändring
+Off-view windows are minimized, not moved off-screen. Select one on the panel to bring it back.	Fönster utanför vyn minimeras, de flyttas inte utanför skärmen. Välj ett i panelen för att ta tillbaka det.
+This window could not be minimized or restored safely. It remains available outside the ribbon. Use its task menu to try again.	Det här fönstret kunde inte minimeras eller återställas på ett säkert sätt. Det förblir tillgängligt utanför ribbon. Använd dess uppgiftsmeny för att försöka igen.
+Window groups (experimental)	Fönstergrupper (experimentellt)
+This window could not be minimized or restored safely. It remains available outside its group.	Det här fönstret kunde inte minimeras eller återställas på ett säkert sätt. Det förblir tillgängligt utanför sin grupp.
+These windows cannot be grouped here. Check their workspace, monitor and minimum sizes. The layout was not changed.	Dessa fönster kan inte grupperas här. Kontrollera deras skrivbord, bildskärm och minimistorlekar. Layouten ändrades inte.
+Previous tab	Föregående flik
+Next tab	Nästa flik
+All tabs	Alla flikar
+Detach tab	Koppla loss flik
+Ungroup windows	Dela upp fönstergrupp
+Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.	Piltangenterna väljer flikar. Högerklicka för att koppla loss och ångra. Manuellt minimerade fönster kan återställas från aktivitetsfältet.
+Group windows…	Gruppera fönster…
+Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.	Gruppera fönster på en skärm som flikar. Inaktiva flikar minimeras och finns kvar i panelen. Gruppering sker alltid explicit.
+Untitled window	Namnlöst fönster
+Choose a window to group	Välj ett fönster att gruppera
+Choose its destination	Välj dess mål
+Middle click pins to the panel	Mittenklick fäster på panelen
+Search apps, files and commands	Sök appar, filer och kommandon
+Enter runs the text as a command	Enter kör texten som ett kommando
+Click on the active task minimizes it	Klick på aktiv uppgift minimerar den
+Window previews on hover	Fönsterförhandsvisningar vid hovring
+One button per program	En knapp per program
+Panel shows the windows of every workspace	Panelen visar fönster från alla skrivbord
+Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Kortkommandon med siffrorna 1…9 trycker på panelknapparna (av: skrivbord)
+Show where a dragged window will land	Visa var ett draget fönster hamnar
+Tile here	Ordna här
+Show the charge of keyboard, mouse and gamepad	Visa laddning för tangentbord, mus och handkontroll
+ of 	 av 
+memory	minne
+GPU	GPU
+working	arbetar
+waiting for you	väntar på dig
+AI agents: click to connect	AI-agenter: klicka för att ansluta
+AI agents: no sessions	AI-agenter: inga sessioner
+Order, names, and which icons stay on the panel	Ordning, namn och vilka ikoner som visas på panelen
+Order and names of the icons	Ikonernas ordning och namn
+No application icons yet	Inga programikoner ännu
+Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close	Ctrl+↑↓ ordning · Space panel/låda · F2 byt namn · Esc stäng
+Ctrl+↑↓ order · F2 rename · Esc close	Ctrl+↑↓ ordning · F2 byt namn · Esc stäng
+Icon name	Ikonnamn
+Leave empty to restore the application's name.	Lämna tomt för att återställa programmets namn.
+The battery is low: time to charge it.	Batterinivån är låg: dags att ladda.
+Keyboard layout: 	Tangentbordslayout: 
+Network: Wi-Fi	Nätverk: Wi-Fi
+Network: Ethernet	Nätverk: Ethernet
+No network connection	Ingen nätverksanslutning
+Network speed: 	Nätverkshastighet: 
+, charge it	, dags att ladda
+Microphone off: 	Mikrofon av: 
+. Middle click turns it on	. Mittenklick slår på den
+Shelf: 	Hylla: 
+. Click to open	. Klicka för att öppna
+Battery 	Batteri 
+, on mains power	, nätström
+Microphone off	Mikrofon av
+Microphone on	Mikrofon på
+Unmute	Slå på ljudet
+Mute	Stäng av ljudet
+Volume mixer	Volymkontroll
+Turn the microphone on	Slå på mikrofonen
+Networks and Wi-Fi	Nätverk och Wi-Fi
+Network settings	Nätverksinställningar
+Wi-Fi settings	Wi-Fi-inställningar
+Power and battery settings	Ström- och batteriinställningar
+Language and keyboard settings	Språk- och tangentbordsinställningar
+Task Manager	Aktivitetshanteraren
+Open the shelf	Öppna hyllan
+Turn the shelf off	Stäng av hyllan
+Pause	Pausa
+Play	Spela upp
+Next track	Nästa spår
+Previous track	Föregående spår
+Hide the player	Dölj spelaren
+Context menu	Snabbmeny
+ · right click: arrange	 · högerklick: ordna
+Style	Stil
+Elements	Element
+Behavior	Beteende
+Widgets	Widgetar
+Theme: 	Tema: 
+Auto-hide the panel	Dölj panelen automatiskt
+The tray icons live here, so this panel stays. To move them, switch them on for another screen.	Ikonerna i systemfältet finns här, så den här panelen behålls. Slå på dem för en annan skärm för att flytta dem.
+Off: this screen stays clear. Other settings are shared by all screens.	Av: den här skärmen förblir tom. Andra inställningar delas av alla skärmar.
+Tray icons live on one screen only and move after Done. Other settings are shared.	Systemfältsikoner finns bara på en skärm och flyttas efter Klart. Andra inställningar delas.
+Side of the screen	Skärmkant
+Drag the elements along the bar. Logo: click = picture or name, drag = place.	Dra elementen längs fältet. Logotyp: klick = bild eller namn, dra = placering.
+Elements on the bar: click to show or hide	Element i fältet: klicka för att visa eller dölja
+Colour: 	Färg: 
+Window title: width and colour	Fönstertitel: bredd och färg
+Clock: time format and colour	Klocka: tidsformat och färg
+Where a shorter panel sits	Placering för kortare panel
+Widgets beside the tray icons: switch on what you want	Widgetar bredvid systemfältets ikoner: slå på de du vill ha
+The order: drag them inside the Tray icons frame on the bar.	Ordning: dra dem inuti ramen för Systemfältsikoner på fältet.
+Tools	Verktyg
+Desktops	Skrivbord
+Windows on the panel	Fönster på panelen
+Tray icons and clock	Systemfältsikoner och klocka
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	Ändringar syns på panelen direkt och sparas med Klart. Automatisk döljning, lådan för ikoner och widgetar startar efter Klart.
+Fits the content	Anpassa till innehåll
+Whole edge	Hela kanten
+Square	Fyrkantiga
+Minimal	Minimalt
+Standard	Standard
+Round	Runt
+Capsule	Kapsel
+Solid	Ogenomskinlig
+At the edge	Mot kanten
+Panel width	Panelbredd
+Corner radius	Hörnradie
+Opacity	Opacitet
+Distance from edge	Avstånd från kant
+Width	Bredd
+How many desktops	Hur många skrivbord
+Fit content width	Anpassa efter innehållets bredd
+Show the panel on this screen	Visa panelen på den här skärmen
+Tray icons on this screen	Systemfältsikoner på den här skärmen
+Floating islands	Flytande öar
+Glass (blur background)	Glas (bakgrundsoskärpa)
+The mouse wheel over the panel switches desktops	Mushjulet över panelen växlar skrivbord
+Windows of one program share a button	Fönster från samma program delar knapp
+Windows of every desktop	Fönster från alla skrivbord
+Window thumbnail on hover	Fönsterminiatyr vid hovring
+The middle mouse button closes a window	Musens mittknapp stänger ett fönster
+Show desktop button in the corner	Knappen Visa skrivbordet i hörnet
+AI agents: what Claude Code is doing	AI-agenter: vad Claude Code gör
+File shelf at the screen edge	Filhylla vid skärmkanten
+Tray icons in a drawer	Systemfältsikoner i en låda
+12-hour time (AM / PM)	12-timmarsformat (AM / PM)
+Keyboard layout (EN / RU)	Tangentbordslayout (EN / RU)
+Network (Wi-Fi / Ethernet)	Nätverk (Wi-Fi / Ethernet)
+Network speed (down / up)	Nätverkshastighet (ned / upp)
+Sound volume	Ljudvolym
+System load (CPU, memory, GPU)	Systembelastning (CPU, minne, GPU)
+Seconds on the clock	Sekunder på klockan
+Date under the clock	Datum under klockan
+Normal	Normal
+Accent	Accent
+Muted	Dämpad
+‹ Previous	‹ Föregående
+Next ›	Nästa ›
+Middle	Mitten
+End	Slut
+When window maximized	När fönstret är maximerat
+Always	Alltid
+Edit the panel	Redigera panelen
+Reset	Återställ
+Give Windows back	Återställ Windows
+Privacy	Sekretess
+About	Om
+Laboratory (beta)	Laboratorium (beta)
+Advanced	Avancerat
+Wallpaper per desktop	Bakgrundsbild per skrivbord
+Window rules	Fönsterregler
+Background	Bakgrund
+Muted text	Dämpad text
+Frame thickness	Ramtjocklek
+Accent colour	Accentfärg
+Corner rounding of menus, buttons and cards (0 = square)	Hörnrundning för menyer, knappar och kort (0 = raka)
+Animation speed	Animeringshastighet
+Date on the clock	Datum på klockan
+Panel font (empty = as in every window)	Panelens teckensnitt (tomt = som i alla fönster)
+Panel colour (empty = the theme's)	Panelfärg (tomt = från temat)
+Panel text colour (empty = the theme's)	Panelens textfärg (tomt = från temat)
+Panel edge, px (0 = a thin line)	Panelkant, px (0 = en tunn linje)
+Panel edge colour (empty = accent)	Färg på panelkant (tomt = accent)
+Panel shadow, %	Panelskugga, %
+Desktops on the panel	Skrivbord på panelen
+Desktop labels, comma separated (up to 2 characters each)	Skrivbordsetiketter, kommaseparerade (upp till 2 tecken vardera)
+Frame colour (empty = accent)	Ramfärg (tomt = accent)
+Second frame colour for a gradient (empty = one colour)	Sekundär ramfärg för övertoning (tomt = en färg)
+Direction of the frame gradient, degrees	Riktning för ramens övertoning, grader
+Window corners	Fönsterhörn
+Opacity of windows not in front, % (100 = solid)	Opacitet för inaktiva fönster, % (100 = heltäckande)
+Comfortable window width	Bekväm fönsterbredd
+Comfortable window height	Bekväm fönsterhöjd
+Window management (tiling)	Fönsterhantering (tiling)
+Tray icons in the panel	Systemfältsikoner i panelen
+More games for the Games tab	Fler spel för fliken Spel
+Drives to search for files (empty = all)	Enheter att söka efter filer på (tomt = alla)
+Folders left out of the file search	Mappar som undantas från filsökning
+Folders to search inside files (empty = your user folder)	Mappar för att söka i filer (tomt = din användarmapp)
+Refresh the program list, seconds	Uppdatera programlistan, sekunder
+Glass look (experimental)	Glasutseende (experimentellt)
+Hide the panel	Dölj panelen
+Panel length	Panellängd
+Panel length, % of the edge (for the percent mode)	Panellängd, % av skärmkanten (för procentläge)
+Show Windows notifications in NotNow Shell's card	Visa Windows-aviseringar i NotNow Shells kort
+Hide the Windows banner of those notifications	Dölj Windows-banderollen för dessa aviseringar
+Now playing player	Spelaren Spelas nu
+Clipboard history (turn it on in Privacy)	Urklippshistorik (slå på den under Sekretess)
+Second screenshot key (works in games too)	Andra skärmbildstangenten (fungerar även i spel)
+Run a command (opens search)	Kör ett kommando (öppnar sökning)
+Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Microphone off / on	Mikrofon av / på
+Show an icon while the microphone is off	Visa en ikon medan mikrofonen är av
+Quick preview on Space	Snabbvisning med Space
+Quick preview key	Tangent för snabbvisning
+Quick preview on Space in Windows Explorer and on the desktop	Snabbvisning med Space i Utforskaren och på skrivbordet
+Programs whose full screen is no game (NotNow shortcuts keep working there)	Program vars helskärm inte är ett spel (NotNow-kortkommandon fortsätter fungera där)
+NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow-skärmbilder istället för Windows-verktyget (Win+Shift+S och PrintScreen)
+Screenshot	Skärmbild
+Computer sound in screen videos	Datorljud i skärminspelningar
+Microphone in screen videos	Mikrofon i skärminspelningar
+System load (processor, memory, graphics card)	Systembelastning (processor, minne, grafikkort)
+Network speed (download and upload)	Nätverkshastighet (nedladdning och uppladdning)
+Keep the Windows Start menu (Win key) with the taskbar hidden	Behåll Start-menyn i Windows (Win-tangenten) när aktivitetsfältet är dolt
+Keep the notification history on disk	Spara aviseringshistoriken på disken
+Keep a clipboard history	Spara urklippshistorik
+Clipboard entries kept	Sparade urklippsposter
+Clipboard history age, days (0 = no limit)	Urklippshistorikens ålder, dagar (0 = ingen gräns)
+Keep the clipboard history after a restart	Spara urklippshistoriken efter omstart
+Application icon shape	Form på programikoner
+Corner radius for custom icons, % of the size (0 square, 50 circle)	Hörnradie för anpassade ikoner, % av storleken (0 fyrkantig, 50 rund)
+Seconds on the panel clock	Sekunder på panelklockan
+Date under the panel clock	Datum under panelklockan
+12-hour panel clock (AM / PM)	12-timmars panelklocka (AM / PM)
+Windows shortcuts NotNow switches off	Windows-kortkommandon som NotNow stänger av
+Pin window on top	Fäst fönster överst
+Floating console (show or hide)	Flytande konsol (visa eller dölj)
+Scratchpad 2	Anteckningsyta 2
+Scratchpad 3	Anteckningsyta 3
+How many windows glide at once (0 = none)	Hur många fönster som glider samtidigt (0 = inga)
+Wallpaper (a picture for every desktop)	Bakgrundsbild (en bild för alla skrivbord)
+Wallpaper fit	Anpassning av bakgrundsbild
+Next to a live-wallpaper program	Bredvid ett program för animerad bakgrund
+Live wallpaper behind windows	Animerad bakgrund bakom fönster
+Monospace font for code (empty = automatic)	Fast teckenbredd för kod (tomt = automatisk)
+Text size, %	Textstorlek, %
+Change the Windows mode too (dark / light)	Ändra även Windows-läge (mörkt / ljust)
+Themes keep my wallpaper	Teman behåller min bakgrundsbild
+Themes keep my panel	Teman behåller min panel
+Themes keep my fonts	Teman behåller mina teckensnitt
+Row density	Radtäthet
+Danger colour	Färg för fara
+Warning colour	Varningsfärg
+Quick settings tile: Wi-Fi	Snabbinställningspanel: Wi-Fi
+Quick settings tile: Bluetooth	Snabbinställningspanel: Bluetooth
+Quick settings tile: Airplane mode	Snabbinställningspanel: Flygplansläge
+Quick settings tile: Do not disturb	Snabbinställningspanel: Stör ej
+Quick settings tile: Power mode	Snabbinställningspanel: Energiläge
+Quick settings tile: Project	Snabbinställningspanel: Projicera
+Quick settings tile: Focus	Snabbinställningspanel: Fokus
+Quick settings tile: Keyboard	Snabbinställningspanel: Tangentbord
+Quick settings tile: Display	Snabbinställningspanel: Bildskärm
+Quick settings tile: Theme (Windows dark / light)	Snabbinställningspanel: Tema (Windows mörkt / ljust)
+Rule name	Regelnamn
+Program (process name, * and ? allowed)	Program (processnamn, * och ? tillåtna)
+Window class	Fönsterklass
+Capture window: hold here and drag onto it	Fånga fönster: håll ned här och dra till fönstret
+Window mode	Fönsterläge
+Desktop (0 = leave as is)	Skrivbord (0 = ändra inte)
+Monitor (0 = leave as is)	Bildskärm (0 = ändra inte)
+Width, % of the screen (0 = leave as is)	Bredd, % av skärmen (0 = ändra inte)
+Height, % of the screen (0 = leave as is)	Höjd, % av skärmen (0 = ändra inte)
+Pin on top of all windows	Fäst överst bland alla fönster
+Ignore: never manage this window	Ignorera: hantera aldrig detta fönster
+Save rule	Spara regel
+Delete rule	Ta bort regel
+Add rule	Lägg till regel
+Check rules: hold here and drag onto a window	Kontrollera regler: håll ned här och dra till ett fönster
+Version	Version
+Settings file	Inställningsfil
+Emergency exit, at any moment	Nödavslut, när som helst
+Third-party licenses (opens the folder)	Tredjepartslicenser (öppnar mappen)
+Open the data folder (settings and logs)	Öppna datamappen (inställningar och loggar)
+Collect report (a zip on the desktop)	Samla in rapport (en zip-fil på skrivbordet)
+Theme name	Temanamn
+Author (optional)	Upphovsman (valfritt)
+Description, one line (optional)	Beskrivning, en rad (valfritt)
+Put a copy of the current wallpaper into the theme	Inkludera en kopia av den aktuella bakgrundsbilden i temat
+A theme with this name exists: replace it	Ett tema med detta namn finns redan: ersätt det
+A theme with this name exists: keep both (the new one gets a number)	Ett tema med detta namn finns redan: behåll båda (det nya får ett nummer)
+Save as a theme pack	Spara som temapaket
+Create your own theme from the current look…	Skapa ett eget tema från det aktuella utseendet…
+Go back to the look before the themes	Återgå till utseendet före teman
+Default look	Standardutseende
+Open the themes folder (your own themes go there)	Öppna temamappen (dina egna teman sparas här)
+Show the guide	Visa guiden
+Guide	Guide
+Fewer settings	Färre inställningar
+More settings (	Fler inställningar (
+Edit the panel…	Redigera panelen…
+Give the Win key back to Windows	Ge Win-tangenten tillbaka till Windows
+Give Windows its dark/light mode back	Återställ mörkt/ljust läge i Windows
+Do not start NotNow with Windows	Starta inte NotNow tillsammans med Windows
+Own wallpaper for each desktop…	Egen bakgrundsbild för varje skrivbord…
+Give everything back and exit (taskbar, Snap, Explorer)	Återställ allt och avsluta (aktivitetsfält, Snap, Utforskaren)
+Wallpaper, desktop 	Bakgrundsbild, skrivbord 
+Leave as is	Ändra inte
+Tiled	I tiling
+Floating	Flytande
+Custom	Anpassad
+Win (recommended)	Win (rekommenderas)
+Hidden	Dold
+Icon with a player window	Ikon med ett spelarfönster
+Just what is on it	Bara det som finns i den
+A share of the edge	En del av kanten
+The whole edge	Hela kanten
+At the start of the edge	I början av kanten
+At the end of the edge	I slutet av kanten
+In the middle	I mitten
+From the wallpaper	Från bakgrundsbilden
+From the theme	Från temat
+Calm	Lugn
+Snappy	Snabb
+Dots	Punkter
+Dots, the current one long	Punkter, den aktiva är lång
+My labels	Mina etiketter
+Numbers	Siffror
+While a window is maximized	När ett fönster är maximerat
+Always (shows at the edge or while Win is held)	Alltid (visas vid kanten eller när Win hålls ned)
+Never	Aldrig
+Slightly round	Något rundade
+As Windows draws them	Som Windows ritar dem
+Whole picture	Hela bilden
+Stretch	Sträck ut
+Centre	Centrera
+Fill (cropped)	Fyll (beskuren)
+As they are	Som de är
+Roomy	Rymlig
+Never pause it	Pausa aldrig
+Pause while windows cover the desktop	Pausa medan fönster täcker skrivbordet
+Hide mine while it runs	Dölj mina medan den körs
+Below its picture	Under dess bild
+Looking at this computer…	Undersöker den här datorn…
+Collecting the report…	Samlar in rapporten…
+The report is on the desktop	Rapporten finns på skrivbordet
+The report was not made: 	Rapporten skapades inte: 
+Give the theme a name first	Ange ett temanamn först
+A theme with this name already exists: replace it or keep both	Ett tema med detta namn finns redan: ersätt det eller behåll båda
+Cannot replace the old theme (a file in it is in use)	Kan inte ersätta det gamla temat (en fil används)
+Cannot create the theme folder	Kan inte skapa temamappen
+Cannot write theme.ini	Kan inte skriva theme.ini
+Theme saved: 	Tema sparat: 
+ (no preview picture)	 (ingen förhandsvisningsbild)
+The look before the themes is back	Utseendet före teman har återställts
+Default look applied	Standardutseende tillämpat
+This theme cannot be applied: 	Det här temat kan inte tillämpas: 
+Theme applied: 	Tema tillämpat: 
+This build has no licenses folder	Det här bygget har ingen licenses-mapp
+ignored	ignoreras
+floating	flytande
+tiled	i tiling
+desktop 	skrivbord 
+monitor 	bildskärm 
+pinned	fäst
+The name must be 1–64 characters, without [ ]	Namnet måste innehålla 1–64 tecken, utan [ ]
+A rule with this name already exists	En regel med detta namn finns redan
+A pattern has unusable characters	Ett mönster innehåller oanvändbara tecken
+Name a program, a class or a title: a rule for everything is not allowed	Ange ett program, en klass eller en titel: en regel för allt är inte tillåten
+A number is out of range	Ett tal ligger utanför intervallet
+Fix the highlighted fields first	Åtgärda de markerade fälten först
+Release the button over another program's window	Släpp knappen över ett annat programs fönster
+Program and class filled in	Program och klass har fyllts i
+No rule matches this window	Ingen regel matchar det här fönstret
+✓ applied	✓ tillämpad
+covered by an earlier rule	täcks av en tidigare regel
+Hold the mouse button on this row and release it over a window	Håll ned musknappen på den här raden och släpp den över ett fönster
+Choose a colour or enter six hex digits.	Välj en färg eller ange sex hex-siffror.
+Automatic	Automatiskt
+The Windows dark/light mode is back as it was	Windows mörkt/ljust läge har återställts
+Could not change the start with Windows.	Kunde inte ändra autostart med Windows.
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Detta stänger NotNow Shell och återställer Windows som det var:\n\n• aktivitetsfältet och skrivbordsytan i Windows återställs;\n• fönsterfästning (Snap) slås på igen;\n• inloggningsskalet återställs till Utforskaren, om NotNow valts där;\n• Utforskaren startar.\n\nDina inställningar behålls. Fortsätta?
+• the Windows dark/light mode returns to what it was;\n	• mörkt/ljust läge i Windows återställs till det tidigare;\n
+Release the button over the window	Släpp knappen över fönstret
+Programs and files	Program och filer
+ on the panel	 på panelen
+Cannot be applied: 	Kan inte tillämpas: 
+yours	din
+licence: 	licens: 
+New rule	Ny regel
+New theme	Nytt tema
+NotNow is running alongside 	NotNow körs samtidigt som 
+. Windows may jump around. Turn off tiling in one of the programs.	. Fönster kan hoppa runt. Stäng av tiling i ett av programmen.
+This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Det här fönstret tillhör ett program som körs som administratör, och Windows tillåter inte att NotNow ändrar det. För att behålla det överst startar du NotNow som administratör också.
+Another window layout	En annan fönsterlayout
+Pin on top	Fäst överst
+Turn off NotNow tiling	Stäng av NotNow-tiling
+Don't show again	Visa inte igen
+Exclude from tiling	Undanta från tiling
+Create a rule from this window	Skapa en regel från det här fönstret
+Try again	Försök igen
+Tiling is not running	Tiling körs inte
+The windows module is off (or in safe mode), so no window is placed or moved.	Fönstermodulen är avstängd (eller i felsäkert läge), så inga fönster placeras eller flyttas.
+Ignored by a rule	Ignoreras enligt en regel
+The rule 	Regeln 
+ has ignore=1: the window is not managed at all.	 har ignore=1: fönstret hanteras inte alls.
+Outside the tiled programs	Utanför programmen med tiling
+[windows] includeProcesses / excludeProcesses leave this program out.	[windows] includeProcesses / excludeProcesses utelämnar detta program.
+Not a window to tile	Inte ett fönster för tiling
+NotNow Shell does not manage tool windows, its own windows or the shell.	NotNow Shell hanterar inte verktygsfönster, sina egna fönster eller skalet.
+A scratchpad window floats, follows you to every workspace and hides on its key.	Ett scratchpad-fönster flyter, följer med till alla skrivbord och döljs med sin tangent.
+Pinned on top	Fäst överst
+ has pin=1. 	 har pin=1. 
+A pinned window floats above the others on every workspace; unpin it to tile it again.	Ett fäst fönster flyter över de andra på alla skrivbord; lossa det för att ordna det igen med tiling.
+Tiling is switched off	Tiling är avstängd
+With tiling off every window keeps the place you gave it.	Med tiling avstängd behåller varje fönster den plats du gav det.
+Floating by your choice	Flytande enligt ditt val
+You switched this window to floating. Return it to the tiling to place it again.	Du har ändrat detta fönster till flytande. Återför det till tiling för att placera det igen.
+Floating by a rule	Flytande enligt en regel
+ has floating=1, so this window is not tiled.	 har floating=1, så detta fönster ordnas inte med tiling.
+Floating: window class	Flytande: fönsterklass
+Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).	Dess fönsterklass finns i [windows] floatClasses (konsoler och liknande fönster ordnas inte med tiling).
+Floating: fixed size	Flytande: fast storlek
+The window has no sizing border (dialogs and fixed-size windows), so it cannot be resized to a tile.	Fönstret har ingen storleksram (dialogrutor och fönster med fast storlek), så det kan inte storleksändras för en panel.
+Floating: game or launcher	Flytande: spel eller startprogram
+Windows of games and the launchers that started them are left alone ([windows] gameFloat).	Fönster för spel och startprogrammen som startade dem lämnas ifred ([windows] gameFloat).
+Floating: not enough room	Flytande: inte tillräckligt med utrymme
+The window needs at least 	Fönstret behöver minst 
+The window's minimum size	Fönstrets minimistorlek
+, and the layout has no cell that big on this monitor. It tries again after a display or layout change.	, och layouten har ingen så stor cell på den här bildskärmen. Det försöker igen efter bildskärms- eller layoutändring.
+Floating: the window refused the layout	Flytande: fönstret avvisade layouten
+It ignored the size or position the layout gave it (or stayed maximized), so it was left floating.	Det ignorerade storleken eller positionen som layouten gav det (eller förblev maximerat), så det lämnades flytande.
+Floating: could not be parked	Flytande: kunde inte parkeras
+Ribbon or group parking of this window was unsafe, so it stays visible and floating.	Ribbon- eller grupparkering av detta fönster var osäker, så det förblir synligt och flytande.
+Placed by the tiling	Placerat av tiling
+The window sits in a tile of the current layout.	Fönstret sitter i en cell i den aktuella layouten.
+ (not the one shown)	 (visas inte nu)
+Where	Plats
+Monitor	Bildskärm
+State	Tillstånd
+Minimized	Minimerat
+Minimum size	Minimistorlek
+Rule	Regel
+  (matches, acts on new windows only)	  (matchar, påverkar endast nya fönster)
+none matched	ingen matchade
+Program	Program
+Scratchpad 	Scratchpad 
+NotNow Shell is made and tested for Windows 11.\n\nOn Windows 10 it will run, but some things may look or work differently (rounded corners, blur, the notification area). If something goes wrong, you can always quit it: Windows gets its own taskbar back.	NotNow Shell är utvecklat och testat för Windows 11.\n\nDet kan köras i Windows 10, men vissa saker kan se ut eller fungera annorlunda (rundade hörn, oskärpa, meddelandefältet). Om något går fel kan du alltid avsluta: Windows får tillbaka sitt eget aktivitetsfält.
+NotNow Shell on Windows 10	NotNow Shell i Windows 10
+Printers & scanners	Skrivare och skannrar
+Windows Update	Windows Update
+Update history	Uppdateringshistorik
+Mouse	Mus
+Touchpad	Pekplatta
+Typing	Skriva
+Date & time	Datum och tid
+Region	Region
+Language & region	Språk och region
+Your info	Din information
+Email & accounts	E-post och konton
+Family & other users	Familj och andra användare
+Sign-in options	Inloggningsalternativ
+Default apps	Standardappar
+Installed apps	Installerade appar
+Startup apps	Startappar
+Storage	Lagring
+Disks & volumes	Diskar och volymer
+Bluetooth & devices	Bluetooth och enheter
+AutoPlay	Spela upp automatiskt
+Network & internet	Nätverk och internet
+Wi-Fi	Wi-Fi
+VPN	VPN
+Proxy	Proxy
+Notifications	Aviseringar
+Power & battery	Ström och batteri
+Personalization	Anpassning
+Colors	Färger
+Lock screen	Låsskärm
+Taskbar	Aktivitetsfältet
+Fonts	Teckensnitt
+Text size & display accessibility	Textstorlek och skärmtillgänglighet
+Magnifier	Förstoringsglaset
+Narrator	Skärmläsaren
+Color filters	Färgfilter
+Contrast themes	Kontrastteman
+Accessibility: keyboard	Hjälpmedel: tangentbord
+Microphone privacy	Sekretess för mikrofon
+Camera privacy	Sekretess för kamera
+Cameras	Kameror
+Location privacy	Sekretess för plats
+Privacy & security	Sekretess och säkerhet
+Windows Security	Windows-säkerhet
+Troubleshoot	Felsök
+Activation	Aktivering
+For developers	För utvecklare
+Game Mode	Spelläge
+Game bar	Xbox Game Bar
+Multitasking	Multitasking
+Remote Desktop	Fjärrskrivbord
+USB	USB

@@ -1,0 +1,1254 @@
+Finished 	Đã xong
+ ago	 trước
+Waiting for your answer	Đang chờ câu trả lời của bạn
+Thinking	Đang suy nghĩ
+Ready for a task	Sẵn sàng nhận việc
+Asks: 	Hỏi:
+Open	Mở
+done	xong
+ready	sẵn sàng
+AI agents	Tác nhân AI
+waiting: 	đang đợi: 
+ session	 phiên
+ sessions	 phiên
+No sessions right now	Hiện chưa có phiên nào
+Connect an agent below	Kết nối tác nhân bên dưới
+Start a task in a connected agent: it shows here.	Bắt đầu một tác vụ trong tác nhân đã kết nối: nó sẽ hiện ở đây.
+Then you see here what it does and when it needs you.	Khi đó bạn sẽ thấy ở đây nó đang làm gì và khi nào cần bạn.
+No supported agent found on this PC	Không tìm thấy tác nhân được hỗ trợ trên PC này
+  connected	  đã kết nối
+Disconnect	Ngắt kết nối
+Connect	Kết nối
+Could not change its settings file	Không thể thay đổi tệp cài đặt của nó
+Codex asks once to trust the hooks: confirm in /hooks	Codex sẽ hỏi một lần để tin cậy các hook: xác nhận trong /hooks
+Works for sessions started from now on	Áp dụng cho các phiên bắt đầu từ bây giờ
+NotNow Shell — AI agents	NotNow Shell — Tác nhân AI
+now	vừa xong
+ min	 phút
+ h 	 giờ 
+Windows could not start the Store app.\nError code: 0x%08lX	Windows không thể khởi động ứng dụng Store.\nMã lỗi: 0x%08lX
+— Slide 	— Trang chiếu 
+Microphone	Micrô
+Output device	Thiết bị đầu ra
+Connecting…	Đang kết nối…
+Disconnecting…	Đang ngắt kết nối…
+No answer — switch it on	Không phản hồi — hãy bật thiết bị
+Bluetooth is off	Bluetooth đang tắt
+Could not disconnect	Không thể ngắt kết nối
+Windows could not connect it	Windows không thể kết nối thiết bị
+Connected	Đã kết nối
+Paired	Đã ghép đôi
+Not connected	Chưa kết nối
+Retry	Thử lại
+No Bluetooth adapter found	Không tìm thấy bộ điều hợp Bluetooth
+No paired devices	Không có thiết bị đã ghép đôi
+Pinned	Đã ghim
+Recent	Gần đây
+ item	 mục
+ items	 mục
+Image 	Hình ảnh
+ and 	 và thêm 
+Nothing copied yet	Chưa sao chép gì
+Nothing found	Không tìm thấy gì
+Text, files and images you copy appear here.	Văn bản, tệp và hình ảnh bạn sao chép sẽ hiện ở đây.
+Clipboard	Bảng nhớ tạm
+Search	Tìm kiếm
+Clear	Xóa
+NotNow Shell — clipboard	NotNow Shell — bảng nhớ tạm
+ more	 mục khác
+Could not launch: 	Không thể khởi chạy:
+Disconnect from %s?	Ngắt kết nối khỏi %s?
+Could not disconnect.	Không thể ngắt kết nối.
+This network could not be added.	Không thể thêm mạng này.
+Could not connect.	Không thể kết nối.
+Wi-Fi could not be switched. Use Windows settings.	Không thể bật/tắt Wi-Fi. Hãy dùng Cài đặt Windows.
+No network adapter	Không có bộ điều hợp mạng
+Windows hides networks: turn on location access in Settings → Privacy → Location	Windows đang ẩn các mạng: hãy bật quyền truy cập vị trí trong Cài đặt → Quyền riêng tư → Vị trí
+No networks found nearby	Không tìm thấy mạng nào gần đây
+Looking for networks…	Đang tìm mạng…
+Saved	Đã lưu
+Secured	Có bảo mật
+, build 	, bản dựng
+NotNow Shell version	Phiên bản NotNow Shell
+Monitor 	Màn hình
+ (main)	 (chính)
+scale 	tỷ lệ
+Hz	Hz
+Possible conflicts	Có thể xung đột
+None found	Không có
+Possible conflict	Có thể xung đột
+ (running)	 (đang chạy)
+Diagnostics	Chẩn đoán
+The desktop folder was not found	Không tìm thấy thư mục màn hình nền
+Cannot make a temporary folder	Không thể tạo thư mục tạm
+Windows could not pack the files (tar.exe)	Windows không thể nén các tệp (tar.exe)
+Cannot start the work	Không thể bắt đầu công việc
+Keyboard	Bàn phím
+NotNow Shell — keyboard	NotNow Shell — bàn phím
+uninstall	gỡ cài đặt
+All	Tất cả
+Programs	Chương trình
+Games	Trò chơi
+Files	Tệp
+Type a file or folder name	Nhập tên tệp hoặc thư mục
+Empty tab: right-click a program and add it here	Tab trống: nhấp chuột phải vào chương trình và thêm vào đây
+OK	OK
+Type a name · Enter save · Esc cancel	Nhập tên · Enter lưu · Esc hủy
+No room for more tabs	Không còn chỗ cho thêm tab
+New tab · Ctrl+T	Tab mới · Ctrl+T
+Terminal · Ctrl+Shift+T · right click: as administrator	Terminal · Ctrl+Shift+T · nhấp chuột phải: quyền quản trị
+Settings · Ctrl+,	Cài đặt · Ctrl+,
+Lock, sleep, restart, shut down · Ctrl+P	Khóa, ngủ, khởi động lại, tắt máy · Ctrl+P
+Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close	Enter mở · Ctrl+Enter thư mục · Alt+Enter đường dẫn · Esc đóng
+Enter copies the result · Esc close	Enter sao chép kết quả · Esc đóng
+Enter saves the note · Esc close	Enter lưu ghi chú · Esc đóng
+Enter opens the notes file · Esc close	Enter mở tệp ghi chú · Esc đóng
+? web search · c text in files · Tab category · Esc close	? tìm trên web · c văn bản trong tệp · Tab danh mục · Esc đóng
+NotNow setting	Cài đặt NotNow
+Screenshot or screen recording	Ảnh chụp hoặc quay màn hình
+Search apps and files	Tìm ứng dụng và tệp
+Search apps	Tìm ứng dụng
+Pinned · 	Đã ghim ·
+Hidden · 	Đã ẩn ·
+Search the web for 	Tìm trên web:
+Web search · Enter opens the browser	Tìm trên web · Enter mở trình duyệt
+ · Enter copies the result	 · Enter sao chép kết quả
+Calculator	Máy tính
+Percentage	Phần trăm
+Date	Ngày
+Emoji	Emoji
+Save note: 	Lưu ghi chú:
+Notes · Enter adds it to the notes file in Documents	Ghi chú · Enter thêm vào tệp ghi chú trong Tài liệu
+Open the notes file	Mở tệp ghi chú
+Notes · Enter opens it	Ghi chú · Enter để mở
+Searching file contents…	Đang tìm trong nội dung tệp…
+Nothing found in file contents	Không tìm thấy gì trong nội dung tệp
+Text files in your folders · c text	Tệp văn bản trong thư mục của bạn · c văn bản
+Type text to look for inside files	Nhập văn bản để tìm trong các tệp
+c text · text files in your folders	c văn bản · tệp văn bản trong thư mục của bạn
+Open terminal	Mở terminal
+Run as administrator	Chạy với quyền quản trị viên
+NotNow Shell settings (panel, windows, keys)	Cài đặt NotNow Shell (thanh, cửa sổ, phím)
+Windows settings (network, display, accounts)	Cài đặt Windows (mạng, màn hình, tài khoản)
+New tab: no room for more tabs	Tab mới: không còn chỗ cho thêm tab
+New tab (Ctrl+T)	Tab mới (Ctrl+T)
+Terminal (Ctrl+Shift+T)	Terminal (Ctrl+Shift+T)
+Settings (Ctrl+,)	Cài đặt (Ctrl+,)
+Power (Ctrl+P)	Nguồn (Ctrl+P)
+of 	của
+emoji 	emoji
+note 	ghi chú
+Programs and shortcuts	Chương trình và lối tắt
+All files	Tất cả tệp
+Add application	Thêm ứng dụng
+New tab	Tab mới
+ (at most 	 (tối đa
+ tabs fit)	 tab)
+New tab «	Tab mới «
+Rename (or double-click)	Đổi tên (hoặc nhấp đúp)
+Move left	Chuyển sang trái
+Move right	Chuyển sang phải
+Delete tab	Xóa tab
+Hide tab	Ẩn tab
+Bring back standard tabs	Khôi phục tab chuẩn
+Copy result	Sao chép kết quả
+Open in browser	Mở trong trình duyệt
+Copy URL	Sao chép URL
+Show in folder	Hiện trong thư mục
+Copy path	Sao chép đường dẫn
+Unpin from the top	Bỏ ghim khỏi đầu
+Pin to the top	Ghim lên đầu
+Unpin from the panel	Bỏ ghim khỏi thanh
+Pin to the panel	Ghim vào thanh
+Show in the list	Hiện trong danh sách
+Hide from the list	Ẩn khỏi danh sách
+Open file location	Mở vị trí tệp
+Remove from tab «	Xóa khỏi tab «
+Add to tab «	Thêm vào tab «
+Add to a new tab	Thêm vào tab mới
+Remove from the list	Xóa khỏi danh sách
+Add application…	Thêm ứng dụng…
+NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell đã thoát đột ngột nhiều lần liên tiếp. Khởi động ở chế độ an toàn (không hook bàn phím hoặc chuột, giữ nguyên thanh tác vụ của Explorer, không xếp ô cửa sổ)? Chế độ an toàn sẽ tự khởi động sau 10 giây.
+Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Explorer vẫn đang chạy. Hãy dùng chế độ xem trước, hoặc chạy --shell sau khi đăng nhập với NotNow Shell làm shell.
+Module failed to start: 	Mô-đun không khởi động được:
+. Check that the matching DLL is beside NotNow.exe.	. Hãy kiểm tra DLL tương ứng có nằm cạnh NotNow.exe không.
+No microphone found	Không tìm thấy micrô
+Sound	Âm thanh
+Input	Đầu vào
+Could not switch the microphone.	Không thể chuyển micrô.
+Open Windows sound settings	Mở cài đặt âm thanh Windows
+Microphone: 	Micrô:
+, off	, tắt
+, muted	, tắt tiếng
+Arrow keys change the volume, M mutes	Phím mũi tên đổi âm lượng, M tắt tiếng
+Mute or unmute	Tắt hoặc bật tiếng
+Welcome to NotNow Shell	Chào mừng đến với NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Một shell thích ứng với bạn: cửa sổ tự vào đúng vị trí, và mọi thứ bạn cần chỉ cách một phím bấm.
+Start typing and find anything: programs, files and settings.	Bắt đầu gõ để tìm mọi thứ: chương trình, tệp và cài đặt.
+Panel	Thanh
+Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Thanh của bạn, quy tắc của bạn. Di chuyển, kéo giãn, ẩn bớt các phần. Chỉnh sửa tùy ý.
+Right-click → Edit panel	Nhấp chuột phải → Chỉnh sửa thanh
+Themes	Giao diện
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Đổi màu mọi thứ chỉ với một cú nhấp: giao diện dựng sẵn hoặc màu theo hình nền.
+Settings → Appearance	Cài đặt → Giao diện
+Always at hand	Luôn trong tầm tay
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Xem nhanh: nhấn Space trên tệp là xem ngay.\nKéo cắt: ảnh chụp, GIF và quay màn hình.\nBảng nhớ tạm: mọi thứ bạn đã sao chép, trên Win+V.
+Find and start anything	Tìm và mở mọi thứ
+WHAT NOTNOW CAN DO	NOTNOW LÀM ĐƯỢC GÌ
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Hướng dẫn không động đến tệp hay cửa sổ của bạn. Mở lại từ menu của thanh hoặc trong Cài đặt, Giới thiệu.
+What's new	Có gì mới
+Nothing new yet.	Chưa có gì mới.
+VERSION 	PHIÊN BẢN
+GESTURES	CỬ CHỈ
+KEYS	PHÍM
+SETTINGS	CÀI ĐẶT
+All settings of this section…	Tất cả cài đặt của mục này…
+Start	Bắt đầu
+Next: 	Tiếp theo:
+Done	Xong
+Close	Đóng
+Start tiling	Bật xếp ô cửa sổ
+All settings…	Tất cả cài đặt…
+on	bật
+off	tắt
+Material (wallpaper)	Material (theo hình nền)
+Could not save the setting. Check access to the settings folder.	Không thể lưu cài đặt. Hãy kiểm tra quyền truy cập thư mục cài đặt.
+Changes apply at once.	Thay đổi có hiệu lực ngay.
+Find a feature	Tìm tính năng
+NotNow Shell · getting started	NotNow Shell · bắt đầu
+All settings	Tất cả cài đặt
+en	vi
+en-	vi-
+Video	Video
+NEW	MỚI
+WINDOWS	CỬA SỔ
+PANEL AND LAUNCH	BẢNG ĐIỀU KHIỂN VÀ KHỞI CHẠY
+TOOLS	CÔNG CỤ
+Tiling	Xếp ô cửa sổ
+Windows arrange themselves and never cover each other.	Cửa sổ tự sắp xếp và không bao giờ che nhau.
+Normally every window has to be dragged and resized by hand. With tiling a new window takes a free spot and the others make room, so everything stays in view. Close a window and the rest grow back.	Thông thường bạn phải kéo và đổi kích thước từng cửa sổ bằng tay. Với xếp ô, cửa sổ mới tự chiếm một chỗ trống và các cửa sổ khác nhường chỗ, nên mọi thứ đều nằm trong tầm nhìn. Đóng một cửa sổ, các cửa sổ còn lại sẽ giãn ra.
+Open a program: its window takes its place by itself.	Mở một chương trình: cửa sổ của nó tự vào vị trí.
+Turn tiling on or off	Bật hoặc tắt xếp ô cửa sổ
+Next layout	Bố cục tiếp theo
+Focus the next or previous window	Chuyển tiêu điểm sang cửa sổ kế hoặc trước
+Make the main window wider or narrower	Làm cửa sổ chính rộng hơn hoặc hẹp hơn
+Arrange windows automatically.	Tự động sắp xếp cửa sổ.
+How windows share the screen: a main window and a stack, a grid, columns and more.	Cách cửa sổ chia màn hình: cửa sổ chính và cột xếp chồng, lưới, các cột và hơn thế nữa.
+Space between windows, in pixels.	Khoảng cách giữa các cửa sổ, tính bằng pixel.
+A coloured frame around the window you work in.	Khung màu quanh cửa sổ bạn đang làm việc.
+Windows glide to their places or jump.	Cửa sổ trượt êm hoặc nhảy tới vị trí của chúng.
+Workspaces	Màn hình ảo
+A separate set of windows for every task.	Một bộ cửa sổ riêng cho mỗi công việc.
+Workspaces are separate groups of windows on the same screen. Keep mail and chat on one, work on another, and switch with one key press. Nothing is closed: windows wait on their workspace until you come back. The same keys work with the numbers 1 to 9.	Màn hình ảo là các nhóm cửa sổ riêng trên cùng một màn hình. Để thư và trò chuyện ở một màn hình, công việc ở màn hình khác, rồi chuyển bằng một phím bấm. Không có gì bị đóng: cửa sổ chờ trên màn hình ảo của nó cho đến khi bạn quay lại. Các phím này cũng dùng được với số từ 1 đến 9.
+Click a number on the panel, or scroll the wheel over it.	Nhấp vào một số trên thanh, hoặc cuộn chuột lên trên đó.
+Go to workspace 2	Chuyển đến màn hình ảo 2
+Send the window to workspace 2	Chuyển cửa sổ sang màn hình ảo 2
+How many workspaces there are, 1 to 9.	Số lượng màn hình ảo, từ 1 đến 9.
+Scrolling the wheel over the panel switches workspaces.	Cuộn chuột trên thanh để chuyển màn hình ảo.
+Keep on top	Luôn ở trên cùng
+A window that never hides behind the others.	Cửa sổ không bao giờ bị che bởi cửa sổ khác.
+Pin a small window, such as a video, notes or a calculator, and it stays above everything on every workspace. A floating window moves and resizes freely, and tiling leaves it alone. Press the key again to let it go.	Ghim một cửa sổ nhỏ, chẳng hạn video, ghi chú hoặc máy tính, và nó sẽ nằm trên mọi thứ ở mọi màn hình ảo. Cửa sổ nổi di chuyển và đổi kích thước tự do, xếp ô sẽ không động đến nó. Nhấn phím lần nữa để thả ra.
+Keep the window on top	Giữ cửa sổ luôn ở trên cùng
+Make the window float	Cho cửa sổ nổi
+Show or hide the scratchpad	Hiện hoặc ẩn cửa sổ nháp
+Games and fullscreen programs stay out of tiling.	Trò chơi và chương trình toàn màn hình không tham gia xếp ô.
+Dragging windows	Kéo cửa sổ
+Move a window with the mouse and it finds its place.	Di chuyển cửa sổ bằng chuột và nó sẽ tự tìm vị trí.
+Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Nắm thanh tiêu đề của cửa sổ đã xếp ô và kéo đi: vùng sáng cho biết nó sẽ đặt ở đâu, thả ra sẽ hoán đổi với cửa sổ đó. Cửa sổ nổi kéo tới mép màn hình sẽ tham gia bố cục tại đó.
+Drag a tiled window onto another one: they swap places.	Kéo một cửa sổ đã xếp ô lên cửa sổ khác: chúng đổi chỗ cho nhau.
+Drag a floating window to a screen edge: it joins the layout.	Kéo cửa sổ nổi tới mép màn hình: nó tham gia bố cục.
+Highlight the place a dragged window would take.	Tô sáng vị trí cửa sổ đang kéo sẽ chiếm.
+Overview	Tổng quan
+Every workspace and window on one screen.	Mọi màn hình ảo và cửa sổ trên một màn hình.
+Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Nhấn phím tổng quan và mỗi màn hình ảo hiện ra thành một ô với hình ảnh trực tiếp của các cửa sổ, kể cả những cửa sổ ẩn trên màn hình ảo khác. Nhấp vào cửa sổ để chuyển thẳng tới đó, hoặc kéo nó sang ô khác để di chuyển. Esc đóng chế độ tổng quan.
+Click a window to go to it; middle click closes it.	Nhấp vào cửa sổ để chuyển tới đó; nhấp chuột giữa để đóng.
+Drag a window onto another panel to move it there.	Kéo cửa sổ sang ô khác để di chuyển nó tới đó.
+Show all windows at once	Hiện tất cả cửa sổ cùng lúc
+Appearance	Giao diện
+Theme, window style and panel look in one click.	Chủ đề, kiểu cửa sổ và diện mạo thanh chỉ với một cú nhấp.
+Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Chọn chủ đề màu hoặc thay đổi diện mạo của cửa sổ và thanh. Trong Cài đặt, bạn có thể xem toàn bộ thư viện và tạo chủ đề riêng.
+Press "All settings of the section" for theme gallery.	Nhấn "Tất cả cài đặt của mục này" để xem thư viện chủ đề.
+Open the settings	Mở cài đặt
+Colour theme of the shell.	Chủ đề màu của shell.
+Font for interface and menus.	Phông chữ cho giao diện và menu.
+Round, slightly round or square corners of windows.	Góc cửa sổ bo tròn, bo nhẹ hoặc vuông.
+Windows not in front let the wallpaper through (100 = solid).	Cửa sổ không ở phía trước để lộ hình nền (100 = đặc).
+Programs, workspaces, tray and clock in one bar.	Chương trình, màn hình ảo, khay hệ thống và đồng hồ trong một thanh.
+The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Thanh hiển thị các chương trình đang chạy và đã ghim, các màn hình ảo và khay hệ thống. Trỏ vào nút chương trình để xem trước trực tiếp cửa sổ của nó; nhiều cửa sổ của một chương trình có thể dùng chung một nút. Một vạch mỏng dưới nút nghĩa là chương trình đang bận. Bạn tùy chỉnh thanh theo ý: kích thước, góc, độ trong suốt, cạnh màn hình và từng phần trên đó đều có thể thay đổi.
+Point at a button: a preview of the window opens above it.	Trỏ vào một nút: bản xem trước của cửa sổ sẽ mở phía trên.
+Click the button of the active window to minimize it.	Nhấp nút của cửa sổ đang hoạt động để thu nhỏ nó.
+Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Nhấp chuột phải vào chỗ trống trên thanh và chọn Chỉnh sửa thanh: kéo các phần, đổi diện mạo, cạnh màn hình và nội dung hiển thị.
+Point at a button to see the window.	Trỏ vào nút để xem cửa sổ.
+Windows of one program share a single button.	Các cửa sổ của một chương trình dùng chung một nút.
+A click on the button of the active window minimizes it.	Nhấp vào nút của cửa sổ đang hoạt động sẽ thu nhỏ nó.
+Show the windows of every workspace on the panel.	Hiện cửa sổ của mọi màn hình ảo trên thanh.
+Shortcuts with digits 1…9 press the first nine buttons of the panel.	Phím tắt với chữ số 1…9 bấm chín nút đầu tiên trên thanh.
+One search box for programs, files and sums.	Một ô tìm kiếm cho chương trình, tệp và phép tính.
+Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Nhấn phím tìm kiếm, gõ vài chữ cái rồi nhấn Enter. Nó tìm chương trình, tệp và cài đặt, và còn tính toán nữa. Không cần lục tìm trong menu nữa.
+Open search	Mở tìm kiếm
+Run a command from search	Chạy lệnh từ tìm kiếm
+Open the clipboard history	Mở lịch sử bảng nhớ tạm
+Find files on your disks by name.	Tìm tệp trên ổ đĩa theo tên.
+Type a sum and search gives the answer.	Nhập một phép tính và tìm kiếm cho ra đáp án.
+Find apps from the Microsoft Store too.	Tìm cả ứng dụng từ Microsoft Store.
+Remember what you start and offer it first.	Ghi nhớ những gì bạn mở và đề xuất chúng trước.
+How many results the list shows.	Số kết quả hiển thị trong danh sách.
+Quick settings	Cài đặt nhanh
+Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, âm thanh, ánh sáng ban đêm và thông báo trong tầm tay.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Một thẻ nhỏ với các công tắc bạn hay dùng: Wi-Fi, Bluetooth, ánh sáng ban đêm, không làm phiền và bàn phím ảo. Trung tâm thông báo lưu lại những gì chương trình báo cho bạn, nên không mất gì.
+Open quick settings	Mở cài đặt nhanh
+Open the notification center	Mở trung tâm thông báo
+Notifications of programs appear as a card near the panel.	Thông báo của chương trình hiện thành thẻ gần thanh.
+The standard Windows banner is not shown.	Biểu ngữ Windows chuẩn không được hiển thị.
+A player card with the track that is playing.	Thẻ trình phát với bài đang phát.
+Screenshots and recording	Ảnh chụp và quay màn hình
+A picture, a GIF or a video of any part of the screen.	Ảnh, GIF hoặc video của bất kỳ phần nào trên màn hình.
+NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	Công cụ chụp màn hình của NotNow làm được nhiều hơn công cụ của Windows: đánh dấu ảnh bằng mũi tên, khung, bút hoặc làm mờ ngay trên màn hình, sao chép, lưu hoặc ghim lên trên các cửa sổ. Nút GIF và Video ghi vùng đã chọn: GIF cho trò chuyện chỉ với một cú nhấp, video kèm âm thanh máy tính và, nếu muốn, cả micrô. Phím thứ hai, PrintScreen, dùng được cả trong trò chơi. Mặc định các phím thuộc về công cụ của Windows; hãy bật của NotNow bên dưới.
+Select an area with the mouse, then pick a tool on the bar under it.	Chọn một vùng bằng chuột, rồi chọn công cụ trên thanh bên dưới.
+Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Nhấn GIF hoặc Video: quá trình ghi bắt đầu sau 3 giây. Nhấp vào bộ đếm giờ để dừng; tệp được lưu vào Video, thư mục Recordings.
+Screenshot (once switched on below)	Chụp màn hình (sau khi bật bên dưới)
+Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S và PrintScreen mở công cụ của NotNow thay cho công cụ của Windows.
+What plays on the computer is recorded with the video.	Âm thanh phát trên máy tính được ghi cùng video.
+Your voice is recorded with the video too.	Giọng nói của bạn cũng được ghi cùng video.
+On-screen keyboard	Bàn phím ảo
+Type with the mouse or a touch screen.	Gõ bằng chuột hoặc màn hình cảm ứng.
+A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Một bàn phím nhỏ với bố cục tiếng Anh và tiếng Nga luôn nằm trên màn hình và không bao giờ lấy tiêu điểm khỏi chương trình bạn đang gõ. Mở từ cài đặt nhanh, kéo đi đâu cũng được và đổi kích thước bằng các cạnh.
+Paste something you copied a while ago.	Dán nội dung bạn đã sao chép từ trước.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	Mọi thứ bạn sao chép đều được ghi nhớ, nên bạn có thể mở danh sách, chọn văn bản hoặc hình ảnh cũ hơn rồi dán. Mật khẩu sao chép từ trình quản lý mật khẩu không bao giờ được lưu. Mặc định lịch sử chỉ nằm trong bộ nhớ và mất khi thoát; bạn có thể giữ trên ổ đĩa hoặc tắt hẳn.
+NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow lưu lịch sử và mở bằng phím tắt của nó (trang Phím).
+Keep the history on the disk after you quit.	Giữ lịch sử trên ổ đĩa sau khi thoát.
+How many entries are kept.	Số mục được lưu giữ.
+Entries older than this many days are deleted.	Các mục cũ hơn số ngày này sẽ bị xóa.
+Welcome	Chào mừng
+Dark	Tối
+Light	Sáng
+From wallpaper	Từ hình nền
+NotNow replaced the taskbar	NotNow đã thay thế thanh tác vụ
+Windows itself is untouched. Three things work differently now:	Bản thân Windows không bị thay đổi. Giờ đây có ba điểm hoạt động khác biệt:
+The Windows taskbar is hidden; the NotNow panel is at the top	Thanh tác vụ Windows bị ẩn; bảng điều khiển NotNow nằm ở trên cùng
+The Win key opens the search for programs and files	Phím Win dùng để mở tìm kiếm chương trình và tệp
+Windows take their places side by side by themselves	Các cửa sổ tự động sắp xếp cạnh nhau
+Take everything back	Khôi phục lại tất cả
+at any moment, or right-click the panel and choose 	 bất kỳ lúc nào, hoặc nhấp chuột phải vào bảng điều khiển và chọn 
+Choose a look	Chọn giao diện
+The panel behind this window changes at once. You can pick another one at any time.	Bảng điều khiển phía sau cửa sổ này sẽ thay đổi ngay lập tức. Bạn có thể chọn giao diện khác bất kỳ lúc nào.
+More themes (%s) are in Settings, Appearance.	Các chủ đề khác (%s) nằm trong Cài đặt, Giao diện.
+How should windows be arranged?	Nên sắp xếp các cửa sổ như thế nào?
+NotNow can put every new window next to the others, so nothing is hidden behind anything.	NotNow có thể tự động đặt mỗi cửa sổ mới cạnh các cửa sổ khác, không bị che khuất.
+Automatically	Tự động
+As in Windows	Như trong Windows
+Windows share the screen. Recommended	Các cửa sổ chia đều màn hình. Khuyên dùng
+I move and resize windows myself	Tự di chuyển và thay đổi kích thước cửa sổ
+Switch it later with	Chuyển đổi lại sau bằng:
+The main key	Phím chính
+Every NotNow shortcut starts with it.	Mọi phím tắt NotNow đều bắt đầu bằng phím này.
+Recommended. Short shortcuts: Win + Space opens the search.	Khuyên dùng. Phím tắt ngắn: Win + Phím cách để mở tìm kiếm.
+Nothing is taken from Windows; the shortcuts are longer.	Không chiếm phím tắt của Windows; phím tắt sẽ dài hơn.
+It worked. Esc closes the search.	Thành công. Esc để đóng tìm kiếm.
+Try it now: press	Thử ngay bây giờ: nhấn
+This step can be skipped.	Có thể bỏ qua bước này.
+All set	Đã hoàn tất
+Three things to start with:	Ba điều nên bắt đầu trước:
+find and start anything	tìm và mở mọi thứ
+go to another desktop	chuyển sang màn hình nền khác
+see every window at once	xem tất cả cửa sổ cùng lúc
+Start NotNow together with Windows	Khởi động NotNow cùng Windows
+Open the guide to everything  ›	Mở hướng dẫn toàn diện  ›
+Settings and this guide: right-click the panel.	Cài đặt và hướng dẫn: nhấp chuột phải vào bảng điều khiển.
+Skip	Bỏ qua
+Back	Quay lại
+Next	Tiếp theo
+Windows and workspaces	Cửa sổ và không gian làm việc
+ window	 cửa sổ
+ windows	 cửa sổ
+Empty	Trống
+Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Nhấp: chuyển đến · kéo: sang không gian khác · chuột giữa: đóng · 1–9: không gian làm việc · Esc: đóng
+NotNow Shell — overview	NotNow Shell — tổng quan
+Tray icons	Biểu tượng khay hệ thống
+hidden	đã ẩn
+Off	Tắt
+Hidden on this screen: click to change	Đã ẩn trên màn hình này: nhấp để thay đổi
+More	Thêm
+Cancel	Hủy
+TILE	LÁT GẠCH
+FREE	TỰ DO
+Ln	Ngôn
+Net	Mạng
+Spd	Tốc
+Vol	Âm
+Bat	Pin
+Qck	Nhanh
+CPU	CPU
+Could not save	Không thể lưu
+Pictures	Hình ảnh
+Picture for the logo	Hình ảnh cho logo
+Calendar and notifications	Lịch và thông báo
+Tiling is on. Click to pause	Đang bật sắp xếp tự động. Nhấp để tạm dừng
+Windows are free. Click to tile them	Các cửa sổ đang ở chế độ tự do. Nhấp để xếp gọn
+Keyboard layout	Bố cục bàn phím
+Network	Mạng
+Network speed	Tốc độ mạng
+Battery	Pin
+System load	Tải hệ thống
+Exit safe mode (restart)	Thoát chế độ an toàn (khởi động lại)
+Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Chế độ an toàn chạy không có hook bàn phím, không sửa thanh tác vụ, không can thiệp khay hệ thống và sắp xếp cửa sổ
+Logo	Logo
+Windows	Cửa sổ
+Tiling badge	Huy hiệu sắp xếp
+Clock	Đồng hồ
+Window title	Tiêu đề cửa sổ
+File Explorer	File Explorer
+Show desktop	Hiển thị màn hình nền
+Restart NotNow	Khởi động lại NotNow
+Edit panel	Chỉnh sửa bảng điều khiển
+Restart in safe mode	Khởi động lại ở chế độ an toàn
+Recovery	Khôi phục
+Select block	Chọn khối
+Workspace 	Không gian làm việc 
+Toggle tiling	Bật/tắt sắp xếp cửa sổ
+Remove divider	Xóa dải phân cách
+Unpin from panel	Bỏ ghim khỏi bảng điều khiển
+Add a divider after	Thêm dải phân cách phía sau
+Back to the window strip	Đưa về dải cửa sổ
+Make a separate island	Tách thành khối riêng
+Always on top	Luôn ở trên cùng
+Why is it here?	Tại sao ở đây?
+New window	Cửa sổ mới
+Pin to panel	Ghim vào bảng điều khiển
+today at 	hôm nay lúc 
+The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Danh sách tệp trong kho lưu trữ 7-Zip này sử dụng cấu trúc phần đầu không đọc được: không hiển thị.
+folder	thư mục
+folders	thư mục
+The file is empty.	Tệp trống.
+The file is not available.	Tệp không khả dụng.
+This picture can't be shown.	Không thể hiển thị hình ảnh này.
++ lines	+ dòng
+ lines	 dòng
+This PDF can't be shown (it may be protected).	Không thể hiển thị PDF này (có thể đã được bảo vệ).
+ pages	 trang
+No text could be read from this document.	Không thể đọc được văn bản từ tài liệu này.
+The contents of this archive can't be listed.	Không thể liệt kê nội dung kho lưu trữ này.
+There is no preview for this file.	Không có bản xem trước cho tệp này.
+Windows can't play this file here. Enter opens it in your player.	Windows không thể phát tệp này ở đây. Nhấn Enter để mở trong trình phát của bạn.
+… the first 64 KB are shown	… hiển thị 64 KB đầu tiên
+The folder is empty.	Thư mục trống.
+Loading…	Đang tải…
+NotNow Shell — preview	NotNow Shell — xem trước
+Folder	Thư mục
+Text	Văn bản
+Log	Nhật ký
+Icon	Biểu tượng
+File	Tệp
+file	tệp
+files	tệp
+Power saver	Tiết kiệm pin
+Balanced	Cân bằng
+Better performance	Hiệu suất tốt hơn
+Best performance	Hiệu suất tốt nhất
+Landscape	Ngang
+Portrait	Dọc
+Landscape (flipped)	Ngang (đảo ngược)
+Portrait (flipped)	Dọc (đảo ngược)
+Monitors	Màn hình
+Night light	Ánh sáng đêm
+Colour filter	Bộ lọc màu
+Built-in display	Màn hình tích hợp
+Display	Màn hình
+Grey	Xám
+Invert	Đảo ngược
+None	Không có
+Night, filter	Đêm, bộ lọc
+Night light on	Đang bật ánh sáng đêm
+Filter: 	Bộ lọc: 
+Monitors, colour	Màn hình và màu sắc
+No adapter	Không có bộ điều hợp
+On	Bật
+Airplane mode	Chế độ máy bay
+Unavailable	Không khả dụng
+Do not disturb	Không làm phiền
+Power mode	Chế độ nguồn
+Project	Chiếu
+ display	 màn hình
+Focus	Tập trung
+ min left	 phút còn lại
+Theme	Chủ đề
+ h	 giờ
+ d	 ngày
+Primary	Chính
+Resolution	Độ phân giải
+Refresh rate	Tốc độ làm mới
+Scale	Tỷ lệ
+Orientation	Hướng
+ Hz	 Hz
+In Windows settings	Trong cài đặt Windows
+SDR brightness	Độ sáng SDR
+all screens	tất cả màn hình
+With HDR on, Windows may apply a filter to some screens only.	Khi bật HDR, Windows có thể chỉ áp dụng bộ lọc cho một số màn hình.
+Keep these display settings?	Giữ cài đặt hiển thị này?
+ s	 giây
+Keep	Giữ
+Revert	Hoàn nguyên
+Brightness unavailable	Độ sáng không khả dụng
+Add device	Thêm thiết bị
+Windows display settings	Cài đặt hiển thị Windows
+Nothing is playing	Không có gì đang phát
+Clear all	Xóa tất cả
+No notifications	Không có thông báo mới
+Show	Hiển thị
+Volume	Âm lượng
+Brightness	Độ sáng
+PC screen only	Chỉ màn hình PC
+Duplicate	Nhân bản
+Extend	Mở rộng
+Second screen only	Chỉ màn hình thứ hai
+  (recommended)	  (khuyên dùng)
+NotNow Shell — quick settings	NotNow Shell — cài đặt nhanh
+NotNow Shell — now playing	NotNow Shell — đang phát
+NotNow Shell — notifications	NotNow Shell — thông báo
+Uninstall 	Gỡ cài đặt 
+The installer is damaged	Bộ cài đặt bị hỏng
+Download it again.	Vui lòng tải lại.
+Folder: 	Thư mục: 
+Install 	Cài đặt 
+Install	Cài đặt
+Start with Windows	Khởi động cùng Windows
+NotNow Shell is still running	NotNow Shell vẫn đang chạy
+Close it and run the installer again.	Đóng ứng dụng và chạy lại bộ cài đặt.
+Could not write a file	Không thể ghi tệp
+Tiling shell next to Explorer	Shell sắp xếp cửa sổ song hành cùng Explorer
+Remove NotNow Shell	Gỡ bỏ NotNow Shell
+Installation complete	Cài đặt hoàn tất
+Finish	Hoàn tất
+Launch NotNow Shell	Khởi chạy NotNow Shell
+Remove 	Xóa 
+The program and its settings will be removed.	Chương trình và cài đặt của nó sẽ bị xóa.
+Remove	Xóa
+Close it and try again.	Đóng ứng dụng và thử lại.
+ is removed	 đã được gỡ bỏ
+Could not remove everything	Không thể xóa tất cả
+Shelf	Kệ tệp
+Drop files here	Thả tệp vào đây
+Drag all	Kéo tất cả
+The files stay where they are	Tệp vẫn ở vị trí cũ
+Drag a row into any program	Kéo một hàng vào bất kỳ chương trình nào
+NotNow Shell — shelf	NotNow Shell — kệ tệp
+ file	 tệp
+ files	 tệp
+NotNow Shell — pinned picture	NotNow Shell — hình ảnh đã ghim
+Frame	Khung
+Arrow	Mũi tên
+Blur	Làm mờ
+Pen	Bút
+Pin	Ghim
+Save	Lưu
+Copy	Sao chép
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Kéo để chọn vùng  ·  F toàn màn hình  ·  Esc hủy
+Recording starts in 	Bắt đầu ghi hình sau: 
+Stop	Dừng
+Saving…	Đang lưu…
+No video encoder — try GIF	Không có bộ mã hóa video — hãy thử GIF
+Could not record	Không thể ghi hình
+NotNow Shell — recording	NotNow Shell — quay phim màn hình
+Select a larger area to record	Chọn vùng lớn hơn để quay video
+Saved: 	Đã lưu: 
+Couldn't save the picture	Không thể lưu hình ảnh
+NotNow Shell — screenshot	NotNow Shell — chụp ảnh màn hình
+Apps	Ứng dụng
+AI	AI
+System	Hệ thống
+NotNow Shell action	Tác vụ NotNow Shell
+Store app	Ứng dụng Store
+Link	Liên kết
+Application	Ứng dụng
+Game	Trò chơi
+Power	Nguồn điện
+NotNow Shell Settings	Cài đặt NotNow Shell
+Windows Settings	Cài đặt Windows
+Windows setting	Cài đặt Windows
+Nothing here	Không có gì ở đây
+Indexing Start menu…	Đang lập chỉ mục menu Bắt đầu…
+Type to search	Nhập để tìm kiếm
+Run “%s”  —  Enter	Chạy “%s”  —  Enter
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ chọn   Enter mở   Tab danh mục   F5 làm mới   Esc đóng
+No app is playing sound	Không có ứng dụng nào đang phát âm thanh
+System sounds	Âm thanh hệ thống
+Sound settings	Cài đặt âm thanh
+Output device unavailable	Thiết bị đầu ra không khả dụng
+NotNow Shell — sound	NotNow Shell — âm thanh
+Launch application	Khởi chạy ứng dụng
+Pause tiling	Tạm dừng sắp xếp
+Enable tiling	Bật sắp xếp
+Layout	Bố cục
+Master / stack	Chính / ngăn xếp
+Grid	Lưới
+Columns	Cột
+Monocle	Toàn cảnh
+File manager	Trình quản lý tệp
+Power settings	Cài đặt nguồn
+NotNow Shell settings	Cài đặt NotNow Shell
+Restore Windows Explorer & Exit	Khôi phục Windows Explorer & Thoát
+Exit NotNow	Thoát NotNow
+Activate	Kích hoạt
+Minimize	Thu nhỏ
+Move to workspace	Chuyển tới không gian làm việc
+Workspace %s	Không gian làm việc %s
+NotNow Shell — network	NotNow Shell — mạng
+NotNow Shell — power	NotNow Shell — nguồn điện
+Actions	Tác vụ
+Running on mains power	Đang cắm nguồn điện
+Running on battery	Đang dùng pin
+Power source unknown	Không rõ nguồn điện
+Power information unavailable.	Thông tin nguồn điện không khả dụng.
+Battery charge: %s %	Mức pin: %s %
+Lock	Khóa
+Sleep	Ngủ
+Restart	Khởi động lại
+Shut down	Tắt máy
+Sign out	Đăng xuất
+Lock this computer?	Khóa máy tính này?
+Put the computer to sleep?	Cho máy tính vào chế độ ngủ?
+Restart the computer? Save your open documents.	Khởi động lại máy tính? Lưu tài liệu đang mở của bạn.
+Shut down the computer? Save your open documents.	Tắt máy tính? Lưu tài liệu đang mở của bạn.
+Sign out? Save your open documents.	Đăng xuất? Lưu tài liệu đang mở của bạn.
+Windows did not allow the action. Applications are not closed by force.	Windows không cho phép tác vụ này. Ứng dụng không bị đóng cưỡng bức.
+Confirm	Xác nhận
+Refresh	Làm mới
+Windows settings	Cài đặt Windows
+Could not read the network interfaces.	Không thể đọc giao diện mạng.
+Network adapter	Bộ điều hợp mạng
+No connection	Không có kết nối
+No network interfaces found.	Không tìm thấy giao diện mạng.
+Restart now?	Khởi động lại ngay?
+Shut down now?	Tắt máy ngay?
+Sign out now?	Đăng xuất ngay?
+Sound: %s	Âm thanh: %s
+Sound muted	Đã tắt tiếng
+Sound device unavailable	Thiết bị âm thanh không khả dụng
+Hidden icons	Biểu tượng ẩn
+NotNow Shell — settings	NotNow Shell — cài đặt
+Settings	Cài đặt
+Check the values	Kiểm tra các giá trị
+Height: 28–90; gaps: 0–100; master: 20–80%; workspaces: 1–9.	Chiều cao: 28–90; khoảng cách: 0–100; chính: 20–80%; không gian làm việc: 1–9.
+Check shortcuts, for example Mod+Space or Ctrl+Alt+F2. Mod follows the modifier selected in the configuration. Shortcuts must not conflict with one another, the emergency shortcut, settings, window switching or workspaces.	Kiểm tra phím tắt, ví dụ Mod+Space hoặc Ctrl+Alt+F2. Mod tuân theo phím bổ trợ trong cấu hình. Phím tắt không được xung đột với nhau, phím thoát khẩn cấp, cài đặt, chuyển cửa sổ hoặc không gian làm việc.
+Could not write the configuration. The original INI is unchanged.	Không thể ghi cấu hình. Tệp INI ban đầu không thay đổi.
+Could not back up the INI. Settings are unchanged.	Không thể sao lưu INI. Cài đặt không thay đổi.
+Could not prepare a temporary INI. Settings are unchanged.	Không thể chuẩn bị tệp INI tạm thời. Cài đặt không thay đổi.
+Could not replace the INI. Original settings are unchanged; check file access.	Không thể thay thế INI. Cài đặt ban đầu không đổi; kiểm tra quyền truy cập tệp.
+Colour theme	Chủ đề màu sắc
+Keep current theme	Giữ chủ đề hiện tại
+Panel position	Vị trí bảng điều khiển
+Top	Trên cùng
+Bottom	Dưới cùng
+Left	Bên trái
+Right	Bên phải
+Panel height	Chiều cao bảng điều khiển
+Window gaps	Khoảng cách cửa sổ
+Master window, %	Cửa sổ chính, %
+SHORTCUTS AND APPS	PHÍM TẮT VÀ ỨNG DỤNG
+Floating window	Cửa sổ nổi
+BEHAVIOUR	HÀNH VI
+Wheel switches workspaces	Cuộn chuột để chuyển không gian làm việc
+Middle click closes a task (off: opens a new window)	Nhấp chuột giữa để đóng tác vụ (tắt: mở cửa sổ mới)
+Launch history	Lịch sử khởi chạy
+LOADABLE MODULES	CÁC MÔ-ĐUN CÓ THỂ TẢI
+NOTE	GHI CHÚ
+Disabling the Settings module also removes this window. Re-enable it in the INI. Explorer is unchanged.	Tắt mô-đun Cài đặt cũng sẽ xóa cửa sổ này. Bật lại trong INI. Explorer không thay đổi.
+Apply	Áp dụng
+Windows and tiling	Cửa sổ và sắp xếp
+Shortcuts	Phím tắt
+Panel and modules	Bảng điều khiển và mô-đun
+Tray icons & notifications	Biểu tượng khay & thông báo
+Language	Ngôn ngữ
+Background (hex)	Nền (hex)
+Foreground (hex)	Tiền cảnh (hex)
+Accent (hex)	Màu nhấn (hex)
+Muted text (hex)	Văn bản mờ (hex)
+Font	Phông chữ
+Panel opacity, %	Độ mờ bảng điều khiển, %
+Popup opacity, %	Độ mờ cửa sổ bật lên, %
+Search window opacity, %	Độ mờ cửa sổ tìm kiếm, %
+Automatic tiling	Tự động sắp xếp
+Float games	Trò chơi dạng cửa sổ nổi
+Minimize borderless games on focus loss	Thu nhỏ trò chơi không viền khi mất tiêu điểm
+Main modifier	Phím bổ trợ chính
+Next window	Cửa sổ tiếp theo
+Previous window	Cửa sổ trước
+Grow master	Mở rộng cửa sổ chính
+Shrink master	Thu nhỏ cửa sổ chính
+Emergency exit	Thoát khẩn cấp
+Panel margin	Lề bảng điều khiển
+Panel radius	Bán kính bo góc bảng
+Collapse icons	Thu gọn biểu tượng
+Take over Explorer notification area	Tiếp quản vùng thông báo của Explorer
+Pinned icons (comma-separated)	Biểu tượng đã ghim (phân tách bằng dấu phẩy)
+AI programs (semicolon-separated)	Chương trình AI (phân tách bằng dấu chấm phẩy)
+Games (semicolon-separated)	Trò chơi (phân tách bằng dấu chấm phẩy)
+Include Store apps	Bao gồm ứng dụng Store
+Window width	Chiều rộng cửa sổ
+Visible results	Số kết quả hiển thị
+Refresh interval, seconds	Khoảng thời gian làm mới, giây
+Search files and folders	Tìm kiếm tệp và thư mục
+Indexed drives, e.g. C:;D: (empty = all)	Ổ đĩa lập chỉ mục, ví dụ C:;D: (trống = tất cả)
+Folders left out of the file index (names, semicolon-separated)	Thư mục bị loại khỏi chỉ mục tệp (tên, phân tách bằng dấu chấm phẩy)
+Web search address (%s = the query)	Địa chỉ tìm kiếm web (%s = từ khóa tìm kiếm)
+Calculator and unit converter	Máy tính và chuyển đổi đơn vị
+Read the NTFS file table for a fast file index (asks for administrator rights)	Đọc bảng tệp NTFS để lập chỉ mục nhanh (yêu cầu quyền quản trị)
+Folders for content search (semicolon-separated; empty = your user folder)	Thư mục tìm nội dung (phân tách bằng dấu chấm phẩy; trống = thư mục người dùng của bạn)
+Notifications and calendar	Thông báo và lịch
+Window overview	Tổng quan cửa sổ
+Follow Windows	Theo Windows
+English	Tiếng Anh
+Russian	Tiếng Nga
+Enabled	Đã bật
+Disabled	Đã tắt
+Not set	Chưa đặt
+Type a value · Enter finishes editing	Nhập giá trị · Enter để hoàn tất chỉnh sửa
+Press a shortcut · Esc cancels	Nhấn phím tắt · Esc để hủy
+Invalid value — not saved. Check range, hex or shortcut conflicts.	Giá trị không hợp lệ — chưa lưu. Kiểm tra phạm vi, hex hoặc xung đột phím tắt.
+Could not save. Changes were rolled back; check file access.	Không thể lưu. Các thay đổi đã được hoàn tác; kiểm tra quyền truy cập tệp.
+Changes save automatically · Esc returns to apps	Thay đổi được lưu tự động · Esc để quay lại ứng dụng
+↑ ↓ select · Enter open · Tab section · Ctrl+1…7	↑ ↓ chọn · Enter mở · Tab phần · Ctrl+1…7
+Enter toggles a module · ← → changes its order · right-side arrows move it	Enter bật/tắt mô-đun · ← → đổi thứ tự · mũi tên bên phải để di chuyển
+The panel and search must stay enabled: they hold the settings and every control.	Bảng điều khiển và tìm kiếm phải luôn được bật: chúng chứa cài đặt và mọi điều khiển.
+Forward	Tiến
+Smart tiling	Sắp xếp thông minh
+Comfortable width, px	Chiều rộng thoải mái, px
+Comfortable height, px	Chiều cao thoải mái, px
+Undo layout change	Hoàn tác thay đổi bố cục
+Return to tiling	Trở lại sắp xếp
+Focus window	Tiêu điểm cửa sổ
+Swap window	Hoán đổi cửa sổ
+There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.	Không đủ không gian cho cửa sổ này. Nó vẫn ở dạng nổi. Đóng cửa sổ khác hoặc điều chỉnh mức tối thiểu thoải mái trong Cài đặt.
+This application did not accept its tiled size. The window remains floating and usable.	Ứng dụng này không chấp nhận kích thước sắp xếp. Cửa sổ vẫn ở dạng nổi và dùng bình thường.
+This arrangement cannot fit the windows. Your previous layout has been kept.	Cách sắp xếp này không vừa với các cửa sổ. Bố cục trước đó của bạn đã được giữ lại.
+Retry tiling	Thử sắp xếp lại
+Not enough room	Không đủ chỗ
+Edge: insert  ·  Center: swap	Mép: chèn  ·  Giữa: hoán đổi
+Move to this display	Chuyển sang màn hình này
+Tiling preset	Cài đặt trước sắp xếp
+Custom settings	Cài đặt tùy chỉnh
+Comfortable	Thoải mái
+Compact	Nhỏ gọn
+Spacious	Rộng rãi
+New window split	Chia tách cửa sổ mới
+Side by side	Cạnh nhau
+Top and bottom	Trên và dưới
+Only these apps (.exe; .exe)	Chỉ các ứng dụng này (.exe; .exe)
+Excluded apps (.exe; .exe)	Ứng dụng bị loại trừ (.exe; .exe)
+Reset section	Đặt lại phần này
+Only this section will return to its defaults.	Chỉ phần này sẽ trở về cài đặt mặc định.
+Focus left	Tiêu điểm sang trái
+Focus right	Tiêu điểm sang phải
+Focus above	Tiêu điểm lên trên
+Focus below	Tiêu điểm xuống dưới
+Swap left	Hoán đổi sang trái
+Swap right	Hoán đổi sang phải
+Swap above	Hoán đổi lên trên
+Swap below	Hoán đổi xuống dưới
+Press a shortcut · Delete disables · Esc cancels	Nhấn phím tắt · Delete để tắt · Esc để hủy
+Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.	Một số phím tắt tùy chọn không khả dụng hoặc không an toàn. Hãy chọn tổ hợp khác trong Cài đặt. Các phím gõ thông thường không bao giờ được đăng ký riêng lẻ.
+Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back	Phím mũi tên: sửa · Enter: mở · Ctrl+R: đặt lại phần này · Esc: quay lại
+Adapt to window shape	Thích ứng theo hình dạng cửa sổ
+Active window border	Viền cửa sổ đang hoạt động
+Border width, px	Độ rộng viền, px
+Motion	Chuyển động
+Follow system	Theo hệ thống
+This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Việc hoàn tác này cũng ảnh hưởng đến không gian làm việc khác. Hãy hoàn tác các thay đổi mới hơn trước. Nếu lịch sử đã hết hạn, thao tác chuyển này không thể hoàn tác được nữa.
+Got it	Đã hiểu
+Change	Thay đổi
+Smart layout templates (experimental)	Mẫu bố cục thông minh (thử nghiệm)
+Save this workspace layout	Lưu bố cục không gian làm việc này
+Restore this workspace layout	Khôi phục bố cục không gian làm việc này
+Panel menu / search · apps only, no documents	Menu bảng điều khiển / tìm kiếm · chỉ ứng dụng, không có tài liệu
+Workspace layout saved. The template contains app identities and splits, not document names.	Đã lưu bố cục không gian làm việc. Mẫu chứa danh tính ứng dụng và phân chia, không chứa tên tài liệu.
+Workspace layout restored. Undo is available from the panel menu.	Bố cục không gian làm việc đã được khôi phục. Có thể hoàn tác từ menu bảng điều khiển.
+Could not save the layout file. The live layout is unchanged; the previous template remains in the file or its .bak backup.	Không thể lưu tệp bố cục. Bố cục hiện tại không đổi; mẫu trước đó vẫn còn trong tệp hoặc bản sao lưu .bak.
+The layout cannot be matched safely. Open the saved apps, avoid duplicate windows of the same app/class, and connect the saved monitors. No windows were moved.	Không thể khớp bố cục một cách an toàn. Mở các ứng dụng đã lưu, tránh các cửa sổ trùng lặp cùng ứng dụng/lớp và kết nối các màn hình đã lưu. Không có cửa sổ nào bị di chuyển.
+The saved layout does not fit current window limits or monitors. The live layout was not changed.	Bố cục đã lưu không vừa với giới hạn cửa sổ hoặc màn hình hiện tại. Bố cục hiện tại không thay đổi.
+No valid layout is saved for this workspace. Save a new template first.	Không có bố cục hợp lệ nào được lưu cho không gian làm việc này. Hãy lưu một mẫu mới trước.
+Ribbon (experimental)	Ribbon (thử nghiệm)
+Ribbon column width, %	Chiều rộng cột ribbon, %
+Previous ribbon window	Cửa sổ ribbon trước
+Next ribbon window	Cửa sổ ribbon tiếp theo
+Undo ribbon change	Hoàn tác thay đổi ribbon
+Off-view windows are minimized, not moved off-screen. Select one on the panel to bring it back.	Các cửa sổ ngoài tầm nhìn được thu nhỏ, không bị đẩy ra ngoài màn hình. Chọn một cửa sổ trên bảng điều khiển để hiển thị lại.
+This window could not be minimized or restored safely. It remains available outside the ribbon. Use its task menu to try again.	Không thể thu nhỏ hoặc khôi phục cửa sổ này một cách an toàn. Cửa sổ vẫn khả dụng bên ngoài ribbon. Hãy dùng menu tác vụ của nó để thử lại.
+Window groups (experimental)	Nhóm cửa sổ (thử nghiệm)
+This window could not be minimized or restored safely. It remains available outside its group.	Không thể thu nhỏ hoặc khôi phục cửa sổ này một cách an toàn. Nó vẫn khả dụng bên ngoài nhóm của nó.
+These windows cannot be grouped here. Check their workspace, monitor and minimum sizes. The layout was not changed.	Các cửa sổ này không thể nhóm ở đây. Kiểm tra không gian làm việc, màn hình và kích thước tối thiểu của chúng. Bố cục không đổi.
+Previous tab	Tab trước
+Next tab	Tab tiếp theo
+All tabs	Tất cả các tab
+Detach tab	Tách tab
+Ungroup windows	Hủy nhóm cửa sổ
+Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.	Các phím mũi tên để chọn tab. Nhấp chuột phải để tách và Hoàn tác. Các cửa sổ thu nhỏ thủ công có thể được khôi phục từ bảng tác vụ.
+Group windows…	Nhóm cửa sổ…
+Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.	Nhóm các cửa sổ trên một màn hình thành các tab. Các tab không hoạt động được thu nhỏ và vẫn ở trên bảng tác vụ. Việc nhóm luôn mang tính rõ ràng.
+Untitled window	Cửa sổ không có tiêu đề
+Choose a window to group	Chọn cửa sổ để nhóm
+Choose its destination	Chọn đích đến của nó
+Middle click pins to the panel	Nhấp chuột giữa để ghim vào bảng điều khiển
+Search apps, files and commands	Tìm kiếm ứng dụng, tệp và lệnh
+Enter runs the text as a command	Enter chạy văn bản dưới dạng lệnh
+Click on the active task minimizes it	Nhấp vào tác vụ đang hoạt động để thu nhỏ
+Window previews on hover	Xem trước cửa sổ khi di chuột
+One button per program	Một nút cho mỗi chương trình
+Panel shows the windows of every workspace	Bảng điều khiển hiển thị cửa sổ của mọi không gian làm việc
+Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Phím tắt có chữ số 1…9 nhấn nút trên bảng (tắt: không gian làm việc)
+Show where a dragged window will land	Hiển thị nơi cửa sổ được kéo sẽ hạ xuống
+Tile here	Sắp xếp ở đây
+Show the charge of keyboard, mouse and gamepad	Hiển thị mức sạc của bàn phím, chuột và tay cầm chơi game
+ of 	 trên 
+memory	bộ nhớ
+GPU	GPU
+working	đang xử lý
+waiting for you	đang chờ bạn
+AI agents: click to connect	Tác nhân AI: nhấp để kết nối
+AI agents: no sessions	Tác nhân AI: không có phiên nào
+Order, names, and which icons stay on the panel	Thứ tự, tên và biểu tượng nào giữ trên bảng
+Order and names of the icons	Thứ tự và tên của biểu tượng
+No application icons yet	Chưa có biểu tượng ứng dụng
+Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close	Ctrl+↑↓ thứ tự · Phím cách bảng/ngăn kéo · F2 đổi tên · Esc đóng
+Ctrl+↑↓ order · F2 rename · Esc close	Ctrl+↑↓ thứ tự · F2 đổi tên · Esc đóng
+Icon name	Tên biểu tượng
+Leave empty to restore the application's name.	Để trống để khôi phục tên ứng dụng.
+The battery is low: time to charge it.	Pin yếu: đã đến lúc sạc.
+Keyboard layout: 	Bố cục bàn phím: 
+Network: Wi-Fi	Mạng: Wi-Fi
+Network: Ethernet	Mạng: Ethernet
+No network connection	Không có kết nối mạng
+Network speed: 	Tốc độ mạng: 
+, charge it	, hãy sạc pin
+Microphone off: 	Micrô tắt: 
+. Middle click turns it on	. Nhấp chuột giữa để bật
+Shelf: 	Kệ tệp: 
+. Click to open	. Nhấp để mở
+Battery 	Pin 
+, on mains power	, đang cắm sạc
+Microphone off	Micrô tắt
+Microphone on	Micrô bật
+Unmute	Bật tiếng
+Mute	Tắt tiếng
+Volume mixer	Bộ trộn âm lượng
+Turn the microphone on	Bật micrô
+Networks and Wi-Fi	Mạng và Wi-Fi
+Network settings	Cài đặt mạng
+Wi-Fi settings	Cài đặt Wi-Fi
+Power and battery settings	Cài đặt nguồn và pin
+Language and keyboard settings	Cài đặt ngôn ngữ và bàn phím
+Task Manager	Trình quản lý Tác vụ
+Open the shelf	Mở kệ tệp
+Turn the shelf off	Tắt kệ tệp
+Pause	Tạm dừng
+Play	Phát
+Next track	Bài tiếp theo
+Previous track	Bài trước
+Hide the player	Ẩn trình phát
+Context menu	Menu ngữ cảnh
+ · right click: arrange	 · nhấp chuột phải: sắp xếp
+Style	Kiểu
+Elements	Thành phần
+Behavior	Hành vi
+Widgets	Tiện ích
+Theme: 	Chủ đề: 
+Auto-hide the panel	Tự động ẩn bảng điều khiển
+The tray icons live here, so this panel stays. To move them, switch them on for another screen.	Các biểu tượng khay nằm ở đây, nên bảng này được giữ lại. Để chuyển chúng, hãy bật chúng cho màn hình khác.
+Off: this screen stays clear. Other settings are shared by all screens.	Tắt: màn hình này luôn trống. Các cài đặt khác được chia sẻ giữa mọi màn hình.
+Tray icons live on one screen only and move after Done. Other settings are shared.	Biểu tượng khay chỉ ở trên một màn hình và chuyển sau khi Xong. Các cài đặt khác được chia sẻ.
+Side of the screen	Cạnh màn hình
+Drag the elements along the bar. Logo: click = picture or name, drag = place.	Kéo các phần tử dọc thanh. Logo: nhấp = ảnh hoặc tên, kéo = đặt vị trí.
+Elements on the bar: click to show or hide	Các thành phần trên thanh: nhấp để hiện hoặc ẩn
+Colour: 	Màu: 
+Window title: width and colour	Tiêu đề cửa sổ: chiều rộng và màu sắc
+Clock: time format and colour	Đồng hồ: định dạng thời gian và màu sắc
+Where a shorter panel sits	Vị trí đặt bảng điều khiển ngắn
+Widgets beside the tray icons: switch on what you want	Tiện ích cạnh biểu tượng khay: bật những mục bạn muốn
+The order: drag them inside the Tray icons frame on the bar.	Thứ tự: kéo chúng bên trong khung Biểu tượng khay trên thanh.
+Tools	Công cụ
+Desktops	Màn hình nền
+Windows on the panel	Cửa sổ trên bảng điều khiển
+Tray icons and clock	Biểu tượng khay và đồng hồ
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	Thay đổi hiển thị ngay trên bảng và được lưu bằng nút Xong. Tính năng ẩn, ngăn kéo khay và tiện ích sẽ hoạt động sau khi Xong.
+Fits the content	Vừa với nội dung
+Whole edge	Toàn bộ mép
+Square	Vuông
+Minimal	Tối thiểu
+Standard	Tiêu chuẩn
+Round	Tròn
+Capsule	Viên nang
+Solid	Đậm liền
+At the edge	Sát mép
+Panel width	Chiều rộng bảng điều khiển
+Corner radius	Bán kính góc
+Opacity	Độ mờ
+Distance from edge	Khoảng cách từ mép
+Width	Chiều rộng
+How many desktops	Số màn hình nền
+Fit content width	Vừa chiều rộng nội dung
+Show the panel on this screen	Hiển thị bảng điều khiển trên màn hình này
+Tray icons on this screen	Biểu tượng khay trên màn hình này
+Floating islands	Các đảo nổi
+Glass (blur background)	Kính (làm mờ nền)
+The mouse wheel over the panel switches desktops	Cuộn chuột trên bảng điều khiển để chuyển màn hình nền
+Windows of one program share a button	Các cửa sổ của một chương trình dùng chung một nút
+Windows of every desktop	Cửa sổ của mọi màn hình nền
+Window thumbnail on hover	Hình thu nhỏ cửa sổ khi di chuột
+The middle mouse button closes a window	Nút chuột giữa đóng cửa sổ
+Show desktop button in the corner	Nút hiển thị màn hình nền ở góc
+AI agents: what Claude Code is doing	Tác nhân AI: những gì Claude Code đang làm
+File shelf at the screen edge	Kệ tệp ở mép màn hình
+Tray icons in a drawer	Biểu tượng khay trong ngăn kéo
+12-hour time (AM / PM)	Định dạng 12 giờ (SA / CH)
+Keyboard layout (EN / RU)	Bố cục bàn phím (EN / RU)
+Network (Wi-Fi / Ethernet)	Mạng (Wi-Fi / Ethernet)
+Network speed (down / up)	Tốc độ mạng (tải xuống / tải lên)
+Sound volume	Âm lượng âm thanh
+System load (CPU, memory, GPU)	Tải hệ thống (CPU, bộ nhớ, GPU)
+Seconds on the clock	Giây trên đồng hồ
+Date under the clock	Ngày dưới đồng hồ
+Normal	Bình thường
+Accent	Màu nhấn
+Muted	Mờ
+‹ Previous	‹ Trước
+Next ›	Tiếp ›
+Middle	Giữa
+End	Cuối
+When window maximized	Khi cửa sổ phóng to
+Always	Luôn luôn
+Edit the panel	Chỉnh sửa bảng điều khiển
+Reset	Đặt lại
+Give Windows back	Khôi phục lại Windows
+Privacy	Quyền riêng tư
+About	Giới thiệu
+Laboratory (beta)	Phòng thử nghiệm (beta)
+Advanced	Nâng cao
+Wallpaper per desktop	Hình nền cho từng màn hình nền
+Window rules	Quy tắc cửa sổ
+Background	Nền
+Muted text	Văn bản mờ
+Frame thickness	Độ dày khung
+Accent colour	Màu nhấn
+Corner rounding of menus, buttons and cards (0 = square)	Bo góc menu, nút và thẻ (0 = vuông)
+Animation speed	Tốc độ hiệu ứng động
+Date on the clock	Ngày trên đồng hồ
+Panel font (empty = as in every window)	Phông chữ bảng điều khiển (trống = như mọi cửa sổ)
+Panel colour (empty = the theme's)	Màu bảng điều khiển (trống = màu của chủ đề)
+Panel text colour (empty = the theme's)	Màu văn bản bảng điều khiển (trống = màu của chủ đề)
+Panel edge, px (0 = a thin line)	Viền bảng điều khiển, px (0 = đường mỏng)
+Panel edge colour (empty = accent)	Màu viền bảng điều khiển (trống = màu nhấn)
+Panel shadow, %	Bóng bảng điều khiển, %
+Desktops on the panel	Màn hình nền trên bảng điều khiển
+Desktop labels, comma separated (up to 2 characters each)	Nhãn màn hình nền, phân tách bằng dấu phẩy (tối đa 2 ký tự mỗi nhãn)
+Frame colour (empty = accent)	Màu khung (trống = màu nhấn)
+Second frame colour for a gradient (empty = one colour)	Màu khung thứ hai cho dải chuyển màu (trống = một màu)
+Direction of the frame gradient, degrees	Hướng dải chuyển màu của khung, độ
+Window corners	Góc cửa sổ
+Opacity of windows not in front, % (100 = solid)	Độ mờ cửa sổ không ở phía trước, % (100 = đục)
+Comfortable window width	Chiều rộng cửa sổ thoải mái
+Comfortable window height	Chiều cao cửa sổ thoải mái
+Window management (tiling)	Quản lý cửa sổ (sắp xếp)
+Tray icons in the panel	Biểu tượng khay trong bảng điều khiển
+More games for the Games tab	Nhiều trò chơi hơn cho tab Trò chơi
+Drives to search for files (empty = all)	Ổ đĩa để tìm kiếm tệp (trống = tất cả)
+Folders left out of the file search	Thư mục bị loại khỏi tìm kiếm tệp
+Folders to search inside files (empty = your user folder)	Thư mục để tìm bên trong tệp (trống = thư mục người dùng của bạn)
+Refresh the program list, seconds	Làm mới danh sách chương trình, giây
+Glass look (experimental)	Giao diện kính (thử nghiệm)
+Hide the panel	Ẩn bảng điều khiển
+Panel length	Chiều dài bảng điều khiển
+Panel length, % of the edge (for the percent mode)	Chiều dài bảng điều khiển, % mép màn hình (cho chế độ phần trăm)
+Show Windows notifications in NotNow Shell's card	Hiển thị thông báo Windows trong thẻ của NotNow Shell
+Hide the Windows banner of those notifications	Ẩn biểu ngữ Windows của các thông báo đó
+Now playing player	Trình phát đang phát
+Clipboard history (turn it on in Privacy)	Lịch sử bảng tạm (bật trong Quyền riêng tư)
+Second screenshot key (works in games too)	Phím chụp ảnh màn hình thứ hai (hoạt động cả trong game)
+Run a command (opens search)	Chạy lệnh (mở tìm kiếm)
+Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Microphone off / on	Bật / tắt micrô
+Show an icon while the microphone is off	Hiển thị biểu tượng khi micrô tắt
+Quick preview on Space	Xem trước nhanh bằng phím Cách
+Quick preview key	Phím xem trước nhanh
+Quick preview on Space in Windows Explorer and on the desktop	Xem trước nhanh bằng phím Cách trong Windows Explorer và trên màn hình nền
+Programs whose full screen is no game (NotNow shortcuts keep working there)	Các chương trình toàn màn hình không phải trò chơi (phím tắt NotNow vẫn hoạt động)
+NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Chụp màn hình NotNow thay vì công cụ Windows (Win+Shift+S và PrintScreen)
+Screenshot	Ảnh chụp màn hình
+Computer sound in screen videos	Âm thanh máy tính trong video màn hình
+Microphone in screen videos	Micrô trong video màn hình
+System load (processor, memory, graphics card)	Tải hệ thống (bộ xử lý, bộ nhớ, card đồ họa)
+Network speed (download and upload)	Tốc độ mạng (tải xuống và tải lên)
+Keep the Windows Start menu (Win key) with the taskbar hidden	Giữ menu Bắt đầu của Windows (phím Win) khi thanh tác vụ bị ẩn
+Keep the notification history on disk	Lưu lịch sử thông báo trên đĩa
+Keep a clipboard history	Lưu lịch sử bảng tạm
+Clipboard entries kept	Số mục bảng tạm được giữ lại
+Clipboard history age, days (0 = no limit)	Thời gian lưu lịch sử bảng tạm, ngày (0 = không giới hạn)
+Keep the clipboard history after a restart	Giữ lại lịch sử bảng tạm sau khi khởi động lại
+Application icon shape	Hình dạng biểu tượng ứng dụng
+Corner radius for custom icons, % of the size (0 square, 50 circle)	Bán kính góc cho biểu tượng tùy chỉnh, % kích thước (0 vuông, 50 tròn)
+Seconds on the panel clock	Giây trên đồng hồ bảng điều khiển
+Date under the panel clock	Ngày dưới đồng hồ bảng điều khiển
+12-hour panel clock (AM / PM)	Đồng hồ bảng 12 giờ (SA / CH)
+Windows shortcuts NotNow switches off	Phím tắt Windows mà NotNow tắt
+Pin window on top	Ghim cửa sổ lên trên cùng
+Floating console (show or hide)	Bảng điều khiển nổi (hiện hoặc ẩn)
+Scratchpad 2	Bàn ghi tạm 2
+Scratchpad 3	Bàn ghi tạm 3
+How many windows glide at once (0 = none)	Số cửa sổ trượt cùng lúc (0 = không)
+Wallpaper (a picture for every desktop)	Hình nền (hình ảnh cho mọi màn hình nền)
+Wallpaper fit	Độ vừa hình nền
+Next to a live-wallpaper program	Bên cạnh chương trình hình nền động
+Live wallpaper behind windows	Hình nền động phía sau các cửa sổ
+Monospace font for code (empty = automatic)	Phông chữ đơn cách cho mã (trống = tự động)
+Text size, %	Cỡ chữ, %
+Change the Windows mode too (dark / light)	Đổi cả chế độ Windows (tối / sáng)
+Themes keep my wallpaper	Chủ đề giữ nguyên hình nền của tôi
+Themes keep my panel	Chủ đề giữ nguyên bảng điều khiển của tôi
+Themes keep my fonts	Chủ đề giữ nguyên phông chữ của tôi
+Row density	Mật độ hàng
+Danger colour	Màu nguy hiểm
+Warning colour	Màu cảnh báo
+Quick settings tile: Wi-Fi	Ô cài đặt nhanh: Wi-Fi
+Quick settings tile: Bluetooth	Ô cài đặt nhanh: Bluetooth
+Quick settings tile: Airplane mode	Ô cài đặt nhanh: Chế độ máy bay
+Quick settings tile: Do not disturb	Ô cài đặt nhanh: Không làm phiền
+Quick settings tile: Power mode	Ô cài đặt nhanh: Chế độ nguồn
+Quick settings tile: Project	Ô cài đặt nhanh: Chiếu
+Quick settings tile: Focus	Ô cài đặt nhanh: Tập trung
+Quick settings tile: Keyboard	Ô cài đặt nhanh: Bàn phím
+Quick settings tile: Display	Ô cài đặt nhanh: Màn hình
+Quick settings tile: Theme (Windows dark / light)	Ô cài đặt nhanh: Chủ đề (Windows tối / sáng)
+Rule name	Tên quy tắc
+Program (process name, * and ? allowed)	Chương trình (tên tiến trình, cho phép * và ?)
+Window class	Lớp cửa sổ
+Capture window: hold here and drag onto it	Chụp cửa sổ: giữ ở đây và kéo vào cửa sổ đó
+Window mode	Chế độ cửa sổ
+Desktop (0 = leave as is)	Màn hình nền (0 = giữ nguyên)
+Monitor (0 = leave as is)	Màn hình (0 = giữ nguyên)
+Width, % of the screen (0 = leave as is)	Chiều rộng, % màn hình (0 = giữ nguyên)
+Height, % of the screen (0 = leave as is)	Chiều cao, % màn hình (0 = giữ nguyên)
+Pin on top of all windows	Ghim trên tất cả cửa sổ
+Ignore: never manage this window	Bỏ qua: không bao giờ quản lý cửa sổ này
+Save rule	Lưu quy tắc
+Delete rule	Xóa quy tắc
+Add rule	Thêm quy tắc
+Check rules: hold here and drag onto a window	Kiểm tra quy tắc: giữ ở đây và kéo vào một cửa sổ
+Version	Phiên bản
+Settings file	Tệp cài đặt
+Emergency exit, at any moment	Thoát khẩn cấp, bất kỳ lúc nào
+Third-party licenses (opens the folder)	Giấy phép bên thứ ba (mở thư mục)
+Open the data folder (settings and logs)	Mở thư mục dữ liệu (cài đặt và nhật ký)
+Collect report (a zip on the desktop)	Thu thập báo cáo (tệp zip trên màn hình nền)
+Theme name	Tên chủ đề
+Author (optional)	Tác giả (tùy chọn)
+Description, one line (optional)	Mô tả, một dòng (tùy chọn)
+Put a copy of the current wallpaper into the theme	Đưa một bản sao hình nền hiện tại vào chủ đề
+A theme with this name exists: replace it	Chủ đề có tên này đã tồn tại: thay thế nó
+A theme with this name exists: keep both (the new one gets a number)	Chủ đề có tên này đã tồn tại: giữ cả hai (chủ đề mới có thêm số)
+Save as a theme pack	Lưu dưới dạng gói chủ đề
+Create your own theme from the current look…	Tạo chủ đề riêng từ giao diện hiện tại…
+Go back to the look before the themes	Quay lại giao diện trước khi dùng chủ đề
+Default look	Giao diện mặc định
+Open the themes folder (your own themes go there)	Mở thư mục chủ đề (các chủ đề của bạn sẽ ở đây)
+Show the guide	Hiện hướng dẫn
+Guide	Hướng dẫn
+Fewer settings	Thu gọn cài đặt
+More settings (	Thêm cài đặt (
+Edit the panel…	Chỉnh sửa bảng điều khiển…
+Give the Win key back to Windows	Trả lại phím Win cho Windows
+Give Windows its dark/light mode back	Khôi phục lại chế độ tối/sáng của Windows
+Do not start NotNow with Windows	Không khởi động NotNow cùng Windows
+Own wallpaper for each desktop…	Hình nền riêng cho từng màn hình nền…
+Give everything back and exit (taskbar, Snap, Explorer)	Khôi phục tất cả và thoát (thanh tác vụ, Snap, Explorer)
+Wallpaper, desktop 	Hình nền, màn hình nền 
+Leave as is	Giữ nguyên
+Tiled	Đã sắp xếp
+Floating	Nổi
+Custom	Tùy chỉnh
+Win (recommended)	Win (khuyên dùng)
+Hidden	Đã ẩn
+Icon with a player window	Biểu tượng có cửa sổ trình phát
+Just what is on it	Vừa đúng nội dung bên trong
+A share of the edge	Một phần của mép
+The whole edge	Toàn bộ mép
+At the start of the edge	Ở đầu mép
+At the end of the edge	Ở cuối mép
+In the middle	Ở giữa
+From the wallpaper	Từ hình nền
+From the theme	Từ chủ đề
+Calm	Êm dịu
+Snappy	Nhanh gọn
+Dots	Dấu chấm
+Dots, the current one long	Dấu chấm, mục hiện tại dài hơn
+My labels	Nhãn của tôi
+Numbers	Chữ số
+While a window is maximized	Khi cửa sổ được phóng to
+Always (shows at the edge or while Win is held)	Luôn luôn (hiển thị ở mép hoặc khi giữ phím Win)
+Never	Không bao giờ
+Slightly round	Hơi tròn
+As Windows draws them	Như cách Windows vẽ
+Whole picture	Toàn bộ hình ảnh
+Stretch	Kéo giãn
+Centre	Căn giữa
+Fill (cropped)	Lấp đầy (cắt bớt)
+As they are	Như ban đầu
+Roomy	Rộng
+Never pause it	Không bao giờ tạm dừng
+Pause while windows cover the desktop	Tạm dừng khi cửa sổ che khuất màn hình nền
+Hide mine while it runs	Ẩn hình nền của tôi khi đang chạy
+Below its picture	Bên dưới hình ảnh của nó
+Looking at this computer…	Đang kiểm tra máy tính này…
+Collecting the report…	Đang thu thập báo cáo…
+The report is on the desktop	Báo cáo đã ở trên màn hình nền
+The report was not made: 	Báo cáo chưa được tạo: 
+Give the theme a name first	Hãy đặt tên cho chủ đề trước
+A theme with this name already exists: replace it or keep both	Chủ đề có tên này đã tồn tại: thay thế hoặc giữ cả hai
+Cannot replace the old theme (a file in it is in use)	Không thể thay thế chủ đề cũ (tệp trong đó đang được sử dụng)
+Cannot create the theme folder	Không thể tạo thư mục chủ đề
+Cannot write theme.ini	Không thể ghi theme.ini
+Theme saved: 	Đã lưu chủ đề: 
+ (no preview picture)	 (không có ảnh xem trước)
+The look before the themes is back	Đã quay lại giao diện trước khi có chủ đề
+Default look applied	Đã áp dụng giao diện mặc định
+This theme cannot be applied: 	Không thể áp dụng chủ đề này: 
+Theme applied: 	Đã áp dụng chủ đề: 
+This build has no licenses folder	Bản dựng này không có thư mục licenses
+ignored	bị bỏ qua
+floating	nổi
+tiled	được sắp xếp
+desktop 	màn hình nền 
+monitor 	màn hình 
+pinned	đã ghim
+The name must be 1–64 characters, without [ ]	Tên phải có từ 1–64 ký tự, không có [ ]
+A rule with this name already exists	Quy tắc có tên này đã tồn tại
+A pattern has unusable characters	Mẫu có ký tự không sử dụng được
+Name a program, a class or a title: a rule for everything is not allowed	Đặt tên cho chương trình, lớp hoặc tiêu đề: không cho phép quy tắc cho tất cả
+A number is out of range	Số nằm ngoài phạm vi
+Fix the highlighted fields first	Hãy sửa các trường được đánh dấu trước
+Release the button over another program's window	Thả nút chuột trên cửa sổ của chương trình khác
+Program and class filled in	Đã điền chương trình và lớp
+No rule matches this window	Không có quy tắc nào khớp với cửa sổ này
+✓ applied	✓ đã áp dụng
+covered by an earlier rule	được bao hàm bởi quy tắc trước đó
+Hold the mouse button on this row and release it over a window	Giữ nút chuột trên hàng này và thả ra trên một cửa sổ
+Choose a colour or enter six hex digits.	Chọn màu hoặc nhập sáu chữ số hex.
+Automatic	Tự động
+The Windows dark/light mode is back as it was	Chế độ tối/sáng của Windows đã trở lại như cũ
+Could not change the start with Windows.	Không thể thay đổi cài đặt khởi động cùng Windows.
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Thao tác này sẽ đóng NotNow Shell và đưa Windows trở lại như cũ:\n\n• thanh tác vụ và vùng màn hình nền của Windows quay trở lại;\n• tính năng chụp nhanh cửa sổ (Snap) được bật lại;\n• cài đặt shell đăng nhập trở về Explorer, nếu NotNow đã được đặt ở đó;\n• Explorer khởi động.\n\nCài đặt của bạn được giữ lại. Tiếp tục?
+• the Windows dark/light mode returns to what it was;\n	• chế độ tối/sáng của Windows trở lại như cũ;\n
+Release the button over the window	Thả nút trên cửa sổ
+Programs and files	Chương trình và tệp
+ on the panel	 trên bảng điều khiển
+Cannot be applied: 	Không thể áp dụng: 
+yours	của bạn
+licence: 	giấy phép: 
+New rule	Quy tắc mới
+New theme	Chủ đề mới
+NotNow is running alongside 	NotNow đang chạy cùng với 
+. Windows may jump around. Turn off tiling in one of the programs.	. Các cửa sổ có thể nhảy loạn xạ. Hãy tắt tính năng sắp xếp ở một trong hai chương trình.
+This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Cửa sổ này thuộc về chương trình đang chạy dưới quyền quản trị viên, và Windows không cho phép NotNow thay đổi nó. Để giữ trên cùng, hãy khởi động NotNow dưới quyền quản trị viên.
+Another window layout	Bố cục cửa sổ khác
+Pin on top	Ghim trên cùng
+Turn off NotNow tiling	Tắt sắp xếp NotNow
+Don't show again	Không hiển thị lại
+Exclude from tiling	Loại khỏi sắp xếp
+Create a rule from this window	Tạo quy tắc từ cửa sổ này
+Try again	Thử lại
+Tiling is not running	Tính năng sắp xếp không chạy
+The windows module is off (or in safe mode), so no window is placed or moved.	Mô-đun cửa sổ đang tắt (hoặc ở chế độ an toàn), vì vậy không có cửa sổ nào được đặt hoặc di chuyển.
+Ignored by a rule	Bị bỏ qua bởi quy tắc
+The rule 	Quy tắc 
+ has ignore=1: the window is not managed at all.	 có ignore=1: cửa sổ không được quản lý.
+Outside the tiled programs	Nằm ngoài các chương trình được sắp xếp
+[windows] includeProcesses / excludeProcesses leave this program out.	[windows] includeProcesses / excludeProcesses đã loại trừ chương trình này.
+Not a window to tile	Không phải cửa sổ để sắp xếp
+NotNow Shell does not manage tool windows, its own windows or the shell.	NotNow Shell không quản lý cửa sổ công cụ, cửa sổ riêng của nó hoặc shell.
+A scratchpad window floats, follows you to every workspace and hides on its key.	Cửa sổ bàn ghi tạm nổi, đi theo bạn đến mọi không gian làm việc và ẩn bằng phím của nó.
+Pinned on top	Đã ghim trên cùng
+ has pin=1. 	 có pin=1. 
+A pinned window floats above the others on every workspace; unpin it to tile it again.	Cửa sổ đã ghim nổi trên các cửa sổ khác ở mọi không gian làm việc; bỏ ghim để sắp xếp lại.
+Tiling is switched off	Tính năng sắp xếp đã tắt
+With tiling off every window keeps the place you gave it.	Khi tắt sắp xếp, mỗi cửa sổ giữ nguyên vị trí bạn đã đặt.
+Floating by your choice	Nổi theo lựa chọn của bạn
+You switched this window to floating. Return it to the tiling to place it again.	Bạn đã chuyển cửa sổ này sang dạng nổi. Đưa trở lại sắp xếp để bố trí lại.
+Floating by a rule	Nổi theo quy tắc
+ has floating=1, so this window is not tiled.	 có floating=1, vì vậy cửa sổ này không được sắp xếp.
+Floating: window class	Nổi: lớp cửa sổ
+Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).	Lớp cửa sổ của nó nằm trong [windows] floatClasses (bảng điều khiển và cửa sổ tương tự không được sắp xếp).
+Floating: fixed size	Nổi: kích thước cố định
+The window has no sizing border (dialogs and fixed-size windows), so it cannot be resized to a tile.	Cửa sổ không có viền định cỡ (hộp thoại và cửa sổ kích thước cố định), vì vậy không thể đổi kích thước thành ô sắp xếp.
+Floating: game or launcher	Nổi: trò chơi hoặc trình khởi chạy
+Windows of games and the launchers that started them are left alone ([windows] gameFloat).	Cửa sổ trò chơi và trình khởi chạy của chúng được giữ nguyên ([windows] gameFloat).
+Floating: not enough room	Nổi: không đủ chỗ
+The window needs at least 	Cửa sổ cần ít nhất 
+The window's minimum size	Kích thước tối thiểu của cửa sổ
+, and the layout has no cell that big on this monitor. It tries again after a display or layout change.	, và bố cục không có ô nào lớn như vậy trên màn hình này. Nó sẽ thử lại sau khi thay đổi màn hình hoặc bố cục.
+Floating: the window refused the layout	Nổi: cửa sổ từ chối bố cục
+It ignored the size or position the layout gave it (or stayed maximized), so it was left floating.	Nó đã bỏ qua kích thước hoặc vị trí mà bố cục cung cấp (hoặc vẫn phóng to), nên được để ở dạng nổi.
+Floating: could not be parked	Nổi: không thể xếp gọn
+Ribbon or group parking of this window was unsafe, so it stays visible and floating.	Việc xếp cửa sổ này vào ribbon hoặc nhóm là không an toàn, vì vậy nó vẫn hiển thị và ở dạng nổi.
+Placed by the tiling	Được xếp bởi tính năng sắp xếp
+The window sits in a tile of the current layout.	Cửa sổ nằm trong một ô của bố cục hiện tại.
+ (not the one shown)	 (không phải cái được hiển thị)
+Where	Vị trí
+Monitor	Màn hình
+State	Trạng thái
+Minimized	Đã thu nhỏ
+Minimum size	Kích thước tối thiểu
+Rule	Quy tắc
+  (matches, acts on new windows only)	  (khớp, chỉ áp dụng cho cửa sổ mới)
+none matched	không khớp
+Program	Chương trình
+Scratchpad 	Bàn ghi tạm 
+NotNow Shell is made and tested for Windows 11.\n\nOn Windows 10 it will run, but some things may look or work differently (rounded corners, blur, the notification area). If something goes wrong, you can always quit it: Windows gets its own taskbar back.	NotNow Shell được tạo và thử nghiệm cho Windows 11.\n\nTrên Windows 10 nó vẫn sẽ chạy, nhưng một số thứ có thể hiển thị hoặc hoạt động khác (góc bo tròn, độ mờ, vùng thông báo). Nếu có sự cố, bạn luôn có thể thoát: Windows sẽ lấy lại thanh tác vụ riêng.
+NotNow Shell on Windows 10	NotNow Shell trên Windows 10
+Printers & scanners	Máy in & máy quét
+Windows Update	Windows Update
+Update history	Lịch sử cập nhật
+Mouse	Chuột
+Touchpad	Bàn di chuột
+Typing	Nhập liệu
+Date & time	Ngày & giờ
+Region	Khu vực
+Language & region	Ngôn ngữ & khu vực
+Your info	Thông tin của bạn
+Email & accounts	Email & tài khoản
+Family & other users	Gia đình & người dùng khác
+Sign-in options	Tùy chọn đăng nhập
+Default apps	Ứng dụng mặc định
+Installed apps	Ứng dụng đã cài đặt
+Startup apps	Ứng dụng khởi động
+Storage	Dung lượng lưu trữ
+Disks & volumes	Đĩa & ổ đĩa
+Bluetooth & devices	Bluetooth & thiết bị
+AutoPlay	Tự động phát
+Network & internet	Mạng & internet
+Wi-Fi	Wi-Fi
+VPN	VPN
+Proxy	Proxy
+Notifications	Thông báo
+Power & battery	Nguồn & pin
+Personalization	Cá nhân hóa
+Colors	Màu sắc
+Lock screen	Màn hình khóa
+Taskbar	Thanh tác vụ
+Fonts	Phông chữ
+Text size & display accessibility	Cỡ văn bản & trợ năng hiển thị
+Magnifier	Kính lúp
+Narrator	Trình tường thuật
+Color filters	Bộ lọc màu
+Contrast themes	Chủ đề tương phản
+Accessibility: keyboard	Trợ năng: bàn phím
+Microphone privacy	Quyền riêng tư của micrô
+Camera privacy	Quyền riêng tư của máy ảnh
+Cameras	Máy ảnh
+Location privacy	Quyền riêng tư vị trí
+Privacy & security	Quyền riêng tư & bảo mật
+Windows Security	Bảo mật Windows
+Troubleshoot	Khắc phục sự cố
+Activation	Kích hoạt
+For developers	Dành cho nhà phát triển
+Game Mode	Chế độ Trò chơi
+Game bar	Xbox Game Bar
+Multitasking	Đa nhiệm
+Remote Desktop	Máy tính từ xa
+USB	USB

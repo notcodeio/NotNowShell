@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include "lzma_decode.hpp"
+#include "strings.hpp"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -915,7 +916,7 @@ inline std::wstring pptxText(const Source& src, const std::vector<Item>& items, 
     for (auto& s : slides) {
         std::vector<uint8_t> xml;
         if (!readZipEntry(src, *s.second, limit, xml)) continue;
-        out += std::wstring(russian ? L"— Слайд " : L"— Slide ") + std::to_wstring(s.first) + L" —\n";
+        out += std::wstring(russian ? L"— Слайд " : tr::translate(L"— Slide ")) + std::to_wstring(s.first) + L" —\n";
         out += xmlText(utf8(xml), {L"/a:p"});
         if (out.empty() || out.back() != L'\n') out += L'\n';
         out += L'\n';

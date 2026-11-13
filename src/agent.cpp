@@ -2,10 +2,13 @@
 //   --hook <state>   Claude Code runs this on its events with the event as JSON on standard input. It writes the session's
 //                    record into %LOCALAPPDATA%\NotNow\agents (or removes it on "end") and exits at once. It never fails
 //                    the agent: whatever happens, the exit code is 0 and nothing is printed.
+//   report           Direct report from CLI/scripts: `report --status <working|waiting|done|end> [--agent <id>] [--detail <msg>]`
+//   add / remove     `add --agent <id> [--name <name>]`, `remove --agent <id>`
 // The panel (tray_agents.hpp) installs and removes the hooks itself; this program only writes records.
 #include <windows.h>
 #include <shellapi.h>
-#include "agents_model.hpp"
+#include <tlhelp32.h>
+#include "agents_install.hpp"
 #include <string>
 static std::wstring wide(const std::string& s) {
     if (s.empty()) return L"";
@@ -94,6 +97,80 @@ static int hook(const std::string& stateName, const agents::AgentSpec& spec) {
     writeAtomic(file, agents::format(record));
     return 0;
 }
+static DWORD parentPid() {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return 0;
+    PROCESSENTRY32W pe{sizeof(pe)};
+    DWORD myPid = GetCurrentProcessId(), ppid = 0;
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            if (pe.th32ProcessID == myPid) {
+                ppid = pe.th32ParentProcessID;
+                break;
+            }
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+    return ppid;
+}
+static int reportDirect(const std::string& agent, const std::string& statusName, const std::string& detail,
+                        const std::string& sessionArg, const std::wstring& folderArg, const std::string& nameArg) {
+    if (agent.empty() || statusName.empty()) return 1;
+    if (!agents::specById(agent)) {
+        std::string displayName = nameArg.empty() ? agent : nameArg;
+        agentfiles::addCustomAgent(agent, displayName);
+    }
+    std::string session = sessionArg;
+    if (session.empty()) {
+        DWORD ppid = parentPid();
+        session = agent + "-" + std::to_string(ppid ? ppid : GetCurrentProcessId());
+    }
+    session = agents::fileNameOf(session);
+    if (session.empty()) return 1;
+
+    auto dir = agentfiles::recordsFolder();
+    if (dir.empty()) return 1;
+    auto file = dir + L"\\" + wide(session) + L".txt";
+
+    if (statusName == "end") {
+        DeleteFileW(file.c_str());
+        return 0;
+    }
+
+    agents::State incoming;
+    if (!agents::stateFrom(statusName, incoming)) return 1;
+
+    agents::Record record;
+    bool known = agents::parseRecord(readFile(file), record);
+    if (!known) record = {};
+    auto before = record.state;
+    record.state = incoming;
+    record.agent = agent;
+
+    std::wstring folder = folderArg;
+    if (folder.empty()) {
+        wchar_t cwd[MAX_PATH]{};
+        if (GetCurrentDirectoryW(MAX_PATH, cwd)) folder = cwd;
+    }
+    if (!folder.empty()) record.folder = agentfiles::utf8(folder);
+
+    if (!detail.empty()) record.detail = detail;
+    else if (record.state == agents::State::Done && record.state != before) record.detail.clear();
+
+    if (HWND w = typingWindow()) record.window = (unsigned long long)(UINT_PTR)w;
+    else if (!record.window) {
+        HWND console = GetConsoleWindow();
+        if (console) record.window = (unsigned long long)(UINT_PTR)console;
+    }
+
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    record.time = ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
+    if (!known || record.state != before || !record.since) record.since = record.time;
+
+    writeAtomic(file, agents::format(record));
+    return 0;
+}
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -102,13 +179,55 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         for (; *w; ++w) s += (char)(*w < 128 ? *w : '?');
         return s;
     };
-    if (args && argc >= 3 && !wcscmp(args[1], L"--hook")) {
+    if (!args || argc < 2) {
+        if (args) LocalFree(args);
+        return 0;
+    }
+
+    // Classic hook mode: --hook <state> [--agent <id>]
+    if (!wcscmp(args[1], L"--hook") && argc >= 3) {
         const agents::AgentSpec* spec = &agents::specOf(agents::Agent::Claude);
         for (int i = 3; i + 1 < argc; ++i)
             if (!wcscmp(args[i], L"--agent"))
                 if (auto found = agents::specById(ascii(args[i + 1]))) spec = found;
-        hook(ascii(args[2]), *spec);
+        int res = hook(ascii(args[2]), *spec);
+        LocalFree(args);
+        return res;
     }
-    if (args) LocalFree(args);
+
+    std::string command, state, agent = "custom", detail, session, name;
+    std::wstring folder;
+    for (int i = 1; i < argc; ++i) {
+        if (!wcscmp(args[i], L"report") || !wcscmp(args[i], L"--report")) command = "report";
+        else if (!wcscmp(args[i], L"add") || !wcscmp(args[i], L"--add")) command = "add";
+        else if (!wcscmp(args[i], L"remove") || !wcscmp(args[i], L"--remove")) command = "remove";
+        else if (!wcscmp(args[i], L"list") || !wcscmp(args[i], L"--list")) command = "list";
+        else if (!wcscmp(args[i], L"--status") && i + 1 < argc) state = ascii(args[++i]);
+        else if (!wcscmp(args[i], L"--agent") && i + 1 < argc) agent = ascii(args[++i]);
+        else if (!wcscmp(args[i], L"--detail") && i + 1 < argc) detail = agentfiles::utf8(args[++i]);
+        else if (!wcscmp(args[i], L"--session") && i + 1 < argc) session = ascii(args[++i]);
+        else if (!wcscmp(args[i], L"--folder") && i + 1 < argc) folder = args[++i];
+        else if (!wcscmp(args[i], L"--name") && i + 1 < argc) name = agentfiles::utf8(args[++i]);
+    }
+    LocalFree(args);
+
+    if (command == "add") {
+        agentfiles::addCustomAgent(agent, name.empty() ? agent : name);
+        return 0;
+    }
+    if (command == "remove") {
+        agentfiles::removeCustomAgent(agent);
+        return 0;
+    }
+    if (command == "list") {
+        auto list = agentfiles::readCustomAgents();
+        std::string out = "Custom agents:\n";
+        for (auto& a : list) out += "  " + a.id + "\t" + a.name + "\n";
+        print(out);
+        return 0;
+    }
+    if (command == "report" || !state.empty()) {
+        return reportDirect(agent, state, detail, session, folder, name);
+    }
     return 0;
 }

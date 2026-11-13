@@ -1,0 +1,1254 @@
+Finished 	已完成
+ ago	前
+Waiting for your answer	等待你的回答
+Thinking	思考中
+Ready for a task	可接受任务
+Asks: 	询问：
+Open	打开
+done	完成
+ready	就绪
+AI agents	AI 代理
+waiting: 	等待中：
+ session	 个会话
+ sessions	 个会话
+No sessions right now	当前没有会话
+Connect an agent below	请在下方连接代理
+Start a task in a connected agent: it shows here.	在已连接的代理中开始任务，即可在此显示。
+Then you see here what it does and when it needs you.	这里会显示它在做什么，以及何时需要你。
+No supported agent found on this PC	此电脑上未找到受支持的代理
+  connected	  已连接
+Disconnect	断开连接
+Connect	连接
+Could not change its settings file	无法修改其设置文件
+Codex asks once to trust the hooks: confirm in /hooks	Codex 会询问一次是否信任钩子：请在 /hooks 中确认
+Works for sessions started from now on	对之后启动的会话生效
+NotNow Shell — AI agents	NotNow Shell — AI 代理
+now	刚刚
+ min	分钟
+ h 	小时
+Windows could not start the Store app.\nError code: 0x%08lX	Windows 无法启动 Store 应用。\n错误代码：0x%08lX
+— Slide 	— 幻灯片 
+Microphone	麦克风
+Output device	输出设备
+Connecting…	正在连接…
+Disconnecting…	正在断开连接…
+No answer — switch it on	无响应 — 请打开设备
+Bluetooth is off	Bluetooth 已关闭
+Could not disconnect	无法断开连接
+Windows could not connect it	Windows 无法连接该设备
+Connected	已连接
+Paired	已配对
+Not connected	未连接
+Retry	重试
+No Bluetooth adapter found	未找到 Bluetooth 适配器
+No paired devices	没有已配对的设备
+Pinned	已固定
+Recent	最近
+ item	 项
+ items	 项
+Image 	图像
+ and 	 及另外 
+Nothing copied yet	尚未复制任何内容
+Nothing found	未找到任何内容
+Text, files and images you copy appear here.	你复制的文本、文件和图像会显示在这里。
+Clipboard	剪贴板
+Search	搜索
+Clear	清除
+NotNow Shell — clipboard	NotNow Shell — 剪贴板
+ more	个
+Could not launch: 	无法启动：
+Disconnect from %s?	要断开与 %s 的连接吗？
+Could not disconnect.	无法断开连接。
+This network could not be added.	无法添加此网络。
+Could not connect.	无法连接。
+Wi-Fi could not be switched. Use Windows settings.	无法切换 Wi-Fi。请使用 Windows 设置。
+No network adapter	没有网络适配器
+Windows hides networks: turn on location access in Settings → Privacy → Location	Windows 隐藏了网络：请在“设置”→“隐私”→“位置”中开启位置访问
+No networks found nearby	附近未找到网络
+Looking for networks…	正在查找网络…
+Saved	已保存
+Secured	已加密
+, build 	，版本
+NotNow Shell version	NotNow Shell 版本
+Monitor 	显示器
+ (main)	（主）
+scale 	缩放
+Hz	Hz
+Possible conflicts	可能的冲突
+None found	未发现
+Possible conflict	可能的冲突
+ (running)	（正在运行）
+Diagnostics	诊断
+The desktop folder was not found	未找到桌面文件夹
+Cannot make a temporary folder	无法创建临时文件夹
+Windows could not pack the files (tar.exe)	Windows 无法打包文件 (tar.exe)
+Cannot start the work	无法开始操作
+Keyboard	键盘
+NotNow Shell — keyboard	NotNow Shell — 键盘
+uninstall	卸载
+All	全部
+Programs	程序
+Games	游戏
+Files	文件
+Type a file or folder name	输入文件或文件夹名称
+Empty tab: right-click a program and add it here	标签页为空：右键单击程序并添加到此处
+OK	确定
+Type a name · Enter save · Esc cancel	输入名称 · Enter 保存 · Esc 取消
+No room for more tabs	没有更多空间放置标签页
+New tab · Ctrl+T	新建标签页 · Ctrl+T
+Terminal · Ctrl+Shift+T · right click: as administrator	终端 · Ctrl+Shift+T · 右键：以管理员身份运行
+Settings · Ctrl+,	设置 · Ctrl+,
+Lock, sleep, restart, shut down · Ctrl+P	锁定、睡眠、重启、关机 · Ctrl+P
+Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close	Enter 打开 · Ctrl+Enter 文件夹 · Alt+Enter 路径 · Esc 关闭
+Enter copies the result · Esc close	Enter 复制结果 · Esc 关闭
+Enter saves the note · Esc close	Enter 保存笔记 · Esc 关闭
+Enter opens the notes file · Esc close	Enter 打开笔记文件 · Esc 关闭
+? web search · c text in files · Tab category · Esc close	? 网页搜索 · c 文件内文本 · Tab 类别 · Esc 关闭
+NotNow setting	NotNow 设置
+Screenshot or screen recording	截图或屏幕录制
+Search apps and files	搜索应用和文件
+Search apps	搜索应用
+Pinned · 	已固定 ·
+Hidden · 	已隐藏 ·
+Search the web for 	在网上搜索：
+Web search · Enter opens the browser	网页搜索 · Enter 打开浏览器
+ · Enter copies the result	 · Enter 复制结果
+Calculator	计算器
+Percentage	百分比
+Date	日期
+Emoji	表情符号
+Save note: 	保存笔记：
+Notes · Enter adds it to the notes file in Documents	笔记 · Enter 添加到“文档”中的笔记文件
+Open the notes file	打开笔记文件
+Notes · Enter opens it	笔记 · Enter 打开
+Searching file contents…	正在搜索文件内容…
+Nothing found in file contents	文件内容中未找到任何内容
+Text files in your folders · c text	你文件夹中的文本文件 · c 文本
+Type text to look for inside files	输入要在文件中查找的文本
+c text · text files in your folders	c 文本 · 你文件夹中的文本文件
+Open terminal	打开终端
+Run as administrator	以管理员身份运行
+NotNow Shell settings (panel, windows, keys)	NotNow Shell 设置（面板、窗口、按键）
+Windows settings (network, display, accounts)	Windows 设置（网络、显示、账户）
+New tab: no room for more tabs	新建标签页：没有更多空间
+New tab (Ctrl+T)	新建标签页 (Ctrl+T)
+Terminal (Ctrl+Shift+T)	终端 (Ctrl+Shift+T)
+Settings (Ctrl+,)	设置 (Ctrl+,)
+Power (Ctrl+P)	电源 (Ctrl+P)
+of 	/
+emoji 	表情
+note 	笔记
+Programs and shortcuts	程序和快捷方式
+All files	所有文件
+Add application	添加应用
+New tab	新标签页
+ (at most 	（最多
+ tabs fit)	个标签页）
+New tab «	新标签页“
+Rename (or double-click)	重命名（或双击）
+Move left	左移
+Move right	右移
+Delete tab	删除标签页
+Hide tab	隐藏标签页
+Bring back standard tabs	恢复标准标签页
+Copy result	复制结果
+Open in browser	在浏览器中打开
+Copy URL	复制链接
+Show in folder	在文件夹中显示
+Copy path	复制路径
+Unpin from the top	从顶部取消固定
+Pin to the top	固定到顶部
+Unpin from the panel	从面板取消固定
+Pin to the panel	固定到面板
+Show in the list	在列表中显示
+Hide from the list	从列表中隐藏
+Open file location	打开文件位置
+Remove from tab «	从标签页“移除
+Add to tab «	添加到标签页“
+Add to a new tab	添加到新标签页
+Remove from the list	从列表中移除
+Add application…	添加应用…
+NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell 连续多次意外退出。是否以安全模式启动（不使用键盘和鼠标钩子，不改动资源管理器的任务栏，不平铺窗口）？10 秒后将自动进入安全模式。
+Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	资源管理器仍在运行。请使用并行预览模式，或在以 NotNow Shell 作为外壳登录后启动 --shell。
+Module failed to start: 	模块启动失败：
+. Check that the matching DLL is beside NotNow.exe.	。请检查对应的 DLL 是否位于 NotNow.exe 旁边。
+No microphone found	未找到麦克风
+Sound	声音
+Input	输入
+Could not switch the microphone.	无法切换麦克风。
+Open Windows sound settings	打开 Windows 声音设置
+Microphone: 	麦克风：
+, off	，已关闭
+, muted	，已静音
+Arrow keys change the volume, M mutes	方向键调节音量，M 静音
+Mute or unmute	静音或取消静音
+Welcome to NotNow Shell	欢迎使用 NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	一个顺应你习惯的外壳：窗口自动就位，所需功能一键即达。
+Start typing and find anything: programs, files and settings.	开始输入，即可找到程序、文件和设置。
+Panel	面板
+Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	你的面板，你做主。可移动、拉伸、隐藏部分内容，随意编辑。
+Right-click → Edit panel	右键单击 → 编辑面板
+Themes	主题
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	一键换色：使用现成主题或壁纸颜色。
+Settings → Appearance	设置 → 外观
+Always at hand	随手可得
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	快速预览：选中文件按空格即可查看。\n截图工具：截图、GIF 和屏幕录制。\n剪贴板：你复制的所有内容，按 Win+V 打开。
+Find and start anything	查找并启动任何内容
+WHAT NOTNOW CAN DO	NOTNOW 能做什么
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	本指南不会改动你的文件或窗口。可从面板菜单或“设置”的“关于”中再次打开。
+What's new	新增功能
+Nothing new yet.	暂无新内容。
+VERSION 	版本
+GESTURES	手势
+KEYS	按键
+SETTINGS	设置
+All settings of this section…	此部分的所有设置…
+Start	开始
+Next: 	下一步：
+Done	完成
+Close	关闭
+Start tiling	开启平铺
+All settings…	所有设置…
+on	开
+off	关
+Material (wallpaper)	Material（取自壁纸）
+Could not save the setting. Check access to the settings folder.	无法保存设置。请检查设置文件夹的访问权限。
+Changes apply at once.	更改将立即生效。
+Find a feature	查找功能
+NotNow Shell · getting started	NotNow Shell · 快速入门
+All settings	所有设置
+en	zh-CN
+en-	zh-
+Video	视频
+NEW	新
+WINDOWS	窗口
+PANEL AND LAUNCH	面板与启动
+TOOLS	工具
+Tiling	窗口平铺
+Windows arrange themselves and never cover each other.	窗口自动排列，互不遮挡。
+Normally every window has to be dragged and resized by hand. With tiling a new window takes a free spot and the others make room, so everything stays in view. Close a window and the rest grow back.	通常每个窗口都要手动拖动和调整大小。启用平铺后，新窗口会占据空位，其他窗口自动让出空间，所有内容一目了然。关闭窗口后，其余窗口会重新扩展。
+Open a program: its window takes its place by itself.	打开程序：其窗口会自动就位。
+Turn tiling on or off	开启或关闭平铺
+Next layout	下一个布局
+Focus the next or previous window	聚焦下一个或上一个窗口
+Make the main window wider or narrower	加宽或收窄主窗口
+Arrange windows automatically.	自动排列窗口。
+How windows share the screen: a main window and a stack, a grid, columns and more.	窗口如何分配屏幕：主窗口加堆叠、网格、分栏等。
+Space between windows, in pixels.	窗口间距，单位为像素。
+A coloured frame around the window you work in.	在当前工作窗口周围显示彩色边框。
+Windows glide to their places or jump.	窗口平滑滑入位置或直接跳转。
+Workspaces	工作区
+A separate set of windows for every task.	每项任务一组独立窗口。
+Workspaces are separate groups of windows on the same screen. Keep mail and chat on one, work on another, and switch with one key press. Nothing is closed: windows wait on their workspace until you come back. The same keys work with the numbers 1 to 9.	工作区是同一屏幕上相互独立的窗口组。可将邮件和聊天放在一个工作区，工作放在另一个，按一个键即可切换。不会关闭任何内容：窗口会留在各自的工作区中，等你回来。相同的按键也适用于数字 1 到 9。
+Click a number on the panel, or scroll the wheel over it.	单击面板上的数字，或在其上滚动鼠标滚轮。
+Go to workspace 2	转到工作区 2
+Send the window to workspace 2	将窗口移到工作区 2
+How many workspaces there are, 1 to 9.	工作区数量，1 到 9。
+Scrolling the wheel over the panel switches workspaces.	在面板上滚动滚轮可切换工作区。
+Keep on top	置顶
+A window that never hides behind the others.	始终不会被其他窗口遮挡的窗口。
+Pin a small window, such as a video, notes or a calculator, and it stays above everything on every workspace. A floating window moves and resizes freely, and tiling leaves it alone. Press the key again to let it go.	固定一个小窗口，例如视频、笔记或计算器，它会在每个工作区中始终显示在最上层。浮动窗口可自由移动和调整大小，平铺不会影响它。再次按键即可取消。
+Keep the window on top	将窗口置顶
+Make the window float	使窗口浮动
+Show or hide the scratchpad	显示或隐藏便笺窗口
+Games and fullscreen programs stay out of tiling.	游戏和全屏程序不参与平铺。
+Dragging windows	拖动窗口
+Move a window with the mouse and it finds its place.	用鼠标移动窗口，它会自动找到位置。
+Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	拖动平铺窗口的标题栏：高亮会显示它将落下的位置，松开后与该窗口互换。将浮动窗口拖到屏幕边缘，它会在那里加入布局。
+Drag a tiled window onto another one: they swap places.	将平铺窗口拖到另一个窗口上：二者互换位置。
+Drag a floating window to a screen edge: it joins the layout.	将浮动窗口拖到屏幕边缘：它会加入布局。
+Highlight the place a dragged window would take.	高亮显示被拖动窗口将占据的位置。
+Overview	概览
+Every workspace and window on one screen.	所有工作区和窗口一屏尽览。
+Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	按下概览键，每个工作区会显示为一个面板，并带有其窗口的实时画面，包括其他工作区中隐藏的窗口。单击窗口可直接切换到它，或将其拖到另一个面板以移动过去。按 Esc 关闭概览。
+Click a window to go to it; middle click closes it.	单击窗口可切换到它；中键单击可关闭它。
+Drag a window onto another panel to move it there.	将窗口拖到另一个面板可将其移到那里。
+Show all windows at once	同时显示所有窗口
+Appearance	外观
+Theme, window style and panel look in one click.	一键设置主题、窗口样式和面板外观。
+Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	选择颜色主题，或更改窗口和面板的外观。在“设置”中可浏览完整图库并创建自定义主题。
+Press "All settings of the section" for theme gallery.	点击“此部分的所有设置”查看主题图库。
+Open the settings	打开设置
+Colour theme of the shell.	外壳的颜色主题。
+Font for interface and menus.	界面和菜单的字体。
+Round, slightly round or square corners of windows.	窗口的圆角、小圆角或直角。
+Windows not in front let the wallpaper through (100 = solid).	非前台窗口透出壁纸（100 为不透明）。
+Programs, workspaces, tray and clock in one bar.	程序、工作区、托盘和时钟集于一栏。
+The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	面板显示正在运行和已固定的程序、工作区以及托盘。将鼠标指向程序按钮可查看其窗口的实时预览；同一程序的多个窗口可共用一个按钮。按钮下方的细条表示程序正忙。面板可按你的喜好定制：大小、圆角、透明度、屏幕边缘以及其上的每个部分都可更改。
+Point at a button: a preview of the window opens above it.	指向按钮：其上方会显示窗口预览。
+Click the button of the active window to minimize it.	单击活动窗口的按钮可将其最小化。
+Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	右键单击面板空白处并选择“编辑面板”：可拖动各部分，更改外观、屏幕边缘和显示内容。
+Point at a button to see the window.	指向按钮即可查看窗口。
+Windows of one program share a single button.	同一程序的窗口共用一个按钮。
+A click on the button of the active window minimizes it.	单击活动窗口的按钮会将其最小化。
+Show the windows of every workspace on the panel.	在面板上显示所有工作区的窗口。
+Shortcuts with digits 1…9 press the first nine buttons of the panel.	带数字 1…9 的快捷键对应面板上的前九个按钮。
+One search box for programs, files and sums.	一个搜索框，搜程序、搜文件、算算式。
+Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	按下搜索键，输入几个字母，再按 Enter。它能查找程序、文件和设置，还能做算术运算。无需再翻找菜单。
+Open search	打开搜索
+Run a command from search	从搜索中运行命令
+Open the clipboard history	打开剪贴板历史记录
+Find files on your disks by name.	按名称查找磁盘上的文件。
+Type a sum and search gives the answer.	输入算式，搜索会给出结果。
+Find apps from the Microsoft Store too.	同时查找 Microsoft Store 中的应用。
+Remember what you start and offer it first.	记住你启动的内容并优先推荐。
+How many results the list shows.	列表显示的结果数量。
+Quick settings	快速设置
+Wi-Fi, sound, night light and notifications at hand.	Wi-Fi、声音、夜间模式和通知触手可及。
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	一张小卡片，集中常用开关：Wi-Fi、Bluetooth、夜间模式、勿扰模式和屏幕键盘。通知中心会保留程序发来的消息，不会丢失。
+Open quick settings	打开快速设置
+Open the notification center	打开通知中心
+Notifications of programs appear as a card near the panel.	程序通知会以卡片形式显示在面板附近。
+The standard Windows banner is not shown.	不显示标准的 Windows 横幅。
+A player card with the track that is playing.	显示正在播放曲目的播放器卡片。
+Screenshots and recording	截图和录制
+A picture, a GIF or a video of any part of the screen.	对屏幕任意部分截图，或录制 GIF 或视频。
+NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	NotNow 的截图工具比 Windows 自带的功能更多：可直接在屏幕上用箭头、方框、画笔或模糊来标注，然后复制、保存，或固定在窗口上方。“GIF”和“视频”按钮会录制所选区域：一键生成适合聊天的 GIF，或录制带电脑声音（也可带麦克风）的视频。第二个按键 PrintScreen 在游戏中也能使用。默认情况下这些按键归 Windows 工具所有；可在下方开启 NotNow 的截图功能。
+Select an area with the mouse, then pick a tool on the bar under it.	用鼠标框选区域，然后在其下方的工具栏中选择工具。
+Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	点击“GIF”或“视频”：3 秒后开始录制。点击计时器停止；文件保存在“视频”下的 Recordings 文件夹。
+Screenshot (once switched on below)	截图（在下方开启后）
+Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S 和 PrintScreen 将打开 NotNow 的工具，而不是 Windows 的工具。
+What plays on the computer is recorded with the video.	电脑播放的声音会随视频一起录制。
+Your voice is recorded with the video too.	你的声音也会随视频一起录制。
+On-screen keyboard	屏幕键盘
+Type with the mouse or a touch screen.	用鼠标或触摸屏输入。
+A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	带英文和俄文布局的小键盘停留在屏幕上，不会抢走你正在输入的程序的焦点。可从快速设置中打开，拖到任意位置，并通过边缘调整大小。
+Paste something you copied a while ago.	粘贴你之前复制的内容。
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	你复制的所有内容都会被记住，可打开列表，选择较早的文本或图片并粘贴。从密码管理器复制的密码绝不会被保存。默认情况下，历史记录仅保存在内存中，退出后即消失；你可以让它保存在磁盘上，或将其关闭。
+NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow 保存历史记录，并通过其快捷键打开（“按键”页）。
+Keep the history on the disk after you quit.	退出后在磁盘上保留历史记录。
+How many entries are kept.	保留的条目数量。
+Entries older than this many days are deleted.	超过此天数的条目将被删除。
+Welcome	欢迎
+Dark	深色
+Light	浅色
+From wallpaper	取自壁纸
+NotNow replaced the taskbar	NotNow 已替换任务栏
+Windows itself is untouched. Three things work differently now:	Windows 本身未被改动。现在有三处不同：
+The Windows taskbar is hidden; the NotNow panel is at the top	Windows 任务栏已隐藏；NotNow 面板位于顶部
+The Win key opens the search for programs and files	Win 键用于打开程序和文件搜索
+Windows take their places side by side by themselves	窗口会自动并排就位
+Take everything back	全部还原
+at any moment, or right-click the panel and choose 	，随时可以，或右键单击面板并选择
+Choose a look	选择外观
+The panel behind this window changes at once. You can pick another one at any time.	此窗口后面的面板会立即变化。你随时可以更换。
+More themes (%s) are in Settings, Appearance.	更多主题 (%s) 位于“设置”→“外观”。
+How should windows be arranged?	窗口应如何排列？
+NotNow can put every new window next to the others, so nothing is hidden behind anything.	NotNow 可将每个新窗口放在其他窗口旁边，这样不会有窗口被遮住。
+Automatically	自动
+As in Windows	与 Windows 相同
+Windows share the screen. Recommended	窗口自动分配屏幕。推荐
+I move and resize windows myself	我自己移动并调整窗口大小
+Switch it later with	之后可通过以下方式切换：
+The main key	主键
+Every NotNow shortcut starts with it.	所有 NotNow 快捷键都以它开头。
+Recommended. Short shortcuts: Win + Space opens the search.	推荐。快捷键较短：Win + Space 打开搜索。
+Nothing is taken from Windows; the shortcuts are longer.	不占用 Windows 的任何快捷键；快捷键较长。
+It worked. Esc closes the search.	成功了。按 Esc 关闭搜索。
+Try it now: press	现在试试：按
+This step can be skipped.	此步骤可以跳过。
+All set	一切就绪
+Three things to start with:	先从这三件事开始：
+find and start anything	查找并启动任何内容
+go to another desktop	切换到另一个桌面
+see every window at once	同时查看所有窗口
+Start NotNow together with Windows	随 Windows 启动 NotNow
+Open the guide to everything  ›	打开完整指南  ›
+Settings and this guide: right-click the panel.	设置和本指南：右键单击面板。
+Skip	跳过
+Back	上一步
+Next	下一步
+Windows and workspaces	窗口和工作区
+ window	 个窗口
+ windows	 个窗口
+Empty	空
+Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	单击：切换 · 拖动：移到其他工作区 · 中键：关闭 · 1–9：工作区 · Esc：关闭
+NotNow Shell — overview	NotNow Shell — 概览
+Tray icons	托盘图标
+hidden	已隐藏
+Off	关
+Hidden on this screen: click to change	在此屏幕上已隐藏：单击可更改
+More	更多
+Cancel	取消
+TILE	平铺
+FREE	自由
+Ln	语言
+Net	网络
+Spd	网速
+Vol	音量
+Bat	电量
+Qck	快捷
+CPU	CPU
+Could not save	无法保存
+Pictures	图片
+Picture for the logo	徽标图片
+Calendar and notifications	日历和通知
+Tiling is on. Click to pause	平铺已开启。单击可暂停
+Windows are free. Click to tile them	窗口为自由状态。单击可平铺
+Keyboard layout	键盘布局
+Network	网络
+Network speed	网络速度
+Battery	电池
+System load	系统负载
+Exit safe mode (restart)	退出安全模式（重启）
+Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	安全模式下不使用键盘钩子，不更改任务栏，不接管托盘，也不平铺窗口
+Logo	徽标
+Windows	窗口
+Tiling badge	平铺标记
+Clock	时钟
+Window title	窗口标题
+File Explorer	文件资源管理器
+Show desktop	显示桌面
+Restart NotNow	重启 NotNow
+Edit panel	编辑面板
+Restart in safe mode	以安全模式重启
+Recovery	恢复
+Select block	选择区块
+Workspace 	工作区
+Toggle tiling	切换平铺
+Remove divider	删除分隔符
+Unpin from panel	从面板取消固定
+Add a divider after	在其后添加分隔符
+Back to the window strip	放回窗口栏
+Make a separate island	设为独立区块
+Always on top	始终置顶
+Why is it here?	为什么在这里？
+New window	新建窗口
+Pin to panel	固定到面板
+today at 	今天
+The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	此 7-Zip 压缩包的文件列表采用了无法读取的头结构，因此不予显示。
+folder	个文件夹
+folders	个文件夹
+The file is empty.	文件为空。
+The file is not available.	文件不可用。
+This picture can't be shown.	无法显示此图片。
++ lines	+ 行
+ lines	 行
+This PDF can't be shown (it may be protected).	无法显示此 PDF（可能受保护）。
+ pages	页
+No text could be read from this document.	无法从此文档读取文本。
+The contents of this archive can't be listed.	无法列出此压缩包的内容。
+There is no preview for this file.	此文件没有预览。
+Windows can't play this file here. Enter opens it in your player.	Windows 无法在此播放该文件。按 Enter 在播放器中打开。
+… the first 64 KB are shown	…仅显示前 64 KB
+The folder is empty.	文件夹为空。
+Loading…	正在加载…
+NotNow Shell — preview	NotNow Shell — 预览
+Folder	文件夹
+Text	文本
+Log	日志
+Icon	图标
+File	文件
+file	个文件
+files	个文件
+Power saver	最佳能效
+Balanced	平衡
+Better performance	较佳性能
+Best performance	最佳性能
+Landscape	横向
+Portrait	纵向
+Landscape (flipped)	横向(翻转)
+Portrait (flipped)	纵向(翻转)
+Monitors	显示器
+Night light	夜间模式
+Colour filter	颜色滤镜
+Built-in display	内置显示器
+Display	显示
+Grey	灰度
+Invert	反色
+None	无
+Night, filter	夜间、滤镜
+Night light on	夜间模式已开
+Filter: 	滤镜：
+Monitors, colour	显示器和颜色
+No adapter	无适配器
+On	开
+Airplane mode	飞行模式
+Unavailable	不可用
+Do not disturb	勿扰模式
+Power mode	电源模式
+Project	投影
+ display	 个显示器
+Focus	专注
+ min left	分钟剩余
+Theme	主题
+ h	小时
+ d	天
+Primary	主
+Resolution	分辨率
+Refresh rate	刷新率
+Scale	缩放
+Orientation	方向
+ Hz	 Hz
+In Windows settings	在 Windows 设置中
+SDR brightness	SDR 亮度
+all screens	所有屏幕
+With HDR on, Windows may apply a filter to some screens only.	开启 HDR 后，Windows 可能只对部分屏幕应用滤镜。
+Keep these display settings?	保留这些显示设置吗？
+ s	 秒
+Keep	保留
+Revert	还原
+Brightness unavailable	亮度不可用
+Add device	添加设备
+Windows display settings	Windows 显示设置
+Nothing is playing	未播放任何内容
+Clear all	全部清除
+No notifications	没有通知
+Show	显示
+Volume	音量
+Brightness	亮度
+PC screen only	仅电脑屏幕
+Duplicate	复制
+Extend	扩展
+Second screen only	仅第二屏幕
+  (recommended)	  （推荐）
+NotNow Shell — quick settings	NotNow Shell — 快速设置
+NotNow Shell — now playing	NotNow Shell — 正在播放
+NotNow Shell — notifications	NotNow Shell — 通知
+Uninstall 	卸载
+The installer is damaged	安装程序已损坏
+Download it again.	请重新下载。
+Folder: 	文件夹：
+Install 	安装
+Install	安装
+Start with Windows	随 Windows 启动
+NotNow Shell is still running	NotNow Shell 仍在运行
+Close it and run the installer again.	请将其关闭，然后重新运行安装程序。
+Could not write a file	无法写入文件
+Tiling shell next to Explorer	与资源管理器并行的平铺外壳
+Remove NotNow Shell	删除 NotNow Shell
+Installation complete	安装完成
+Finish	完成
+Launch NotNow Shell	启动 NotNow Shell
+Remove 	删除
+The program and its settings will be removed.	程序及其设置将被删除。
+Remove	删除
+Close it and try again.	请将其关闭，然后重试。
+ is removed	已删除
+Could not remove everything	无法删除所有内容
+Shelf	暂存架
+Drop files here	将文件拖放到此处
+Drag all	全部拖出
+The files stay where they are	文件仍保留在原位置
+Drag a row into any program	将一行拖入任意程序
+NotNow Shell — shelf	NotNow Shell — 暂存架
+ file	 个文件
+ files	 个文件
+NotNow Shell — pinned picture	NotNow Shell — 已固定的图片
+Frame	方框
+Arrow	箭头
+Blur	模糊
+Pen	画笔
+Pin	固定
+Save	保存
+Copy	复制
+Drag to select an area  ·  F whole screen  ·  Esc cancel	拖动选择区域  ·  F 全屏  ·  Esc 取消
+Recording starts in 	录制将在以下时间后开始：
+Stop	停止
+Saving…	正在保存…
+No video encoder — try GIF	没有视频编码器 — 请尝试 GIF
+Could not record	无法录制
+NotNow Shell — recording	NotNow Shell — 录制
+Select a larger area to record	请选择更大的录制区域
+Saved: 	已保存：
+Couldn't save the picture	无法保存图片
+NotNow Shell — screenshot	NotNow Shell — 截图
+Apps	应用
+AI	AI
+System	系统
+NotNow Shell action	NotNow Shell 操作
+Store app	Store 应用
+Link	链接
+Application	应用程序
+Game	游戏
+Power	电源
+NotNow Shell Settings	NotNow Shell 设置
+Windows Settings	Windows 设置
+Windows setting	Windows 设置
+Nothing here	这里没有内容
+Indexing Start menu…	正在为“开始”菜单建立索引…
+Type to search	输入以搜索
+Run “%s”  —  Enter	运行“%s”  —  Enter
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ 选择   Enter 打开   Tab 类别   F5 刷新   Esc 关闭
+No app is playing sound	没有应用正在播放声音
+System sounds	系统声音
+Sound settings	声音设置
+Output device unavailable	输出设备不可用
+NotNow Shell — sound	NotNow Shell — 声音
+Launch application	启动应用
+Pause tiling	暂停平铺
+Enable tiling	启用平铺
+Layout	布局
+Master / stack	主窗口 / 堆叠
+Grid	网格
+Columns	分栏
+Monocle	单窗口
+File manager	文件管理器
+Power settings	电源设置
+NotNow Shell settings	NotNow Shell 设置
+Restore Windows Explorer & Exit	还原 Windows 资源管理器并退出
+Exit NotNow	退出 NotNow
+Activate	激活
+Minimize	最小化
+Move to workspace	移到工作区
+Workspace %s	工作区 %s
+NotNow Shell — network	NotNow Shell — 网络
+NotNow Shell — power	NotNow Shell — 电源
+Actions	操作
+Running on mains power	使用交流电源
+Running on battery	使用电池供电
+Power source unknown	电源未知
+Power information unavailable.	电源信息不可用。
+Battery charge: %s %	电池电量：%s %
+Lock	锁定
+Sleep	睡眠
+Restart	重启
+Shut down	关机
+Sign out	注销
+Lock this computer?	要锁定此计算机吗？
+Put the computer to sleep?	要让计算机进入睡眠状态吗？
+Restart the computer? Save your open documents.	要重启计算机吗？请保存已打开的文档。
+Shut down the computer? Save your open documents.	要关闭计算机吗？请保存已打开的文档。
+Sign out? Save your open documents.	要注销吗？请保存已打开的文档。
+Windows did not allow the action. Applications are not closed by force.	Windows 不允许此操作。应用不会被强制关闭。
+Confirm	确认
+Refresh	刷新
+Windows settings	Windows 设置
+Could not read the network interfaces.	无法读取网络接口。
+Network adapter	网络适配器
+No connection	无连接
+No network interfaces found.	未找到网络接口。
+Restart now?	现在重启吗？
+Shut down now?	现在关机吗？
+Sign out now?	现在注销吗？
+Sound: %s	声音：%s
+Sound muted	声音已静音
+Sound device unavailable	声音设备不可用
+Hidden icons	隐藏的图标
+NotNow Shell — settings	NotNow Shell — 设置
+Settings	设置
+Check the values	请检查这些值
+Height: 28–90; gaps: 0–100; master: 20–80%; workspaces: 1–9.	高度：28–90；间距：0–100；主窗口：20–80%；工作区：1–9。
+Check shortcuts, for example Mod+Space or Ctrl+Alt+F2. Mod follows the modifier selected in the configuration. Shortcuts must not conflict with one another, the emergency shortcut, settings, window switching or workspaces.	请检查快捷键，例如 Mod+Space 或 Ctrl+Alt+F2。Mod 对应配置中选定的修饰键。快捷键不得相互冲突，也不得与紧急快捷键、设置、窗口切换或工作区快捷键冲突。
+Could not write the configuration. The original INI is unchanged.	无法写入配置。原 INI 文件未更改。
+Could not back up the INI. Settings are unchanged.	无法备份 INI。设置未更改。
+Could not prepare a temporary INI. Settings are unchanged.	无法准备临时 INI。设置未更改。
+Could not replace the INI. Original settings are unchanged; check file access.	无法替换 INI。原设置未更改；请检查文件访问权限。
+Colour theme	颜色主题
+Keep current theme	保持当前主题
+Panel position	面板位置
+Top	顶部
+Bottom	底部
+Left	左侧
+Right	右侧
+Panel height	面板高度
+Window gaps	窗口间距
+Master window, %	主窗口占比，%
+SHORTCUTS AND APPS	快捷键和应用
+Floating window	浮动窗口
+BEHAVIOUR	行为
+Wheel switches workspaces	滚轮切换工作区
+Middle click closes a task (off: opens a new window)	中键关闭任务
+Launch history	启动历史记录
+LOADABLE MODULES	可加载模块
+NOTE	笔记
+Disabling the Settings module also removes this window. Re-enable it in the INI. Explorer is unchanged.	禁用“设置”模块也会移除此窗口。可通过 INI 文件重新启用。资源管理器保持不变。
+Apply	应用
+Windows and tiling	窗口与平铺
+Shortcuts	快捷键
+Panel and modules	面板与模块
+Tray icons & notifications	托盘图标与通知
+Language	语言
+Background (hex)	背景颜色 (hex)
+Foreground (hex)	文本颜色 (hex)
+Accent (hex)	强调色 (hex)
+Muted text (hex)	弱化文本颜色 (hex)
+Font	字体
+Panel opacity, %	面板不透明度，%
+Popup opacity, %	弹窗不透明度，%
+Search window opacity, %	搜索窗口不透明度，%
+Automatic tiling	自动平铺
+Float games	游戏保持浮动
+Minimize borderless games on focus loss	无边框游戏失去焦点时最小化
+Main modifier	主修饰键
+Next window	下一个窗口
+Previous window	上一个窗口
+Grow master	增大主窗口
+Shrink master	缩小主窗口
+Emergency exit	紧急退出
+Panel margin	面板边距
+Panel radius	面板圆角半径
+Collapse icons	折叠图标
+Take over Explorer notification area	接管资源管理器通知区域
+Pinned icons (comma-separated)	固定图标（以逗号分隔）
+AI programs (semicolon-separated)	AI 程序（以分号分隔）
+Games (semicolon-separated)	游戏（以分号分隔）
+Include Store apps	包含 Store 应用
+Window width	窗口宽度
+Visible results	可见结果数量
+Refresh interval, seconds	刷新间隔（秒）
+Search files and folders	搜索文件和文件夹
+Indexed drives, e.g. C:;D: (empty = all)	索引驱动器，例如 C:;D:（留空 = 全部）
+Folders left out of the file index (names, semicolon-separated)	排除在文件索引外的文件夹（名称以分号分隔）
+Web search address (%s = the query)	网页搜索地址（%s = 查询关键词）
+Calculator and unit converter	计算器与单位转换器
+Read the NTFS file table for a fast file index (asks for administrator rights)	读取 NTFS 文件表以实现快速文件索引（需要管理员权限）
+Folders for content search (semicolon-separated; empty = your user folder)	内容搜索文件夹（以分号分隔；留空 = 你的用户文件夹）
+Notifications and calendar	通知与日历
+Window overview	窗口概览
+Follow Windows	跟随 Windows
+English	英语
+Russian	俄语
+Enabled	已启用
+Disabled	已禁用
+Not set	未设置
+Type a value · Enter finishes editing	输入数值 · 按 Enter 完成编辑
+Press a shortcut · Esc cancels	按下快捷键 · 按 Esc 取消
+Invalid value — not saved. Check range, hex or shortcut conflicts.	无效值 — 未保存。请检查范围、十六进制格式或快捷键冲突。
+Could not save. Changes were rolled back; check file access.	无法保存。更改已回滚；请检查文件访问权限。
+Changes save automatically · Esc returns to apps	更改会自动保存 · 按 Esc 返回应用程序
+↑ ↓ select · Enter open · Tab section · Ctrl+1…7	↑ ↓ 选择 · Enter 打开 · Tab 分区 · Ctrl+1…7
+Enter toggles a module · ← → changes its order · right-side arrows move it	Enter 开关模块 · ← → 调整顺序 · 右侧箭头用于移动
+The panel and search must stay enabled: they hold the settings and every control.	面板和搜索必须保持启用：它们包含所有设置和控件。
+Forward	前进
+Smart tiling	智能平铺
+Comfortable width, px	舒适宽度，px
+Comfortable height, px	舒适高度，px
+Undo layout change	撤消布局更改
+Return to tiling	恢复平铺
+Focus window	聚焦窗口
+Swap window	交换窗口
+There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.	没有足够的空间放置此窗口，它仍保持浮动状态。请关闭其他窗口或在“设置”中调整最小舒适尺寸。
+This application did not accept its tiled size. The window remains floating and usable.	此应用程序不接受平铺尺寸。窗口仍保持浮动状态并可正常使用。
+This arrangement cannot fit the windows. Your previous layout has been kept.	无法按此方案排列窗口。已保留先前的布局。
+Retry tiling	重新平铺
+Not enough room	空间不足
+Edge: insert  ·  Center: swap	边缘：插入  ·  中央：交换
+Move to this display	移至此显示器
+Tiling preset	平铺预设
+Custom settings	自定义设置
+Comfortable	适中
+Compact	紧凑
+Spacious	宽松
+New window split	新窗口分割方式
+Side by side	左右并排
+Top and bottom	上下并排
+Only these apps (.exe; .exe)	仅限这些应用 (.exe; .exe)
+Excluded apps (.exe; .exe)	排除的应用 (.exe; .exe)
+Reset section	重置该分区
+Only this section will return to its defaults.	仅此分区将恢复为默认值。
+Focus left	聚焦左侧窗口
+Focus right	聚焦右侧窗口
+Focus above	聚焦上方窗口
+Focus below	聚焦下方窗口
+Swap left	向左交换
+Swap right	向右交换
+Swap above	向上交换
+Swap below	向下交换
+Press a shortcut · Delete disables · Esc cancels	按下快捷键 · 按 Delete 禁用 · 按 Esc 取消
+Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.	部分可选快捷键不可用或不安全。请在“设置”中选择其他组合。普通输入键从不单独注册。
+Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back	方向键：编辑 · Enter：打开 · Ctrl+R：重置该分区 · Esc：返回
+Adapt to window shape	自适应窗口形状
+Active window border	活动窗口边框
+Border width, px	边框宽度，px
+Motion	动画效果
+Follow system	跟随系统
+This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	此撤消操作还会影响另一个工作区。请先撤消其较新的更改。如果其历史记录已过期，则无法再撤消此转移。
+Got it	知道了
+Change	更改
+Smart layout templates (experimental)	智能布局模板（实验性）
+Save this workspace layout	保存此工作区布局
+Restore this workspace layout	恢复此工作区布局
+Panel menu / search · apps only, no documents	面板菜单 / 搜索 · 仅应用，不包含文档
+Workspace layout saved. The template contains app identities and splits, not document names.	工作区布局已保存。模板仅包含应用标识和分割方式，不含文档名称。
+Workspace layout restored. Undo is available from the panel menu.	工作区布局已恢复。可通过面板菜单撤消。
+Could not save the layout file. The live layout is unchanged; the previous template remains in the file or its .bak backup.	无法保存布局文件。当前布局未更改；旧模板仍保留在文件或其 .bak 备份中。
+The layout cannot be matched safely. Open the saved apps, avoid duplicate windows of the same app/class, and connect the saved monitors. No windows were moved.	无法安全匹配此布局。请打开保存的应用，避免同一应用/类的重复窗口，并连接保存的显示器。没有窗口被移动。
+The saved layout does not fit current window limits or monitors. The live layout was not changed.	保存的布局不符合当前窗口限制或显示器配置。当前布局未更改。
+No valid layout is saved for this workspace. Save a new template first.	此工作区未保存有效布局。请先保存新模板。
+Ribbon (experimental)	功能区/胶卷（实验性）
+Ribbon column width, %	功能区列宽，%
+Previous ribbon window	功能区上一个窗口
+Next ribbon window	功能区下一个窗口
+Undo ribbon change	撤消功能区更改
+Off-view windows are minimized, not moved off-screen. Select one on the panel to bring it back.	视野之外的窗口会被最小化，而非移出屏幕。在面板上选择该窗口即可将其恢复。
+This window could not be minimized or restored safely. It remains available outside the ribbon. Use its task menu to try again.	无法安全最小化或恢复此窗口。它仍可在功能区外部使用。请使用其任务菜单重试。
+Window groups (experimental)	窗口分组（实验性）
+This window could not be minimized or restored safely. It remains available outside its group.	无法安全最小化或恢复此窗口。它仍可在其分组外部使用。
+These windows cannot be grouped here. Check their workspace, monitor and minimum sizes. The layout was not changed.	无法在此处将这些窗口分组。请检查它们的工作区、显示器和最小尺寸。布局未更改。
+Previous tab	上一个标签页
+Next tab	下一个标签页
+All tabs	所有标签页
+Detach tab	分离标签页
+Ungroup windows	解散窗口组
+Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.	方向键选择标签页。右键单击可分离或撤消。手动最小化的窗口可通过任务面板恢复。
+Group windows…	窗口分组…
+Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.	将同一屏幕上的窗口作为标签页分组。非活动标签页会被最小化并保留在任务面板上。分组操作必须明确指定。
+Untitled window	无标题窗口
+Choose a window to group	选择要分组的窗口
+Choose its destination	选择目标窗口
+Middle click pins to the panel	中键固定到面板
+Search apps, files and commands	搜索应用、文件和命令
+Enter runs the text as a command	按 Enter 将文本作为命令运行
+Click on the active task minimizes it	单击活动任务将其最小化
+Window previews on hover	悬停时显示窗口预览
+One button per program	每个程序一个按钮
+Panel shows the windows of every workspace	面板显示所有工作区的窗口
+Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	含数字 1…9 的快捷键用于按下面板按钮（关闭时：工作区）
+Show where a dragged window will land	显示拖动窗口的落点预览
+Tile here	平铺在此
+Show the charge of keyboard, mouse and gamepad	显示键盘、鼠标和手柄的电量
+ of 	 / 
+memory	内存
+GPU	GPU
+working	正在运行
+waiting for you	等待你的响应
+AI agents: click to connect	AI Agent：单击以连接
+AI agents: no sessions	AI Agent：暂无会话
+Order, names, and which icons stay on the panel	排序、重命名及常驻面板的图标
+Order and names of the icons	图标顺序与名称
+No application icons yet	暂无应用程序图标
+Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close	Ctrl+↑↓ 排序 · Space 面板/抽屉 · F2 重命名 · Esc 关闭
+Ctrl+↑↓ order · F2 rename · Esc close	Ctrl+↑↓ 排序 · F2 重命名 · Esc 关闭
+Icon name	图标名称
+Leave empty to restore the application's name.	留空可恢复应用程序的原始名称。
+The battery is low: time to charge it.	电池电量偏低：请及时充电。
+Keyboard layout: 	键盘布局：
+Network: Wi-Fi	网络：Wi-Fi
+Network: Ethernet	网络：以太网
+No network connection	未连接到网络
+Network speed: 	网络速度：
+, charge it	，请充电
+Microphone off: 	麦克风已关闭：
+. Middle click turns it on	。按中键开启
+Shelf: 	暂存架：
+. Click to open	。单击以打开
+Battery 	电池 
+, on mains power	，接通电源
+Microphone off	麦克风已关闭
+Microphone on	麦克风已开启
+Unmute	取消静音
+Mute	静音
+Volume mixer	音量合成器
+Turn the microphone on	开启麦克风
+Networks and Wi-Fi	网络与 Wi-Fi
+Network settings	网络设置
+Wi-Fi settings	Wi-Fi 设置
+Power and battery settings	电源和电池设置
+Language and keyboard settings	语言和键盘设置
+Task Manager	任务管理器
+Open the shelf	打开暂存架
+Turn the shelf off	关闭暂存架
+Pause	暂停
+Play	播放
+Next track	下一首
+Previous track	上一首
+Hide the player	隐藏播放器
+Context menu	上下文菜单
+ · right click: arrange	 · 右键单击：排列
+Style	样式
+Elements	元素
+Behavior	行为
+Widgets	小组件
+Theme: 	主题：
+Auto-hide the panel	自动隐藏面板
+The tray icons live here, so this panel stays. To move them, switch them on for another screen.	托盘图标驻留在此，因此此面板保持显示。要移动它们，请在另一屏幕上开启。
+Off: this screen stays clear. Other settings are shared by all screens.	关闭：此屏幕保持无面板。其他设置对所有屏幕生效。
+Tray icons live on one screen only and move after Done. Other settings are shared.	托盘图标仅在一个屏幕上显示，点击“完成”后移动。其他设置全局共享。
+Side of the screen	屏幕侧边
+Drag the elements along the bar. Logo: click = picture or name, drag = place.	沿栏拖动元素。徽标：单击 = 图片或名称，拖动 = 调整位置。
+Elements on the bar: click to show or hide	面板上的元素：单击以显示或隐藏
+Colour: 	颜色：
+Window title: width and colour	窗口标题：宽度与颜色
+Clock: time format and colour	时钟：时间格式与颜色
+Where a shorter panel sits	短面板停靠位置
+Widgets beside the tray icons: switch on what you want	托盘图标旁的小组件：开启你需要的项目
+The order: drag them inside the Tray icons frame on the bar.	排列顺序：在面板的“托盘图标”边框内拖动它们。
+Tools	工具
+Desktops	桌面
+Windows on the panel	面板上的窗口
+Tray icons and clock	托盘图标与时钟
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	更改会立即反映在面板上，单击“完成”即可保存。自动隐藏、托盘抽屉和小组件将在完成后生效。
+Fits the content	适应内容
+Whole edge	填满整边
+Square	直角
+Minimal	微小
+Standard	标准
+Round	圆角
+Capsule	胶囊形
+Solid	纯色
+At the edge	贴紧边缘
+Panel width	面板宽度
+Corner radius	圆角半径
+Opacity	不透明度
+Distance from edge	距边缘距离
+Width	宽度
+How many desktops	桌面数量
+Fit content width	适应内容宽度
+Show the panel on this screen	在此屏幕上显示面板
+Tray icons on this screen	在此屏幕上显示托盘图标
+Floating islands	浮动岛屿
+Glass (blur background)	毛玻璃效果（背景模糊）
+The mouse wheel over the panel switches desktops	在面板上滚动鼠标滚轮可切换桌面
+Windows of one program share a button	同一程序的多个窗口共用一个按钮
+Windows of every desktop	显示所有桌面的窗口
+Window thumbnail on hover	悬停时显示窗口缩略图
+The middle mouse button closes a window	按鼠标中键关闭窗口
+Show desktop button in the corner	在角落显示“显示桌面”按钮
+AI agents: what Claude Code is doing	AI Agent：Claude Code 的当前动态
+File shelf at the screen edge	屏幕边缘的文件暂存架
+Tray icons in a drawer	将托盘图标收纳在抽屉中
+12-hour time (AM / PM)	12 小时制 (AM / PM)
+Keyboard layout (EN / RU)	键盘布局 (EN / RU)
+Network (Wi-Fi / Ethernet)	网络 (Wi-Fi / 以太网)
+Network speed (down / up)	网络速度（下行 / 上行）
+Sound volume	音量
+System load (CPU, memory, GPU)	系统负载（CPU、内存、GPU）
+Seconds on the clock	时钟显示秒数
+Date under the clock	时钟下方显示日期
+Normal	标准
+Accent	强调色
+Muted	淡化
+‹ Previous	‹ 上一页
+Next ›	下一页 ›
+Middle	居中
+End	末端
+When window maximized	窗口最大化时
+Always	始终
+Edit the panel	编辑面板
+Reset	重置
+Give Windows back	还原 Windows 原貌
+Privacy	隐私
+About	关于
+Laboratory (beta)	实验室 (Beta)
+Advanced	高级
+Wallpaper per desktop	为每个桌面设置独立壁纸
+Window rules	窗口规则
+Background	背景
+Muted text	次要文本
+Frame thickness	边框粗细
+Accent colour	强调色
+Corner rounding of menus, buttons and cards (0 = square)	菜单、按钮和卡片的圆角（0 = 直角）
+Animation speed	动画速度
+Date on the clock	时钟显示日期
+Panel font (empty = as in every window)	面板字体（留空 = 与所有窗口一致）
+Panel colour (empty = the theme's)	面板颜色（留空 = 采用主题色）
+Panel text colour (empty = the theme's)	面板文字颜色（留空 = 采用主题色）
+Panel edge, px (0 = a thin line)	面板轮廓边框，px（0 = 细线）
+Panel edge colour (empty = accent)	面板轮廓颜色（留空 = 采用强调色）
+Panel shadow, %	面板阴影，%
+Desktops on the panel	面板上的桌面列表
+Desktop labels, comma separated (up to 2 characters each)	桌面标签，以逗号分隔（每个最多 2 个字符）
+Frame colour (empty = accent)	边框颜色（留空 = 采用强调色）
+Second frame colour for a gradient (empty = one colour)	边框渐变第二颜色（留空 = 单色）
+Direction of the frame gradient, degrees	边框渐变方向（角度）
+Window corners	窗口边角样式
+Opacity of windows not in front, % (100 = solid)	非前台窗口的不透明度，%（100 = 不透明）
+Comfortable window width	舒适窗口宽度
+Comfortable window height	舒适窗口高度
+Window management (tiling)	窗口管理（平铺）
+Tray icons in the panel	面板中的托盘图标
+More games for the Games tab	“游戏”标签页中的更多游戏
+Drives to search for files (empty = all)	用于文件搜索的驱动器（留空 = 全部）
+Folders left out of the file search	排除在文件搜索外的文件夹
+Folders to search inside files (empty = your user folder)	搜索文件内容的文件夹（留空 = 你的用户文件夹）
+Refresh the program list, seconds	刷新程序列表的时间间隔（秒）
+Glass look (experimental)	毛玻璃外观（实验性）
+Hide the panel	隐藏面板
+Panel length	面板长度
+Panel length, % of the edge (for the percent mode)	面板长度，占边长百分比（针对百分比模式）
+Show Windows notifications in NotNow Shell's card	在 NotNow Shell 卡片中显示 Windows 通知
+Hide the Windows banner of those notifications	隐藏这些通知的原生 Windows 横幅
+Now playing player	“正在播放”播放器
+Clipboard history (turn it on in Privacy)	剪贴板历史记录（在“隐私”中开启）
+Second screenshot key (works in games too)	第二截图快捷键（在游戏中也可用）
+Run a command (opens search)	运行命令（打开搜索）
+Terminal (Windows Terminal)	终端 (Windows Terminal)
+Microphone off / on	麦克风 开 / 关
+Show an icon while the microphone is off	麦克风关闭时显示图标
+Quick preview on Space	按 Space 键快速预览
+Quick preview key	快速预览按键
+Quick preview on Space in Windows Explorer and on the desktop	在 Windows 资源管理器和桌面上按 Space 快速预览
+Programs whose full screen is no game (NotNow shortcuts keep working there)	非游戏的全屏程序（NotNow 快捷键在其中继续生效）
+NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	使用 NotNow 截图代替 Windows 自带工具 (Win+Shift+S 和 PrintScreen)
+Screenshot	屏幕截图
+Computer sound in screen videos	屏幕录像中包含电脑声音
+Microphone in screen videos	屏幕录像中包含麦克风声音
+System load (processor, memory, graphics card)	系统负载（处理器、内存、显卡）
+Network speed (download and upload)	网络速度（下载与上传）
+Keep the Windows Start menu (Win key) with the taskbar hidden	隐藏任务栏时仍保留 Windows“开始”菜单 (Win 键)
+Keep the notification history on disk	在磁盘上保存通知历史记录
+Keep a clipboard history	保存剪贴板历史记录
+Clipboard entries kept	保留的剪贴板条目数
+Clipboard history age, days (0 = no limit)	剪贴板历史保留天数（0 = 不限制）
+Keep the clipboard history after a restart	重启后保留剪贴板历史记录
+Application icon shape	应用程序图标形状
+Corner radius for custom icons, % of the size (0 square, 50 circle)	自定义图标圆角半径，占尺寸百分比（0 = 方形，50 = 圆形）
+Seconds on the panel clock	面板时钟显示秒数
+Date under the panel clock	面板时钟下方显示日期
+12-hour panel clock (AM / PM)	面板时钟采用 12 小时制 (AM / PM)
+Windows shortcuts NotNow switches off	NotNow 禁用的 Windows 快捷键
+Pin window on top	将窗口置顶
+Floating console (show or hide)	浮动控制台（显示或隐藏）
+Scratchpad 2	便签/控制台 2
+Scratchpad 3	便签/控制台 3
+How many windows glide at once (0 = none)	同时平滑滑动的窗口数量（0 = 无）
+Wallpaper (a picture for every desktop)	壁纸（所有桌面的背景图片）
+Wallpaper fit	壁纸契合方式
+Next to a live-wallpaper program	与动态壁纸软件共存
+Live wallpaper behind windows	窗口背景显示动态壁纸
+Monospace font for code (empty = automatic)	代码等宽字体（留空 = 自动）
+Text size, %	文本大小，%
+Change the Windows mode too (dark / light)	同步切换 Windows 模式（深色 / 浅色）
+Themes keep my wallpaper	应用主题时保留我的壁纸
+Themes keep my panel	应用主题时保留我的面板设置
+Themes keep my fonts	应用主题时保留我的字体设置
+Row density	行密度
+Danger colour	危险颜色
+Warning colour	警告颜色
+Quick settings tile: Wi-Fi	快捷设置磁贴：Wi-Fi
+Quick settings tile: Bluetooth	快捷设置磁贴：Bluetooth
+Quick settings tile: Airplane mode	快捷设置磁贴：飞行模式
+Quick settings tile: Do not disturb	快捷设置磁贴：勿扰模式
+Quick settings tile: Power mode	快捷设置磁贴：电源模式
+Quick settings tile: Project	快捷设置磁贴：投影
+Quick settings tile: Focus	快捷设置磁贴：专注
+Quick settings tile: Keyboard	快捷设置磁贴：键盘
+Quick settings tile: Display	快捷设置磁贴：显示器
+Quick settings tile: Theme (Windows dark / light)	快捷设置磁贴：主题（Windows 深色 / 浅色）
+Rule name	规则名称
+Program (process name, * and ? allowed)	程序（进程名，允许使用 * 和 ?）
+Window class	窗口类名
+Capture window: hold here and drag onto it	抓取窗口：按住此处并拖动到目标窗口上
+Window mode	窗口模式
+Desktop (0 = leave as is)	桌面（0 = 保持现状）
+Monitor (0 = leave as is)	显示器（0 = 保持现状）
+Width, % of the screen (0 = leave as is)	宽度，占屏幕百分比（0 = 保持现状）
+Height, % of the screen (0 = leave as is)	高度，占屏幕百分比（0 = 保持现状）
+Pin on top of all windows	置顶于所有窗口之上
+Ignore: never manage this window	忽略：从不管理此窗口
+Save rule	保存规则
+Delete rule	删除规则
+Add rule	添加规则
+Check rules: hold here and drag onto a window	检查规则：按住此处并拖动到窗口上
+Version	版本
+Settings file	配置文件
+Emergency exit, at any moment	紧急退出，随时可用
+Third-party licenses (opens the folder)	第三方许可证（打开文件夹）
+Open the data folder (settings and logs)	打开数据文件夹（包含设置和日志）
+Collect report (a zip on the desktop)	收集诊断报告（在桌面生成 zip 压缩包）
+Theme name	主题名称
+Author (optional)	作者（可选）
+Description, one line (optional)	单行简短描述（可选）
+Put a copy of the current wallpaper into the theme	在主题中包含当前壁纸的副本
+A theme with this name exists: replace it	已存在同名主题：替换它
+A theme with this name exists: keep both (the new one gets a number)	已存在同名主题：同时保留两者（新主题将添加编号）
+Save as a theme pack	保存为主题包
+Create your own theme from the current look…	基于当前外观创建自定义主题…
+Go back to the look before the themes	恢复使用主题前的外观
+Default look	默认外观
+Open the themes folder (your own themes go there)	打开主题文件夹（可将自定义主题放入此处）
+Show the guide	显示指南
+Guide	使用指南
+Fewer settings	更少设置
+More settings (	更多设置 (
+Edit the panel…	编辑面板…
+Give the Win key back to Windows	将 Win 键交还给 Windows
+Give Windows its dark/light mode back	将深色/浅色模式还原为 Windows 原设置
+Do not start NotNow with Windows	不随 Windows 启动 NotNow
+Own wallpaper for each desktop…	为每个桌面设置独立壁纸…
+Give everything back and exit (taskbar, Snap, Explorer)	全部还原并退出（任务栏、贴靠贴附、资源管理器）
+Wallpaper, desktop 	壁纸，桌面 
+Leave as is	保持现状
+Tiled	已平铺
+Floating	浮动
+Custom	自定义
+Win (recommended)	Win（推荐）
+Hidden	隐藏
+Icon with a player window	带播放器窗口的图标
+Just what is on it	适应内容大小
+A share of the edge	占边长一定比例
+The whole edge	整条边缘
+At the start of the edge	位于边缘起点
+At the end of the edge	位于边缘末尾
+In the middle	居中对齐
+From the wallpaper	提取自壁纸
+From the theme	提取自主题
+Calm	平缓
+Snappy	迅捷
+Dots	圆点
+Dots, the current one long	圆点，当前项呈长条形
+My labels	自定义标签
+Numbers	数字
+While a window is maximized	当窗口最大化时
+Always (shows at the edge or while Win is held)	始终（贴靠边缘或按住 Win 键时显示）
+Never	从不
+Slightly round	微圆角
+As Windows draws them	如同 Windows 原生样式
+Whole picture	完整图片
+Stretch	拉伸
+Centre	居中
+Fill (cropped)	填充（裁剪）
+As they are	原始比例
+Roomy	宽松
+Never pause it	从不暂停
+Pause while windows cover the desktop	当窗口遮挡桌面时暂停
+Hide mine while it runs	运行时隐藏我的壁纸
+Below its picture	在其图片下方
+Looking at this computer…	正在检查此计算机…
+Collecting the report…	正在生成诊断报告…
+The report is on the desktop	诊断报告已保存在桌面上
+The report was not made: 	未生成诊断报告：
+Give the theme a name first	请先为主题指定一个名称
+A theme with this name already exists: replace it or keep both	已存在同名主题：替换它或两者保留
+Cannot replace the old theme (a file in it is in use)	无法替换旧主题（其中的文件正在被占用）
+Cannot create the theme folder	无法创建主题文件夹
+Cannot write theme.ini	无法写入 theme.ini
+Theme saved: 	主题已保存：
+ (no preview picture)	（无预览图）
+The look before the themes is back	已恢复使用主题前的外观
+Default look applied	已应用默认外观
+This theme cannot be applied: 	无法应用此主题：
+Theme applied: 	已应用主题：
+This build has no licenses folder	此内部版本没有 licenses 文件夹
+ignored	已忽略
+floating	浮动
+tiled	已平铺
+desktop 	桌面 
+monitor 	显示器 
+pinned	已固定
+The name must be 1–64 characters, without [ ]	名称必须为 1–64 个字符，且不能包含 [ ]
+A rule with this name already exists	已存在同名规则
+A pattern has unusable characters	匹配模式包含不可用字符
+Name a program, a class or a title: a rule for everything is not allowed	请指定程序名、类名或标题：不允许匹配所有内容的通配规则
+A number is out of range	数值超出允许范围
+Fix the highlighted fields first	请先修正高亮显示的字段
+Release the button over another program's window	在另一程序的窗口上释放鼠标按键
+Program and class filled in	程序名和类名已自动填入
+No rule matches this window	没有匹配此窗口的规则
+✓ applied	✓ 已生效
+covered by an earlier rule	被前置优先规则覆盖
+Hold the mouse button on this row and release it over a window	在此行上按住鼠标按键，并在目标窗口上方释放
+Choose a colour or enter six hex digits.	选择颜色或输入 6 位十六进制数字。
+Automatic	自动
+The Windows dark/light mode is back as it was	Windows 深色/浅色模式已恢复原样
+Could not change the start with Windows.	无法更改随 Windows 启动设置。
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	此操作将关闭 NotNow Shell 并将 Windows 恢复原状：\n\n• 恢复 Windows 任务栏和桌面工作区；\n• 重新开启窗口贴靠 (Snap)；\n• 登录外壳设置恢复为资源管理器 (如果曾被修改)；\n• 启动资源管理器。\n\n你的配置将被保留。要继续吗？
+• the Windows dark/light mode returns to what it was;\n	• Windows 深色/浅色模式恢复原状；\n
+Release the button over the window	在目标窗口上释放按键
+Programs and files	程序和文件
+ on the panel	 位于面板上
+Cannot be applied: 	无法应用：
+yours	自定义
+licence: 	许可证：
+New rule	新建规则
+New theme	新建主题
+NotNow is running alongside 	NotNow 正在与以下程序同时运行：
+. Windows may jump around. Turn off tiling in one of the programs.	。窗口可能会来回跳动。请关闭其中一个软件的平铺功能。
+This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	此窗口属于以管理员身份运行的程序，Windows 不允许 NotNow 更改它。要置顶此窗口，请同样以管理员身份启动 NotNow。
+Another window layout	其他窗口布局
+Pin on top	置顶显示
+Turn off NotNow tiling	关闭 NotNow 平铺功能
+Don't show again	不再显示
+Exclude from tiling	从平铺中排除
+Create a rule from this window	基于此窗口创建规则
+Try again	重试
+Tiling is not running	平铺功能未运行
+The windows module is off (or in safe mode), so no window is placed or moved.	窗口管理模块已关闭（或处于安全模式），因此不会放置或移动任何窗口。
+Ignored by a rule	已被规则忽略
+The rule 	规则 
+ has ignore=1: the window is not managed at all.	 包含 ignore=1：此窗口完全不受管理。
+Outside the tiled programs	不在平铺程序列表中
+[windows] includeProcesses / excludeProcesses leave this program out.	[windows] includeProcesses / excludeProcesses 规则排除了此程序。
+Not a window to tile	不属于可平铺窗口
+NotNow Shell does not manage tool windows, its own windows or the shell.	NotNow Shell 不管理工具窗口、自身的内部窗口或系统外壳。
+A scratchpad window floats, follows you to every workspace and hides on its key.	便签窗口处于浮动状态，跟随你到每个工作区，并可通过快捷键隐藏。
+Pinned on top	已置顶
+ has pin=1. 	 设置了 pin=1。 
+A pinned window floats above the others on every workspace; unpin it to tile it again.	置顶窗口在所有工作区中浮动于其他窗口之上；取消置顶可恢复平铺。
+Tiling is switched off	平铺功能已关闭
+With tiling off every window keeps the place you gave it.	关闭平铺功能后，每个窗口都保留你为其指定的位置。
+Floating by your choice	手动设为浮动
+You switched this window to floating. Return it to the tiling to place it again.	你已将此窗口切换为浮动状态。将其返回平铺即可重新排列。
+Floating by a rule	按规则浮动
+ has floating=1, so this window is not tiled.	 包含 floating=1，因此该窗口不参与平铺。
+Floating: window class	浮动：窗口类
+Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).	其窗口类位于 [windows] floatClasses 中（控制台及类似窗口不参与平铺）。
+Floating: fixed size	浮动：固定尺寸
+The window has no sizing border (dialogs and fixed-size windows), so it cannot be resized to a tile.	此窗口没有可调整大小的边框（对话框和固定尺寸窗口），无法调整为平铺格大小。
+Floating: game or launcher	浮动：游戏或启动器
+Windows of games and the launchers that started them are left alone ([windows] gameFloat).	游戏窗口及其对应的启动器保持原有状态 ([windows] gameFloat)。
+Floating: not enough room	浮动：空间不足
+The window needs at least 	该窗口至少需要 
+The window's minimum size	窗口的最小尺寸
+, and the layout has no cell that big on this monitor. It tries again after a display or layout change.	，而此显示器上的布局没有足够大的分区。更改显示器或布局后将重试。
+Floating: the window refused the layout	浮动：窗口拒绝接受布局
+It ignored the size or position the layout gave it (or stayed maximized), so it was left floating.	它忽略了布局分配的大小或位置（或保持最大化状态），因此保持浮动。
+Floating: could not be parked	浮动：无法驻留收纳
+Ribbon or group parking of this window was unsafe, so it stays visible and floating.	将此窗口收纳在功能区或分组中不安全，因此它保持可见并浮动。
+Placed by the tiling	由平铺系统排列
+The window sits in a tile of the current layout.	该窗口位于当前布局的平铺单元格中。
+ (not the one shown)	（非当前显示）
+Where	位置
+Monitor	显示器
+State	状态
+Minimized	已最小化
+Minimum size	最小尺寸
+Rule	规则
+  (matches, acts on new windows only)	  （匹配，仅对新窗口生效）
+none matched	无匹配项
+Program	程序
+Scratchpad 	便签/控制台 
+NotNow Shell is made and tested for Windows 11.\n\nOn Windows 10 it will run, but some things may look or work differently (rounded corners, blur, the notification area). If something goes wrong, you can always quit it: Windows gets its own taskbar back.	NotNow Shell 专为 Windows 11 设计与测试。\n\n在 Windows 10 上虽然可以运行，但部分界面和功能可能会有所不同（如圆角、毛玻璃模糊效果、通知区域）。如果出现任何问题，你随时可以退出它：Windows 会恢复自带的任务栏。
+NotNow Shell on Windows 10	在 Windows 10 上运行 NotNow Shell
+Printers & scanners	打印机和扫描仪
+Windows Update	Windows 更新
+Update history	更新历史记录
+Mouse	鼠标
+Touchpad	触摸板
+Typing	输入
+Date & time	日期和时间
+Region	区域
+Language & region	语言和区域
+Your info	你的信息
+Email & accounts	电子邮件和账户
+Family & other users	家庭和其他用户
+Sign-in options	登录选项
+Default apps	默认应用
+Installed apps	已安装的应用
+Startup apps	启动应用
+Storage	存储
+Disks & volumes	磁盘和卷
+Bluetooth & devices	Bluetooth 和其他设备
+AutoPlay	自动播放
+Network & internet	网络和 Internet
+Wi-Fi	Wi-Fi
+VPN	VPN
+Proxy	代理
+Notifications	通知
+Power & battery	电源和电池
+Personalization	个性化
+Colors	颜色
+Lock screen	锁定屏幕
+Taskbar	任务栏
+Fonts	字体
+Text size & display accessibility	文本大小与显示辅助功能
+Magnifier	放大镜
+Narrator	讲述人
+Color filters	颜色滤镜
+Contrast themes	对比度主题
+Accessibility: keyboard	辅助功能：键盘
+Microphone privacy	麦克风隐私
+Camera privacy	相机隐私
+Cameras	相机
+Location privacy	位置隐私
+Privacy & security	隐私和安全性
+Windows Security	Windows 安全中心
+Troubleshoot	疑难解答
+Activation	激活
+For developers	开发者选项
+Game Mode	游戏模式
+Game bar	Xbox Game Bar
+Multitasking	多任务处理
+Remote Desktop	远程桌面
+USB	USB

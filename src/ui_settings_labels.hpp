@@ -270,6 +270,7 @@ inline std::wstring choiceLabel(const std::wstring& value) {
     if (value == L"tile") return tr::pick(L"Tiled", L"В авто-раскладке");
     if (value == L"float") return tr::pick(L"Floating", L"Плавающее");
     if (value == L"custom") return tr::pick(L"Custom", L"Пользовательская");
+    if (tr::knownCode(value)) return tr::nativeName(value); // a language is always shown in its own words
     static const std::map<std::wstring, tr::Id> labels = {
         {L"master", tr::MenuLayoutMaster}, {L"grid", tr::MenuLayoutGrid},
         {L"smart", tr::MenuLayoutSmart},
@@ -279,7 +280,7 @@ inline std::wstring choiceLabel(const std::wstring& value) {
         {L"spacious", tr::SmartSpacious}, {L"horizontal", tr::SmartHorizontal}, {L"vertical", tr::SmartVertical},
         {L"columns", tr::MenuLayoutColumns}, {L"monocle", tr::MenuLayoutMonocle}, {L"top", tr::SettingsTop},
         {L"bottom", tr::SettingsBottom}, {L"left", tr::SettingsLeft}, {L"right", tr::SettingsRight},
-        {L"auto", tr::PrefAuto}, {L"en", tr::PrefEnglish}, {L"ru", tr::PrefRussian}
+        {L"auto", tr::PrefAuto}
     };
     auto found = labels.find(value);
     if (found != labels.end()) return tr::get(found->second);

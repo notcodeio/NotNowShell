@@ -1,0 +1,1254 @@
+Finished 	Klaar
+ ago	 geleden
+Waiting for your answer	Wacht op uw antwoord
+Thinking	Denkt na
+Ready for a task	Klaar voor een taak
+Asks: 	Vraagt:
+Open	Openen
+done	klaar
+ready	gereed
+AI agents	AI-agents
+waiting: 	wachtend: 
+ session	 sessie
+ sessions	 sessies
+No sessions right now	Momenteel geen sessies
+Connect an agent below	Koppel hieronder een agent
+Start a task in a connected agent: it shows here.	Start een taak in een gekoppelde agent: die verschijnt hier.
+Then you see here what it does and when it needs you.	Dan ziet u hier wat de agent doet en wanneer hij u nodig heeft.
+No supported agent found on this PC	Geen ondersteunde agent gevonden op deze pc
+  connected	  gekoppeld
+Disconnect	Ontkoppelen
+Connect	Koppelen
+Could not change its settings file	Kan het instellingenbestand niet wijzigen
+Codex asks once to trust the hooks: confirm in /hooks	Codex vraagt eenmalig om de hooks te vertrouwen: bevestig in /hooks
+Works for sessions started from now on	Werkt voor sessies die vanaf nu starten
+NotNow Shell — AI agents	NotNow Shell — AI-agents
+now	nu
+ min	 min
+ h 	 uur 
+Windows could not start the Store app.\nError code: 0x%08lX	Windows kan de Store-app niet starten.\nFoutcode: 0x%08lX
+— Slide 	— Dia 
+Microphone	Microfoon
+Output device	Uitvoerapparaat
+Connecting…	Verbinden…
+Disconnecting…	Verbinding verbreken…
+No answer — switch it on	Geen antwoord — schakel het in
+Bluetooth is off	Bluetooth is uit
+Could not disconnect	Kan niet ontkoppelen
+Windows could not connect it	Windows kan geen verbinding maken
+Connected	Verbonden
+Paired	Gekoppeld
+Not connected	Niet verbonden
+Retry	Opnieuw proberen
+No Bluetooth adapter found	Geen Bluetooth-adapter gevonden
+No paired devices	Geen gekoppelde apparaten
+Pinned	Vastgemaakt
+Recent	Recent
+ item	 item
+ items	 items
+Image 	Afbeelding
+ and 	 en 
+Nothing copied yet	Nog niets gekopieerd
+Nothing found	Niets gevonden
+Text, files and images you copy appear here.	Tekst, bestanden en afbeeldingen die u kopieert, verschijnen hier.
+Clipboard	Klembord
+Search	Zoeken
+Clear	Wissen
+NotNow Shell — clipboard	NotNow Shell — klembord
+ more	 meer
+Could not launch: 	Kan niet starten:
+Disconnect from %s?	Verbinding met %s verbreken?
+Could not disconnect.	Kan de verbinding niet verbreken.
+This network could not be added.	Dit netwerk kan niet worden toegevoegd.
+Could not connect.	Kan geen verbinding maken.
+Wi-Fi could not be switched. Use Windows settings.	Wi-Fi kan niet worden omgeschakeld. Gebruik de Windows-instellingen.
+No network adapter	Geen netwerkadapter
+Windows hides networks: turn on location access in Settings → Privacy → Location	Windows verbergt netwerken: schakel locatietoegang in via Instellingen → Privacy → Locatie
+No networks found nearby	Geen netwerken in de buurt gevonden
+Looking for networks…	Netwerken zoeken…
+Saved	Opgeslagen
+Secured	Beveiligd
+, build 	, build
+NotNow Shell version	NotNow Shell-versie
+Monitor 	Monitor
+ (main)	 (hoofd)
+scale 	schaal
+Hz	Hz
+Possible conflicts	Mogelijke conflicten
+None found	Geen gevonden
+Possible conflict	Mogelijk conflict
+ (running)	 (actief)
+Diagnostics	Diagnostiek
+The desktop folder was not found	De bureaubladmap is niet gevonden
+Cannot make a temporary folder	Kan geen tijdelijke map maken
+Windows could not pack the files (tar.exe)	Windows kan de bestanden niet inpakken (tar.exe)
+Cannot start the work	Kan het werk niet starten
+Keyboard	Toetsenbord
+NotNow Shell — keyboard	NotNow Shell — toetsenbord
+uninstall	verwijderen
+All	Alles
+Programs	Programma's
+Games	Games
+Files	Bestanden
+Type a file or folder name	Typ een bestands- of mapnaam
+Empty tab: right-click a program and add it here	Leeg tabblad: klik met rechts op een programma en voeg het hier toe
+OK	OK
+Type a name · Enter save · Esc cancel	Typ een naam · Enter opslaan · Esc annuleren
+No room for more tabs	Geen ruimte voor meer tabbladen
+New tab · Ctrl+T	Nieuw tabblad · Ctrl+T
+Terminal · Ctrl+Shift+T · right click: as administrator	Terminal · Ctrl+Shift+T · rechtsklik: als beheerder
+Settings · Ctrl+,	Instellingen · Ctrl+,
+Lock, sleep, restart, shut down · Ctrl+P	Vergrendelen, slaapstand, opnieuw opstarten, afsluiten · Ctrl+P
+Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close	Enter openen · Ctrl+Enter map · Alt+Enter pad · Esc sluiten
+Enter copies the result · Esc close	Enter kopieert het resultaat · Esc sluiten
+Enter saves the note · Esc close	Enter slaat de notitie op · Esc sluiten
+Enter opens the notes file · Esc close	Enter opent het notitiebestand · Esc sluiten
+? web search · c text in files · Tab category · Esc close	? zoeken op internet · c tekst in bestanden · Tab categorie · Esc sluiten
+NotNow setting	NotNow-instelling
+Screenshot or screen recording	Schermafbeelding of schermopname
+Search apps and files	Apps en bestanden zoeken
+Search apps	Apps zoeken
+Pinned · 	Vastgemaakt ·
+Hidden · 	Verborgen ·
+Search the web for 	Zoeken op internet naar
+Web search · Enter opens the browser	Zoeken op internet · Enter opent de browser
+ · Enter copies the result	 · Enter kopieert het resultaat
+Calculator	Rekenmachine
+Percentage	Percentage
+Date	Datum
+Emoji	Emoji
+Save note: 	Notitie opslaan:
+Notes · Enter adds it to the notes file in Documents	Notities · Enter voegt toe aan het notitiebestand in Documenten
+Open the notes file	Notitiebestand openen
+Notes · Enter opens it	Notities · Enter opent het
+Searching file contents…	Bestandsinhoud doorzoeken…
+Nothing found in file contents	Niets gevonden in bestandsinhoud
+Text files in your folders · c text	Tekstbestanden in uw mappen · c tekst
+Type text to look for inside files	Typ tekst om in bestanden te zoeken
+c text · text files in your folders	c tekst · tekstbestanden in uw mappen
+Open terminal	Terminal openen
+Run as administrator	Als administrator uitvoeren
+NotNow Shell settings (panel, windows, keys)	NotNow Shell-instellingen (paneel, vensters, toetsen)
+Windows settings (network, display, accounts)	Windows-instellingen (netwerk, scherm, accounts)
+New tab: no room for more tabs	Nieuw tabblad: geen ruimte voor meer tabbladen
+New tab (Ctrl+T)	Nieuw tabblad (Ctrl+T)
+Terminal (Ctrl+Shift+T)	Terminal (Ctrl+Shift+T)
+Settings (Ctrl+,)	Instellingen (Ctrl+,)
+Power (Ctrl+P)	Energie (Ctrl+P)
+of 	van
+emoji 	emoji
+note 	notitie
+Programs and shortcuts	Programma's en snelkoppelingen
+All files	Alle bestanden
+Add application	App toevoegen
+New tab	Nieuw tabblad
+ (at most 	 (maximaal
+ tabs fit)	 tabbladen passen)
+New tab «	Nieuw tabblad «
+Rename (or double-click)	Naam wijzigen (of dubbelklik)
+Move left	Naar links
+Move right	Naar rechts
+Delete tab	Tabblad verwijderen
+Hide tab	Tabblad verbergen
+Bring back standard tabs	Standaardtabbladen herstellen
+Copy result	Resultaat kopiëren
+Open in browser	Openen in browser
+Copy URL	URL kopiëren
+Show in folder	Weergeven in map
+Copy path	Pad kopiëren
+Unpin from the top	Losmaken van bovenaan
+Pin to the top	Bovenaan vastmaken
+Unpin from the panel	Losmaken van het paneel
+Pin to the panel	Vastmaken aan het paneel
+Show in the list	Weergeven in de lijst
+Hide from the list	Verbergen uit de lijst
+Open file location	Bestandslocatie openen
+Remove from tab «	Verwijderen uit tabblad «
+Add to tab «	Toevoegen aan tabblad «
+Add to a new tab	Toevoegen aan nieuw tabblad
+Remove from the list	Verwijderen uit de lijst
+Add application…	App toevoegen…
+NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell is meerdere keren achter elkaar onverwacht gestopt. Starten in veilige modus (geen toetsenbord- of muishooks, de taakbalk van Verkenner blijft ongemoeid, geen tegelen)? De veilige modus start vanzelf over 10 seconden.
+Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Verkenner draait nog. Gebruik de voorbeeldmodus of start --shell nadat u zich hebt aangemeld met NotNow Shell als shell.
+Module failed to start: 	Module kan niet starten:
+. Check that the matching DLL is beside NotNow.exe.	. Controleer of de bijbehorende DLL naast NotNow.exe staat.
+No microphone found	Geen microfoon gevonden
+Sound	Geluid
+Input	Invoer
+Could not switch the microphone.	Kan de microfoon niet wijzigen.
+Open Windows sound settings	Windows-geluidsinstellingen openen
+Microphone: 	Microfoon:
+, off	, uit
+, muted	, gedempt
+Arrow keys change the volume, M mutes	Pijltjestoetsen wijzigen het volume, M dempt
+Mute or unmute	Dempen of dempen opheffen
+Welcome to NotNow Shell	Welkom bij NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Een shell die zich aan u aanpast: vensters schikken zichzelf en alles wat u nodig heeft, is één toets verwijderd.
+Start typing and find anything: programs, files and settings.	Begin te typen en vind alles: programma's, bestanden en instellingen.
+Panel	Paneel
+Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Uw paneel, uw regels. Verplaats het, rek het uit, verberg onderdelen. Bewerk het zoals u wilt.
+Right-click → Edit panel	Rechtsklik → Paneel bewerken
+Themes	Thema's
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Geef alles met één klik een nieuwe kleur: kant-en-klare thema's of de kleuren van uw achtergrond.
+Settings → Appearance	Instellingen → Weergave
+Always at hand	Altijd bij de hand
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Snelle voorvertoning: druk op Spatie bij een bestand en het ligt voor u.\nKnipprogramma: schermafbeeldingen, GIF's en schermopname.\nKlembord: alles wat u kopieerde, met Win+V.
+Find and start anything	Alles zoeken en starten
+WHAT NOTNOW CAN DO	WAT NOTNOW KAN
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Niets in de handleiding raakt uw bestanden of vensters aan. Open hem opnieuw via het paneelmenu of via Instellingen, Info.
+What's new	Wat is er nieuw
+Nothing new yet.	Nog niets nieuws.
+VERSION 	VERSIE
+GESTURES	GEBAREN
+KEYS	TOETSEN
+SETTINGS	INSTELLINGEN
+All settings of this section…	Alle instellingen van dit onderdeel…
+Start	Starten
+Next: 	Volgende:
+Done	Klaar
+Close	Sluiten
+Start tiling	Tegelen starten
+All settings…	Alle instellingen…
+on	aan
+off	uit
+Material (wallpaper)	Material (achtergrond)
+Could not save the setting. Check access to the settings folder.	Kan de instelling niet opslaan. Controleer de toegang tot de instellingenmap.
+Changes apply at once.	Wijzigingen worden direct toegepast.
+Find a feature	Functie zoeken
+NotNow Shell · getting started	NotNow Shell · aan de slag
+All settings	Alle instellingen
+en	nl
+en-	nl-
+Video	Video
+NEW	NIEUW
+WINDOWS	VENSTERS
+PANEL AND LAUNCH	PANEEL EN STARTEN
+TOOLS	HULPPROGRAMMA'S
+Tiling	Tegelen
+Windows arrange themselves and never cover each other.	Vensters schikken zichzelf en bedekken elkaar nooit.
+Normally every window has to be dragged and resized by hand. With tiling a new window takes a free spot and the others make room, so everything stays in view. Close a window and the rest grow back.	Normaal moet u elk venster met de hand verslepen en vergroten of verkleinen. Bij tegelen neemt een nieuw venster een vrije plek in en maken de andere ruimte, zodat alles zichtbaar blijft. Sluit u een venster, dan groeien de andere weer mee.
+Open a program: its window takes its place by itself.	Open een programma: het venster neemt zelf zijn plek in.
+Turn tiling on or off	Tegelen in- of uitschakelen
+Next layout	Volgende indeling
+Focus the next or previous window	Volgend of vorig venster activeren
+Make the main window wider or narrower	Hoofdvenster breder of smaller maken
+Arrange windows automatically.	Vensters automatisch schikken.
+How windows share the screen: a main window and a stack, a grid, columns and more.	Hoe vensters het scherm delen: een hoofdvenster en een stapel, een raster, kolommen en meer.
+Space between windows, in pixels.	Ruimte tussen vensters, in pixels.
+A coloured frame around the window you work in.	Een gekleurd kader rond het venster waarin u werkt.
+Windows glide to their places or jump.	Vensters glijden naar hun plek of springen.
+Workspaces	Werkruimtes
+A separate set of windows for every task.	Een aparte set vensters voor elke taak.
+Workspaces are separate groups of windows on the same screen. Keep mail and chat on one, work on another, and switch with one key press. Nothing is closed: windows wait on their workspace until you come back. The same keys work with the numbers 1 to 9.	Werkruimtes zijn aparte groepen vensters op hetzelfde scherm. Houd e-mail en chat op de ene, werk op een andere en schakel met één toetsdruk. Er wordt niets gesloten: vensters wachten in hun werkruimte tot u terugkomt. Dezelfde toetsen werken met de cijfers 1 tot 9.
+Click a number on the panel, or scroll the wheel over it.	Klik op een cijfer in het paneel of scroll met het wiel erboven.
+Go to workspace 2	Naar werkruimte 2
+Send the window to workspace 2	Venster naar werkruimte 2 verplaatsen
+How many workspaces there are, 1 to 9.	Aantal werkruimtes, 1 tot 9.
+Scrolling the wheel over the panel switches workspaces.	Scrollen met het wiel boven het paneel wisselt van werkruimte.
+Keep on top	Altijd op de voorgrond
+A window that never hides behind the others.	Een venster dat nooit achter andere verdwijnt.
+Pin a small window, such as a video, notes or a calculator, and it stays above everything on every workspace. A floating window moves and resizes freely, and tiling leaves it alone. Press the key again to let it go.	Maak een klein venster vast, zoals een video, notities of een rekenmachine, en het blijft in elke werkruimte boven alles. Een zwevend venster kunt u vrij verplaatsen en vergroten of verkleinen, en tegelen laat het met rust. Druk nogmaals op de toets om het los te laten.
+Keep the window on top	Venster op de voorgrond houden
+Make the window float	Venster laten zweven
+Show or hide the scratchpad	Kladblok tonen of verbergen
+Games and fullscreen programs stay out of tiling.	Games en programma's op volledig scherm blijven buiten het tegelen.
+Dragging windows	Vensters verslepen
+Move a window with the mouse and it finds its place.	Verplaats een venster met de muis en het vindt zijn plek.
+Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Pak een getegeld venster bij de titelbalk en sleep het: een markering toont waar het terechtkomt en bij loslaten wisselt het van plek met dat venster. Een zwevend venster dat u naar een schermrand sleept, voegt zich daar in de indeling.
+Drag a tiled window onto another one: they swap places.	Sleep een getegeld venster op een ander: ze wisselen van plek.
+Drag a floating window to a screen edge: it joins the layout.	Sleep een zwevend venster naar een schermrand: het voegt zich in de indeling.
+Highlight the place a dragged window would take.	De plek markeren die een versleept venster zou innemen.
+Overview	Overzicht
+Every workspace and window on one screen.	Elke werkruimte en elk venster op één scherm.
+Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Druk op de overzichtstoets en elke werkruimte verschijnt als een paneel met live beelden van de vensters, ook die in andere werkruimtes. Klik op een venster om er direct heen te gaan, of sleep het naar een ander paneel om het daar te plaatsen. Esc sluit het overzicht.
+Click a window to go to it; middle click closes it.	Klik op een venster om ernaartoe te gaan; middenklik sluit het.
+Drag a window onto another panel to move it there.	Sleep een venster naar een ander paneel om het daarheen te verplaatsen.
+Show all windows at once	Alle vensters tegelijk tonen
+Appearance	Weergave
+Theme, window style and panel look in one click.	Thema, vensterstijl en paneeluiterlijk met één klik.
+Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Kies een kleurenthema of wijzig het uiterlijk van vensters en paneel. In Instellingen vindt u de volledige galerij en kunt u eigen thema's maken.
+Press "All settings of the section" for theme gallery.	Kies "Alle instellingen van dit onderdeel" voor de themagalerij.
+Open the settings	Instellingen openen
+Colour theme of the shell.	Kleurenthema van de shell.
+Font for interface and menus.	Lettertype voor interface en menu's.
+Round, slightly round or square corners of windows.	Ronde, licht afgeronde of vierkante hoeken van vensters.
+Windows not in front let the wallpaper through (100 = solid).	Vensters op de achtergrond laten de achtergrond door (100 = ondoorzichtig).
+Programs, workspaces, tray and clock in one bar.	Programma's, werkruimtes, systeemvak en klok in één balk.
+The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Het paneel toont uw actieve en vastgemaakte programma's, de werkruimtes en het systeemvak. Wijs een programmaknop aan voor een live voorvertoning van het venster; meerdere vensters van één programma kunnen een knop delen. Een dun streepje onder een knop betekent dat het programma bezig is. U bepaalt zelf de vorm van het paneel: grootte, hoeken, transparantie, schermzijde en elk onderdeel kunt u aanpassen.
+Point at a button: a preview of the window opens above it.	Wijs een knop aan: erboven opent een voorvertoning van het venster.
+Click the button of the active window to minimize it.	Klik op de knop van het actieve venster om het te minimaliseren.
+Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Klik met rechts op een lege plek in het paneel en kies Paneel bewerken: sleep onderdelen, wijzig het uiterlijk, de zijde en wat er wordt getoond.
+Point at a button to see the window.	Wijs een knop aan om het venster te zien.
+Windows of one program share a single button.	Vensters van één programma delen één knop.
+A click on the button of the active window minimizes it.	Een klik op de knop van het actieve venster minimaliseert het.
+Show the windows of every workspace on the panel.	De vensters van elke werkruimte in het paneel tonen.
+Shortcuts with digits 1…9 press the first nine buttons of the panel.	Sneltoetsen met cijfers 1…9 drukken op de eerste negen knoppen van het paneel.
+One search box for programs, files and sums.	Eén zoekvak voor programma's, bestanden en berekeningen.
+Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Druk op de zoektoets, typ een paar letters en druk op Enter. Het vindt programma's, bestanden en instellingen en kan ook rekenen. Nooit meer zoeken door menu's.
+Open search	Zoeken openen
+Run a command from search	Een opdracht uitvoeren via zoeken
+Open the clipboard history	Klembordgeschiedenis openen
+Find files on your disks by name.	Bestanden op uw schijven zoeken op naam.
+Type a sum and search gives the answer.	Typ een som en zoeken geeft het antwoord.
+Find apps from the Microsoft Store too.	Ook apps uit de Microsoft Store zoeken.
+Remember what you start and offer it first.	Onthouden wat u start en dat als eerste voorstellen.
+How many results the list shows.	Hoeveel resultaten de lijst toont.
+Quick settings	Snelle instellingen
+Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, geluid, nachtverlichting en meldingen bij de hand.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Een kleine kaart met de schakelaars die u vaak nodig heeft: Wi-Fi, Bluetooth, nachtverlichting, niet storen en het schermtoetsenbord. Het meldingencentrum bewaart wat uw programma's meldden, zodat niets verloren gaat.
+Open quick settings	Snelle instellingen openen
+Open the notification center	Meldingencentrum openen
+Notifications of programs appear as a card near the panel.	Meldingen van programma's verschijnen als kaart bij het paneel.
+The standard Windows banner is not shown.	De standaard Windows-banner wordt niet getoond.
+A player card with the track that is playing.	Een spelerkaart met het nummer dat wordt afgespeeld.
+Screenshots and recording	Schermafbeeldingen en opname
+A picture, a GIF or a video of any part of the screen.	Een afbeelding, GIF of video van elk deel van het scherm.
+NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	Het schermafbeeldingsprogramma van NotNow kan meer dan dat van Windows: markeer de opname met een pijl, kader, pen of vervaging direct op het scherm, kopieer, bewaar of maak hem vast boven de vensters. De knoppen GIF en Video nemen het gekozen gebied op: een GIF voor een chat met één klik, een video met computergeluid en, als u wilt, de microfoon. De tweede toets, PrintScreen, werkt ook in games. Standaard horen de toetsen bij het Windows-programma; schakel dat van NotNow hieronder in.
+Select an area with the mouse, then pick a tool on the bar under it.	Selecteer een gebied met de muis en kies een hulpmiddel op de balk eronder.
+Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Druk op GIF of Video: de opname start over 3 seconden. Klik op de timer om te stoppen; het bestand komt in Video's, map Recordings.
+Screenshot (once switched on below)	Schermafbeelding (zodra hieronder ingeschakeld)
+Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S en PrintScreen openen het programma van NotNow in plaats van dat van Windows.
+What plays on the computer is recorded with the video.	Wat er op de computer wordt afgespeeld, wordt met de video opgenomen.
+Your voice is recorded with the video too.	Uw stem wordt ook met de video opgenomen.
+On-screen keyboard	Schermtoetsenbord
+Type with the mouse or a touch screen.	Typ met de muis of een aanraakscherm.
+A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Een klein toetsenbord met Engelse en Russische indelingen blijft op het scherm en neemt nooit de focus over van het programma waarin u typt. Open het via snelle instellingen, sleep het overal heen en wijzig het formaat via de randen.
+Paste something you copied a while ago.	Plak iets wat u een tijdje geleden kopieerde.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	Alles wat u kopieert wordt onthouden, zodat u de lijst kunt openen, een oudere tekst of afbeelding kunt kiezen en plakken. Wachtwoorden die uit een wachtwoordbeheerder zijn gekopieerd, worden nooit bewaard. Standaard staat de geschiedenis alleen in het geheugen en verdwijnt bij afsluiten; u kunt hem op schijf laten staan of uitschakelen.
+NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow bewaart de geschiedenis en opent die met zijn sneltoets (pagina Toetsen).
+Keep the history on the disk after you quit.	De geschiedenis na afsluiten op schijf bewaren.
+How many entries are kept.	Aantal items dat wordt bewaard.
+Entries older than this many days are deleted.	Items die ouder zijn dan dit aantal dagen worden verwijderd.
+Welcome	Welkom
+Dark	Donker
+Light	Licht
+From wallpaper	Van achtergrond
+NotNow replaced the taskbar	NotNow heeft de taakbalk vervangen
+Windows itself is untouched. Three things work differently now:	Windows zelf blijft onaangeroerd. Drie dingen werken nu anders:
+The Windows taskbar is hidden; the NotNow panel is at the top	De Windows-taakbalk is verborgen; het NotNow-paneel staat bovenaan
+The Win key opens the search for programs and files	De Win-toets opent het zoeken naar programma's en bestanden
+Windows take their places side by side by themselves	Vensters worden automatisch naast elkaar geplaatst
+Take everything back	Alles herstellen
+at any moment, or right-click the panel and choose 	op elk moment, of klik met de rechtermuisknop op het paneel en kies 
+Choose a look	Kies een weergave
+The panel behind this window changes at once. You can pick another one at any time.	Het paneel achter dit venster verandert direct. U kunt op elk moment een ander kiezen.
+More themes (%s) are in Settings, Appearance.	Meer thema's (%s) vindt u in Instellingen, Vormgeving.
+How should windows be arranged?	Hoe moeten vensters worden gerangschikt?
+NotNow can put every new window next to the others, so nothing is hidden behind anything.	NotNow kan elk nieuw venster naast de andere plaatsen, zodat er niets achter verborgen raakt.
+Automatically	Automatisch
+As in Windows	Zoals in Windows
+Windows share the screen. Recommended	Vensters delen het scherm. Aanbevolen
+I move and resize windows myself	Ik verplaats en wijzig de grootte van vensters zelf
+Switch it later with	Later wisselen met
+The main key	De hoofdtoets
+Every NotNow shortcut starts with it.	Elke NotNow-sneltoets begint ermee.
+Recommended. Short shortcuts: Win + Space opens the search.	Aanbevolen. Korte sneltoetsen: Win + Spatie opent de zoekfunctie.
+Nothing is taken from Windows; the shortcuts are longer.	Er verandert niets in Windows; de sneltoetsen zijn langer.
+It worked. Esc closes the search.	Gelukt. Esc sluit het zoeken.
+Try it now: press	Probeer het nu: druk op
+This step can be skipped.	Deze stap kan worden overgeslagen.
+All set	Alles gereed
+Three things to start with:	Drie dingen om mee te beginnen:
+find and start anything	alles zoeken en starten
+go to another desktop	naar een ander bureaublad gaan
+see every window at once	alle vensters tegelijk bekijken
+Start NotNow together with Windows	NotNow automatisch starten met Windows
+Open the guide to everything  ›	De complete handleiding openen  ›
+Settings and this guide: right-click the panel.	Instellingen en deze handleiding: klik met de rechtermuisknop op het paneel.
+Skip	Overslaan
+Back	Terug
+Next	Volgende
+Windows and workspaces	Vensters en werkruimten
+ window	 venster
+ windows	 vensters
+Empty	Leeg
+Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Klik: openen · slepen: verplaatsen naar andere werkruimte · middelste knop: sluiten · 1–9: werkruimte · Esc: sluiten
+NotNow Shell — overview	NotNow Shell — overzicht
+Tray icons	Systeemvakpictogrammen
+hidden	verborgen
+Off	Uit
+Hidden on this screen: click to change	Verborgen op dit scherm: klik om te wijzigen
+More	Meer
+Cancel	Annuleren
+TILE	TEGEL
+FREE	VRIJ
+Ln	Tl
+Net	Net
+Spd	Snh
+Vol	Vol
+Bat	Bat
+Qck	Snel
+CPU	CPU
+Could not save	Kan niet opslaan
+Pictures	Afbeeldingen
+Picture for the logo	Afbeelding voor het logo
+Calendar and notifications	Agenda en meldingen
+Tiling is on. Click to pause	Tegelweergave is ingeschakeld. Klik om te onderbreken
+Windows are free. Click to tile them	Vensters zijn vrij. Klik om ze naast elkaar te plaatsen
+Keyboard layout	Toetsenbordindeling
+Network	Netwerk
+Network speed	Netwerksnelheid
+Battery	Batterij
+System load	Systeembelasting
+Exit safe mode (restart)	Veilige modus afsluiten (opnieuw opstarten)
+Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Veilige modus werkt zonder toetsenbordhooks, taakbalkwijzigingen, systeemvakovername en tegelweergave
+Logo	Logo
+Windows	Vensters
+Tiling badge	Tegelweergave-badge
+Clock	Klok
+Window title	Venstertitel
+File Explorer	Verkenner
+Show desktop	Bureaublad weergeven
+Restart NotNow	NotNow opnieuw opstarten
+Edit panel	Paneel bewerken
+Restart in safe mode	Opnieuw opstarten in veilige modus
+Recovery	Herstel
+Select block	Blok selecteren
+Workspace 	Werkruimte 
+Toggle tiling	Tegelweergave in-/uitschakelen
+Remove divider	Scheidingslijn verwijderen
+Unpin from panel	Van paneel losmaken
+Add a divider after	Scheidingslijn toevoegen na
+Back to the window strip	Terug naar vensterstrook
+Make a separate island	Als afzonderlijk eiland weergeven
+Always on top	Altijd op de voorgrond
+Why is it here?	Waarom staat dit hier?
+New window	Nieuw venster
+Pin to panel	Aan paneel vastmaken
+today at 	vandaag om 
+The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	De bestandslijst in dit 7-Zip-archief heeft een headerindeling die niet kan worden gelezen: niet weergegeven.
+folder	map
+folders	mappen
+The file is empty.	Het bestand is leeg.
+The file is not available.	Het bestand is niet beschikbaar.
+This picture can't be shown.	Deze afbeelding kan niet worden weergegeven.
++ lines	+ regels
+ lines	 regels
+This PDF can't be shown (it may be protected).	Dit PDF-bestand kan niet worden weergegeven (mogelijk beveiligd).
+ pages	 pagina's
+No text could be read from this document.	Er kon geen tekst uit dit document worden gelezen.
+The contents of this archive can't be listed.	De inhoud van dit archief kan niet worden weergegeven.
+There is no preview for this file.	Er is geen voorbeeld beschikbaar voor dit bestand.
+Windows can't play this file here. Enter opens it in your player.	Windows kan dit bestand hier niet afspelen. Druk op Enter om het in uw mediaspeler te openen.
+… the first 64 KB are shown	… de eerste 64 KB worden weergegeven
+The folder is empty.	De map is leeg.
+Loading…	Laden…
+NotNow Shell — preview	NotNow Shell — voorbeeld
+Folder	Map
+Text	Tekst
+Log	Logboek
+Icon	Pictogram
+File	Bestand
+file	bestand
+files	bestanden
+Power saver	Energiebesparing
+Balanced	Gebalanceerd
+Better performance	Betere prestaties
+Best performance	Beste prestaties
+Landscape	Liggend
+Portrait	Staand
+Landscape (flipped)	Liggend (omgedraaid)
+Portrait (flipped)	Staand (omgedraaid)
+Monitors	Beeldschermen
+Night light	Nachtlamp
+Colour filter	Kleurfilter
+Built-in display	Ingebouwd beeldscherm
+Display	Beeldscherm
+Grey	Grijs
+Invert	Omkeren
+None	Geen
+Night, filter	Nacht, filter
+Night light on	Nachtlamp aan
+Filter: 	Filter: 
+Monitors, colour	Beeldschermen, kleur
+No adapter	Geen adapter
+On	Aan
+Airplane mode	Vliegtuigstand
+Unavailable	Niet beschikbaar
+Do not disturb	Niet storen
+Power mode	Energiemodus
+Project	Projecteren
+ display	 beeldscherm
+Focus	Focus
+ min left	 min resterend
+Theme	Thema
+ h	 uur
+ d	 d
+Primary	Primair
+Resolution	Resolutie
+Refresh rate	Vernieuwingsfrequentie
+Scale	Schaal
+Orientation	Schermstand
+ Hz	 Hz
+In Windows settings	In Windows-instellingen
+SDR brightness	SDR-helderheid
+all screens	alle schermen
+With HDR on, Windows may apply a filter to some screens only.	Als HDR is ingeschakeld, past Windows mogelijk slechts op enkele schermen een filter toe.
+Keep these display settings?	Wilt u deze beeldscherminstellingen behouden?
+ s	 s
+Keep	Behouden
+Revert	Terugdraaien
+Brightness unavailable	Helderheid niet beschikbaar
+Add device	Apparaat toevoegen
+Windows display settings	Windows-beeldscherminstellingen
+Nothing is playing	Er wordt niets afgespeeld
+Clear all	Alles wissen
+No notifications	Geen meldingen
+Show	Weergeven
+Volume	Volume
+Brightness	Helderheid
+PC screen only	Alleen pc-scherm
+Duplicate	Dupliceren
+Extend	Uitbreiden
+Second screen only	Alleen tweede scherm
+  (recommended)	  (aanbevolen)
+NotNow Shell — quick settings	NotNow Shell — snelle instellingen
+NotNow Shell — now playing	NotNow Shell — nu wordt afgespeeld
+NotNow Shell — notifications	NotNow Shell — meldingen
+Uninstall 	Verwijderen 
+The installer is damaged	Het installatieprogramma is beschadigd
+Download it again.	Download het opnieuw.
+Folder: 	Map: 
+Install 	Installeren 
+Install	Installeren
+Start with Windows	Starten met Windows
+NotNow Shell is still running	NotNow Shell wordt nog uitgevoerd
+Close it and run the installer again.	Sluit het programma en start het installatieprogramma opnieuw.
+Could not write a file	Kan een bestand niet schrijven
+Tiling shell next to Explorer	Tegelshell naast Explorer
+Remove NotNow Shell	NotNow Shell verwijderen
+Installation complete	Installatie voltooid
+Finish	Voltooien
+Launch NotNow Shell	NotNow Shell starten
+Remove 	Verwijderen 
+The program and its settings will be removed.	Het programma en de bijbehorende instellingen worden verwijderd.
+Remove	Verwijderen
+Close it and try again.	Sluit het programma en probeer het opnieuw.
+ is removed	 is verwijderd
+Could not remove everything	Kon niet alles verwijderen
+Shelf	Plank
+Drop files here	Plaats bestanden hier
+Drag all	Alles slepen
+The files stay where they are	De bestanden blijven op hun oorspronkelijke plaats
+Drag a row into any program	Sleep een rij naar een willekeurig programma
+NotNow Shell — shelf	NotNow Shell — plank
+ file	 bestand
+ files	 bestanden
+NotNow Shell — pinned picture	NotNow Shell — vastgemaakte afbeelding
+Frame	Kader
+Arrow	Pijl
+Blur	Vervagen
+Pen	Pen
+Pin	Vastmaken
+Save	Opslaan
+Copy	Kopiëren
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Slepen om een gebied te selecteren  ·  F volledig scherm  ·  Esc annuleren
+Recording starts in 	Opname start over 
+Stop	Stoppen
+Saving…	Opslaan…
+No video encoder — try GIF	Geen video-encoder — probeer GIF
+Could not record	Kan opname niet maken
+NotNow Shell — recording	NotNow Shell — schermopname
+Select a larger area to record	Selecteer een groter opnamegebied
+Saved: 	Opgeslagen: 
+Couldn't save the picture	Kan de afbeelding niet opslaan
+NotNow Shell — screenshot	NotNow Shell — schermafbeelding
+Apps	Apps
+AI	AI
+System	Systeem
+NotNow Shell action	NotNow Shell-actie
+Store app	Store-app
+Link	Koppeling
+Application	Toepassing
+Game	Game
+Power	Aan/uit
+NotNow Shell Settings	NotNow Shell-instellingen
+Windows Settings	Windows-instellingen
+Windows setting	Windows-instelling
+Nothing here	Niets hier
+Indexing Start menu…	Startmenu indexeren…
+Type to search	Typ om te zoeken
+Run “%s”  —  Enter	“%s” uitvoeren  —  Enter
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ selecteren   Enter openen   Tab categorie   F5 vernieuwen   Esc sluiten
+No app is playing sound	Geen enkele app speelt geluid af
+System sounds	Systeemgeluiden
+Sound settings	Geluidsinstellingen
+Output device unavailable	Uitvoerapparaat niet beschikbaar
+NotNow Shell — sound	NotNow Shell — geluid
+Launch application	Toepassing starten
+Pause tiling	Tegelweergave onderbreken
+Enable tiling	Tegelweergave inschakelen
+Layout	Indeling
+Master / stack	Hoofdvenster / stapel
+Grid	Raster
+Columns	Kolommen
+Monocle	Monocle
+File manager	Bestandsbeheerder
+Power settings	Energie-instellingen
+NotNow Shell settings	NotNow Shell-instellingen
+Restore Windows Explorer & Exit	Windows Verkenner herstellen en afsluiten
+Exit NotNow	NotNow afsluiten
+Activate	Activeren
+Minimize	Minimaliseren
+Move to workspace	Verplaatsen naar werkruimte
+Workspace %s	Werkruimte %s
+NotNow Shell — network	NotNow Shell — netwerk
+NotNow Shell — power	NotNow Shell — energie
+Actions	Acties
+Running on mains power	Werkt op netstroom
+Running on battery	Werkt op batterij
+Power source unknown	Stroombron onbekend
+Power information unavailable.	Energiegegevens niet beschikbaar.
+Battery charge: %s %	Batterijlading: %s %
+Lock	Vergrendelen
+Sleep	Slaapstand
+Restart	Opnieuw opstarten
+Shut down	Afsluiten
+Sign out	Afmelden
+Lock this computer?	Deze computer vergrendelen?
+Put the computer to sleep?	De computer in de slaapstand zetten?
+Restart the computer? Save your open documents.	De computer opnieuw opstarten? Sla uw geopende documenten op.
+Shut down the computer? Save your open documents.	De computer afsluiten? Sla uw geopende documenten op.
+Sign out? Save your open documents.	Afmelden? Sla uw geopende documenten op.
+Windows did not allow the action. Applications are not closed by force.	Windows heeft de actie niet toegestaan. Toepassingen worden niet geforceerd gesloten.
+Confirm	Bevestigen
+Refresh	Vernieuwen
+Windows settings	Windows-instellingen
+Could not read the network interfaces.	Kan de netwerkinterfaces niet lezen.
+Network adapter	Netwerkadapter
+No connection	Geen verbinding
+No network interfaces found.	Geen netwerkinterfaces gevonden.
+Restart now?	Nu opnieuw opstarten?
+Shut down now?	Nu afsluiten?
+Sign out now?	Nu afmelden?
+Sound: %s	Geluid: %s
+Sound muted	Geluid gedempt
+Sound device unavailable	Geluidsapparaat niet beschikbaar
+Hidden icons	Verborgen pictogrammen
+NotNow Shell — settings	NotNow Shell — instellingen
+Settings	Instellingen
+Check the values	Controleer de waarden
+Height: 28–90; gaps: 0–100; master: 20–80%; workspaces: 1–9.	Hoogte: 28–90; tussenruimten: 0–100; hoofdvenster: 20–80%; werkruimten: 1–9.
+Check shortcuts, for example Mod+Space or Ctrl+Alt+F2. Mod follows the modifier selected in the configuration. Shortcuts must not conflict with one another, the emergency shortcut, settings, window switching or workspaces.	Controleer de sneltoetsen, bijvoorbeeld Mod+Spatie of Ctrl+Alt+F2. Mod volgt de geselecteerde modificatietoets in de configuratie. Sneltoetsen mogen niet met elkaar, de noodsneltoets, instellingen, vensterwisseling of werkruimten conflicteren.
+Could not write the configuration. The original INI is unchanged.	Kan de configuratie niet schrijven. Het originele INI-bestand is ongewijzigd.
+Could not back up the INI. Settings are unchanged.	Kan geen back-up van het INI-bestand maken. Instellingen zijn ongewijzigd.
+Could not prepare a temporary INI. Settings are unchanged.	Kan geen tijdelijk INI-bestand voorbereiden. Instellingen zijn ongewijzigd.
+Could not replace the INI. Original settings are unchanged; check file access.	Kan het INI-bestand niet vervangen. De oorspronkelijke instellingen zijn ongewijzigd; controleer de bestandstoegang.
+Colour theme	Kleurthema
+Keep current theme	Huidig thema behouden
+Panel position	Paneelpositie
+Top	Bovenaan
+Bottom	Onderaan
+Left	Links
+Right	Rechts
+Panel height	Paneelhoogte
+Window gaps	Tussenruimten tussen vensters
+Master window, %	Hoofdvenster, %
+SHORTCUTS AND APPS	SNELTOETSEN EN APPS
+Floating window	Zwevend venster
+BEHAVIOUR	GEDRAG
+Wheel switches workspaces	Muiswiel wisselt van werkruimte
+Middle click closes a task (off: opens a new window)	Middelste muisknop sluit een taak (uit: opent een nieuw venster)
+Launch history	Startgeschiedenis
+LOADABLE MODULES	LAADBARE MODULES
+NOTE	OPMERKING
+Disabling the Settings module also removes this window. Re-enable it in the INI. Explorer is unchanged.	Als u de module Instellingen uitschakelt, verdwijnt ook dit venster. Schakel deze weer in via het INI-bestand. Explorer blijft ongewijzigd.
+Apply	Toepassen
+Windows and tiling	Vensters en tegelweergave
+Shortcuts	Sneltoetsen
+Panel and modules	Paneel en modules
+Tray icons & notifications	Systeemvakpictogrammen en meldingen
+Language	Taal
+Background (hex)	Achtergrond (hex)
+Foreground (hex)	Voorgrond (hex)
+Accent (hex)	Accent (hex)
+Muted text (hex)	Gedempte tekst (hex)
+Font	Lettertype
+Panel opacity, %	Ondoorzichtigheid paneel, %
+Popup opacity, %	Ondoorzichtigheid pop-up, %
+Search window opacity, %	Ondoorzichtigheid zoekvenster, %
+Automatic tiling	Automatische tegelweergave
+Float games	Games als zwevende vensters
+Minimize borderless games on focus loss	Randloze games minimaliseren bij focusverlies
+Main modifier	Hoofdmodificatietoets
+Next window	Volgend venster
+Previous window	Vorig venster
+Grow master	Hoofdvenster vergroten
+Shrink master	Hoofdvenster verkleinen
+Emergency exit	Noodafsluiting
+Panel margin	Paneelmarge
+Panel radius	Paneelhoekafronding
+Collapse icons	Pictogrammen samenvouwen
+Take over Explorer notification area	Systeemvak van Explorer overnemen
+Pinned icons (comma-separated)	Vastgemaakte pictogrammen (door komma's gescheiden)
+AI programs (semicolon-separated)	AI-programma's (door puntkomma's gescheiden)
+Games (semicolon-separated)	Games (door puntkomma's gescheiden)
+Include Store apps	Store-apps opnemen
+Window width	Vensterbreedte
+Visible results	Zichtbare resultaten
+Refresh interval, seconds	Vernieuwingsinterval, seconden
+Search files and folders	Bestanden en mappen zoeken
+Indexed drives, e.g. C:;D: (empty = all)	Geïndexeerde stations, bijv. C:;D: (leeg = alle)
+Folders left out of the file index (names, semicolon-separated)	Mappen uitgesloten van bestandsindex (namen, door puntkomma's gescheiden)
+Web search address (%s = the query)	Webzoekadres (%s = de zoekopdracht)
+Calculator and unit converter	Rekenmachine en eenhedenconverter
+Read the NTFS file table for a fast file index (asks for administrator rights)	De NTFS-bestandstabel lezen voor een snelle bestandsindex (vraagt om administratorrechten)
+Folders for content search (semicolon-separated; empty = your user folder)	Mappen voor inhoudelijk zoeken (door puntkomma's gescheiden; leeg = uw gebruikersmap)
+Notifications and calendar	Meldingen en agenda
+Window overview	Vensteroverzicht
+Follow Windows	Windows volgen
+English	Engels
+Russian	Russisch
+Enabled	Ingeschakeld
+Disabled	Uitgeschakeld
+Not set	Niet ingesteld
+Type a value · Enter finishes editing	Typ een waarde · Enter voltooit de bewerking
+Press a shortcut · Esc cancels	Druk op een sneltoets · Esc annuleert
+Invalid value — not saved. Check range, hex or shortcut conflicts.	Ongeldige waarde — niet opgeslagen. Controleer bereik, hex-waarde of sneltoetsconflicten.
+Could not save. Changes were rolled back; check file access.	Kan niet opslaan. Wijzigingen zijn teruggedraaid; controleer bestandstoegang.
+Changes save automatically · Esc returns to apps	Wijzigingen worden automatisch opgeslagen · Esc keert terug naar apps
+↑ ↓ select · Enter open · Tab section · Ctrl+1…7	↑ ↓ selecteren · Enter openen · Tab sectie · Ctrl+1…7
+Enter toggles a module · ← → changes its order · right-side arrows move it	Enter schakelt module in/uit · ← → wijzigt volgorde · pijlen rechts verplaatsen
+The panel and search must stay enabled: they hold the settings and every control.	Het paneel en zoeken moeten ingeschakeld blijven: ze bevatten de instellingen en alle bedieningselementen.
+Forward	Vooruit
+Smart tiling	Slimme tegelweergave
+Comfortable width, px	Comfortabele breedte, px
+Comfortable height, px	Comfortabele hoogte, px
+Undo layout change	Indelingswijziging ongedaan maken
+Return to tiling	Terugkeren naar tegelweergave
+Focus window	Venster focussen
+Swap window	Venster omwisselen
+There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.	Er is niet genoeg ruimte voor dit venster. Het blijft zwevend. Sluit een ander venster of pas het comfortabele minimum aan in Instellingen.
+This application did not accept its tiled size. The window remains floating and usable.	Deze toepassing heeft de tegelgrootte niet geaccepteerd. Het venster blijft zwevend en bruikbaar.
+This arrangement cannot fit the windows. Your previous layout has been kept.	Deze rangschikking past niet voor de vensters. Uw vorige indeling is behouden.
+Retry tiling	Tegelweergave opnieuw proberen
+Not enough room	Niet genoeg ruimte
+Edge: insert  ·  Center: swap	Rand: invoegen  ·  Midden: omwisselen
+Move to this display	Naar dit beeldscherm verplaatsen
+Tiling preset	Tegelprofiel
+Custom settings	Aangepaste instellingen
+Comfortable	Comfortabel
+Compact	Compact
+Spacious	Ruim
+New window split	Splitsing voor nieuw venster
+Side by side	Naast elkaar
+Top and bottom	Boven en onder
+Only these apps (.exe; .exe)	Alleen deze apps (.exe; .exe)
+Excluded apps (.exe; .exe)	Uitgesloten apps (.exe; .exe)
+Reset section	Sectie herstellen
+Only this section will return to its defaults.	Alleen deze sectie wordt teruggezet naar de standaardwaarden.
+Focus left	Focus naar links
+Focus right	Focus naar rechts
+Focus above	Focus naar boven
+Focus below	Focus naar beneden
+Swap left	Naar links wisselen
+Swap right	Naar rechts wisselen
+Swap above	Naar boven wisselen
+Swap below	Naar beneden wisselen
+Press a shortcut · Delete disables · Esc cancels	Druk op een sneltoets · Delete schakelt uit · Esc annuleert
+Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.	Sommige optionele sneltoetsen zijn niet beschikbaar of onveilig. Kies een andere combinatie in Instellingen. Normale typetoetsen worden nooit op zichzelf geregistreerd.
+Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back	Pijlen: bewerken · Enter: openen · Ctrl+R: sectie herstellen · Esc: terug
+Adapt to window shape	Aanpassen aan venstervorm
+Active window border	Rand van actief venster
+Border width, px	Randbreedte, px
+Motion	Animaties
+Follow system	Systeem volgen
+This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Deze bewerking ongedaan maken heeft ook gevolgen voor een andere werkruimte. Maak eerst recentere wijzigingen daarin ongedaan. Als de geschiedenis ervan is verlopen, kan deze overdracht niet meer ongedaan worden gemaakt.
+Got it	Begrepen
+Change	Wijzigen
+Smart layout templates (experimental)	Slimme indelingssjablonen (experimenteel)
+Save this workspace layout	Deze werkruimte-indeling opslaan
+Restore this workspace layout	Deze werkruimte-indeling herstellen
+Panel menu / search · apps only, no documents	Paneelmenu / zoeken · alleen apps, geen documenten
+Workspace layout saved. The template contains app identities and splits, not document names.	Werkruimte-indeling opgeslagen. Het sjabloon bevat app-identiteiten en splitsingen, geen documentnamen.
+Workspace layout restored. Undo is available from the panel menu.	Werkruimte-indeling hersteld. Ongedaan maken is beschikbaar via het paneelmenu.
+Could not save the layout file. The live layout is unchanged; the previous template remains in the file or its .bak backup.	Kan het indelingsbestand niet opslaan. De actieve indeling is ongewijzigd; het vorige sjabloon blijft behouden in het bestand of de .bak-back-up.
+The layout cannot be matched safely. Open the saved apps, avoid duplicate windows of the same app/class, and connect the saved monitors. No windows were moved.	De indeling kan niet veilig worden toegepast. Open de opgeslagen apps, voorkom dubbele vensters van dezelfde app/klasse en sluit de opgeslagen beeldschermen aan. Er zijn geen vensters verplaatst.
+The saved layout does not fit current window limits or monitors. The live layout was not changed.	De opgeslagen indeling past niet binnen de huidige vensterlimieten of beeldschermen. De actieve indeling is niet gewijzigd.
+No valid layout is saved for this workspace. Save a new template first.	Er is geen geldige indeling opgeslagen voor deze werkruimte. Sla eerst een nieuw sjabloon op.
+Ribbon (experimental)	Lint (experimenteel)
+Ribbon column width, %	Lintkolombreedte, %
+Previous ribbon window	Vorig lintvenster
+Next ribbon window	Volgend lintvenster
+Undo ribbon change	Lintwijziging ongedaan maken
+Off-view windows are minimized, not moved off-screen. Select one on the panel to bring it back.	Vensters buiten beeld worden geminimaliseerd, niet buiten het scherm geplaatst. Selecteer een venster op het paneel om het terug te halen.
+This window could not be minimized or restored safely. It remains available outside the ribbon. Use its task menu to try again.	Dit venster kon niet veilig worden geminimaliseerd of hersteld. Het blijft beschikbaar buiten het lint. Gebruik het taakmenu om het opnieuw te proberen.
+Window groups (experimental)	Venstergroepen (experimenteel)
+This window could not be minimized or restored safely. It remains available outside its group.	Dit venster kon niet veilig worden geminimaliseerd of hersteld. Het blijft beschikbaar buiten de groep.
+These windows cannot be grouped here. Check their workspace, monitor and minimum sizes. The layout was not changed.	Deze vensters kunnen hier niet worden gegroepeerd. Controleer de werkruimte, het beeldscherm en de minimumafmetingen. De indeling is niet gewijzigd.
+Previous tab	Vorig tabblad
+Next tab	Volgend tabblad
+All tabs	Alle tabbladen
+Detach tab	Tabblad losmaken
+Ungroup windows	Vensters ontgroeperen
+Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.	Pijltoetsen selecteren tabbladen. Klik met de rechtermuisknop voor losmaken en Ongedaan maken. Handmatig geminimaliseerde vensters kunnen worden hersteld via het taakpaneel.
+Group windows…	Vensters groeperen…
+Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.	Groepeer vensters op één scherm als tabbladen. Inactieve tabbladen worden geminimaliseerd en blijven op het taakpaneel. Groeperen gebeurt altijd expliciet.
+Untitled window	Naamloos venster
+Choose a window to group	Kies een venster om te groeperen
+Choose its destination	Kies de bestemming
+Middle click pins to the panel	Middelste muisknop maakt vast aan paneel
+Search apps, files and commands	Apps, bestanden en opdrachten zoeken
+Enter runs the text as a command	Enter voert de tekst uit als een opdracht
+Click on the active task minimizes it	Klikken op de actieve taak minimaliseert deze
+Window previews on hover	Venstervoorbeelden bij aanwijzen
+One button per program	Eén knop per programma
+Panel shows the windows of every workspace	Paneel toont vensters van alle werkruimten
+Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Sneltoetsen met cijfers 1…9 drukken op paneelknoppen (uit: werkruimten)
+Show where a dragged window will land	Tonen waar een gesleept venster wordt geplaatst
+Tile here	Hier naast elkaar plaatsen
+Show the charge of keyboard, mouse and gamepad	Lading van toetsenbord, muis en gamepad weergeven
+ of 	 van 
+memory	geheugen
+GPU	GPU
+working	bezig
+waiting for you	wacht op u
+AI agents: click to connect	AI-agents: klik om te koppelen
+AI agents: no sessions	AI-agents: geen sessies
+Order, names, and which icons stay on the panel	Volgorde, namen en welke pictogrammen op het paneel blijven
+Order and names of the icons	Volgorde en namen van de pictogrammen
+No application icons yet	Nog geen app-pictogrammen
+Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close	Ctrl+↑↓ volgorde · Spatie paneel/lade · F2 hernoemen · Esc sluiten
+Ctrl+↑↓ order · F2 rename · Esc close	Ctrl+↑↓ volgorde · F2 hernoemen · Esc sluiten
+Icon name	Pictogramnaam
+Leave empty to restore the application's name.	Laat leeg om de naam van de toepassing te herstellen.
+The battery is low: time to charge it.	De batterij is bijna leeg: tijd om op te laden.
+Keyboard layout: 	Toetsenbordindeling: 
+Network: Wi-Fi	Netwerk: Wi-Fi
+Network: Ethernet	Netwerk: Ethernet
+No network connection	Geen netwerkverbinding
+Network speed: 	Netwerksnelheid: 
+, charge it	, tijd om op te laden
+Microphone off: 	Microfoon uit: 
+. Middle click turns it on	. Middelste muisknop schakelt in
+Shelf: 	Plank: 
+. Click to open	. Klik om te openen
+Battery 	Batterij 
+, on mains power	, op netstroom
+Microphone off	Microfoon uit
+Microphone on	Microfoon aan
+Unmute	Dempen opheffen
+Mute	Dempen
+Volume mixer	Volumemixer
+Turn the microphone on	Microfoon inschakelen
+Networks and Wi-Fi	Netwerken en Wi-Fi
+Network settings	Netwerkinstellingen
+Wi-Fi settings	Wi-Fi-instellingen
+Power and battery settings	Energie- en batterij-instellingen
+Language and keyboard settings	Taal- en toetsenbordinstellingen
+Task Manager	Taakbeheer
+Open the shelf	De plank openen
+Turn the shelf off	De plank uitschakelen
+Pause	Pauzeren
+Play	Afspelen
+Next track	Volgend nummer
+Previous track	Vorig nummer
+Hide the player	Speler verbergen
+Context menu	Contextmenu
+ · right click: arrange	 · rechtermuisknop: indelen
+Style	Stijl
+Elements	Elementen
+Behavior	Gedrag
+Widgets	Widgets
+Theme: 	Thema: 
+Auto-hide the panel	Het paneel automatisch verbergen
+The tray icons live here, so this panel stays. To move them, switch them on for another screen.	De systeemvakpictogrammen bevinden zich hier, dus dit paneel blijft staan. Schakel ze in voor een ander scherm om ze te verplaatsen.
+Off: this screen stays clear. Other settings are shared by all screens.	Uit: dit scherm blijft leeg. Andere instellingen worden gedeeld door alle schermen.
+Tray icons live on one screen only and move after Done. Other settings are shared.	Systeemvakpictogrammen staan op slechts één scherm en worden verplaatst na Gereed. Andere instellingen worden gedeeld.
+Side of the screen	Zijde van het scherm
+Drag the elements along the bar. Logo: click = picture or name, drag = place.	Sleep de elementen over de balk. Logo: klik = afbeelding of naam, slepen = positie.
+Elements on the bar: click to show or hide	Elementen op de balk: klik om weer te geven of te verbergen
+Colour: 	Kleur: 
+Window title: width and colour	Venstertitel: breedte en kleur
+Clock: time format and colour	Klok: tijdnotatie en kleur
+Where a shorter panel sits	Positie van korter paneel
+Widgets beside the tray icons: switch on what you want	Widgets naast de systeemvakpictogrammen: schakel gewenste in
+The order: drag them inside the Tray icons frame on the bar.	Volgorde: sleep ze binnen het kader Systeemvakpictogrammen op de balk.
+Tools	Hulpprogramma's
+Desktops	Bureaubladen
+Windows on the panel	Vensters op het paneel
+Tray icons and clock	Systeemvakpictogrammen en klok
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	Wijzigingen zijn direct zichtbaar op het paneel en worden opgeslagen via Gereed. Verbergen, de pictogrammenlade en de widgets treden in werking na Gereed.
+Fits the content	Passend voor inhoud
+Whole edge	Volledige rand
+Square	Vierkant
+Minimal	Minimaal
+Standard	Standaard
+Round	Rond
+Capsule	Capsule
+Solid	Ondoorschijnend
+At the edge	Aan de rand
+Panel width	Paneelbreedte
+Corner radius	Hoekstraal
+Opacity	Ondoorzichtigheid
+Distance from edge	Afstand tot rand
+Width	Breedte
+How many desktops	Aantal bureaubladen
+Fit content width	Passend op inhoudsbreedte
+Show the panel on this screen	Paneel op dit scherm weergeven
+Tray icons on this screen	Systeemvakpictogrammen op dit scherm
+Floating islands	Zwevende eilanden
+Glass (blur background)	Glas (achtergrond vervagen)
+The mouse wheel over the panel switches desktops	Muiswiel over het paneel wisselt van bureaublad
+Windows of one program share a button	Vensters van één programma delen een knop
+Windows of every desktop	Vensters van alle bureaubladen
+Window thumbnail on hover	Vensterminiatuur bij aanwijzen
+The middle mouse button closes a window	Middelste muisknop sluit een venster
+Show desktop button in the corner	Knop Bureaublad weergeven in de hoek
+AI agents: what Claude Code is doing	AI-agents: wat Claude Code doet
+File shelf at the screen edge	Bestandenplank aan de schermrand
+Tray icons in a drawer	Systeemvakpictogrammen in een lade
+12-hour time (AM / PM)	12-uurs tijdnotatie (AM / PM)
+Keyboard layout (EN / RU)	Toetsenbordindeling (EN / RU)
+Network (Wi-Fi / Ethernet)	Netwerk (Wi-Fi / Ethernet)
+Network speed (down / up)	Netwerksnelheid (down / up)
+Sound volume	Geluidsvolume
+System load (CPU, memory, GPU)	Systeembelasting (CPU, geheugen, GPU)
+Seconds on the clock	Seconden op de klok
+Date under the clock	Datum onder de klok
+Normal	Normaal
+Accent	Accent
+Muted	Gedempt
+‹ Previous	‹ Vorige
+Next ›	Volgende ›
+Middle	Midden
+End	Einde
+When window maximized	Wanneer venster gemaximaliseerd is
+Always	Altijd
+Edit the panel	Het paneel bewerken
+Reset	Opnieuw instellen
+Give Windows back	Windows herstellen
+Privacy	Privacy
+About	Over
+Laboratory (beta)	Laboratorium (bèta)
+Advanced	Geavanceerd
+Wallpaper per desktop	Achtergrond per bureaublad
+Window rules	Vensterregels
+Background	Achtergrond
+Muted text	Gedempte tekst
+Frame thickness	Kaderdikte
+Accent colour	Accentkleur
+Corner rounding of menus, buttons and cards (0 = square)	Hoekafronding van menu's, knoppen en kaarten (0 = vierkant)
+Animation speed	Animatiesnelheid
+Date on the clock	Datum op de klok
+Panel font (empty = as in every window)	Paneellettertype (leeg = zoals in elk venster)
+Panel colour (empty = the theme's)	Paneelkleur (leeg = van het thema)
+Panel text colour (empty = the theme's)	Paneeltekstkleur (leeg = van het thema)
+Panel edge, px (0 = a thin line)	Paneelrand, px (0 = een dunne lijn)
+Panel edge colour (empty = accent)	Paneelrandkleur (leeg = accent)
+Panel shadow, %	Paneelschaduw, %
+Desktops on the panel	Bureaubladen op het paneel
+Desktop labels, comma separated (up to 2 characters each)	Bureaubladlabels, door komma's gescheiden (elk maximaal 2 tekens)
+Frame colour (empty = accent)	Kaderkleur (leeg = accent)
+Second frame colour for a gradient (empty = one colour)	Tweede kaderkleur voor kleurverloop (leeg = één kleur)
+Direction of the frame gradient, degrees	Richting van het kaderkleurverloop, graden
+Window corners	Vensterhoeken
+Opacity of windows not in front, % (100 = solid)	Ondoorzichtigheid van vensters op de achtergrond, % (100 = massief)
+Comfortable window width	Comfortabele vensterbreedte
+Comfortable window height	Comfortabele vensterhoogte
+Window management (tiling)	Vensterbeheer (tegelweergave)
+Tray icons in the panel	Systeemvakpictogrammen in het paneel
+More games for the Games tab	Meer games voor het tabblad Games
+Drives to search for files (empty = all)	Stations om naar bestanden te zoeken (leeg = alle)
+Folders left out of the file search	Mappen uitgesloten van bestandszoekopdracht
+Folders to search inside files (empty = your user folder)	Mappen om in bestanden te zoeken (leeg = uw gebruikersmap)
+Refresh the program list, seconds	Programmalijst vernieuwen, seconden
+Glass look (experimental)	Glasweergave (experimenteel)
+Hide the panel	Het paneel verbergen
+Panel length	Paneellengte
+Panel length, % of the edge (for the percent mode)	Paneellengte, % van de rand (voor de percentagemodus)
+Show Windows notifications in NotNow Shell's card	Windows-meldingen weergeven in NotNow Shell-kaart
+Hide the Windows banner of those notifications	De Windows-banner van die meldingen verbergen
+Now playing player	Speler «Nu wordt afgespeeld»
+Clipboard history (turn it on in Privacy)	Klembordgeschiedenis (inschakelen in Privacy)
+Second screenshot key (works in games too)	Tweede schermafbeeldingtoets (werkt ook in games)
+Run a command (opens search)	Een opdracht uitvoeren (opent zoeken)
+Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Microphone off / on	Microfoon uit / aan
+Show an icon while the microphone is off	Pictogram weergeven terwijl microfoon uit staat
+Quick preview on Space	Snelle weergave met Spatie
+Quick preview key	Toets voor snelle weergave
+Quick preview on Space in Windows Explorer and on the desktop	Snelle weergave met Spatie in Windows Verkenner en op het bureaublad
+Programs whose full screen is no game (NotNow shortcuts keep working there)	Programma's waarvan het volledige scherm geen game is (NotNow-sneltoetsen blijven daar werken)
+NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow-schermafbeeldingen in plaats van Windows-hulpprogramma (Win+Shift+S en PrintScreen)
+Screenshot	Schermafbeelding
+Computer sound in screen videos	Computergeluid in schermvideo's
+Microphone in screen videos	Microfoon in schermvideo's
+System load (processor, memory, graphics card)	Systeembelasting (processor, geheugen, grafische kaart)
+Network speed (download and upload)	Netwerksnelheid (download en upload)
+Keep the Windows Start menu (Win key) with the taskbar hidden	Het Windows-startmenu (Win-toets) behouden wanneer de taakbalk verborgen is
+Keep the notification history on disk	Meldingsgeschiedenis op schijf bewaren
+Keep a clipboard history	Klembordgeschiedenis bijhouden
+Clipboard entries kept	Bewaarde klemborditems
+Clipboard history age, days (0 = no limit)	Leeftijd klembordgeschiedenis, dagen (0 = onbeperkt)
+Keep the clipboard history after a restart	Klembordgeschiedenis behouden na opnieuw opstarten
+Application icon shape	Vorm van app-pictogrammen
+Corner radius for custom icons, % of the size (0 square, 50 circle)	Hoekstraal voor aangepaste pictogrammen, % van grootte (0 vierkant, 50 cirkel)
+Seconds on the panel clock	Seconden op de paneelklok
+Date under the panel clock	Datum onder de paneelklok
+12-hour panel clock (AM / PM)	12-uurs paneelklok (AM / PM)
+Windows shortcuts NotNow switches off	Windows-sneltoetsen die NotNow uitschakelt
+Pin window on top	Venster altijd op de voorgrond vastmaken
+Floating console (show or hide)	Zwevende console (weergeven of verbergen)
+Scratchpad 2	Kladblok 2
+Scratchpad 3	Kladblok 3
+How many windows glide at once (0 = none)	Aantal vensters dat tegelijk glijdt (0 = geen)
+Wallpaper (a picture for every desktop)	Achtergrond (een afbeelding voor elk bureaublad)
+Wallpaper fit	Achtergrond passend maken
+Next to a live-wallpaper program	Naast een programma voor bewegende achtergronden
+Live wallpaper behind windows	Bewegende achtergrond achter vensters
+Monospace font for code (empty = automatic)	Lettertype met vaste breedte voor code (leeg = automatisch)
+Text size, %	Tekstgrootte, %
+Change the Windows mode too (dark / light)	Ook de Windows-modus wijzigen (donker / licht)
+Themes keep my wallpaper	Thema's behouden mijn achtergrond
+Themes keep my panel	Thema's behouden mijn paneel
+Themes keep my fonts	Thema's behouden mijn lettertypen
+Row density	Rijdichtheid
+Danger colour	Gevaarkleur
+Warning colour	Waarschuwingskleur
+Quick settings tile: Wi-Fi	Tegel snelle instellingen: Wi-Fi
+Quick settings tile: Bluetooth	Tegel snelle instellingen: Bluetooth
+Quick settings tile: Airplane mode	Tegel snelle instellingen: Vliegtuigstand
+Quick settings tile: Do not disturb	Tegel snelle instellingen: Niet storen
+Quick settings tile: Power mode	Tegel snelle instellingen: Energiemodus
+Quick settings tile: Project	Tegel snelle instellingen: Projecteren
+Quick settings tile: Focus	Tegel snelle instellingen: Focus
+Quick settings tile: Keyboard	Tegel snelle instellingen: Toetsenbord
+Quick settings tile: Display	Tegel snelle instellingen: Beeldscherm
+Quick settings tile: Theme (Windows dark / light)	Tegel snelle instellingen: Thema (Windows donker / licht)
+Rule name	Regelnaam
+Program (process name, * and ? allowed)	Programma (procesnaam, * en ? toegestaan)
+Window class	Vensterklasse
+Capture window: hold here and drag onto it	Venster vastleggen: houd hier vast en sleep ernaartoe
+Window mode	Venstermodus
+Desktop (0 = leave as is)	Bureaublad (0 = niet wijzigen)
+Monitor (0 = leave as is)	Beeldscherm (0 = niet wijzigen)
+Width, % of the screen (0 = leave as is)	Breedte, % van het scherm (0 = niet wijzigen)
+Height, % of the screen (0 = leave as is)	Hoogte, % van het scherm (0 = niet wijzigen)
+Pin on top of all windows	Altijd boven alle vensters vastmaken
+Ignore: never manage this window	Negeren: dit venster nooit beheren
+Save rule	Regel opslaan
+Delete rule	Regel verwijderen
+Add rule	Regel toevoegen
+Check rules: hold here and drag onto a window	Regels controleren: houd hier vast en sleep naar een venster
+Version	Versie
+Settings file	Instellingenbestand
+Emergency exit, at any moment	Noodafsluiting, op elk moment
+Third-party licenses (opens the folder)	Licenties van derden (opent de map)
+Open the data folder (settings and logs)	Gegevensmap openen (instellingen en logboeken)
+Collect report (a zip on the desktop)	Rapport verzamelen (een zip-bestand op het bureaublad)
+Theme name	Themanaam
+Author (optional)	Auteur (optioneel)
+Description, one line (optional)	Beschrijving, één regel (optioneel)
+Put a copy of the current wallpaper into the theme	Een kopie van de huidige achtergrond in het thema opnemen
+A theme with this name exists: replace it	Er bestaat al een thema met deze naam: vervangen
+A theme with this name exists: keep both (the new one gets a number)	Er bestaat al een thema met deze naam: beide behouden (de nieuwe krijgt een nummer)
+Save as a theme pack	Opslaan als themapakket
+Create your own theme from the current look…	Eigen thema maken van de huidige weergave…
+Go back to the look before the themes	Terugkeren naar weergave van voor de thema's
+Default look	Standaardweergave
+Open the themes folder (your own themes go there)	Themamap openen (plaats hier uw eigen thema's)
+Show the guide	Handleiding weergeven
+Guide	Handleiding
+Fewer settings	Minder instellingen
+More settings (	Meer instellingen (
+Edit the panel…	Het paneel bewerken…
+Give the Win key back to Windows	De Win-toets teruggeven aan Windows
+Give Windows its dark/light mode back	Oorspronkelijke donker/licht-modus van Windows herstellen
+Do not start NotNow with Windows	NotNow niet starten met Windows
+Own wallpaper for each desktop…	Eigen achtergrond voor elk bureaublad…
+Give everything back and exit (taskbar, Snap, Explorer)	Alles herstellen en afsluiten (taakbalk, Snap, Verkenner)
+Wallpaper, desktop 	Achtergrond, bureaublad 
+Leave as is	Ongewijzigd laten
+Tiled	Naast elkaar
+Floating	Zwevend
+Custom	Aangepast
+Win (recommended)	Win (aanbevolen)
+Hidden	Verborgen
+Icon with a player window	Pictogram met spelersvenster
+Just what is on it	Alleen de inhoud
+A share of the edge	Een deel van de rand
+The whole edge	De volledige rand
+At the start of the edge	Aan het begin van de rand
+At the end of the edge	Aan het einde van de rand
+In the middle	In het midden
+From the wallpaper	Van de achtergrond
+From the theme	Van het thema
+Calm	Rustig
+Snappy	Snel
+Dots	Stippen
+Dots, the current one long	Stippen, huidige langwerpig
+My labels	Eigen labels
+Numbers	Nummers
+While a window is maximized	Terwijl een venster is gemaximaliseerd
+Always (shows at the edge or while Win is held)	Altijd (verschijnt aan de rand of wanneer Win wordt ingedrukt)
+Never	Nooit
+Slightly round	Licht afgerond
+As Windows draws them	Zoals Windows ze tekent
+Whole picture	Volledige afbeelding
+Stretch	Uitrekken
+Centre	Centreren
+Fill (cropped)	Vullen (bijgesneden)
+As they are	Zoals ze zijn
+Roomy	Ruim
+Never pause it	Nooit onderbreken
+Pause while windows cover the desktop	Onderbreken zolang vensters het bureaublad bedekken
+Hide mine while it runs	Mijn achtergrond verbergen tijdens uitvoering
+Below its picture	Onder de afbeelding
+Looking at this computer…	Computer analyseren…
+Collecting the report…	Rapport verzamelen…
+The report is on the desktop	Het rapport staat op het bureaublad
+The report was not made: 	Het rapport is niet gemaakt: 
+Give the theme a name first	Geef het thema eerst een naam
+A theme with this name already exists: replace it or keep both	Er bestaat al een thema met deze naam: vervangen of beide behouden
+Cannot replace the old theme (a file in it is in use)	Kan het oude thema niet vervangen (een bestand is in gebruik)
+Cannot create the theme folder	Kan de themamap niet maken
+Cannot write theme.ini	Kan theme.ini niet schrijven
+Theme saved: 	Thema opgeslagen: 
+ (no preview picture)	 (geen voorbeeldafbeelding)
+The look before the themes is back	De weergave van voor de thema's is hersteld
+Default look applied	Standaardweergave toegepast
+This theme cannot be applied: 	Dit thema kan niet worden toegepast: 
+Theme applied: 	Thema toegepast: 
+This build has no licenses folder	Deze build heeft geen licentiemap
+ignored	genegeerd
+floating	zwevend
+tiled	naast elkaar
+desktop 	bureaublad 
+monitor 	beeldscherm 
+pinned	vastgemaakt
+The name must be 1–64 characters, without [ ]	De naam moet 1–64 tekens bevatten, zonder [ ]
+A rule with this name already exists	Er bestaat al een regel met deze naam
+A pattern has unusable characters	Een patroon bevat ongeldige tekens
+Name a program, a class or a title: a rule for everything is not allowed	Geef een programma, klasse of titel op: een regel voor alles is niet toegestaan
+A number is out of range	Een getal valt buiten het bereik
+Fix the highlighted fields first	Corrigeer eerst de gemarkeerde velden
+Release the button over another program's window	Laat de knop los boven het venster van een ander programma
+Program and class filled in	Programma en klasse ingevuld
+No rule matches this window	Geen enkele regel komt overeen met dit venster
+✓ applied	✓ toegepast
+covered by an earlier rule	gedekt door een eerdere regel
+Hold the mouse button on this row and release it over a window	Houd de muisknop ingedrukt op deze rij en laat los boven een venster
+Choose a colour or enter six hex digits.	Kies een kleur of voer zes hexadecimale tekens in.
+Automatic	Automatisch
+The Windows dark/light mode is back as it was	De Windows-modus donker/licht is weer zoals voorheen
+Could not change the start with Windows.	Kan automatisch starten met Windows niet wijzigen.
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Hiermee wordt NotNow Shell gesloten en herstelt u Windows zoals het was:\n\n• de Windows-taakbalk en het bureaublad keren terug;\n• vensters vastmaken (Snap) wordt opnieuw ingeschakeld;\n• de aanmeldingsshell wordt teruggezet naar Explorer, als NotNow daar was ingesteld;\n• Explorer wordt gestart.\n\nUw instellingen blijven behouden. Doorgaan?
+• the Windows dark/light mode returns to what it was;\n	• de Windows-modus donker/licht keert terug naar zoals het was;\n
+Release the button over the window	Laat de knop los boven het venster
+Programs and files	Programma's en bestanden
+ on the panel	 op het paneel
+Cannot be applied: 	Kan niet worden toegepast: 
+yours	van u
+licence: 	licentie: 
+New rule	Nieuwe regel
+New theme	Nieuw thema
+NotNow is running alongside 	NotNow wordt tegelijkertijd uitgevoerd met 
+. Windows may jump around. Turn off tiling in one of the programs.	. Vensters kunnen verspringen. Schakel tegelweergave in een van de programma's uit.
+This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Dit venster is van een programma dat als administrator wordt uitgevoerd, en Windows staat niet toe dat NotNow dit wijzigt. Als u het op de voorgrond wilt houden, start u NotNow ook als administrator.
+Another window layout	Een andere vensterindeling
+Pin on top	Altijd op de voorgrond vastmaken
+Turn off NotNow tiling	Tegelweergave van NotNow uitschakelen
+Don't show again	Niet meer weergeven
+Exclude from tiling	Uitsluiten van tegelweergave
+Create a rule from this window	Een regel maken op basis van dit venster
+Try again	Opnieuw proberen
+Tiling is not running	Tegelweergave is niet actief
+The windows module is off (or in safe mode), so no window is placed or moved.	De venstermodule is uitgeschakeld (of in veilige modus), waardoor er geen vensters worden geplaatst of verplaatst.
+Ignored by a rule	Genegeerd door een regel
+The rule 	De regel 
+ has ignore=1: the window is not managed at all.	 heeft ignore=1: het venster wordt helemaal niet beheerd.
+Outside the tiled programs	Buiten de tegelprogramma's
+[windows] includeProcesses / excludeProcesses leave this program out.	[windows] includeProcesses / excludeProcesses sluiten dit programma uit.
+Not a window to tile	Geen venster voor tegelweergave
+NotNow Shell does not manage tool windows, its own windows or the shell.	NotNow Shell beheert geen hulpvensters, eigen vensters of de shell.
+A scratchpad window floats, follows you to every workspace and hides on its key.	Een scratchpad-venster zweeft, volgt u naar elke werkruimte en verbergt zich met zijn sneltoets.
+Pinned on top	Altijd op de voorgrond vastgemaakt
+ has pin=1. 	 heeft pin=1. 
+A pinned window floats above the others on every workspace; unpin it to tile it again.	Een vastgemaakt venster zweeft boven de andere op elke werkruimte; maak het los om het weer in te delen.
+Tiling is switched off	Tegelweergave is uitgeschakeld
+With tiling off every window keeps the place you gave it.	Wanneer tegelweergave is uitgeschakeld, behoudt elk venster de positie die u hebt gekozen.
+Floating by your choice	Zwevend volgens uw keuze
+You switched this window to floating. Return it to the tiling to place it again.	U hebt dit venster ingesteld als zwevend. Zet het terug in de tegelweergave om het opnieuw te plaatsen.
+Floating by a rule	Zwevend volgens een regel
+ has floating=1, so this window is not tiled.	 heeft floating=1, dus dit venster wordt niet getegeld.
+Floating: window class	Zwevend: vensterklasse
+Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).	De vensterklasse bevindt zich in [windows] floatClasses (consoles en vergelijkbare vensters worden niet getegeld).
+Floating: fixed size	Zwevend: vaste grootte
+The window has no sizing border (dialogs and fixed-size windows), so it cannot be resized to a tile.	Het venster heeft geen formaatrand (dialoogvensters en vensters met een vaste grootte) en kan daarom niet passend worden gemaakt.
+Floating: game or launcher	Zwevend: game of launcher
+Windows of games and the launchers that started them are left alone ([windows] gameFloat).	Vensters van games en van de launchers waarmee ze zijn gestart, blijven onaangeroerd ([windows] gameFloat).
+Floating: not enough room	Zwevend: niet genoeg ruimte
+The window needs at least 	Het venster vereist minimaal 
+The window's minimum size	De minimale grootte van het venster
+, and the layout has no cell that big on this monitor. It tries again after a display or layout change.	, en de indeling bevat geen cel van die grootte op dit beeldscherm. Er wordt opnieuw geprobeerd na wijziging van beeldscherm of indeling.
+Floating: the window refused the layout	Zwevend: het venster heeft de indeling geweigerd
+It ignored the size or position the layout gave it (or stayed maximized), so it was left floating.	Het venster negeerde de toegekende grootte of positie (of bleef gemaximaliseerd) en is daarom zwevend gebleven.
+Floating: could not be parked	Zwevend: kon niet worden geparkeerd
+Ribbon or group parking of this window was unsafe, so it stays visible and floating.	Lint- of groepsparkeren van dit venster was onveilig, dus het blijft zichtbaar en zwevend.
+Placed by the tiling	Geplaatst door tegelweergave
+The window sits in a tile of the current layout.	Het venster staat in een tegel van de huidige indeling.
+ (not the one shown)	 (niet het weergegeven venster)
+Where	Waar
+Monitor	Beeldscherm
+State	Status
+Minimized	Geminimaliseerd
+Minimum size	Minimale grootte
+Rule	Regel
+  (matches, acts on new windows only)	  (komt overeen, is alleen van toepassing op nieuwe vensters)
+none matched	geen overeenkomst
+Program	Programma
+Scratchpad 	Scratchpad 
+NotNow Shell is made and tested for Windows 11.\n\nOn Windows 10 it will run, but some things may look or work differently (rounded corners, blur, the notification area). If something goes wrong, you can always quit it: Windows gets its own taskbar back.	NotNow Shell is ontwikkeld en getest voor Windows 11.\n\nHet programma werkt ook op Windows 10, maar sommige elementen kunnen er anders uitzien of werken (afgeronde hoeken, vervaging, het systeemvak). Mocht er iets misgaan, dan kunt u het altijd afsluiten: Windows krijgt zijn eigen taakbalk terug.
+NotNow Shell on Windows 10	NotNow Shell op Windows 10
+Printers & scanners	Printers en scanners
+Windows Update	Windows Update
+Update history	Geschiedenis van updates
+Mouse	Muis
+Touchpad	Touchpad
+Typing	Typen
+Date & time	Datum en tijd
+Region	Regio
+Language & region	Taal en regio
+Your info	Uw gegevens
+Email & accounts	E-mail en accounts
+Family & other users	Gezin en andere gebruikers
+Sign-in options	Aanmeldingsopties
+Default apps	Standaard-apps
+Installed apps	Geïnstalleerde apps
+Startup apps	Opstart-apps
+Storage	Opslag
+Disks & volumes	Schijven en volumes
+Bluetooth & devices	Bluetooth en apparaten
+AutoPlay	Automatisch afspelen
+Network & internet	Netwerk en internet
+Wi-Fi	Wi-Fi
+VPN	VPN
+Proxy	Proxy
+Notifications	Meldingen
+Power & battery	Aan/uit en accu
+Personalization	Persoonlijke instellingen
+Colors	Kleuren
+Lock screen	Vergrendelingsscherm
+Taskbar	Taakbalk
+Fonts	Lettertypen
+Text size & display accessibility	Tekstgrootte en beeldschermtoegankelijkheid
+Magnifier	Vergrootglas
+Narrator	Verteller
+Color filters	Kleurfilters
+Contrast themes	Contrastthema's
+Accessibility: keyboard	Toegankelijkheid: toetsenbord
+Microphone privacy	Microfoonprivacy
+Camera privacy	Cameraprivacy
+Cameras	Camera's
+Location privacy	Locatieprivacy
+Privacy & security	Privacy en beveiliging
+Windows Security	Windows-beveiliging
+Troubleshoot	Problemen oplossen
+Activation	Activering
+For developers	Voor ontwikkelaars
+Game Mode	Spelmodus
+Game bar	Gamebalk
+Multitasking	Multitasking
+Remote Desktop	Extern bureaublad
+USB	USB

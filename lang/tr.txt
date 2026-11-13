@@ -1,0 +1,1254 @@
+Finished 	Bitti:
+ ago	 önce
+Waiting for your answer	Yanıtınız bekleniyor
+Thinking	Düşünüyor
+Ready for a task	Göreve hazır
+Asks: 	Soruyor:
+Open	Aç
+done	bitti
+ready	hazır
+AI agents	Yapay zeka ajanları
+waiting: 	bekliyor: 
+ session	 oturum
+ sessions	 oturum
+No sessions right now	Şu an oturum yok
+Connect an agent below	Aşağıdan bir ajan bağlayın
+Start a task in a connected agent: it shows here.	Bağlı bir ajanda görev başlatın: burada görünür.
+Then you see here what it does and when it needs you.	Ne yaptığını ve ne zaman size ihtiyaç duyduğunu burada görürsünüz.
+No supported agent found on this PC	Bu bilgisayarda desteklenen ajan bulunamadı
+  connected	  bağlı
+Disconnect	Bağlantıyı kes
+Connect	Bağlan
+Could not change its settings file	Ayar dosyası değiştirilemedi
+Codex asks once to trust the hooks: confirm in /hooks	Codex kancalara güvenmeyi bir kez sorar: /hooks içinde onaylayın
+Works for sessions started from now on	Bundan sonra başlayan oturumlar için çalışır
+NotNow Shell — AI agents	NotNow Shell — Yapay zeka ajanları
+now	şimdi
+ min	 dk
+ h 	 sa 
+Windows could not start the Store app.\nError code: 0x%08lX	Windows, Store uygulamasını başlatamadı.\nHata kodu: 0x%08lX
+— Slide 	— Slayt 
+Microphone	Mikrofon
+Output device	Çıkış aygıtı
+Connecting…	Bağlanıyor…
+Disconnecting…	Bağlantı kesiliyor…
+No answer — switch it on	Yanıt yok — açın
+Bluetooth is off	Bluetooth kapalı
+Could not disconnect	Bağlantı kesilemedi
+Windows could not connect it	Windows bağlanamadı
+Connected	Bağlı
+Paired	Eşleşti
+Not connected	Bağlı değil
+Retry	Yeniden dene
+No Bluetooth adapter found	Bluetooth bağdaştırıcısı bulunamadı
+No paired devices	Eşleştirilmiş cihaz yok
+Pinned	Sabitlenenler
+Recent	Son kullanılanlar
+ item	 öğe
+ items	 öğe
+Image 	Görsel
+ and 	 ve daha 
+Nothing copied yet	Henüz bir şey kopyalanmadı
+Nothing found	Hiçbir şey bulunamadı
+Text, files and images you copy appear here.	Kopyaladığınız metin, dosya ve görseller burada görünür.
+Clipboard	Pano
+Search	Ara
+Clear	Temizle
+NotNow Shell — clipboard	NotNow Shell — pano
+ more	
+Could not launch: 	Başlatılamadı:
+Disconnect from %s?	%s ağından bağlantı kesilsin mi?
+Could not disconnect.	Bağlantı kesilemedi.
+This network could not be added.	Bu ağ eklenemedi.
+Could not connect.	Bağlanılamadı.
+Wi-Fi could not be switched. Use Windows settings.	Wi-Fi değiştirilemedi. Windows ayarlarını kullanın.
+No network adapter	Ağ bağdaştırıcısı yok
+Windows hides networks: turn on location access in Settings → Privacy → Location	Windows ağları gizliyor: Ayarlar → Gizlilik → Konum bölümünde konum erişimini açın
+No networks found nearby	Yakında ağ bulunamadı
+Looking for networks…	Ağlar aranıyor…
+Saved	Kayıtlı
+Secured	Güvenli
+, build 	, derleme
+NotNow Shell version	NotNow Shell sürümü
+Monitor 	Monitör
+ (main)	 (ana)
+scale 	ölçek
+Hz	Hz
+Possible conflicts	Olası çakışmalar
+None found	Bulunamadı
+Possible conflict	Olası çakışma
+ (running)	 (çalışıyor)
+Diagnostics	Tanılama
+The desktop folder was not found	Masaüstü klasörü bulunamadı
+Cannot make a temporary folder	Geçici klasör oluşturulamadı
+Windows could not pack the files (tar.exe)	Windows dosyaları paketleyemedi (tar.exe)
+Cannot start the work	İş başlatılamadı
+Keyboard	Klavye
+NotNow Shell — keyboard	NotNow Shell — klavye
+uninstall	kaldır
+All	Tümü
+Programs	Programlar
+Games	Oyunlar
+Files	Dosyalar
+Type a file or folder name	Bir dosya veya klasör adı yazın
+Empty tab: right-click a program and add it here	Boş sekme: bir programa sağ tıklayıp buraya ekleyin
+OK	Tamam
+Type a name · Enter save · Esc cancel	Ad yazın · Enter kaydet · Esc iptal
+No room for more tabs	Daha fazla sekme için yer yok
+New tab · Ctrl+T	Yeni sekme · Ctrl+T
+Terminal · Ctrl+Shift+T · right click: as administrator	Terminal · Ctrl+Shift+T · sağ tık: yönetici olarak
+Settings · Ctrl+,	Ayarlar · Ctrl+,
+Lock, sleep, restart, shut down · Ctrl+P	Kilitle, uyku, yeniden başlat, kapat · Ctrl+P
+Enter open · Ctrl+Enter folder · Alt+Enter path · Esc close	Enter aç · Ctrl+Enter klasör · Alt+Enter yol · Esc kapat
+Enter copies the result · Esc close	Enter sonucu kopyalar · Esc kapat
+Enter saves the note · Esc close	Enter notu kaydeder · Esc kapat
+Enter opens the notes file · Esc close	Enter not dosyasını açar · Esc kapat
+? web search · c text in files · Tab category · Esc close	? web araması · c dosyalarda metin · Tab kategori · Esc kapat
+NotNow setting	NotNow ayarı
+Screenshot or screen recording	Ekran görüntüsü veya ekran kaydı
+Search apps and files	Uygulama ve dosya ara
+Search apps	Uygulama ara
+Pinned · 	Sabitlenen ·
+Hidden · 	Gizli ·
+Search the web for 	Web'de ara:
+Web search · Enter opens the browser	Web araması · Enter tarayıcıyı açar
+ · Enter copies the result	 · Enter sonucu kopyalar
+Calculator	Hesap Makinesi
+Percentage	Yüzde
+Date	Tarih
+Emoji	Emoji
+Save note: 	Notu kaydet:
+Notes · Enter adds it to the notes file in Documents	Notlar · Enter, Belgeler'deki not dosyasına ekler
+Open the notes file	Not dosyasını aç
+Notes · Enter opens it	Notlar · Enter açar
+Searching file contents…	Dosya içerikleri aranıyor…
+Nothing found in file contents	Dosya içeriklerinde bir şey bulunamadı
+Text files in your folders · c text	Klasörlerinizdeki metin dosyaları · c metin
+Type text to look for inside files	Dosyaların içinde aranacak metni yazın
+c text · text files in your folders	c metin · klasörlerinizdeki metin dosyaları
+Open terminal	Terminali aç
+Run as administrator	Yönetici olarak çalıştır
+NotNow Shell settings (panel, windows, keys)	NotNow Shell ayarları (panel, pencereler, tuşlar)
+Windows settings (network, display, accounts)	Windows ayarları (ağ, ekran, hesaplar)
+New tab: no room for more tabs	Yeni sekme: daha fazla sekme için yer yok
+New tab (Ctrl+T)	Yeni sekme (Ctrl+T)
+Terminal (Ctrl+Shift+T)	Terminal (Ctrl+Shift+T)
+Settings (Ctrl+,)	Ayarlar (Ctrl+,)
+Power (Ctrl+P)	Güç (Ctrl+P)
+of 	:
+emoji 	emoji
+note 	not
+Programs and shortcuts	Programlar ve kısayollar
+All files	Tüm dosyalar
+Add application	Uygulama ekle
+New tab	Yeni sekme
+ (at most 	 (en fazla
+ tabs fit)	 sekme sığar)
+New tab «	Yeni sekme «
+Rename (or double-click)	Yeniden adlandır (veya çift tıkla)
+Move left	Sola taşı
+Move right	Sağa taşı
+Delete tab	Sekmeyi sil
+Hide tab	Sekmeyi gizle
+Bring back standard tabs	Standart sekmeleri geri getir
+Copy result	Sonucu kopyala
+Open in browser	Tarayıcıda aç
+Copy URL	Bağlantıyı kopyala
+Show in folder	Klasörde göster
+Copy path	Yolu kopyala
+Unpin from the top	Üstten kaldır
+Pin to the top	Üste sabitle
+Unpin from the panel	Panelden kaldır
+Pin to the panel	Panele sabitle
+Show in the list	Listede göster
+Hide from the list	Listeden gizle
+Open file location	Dosya konumunu aç
+Remove from tab «	Sekmeden kaldır «
+Add to tab «	Sekmeye ekle «
+Add to a new tab	Yeni sekmeye ekle
+Remove from the list	Listeden kaldır
+Add application…	Uygulama ekle…
+NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell art arda birkaç kez beklenmedik şekilde kapandı. Güvenli modda başlatılsın mı (klavye ve fare kancaları yok, Explorer görev çubuğuna dokunulmaz, döşeme yok)? Güvenli mod 10 saniye içinde kendiliğinden başlar.
+Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Explorer hâlâ çalışıyor. Önizleme modunu kullanın veya NotNow Shell'i kabuk olarak seçip oturum açtıktan sonra --shell ile başlatın.
+Module failed to start: 	Modül başlatılamadı:
+. Check that the matching DLL is beside NotNow.exe.	. İlgili DLL'nin NotNow.exe'nin yanında olduğunu kontrol edin.
+No microphone found	Mikrofon bulunamadı
+Sound	Ses
+Input	Giriş
+Could not switch the microphone.	Mikrofon değiştirilemedi.
+Open Windows sound settings	Windows ses ayarlarını aç
+Microphone: 	Mikrofon:
+, off	, kapalı
+, muted	, sessiz
+Arrow keys change the volume, M mutes	Ok tuşları sesi değiştirir, M sessize alır
+Mute or unmute	Sessize al veya sesi aç
+Welcome to NotNow Shell	NotNow Shell'e hoş geldiniz
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Size uyum sağlayan bir kabuk: pencereler kendiliğinden yerine oturur, ihtiyacınız olan her şey tek tuş uzağınızda.
+Start typing and find anything: programs, files and settings.	Yazmaya başlayın, her şeyi bulun: programlar, dosyalar ve ayarlar.
+Panel	Panel
+Your panel, your rules. Move it, stretch it, hide parts of it. Edit it any way you like.	Panel sizin, kurallar sizin. Taşıyın, uzatın, parçalarını gizleyin. Dilediğiniz gibi düzenleyin.
+Right-click → Edit panel	Sağ tık → Paneli düzenle
+Themes	Temalar
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Her şeyi tek tıkla yeniden renklendirin: hazır temalar veya duvar kâğıdınızın renkleri.
+Settings → Appearance	Ayarlar → Görünüm
+Always at hand	Her zaman elinizin altında
+Quick preview: press Space on a file and it is in front of you.\nScissors: screenshots, GIFs and screen recording.\nClipboard: everything you copied, on Win+V.	Hızlı önizleme: bir dosyada Boşluk'a basın, gözünüzün önünde.\nKesme aracı: ekran görüntüsü, GIF ve ekran kaydı.\nPano: kopyaladığınız her şey, Win+V ile.
+Find and start anything	Her şeyi bulun ve başlatın
+WHAT NOTNOW CAN DO	NOTNOW NELER YAPAR
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Kılavuz dosyalarınıza veya pencerelerinize dokunmaz. Panel menüsünden veya Ayarlar'daki Hakkında bölümünden yeniden açabilirsiniz.
+What's new	Yenilikler
+Nothing new yet.	Henüz yenilik yok.
+VERSION 	SÜRÜM
+GESTURES	hareketler
+KEYS	TUŞLAR
+SETTINGS	AYARLAR
+All settings of this section…	Bu bölümün tüm ayarları…
+Start	Başla
+Next: 	Sonraki:
+Done	Bitti
+Close	Kapat
+Start tiling	Döşemeyi başlat
+All settings…	Tüm ayarlar…
+on	açık
+off	kapalı
+Material (wallpaper)	Material (duvar kâğıdı)
+Could not save the setting. Check access to the settings folder.	Ayar kaydedilemedi. Ayarlar klasörüne erişimi kontrol edin.
+Changes apply at once.	Değişiklikler hemen uygulanır.
+Find a feature	Özellik bul
+NotNow Shell · getting started	NotNow Shell · başlangıç
+All settings	Tüm ayarlar
+en	tr
+en-	tr-
+Video	Video
+NEW	YENİ
+WINDOWS	PENCERELER
+PANEL AND LAUNCH	PANEL VE BAŞLATMA
+TOOLS	ARAÇLAR
+Tiling	Döşeme
+Windows arrange themselves and never cover each other.	Pencereler kendiliğinden dizilir ve birbirini örtmez.
+Normally every window has to be dragged and resized by hand. With tiling a new window takes a free spot and the others make room, so everything stays in view. Close a window and the rest grow back.	Normalde her pencereyi elle sürüklemeniz ve boyutlandırmanız gerekir. Döşemede yeni pencere boş bir yer alır, diğerleri ona yer açar; böylece her şey görünür kalır. Bir pencereyi kapatın, geri kalanlar büyür.
+Open a program: its window takes its place by itself.	Bir program açın: penceresi kendiliğinden yerini alır.
+Turn tiling on or off	Döşemeyi aç veya kapat
+Next layout	Sonraki düzen
+Focus the next or previous window	Sonraki veya önceki pencereye odaklan
+Make the main window wider or narrower	Ana pencereyi genişlet veya daralt
+Arrange windows automatically.	Pencereleri otomatik diz.
+How windows share the screen: a main window and a stack, a grid, columns and more.	Pencerelerin ekranı paylaşımı: ana pencere ve yığın, ızgara, sütunlar ve daha fazlası.
+Space between windows, in pixels.	Pencereler arasındaki boşluk, piksel olarak.
+A coloured frame around the window you work in.	Üzerinde çalıştığınız pencerenin etrafında renkli çerçeve.
+Windows glide to their places or jump.	Pencereler yerlerine kayar veya atlar.
+Workspaces	Çalışma alanları
+A separate set of windows for every task.	Her iş için ayrı bir pencere grubu.
+Workspaces are separate groups of windows on the same screen. Keep mail and chat on one, work on another, and switch with one key press. Nothing is closed: windows wait on their workspace until you come back. The same keys work with the numbers 1 to 9.	Çalışma alanları, aynı ekrandaki ayrı pencere gruplarıdır. Birinde posta ve sohbet, diğerinde iş tutun, tek tuşla geçiş yapın. Hiçbir şey kapanmaz: pencereler siz dönene kadar kendi alanında bekler. Aynı tuşlar 1'den 9'a kadar rakamlarla da çalışır.
+Click a number on the panel, or scroll the wheel over it.	Panelde bir sayıya tıklayın veya üzerinde tekeri çevirin.
+Go to workspace 2	2. çalışma alanına git
+Send the window to workspace 2	Pencereyi 2. çalışma alanına gönder
+How many workspaces there are, 1 to 9.	Kaç çalışma alanı olduğu, 1 ile 9 arası.
+Scrolling the wheel over the panel switches workspaces.	Panelin üzerinde tekeri çevirmek çalışma alanlarını değiştirir.
+Keep on top	Üstte tut
+A window that never hides behind the others.	Diğerlerinin arkasında kalmayan pencere.
+Pin a small window, such as a video, notes or a calculator, and it stays above everything on every workspace. A floating window moves and resizes freely, and tiling leaves it alone. Press the key again to let it go.	Video, notlar veya hesap makinesi gibi küçük bir pencereyi sabitleyin; her çalışma alanında her şeyin üstünde kalır. Yüzen pencere serbestçe taşınır ve boyutlandırılır, döşeme ona dokunmaz. Bırakmak için tuşa yeniden basın.
+Keep the window on top	Pencereyi üstte tut
+Make the window float	Pencereyi yüzen yap
+Show or hide the scratchpad	Karalama penceresini göster veya gizle
+Games and fullscreen programs stay out of tiling.	Oyunlar ve tam ekran programlar döşemeye dahil edilmez.
+Dragging windows	Pencere sürükleme
+Move a window with the mouse and it finds its place.	Pencereyi fareyle taşıyın, yerini kendisi bulur.
+Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Döşenmiş bir pencereyi başlık çubuğundan tutup taşıyın: vurgu nereye ineceğini gösterir, bırakınca o pencereyle yer değiştirir. Ekran kenarına getirilen yüzen pencere orada düzene katılır.
+Drag a tiled window onto another one: they swap places.	Döşenmiş bir pencereyi diğerinin üzerine sürükleyin: yer değiştirirler.
+Drag a floating window to a screen edge: it joins the layout.	Yüzen pencereyi ekran kenarına sürükleyin: düzene katılır.
+Highlight the place a dragged window would take.	Sürüklenen pencerenin alacağı yeri vurgula.
+Overview	Genel bakış
+Every workspace and window on one screen.	Tüm çalışma alanları ve pencereler tek ekranda.
+Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Genel bakış tuşuna basın; her çalışma alanı, pencerelerinin canlı görüntüleriyle (diğer alanlarda gizli olanlar dahil) bir panel olarak görünür. Doğrudan geçmek için bir pencereye tıklayın veya taşımak için başka bir panele sürükleyin. Esc genel bakışı kapatır.
+Click a window to go to it; middle click closes it.	Pencereye geçmek için tıklayın; orta tık kapatır.
+Drag a window onto another panel to move it there.	Pencereyi başka bir panele sürükleyerek oraya taşıyın.
+Show all windows at once	Tüm pencereleri bir arada göster
+Appearance	Görünüm
+Theme, window style and panel look in one click.	Tema, pencere stili ve panel görünümü tek tıkla.
+Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Bir renk teması seçin veya pencerelerin ve panelin görünümünü değiştirin. Ayarlar'da tüm galeriyi gezebilir, özel temalar oluşturabilirsiniz.
+Press "All settings of the section" for theme gallery.	Tema galerisi için "Bu bölümün tüm ayarları" düğmesine basın.
+Open the settings	Ayarları aç
+Colour theme of the shell.	Kabuğun renk teması.
+Font for interface and menus.	Arayüz ve menüler için yazı tipi.
+Round, slightly round or square corners of windows.	Pencerelerin yuvarlak, hafif yuvarlak veya köşeli köşeleri.
+Windows not in front let the wallpaper through (100 = solid).	Öndeki olmayan pencereler duvar kâğıdını geçirir (100 = opak).
+Programs, workspaces, tray and clock in one bar.	Programlar, çalışma alanları, tepsi ve saat tek çubukta.
+The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panel, çalışan ve sabitlenmiş programları, çalışma alanlarını ve tepsiyi gösterir. Bir program düğmesine gelince penceresinin canlı önizlemesi açılır; bir programın birden çok penceresi tek düğmeyi paylaşabilir. Düğmenin altındaki ince çizgi programın meşgul olduğunu gösterir. Panel size göre şekillenir: boyutu, köşeleri, saydamlığı, ekran kenarı ve üzerindeki her parça değiştirilebilir.
+Point at a button: a preview of the window opens above it.	Bir düğmeye gelin: üzerinde pencere önizlemesi açılır.
+Click the button of the active window to minimize it.	Etkin pencerenin düğmesine tıklayarak küçültün.
+Right-click an empty place on the panel and choose Edit panel: drag its parts, change the look, the side and what it shows.	Panelde boş bir yere sağ tıklayıp Paneli düzenle'yi seçin: parçaları sürükleyin, görünümü, kenarı ve gösterilenleri değiştirin.
+Point at a button to see the window.	Pencereyi görmek için düğmeye gelin.
+Windows of one program share a single button.	Bir programın pencereleri tek düğmeyi paylaşır.
+A click on the button of the active window minimizes it.	Etkin pencerenin düğmesine tıklamak onu küçültür.
+Show the windows of every workspace on the panel.	Panelde tüm çalışma alanlarının pencerelerini göster.
+Shortcuts with digits 1…9 press the first nine buttons of the panel.	1…9 rakamlı kısayollar panelin ilk dokuz düğmesine basar.
+One search box for programs, files and sums.	Programlar, dosyalar ve hesaplar için tek arama kutusu.
+Press the search key, type a few letters and press Enter. It finds programs, files and settings, and it does arithmetic too. No more hunting through menus.	Arama tuşuna basın, birkaç harf yazın ve Enter'a basın. Programları, dosyaları ve ayarları bulur, hesap da yapar. Menülerde aramaya son.
+Open search	Aramayı aç
+Run a command from search	Aramadan komut çalıştır
+Open the clipboard history	Pano geçmişini aç
+Find files on your disks by name.	Disklerinizdeki dosyaları adıyla bulun.
+Type a sum and search gives the answer.	Bir işlem yazın, arama cevabı versin.
+Find apps from the Microsoft Store too.	Microsoft Store uygulamalarını da bul.
+Remember what you start and offer it first.	Başlattıklarınızı hatırla ve önce onları öner.
+How many results the list shows.	Listenin kaç sonuç göstereceği.
+Quick settings	Hızlı ayarlar
+Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, ses, gece ışığı ve bildirimler elinizin altında.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Sık kullandığınız anahtarları içeren küçük bir kart: Wi-Fi, Bluetooth, gece ışığı, rahatsız etme ve ekran klavyesi. Bildirim merkezi programlarınızın söylediklerini saklar, hiçbir şey kaybolmaz.
+Open quick settings	Hızlı ayarları aç
+Open the notification center	Bildirim merkezini aç
+Notifications of programs appear as a card near the panel.	Programların bildirimleri panelin yanında kart olarak görünür.
+The standard Windows banner is not shown.	Standart Windows bildirim başlığı gösterilmez.
+A player card with the track that is playing.	Çalan parçayı gösteren oynatıcı kartı.
+Screenshots and recording	Ekran görüntüsü ve kayıt
+A picture, a GIF or a video of any part of the screen.	Ekranın herhangi bir bölümünün resmi, GIF'i veya videosu.
+NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	NotNow'un ekran görüntüsü aracı Windows'unkinden fazlasını yapar: görüntüyü doğrudan ekranda ok, çerçeve, kalem veya bulanıklaştırmayla işaretleyin, kopyalayın, kaydedin veya pencerelerin üstüne sabitleyin. GIF ve Video düğmeleri seçilen alanı kaydeder: sohbet için tek tıkla GIF, bilgisayar sesiyle ve isterseniz mikrofonla video. İkinci tuş olan PrintScreen oyunlarda da çalışır. Varsayılan olarak bu tuşlar Windows aracına aittir; NotNow'unkini aşağıdan açın.
+Select an area with the mouse, then pick a tool on the bar under it.	Fareyle bir alan seçin, ardından altındaki çubuktan bir araç seçin.
+Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	GIF veya Video'ya basın: kayıt 3 saniye sonra başlar. Durdurmak için zamanlayıcıya tıklayın; dosya Videolar içindeki Recordings klasörüne gider.
+Screenshot (once switched on below)	Ekran görüntüsü (aşağıdan açıldığında)
+Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S ve PrintScreen, Windows aracı yerine NotNow'un aracını açar.
+What plays on the computer is recorded with the video.	Bilgisayarda çalan ses videoyla birlikte kaydedilir.
+Your voice is recorded with the video too.	Sesiniz de videoyla birlikte kaydedilir.
+On-screen keyboard	Ekran klavyesi
+Type with the mouse or a touch screen.	Fare veya dokunmatik ekranla yazın.
+A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	İngilizce ve Rusça düzenli küçük bir klavye ekranda durur ve yazdığınız programdan odağı almaz. Hızlı ayarlardan açın, istediğiniz yere sürükleyin ve kenarlarından boyutlandırın.
+Paste something you copied a while ago.	Bir süre önce kopyaladığınız şeyi yapıştırın.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	Kopyaladığınız her şey hatırlanır; listeyi açıp eski bir metni veya resmi seçip yapıştırabilirsiniz. Parola yöneticisinden kopyalanan parolalar asla saklanmaz. Varsayılan olarak geçmiş yalnızca bellekte tutulur ve çıkınca silinir; diskte kalmasını sağlayabilir veya kapatabilirsiniz.
+NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow geçmişi tutar ve kısayoluyla açar (Tuşlar sayfası).
+Keep the history on the disk after you quit.	Çıktıktan sonra geçmişi diskte tut.
+How many entries are kept.	Kaç girdinin tutulacağı.
+Entries older than this many days are deleted.	Bu günden daha eski girdiler silinir.
+Welcome	Hoş Geldiniz
+Dark	Koyu
+Light	Açık
+From wallpaper	Duvar kâğıdından
+NotNow replaced the taskbar	NotNow görev çubuğunun yerini aldı
+Windows itself is untouched. Three things work differently now:	Windows'un kendisine dokunulmadı. Artık üç şey farklı çalışıyor:
+The Windows taskbar is hidden; the NotNow panel is at the top	Windows görev çubuğu gizlendi, üstte NotNow paneli var
+The Win key opens the search for programs and files	Win tuşu program ve dosya aramasını açar
+Windows take their places side by side by themselves	Pencereler kendi kendine yan yana dizilir ve birbirini kapatmaz
+Take everything back	Her şeyi eski haline getir
+at any moment, or right-click the panel and choose 	istediğiniz an ya da panele sağ tıklayıp şunu seçin: 
+Choose a look	Bir görünüm seçin
+The panel behind this window changes at once. You can pick another one at any time.	Bu pencerenin arkasındaki panel hemen değişir. İstediğiniz zaman başka bir tane seçebilirsiniz.
+More themes (%s) are in Settings, Appearance.	Diğer temalar (%s): Ayarlar, Görünüm.
+How should windows be arranged?	Pencereler nasıl düzenlensin?
+NotNow can put every new window next to the others, so nothing is hidden behind anything.	NotNow her yeni pencereyi diğerlerinin yanına yerleştirebilir, böylece hiçbir şey arkada gizli kalmaz.
+Automatically	Otomatik olarak
+As in Windows	Windows'taki gibi
+Windows share the screen. Recommended	Pencereler ekranı paylaşır. Önerilen
+I move and resize windows myself	Pencereleri kendim taşır ve boyutlandırırım
+Switch it later with	Daha sonra şununla değiştirin:
+The main key	Ana tuş
+Every NotNow shortcut starts with it.	Tüm NotNow kısayolları bununla başlar.
+Recommended. Short shortcuts: Win + Space opens the search.	Önerilen. Kısa kısayollar: Win + Boşluk aramayı açar.
+Nothing is taken from Windows; the shortcuts are longer.	Windows'tan hiçbir şey alınmaz; kısayollar daha uzundur.
+It worked. Esc closes the search.	Oldu. Esc aramayı kapatır.
+Try it now: press	Hemen deneyin: basın
+This step can be skipped.	Bu adım atlanabilir.
+All set	Her şey hazır
+Three things to start with:	Başlangıç için üç şey:
+find and start anything	her şeyi bulun ve başlatın
+go to another desktop	başka bir masaüstüne geçin
+see every window at once	tüm pencereleri aynı anda görün
+Start NotNow together with Windows	NotNow'ı Windows ile birlikte başlat
+Open the guide to everything  ›	Kapsamlı kılavuzu aç  ›
+Settings and this guide: right-click the panel.	Ayarlar ve bu kılavuz: panele sağ tıklayın.
+Skip	Atla
+Back	Geri
+Next	İleri
+Windows and workspaces	Pencereler ve çalışma alanları
+ window	 pencere
+ windows	 pencere
+Empty	Boş
+Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Tıklama: git · sürükleme: başka alana taşı · orta tık: kapat · 1–9: çalışma alanı · Esc: kapat
+NotNow Shell — overview	NotNow Shell — genel bakış
+Tray icons	Tepsi simgeleri
+hidden	gizli
+Off	Kapalı
+Hidden on this screen: click to change	Bu ekranda gizli: değiştirmek için tıklayın
+More	Daha fazla
+Cancel	İptal
+TILE	DÖŞE
+FREE	SERB
+Ln	Dil
+Net	Ağ
+Spd	Hız
+Vol	Ses
+Bat	Pil
+Qck	Hızlı
+CPU	CPU
+Could not save	Kaydedilemedi
+Pictures	Resimler
+Picture for the logo	Logo için resim
+Calendar and notifications	Takvim ve bildirimler
+Tiling is on. Click to pause	Döşeme açık. Duraklatmak için tıklayın
+Windows are free. Click to tile them	Pencereler serbest. Döşemek için tıklayın
+Keyboard layout	Klavye düzeni
+Network	Ağ
+Network speed	Ağ hızı
+Battery	Pil
+System load	Sistem yükü
+Exit safe mode (restart)	Güvenli moddan çık (yeniden başlat)
+Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Güvenli mod klavye kancaları, görev çubuğu değişiklikleri, tepsi devralma ve döşeme olmadan çalışır
+Logo	Logo
+Windows	Pencereler
+Tiling badge	Döşeme rozeti
+Clock	Saat
+Window title	Pencere başlığı
+File Explorer	Dosya Gezgini
+Show desktop	Masaüstünü göster
+Restart NotNow	NotNow'ı yeniden başlat
+Edit panel	Paneli düzenle
+Restart in safe mode	Güvenli modda yeniden başlat
+Recovery	Kurtarma
+Select block	Bloğu seç
+Workspace 	Çalışma alanı 
+Toggle tiling	Döşemeyi aç/kapat
+Remove divider	Ayırıcıyı kaldır
+Unpin from panel	Panelden kaldır
+Add a divider after	Sonrasına ayırıcı ekle
+Back to the window strip	Pencere şeridine geri döndür
+Make a separate island	Ayrı bir ada yap
+Always on top	Her zaman üstte
+Why is it here?	Neden burada?
+New window	Yeni pencere
+Pin to panel	Panele sabitle
+today at 	bugün 
+The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Bu 7-Zip arşivindeki dosya listesi okunamayan bir başlık düzeni kullanıyor: gösterilmiyor.
+folder	klasör
+folders	klasör
+The file is empty.	Dosya boş.
+The file is not available.	Dosya kullanılamıyor.
+This picture can't be shown.	Bu resim gösterilemiyor.
++ lines	+ satır
+ lines	 satır
+This PDF can't be shown (it may be protected).	Bu PDF gösterilemiyor (korumalı olabilir).
+ pages	 sayfa
+No text could be read from this document.	Bu belgeden metin okunamadı.
+The contents of this archive can't be listed.	Bu arşivin içeriği listelenemiyor.
+There is no preview for this file.	Bu dosya için önizleme yok.
+Windows can't play this file here. Enter opens it in your player.	Windows bu dosyayı burada oynatamıyor. Enter tuşu oynatıcınızda açar.
+… the first 64 KB are shown	… ilk 64 KB gösteriliyor
+The folder is empty.	Klasör boş.
+Loading…	Yükleniyor…
+NotNow Shell — preview	NotNow Shell — önizleme
+Folder	Klasör
+Text	Metin
+Log	Günlük
+Icon	Simge
+File	Dosya
+file	dosya
+files	dosya
+Power saver	Güç tasarrufu
+Balanced	Dengeli
+Better performance	Daha iyi performans
+Best performance	En iyi performans
+Landscape	Yatay
+Portrait	Dikey
+Landscape (flipped)	Yatay (döndürülmüş)
+Portrait (flipped)	Dikey (döndürülmüş)
+Monitors	Monitörler
+Night light	Gece ışığı
+Colour filter	Renk filtresi
+Built-in display	Dahili ekran
+Display	Ekran
+Grey	Gri
+Invert	Ters çevir
+None	Yok
+Night, filter	Gece, filtre
+Night light on	Gece ışığı açık
+Filter: 	Filtre: 
+Monitors, colour	Monitörler ve renk
+No adapter	Bağdaştırıcı yok
+On	Açık
+Airplane mode	Uçak modu
+Unavailable	Kullanılamıyor
+Do not disturb	Rahatsız etmeyin
+Power mode	Güç modu
+Project	Yansıt
+ display	 ekran
+Focus	Odaklanma
+ min left	 dk kaldı
+Theme	Tema
+ h	 sa
+ d	 gün
+Primary	Birincil
+Resolution	Çözünürlük
+Refresh rate	Yenileme hızı
+Scale	Ölçek
+Orientation	Yönlendirme
+ Hz	 Hz
+In Windows settings	Windows ayarlarında
+SDR brightness	SDR parlaklığı
+all screens	tüm ekranlarda
+With HDR on, Windows may apply a filter to some screens only.	HDR açıkken Windows filtreyi yalnızca bazı ekranlara uygulayabilir.
+Keep these display settings?	Bu görüntü ayarları korunsun mu?
+ s	 sn
+Keep	Koru
+Revert	Geri al
+Brightness unavailable	Parlaklık kullanılamıyor
+Add device	Cihaz ekle
+Windows display settings	Windows görüntü ayarları
+Nothing is playing	Hiçbir şey çalmıyor
+Clear all	Tümünü temizle
+No notifications	Bildirim yok
+Show	Göster
+Volume	Ses düzeyi
+Brightness	Parlaklık
+PC screen only	Yalnızca bilgisayar ekranı
+Duplicate	Yinele
+Extend	Genişlet
+Second screen only	Yalnızca ikinci ekran
+  (recommended)	  (önerilen)
+NotNow Shell — quick settings	NotNow Shell — hızlı ayarlar
+NotNow Shell — now playing	NotNow Shell — şu an çalınan
+NotNow Shell — notifications	NotNow Shell — bildirimler
+Uninstall 	Kaldır 
+The installer is damaged	Yükleyici hasarlı
+Download it again.	Yeniden indirin.
+Folder: 	Klasör: 
+Install 	Yükle 
+Install	Yükle
+Start with Windows	Windows ile başlat
+NotNow Shell is still running	NotNow Shell hâlâ çalışıyor
+Close it and run the installer again.	Kapatın ve yükleyiciyi yeniden çalıştırın.
+Could not write a file	Dosya yazılamadı
+Tiling shell next to Explorer	Explorer yanında pencere döşeme kabuğu
+Remove NotNow Shell	NotNow Shell'i Kaldır
+Installation complete	Yükleme tamamlandı
+Finish	Son
+Launch NotNow Shell	NotNow Shell'i Başlat
+Remove 	Kaldır 
+The program and its settings will be removed.	Program ve ayarları kaldırılacaktır.
+Remove	Kaldır
+Close it and try again.	Kapatın ve yeniden deneyin.
+ is removed	 kaldırıldı
+Could not remove everything	Her şey kaldırılamadı
+Shelf	Raf
+Drop files here	Dosyaları buraya bırakın
+Drag all	Tümünü sürükle
+The files stay where they are	Dosyalar yerinde kalır
+Drag a row into any program	Bir satırı herhangi bir programa sürükleyin
+NotNow Shell — shelf	NotNow Shell — raf
+ file	 dosya
+ files	 dosya
+NotNow Shell — pinned picture	NotNow Shell — sabitlenmiş resim
+Frame	Çerçeve
+Arrow	Ok
+Blur	Bulanıklaştır
+Pen	Kalem
+Pin	Sabitle
+Save	Kaydet
+Copy	Kopyala
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Alan seçmek için sürükleyin  ·  F tam ekran  ·  Esc iptal
+Recording starts in 	Kayıt başlıyor: 
+Stop	Durdur
+Saving…	Kaydediliyor…
+No video encoder — try GIF	Video kodlayıcı yok — GIF deneyin
+Could not record	Kaydedilemedi
+NotNow Shell — recording	NotNow Shell — ekran kaydı
+Select a larger area to record	Kaydetmek için daha büyük bir alan seçin
+Saved: 	Kaydedildi: 
+Couldn't save the picture	Resim kaydedilemedi
+NotNow Shell — screenshot	NotNow Shell — ekran görüntüsü
+Apps	Uygulamalar
+AI	Yapay Zeka
+System	Sistem
+NotNow Shell action	NotNow Shell eylemi
+Store app	Store uygulaması
+Link	Bağlantı
+Application	Uygulama
+Game	Oyun
+Power	Güç
+NotNow Shell Settings	NotNow Shell Ayarları
+Windows Settings	Windows Ayarları
+Windows setting	Windows ayarı
+Nothing here	Burada hiçbir şey yok
+Indexing Start menu…	Başlat menüsü dizine ekleniyor…
+Type to search	Aramak için yazın
+Run “%s”  —  Enter	Çalıştır: “%s”  —  Enter
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ seç   Enter aç   Tab kategori   F5 yenile   Esc kapat
+No app is playing sound	Hiçbir uygulama ses çalmıyor
+System sounds	Sistem sesleri
+Sound settings	Ses ayarları
+Output device unavailable	Çıkış cihazı kullanılamıyor
+NotNow Shell — sound	NotNow Shell — ses
+Launch application	Uygulamayı başlat
+Pause tiling	Döşemeyi duraklat
+Enable tiling	Döşemeyi etkinleştir
+Layout	Düzen
+Master / stack	Ana pencere ve yığın
+Grid	Izgara
+Columns	Sütunlar
+Monocle	Tek pencere
+File manager	Dosya yöneticisi
+Power settings	Güç ayarları
+NotNow Shell settings	NotNow Shell ayarları
+Restore Windows Explorer & Exit	Varsayılan Explorer'ı Geri Yükle ve Çık
+Exit NotNow	NotNow'dan Çık
+Activate	Aç
+Minimize	Simge durumuna küçült
+Move to workspace	Çalışma alanına taşı
+Workspace %s	Çalışma alanı %s
+NotNow Shell — network	NotNow Shell — ağ
+NotNow Shell — power	NotNow Shell — güç
+Actions	Eylemler
+Running on mains power	Şebeke gücünde çalışıyor
+Running on battery	Pilde çalışıyor
+Power source unknown	Güç kaynağı bilinmiyor
+Power information unavailable.	Güç bilgisi kullanılamıyor.
+Battery charge: %s %	Pil şarjı: %s %
+Lock	Kilitle
+Sleep	Uyku
+Restart	Yeniden başlat
+Shut down	Kapat
+Sign out	Oturumu kapat
+Lock this computer?	Bu bilgisayar kilitlensin mi?
+Put the computer to sleep?	Bilgisayar uyku moduna alınsın mı?
+Restart the computer? Save your open documents.	Bilgisayar yeniden başlatılsın mı? Açık belgelerinizi kaydedin.
+Shut down the computer? Save your open documents.	Bilgisayar kapatılsın mı? Açık belgelerinizi kaydedin.
+Sign out? Save your open documents.	Oturum kapatılsın mı? Açık belgelerinizi kaydedin.
+Windows did not allow the action. Applications are not closed by force.	Windows eyleme izin vermedi. Uygulamalar zorla kapatılmaz.
+Confirm	Onayla
+Refresh	Yenile
+Windows settings	Windows ayarları
+Could not read the network interfaces.	Ağ arabirimleri okunamadı.
+Network adapter	Ağ bağdaştırıcısı
+No connection	Bağlantı yok
+No network interfaces found.	Ağ arabirimi bulunamadı.
+Restart now?	Şimdi yeniden başlatılsın mı?
+Shut down now?	Şimdi kapatılsın mı?
+Sign out now?	Şimdi oturum kapatılsın mı?
+Sound: %s	Ses: %s
+Sound muted	Ses kapatıldı
+Sound device unavailable	Ses cihazı kullanılamıyor
+Hidden icons	Gizli simgeler
+NotNow Shell — settings	NotNow Shell — ayarlar
+Settings	Ayarlar
+Check the values	Değerleri kontrol edin
+Height: 28–90; gaps: 0–100; master: 20–80%; workspaces: 1–9.	Yükseklik: 28–90; boşluklar: 0–100; ana pencere: 20–80%; çalışma alanları: 1–9.
+Check shortcuts, for example Mod+Space or Ctrl+Alt+F2. Mod follows the modifier selected in the configuration. Shortcuts must not conflict with one another, the emergency shortcut, settings, window switching or workspaces.	Kısayolları kontrol edin: örneğin Mod+Space veya Ctrl+Alt+F2. Mod, yapılandırmada seçilen niteleyiciyi izler. Kısayollar birbiriyle, acil durum tuşuyla, ayarlarla, pencere geçişiyle veya çalışma alanlarıyla çakışmamalıdır.
+Could not write the configuration. The original INI is unchanged.	Yapılandırma yazılamadı. Orijinal INI değiştirilmedi.
+Could not back up the INI. Settings are unchanged.	INI yedeklenemedi. Ayarlar değiştirilmedi.
+Could not prepare a temporary INI. Settings are unchanged.	Geçici INI hazırlanamadı. Ayarlar değiştirilmedi.
+Could not replace the INI. Original settings are unchanged; check file access.	INI değiştirilemedi. Orijinal ayarlar korunuyor; dosya erişimini denetleyin.
+Colour theme	Renk teması
+Keep current theme	Geçerli temayı koru
+Panel position	Panel konumu
+Top	Üst
+Bottom	Alt
+Left	Sol
+Right	Sağ
+Panel height	Panel yüksekliği
+Window gaps	Pencereler arası boşluk
+Master window, %	Ana pencere payı, %
+SHORTCUTS AND APPS	KISAYOLLAR VE UYGULAMALAR
+Floating window	Kayan pencere
+BEHAVIOUR	DAVRANIŞ
+Wheel switches workspaces	Fare tekerleği çalışma alanlarını değiştirir
+Middle click closes a task (off: opens a new window)	Orta tıklama görevi kapatır (kapalı: yeni pencere açar)
+Launch history	Başlatma geçmişi
+LOADABLE MODULES	YÜKLENEBİLİR MODÜLLER
+NOTE	NOT
+Disabling the Settings module also removes this window. Re-enable it in the INI. Explorer is unchanged.	Ayarlar modülünü devre dışı bırakmak bu pencereyi de kaldırır. INI dosyasından yeniden etkinleştirebilirsiniz. Explorer değişmez.
+Apply	Uygula
+Windows and tiling	Pencereler ve döşeme
+Shortcuts	Kısayollar
+Panel and modules	Panel ve modüller
+Tray icons & notifications	Tepsi simgeleri ve bildirimler
+Language	Dil
+Background (hex)	Arka plan (hex)
+Foreground (hex)	Metin (hex)
+Accent (hex)	Vurgu (hex)
+Muted text (hex)	Soluk metin (hex)
+Font	Yazı tipi
+Panel opacity, %	Panel opaklığı, %
+Popup opacity, %	Açılır pencere opaklığı, %
+Search window opacity, %	Arama penceresi opaklığı, %
+Automatic tiling	Otomatik pencere döşeme
+Float games	Oyunları serbest pencere yap
+Minimize borderless games on focus loss	Odak kaybedildiğinde çerçevesiz oyunları simge durumuna küçült
+Main modifier	Ana niteleyici
+Next window	Sonraki pencere
+Previous window	Önceki pencere
+Grow master	Ana pencereyi büyüt
+Shrink master	Ana pencereyi küçült
+Emergency exit	Acil çıkış
+Panel margin	Panel kenar boşluğu
+Panel radius	Panel yarıçapı
+Collapse icons	Simgeleri daralt
+Take over Explorer notification area	Explorer bildirim alanını devral
+Pinned icons (comma-separated)	Sabitlenmiş simgeler (virgülle ayrılmış)
+AI programs (semicolon-separated)	Yapay zeka programları (noktalı virgülle ayrılmış)
+Games (semicolon-separated)	Oyunlar (noktalı virgülle ayrılmış)
+Include Store apps	Store uygulamalarını dahil et
+Window width	Pencere genişliği
+Visible results	Görünür sonuçlar
+Refresh interval, seconds	Yenileme aralığı, saniye
+Search files and folders	Dosya ve klasörleri ara
+Indexed drives, e.g. C:;D: (empty = all)	Dizine eklenecek sürücüler, örn. C:;D: (boş = tümü)
+Folders left out of the file index (names, semicolon-separated)	Dosya dizininden hariç tutulan klasörler (noktalı virgülle ayrılmış)
+Web search address (%s = the query)	Web arama adresi (%s = sorgu)
+Calculator and unit converter	Hesap makinesi ve birim dönüştürücü
+Read the NTFS file table for a fast file index (asks for administrator rights)	Hızlı dosya dizini için NTFS dosya tablosunu oku (yönetici izni gerektirir)
+Folders for content search (semicolon-separated; empty = your user folder)	İçerik araması yapılacak klasörler (noktalı virgülle ayrılmış; boş = kullanıcı klasörünüz)
+Notifications and calendar	Bildirimler ve takvim
+Window overview	Pencerelere genel bakış
+Follow Windows	Windows'a uy
+English	İngilizce
+Russian	Rusça
+Enabled	Etkin
+Disabled	Devre dışı
+Not set	Ayarlanmadı
+Type a value · Enter finishes editing	Bir değer yazın · Enter düzenlemeyi tamamlar
+Press a shortcut · Esc cancels	Kısayola basın · Esc iptal eder
+Invalid value — not saved. Check range, hex or shortcut conflicts.	Geçersiz değer — kaydedilmedi. Aralığı, hex kodunu veya kısayol çakışmalarını kontrol edin.
+Could not save. Changes were rolled back; check file access.	Kaydedilemedi. Değişiklikler geri alındı; dosya erişimini denetleyin.
+Changes save automatically · Esc returns to apps	Değişiklikler otomatik kaydedilir · Esc uygulamalara döner
+↑ ↓ select · Enter open · Tab section · Ctrl+1…7	↑ ↓ seç · Enter aç · Tab bölüm · Ctrl+1…7
+Enter toggles a module · ← → changes its order · right-side arrows move it	Enter modülü açar/kapatır · ← → sırasını değiştirir · sağdaki oklar taşır
+The panel and search must stay enabled: they hold the settings and every control.	Panel ve arama etkin kalmalıdır: ayarları ve tüm denetimleri barındırırlar.
+Forward	İleri
+Smart tiling	Akıllı döşeme
+Comfortable width, px	Rahat genişlik, px
+Comfortable height, px	Rahat yükseklik, px
+Undo layout change	Düzen değişikliğini geri al
+Return to tiling	Döşemeye geri dön
+Focus window	Pencereye odaklan
+Swap window	Pencereleri değiştir
+There is not enough room for this window. It remains floating. Close another window or adjust the comfortable minimum in Settings.	Bu pencere için yeterli alan yok. Kayan olarak kaldı. Başka bir pencereyi kapatın veya Ayarlar'da rahat minimumu ayarlayın.
+This application did not accept its tiled size. The window remains floating and usable.	Uygulama döşeme boyutunu kabul etmedi. Pencere serbest ve kullanılabilir durumda kaldı.
+This arrangement cannot fit the windows. Your previous layout has been kept.	Bu düzenleme pencerelere sığmıyor. Önceki düzeniniz korundu.
+Retry tiling	Döşemeyi yeniden dene
+Not enough room	Yetersiz alan
+Edge: insert  ·  Center: swap	Kenar: ekle  ·  Orta: değiştir
+Move to this display	Bu ekrana taşı
+Tiling preset	Döşeme profili
+Custom settings	Özel ayarlar
+Comfortable	Rahat
+Compact	Kompakt
+Spacious	Geniş
+New window split	Yeni pencere bölmesi
+Side by side	Yan yana
+Top and bottom	Alt alta
+Only these apps (.exe; .exe)	Yalnızca bu uygulamalar (.exe; .exe)
+Excluded apps (.exe; .exe)	Hariç tutulan uygulamalar (.exe; .exe)
+Reset section	Bölümü sıfırla
+Only this section will return to its defaults.	Yalnızca bu bölüm varsayılan değerlerine dönecektir.
+Focus left	Sola odaklan
+Focus right	Sağa odaklan
+Focus above	Yukarıya odaklan
+Focus below	Aşağıya odaklan
+Swap left	Sola kaydır
+Swap right	Sağa kaydır
+Swap above	Yukarı kaydır
+Swap below	Aşağı kaydır
+Press a shortcut · Delete disables · Esc cancels	Kısayola basın · Delete devre dışı bırakır · Esc iptal eder
+Some optional shortcuts are unavailable or unsafe. Choose another combination in Settings. Normal typing keys are never registered on their own.	Bazı isteğe bağlı kısayollar kullanılamıyor veya güvenli değil. Ayarlar'dan başka bir kombinasyon seçin. Normal yazma tuşları tek başına kaydedilmez.
+Arrows: edit · Enter: open · Ctrl+R: reset section · Esc: back	Oklar — düzenle · Enter — aç · Ctrl+R — sıfırla · Esc — geri
+Adapt to window shape	Pencere şekline uyarla
+Active window border	Etkin pencere kenarlığı
+Border width, px	Kenarlık genişliği, px
+Motion	Animasyonlar
+Follow system	Sisteme uy
+This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Bu geri alma işlemi başka bir çalışma alanını da etkiler. Önce oradaki daha yeni değişiklikleri geri alın. Geçmişin süresi dolmuşsa bu aktarım artık geri alınamaz.
+Got it	Anladım
+Change	Değiştir
+Smart layout templates (experimental)	Akıllı düzen şablonları (deneysel)
+Save this workspace layout	Bu çalışma alanı düzenini kaydet
+Restore this workspace layout	Bu çalışma alanı düzenini geri yükle
+Panel menu / search · apps only, no documents	Panel menüsü / arama · yalnızca uygulamalar, belge yok
+Workspace layout saved. The template contains app identities and splits, not document names.	Çalışma alanı düzeni kaydedildi. Şablon belge adlarını değil, uygulama kimliklerini ve bölmeleri içerir.
+Workspace layout restored. Undo is available from the panel menu.	Çalışma alanı düzeni geri yüklendi. Geri alma işlemi panel menüsünden yapılabilir.
+Could not save the layout file. The live layout is unchanged; the previous template remains in the file or its .bak backup.	Düzen dosyası kaydedilemedi. Etkin düzen değişmedi; önceki şablon dosyada veya .bak yedeğinde duruyor.
+The layout cannot be matched safely. Open the saved apps, avoid duplicate windows of the same app/class, and connect the saved monitors. No windows were moved.	Düzen güvenli bir şekilde eşleştirilemedi. Kaydedilen uygulamaları açın, aynı uygulama/sınıfa ait yinelenen pencerelerden kaçının ve kaydedilen monitörleri bağlayın. Hiçbir pencere taşınmadı.
+The saved layout does not fit current window limits or monitors. The live layout was not changed.	Kaydedilen düzen geçerli pencere sınırlarına veya monitörlere uymuyor. Etkin düzen değiştirilmedi.
+No valid layout is saved for this workspace. Save a new template first.	Bu çalışma alanı için kayıtlı geçerli bir düzen yok. Önce yeni bir şablon kaydedin.
+Ribbon (experimental)	Şerit (deneysel)
+Ribbon column width, %	Şerit sütun genişliği, %
+Previous ribbon window	Önceki şerit penceresi
+Next ribbon window	Sonraki şerit penceresi
+Undo ribbon change	Şerit değişikliğini geri al
+Off-view windows are minimized, not moved off-screen. Select one on the panel to bring it back.	Görünüm dışındaki pencereler ekran dışına taşınmaz, simge durumuna küçültülür. Geri getirmek için panelden birini seçin.
+This window could not be minimized or restored safely. It remains available outside the ribbon. Use its task menu to try again.	Bu pencere güvenli şekilde simge durumuna küçültülemedi veya geri yüklenemedi. Şeridin dışında kullanılabilir kalır. Yeniden denemek için görev menüsünü kullanın.
+Window groups (experimental)	Pencere grupları (deneysel)
+This window could not be minimized or restored safely. It remains available outside its group.	Bu pencere güvenli şekilde simge durumuna küçültülemedi veya geri yüklenemedi. Grubunun dışında kullanılabilir kalır.
+These windows cannot be grouped here. Check their workspace, monitor and minimum sizes. The layout was not changed.	Bu pencereler burada gruplandırılamaz. Çalışma alanlarını, monitörlerini ve minimum boyutlarını kontrol edin. Düzen değiştirilmedi.
+Previous tab	Önceki sekme
+Next tab	Sonraki sekme
+All tabs	Tüm sekmeler
+Detach tab	Sekmeyi ayır
+Ungroup windows	Pencerelerin grubunu çöz
+Arrow keys select tabs. Right-click for detach and Undo. Manually minimized windows can be restored from the task panel.	Ok tuşları sekmeleri seçer. Sağ tıklama: ayırma ve geri alma. El ile simge durumuna küçültülen pencereler görev panelinden geri yüklenebilir.
+Group windows…	Pencereleri grupla…
+Group windows on one screen as tabs. Inactive tabs are minimized and remain on the task panel. Grouping is always explicit.	Bir ekrandaki pencereleri sekme olarak gruplandırın. Etkin olmayan sekmeler simge durumuna küçültülür ve görev panelinde kalır. Gruplandırma her zaman açıkça yapılır.
+Untitled window	Başlıksız pencere
+Choose a window to group	Gruplandırılacak bir pencere seçin
+Choose its destination	Hedef pencereyi seçin
+Middle click pins to the panel	Orta tık — panele sabitle
+Search apps, files and commands	Uygulamaları, dosyaları ve komutları ara
+Enter runs the text as a command	Enter — metni bir komut olarak çalıştırır
+Click on the active task minimizes it	Etkin göreve tıklamak onu simge durumuna küçültür
+Window previews on hover	Üzerine gelindiğinde pencere önizlemeleri
+One button per program	Program başına tek düğme
+Panel shows the windows of every workspace	Panel her çalışma alanının pencerelerini gösterir
+Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	1…9 rakamlı kısayollar panel düğmelerine basar (kapalı: çalışma alanları)
+Show where a dragged window will land	Sürüklenen pencerenin nereye yerleşeceğini göster
+Tile here	Buraya döşe
+Show the charge of keyboard, mouse and gamepad	Klavye, fare ve oyun kumandasının şarjını göster
+ of 	 / 
+memory	bellek
+GPU	GPU
+working	çalışıyor
+waiting for you	yanıtınızı bekliyor
+AI agents: click to connect	Yapay Zeka aracıları: bağlanmak için tıklayın
+AI agents: no sessions	Yapay Zeka aracıları: oturum yok
+Order, names, and which icons stay on the panel	Sıra, adlar ve panelde kalan simgeler
+Order and names of the icons	Simgelerin sırası ve adları
+No application icons yet	Henüz uygulama simgesi yok
+Ctrl+↑↓ order · Space panel/drawer · F2 rename · Esc close	Ctrl+↑↓ sıra · Boşluk panel/çekmece · F2 yeniden adlandır · Esc kapat
+Ctrl+↑↓ order · F2 rename · Esc close	Ctrl+↑↓ sıra · F2 yeniden adlandır · Esc kapat
+Icon name	Simge adı
+Leave empty to restore the application's name.	Uygulamanın adını geri yüklemek için boş bırakın.
+The battery is low: time to charge it.	Pil zayıf: şarj etme zamanı.
+Keyboard layout: 	Klavye düzeni: 
+Network: Wi-Fi	Ağ: Wi-Fi
+Network: Ethernet	Ağ: Ethernet
+No network connection	Ağ bağlantısı yok
+Network speed: 	Ağ hızı: 
+, charge it	, şarj edin
+Microphone off: 	Mikrofon kapalı: 
+. Middle click turns it on	. Orta tıklama açar
+Shelf: 	Raf: 
+. Click to open	. Açmak için tıklayın
+Battery 	Pil 
+, on mains power	, prize takılı
+Microphone off	Mikrofon kapalı
+Microphone on	Mikrofon açık
+Unmute	Sesi aç
+Mute	Sesi kapat
+Volume mixer	Ses karıştırıcısı
+Turn the microphone on	Mikrofonu aç
+Networks and Wi-Fi	Ağlar ve Wi-Fi
+Network settings	Ağ ayarları
+Wi-Fi settings	Wi-Fi ayarları
+Power and battery settings	Güç ve pil ayarları
+Language and keyboard settings	Dil ve klavye ayarları
+Task Manager	Görev Yöneticisi
+Open the shelf	Rafı aç
+Turn the shelf off	Rafı kapat
+Pause	Duraklat
+Play	Oynat
+Next track	Sonraki parça
+Previous track	Önceki parça
+Hide the player	Oynatıcıyı gizle
+Context menu	Bağlam menüsü
+ · right click: arrange	 · sağ tık: düzenle
+Style	Stil
+Elements	Öğeler
+Behavior	Davranış
+Widgets	Pencere öğeleri
+Theme: 	Tema: 
+Auto-hide the panel	Paneli otomatik gizle
+The tray icons live here, so this panel stays. To move them, switch them on for another screen.	Tepsi simgeleri burada yer alır, bu yüzden bu panel kalır. Taşımak için başka bir ekranda etkinleştirin.
+Off: this screen stays clear. Other settings are shared by all screens.	Kapalı: bu ekran boş kalır. Diğer ayarlar tüm ekranlar arasında paylaşılır.
+Tray icons live on one screen only and move after Done. Other settings are shared.	Tepsi simgeleri yalnızca bir ekranda yer alır ve Bitti'den sonra taşınır. Diğer ayarlar ortaktır.
+Side of the screen	Ekranın kenarı
+Drag the elements along the bar. Logo: click = picture or name, drag = place.	Öğeleri çubuk boyunca sürükleyin. Logo: tıklama = resim veya ad, sürükleme = konum.
+Elements on the bar: click to show or hide	Çubuktaki öğeler: göstermek veya gizlemek için tıklayın
+Colour: 	Renk: 
+Window title: width and colour	Pencere başlığı: genişlik ve renk
+Clock: time format and colour	Saat: zaman biçimi ve renk
+Where a shorter panel sits	Daha kısa bir panelin konumu
+Widgets beside the tray icons: switch on what you want	Tepsi simgelerinin yanındaki pencere öğeleri: istediklerinizi açın
+The order: drag them inside the Tray icons frame on the bar.	Sıralama: çubuktaki Tepsi simgeleri çerçevesi içinde sürükleyin.
+Tools	Araçlar
+Desktops	Masaüstleri
+Windows on the panel	Paneldeki pencereler
+Tray icons and clock	Tepsi simgeleri ve saat
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	Değişiklikler panelde anında görünür ve Bitti ile kaydedilir. Gizleme, tepsi çekmecesi ve araçlar Bitti'den sonra başlar.
+Fits the content	İçeriğe sığdır
+Whole edge	Tüm kenar
+Square	Kare
+Minimal	Minimal
+Standard	Standart
+Round	Yuvarlak
+Capsule	Kapsül
+Solid	Düz
+At the edge	Kenara sıfır
+Panel width	Panel genişliği
+Corner radius	Köşe yarıçapı
+Opacity	Opaklık
+Distance from edge	Kenardan uzaklık
+Width	Genişlik
+How many desktops	Kaç masaüstü
+Fit content width	İçerik genişliğine sığdır
+Show the panel on this screen	Paneli bu ekranda göster
+Tray icons on this screen	Bu ekrandaki tepsi simgeleri
+Floating islands	Yüzen adalar
+Glass (blur background)	Cam (arka planı bulanıklaştır)
+The mouse wheel over the panel switches desktops	Panel üzerindeki fare tekerleği masaüstlerini değiştirir
+Windows of one program share a button	Bir programa ait pencereler tek düğmeyi paylaşır
+Windows of every desktop	Tüm masaüstlerinin pencereleri
+Window thumbnail on hover	Üzerine gelindiğinde pencere küçük resmi
+The middle mouse button closes a window	Orta fare düğmesi pencereyi kapatır
+Show desktop button in the corner	Köşedeki masaüstünü göster düğmesi
+AI agents: what Claude Code is doing	Yapay Zeka aracıları: Claude Code ne yapıyor
+File shelf at the screen edge	Ekran kenarında dosya rafı
+Tray icons in a drawer	Tepsi simgelerini bir çekmecede topla
+12-hour time (AM / PM)	12 saatlik zaman (AM / PM)
+Keyboard layout (EN / RU)	Klavye düzeni (EN / RU)
+Network (Wi-Fi / Ethernet)	Ağ (Wi-Fi / Ethernet)
+Network speed (down / up)	Ağ hızı (indirme / yükleme)
+Sound volume	Ses düzeyi
+System load (CPU, memory, GPU)	Sistem yükü (CPU, bellek, GPU)
+Seconds on the clock	Saatte saniyeler
+Date under the clock	Saatin altındaki tarih
+Normal	Normal
+Accent	Vurgu
+Muted	Soluk
+‹ Previous	‹ Önceki
+Next ›	Sonraki ›
+Middle	Orta
+End	Son
+When window maximized	Pencere ekranı kapladığında
+Always	Her zaman
+Edit the panel	Paneli düzenle
+Reset	Sıfırla
+Give Windows back	Windows'u eski haline döndür
+Privacy	Gizlilik
+About	Hakkında
+Laboratory (beta)	Laboratuvar (beta)
+Advanced	Gelişmiş
+Wallpaper per desktop	Masaüstü başına duvar kâğıdı
+Window rules	Pencere kuralları
+Background	Arka plan
+Muted text	Soluk metin
+Frame thickness	Çerçeve kalınlığı
+Accent colour	Vurgu rengi
+Corner rounding of menus, buttons and cards (0 = square)	Menü, düğme ve kartların köşe yuvarlama değeri (0 = kare)
+Animation speed	Animasyon hızı
+Date on the clock	Saatteki tarih
+Panel font (empty = as in every window)	Panel yazı tipi (boş = tüm pencerelerdeki gibi)
+Panel colour (empty = the theme's)	Panel rengi (boş = temanınki)
+Panel text colour (empty = the theme's)	Panel metin rengi (boş = temanınki)
+Panel edge, px (0 = a thin line)	Panel kenarlığı, px (0 = ince çizgi)
+Panel edge colour (empty = accent)	Panel kenarlık rengi (boş = vurgu)
+Panel shadow, %	Panel gölgesi, %
+Desktops on the panel	Paneldeki masaüstleri
+Desktop labels, comma separated (up to 2 characters each)	Masaüstü etiketleri, virgülle ayrılmış (en fazla 2 karakter)
+Frame colour (empty = accent)	Çerçeve rengi (boş = vurgu)
+Second frame colour for a gradient (empty = one colour)	Gradyan için ikinci çerçeve rengi (boş = tek renk)
+Direction of the frame gradient, degrees	Çerçeve gradyan yönü, derece
+Window corners	Pencere köşeleri
+Opacity of windows not in front, % (100 = solid)	Önde olmayan pencerelerin opaklığı, % (100 = mat)
+Comfortable window width	Rahat pencere genişliği
+Comfortable window height	Rahat pencere yüksekliği
+Window management (tiling)	Pencere yönetimi (döşeme)
+Tray icons in the panel	Paneldeki tepsi simgeleri
+More games for the Games tab	Oyunlar sekmesi için daha fazla oyun
+Drives to search for files (empty = all)	Dosya aranacak sürücüler (boş = tümü)
+Folders left out of the file search	Dosya aramasından hariç tutulan klasörler
+Folders to search inside files (empty = your user folder)	Dosya içinde arama yapılacak klasörler (boş = kullanıcı klasörünüz)
+Refresh the program list, seconds	Program listesini yenileme aralığı, saniye
+Glass look (experimental)	Cam görünümü: panel ve menü altında bulanıklık (deneysel)
+Hide the panel	Paneli gizle
+Panel length	Panel uzunluğu
+Panel length, % of the edge (for the percent mode)	Panel uzunluğu, kenarın %'si (yüzde modu için)
+Show Windows notifications in NotNow Shell's card	Windows bildirimlerini NotNow Shell kartında göster
+Hide the Windows banner of those notifications	Bu bildirimlerin Windows başlığını gizle
+Now playing player	Şu an çalınan oynatıcı
+Clipboard history (turn it on in Privacy)	Pano geçmişi (Gizlilik'ten açın)
+Second screenshot key (works in games too)	İkinci ekran görüntüsü tuşu (oyunlarda da çalışır)
+Run a command (opens search)	Komut çalıştır (aramayı açar)
+Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Microphone off / on	Mikrofon kapalı / açık
+Show an icon while the microphone is off	Mikrofon kapalıyken bir simge göster
+Quick preview on Space	Boşluk tuşu ile hızlı önizleme
+Quick preview key	Hızlı önizleme tuşu
+Quick preview on Space in Windows Explorer and on the desktop	Windows Explorer'da ve masaüstünde Boşluk ile hızlı önizleme
+Programs whose full screen is no game (NotNow shortcuts keep working there)	Tam ekranı oyun olmayan programlar (NotNow kısayolları orada çalışmaya devam eder)
+NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Windows aracı yerine NotNow ekran görüntüleri (Win+Shift+S ve PrintScreen)
+Screenshot	Ekran görüntüsü
+Computer sound in screen videos	Ekran videolarında bilgisayar sesi
+Microphone in screen videos	Ekran videolarında mikrofon
+System load (processor, memory, graphics card)	Sistem yükü (işlemci, bellek, grafik kartı)
+Network speed (download and upload)	Ağ hızı (indirme ve yükleme)
+Keep the Windows Start menu (Win key) with the taskbar hidden	Görev çubuğu gizliyken Windows Başlat menüsünü koru (Win tuşu)
+Keep the notification history on disk	Bildirim geçmişini diskte tut
+Keep a clipboard history	Pano geçmişini tut
+Clipboard entries kept	Tutulan pano girdisi sayısı
+Clipboard history age, days (0 = no limit)	Pano geçmişi süresi, gün (0 = sınırsız)
+Keep the clipboard history after a restart	Yeniden başlatmanın ardından pano geçmişini koru
+Application icon shape	Uygulama simgesi şekli
+Corner radius for custom icons, % of the size (0 square, 50 circle)	Özel simgeler için köşe yarıçapı, boyutun %'si (0 kare, 50 daire)
+Seconds on the panel clock	Panel saatinde saniyeler
+Date under the panel clock	Panel saatinin altındaki tarih
+12-hour panel clock (AM / PM)	12 saatlik panel saati (AM / PM)
+Windows shortcuts NotNow switches off	NotNow'ın kapattığı Windows kısayolları
+Pin window on top	Pencereyi en üste sabitle
+Floating console (show or hide)	Kayan konsol (göster veya gizle)
+Scratchpad 2	Scratchpad 2
+Scratchpad 3	Scratchpad 3
+How many windows glide at once (0 = none)	Aynı anda kaç pencerenin kayacağı (0 = hiçbiri)
+Wallpaper (a picture for every desktop)	Duvar kâğıdı (her masaüstü için bir resim)
+Wallpaper fit	Duvar kâğıdı sığdırma
+Next to a live-wallpaper program	Canlı duvar kâğıdı programının yanında
+Live wallpaper behind windows	Pencerelerin arkasında canlı duvar kâğıdı
+Monospace font for code (empty = automatic)	Kod için eşaralıklı yazı tipi (boş = otomatik)
+Text size, %	Metin boyutu, %
+Change the Windows mode too (dark / light)	Windows modunu da değiştir (koyu / açık)
+Themes keep my wallpaper	Temalar duvar kâğıdımı korur
+Themes keep my panel	Temalar panelimi korur
+Themes keep my fonts	Temalar yazı tiplerimi korur
+Row density	Satır yoğunluğu
+Danger colour	Tehlike rengi
+Warning colour	Uyarı rengi
+Quick settings tile: Wi-Fi	Hızlı ayarlar kutucuğu: Wi-Fi
+Quick settings tile: Bluetooth	Hızlı ayarlar kutucuğu: Bluetooth
+Quick settings tile: Airplane mode	Hızlı ayarlar kutucuğu: Uçak modu
+Quick settings tile: Do not disturb	Hızlı ayarlar kutucuğu: Rahatsız etmeyin
+Quick settings tile: Power mode	Hızlı ayarlar kutucuğu: Güç modu
+Quick settings tile: Project	Hızlı ayarlar kutucuğu: Yansıt
+Quick settings tile: Focus	Hızlı ayarlar kutucuğu: Odaklanma
+Quick settings tile: Keyboard	Hızlı ayarlar kutucuğu: Klavye
+Quick settings tile: Display	Hızlı ayarlar kutucuğu: Ekran
+Quick settings tile: Theme (Windows dark / light)	Hızlı ayarlar kutucuğu: Tema (Windows koyu / açık)
+Rule name	Kural adı
+Program (process name, * and ? allowed)	Program (işlem adı, * ve ? kullanılabilir)
+Window class	Pencere sınıfı
+Capture window: hold here and drag onto it	Pencereyi yakala: burayı basılı tutun ve üzerine sürükleyin
+Window mode	Pencere modu
+Desktop (0 = leave as is)	Masaüstü (0 = olduğu gibi bırak)
+Monitor (0 = leave as is)	Monitör (0 = olduğu gibi bırak)
+Width, % of the screen (0 = leave as is)	Genişlik, ekranın %'si (0 = olduğu gibi bırak)
+Height, % of the screen (0 = leave as is)	Yükseklik, ekranın %'si (0 = olduğu gibi bırak)
+Pin on top of all windows	Tüm pencerelerin en üstüne sabitle
+Ignore: never manage this window	Yoksay: bu pencereyi asla yönetme
+Save rule	Kuralı kaydet
+Delete rule	Kuralı sil
+Add rule	Kural ekle
+Check rules: hold here and drag onto a window	Kuralları denetle: burayı basılı tutun ve bir pencereye sürükleyin
+Version	Sürüm
+Settings file	Ayarlar dosyası
+Emergency exit, at any moment	Acil çıkış — herhangi bir anda
+Third-party licenses (opens the folder)	Üçüncü taraf lisansları (klasörü açar)
+Open the data folder (settings and logs)	Veri klasörünü aç (ayarlar ve günlükler)
+Collect report (a zip on the desktop)	Rapor topla (masaüstünde bir zip)
+Theme name	Tema adı
+Author (optional)	Yazar (isteğe bağlı)
+Description, one line (optional)	Açıklama, tek satır (isteğe bağlı)
+Put a copy of the current wallpaper into the theme	Geçerli duvar kâğıdının bir kopyasını temaya ekle
+A theme with this name exists: replace it	Bu ada sahip bir tema var: değiştir
+A theme with this name exists: keep both (the new one gets a number)	Bu ada sahip bir tema var: ikisini de koru (yeni olan numara alır)
+Save as a theme pack	Tema paketi olarak kaydet
+Create your own theme from the current look…	Geçerli görünümden kendi temanızı oluşturun…
+Go back to the look before the themes	Temalardan önceki görünüme geri dön
+Default look	Varsayılan görünüm
+Open the themes folder (your own themes go there)	Temalar klasörünü aç (kendi temalarınız buraya gider)
+Show the guide	Kılavuzu göster
+Guide	Kılavuz
+Fewer settings	Daha az ayar
+More settings (	Daha fazla ayar (
+Edit the panel…	Paneli düzenle…
+Give the Win key back to Windows	Win tuşunu Windows'a geri ver
+Give Windows its dark/light mode back	Windows'un koyu/açık modunu geri yükle
+Do not start NotNow with Windows	NotNow'ı Windows ile başlatma
+Own wallpaper for each desktop…	Her masaüstü için ayrı duvar kâğıdı…
+Give everything back and exit (taskbar, Snap, Explorer)	Her şeyi geri ver ve çık (görev çubuğu, Snap, Explorer)
+Wallpaper, desktop 	Duvar kâğıdı, masaüstü 
+Leave as is	Olduğu gibi bırak
+Tiled	Döşenmiş
+Floating	Kayan
+Custom	Özel
+Win (recommended)	Win (önerilen)
+Hidden	Gizli
+Icon with a player window	Oynatıcı pencereli simge
+Just what is on it	Yalnızca üzerindekiler
+A share of the edge	Kenarın bir kısmı
+The whole edge	Tüm kenar
+At the start of the edge	Kenarın başında
+At the end of the edge	Kenarın sonunda
+In the middle	Ortada
+From the wallpaper	Duvar kâğıdından
+From the theme	Temadan
+Calm	Sakin
+Snappy	Hızlı
+Dots	Noktalar
+Dots, the current one long	Noktalar, geçerli olan uzun
+My labels	Kendi etiketlerim
+Numbers	Sayılar
+While a window is maximized	Bir pencere ekranı kapladığında
+Always (shows at the edge or while Win is held)	Her zaman (kenarda veya Win basılı tutulduğunda görünür)
+Never	Asla
+Slightly round	Hafif yuvarlak
+As Windows draws them	Windows'un çizdiği gibi
+Whole picture	Tüm resim
+Stretch	Uzat
+Centre	Ortala
+Fill (cropped)	Doldur (kırpılmış)
+As they are	Olduğu gibi
+Roomy	Ferah
+Never pause it	Asla duraklatma
+Pause while windows cover the desktop	Pencereler masaüstünü kaplarken duraklat
+Hide mine while it runs	Çalışırken benimkini gizle
+Below its picture	Resminin altında
+Looking at this computer…	Bu bilgisayar inceleniyor…
+Collecting the report…	Rapor toplanıyor…
+The report is on the desktop	Rapor masaüstünde
+The report was not made: 	Rapor oluşturulamadı: 
+Give the theme a name first	Önce temaya bir ad verin
+A theme with this name already exists: replace it or keep both	Bu adda bir tema zaten var: değiştirin veya ikisini de koruyun
+Cannot replace the old theme (a file in it is in use)	Eski tema değiştirilemiyor (içindeki bir dosya kullanımda)
+Cannot create the theme folder	Tema klasörü oluşturulamıyor
+Cannot write theme.ini	theme.ini yazılamıyor
+Theme saved: 	Tema kaydedildi: 
+ (no preview picture)	 (önizleme resmi yok)
+The look before the themes is back	Temalardan önceki görünüm geri geldi
+Default look applied	Varsayılan görünüm uygulandı
+This theme cannot be applied: 	Bu tema uygulanamıyor: 
+Theme applied: 	Tema uygulandı: 
+This build has no licenses folder	Bu derlemede licenses klasörü yok
+ignored	yoksayıldı
+floating	kayan
+tiled	döşenmiş
+desktop 	masaüstü 
+monitor 	monitör 
+pinned	sabitlenmiş
+The name must be 1–64 characters, without [ ]	Ad 1–64 karakter olmalı, [ ] içermemelidir
+A rule with this name already exists	Bu ada sahip bir kural zaten var
+A pattern has unusable characters	Desende geçersiz karakterler var
+Name a program, a class or a title: a rule for everything is not allowed	Bir program, sınıf veya başlık belirtin: her şey için bir kurala izin verilmez
+A number is out of range	Bir sayı aralık dışında
+Fix the highlighted fields first	Önce vurgulanan alanları düzeltin
+Release the button over another program's window	Düğmeyi başka bir programın penceresi üzerinde bırakın
+Program and class filled in	Program ve sınıf dolduruldu
+No rule matches this window	Bu pencereyle eşleşen kural yok
+✓ applied	✓ uygulandı
+covered by an earlier rule	daha önceki bir kural tarafından kapsandı
+Hold the mouse button on this row and release it over a window	Fare düğmesini bu satırda basılı tutun ve bir pencerenin üzerinde bırakın
+Choose a colour or enter six hex digits.	Bir renk seçin veya altı hex basamağı girin.
+Automatic	Otomatik
+The Windows dark/light mode is back as it was	Windows koyu/açık modu eski haline döndü
+Could not change the start with Windows.	Windows ile başlatma değiştirilemedi.
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Bu işlem NotNow Shell\'i kapatır ve Windows\'u eski durumuna getirir:\n\n• Windows görev çubuğu ve masaüstü alanı geri gelir;\n• pencere hizalama (Snap) yeniden açılır;\n• NotNow ayarlanmışsa oturum açma kabuğu ayarı Explorer\'a döner;\n• Explorer başlar.\n\nAyarlarınız korunur. Devam edilsin mi?
+• the Windows dark/light mode returns to what it was;\n	• Windows koyu/açık modu önceki durumuna döner;\n
+Release the button over the window	Düğmeyi pencerenin üzerinde bırakın
+Programs and files	Programlar ve dosyalar
+ on the panel	 panelde
+Cannot be applied: 	Uygulanamaz: 
+yours	sizinki
+licence: 	lisans: 
+New rule	Yeni kural
+New theme	Yeni tema
+NotNow is running alongside 	NotNow şununla birlikte çalışıyor: 
+. Windows may jump around. Turn off tiling in one of the programs.	. Pencereler sıçrayabilir. Programlardan birinde döşemeyi kapatın.
+This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Bu pencere yönetici olarak çalışan bir programa ait ve Windows, NotNow'ın onu değiştirmesine izin vermiyor. Üstte tutmak için NotNow'ı da yönetici olarak başlatın.
+Another window layout	Başka bir pencere düzeni
+Pin on top	En üste sabitle
+Turn off NotNow tiling	NotNow döşemesini kapat
+Don't show again	Tekrar gösterme
+Exclude from tiling	Döşemeden hariç tut
+Create a rule from this window	Bu pencereden kural oluştur
+Try again	Yeniden dene
+Tiling is not running	Döşeme çalışmıyor
+The windows module is off (or in safe mode), so no window is placed or moved.	Pencereler modülü kapalı (veya güvenli modda), bu nedenle hiçbir pencere yerleştirilmez veya taşınmaz.
+Ignored by a rule	Bir kural tarafından yoksayıldı
+The rule 	Şu kural: 
+ has ignore=1: the window is not managed at all.	 ignore=1 içeriyor: pencere hiç yönetilmiyor.
+Outside the tiled programs	Döşenen programların dışında
+[windows] includeProcesses / excludeProcesses leave this program out.	[windows] includeProcesses / excludeProcesses bu programı hariç tutuyor.
+Not a window to tile	Döşenecek bir pencere değil
+NotNow Shell does not manage tool windows, its own windows or the shell.	NotNow Shell araç pencerelerini, kendi pencerelerini veya kabuğu yönetmez.
+A scratchpad window floats, follows you to every workspace and hides on its key.	Bir scratchpad penceresi serbest yüzer, her çalışma alanına sizi takip eder ve kendi tuşuyla gizlenir.
+Pinned on top	En üste sabitlendi
+ has pin=1. 	 pin=1 içeriyor. 
+A pinned window floats above the others on every workspace; unpin it to tile it again.	Sabitlenmiş bir pencere her çalışma alanında diğerlerinin üzerinde yüzer; tekrar döşemek için sabitlemesini kaldırın.
+Tiling is switched off	Döşeme kapalı
+With tiling off every window keeps the place you gave it.	Döşeme kapalıyken her pencere verdiğiniz yeri korur.
+Floating by your choice	Seçiminizle kayan
+You switched this window to floating. Return it to the tiling to place it again.	Bu pencereyi serbest kayana geçirdiniz. Yeniden yerleştirmek için döşemeye geri döndürün.
+Floating by a rule	Kural gereği kayan
+ has floating=1, so this window is not tiled.	 floating=1 içeriyor, bu nedenle bu pencere döşenmez.
+Floating: window class	Kayan: pencere sınıfı
+Its window class is in [windows] floatClasses (consoles and similar windows are not tiled).	Pencere sınıfı [windows] floatClasses içinde yer alıyor (konsollar ve benzeri pencereler döşenmez).
+Floating: fixed size	Kayan: sabit boyut
+The window has no sizing border (dialogs and fixed-size windows), so it cannot be resized to a tile.	Pencerenin boyutlandırma kenarlığı yok (iletişim kutuları ve sabit boyutlu pencereler): bu nedenle bir döşemeye sığdırılamaz.
+Floating: game or launcher	Kayan: oyun veya başlatıcı
+Windows of games and the launchers that started them are left alone ([windows] gameFloat).	Oyunların ve onları başlatan başlatıcıların pencerelerine dokunulmaz ([windows] gameFloat).
+Floating: not enough room	Kayan: yeterli alan yok
+The window needs at least 	Pencerenin en az şu kadara ihtiyacı var: 
+The window's minimum size	Pencerenin minimum boyutu
+, and the layout has no cell that big on this monitor. It tries again after a display or layout change.	, ve bu monitördeki düzende bu kadar büyük bir hücre yok. Ekran veya düzen değişikliğinden sonra tekrar dener.
+Floating: the window refused the layout	Kayan: pencere düzeni reddetti
+It ignored the size or position the layout gave it (or stayed maximized), so it was left floating.	Düzenin verdiği boyutu veya konumu yok saydı (veya ekranı kaplamış olarak kaldı), bu nedenle serbest bırakıldı.
+Floating: could not be parked	Kayan: şeride park edilemedi
+Ribbon or group parking of this window was unsafe, so it stays visible and floating.	Bu pencerenin şerit veya grup parkı güvenli değildi, bu nedenle görünür ve serbest kalıyor.
+Placed by the tiling	Döşeme tarafından yerleştirildi
+The window sits in a tile of the current layout.	Pencere, geçerli düzenin bir döşemesinde yer alır.
+ (not the one shown)	 (gösterilen değil)
+Where	Nerede
+Monitor	Monitör
+State	Durum
+Minimized	Simge durumuna küçültülmüş
+Minimum size	Minimum boyut
+Rule	Kural
+  (matches, acts on new windows only)	  (eşleşiyor, yalnızca yeni pencerelerde etkilidir)
+none matched	hiçbiri eşleşmedi
+Program	Program
+Scratchpad 	Scratchpad 
+NotNow Shell is made and tested for Windows 11.\n\nOn Windows 10 it will run, but some things may look or work differently (rounded corners, blur, the notification area). If something goes wrong, you can always quit it: Windows gets its own taskbar back.	NotNow Shell, Windows 11 için yapılmış ve test edilmiştir.\n\nWindows 10\'da çalışır ancak bazı şeyler farklı görünebilir veya çalışabilir (yuvarlatılmış köşeler, bulanıklık, bildirim alanı). Bir sorun çıkarsa dilediğiniz zaman kapatabilirsiniz: Windows kendi görev çubuğunu geri alır.
+NotNow Shell on Windows 10	Windows 10'da NotNow Shell
+Printers & scanners	Yazıcılar ve tarayıcılar
+Windows Update	Windows Update
+Update history	Güncelleştirme geçmişi
+Mouse	Fare
+Touchpad	Dokunmatik yüzey
+Typing	Yazma
+Date & time	Tarih ve saat
+Region	Bölge
+Language & region	Dil ve bölge
+Your info	Bilgileriniz
+Email & accounts	E-posta ve hesaplar
+Family & other users	Aile ve diğer kullanıcılar
+Sign-in options	Oturum açma seçenekleri
+Default apps	Varsayılan uygulamalar
+Installed apps	Yüklü uygulamalar
+Startup apps	Başlangıç uygulamaları
+Storage	Depolama
+Disks & volumes	Diskler ve birimler
+Bluetooth & devices	Bluetooth ve cihazlar
+AutoPlay	Otomatik Kullan
+Network & internet	Ağ ve internet
+Wi-Fi	Wi-Fi
+VPN	VPN
+Proxy	Ara sunucu
+Notifications	Bildirimler
+Power & battery	Güç ve pil
+Personalization	Kişiselleştirme
+Colors	Renkler
+Lock screen	Kilit ekranı
+Taskbar	Görev çubuğu
+Fonts	Yazı tipleri
+Text size & display accessibility	Erişilebilirlik: metin boyutu
+Magnifier	Büyüteç
+Narrator	Ekran Okuyucusu
+Color filters	Renk filtreleri
+Contrast themes	Karşıtlık temaları
+Accessibility: keyboard	Erişilebilirlik: klavye
+Microphone privacy	Mikrofon gizliliği
+Camera privacy	Kamera gizliliği
+Cameras	Kameralar
+Location privacy	Konum gizliliği
+Privacy & security	Gizlilik ve güvenlik
+Windows Security	Windows Güvenliği
+Troubleshoot	Sorun giderme
+Activation	Etkinleştirme
+For developers	Geliştiriciler için
+Game Mode	Oyun Modu
+Game bar	Game Bar
+Multitasking	Çoklu görev
+Remote Desktop	Uzak Masaüstü
+USB	USB

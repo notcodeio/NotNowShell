@@ -1024,6 +1024,10 @@ private:
             invalid[name] = true;
         } else {
             queue(field.section, field.key, value);
+            if (field.section == L"ui" && field.key == L"language") {
+                tr::setLanguage(value);
+                flush();
+            }
             if (field.section == L"appearance" && field.key == L"themeWindowsMode" && value == L"1") rememberWindowsMode(); // the mode before the first change
             // light, material and clarity colour themselves (skin.hpp): nothing is written to the four colour keys
             if (field.kind == Kind::Preset && field.section == L"appearance")
