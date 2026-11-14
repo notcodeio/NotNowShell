@@ -1,6 +1,7 @@
 // The guide: a list of pages on the left, the chosen page on the right (what it is, the keys, a picture, and the settings of
 // that feature, which change right here). Nothing is rehearsed on a teaching desktop; settings go through the same model
 // and the same INI write as the settings window.
+#include "workarea.hpp"
 #include "onboarding_art.hpp"
 #include "onboarding_state.hpp"
 #include "onboarding_media.hpp"
@@ -1515,7 +1516,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_GETMINMAXINFO: {
             auto limits = (MINMAXINFO*)b;
             MONITORINFO work{sizeof(work)};
-            GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &work); // never taller than the screen: the buttons stay reachable (R2)
+            GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &work), workarea::trimPanels(work); // never taller than the screen: the buttons stay reachable (R2)
             limits->ptMinTrackSize = {std::min((LONG)px(900), (work.rcWork.right - work.rcWork.left) - (LONG)px(24)),
                                       std::min((LONG)px(600), (work.rcWork.bottom - work.rcWork.top) - (LONG)px(24))};
             return 0;
@@ -1725,6 +1726,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     POINT pointer{};
     GetCursorPos(&pointer); // the screen the user works on, not always the main one (R45)
     GetMonitorInfoW(MonitorFromPoint(pointer, MONITOR_DEFAULTTOPRIMARY), &monitor);
+    workarea::trimPanels(monitor);
     RECT bounds{0, 0, px(1140), px(800)};
     AdjustWindowRectExForDpi(&bounds, WS_OVERLAPPEDWINDOW, FALSE, WS_EX_APPWINDOW, GetDpiForWindow(window));
     int width = std::min((int)(bounds.right - bounds.left), (int)(monitor.rcWork.right - monitor.rcWork.left) - px(24));

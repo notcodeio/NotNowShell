@@ -650,6 +650,13 @@ private:
         dialog->SetFileTypes(1, filters);
         dialog->SetDefaultExtension(L"ini");
         if (save) dialog->SetFileName(L"NotNow-settings.ini");
+        { // the first time Windows has no "last folder" for us and opens System32: start in the user's Documents
+            IShellItem* folder = nullptr;
+            if (SUCCEEDED(SHGetKnownFolderItem(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&folder)))) {
+                dialog->SetDefaultFolder(folder);
+                folder->Release();
+            }
+        }
         dialog->SetTitle(save ? tr::pick(L"Save settings to a file…", L"Сохранить настройки в файл…") : tr::pick(L"Load settings from a file…", L"Загрузить настройки из файла…"));
         FILEOPENDIALOGOPTIONS options = 0;
         dialog->GetOptions(&options);

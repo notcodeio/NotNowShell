@@ -188,6 +188,7 @@ static bool onScreen(const RECT& r) {
     if (!monitor) return false;
     MONITORINFO info{sizeof(info)};
     GetMonitorInfoW(monitor, &info);
+    workarea::trimPanels(info);
     return IntersectRect(&visible, &r, &info.rcWork) && visible.right - visible.left > 200 && visible.bottom - visible.top > 120 &&
            r.top >= info.rcWork.top - 8;
 }
@@ -212,6 +213,7 @@ static bool loadRect(RECT& r, bool& maximized) {
     // The size is kept to the screen the window lands on: a rectangle saved on a 4K monitor no longer fits a laptop (R44).
     MONITORINFO info{sizeof(info)};
     if (GetMonitorInfoW(MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST), &info)) {
+        workarea::trimPanels(info);
         LONG w = std::min(r.right - r.left, info.rcWork.right - info.rcWork.left), h = std::min(r.bottom - r.top, info.rcWork.bottom - info.rcWork.top);
         r.left = std::clamp(r.left, info.rcWork.left, info.rcWork.right - w);
         r.top = std::clamp(r.top, info.rcWork.top, info.rcWork.bottom - h);
@@ -600,6 +602,7 @@ static void open(int group = -1) {
     GetCursorPos(&cursor);
     MONITORINFO info{sizeof(info)};
     GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &info);
+    workarea::trimPanels(info);
     RECT work = info.rcWork, rect{};
     bool maximized = false;
     bool fresh = !loadRect(rect, maximized); // nothing remembered: the size comes once the monitor's scale is known

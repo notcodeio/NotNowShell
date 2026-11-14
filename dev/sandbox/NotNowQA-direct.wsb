@@ -1,0 +1,11 @@
+<Configuration>
+  <!-- Windows Sandbox: runs a plain build folder (no MSIX) to check window placement on a small screen. Start: WindowsSandbox.exe <this file>. -->
+  <vGPU>Default</vGPU>
+  <Networking>Default</Networking>
+  <MappedFolders>
+    <MappedFolder><HostFolder>C:\notnow\nnbuild-wa</HostFolder><SandboxFolder>C:\app</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>C:\notnow\NotNowShell\dev\sandbox\guest</HostFolder><SandboxFolder>C:\guest</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>C:\notnow\NotNowShell\dev\sandbox\results</HostFolder><SandboxFolder>C:\results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
+  </MappedFolders>
+  <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\guest\logon-direct.ps1</Command></LogonCommand>
+</Configuration>
