@@ -6,7 +6,7 @@ Package: `./package-msix.ps1 -Store` → `dist/NotNowShell-x64-store.msix` (the 
 ## Pricing and availability
 - Markets: all.
 - Visibility: public.
-- Price: $6.99 (USD base price, other markets auto-converted), free trial 7 days (decision 14.11.2026).
+- Price: $7.99 (USD base price, other markets auto-converted), free trial 7 days (decision 14.11.2026).
 
 ## Properties
 - Category: Utilities & tools (subcategory: none).
