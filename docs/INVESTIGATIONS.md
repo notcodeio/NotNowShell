@@ -173,6 +173,9 @@ Failed once in a full run (glass z-order commit), passed alone right after (53/5
 failure here check `Get-CimInstance Win32_Process` for that core and stop it before judging later suites.
 
 
+## Store submission 1.0 - 14.11.2026
+Partner Center draft "Submission 1" complete (pricing $7.99 + 7-day trial, properties, age rating, package NotNowShell-x64-store.msix 1.0.0.0 validated, English-only listing with 6 screenshots, runFullTrust justification, certification notes). Not submitted yet: the Store requires the tax profile (W-8BEN filed 14.11) and a validated payout profile before a paid app can be submitted; the owner is completing the payout (bank) profile. Open risk: payouts to a bank in Russia may not be possible. Moved to 1.1: R118-R122, R125 and other "→1.1" rows of `docs/qa/RELEASE-LIST.md`; known red tests `zones`, `glass+islands`, ui-freeze `glide`/`launch`; owner ideas: settings search also suggesting guide pages, one "Settings and help" entry in the panel menu, a large Store logo/poster.
+
 ## Status log from CLAUDE.md (7.11.2026)
 Moved from the old Open line: owner's visual acceptance and physical mixed-DPI/multi-monitor checks; code signing; installed logon Shell policy unchanged; pre-Steam review leftovers in `docs/history/REVIEW-2026-11-06-STEAM.md`. 22.10.2026 additions (blocked chords, Run, system load module, screenshots) are published to `build/` (29.10.2026, HEAD d2c5e0c); full suite green except known flakes ui-freeze `glide` and integration ribbon restore; game-idle after the wake-up pass of 7.11.2026: ~2.4 ms/s without a game, ~1.5-2 with one (limit 3), live ~9-11 ms/s with the owner's ini (tray meter repaint cut 7.11.2026, `docs/INVESTIGATIONS.md`); clipboard suite needs `-ElevateClipboardTests`.
 
