@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Rendszergazdai ablak: nyomja meg a Ctrl+V-t
 Admin window: keys are blocked	Rendszergazdai ablak: a billentyűk le vannak tiltva
 Could not write the file: check free space and access	A fájl nem írható: ellenőrizze a szabad helyet és a hozzáférést
 The shelf clears when NotNow closes	A polc a NotNow bezárásakor kiürül
+History is off in Privacy	Az előzmények ki vannak kapcsolva az „Adatvédelem” alatt
+Focus is over	A fókusz véget ért
+Notifications are back on.	Az értesítések újra be vannak kapcsolva.
+Missed: 	Kihagyott: 
+Nothing missed.	Nem maradt ki semmi.
+ more — Windows mixer	 további — Windows keverő
+Previous	Előző
+Customize	Testreszabás

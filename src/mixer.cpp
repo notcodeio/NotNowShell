@@ -18,6 +18,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <thread>
 static HWND window;
 static ui::Style style;
 static render::Device device;
@@ -36,9 +37,9 @@ static int deviceCount = 0; // active outputs; the master row offers a device li
 static int focusRow = -1;
 // Keyboard focus ring (design system, section 7): shown only after a key moved the selection, gone with the mouse.
 static bool keyed = false;
-constexpr int maxRows = 8, iconSize = 64;
+constexpr int iconSize = 64;
 enum Part { PartNone, PartIcon, PartSlider, PartSettings, PartSoundLink };
-constexpr UINT Tick = 1, Populate = WM_APP + 1, IconReady = WM_APP + 2, FrameMsg = WM_APP + 3, MicMsg = WM_APP + 4;
+constexpr UINT Populate = WM_APP + 1, IconReady = WM_APP + 2, FrameMsg = WM_APP + 3, MicMsg = WM_APP + 4;
 // ---- "Input" section: the default microphone, read and changed by a worker thread (mic_worker.hpp) ----
 // The section's row comes after the program rows (row index rowCount()). The window keeps its own level and mute, moved at
 // once by the slider, the wheel and the icon, and takes the worker's reading only when no newer request is pending.
@@ -181,9 +182,19 @@ static float scale() {
 static int px(int n) {
     return MulDiv(n, dpi, 96);
 }
-static int shownApps() {
-    return std::min<int>((int)apps.size(), maxRows);
+static HMONITOR flyMonitor = nullptr; // the monitor the window stands on (the anchor's, else the one under the pointer)
+// How many program rows fit under the work area of the monitor (at least 3, at most 12); the rest is "N more" in the footer.
+static int maxShown() {
+    MONITORINFO mi{sizeof(mi)};
+    if (!flyMonitor || !GetMonitorInfoW(flyMonitor, &mi)) return 8;
+    int work = MulDiv((int)(mi.rcWork.bottom - mi.rcWork.top), 96, std::max(1, (int)dpi)) - 36;
+    int fixed = mixer::windowHeight(1, 8) - 56 + mic::sectionHeight(false); // everything but the program rows
+    return std::clamp((work - fixed) / 56, 3, 12);
 }
+static int shownApps() {
+    return std::min<int>((int)apps.size(), maxShown());
+}
+static int hiddenApps() { return std::max(0, (int)apps.size() - maxShown()); }
 static int rowCount() {
     return 1 + shownApps();
 }
@@ -195,7 +206,7 @@ static int clientHeight();
 static bool micNotice() { return micSwitch == mic::Switch::Failed; }
 // The section stands on the footer, so it follows the window while the program list grows or shrinks.
 static int sectionTop() { return clientHeight() - px(40) - px(mic::sectionHeight(micNotice())); }
-static int goalHeight() { return px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxRows) + mic::sectionHeight(micNotice())); }
+static int goalHeight() { return px(mixer::windowHeight(loaded ? (int)apps.size() : 0, maxShown()) + mic::sectionHeight(micNotice())); }
 static int rowTop(int row) {
     if (isMic(row)) return sectionTop() + px(mic::SectionCaption);
     return px(52) + px(12) + (row == 0 ? 0 : px(56) + px(9) + (row - 1) * px(56)); // below the 52 dp header band
@@ -224,6 +235,10 @@ static int clientHeight() {
 static RECT footerRect(int width) {
     int height = clientHeight();
     return RECT{0, height - px(40), width, height};
+}
+// With more programs than rows the footer says so and opens Windows' own volume mixer, which lists them all.
+static std::wstring footerText() {
+    return L"+" + std::to_wstring(hiddenApps()) + tr::pick(L" more — Windows mixer", L" ещё — микшер Windows");
 }
 static RECT settingsRect(int width) {
     auto f = footerRect(width);
@@ -395,20 +410,66 @@ static void frame() {
 }
 
 static void accessibilitySync();
-// Re-reads devices and sessions; the row being dragged keeps the value under the mouse.
+// The sound service is asked on a thread of its own (a service that hangs or restarts must not freeze the window): it reads the
+// output and the sessions every 100 ms and leaves the latest reading here; the window takes it when ReadMsg arrives.
+struct Reading {
+    bool ready = false, outputOk = false;
+    float level = 0;
+    BOOL muted = FALSE;
+    std::wstring name;
+    std::vector<audio::AppVolume> apps;
+};
+struct Reader {
+    std::mutex lock;
+    Reading latest;
+    std::atomic<bool> stop{false}, posted{false};
+};
+static Reader* reader = new Reader; // never freed: the thread may still be inside the service when the process ends
+constexpr UINT ReadMsg = WM_APP + 5;
+static void readerThread(HWND target) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    {
+        audio::Endpoint endpoint;
+        audio::Sessions sessionList;
+        while (!reader->stop) {
+            Reading now;
+            now.outputOk = endpoint.read(now.level, now.muted);
+            now.name = endpoint.name;
+            sessionList.snapshot(now.apps);
+            now.ready = true;
+            {
+                std::lock_guard<std::mutex> guard(reader->lock);
+                reader->latest = std::move(now);
+            }
+            if (!reader->posted.exchange(true) && !PostMessageW(target, ReadMsg, 0, 0)) break;
+            Sleep(100);
+        }
+    }
+    CoUninitialize();
+}
+static std::wstring outputName;
+// Takes the latest reading; the row being dragged keeps the value under the mouse.
 static void refresh() {
     bool draggingMic = isMic(dragging); // its index moves with the number of program rows
     std::wstring dragged = !draggingMic && dragging > 0 && dragging <= (int)apps.size() ? apps[dragging - 1].key : L"";
     float draggedLevel = dragging >= 0 ? rowLevel(dragging) : 0;
     float level = 0;
     BOOL muted = FALSE;
-    outputOk = output.read(level, muted);
+    Reading reading;
+    {
+        std::lock_guard<std::mutex> guard(reader->lock);
+        reading = reader->latest;
+    }
+    if (!reading.ready) return;
+    outputOk = reading.outputOk;
+    level = reading.level;
+    muted = reading.muted;
+    outputName = reading.name;
     if (outputOk && dragging != 0) {
         outputLevel = level;
         outputMuted = muted;
     }
-    std::vector<audio::AppVolume> next;
-    sessions.snapshot(next);
+    std::vector<audio::AppVolume> next = std::move(reading.apps);
     if (dragging > 0 && !draggingMic)
         for (auto& app : next)
             if (app.key == dragged) app.level = draggedLevel;
@@ -418,7 +479,7 @@ static void refresh() {
         dragging = micRow();
     else if (dragging > 0) { // rows may have shifted, or the dragged program may have disappeared
         int index = -1;
-        for (int i = 0; i < (int)apps.size() && i < maxRows; ++i)
+        for (int i = 0; i < (int)apps.size() && i < maxShown(); ++i)
             if (apps[i].key == dragged) index = i + 1;
         dragging = index;
     }
@@ -427,7 +488,7 @@ static void refresh() {
 }
 static std::wstring rowName(int row) {
     if (isMic(row)) return !micLoaded ? L"" : micState.known ? micState.name : tr::pick(L"No microphone found", L"Микрофон не найден");
-    if (row == 0) return outputOk ? output.name : tr::get(tr::MixerNoDevice);
+    if (row == 0) return outputOk ? outputName : std::wstring(tr::get(tr::MixerNoDevice));
     auto& app = apps[row - 1];
     return app.system ? std::wstring(tr::get(tr::MixerSystem)) : app.name;
 }
@@ -557,7 +618,7 @@ static bool draw() {
     auto link = settingsRect(r.right);
     float linkHeld = press.of(SettingsKey);
     ui::pressShade(canvas, ui::pressedBox(render::rect(link), linkHeld, s), ui::radius::Base, linkHeld);
-    canvas.text(tr::get(tr::MixerSettings), link, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
+    canvas.text(hiddenApps() ? footerText() : std::wstring(tr::get(tr::MixerSettings)), link, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
                 canvas.accent(lerp(ui::alpha::TextDim, 1.f, linkHover)), DWRITE_TEXT_ALIGNMENT_CENTER);
     if (flyout.on) flyout.end();
     else target.end();
@@ -751,7 +812,7 @@ static void drawGdi(HDC dc) {
     }
     auto footer = footerRect(r.right);
     SetTextColor(dc, style.accent);
-    DrawTextW(dc, tr::get(tr::MixerSettings), -1, &footer, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+    DrawTextW(dc, (hiddenApps() ? footerText() : std::wstring(tr::get(tr::MixerSettings))).c_str(), -1, &footer, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
     for (auto brush : {track, fill, dim}) DeleteObject(brush);
     SelectObject(dc, old);
     DeleteObject(font);
@@ -796,8 +857,9 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             pump.ack();
             if (IsWindow(w)) frame();
             return 0;
-        case WM_TIMER:
-            if (a == Tick) refresh();
+        case ReadMsg:
+            reader->posted = false;
+            refresh();
             return 0;
         case WM_MOUSEMOVE:
             mouseOver(GET_X_LPARAM(b), GET_Y_LPARAM(b));
@@ -846,7 +908,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             } else if (part == PartSettings) {
                 press.down(SettingsKey);
                 // This process exits right after the click: a queued launch (run) could be cut off before the shell took it.
-                launchNow(nullptr, L"ms-settings:sound");
+                launchNow(nullptr, hiddenApps() ? L"ms-settings:apps-volume" : L"ms-settings:sound");
                 startClose();
             }
             return 0;
@@ -903,7 +965,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
             accessible.detach();
-            KillTimer(w, Tick);
+            reader->stop = true;
             PostQuitMessage(0);
             return 0;
     }
@@ -940,8 +1002,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
+    // The window is made on the monitor it will stand on: its scale (GetDpiForWindow) is that monitor's, not the primary one's.
+    POINT where{anchorX, anchorY};
+    if (!hasAnchor) GetCursorPos(&where);
+    flyMonitor = MonitorFromPoint(where, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO home{sizeof(home)};
+    GetMonitorInfoW(flyMonitor, &home);
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), wc.lpszClassName, tr::get(tr::MixerTitle),
-                             WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+                             WS_POPUP, home.rcMonitor.left, home.rcMonitor.top, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
@@ -954,7 +1022,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
     if (!glassOn) DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border)); // glass: the card draws its own edge
     // Show the frame first (just the master row); sessions and icons are filled in a moment later.
-    heightShown = (float)px(mixer::windowHeight(0, maxRows));
+    heightShown = (float)px(mixer::windowHeight(0, maxShown()));
     place();
     openedAt = vsync::nowMs();
     applyGeometry();
@@ -962,7 +1030,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     ShowWindow(window, SW_SHOWNA);
     SetForegroundWindow(window);
     PostMessageW(window, Populate, 0, 0);
-    SetTimer(window, Tick, 100, nullptr);
+    std::thread(readerThread, window).detach();
     micWorker.start(window, MicMsg, true, true); // the level meter runs only while this window is open
     pump.start(window, FrameMsg);
     kick();

@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Fereastră de administrator: apăsați Ctrl+V
 Admin window: keys are blocked	Fereastră de administrator: tastele sunt blocate
 Could not write the file: check free space and access	Fișierul nu a putut fi scris: verificați spațiul liber și accesul
 The shelf clears when NotNow closes	Raftul se golește când se închide NotNow
+History is off in Privacy	Istoricul este dezactivat în „Confidențialitate”
+Focus is over	Focalizarea s-a încheiat
+Notifications are back on.	Notificările sunt din nou active.
+Missed: 	Ratate: 
+Nothing missed.	Nimic ratat.
+ more — Windows mixer	 în plus — mixer Windows
+Previous	Anterior
+Customize	Personalizează

@@ -20,6 +20,7 @@
 #include "strings.hpp"
 #include "task_notifications.hpp"
 #include "toast_banner.hpp"
+#include "accessibility_types.hpp"
 #include <winsock2.h>
 #include <iphlpapi.h>
 #include "vsync.hpp"
@@ -348,6 +349,8 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     balloon = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | composition, wc.lpszClassName, L"",
                               WS_POPUP | (balloonDirect ? 0 : WS_BORDER), 0, 0, 380, 180, nullptr, nullptr, wc.hInstance,
                               nullptr);
+    if (balloon) balloonAccess.attach(balloon);
+    if (balloon) SetTimer(balloon, 2, 5000, nullptr); // a focus session that has run out is announced (tray_notifications.hpp)
     wc.lpszClassName = L"NotNow.TrayDrawer";
     wc.lpfnWndProc = drawerProc;
     RegisterClassW(&wc);
@@ -445,6 +448,7 @@ extern "C" __declspec(dllexport) void Stop() {
         balloonGlass.destroy();
         if (drawer) DestroyWindow(drawer);
         drawer = nullptr;
+        balloonAccess.detach();
         if (balloon) DestroyWindow(balloon);
         balloon = nullptr;
         tip.destroy();

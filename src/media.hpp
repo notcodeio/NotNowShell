@@ -310,8 +310,9 @@ class Service {
             bool changed;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
-                changed = !(now == last_);
+                changed = !(now == last_) || !answered_; // the first reading is always told, also "nothing plays"
                 last_ = std::move(now);
+                answered_ = true;
             }
             if (changed && notify_ && IsWindow(notify_)) PostMessageW(notify_, message_, 0, 0);
             WaitForSingleObject(wake_, 1000);
@@ -321,6 +322,7 @@ class Service {
     std::thread thread_;
     std::mutex mutex_;
     Snapshot last_;
+    bool answered_ = false;
     std::atomic<int> pending_{0};
     std::atomic<long long> pendingSeek_{-1};
     std::atomic<bool> quit_{false};

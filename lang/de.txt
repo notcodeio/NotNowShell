@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Admin-Fenster: Strg+V drücken
 Admin window: keys are blocked	Admin-Fenster: Tasten blockiert
 Could not write the file: check free space and access	Datei konnte nicht geschrieben werden: Speicherplatz und Zugriff prüfen
 The shelf clears when NotNow closes	Die Ablage leert sich beim Beenden von NotNow
+History is off in Privacy	Verlauf ist unter „Datenschutz“ deaktiviert
+Focus is over	Fokus ist vorbei
+Notifications are back on.	Benachrichtigungen sind wieder aktiv.
+Missed: 	Verpasst: 
+Nothing missed.	Nichts verpasst.
+ more — Windows mixer	 weitere — Windows-Mixer
+Previous	Zurück
+Customize	Anpassen

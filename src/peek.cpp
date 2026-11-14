@@ -1963,8 +1963,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready();
+    // Made on the monitor of the file manager, so the window's scale is that monitor's and not the primary one's.
+    MONITORINFO home{sizeof(home)};
+    GetMonitorInfoW(MonitorFromWindow(explorerWindow ? explorerWindow : GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY), &home);
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), PeekClass,
-                             tr::pick(L"NotNow Shell — preview", L"NotNow Shell — предпросмотр"), WS_POPUP | WS_THICKFRAME, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+                             tr::pick(L"NotNow Shell — preview", L"NotNow Shell — предпросмотр"), WS_POPUP | WS_THICKFRAME, home.rcMonitor.left, home.rcMonitor.top, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;

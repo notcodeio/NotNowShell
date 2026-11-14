@@ -1157,7 +1157,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return 1;
     }
     SetPropW(overlay, L"NotNow.Overlay", (HANDLE)1); // not a fullscreen game: the keyboard hooks stay on (common.hpp)
-    style.init(configPath.c_str(), GetDpiForWindow(overlay));
+    UINT scale = GetDpiForWindow(overlay); // the overlay spans every screen: the bar and hints follow the scale of the screen the pointer is on
+    if (auto shcore = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+        using DpiFor = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+        POINT here{};
+        UINT dx = 0, dy = 0;
+        if (auto get = (DpiFor)GetProcAddress(shcore, "GetDpiForMonitor"); get && GetCursorPos(&here) &&
+                                                                         SUCCEEDED(get(MonitorFromPoint(here, MONITOR_DEFAULTTONEAREST), 0 /* MDT_EFFECTIVE_DPI */, &dx, &dy)) && dx)
+            scale = dx;
+    }
+    style.init(configPath.c_str(), scale);
     ShowWindow(overlay, SW_SHOW);
     SetForegroundWindow(overlay);
     SetFocus(overlay);

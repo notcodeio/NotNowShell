@@ -15,6 +15,7 @@
 #include "windows_mode.hpp"
 #include "radios.hpp"
 #include "flyout_frame.hpp"
+#include "accessibility_provider.hpp"
 #include "device_battery.hpp"
 #include "bluetooth_devices.hpp"
 #include <wbemcli.h>
@@ -48,6 +49,7 @@ static flyouts::Placement placement; // under the panel button, or beside a left
 static flyouts::Shown frameShown;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static int anchorX = 0, anchorY = 0, panelWidth = 0;
+static HMONITOR flyMonitor = nullptr; // the one monitor the flyout stands on: placement, width, list height and the brightness slider all use it
 static vsync::Pump frames;
 constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
 constexpr UINT MediaReady = WM_APP + 3;
@@ -56,6 +58,7 @@ constexpr UINT DevicesReady = WM_APP + 10; // the worker read the charge of the 
 constexpr UINT VolumeReady = WM_APP + 6; // wParam: the request count the volume worker's reading follows
 static media::Service mediaService; // the "Now playing" card of the notification centre (media.hpp)
 static media::Snapshot mediaNow;
+static bool mediaRead = false; // the service has answered at least once (before that the card says nothing, not "Nothing is playing")
 static bool seekDragging = false; // the seek bar is held: the knob follows the pointer, the player is told on release
 static float seekFraction = 0.f;
 enum : UINT_PTR { AnimTimer = 1, DataTimer = 2, OutsideTimer = 3, ConfirmTimer = 4, DpiTimer = 5 }; // DpiTimer: look at the monitor's scale again // ConfirmTimer: the "Keep these settings?" countdown
@@ -67,6 +70,7 @@ static std::vector<Item> items;
 static std::vector<float> hot;
 static ui::Press press; // the item under the held button (ui::press rule); keyed by item id
 static int selected = -1, contentHeight = 0;
+static int pageScroll = 0, pageScrollMax = 0; // a page taller than the screen scrolls under its header (Display, Bluetooth)
 // Keyboard focus ring (design system, section 7): shown only after a key moved the selection, gone with the mouse.
 static bool keyed = false;
 // Opening like the other flyouts: the card grows from its first row while the rows come in group by group.
@@ -239,6 +243,17 @@ static void readWifiState(bool& present, bool& on) {
 static bool switchWifi(bool present, bool on) {
     auto& a = wlan::api();
     if (!present || !wlan::handle || !a.ready()) return false;
+    {   // a hardware switch that is off cannot be undone here: refuse, so the window opens the Wi-Fi settings
+        DWORD size = 0;
+        WLAN_RADIO_STATE* radio = nullptr;
+        bool hardwareOff = false;
+        if (a.query(wlan::handle, &wlan::interfaceGuid, wlan_intf_opcode_radio_state, nullptr, &size, (void**)&radio, nullptr) == ERROR_SUCCESS && radio) {
+            for (DWORD i = 0; i < radio->dwNumberOfPhys && i < WLAN_MAX_PHY_INDEX; ++i)
+                hardwareOff |= radio->PhyRadioState[i].dot11HardwareRadioState == dot11_radio_state_off;
+            a.free(radio);
+        }
+        if (hardwareOff) return false;
+    }
     WLAN_PHY_RADIO_STATE state{};
     state.dwPhyIndex = 0;
     state.dot11SoftwareRadioState = on ? dot11_radio_state_off : dot11_radio_state_on;
@@ -445,7 +460,10 @@ static int readLaptopBrightness() {
 static bool writeLaptopBrightness(int percent) {
     HANDLE lcd = CreateFileW(L"\\\\.\\LCD", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (lcd == INVALID_HANDLE_VALUE) return false;
-    DisplayBrightness value{3, (UCHAR)percent, (UCHAR)percent}; // 3: both AC and battery
+    SYSTEM_POWER_STATUS power{};
+    GetSystemPowerStatus(&power);
+    // Only the current power source is written (1: AC, 2: battery), like Windows' own slider; 3 would change both.
+    DisplayBrightness value{(UCHAR)(power.ACLineStatus == 0 ? 2 : power.ACLineStatus == 1 ? 1 : 3), (UCHAR)percent, (UCHAR)percent};
     DWORD bytes = 0;
     bool ok = DeviceIoControl(lcd, IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS, &value, sizeof(value), nullptr, 0, &bytes, nullptr) != 0;
     CloseHandle(lcd);
@@ -486,20 +504,40 @@ static bool writeDdcBrightness(int percent) {
     return SetMonitorBrightness(physical.monitors[0].hPhysicalMonitor, low + (DWORD)percent * (high - low) / 100) != 0;
 }
 static HANDLE brightnessSignal = nullptr;
-// One thread reads the brightness once, then applies the latest wanted value (DDC/CI answers in 50-300 ms: never on the UI thread).
+// One thread reads the brightness and applies the latest wanted value (DDC/CI answers in 50-300 ms: never on the UI thread). A monitor
+// that did not answer (just woke up, busy) is asked again: three tries at the start, then every few seconds while the window is open;
+// an answered one is re-read every few seconds too, so the brightness keys move the slider.
 static void brightnessWorker(HWND notify) {
     bool laptop = false;
-    int value = readLaptopBrightness();
-    if (value >= 0) laptop = true;
-    else value = readDdcBrightness();
+    auto read = [&] {
+        int v = readLaptopBrightness();
+        laptop = v >= 0;
+        return laptop ? v : readDdcBrightness();
+    };
+    int value = -1;
+    for (int tries = 0; tries < 3 && value < 0; ++tries) {
+        if (tries) Sleep(400);
+        value = read();
+    }
     brightness = value;
     brightnessLoaded = true;
     PostMessageW(notify, BrightnessReady, 0, 0);
-    if (value < 0) return;
+    ULONGLONG touched = 0;
     for (;;) {
-        WaitForSingleObject(brightnessSignal, INFINITE);
+        DWORD woke = WaitForSingleObject(brightnessSignal, 2500);
+        if (woke == WAIT_TIMEOUT) {
+            if (value >= 0 && (brightnessWanted.load() >= 0 || GetTickCount64() - touched < 3000)) continue; // being dragged: do not fight it
+            int now = read();
+            if (now != value || brightness.load() != now) {
+                value = now;
+                if (now >= 0 || brightness.load() >= 0) brightness = now;
+                PostMessageW(notify, BrightnessReady, 0, 0);
+            }
+            continue;
+        }
         int wanted = brightnessWanted.exchange(-1);
-        if (wanted < 0) continue;
+        if (wanted < 0 || value < 0) continue;
+        touched = GetTickCount64();
         if (laptop) writeLaptopBrightness(wanted);
         else writeDdcBrightness(wanted);
     }
@@ -1316,8 +1354,10 @@ static void requestScale(int index, int percent) {
     std::thread([notify, adapter = one.adapter, source = one.source, step] { PostMessageW(notify, ScaleApplied, writeScale(adapter, source, step) ? 1 : 0, 0); }).detach();
 }
 // ---- Radios (Bluetooth, airplane mode): worker thread ------------------------------------------------------------------------
+static std::atomic<bool> radiosBusy{false};
 static void radiosWorker(HWND notify, int action) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    bool changed = true;
     {
         std::vector<radios::Radio> list;
         bool listed = radios::list(list);
@@ -1350,6 +1390,7 @@ static void radiosWorker(HWND notify, int action) {
         }
         {
             std::lock_guard<std::mutex> lock(lockData);
+            changed = !radiosLoaded || bluetoothPresent != present || bluetoothOn != on || airplaneKnown != known || airplaneOn != (known && !radiosOn);
             bluetoothPresent = present;
             bluetoothOn = on;
             airplaneKnown = known;
@@ -1358,9 +1399,13 @@ static void radiosWorker(HWND notify, int action) {
         }
     }
     CoUninitialize();
-    if (IsWindow(notify)) PostMessageW(notify, RadiosReady, 0, 0);
+    radiosBusy = false;
+    if (IsWindow(notify) && (action || changed)) PostMessageW(notify, RadiosReady, (WPARAM)action, 0);
 }
+// action 0 = only read (the data timer does it every 2 s: the Fn key for airplane mode, a Bluetooth adapter that came or went).
 static void startRadios(int action) {
+    if (!action && radiosBusy.exchange(true)) return;
+    if (action) radiosBusy = true;
     HWND notify = window;
     std::thread(radiosWorker, notify, action).detach();
 }
@@ -1440,7 +1485,21 @@ static std::map<int, RECT> lastBox;
 static std::map<int, D2D1_POINT_2F> slide; // pixels a tile is still away from its slot
 static void layoutDisplay();
 static void layoutBluetooth();
+// A page taller than the work area of its monitor is cut to it and scrolls (wheel, keys) under the fixed header.
+static void finishPage(int fullHeight) {
+    MONITORINFO mi{sizeof(mi)};
+    int room = fullHeight;
+    if (GetMonitorInfoW(flyMonitor ? flyMonitor : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi))
+        room = std::max(px(52 + 120), (int)(mi.rcWork.bottom - mi.rcWork.top) - px(36));
+    contentHeight = std::min(fullHeight, room);
+    pageScrollMax = std::max(0, fullHeight - contentHeight);
+    pageScroll = std::clamp(pageScroll, 0, pageScrollMax);
+    if (pageScroll)
+        for (auto& item : items)
+            if (item.id != PageBack) OffsetRect(&item.box, 0, -pageScroll);
+}
 static void layoutQuick() {
+    if (page != PageDisplay && page != PageBluetooth) pageScrollMax = pageScroll = 0;
     if (page == PageDisplay) {
         layoutDisplay();
         return;
@@ -1596,7 +1655,7 @@ static void layoutDisplay() {
     y += px(4);
     items.push_back({RECT{0, y, w, y + px(40)}, DisplaySettings}); // like "Windows settings" under the main page
     y += px(40);
-    contentHeight = y;
+    finishPage(y);
     hot.resize(items.size(), 0.f);
     SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
 }
@@ -1618,7 +1677,7 @@ static void layoutBluetooth() {
     y += px(8);
     items.push_back({RECT{0, y, w, y + px(40)}, BtAdd}); // like "Windows settings" under the main page
     y += px(40);
-    contentHeight = y;
+    finishPage(y);
     hot.resize(items.size(), 0.f);
     SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
 }
@@ -1643,7 +1702,7 @@ static void layoutCenter() {
     items.push_back({RECT{px(8), y + px(4), px(8) + px(190), y + px(40)}, DndToggle});
     y += px(44);
     MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint(POINT{anchored ? anchorX : 0, anchored ? anchorY : 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
+    GetMonitorInfoW(flyMonitor ? flyMonitor : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
     int room = (mi.rcWork.bottom - mi.rcWork.top) - px(40) - y - px(16);
     visibleNotices = std::clamp(room / noticeRowHeight(), 2, 5);
     int shown = notices.empty() ? 1 : std::min<int>(visibleNotices, (int)notices.size() - scrollFirst);
@@ -1729,6 +1788,7 @@ static float groupAmount(const Item& item) {
     int g = groupOf(item);
     return g >= 0 && g < (int)appear.size() ? appear[g] : 1.f;
 }
+static void accessibilitySync();
 static void relayout() {
     appear.resize(MaxGroups, ui::reducedMotion() ? 1.f : 0.f);
     if (mode == 1) {
@@ -1737,6 +1797,7 @@ static void relayout() {
     } else if (mode == 3) layoutMedia();
     else layoutCenter();
     applyGeometry();
+    accessibilitySync();
     InvalidateRect(window, nullptr, FALSE);
     wake(); // a new row or a grown list eases in
 }
@@ -1744,7 +1805,10 @@ static void relayout() {
 // volume slider, "..." before the settings row). The cross of a notification is the exception: it is drawn over its card, so
 // it comes after the card and wins here (without this the card took every click and no notification could be closed).
 static int itemAt(int x, int y) {
-    auto inside = [&](int i) { return x >= items[i].box.left && x < items[i].box.right && y >= items[i].box.top && y < items[i].box.bottom; };
+    auto inside = [&](int i) {
+        if (pageScrollMax > 0 && items[i].id != PageBack && y < px(52)) return false; // scrolled up under the header
+        return x >= items[i].box.left && x < items[i].box.right && y >= items[i].box.top && y < items[i].box.bottom;
+    };
     for (int i = 0; i < (int)items.size(); ++i)
         if (inside(i)) {
             int id = items[i].id;
@@ -2020,9 +2084,16 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     }
     ui::divider(c, 0, (float)r.right, (float)px(52));
     ui::FadeLayers fades(rt);
+    bool clipped = false; // a scrolled page: its rows stay under the header
     for (size_t i = 0; i < items.size(); ++i) {
         const auto& item = items[i];
+        if (clipped) rt->PopAxisAlignedClip();
+        clipped = false;
         rowFade(fades, groupAmount(item), 8 * s);
+        if (pageScrollMax > 0 && item.id != PageBack) {
+            rt->PushAxisAlignedClip(D2D1::RectF(0, (float)px(52) + 1, (float)r.right, (float)r.bottom), D2D1_ANTIALIAS_MODE_ALIASED);
+            clipped = true;
+        }
         float held = press.of(item.id);
         auto box = ui::pressedBox(render::rect(item.box), held, s);
         float amount = i < hot.size() ? hot[i] : 0.f;
@@ -2045,8 +2116,8 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
                 glyph(c, BrightnessSlider, (float)px(12) + px(18), cy, 9 * s, c.fg(.9f));
             }
             ui::slider(c, render::rect(track), value, state);
-            RECT percent{row.right - px(84), row.top, row.right - px(42), row.bottom};
-            c.text(state.disabled ? std::wstring(L"…") : std::to_wstring((int)lroundf(value * 100)), percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            RECT percent{row.right - px(88), row.top, row.right - px(42), row.bottom};
+            c.text(state.disabled ? std::wstring(L"…") : std::to_wstring((int)lroundf(value * 100)) + L" %", percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
         } else if (item.id >= TileWifi && item.id < TileWifi + TileCount) {
             if (item.id != tileDragging) {
                 auto glide = slide.find(item.id);
@@ -2077,7 +2148,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             }
             RECT percentBox{item.box.right - px(56), item.box.top, item.box.right - px(12), item.box.bottom};
             c.text(d.percent >= 0 ? std::to_wstring(d.percent) + L" %" : std::wstring(L"?"), percentBox, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, low ? tone : c.fg(.85f * fade), DWRITE_TEXT_ALIGNMENT_TRAILING);
-            float barRight = (float)item.box.right - px(62), barLeft = barRight - 64 * s, mid = cy;
+            float barRight = (float)item.box.right - px(58), barLeft = barRight - 40 * s, mid = cy; // a short bar: the name gets the room
             c.fill(D2D1::RectF(barLeft, mid - 3 * s, barRight, mid + 3 * s), 3, c.fg(.14f * fade));
             if (d.percent > 0) c.fill(D2D1::RectF(barLeft, mid - 3 * s, barLeft + (barRight - barLeft) * std::min(100, d.percent) / 100.f, mid + 3 * s), 3, tone);
             if (d.charging == 1 && iconFontPresent(c.write)) {
@@ -2085,6 +2156,13 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
                 render::text(c.rt, c.write, std::wstring(1, (wchar_t)0xE945), boltBox, L"Segoe Fluent Icons", 11 * s, DWRITE_FONT_WEIGHT_NORMAL, tone, DWRITE_TEXT_ALIGNMENT_CENTER);
             }
             std::wstring label = d.name;
+            for (const wchar_t* tail : {L" Hands-Free AG Audio", L" Hands-Free AG", L" Hands-Free"}) { // the profile Windows appends: it only crowds the name out
+                size_t n = wcslen(tail);
+                if (label.size() > n && !_wcsicmp(label.c_str() + label.size() - n, tail)) {
+                    label.resize(label.size() - n);
+                    break;
+                }
+            }
             if (stale) { // the device sleeps: its last value, and how old it is
                 long long minutes = d.ageSeconds / 60;
                 std::wstring age = minutes < 60 ? std::to_wstring(std::max(1LL, minutes)) + tr::pick(L" min", L" мин")
@@ -2092,7 +2170,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
                                                        : std::to_wstring(minutes / (24 * 60)) + tr::pick(L" d", L" дн");
                 label += L"  ·  " + age;
             }
-            RECT nameBox{item.box.left + px(44), item.box.top, (LONG)barLeft - px(22), item.box.bottom};
+            RECT nameBox{item.box.left + px(44), item.box.top, (LONG)barLeft - px(d.charging == 1 ? 22 : 8), item.box.bottom};
             c.text(label, nameBox, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f * fade));
         } else if (item.id == VolumeDevice) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
@@ -2303,6 +2381,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
                    DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
+    if (clipped) rt->PopAxisAlignedClip();
     fades.end();
     if (keyed && selected >= 0 && selected < (int)items.size()) ui::focusRing(c, render::rect(items[selected].box), ui::radius::Base);
     if (int at = tileDragging ? indexOfId(tileDragging) : -1; at >= 0) { // the tile follows the pointer, a little lifted
@@ -2316,19 +2395,20 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
         rt->SetTransform(D2D1::Matrix3x2F::Identity());
     }
 }
+// The calendar speaks the Windows region, like the date on the panel (both used to differ when the interface language and the region did).
 static std::wstring monthName(int month, bool abbreviated = false) {
     wchar_t text[64]{};
-    GetLocaleInfoEx(tr::localeName().c_str(), (abbreviated ? LOCALE_SABBREVMONTHNAME1 : LOCALE_SMONTHNAME1) + month - 1, text, 64);
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, (abbreviated ? LOCALE_SABBREVMONTHNAME1 : LOCALE_SMONTHNAME1) + month - 1, text, 64);
     return text;
 }
 static std::wstring weekdayName(int mondayBased) { // 0 = Monday
     wchar_t text[64]{};
-    GetLocaleInfoEx(tr::localeName().c_str(), LOCALE_SABBREVDAYNAME1 + mondayBased, text, 64);
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SABBREVDAYNAME1 + mondayBased, text, 64);
     return text;
 }
 static int firstDayOfWeek() {
     DWORD value = 0;
-    if (!GetLocaleInfoEx(tr::localeName().c_str(), LOCALE_IFIRSTDAYOFWEEK | LOCALE_RETURN_NUMBER, (LPWSTR)&value, sizeof(value) / sizeof(wchar_t)))
+    if (!GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_IFIRSTDAYOFWEEK | LOCALE_RETURN_NUMBER, (LPWSTR)&value, sizeof(value) / sizeof(wchar_t)))
         return 0;
     return (int)value; // 0 = Monday
 }
@@ -2359,13 +2439,14 @@ static void drawMediaCard(const ui::Canvas& c, const D2D1_RECT_F& box) {
     }
     if (!drawn) {
         c.fill(cover, ui::radius::Card, c.fg(.08f));
-        drawMediaGlyph(c, MediaPlay, (cover.left + cover.right) / 2, (cover.top + cover.bottom) / 2, 13 * s, c.fg(.45f), true);
+        RECT note{(LONG)cover.left, (LONG)cover.top, (LONG)cover.right, (LONG)cover.bottom}; // no cover: a note, not a pause sign
+        render::text(c.rt, c.write, L"♪", note, L"Segoe UI Symbol", 30 * s, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.45f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     float textLeft = cover.right + ui::space::Medium * s, textRight = box.right - 3 * 34 * s - 8 * s, top = box.top;
     RECT title{(LONG)textLeft, (LONG)(top + 4 * s), (LONG)textRight, (LONG)(top + 28 * s)};
     RECT artist{(LONG)textLeft, (LONG)(top + 28 * s), (LONG)textRight, (LONG)(top + 48 * s)};
     RECT app{(LONG)textLeft, (LONG)(top + 48 * s), (LONG)textRight, (LONG)(top + 68 * s)};
-    c.text(!mediaNow.present() ? std::wstring(tr::pick(L"Nothing is playing", L"Ничего не играет")) : mediaNow.title.empty() ? mediaNow.app : mediaNow.title, title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(!mediaNow.present() ? (mediaRead ? std::wstring(tr::pick(L"Nothing is playing", L"Ничего не играет")) : std::wstring()) : mediaNow.title.empty() ? mediaNow.app : mediaNow.title, title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     c.text(mediaNow.artist.empty() ? mediaNow.app : mediaNow.artist, artist, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
     if (!mediaNow.artist.empty() && !mediaNow.app.empty()) c.text(mediaNow.app, app, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.accent(.9f));
 }
@@ -2438,12 +2519,8 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             bool isToday = cell.year == today.wYear && cell.month == today.wMonth && cell.day == today.wDay;
             float d = std::min((float)(item.box.right - item.box.left), (float)(item.box.bottom - item.box.top)) - 4 * s, cx = (box.left + box.right) / 2;
             auto dot = ui::pressedBox(D2D1::RectF(cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2), held, s);
-            int weekday = (first + index) % 7; // 0 = Monday
-            if (isToday) c.fill(dot, d / 2 / s, c.accent(.95f));
-            else if (index == dayIndex) c.fill(dot, d / 2 / s, c.fg(.14f));
-            else if (amount > .01f) c.fill(dot, d / 2 / s, c.fg(ui::alpha::Selection * amount));
-            ui::pressShade(c, dot, d / 2 / s, held);
-            auto ink = isToday ? (style.clarity ? c.onAccent() : render::color(style.bg)) : cell.inMonth ? c.fg(weekday >= 5 ? .75f : .95f) : c.fg(.3f);
+            if (isToday) c.fill(dot, d / 2 / s, c.accent(.95f)); // the days only show the month: no hover, no selection
+            auto ink = isToday ? (style.clarity ? c.onAccent() : render::color(style.bg)) : cell.inMonth ? c.fg(.95f) : c.fg(.3f);
             c.text(std::to_wstring(cell.day), item.box, ui::font::Text, isToday ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (item.id == ClearAll) {
             ui::State state;
@@ -2465,8 +2542,7 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             if (index >= (int)notices.size()) continue;
             const auto& n = notices[index];
             auto card = D2D1::RectF(box.left, box.top + px(3), box.right, box.bottom - px(3));
-            c.fill(card, ui::radius::Base, c.fg(.05f + .04f * amount));
-            ui::pressShade(c, card, ui::radius::Base, held);
+            c.fill(card, ui::radius::Base, c.fg(.05f)); // a record, not a button: only its cross reacts
             RECT appLine{(LONG)card.left + px(12), (LONG)card.top + px(8), (LONG)card.right - px(90), (LONG)card.top + px(26)};
             c.text(quick::prettyApp(n.app), appLine, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.9f));
             RECT age{(LONG)card.right - px(100), (LONG)card.top + px(8), (LONG)card.right - px(36), (LONG)card.top + px(26)};
@@ -2496,7 +2572,9 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     if (notices.empty() && !items.empty()) {
         int top = items.back().box.bottom + px(4);
         RECT line{px(16), top, r.right - px(16), top + px(64)};
-        ui::icons::emptyState(c, line, 0xE7ED, tr::pick(L"No notifications", L"Нет уведомлений"));
+        bool historyOff = GetPrivateProfileIntW(L"notifications", L"keepHistory", 1, configPath.c_str()) == 0;
+        ui::icons::emptyState(c, line, 0xE7ED,
+                              historyOff ? tr::pick(L"History is off in Privacy", L"История выключена в «Приватности»") : tr::pick(L"No notifications", L"Нет уведомлений"));
     }
     int listTop = 0;
     for (auto& item : items)
@@ -2909,6 +2987,7 @@ static void startMonitors();
 static void openPage(int next) {
     if (page == next) return;
     page = next;
+    pageScroll = 0;
     selected = -1;
     keyed = false;
     press.up();
@@ -3090,8 +3169,8 @@ static void startMonitors() { refreshScreens(); }
 static void removeNotice(int index) {
     leavingNotice = -1;
     if (index < 0 || index >= (int)notices.size()) return;
+    quick::removeHistoryEntry(logPath(), notices[index].raw);
     notices.erase(notices.begin() + index);
-    quick::writeHistory(logPath(), notices);
     logBytes.clear();
     scrollFirst = std::clamp(scrollFirst, 0, std::max(0, (int)notices.size() - visibleNotices));
 }
@@ -3112,9 +3191,9 @@ static void activateCenter(int id) {
         calendarYear = now.wYear;
         calendarMonth = now.wMonth;
         dayIndex = -1;
-    } else if (id >= DayBase && id < DayBase + 42)
-        dayIndex = id - DayBase;
-    else if (id == ClearAll) {
+    } else if (id >= DayBase && id < DayBase + 42) {
+        // the day cells are not controls
+    } else if (id == ClearAll) {
         if (clearingAt > 0 || notices.empty()) return;
         if (ui::reducedMotion()) clearNotices();
         else {
@@ -3145,6 +3224,102 @@ static void activateCenter(int id) {
     }
     relayout();
 }
+// ---- Accessibility (Narrator, MSAA/UI Automation bridge): every control the window draws is told to the system ---------------------
+static a11y::Bridge accessible;
+static std::vector<std::wstring> accessNames, accessValues;
+static std::vector<a11y::Item> accessItems;
+// What one item is for a screen reader; false for what only decorates (cards, headings, day cells, the seek line).
+static bool describeItem(const Item& item, std::wstring& name, std::wstring& value, LONG& role, LONG& state, UINT& actions) {
+    int id = item.id;
+    role = ROLE_SYSTEM_PUSHBUTTON;
+    state = STATE_SYSTEM_FOCUSABLE;
+    actions = a11y::Focus | a11y::Activate;
+    if (inert(id) || id == MediaCard || id == MediaSeek || (mode == 2 && id >= DayBase && id < DayBase + 42)) return false;
+    if (mode == 1) {
+        if (id == VolumeMute) {
+            name = tr::pick(L"Mute", L"Без звука");
+            if (muted) state |= STATE_SYSTEM_PRESSED;
+        } else if (id == VolumeSlider || id == BrightnessSlider) {
+            bool isVolume = id == VolumeSlider;
+            name = isVolume ? tr::pick(L"Volume", L"Громкость") : tr::pick(L"Brightness", L"Яркость");
+            value = std::to_wstring((int)lroundf((isVolume ? volume : brightness.load() / 100.f) * 100)) + L"%";
+            role = ROLE_SYSTEM_SLIDER;
+            actions |= a11y::SetValue;
+        } else if (id == VolumeDevice) name = tr::pick(L"Sound", L"Звук");
+        else if (id >= TileWifi && id < TileWifi + TileCount) {
+            auto t = tileInfo(id);
+            name = t.label;
+            value = t.state;
+            if (t.on) state |= STATE_SYSTEM_PRESSED;
+            if (!t.available) state |= STATE_SYSTEM_UNAVAILABLE;
+        } else if (id == TileBluetoothMore) name = L"Bluetooth";
+        else if (id == OpenSettings || id == DisplaySettings) name = tr::get(tr::OpenWindowsSettings);
+        else if (id == Customize) name = tr::pick(L"Customize", L"Настроить");
+        else if (id == PageBack) name = tr::pick(L"Back", L"Назад");
+        else if (isBtDevice(id)) {
+            size_t index = (size_t)(id - BtDevice);
+            if (index >= btNow.devices.size()) return false;
+            name = btNow.devices[index].name;
+            value = bt::stateText(btNow.devices[index], tr::russian());
+        } else if (id == BtAdd) name = tr::pick(L"Add device", L"Добавить устройство");
+        else return false;
+        return true;
+    }
+    if (mode == 3) {
+        bool usable = id == MediaPlay ? mediaNow.canPlayPause : id == MediaPrevious ? mediaNow.canPrevious : mediaNow.canNext;
+        if (id == MediaPlay) name = mediaNow.playing() ? tr::pick(L"Pause", L"Пауза") : tr::pick(L"Play", L"Играть");
+        else if (id == MediaPrevious) name = tr::pick(L"Previous", L"Назад");
+        else if (id == MediaNext) name = tr::pick(L"Next", L"Дальше");
+        else return false;
+        if (!usable) state |= STATE_SYSTEM_UNAVAILABLE;
+        return true;
+    }
+    if (id == Prev) name = tr::pick(L"Previous", L"Назад");
+    else if (id == Next) name = tr::pick(L"Next", L"Дальше");
+    else if (id == MonthTitle) name = monthName(calendarMonth) + L" " + std::to_wstring(calendarYear);
+    else if (id == ClearAll) {
+        name = tr::pick(L"Clear all", L"Очистить");
+        if (notices.empty()) state |= STATE_SYSTEM_UNAVAILABLE;
+    } else if (id == DndToggle) {
+        name = tr::pick(L"Do not disturb", L"Не беспокоить");
+        role = ROLE_SYSTEM_CHECKBUTTON;
+        if (dndOn) state |= STATE_SYSTEM_CHECKED;
+    } else if (id >= NoticeBase && id < NoticeClose) {
+        int index = scrollFirst + id - NoticeBase;
+        if (index >= (int)notices.size()) return false;
+        const auto& n = notices[index];
+        name = quick::prettyApp(n.app) + L": " + n.title;
+        value = n.text;
+        role = ROLE_SYSTEM_LISTITEM;
+        actions = a11y::Focus;
+    } else if (id >= NoticeClose) name = tr::pick(L"Close", L"Закрыть");
+    else return false;
+    return true;
+}
+static void accessibilitySync() {
+    if (!window) return;
+    size_t count = items.size();
+    accessNames.assign(count, L"");
+    accessValues.assign(count, L"");
+    accessItems.clear();
+    wchar_t title[128]{};
+    GetWindowTextW(window, title, 128);
+    for (size_t i = 0; i < count; ++i) {
+        LONG role = 0, state = 0;
+        UINT actions = 0;
+        if (!describeItem(items[i], accessNames[i], accessValues[i], role, state, actions)) continue;
+        if ((int)i == selected) state |= STATE_SYSTEM_FOCUSED;
+        accessItems.push_back({(LONG)i + 1, role, state, actions, items[i].box, accessNames[i].c_str(), accessValues[i].c_str(), L"", L"", L""});
+    }
+    a11y::View view;
+    view.active = TRUE;
+    view.focus = selected >= 0 && selected < (int)count ? selected + 1 : 0;
+    view.role = ROLE_SYSTEM_DIALOG;
+    view.name = title;
+    view.items = accessItems.data();
+    view.count = (UINT)accessItems.size();
+    accessible.update(view);
+}
 static void onActivate(int id) {
     if (mode == 1) activate(id);
     else activateCenter(id);
@@ -3157,6 +3332,7 @@ static void onData() {
     if (mode == 1) {
         refreshVolume();
         refreshWifi();
+        startRadios(0);
         readSettings();
         readPowerMode();
         if (devicesOn) { // a sleeping keyboard may have woken up: asked again soon while one is missing, else now and then
@@ -3222,6 +3398,23 @@ static void adoptDpi(int next) {
     applyGeometry();
 }
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
+    if (message == WM_GETOBJECT)
+        if (auto object = accessible.object(a, b)) return object;
+    if (message == a11y::ActionMessage) {
+        a11y::Request request;
+        if (!accessible.request(a, b, request) || request.child < 1 || request.child > (LONG)items.size()) return FALSE;
+        int index = request.child - 1, id = items[index].id;
+        selected = index;
+        keyed = true;
+        if (request.action == a11y::Activate) onActivate(id);
+        else if (request.action == a11y::SetValue && request.value && mode == 1) {
+            int percent = std::clamp(_wtoi(request.value), 0, 100);
+            if (id == VolumeSlider) requestVolume(percent / 100.f);
+            else if (id == BrightnessSlider) setBrightness(percent);
+        }
+        wake();
+        return TRUE;
+    }
     switch (message) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
@@ -3243,6 +3436,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case MediaReady: {
             bool was = mediaNow.present();
             mediaNow = mediaService.snapshot();
+            mediaRead = true;
             if (mode == 3 && !closing) InvalidateRect(w, nullptr, FALSE);
             (void)was;
             return 0;
@@ -3257,7 +3451,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WifiReady:
         case RadiosReady:
         case BrightnessReady:
-            if (message == RadiosReady) btService.refresh(); // the tile switched the radio: the page reads the devices again
+            if (message == RadiosReady && a) btService.refresh(); // the tile switched the radio: the page reads the devices again
             if (mode == 1) relayout();
             return 0;
         case BtReady:
@@ -3488,6 +3682,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                     scrollFirst = next;
                     relayout();
                 }
+            } else if (mode == 1 && pageScrollMax > 0) {
+                int next = std::clamp(pageScroll - delta * px(48), 0, pageScrollMax);
+                if (next != pageScroll) {
+                    pageScroll = next;
+                    relayout();
+                }
             } else if (selected >= 0 && selected < (int)items.size())
                 adjust(items[selected].id, delta * 5), InvalidateRect(w, nullptr, FALSE);
             return 0;
@@ -3504,6 +3704,15 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 for (int guard = 0; guard < count && (inert(items[selected].id) || (isScreenSlider(items[selected].id) && !pageSlider(items[selected].id))); ++guard)
                     selected = (selected + step) % count; // the keyboard visits only what can be changed
                 keyed = true;
+                if (mode == 1 && pageScrollMax > 0 && selected >= 0 && items[selected].id != PageBack) { // bring the chosen row into view
+                    int top = items[selected].box.top, bottom = items[selected].box.bottom, shift = 0;
+                    if (top < px(52)) shift = top - px(52);
+                    else if (bottom > contentHeight) shift = bottom - contentHeight;
+                    if (shift) {
+                        pageScroll = std::clamp(pageScroll + shift, 0, pageScrollMax);
+                        relayout();
+                    }
+                }
                 wake();
             } else if ((a == VK_LEFT || a == VK_RIGHT) && mode == 1 && selected >= 0)
                 adjust(items[selected].id, a == VK_RIGHT ? 5 : -5), InvalidateRect(w, nullptr, FALSE);
@@ -3521,6 +3730,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
         case WM_CLOSE: startClose(); return 0;
         case WM_DESTROY:
+            accessible.detach();
             revertMode(true); // closed while "Keep these display settings?" was up: the old mode comes back
             btService.stop();  // the Bluetooth worker lets go; an attempt still in the driver is not waited for
             frames.stop();
@@ -3561,6 +3771,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         LocalFree(args);
     }
+    { // the monitor of the anchor, else the one under the pointer (what flyouts::placeNow chooses)
+        POINT where{anchorX, anchorY};
+        if (!anchored) GetCursorPos(&where);
+        flyMonitor = MonitorFromPoint(where, MONITOR_DEFAULTTOPRIMARY);
+    }
     if (nightHold) {
         int held = nightlight::runHold(configPath.c_str());
         if (SUCCEEDED(com)) CoUninitialize();
@@ -3590,11 +3805,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
     bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
+    MONITORINFO flyHome{sizeof(flyHome)}; // made on the monitor it will stand on: its scale is that monitor's, not the primary one's
+    GetMonitorInfoW(flyMonitor, &flyHome);
     window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), className,
                              mode == 1 ? tr::pick(L"NotNow Shell — quick settings", L"NotNow Shell — быстрые настройки")
                              : mode == 3 ? tr::pick(L"NotNow Shell — now playing", L"NotNow Shell — сейчас играет")
                                        : tr::pick(L"NotNow Shell — notifications", L"NotNow Shell — уведомления"),
-                             WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
+                             WS_POPUP, flyHome.rcMonitor.left, flyHome.rcMonitor.top, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
@@ -3602,12 +3819,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
     if (glassOn) flyout.enable(window, style.bg);
+    accessible.attach(window);
     panelWidth = mode == 1 ? px(360) : mode == 3 ? px(400) : px(380);
     if (mode == 1 && ui::font::Percent > 100) {
         MONITORINFO monitor{sizeof(monitor)};
-        auto screen = anchored ? MonitorFromPoint(POINT{anchorX, anchorY}, MONITOR_DEFAULTTONEAREST)
-                               : MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTONEAREST);
-        GetMonitorInfoW(screen, &monitor);
+        GetMonitorInfoW(flyMonitor, &monitor);
         panelWidth = std::min(px((int)std::ceil(360 * ui::font::Percent / 100)),
                               std::max(px(240), (int)(monitor.rcWork.right - monitor.rcWork.left) - px(24)));
     }
@@ -3621,8 +3837,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     calendarMonth = now.wMonth;
     if (mode == 1) {
         brightnessSignal = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-        brightnessMonitor = anchored ? MonitorFromPoint(POINT{anchorX, anchorY}, MONITOR_DEFAULTTOPRIMARY)
-                                     : MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY);
+        brightnessMonitor = flyMonitor;
         std::thread(brightnessWorker, window).detach();
         startRadios(0);
         startVolume();

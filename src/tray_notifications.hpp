@@ -18,6 +18,10 @@ static float noticeOut = 0.f, cardHoverAmt = 0.f, cardPressAmt = 0.f, closeHover
 static LONGLONG noticeRemain = 10000; // ms of display left; stops while the pointer is over the card
 static ULONGLONG noticeStarted = 0;
 constexpr float NoticeLeave = .2f; // seconds
+// The card for a screen reader: an alert named by the title, the text as its description, and a Close button (the card itself never
+// takes the keyboard focus, so Narrator's own action is the way to close it without the mouse).
+static a11y::Bridge balloonAccess;
+static void balloonAccessSync();
 static void finishNotice() { // the card has left: the window goes, the next card may come
     noticeLeaving = false;
     noticeVisible = false;
@@ -25,6 +29,7 @@ static void finishNotice() { // the card has left: the window goes, the next car
     ShowWindow(balloon, SW_HIDE);
     balloonGlass.hide();
     if (!notices.empty()) notices.erase(notices.begin());
+    balloonAccessSync();
     showNotice();
 }
 // What the dismissal means happens at once (the application is told, the toast's application opens); the card then leaves
@@ -75,6 +80,7 @@ static void showNotice() {
     SetWindowPos(balloon, HWND_TOPMOST, x - m, y - m, width + 2 * m, height + 2 * m, SWP_NOACTIVATE);
     SetWindowTextW(balloon, notices.front().title.c_str());
     noticeVisible = true;
+    balloonAccessSync();
     closeHover = cardHover = cardDown = false;
     cardHoverAmt = cardPressAmt = closeHoverAmt = 0.f;
     noticeLeaving = false;
@@ -83,6 +89,7 @@ static void showNotice() {
     UINT seconds = 10;
     SystemParametersInfoW(SPI_GETMESSAGEDURATION, 0, &seconds, 0);
     noticeRemain = (LONGLONG)std::max(10u, std::min(60u, seconds)) * 1000;
+    if (notices.size() > 1) noticeRemain = std::min<LONGLONG>(noticeRemain, 4500); // a queue behind it: do not hold a stale card for ten seconds
     noticeStarted = GetTickCount64();
     SetTimer(balloon, 1, (UINT)noticeRemain, nullptr);
     kick();
@@ -214,6 +221,7 @@ static void toastWorker(HWND target, std::wstring config) {
     if (GetPrivateProfileIntW(L"notifications", L"hideSystem", 1, config.c_str())) toastbanner::start(); // its banner no longer flashes before our card
     std::map<std::wstring, std::wstring> names;
     std::wstring lastKey;
+    unsigned lastId = 0;
     ULONGLONG lastAt = 0;
     // The database folder is watched: Windows writing a toast wakes the worker at once, otherwise it looks every 1.5 s as a safety net
     // (every 2 s while a game is in front, the toasts then wait in the queue). The switch is read from the INI every 2 s.
@@ -247,10 +255,24 @@ static void toastWorker(HWND target, std::wstring config) {
                 toastbanner::release(); // Windows keeps this one: its banner must show
                 continue;
             }
-            if (GetPrivateProfileIntW(L"notifications", L"hideSystem", 1, config.c_str())) source.remove(item.id);
+            // Windows loses the toast only when it is kept somewhere else: written to the history, or shown as our card.
+            // Otherwise (do not disturb or a busy screen with the history off) it stays in the Action Center.
+            if (GetPrivateProfileIntW(L"notifications", L"hideSystem", 1, config.c_str())) {
+                bool kept = GetPrivateProfileIntW(L"notifications", L"keepHistory", 1, config.c_str()) != 0;
+                if (!kept) {
+                    QUERY_USER_NOTIFICATION_STATE busy{};
+                    bool quiet = GetPrivateProfileIntW(L"notifications", L"dnd", 0, config.c_str()) != 0 ||
+                                 (unsigned long long)GetPrivateProfileIntW(L"quick", L"focusUntil", 0, config.c_str()) > (unsigned long long)time(nullptr);
+                    bool hidden = !gameFront && SUCCEEDED(SHQueryUserNotificationState(&busy)) && (busy == QUNS_BUSY || busy == QUNS_PRESENTATION_MODE);
+                    kept = !quiet && !hidden;
+                }
+                if (kept) source.remove(item.id);
+            }
             auto key = item.aumid + L"\n" + parsed.title + L"\n" + parsed.text;
-            if (key == lastKey && GetTickCount64() - lastAt < 3000) continue; // the same toast twice in a row (an update)
+            // The same notification written twice in a row (an update) is one; two separate toasts with the same words are two.
+            if (key == lastKey && item.id == lastId && GetTickCount64() - lastAt < 3000) continue;
             lastKey = key;
+            lastId = item.id;
             lastAt = GetTickCount64();
             auto& name = names[item.aumid];
             if (name.empty()) name = toastAppName(item.aumid);
@@ -282,6 +304,52 @@ static void stopToasts() {
     if (toastThread.joinable()) toastThread.join();
     if (toastStop) CloseHandle(toastStop);
     toastStop = nullptr;
+}
+// "Focus" from quick settings runs out silently otherwise: when a session we saw running has expired (not cancelled: cancelling writes 0),
+// a short card says so and counts what the centre kept meanwhile.
+static unsigned long long focusSeenUntil = 0;
+static void checkFocusEnd() {
+    unsigned long long until = GetPrivateProfileIntW(L"quick", L"focusUntil", 0, host.config), now = (unsigned long long)time(nullptr);
+    if (until > now) {
+        focusSeenUntil = until;
+        return;
+    }
+    if (!focusSeenUntil || until != focusSeenUntil) {
+        focusSeenUntil = 0;
+        return;
+    }
+    focusSeenUntil = 0;
+    Notice notice{};
+    notice.toast = true;
+    notice.title = tr::pick(L"Focus is over", L"Фокус закончился");
+    notice.text = tr::pick(L"Notifications are back on.", L"Уведомления снова показываются.");
+    if (keepNoticeHistory()) {
+        constexpr unsigned long long Epoch = 11644473600ull, FocusSeconds = 25 * 60; // 1601 -> 1970, the length of a session (quick.cpp)
+        unsigned long long from = (until - FocusSeconds + Epoch) * 10000000ull;
+        size_t missed = 0;
+        for (auto& e : quick::parseAll(quick::readHistory(std::wstring(host.config) + L".notifications.log"), 150))
+            if (e.time >= from) ++missed;
+        notice.text += L" " + (missed ? std::wstring(tr::pick(L"Missed: ", L"Пропущено: ")) + std::to_wstring(missed) : std::wstring(tr::pick(L"Nothing missed.", L"Ничего не пропущено.")));
+    }
+    if (notices.size() < 32) notices.push_back(std::move(notice));
+    showNotice();
+}
+static RECT closeZone(HWND w);
+static void balloonAccessSync() {
+    if (!balloon) return;
+    static std::wstring title, text;
+    title = notices.empty() ? L"" : notices.front().title;
+    text = notices.empty() ? L"" : notices.front().text;
+    const wchar_t* closeName = tr::pick(L"Close", L"Закрыть");
+    a11y::Item close{1, ROLE_SYSTEM_PUSHBUTTON, STATE_SYSTEM_FOCUSABLE, a11y::Focus | a11y::Activate, closeZone(balloon), closeName, L"", L"", L"", L""};
+    a11y::View view;
+    view.active = noticeVisible;
+    view.role = ROLE_SYSTEM_ALERT;
+    view.name = title.c_str();
+    view.description = text.c_str();
+    view.items = &close;
+    view.count = noticeVisible ? 1 : 0;
+    balloonAccess.update(view);
 }
 static RECT closeZone(HWND w) {
     RECT r;
@@ -333,11 +401,17 @@ static bool drawBalloon() {
     float bar = 20 * s * stage(.1f); // the accent bar grows from its middle
     render::fillRound(dc, D2D1::RectF(card.left + 14 * s, card.top + 26 * s - bar / 2, card.left + 17 * s, card.top + 26 * s + bar / 2), 1.5f * s,
                       render::color(theme.accent));
-    RECT title{(LONG)(card.left + 26 * s), (LONG)(card.top + 12 * s), (LONG)(card.right - 44 * s), (LONG)(card.top + 40 * s)};
+    size_t more = notices.size() > 1 ? notices.size() - 1 : 0; // cards waiting behind this one
+    RECT title{(LONG)(card.left + 26 * s), (LONG)(card.top + 12 * s), (LONG)(card.right - (more ? 100 : 44) * s), (LONG)(card.top + 40 * s)};
     RECT body{(LONG)(card.left + 16 * s), (LONG)(card.top + 46 * s), (LONG)(card.right - 16 * s), (LONG)(card.bottom - 12 * s)};
     render::text(dc, write, notices.front().title, title, face, ui::font::Title * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(theme.fg, stage(.12f)));
     render::paragraph(dc, write, notices.front().text, body, face, ui::font::Paragraph * s, DWRITE_FONT_WEIGHT_NORMAL,
                       render::color(theme.fg, .8f * stage(.28f)));
+    if (more) {
+        RECT label{(LONG)(card.right - 100 * s), (LONG)(card.top + 12 * s), (LONG)(card.right - 44 * s), (LONG)(card.top + 40 * s)};
+        render::text(dc, write, L"+" + std::to_wstring(more) + tr::pick(L" more", L" ещё"), label, face, ui::font::Caption * s,
+                     DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, .6f * stage(.28f)), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
     // Close glyph, highlighted under the cursor.
     float cx = card.right - 24 * s, cy = card.top + 24 * s, arm = 5 * s;
     if (closeHoverAmt > .01f) render::fillRound(dc, D2D1::RectF(cx - 13 * s, cy - 13 * s, cx + 13 * s, cy + 13 * s), ui::radius::Base * s,
@@ -357,6 +431,14 @@ static bool drawBalloon() {
 }
 static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == WM_GETOBJECT)
+        if (auto object = balloonAccess.object(a, b)) return object;
+    if (m == a11y::ActionMessage) {
+        a11y::Request request;
+        if (!balloonAccess.request(a, b, request) || request.child != 1) return FALSE;
+        if (request.action == a11y::Activate) dismissNotice(NIN_BALLOONHIDE);
+        return TRUE;
+    }
     switch (m) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
@@ -391,6 +473,11 @@ static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             cardDown = false;
             dismissNotice(PtInRect(&zone, pt) ? NIN_BALLOONHIDE : NIN_BALLOONUSERCLICK);
+            return 0;
+        }
+        case WM_RBUTTONUP: { // a click with the right button sends the whole queue away (the centre keeps them)
+            if (notices.size() > 1 && !noticeLeaving) notices.erase(notices.begin() + 1, notices.end());
+            dismissNotice(NIN_BALLOONHIDE);
             return 0;
         }
         case WM_MOUSEMOVE: {
@@ -430,6 +517,10 @@ static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_TIMER:
             if (a == 1) {
                 dismissNotice(NIN_BALLOONTIMEOUT);
+                return 0;
+            }
+            if (a == 2) {
+                checkFocusEnd();
                 return 0;
             }
             break;

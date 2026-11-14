@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Yönetici penceresi: Ctrl+V'ye basın
 Admin window: keys are blocked	Yönetici penceresi: tuşlar engellendi
 Could not write the file: check free space and access	Dosya yazılamadı: boş alanı ve erişimi kontrol edin
 The shelf clears when NotNow closes	NotNow kapanınca raf boşalır
+History is off in Privacy	Geçmiş “Gizlilik” bölümünde kapalı
+Focus is over	Odaklanma sona erdi
+Notifications are back on.	Bildirimler yeniden açık.
+Missed: 	Kaçırılan: 
+Nothing missed.	Kaçırılan yok.
+ more — Windows mixer	 daha — Windows karıştırıcı
+Previous	Önceki
+Customize	Özelleştir

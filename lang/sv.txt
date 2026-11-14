@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Administratörsfönster: tryck Ctrl+V
 Admin window: keys are blocked	Administratörsfönster: tangenter blockerade
 Could not write the file: check free space and access	Filen kunde inte skrivas: kontrollera ledigt utrymme och åtkomst
 The shelf clears when NotNow closes	Hyllan töms när NotNow stängs
+History is off in Privacy	Historiken är avstängd under ”Sekretess”
+Focus is over	Fokus är slut
+Notifications are back on.	Aviseringar är på igen.
+Missed: 	Missade: 
+Nothing missed.	Inget missat.
+ more — Windows mixer	 fler — Windows mixer
+Previous	Föregående
+Customize	Anpassa
