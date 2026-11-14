@@ -207,7 +207,7 @@ static void applyTaskbar() {
 // watcher gives it back after a crash, `--recover` by hand). Safe mode changes nothing.
 static void trace(const std::wstring& text);
 static void applySnap() {
-    bool wanted = !safeActive && GetPrivateProfileIntW(L"windows", L"disableSnap", 0, configPath.c_str()) != 0;
+    bool wanted = !safeActive && GetPrivateProfileIntW(L"windows", L"disableSnap", 1, configPath.c_str()) != 0; // a missing key: Snap off, NotNow tiles (R24)
     auto file = journal::path(configPath);
     if (wanted && !snapOff) {
         auto original = snap::read();
@@ -1049,7 +1049,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         // window of the running one instead of nothing (Store review item 4). A start with other options (a restart, tests) stays silent.
         bool plain = std::all_of(arguments.begin(), arguments.end(), [](const std::wstring& argument) { return argument == L"--user-config"; });
         if (plain) {
-            if (auto existing = FindWindowW(L"NotNow.Controller", nullptr)) {
+            HWND existing = nullptr;
+            for (int wait = 0; wait < 40 && !(existing = FindWindowW(L"NotNow.Controller", nullptr)); ++wait) Sleep(50); // the running copy may still be starting (R46)
+            if (existing) {
                 AllowSetForegroundWindow(ASFW_ANY); // the settings window of the running copy may come to the front
                 PostMessageW(existing, EV_COMMAND, ShowSettings, 0);
             }
@@ -1080,7 +1082,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // [general] autostart=1|0 keeps the sign-in entry in line with the config (absent: leave the entry alone).
     // The sign-in entry of an installed copy follows the exe when the folder moved (only --user-config starts: a test or portable run never repoints it).
     if (!hotSwapMode && !shellMode && flag(L"--user-config") && !flag(L"--config")) autostart::refresh(path);
-    if (!hotSwapMode && !shellMode) {
+    // A Store copy is not pushed at start: its StartupTask is switched by the wizard and the settings switch, and a user who changed it
+    // in Windows' own Settings must not be overruled at every start (R8).
+    if (!hotSwapMode && !shellMode && !(storepkg::packaged() && !flag(L"--autostart-key"))) {
         int wanted = (int)GetPrivateProfileIntW(L"general", L"autostart", -1, configPath.c_str());
         if (wanted >= 0) {
             auto line = autostart::command(path, flag(L"--user-config"), flag(L"--config") ? configPath : L"");
@@ -1133,10 +1137,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     auto emergency = ini(configPath.c_str(), L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
     // A chord without Ctrl/Alt/Win (or an F13-F24 key) would swallow an ordinary key system-wide.
     if (!parseHotkey(emergency, emergencyModifiers, emergencyKey) || !safeOptionalHotkey(emergencyModifiers, emergencyKey)) {
-        trace(L"Invalid emergency shortcut");
-        DestroyWindow(controller);
-        CloseHandle(mutex);
-        return 6;
+        // Not a reason to leave without a word (R3): the default chord takes over for this run.
+        trace(L"Invalid emergency shortcut in the settings: using Ctrl+Alt+Shift+Escape");
+        parseHotkey(L"Ctrl+Alt+Shift+Escape", emergencyModifiers, emergencyKey);
     }
     // Which mode is this start? Safe mode (safe_mode.hpp): the flag, Shift held during the start, or an offer after repeated crashes.
     // Only a normal start (no explicit --config) is tracked for crashes: developers and tests run with --config and never see the offer.

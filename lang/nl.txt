@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Sleep een zwevend 
 Highlight the place a dragged window would take.	De plek markeren die een versleept venster zou innemen.
 Overview	Overzicht
 Every workspace and window on one screen.	Elke werkruimte en elk venster op één scherm.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Druk op de overzichtstoets en elke werkruimte verschijnt als een paneel met live beelden van de vensters, ook die in andere werkruimtes. Klik op een venster om er direct heen te gaan, of sleep het naar een ander paneel om het daar te plaatsen. Esc sluit het overzicht.
 Click a window to go to it; middle click closes it.	Klik op een venster om ernaartoe te gaan; middenklik sluit het.
 Drag a window onto another panel to move it there.	Sleep een venster naar een ander paneel om het daarheen te verplaatsen.
 Show all windows at once	Alle vensters tegelijk tonen
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Onthouden wat u start en dat als eer
 How many results the list shows.	Hoeveel resultaten de lijst toont.
 Quick settings	Snelle instellingen
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, geluid, nachtverlichting en meldingen bij de hand.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Een kleine kaart met de schakelaars die u vaak nodig heeft: Wi-Fi, Bluetooth, nachtverlichting, niet storen en het schermtoetsenbord. Het meldingencentrum bewaart wat uw programma's meldden, zodat niets verloren gaat.
 Open quick settings	Snelle instellingen openen
 Open the notification center	Meldingencentrum openen
 Notifications of programs appear as a card near the panel.	Meldingen van programma's verschijnen als kaart bij het paneel.
@@ -320,7 +318,6 @@ Light	Licht
 From wallpaper	Van achtergrond
 NotNow replaced the taskbar	NotNow heeft de taakbalk vervangen
 Windows itself is untouched. Three things work differently now:	Windows zelf blijft onaangeroerd. Drie dingen werken nu anders:
-The Windows taskbar is hidden; the NotNow panel is at the top	De Windows-taakbalk is verborgen; het NotNow-paneel staat bovenaan
 The Win key opens the search for programs and files	De Win-toets opent het zoeken naar programma's en bestanden
 Windows take their places side by side by themselves	Vensters worden automatisch naast elkaar geplaatst
 Take everything back	Alles herstellen
@@ -337,7 +334,6 @@ I move and resize windows myself	Ik verplaats en wijzig de grootte van vensters 
 Switch it later with	Later wisselen met
 The main key	De hoofdtoets
 Every NotNow shortcut starts with it.	Elke NotNow-sneltoets begint ermee.
-Recommended. Short shortcuts: Win + Space opens the search.	Aanbevolen. Korte sneltoetsen: Win + Spatie opent de zoekfunctie.
 Nothing is taken from Windows; the shortcuts are longer.	Er verandert niets in Windows; de sneltoetsen zijn langer.
 It worked. Esc closes the search.	Gelukt. Esc sluit het zoeken.
 Try it now: press	Probeer het nu: druk op
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Paneellengte, % van de rand (
 Show Windows notifications in NotNow Shell's card	Windows-meldingen weergeven in NotNow Shell-kaart
 Hide the Windows banner of those notifications	De Windows-banner van die meldingen verbergen
 Now playing player	Speler «Nu wordt afgespeeld»
-Clipboard history (turn it on in Privacy)	Klembordgeschiedenis (inschakelen in Privacy)
 Second screenshot key (works in games too)	Tweede schermafbeeldingtoets (werkt ook in games)
 Run a command (opens search)	Een opdracht uitvoeren (opent zoeken)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Eigen lettert
 Off for now: turn it on with the button below or in Settings → Laboratory.	Nu uit: schakel het in met de knop hieronder of in Instellingen → Laboratorium.
 Use NotNow screenshots	NotNow-schermafbeeldingen gebruiken
 Turn on clipboard history	Klembordgeschiedenis inschakelen
+Windows taskbar	Windows-taakbalk
+Windows Snap (window snapping)	Windows Snap (vensters uitlijnen)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	De Windows-taakbalk is omgeschakeld. Systeemvakpictogrammen verhuizen na een herstart van NotNow.
+Switched off in Windows: Settings > Apps > Startup	Uitgeschakeld in Windows: Instellingen > Apps > Opstarten
+• NotNow no longer starts with Windows;\n	• NotNow start niet meer met Windows;\n
+The new emergency shortcut works after NotNow restarts.	De nieuwe noodsneltoets werkt na een herstart van NotNow.
+The file has a value NotNow does not accept: 	Het bestand bevat een waarde die NotNow niet accepteert: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Instellingen geladen. De oude staan in notnow.ini.before-load.bak; de noodsneltoets verandert na een herstart.
+Wheel over the panel switches desktops	Muiswiel op het paneel wisselt van bureaublad
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Nog geen regels. Een regel zegt NotNow wat te doen met de vensters van één programma: zwevend, bovenaan, welk bureaublad, welke grootte.
+The Windows taskbar is hidden; the NotNow panel replaces it	De Windows-taakbalk is verborgen; het NotNow-paneel vervangt hem
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Aanbevolen. Korte sneltoetsen: Win + Spatie opent het zoeken, niet de indelingswissel.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Druk op de overzichtstoets en elk bureaublad verschijnt als paneel met pictogrammen van zijn vensters, ook die op andere bureaubladen. Klik op een venster om er direct heen te gaan, of sleep het naar een ander paneel om het te verplaatsen. Esc sluit het overzicht.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Een kleine kaart met vaak gebruikte schakelaars: Wi-Fi, Bluetooth, nachtlampje, niet storen en schermtoetsenbord. Het meldingencentrum bewaart je laatste meldingen.
+Settings → Laboratory	Instellingen → Lab
+Clipboard history (turn it on in Laboratory)	Klembordgeschiedenis (aanzetten in Lab)

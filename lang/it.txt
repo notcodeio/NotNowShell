@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Trascina una fines
 Highlight the place a dragged window would take.	Evidenzia il posto che occuperebbe la finestra trascinata.
 Overview	Panoramica
 Every workspace and window on one screen.	Tutti i desktop e le finestre in una sola schermata.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Premi il tasto della panoramica e ogni desktop appare come un riquadro con le anteprime dal vivo delle sue finestre, anche di quelle nascoste su altri desktop. Fai clic su una finestra per passare subito ad essa oppure trascinala su un altro riquadro per spostarla lì. Esc chiude la panoramica.
 Click a window to go to it; middle click closes it.	Fai clic su una finestra per passare ad essa; il clic centrale la chiude.
 Drag a window onto another panel to move it there.	Trascina una finestra su un altro riquadro per spostarla lì.
 Show all windows at once	Mostra tutte le finestre insieme
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Ricorda ciò che avvii e lo propone 
 How many results the list shows.	Quanti risultati mostra l'elenco.
 Quick settings	Impostazioni rapide
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, audio, luce notturna e notifiche a portata di mano.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Una piccola scheda con gli interruttori che usi spesso: Wi-Fi, Bluetooth, luce notturna, Non disturbare e tastiera su schermo. Il centro notifiche conserva ciò che ti hanno comunicato i programmi, così nulla va perso.
 Open quick settings	Apri le impostazioni rapide
 Open the notification center	Apri il centro notifiche
 Notifications of programs appear as a card near the panel.	Le notifiche dei programmi appaiono come una scheda vicino al pannello.
@@ -320,7 +318,6 @@ Light	Chiaro
 From wallpaper	Dallo sfondo
 NotNow replaced the taskbar	NotNow ha sostituito la barra delle applicazioni
 Windows itself is untouched. Three things work differently now:	Windows in sé non è stato modificato. Ora tre cose funzionano in modo diverso:
-The Windows taskbar is hidden; the NotNow panel is at the top	La barra delle applicazioni di Windows è nascosta; il pannello NotNow è in alto
 The Win key opens the search for programs and files	Il tasto Win apre la ricerca di programmi e file
 Windows take their places side by side by themselves	Le finestre si dispongono da sole una accanto all'altra
 Take everything back	Ripristina tutto
@@ -337,7 +334,6 @@ I move and resize windows myself	Sposto e ridimensiono le finestre io
 Switch it later with	Cambia in seguito con
 The main key	Il tasto principale
 Every NotNow shortcut starts with it.	Ogni scorciatoia di NotNow inizia con questo tasto.
-Recommended. Short shortcuts: Win + Space opens the search.	Consigliato. Scorciatoie brevi: Win + Spazio apre la ricerca.
 Nothing is taken from Windows; the shortcuts are longer.	Nulla viene tolto a Windows; le scorciatoie sono più lunghe.
 It worked. Esc closes the search.	Ha funzionato. Esc chiude la ricerca.
 Try it now: press	Provalo ora: premi
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Lunghezza del pannello, % del
 Show Windows notifications in NotNow Shell's card	Mostra notifiche di Windows nella scheda di NotNow Shell
 Hide the Windows banner of those notifications	Nascondi il banner di Windows di tali notifiche
 Now playing player	Lettore In riproduzione
-Clipboard history (turn it on in Privacy)	Cronologia degli appunti (attivala in Privacy)
 Second screenshot key (works in games too)	Seconda scorciatoia per screenshot (funziona anche nei giochi)
 Run a command (opens search)	Esegui un comando (apre la ricerca)
 Terminal (Windows Terminal)	Terminale (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Font e colori
 Off for now: turn it on with the button below or in Settings → Laboratory.	Per ora disattivato: attivalo con il pulsante qui sotto o in Impostazioni → Laboratorio.
 Use NotNow screenshots	Usa gli screenshot di NotNow
 Turn on clipboard history	Attiva la cronologia degli appunti
+Windows taskbar	Barra delle applicazioni di Windows
+Windows Snap (window snapping)	Snap di Windows (aggancio finestre)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	La barra delle applicazioni di Windows è cambiata. Le icone dell’area di notifica si spostano dopo il riavvio di NotNow.
+Switched off in Windows: Settings > Apps > Startup	Disattivato in Windows: Impostazioni > App > Avvio
+• NotNow no longer starts with Windows;\n	• NotNow non si avvia più con Windows;\n
+The new emergency shortcut works after NotNow restarts.	La nuova scorciatoia di emergenza funziona dopo il riavvio di NotNow.
+The file has a value NotNow does not accept: 	Il file contiene un valore che NotNow non accetta: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Impostazioni caricate. Le precedenti sono in notnow.ini.before-load.bak; la scorciatoia di emergenza cambia dopo il riavvio.
+Wheel over the panel switches desktops	La rotellina sul pannello cambia desktop
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Ancora nessuna regola. Una regola dice a NotNow cosa fare con le finestre di un programma: mobili, in primo piano, desktop, dimensione.
+The Windows taskbar is hidden; the NotNow panel replaces it	La barra delle applicazioni di Windows è nascosta; la sostituisce il pannello NotNow
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Consigliato. Scorciatoie brevi: Win + Spazio apre la ricerca, non il cambio di layout.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Premi il tasto panoramica e ogni desktop appare come un pannello con le icone delle sue finestre, anche di quelle nascoste su altri desktop. Fai clic su una finestra per andarci, o trascinala su un altro pannello per spostarla. Esc chiude la panoramica.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Una piccola scheda con gli interruttori più usati: Wi-Fi, Bluetooth, luce notturna, non disturbare e tastiera su schermo. Il centro notifiche conserva le ultime notifiche.
+Settings → Laboratory	Impostazioni → Laboratorio
+Clipboard history (turn it on in Laboratory)	Cronologia degli appunti (si attiva in Laboratorio)

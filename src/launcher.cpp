@@ -570,7 +570,7 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     // (id 7); when the overview chord already is Win+Tab (Mod+Tab with modifier=win) there is nothing to add.
     unbind(w, 7);
     // Next to Explorer this needs the keyboard hook (Win+Tab is Windows' own), so only with modifier=win.
-    if (keyboardHookAllowed(config, shell) && GetPrivateProfileIntW(L"windows", L"disableSnap", 0, config) != 0) {
+    if (keyboardHookAllowed(config, shell) && GetPrivateProfileIntW(L"windows", L"disableSnap", 1, config) != 0) {
         UINT mods = 0, vk = 0;
         bool covered = parseHotkey(ini(config, L"keys", L"overview", L"Mod+Tab"), mods, vk, modifierFor(config, shell)) && vk == VK_TAB &&
                        (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;

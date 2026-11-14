@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Kéo cửa sổ n�
 Highlight the place a dragged window would take.	Tô sáng vị trí cửa sổ đang kéo sẽ chiếm.
 Overview	Tổng quan
 Every workspace and window on one screen.	Mọi màn hình ảo và cửa sổ trên một màn hình.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Nhấn phím tổng quan và mỗi màn hình ảo hiện ra thành một ô với hình ảnh trực tiếp của các cửa sổ, kể cả những cửa sổ ẩn trên màn hình ảo khác. Nhấp vào cửa sổ để chuyển thẳng tới đó, hoặc kéo nó sang ô khác để di chuyển. Esc đóng chế độ tổng quan.
 Click a window to go to it; middle click closes it.	Nhấp vào cửa sổ để chuyển tới đó; nhấp chuột giữa để đóng.
 Drag a window onto another panel to move it there.	Kéo cửa sổ sang ô khác để di chuyển nó tới đó.
 Show all windows at once	Hiện tất cả cửa sổ cùng lúc
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Ghi nhớ những gì bạn mở và
 How many results the list shows.	Số kết quả hiển thị trong danh sách.
 Quick settings	Cài đặt nhanh
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, âm thanh, ánh sáng ban đêm và thông báo trong tầm tay.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Một thẻ nhỏ với các công tắc bạn hay dùng: Wi-Fi, Bluetooth, ánh sáng ban đêm, không làm phiền và bàn phím ảo. Trung tâm thông báo lưu lại những gì chương trình báo cho bạn, nên không mất gì.
 Open quick settings	Mở cài đặt nhanh
 Open the notification center	Mở trung tâm thông báo
 Notifications of programs appear as a card near the panel.	Thông báo của chương trình hiện thành thẻ gần thanh.
@@ -320,7 +318,6 @@ Light	Sáng
 From wallpaper	Từ hình nền
 NotNow replaced the taskbar	NotNow đã thay thế thanh tác vụ
 Windows itself is untouched. Three things work differently now:	Bản thân Windows không bị thay đổi. Giờ đây có ba điểm hoạt động khác biệt:
-The Windows taskbar is hidden; the NotNow panel is at the top	Thanh tác vụ Windows bị ẩn; bảng điều khiển NotNow nằm ở trên cùng
 The Win key opens the search for programs and files	Phím Win dùng để mở tìm kiếm chương trình và tệp
 Windows take their places side by side by themselves	Các cửa sổ tự động sắp xếp cạnh nhau
 Take everything back	Khôi phục lại tất cả
@@ -337,7 +334,6 @@ I move and resize windows myself	Tự di chuyển và thay đổi kích thước
 Switch it later with	Chuyển đổi lại sau bằng:
 The main key	Phím chính
 Every NotNow shortcut starts with it.	Mọi phím tắt NotNow đều bắt đầu bằng phím này.
-Recommended. Short shortcuts: Win + Space opens the search.	Khuyên dùng. Phím tắt ngắn: Win + Phím cách để mở tìm kiếm.
 Nothing is taken from Windows; the shortcuts are longer.	Không chiếm phím tắt của Windows; phím tắt sẽ dài hơn.
 It worked. Esc closes the search.	Thành công. Esc để đóng tìm kiếm.
 Try it now: press	Thử ngay bây giờ: nhấn
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Chiều dài bảng điều k
 Show Windows notifications in NotNow Shell's card	Hiển thị thông báo Windows trong thẻ của NotNow Shell
 Hide the Windows banner of those notifications	Ẩn biểu ngữ Windows của các thông báo đó
 Now playing player	Trình phát đang phát
-Clipboard history (turn it on in Privacy)	Lịch sử bảng tạm (bật trong Quyền riêng tư)
 Second screenshot key (works in games too)	Phím chụp ảnh màn hình thứ hai (hoạt động cả trong game)
 Run a command (opens search)	Chạy lệnh (mở tìm kiếm)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Phông chữ 
 Off for now: turn it on with the button below or in Settings → Laboratory.	Hiện đang tắt: bật bằng nút bên dưới hoặc trong Cài đặt → Phòng thử nghiệm.
 Use NotNow screenshots	Dùng ảnh chụp màn hình của NotNow
 Turn on clipboard history	Bật lịch sử bộ nhớ tạm
+Windows taskbar	Thanh tác vụ Windows
+Windows Snap (window snapping)	Windows Snap (gắn cửa sổ)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Đã chuyển thanh tác vụ Windows. Biểu tượng khay sẽ chuyển sau khi khởi động lại NotNow.
+Switched off in Windows: Settings > Apps > Startup	Đã tắt trong Windows: Cài đặt > Ứng dụng > Khởi động
+• NotNow no longer starts with Windows;\n	• NotNow không còn khởi động cùng Windows;\n
+The new emergency shortcut works after NotNow restarts.	Phím tắt khẩn cấp mới có tác dụng sau khi khởi động lại NotNow.
+The file has a value NotNow does not accept: 	Tệp có giá trị mà NotNow không chấp nhận: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Đã tải cài đặt. Bản cũ được giữ trong notnow.ini.before-load.bak; phím tắt khẩn cấp đổi sau khi khởi động lại.
+Wheel over the panel switches desktops	Con lăn trên bảng chuyển màn hình nền
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Chưa có quy tắc. Quy tắc cho NotNow biết làm gì với cửa sổ của một chương trình: nổi, ghim lên trên, màn hình nền nào, kích thước.
+The Windows taskbar is hidden; the NotNow panel replaces it	Thanh tác vụ Windows bị ẩn; bảng NotNow thay thế nó
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Khuyên dùng. Phím tắt ngắn: Win + Space mở tìm kiếm, không đổi bố cục bàn phím.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Nhấn phím tổng quan và mỗi màn hình nền hiện như một bảng với biểu tượng các cửa sổ của nó, kể cả cửa sổ ẩn trên màn hình nền khác. Bấm một cửa sổ để chuyển đến ngay, hoặc kéo nó sang bảng khác để di chuyển. Esc đóng tổng quan.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Một thẻ nhỏ với các công tắc dùng thường xuyên: Wi-Fi, Bluetooth, ánh sáng ban đêm, không làm phiền và bàn phím ảo. Trung tâm thông báo giữ các thông báo mới nhất.
+Settings → Laboratory	Cài đặt → Phòng thí nghiệm
+Clipboard history (turn it on in Laboratory)	Lịch sử bảng nhớ tạm (bật trong Phòng thí nghiệm)

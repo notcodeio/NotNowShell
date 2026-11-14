@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Drag a floating wi
 Highlight the place a dragged window would take.	Highlight the place a dragged window would take.
 Overview	Overview
 Every workspace and window on one screen.	Every workspace and window on one screen.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.
 Click a window to go to it; middle click closes it.	Click a window to go to it; middle click closes it.
 Drag a window onto another panel to move it there.	Drag a window onto another panel to move it there.
 Show all windows at once	Show all windows at once
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Remember what you start and offer it
 How many results the list shows.	How many results the list shows.
 Quick settings	Quick settings
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, sound, night light and notifications at hand.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.
 Open quick settings	Open quick settings
 Open the notification center	Open the notification center
 Notifications of programs appear as a card near the panel.	Notifications of programs appear as a card near the panel.
@@ -320,7 +318,6 @@ Light	Light
 From wallpaper	From wallpaper
 NotNow replaced the taskbar	NotNow replaced the taskbar
 Windows itself is untouched. Three things work differently now:	Windows itself is untouched. Three things work differently now:
-The Windows taskbar is hidden; the NotNow panel is at the top	The Windows taskbar is hidden; the NotNow panel is at the top
 The Win key opens the search for programs and files	The Win key opens the search for programs and files
 Windows take their places side by side by themselves	Windows take their places side by side by themselves
 Take everything back	Take everything back
@@ -337,7 +334,6 @@ I move and resize windows myself	I move and resize windows myself
 Switch it later with	Switch it later with
 The main key	The main key
 Every NotNow shortcut starts with it.	Every NotNow shortcut starts with it.
-Recommended. Short shortcuts: Win + Space opens the search.	Recommended. Short shortcuts: Win + Space opens the search.
 Nothing is taken from Windows; the shortcuts are longer.	Nothing is taken from Windows; the shortcuts are longer.
 It worked. Esc closes the search.	It worked. Esc closes the search.
 Try it now: press	Try it now: press
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Panel length, % of the edge (
 Show Windows notifications in NotNow Shell's card	Show Windows notifications in NotNow Shell's card
 Hide the Windows banner of those notifications	Hide the Windows banner of those notifications
 Now playing player	Now playing player
-Clipboard history (turn it on in Privacy)	Clipboard history (turn it on in Privacy)
 Second screenshot key (works in games too)	Second screenshot key (works in games too)
 Run a command (opens search)	Run a command (opens search)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Your own font
 Off for now: turn it on with the button below or in Settings → Laboratory.	Off for now: turn it on with the button below or in Settings → Laboratory.
 Use NotNow screenshots	Use NotNow screenshots
 Turn on clipboard history	Turn on clipboard history
+Windows taskbar	Windows taskbar
+Windows Snap (window snapping)	Windows Snap (window snapping)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	The Windows taskbar is switched. Tray icons move after NotNow restarts.
+Switched off in Windows: Settings > Apps > Startup	Switched off in Windows: Settings > Apps > Startup
+• NotNow no longer starts with Windows;\n	• NotNow no longer starts with Windows;\n
+The new emergency shortcut works after NotNow restarts.	The new emergency shortcut works after NotNow restarts.
+The file has a value NotNow does not accept: 	The file has a value NotNow does not accept: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart
+Wheel over the panel switches desktops	Wheel over the panel switches desktops
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.
+The Windows taskbar is hidden; the NotNow panel replaces it	The Windows taskbar is hidden; the NotNow panel replaces it
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.
+Settings → Laboratory	Settings → Laboratory
+Clipboard history (turn it on in Laboratory)	Clipboard history (turn it on in Laboratory)

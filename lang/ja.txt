@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	フローティン
 Highlight the place a dragged window would take.	ドラッグ中のウィンドウの配置先を強調表示します。
 Overview	概要
 Every workspace and window on one screen.	すべてのワークスペースとウィンドウを 1 画面に表示。
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	概要キーを押すと、各ワークスペースがパネルとして表示され、他のワークスペースで隠れているものも含めてウィンドウのライブ画像が見られます。ウィンドウをクリックすると移動し、別のパネルへドラッグするとそこへ移せます。Esc で概要を閉じます。
 Click a window to go to it; middle click closes it.	ウィンドウをクリックで移動、中クリックで閉じます。
 Drag a window onto another panel to move it there.	ウィンドウを別のパネルへドラッグして移動します。
 Show all windows at once	すべてのウィンドウを一度に表示
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	起動したものを記憶し、先
 How many results the list shows.	一覧に表示する結果の数。
 Quick settings	クイック設定
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi、サウンド、夜間モード、通知を手元に。
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Wi-Fi、Bluetooth、夜間モード、応答不可、スクリーン キーボードなど、よく使うスイッチをまとめた小さなカードです。通知センターにはプログラムからの通知が残るので、見逃しません。
 Open quick settings	クイック設定を開く
 Open the notification center	通知センターを開く
 Notifications of programs appear as a card near the panel.	プログラムの通知はパネルの近くにカードで表示されます。
@@ -320,7 +318,6 @@ Light	ライト
 From wallpaper	壁紙から取得
 NotNow replaced the taskbar	NotNow がタスクバーを置き換えました
 Windows itself is untouched. Three things work differently now:	Windows 自体はそのままです。次の 3 つの動作が変わります:
-The Windows taskbar is hidden; the NotNow panel is at the top	Windows のタスクバーを非表示にし、上部に NotNow パネルを表示します
 The Win key opens the search for programs and files	Win キーでアプリやファイルの検索を開きます
 Windows take their places side by side by themselves	ウィンドウが自動的に並んで配置されます
 Take everything back	すべて元に戻す
@@ -337,7 +334,6 @@ I move and resize windows myself	手動で移動・サイズ変更
 Switch it later with	後で切り替える方法:
 The main key	メインキー
 Every NotNow shortcut starts with it.	NotNow のすべてのショートカットはこのキーから始まります。
-Recommended. Short shortcuts: Win + Space opens the search.	推奨。短いショートカット: Win + Space で検索を開きます。
 Nothing is taken from Windows; the shortcuts are longer.	Windows の既存キーと競合しませんが、ショートカットは長くなります。
 It worked. Esc closes the search.	完了しました。Esc で検索を閉じます。
 Try it now: press	今すぐお試しください:
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	パネルの長さ (画面端
 Show Windows notifications in NotNow Shell's card	Windows の通知を NotNow Shell のカードで表示
 Hide the Windows banner of those notifications	Windows 標準の通知バナーを非表示にする
 Now playing player	「再生中」プレーヤー
-Clipboard history (turn it on in Privacy)	クリップボードの履歴 (「プライバシー」で有効化)
 Second screenshot key (works in games too)	第 2 スクリーンショット キー (ゲーム内でも有効)
 Run a command (opens search)	コマンドを実行 (検索を開く)
 Terminal (Windows Terminal)	ターミナル (Windows ターミナル)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	パネル専�
 Off for now: turn it on with the button below or in Settings → Laboratory.	現在はオフ：下のボタン、または「設定 → ラボ」でオンにします。
 Use NotNow screenshots	NotNow のスクリーンショットを使う
 Turn on clipboard history	クリップボード履歴をオンにする
+Windows taskbar	Windows タスクバー
+Windows Snap (window snapping)	Windows スナップ（ウィンドウの吸着）
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows タスクバーを切り替えました。トレイ アイコンは NotNow の再起動後に移ります。
+Switched off in Windows: Settings > Apps > Startup	Windows で無効です：設定 > アプリ > スタートアップ
+• NotNow no longer starts with Windows;\n	• NotNow は Windows と一緒に起動しなくなります。\n
+The new emergency shortcut works after NotNow restarts.	新しい緊急ショートカットは NotNow の再起動後に有効になります。
+The file has a value NotNow does not accept: 	ファイルに NotNow が受け付けない値があります：
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	設定を読み込みました。以前の設定は notnow.ini.before-load.bak にあります。緊急ショートカットは再起動後に変わります。
+Wheel over the panel switches desktops	パネル上のホイールでデスクトップ切替
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	ルールはまだありません。ルールは、1 つのプログラムのウィンドウをどうするか（フローティング、最前面、デスクトップ、サイズ）を NotNow に伝えます。
+The Windows taskbar is hidden; the NotNow panel replaces it	Windows タスクバーは非表示になり、NotNow パネルが代わりになります
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	おすすめ。短いショートカット：Win + Space はレイアウト切替ではなく検索を開きます。
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	概要キーを押すと、各デスクトップが、他のデスクトップで隠れているものも含め、ウィンドウのアイコンを並べたパネルとして表示されます。ウィンドウをクリックするとそこへ移動し、別のパネルへドラッグすると移動できます。Esc で概要を閉じます。
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	よく使うスイッチをまとめた小さなカードです：Wi-Fi、Bluetooth、夜間モード、通知オフ、スクリーンキーボード。通知センターには最新の通知が残ります。
+Settings → Laboratory	設定 → ラボ
+Clipboard history (turn it on in Laboratory)	クリップボード履歴（ラボで有効化）

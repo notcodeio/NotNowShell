@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Seret jendela meng
 Highlight the place a dragged window would take.	Sorot tempat yang akan ditempati jendela yang diseret.
 Overview	Ikhtisar
 Every workspace and window on one screen.	Semua ruang kerja dan jendela dalam satu layar.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Tekan tombol ikhtisar dan setiap ruang kerja tampil sebagai panel dengan gambar langsung jendelanya, termasuk yang tersembunyi di ruang kerja lain. Klik jendela untuk langsung menuju ke sana, atau seret ke panel lain untuk memindahkannya. Esc menutup ikhtisar.
 Click a window to go to it; middle click closes it.	Klik jendela untuk menuju ke sana; klik tengah menutupnya.
 Drag a window onto another panel to move it there.	Seret jendela ke panel lain untuk memindahkannya.
 Show all windows at once	Tampilkan semua jendela sekaligus
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Ingat apa yang Anda jalankan dan tam
 How many results the list shows.	Jumlah hasil yang ditampilkan daftar.
 Quick settings	Pengaturan cepat
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, suara, cahaya malam, dan notifikasi dalam jangkauan.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Kartu kecil dengan sakelar yang sering Anda perlukan: Wi-Fi, Bluetooth, cahaya malam, jangan ganggu, dan keyboard di layar. Pusat notifikasi menyimpan pesan dari program Anda, sehingga tidak ada yang terlewat.
 Open quick settings	Buka pengaturan cepat
 Open the notification center	Buka pusat notifikasi
 Notifications of programs appear as a card near the panel.	Notifikasi program muncul sebagai kartu di dekat panel.
@@ -320,7 +318,6 @@ Light	Terang
 From wallpaper	Dari wallpaper
 NotNow replaced the taskbar	NotNow menggantikan bilah tugas
 Windows itself is untouched. Three things work differently now:	Windows sendiri tidak diubah. Kini ada tiga hal yang bekerja berbeda:
-The Windows taskbar is hidden; the NotNow panel is at the top	Bilah tugas Windows disembunyikan; panel NotNow ada di atas
 The Win key opens the search for programs and files	Tombol Win membuka pencarian program dan file
 Windows take their places side by side by themselves	Jendela menempati posisinya berdampingan secara otomatis
 Take everything back	Kembalikan semuanya
@@ -337,7 +334,6 @@ I move and resize windows myself	Saya geser dan ubah ukuran jendela sendiri
 Switch it later with	Ganti nanti dengan
 The main key	Tombol utama
 Every NotNow shortcut starts with it.	Semua pintasan NotNow diawali dengan tombol ini.
-Recommended. Short shortcuts: Win + Space opens the search.	Disarankan. Pintasan singkat: Win + Spasi membuka pencarian.
 Nothing is taken from Windows; the shortcuts are longer.	Tidak ada yang diambil dari Windows; pintasannya lebih panjang.
 It worked. Esc closes the search.	Berhasil. Esc menutup pencarian.
 Try it now: press	Coba sekarang: tekan
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Panjang panel, % dari tepi (u
 Show Windows notifications in NotNow Shell's card	Tampilkan notifikasi Windows di kartu NotNow Shell
 Hide the Windows banner of those notifications	Sembunyikan banner Windows untuk notifikasi tersebut
 Now playing player	Pemutar sedang diputar
-Clipboard history (turn it on in Privacy)	Riwayat papan klip (aktifkan di Privasi)
 Second screenshot key (works in games too)	Tombol tangkapan layar kedua (berfungsi di game juga)
 Run a command (opens search)	Jalankan perintah (membuka pencarian)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Font dan warn
 Off for now: turn it on with the button below or in Settings → Laboratory.	Saat ini mati: aktifkan dengan tombol di bawah atau di Pengaturan → Laboratorium.
 Use NotNow screenshots	Pakai tangkapan layar NotNow
 Turn on clipboard history	Aktifkan riwayat papan klip
+Windows taskbar	Bilah tugas Windows
+Windows Snap (window snapping)	Windows Snap (penempelan jendela)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Bilah tugas Windows diubah. Ikon baki berpindah setelah NotNow dimulai ulang.
+Switched off in Windows: Settings > Apps > Startup	Dimatikan di Windows: Pengaturan > Aplikasi > Startup
+• NotNow no longer starts with Windows;\n	• NotNow tidak lagi dimulai bersama Windows;\n
+The new emergency shortcut works after NotNow restarts.	Pintasan darurat baru berfungsi setelah NotNow dimulai ulang.
+The file has a value NotNow does not accept: 	Berkas berisi nilai yang tidak diterima NotNow: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Pengaturan dimuat. Yang lama disimpan di notnow.ini.before-load.bak; pintasan darurat berubah setelah dimulai ulang.
+Wheel over the panel switches desktops	Roda mouse di panel mengganti desktop
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Belum ada aturan. Aturan memberi tahu NotNow apa yang dilakukan pada jendela satu program: mengambang, disematkan di atas, desktop, ukuran.
+The Windows taskbar is hidden; the NotNow panel replaces it	Bilah tugas Windows disembunyikan; panel NotNow menggantikannya
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Disarankan. Pintasan singkat: Win + Spasi membuka pencarian, bukan pergantian tata letak.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Tekan tombol ikhtisar dan setiap desktop muncul sebagai panel dengan ikon jendelanya, termasuk yang tersembunyi di desktop lain. Klik jendela untuk langsung ke sana, atau seret ke panel lain untuk memindahkannya. Esc menutup ikhtisar.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Kartu kecil berisi sakelar yang sering dipakai: Wi-Fi, Bluetooth, cahaya malam, jangan ganggu, dan papan ketik layar. Pusat notifikasi menyimpan notifikasi terbaru Anda.
+Settings → Laboratory	Pengaturan → Laboratorium
+Clipboard history (turn it on in Laboratory)	Riwayat papan klip (aktifkan di Laboratorium)

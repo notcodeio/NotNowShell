@@ -36,7 +36,8 @@ bool focusShown = false; // the ring appears only after the keyboard was used
 motion::Press press;
 int theme = -1, packs = 0;
 bool tilingOn = true, winKey = true, autostartOn = false, configGiven = false, autostartShown = false;
-bool tried = false;
+bool tried = false, finished = false; // finished: left through "Done" (only then the start-with-Windows box is applied)
+float fit = 1.f; // < 1 on a small screen: the whole window is drawn smaller so the buttons stay on it (R2)
 float triedAmount = 0.f, cardAge = 9.f;
 Result result = Result::Closed;
 
@@ -56,6 +57,26 @@ std::wstring themeName(int index) {
     const wchar_t* en[] = {L"Dark", L"Light", L"From wallpaper", L"Liquid"};
     const wchar_t* ru[] = {L"Тёмная", L"Светлая", L"Под обои", L"Liquid"};
     return pick(en[index], ru[index]);
+}
+// The monitor the user is working on: under the pointer, else the main one (R45).
+HMONITOR workMonitor() {
+    POINT at{};
+    return GetCursorPos(&at) ? MonitorFromPoint(at, MONITOR_DEFAULTTOPRIMARY) : MonitorFromWindow(nullptr, MONITOR_DEFAULTTOPRIMARY);
+}
+// Style for `dpi`, scaled down when the window would not fit the work area of `monitor` (1366x768 at 125 %, 1080p at 175 %).
+void initStyle(int dpi, HMONITOR monitor, DWORD look) {
+    style.init(config.c_str(), dpi);
+    MONITORINFO mi{sizeof(mi)};
+    fit = 1.f;
+    if (GetMonitorInfoW(monitor, &mi)) {
+        float full = style.s;
+        RECT b{0, 0, (LONG)lroundf(Width * full), (LONG)lroundf(Height * full)};
+        AdjustWindowRectExForDpi(&b, look, FALSE, WS_EX_APPWINDOW, dpi);
+        float ncW = (float)(b.right - b.left) - Width * full, ncH = (float)(b.bottom - b.top) - Height * full;
+        float kw = ((mi.rcWork.right - mi.rcWork.left) - 16 - ncW) / (Width * full), kh = ((mi.rcWork.bottom - mi.rcWork.top) - 16 - ncH) / (Height * full);
+        fit = std::clamp(std::min(kw, kh), .55f, 1.f);
+    }
+    style.s *= fit;
 }
 void readChoices() {
     auto palette = ini(config.c_str(), L"appearance", L"palette", L"aether");
@@ -243,7 +264,7 @@ void drawStep(const ui::Canvas& c, int n, float t) {
         heroChange(c, box(Side, 136, inner, 150), t);
         struct Row {
             const wchar_t *glyph, *en, *ru;
-        } rows[] = {{L"", L"The Windows taskbar is hidden; the NotNow panel is at the top", L"Панель задач Windows спрятана, вместо неё панель NotNow сверху"},
+        } rows[] = {{L"", L"The Windows taskbar is hidden; the NotNow panel replaces it", L"Панель задач Windows спрятана, вместо неё панель NotNow"},
                     {L"", L"The Win key opens the search for programs and files", L"Клавиша Win открывает поиск программ и файлов"},
                     {L"", L"Windows take their places side by side by themselves", L"Окна сами встают рядом и не перекрывают друг друга"}};
         for (int i = 0; i < 3; ++i) {
@@ -308,7 +329,7 @@ void drawStep(const ui::Canvas& c, int n, float t) {
         title(c, pick(L"The main key", L"Главная клавиша"),
               pick(L"Every NotNow shortcut starts with it.", L"С неё начинаются все сочетания NotNow."));
         const wchar_t* names[2] = {L"Win", L"Win + Ctrl + Alt"};
-        const wchar_t* notes[2][2] = {{L"Recommended. Short shortcuts: Win + Space opens the search.", L"Рекомендуем. Короткие сочетания: Win + Пробел открывает поиск."},
+        const wchar_t* notes[2][2] = {{L"Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.", L"Рекомендуем. Короткие сочетания: Win + Пробел открывает поиск, а не смену раскладки."},
                                       {L"Nothing is taken from Windows; the shortcuts are longer.", L"У Windows ничего не забираем; сочетания длиннее."}};
         for (int i = 0; i < 2; ++i) {
             auto e = card(i);
@@ -470,6 +491,7 @@ void activateItem(int id) {
         DestroyWindow(wnd);
     } else if (id == Next) {
         if (step == Steps - 1) {
+            finished = true;
             result = Result::Closed;
             DestroyWindow(wnd);
         } else
@@ -491,6 +513,7 @@ void activateItem(int id) {
             tilingOn = n == 0;
             cardAge = n == 0 ? 0.f : 9.f; // the picture plays again for the choice just made
             writeConfigValue(config.c_str(), L"windows", L"tiling", tilingOn ? L"1" : L"0");
+            writeConfigValue(config.c_str(), L"windows", L"disableSnap", tilingOn ? L"1" : L"0"); // "As in Windows" leaves Windows' Snap and Win+Tab alone (R24)
             notifyCore();
         }
         if (step == 3 && n < 2) {
@@ -638,7 +661,7 @@ LRESULT CALLBACK procedure(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (LOWORD(b) == HTCLIENT) return TRUE;
             break;
         case WM_DPICHANGED: {
-            style.init(config.c_str(), HIWORD(a));
+            initStyle(HIWORD(a), MonitorFromRect((RECT*)b, MONITOR_DEFAULTTONEAREST), (DWORD)GetWindowLongPtrW(w, GWL_STYLE));
             auto r = (RECT*)b;
             RECT bounds{0, 0, P(Width), P(Height)};
             AdjustWindowRectExForDpi(&bounds, (DWORD)GetWindowLongPtrW(w, GWL_STYLE), FALSE, (DWORD)GetWindowLongPtrW(w, GWL_EXSTYLE), HIWORD(a));
@@ -650,12 +673,13 @@ LRESULT CALLBACK procedure(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_SETTINGCHANGE:
         case WM_THEMECHANGED:
             style.init(config.c_str(), GetDpiForWindow(w));
+            style.s *= fit;
             chrome();
             InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_DESTROY:
             // A Store copy: the box the user was shown (ticked by default) becomes the StartupTask state now, however the wizard closes.
-            if (storepkg::packaged() && autostartShown && autostartOn != autostart::enabled()) autostart::apply(autostartOn, L"");
+            if (storepkg::packaged() && finished && autostartShown && autostartOn != autostart::enabled()) autostart::apply(autostartOn, L"");
             pump.stop();
             KillTimer(w, 1);
             wnd = nullptr;
@@ -669,6 +693,7 @@ LRESULT CALLBACK procedure(HWND w, UINT m, WPARAM a, LPARAM b) {
 Result run(HINSTANCE instance, bool explicitConfig) {
     configGiven = explicitConfig;
     result = Result::Closed;
+    finished = false;
     step = 0, leaving = -1, change = 1.f, age = 0.f, focus = Next, focusShown = false, tried = false, triedAmount = 0.f;
     WNDCLASSW wc{};
     wc.hInstance = instance;
@@ -684,7 +709,8 @@ Result run(HINSTANCE instance, bool explicitConfig) {
         UnregisterClassW(onboarding::WindowClass, instance);
         return Result::OpenGuide;
     }
-    style.init(config.c_str(), GetDpiForWindow(wnd));
+    auto monitorNow = workMonitor();
+    initStyle(GetDpiForWindow(wnd), monitorNow, look);
     target.software = true;
     device.factories();
     findIcons();
@@ -692,7 +718,7 @@ Result run(HINSTANCE instance, bool explicitConfig) {
     readChoices();
     layout();
     MONITORINFO monitor{sizeof(monitor)};
-    GetMonitorInfoW(MonitorFromWindow(wnd, MONITOR_DEFAULTTOPRIMARY), &monitor);
+    GetMonitorInfoW(monitorNow, &monitor);
     RECT bounds{0, 0, P(Width), P(Height)};
     AdjustWindowRectExForDpi(&bounds, look, FALSE, WS_EX_APPWINDOW, GetDpiForWindow(wnd));
     int width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;

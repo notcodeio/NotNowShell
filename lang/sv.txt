@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Dra ett flytande f
 Highlight the place a dragged window would take.	Markera platsen som ett draget fönster skulle ta.
 Overview	Översikt
 Every workspace and window on one screen.	Alla skrivbord och fönster på en skärm.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Tryck på översiktstangenten så visas varje skrivbord som en panel med live-bilder av dess fönster, även de som är dolda på andra skrivbord. Klicka på ett fönster för att gå direkt till det, eller dra det till en annan panel för att flytta det dit. Esc stänger översikten.
 Click a window to go to it; middle click closes it.	Klicka på ett fönster för att gå till det; mittenklick stänger det.
 Drag a window onto another panel to move it there.	Dra ett fönster till en annan panel för att flytta det dit.
 Show all windows at once	Visa alla fönster samtidigt
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Kom ihåg vad du startar och erbjud 
 How many results the list shows.	Hur många resultat listan visar.
 Quick settings	Snabbinställningar
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, ljud, nattljus och aviseringar till hands.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Ett litet kort med de reglage du ofta behöver: Wi-Fi, Bluetooth, nattljus, stör ej och skärmtangentbordet. Aviseringscentret sparar det som dina program meddelat, så inget går förlorat.
 Open quick settings	Öppna snabbinställningar
 Open the notification center	Öppna aviseringscentret
 Notifications of programs appear as a card near the panel.	Programaviseringar visas som ett kort vid panelen.
@@ -320,7 +318,6 @@ Light	Ljust
 From wallpaper	Från bakgrundsbild
 NotNow replaced the taskbar	NotNow ersatte aktivitetsfältet
 Windows itself is untouched. Three things work differently now:	Själva Windows är orört. Tre saker fungerar annorlunda nu:
-The Windows taskbar is hidden; the NotNow panel is at the top	Aktivitetsfältet i Windows är dolt; NotNow-panelen är högst upp
 The Win key opens the search for programs and files	Win-tangenten öppnar sökningen efter program och filer
 Windows take their places side by side by themselves	Fönster ordnas automatiskt sida vid sida
 Take everything back	Återställ allt
@@ -337,7 +334,6 @@ I move and resize windows myself	Jag flyttar och ändrar storlek på fönster sj
 Switch it later with	Växla det senare med
 The main key	Huvudtangenten
 Every NotNow shortcut starts with it.	Alla NotNow-kortkommandon börjar med den.
-Recommended. Short shortcuts: Win + Space opens the search.	Rekommenderas. Korta kortkommandon: Win + Space öppnar sökningen.
 Nothing is taken from Windows; the shortcuts are longer.	Inget tas från Windows; kortkommandona är längre.
 It worked. Esc closes the search.	Det fungerade. Esc stänger sökningen.
 Try it now: press	Prova nu: tryck på
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Panellängd, % av skärmkante
 Show Windows notifications in NotNow Shell's card	Visa Windows-aviseringar i NotNow Shells kort
 Hide the Windows banner of those notifications	Dölj Windows-banderollen för dessa aviseringar
 Now playing player	Spelaren Spelas nu
-Clipboard history (turn it on in Privacy)	Urklippshistorik (slå på den under Sekretess)
 Second screenshot key (works in games too)	Andra skärmbildstangenten (fungerar även i spel)
 Run a command (opens search)	Kör ett kommando (öppnar sökning)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Eget typsnitt
 Off for now: turn it on with the button below or in Settings → Laboratory.	Av för tillfället: slå på med knappen nedan eller i Inställningar → Laboratorium.
 Use NotNow screenshots	Använd NotNow-skärmbilder
 Turn on clipboard history	Slå på urklippshistorik
+Windows taskbar	Windows-aktivitetsfältet
+Windows Snap (window snapping)	Windows Snap (fönsterhopfästning)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows-aktivitetsfältet har växlats. Systemfältsikonerna flyttar efter en omstart av NotNow.
+Switched off in Windows: Settings > Apps > Startup	Avstängt i Windows: Inställningar > Appar > Autostart
+• NotNow no longer starts with Windows;\n	• NotNow startar inte längre med Windows;\n
+The new emergency shortcut works after NotNow restarts.	Den nya nödgenvägen gäller efter en omstart av NotNow.
+The file has a value NotNow does not accept: 	Filen har ett värde som NotNow inte accepterar: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Inställningar lästa. De gamla finns i notnow.ini.before-load.bak; nödgenvägen ändras efter en omstart.
+Wheel over the panel switches desktops	Hjulet över panelen byter skrivbord
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Inga regler än. En regel talar om för NotNow vad som ska hända med ett programs fönster: flytande, överst, vilket skrivbord, vilken storlek.
+The Windows taskbar is hidden; the NotNow panel replaces it	Windows-aktivitetsfältet är dolt; NotNow-panelen ersätter det
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Rekommenderas. Korta genvägar: Win + Blanksteg öppnar sökningen, inte layoutbytet.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Tryck på översiktstangenten så visas varje skrivbord som en panel med ikoner för sina fönster, även de som är dolda på andra skrivbord. Klicka på ett fönster för att gå direkt dit, eller dra det till en annan panel för att flytta det. Esc stänger översikten.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Ett litet kort med de reglage du använder ofta: Wi-Fi, Bluetooth, nattljus, stör ej och skärmtangentbord. Aviseringscentret sparar dina senaste aviseringar.
+Settings → Laboratory	Inställningar → Laboratorium
+Clipboard history (turn it on in Laboratory)	Urklippshistorik (slås på i Laboratorium)

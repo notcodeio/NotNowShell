@@ -333,7 +333,7 @@ Out flow(const ui::Canvas* c) {
             {L"looks", L"Themes", L"Темы", L"Recolour everything in one click: ready-made themes or the colours of your wallpaper.",
              L"Перекрасьте всё одним щелчком: готовые темы или цвета ваших обоев.", L"Settings → Appearance", L"Настройки → Внешний вид", false},
             {L"snip", L"Always at hand", L"Всё под рукой", L"Scissors: screenshots, GIFs and screen recording.",
-             L"Ножницы: снимок, GIF и запись экрана.", nullptr, nullptr, false}};
+             L"Ножницы: снимок, GIF и запись экрана.", L"Settings → Laboratory", L"Настройки → Лаборатория", false}};
         int gap = px(10), icols = cw >= px(1000) ? 4 : 2, introW = (cw - (icols - 1) * gap) / icols, innerW = introW - px(28);
         int introH = 0;
         for (auto& in : intros) { // every card is as tall as the tallest one
@@ -1514,7 +1514,10 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_GETMINMAXINFO: {
             auto limits = (MINMAXINFO*)b;
-            limits->ptMinTrackSize = {px(900), px(600)};
+            MONITORINFO work{sizeof(work)};
+            GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &work); // never taller than the screen: the buttons stay reachable (R2)
+            limits->ptMinTrackSize = {std::min((LONG)px(900), (work.rcWork.right - work.rcWork.left) - (LONG)px(24)),
+                                      std::min((LONG)px(600), (work.rcWork.bottom - work.rcWork.top) - (LONG)px(24))};
             return 0;
         }
         case WM_TIMER:
@@ -1717,9 +1720,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     SetWindowTextW(buttons[PageSettings], pick(L"Open the settings", L"Открыть настройки").c_str());
     SetWindowTextW(buttons[AllSettings], pick(L"All settings", L"Все настройки").c_str());
     MONITORINFO monitor{sizeof(monitor)};
-    GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor);
+    POINT pointer{};
+    GetCursorPos(&pointer); // the screen the user works on, not always the main one (R45)
+    GetMonitorInfoW(MonitorFromPoint(pointer, MONITOR_DEFAULTTOPRIMARY), &monitor);
     RECT bounds{0, 0, px(1140), px(800)};
-    AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, WS_EX_APPWINDOW);
+    AdjustWindowRectExForDpi(&bounds, WS_OVERLAPPEDWINDOW, FALSE, WS_EX_APPWINDOW, GetDpiForWindow(window));
     int width = std::min((int)(bounds.right - bounds.left), (int)(monitor.rcWork.right - monitor.rcWork.left) - px(24));
     int height = std::min((int)(bounds.bottom - bounds.top), (int)(monitor.rcWork.bottom - monitor.rcWork.top) - px(24));
     SetWindowPos(window, nullptr, monitor.rcWork.left + (monitor.rcWork.right - monitor.rcWork.left - width) / 2,

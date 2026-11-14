@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Schwebendes Fenste
 Highlight the place a dragged window would take.	Zielplatz des gezogenen Fensters markieren.
 Overview	Übersicht
 Every workspace and window on one screen.	Alle Arbeitsbereiche und Fenster auf einem Bildschirm.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Drücken Sie die Übersichtstaste, und jeder Arbeitsbereich erscheint als Feld mit Live-Bildern seiner Fenster, auch der auf anderen Arbeitsbereichen verborgenen. Klicken Sie ein Fenster an, um direkt dorthin zu wechseln, oder ziehen Sie es auf ein anderes Feld, um es zu verschieben. Esc schließt die Übersicht.
 Click a window to go to it; middle click closes it.	Fenster anklicken, um dorthin zu wechseln; Mittelklick schließt es.
 Drag a window onto another panel to move it there.	Fenster auf ein anderes Feld ziehen, um es zu verschieben.
 Show all windows at once	Alle Fenster gleichzeitig zeigen
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Gestartetes merken und zuerst anbiet
 How many results the list shows.	Anzahl der Ergebnisse in der Liste.
 Quick settings	Schnelleinstellungen
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, Sound, Nachtlicht und Benachrichtigungen griffbereit.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Eine kleine Karte mit häufig gebrauchten Schaltern: Wi-Fi, Bluetooth, Nachtlicht, Nicht stören und Bildschirmtastatur. Das Benachrichtigungscenter bewahrt auf, was Programme meldeten, damit nichts verloren geht.
 Open quick settings	Schnelleinstellungen öffnen
 Open the notification center	Benachrichtigungscenter öffnen
 Notifications of programs appear as a card near the panel.	Benachrichtigungen von Programmen erscheinen als Karte an der Leiste.
@@ -320,7 +318,6 @@ Light	Hell
 From wallpaper	Aus Hintergrundbild
 NotNow replaced the taskbar	NotNow hat die Taskleiste ersetzt
 Windows itself is untouched. Three things work differently now:	Windows selbst bleibt unverändert. Drei Dinge funktionieren jetzt anders:
-The Windows taskbar is hidden; the NotNow panel is at the top	Die Windows-Taskleiste ist ausgeblendet; die NotNow-Leiste befindet sich oben
 The Win key opens the search for programs and files	Die Win-Taste öffnet die Suche nach Programmen und Dateien
 Windows take their places side by side by themselves	Fenster ordnen sich automatisch nebeneinander an
 Take everything back	Alles wieder zurücksetzen
@@ -337,7 +334,6 @@ I move and resize windows myself	Fenster manuell verschieben und skalieren
 Switch it later with	Später umschalten mit
 The main key	Die Haupttaste
 Every NotNow shortcut starts with it.	Jede NotNow-Tastenkombination beginnt damit.
-Recommended. Short shortcuts: Win + Space opens the search.	Empfohlen. Kurze Tastenkürzel: Win + Leertaste öffnet die Suche.
 Nothing is taken from Windows; the shortcuts are longer.	Windows bleibt unverändert; die Tastenkombinationen sind länger.
 It worked. Esc closes the search.	Hat geklappt. Esc schließt die Suche.
 Try it now: press	Jetzt ausprobieren: drücken Sie
@@ -564,7 +560,7 @@ Nothing here	Nichts vorhanden
 Indexing Start menu…	Startmenü wird indiziert…
 Type to search	Suchbegriff eingeben
 Run “%s”  —  Enter	„%s“ ausführen  —  Enter
-↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ Auswählen   Enter Öffnen   Tab Kategorie   F5 Aktualisieren   Esc Schließen
+↑ ↓ select   Enter open   Tab category   F5 refresh   Esc close	↑ ↓ Wählen   Enter Öffnen   Tab Rubrik   F5 Neu   Esc Schließen
 No app is playing sound	Keine App gibt Ton wieder
 System sounds	Systemtöne
 Sound settings	Soundeinstellungen
@@ -652,7 +648,7 @@ Apply	Übernehmen
 Windows and tiling	Fenster und Kachelung
 Shortcuts	Tastenkombinationen
 Panel and modules	Leiste und Module
-Tray icons & notifications	Infobereichssymbole & Benachrichtigungen
+Tray icons & notifications	Infobereich & Meldungen
 Language	Sprache
 Background (hex)	Hintergrund (Hex)
 Foreground (hex)	Vordergrund (Hex)
@@ -730,7 +726,7 @@ Side by side	Nebeneinander
 Top and bottom	Übereinander
 Only these apps (.exe; .exe)	Nur diese Apps (.exe; .exe)
 Excluded apps (.exe; .exe)	Ausgeschlossene Apps (.exe; .exe)
-Reset section	Bereich zurücksetzen
+Reset section	Zurücksetzen
 Only this section will return to its defaults.	Nur dieser Bereich wird auf die Standardwerte zurückgesetzt.
 Focus left	Fokus nach links
 Focus right	Fokus nach rechts
@@ -863,7 +859,7 @@ Tools	Werkzeuge
 Desktops	Arbeitsbereiche
 Windows on the panel	Fenster auf der Leiste
 Tray icons and clock	Infobereichssymbole und Uhr
-Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	Änderungen sind sofort auf der Leiste sichtbar und werden mit „Fertig“ gespeichert. Automatisches Ausblenden, Infobereich-Schublade und Widgets werden nach „Fertig“ wirksam.
+Changes show on the panel at once and are saved by Done. Hiding, the tray drawer and the widgets start after Done.	Änderungen erscheinen sofort und werden mit „Fertig“ gespeichert. Ausblenden, Schublade und Widgets gelten nach „Fertig“.
 Fits the content	An Inhalt anpassen
 Whole edge	Gesamter Rand
 Square	Eckig
@@ -912,7 +908,7 @@ When window maximized	Wenn Fenster maximiert
 Always	Immer
 Edit the panel	Leiste bearbeiten
 Reset	Zurücksetzen
-Give Windows back	Zu gewohntem Windows zurückkehren
+Give Windows back	Windows zurückgeben
 Privacy	Datenschutz
 About	Info
 Laboratory (beta)	Labor (Beta)
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Leistenlänge, % des Bildschi
 Show Windows notifications in NotNow Shell's card	Windows-Benachrichtigungen in der NotNow Shell-Karte anzeigen
 Hide the Windows banner of those notifications	System-Banner von Windows für diese Benachrichtigungen ausblenden
 Now playing player	Player für aktuelle Wiedergabe
-Clipboard history (turn it on in Privacy)	Zwischenablageverlauf (unter Datenschutz aktivieren)
 Second screenshot key (works in games too)	Zweite Screenshot-Taste (funktioniert auch in Spielen)
 Run a command (opens search)	Befehl ausführen (öffnet Suche)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Eigene Schrif
 Off for now: turn it on with the button below or in Settings → Laboratory.	Derzeit aus: mit der Schaltfläche unten oder unter Einstellungen → Labor einschalten.
 Use NotNow screenshots	NotNow-Screenshots verwenden
 Turn on clipboard history	Zwischenablage-Verlauf einschalten
+Windows taskbar	Windows-Taskleiste
+Windows Snap (window snapping)	Windows Snap (Fensterandocken)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Die Windows-Taskleiste ist umgeschaltet. Die Infobereichssymbole wechseln nach einem Neustart von NotNow.
+Switched off in Windows: Settings > Apps > Startup	In Windows ausgeschaltet: Einstellungen > Apps > Autostart
+• NotNow no longer starts with Windows;\n	• NotNow startet nicht mehr mit Windows;\n
+The new emergency shortcut works after NotNow restarts.	Die neue Notfall-Tastenkombination gilt nach einem Neustart von NotNow.
+The file has a value NotNow does not accept: 	Die Datei enthält einen Wert, den NotNow nicht akzeptiert: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Einstellungen geladen. Die alten liegen in notnow.ini.before-load.bak; die Notfall-Tastenkombination ändert sich nach einem Neustart.
+Wheel over the panel switches desktops	Mausrad über der Leiste wechselt Desktops
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Noch keine Regeln. Eine Regel sagt NotNow, was mit den Fenstern eines Programms geschehen soll: schweben, oben halten, auf welchen Desktop, welche Größe.
+The Windows taskbar is hidden; the NotNow panel replaces it	Die Windows-Taskleiste ist ausgeblendet; die NotNow-Leiste ersetzt sie
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Empfohlen. Kurze Tastenkombinationen: Win + Leertaste öffnet die Suche, nicht den Layoutwechsel.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Drücken Sie die Übersichtstaste, und jeder Desktop erscheint als Feld mit Symbolen seiner Fenster, auch der auf anderen Desktops verborgenen. Klicken Sie ein Fenster an, um direkt dorthin zu wechseln, oder ziehen Sie es auf ein anderes Feld, um es zu verschieben. Esc schließt die Übersicht.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Eine kleine Karte mit häufig gebrauchten Schaltern: Wi-Fi, Bluetooth, Nachtlicht, Nicht stören und Bildschirmtastatur. Das Benachrichtigungscenter bewahrt Ihre letzten Benachrichtigungen auf.
+Settings → Laboratory	Einstellungen → Labor
+Clipboard history (turn it on in Laboratory)	Zwischenablageverlauf (im Labor einschalten)

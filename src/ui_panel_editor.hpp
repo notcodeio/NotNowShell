@@ -519,7 +519,7 @@ class PanelEditorCard {
             case ToggleTray: return tr::pick(L"Tray icons on this screen", L"Значки программ на этом экране");
             case OptIslands: return tr::pick(L"Floating islands", L"Раздельные островки");
             case OptGlass: return tr::pick(L"Glass (blur background)", L"Размытие фона (Акрил)");
-            case OptWheel: return tr::pick(L"The mouse wheel over the panel switches desktops", L"Колесо мыши над панелью листает столы");
+            case OptWheel: return tr::pick(L"Wheel over the panel switches desktops", L"Колесо над панелью листает столы");
             case OptGroup: return tr::pick(L"Windows of one program share a button", L"Окна одной программы — одной кнопкой");
             case OptAllSpaces: return tr::pick(L"Windows of every desktop", L"Окна со всех рабочих столов");
             case OptPreview: return tr::pick(L"Window thumbnail on hover", L"Миниатюра окна при наведении");

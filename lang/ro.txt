@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Trageți o fereast
 Highlight the place a dragged window would take.	Evidențiază locul pe care l-ar ocupa fereastra trasă.
 Overview	Prezentare generală
 Every workspace and window on one screen.	Toate spațiile de lucru și ferestrele pe un singur ecran.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Apăsați tasta de prezentare și fiecare spațiu de lucru apare ca un panou cu imagini live ale ferestrelor sale, chiar și ale celor ascunse în alte spații. Faceți clic pe o fereastră pentru a merge direct la ea sau trageți-o pe alt panou pentru a o muta acolo. Esc închide prezentarea.
 Click a window to go to it; middle click closes it.	Faceți clic pe o fereastră pentru a merge la ea; clic mijlociu o închide.
 Drag a window onto another panel to move it there.	Trageți o fereastră pe alt panou pentru a o muta acolo.
 Show all windows at once	Arată toate ferestrele deodată
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Reține ce porniți și oferă mai �
 How many results the list shows.	Câte rezultate afișează lista.
 Quick settings	Setări rapide
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, sunet, lumină de noapte și notificări la îndemână.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Un mic card cu comutatoarele de care aveți des nevoie: Wi-Fi, Bluetooth, lumină de noapte, nu deranja și tastatura de pe ecran. Centrul de notificări păstrează ce v-au spus programele, astfel încât nimic nu se pierde.
 Open quick settings	Deschide setările rapide
 Open the notification center	Deschide centrul de notificări
 Notifications of programs appear as a card near the panel.	Notificările programelor apar ca un card lângă panou.
@@ -320,7 +318,6 @@ Light	Luminos
 From wallpaper	Din fundal
 NotNow replaced the taskbar	NotNow a înlocuit bara de activități
 Windows itself is untouched. Three things work differently now:	Windows în sine a rămas neschimbat. Trei lucruri funcționează acum diferit:
-The Windows taskbar is hidden; the NotNow panel is at the top	Bara de activități Windows este ascunsă; panoul NotNow este sus
 The Win key opens the search for programs and files	Tasta Win deschide căutarea pentru programe și fișiere
 Windows take their places side by side by themselves	Ferestrele se așază singure una lângă alta
 Take everything back	Restaurează totul
@@ -337,7 +334,6 @@ I move and resize windows myself	Mut și redimensionez ferestrele manual
 Switch it later with	Comutați mai târziu cu
 The main key	Tasta principală
 Every NotNow shortcut starts with it.	Fiecare comandă rapidă NotNow începe cu ea.
-Recommended. Short shortcuts: Win + Space opens the search.	Recomandat. Comenzi rapide scurte: Win + Spațiu deschide căutarea.
 Nothing is taken from Windows; the shortcuts are longer.	Nimic nu este luat din Windows; comenzile rapide sunt mai lungi.
 It worked. Esc closes the search.	A funcționat. Esc închide căutarea.
 Try it now: press	Încercați acum: apăsați
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Lungime panou, % din margine 
 Show Windows notifications in NotNow Shell's card	Afișare notificări Windows în cardul NotNow Shell
 Hide the Windows banner of those notifications	Ascundere bannerul Windows pentru aceste notificări
 Now playing player	Player În redare acum
-Clipboard history (turn it on in Privacy)	Istoric clipboard (activați în Confidențialitate)
 Second screenshot key (works in games too)	A doua tastă de captură (funcționează și în jocuri)
 Run a command (opens search)	Executare comandă (deschide căutarea)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Fontul și cu
 Off for now: turn it on with the button below or in Settings → Laboratory.	Momentan oprit: pornește-l cu butonul de mai jos sau din Setări → Laborator.
 Use NotNow screenshots	Folosește capturile NotNow
 Turn on clipboard history	Pornește istoricul clipboardului
+Windows taskbar	Bara de activități Windows
+Windows Snap (window snapping)	Windows Snap (ancorarea ferestrelor)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Bara de activități Windows a fost comutată. Pictogramele din zona de notificare se mută după repornirea NotNow.
+Switched off in Windows: Settings > Apps > Startup	Dezactivat în Windows: Setări > Aplicații > Pornire
+• NotNow no longer starts with Windows;\n	• NotNow nu mai pornește cu Windows;\n
+The new emergency shortcut works after NotNow restarts.	Noua scurtătură de urgență funcționează după repornirea NotNow.
+The file has a value NotNow does not accept: 	Fișierul conține o valoare pe care NotNow nu o acceptă: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Setări încărcate. Cele vechi sunt în notnow.ini.before-load.bak; scurtătura de urgență se schimbă după repornire.
+Wheel over the panel switches desktops	Rotița peste panou schimbă desktopul
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Încă nu există reguli. O regulă spune NotNow ce să facă cu ferestrele unui program: plutitoare, deasupra, ce desktop, ce dimensiune.
+The Windows taskbar is hidden; the NotNow panel replaces it	Bara de activități Windows este ascunsă; panoul NotNow o înlocuiește
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Recomandat. Scurtături scurte: Win + Spațiu deschide căutarea, nu schimbarea aranjamentului.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Apăsați tasta de prezentare și fiecare desktop apare ca un panou cu pictogramele ferestrelor sale, chiar și ale celor ascunse pe alte desktopuri. Faceți clic pe o fereastră ca să mergeți direct la ea sau trageți-o pe alt panou ca s-o mutați. Esc închide prezentarea.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Un card mic cu comutatoarele folosite des: Wi-Fi, Bluetooth, lumină de noapte, nu deranja și tastatura de pe ecran. Centrul de notificări păstrează ultimele notificări.
+Settings → Laboratory	Setări → Laborator
+Clipboard history (turn it on in Laboratory)	Istoric clipboard (se pornește în Laborator)

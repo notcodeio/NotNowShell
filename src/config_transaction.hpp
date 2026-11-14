@@ -120,13 +120,19 @@ inline bool configLooksBroken(const std::wstring& path) {
     auto file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
                             FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND;
-    unsigned char head[2]{};
+    char head[4096]{};
     DWORD got = 0;
     LARGE_INTEGER size{};
-    bool ok = GetFileSizeEx(file, &size) && ReadFile(file, head, 2, &got, nullptr);
+    bool ok = GetFileSizeEx(file, &size) && ReadFile(file, head, sizeof(head), &got, nullptr);
     CloseHandle(file);
+    if (!ok || size.QuadPart <= 2 || got < 2) return true;
     // a good INI is UTF-16LE with a BOM and at least one character after it
-    return !ok || size.QuadPart <= 2 || got != 2 || head[0] != 0xFF || head[1] != 0xFE;
+    if ((unsigned char)head[0] == 0xFF && (unsigned char)head[1] == 0xFE) return false;
+    // Notepad saves UTF-8 (or ANSI): readable text with a [section] is the owner's edit, not damage; iniunicode::ensure converts it
+    // at the start (R38). Binary data (a NUL byte) or text without any section stays "broken".
+    if (memchr(head, 0, got)) return true;
+    auto open = (const char*)memchr(head, '[', got);
+    return !open || !memchr(open, ']', got - (open - head));
 }
 inline bool backupGood(const std::wstring& path) {
     if (configLooksBroken(path) || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return false;

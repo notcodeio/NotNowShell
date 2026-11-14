@@ -833,9 +833,13 @@ int wmain(int argc, wchar_t** argv) {
     settingsText(L"15");
     settingsKey(VK_RETURN);
     settingsKey(VK_ESCAPE);
-    check(GetPropW(settings, L"NotNow.SettingsMode") && (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3 && IsWindowVisible(settings),
-          "Escape in a preferences section neither leaves it nor closes the window");
+    check(until([&] { return !IsWindow(settings) || !IsWindowVisible(settings); }),
+          "Escape with no edit open closes the settings window (R39)");
     check(until([&] { return ini(config.c_str(), L"windows", L"gap") == L"15"; }), "the number committed before Escape is saved");
+    Sleep(400); // the window finishes closing before it is asked to open again
+    check(until([&] { SendMessageW(host, EV_COMMAND, ShowSettings, 2); settings = locate(L"NotNow.SettingsWindow"); return settings && IsWindowVisible(settings) && (UINT_PTR)GetPropW(settings, L"NotNow.SettingsPage") == 3; }),
+          "the settings window opens again on the section");
+    settingsKey(VK_DOWN); // a fresh page starts on its first row: the gap row again
     settingsKey(VK_RETURN);
     settingsText(L"99");
     settingsKey(VK_ESCAPE);

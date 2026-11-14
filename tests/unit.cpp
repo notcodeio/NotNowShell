@@ -1031,6 +1031,9 @@ int main() {
         check(backupGood(cfg) && GetFileAttributesW((cfg + L".good").c_str()) != INVALID_FILE_ATTRIBUTES, "backup of a good INI written");
         writeRaw(cfg, "gap=1\r\n", 7); // ANSI, no BOM
         check(configLooksBroken(cfg) && !backupGood(cfg), "an INI without BOM is broken and is never backed up");
+        writeRaw(cfg, "[windows]\r\ngap=12\r\n", 19); // UTF-8 from Notepad: an edit, not damage
+        check(!configLooksBroken(cfg) && !restoreIfBroken(cfg), "a UTF-8 INI with a section is not broken and is not replaced (R38)");
+        writeRaw(cfg, "gap=1\r\n", 7);
         check(restoreIfBroken(cfg) && !configLooksBroken(cfg), "a broken INI is replaced from the backup");
         WIN32_FIND_DATAW found;
         HANDLE search = FindFirstFileW((cfg + L".broken-*").c_str(), &found);
