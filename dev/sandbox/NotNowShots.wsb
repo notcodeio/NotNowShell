@@ -4,6 +4,7 @@
   <Networking>Default</Networking>
   <MappedFolders>
     <MappedFolder><HostFolder>C:\notnow\nnbuild-shots</HostFolder><SandboxFolder>C:\app</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>C:\Program Files (x86)\Microsoft\EdgeCore\155.0.4283.45</HostFolder><SandboxFolder>C:\edge</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
     <MappedFolder><HostFolder>C:\notnow\NotNowShell\dev\sandbox\guest</HostFolder><SandboxFolder>C:\guest</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
     <MappedFolder><HostFolder>C:\notnow\NotNowShell\dev\sandbox\results</HostFolder><SandboxFolder>C:\results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
   </MappedFolders>
