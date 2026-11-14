@@ -466,6 +466,17 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     if (editingOn(p)) {
         // Every part is a frame to grab; the one in the hand is filled. The tray window is hidden, so its frame is labelled.
+        // A tray widget shows its icon (the icon font), or its short name where the font is missing.
+        const wchar_t* iconFace = ui::icons::family(write);
+        auto widgetMark = [&](const std::wstring& name, const RECT& at, float size) {
+            wchar_t glyph = widgetGlyph(name);
+            if (iconFace && glyph)
+                render::text(dc, write, std::wstring(1, glyph), at, iconFace, size * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .85f),
+                             DWRITE_TEXT_ALIGNMENT_CENTER);
+            else
+                render::text(dc, write, widgetLabel(name), at, face, ui::font::scaled(9.5f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg, .85f),
+                             DWRITE_TEXT_ALIGNMENT_CENTER);
+        };
         for (int i = 0; i < panel::BlockCount; ++i) {
             RECT r = l.block[i];
             if (r.right <= r.left || r.bottom <= r.top) continue;
@@ -484,13 +495,11 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                     bool held = (int)c == p->dragChip || (int)c == editChip;
                     auto chip = render::rect(chips[c]);
                     render::fillRound(dc, chip, ui::radius::Button * s, render::color(t.accent, held ? .26f : .08f));
-                    render::text(dc, write, widgetLabel(widgetOrder[c]), chips[c], face, ui::font::scaled(9.5f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                                 render::color(t.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                    widgetMark(widgetOrder[c], chips[c], 13.f);
                 }
             }
-            if (panel::isWidget((panel::Block)i)) // a tray widget on the bar: its short name (its window is hidden while editing)
-                render::text(dc, write, widgetLabel(panel::widgetOf((panel::Block)i)), r, face, ui::font::scaled(9.5f) * s,
-                             DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (panel::isWidget((panel::Block)i)) // a tray widget on the bar: its icon (its window is hidden while editing)
+                widgetMark(panel::widgetOf((panel::Block)i), r, 15.f);
             if (partsHidden & (1u << i)) { // not shown outside edit mode: veiled, and named so it can be told from the others
                 render::fillRound(dc, box, ui::radius::Button * s, render::color(t.bg, .78f));
                 if (!vertical)
