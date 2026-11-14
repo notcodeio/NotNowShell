@@ -125,6 +125,8 @@ inline const std::vector<Section>& sections() {
           {L"Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.",
            L"Перетаскивайте части по панели (логотип, столы, программы, значки, часы) и нажимайте на часть, чтобы скрыть или показать её."},
           {L"Floating islands: the bar falls apart into separate floating plates.", L"Острова: панель распадается на отдельные парящие плашки."},
+          {L"Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.",
+           L"Перетащите остров в левую, среднюю или правую треть панели — острова разойдутся по всему краю."},
           {L"AI agents island: what your coding agents are doing; switch it on in the editor.", L"Остров ИИ-агентов: что делают ваши агенты; включается в редакторе."},
           {L"Your own font and colours for the panel are in Settings → Panel.", L"Свой шрифт и цвета панели — в «Настройки → Панель»."}}},
         {L"launcher", 1, 5, L"\uE721", Art::Launcher,

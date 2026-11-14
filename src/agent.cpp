@@ -192,6 +192,7 @@ static int hook(const std::string& stateName, const agents::AgentSpec& spec) {
     record.agent = spec.id;
     if (!info.folder.empty()) record.folder = info.folder;
     bool changed = !known || record.state != before;
+    record.dismissed = agents::stillDismissed(record.dismissed, changed);
     if (!info.detail.empty() && (record.state != agents::State::Done || changed)) record.detail = info.detail;
     if (record.state == agents::State::Done && changed) record.detail.clear(); // a finished turn shows when it finished, not the last tool
     if (!known || !record.pid || !agentfiles::processAlive(record.pid, record.pidStarted)) {
@@ -275,6 +276,7 @@ static int reportDirect(const std::string& agent, const std::string& statusName,
     GetSystemTimeAsFileTime(&now);
     record.time = ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
     if (!known || record.state != before || !record.since) record.since = record.time;
+    record.dismissed = agents::stillDismissed(record.dismissed, !known || record.state != before);
 
     writeAtomic(file, agents::format(record));
     return 0;

@@ -140,6 +140,26 @@ template <class Check> void runAgentsShelfTests(Check check) {
     check(onlyWaiting(mine, "codex") == &mine[1] && onlyWaiting(mine, "claude") == nullptr, "one waiting session is found; none gives nothing");
     mine.push_back(mine[1]);
     check(onlyWaiting(mine, "codex") == nullptr, "two waiting sessions are not guessed between");
+    // removing a finished session from the card (14.11.2026)
+    Record gone;
+    gone.state = State::Done, gone.folder = "C:\\a", gone.time = 50, gone.dismissed = true;
+    check(parseRecord(format(gone), back) && back.dismissed && back.state == State::Done, "a removed session stays marked in its file");
+    gone.dismissed = false;
+    check(parseRecord(format(gone), back) && !back.dismissed && parseRecord("done\nC:\\a\n0\n55\n", back) && !back.dismissed,
+          "an ordinary record (and an older one without the line) is not removed");
+    Record row;
+    check(removable([] { Record x; x.state = State::Done; return x; }()) && removable(row) && !removable([] { Record x; x.state = State::Working; return x; }()) &&
+              !removable([] { Record x; x.state = State::Waiting; return x; }()),
+          "finished and ready rows can be removed; a working or waiting one cannot");
+    check(removableCount(mine) == 1, "the card counts the rows it may clear");
+    check(stillDismissed(true, false) && !stillDismissed(true, true) && !stillDismissed(false, false),
+          "a reminder of the same turn keeps it removed; a new state shows it again");
+    check(next(State::Done, State::Waiting, "idle_prompt", "") == State::Done && !stillDismissed(true, State::Working != State::Done),
+          "the idle reminder after a finished turn changes nothing; a new prompt does");
+    std::vector<Record> files(2);
+    for (int k = 0; k < 2; ++k) files[k].state = State::Done, files[k].folder = "C:\\b", files[k].time = 5 + k, files[k].files = {"f" + std::to_string(k) + ".txt"};
+    dedupe(files);
+    check(files.size() == 1 && files[0].files.size() == 2 && files[0].time == 6, "a row made of two files removes both");
     // custom agents
     std::vector<CustomAgent> ca = {{"aider", "Aider"}, {"mybot", "My Bot"}};
     auto formatted = formatCustomAgents(ca);

@@ -1327,3 +1327,5 @@ Division by zero	Division by zero
 The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
+Clear finished	Bitenleri kaldır
+Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Bir adayı çubuğun sol, orta veya sağ üçte birine sürükleyin: adalar tüm kenara yayılır.
