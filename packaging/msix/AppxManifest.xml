@@ -53,14 +53,9 @@
         <desktop:Extension Category="windows.startupTask" Executable="NotNow.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="NotNowShellStartup" Enabled="false" DisplayName="NotNow Shell" />
         </desktop:Extension>
-      </Extensions>
-    </Application>
-    <!-- The hook program of the AI agent status: Claude Code, Codex and Antigravity run it through this alias, whose path
-         (%LOCALAPPDATA%\Microsoft\WindowsApps\notnow-agent.exe) stays the same across updates. -->
-    <Application Id="NotNowAgent" Executable="NotNowAgent.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="NotNow agent hook" Description="NotNow agent hook" BackgroundColor="transparent"
-        Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" AppListEntry="none" />
-      <Extensions>
+        <!-- The hook program of the AI agent status: Claude Code, Codex and Antigravity run it through this alias, whose path
+             (%LOCALAPPDATA%\Microsoft\WindowsApps\notnow-agent.exe) stays the same across updates. It lives in the main
+             application: the Store refuses a second application with AppListEntry="none" (headless app) without a waiver. -->
         <uap3:Extension Category="windows.appExecutionAlias" Executable="NotNowAgent.exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="notnow-agent.exe" />
