@@ -7,6 +7,7 @@
 #include "flyout_frame.hpp"
 #include "crash_handler.hpp"
 #include "agents_install.hpp"
+#include "agents_show.hpp"
 #include "config_transaction.hpp"
 #include "ui_tooltip.hpp"
 #include "confirm_dialog.hpp"
@@ -556,7 +557,7 @@ static void activate(Part part, int index) {
         cn.on = agentfiles::connected(cn.agent);
         if (!ok) cn.note = tr::pick(L"Could not change its settings file", L"Не удалось изменить файл настроек");
         else if (on && cn.agent == agents::Agent::Codex) cn.note = tr::pick(L"Codex asks once to trust the hooks: confirm in /hooks", L"Codex один раз спросит, доверять ли хукам: подтвердите в /hooks");
-        else if (on) cn.note = tr::pick(L"Works for sessions started from now on", L"Работает для сессий, начатых с этого момента");
+        else if (on) cn.note = tr::pick(L"Works for new sessions. Before uninstalling NotNow, press Remove.", L"Работает для новых сессий. Перед удалением NotNow нажмите «Удалить».");
         else cn.note.clear();
         relayout();
     } else if (part == Part::AddBar) { // ask for a name, then make the agent; the command that reports its state goes to the clipboard

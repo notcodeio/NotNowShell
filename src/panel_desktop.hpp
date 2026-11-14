@@ -15,7 +15,7 @@ static void paintDesktop(HWND w) {
     }
     FillRect(dc, &r, desktopTheme.brush);
     auto old = SelectObject(dc, desktopTheme.font);
-    label(dc, r, L"A E T H E R U I", desktopTheme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    label(dc, r, L"N O T N O W", desktopTheme.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, old);
     EndPaint(w, &ps);
 }

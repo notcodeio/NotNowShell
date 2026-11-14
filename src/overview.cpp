@@ -19,11 +19,13 @@ static render::HwndTarget target;
 static std::wstring configPath;
 static int dpi = 96, spaces = 5, current = 0;
 static RECT screen{};
+static int topInset = 0; // the NotNow panel covers the top edge of the monitor: the title and the panels start below it
+
 static bool closing = false, activated = false;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static float shown = 0.f; // 0..1: how far the overview has faded in or out (the popup rule of every window)
 static vsync::Pump frames;
-enum : UINT_PTR { AnimTimer = 1, GoTimer = 2 };
+enum : UINT_PTR { AnimTimer = 1, GoTimer = 2, CloseTimer = 3 };
 constexpr UINT GoDelay = 220;
 struct Card {
     HWND w = nullptr;
@@ -33,6 +35,7 @@ struct Card {
     ID2D1Bitmap* bitmap = nullptr;
     HTHUMBNAIL thumb = nullptr;
     bool live = false; // a thumbnail is registered and shown
+    bool movable = true; // only a window the tiling module manages (and does not pin) can change workspace: for the others the card would move and the window not
     RECT box{}, image{}; // card and the area the thumbnail or icon fills
     RECT close{};
     float hot = 0.f;
@@ -128,13 +131,14 @@ static BOOL CALLBACK collect(HWND w, LPARAM) {
     GetWindowTextW(w, text, 256);
     c.title = text;
     c.icon = iconOf(w);
+    c.movable = managed && !GetPropW(w, L"NotNow.Pinned");
     cards.push_back(std::move(c));
     return TRUE;
 }
 // Panels side by side, the windows of each as a grid of cards; also places the live thumbnails.
 static void layout() {
     panels.assign(spaces, Panel{});
-    int margin = px(48), gap = px(16), top = px(96), bottom = px(56);
+    int margin = px(48), gap = px(16), top = px(96) + topInset, bottom = px(56);
     int width = screen.right - screen.left, height = screen.bottom - screen.top;
     // One row of panels; on a narrow screen two rows. A panel is a small desktop: its height follows the screen shape.
     int perRow = spaces, lines = 1;
@@ -274,15 +278,18 @@ static void go(int space, HWND w) {
     finish();
 }
 static void moveTo(int index, int space) {
-    if (index < 0 || index >= (int)cards.size() || cards[index].space == space) return;
+    if (index < 0 || index >= (int)cards.size() || cards[index].space == space || !cards[index].movable) return;
     if (controller) PostMessageW(controller, EV_COMMAND, MoveWorkspace + space, (LPARAM)cards[index].w);
     cards[index].space = space; // the module answers within a frame or two; show it at once
     layout();
     placeThumbnails();
 }
+static std::vector<HWND> closing_; // windows sent WM_CLOSE from a card
 static void closeCard(int index) {
     if (index < 0 || index >= (int)cards.size()) return;
     PostMessageW(cards[index].w, WM_CLOSE, 0, 0);
+    closing_.push_back(cards[index].w);
+    SetTimer(window, CloseTimer, 1200, nullptr); // a window with an unsaved document asks first and stays: its card comes back
     dropThumbnail(cards[index]);
     cards.erase(cards.begin() + index);
     hoverCard = pressedCard = dragCard = focusCard = -1;
@@ -328,7 +335,7 @@ static void draw() {
     ui::Canvas c{rt, device.write, style};
     float s = style.s;
     rt->Clear(render::color(ui::shade(style.bg, 55)));
-    RECT title{px(48), px(28), r.right - px(48), px(76)};
+    RECT title{px(48), px(28) + topInset, r.right - px(48), px(76) + topInset};
     c.text(tr::pick(L"Windows and workspaces", L"Окна и рабочие столы"), title, ui::font::scaled(22.f), DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     for (int i = 0; i < (int)panels.size(); ++i) {
         auto& p = panels[i];
@@ -435,6 +442,18 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (a == AnimTimer) {
                 frames.ack();
                 step();
+            } else if (a == CloseTimer) {
+                KillTimer(w, CloseTimer);
+                bool back = false;
+                for (HWND gone : closing_)
+                    if (IsWindow(gone) && IsWindowVisible(gone)) { collect(gone, 0); back = true; }
+                closing_.clear();
+                if (back) {
+                    layout();
+                    placeThumbnails();
+                    wake();
+                    InvalidateRect(w, nullptr, FALSE);
+                }
             } else if (a == GoTimer) {
                 KillTimer(w, GoTimer);
                 // The overview goes first and the window is raised from a thread of its own: a target that does not answer must not keep a hidden
@@ -445,7 +464,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_MOUSEMOVE: {
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
-            if (pressedCard >= 0 && !dragging && (abs(x - pressAt.x) > px(6) || abs(y - pressAt.y) > px(6))) {
+            if (pressedCard >= 0 && !dragging && cards[pressedCard].movable && (abs(x - pressAt.x) > px(6) || abs(y - pressAt.y) > px(6))) {
                 dragging = true;
                 dragCard = pressedCard;
                 releasePress();
@@ -615,6 +634,7 @@ static void switchShow(bool backwards) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(front ? front : GetDesktopWindow(), MONITOR_DEFAULTTOPRIMARY), &mi);
     screen = mi.rcMonitor;
+    topInset = 0;
     controller = FindWindowW(L"NotNow.Controller", nullptr);
     if (controller) current = std::clamp((int)(UINT_PTR)GetPropW(controller, L"NotNow.CurrentSpace") - 1, 0, spaces - 1);
     for (auto& c : cards) dropThumbnail(c);
@@ -821,6 +841,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
     screen = mi.rcMonitor;
+    topInset = std::max<int>(0, mi.rcWork.top - mi.rcMonitor.top);
     WNDCLASSW wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = proc;

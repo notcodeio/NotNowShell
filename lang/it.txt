@@ -21,7 +21,6 @@ Disconnect	Scollega
 Connect	Collega
 Could not change its settings file	Impossibile modificare il file delle impostazioni
 Codex asks once to trust the hooks: confirm in /hooks	Codex chiede una sola volta di considerare attendibili gli hook: conferma in /hooks
-Works for sessions started from now on	Vale per le sessioni avviate da ora in poi
 NotNow Shell — AI agents	NotNow Shell — Agenti IA
 now	adesso
  min	 min
@@ -170,8 +169,6 @@ Remove from the list	Rimuovi dall'elenco
 Add application…	Aggiungi app…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell si è chiuso in modo imprevisto più volte di seguito. Avviare in modalità provvisoria (senza hook di tastiera e mouse, barra delle applicazioni di Explorer lasciata intatta, senza tiling)? La modalità provvisoria si avvia da sola tra 10 secondi.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Explorer è ancora in esecuzione. Usa la modalità anteprima oppure avvia --shell dopo aver effettuato l'accesso con NotNow Shell come shell.
-Module failed to start: 	Impossibile avviare il modulo:
-. Check that the matching DLL is beside NotNow.exe.	. Verifica che la DLL corrispondente si trovi accanto a NotNow.exe.
 No microphone found	Nessun microfono trovato
 Sound	Audio
 Input	Ingresso
@@ -363,12 +360,7 @@ More	Altro
 Cancel	Annulla
 TILE	TILE
 FREE	LIBERO
-Ln	Lin
 Net	Rete
-Spd	Vel
-Vol	Vol
-Bat	Bat
-Qck	Rap
 CPU	CPU
 Could not save	Impossibile salvare
 Pictures	Immagini
@@ -1310,3 +1302,27 @@ Nothing missed.	Niente di perso.
  more — Windows mixer	 altre — mixer di Windows
 Previous	Precedente
 Customize	Personalizza
+Lang	Lingua
+Speed	Velocità
+Quick	Rapido
+Agents	Agenti
+Works for new sessions. Before uninstalling NotNow, press Remove.	Vale per le nuove sessioni. Prima di disinstallare NotNow, premi Rimuovi.
+The panel editor needs graphics acceleration, which is not available on this computer right now.	L’editor della barra richiede l’accelerazione grafica, al momento non disponibile su questo computer.
+Editing cancelled: the screens changed	Modifica annullata: gli schermi sono cambiati
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell non è riuscito ad aprire la cartella delle impostazioni. Verifica che la cartella utente sia scrivibile e riavvia l’app.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell non è riuscito ad avviare una sua parte. Reinstalla l’app; se il problema continua, contatta l’assistenza.
+Custom agent 	Custom agent 
+Copied to the clipboard	Copied to the clipboard
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Division by zero	Division by zero
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes

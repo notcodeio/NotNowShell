@@ -5,6 +5,7 @@
 // The records folder is watched with a change notification that the indicator poll only peeks at (no thread, no file reads
 // while nothing changes); while a session works a fast timer turns the icon's ring.
 #include "agents_install.hpp"
+#include "agents_show.hpp"
 namespace agentstatus {
 static std::vector<agents::Record> records; // the live sessions, in card order
 static bool connected = false;             // at least one agent has our hooks

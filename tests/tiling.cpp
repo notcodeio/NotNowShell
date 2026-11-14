@@ -301,9 +301,13 @@ int main() {
         POINT atLeft{screen.left + 4, (screen.top + screen.bottom) / 2}, atRight{screen.right - 4, (screen.top + screen.bottom) / 2}, middle{(screen.left + screen.right) / 2, (screen.top + screen.bottom) / 2};
         dragEvent(EVENT_SYSTEM_MOVESIZESTART, floater);
         TilingPreview join, other2;
+        check(!QueryTilingPreview(floater, atLeft, &join), "floating window just arrived at the edge: no preview before it rested there");
+        Sleep((DWORD)FloatEdgeDwell + 60);
         check(QueryTilingPreview(floater, atLeft, &join) && join.allowed && join.zone == tiletree::DropZone::None && join.bounds.left < screen.left + 80 &&
                   join.bounds.right <= screen.right && join.bounds.right > join.bounds.left,
               "floating window at the left edge: preview of the first slot of the layout");
+        QueryTilingPreview(floater, atRight, &other2); // the pointer moved to the other edge: resting starts again
+        Sleep((DWORD)FloatEdgeDwell + 60);
         check(QueryTilingPreview(floater, atRight, &other2) && other2.allowed && other2.bounds.right > screen.right - 80 && other2.bounds.left > join.bounds.left,
               "floating window at the right edge: preview of the last slot");
         check(!QueryTilingPreview(floater, middle, &join), "floating window away from the edges: no preview, it stays floating");
@@ -319,7 +323,11 @@ int main() {
             find(joiner)->floatSource = whyhere::SourceUser;
             dropFloating(*find(joiner), middle);
             check(find(joiner)->floating, "let go away from the edges: the window stays floating");
+            dropFloating(*find(joiner), atLeft); // let go at the edge without resting there: it stays where it is
+            check(find(joiner)->floating, "let go at an edge without resting there: the window stays floating");
             {
+                floatZone = 1;
+                floatZoneSince = GetTickCount64() - FloatEdgeDwell - 1; // rested at the left edge
                 dropFloating(*find(joiner), atLeft);
                 pump();
                 check(!find(joiner)->floating && find(joiner)->floatSource == whyhere::SourceNone, "let go at an edge: the floating window joins the layout");

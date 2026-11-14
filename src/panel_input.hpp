@@ -360,6 +360,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->clockPressed = true;
                 InvalidateRect(w, nullptr, FALSE);
             }
+            p->logoDown = PtInRect(&p->layout.logo, pt) != 0;
             return 0;
         }
         case WM_TIMER:
@@ -544,6 +545,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }
                 return 0; // (no right-click menu in edit mode: everything is done on the bar and in the card)
             }
+            int downKey = p->press.held ? p->press.key : ui::Press::None; // what the button went down on (cleared when the pointer slid off it)
+            bool downLogo = p->logoDown;
+            p->logoDown = false;
             if (p->press.held) {
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
@@ -607,6 +611,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (!editing && PtInRect(&p->layout.desktop, pt)) { // the corner of the bar: every window away, again: back
+                if (downKey != PressDesktop) return 0;
                 p->tip.hideNow();
                 toggleShowDesktop();
                 return 0;
@@ -621,6 +626,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }
             }
             if (PtInRect(&p->layout.clock, pt)) {
+                if (downKey != PressClock) { p->clockPressed = false; InvalidateRect(w, nullptr, FALSE); return 0; }
                 p->clockPressed = false;
                 p->clockTipOff = true;
                 p->tip.hideNow();
@@ -629,16 +635,20 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 openFlyoutAt(w, L"NotNowQuick.exe", L"--center", FlyoutClock);
                 return 0;
             }
-            if (PtInRect(&p->layout.logo, pt)) command(host, Launch);
+            if (PtInRect(&p->layout.logo, pt)) { if (downLogo) command(host, Launch); return 0; }
             for (size_t i = 0; i < p->layout.spaces.size(); ++i)
-                if (PtInRect(&p->layout.spaces[i], pt)) command(host, Workspace + (int)i);
+                if (PtInRect(&p->layout.spaces[i], pt)) { if (downKey == PressSpace + (int)i) command(host, Workspace + (int)i); return 0; }
             return 0;
         }
         case WM_MOUSEWHEEL: {
             if (ribbonMode && tiled) // up: the window to the left, down: the one to the right
                 command(host, GET_WHEEL_DELTA_WPARAM(a) > 0 ? FocusPrevious : FocusNext);
-            else if (wheelSwitch)
-                command(host, Workspace + (current + spaces + (GET_WHEEL_DELTA_WPARAM(a) > 0 ? -1 : 1)) % spaces);
+            else if (wheelSwitch && !editing) { // a touchpad sends many small deltas: one desktop step per notch (120), the rest is kept
+                p->wheelAccum += GET_WHEEL_DELTA_WPARAM(a);
+                int steps = p->wheelAccum / WHEEL_DELTA;
+                p->wheelAccum -= steps * WHEEL_DELTA;
+                if (steps) command(host, Workspace + (current + spaces + (steps > 0 ? -1 : 1)) % spaces);
+            }
             return 0;
         }
         case WM_DESTROY:

@@ -21,7 +21,6 @@ Disconnect	Koppla från
 Connect	Anslut
 Could not change its settings file	Det gick inte att ändra inställningsfilen
 Codex asks once to trust the hooks: confirm in /hooks	Codex frågar en gång om hookarna ska betros: bekräfta i /hooks
-Works for sessions started from now on	Gäller sessioner som startas från och med nu
 NotNow Shell — AI agents	NotNow Shell — AI-agenter
 now	nu
  min	 min
@@ -170,8 +169,6 @@ Remove from the list	Ta bort från listan
 Add application…	Lägg till program…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell avslutades oväntat flera gånger i rad. Starta i felsäkert läge (inga tangentbords- eller musbrytare, Utforskarens aktivitetsfält lämnas orört, ingen tiling)? Felsäkert läge startar automatiskt om 10 sekunder.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Utforskaren körs fortfarande. Använd förhandsvisningsläget eller starta --shell efter inloggning med NotNow Shell som skal.
-Module failed to start: 	Modulen kunde inte startas:
-. Check that the matching DLL is beside NotNow.exe.	. Kontrollera att rätt DLL ligger bredvid NotNow.exe.
 No microphone found	Ingen mikrofon hittades
 Sound	Ljud
 Input	Indata
@@ -363,12 +360,7 @@ More	Mer
 Cancel	Avbryt
 TILE	TILE
 FREE	FRI
-Ln	Spr
 Net	Nät
-Spd	Hast
-Vol	Vol
-Bat	Bat
-Qck	Snb
 CPU	CPU
 Could not save	Kunde inte spara
 Pictures	Bilder
@@ -1310,3 +1302,27 @@ Nothing missed.	Inget missat.
  more — Windows mixer	 fler — Windows mixer
 Previous	Föregående
 Customize	Anpassa
+Lang	Språk
+Speed	Hastighet
+Quick	Snabb
+Agents	Agenter
+Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+Custom agent 	Custom agent 
+Copied to the clipboard	Copied to the clipboard
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Division by zero	Division by zero
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes

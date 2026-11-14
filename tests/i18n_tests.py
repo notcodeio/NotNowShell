@@ -112,6 +112,28 @@ def test_i18n():
     return all_passed
 
 
+def test_code_keys():
+    """Every tr::pick(en, ru) pair found in src/ (tools/i18n/extract.py) is a key of lang/_keys.tsv: a new string that nobody
+    added to the language files shows untranslated."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('i18n_extract', ROOT / 'tools' / 'i18n' / 'extract.py')
+    extract = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(extract)
+    listed = set()
+    with open(KEYS_FILE, 'r', encoding='utf-8') as f:
+        for line in f:
+            line = line.rstrip(chr(13) + chr(10))
+            if line and not line.startswith('#'):
+                listed.add(line.split(chr(9))[0])
+    missing = [k for k in extract.collect() if extract.esc(k) not in listed]
+    if missing:
+        print(f"FAIL: {len(missing)} strings of the code are not in lang/_keys.tsv (python tools/i18n/extract.py, then every lang/*.txt); first: {repr(missing[0])}", file=sys.stderr)
+        return False
+    print("OK: every string of the code is in lang/_keys.tsv")
+    return True
+
+
 if __name__ == '__main__':
     ok = test_i18n()
+    ok = test_code_keys() and ok
     sys.exit(0 if ok else 1)

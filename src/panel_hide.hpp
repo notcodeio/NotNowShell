@@ -166,6 +166,9 @@ static void autoHideTick(Panel* p) {
     POINT local{pt.x-actual.left,pt.y-actual.top};
     in.pointerOverPanel = pointer && IsWindowVisible(p->w) && PtInRect(&p->layout.bar, local) != 0;
     in.winHeld = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+    if (in.winHeld) // Win with another key (Win+Shift+S, Win+arrows) is a chord, not a request for the panel
+        for (int vk = 0x08; vk < 0xFF; ++vk)
+            if (vk != VK_LWIN && vk != VK_RWIN && (GetAsyncKeyState(vk) & 0x8000)) { in.winHeld = false; break; }
     in.popupOpen = ourPopupInFront();
     in.gameInFront = gameFront && fullscreen;
     p->hideWanted = autohide::wantsHidden(in);

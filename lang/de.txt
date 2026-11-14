@@ -21,7 +21,6 @@ Disconnect	Trennen
 Connect	Verbinden
 Could not change its settings file	Einstellungsdatei konnte nicht geändert werden
 Codex asks once to trust the hooks: confirm in /hooks	Codex fragt einmal nach Vertrauen für die Hooks: in /hooks bestätigen
-Works for sessions started from now on	Gilt für ab jetzt gestartete Sitzungen
 NotNow Shell — AI agents	NotNow Shell — KI-Agenten
 now	jetzt
  min	 Min.
@@ -170,8 +169,6 @@ Remove from the list	Aus Liste entfernen
 Add application…	App hinzufügen…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell wurde mehrfach hintereinander unerwartet beendet. Im abgesicherten Modus starten (keine Tastatur- und Maus-Hooks, Taskleiste des Explorers bleibt unverändert, keine Kachelung)? Der abgesicherte Modus startet in 10 Sekunden automatisch.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Der Explorer läuft noch. Verwenden Sie den Vorschaumodus oder starten Sie --shell nach der Anmeldung mit NotNow Shell als Shell.
-Module failed to start: 	Modul konnte nicht gestartet werden:
-. Check that the matching DLL is beside NotNow.exe.	. Prüfen Sie, ob die passende DLL neben NotNow.exe liegt.
 No microphone found	Kein Mikrofon gefunden
 Sound	Sound
 Input	Eingabe
@@ -363,12 +360,7 @@ More	Mehr
 Cancel	Abbrechen
 TILE	KACH
 FREE	FREI
-Ln	Spr
 Net	Netz
-Spd	Geschw
-Vol	Laut
-Bat	Akku
-Qck	Schn
 CPU	CPU
 Could not save	Konnte nicht gespeichert werden
 Pictures	Bilder
@@ -1310,3 +1302,27 @@ Nothing missed.	Nichts verpasst.
  more — Windows mixer	 weitere — Windows-Mixer
 Previous	Zurück
 Customize	Anpassen
+Lang	Sprache
+Speed	Tempo
+Quick	Schnell
+Agents	Agenten
+Works for new sessions. Before uninstalling NotNow, press Remove.	Gilt für neue Sitzungen. Vor dem Deinstallieren von NotNow „Entfernen“ wählen.
+The panel editor needs graphics acceleration, which is not available on this computer right now.	Der Leisteneditor braucht Grafikbeschleunigung, die auf diesem Computer gerade nicht verfügbar ist.
+Editing cancelled: the screens changed	Bearbeitung abgebrochen: Die Bildschirme haben sich geändert
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell konnte den Einstellungsordner nicht öffnen. Prüfen Sie, ob Ihr Benutzerordner beschreibbar ist, und starten Sie die App erneut.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell konnte einen seiner Teile nicht starten. Installieren Sie die App neu; hilft das nicht, wenden Sie sich an den Support.
+Custom agent 	Custom agent 
+Copied to the clipboard	Copied to the clipboard
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Division by zero	Division by zero
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes

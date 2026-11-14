@@ -52,7 +52,7 @@ static bool saveResult(bool ok) {
     }
     return ok;
 }
-[[maybe_unused]] static bool saveOrder() {
+static bool saveOrder() {
     auto text = panel::formatOrder(blockOrder);
     bool plain = blockOrder == panel::defaultOrder();
     return saveResult(writeConfigValue(host.config, L"appearance", L"panelOrder", plain ? nullptr : text.c_str()));
@@ -388,8 +388,8 @@ static bool editChar(wchar_t c) {
 // The widgets beside the tray as chips inside the tray frame while editing (the tray window itself is hidden then): drag a chip along the row to
 // change the order of the widgets. Horizontal bars only.
 static const wchar_t* widgetLabel(const std::wstring& name) {
-    static const wchar_t* ru[8] = {L"Яз", L"Сет", L"Скор", L"Звук", L"Бат", L"Быс", L"ЦП", L"ИИ"};
-    static const wchar_t* en[8] = {L"Ln", L"Net", L"Spd", L"Vol", L"Bat", L"Qck", L"CPU", L"AI"};
+    static const wchar_t* ru[8] = {L"Язык", L"Сеть", L"Скор.", L"Звук", L"Заряд", L"Быстр.", L"ЦП", L"Агент"};
+    static const wchar_t* en[8] = {L"Lang", L"Net", L"Speed", L"Sound", L"Battery", L"Quick", L"CPU", L"Agents"};
     for(int i=0;i<8;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
     return L"?";
 }
@@ -443,7 +443,7 @@ static bool finishEditing() {
     // The shape keys are written only when the draft changed them, so an untouched INI stays as it was.
     bool lengthChanged=lengthContent!=editOriginal.lengthContent || lengthPercent!=editOriginal.lengthPercent;
     bool ok=tx.begin() && (blockOrder==panel::defaultOrder() ? tx.remove(L"appearance",L"panelOrder") : tx.write(L"appearance",L"panelOrder",text)) &&
-            tx.write(L"appearance",L"panelHeight",std::to_wstring(panelHeight)) &&
+            (panelHeight==editOriginal.height || tx.write(L"appearance",L"panelHeight",std::to_wstring(panelHeight))) &&
             (partsHidden==editOriginal.hidden || (partsHidden ? tx.write(L"appearance",L"panelHidden",panel::formatMask(partsHidden)) : tx.remove(L"appearance",L"panelHidden"))) &&
             (!lengthChanged || (tx.write(L"appearance",L"panelLength",lengthContent ? L"content" : lengthPercent<100 ? L"percent" : L"full") &&
                                 (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
@@ -689,6 +689,16 @@ static void editorShow() {
     editorCard.show(device, style, editorValues(), bar, side, actions);
 }
 static void cancelForDisplayChange() { if(editing)setEditing(false); }
+// The screens changed while the bar was being edited: the draft is dropped (the bars are rebuilt) and the user is told, not left guessing.
+static void noticeEditCancelled() {
+    if(panels.empty())return;
+    auto p=panels.front();
+    RECT anchor; GetWindowRect(p->w,&anchor);
+    ui::Style style; style.init(host.config,p->dpi);
+    auto side=panel::isVertical(edge) ? (edge==panel::Edge::Left?ui::TipSide::Right:ui::TipSide::Left)
+                                     : (edge==panel::Edge::Bottom?ui::TipSide::Above:ui::TipSide::Below);
+    p->saveNotice.notice(device,style,tr::pick(L"Editing cancelled: the screens changed",L"Правка отменена: изменились экраны"),anchor,side,6000);
+}
 static bool editKey(HWND,WPARAM key,bool ctrl,bool shift) {
     if(!editing)return false;
     if(logoTyping) { // the keys belong to the word of the logo
