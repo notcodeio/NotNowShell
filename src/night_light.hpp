@@ -175,6 +175,32 @@ inline void mark(bool held) {
     HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
 }
+// The helper is one per user, but every NotNow that asks for a light has its own settings file (the owner's, a test copy, a
+// second core). The asker writes its file's path here before it wakes the helper, and the helper reads the settings from that
+// file: the latest asker is obeyed. (A helper that kept the file it was started with ignored the owner's switch off while a
+// test instance's copy still said on.)
+inline std::wstring configNotePath() {
+    auto path = markerPath();
+    return path.substr(0, path.find_last_of(L'\\')) + L"\\night-config.txt";
+}
+inline void noteConfig(const wchar_t* config) {
+    auto path = configNotePath();
+    CreateDirectoryW(path.substr(0, path.find_last_of(L'\\')).c_str(), nullptr);
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    WriteFile(file, config, (DWORD)(wcslen(config) * sizeof(wchar_t)), &written, nullptr);
+    CloseHandle(file);
+}
+inline std::wstring notedConfig() {
+    HANDLE file = CreateFileW(configNotePath().c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return L"";
+    wchar_t text[2048]{};
+    DWORD got = 0;
+    ReadFile(file, text, sizeof(text) - sizeof(wchar_t), &got, nullptr);
+    CloseHandle(file);
+    return text;
+}
 inline HWND helper() { return FindWindowExW(HWND_MESSAGE, nullptr, HelperClass, nullptr); }
 // The whole-desktop light is on (a monitor could not be warmed by itself): the Display page says so in that monitor's row.
 inline bool wholeDesktop() {
@@ -194,6 +220,7 @@ inline std::wstring pathOfThisModule() {
 // Starts the helper, or wakes the running one, or lets it end. `on`: a night light or a colour filter is wanted (the helper
 // lives while any is on). Returns false only when the helper could not be started.
 inline bool apply(const wchar_t* config, bool on) {
+    noteConfig(config);
     HWND running = helper();
     if (running) { // it reads the settings itself and glides out when nothing is wanted any more
         PostMessageW(running, ReloadMessage, 0, 0);
@@ -310,6 +337,8 @@ struct Hold {
     }
     // Reads the settings and starts the glide to them. With nothing wanted the helper ends when the picture is plain again.
     void read(HWND window) {
+        auto noted = notedConfig(); // the settings of whoever asked last
+        if (!noted.empty()) config = noted;
         Wanted w = wanted(config.c_str());
         auto screens = screensOf(config.c_str());
         // Displays that are gone are forgotten; a new one starts from the straight ramp.
@@ -415,6 +444,7 @@ inline LRESULT CALLBACK holdProc(HWND w, UINT m, WPARAM a, LPARAM b) {
 // Runs until no light and no filter is wanted. Exit code 0 = ran, 1 = nothing to do or no window.
 inline int runHold(const wchar_t* config) {
     if (helper()) return 0; // one helper per user
+    noteConfig(config);     // started by hand with a file: that file is the one to obey
     if (!wanted(config).any()) { // started only to clean up after a helper that was killed with a ramp set
         if (markerSet()) {
             const float plain[3]{1, 1, 1};

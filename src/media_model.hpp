@@ -44,6 +44,9 @@ inline std::wstring prettyApp(std::wstring id) {
     if (auto slash = id.find_last_of(L"\\/"); slash != std::wstring::npos) id = id.substr(slash + 1);
     if (id.size() > 4 && !_wcsicmp(id.c_str() + id.size() - 4, L".exe")) id.resize(id.size() - 4);
     if (auto dot = id.find_last_of(L'.'); dot != std::wstring::npos && dot + 1 < id.size()) id = id.substr(dot + 1);
+    // An id that is only a hash (Windows hands out "308046B0AF4A39CB" for some apps) is no name: show nothing.
+    if (id.size() >= 8 && std::all_of(id.begin(), id.end(), [](wchar_t c) { return (c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'F') || (c >= L'a' && c <= L'f'); }))
+        return L"";
     if (!_wcsicmp(id.c_str(), L"msedge")) return L"Edge";
     if (!_wcsicmp(id.c_str(), L"vlc")) return L"VLC";
     if (!id.empty()) id[0] = (wchar_t)std::towupper(id[0]);
