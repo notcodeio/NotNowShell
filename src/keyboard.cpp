@@ -9,6 +9,7 @@
 #include "config_transaction.hpp"
 #include "crash_handler.hpp"
 #include "keyboard_model.hpp"
+#include "uipi.hpp"
 // The on-screen keyboard (the "Keyboard" tile of quick settings, `NotNowKeys.exe`): replaces osk.exe. A card with the five rows of
 // keyboard_model.hpp, RU and EN, one-shot Shift/Ctrl/Alt/Win, Caps, hold-to-repeat on Backspace and the arrows. The window never takes
 // the focus (WS_EX_NOACTIVATE, MA_NOACTIVATE): every key goes to the program the user was typing in, as SendInput. It opens at the bottom
@@ -31,6 +32,9 @@ static int dpi = 96, panelWidth = 0, panelHeight = 0;
 static bool closing = false, moving = false, minimized = false;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static osk::State state;
+static osk::Latin latin;            // the characters of the Windows layout behind the "EN" chip (filled by loadLatin)
+static std::wstring latinName = L"EN"; // what that chip says: EN, DE, FR...
+static bool adminNote = false;      // the program in front runs as administrator: Windows blocks our keys
 static ui::Press press;
 static int px(int n) { return MulDiv(n, dpi, 96); }
 // The keyboard scales as a whole (keys, text, header): `zoom` is the width against the default width, the shape never changes.
@@ -61,13 +65,64 @@ static void startClose() {
     closingAt = nowMs();
     wake();
 }
+// A Latin layout for the second chip: the layout of the program in front, else any installed Latin one (a Russian one cannot be it).
+// The letters and the physical keys of its 47 positions are read with ToUnicodeEx, so German, French, Spanish... show their own keys.
+static bool latinFrom(HKL layout, osk::Latin& out) {
+    static const int firsts[4] = {0x29, 0x10, 0x1E, 0x2C}, counts[4] = {13, 13, 11, 10};
+    auto scanAt = [&](int row, int i) { return row == 0 ? (i == 0 ? 0x29 : 1 + i) : row == 1 ? (i < 12 ? 0x10 + i : 0x2B) : firsts[row] + i; };
+    bool latinLetters = false;
+    out = osk::Latin{};
+    for (int row = 0; row < 4; ++row)
+        for (int i = 0; i < counts[row]; ++i) {
+            UINT scan = (UINT)scanAt(row, i);
+            UINT vk = MapVirtualKeyExW(scan, MAPVK_VSC_TO_VK, layout);
+            out.vk[row][i] = (WORD)vk;
+            for (int shifted = 0; shifted < 2; ++shifted) {
+                BYTE state[256]{};
+                if (shifted) state[VK_SHIFT] = 0x80;
+                wchar_t text[8]{};
+                int got = vk ? ToUnicodeEx(vk, scan, state, text, 8, 4, layout) : 0;
+                if (got < 0) { // a dead key: read again to clear it, keep the US character
+                    ToUnicodeEx(vk, scan, state, text, 8, 4, layout);
+                    got = 0;
+                }
+                wchar_t ch = got == 1 && text[0] >= 32 ? text[0] : 0;
+                (shifted ? out.shifted : out.base)[row][i] = ch;
+                if (row >= 1 && row <= 3 && !shifted && ch && ch < 0x250 && iswalpha(ch)) latinLetters = true;
+            }
+        }
+    out.valid = latinLetters;
+    return latinLetters;
+}
+static void loadLatin() {
+    HWND front = GetForegroundWindow();
+    DWORD thread = front ? GetWindowThreadProcessId(front, nullptr) : 0;
+    std::vector<HKL> candidates{GetKeyboardLayout(thread)};
+    HKL list[32];
+    int n = GetKeyboardLayoutList(32, list);
+    for (int i = 0; i < n; ++i) candidates.push_back(list[i]);
+    latin = osk::Latin{};
+    latinName = L"EN";
+    for (HKL layout : candidates) {
+        osk::Latin found;
+        if (!latinFrom(layout, found)) continue;
+        latin = found;
+        wchar_t code[16]{};
+        if (GetLocaleInfoW(LOWORD((UINT_PTR)layout), LOCALE_SISO639LANGNAME, code, 16) && code[0]) {
+            latinName = code;
+            for (auto& c : latinName) c = (wchar_t)towupper(c);
+        }
+        break;
+    }
+    state.latin = latin.valid ? &latin : nullptr;
+}
 static void relayout() {
     keys.clear();
     int rowWidth = panelWidth - 2 * sc(Pad);
     int g = sc(Gap);
     double unit = (rowWidth - (osk::Columns - 1) * (double)g) / osk::Columns;
     int top = sc(Pad + HeaderH + HeaderGap);
-    auto rows = osk::grid(state.lang);
+    auto rows = osk::grid(state.lang, state.latin);
     for (int r = 0; r < (int)rows.size(); ++r) {
         int y = top + r * (sc(KeyH) + g);
         for (auto& cell : rows[r]) {
@@ -82,7 +137,7 @@ static void relayout() {
         }
     }
     hot.assign(keys.size(), 0.f);
-    panelHeight = top + 5 * sc(KeyH) + 4 * g + sc(Pad);
+    panelHeight = top + (int)rows.size() * sc(KeyH) + ((int)rows.size() - 1) * g + sc(Pad);
 }
 struct Header {
     RECT ru, en, minimize, close;
@@ -130,7 +185,13 @@ static void send(const std::vector<osk::Stroke>& strokes) {
         }
         input.push_back(in);
     }
-    if (!input.empty()) SendInput((UINT)input.size(), input.data(), sizeof(INPUT));
+    if (input.empty()) return;
+    bool blocked = uipi::blocksInput(GetForegroundWindow()); // a program run as administrator ignores our keys: say so in the title
+    if (blocked != adminNote) {
+        adminNote = blocked;
+        InvalidateRect(window, nullptr, FALSE);
+    }
+    if (!blocked) SendInput((UINT)input.size(), input.data(), sizeof(INPUT));
 }
 static void tap(int index) {
     if (index < 0 || index >= (int)keys.size()) return;
@@ -182,12 +243,15 @@ static void drawContent(ID2D1RenderTarget* rt) {
         render::release(brush);
     }
     RECT title{sc(Pad + 28), sc(Pad), sc(Pad + 200), sc(Pad + HeaderH)};
-    c.text(tr::pick(L"Keyboard", L"Клавиатура"), title, 14.f * (float)zoom, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent());
+    if (adminNote)
+        c.text(tr::pick(L"Admin window: keys are blocked", L"Окно от администратора: клавиши заблокированы"), RECT{title.left, title.top, title.right + sc(100), title.bottom}, 12.f * (float)zoom,
+               DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(style.warning));
+    else c.text(tr::pick(L"Keyboard", L"Клавиатура"), title, 14.f * (float)zoom, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent());
     // RU | EN
     auto h = header();
     RECT group{h.ru.left - sc(3), h.ru.top - sc(3), h.en.right + sc(3), h.en.bottom + sc(3)};
     c.fill(render::rect(group), ui::radius::Button + 1, c.fg(.06f));
-    for (auto [r, id, lang, name] : {std::make_tuple(h.ru, (int)Ru, osk::Lang::Ru, L"RU"), std::make_tuple(h.en, (int)En, osk::Lang::En, L"EN")}) {
+    for (auto [r, id, lang, name] : {std::make_tuple(h.ru, (int)Ru, osk::Lang::Ru, L"RU"), std::make_tuple(h.en, (int)En, osk::Lang::En, latinName.c_str())}) {
         bool on = state.lang == lang;
         auto box = ui::pressedBox(render::rect(r), press.of(id), s);
         if (on) c.fill(box, ui::radius::Button, c.accent(.22f));
@@ -399,7 +463,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (GetCapture() == w) ReleaseCapture();
             if (t == None || t < (int)keys.size() || released != t) { wake(); return 0; } // a key acted when it went down
             if (t == Ru) setLanguage(osk::Lang::Ru);
-            else if (t == En) setLanguage(osk::Lang::En);
+            else if (t == En) {
+                loadLatin(); // the layout in front may have changed since the keyboard opened
+                state.lang == osk::Lang::En ? relayout() : setLanguage(osk::Lang::En);
+            }
             else if (t == Minimize) minimizeWindow();
             else if (t == Close) startClose();
             wake();
@@ -488,6 +555,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     baseDp = std::clamp(MulDiv((int)(work.rcWork.right - work.rcWork.left), 96, dpi) / 2, 760, 1000);
     zoom = 1.0;
     panelWidth = px(baseDp);
+    loadLatin();
     relayout();
     baseHeight = panelHeight; // the shape every size keeps
     // The size the user gave it last time (percent of the default width), never wider than the screen.

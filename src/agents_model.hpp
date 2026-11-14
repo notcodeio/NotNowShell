@@ -490,16 +490,29 @@ inline const char* stateName(State s) {
     return s == State::Working ? "working" : s == State::Waiting ? "waiting" : s == State::Done ? "done" : "idle";
 }
 // One record per session, lines of UTF-8: state, project folder, the window as a number, the time of the last event (Windows
-// file time); then (newer records) the agent id, a short line of what it does or asks, and when the current state began.
+// file time); then (newer records) the agent id, a legacy line that is always empty (older versions wrote a command or the start
+// of a prompt there: it is never read), and when the current state began; then the name of the tool in use, the pid of the agent
+// process and its start time (to notice an agent that died). NotNow never stores the text of prompts, commands or file names.
 struct Record {
     State state = State::Idle;
     std::string folder;            // the working folder of the session (UTF-8)
     unsigned long long window = 0; // the window the prompt was typed in (0 = not known)
     unsigned long long time = 0;   // file time of the last event
     std::string agent = "claude";
-    std::string detail;            // "Edits shelf.cpp", the question it asks; one line
+    std::string detail;            // the tool in use ("Bash", "Edit"): a name only, see toolName
     unsigned long long since = 0;  // file time the current state began
+    unsigned long long pid = 0;    // the agent process (0 = not known) and when it started: a dead process ends the session
+    unsigned long long pidStarted = 0;
+    bool quiet = false;            // not stored: "working" but silent for QuietAfter (set when the records are read)
 };
+// A tool name and nothing else: letters, digits, '_', '-', '.' (so "Bash", "Edit", "mcp__github__create_issue"); anything with
+// other characters (a sentence, a path, a command) is not a tool name and gives "".
+inline std::string toolName(const std::string& s) {
+    if (s.empty() || s.size() > 64) return "";
+    for (unsigned char c : s)
+        if (!(isalnum(c) && c < 128) && c != '_' && c != '-' && c != '.') return "";
+    return s;
+}
 inline std::string oneLine(std::string s, size_t limit = 140) {
     for (auto& c : s)
         if (c == '\n' || c == '\r' || c == '\t') c = ' ';
@@ -514,7 +527,7 @@ inline std::string oneLine(std::string s, size_t limit = 140) {
 }
 inline std::string format(const Record& r) {
     return std::string(stateName(r.state)) + "\n" + r.folder + "\n" + std::to_string(r.window) + "\n" + std::to_string(r.time) + "\n" + r.agent + "\n" +
-           oneLine(r.detail) + "\n" + std::to_string(r.since) + "\n";
+           "\n" + std::to_string(r.since) + "\n" + toolName(r.detail) + "\n" + std::to_string(r.pid) + "\n" + std::to_string(r.pidStarted) + "\n";
 }
 inline bool parseRecord(const std::string& text, Record& r) {
     std::vector<std::string> lines;
@@ -532,9 +545,11 @@ inline bool parseRecord(const std::string& text, Record& r) {
     r.window = strtoull(lines[2].c_str(), nullptr, 10);
     r.time = strtoull(lines[3].c_str(), nullptr, 10);
     r.agent = lines.size() > 4 && !lines[4].empty() ? lines[4] : "claude";
-    r.detail = lines.size() > 5 ? lines[5] : "";
+    r.detail = lines.size() > 7 ? toolName(lines[7]) : ""; // line 5 is never read: older versions kept prompt and command text there
     r.since = lines.size() > 6 ? strtoull(lines[6].c_str(), nullptr, 10) : r.time;
     if (!r.since) r.since = r.time;
+    r.pid = lines.size() > 8 ? strtoull(lines[8].c_str(), nullptr, 10) : 0;
+    r.pidStarted = lines.size() > 9 ? strtoull(lines[9].c_str(), nullptr, 10) : 0;
     return true;
 }
 // A safe file name for a session id (UUIDs; anything else is reduced to letters, digits, '-' and '_').
@@ -555,7 +570,8 @@ inline State next(State before, State incoming, const std::string& notificationT
     }
     return incoming;
 }
-// What one event says about the session, whatever agent sent it: the session id, the folder, and a line for the card.
+// What one event says about the session, whatever agent sent it: the session id, the folder and the tool name. The message is
+// only read for its meaning (an idle reminder) and never stored.
 struct EventInfo {
     std::string session, folder, eventName, detail, notificationType, message;
 };
@@ -565,29 +581,6 @@ inline std::string lastPart(const std::string& path) {
     auto slash = path.find_last_of("\\/", end);
     size_t from = slash == std::string::npos ? 0 : slash + 1;
     return path.substr(from, end - from + 1);
-}
-// A short description of a tool call: "Edit shelf.cpp", "Bash: npm test".
-inline std::string toolLine(const std::string& tool, const Json* input) {
-    if (tool.empty()) return "";
-    std::string what;
-    if (input && input->type == Json::Object) {
-        for (auto key : {"file_path", "path", "notebook_path", "AbsolutePath", "TargetFile", "file"}) {
-            auto v = text(*input, key);
-            if (!v.empty()) {
-                what = lastPart(v);
-                break;
-            }
-        }
-        if (what.empty())
-            for (auto key : {"command", "CommandLine", "cmd", "pattern", "query", "url", "description"}) {
-                auto v = text(*input, key);
-                if (!v.empty()) {
-                    what = v;
-                    break;
-                }
-            }
-    }
-    return oneLine(what.empty() ? tool : tool + ": " + what, 90);
 }
 inline EventInfo eventInfo(const Json& event, const AgentSpec& spec) {
     EventInfo info;
@@ -601,11 +594,9 @@ inline EventInfo eventInfo(const Json& event, const AgentSpec& spec) {
     info.notificationType = text(event, "notification_type");
     info.message = text(event, "message");
     if (spec.agent == Agent::Antigravity) {
-        if (auto call = event.find("toolCall"); call && call->type == Json::Object) info.detail = toolLine(text(*call, "name"), call->find("args"));
+        if (auto call = event.find("toolCall"); call && call->type == Json::Object) info.detail = toolName(text(*call, "name"));
     } else
-        info.detail = toolLine(text(event, "tool_name"), event.find("tool_input"));
-    if (info.detail.empty() && !info.message.empty()) info.detail = oneLine(info.message, 120);
-    if (info.detail.empty() && !text(event, "prompt").empty()) info.detail = oneLine(text(event, "prompt"), 90);
+        info.detail = toolName(text(event, "tool_name"));
     return info;
 }
 // The last part of a folder path ("C:\dev\Shop" -> "Shop").
@@ -725,4 +716,7 @@ inline std::wstring durationText(unsigned long long from, unsigned long long now
 // A record not touched for this long is a session that ended without saying so (a closed terminal): 12 hours in file time.
 constexpr unsigned long long StaleAfter = 12ull * 3600 * 10000000;
 inline bool stale(const Record& r, unsigned long long now) { return r.time && now > r.time && now - r.time > StaleAfter; }
+// "Working" with no event for this long (Esc in Claude Code sends no "Stop"; a hung agent sends nothing): shown as silent, not as working.
+constexpr unsigned long long QuietAfter = 30ull * 60 * 10000000;
+inline bool quiet(const Record& r, unsigned long long now) { return r.state == State::Working && r.time && now > r.time && now - r.time > QuietAfter; }
 } // namespace agents

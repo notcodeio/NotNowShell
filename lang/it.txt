@@ -886,7 +886,7 @@ Windows of every desktop	Finestre di tutti i desktop
 Window thumbnail on hover	Anteprima della finestra al passaggio del mouse
 The middle mouse button closes a window	Il pulsante centrale del mouse chiude la finestra
 Show desktop button in the corner	Pulsante Mostra desktop nell'angolo
-AI agents: what Claude Code is doing	Agenti IA: cosa sta facendo Claude Code
+AI agents: what your assistants are doing	Agenti IA: cosa fanno i tuoi assistenti
 File shelf at the screen edge	Mensola file al bordo dello schermo
 Tray icons in a drawer	Icone di notifica in un cassetto
 12-hour time (AM / PM)	Formato 12 ore (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Una piccola scheda con gli interruttori più usati: Wi-Fi, Bluetooth, luce notturna, non disturbare e tastiera su schermo. Il centro notifiche conserva le ultime notifiche.
 Settings → Laboratory	Impostazioni → Laboratorio
 Clipboard history (turn it on in Laboratory)	Cronologia degli appunti (si attiva in Laboratorio)
+No news for a while	Nessuna novità da un po'
+Clipboard history is off	La cronologia degli appunti è disattivata
+Turn it on in Settings → Laboratory	Attivala in Impostazioni → Laboratorio
+Admin window: press Ctrl+V	Finestra amministratore: premi Ctrl+V
+Admin window: keys are blocked	Finestra amministratore: tasti bloccati
+Could not write the file: check free space and access	Impossibile scrivere il file: controlla lo spazio libero e l'accesso
+The shelf clears when NotNow closes	Il ripiano si svuota alla chiusura di NotNow

@@ -886,7 +886,7 @@ Windows of every desktop	Okna ze wszystkich pulpitów
 Window thumbnail on hover	Miniatura okna po wskazaniu
 The middle mouse button closes a window	Środkowy przycisk myszy zamyka okno
 Show desktop button in the corner	Przycisk pokazywania pulpitu w rogu
-AI agents: what Claude Code is doing	Agenci SI: czym zajmuje się Claude Code
+AI agents: what your assistants are doing	Agenci SI: czym zajmują się Twoi pomocnicy
 File shelf at the screen edge	Półka na pliki przy krawędzi ekranu
 Tray icons in a drawer	Ukryj ikony w szufladzie
 12-hour time (AM / PM)	Format 12-godzinny (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Mała karta z często używanymi przełącznikami: Wi-Fi, Bluetooth, światło nocne, nie przeszkadzać i klawiatura ekranowa. Centrum powiadomień przechowuje ostatnie powiadomienia.
 Settings → Laboratory	Ustawienia → Laboratorium
 Clipboard history (turn it on in Laboratory)	Historia schowka (włącz w Laboratorium)
+No news for a while	Od dawna bez wieści
+Clipboard history is off	Historia schowka jest wyłączona
+Turn it on in Settings → Laboratory	Włącz ją w Ustawienia → Laboratorium
+Admin window: press Ctrl+V	Okno administratora: naciśnij Ctrl+V
+Admin window: keys are blocked	Okno administratora: klawisze zablokowane
+Could not write the file: check free space and access	Nie można zapisać pliku: sprawdź wolne miejsce i dostęp
+The shelf clears when NotNow closes	Półka opróżnia się po zamknięciu NotNow

@@ -886,7 +886,7 @@ Windows of every desktop	Vensters van alle bureaubladen
 Window thumbnail on hover	Vensterminiatuur bij aanwijzen
 The middle mouse button closes a window	Middelste muisknop sluit een venster
 Show desktop button in the corner	Knop Bureaublad weergeven in de hoek
-AI agents: what Claude Code is doing	AI-agents: wat Claude Code doet
+AI agents: what your assistants are doing	AI-agents: wat uw assistenten doen
 File shelf at the screen edge	Bestandenplank aan de schermrand
 Tray icons in a drawer	Systeemvakpictogrammen in een lade
 12-hour time (AM / PM)	12-uurs tijdnotatie (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Een kleine kaart met vaak gebruikte schakelaars: Wi-Fi, Bluetooth, nachtlampje, niet storen en schermtoetsenbord. Het meldingencentrum bewaart je laatste meldingen.
 Settings → Laboratory	Instellingen → Lab
 Clipboard history (turn it on in Laboratory)	Klembordgeschiedenis (aanzetten in Lab)
+No news for a while	Al een tijd niets gehoord
+Clipboard history is off	Klembordgeschiedenis staat uit
+Turn it on in Settings → Laboratory	Zet aan via Instellingen → Lab
+Admin window: press Ctrl+V	Beheerdervenster: druk op Ctrl+V
+Admin window: keys are blocked	Beheerdervenster: toetsen geblokkeerd
+Could not write the file: check free space and access	Bestand schrijven mislukt: controleer vrije ruimte en toegang
+The shelf clears when NotNow closes	De plank wordt leeggemaakt als NotNow sluit

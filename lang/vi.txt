@@ -886,7 +886,7 @@ Windows of every desktop	Cửa sổ của mọi màn hình nền
 Window thumbnail on hover	Hình thu nhỏ cửa sổ khi di chuột
 The middle mouse button closes a window	Nút chuột giữa đóng cửa sổ
 Show desktop button in the corner	Nút hiển thị màn hình nền ở góc
-AI agents: what Claude Code is doing	Tác nhân AI: những gì Claude Code đang làm
+AI agents: what your assistants are doing	Tác nhân AI: trợ lý của bạn đang làm gì
 File shelf at the screen edge	Kệ tệp ở mép màn hình
 Tray icons in a drawer	Biểu tượng khay trong ngăn kéo
 12-hour time (AM / PM)	Định dạng 12 giờ (SA / CH)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Một thẻ nhỏ với các công tắc dùng thường xuyên: Wi-Fi, Bluetooth, ánh sáng ban đêm, không làm phiền và bàn phím ảo. Trung tâm thông báo giữ các thông báo mới nhất.
 Settings → Laboratory	Cài đặt → Phòng thí nghiệm
 Clipboard history (turn it on in Laboratory)	Lịch sử bảng nhớ tạm (bật trong Phòng thí nghiệm)
+No news for a while	Lâu rồi chưa có phản hồi
+Clipboard history is off	Lịch sử bảng nhớ tạm đang tắt
+Turn it on in Settings → Laboratory	Bật trong Cài đặt → Phòng thí nghiệm
+Admin window: press Ctrl+V	Cửa sổ quản trị: nhấn Ctrl+V
+Admin window: keys are blocked	Cửa sổ quản trị: phím bị chặn
+Could not write the file: check free space and access	Không ghi được tệp: kiểm tra dung lượng trống và quyền truy cập
+The shelf clears when NotNow closes	Kệ sẽ được dọn khi NotNow đóng

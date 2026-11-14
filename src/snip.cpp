@@ -192,9 +192,10 @@ static bool compose(std::vector<uint32_t>& out, int& w, int& h) {
             rt->BeginDraw();
             rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
             drawMarks(rt, device.d2dFactory, marks, -(int)r.left, -(int)r.top);
-            rt->EndDraw();
-            GdiFlush();
-            memcpy(out.data(), bits, out.size() * 4);
+            if (SUCCEEDED(rt->EndDraw())) { // a failed draw leaves the marks out, not half of them
+                GdiFlush();
+                memcpy(out.data(), bits, out.size() * 4);
+            }
         }
         render::release(rt);
         SelectObject(memory, old);
@@ -305,10 +306,17 @@ static bool saveToFile(std::wstring& saved) {
     if (folder.empty() || !compose(pixels, w, h)) return false;
     SYSTEMTIME t;
     GetLocalTime(&t);
-    saved = folder + L"\\" + snip::fileName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    auto name = snip::fileName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
     std::vector<char> png;
     if (!encodePngBytes(pixels, w, h, png)) return false;
-    HANDLE file = CreateFileW(saved.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    // A second picture in the same second gets " (2)", " (3)"... instead of failing because the name is taken.
+    HANDLE file = INVALID_HANDLE_VALUE;
+    for (int n = 1; n <= 99 && file == INVALID_HANDLE_VALUE; ++n) {
+        auto unique = n == 1 ? name : name.substr(0, name.size() - 4) + L" (" + std::to_wstring(n) + L").png";
+        saved = folder + L"\\" + unique;
+        file = CreateFileW(saved.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE && GetLastError() != ERROR_FILE_EXISTS && GetLastError() != ERROR_ALREADY_EXISTS) break;
+    }
     if (file == INVALID_HANDLE_VALUE) return false;
     DWORD put = 0;
     bool ok = WriteFile(file, png.data(), (DWORD)png.size(), &put, nullptr) && put == png.size();
@@ -561,6 +569,10 @@ static rec::Format recFormat = rec::Format::Mp4;
 static std::wstring recFile;
 static ULONGLONG recStateAt = 0;
 static bool recPending = false, recHover = false, recSound = true, recMic = false; // [snip] recordSound / recordMic, read when the button is pressed
+static std::wstring leafOf(const std::wstring& path) {
+    auto cut = path.find_last_of(L'\\');
+    return cut == std::wstring::npos ? path : path.substr(cut + 1);
+}
 static std::wstring recordingFolder() {
     PWSTR videos = nullptr;
     std::wstring folder;
@@ -632,11 +644,13 @@ static void drawRec() {
             break;
         case RecState::Saving: label = tr::pick(L"Saving…", L"Сохранение…"); break;
         case RecState::Saved:
-            label = tr::pick(L"Saved", L"Сохранено");
+            label = std::wstring(tr::pick(L"Saved", L"Сохранено")) + L" · " + leafOf(recFile.substr(0, recFile.find_last_of(L'\\'))); // and where: the folder
             button = tr::pick(L"Show", L"Показать");
             break;
         case RecState::Failed:
-            label = recFormat == rec::Format::Mp4 ? tr::pick(L"No video encoder — try GIF", L"Нет видеокодека, попробуйте GIF") : tr::pick(L"Could not record", L"Не удалось записать");
+            if (recorder.why() == rec::Recorder::Why::File) label = tr::pick(L"Could not write the file: check free space and access", L"Не удалось записать файл: проверьте место и доступ");
+            else if (recFormat == rec::Format::Mp4 && recorder.why() == rec::Recorder::Why::NoEncoder) label = tr::pick(L"No video encoder — try GIF", L"Нет видеокодека, попробуйте GIF");
+            else label = tr::pick(L"Could not record", L"Не удалось записать");
             button = tr::pick(L"Close", L"Закрыть");
             break;
     }
@@ -810,8 +824,9 @@ static void act(int id) {
     } else if (id == BSave) {
         std::wstring saved;
         if (saveToFile(saved)) {
-            toast = tr::pick(L"Saved: ", L"Сохранено: ") + saved.substr(saved.find_last_of(L'\\') + 1);
-            SetTimer(overlay, SaveTimer, 1100, nullptr);
+            auto where = saved.substr(0, saved.find_last_of(L'\\'));
+            toast = tr::pick(L"Saved: ", L"Сохранено: ") + leafOf(where) + L"\\" + saved.substr(saved.find_last_of(L'\\') + 1); // the folder too
+            SetTimer(overlay, SaveTimer, 2200, nullptr);
             invalidate();
         } else {
             toast = tr::pick(L"Couldn't save the picture", L"Не удалось сохранить снимок");

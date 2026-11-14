@@ -534,8 +534,8 @@ inline bool drawOwnerButton(render::Device& device, const Style& st, const DRAWI
         ui::check(canvas, box, caption, on, state);
     else
         button(canvas, box, caption, kind, state);
-    rt->EndDraw();
+    bool drawn = SUCCEEDED(rt->EndDraw()); // a lost device: the caller draws the plain fallback instead of leaving an empty button
     render::release(rt);
-    return true;
+    return drawn;
 }
 } // namespace ui

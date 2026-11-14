@@ -420,6 +420,7 @@ class Recorder {
         wantSystem = system;
         wantMic = microphone;
         ok = true;
+        reason = 0;
         halt = false;
         frames = 0;
         began = GetTickCount64();
@@ -435,6 +436,9 @@ class Recorder {
     long long seconds() const { return (long long)((GetTickCount64() - began) / 1000); }
     bool finished() const { return done; } // the thread ended by itself (the GIF time limit, an encoder error)
     bool failed() const { return !ok; }
+    // Why it failed: nothing known, no encoder for this format, or the file could not be created or written (folder, rights, full disk).
+    enum class Why { Unknown, NoEncoder, File };
+    Why why() const { return (Why)reason.load(); }
     const std::wstring& file() const { return path; }
 
   private:
@@ -456,6 +460,14 @@ class Recorder {
         uint32_t* pixels = nullptr;
         HBITMAP dib = CreateDIBSection(screen, &info, DIB_RGB_COLORS, (void**)&pixels, nullptr, 0);
         if (!encoder || !dib || !pixels) ok = false;
+        if (!encoder) { // an encoder that will not open: is the file itself the problem?
+            HANDLE probe = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (probe == INVALID_HANDLE_VALUE) reason = (int)Why::File;
+            else {
+                CloseHandle(probe);
+                reason = (int)Why::NoEncoder;
+            }
+        }
         HGDIOBJ old = dib ? SelectObject(memory, dib) : nullptr;
         if (ok) SetStretchBltMode(memory, HALFTONE);
         LARGE_INTEGER frequency, start;
@@ -499,7 +511,7 @@ class Recorder {
             drawPointer(memory, out.w / (double)w);
             long long at = nowHns();
             // the duration of a frame is the time until the next one, known one frame late; the first frame just waits
-            if (frames > 0 && !encoder->add(previous.data(), last, at - last)) ok = false;
+            if (frames > 0 && !encoder->add(previous.data(), last, at - last)) ok = false, reason = (int)Why::File;
             previous.assign(pixels, pixels + (size_t)out.w * out.h);
             last = at;
             ++frames;
@@ -511,7 +523,7 @@ class Recorder {
             if (!encoder->add(previous.data(), last, std::max(step, at - last))) ok = false;
         }
         pumpSound(nowHns(), true);
-        if (encoder && !encoder->finish()) ok = false;
+        if (encoder && !encoder->finish()) ok = false, reason = (int)Why::File;
         if (old) SelectObject(memory, old);
         if (dib) DeleteObject(dib);
         DeleteDC(memory);
@@ -534,6 +546,7 @@ class Recorder {
     std::thread thread;
     std::atomic<bool> halt{false}, done{false};
     std::atomic<bool> ok{true};
+    std::atomic<int> reason{0};
     std::atomic<long long> frames{0};
     ULONGLONG began = 0;
     RECT region{};

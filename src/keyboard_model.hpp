@@ -1,5 +1,6 @@
 #pragma once
-// The on-screen keyboard (NotNowKeys.exe), pure part: the two layouts (RU and EN, five rows on a 60-column grid), what a key
+// The on-screen keyboard (NotNowKeys.exe), pure part: the two layouts (RU and EN, six rows on a 60-column grid: Esc, F1-F12 and
+// the Del/Home/End/PgUp/PgDn block on top; the second layout can take the letters of a Windows layout, see Latin), what a key
 // press sends and how the one-shot modifiers behave. Nothing here talks to Windows except the VK_* names; tests/keyboard_tests.hpp
 // covers it, src/keyboard.cpp draws it and calls SendInput with the strokes.
 //   - A letter or a sign is typed as the character itself (KEYEVENTF_UNICODE): the layout of the keyboard shown does not depend on
@@ -12,6 +13,13 @@
 #include <vector>
 namespace osk {
 enum class Lang { Ru, En };
+// The characters and the physical keys of a Latin Windows layout (German, French...) at the 47 character positions of the keyboard
+// (rows of 13, 13, 11 and 10 keys): the EN layout shows these instead of the US ones. keyboard.cpp fills it from the layout in use.
+struct Latin {
+    wchar_t base[4][13]{}, shifted[4][13]{};
+    WORD vk[4][13]{};
+    bool valid = false;
+};
 enum class Kind { Char, Special, Shift, Caps, Ctrl, Alt, Win };
 constexpr int Columns = 60; // every row is exactly this many grid columns wide
 struct Key {
@@ -33,6 +41,7 @@ using Row = std::vector<Cell>;
 struct State {
     bool shift = false, caps = false, ctrl = false, alt = false, win = false;
     Lang lang = Lang::Ru;
+    const Latin* latin = nullptr; // used by the EN layout when set and valid
 };
 // One input event: a virtual key, or (unicode) a character.
 struct Stroke {
@@ -67,12 +76,12 @@ inline Key modifier(Kind kind, const wchar_t* label, int span, WORD vk, bool ext
     return k;
 }
 // The five rows with their grid columns. A row of letters is laid out from the character strings, so RU and EN share the geometry.
-inline std::vector<Row> grid(Lang lang) {
+inline std::vector<Row> grid(Lang lang, const Latin* latin = nullptr) {
     static const WORD vks[4][13] = {{VK_OEM_3, '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', VK_OEM_MINUS, VK_OEM_PLUS},
                                     {'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', VK_OEM_4, VK_OEM_6, VK_OEM_5},
                                     {'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', VK_OEM_1, VK_OEM_7, 0, 0},
                                     {'Z', 'X', 'C', 'V', 'B', 'N', 'M', VK_OEM_COMMA, VK_OEM_PERIOD, VK_OEM_2, 0, 0, 0}};
-    std::vector<Row> out(5);
+    std::vector<Row> out(6);
     auto add = [&](int r, const Key& k) {
         int column = 0;
         for (auto& c : out[r]) column += c.key.span;
@@ -81,45 +90,57 @@ inline std::vector<Row> grid(Lang lang) {
     auto chars = [&](int r, int row, int span, bool lastWide) {
         auto base = rows(lang, false, row), shifted = rows(lang, true, row);
         int n = (int)wcslen(base);
+        bool own = lang == Lang::En && latin && latin->valid;
         for (int i = 0; i < n; ++i) {
             Key k;
             k.kind = Kind::Char;
             k.span = (lastWide && i == n - 1) ? 6 : span;
-            k.vk = vks[row][i];
-            k.base = base[i];
-            k.shifted = shifted[i];
+            k.vk = own && latin->vk[row][i] ? latin->vk[row][i] : vks[row][i];
+            k.base = own && latin->base[row][i] ? latin->base[row][i] : base[i];
+            k.shifted = own && latin->shifted[row][i] ? latin->shifted[row][i] : shifted[i];
             add(r, k);
         }
     };
-    chars(0, 0, 4, false);
-    add(0, special(L"Backspace", 8, VK_BACK, false, true));
-    add(1, special(L"Tab", 6, VK_TAB));
-    chars(1, 1, 4, true);
-    add(2, modifier(Kind::Caps, L"Caps", 5, VK_CAPITAL));
-    chars(2, 2, 4, false);
-    add(2, special(L"Enter", 11, VK_RETURN));
-    add(3, modifier(Kind::Shift, L"Shift", 9, VK_LSHIFT));
-    chars(3, 3, 4, false);
-    add(3, modifier(Kind::Shift, L"Shift", 11, VK_RSHIFT));
-    add(4, modifier(Kind::Ctrl, L"Ctrl", 6, VK_LCONTROL));
-    add(4, modifier(Kind::Win, L"Win", 5, VK_LWIN, true));
-    add(4, modifier(Kind::Alt, L"Alt", 5, VK_LMENU));
-    add(4, special(L"", 24, VK_SPACE));
-    add(4, modifier(Kind::Alt, L"Alt", 5, VK_RMENU, true));
-    add(4, modifier(Kind::Ctrl, L"Ctrl", 6, VK_RCONTROL, true));
-    add(4, special(L"←", 3, VK_LEFT, true, true));
+    // the top row: Esc, F1-F12 and the block that was missing for editing (Del, Home, End, PgUp, PgDn)
+    add(0, special(L"Esc", 4, VK_ESCAPE));
+    {
+        static const wchar_t* names[12] = {L"F1", L"F2", L"F3", L"F4", L"F5", L"F6", L"F7", L"F8", L"F9", L"F10", L"F11", L"F12"};
+        for (int i = 0; i < 12; ++i) add(0, special(names[i], 3, (WORD)(VK_F1 + i)));
+    }
+    add(0, special(L"Del", 4, VK_DELETE, true, true));
+    add(0, special(L"Home", 4, VK_HOME, true));
+    add(0, special(L"End", 4, VK_END, true));
+    add(0, special(L"PgUp", 4, VK_PRIOR, true, true));
+    add(0, special(L"PgDn", 4, VK_NEXT, true, true));
+    chars(1, 0, 4, false);
+    add(1, special(L"Backspace", 8, VK_BACK, false, true));
+    add(2, special(L"Tab", 6, VK_TAB));
+    chars(2, 1, 4, true);
+    add(3, modifier(Kind::Caps, L"Caps", 5, VK_CAPITAL));
+    chars(3, 2, 4, false);
+    add(3, special(L"Enter", 11, VK_RETURN));
+    add(4, modifier(Kind::Shift, L"Shift", 9, VK_LSHIFT));
+    chars(4, 3, 4, false);
+    add(4, modifier(Kind::Shift, L"Shift", 11, VK_RSHIFT));
+    add(5, modifier(Kind::Ctrl, L"Ctrl", 6, VK_LCONTROL));
+    add(5, modifier(Kind::Win, L"Win", 5, VK_LWIN, true));
+    add(5, modifier(Kind::Alt, L"Alt", 5, VK_LMENU));
+    add(5, special(L"", 24, VK_SPACE));
+    add(5, modifier(Kind::Alt, L"Alt", 5, VK_RMENU, true));
+    add(5, modifier(Kind::Ctrl, L"Ctrl", 6, VK_RCONTROL, true));
+    add(5, special(L"←", 3, VK_LEFT, true, true));
     {
         auto up = special(L"↑", 3, VK_UP, true, true), down = special(L"↓", 3, VK_DOWN, true, true);
         up.stack = 1;
         down.stack = 2;
-        add(4, up);
-        out[4].push_back({down, out[4].back().column}); // the same column, the lower half
+        add(5, up);
+        out[5].push_back({down, out[5].back().column}); // the same column, the lower half
     }
     {
         int column = 0;
-        for (auto& c : out[4])
+        for (auto& c : out[5])
             if (c.key.stack != 2) column += c.key.span;
-        out[4].push_back({special(L"→", 3, VK_RIGHT, true, true), column});
+        out[5].push_back({special(L"→", 3, VK_RIGHT, true, true), column});
     }
     return out;
 }

@@ -886,7 +886,7 @@ Windows of every desktop	Tüm masaüstlerinin pencereleri
 Window thumbnail on hover	Üzerine gelindiğinde pencere küçük resmi
 The middle mouse button closes a window	Orta fare düğmesi pencereyi kapatır
 Show desktop button in the corner	Köşedeki masaüstünü göster düğmesi
-AI agents: what Claude Code is doing	Yapay Zeka aracıları: Claude Code ne yapıyor
+AI agents: what your assistants are doing	Yapay Zeka aracıları: yardımcılarınız ne yapıyor
 File shelf at the screen edge	Ekran kenarında dosya rafı
 Tray icons in a drawer	Tepsi simgelerini bir çekmecede topla
 12-hour time (AM / PM)	12 saatlik zaman (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Sık kullanılan anahtarlar için küçük bir kart: Wi-Fi, Bluetooth, gece ışığı, rahatsız etme ve ekran klavyesi. Bildirim merkezi son bildirimlerinizi saklar.
 Settings → Laboratory	Ayarlar → Laboratuvar
 Clipboard history (turn it on in Laboratory)	Pano geçmişi (Laboratuvar’dan açın)
+No news for a while	Bir süredir haber yok
+Clipboard history is off	Pano geçmişi kapalı
+Turn it on in Settings → Laboratory	Ayarlar → Laboratuvar'dan açın
+Admin window: press Ctrl+V	Yönetici penceresi: Ctrl+V'ye basın
+Admin window: keys are blocked	Yönetici penceresi: tuşlar engellendi
+Could not write the file: check free space and access	Dosya yazılamadı: boş alanı ve erişimi kontrol edin
+The shelf clears when NotNow closes	NotNow kapanınca raf boşalır

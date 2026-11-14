@@ -886,7 +886,7 @@ Windows of every desktop	すべてのデスクトップのウィンドウを表�
 Window thumbnail on hover	ホバー時にウィンドウのサムネイルを表示
 The middle mouse button closes a window	マウスの中クリックでウィンドウを閉じる
 Show desktop button in the corner	画面隅に「デスクトップの表示」ボタンを配置
-AI agents: what Claude Code is doing	AI エージェント: Claude Code の動作状況
+AI agents: what your assistants are doing	AI エージェント: アシスタントの作業状況
 File shelf at the screen edge	画面端のファイル シェルフ
 Tray icons in a drawer	トレイ アイコンを引き出しに格納
 12-hour time (AM / PM)	12 時間形式 (午前/午後)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	よく使うスイッチをまとめた小さなカードです：Wi-Fi、Bluetooth、夜間モード、通知オフ、スクリーンキーボード。通知センターには最新の通知が残ります。
 Settings → Laboratory	設定 → ラボ
 Clipboard history (turn it on in Laboratory)	クリップボード履歴（ラボで有効化）
+No news for a while	しばらく応答なし
+Clipboard history is off	クリップボード履歴はオフです
+Turn it on in Settings → Laboratory	設定 → ラボでオンにできます
+Admin window: press Ctrl+V	管理者ウィンドウ: Ctrl+V を押してください
+Admin window: keys are blocked	管理者ウィンドウ: キー入力がブロックされています
+Could not write the file: check free space and access	ファイルを書き込めません。空き容量とアクセス権を確認してください
+The shelf clears when NotNow closes	NotNow を閉じると棚は空になります

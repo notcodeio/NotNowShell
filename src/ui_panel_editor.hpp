@@ -525,7 +525,7 @@ class PanelEditorCard {
             case OptPreview: return tr::pick(L"Window thumbnail on hover", L"Миниатюра окна при наведении");
             case OptMiddleClose: return tr::pick(L"The middle mouse button closes a window", L"Средняя кнопка мыши закрывает окно");
             case OptDesktopButton: return tr::pick(L"Show desktop button in the corner", L"Кнопка «Показать рабочий стол» в углу");
-            case OptAgents: return tr::pick(L"AI agents: what Claude Code is doing", L"ИИ-агенты: что делает Claude Code");
+            case OptAgents: return tr::pick(L"AI agents: what your assistants are doing", L"ИИ-агенты: чем заняты ваши помощники");
             case OptShelf: return tr::pick(L"File shelf at the screen edge", L"Полка для файлов у края экрана");
             case OptTrayCollapse: return tr::pick(L"Tray icons in a drawer", L"Прятать значки в ящик");
             case OptClock12: return tr::pick(L"12-hour time (AM / PM)", L"12-часовое время (AM / PM)");

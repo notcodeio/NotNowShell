@@ -886,7 +886,7 @@ Windows of every desktop	Вікна з усіх робочих столів
 Window thumbnail on hover	Ескіз вікна при наведенні
 The middle mouse button closes a window	Середня кнопка миші закриває вікно
 Show desktop button in the corner	Кнопка «Показати робочий стіл» у кутку
-AI agents: what Claude Code is doing	ШІ-агенти: що робить Claude Code
+AI agents: what your assistants are doing	ШІ-агенти: чим зайняті ваші помічники
 File shelf at the screen edge	Полиця для файлів біля краю екрана
 Tray icons in a drawer	Ховати значки в шухляду
 12-hour time (AM / PM)	12-годинний формат (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Невелика картка з перемикачами, потрібними часто: Wi-Fi, Bluetooth, нічне світло, «Не турбувати» та екранна клавіатура. Центр сповіщень зберігає останні сповіщення.
 Settings → Laboratory	Налаштування → Лабораторія
 Clipboard history (turn it on in Laboratory)	Історія буфера обміну (вмикається в «Лабораторії»)
+No news for a while	Давно немає вістей
+Clipboard history is off	Історію буфера вимкнено
+Turn it on in Settings → Laboratory	Увімкніть у Налаштування → Лабораторія
+Admin window: press Ctrl+V	Вікно від адміністратора: натисніть Ctrl+V
+Admin window: keys are blocked	Вікно від адміністратора: клавіші заблоковано
+Could not write the file: check free space and access	Не вдалося записати файл: перевірте вільне місце й доступ
+The shelf clears when NotNow closes	Полиця очищається, коли NotNow закривається

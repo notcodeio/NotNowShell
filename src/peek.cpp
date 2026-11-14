@@ -912,7 +912,7 @@ static wchar_t glyphOf(Kind kind) {
         default: return 0xE8A5;
     }
 }
-static COLORREF warm() { return skin::isLight(style.bg) ? RGB(168, 96, 20) : RGB(224, 170, 98); }
+static COLORREF warm() { return style.warning; } // the theme's warning colour (readable on its background, high contrast too)
 static COLORREF tokenColor(peek::Token t) {
     switch (t) {
         case peek::Token::Keyword: return style.accent;
@@ -1897,8 +1897,9 @@ static bool sendToOpenWindow(const std::wstring& path) {
         }
     if (!open) return false;
     COPYDATASTRUCT data{1, (DWORD)((path.size() + 1) * sizeof(wchar_t)), (PVOID)path.c_str()};
-    SendMessageW(open, WM_COPYDATA, 0, (LPARAM)&data);
-    return true;
+    // never a plain SendMessage: a busy or hung viewer would hold this process (the hotkey) for seconds; on a timeout a new window opens
+    DWORD_PTR result = 0;
+    return SendMessageTimeoutW(open, WM_COPYDATA, 0, (LPARAM)&data, SMTO_ABORTIFHUNG | SMTO_NORMAL, 400, &result) != 0;
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     crash::install(L"NotNowPeek", &configPath);

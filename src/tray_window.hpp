@@ -103,7 +103,12 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
         audio::setDefaultOutput(devices[id - Device].id);
         SetTimer(tray, IndicatorTimer, 150, nullptr); // the module follows the new device
     } else if (id == ShelfOpen) {
-        if (HWND shelf = shelfWindow()) PostMessageW(shelf, WM_APP + 1, (WPARAM)flyout.x, (LPARAM)flyout.y);
+        if (HWND shelf = shelfWindow()) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(shelf, &pid);
+            AllowSetForegroundWindow(pid);
+            PostMessageW(shelf, WM_APP + 1, (WPARAM)flyout.x, (LPARAM)flyout.y);
+        }
     } else if (id == ShelfOff) {
         writeConfigValue(host.config, L"shelf", L"enabled", L"0");
         command(host, ReloadConfig);

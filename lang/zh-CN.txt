@@ -886,7 +886,7 @@ Windows of every desktop	显示所有桌面的窗口
 Window thumbnail on hover	悬停时显示窗口缩略图
 The middle mouse button closes a window	按鼠标中键关闭窗口
 Show desktop button in the corner	在角落显示“显示桌面”按钮
-AI agents: what Claude Code is doing	AI Agent：Claude Code 的当前动态
+AI agents: what your assistants are doing	AI Agent：你的助手正在做什么
 File shelf at the screen edge	屏幕边缘的文件暂存架
 Tray icons in a drawer	将托盘图标收纳在抽屉中
 12-hour time (AM / PM)	12 小时制 (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	一张小卡片，放着常用开关：Wi-Fi、蓝牙、夜间模式、勿扰和屏幕键盘。通知中心保留最近的通知。
 Settings → Laboratory	设置 → 实验室
 Clipboard history (turn it on in Laboratory)	剪贴板历史（在实验室中开启）
+No news for a while	已有一段时间没有动静
+Clipboard history is off	剪贴板历史已关闭
+Turn it on in Settings → Laboratory	在 设置 → 实验室 中开启
+Admin window: press Ctrl+V	管理员窗口：请按 Ctrl+V
+Admin window: keys are blocked	管理员窗口：按键被阻止
+Could not write the file: check free space and access	无法写入文件：请检查可用空间和访问权限
+The shelf clears when NotNow closes	关闭 NotNow 时，文件架会清空

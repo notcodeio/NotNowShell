@@ -886,7 +886,7 @@ Windows of every desktop	Fenêtres de tous les bureaux
 Window thumbnail on hover	Vignette de la fenêtre au survol
 The middle mouse button closes a window	Le bouton central de la souris ferme la fenêtre
 Show desktop button in the corner	Bouton Afficher le bureau dans le coin
-AI agents: what Claude Code is doing	Agents IA : activité de Claude Code
+AI agents: what your assistants are doing	Agents IA : ce que font vos assistants
 File shelf at the screen edge	Étagère de fichiers au bord de l’écran
 Tray icons in a drawer	Icônes de la zone de notification dans un tiroir
 12-hour time (AM / PM)	Format 12 heures (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Une petite carte avec les commandes fréquentes : Wi-Fi, Bluetooth, éclairage nocturne, ne pas déranger et clavier visuel. Le centre de notifications garde vos dernières notifications.
 Settings → Laboratory	Réglages → Laboratoire
 Clipboard history (turn it on in Laboratory)	Historique du presse-papiers (à activer dans Laboratoire)
+No news for a while	Sans nouvelles depuis un moment
+Clipboard history is off	L'historique du presse-papiers est désactivé
+Turn it on in Settings → Laboratory	Activez-le dans Réglages → Laboratoire
+Admin window: press Ctrl+V	Fenêtre administrateur : appuyez sur Ctrl+V
+Admin window: keys are blocked	Fenêtre administrateur : touches bloquées
+Could not write the file: check free space and access	Impossible d'écrire le fichier : vérifiez l'espace libre et l'accès
+The shelf clears when NotNow closes	Le plateau se vide à la fermeture de NotNow

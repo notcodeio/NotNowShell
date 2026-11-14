@@ -886,7 +886,7 @@ Windows of every desktop	Ferestre din toate desktopurile
 Window thumbnail on hover	Miniatură fereastră la trecerea cursorului
 The middle mouse button closes a window	Butonul din mijloc al mouse-ului închide fereastra
 Show desktop button in the corner	Buton Afișare desktop în colț
-AI agents: what Claude Code is doing	Agenți AI: ce face Claude Code
+AI agents: what your assistants are doing	Agenți AI: ce fac asistenții dvs.
 File shelf at the screen edge	Raft de fișiere la marginea ecranului
 Tray icons in a drawer	Pictograme din bară într-un sertar
 12-hour time (AM / PM)	Format de 12 ore (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Un card mic cu comutatoarele folosite des: Wi-Fi, Bluetooth, lumină de noapte, nu deranja și tastatura de pe ecran. Centrul de notificări păstrează ultimele notificări.
 Settings → Laboratory	Setări → Laborator
 Clipboard history (turn it on in Laboratory)	Istoric clipboard (se pornește în Laborator)
+No news for a while	Nicio veste de ceva vreme
+Clipboard history is off	Istoricul clipboardului este dezactivat
+Turn it on in Settings → Laboratory	Activați-l în Setări → Laborator
+Admin window: press Ctrl+V	Fereastră de administrator: apăsați Ctrl+V
+Admin window: keys are blocked	Fereastră de administrator: tastele sunt blocate
+Could not write the file: check free space and access	Fișierul nu a putut fi scris: verificați spațiul liber și accesul
+The shelf clears when NotNow closes	Raftul se golește când se închide NotNow

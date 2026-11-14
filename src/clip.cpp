@@ -10,6 +10,7 @@
 #include "text_field.hpp"
 #include "flyout_frame.hpp"
 #include "crash_handler.hpp"
+#include "uipi.hpp"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <wincodec.h>
@@ -138,12 +139,15 @@ static void load() { list = clip::parse(readFile(storePath())); }
 static void dropped(const std::vector<clip::Entry>& gone) {
     for (auto& e : gone) deleteBlob(e);
 }
+constexpr size_t TextLimit = 1u << 20;       // characters
+constexpr SIZE_T ImageLimit = 64u << 20;      // bytes of a picture (a 4K screenshot is about 33 MB); a bigger one is not kept
 static std::wstring globalText(HGLOBAL h) {
     auto p = (const wchar_t*)GlobalLock(h);
     if (!p) return {};
     size_t room = GlobalSize(h) / sizeof(wchar_t), n = 0;
     while (n < room && p[n]) ++n;
-    std::wstring out(p, std::min<size_t>(n, 262144));
+    // Up to a million characters; a longer text is not kept at all (a silently cut copy would paste something else than was copied).
+    std::wstring out = n > TextLimit ? std::wstring() : std::wstring(p, n);
     GlobalUnlock(h);
     return out;
 }
@@ -196,7 +200,7 @@ static bool read(clip::Entry& entry, std::string& bitmap) {
                 if (auto h = GetClipboardData(CF_DIB)) {
                     SIZE_T size = GlobalSize(h);
                     auto p = (const BYTE*)GlobalLock(h);
-                    if (p && size > sizeof(BITMAPINFOHEADER) && size < (24u << 20)) {
+                    if (p && size > sizeof(BITMAPINFOHEADER) && size < ImageLimit) {
                         auto header = (const BITMAPINFOHEADER*)p;
                         DWORD palette = header->biClrUsed ? header->biClrUsed : (header->biBitCount <= 8 ? (1u << header->biBitCount) : 0);
                         DWORD masks = header->biCompression == BI_BITFIELDS && header->biSize == sizeof(BITMAPINFOHEADER) ? 12 : 0;
@@ -239,6 +243,7 @@ static unsigned long long idOf(const COPYDATASTRUCT* c) {
     if (c->cbData >= sizeof(id) && c->lpData) memcpy(&id, c->lpData, sizeof(id));
     return id;
 }
+static bool wiped = false;
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
     switch (message) {
         case WM_CLIPBOARDUPDATE: SetTimer(w, 1, 150, nullptr); return 0; // the owner may still be writing: look when it settles
@@ -246,6 +251,13 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (a == 1) {
                 KillTimer(w, 1);
                 update();
+            } else if (a == 3) { // the history was switched off in the settings: nothing stays, the watcher ends
+                if (!enabledSetting()) {
+                    for (auto& e : list) deleteBlob(e);
+                    list.clear();
+                    wiped = true;
+                    PostQuitMessage(0);
+                }
             } else if (a == 2) {
                 static HANDLE parent = nullptr;
                 if (parentPid && !parent) parent = OpenProcess(SYNCHRONIZE, FALSE, parentPid);
@@ -303,12 +315,21 @@ static int run(DWORD parentId) {
     if (parentPid) {
         SetTimer(hwnd, 2, 2000, nullptr);
     }
+    SetTimer(hwnd, 3, 1500, nullptr);
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
     RemoveClipboardFormatListener(hwnd);
+    if (wiped) { // switched off: close the memory-only files (that deletes them) and remove whatever is on disk
+        for (auto& open : blobHandles) CloseHandle(open.second);
+        blobHandles.clear();
+        if (storeHandle != INVALID_HANDLE_VALUE) CloseHandle(storeHandle);
+        storeHandle = INVALID_HANDLE_VALUE;
+        removeLeftovers();
+        return 0;
+    }
     bool keep = persistSetting(); // the setting now: it may have been switched since the start
     if (memoryOnly) { // closing the handles deletes the files (a crash or kill does the same)
         for (auto& open : blobHandles) {
@@ -385,6 +406,7 @@ static void applyGeometry() {
     int height = std::max(1, heightShown > 0 ? (int)lroundf(heightShown) : contentHeight);
     frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, height, contentHeight, dpi), visible, !flyout.on);
 }
+static bool adminNote = false; // the target window runs as administrator: the entry is on the clipboard, the user presses Ctrl+V
 static void wake() {
     if (!frames.running()) frames.start(window, WM_TIMER, AnimTimer);
     frames.enable(true);
@@ -593,15 +615,17 @@ static wchar_t kindGlyph(clip::Kind kind) {
         default: return 0xE8C8;
     }
 }
+// The tile colour of an entry type comes from the theme (accent, warning, muted and their mixes), so it reads on light themes and
+// in high contrast too; the glyph on it is drawn with skin::onAccent of the tile colour.
 static COLORREF kindColor(clip::Kind kind) {
     switch (kind) {
-        case clip::Kind::Link: return RGB(0x3A, 0x8E, 0xE6);
-        case clip::Kind::Mail: return RGB(0xE0, 0x87, 0x3A);
-        case clip::Kind::Path: return RGB(0x7A, 0x6B, 0xE0);
-        case clip::Kind::Code: return RGB(0x7A, 0x6B, 0xE0);
-        case clip::Kind::Files: return RGB(0x2F, 0xA3, 0x7F);
-        case clip::Kind::Image: return RGB(0x2F, 0xA3, 0x9F);
-        default: return RGB(0x5F, 0x6B, 0x7D);
+        case clip::Kind::Link: return style.accent;
+        case clip::Kind::Mail: return style.warning;
+        case clip::Kind::Path:
+        case clip::Kind::Code: return ui::blend(style.accent, style.fg, 40);
+        case clip::Kind::Files: return ui::blend(style.accent, style.warning, 50);
+        case clip::Kind::Image: return ui::blend(style.accent, style.muted, 50);
+        default: return style.muted;
     }
 }
 static void icon(const ui::Canvas& c, wchar_t code, float cx, float cy, float size, D2D1_COLOR_F ink) {
@@ -660,7 +684,7 @@ static void drawEntryRow(const ui::Canvas& c, const clip::Entry& e, const RECT& 
         auto fill = render::color(kindColor(kind), 1.f);
         c.fill(tile, ui::radius::Base, amount > .01f ? D2D1_COLOR_F(D2D1::ColorF(1.f, 1.f, 1.f, ui::alpha::OnAccentTile * amount)) : fill);
         if (amount > .01f && amount < .99f) c.fill(tile, ui::radius::Base, D2D1::ColorF(fill.r, fill.g, fill.b, 1.f - amount));
-        icon(c, kindGlyph(kind), tx + px(16), ty + px(16), 17 * s, amount > .5f ? onAccent : D2D1::ColorF(1.f, 1.f, 1.f, 1.f));
+        icon(c, kindGlyph(kind), tx + px(16), ty + px(16), 17 * s, amount > .5f ? onAccent : render::color(skin::onAccent(kindColor(kind))));
     }
     bool showButtons = amount > .3f;
     float textRight = box.right - px(e.pinned || showButtons ? (showButtons ? 76 : 40) : 12);
@@ -696,11 +720,14 @@ static void drawList(const ui::Canvas& c, ID2D1RenderTarget* rt, const RECT& cli
         bool none = list.empty();
         RECT headline{area.left, area.top + px(24), area.right, area.top + px(54)};
         RECT hint{area.left, area.top + px(52), area.right, area.top + px(80)};
-        c.text(none ? tr::pick(L"Nothing copied yet", L"Пока ничего не скопировано") : tr::pick(L"Nothing found", L"Ничего не найдено"), headline, ui::font::Title,
-               DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        bool off = none && !enabledSetting(); // the history is off: say so instead of promising that copies appear here
+        c.text(off ? tr::pick(L"Clipboard history is off", L"История буфера выключена")
+                   : none ? tr::pick(L"Nothing copied yet", L"Пока ничего не скопировано") : tr::pick(L"Nothing found", L"Ничего не найдено"),
+               headline, ui::font::Title, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
         if (none)
-            c.text(tr::pick(L"Text, files and images you copy appear here.", L"Текст, файлы и картинки появятся здесь."), hint, ui::font::Caption,
-                   DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            c.text(off ? tr::pick(L"Turn it on in Settings → Laboratory", L"Включите в «Настройки → Лаборатория»")
+                       : tr::pick(L"Text, files and images you copy appear here.", L"Текст, файлы и картинки появятся здесь."),
+                   hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
     rt->PushAxisAlignedClip(D2D1::RectF((float)px(0), (float)listTop, (float)client.right, (float)(listTop + listHeight)), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
@@ -753,7 +780,8 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     float footerTop = (float)(listTop + listHeight + px(6));
     ui::divider(c, 0, (float)r.right, footerTop);
     RECT count{px(18), (LONG)footerTop, r.right / 2, (LONG)footerTop + px(FooterH)};
-    c.text(countText(list.size()), count, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
+    if (adminNote) c.text(tr::pick(L"Admin window: press Ctrl+V", L"Окно от администратора: нажмите Ctrl+V"), RECT{count.left, count.top, r.right - px(130), count.bottom}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, render::color(style.warning));
+    else c.text(countText(list.size()), count, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
     RECT clear{r.right - px(18) - px(110), (LONG)footerTop, r.right - px(18), (LONG)footerTop + px(FooterH)};
     bool canClear = hasUnpinned();
     if (canClear && (buttonHot[3] > .01f || buttonDown[3] > .01f)) {
@@ -882,6 +910,11 @@ static void paste(int pos, bool keys = true) {
     auto e = list[shown[pos]];
     if (!setClipboard(e)) return;
     sendCommand(CmdPromote, e.id);
+    if (keys && previous && IsWindow(previous) && uipi::blocksInput(previous)) {
+        adminNote = true; // Windows blocks keys into it: say so, the window stays open
+        wake();
+        return;
+    }
     if (keys && previous && IsWindow(previous)) {
         SetForegroundWindow(previous);
         for (int i = 0; i < 40 && GetForegroundWindow() != previous; ++i) Sleep(5);
@@ -1116,11 +1149,16 @@ static flyouts::Placement centred() {
     p.y = std::max<int>(mi.rcWork.top + px(12), std::min<int>(mi.rcWork.top + workH * 22 / 100 - px(40), mi.rcWork.bottom - tallest - px(24)));
     return p;
 }
+// The window may find no watcher (it ended, or never started): it starts one that ends with the core, never one without a parent
+// (a watcher left behind would keep collecting after NotNow was closed). No core window: no watcher.
 static void startWatcher() {
     if (FindWindowExW(HWND_MESSAGE, nullptr, WatchClass, nullptr) || !enabledSetting()) return;
+    DWORD core = 0;
+    if (HWND controller = FindWindowW(L"NotNow.Controller", nullptr)) GetWindowThreadProcessId(controller, &core);
+    if (!core) return;
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(nullptr, path, MAX_PATH);
-    auto line = L"\"" + std::wstring(path) + L"\" --watch --config \"" + configPath + L"\"";
+    auto line = L"\"" + std::wstring(path) + L"\" --watch --parent " + std::to_wstring(core) + L" --config \"" + configPath + L"\"";
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (CreateProcessW(path, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {

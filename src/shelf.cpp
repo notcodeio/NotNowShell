@@ -15,7 +15,9 @@
 //  * Files dropped on the card stay on the shelf (as references: nothing is copied or moved). The panel shows an icon
 //    with their number (window property `NotNow.Shelf.Count`); a click on it opens the card (WM_APP+1, x/y anchor).
 //  * A row, or the "drag all" handle in the header, is dragged out into any program; files delivered leave the shelf.
-// Nothing is polled while no button is held but one cheap key-state read every 60 ms; nothing shows over a fullscreen game.
+// While no button is held and the card is closed the mouse is looked at 5 times a second (60 ms during a press or while the card is up);
+// nothing shows over a fullscreen game. The card opened from the panel icon takes the keyboard: Up/Down, Enter (show in Explorer),
+// Delete (remove), Esc (close).
 static std::wstring configPath;
 static HWND card = nullptr, strip = nullptr;
 static DWORD parentPid = 0;
@@ -32,6 +34,8 @@ static POINT downAt{};
 static bool buttonWasDown = false, dragSeen = false;
 static int hoverRow = -1, hoverPart = -1; // part: -1 nothing, 0 row, 1 remove, 2 clear, 3 drag all
 static int pressRow = -1, pressPart = -1;
+static int focusRow = -1;      // keyboard selection (card opened from the panel icon)
+static UINT pollEvery = 200;   // ms of the poll timer now: 200 idle, 60 while a button is down or the card is up
 static std::vector<float> hot;
 static float clearHot = 0, allHot = 0;
 static bool dropDone = false; // files came in: the card goes once the pointer leaves it
@@ -90,10 +94,16 @@ static void open(POINT at, bool anchored) {
     }
     shown = true;
     byDrag = !anchored;
+    focusRow = -1;
+    if (anchored) // from the panel icon: the card may take the keyboard (a card opened by a drag never takes the focus from the program)
+        SetWindowLongPtrW(card, GWL_EXSTYLE, GetWindowLongPtrW(card, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_NOACTIVATE);
+    else
+        SetWindowLongPtrW(card, GWL_EXSTYLE, GetWindowLongPtrW(card, GWL_EXSTYLE) | WS_EX_NOACTIVATE);
     dropDone = false;
     leftAt = 0;
     hot.assign(items.size(), 0.f);
     applyFrame();
+    if (anchored) SetForegroundWindow(card);
     InvalidateRect(card, nullptr, FALSE);
     wake();
 }
@@ -186,8 +196,10 @@ static void draw() {
            ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
     if (!items.empty()) { // the "drag all" handle
         auto box = allRect();
-        auto f = D2D1::RectF((float)box.left, (float)box.top, (float)box.right, (float)box.bottom);
+        bool allDown = pressPart == 3;
+        auto f = ui::pressedBox(D2D1::RectF((float)box.left, (float)box.top, (float)box.right, (float)box.bottom), allDown ? 1.f : 0.f, s);
         c.fill(f, ui::radius::Base, c.fg(.06f + ui::alpha::Hover * allHot));
+        if (allDown) ui::pressShade(c, f, ui::radius::Base, 1.f);
         glyph(c, 0xE759, f.left + px(16), (f.top + f.bottom) / 2, 13 * s, c.fg(.8f));
         RECT label{(LONG)f.left + px(28), (LONG)f.top, (LONG)f.right - px(6), (LONG)f.bottom};
         c.text(tr::pick(L"Drag all", L"Тащить все"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -196,15 +208,21 @@ static void draw() {
     if (items.empty()) {
         float cx = r.right / 2.f, top = (float)px(HeaderH);
         glyph(c, 0xE896, cx, top + px(36), 22 * s, dropHover ? c.accent() : c.fg(.45f));
-        RECT hint{px(16), (LONG)top + px(62), r.right - px(16), (LONG)top + px(96)};
-        c.text(tr::pick(L"The files stay where they are", L"Файлы останутся на своих местах"), hint,
-               ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        RECT hint{px(16), (LONG)top + px(60), r.right - px(16), (LONG)top + px(78)};
+        RECT hint2{px(16), (LONG)top + px(78), r.right - px(16), (LONG)top + px(96)};
+        c.text(tr::pick(L"The files stay where they are", L"Файлы останутся на своих местах"), hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f),
+               DWRITE_TEXT_ALIGNMENT_CENTER);
+        c.text(tr::pick(L"The shelf clears when NotNow closes", L"Полка очищается при закрытии NotNow"), hint2, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.45f),
+               DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     for (int k = 0; k < (int)items.size() && k < MaxRows; ++k) {
         auto row = rowRect(k);
         float amount = k < (int)hot.size() ? hot[k] : 0.f;
         auto box = D2D1::RectF((float)row.left, (float)row.top + 2, (float)row.right, (float)row.bottom - 2);
-        if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Hover * amount));
+        bool rowDown = pressPart == 0 && pressRow == k;
+        if (amount > .01f || focusRow == k) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Hover * std::max(amount, focusRow == k ? 1.f : 0.f)));
+        if (focusRow == k) c.stroke(box, ui::radius::Base, c.accent(.7f));
+        if (rowDown) ui::pressShade(c, box, ui::radius::Base, 1.f);
         auto& path = items[k];
         DWORD attr = GetFileAttributesW(path.c_str());
         int kind = shelf::kindOf(path, attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY));
@@ -219,8 +237,10 @@ static void draw() {
         c.text(shelf::folderOf(path), where, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
         if (amount > .3f) {
             auto x = removeRect(k);
-            auto xb = D2D1::RectF((float)x.left, (float)x.top, (float)x.right, (float)x.bottom);
+            bool xDown = pressPart == 1 && pressRow == k;
+            auto xb = ui::pressedBox(D2D1::RectF((float)x.left, (float)x.top, (float)x.right, (float)x.bottom), xDown ? 1.f : 0.f, s);
             if (hoverRow == k && hoverPart == 1) c.fill(xb, ui::radius::Base, c.fg(ui::alpha::Hover));
+            if (xDown) ui::pressShade(c, xb, ui::radius::Base, 1.f);
             glyph(c, 0xE711, (xb.left + xb.right) / 2, (xb.top + xb.bottom) / 2, 12 * s, c.fg(.75f * amount));
         }
     }
@@ -235,6 +255,10 @@ static void draw() {
     if (!items.empty() && clearHot > .01f) {
         float w = ui::measure(c.write, tr::pick(L"Clear", L"Очистить"), style.face, ui::font::Caption * s), mid = (cr.top + cr.bottom) / 2.f;
         c.fill(D2D1::RectF(cr.right - w - px(10), mid - px(13), (float)cr.right + px(4), mid + px(13)), ui::radius::Base, c.fg(ui::alpha::Hover * clearHot));
+    }
+    if (!items.empty() && pressPart == 2) { // the press rule: a dent under the caption while the button is held
+        float w = ui::measure(c.write, tr::pick(L"Clear", L"Очистить"), style.face, ui::font::Caption * s), mid = (cr.top + cr.bottom) / 2.f;
+        ui::pressShade(c, ui::pressedBox(D2D1::RectF(cr.right - w - px(10), mid - px(13), (float)cr.right + px(4), mid + px(13)), 1.f, s), ui::radius::Base, 1.f);
     }
     RECT clearText{cr.left, cr.top, cr.right - px(4), cr.bottom};
     if (!items.empty())
@@ -401,8 +425,9 @@ static void dragOut(std::vector<std::wstring> paths) {
 // Every 60 ms: is a drag going on (the left button held and moved)? Then the strip waits at the edge, else it hides.
 static void poll() {
     if (parentPid) { // the core went: so does the shelf (checked about once a second)
-        static int every = 0;
-        if (++every % 16 == 0) {
+        static ULONGLONG checkedAt = 0;
+        if (GetTickCount64() - checkedAt > 1000) {
+            checkedAt = GetTickCount64();
             HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, parentPid);
             bool alive = p && WaitForSingleObject(p, 0) == WAIT_TIMEOUT;
             if (p) CloseHandle(p);
@@ -425,7 +450,11 @@ static void poll() {
         GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &mi);
         UINT stripDpi = GetDpiForWindow(strip);
         auto r = shelf::strip(mi.rcMonitor, leftEdge, MulDiv(8, stripDpi ? (int)stripDpi : 96, 96));
-        SetWindowPos(strip, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        // The strip stands only at an edge of the desktop: where another monitor lies beyond the edge, a file dragged across to it
+        // must not be caught (that made every drag between two monitors drop onto the shelf).
+        POINT beyond{leftEdge ? mi.rcMonitor.left - 1 : mi.rcMonitor.right, (r.top + r.bottom) / 2};
+        if (!MonitorFromPoint(beyond, MONITOR_DEFAULTTONULL))
+            SetWindowPos(strip, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     if (!down && buttonWasDown) {
         if (IsWindowVisible(strip)) ShowWindow(strip, SW_HIDE);
@@ -441,6 +470,11 @@ static void poll() {
         else if (!leftAt) leftAt = nowMs();
         if (byDrag && !in && !down && leftAt && nowMs() - leftAt > (dropDone ? 900 : 1600)) startClose();
         if (!in && down && !dragSeen && !dropHover) startClose();
+    }
+    UINT want = (down || shown) ? 60 : 200; // idle: five looks a second are enough to see a drag begin
+    if (want != pollEvery) {
+        pollEvery = want;
+        SetTimer(card, PollTimer, pollEvery, nullptr);
     }
 }
 // ---- Window procedures ------------------------------------------------------------------------------------------------
@@ -489,6 +523,7 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), pressRow, pressPart);
             GetCursorPos(&downAt);
             SetCapture(w);
+            wake();
             return 0;
         case WM_LBUTTONUP: {
             if (GetCapture() == w) ReleaseCapture();
@@ -496,6 +531,7 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);
             bool same = part == pressPart && row == pressRow;
             pressRow = pressPart = -1;
+            wake();
             if (!same) return 0; // released elsewhere
             if (part == 1 && row >= 0 && row < (int)items.size()) {
                 items.erase(items.begin() + row);
@@ -512,7 +548,44 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         }
-        case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_MOUSEACTIVATE: return byDrag ? MA_NOACTIVATE : MA_ACTIVATE;
+        case WM_GETDLGCODE: return DLGC_WANTALLKEYS;
+        case WM_KEYDOWN: {
+            if (!shown || closing) return 0;
+            int n = std::min<int>((int)items.size(), MaxRows);
+            switch (a) {
+                case VK_ESCAPE: startClose(); break;
+                case VK_DOWN:
+                case VK_TAB:
+                    if (n) focusRow = (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? (focusRow <= 0 ? n - 1 : focusRow - 1) : (focusRow + 1) % n;
+                    break;
+                case VK_UP:
+                    if (n) focusRow = focusRow <= 0 ? n - 1 : focusRow - 1;
+                    break;
+                case VK_HOME: focusRow = n ? 0 : -1; break;
+                case VK_END: focusRow = n - 1; break;
+                case VK_RETURN:
+                case VK_SPACE:
+                    if (focusRow >= 0 && focusRow < (int)items.size())
+                        if (auto id = ILCreateFromPathW(items[focusRow].c_str())) {
+                            SHOpenFolderAndSelectItems(id, 0, nullptr, 0);
+                            ILFree(id);
+                        }
+                    break;
+                case VK_DELETE:
+                case VK_BACK:
+                    if (focusRow >= 0 && focusRow < (int)items.size()) {
+                        items.erase(items.begin() + focusRow);
+                        if (items.empty()) focusRow = -1;
+                        else focusRow = std::min<int>(focusRow, (int)items.size() - 1);
+                        relayout();
+                    }
+                    break;
+            }
+            InvalidateRect(w, nullptr, FALSE);
+            wake();
+            return 0;
+        }
         case WM_DPICHANGED:
             dpi = HIWORD(a);
             style.init(configPath.c_str(), dpi);
@@ -596,7 +669,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     RegisterDragDrop(card, cardTarget);
     RegisterDragDrop(strip, stripTarget);
     publishCount();
-    SetTimer(card, PollTimer, 60, nullptr);
+    SetTimer(card, PollTimer, pollEvery, nullptr);
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);

@@ -886,7 +886,7 @@ Windows of every desktop	Windows of every desktop
 Window thumbnail on hover	Window thumbnail on hover
 The middle mouse button closes a window	The middle mouse button closes a window
 Show desktop button in the corner	Show desktop button in the corner
-AI agents: what Claude Code is doing	AI agents: what Claude Code is doing
+AI agents: what your assistants are doing	AI agents: what your assistants are doing
 File shelf at the screen edge	File shelf at the screen edge
 Tray icons in a drawer	Tray icons in a drawer
 12-hour time (AM / PM)	12-hour time (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.
 Settings → Laboratory	Settings → Laboratory
 Clipboard history (turn it on in Laboratory)	Clipboard history (turn it on in Laboratory)
+No news for a while	No news for a while
+Clipboard history is off	Clipboard history is off
+Turn it on in Settings → Laboratory	Turn it on in Settings → Laboratory
+Admin window: press Ctrl+V	Admin window: press Ctrl+V
+Admin window: keys are blocked	Admin window: keys are blocked
+Could not write the file: check free space and access	Could not write the file: check free space and access
+The shelf clears when NotNow closes	The shelf clears when NotNow closes
