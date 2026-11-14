@@ -1444,6 +1444,9 @@ static void action(int c, HWND target = nullptr) {
         switchSpace(c - Workspace);
     else if (c >= MoveWorkspace && c < MoveWorkspace + spaces) {
         if (auto cl = find(target ? target : GetForegroundWindow())) {
+            HWND moved = cl->w;
+            bool hadFocus = moved == GetForegroundWindow();
+            int from = cl->space;
             if (smartTiling) smart::moveSpace(*cl, c - MoveWorkspace);
             else {
                 if (groupTiling) grouped::clearHistory(cl->space, c - MoveWorkspace);
@@ -1451,6 +1454,15 @@ static void action(int c, HWND target = nullptr) {
                 cl->space = c - MoveWorkspace;
             }
             refresh();
+            if (hadFocus && from == current && c - MoveWorkspace != current) { // the window left: focus goes to the one remembered here, not to whatever Windows picks
+                auto usable = [&](const Client& k) { return k.space == current && !k.hidden && !k.scratchpad && IsWindowVisible(k.w) && !IsIconic(k.w); };
+                HWND next = nullptr;
+                if (auto previous = find(focused[current]); previous && previous->w != moved && usable(*previous)) next = previous->w;
+                else
+                    for (auto& k : clients)
+                        if (k.w != moved && !k.pinned && usable(k)) { next = k.w; break; }
+                if (next) focusWindow(next);
+            }
         }
     } else if (c == ToggleTile || (c == DisableTiling && tiling)) {
         grouped::pendingJoin = 0;
@@ -1543,6 +1555,17 @@ static void action(int c, HWND target = nullptr) {
 // ---- A floating window dragged to an edge of the screen joins the layout ----------------------------------------------------
 // Only a window the user (or a rule) made floating can come back this way; a dialog, a fixed-size window or a game never.
 static HWND floatDrag = nullptr;
+// A floating window only joins the layout when the pointer rested at the edge (the highlight shows it) or Shift is held: a window
+// that is merely let go near the edge stays where it is.
+constexpr ULONGLONG FloatEdgeDwell = 350;
+static int floatZone = 0;
+static ULONGLONG floatZoneSince = 0;
+static bool floatEdgeArmed(int zone) {
+    ULONGLONG now = GetTickCount64();
+    if (!zone) { floatZone = 0; return false; }
+    if (zone != floatZone) { floatZone = zone; floatZoneSince = now; }
+    return now - floatZoneSince >= FloatEdgeDwell;
+}
 static bool floatMayTile(const Client& c) {
     return c.floating && !c.scratchpad && !c.pinned && (c.floatSource == whyhere::SourceUser || c.floatSource == whyhere::SourceRule);
 }
@@ -1577,7 +1600,7 @@ static BOOL floatTilePreview(HWND window, POINT point, TilingPreview& result) {
     HMONITOR monitor = nullptr;
     RECT area{};
     int zone = edgeZone(point, monitor, area);
-    if (!zone) return FALSE;
+    if (!floatEdgeArmed(zone)) return FALSE;
     RECT slot = area;
     if (!smartTiling && !ribbonTiling && !groupTiling) {
         UINT dpi = monitorDpi(monitor);
@@ -1602,7 +1625,9 @@ static void dropFloating(Client& client, POINT point) {
     HMONITOR monitor = nullptr;
     RECT area{};
     int zone = edgeZone(point, monitor, area);
-    if (!zone) return;
+    bool rested = zone && zone == floatZone && GetTickCount64() - floatZoneSince >= FloatEdgeDwell;
+    floatZone = 0;
+    if (!zone || (!rested && GetKeyState(VK_SHIFT) >= 0)) return;
     HWND w = client.w;
     client.floating = false;
     client.floatSource = whyhere::SourceNone;
@@ -1872,7 +1897,7 @@ static void dragEvent(DWORD event, HWND w) {
         startupLog(host, line);
     }
     if (auto floater = find(w); floater && tiling && floatMayTile(*floater)) { // the layout is left alone while a floating window is carried
-        if (event == EVENT_SYSTEM_MOVESIZESTART) floatDrag = w;
+        if (event == EVENT_SYSTEM_MOVESIZESTART) { floatDrag = w; floatZone = 0; }
         else if (event == EVENT_SYSTEM_MOVESIZEEND && floatDrag == w) { floatDrag = nullptr; { POINT cursor{}; GetCursorPos(&cursor); dropFloating(*floater, cursor); } }
         return;
     }

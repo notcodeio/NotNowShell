@@ -73,15 +73,25 @@ static BOOL CALLBACK collectForDesktop(HWND w, LPARAM list) {
 }
 static void toggleShowDesktop() {
     if (!desktopHidden.empty()) {
+        bool restored = false;
         for (auto w : desktopHidden)
-            if (IsWindow(w) && IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
+            if (IsWindow(w) && IsIconic(w)) {
+                ShowWindowAsync(w, SW_RESTORE);
+                restored = true;
+            }
         desktopHidden.clear();
-        return;
+        if (restored) return; // the windows were brought back by hand meanwhile: this click hides them again instead of doing nothing
     }
     std::vector<HWND> found;
     EnumWindows(collectForDesktop, (LPARAM)&found);
     for (auto w : found) minimizeTask(w);
     desktopHidden = found;
+}
+// The editor draws with Direct2D: without graphics acceleration it cannot open, and the user is told instead of getting silence.
+static void editorUnavailable(HWND owner) {
+    MessageBoxW(owner, tr::pick(L"The panel editor needs graphics acceleration, which is not available on this computer right now.",
+                                L"Для редактора панели нужно графическое ускорение, а сейчас оно на этом компьютере недоступно."),
+                L"NotNow Shell", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
 }
 static void menu(HWND w) {
     HWND beforeMenu=GetForegroundWindow();
@@ -144,9 +154,8 @@ static void menu(HWND w) {
     MenuItem settings = item(ShowSettings, tr::MenuSettings);
     settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
     std::vector<MenuItem> items = {layout, settings};
-    auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
-    if (panel && panel->direct && device.ready()) {
-        MenuItem editPanel;
+    {
+        MenuItem editPanel; // always listed: without graphics acceleration the click says why it does not open
         editPanel.id = 7010;
         editPanel.label = tr::pick(L"Edit panel", L"Редактировать панель");
         items.push_back(std::move(editPanel));
@@ -169,13 +178,10 @@ static void menu(HWND w) {
     }
     items.push_back(quit);
     auto c = ui::popup(device, menuStyle(w), w, items, menuPlacement(w));
-    if (c == 7001 || c == 7002) {
-        openFlyoutAt(w, L"NotNowQuick.exe", c == 7001 ? L"--quick" : L"--center", c == 7001 ? FlyoutQuick : FlyoutClock);
-    } else if (c == 7003) {
-        openFlyoutAt(w, L"NotNowClip.exe", L"--show", (FlyoutKind)0); // centred by design
-    } else if (c == 7010) {
+    if (c == 7010) {
         auto panel = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
         if (panel && panel->direct && device.ready()) {setEditing(true,panel);editPreviousFocus=beforeMenu;}
+        else editorUnavailable(w);
     } else if (c==6001)tilingGroups.manage(device,host,w);
     else if (c) command(host, c);
 }

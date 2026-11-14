@@ -1627,9 +1627,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             wizardFirst = true;
     }
     if (argv) LocalFree(argv);
-    if (!configExplicit && !std::filesystem::exists(config)) {
+    // A Store copy keeps its template in the read-only package folder: a manual start without --config works on the per-user copy (the
+    // core passes --config, so only a hand start gets here).
+    if (!configExplicit && (storepkg::packaged() || !std::filesystem::exists(config))) {
         auto user = paths::userConfig(root, paths::roamingAppData());
-        if (std::filesystem::exists(user)) config = user;
+        if (!user.empty() && std::filesystem::exists(user)) config = user;
     }
     tr::setLanguage(language.empty() ? ini(config.c_str(), L"ui", L"language", L"auto") : language);
     if (parentId) {

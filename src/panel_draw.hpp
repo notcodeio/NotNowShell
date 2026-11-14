@@ -484,12 +484,12 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                     bool held = (int)c == p->dragChip || (int)c == editChip;
                     auto chip = render::rect(chips[c]);
                     render::fillRound(dc, chip, ui::radius::Button * s, render::color(t.accent, held ? .26f : .08f));
-                    render::text(dc, write, widgetLabel(widgetOrder[c]), chips[c], face, ui::font::scaled(10.5f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                    render::text(dc, write, widgetLabel(widgetOrder[c]), chips[c], face, ui::font::scaled(9.5f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                                  render::color(t.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
             }
             if (panel::isWidget((panel::Block)i)) // a tray widget on the bar: its short name (its window is hidden while editing)
-                render::text(dc, write, widgetLabel(panel::widgetOf((panel::Block)i)), r, face, ui::font::scaled(10.5f) * s,
+                render::text(dc, write, widgetLabel(panel::widgetOf((panel::Block)i)), r, face, ui::font::scaled(9.5f) * s,
                              DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg, .85f), DWRITE_TEXT_ALIGNMENT_CENTER);
             if (partsHidden & (1u << i)) { // not shown outside edit mode: veiled, and named so it can be told from the others
                 render::fillRound(dc, box, ui::radius::Button * s, render::color(t.bg, .78f));

@@ -167,6 +167,8 @@ struct Panel {
     panel::Layout layout;
     bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
     bool clockOver = false, clockPressed = false, clockTipOff = false; // the clock opens the notification centre
+    bool logoDown = false; // the button went down on the logo (a click needs the press and the release on the same element)
+    int wheelAccum = 0; // wheel delta not yet worth a desktop step (touchpads send many small ones)
     ui::Press press; // the held element (PressClock, PressMode, PressSpace + i, PressTask + i): the ui::press rule, drawn by timer 6
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
     // The highlight of the current desktop glides from the old number to the new one (Hover, 120 ms; block L2):
@@ -708,7 +710,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (at && at->direct && device.ready()) {
             editPreviousFocus = GetForegroundWindow();
             setEditing(true, at);
-        }
+        } else editorUnavailable(at ? at->w : nullptr);
         return;
     }
     if (m == tasknotify::shellMessage() || m == tasknotify::OverlayMessage || m == tasknotify::ProgressValueMessage || m == tasknotify::ProgressStateMessage) {
@@ -791,7 +793,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             tilingOverlay.start(device, host, (HWND)b); // every layout: the target of the drop is shown while the window is carried
         else if (a == EVENT_SYSTEM_MOVESIZEEND) tilingOverlay.end();
     }
-    if (m == EV_CONFIG && editing && themeReloadGuard) { // a colour theme was picked on the editor card: the bar recolours, the draft stays
+    if (m == EV_CONFIG && editing) { // a colour theme was picked on the editor card, Windows switched light/dark, the wallpaper changed or another window wrote a setting: the bar recolours, the draft stays (it lives in the live values: no reload here)
         themeReloadGuard = false;
         for (auto p : panels) {
             recolour(p);
@@ -816,6 +818,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (desktop) InvalidateRect(desktop, nullptr, TRUE);
     }
     if (m == EV_DISPLAY) {
+        bool editCancelled = editing;
         cancelForDisplayChange();
         tilingGroups.destroy();
         tilingFrame.hide();
@@ -834,6 +837,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 ++it;
         }
         EnumDisplayMonitors(nullptr, nullptr, createPanel, 0);
+        if (editCancelled) noticeEditCancelled();
         if (desktop)
             SetWindowPos(desktop, HWND_BOTTOM, GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
                          GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN), SWP_NOACTIVATE);

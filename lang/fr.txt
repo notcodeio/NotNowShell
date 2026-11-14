@@ -21,7 +21,6 @@ Disconnect	Déconnecter
 Connect	Connecter
 Could not change its settings file	Impossible de modifier son fichier de paramètres
 Codex asks once to trust the hooks: confirm in /hooks	Codex demande une fois d’approuver les hooks : confirmez dans /hooks
-Works for sessions started from now on	Valable pour les sessions lancées à partir de maintenant
 NotNow Shell — AI agents	NotNow Shell — Agents IA
 now	maintenant
  min	 min
@@ -170,8 +169,6 @@ Remove from the list	Retirer de la liste
 Add application…	Ajouter une application…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell s’est arrêté de façon inattendue plusieurs fois de suite. Démarrer en mode sans échec (sans hooks clavier ni souris, barre des tâches de l’Explorateur laissée intacte, sans mosaïque) ? Le mode sans échec démarre automatiquement dans 10 secondes.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	L’Explorateur est toujours en cours d’exécution. Utilisez le mode aperçu, ou lancez --shell après vous être connecté avec NotNow Shell comme interface.
-Module failed to start: 	Échec du démarrage du module :
-. Check that the matching DLL is beside NotNow.exe.	. Vérifiez que la DLL correspondante se trouve à côté de NotNow.exe.
 No microphone found	Aucun microphone trouvé
 Sound	Son
 Input	Entrée
@@ -363,12 +360,7 @@ More	Plus
 Cancel	Annuler
 TILE	MOS.
 FREE	LIBRE
-Ln	Lng
 Net	Réseau
-Spd	Vit
-Vol	Vol
-Bat	Bat
-Qck	Rap
 CPU	CPU
 Could not save	Impossible d’enregistrer
 Pictures	Images
@@ -1310,3 +1302,27 @@ Nothing missed.	Rien de manqué.
  more — Windows mixer	 de plus — mélangeur Windows
 Previous	Précédent
 Customize	Personnaliser
+Lang	Langue
+Speed	Débit
+Quick	Rapide
+Agents	Agents
+Works for new sessions. Before uninstalling NotNow, press Remove.	Actif pour les nouvelles sessions. Avant de désinstaller NotNow, cliquez sur Supprimer.
+The panel editor needs graphics acceleration, which is not available on this computer right now.	L’éditeur de barre nécessite l’accélération graphique, actuellement indisponible sur cet ordinateur.
+Editing cancelled: the screens changed	Modification annulée : les écrans ont changé
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell n’a pas pu ouvrir son dossier de paramètres. Vérifiez que votre dossier utilisateur est accessible en écriture, puis relancez l’application.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell n’a pas pu démarrer l’un de ses composants. Réinstallez l’application ; si le problème persiste, contactez l’assistance.
+Custom agent 	Custom agent 
+Copied to the clipboard	Copied to the clipboard
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Division by zero	Division by zero
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes

@@ -21,7 +21,6 @@ Disconnect	断开连接
 Connect	连接
 Could not change its settings file	无法修改其设置文件
 Codex asks once to trust the hooks: confirm in /hooks	Codex 会询问一次是否信任钩子：请在 /hooks 中确认
-Works for sessions started from now on	对之后启动的会话生效
 NotNow Shell — AI agents	NotNow Shell — AI 代理
 now	刚刚
  min	分钟
@@ -170,8 +169,6 @@ Remove from the list	从列表中移除
 Add application…	添加应用…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell 连续多次意外退出。是否以安全模式启动（不使用键盘和鼠标钩子，不改动资源管理器的任务栏，不平铺窗口）？10 秒后将自动进入安全模式。
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	资源管理器仍在运行。请使用并行预览模式，或在以 NotNow Shell 作为外壳登录后启动 --shell。
-Module failed to start: 	模块启动失败：
-. Check that the matching DLL is beside NotNow.exe.	。请检查对应的 DLL 是否位于 NotNow.exe 旁边。
 No microphone found	未找到麦克风
 Sound	声音
 Input	输入
@@ -363,12 +360,7 @@ More	更多
 Cancel	取消
 TILE	平铺
 FREE	自由
-Ln	语言
 Net	网络
-Spd	网速
-Vol	音量
-Bat	电量
-Qck	快捷
 CPU	CPU
 Could not save	无法保存
 Pictures	图片
@@ -1310,3 +1302,27 @@ Nothing missed.	没有错过任何内容。
  more — Windows mixer	 个 — Windows 混音器
 Previous	上一个
 Customize	自定义
+Lang	语言
+Speed	速度
+Quick	快捷
+Agents	智能体
+Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+Custom agent 	Custom agent 
+Copied to the clipboard	Copied to the clipboard
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Division by zero	Division by zero
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes

@@ -2157,7 +2157,7 @@ public:
     }
     // "Mod+Space" shown the way the user types it: the real modifier name, spaced.
     // The modifier "Mod" stands for with the values on this page (a proposed change counts before it is saved).
-    UINT currentModifier() const { return host.shell ? MOD_WIN : modifierFromName(read(L"keys", L"modifier", L"ctrlalt")); }
+    UINT currentModifier() const { return host.shell ? MOD_WIN : modifierFromName(read(L"keys", L"modifier", L"win")); }
     std::wstring readable(std::wstring text) const {
         std::wstring modifier = modifierName(currentModifier());
         for (size_t at = text.find(L"Mod"); at != std::wstring::npos; at = text.find(L"Mod", at + modifier.size())) text.replace(at, 3, modifier);

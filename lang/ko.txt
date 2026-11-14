@@ -21,7 +21,6 @@ Disconnect	연결 끊기
 Connect	연결
 Could not change its settings file	설정 파일을 변경할 수 없습니다
 Codex asks once to trust the hooks: confirm in /hooks	Codex가 후크를 신뢰할지 한 번 묻습니다. /hooks에서 확인하세요
-Works for sessions started from now on	지금부터 시작하는 세션에 적용됩니다
 NotNow Shell — AI agents	NotNow Shell — AI 에이전트
 now	방금
  min	분
@@ -170,8 +169,6 @@ Remove from the list	목록에서 제거
 Add application…	앱 추가…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell이 연속으로 여러 번 예기치 않게 종료되었습니다. 안전 모드(키보드·마우스 후크 없음, 탐색기 작업 표시줄 유지, 타일링 없음)로 시작하시겠습니까? 10초 후 안전 모드가 자동으로 시작됩니다.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	탐색기가 아직 실행 중입니다. 미리 보기 모드를 사용하거나, NotNow Shell을 셸로 지정해 로그인한 후 --shell로 시작하세요.
-Module failed to start: 	모듈을 시작하지 못함:
-. Check that the matching DLL is beside NotNow.exe.	. 해당 DLL이 NotNow.exe와 같은 폴더에 있는지 확인하세요.
 No microphone found	마이크를 찾을 수 없음
 Sound	소리
 Input	입력
@@ -363,12 +360,7 @@ More	자세히
 Cancel	취소
 TILE	타일
 FREE	자유
-Ln	언어
 Net	네트워크
-Spd	속도
-Vol	볼륨
-Bat	배터리
-Qck	빠른설정
 CPU	CPU
 Could not save	저장할 수 없음
 Pictures	사진
@@ -1310,3 +1302,27 @@ Nothing missed.	놓친 알림이 없습니다.
  more — Windows mixer	 개 더 — Windows 믹서
 Previous	이전
 Customize	사용자 지정
+Lang	언어
+Speed	속도
+Quick	빠른
+Agents	에이전트
+Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+Custom agent 	Custom agent 
+Copied to the clipboard	Copied to the clipboard
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Division by zero	Division by zero
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes

@@ -499,10 +499,11 @@ inline void restorePlacement(HWND window, WINDOWPLACEMENT placement) {
 }
 // "Mod" is the main shell modifier: Win when NotNow Shell replaces Explorer (shell or hot-swap mode, where Explorer
 // no longer owns Win shortcuts). Next to Explorer `[keys] modifier=` picks it (owner, 10.11.2026):
-//   winctrlalt  Win+Ctrl+Alt, the shipped default: ordinary RegisterHotKey chords, no low-level keyboard hook at all
+//   win         Win, taken from Explorer with a low-level keyboard hook (winkeys); the default, also what a missing key means
+//               (owner, 10.11.2026; DECISIONS.md);
+//   winctrlalt  Win+Ctrl+Alt: ordinary RegisterHotKey chords, no low-level keyboard hook at all
 //               (Windows leaves every Win+Ctrl+Alt chord free, while Win+Alt+digits, Win+Ctrl+digits ... are Explorer's);
-//   win         Win, taken from Explorer with a low-level keyboard hook (winkeys), opt-in;
-//   ctrlalt     Ctrl+Alt (collides with AltGr on many European layouts); also what a missing key means.
+//   ctrlalt     Ctrl+Alt (collides with AltGr on many European layouts), opt-in.
 constexpr UINT ModWinCtrlAlt = MOD_WIN | MOD_CONTROL | MOD_ALT;
 inline UINT modifierFromName(const std::wstring& name) {
     if (!_wcsicmp(name.c_str(), L"win")) return MOD_WIN;
@@ -516,7 +517,7 @@ inline UINT modifierFor(const wchar_t* config, BOOL shell) {
     if (shell) return MOD_WIN;
     if (safemode::active()) return MOD_CONTROL | MOD_ALT; // safe mode never needs the Win-chord keyboard hook
     wchar_t value[16]{};
-    GetPrivateProfileStringW(L"keys", L"modifier", L"ctrlalt", value, 16, config);
+    GetPrivateProfileStringW(L"keys", L"modifier", L"win", value, 16, config);
     return modifierFromName(value);
 }
 // May this configuration install the low-level keyboard hook (winkeys, the Start menu hook)? Only when the user chose to

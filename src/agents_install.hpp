@@ -183,13 +183,6 @@ inline std::vector<agents::Record> readRecords() {
     agents::sortForCard(records);
     return records;
 }
-// Brings the window of a session forward (restored if minimized).
-inline void show(const agents::Record& r) {
-    HWND w = (HWND)(UINT_PTR)r.window;
-    if (!w || !IsWindow(w)) return;
-    if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
-    SetForegroundWindow(w);
-}
 // Custom user-defined agents stored in %LOCALAPPDATA%\NotNow\custom_agents.tsv
 inline std::wstring customAgentsFile() {
     auto base = env(L"LOCALAPPDATA");

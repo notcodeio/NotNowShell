@@ -7,7 +7,7 @@ than before without one.
 ## Method (repeatable)
 `tests/game_idle.cpp` (`build.ps1 -Tests` runs it; by hand: `game-idle-tests.exe <NotNow.exe> [--seconds N] [--report] [--breakdown] [--only name] [--sample]`).
 - Private desktop, fake work-area/taskbar stores, so nothing of the machine is touched. The "game" is a child process (`--fixture`): a borderless
-  window the size of the monitor. A private desktop has no foreground window, so the core honours `AETHERUI_FAKE_FOREGROUND=<class>` (see `foregroundWindow()`).
+  window the size of the monitor. A private desktop has no foreground window, so the core honours `NOTNOW_FAKE_FOREGROUND=<class>` (see `foregroundWindow()`).
 - CPU is read from the cycle counters (`QueryProcessCycleTime`/`QueryThreadCycleTime`), turned into ms at the nominal clock. Thread and process times
   tick at 15.6 ms and cannot show a 1 ms/s budget in 10 s.
 - Threads are named by the windows they own or by their start function (PDB through dbghelp). `--breakdown` repeats the game run with one source switched off at a time.

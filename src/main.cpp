@@ -688,6 +688,25 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     shown = owner != GetCurrentProcessId() && IsWindowVisible(bar);
                 }
                 if (taskbarHidden && shown) taskbar::conceal();
+                // Explorer was restarted: its new taskbar window announced TaskbarCreated to the programs while it stood on top, so their tray icons
+                // went to it. Once it is hidden and sunk again, the broadcast is repeated (a second later) so they add their icons to ours.
+                static HWND lastBar = nullptr;
+                static bool repeatBroadcast = false;
+                if (repeatBroadcast) {
+                    repeatBroadcast = false;
+                    PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
+                } else if (taskbarHidden) {
+                    HWND bar = nullptr, found = nullptr;
+                    while ((bar = FindWindowExW(nullptr, bar, L"Shell_TrayWnd", nullptr)) != nullptr) {
+                        DWORD owner = 0;
+                        GetWindowThreadProcessId(bar, &owner);
+                        if (owner != GetCurrentProcessId()) found = bar;
+                    }
+                    if (found && found != lastBar) {
+                        repeatBroadcast = lastBar != nullptr; // the first window seen is the one Explorer had at our start
+                        lastBar = found;
+                    }
+                }
                 return 0;
             }
             if (a == 2 && hotSwapMode) {
@@ -1067,7 +1086,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     else if (flag(L"--user-config")) configPath = paths::userConfig(root, paths::roamingAppData());
     else configPath = paths::defaultConfig(root);
     if (configPath.empty()) {
-        MessageBoxW(nullptr, paths::migrationError.c_str(), L"NotNow Shell", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr,
+                    tr::pick(L"NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.",
+                             L"NotNow Shell не смог открыть папку с настройками. Проверьте, что в вашей пользовательской папке можно писать, и запустите приложение снова."),
+                    L"NotNow Shell", MB_OK | MB_ICONERROR);
         CloseHandle(mutex); return 15;
     }
     writeBootEarly();
@@ -1230,11 +1252,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (auto name : names) {
         if (!moduleWanted(name)) continue;
         if (!loadModule(name)) {
+            trace(L"Module failed to start: " + std::wstring(name));
             MessageBoxW(controller,
-                        (tr::pick(L"Module failed to start: ", L"Модуль не запустился: ") + std::wstring(name) +
-                         tr::pick(L". Check that the matching DLL is beside NotNow.exe.",
-                                  L". Проверьте, что нужная DLL лежит рядом с NotNow.exe."))
-                            .c_str(),
+                        tr::pick(L"NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.",
+                                 L"NotNow Shell не смог запустить одну из своих частей. Переустановите приложение; если не поможет, напишите в поддержку."),
                         L"NotNow Shell", MB_ICONERROR);
             for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
                 it->stop();
