@@ -60,6 +60,7 @@
 #include "frame_bounds_tests.hpp"
 #include "fullscreen_shift_tests.hpp"
 #include "auto_minimize_games_tests.hpp"
+#include "license_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -75,6 +76,7 @@ int main() {
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp)
     runCodexConfigRegressions(check);
     runCodexArchiveRegressions(check);
+    runLicenseTests(check);
     { // A colour change crosses over instead of jumping (common.hpp ThemeFade: the bar and the tray on a theme or light/dark switch)
         Theme before{}, now{};
         before.bg = RGB(0, 0, 0), before.fg = RGB(255, 255, 255), before.accent = before.muted = RGB(10, 20, 30);

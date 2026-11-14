@@ -1329,3 +1329,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Befejezettek törlése
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Húzzon egy szigetet a sáv bal, középső vagy jobb harmadába: a szigetek szétoszlanak a teljes szélen.
+Your free trial has ended	Az ingyenes próbaidőszak véget ért
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Köszönjük, hogy kipróbálta a NotNow Shellt. A további használathoz vásárolja meg a Microsoft Store-ban. A beállításai megmaradnak.
+Buy NotNow Shell	NotNow Shell megvásárlása
+Exit	Kilépés
+Free trial	Ingyenes próbaidőszak
+Days left: %d	Hátralévő napok: %d

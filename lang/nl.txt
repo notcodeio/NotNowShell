@@ -1328,3 +1328,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Voltooide wissen
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Sleep een eiland naar het linker-, middelste of rechterderde van de balk: de eilanden verdelen zich over de hele rand.
+Your free trial has ended	Je gratis proefperiode is afgelopen
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Bedankt dat je NotNow Shell hebt geprobeerd. Koop het in de Microsoft Store om het te blijven gebruiken. Je instellingen blijven zoals ze zijn.
+Buy NotNow Shell	NotNow Shell kopen
+Exit	Afsluiten
+Free trial	Gratis proefperiode
+Days left: %d	Resterende dagen: %d

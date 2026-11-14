@@ -234,6 +234,8 @@ inline std::wstring fieldName(const Field& field) {
         if (field.key == L"config") return tr::pick(L"Settings file", L"Файл настроек");
         if (field.key == L"emergency") return tr::pick(L"Emergency exit, at any moment", L"Аварийный выход — в любой момент");
         if (field.key == L"licence") return tr::pick(L"Licence", L"Лицензия");
+        if (field.key == L"trial") return tr::pick(L"Free trial", L"Пробный период");
+        if (field.key == L"buy") return tr::pick(L"Buy NotNow Shell", L"Купить NotNow Shell");
         if (field.key == L"privacy") return tr::pick(L"Privacy policy (opens the web page)", L"Политика конфиденциальности (откроется страница)");
         if (field.key == L"h-help") return tr::pick(L"Help", L"Справка");
         if (field.key == L"h-mine") return tr::pick(L"Your settings", L"Ваши настройки");

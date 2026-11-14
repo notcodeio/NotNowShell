@@ -1328,3 +1328,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Xóa phiên đã xong
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Kéo một đảo vào một phần ba bên trái, giữa hoặc bên phải của thanh: các đảo trải khắp cạnh màn hình.
+Your free trial has ended	Thời gian dùng thử miễn phí đã kết thúc
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Cảm ơn bạn đã dùng thử NotNow Shell. Để tiếp tục sử dụng, hãy mua trong Microsoft Store. Cài đặt của bạn được giữ nguyên.
+Buy NotNow Shell	Mua NotNow Shell
+Exit	Thoát
+Free trial	Dùng thử miễn phí
+Days left: %d	Số ngày còn lại: %d
