@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Přetáhněte plov
 Highlight the place a dragged window would take.	Zvýraznit místo, které by přetahované okno zaujalo.
 Overview	Přehled
 Every workspace and window on one screen.	Všechny plochy a okna na jedné obrazovce.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Stiskněte klávesu přehledu a každá plocha se zobrazí jako panel s živými náhledy jejích oken, i těch skrytých na jiných plochách. Kliknutím na okno na něj rovnou přejdete, nebo ho přetažením na jiný panel tam přesunete. Esc přehled zavře.
 Click a window to go to it; middle click closes it.	Kliknutím na okno na něj přejdete; prostřední tlačítko ho zavře.
 Drag a window onto another panel to move it there.	Přetažením okna na jiný panel ho tam přesunete.
 Show all windows at once	Zobrazit všechna okna najednou
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Pamatovat si, co spouštíte, a nab�
 How many results the list shows.	Kolik výsledků seznam zobrazí.
 Quick settings	Rychlé nastavení
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, zvuk, noční osvětlení a oznámení po ruce.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Malá karta s přepínači, které často potřebujete: Wi-Fi, Bluetooth, noční osvětlení, Nerušit a klávesnice na obrazovce. Centrum oznámení uchovává, co vám programy sdělily, takže nic nepřijdete.
 Open quick settings	Otevřít rychlé nastavení
 Open the notification center	Otevřít centrum oznámení
 Notifications of programs appear as a card near the panel.	Oznámení programů se zobrazují jako karta u panelu.
@@ -320,7 +318,6 @@ Light	Světlý
 From wallpaper	Podle tapety
 NotNow replaced the taskbar	NotNow nahradil hlavní panel
 Windows itself is untouched. Three things work differently now:	Samotný systém Windows zůstal beze změny. Tři věci nyní fungují jinak:
-The Windows taskbar is hidden; the NotNow panel is at the top	Hlavní panel Windows je skrytý, nahoře je místo něj panel NotNow
 The Win key opens the search for programs and files	Klávesa Win otevírá hledání programů a souborů
 Windows take their places side by side by themselves	Okna se automaticky řadí vedle sebe a nepřekrývají se
 Take everything back	Vrátit vše do původního stavu
@@ -337,7 +334,6 @@ I move and resize windows myself	Posouvám a měním velikost oken ručně
 Switch it later with	Přepnout později pomocí:
 The main key	Hlavní klávesa
 Every NotNow shortcut starts with it.	Začínají jí všechny zkratky NotNow.
-Recommended. Short shortcuts: Win + Space opens the search.	Doporučeno. Krátké zkratky: Win + Mezerník otevře hledání.
 Nothing is taken from Windows; the shortcuts are longer.	Ze systému Windows se nic nebere; zkratky jsou delší.
 It worked. Esc closes the search.	Povedlo se. Klávesa Esc zavře hledání.
 Try it now: press	Vyzkoušejte hned: stiskněte
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Délka panelu, % hrany (pro p
 Show Windows notifications in NotNow Shell's card	Zobrazovat oznámení Windows v kartě NotNow Shell
 Hide the Windows banner of those notifications	Skrýt při tom systémový banner Windows
 Now playing player	Přehrávač „Právě hraje“
-Clipboard history (turn it on in Privacy)	Historie schránky (zapíná se v Soukromí)
 Second screenshot key (works in games too)	Druhá klávesa snímku (funguje i ve hrách)
 Run a command (opens search)	Spustit příkaz (otevře hledání)
 Terminal (Windows Terminal)	Terminál (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Vlastní pís
 Off for now: turn it on with the button below or in Settings → Laboratory.	Zatím vypnuto: zapněte tlačítkem níže nebo v Nastavení → Laboratoř.
 Use NotNow screenshots	Používat snímky NotNow
 Turn on clipboard history	Zapnout historii schránky
+Windows taskbar	Hlavní panel Windows
+Windows Snap (window snapping)	Windows Snap (přichytávání oken)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Hlavní panel Windows je přepnut. Ikony oznamovací oblasti se přesunou po restartu NotNow.
+Switched off in Windows: Settings > Apps > Startup	Vypnuto ve Windows: Nastavení > Aplikace > Po spuštění
+• NotNow no longer starts with Windows;\n	• NotNow se už nespouští se systémem Windows;\n
+The new emergency shortcut works after NotNow restarts.	Nová nouzová zkratka začne fungovat po restartu NotNow.
+The file has a value NotNow does not accept: 	Soubor obsahuje hodnotu, kterou NotNow nepřijímá: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Nastavení načteno. Původní zůstává v notnow.ini.before-load.bak; nouzová zkratka se změní po restartu.
+Wheel over the panel switches desktops	Kolečko nad panelem přepíná plochy
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Zatím žádná pravidla. Pravidlo říká NotNow, co dělat s okny jednoho programu: plavat, držet nahoře, na jaké ploše být, jak velké.
+The Windows taskbar is hidden; the NotNow panel replaces it	Hlavní panel Windows je skrytý, nahrazuje ho panel NotNow
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Doporučeno. Krátké zkratky: Win + Mezerník otevře hledání, ne přepnutí rozložení.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Stiskněte klávesu přehledu a každá plocha se objeví jako panel s ikonami svých oken, i těch skrytých na jiných plochách. Kliknutím na okno na něj přejdete, přetažením na jiný panel okno přesunete. Esc přehled zavře.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Malá karta s často používanými přepínači: Wi-Fi, Bluetooth, noční světlo, nerušit a klávesnice na obrazovce. Centrum oznámení uchovává poslední oznámení.
+Settings → Laboratory	Nastavení → Laboratoř
+Clipboard history (turn it on in Laboratory)	Historie schránky (zapíná se v Laboratoři)

@@ -154,7 +154,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"notifications/systemToasts", {L"Show Windows notifications in NotNow Shell's card", L"Показывать уведомления Windows в нашей карточке"}},
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
-        {L"keys/clipboard", {L"Clipboard history (turn it on in Privacy)", L"История буфера обмена (включается в «Приватности»)"}},
+        {L"keys/clipboard", {L"Clipboard history (turn it on in Laboratory)", L"История буфера обмена (включается в «Лаборатории»)"}},
         {L"keys/snipKey", {L"Second screenshot key (works in games too)", L"Вторая клавиша снимка (работает и в играх)"}},
         {L"keys/run", {L"Run a command (opens search)", L"Выполнить команду (открывает поиск)"}},
         {L"keys/terminal", {L"Terminal (Windows Terminal)", L"Терминал (Windows Terminal)"}},
@@ -270,7 +270,12 @@ inline std::wstring fieldName(const Field& field) {
     if (field.section == L"@give") {
         if (field.key == L"keys") return tr::pick(L"Give the Win key back to Windows", L"Отдать клавишу Win обратно Windows"); // NotNow keys become Win+Ctrl+Alt
         if (field.key == L"winmode") return tr::pick(L"Give Windows its dark/light mode back", L"Вернуть Windows прежний режим (тёмный/светлый)");
-        return tr::pick(L"Do not start NotNow with Windows", L"Не запускать NotNow вместе с Windows");
+        return tr::pick(L"Give Windows its dark/light mode back", L"Вернуть Windows прежний режим (тёмный/светлый)");
+    }
+    if (field.section == L"@sys") {
+        if (field.key == L"taskbar") return tr::pick(L"Windows taskbar", L"Панель задач Windows");
+        if (field.key == L"snap") return tr::pick(L"Windows Snap (window snapping)", L"Прилипание окон Windows (Snap)");
+        return tr::pick(L"Start NotNow together with Windows", L"Запускать NotNow вместе с Windows");
     }
     if (field.section == L"@wallpapers") return tr::pick(L"Own wallpaper for each desktop…", L"Свои обои для каждого рабочего стола…");
     if (field.section == L"@safe")

@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Yüzen pencereyi e
 Highlight the place a dragged window would take.	Sürüklenen pencerenin alacağı yeri vurgula.
 Overview	Genel bakış
 Every workspace and window on one screen.	Tüm çalışma alanları ve pencereler tek ekranda.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Genel bakış tuşuna basın; her çalışma alanı, pencerelerinin canlı görüntüleriyle (diğer alanlarda gizli olanlar dahil) bir panel olarak görünür. Doğrudan geçmek için bir pencereye tıklayın veya taşımak için başka bir panele sürükleyin. Esc genel bakışı kapatır.
 Click a window to go to it; middle click closes it.	Pencereye geçmek için tıklayın; orta tık kapatır.
 Drag a window onto another panel to move it there.	Pencereyi başka bir panele sürükleyerek oraya taşıyın.
 Show all windows at once	Tüm pencereleri bir arada göster
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Başlattıklarınızı hatırla ve �
 How many results the list shows.	Listenin kaç sonuç göstereceği.
 Quick settings	Hızlı ayarlar
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, ses, gece ışığı ve bildirimler elinizin altında.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Sık kullandığınız anahtarları içeren küçük bir kart: Wi-Fi, Bluetooth, gece ışığı, rahatsız etme ve ekran klavyesi. Bildirim merkezi programlarınızın söylediklerini saklar, hiçbir şey kaybolmaz.
 Open quick settings	Hızlı ayarları aç
 Open the notification center	Bildirim merkezini aç
 Notifications of programs appear as a card near the panel.	Programların bildirimleri panelin yanında kart olarak görünür.
@@ -320,7 +318,6 @@ Light	Açık
 From wallpaper	Duvar kâğıdından
 NotNow replaced the taskbar	NotNow görev çubuğunun yerini aldı
 Windows itself is untouched. Three things work differently now:	Windows'un kendisine dokunulmadı. Artık üç şey farklı çalışıyor:
-The Windows taskbar is hidden; the NotNow panel is at the top	Windows görev çubuğu gizlendi, üstte NotNow paneli var
 The Win key opens the search for programs and files	Win tuşu program ve dosya aramasını açar
 Windows take their places side by side by themselves	Pencereler kendi kendine yan yana dizilir ve birbirini kapatmaz
 Take everything back	Her şeyi eski haline getir
@@ -337,7 +334,6 @@ I move and resize windows myself	Pencereleri kendim taşır ve boyutlandırırı
 Switch it later with	Daha sonra şununla değiştirin:
 The main key	Ana tuş
 Every NotNow shortcut starts with it.	Tüm NotNow kısayolları bununla başlar.
-Recommended. Short shortcuts: Win + Space opens the search.	Önerilen. Kısa kısayollar: Win + Boşluk aramayı açar.
 Nothing is taken from Windows; the shortcuts are longer.	Windows'tan hiçbir şey alınmaz; kısayollar daha uzundur.
 It worked. Esc closes the search.	Oldu. Esc aramayı kapatır.
 Try it now: press	Hemen deneyin: basın
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Panel uzunluğu, kenarın %'s
 Show Windows notifications in NotNow Shell's card	Windows bildirimlerini NotNow Shell kartında göster
 Hide the Windows banner of those notifications	Bu bildirimlerin Windows başlığını gizle
 Now playing player	Şu an çalınan oynatıcı
-Clipboard history (turn it on in Privacy)	Pano geçmişi (Gizlilik'ten açın)
 Second screenshot key (works in games too)	İkinci ekran görüntüsü tuşu (oyunlarda da çalışır)
 Run a command (opens search)	Komut çalıştır (aramayı açar)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Panelin kendi
 Off for now: turn it on with the button below or in Settings → Laboratory.	Şimdilik kapalı: aşağıdaki düğmeyle veya Ayarlar → Laboratuvar içinde açın.
 Use NotNow screenshots	NotNow ekran görüntülerini kullan
 Turn on clipboard history	Pano geçmişini aç
+Windows taskbar	Windows görev çubuğu
+Windows Snap (window snapping)	Windows Snap (pencere yakalama)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows görev çubuğu değiştirildi. Tepsi simgeleri NotNow yeniden başlatıldıktan sonra taşınır.
+Switched off in Windows: Settings > Apps > Startup	Windows’ta kapatıldı: Ayarlar > Uygulamalar > Başlangıç
+• NotNow no longer starts with Windows;\n	• NotNow artık Windows ile başlamaz;\n
+The new emergency shortcut works after NotNow restarts.	Yeni acil durum kısayolu NotNow yeniden başlatıldıktan sonra çalışır.
+The file has a value NotNow does not accept: 	Dosyada NotNow’un kabul etmediği bir değer var: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Ayarlar yüklendi. Eskileri notnow.ini.before-load.bak içinde; acil durum kısayolu yeniden başlatınca değişir.
+Wheel over the panel switches desktops	Panel üzerinde tekerlek masaüstü değiştirir
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Henüz kural yok. Kural, NotNow’a bir programın pencereleriyle ne yapacağını söyler: yüzen, üstte sabit, hangi masaüstü, hangi boyut.
+The Windows taskbar is hidden; the NotNow panel replaces it	Windows görev çubuğu gizlenir; yerine NotNow paneli gelir
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Önerilir. Kısa kısayollar: Win + Boşluk aramayı açar, düzen değiştirmeyi değil.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Genel bakış tuşuna basın; her masaüstü, diğer masaüstlerinde gizli olanlar dahil, pencerelerinin simgelerini içeren bir panel olarak görünür. Bir pencereye tıklayarak doğrudan oraya geçin veya başka bir panele sürükleyerek taşıyın. Esc genel bakışı kapatır.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Sık kullanılan anahtarlar için küçük bir kart: Wi-Fi, Bluetooth, gece ışığı, rahatsız etme ve ekran klavyesi. Bildirim merkezi son bildirimlerinizi saklar.
+Settings → Laboratory	Ayarlar → Laboratuvar
+Clipboard history (turn it on in Laboratory)	Pano geçmişi (Laboratuvar’dan açın)

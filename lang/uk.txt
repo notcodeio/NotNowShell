@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Перетягні
 Highlight the place a dragged window would take.	Підсвічувати місце, куди стане вікно, що перетягується.
 Overview	Огляд вікон
 Every workspace and window on one screen.	Усі робочі столи й вікна на одному екрані.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Натисніть клавішу огляду, і кожен робочий стіл з’явиться панеллю з живими зображеннями його вікон, зокрема й прихованих на інших столах. Клацніть вікно, щоб одразу перейти до нього, або перетягніть його на іншу панель, щоб перемістити. Esc закриває огляд.
 Click a window to go to it; middle click closes it.	Клацніть вікно, щоб перейти до нього; середня кнопка миші закриває його.
 Drag a window onto another panel to move it there.	Перетягніть вікно на іншу панель, щоб перемістити його туди.
 Show all windows at once	Показати всі вікна одразу
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Запам’ятовувати, щ�
 How many results the list shows.	Скільки результатів показує список.
 Quick settings	Швидкі параметри
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, звук, нічне світло та сповіщення під рукою.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Невелика картка з перемикачами, які потрібні часто: Wi-Fi, Bluetooth, нічне світло, «Не турбувати» та екранна клавіатура. Центр сповіщень зберігає те, про що повідомили програми, і нічого не губиться.
 Open quick settings	Відкрити швидкі параметри
 Open the notification center	Відкрити центр сповіщень
 Notifications of programs appear as a card near the panel.	Сповіщення програм з’являються карткою біля панелі.
@@ -320,7 +318,6 @@ Light	Світла
 From wallpaper	Під шпалери
 NotNow replaced the taskbar	NotNow замінив панель завдань
 Windows itself is untouched. Three things work differently now:	Сама Windows залишилася без змін. Тепер інакше працюють три речі:
-The Windows taskbar is hidden; the NotNow panel is at the top	Панель завдань Windows схована, замість неї панель NotNow зверху
 The Win key opens the search for programs and files	Клавіша Win відкриває пошук програм і файлів
 Windows take their places side by side by themselves	Вікна самі стають поруч і не перекривають одне одного
 Take everything back	Повернути все як було
@@ -337,7 +334,6 @@ I move and resize windows myself	Рухаю та змінюю розмір ві�
 Switch it later with	Перемкнути пізніше:
 The main key	Головна клавіша
 Every NotNow shortcut starts with it.	З неї починаються всі сполучення NotNow.
-Recommended. Short shortcuts: Win + Space opens the search.	Рекомендовано. Короткі сполучення: Win + Пробіл відкриває пошук.
 Nothing is taken from Windows; the shortcuts are longer.	У Windows нічого не забирається; сполучення довші.
 It worked. Esc closes the search.	Усе вдалося. Esc закриває пошук.
 Try it now: press	Спробуйте просто зараз: натисніть
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Довжина панелі, 
 Show Windows notifications in NotNow Shell's card	Показувати сповіщення Windows у картці NotNow Shell
 Hide the Windows banner of those notifications	Приховувати при цьому системний банер Windows
 Now playing player	Програвач «Зараз грає»
-Clipboard history (turn it on in Privacy)	Історія буфера обміну (вмикається в Приватності)
 Second screenshot key (works in games too)	Друга клавіша знімка (працює і в іграх)
 Run a command (opens search)	Виконати команду (відкриває пошук)
 Terminal (Windows Terminal)	Термінал (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Свій шр
 Off for now: turn it on with the button below or in Settings → Laboratory.	Поки вимкнено: увімкніть кнопкою внизу або в «Налаштування → Лабораторія».
 Use NotNow screenshots	Увімкнути знімки NotNow
 Turn on clipboard history	Увімкнути історію буфера
+Windows taskbar	Панель завдань Windows
+Windows Snap (window snapping)	Прилипання вікон Windows (Snap)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Панель завдань Windows перемкнуто. Значки трея переїдуть після перезапуску NotNow.
+Switched off in Windows: Settings > Apps > Startup	Вимкнено у Windows: Параметри > Програми > Автозавантаження
+• NotNow no longer starts with Windows;\n	• NotNow більше не запускається разом із Windows;\n
+The new emergency shortcut works after NotNow restarts.	Нове аварійне поєднання запрацює після перезапуску NotNow.
+The file has a value NotNow does not accept: 	У файлі значення, яке NotNow не приймає: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Налаштування завантажено. Попередні збережено в notnow.ini.before-load.bak; аварійне поєднання зміниться після перезапуску.
+Wheel over the panel switches desktops	Колесо над панеллю перемикає столи
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Правил поки немає. Правило каже NotNow, що робити з вікнами однієї програми: плаваюче, поверх усіх, на якому столі, якого розміру.
+The Windows taskbar is hidden; the NotNow panel replaces it	Панель завдань Windows сховано, замість неї панель NotNow
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Рекомендуємо. Короткі поєднання: Win + Пробіл відкриває пошук, а не зміну розкладки.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Натисніть клавішу огляду, і кожен робочий стіл з’явиться панеллю зі значками його вікон, зокрема схованих на інших столах. Клацніть вікно, щоб одразу перейти до нього, або перетягніть його на іншу панель, щоб перемістити. Esc закриває огляд.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Невелика картка з перемикачами, потрібними часто: Wi-Fi, Bluetooth, нічне світло, «Не турбувати» та екранна клавіатура. Центр сповіщень зберігає останні сповіщення.
+Settings → Laboratory	Налаштування → Лабораторія
+Clipboard history (turn it on in Laboratory)	Історія буфера обміну (вмикається в «Лабораторії»)

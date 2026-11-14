@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	将浮动窗口拖
 Highlight the place a dragged window would take.	高亮显示被拖动窗口将占据的位置。
 Overview	概览
 Every workspace and window on one screen.	所有工作区和窗口一屏尽览。
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	按下概览键，每个工作区会显示为一个面板，并带有其窗口的实时画面，包括其他工作区中隐藏的窗口。单击窗口可直接切换到它，或将其拖到另一个面板以移动过去。按 Esc 关闭概览。
 Click a window to go to it; middle click closes it.	单击窗口可切换到它；中键单击可关闭它。
 Drag a window onto another panel to move it there.	将窗口拖到另一个面板可将其移到那里。
 Show all windows at once	同时显示所有窗口
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	记住你启动的内容并优先推
 How many results the list shows.	列表显示的结果数量。
 Quick settings	快速设置
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi、声音、夜间模式和通知触手可及。
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	一张小卡片，集中常用开关：Wi-Fi、Bluetooth、夜间模式、勿扰模式和屏幕键盘。通知中心会保留程序发来的消息，不会丢失。
 Open quick settings	打开快速设置
 Open the notification center	打开通知中心
 Notifications of programs appear as a card near the panel.	程序通知会以卡片形式显示在面板附近。
@@ -320,7 +318,6 @@ Light	浅色
 From wallpaper	取自壁纸
 NotNow replaced the taskbar	NotNow 已替换任务栏
 Windows itself is untouched. Three things work differently now:	Windows 本身未被改动。现在有三处不同：
-The Windows taskbar is hidden; the NotNow panel is at the top	Windows 任务栏已隐藏；NotNow 面板位于顶部
 The Win key opens the search for programs and files	Win 键用于打开程序和文件搜索
 Windows take their places side by side by themselves	窗口会自动并排就位
 Take everything back	全部还原
@@ -337,7 +334,6 @@ I move and resize windows myself	我自己移动并调整窗口大小
 Switch it later with	之后可通过以下方式切换：
 The main key	主键
 Every NotNow shortcut starts with it.	所有 NotNow 快捷键都以它开头。
-Recommended. Short shortcuts: Win + Space opens the search.	推荐。快捷键较短：Win + Space 打开搜索。
 Nothing is taken from Windows; the shortcuts are longer.	不占用 Windows 的任何快捷键；快捷键较长。
 It worked. Esc closes the search.	成功了。按 Esc 关闭搜索。
 Try it now: press	现在试试：按
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	面板长度，占边长百�
 Show Windows notifications in NotNow Shell's card	在 NotNow Shell 卡片中显示 Windows 通知
 Hide the Windows banner of those notifications	隐藏这些通知的原生 Windows 横幅
 Now playing player	“正在播放”播放器
-Clipboard history (turn it on in Privacy)	剪贴板历史记录（在“隐私”中开启）
 Second screenshot key (works in games too)	第二截图快捷键（在游戏中也可用）
 Run a command (opens search)	运行命令（打开搜索）
 Terminal (Windows Terminal)	终端 (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	面板专用�
 Off for now: turn it on with the button below or in Settings → Laboratory.	目前已关闭：用下方按钮或在“设置 → 实验室”中开启。
 Use NotNow screenshots	使用 NotNow 截图
 Turn on clipboard history	开启剪贴板历史
+Windows taskbar	Windows 任务栏
+Windows Snap (window snapping)	Windows 贴靠（窗口吸附）
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	已切换 Windows 任务栏。托盘图标将在 NotNow 重启后移动。
+Switched off in Windows: Settings > Apps > Startup	已在 Windows 中关闭：设置 > 应用 > 启动
+• NotNow no longer starts with Windows;\n	• NotNow 不再随 Windows 启动；\n
+The new emergency shortcut works after NotNow restarts.	新的紧急快捷键将在 NotNow 重启后生效。
+The file has a value NotNow does not accept: 	文件中有 NotNow 不接受的值：
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	设置已加载。旧设置保存在 notnow.ini.before-load.bak；紧急快捷键重启后更改。
+Wheel over the panel switches desktops	面板上滚轮切换桌面
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	还没有规则。规则告诉 NotNow 如何处理某个程序的窗口：浮动、置顶、所在桌面、大小。
+The Windows taskbar is hidden; the NotNow panel replaces it	Windows 任务栏被隐藏，由 NotNow 面板取代
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	推荐。快捷键更短：Win + 空格打开搜索，而不是切换输入布局。
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	按下概览键，每个桌面会显示为一个面板，里面是其窗口的图标，包括其他桌面上隐藏的窗口。单击窗口可直接切换过去，或将其拖到另一个面板以移动。Esc 关闭概览。
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	一张小卡片，放着常用开关：Wi-Fi、蓝牙、夜间模式、勿扰和屏幕键盘。通知中心保留最近的通知。
+Settings → Laboratory	设置 → 实验室
+Clipboard history (turn it on in Laboratory)	剪贴板历史（在实验室中开启）

@@ -208,7 +208,17 @@ static bool loadRect(RECT& r, bool& maximized) {
     auto read = [&](const wchar_t* key) { return (LONG)GetPrivateProfileIntW(L"window", key, INT_MIN, file.c_str()); };
     r = RECT{read(L"left"), read(L"top"), read(L"right"), read(L"bottom")};
     maximized = GetPrivateProfileIntW(L"window", L"maximized", 0, file.c_str()) != 0;
-    return r.left != INT_MIN && r.top != INT_MIN && r.right > r.left && r.bottom > r.top && onScreen(r);
+    if (!(r.left != INT_MIN && r.top != INT_MIN && r.right > r.left && r.bottom > r.top && onScreen(r))) return false;
+    // The size is kept to the screen the window lands on: a rectangle saved on a 4K monitor no longer fits a laptop (R44).
+    MONITORINFO info{sizeof(info)};
+    if (GetMonitorInfoW(MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST), &info)) {
+        LONG w = std::min(r.right - r.left, info.rcWork.right - info.rcWork.left), h = std::min(r.bottom - r.top, info.rcWork.bottom - info.rcWork.top);
+        r.left = std::clamp(r.left, info.rcWork.left, info.rcWork.right - w);
+        r.top = std::clamp(r.top, info.rcWork.top, info.rcWork.bottom - h);
+        r.right = r.left + w;
+        r.bottom = r.top + h;
+    }
+    return true;
 }
 // ---- drawing ------------------------------------------------------------------------------------------------------------
 static void drawList(ID2D1RenderTarget* rt, const RECT& r) {

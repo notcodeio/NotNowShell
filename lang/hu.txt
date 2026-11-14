@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Húzzon egy lebeg�
 Highlight the place a dragged window would take.	A húzott ablak leendő helyének kiemelése.
 Overview	Áttekintés
 Every workspace and window on one screen.	Minden munkaterület és ablak egy képernyőn.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Nyomja meg az áttekintés billentyűt, és minden munkaterület panelként jelenik meg ablakainak élő képeivel, még a más munkaterületeken rejtettekével is. Kattintson egy ablakra, hogy közvetlenül oda ugorjon, vagy húzza egy másik panelre, hogy áthelyezze. Az Esc bezárja az áttekintést.
 Click a window to go to it; middle click closes it.	Kattintson egy ablakra az átváltáshoz; a középső kattintás bezárja.
 Drag a window onto another panel to move it there.	Húzzon egy ablakot egy másik panelre az áthelyezéséhez.
 Show all windows at once	Az összes ablak megjelenítése egyszerre
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Az indított elemek megjegyzése és
 How many results the list shows.	Hány találatot mutat a lista.
 Quick settings	Gyorsbeállítások
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, hang, éjszakai fény és értesítések kéznél.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Kis kártya a gyakran használt kapcsolókkal: Wi-Fi, Bluetooth, éjszakai fény, ne zavarjanak és képernyő-billentyűzet. Az értesítési központ megőrzi a programok üzeneteit, így semmi sem vész el.
 Open quick settings	Gyorsbeállítások megnyitása
 Open the notification center	Értesítési központ megnyitása
 Notifications of programs appear as a card near the panel.	A programok értesítései kártyaként jelennek meg a panel mellett.
@@ -320,7 +318,6 @@ Light	Világos
 From wallpaper	Háttérképhez igazodó
 NotNow replaced the taskbar	A NotNow felváltotta a tálcát
 Windows itself is untouched. Three things work differently now:	Maga a Windows változatlan maradt. Három dolog működik most másként:
-The Windows taskbar is hidden; the NotNow panel is at the top	A Windows tálcája el van rejtve, helyette felül a NotNow panel látható
 The Win key opens the search for programs and files	A Win billentyű megnyitja a programok és fájlok keresését
 Windows take their places side by side by themselves	Az ablakok maguktól egymás mellé rendeződnek, és nem fedik egymást
 Take everything back	Minden visszaállítása az eredetire
@@ -337,7 +334,6 @@ I move and resize windows myself	Magam mozgatom és méretezem az ablakokat
 Switch it later with	Későbbi átváltás:
 The main key	A főbillentyű
 Every NotNow shortcut starts with it.	Minden NotNow billentyűparancs ezzel kezdődik.
-Recommended. Short shortcuts: Win + Space opens the search.	Ajánlott. Rövid billentyűk: a Win + Szóköz megnyitja a keresőt.
 Nothing is taken from Windows; the shortcuts are longer.	A Windowstól semmit sem veszünk el; a billentyűparancsok hosszabbak.
 It worked. Esc closes the search.	Sikerült. Az Esc bezárja a keresést.
 Try it now: press	Próbálja ki most: nyomja meg
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Panel hossza, a szegély %-a 
 Show Windows notifications in NotNow Shell's card	Windows-értesítések megjelenítése a NotNow Shell kártyáján
 Hide the Windows banner of those notifications	A Windows rendszerszalag elrejtése ezeknél az értesítéseknél
 Now playing player	„Most játszott” lejátszó
-Clipboard history (turn it on in Privacy)	Vágólap előzményei (az Adatvédelemben kapcsolható be)
 Second screenshot key (works in games too)	Második képernyőkép-billentyű (játékokban is működik)
 Run a command (opens search)	Parancs futtatása (megnyitja a keresést)
 Terminal (Windows Terminal)	Terminál (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	A panel sajá
 Off for now: turn it on with the button below or in Settings → Laboratory.	Egyelőre kikapcsolva: kapcsold be az alsó gombbal vagy a Beállítások → Laboratórium alatt.
 Use NotNow screenshots	NotNow-képernyőképek használata
 Turn on clipboard history	Vágólap-előzmények bekapcsolása
+Windows taskbar	Windows-tálca
+Windows Snap (window snapping)	Windows Snap (ablakok igazítása)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	A Windows-tálca átváltva. Az értesítési területi ikonok a NotNow újraindítása után költöznek át.
+Switched off in Windows: Settings > Apps > Startup	A Windows kikapcsolta: Beállítások > Alkalmazások > Indítás
+• NotNow no longer starts with Windows;\n	• a NotNow többé nem indul el a Windows-szal;\n
+The new emergency shortcut works after NotNow restarts.	Az új vészkilépő billentyűkombináció a NotNow újraindítása után működik.
+The file has a value NotNow does not accept: 	A fájlban olyan érték van, amelyet a NotNow nem fogad el: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Beállítások betöltve. A régiek a notnow.ini.before-load.bak fájlban maradnak; a vészkilépő kombináció újraindítás után változik.
+Wheel over the panel switches desktops	Az egérgörgő a panelen asztalt vált
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Még nincs szabály. A szabály megmondja a NotNow-nak, mit tegyen egy program ablakaival: lebegjen, maradjon felül, melyik asztalon legyen, mekkora legyen.
+The Windows taskbar is hidden; the NotNow panel replaces it	A Windows-tálca el van rejtve, a NotNow panel váltja fel
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Ajánlott. Rövid billentyűk: a Win + Szóköz a keresést nyitja, nem a billentyűzetkiosztás váltását.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Nyomja meg az áttekintő billentyűt, és minden asztal panelként jelenik meg az ablakai ikonjaival, a más asztalokon rejtettekével is. Kattintson egy ablakra, hogy odalépjen, vagy húzza másik panelre az áthelyezéshez. Az Esc bezárja az áttekintést.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Kis kártya a gyakran használt kapcsolókkal: Wi-Fi, Bluetooth, éjszakai fény, ne zavarjanak és képernyő-billentyűzet. Az értesítési központ megőrzi a legutóbbi értesítéseket.
+Settings → Laboratory	Beállítások → Labor
+Clipboard history (turn it on in Laboratory)	Vágólap-előzmények (a Laborban kapcsolható be)

@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	플로팅 창을 �
 Highlight the place a dragged window would take.	끌고 있는 창이 놓일 위치를 강조 표시합니다.
 Overview	개요
 Every workspace and window on one screen.	모든 작업 영역과 창을 한 화면에 표시합니다.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	개요 키를 누르면 모든 작업 영역이 패널로 나타나고, 다른 작업 영역에 숨겨진 창까지 실시간 화면으로 표시됩니다. 창을 클릭하면 바로 이동하고, 다른 패널로 끌면 그곳으로 옮겨집니다. Esc를 누르면 개요가 닫힙니다.
 Click a window to go to it; middle click closes it.	창을 클릭하면 해당 창으로 이동하고, 가운데 단추를 클릭하면 닫힙니다.
 Drag a window onto another panel to move it there.	창을 다른 패널로 끌어 옮기세요.
 Show all windows at once	모든 창을 한 번에 표시
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	실행한 항목을 기억해 먼저
 How many results the list shows.	목록에 표시할 결과 수입니다.
 Quick settings	빠른 설정
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, 소리, 야간 모드, 알림을 바로 사용합니다.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Wi-Fi, Bluetooth, 야간 모드, 방해 금지, 화상 키보드 등 자주 쓰는 스위치를 모은 작은 카드입니다. 알림 센터에는 프로그램이 보낸 알림이 보관되어 놓치지 않습니다.
 Open quick settings	빠른 설정 열기
 Open the notification center	알림 센터 열기
 Notifications of programs appear as a card near the panel.	프로그램 알림이 패널 근처에 카드로 표시됩니다.
@@ -320,7 +318,6 @@ Light	밝게
 From wallpaper	배경 화면에서 가져오기
 NotNow replaced the taskbar	NotNow가 작업 표시줄을 대체했습니다
 Windows itself is untouched. Three things work differently now:	Windows 자체는 그대로 유지됩니다. 이제 세 가지 동작이 달라집니다:
-The Windows taskbar is hidden; the NotNow panel is at the top	Windows 작업 표시줄이 숨겨지고 상단에 NotNow 패널이 표시됩니다
 The Win key opens the search for programs and files	Win 키로 프로그램 및 파일 검색을 엽니다
 Windows take their places side by side by themselves	창이 겹치지 않고 자동으로 나란히 정렬됩니다
 Take everything back	원래대로 복원
@@ -337,7 +334,6 @@ I move and resize windows myself	직접 창 이동 및 크기 조절
 Switch it later with	나중에 전환하는 방법:
 The main key	기본 키
 Every NotNow shortcut starts with it.	모든 NotNow 바로 가기 키는 이 키로 시작합니다.
-Recommended. Short shortcuts: Win + Space opens the search.	권장. 짧은 바로 가기: Win + Space로 검색을 엽니다.
 Nothing is taken from Windows; the shortcuts are longer.	Windows 기본 키를 변경하지 않지만 바로 가기 키가 더 길어집니다.
 It worked. Esc closes the search.	완료되었습니다. Esc 키로 검색을 닫습니다.
 Try it now: press	지금 눌러보세요:
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	패널 길이 (화면 가장�
 Show Windows notifications in NotNow Shell's card	NotNow Shell 카드에 Windows 알림 표시
 Hide the Windows banner of those notifications	해당 알림의 Windows 기본 배너 숨기기
 Now playing player	'현재 재생 중' 플레이어
-Clipboard history (turn it on in Privacy)	클립보드 검색 기록 ('개인 정보'에서 켜기)
 Second screenshot key (works in games too)	보조 화면 캡처 키 (게임에서도 작동)
 Run a command (opens search)	명령 실행 (검색 열기)
 Terminal (Windows Terminal)	터미널 (Windows 터미널)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	패널 전용
 Off for now: turn it on with the button below or in Settings → Laboratory.	지금은 꺼져 있음: 아래 버튼이나 “설정 → 실험실”에서 켜세요.
 Use NotNow screenshots	NotNow 스크린샷 사용
 Turn on clipboard history	클립보드 기록 켜기
+Windows taskbar	Windows 작업 표시줄
+Windows Snap (window snapping)	Windows 스냅(창 맞추기)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows 작업 표시줄을 전환했습니다. 트레이 아이콘은 NotNow를 다시 시작하면 옮겨집니다.
+Switched off in Windows: Settings > Apps > Startup	Windows에서 꺼져 있음: 설정 > 앱 > 시작 프로그램
+• NotNow no longer starts with Windows;\n	• NotNow가 더 이상 Windows와 함께 시작되지 않습니다.\n
+The new emergency shortcut works after NotNow restarts.	새 비상 단축키는 NotNow를 다시 시작한 뒤 적용됩니다.
+The file has a value NotNow does not accept: 	파일에 NotNow가 받아들이지 않는 값이 있습니다: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	설정을 불러왔습니다. 이전 설정은 notnow.ini.before-load.bak에 있습니다. 비상 단축키는 다시 시작하면 바뀝니다.
+Wheel over the panel switches desktops	패널 위 휠로 데스크톱 전환
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	아직 규칙이 없습니다. 규칙은 한 프로그램의 창을 어떻게 할지(플로팅, 항상 위, 데스크톱, 크기) NotNow에 알려 줍니다.
+The Windows taskbar is hidden; the NotNow panel replaces it	Windows 작업 표시줄은 숨겨지고 NotNow 패널이 대신합니다
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	권장. 짧은 단축키: Win + Space는 자판 배열 전환이 아니라 검색을 엽니다.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	개요 키를 누르면 각 데스크톱이, 다른 데스크톱에 숨은 창까지 포함해, 창 아이콘이 있는 패널로 나타납니다. 창을 클릭하면 바로 이동하고, 다른 패널로 끌면 옮겨집니다. Esc로 개요를 닫습니다.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	자주 쓰는 스위치를 모은 작은 카드입니다: Wi-Fi, Bluetooth, 야간 모드, 방해 금지, 화상 키보드. 알림 센터에는 최근 알림이 보관됩니다.
+Settings → Laboratory	설정 → 실험실
+Clipboard history (turn it on in Laboratory)	클립보드 기록(실험실에서 켜기)

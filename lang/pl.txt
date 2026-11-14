@@ -256,7 +256,6 @@ Drag a floating window to a screen edge: it joins the layout.	Przeciągnij okno 
 Highlight the place a dragged window would take.	Podświetlaj miejsce, które zajmie przeciągane okno.
 Overview	Przegląd okien
 Every workspace and window on one screen.	Wszystkie pulpity i okna na jednym ekranie.
-Press the overview key and every workspace appears as a panel with live pictures of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Naciśnij klawisz przeglądu, a każdy pulpit pojawi się jako panel z żywymi miniaturami jego okien, także tych ukrytych na innych pulpitach. Kliknij okno, aby od razu do niego przejść, lub przeciągnij je na inny panel, aby je tam przenieść. Esc zamyka przegląd.
 Click a window to go to it; middle click closes it.	Kliknij okno, aby do niego przejść; środkowy przycisk zamyka je.
 Drag a window onto another panel to move it there.	Przeciągnij okno na inny panel, aby je tam przenieść.
 Show all windows at once	Pokaż wszystkie okna naraz
@@ -290,7 +289,6 @@ Remember what you start and offer it first.	Zapamiętuj, co uruchamiasz, i podpo
 How many results the list shows.	Ile wyników pokazuje lista.
 Quick settings	Szybkie ustawienia
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, dźwięk, światło nocne i powiadomienia pod ręką.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps what your programs told you, so nothing is lost.	Mała karta z przełącznikami, których często potrzebujesz: Wi-Fi, Bluetooth, światło nocne, nie przeszkadzać i klawiatura ekranowa. Centrum powiadomień zachowuje to, co zgłosiły programy, więc nic nie ginie.
 Open quick settings	Otwórz szybkie ustawienia
 Open the notification center	Otwórz centrum powiadomień
 Notifications of programs appear as a card near the panel.	Powiadomienia programów pojawiają się jako karta przy panelu.
@@ -320,7 +318,6 @@ Light	Jasny
 From wallpaper	Dopasuj do tapety
 NotNow replaced the taskbar	NotNow zastąpił pasek zadań
 Windows itself is untouched. Three things work differently now:	Sam system Windows pozostał bez zmian. Trzy rzeczy działają teraz inaczej:
-The Windows taskbar is hidden; the NotNow panel is at the top	Pasek zadań Windows jest ukryty, zamiast niego u góry jest panel NotNow
 The Win key opens the search for programs and files	Klawisz Win otwiera wyszukiwanie programów i plików
 Windows take their places side by side by themselves	Okna same ustawiają się obok siebie i nie zasłaniają się nawzajem
 Take everything back	Przywróć wszystko jak było
@@ -337,7 +334,6 @@ I move and resize windows myself	Samodzielnie przesuwam i zmieniam rozmiar okien
 Switch it later with	Przełącz później za pomocą:
 The main key	Główny klawisz
 Every NotNow shortcut starts with it.	Od niego zaczynają się wszystkie skróty NotNow.
-Recommended. Short shortcuts: Win + Space opens the search.	Zalecane. Krótkie skróty: Win + Spacja otwiera wyszukiwanie.
 Nothing is taken from Windows; the shortcuts are longer.	Nic nie odbieramy systemowi Windows; skróty są dłuższe.
 It worked. Esc closes the search.	Udało się. Klawisz Esc zamyka wyszukiwanie.
 Try it now: press	Wypróbuj teraz: naciśnij
@@ -955,7 +951,6 @@ Panel length, % of the edge (for the percent mode)	Długość panelu, % krawędz
 Show Windows notifications in NotNow Shell's card	Pokazuj powiadomienia Windows w karcie NotNow Shell
 Hide the Windows banner of those notifications	Ukryj przy tym baner systemowy Windows
 Now playing player	Odtwarzacz „Teraz odtwarzane”
-Clipboard history (turn it on in Privacy)	Historia schowka (włącz w menu Prywatność)
 Second screenshot key (works in games too)	Drugi klawisz zrzutu ekranu (działa również w grach)
 Run a command (opens search)	Uruchom polecenie (otwiera wyszukiwanie)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
@@ -1284,3 +1279,19 @@ Your own font and colours for the panel are in Settings → Panel.	Własna czcio
 Off for now: turn it on with the button below or in Settings → Laboratory.	Na razie wyłączone: włącz przyciskiem poniżej lub w Ustawienia → Laboratorium.
 Use NotNow screenshots	Używaj zrzutów NotNow
 Turn on clipboard history	Włącz historię schowka
+Windows taskbar	Pasek zadań Windows
+Windows Snap (window snapping)	Windows Snap (przyciąganie okien)
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Pasek zadań Windows został przełączony. Ikony zasobnika przeniosą się po ponownym uruchomieniu NotNow.
+Switched off in Windows: Settings > Apps > Startup	Wyłączone w Windows: Ustawienia > Aplikacje > Autostart
+• NotNow no longer starts with Windows;\n	• NotNow nie uruchamia się już z Windows;\n
+The new emergency shortcut works after NotNow restarts.	Nowy skrót awaryjny zadziała po ponownym uruchomieniu NotNow.
+The file has a value NotNow does not accept: 	Plik zawiera wartość, której NotNow nie akceptuje: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Ustawienia wczytane. Poprzednie są w notnow.ini.before-load.bak; skrót awaryjny zmieni się po ponownym uruchomieniu.
+Wheel over the panel switches desktops	Kółko nad panelem przełącza pulpity
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Brak reguł. Reguła mówi NotNow, co zrobić z oknami jednego programu: pływające, na wierzchu, który pulpit, jaki rozmiar.
+The Windows taskbar is hidden; the NotNow panel replaces it	Pasek zadań Windows jest ukryty; zastępuje go panel NotNow
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Zalecane. Krótkie skróty: Win + Spacja otwiera wyszukiwanie, a nie zmianę układu.
+Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Naciśnij klawisz przeglądu, a każdy pulpit pojawi się jako panel z ikonami jego okien, także tych ukrytych na innych pulpitach. Kliknij okno, aby do niego przejść, lub przeciągnij je na inny panel, aby je przenieść. Esc zamyka przegląd.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Mała karta z często używanymi przełącznikami: Wi-Fi, Bluetooth, światło nocne, nie przeszkadzać i klawiatura ekranowa. Centrum powiadomień przechowuje ostatnie powiadomienia.
+Settings → Laboratory	Ustawienia → Laboratorium
+Clipboard history (turn it on in Laboratory)	Historia schowka (włącz w Laboratorium)

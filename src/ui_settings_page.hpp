@@ -112,6 +112,7 @@ private:
         if (section == L"launcher" && key == L"webEngine") // an INI without the key: the old web address says which engine it was
             return websearch::resolveId(ini(host.config, L"launcher", L"webEngine", L""), ini(host.config, L"launcher", L"webSearch", L""));
         if (section == L"@about") return aboutValue(key);
+        if (section == L"@sys") return sysValue(key);
         if (section == L"@diag") return diagValue(key);
         if (section == L"@edit") return key == L"name" ? editName : key == L"author" ? editAuthor : key == L"description" ? editDescription : key == L"wallpaper" ? std::wstring(editWallpaper ? L"1" : L"0") : std::wstring();
         if (section == L"@wallpapers") return L"";
@@ -138,7 +139,12 @@ private:
     }();
     mutable Field foldRow{-1, L"@more", L"closed", L"", Kind::Action}; // "More settings (N)" / "Fewer settings"; N in `fallback`
     Field panelEditRow{3, L"@paneledit", L"open", L"", Kind::Action};
-    Field giveKeysRow{RestoreGroup, L"@give", L"keys", L"", Kind::Action}, giveAutostartRow{RestoreGroup, L"@give", L"autostart", L"", Kind::Action};
+    Field giveKeysRow{RestoreGroup, L"@give", L"keys", L"", Kind::Action};
+    // The three plain switches of "Give Windows back" (R25): the Windows taskbar, Windows Snap, the start with Windows. Each is applied at once.
+    Field sysTaskbarRow{RestoreGroup, L"@sys", L"taskbar", L"", Kind::Toggle}, sysSnapRow{RestoreGroup, L"@sys", L"snap", L"", Kind::Toggle},
+        sysAutostartRow{RestoreGroup, L"@sys", L"autostart", L"", Kind::Toggle};
+    bool selectionShown = false; // the highlighted row appears once the pointer or the keyboard picked one: a fresh page highlights nothing (R110)
+    bool autostartKnown = false; // asked once when the page opens and after a change (the Store build asks WinRT: never per frame, R43)
     Field giveModeRow{RestoreGroup, L"@give", L"winmode", L"", Kind::Action}; // only while a theme changed the Windows dark/light mode
     Field emergencyRow{RestoreGroup, L"@about", L"emergency", L"", Kind::Text};
     std::set<int> unfolded; // pages whose "More settings" are open; kept while the shell runs
@@ -154,6 +160,42 @@ private:
         if (key == L"emergency") return ini(host.config, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
         if (key == L"licence") return tr::pick(L"Commercial software, all rights reserved", L"Коммерческая программа, все права защищены");
         return key == L"config" ? storepkg::realFolder(host.config) : L""; // the real place, as Explorer shows it
+    }
+    std::wstring sysValue(const std::wstring& key) const {
+        if (key == L"taskbar") return read(L"explorer", L"hideTaskbar", L"0") == L"0" ? L"1" : L"0"; // on = the Windows taskbar is shown
+        if (key == L"snap") return read(L"windows", L"disableSnap", L"1") == L"0" ? L"1" : L"0";     // on = Windows Snap is left on
+        return autostartKnown ? L"1" : L"0";
+    }
+    static std::wstring startupCommand() {
+        wchar_t module[32768];
+        GetModuleFileNameW(nullptr, module, 32768);
+        return autostart::command(module, true, L"");
+    }
+    // Turns the start with Windows on or off for real (StartupTask in the package, Run key outside) and writes the same into the INI,
+    // so the next start does not undo it (R8). False: Windows refused (switched off in its own Settings, or by policy).
+    bool setAutostart(bool on) {
+        bool done = autostart::apply(on, storepkg::packaged() ? std::wstring() : startupCommand());
+        autostartKnown = autostart::enabled();
+        if (done) queue(L"general", L"autostart", on ? L"1" : L"0");
+        return done;
+    }
+    void proposeSys(const Field& field, const std::wstring& value) {
+        bool on = value == L"1";
+        notice.clear(); noticeBad = false;
+        if (field.key == L"taskbar") {
+            // The panel stays and works beside the Windows taskbar (it is an app bar then); the tray icons move after the next start.
+            queue(L"explorer", L"hideTaskbar", on ? L"0" : L"1");
+            queue(L"tray", L"takeover", on ? L"0" : L"1");
+            notice = tr::pick(L"The Windows taskbar is switched. Tray icons move after NotNow restarts.", L"Панель задач Windows переключена. Значки трея переедут после перезапуска NotNow.");
+        } else if (field.key == L"snap") {
+            queue(L"windows", L"disableSnap", on ? L"0" : L"1");
+        } else if (!setAutostart(on)) {
+            noticeBad = true;
+            notice = autostart::taskState() == autostart::TaskDisabledByUser
+                         ? tr::pick(L"Switched off in Windows: Settings > Apps > Startup", L"Выключено в Windows: Параметры > Приложения > Автозагрузка")
+                         : tr::pick(L"Could not change the start with Windows.", L"Не удалось изменить автозапуск.");
+        }
+        changed();
     }
     // ---- Diagnostics page (DiagnosticsGroup, diagnostics.hpp): read-only rows built from what a thread of its own gathered when the page
     // opened (the process list is not asked on the interface thread), and the button that packs the report on another thread.
@@ -633,19 +675,32 @@ private:
         noticeBad = !CopyFileW(host.config, path.c_str(), FALSE);
         notice = noticeBad ? tr::pick(L"Could not write the settings file", L"Не удалось записать файл настроек") : tr::pick(L"Settings saved to the file", L"Настройки сохранены в файл");
     }
-    // A UTF-16 ini (the format NotNow writes) with at least one section; anything else is refused before it can replace the settings.
+    // An ini with at least one section (UTF-16 as NotNow writes it, or UTF-8 from Notepad: it is converted after loading, R38); anything else is refused.
     static bool looksLikeSettings(const std::wstring& path) {
         HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE) return false;
-        BYTE head[2]{};
-        DWORD got = 0;
-        bool bom = ReadFile(file, head, 2, &got, nullptr) && got == 2 && head[0] == 0xFF && head[1] == 0xFE;
         LARGE_INTEGER size{};
         bool sane = GetFileSizeEx(file, &size) && size.QuadPart > 8 && size.QuadPart < (16 << 20);
         CloseHandle(file);
-        if (!bom || !sane) return false;
+        if (!sane || configLooksBroken(path)) return false;
         wchar_t names[256]{};
         return GetPrivateProfileSectionNamesW(names, 256, path.c_str()) > 2;
+    }
+    // The first value of a file about to be loaded that the settings would refuse (R40); empty when all are fine.
+    std::wstring badValueIn(const std::wstring& path) const {
+        for (auto& field : fields()) {
+            if (field.kind == Kind::Action || field.kind == Kind::Indicator) continue;
+            wchar_t text[4200]{};
+            static const wchar_t marker[] = L"@none@";
+            GetPrivateProfileStringW(field.section.c_str(), field.key.c_str(), marker, text, 4200, path.c_str());
+            if (!wcscmp(text, marker)) continue;
+            if (!valid(field, text)) return field.section + L"/" + field.key;
+            if (field.section == L"keys" && field.key == L"emergency") {
+                UINT modifiers = 0, key = 0;
+                if (!parseHotkey(text, modifiers, key) || !safeOptionalHotkey(modifiers, key)) return field.section + L"/" + field.key;
+            }
+        }
+        return L"";
     }
     // About > "Load settings from a file…": replaces the ini in one atomic step, keeps the old one as `.before-load.bak`, then every window reloads.
     void loadSettingsFile() {
@@ -656,13 +711,20 @@ private:
             noticeBad = true;
             return;
         }
+        if (auto bad = badValueIn(path); !bad.empty()) {
+            notice = tr::pick(L"The file has a value NotNow does not accept: ", L"В файле значение, которое NotNow не принимает: ") + bad;
+            noticeBad = true;
+            return;
+        }
         flush();
         auto backup = std::wstring(host.config) + L".before-load.bak";
         ConfigTransaction transaction(host.config);
         bool done = transaction.begin() && CopyFileW(host.config, backup.c_str(), FALSE) &&
-                    CopyFileW(path.c_str(), transaction.workingPath().c_str(), FALSE) && transaction.commit();
+                    CopyFileW(path.c_str(), transaction.workingPath().c_str(), FALSE) && iniunicode::ensure(transaction.workingPath()) && transaction.commit();
         noticeBad = !done;
-        notice = done ? tr::pick(L"Settings loaded from the file", L"Настройки загружены из файла") : tr::pick(L"Could not write the settings file", L"Не удалось записать файл настроек");
+        notice = done ? tr::pick(L"Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart",
+                                 L"Настройки загружены. Прежние сохранены в notnow.ini.before-load.bak; аварийное сочетание сменится после перезапуска")
+                      : tr::pick(L"Could not write the settings file", L"Не удалось записать файл настроек");
         if (done) {
             drafts.clear();
             PostMessageW(host.window, EV_COMMAND, ReloadConfig, 0);
@@ -1073,18 +1135,18 @@ private:
     bool bindingsValid() const {
         std::vector<std::pair<UINT, UINT>> used;
         UINT modifier = currentModifier();
-        auto reserve = [&](const std::wstring& value, bool optional = false) {
+        auto reserve = [&](const std::wstring& value, bool optional = false, bool safe = false) {
             if (optional && value.empty()) return true;
             UINT modifiers = 0, key = 0;
             if (!parseHotkey(value, modifiers, key, modifier)) return false;
-            if (optional && !safeOptionalHotkey(modifiers, key)) return false;
+            if ((optional || safe) && !safeOptionalHotkey(modifiers, key)) return false; // the emergency chord too: a bare key would be swallowed system-wide (R3)
             auto chord = std::make_pair(modifiers, key);
             if (std::find(used.begin(), used.end(), chord) != used.end()) return false;
             used.push_back(chord);
             return true;
         };
         for (auto& field : fields())
-            if (field.kind == Kind::Hotkey && !reserve(read(field.section, field.key, field.fallback), field.fallback.empty())) return false;
+            if (field.kind == Kind::Hotkey && !reserve(read(field.section, field.key, field.fallback), field.fallback.empty(), field.key == L"emergency")) return false;
         int count = number(host.config, L"windows", L"workspaces", 5, 1, 9);
         auto candidate = read(L"windows", L"workspaces", L"5");
         if (integer(candidate, 1, 9)) count = std::stoi(candidate);
@@ -1107,6 +1169,7 @@ private:
     void propose(const Field& field, const std::wstring& value) {
         if (field.section == L"@rule") { proposeRule(field, value); return; }
         if (field.section == L"@edit") { proposeEdit(field, value); return; }
+        if (field.section == L"@sys") { proposeSys(field, value); return; }
         auto name = path(field.section, field.key);
         drafts[name] = value;
         bool accepted = valid(field, value);
@@ -1121,6 +1184,8 @@ private:
             invalid[name] = true;
         } else {
             queue(field.section, field.key, value);
+            if (field.section == L"keys" && field.key == L"emergency") // the watcher registers it once at start (R41)
+                notice = tr::pick(L"The new emergency shortcut works after NotNow restarts.", L"Новое аварийное сочетание заработает после перезапуска NotNow.");
             if (field.section == L"ui" && field.key == L"language") {
                 tr::setLanguage(value);
                 flush();
@@ -1188,6 +1253,8 @@ private:
         selected = scroll = 0;
         selection = scrollShown = 0;
         transition = 0;
+        selectionShown = false;
+        if (next == RestoreGroup) autostartKnown = autostart::enabled();
         changed();
     }
 public:
@@ -1379,8 +1446,8 @@ public:
         }
         if (group == RestoreGroup) { // what NotNow changed, a way back for each, and the way back for everything at once
             rows.push_back(&emergencyRow);
+            if (!host.shell) rows.insert(rows.end(), {&sysTaskbarRow, &sysSnapRow, &sysAutostartRow});
             if (!host.shell && read(L"keys", L"modifier", L"win") == L"win") rows.push_back(&giveKeysRow);
-            if (autostart::enabled()) rows.push_back(&giveAutostartRow);
             if (windowsModeRemembered()) rows.push_back(&giveModeRow);
             rows.push_back(&restoreRow);
             return rows;
@@ -1633,9 +1700,6 @@ public:
             } else if (field.key == L"winmode") {
                 restoreWindowsMode();
                 notice = tr::pick(L"The Windows dark/light mode is back as it was", L"Режим Windows (тёмный/светлый) возвращён как был");
-            } else if (!autostart::apply(false, L"")) {
-                notice = tr::pick(L"Could not change the start with Windows.", L"Не удалось изменить автозапуск.");
-                noticeBad = true;
             }
             auto rows = entries();
             selected = std::min(selected, std::max(0, (int)rows.size() - 1));
@@ -1688,6 +1752,10 @@ public:
                                      L"• вход в систему снова будет через Проводник, если там был NotNow;\n"
                                      L"• запустится Проводник.\n\nНастройки сохранятся. Продолжить?");
                 std::wstring full = text;
+                {
+                    std::wstring extra = tr::pick(L"• NotNow no longer starts with Windows;\n", L"• NotNow больше не запускается вместе с Windows;\n");
+                    full.insert(full.find(L"\n\n", 0) + 2, extra);
+                }
                 bool mode = windowsModeRemembered(); // a theme changed Windows' dark/light mode: it goes back too
                 if (mode) {
                     std::wstring extra = tr::pick(L"• the Windows dark/light mode returns to what it was;\n", L"• вернётся прежний режим Windows (тёмный/светлый);\n");
@@ -1697,6 +1765,7 @@ public:
                 if (MessageBoxW(GetActiveWindow(), full.c_str(), tr::pick(L"Give Windows back", L"Вернуть Windows как было"),
                                 MB_YESNO | MB_ICONQUESTION) == IDYES) {
                     if (mode) restoreWindowsMode();
+                    setAutostart(false); // the start with Windows goes too, and the INI says so: the next start does not switch it back on
                     flush(); // the shell closes next: the INI must already say the mode is given back
                     command(host, RestoreExplorer);
                 }
@@ -1736,6 +1805,7 @@ public:
     }
     bool key(UINT key, UINT modifiers = UINT_MAX) {
         if (!active) return false;
+        selectionShown = true;
         if (key == VK_LEFT && !capturing && !editing &&
             ((modifiers == UINT_MAX ? winkeys::currentMods() : modifiers) & MOD_ALT)) {
             back();
@@ -1749,7 +1819,7 @@ public:
             return true;
         }
         if (capturing) {
-            if (key == VK_ESCAPE) { cancelEdit(); changed(); return true; }
+            if (key == VK_ESCAPE && !((modifiers == UINT_MAX ? winkeys::currentMods() : modifiers) & (MOD_CONTROL | MOD_ALT | MOD_WIN))) { cancelEdit(); changed(); return true; } // Esc alone cancels; with Ctrl/Alt/Win it is the key of the chord (R47)
             if (key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU || key == VK_LWIN || key == VK_RWIN) return true;
             std::wstring chord;
             if (modifiers == UINT_MAX) modifiers = winkeys::currentMods();
@@ -1771,6 +1841,7 @@ public:
             else if (key == VK_UP) chord += L"Up";
             else if (key == VK_DOWN) chord += L"Down";
             else if (key == VK_OEM_3) chord += L"Grave";
+            else if (key == VK_ESCAPE) chord += L"Escape";
             else return true;
             auto rows = entries();
             propose(*rows[selected], chord);
@@ -1819,6 +1890,10 @@ public:
             else return true;
         }
         if (group == RulesGroup && ruleListKey(key, ctrl)) return true;
+        if (key == VK_ESCAPE && wide && !(group == 0 && themeEditor) && !(group == RulesGroup && editor) && group != WallpapersGroup) {
+            PostMessageW(GetAncestor(window, GA_ROOT), WM_CLOSE, 0, 0); // the sections are always listed: nothing above, so Esc leaves the window (R39)
+            return true;
+        }
         if (key == VK_ESCAPE || key == VK_BACK) { back(); return true; }
         if (key == VK_TAB && wide) { // the next section of the list
             int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
@@ -1889,6 +1964,7 @@ public:
     }
     void mouse(int x, int y, const RECT& client, bool click) {
         hover = at(y);
+        if (hover >= 0) selectionShown = true;
         if (!wide && group > 0 && y < (int)style.px(64) && x < (int)style.px(56)) hover = PressBack;
         else if (resettable() && y < (int)style.px(64) && x > client.right - (int)style.px(132)) hover = PressReset;
         if (y >= client.bottom - (int)style.px(FooterDp)) hover = -1;
@@ -1930,7 +2006,8 @@ public:
         if (field.section == L"@restore") return 6006;
         if (field.section == L"@more") return 6007;
         if (field.section == L"@paneledit") return 6008;
-        if (field.section == L"@give") return field.key == L"keys" ? 6009 : field.key == L"winmode" ? 6011 : 6010;
+        if (field.section == L"@give") return field.key == L"keys" ? 6009 : 6011;
+        if (field.section == L"@sys") return field.key == L"taskbar" ? 6012 : field.key == L"snap" ? 6013 : 6014;
         if (field.section == L"@go") return field.key == L"guide" ? 6020 : 6021 + _wtoi(field.key.c_str());
         if (field.section == L"@theme") {
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;
@@ -2247,8 +2324,9 @@ public:
         auto highlight = rowBox(0, client);
         float highlightTop = listTop() + offsetOf(selection) - scrollShown * rowHeight;
         float highlightHeight = heights.empty() ? (float)rowHeight : heightOf((int)std::floor(selection)) + (heightOf((int)std::ceil(selection)) - heightOf((int)std::floor(selection))) * (selection - std::floor(selection));
-        canvas.fill(D2D1::RectF((float)highlight.left, highlightTop + style.px(2), (float)highlight.right, highlightTop + highlightHeight - style.px(2)),
-                    ui::radius::Row, canvas.accent(ui::alpha::Selection));
+        if (selectionShown || group < 0)
+            canvas.fill(D2D1::RectF((float)highlight.left, highlightTop + style.px(2), (float)highlight.right, highlightTop + highlightHeight - style.px(2)),
+                        ui::radius::Row, canvas.accent(ui::alpha::Selection));
         ui::FadeLayers unfoldFade(rt); // the rows under an opened "More settings" fade in together, not one by one
         int foldAt = -1;
         for (int index = 0; index < (int)rows.size(); ++index)
@@ -2299,7 +2377,11 @@ public:
             }
             if ((field.section == L"@about" || field.section == L"@learning") && field.kind == Kind::Action) { // the actions of About are buttons, as wide as their text
                 auto name = fieldName(field);
-                float width = std::min(ui::measure(canvas.write, name, style.face, style.px(ui::font::Text)) + style.px(2 * ui::space::Large), (float)(box.right - box.left) - style.px(2 * ui::space::Medium));
+                float widest = 0; // every button of the page is as wide as the longest (R106)
+                for (auto other : rows)
+                    if ((other->section == L"@about" || other->section == L"@learning") && other->kind == Kind::Action)
+                        widest = std::max(widest, ui::measure(canvas.write, fieldName(*other), style.face, style.px(ui::font::Text)) + style.px(2 * ui::space::Large));
+                float width = std::min(widest, (float)(box.right - box.left) - style.px(2 * ui::space::Medium));
                 float left = box.left + style.px(ui::space::Medium);
                 ui::State buttonState;
                 buttonState.hot = state.hot;
@@ -2420,9 +2502,19 @@ public:
             if (text.empty()) text = tr::get(tr::PrefEmpty);
             canvas.text(text, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
                         error ? render::color(style.danger) : canvas.fg(ui::alpha::TextDim));
+            if (listed(field.kind)) // a choice opens a list: the chevron says the row can be pressed (R48)
+                ui::chevron(canvas, box.right - style.px(ui::space::Large), (box.top + box.bottom) / 2.f, true, canvas.fg(ui::alpha::TextDim));
         }
         unfoldFade.end();
         rt->SetTransform(D2D1::Matrix3x2F::Translation((float)originX, 0)); // (end() put the identity back)
+        if (group == RulesGroup && !editor && ruleList.empty() && count() >= 2) { // an empty list says what it is for (R111)
+            auto under = rowBox(count() - 1, client);
+            RECT hint{under.left + (LONG)style.px(ui::space::Medium), under.bottom + (LONG)style.px(ui::space::Small), under.right - (LONG)style.px(ui::space::Medium),
+                      under.bottom + (LONG)style.px(64)};
+            canvas.text(tr::pick(L"No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.",
+                                 L"Правил пока нет. Правило говорит NotNow, что делать с окнами одной программы: плавать, держать поверх, на каком столе быть, какого размера."),
+                        hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, canvas.fg(ui::alpha::TextDim));
+        }
         rt->PopAxisAlignedClip();
         if (count() > visibleRows) { // thin scroll thumb, only when the page is longer than the window
             float track = client.bottom - style.px(FooterDp) - listTop(), size = std::max(style.px(24), track * visibleRows / count());
