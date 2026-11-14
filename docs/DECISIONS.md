@@ -16,6 +16,7 @@ Dated decisions of the owner. The rules that follow from them are in `AGENTS.md`
 - Release 1.0 scope (13.11.2026): fix every item of `docs/qa/RELEASE-LIST.md` in "Ломается" and "Ведёт себя странно" (all efforts) plus visual/animation items of effort S; the rest moves to 1.1.
 - AI agents privacy (13.11.2026): NotNow does not store or show the text of agent prompts or commands; the agents card shows only the state and the tool name (e.g. "Bash"). The privacy policy stays as written.
 - Before 1.0 (14.11.2026): the panel gets a chamfered (slanted) corner shape as a choice next to rounded corners (idea seen in Ryoku, a GPL-3.0 Linux shell: only the idea is taken, no code or assets); the AI agents card gets a way to remove a finished session from the list. Store screenshots are made after these.
+- Store materials in English only (14.11.2026): Store screenshots show the English UI; the Store listing is submitted in English only (the Russian listing text stays in `docs/store/` unused for now). The app itself still follows the Windows language.
 
 ## Work and testing
 - Work directly on `main`. Build and test directly in `build/` (7.11.2026: no scratch copies; a copy under `%TEMP%` only in an emergency, e.g. the running shell blocks the build).
