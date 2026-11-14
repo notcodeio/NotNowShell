@@ -10,6 +10,7 @@ template <class Check> void runMediaTests(Check check) {
     check(prettyApp(L"Spotify.exe") == L"Spotify" && prettyApp(L"chrome.exe") == L"Chrome", "program names come from the exe");
     check(prettyApp(L"SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify") == L"Spotify", "a Store id gives the app name after the bang");
     check(prettyApp(L"Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic") == L"ZuneMusic", "a dotted Store name keeps its last part");
+    check(prettyApp(L"308046B0AF4A39CB") == L"" && prettyApp(L"deadbeef.exe") == L"", "a bare hash id is never shown as a name");
     check(prettyApp(L"msedge.exe") == L"Edge" && prettyApp(L"") == L"", "Edge reads as Edge, an empty id as nothing");
     check(timeText(0) == L"0:00" && timeText(187.9) == L"3:07" && timeText(3729) == L"1:02:09", "track times read as m:ss and h:mm:ss");
     check(timeText(-5) == L"0:00" && timeText(1e12) == L"0:00", "absurd times read as 0:00");

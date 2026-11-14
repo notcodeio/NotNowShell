@@ -2445,10 +2445,8 @@ static void drawMediaCard(const ui::Canvas& c, const D2D1_RECT_F& box) {
     float textLeft = cover.right + ui::space::Medium * s, textRight = box.right - 3 * 34 * s - 8 * s, top = box.top;
     RECT title{(LONG)textLeft, (LONG)(top + 4 * s), (LONG)textRight, (LONG)(top + 28 * s)};
     RECT artist{(LONG)textLeft, (LONG)(top + 28 * s), (LONG)textRight, (LONG)(top + 48 * s)};
-    RECT app{(LONG)textLeft, (LONG)(top + 48 * s), (LONG)textRight, (LONG)(top + 68 * s)};
     c.text(!mediaNow.present() ? (mediaRead ? std::wstring(tr::pick(L"Nothing is playing", L"Ничего не играет")) : std::wstring()) : mediaNow.title.empty() ? mediaNow.app : mediaNow.title, title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-    c.text(mediaNow.artist.empty() ? mediaNow.app : mediaNow.artist, artist, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
-    if (!mediaNow.artist.empty() && !mediaNow.app.empty()) c.text(mediaNow.app, app, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.accent(.9f));
+    c.text(mediaNow.artist, artist, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
 }
 static uint64_t nowStamp() {
     FILETIME now;
