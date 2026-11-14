@@ -393,6 +393,13 @@ static const wchar_t* widgetLabel(const std::wstring& name) {
     for(int i=0;i<8;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
     return L"?";
 }
+// The same widgets as icons (owner, 14.11.2026: words on the bar read badly while editing). Segoe Fluent / MDL2 code points:
+// keyboard, Wi-Fi, speed, volume, battery, sliders, pulse, robot. 0 = unknown (the word is drawn).
+static wchar_t widgetGlyph(const std::wstring& name) {
+    static const wchar_t glyphs[8] = {0xE765, 0xE701, 0xEC4A, 0xE767, 0xE83F, 0xE9E9, 0xE9D9, 0xE99A};
+    for(int i=0;i<8;++i) if(name==widgetNames[i]) return glyphs[i];
+    return 0;
+}
 static std::vector<RECT> trayChips(const Panel* p) {
     std::vector<RECT> out;
     const RECT& block=p->layout.block[(int)panel::Block::Tray];

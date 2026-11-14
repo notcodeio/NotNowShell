@@ -362,7 +362,12 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
 }
 static int panelInputRadius(const Panel* p, const RECT& bar) {
     int half=std::max(0L,std::min(bar.right-bar.left,bar.bottom-bar.top)/2);
-    return p->direct ? std::min(half,MulDiv(panelRadius,p->dpi,96)) : 0;
+    int round=p->direct ? std::min(half,MulDiv(panelRadius,p->dpi,96)) : 0;
+    // Glass rounds every plate as Windows rounds the blur under it (panel_draw: 0, 4 or 8 dp). The region must round the bar's ends
+    // the same, or it cuts the lit edge of the end plates while their blur shows past it (14.11.2026: dark corners on Liquid with
+    // a capsule radius).
+    if(glassOn && round>0) round=round<MulDiv(2,p->dpi,96) ? 0 : round<MulDiv(6,p->dpi,96) ? MulDiv(4,p->dpi,96) : MulDiv(8,p->dpi,96);
+    return round;
 }
 static long blockStart(const Panel* p, int b) {
     const RECT& r = p->layout.block[b];
