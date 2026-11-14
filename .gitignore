@@ -16,3 +16,7 @@ dev/.build-request
 build-test/
 build-*/
 .zig-cache-codex/
+
+# Windows Sandbox QA: private key and run results
+dev/sandbox/cert/
+dev/sandbox/results/
