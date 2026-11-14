@@ -171,6 +171,8 @@ inline std::vector<agents::Record> readRecords() {
             DeleteFileW(path.c_str());
             continue;
         }
+        if (r.dismissed) continue; // removed from the card by the user: the file stays until the session does something new
+        r.files.push_back(utf8(found.cFileName));
         if (agents::quiet(r, now)) {
             r.quiet = true;
             r.state = agents::State::Idle;
@@ -182,6 +184,28 @@ inline std::vector<agents::Record> readRecords() {
     agents::dedupe(records);
     agents::sortForCard(records);
     return records;
+}
+// Removes a session from the card (and the panel icon): its record files are marked, not deleted, so a late reminder of the
+// same turn cannot bring it back as a new session; the agent's next real event shows it again (agents::stillDismissed).
+inline void dismiss(const agents::Record& row) {
+    auto dir = recordsFolder();
+    if (dir.empty()) return;
+    for (auto& name : row.files) {
+        auto path = dir + L"\\" + wide(name);
+        agents::Record r;
+        if (!agents::parseRecord(readBytes(path, 65536), r)) continue;
+        r.dismissed = true;
+        // a long-silent row is "working" in its file: kept as that, the agent's next "working" would not count as news
+        if (r.state == agents::State::Working) r.state = agents::State::Idle;
+        auto out = agents::format(r);
+        auto temp = path + L".tmp";
+        HANDLE f = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (f == INVALID_HANDLE_VALUE) continue;
+        DWORD put = 0;
+        bool ok = WriteFile(f, out.data(), (DWORD)out.size(), &put, nullptr) && put == out.size();
+        CloseHandle(f);
+        if (!ok || !MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) DeleteFileW(temp.c_str());
+    }
 }
 // Custom user-defined agents stored in %LOCALAPPDATA%\NotNow\custom_agents.tsv
 inline std::wstring customAgentsFile() {

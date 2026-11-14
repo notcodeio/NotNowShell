@@ -492,7 +492,8 @@ inline const char* stateName(State s) {
 // One record per session, lines of UTF-8: state, project folder, the window as a number, the time of the last event (Windows
 // file time); then (newer records) the agent id, a legacy line that is always empty (older versions wrote a command or the start
 // of a prompt there: it is never read), and when the current state began; then the name of the tool in use, the pid of the agent
-// process and its start time (to notice an agent that died). NotNow never stores the text of prompts, commands or file names.
+// process and its start time (to notice an agent that died); then `1` when the user removed the session from the card. NotNow never
+// stores the text of prompts, commands or file names.
 struct Record {
     State state = State::Idle;
     std::string folder;            // the working folder of the session (UTF-8)
@@ -504,7 +505,19 @@ struct Record {
     unsigned long long pid = 0;    // the agent process (0 = not known) and when it started: a dead process ends the session
     unsigned long long pidStarted = 0;
     bool quiet = false;            // not stored: "working" but silent for QuietAfter (set when the records are read)
+    // Removed from the card by the user (14.11.2026): the record stays, so a late reminder of the same turn does not bring it back,
+    // until the session does something new (stillDismissed).
+    bool dismissed = false;
+    std::vector<std::string> files; // not stored: the record files this row stands for (dedupe joins several)
 };
+// A row the user may remove from the card: finished, ready or long silent. Never one that works or waits for an answer.
+inline bool removable(const Record& r) { return r.state == State::Done || r.state == State::Idle; }
+inline int removableCount(const std::vector<Record>& records) {
+    return (int)std::count_if(records.begin(), records.end(), [](const Record& r) { return removable(r); });
+}
+// After an event: a removed session stays removed while its state is the same (a "your turn" reminder, a second "done"); a
+// new state (a new prompt, a question) shows it again.
+inline bool stillDismissed(bool dismissed, bool stateChanged) { return dismissed && !stateChanged; }
 // A tool name and nothing else: letters, digits, '_', '-', '.' (so "Bash", "Edit", "mcp__github__create_issue"); anything with
 // other characters (a sentence, a path, a command) is not a tool name and gives "".
 inline std::string toolName(const std::string& s) {
@@ -527,7 +540,7 @@ inline std::string oneLine(std::string s, size_t limit = 140) {
 }
 inline std::string format(const Record& r) {
     return std::string(stateName(r.state)) + "\n" + r.folder + "\n" + std::to_string(r.window) + "\n" + std::to_string(r.time) + "\n" + r.agent + "\n" +
-           "\n" + std::to_string(r.since) + "\n" + toolName(r.detail) + "\n" + std::to_string(r.pid) + "\n" + std::to_string(r.pidStarted) + "\n";
+           "\n" + std::to_string(r.since) + "\n" + toolName(r.detail) + "\n" + std::to_string(r.pid) + "\n" + std::to_string(r.pidStarted) + "\n" + (r.dismissed ? "1" : "") + "\n";
 }
 inline bool parseRecord(const std::string& text, Record& r) {
     std::vector<std::string> lines;
@@ -550,6 +563,7 @@ inline bool parseRecord(const std::string& text, Record& r) {
     if (!r.since) r.since = r.time;
     r.pid = lines.size() > 8 ? strtoull(lines[8].c_str(), nullptr, 10) : 0;
     r.pidStarted = lines.size() > 9 ? strtoull(lines[9].c_str(), nullptr, 10) : 0;
+    r.dismissed = lines.size() > 10 && lines[10] == "1";
     return true;
 }
 // A safe file name for a session id (UUIDs; anything else is reduced to letters, digits, '-' and '_').
@@ -624,7 +638,12 @@ inline void dedupe(std::vector<Record>& records) {
         };
         auto it = std::find_if(kept.begin(), kept.end(), same);
         if (it == kept.end()) kept.push_back(r);
-        else if (r.time > it->time) *it = r;
+        else {
+            auto files = it->files; // the row keeps every file behind it, so removing it removes them all
+            files.insert(files.end(), r.files.begin(), r.files.end());
+            if (r.time > it->time) *it = r;
+            it->files = files;
+        }
     }
     records = kept;
 }

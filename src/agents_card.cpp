@@ -16,7 +16,9 @@
 // The AI agents card (NotNowAgents.exe): opened by the agents icon of the panel (`--anchor x y`), it hangs under the icon,
 // centred on it, like the other flyouts. Rows, in this order: sessions waiting for you (warning tint, what they ask, "Open"),
 // working ones (a turning ring, what they do, for how long), finished and ready ones. A row click brings the session's window
-// forward. The footer lists the agents installed on this PC with "Connect" / "Disconnect" (agents_install.hpp). The card
+// forward. A finished, ready or long-silent row shows a small cross on hover that removes it from the list; "Clear finished" in the
+// header removes them all once there are two or more (agentfiles::dismiss: the next real event of a session shows it again).
+// The footer lists the agents installed on this PC with "Connect" / "Disconnect" (agents_install.hpp). The card
 // closes when it loses the focus, on Esc, or when the icon is clicked again (a second launch closes the first).
 static std::wstring configPath;
 static HWND window = nullptr;
@@ -36,7 +38,7 @@ enum : UINT_PTR { AnimTimer = 1, DataTimer = 2 };
 // Layout in DIP. Text and controls sit on one left/right edge (Side = the Large spacing token); the hover boxes of session rows
 // reach Bleed (Small) from the card edge, so a row's content lines up with the header, the divider and the add bar.
 constexpr int CardW = 400, Side = 16, Bleed = 8, HeaderH = 52, RowDip = 58, ConnRowDip = 44, NoteDip = 16, MaxRows = 6, EmptyH = 96;
-constexpr int ButtonW = 96, ButtonH = 28, PinSize = 28, Gap = 8, StatusW = 64, OpenW = 80;
+constexpr int ButtonW = 96, ButtonH = 28, PinSize = 28, Gap = 8, StatusW = 64, OpenW = 80, ClearW = 136;
 static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
 static std::vector<agents::Record> records; // what the card lists: all sessions, or only those of `filterAgent`
@@ -54,10 +56,10 @@ struct Connection {
 };
 static std::vector<Connection> connections;
 static float addHot = 0.f;
-static float showAllHot = 0.f, restoreHot = 0.f;
+static float showAllHot = 0.f, restoreHot = 0.f, clearHot = 0.f;
 
 // Hit targets: rows of sessions, the "Open" button of a waiting row, the connect switches.
-enum class Part { None, Row, Open, Connect, Pin, Hide, Restore, CustomRow, AddBar, ShowAll };
+enum class Part { None, Row, Open, Connect, Pin, Hide, Restore, CustomRow, AddBar, ShowAll, Dismiss, ClearDone };
 static Part hoverPart = Part::None, pressPart = Part::None;
 static int hoverIndex = -1, pressIndex = -1;
 static std::vector<float> rowHot, linkHot, pinHot;
@@ -180,6 +182,19 @@ static RECT restoreRect() { // under the add bar, the same size, only while some
     return {px(Side), y, cardWidth - px(Side), y + px(32)};
 }
 static RECT showAllRect() { return {cardWidth - px(Side) - px(110), px(12), cardWidth - px(Side), px(HeaderH) - px(12)}; }
+// The cross of a removable row: where its right caption ("done", "ready") is, the same size as the pin button of the footer.
+static RECT dismissRect(int k) {
+    auto r = rowRect(k);
+    int cy = (r.top + r.bottom) / 2, right = cardWidth - px(Side) + px(4);
+    return {right - px(PinSize), cy - px(PinSize) / 2, right, cy + px(PinSize) / 2};
+}
+static bool clearShown() { return agents::removableCount(records) >= 2; }
+// "Clear finished" in the header, a ghost button left of the session count (or of "Show all" on one agent's card).
+static RECT clearRect() {
+    int right = filtered() ? showAllRect().left - px(Gap) : cardWidth - px(Side);
+    int cy = px(HeaderH) / 2 + px(1);
+    return {right - px(ClearW), cy - px(ButtonH) / 2, right, cy + px(ButtonH) / 2};
+}
 static bool inside(const RECT& r, int x, int y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 static void hitTest(int x, int y, Part& part, int& index) {
     part = Part::None;
@@ -188,10 +203,16 @@ static void hitTest(int x, int y, Part& part, int& index) {
         part = Part::ShowAll;
         return;
     }
+    if (clearShown() && inside(clearRect(), x, y)) {
+        part = Part::ClearDone;
+        return;
+    }
     for (int k = 0; k < (int)rowHot.size(); ++k)
         if (inside(rowRect(k), x, y)) {
             index = k;
-            part = records[k].state == agents::State::Waiting && inside(openRect(k), x, y) ? Part::Open : Part::Row;
+            part = records[k].state == agents::State::Waiting && inside(openRect(k), x, y) ? Part::Open
+                   : agents::removable(records[k]) && inside(dismissRect(k), x, y)    ? Part::Dismiss
+                                                                                     : Part::Row;
             return;
         }
     if (filtered()) return;
@@ -355,9 +376,23 @@ static void drawRow(const ui::Canvas& c, int k, unsigned long long now) {
         ui::pressShade(c, pressed, ui::radius::Button, down ? 1.f : 0.f);
         c.text(tr::pick(L"Open", L"Открыть"), o, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(skin::onAccent(style.warning)), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else {
-        // plain caption, right-aligned on the card edge: no filled oval (it looked foreign next to the buttons)
+        // plain caption, right-aligned on the card edge: no filled oval (it looked foreign next to the buttons). A removable row
+        // trades it for a small cross while the pointer is on the row (ghost, like the footer's cross: removing hides, never deletes work).
+        float cross = agents::removable(r) ? amount : 0.f;
         RECT label{(LONG)(edge - pillW), (LONG)cy - px(11), (LONG)edge, (LONG)cy + px(11)};
-        c.text(pill, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, done ? c.accent() : c.fg(.6f), DWRITE_TEXT_ALIGNMENT_TRAILING);
+        if (cross < .99f) {
+            auto ink = done ? c.accent() : c.fg(.6f);
+            ink.a *= 1.f - cross;
+            c.text(pill, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_TRAILING);
+        }
+        if (cross > .01f) {
+            auto x = dismissRect(k);
+            bool hot = hoverPart == Part::Dismiss && hoverIndex == k, down = pressPart == Part::Dismiss && pressIndex == k;
+            auto xb = ui::pressedBox(D2D1::RectF((float)x.left, (float)x.top, (float)x.right, (float)x.bottom), down ? 1.f : 0.f, s);
+            if (hot) c.fill(xb, ui::radius::Button, c.fg(ui::alpha::Hover * cross));
+            ui::pressShade(c, xb, ui::radius::Button, down ? 1.f : 0.f);
+            glyph(c, 0xE711, (x.left + x.right) / 2.f, (x.top + x.bottom) / 2.f, 12 * s, c.fg((hot ? .85f : .55f) * cross));
+        }
     }
 }
 static void drawConnection(const ui::Canvas& c, int k) {
@@ -410,7 +445,8 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     auto now = agentfiles::fileTimeNow();
     int side = px(Side);
     std::wstring heading = filtered() ? agentName(filterAgent) : tr::pick(L"AI agents", L"ИИ-агенты");
-    RECT title{side, px(2), r.right - side - px(filtered() ? 112 : 130), px(HeaderH)};
+    bool clear = clearShown();
+    RECT title{side, px(2), r.right - side - px(filtered() ? 112 : 130) - (clear ? px(ClearW + Gap) : 0), px(HeaderH)};
     c.text(fit(c, heading, ui::font::Heading, (float)(title.right - title.left)), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
     int waiting = agents::waitingCount(records);
     if (filtered()) {
@@ -421,9 +457,13 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
                              : waiting ? tr::pick(L"waiting: ", L"ждут: ") + std::to_wstring(waiting)
                                        : std::to_wstring(records.size()) + (records.size() == 1 ? tr::pick(L" session", L" сессия")
                                                                             : records.size() < 5 ? tr::pick(L" sessions", L" сессии") : tr::pick(L" sessions", L" сессий"));
-        RECT side2{r.right - side - px(130), px(2), r.right - side, px(HeaderH)};
+        int countRight = clear ? clearRect().left - px(Gap) : r.right - side;
+        RECT side2{countRight - px(130), px(2), countRight, px(HeaderH)};
         c.text(count, side2, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, waiting ? render::color(style.warning) : c.fg(.5f), DWRITE_TEXT_ALIGNMENT_TRAILING);
     }
+    if (clear)
+        actionButton(c, clearRect(), tr::pick(L"Clear finished", L"Убрать готовые"), Role::Ghost, clearHot,
+                     pressPart == Part::ClearDone);
     if (records.empty()) {
         RECT head{side, px(HeaderH) + px(14), r.right - side, px(HeaderH) + px(40)};
         RECT hint{side, px(HeaderH) + px(40), r.right - side, px(HeaderH) + px(EmptyH) - px(8)};
@@ -479,10 +519,11 @@ static void step() {
     lastTick = now;
     bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
     for (int k = 0; k < (int)rowHot.size(); ++k)
-        busy |= ui::approach(rowHot[k], (hoverPart == Part::Row || hoverPart == Part::Open) && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
+        busy |= ui::approach(rowHot[k], (hoverPart == Part::Row || hoverPart == Part::Open || hoverPart == Part::Dismiss) && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
     for (int k = 0; k < (int)linkHot.size(); ++k) busy |= ui::approach(linkHot[k], hoverPart == Part::Connect && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
     for (int k = 0; k < (int)pinHot.size(); ++k) busy |= ui::approach(pinHot[k], (hoverPart == Part::Pin || hoverPart == Part::Hide) && hoverIndex == k ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(restoreHot, hoverPart == Part::Restore ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(clearHot, hoverPart == Part::ClearDone ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(showAllHot, hoverPart == Part::ShowAll ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(addHot, hoverPart == Part::AddBar ? 1.f : 0.f, dt, ui::time::Hover);
     bool anyWorking = std::any_of(records.begin(), records.end(), [](const agents::Record& r) { return r.state == agents::State::Working; });
@@ -509,6 +550,19 @@ static void activate(Part part, int index) {
     if ((part == Part::Row || part == Part::Open) && index >= 0 && index < (int)records.size()) {
         agentfiles::show(records[index]);
         startClose();
+    } else if (part == Part::Dismiss && index >= 0 && index < (int)records.size()) {
+        if (agents::removable(records[index])) agentfiles::dismiss(records[index]);
+        hoverPart = Part::None;
+        hoverIndex = -1;
+        tip.leave();
+        load();
+        relayout();
+    } else if (part == Part::ClearDone) {
+        for (auto& r : records)
+            if (agents::removable(r)) agentfiles::dismiss(r);
+        hoverPart = Part::None;
+        load();
+        relayout();
     } else if (part == Part::ShowAll) {
         filterAgent.clear();
         load();
@@ -627,6 +681,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                               part == Part::Hide ? tr::pick(L"Remove from the list", L"Удалить из списка") :
                               agents::isPinned(pins, idOf(connections[index])) ? tr::pick(L"Unpin from panel", L"Открепить от панели") : tr::pick(L"Pin to panel", L"Закрепить на панели"),
                               anchor, ui::TipSide::Above);
+                } else if (part == Part::Dismiss && index >= 0) {
+                    POINT origin{0, 0};
+                    ClientToScreen(w, &origin);
+                    auto x = dismissRect(index);
+                    RECT anchor{x.left + origin.x, x.top + origin.y, x.right + origin.x, x.bottom + origin.y};
+                    tip.hover(device, style, tr::pick(L"Remove from the list", L"Удалить из списка"), anchor, ui::TipSide::Above);
                 } else
                     tip.leave();
                 SetCursor(LoadCursorW(nullptr, part == Part::None ? IDC_ARROW : IDC_HAND));
@@ -668,6 +728,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         }
         case WM_KEYDOWN:
             if (a == VK_ESCAPE) startClose();
+            else if (a == VK_DELETE && agents::removableCount(records) > 0) activate(Part::ClearDone, -1); // the keyboard way to "Clear finished"
             return 0;
         case WM_ACTIVATE:
             if (LOWORD(a) == WA_INACTIVE) {
