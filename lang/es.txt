@@ -1328,3 +1328,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Quitar terminadas
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Arrastra una isla al tercio izquierdo, central o derecho de la barra: las islas se reparten por todo el borde.
+Your free trial has ended	Tu prueba gratuita ha terminado
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Gracias por probar NotNow Shell. Para seguir usándolo, cómpralo en Microsoft Store. Tu configuración se conserva.
+Buy NotNow Shell	Comprar NotNow Shell
+Exit	Salir
+Free trial	Prueba gratuita
+Days left: %d	Días restantes: %d

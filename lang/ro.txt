@@ -1328,3 +1328,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Elimină finalizate
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Trageți o insulă în treimea stângă, centrală sau dreaptă a barei: insulele se întind pe toată marginea.
+Your free trial has ended	Perioada de probă gratuită s-a încheiat
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Vă mulțumim că ați încercat NotNow Shell. Pentru a-l folosi în continuare, cumpărați-l din Microsoft Store. Setările dvs. rămân neschimbate.
+Buy NotNow Shell	Cumpărați NotNow Shell
+Exit	Ieșire
+Free trial	Perioadă de probă gratuită
+Days left: %d	Zile rămase: %d

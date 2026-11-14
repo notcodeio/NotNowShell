@@ -1329,3 +1329,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Прибрати готові
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Перетягніть острівець у ліву, середню або праву третину панелі — острівці розійдуться по всьому краю.
+Your free trial has ended	Безкоштовний пробний період закінчився
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Дякуємо, що спробували NotNow Shell. Щоб користуватися ним і далі, придбайте його в Microsoft Store. Ваші налаштування збережуться.
+Buy NotNow Shell	Купити NotNow Shell
+Exit	Вийти
+Free trial	Пробний період
+Days left: %d	Залишилося днів: %d

@@ -38,3 +38,4 @@ The app does not access the network, does not collect data, and restores the Win
   the quick settings and volume on the panel, the AI agents icon (empty unless an AI coding tool such as Claude Code
   is installed).
 - No account, sign-in or network connection is needed.
+- The app is paid with a 7-day free trial; the licence is read through Windows.Services.Store (StoreContext.GetAppLicenseAsync).

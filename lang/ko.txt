@@ -1328,3 +1328,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	완료 항목 지우기
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	아일랜드를 막대의 왼쪽, 가운데 또는 오른쪽 3분의 1로 끌어 놓으면 아일랜드가 가장자리 전체에 퍼집니다.
+Your free trial has ended	무료 체험 기간이 끝났습니다
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	NotNow Shell을 사용해 주셔서 감사합니다. 계속 사용하려면 Microsoft Store에서 구입하세요. 설정은 그대로 유지됩니다.
+Buy NotNow Shell	NotNow Shell 구입
+Exit	종료
+Free trial	무료 체험
+Days left: %d	남은 일수: %d

@@ -16,6 +16,7 @@
 #include "accessibility_types.hpp"
 #include "confirm_dialog.hpp"
 #include "autostart.hpp"
+#include "store_license.hpp"
 #include "diagnostics.hpp"
 #include "windows_mode.hpp"
 #include "web_search.hpp"
@@ -154,11 +155,19 @@ private:
     Field aboutSave{AboutGroup, L"@about", L"save", L"", Kind::Action}, aboutLoad{AboutGroup, L"@about", L"load", L"", Kind::Action}; // a copy of the ini to and from a file (the Store build removes its settings with the app)
     Field aboutHelp{AboutGroup, L"@about", L"h-help", L"", Kind::Text}, aboutMine{AboutGroup, L"@about", L"h-mine", L"", Kind::Text}; // headings of the two groups of buttons
     Field aboutLicence{AboutGroup, L"@about", L"licence", L"", Kind::Text}, aboutPrivacy{AboutGroup, L"@about", L"privacy", L"", Kind::Action};
+    Field aboutTrial{AboutGroup, L"@about", L"trial", L"", Kind::Text}, aboutBuy{AboutGroup, L"@about", L"buy", L"", Kind::Action}; // only while a Store trial runs
+    // The Store licence as the core read it (store_license.hpp; a property of NotNow.Controller). Days left of a running trial, else 0.
+    int trialDays() const { auto info = license::decode((LONG_PTR)GetPropW(host.window, license::Prop)); return info.state == license::State::Trial ? info.days : 0; }
     static std::wstring parentFolder(const std::wstring& file) { return file.substr(0, file.find_last_of(L"\\/")); }
     std::wstring aboutValue(const std::wstring& key) const {
         if (key == L"version") return std::wstring(product::Version) + L" · " + product::Copyright;
         if (key == L"emergency") return ini(host.config, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
         if (key == L"licence") return tr::pick(L"Commercial software, all rights reserved", L"Коммерческая программа, все права защищены");
+        if (key == L"trial") {
+            wchar_t text[96];
+            swprintf(text, 96, tr::pick(L"Days left: %d", L"Осталось дней: %d"), trialDays());
+            return text;
+        }
         return key == L"config" ? storepkg::realFolder(host.config) : L""; // the real place, as Explorer shows it
     }
     std::wstring sysValue(const std::wstring& key) const {
@@ -627,6 +636,7 @@ private:
     void openAbout(const std::wstring& key) {
         std::wstring target;
         if (key == L"privacy") target = L"https://marksheindes.github.io/notnow-privacy/";
+        else if (key == L"buy") target = license::StorePage; // the product page in the Store app: Buy is there
         else if (key == L"data") target = storepkg::realFolder(parentFolder(host.config)); // a Store copy keeps it in the package's private AppData
         else if (key == L"save") return saveSettingsFile();
         else if (key == L"load") return loadSettingsFile();
@@ -1470,6 +1480,7 @@ public:
         }
         if (group == AboutGroup) {
             rows = {&aboutVersion, &aboutLicence};
+            if (trialDays() > 0) { rows.push_back(&aboutTrial); rows.push_back(&aboutBuy); }
             if (auto language = fieldOf(L"ui", L"language")) rows.push_back(language); // moved here from Appearance (block K)
             rows.push_back(&aboutConfig);
             rows.push_back(&aboutHelp);
@@ -2026,7 +2037,7 @@ public:
             for (size_t index = 0; index < diagRows.size(); ++index) if (diagRows[index].key == field.key) return 6400 + (LONG)index;
             return 6399; // the button
         }
-        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : field.key == L"licence" ? 6105 : field.key == L"privacy" ? 6106 : field.key == L"save" ? 6107 : field.key == L"load" ? 6108 : field.key == L"h-help" ? 6109 : field.key == L"h-mine" ? 6110 : 6103;
+        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : field.key == L"licence" ? 6105 : field.key == L"privacy" ? 6106 : field.key == L"save" ? 6107 : field.key == L"load" ? 6108 : field.key == L"h-help" ? 6109 : field.key == L"h-mine" ? 6110 : field.key == L"trial" ? 6111 : field.key == L"buy" ? 6112 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
                 if (ruleRows[index].section == field.section && ruleRows[index].key == field.key) return 5000 + (LONG)index;

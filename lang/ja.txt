@@ -1328,3 +1328,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	完了分を消去
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	アイランドをバーの左・中央・右の3分の1にドラッグすると、アイランドが端全体に広がります。
+Your free trial has ended	無料試用期間が終了しました
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	NotNow Shell をお試しいただきありがとうございます。引き続き使用するには、Microsoft Store で購入してください。設定はそのまま保持されます。
+Buy NotNow Shell	NotNow Shell を購入
+Exit	終了
+Free trial	無料試用版
+Days left: %d	残り日数: %d

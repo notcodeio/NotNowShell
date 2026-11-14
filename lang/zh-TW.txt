@@ -1328,3 +1328,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	清除已完成
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	把島拖到列的左、中或右三分之一處：各個島會分布在整條邊上。
+Your free trial has ended	免費試用已結束
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	感謝試用 NotNow Shell。若要繼續使用，請在 Microsoft Store 購買。您的設定會保持不變。
+Buy NotNow Shell	購買 NotNow Shell
+Exit	結束
+Free trial	免費試用
+Days left: %d	剩餘天數：%d

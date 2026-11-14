@@ -1328,3 +1328,9 @@ Building the file index…	Building the file index…
 Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Clear finished
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.
+Your free trial has ended	Your free trial has ended
+Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.
+Buy NotNow Shell	Buy NotNow Shell
+Exit	Exit
+Free trial	Free trial
+Days left: %d	Days left: %d
