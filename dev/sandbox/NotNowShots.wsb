@@ -1,0 +1,11 @@
+<Configuration>
+  <!-- Windows Sandbox for Store screenshots: clean staged build folder, no msix. -->
+  <vGPU>Default</vGPU>
+  <Networking>Default</Networking>
+  <MappedFolders>
+    <MappedFolder><HostFolder>C:\notnow\nnbuild-shots</HostFolder><SandboxFolder>C:\app</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>C:\notnow\NotNowShell\dev\sandbox\guest</HostFolder><SandboxFolder>C:\guest</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>C:\notnow\NotNowShell\dev\sandbox\results</HostFolder><SandboxFolder>C:\results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
+  </MappedFolders>
+  <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\guest\logon-direct.ps1</Command></LogonCommand>
+</Configuration>
