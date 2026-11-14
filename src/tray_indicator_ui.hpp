@@ -372,7 +372,12 @@ static void activateIndicatorAt(const Indicator& indicator, POINT anchor, bool m
         return;
     }
     if (i.kind == Indicator::Shelf) { // the shelf card opens next to the icon
-        if (HWND shelf = shelfWindow()) PostMessageW(shelf, WM_APP + 1, (WPARAM)anchor.x, (LPARAM)anchor.y);
+        if (HWND shelf = shelfWindow()) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(shelf, &pid);
+            AllowSetForegroundWindow(pid); // the card takes the keyboard when it opens from the icon
+            PostMessageW(shelf, WM_APP + 1, (WPARAM)anchor.x, (LPARAM)anchor.y);
+        }
         return;
     }
     if (i.kind == Indicator::Layout) {

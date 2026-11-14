@@ -886,7 +886,7 @@ Windows of every desktop	Minden munkaterület ablakai
 Window thumbnail on hover	Ablak miniatűrje rámutatáskor
 The middle mouse button closes a window	A középső egérgomb bezárja az ablakot
 Show desktop button in the corner	Asztal megjelenítése gomb a sarokban
-AI agents: what Claude Code is doing	MI-ágensek: mit csinál a Claude Code
+AI agents: what your assistants are doing	MI-ágensek: mit csinálnak a segítői
 File shelf at the screen edge	Fájlpolc a képernyő szélén
 Tray icons in a drawer	Ikonok elrejtése fiókba
 12-hour time (AM / PM)	12 órás időkijelzés (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Kis kártya a gyakran használt kapcsolókkal: Wi-Fi, Bluetooth, éjszakai fény, ne zavarjanak és képernyő-billentyűzet. Az értesítési központ megőrzi a legutóbbi értesítéseket.
 Settings → Laboratory	Beállítások → Labor
 Clipboard history (turn it on in Laboratory)	Vágólap-előzmények (a Laborban kapcsolható be)
+No news for a while	Régóta nincs hír
+Clipboard history is off	A vágólap-előzmények ki vannak kapcsolva
+Turn it on in Settings → Laboratory	Kapcsolja be: Beállítások → Labor
+Admin window: press Ctrl+V	Rendszergazdai ablak: nyomja meg a Ctrl+V-t
+Admin window: keys are blocked	Rendszergazdai ablak: a billentyűk le vannak tiltva
+Could not write the file: check free space and access	A fájl nem írható: ellenőrizze a szabad helyet és a hozzáférést
+The shelf clears when NotNow closes	A polc a NotNow bezárásakor kiürül

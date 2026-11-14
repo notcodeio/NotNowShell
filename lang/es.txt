@@ -886,7 +886,7 @@ Windows of every desktop	Ventanas de todos los escritorios
 Window thumbnail on hover	Miniatura de ventana al pasar el cursor
 The middle mouse button closes a window	El botón central del ratón cierra una ventana
 Show desktop button in the corner	Botón Mostrar escritorio en la esquina
-AI agents: what Claude Code is doing	Agentes de IA: qué está haciendo Claude Code
+AI agents: what your assistants are doing	Agentes de IA: qué hacen tus ayudantes
 File shelf at the screen edge	Estante de archivos en el borde de la pantalla
 Tray icons in a drawer	Iconos de bandeja en un cajón
 12-hour time (AM / PM)	Formato de 12 horas (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Una tarjeta pequeña con los interruptores de uso frecuente: Wi-Fi, Bluetooth, luz nocturna, no molestar y teclado en pantalla. El centro de notificaciones guarda tus últimas notificaciones.
 Settings → Laboratory	Ajustes → Laboratorio
 Clipboard history (turn it on in Laboratory)	Historial del portapapeles (se activa en Laboratorio)
+No news for a while	Sin novedades desde hace rato
+Clipboard history is off	El historial del portapapeles está desactivado
+Turn it on in Settings → Laboratory	Actívalo en Ajustes → Laboratorio
+Admin window: press Ctrl+V	Ventana de administrador: pulsa Ctrl+V
+Admin window: keys are blocked	Ventana de administrador: teclas bloqueadas
+Could not write the file: check free space and access	No se pudo escribir el archivo: revisa el espacio libre y el acceso
+The shelf clears when NotNow closes	La bandeja se vacía al cerrar NotNow

@@ -127,7 +127,34 @@ inline unsigned long long fileTimeNow() {
     GetSystemTimeAsFileTime(&now);
     return ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
 }
-// The live sessions. Sessions that ended without a word (their window is gone, or nothing for 12 hours) are deleted.
+inline unsigned long long processStart(HANDLE process) {
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (!GetProcessTimes(process, &created, &exited, &kernel, &user)) return 0;
+    return ((unsigned long long)created.dwHighDateTime << 32) | created.dwLowDateTime;
+}
+// The start time of a process, 0 when it cannot be read.
+inline unsigned long long processStartOf(unsigned long pid) {
+    HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!p) return 0;
+    auto start = processStart(p);
+    CloseHandle(p);
+    return start;
+}
+// False only when we are sure the agent process is gone (or its pid now belongs to another process).
+inline bool processAlive(unsigned long long pid, unsigned long long started) {
+    if (!pid) return true;
+    HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, (DWORD)pid);
+    if (!p) return GetLastError() == ERROR_ACCESS_DENIED;
+    bool alive = WaitForSingleObject(p, 0) == WAIT_TIMEOUT;
+    if (alive && started) {
+        auto now = processStart(p);
+        if (now && now != started) alive = false;
+    }
+    CloseHandle(p);
+    return alive;
+}
+// The live sessions. Sessions that ended without a word (their window or agent process is gone, or nothing for 12 hours) are
+// deleted; a "working" one that has been silent for half an hour is marked quiet.
 inline std::vector<agents::Record> readRecords() {
     std::vector<agents::Record> records;
     auto dir = recordsFolder();
@@ -140,9 +167,14 @@ inline std::vector<agents::Record> readRecords() {
         auto path = dir + L"\\" + found.cFileName;
         agents::Record r;
         if (!agents::parseRecord(readBytes(path, 65536), r)) continue;
-        if (agents::stale(r, now) || (r.window && !IsWindow((HWND)(UINT_PTR)r.window))) {
+        if (agents::stale(r, now) || (r.window && !IsWindow((HWND)(UINT_PTR)r.window)) || !processAlive(r.pid, r.pidStarted)) {
             DeleteFileW(path.c_str());
             continue;
+        }
+        if (agents::quiet(r, now)) {
+            r.quiet = true;
+            r.state = agents::State::Idle;
+            r.detail.clear();
         }
         records.push_back(r);
     } while (FindNextFileW(find, &found));

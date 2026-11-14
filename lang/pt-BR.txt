@@ -886,7 +886,7 @@ Windows of every desktop	Janelas de todas as áreas de trabalho
 Window thumbnail on hover	Miniatura da janela ao passar o mouse
 The middle mouse button closes a window	O botão do meio do mouse fecha a janela
 Show desktop button in the corner	Botão Mostrar área de trabalho no canto
-AI agents: what Claude Code is doing	Agentes de IA: o que o Claude Code está fazendo
+AI agents: what your assistants are doing	Agentes de IA: o que seus assistentes estão fazendo
 File shelf at the screen edge	Estante de arquivos na borda da tela
 Tray icons in a drawer	Ícones da bandeja em uma gaveta
 12-hour time (AM / PM)	Formato de 12 horas (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Um cartão pequeno com os botões mais usados: Wi-Fi, Bluetooth, luz noturna, não perturbe e teclado na tela. A central de notificações guarda as últimas notificações.
 Settings → Laboratory	Configurações → Laboratório
 Clipboard history (turn it on in Laboratory)	Histórico da área de transferência (ative em Laboratório)
+No news for a while	Sem notícias há algum tempo
+Clipboard history is off	O histórico da área de transferência está desativado
+Turn it on in Settings → Laboratory	Ative em Configurações → Laboratório
+Admin window: press Ctrl+V	Janela de administrador: pressione Ctrl+V
+Admin window: keys are blocked	Janela de administrador: teclas bloqueadas
+Could not write the file: check free space and access	Não foi possível gravar o arquivo: verifique o espaço livre e o acesso
+The shelf clears when NotNow closes	A prateleira é esvaziada ao fechar o NotNow

@@ -886,7 +886,7 @@ Windows of every desktop	Fönster från alla skrivbord
 Window thumbnail on hover	Fönsterminiatyr vid hovring
 The middle mouse button closes a window	Musens mittknapp stänger ett fönster
 Show desktop button in the corner	Knappen Visa skrivbordet i hörnet
-AI agents: what Claude Code is doing	AI-agenter: vad Claude Code gör
+AI agents: what your assistants are doing	AI-agenter: vad dina hjälpare gör
 File shelf at the screen edge	Filhylla vid skärmkanten
 Tray icons in a drawer	Systemfältsikoner i en låda
 12-hour time (AM / PM)	12-timmarsformat (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Ett litet kort med de reglage du använder ofta: Wi-Fi, Bluetooth, nattljus, stör ej och skärmtangentbord. Aviseringscentret sparar dina senaste aviseringar.
 Settings → Laboratory	Inställningar → Laboratorium
 Clipboard history (turn it on in Laboratory)	Urklippshistorik (slås på i Laboratorium)
+No news for a while	Inget livstecken på ett tag
+Clipboard history is off	Urklippshistoriken är avstängd
+Turn it on in Settings → Laboratory	Slå på den i Inställningar → Laboratorium
+Admin window: press Ctrl+V	Administratörsfönster: tryck Ctrl+V
+Admin window: keys are blocked	Administratörsfönster: tangenter blockerade
+Could not write the file: check free space and access	Filen kunde inte skrivas: kontrollera ledigt utrymme och åtkomst
+The shelf clears when NotNow closes	Hyllan töms när NotNow stängs

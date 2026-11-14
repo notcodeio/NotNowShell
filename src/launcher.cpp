@@ -786,6 +786,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (IsWindowVisible(window) && wantShown) applyWindowAnim(); // a new opacity applies at once, not on the next open
         SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
         bindKeys(window, host.config, host.shell);
+        startClipboardWatcher(); // the history was switched on in the settings: it records from now on (switched off, the watcher wipes and ends itself)
         applyNightLight();
         updateHotkeyLabel();
         apps.clear();

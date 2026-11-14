@@ -886,7 +886,7 @@ Windows of every desktop	Okna ze všech ploch
 Window thumbnail on hover	Miniatura okna při najetí myší
 The middle mouse button closes a window	Prostřední tlačítko myši zavírá okno
 Show desktop button in the corner	Tlačítko Zobrazit plochu v rohu
-AI agents: what Claude Code is doing	Agenti AI: co dělá Claude Code
+AI agents: what your assistants are doing	Agenti AI: co dělají vaši pomocníci
 File shelf at the screen edge	Polička na soubory u okraje obrazovky
 Tray icons in a drawer	Schovat ikony do zásuvky
 12-hour time (AM / PM)	12hodinový čas (AM / PM)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	Malá karta s často používanými přepínači: Wi-Fi, Bluetooth, noční světlo, nerušit a klávesnice na obrazovce. Centrum oznámení uchovává poslední oznámení.
 Settings → Laboratory	Nastavení → Laboratoř
 Clipboard history (turn it on in Laboratory)	Historie schránky (zapíná se v Laboratoři)
+No news for a while	Dlouho bez zprávy
+Clipboard history is off	Historie schránky je vypnutá
+Turn it on in Settings → Laboratory	Zapněte ji v Nastavení → Laboratoř
+Admin window: press Ctrl+V	Okno správce: stiskněte Ctrl+V
+Admin window: keys are blocked	Okno správce: klávesy jsou blokovány
+Could not write the file: check free space and access	Soubor se nepodařilo zapsat: zkontrolujte volné místo a přístup
+The shelf clears when NotNow closes	Police se vyprázdní při zavření NotNow

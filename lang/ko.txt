@@ -886,7 +886,7 @@ Windows of every desktop	모든 데스크톱의 창 표시
 Window thumbnail on hover	마우스를 올리면 창 축소판 그림 표시
 The middle mouse button closes a window	마우스 가운데 단추로 창 닫기
 Show desktop button in the corner	모서리에 '바탕 화면 표시' 단추 배치
-AI agents: what Claude Code is doing	AI 에이전트: Claude Code의 작업 상태
+AI agents: what your assistants are doing	AI 에이전트: 도우미들이 하는 일
 File shelf at the screen edge	화면 가장자리의 파일 셸프
 Tray icons in a drawer	트레이 아이콘을 서랍에 숨기기
 12-hour time (AM / PM)	12시간 형식 (오전/오후)
@@ -1295,3 +1295,10 @@ Press the overview key and every workspace appears as a panel with icons of its 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	자주 쓰는 스위치를 모은 작은 카드입니다: Wi-Fi, Bluetooth, 야간 모드, 방해 금지, 화상 키보드. 알림 센터에는 최근 알림이 보관됩니다.
 Settings → Laboratory	설정 → 실험실
 Clipboard history (turn it on in Laboratory)	클립보드 기록(실험실에서 켜기)
+No news for a while	한동안 응답 없음
+Clipboard history is off	클립보드 기록이 꺼져 있습니다
+Turn it on in Settings → Laboratory	설정 → 실험실에서 켤 수 있습니다
+Admin window: press Ctrl+V	관리자 창: Ctrl+V를 누르세요
+Admin window: keys are blocked	관리자 창: 키 입력이 차단되었습니다
+Could not write the file: check free space and access	파일을 쓸 수 없습니다: 여유 공간과 접근 권한을 확인하세요
+The shelf clears when NotNow closes	NotNow를 닫으면 보관함이 비워집니다

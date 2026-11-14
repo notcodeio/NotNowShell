@@ -90,6 +90,16 @@ static bool saveList(const wchar_t* key, const std::vector<std::string>& list) {
     auto value = agents::formatPins(list);
     return writeConfigValue(configPath.c_str(), L"agents", key, value.empty() ? nullptr : agentfiles::wide(value).c_str());
 }
+// The command a script runs to report the state of an agent of your own: the Store alias `notnow-agent.exe`, else the full path of
+// NotNowAgent.exe next to this program (a path with spaces needs quotes and, in PowerShell, the call operator).
+static std::wstring reportCommand(const std::string& id) {
+    auto program = agentfiles::hookProgram((const void*)&configPath);
+    auto slash = program.find_last_of(L"\\/");
+    std::wstring shown = program.substr(slash == std::wstring::npos ? 0 : slash + 1) == L"notnow-agent.exe" ? L"notnow-agent.exe"
+                         : program.find(L' ') == std::wstring::npos                                     ? program
+                                                                                                         : L"& \"" + program + L"\"";
+    return shown + L" report --agent " + agentfiles::wide(id) + L" --status working";
+}
 static bool filtered() { return !filterAgent.empty(); }
 static void load() {
     records = agentfiles::readRecords();
@@ -332,7 +342,7 @@ static void drawRow(const ui::Canvas& c, int k, unsigned long long now) {
         bool justNow = took == agents::durationText(0, 0, ru); // "now" in whatever language
         second = spaced(tr::pick(L"Finished ", L"Закончил ")) + took + (justNow ? L"" : tr::pick(L" ago", L" назад"));
     }
-    else if (second.empty()) second = waiting ? tr::pick(L"Waiting for your answer", L"Ждёт вашего ответа") : working ? tr::pick(L"Thinking", L"Думает") : tr::pick(L"Ready for a task", L"Готов к задаче");
+    else if (second.empty()) second = waiting ? tr::pick(L"Waiting for your answer", L"Ждёт вашего ответа") : working ? tr::pick(L"Thinking", L"Думает") : r.quiet ? tr::pick(L"No news for a while", L"Давно не отвечает") : tr::pick(L"Ready for a task", L"Готов к задаче");
     else if (waiting) second = spaced(tr::pick(L"Asks: ", L"Спрашивает: ")) + second;
     c.text(fit(c, second, ui::font::Label, width), line, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, waiting ? mix(c.fg(.7f), warn, .5f) : c.fg(.6f));
     if (waiting) {
@@ -384,7 +394,9 @@ static void drawConnection(const ui::Canvas& c, int k) {
     auto l = linkRect(k);
     float hot = k < (int)linkHot.size() ? linkHot[k] : 0.f;
     bool down = pressPart == Part::Connect && pressIndex == k;
-    if (cn.isCustom || cn.on) actionButton(c, l, tr::pick(L"Remove", L"Удалить"), Role::Danger, hot, down); // one button: disconnects and removes
+    // one button: disconnects and removes. Red only for an agent of your own (that is a real delete); for Claude Code and the like it
+    // only takes the hooks out, which is not alarming.
+    if (cn.isCustom || cn.on) actionButton(c, l, tr::pick(L"Remove", L"Удалить"), cn.isCustom ? Role::Danger : Role::Ghost, hot, down);
     else actionButton(c, l, tr::pick(L"Connect", L"Подключить"), Role::Accent, hot, down);
     if (!cn.note.empty()) {
         RECT note{(LONG)nameLeft, row.top + px(ConnRowDip) - px(6), cardWidth - px(Side), row.top + px(ConnRowDip) + px(NoteDip) - px(2)};
@@ -516,7 +528,7 @@ static void activate(Part part, int index) {
         relayout();
     } else if (part == Part::CustomRow && index >= 0 && index < (int)connections.size()) {
         auto& cn = connections[index];
-        std::wstring cmd = L"notnow-agent.exe report --agent " + agentfiles::wide(cn.customId) + L" --status working";
+        std::wstring cmd = reportCommand(cn.customId);
         copyToClipboard(window, cmd);
         cn.note = tr::pick(L"Copied: ", L"Скопировано: ") + cmd;
         relayout();
@@ -570,7 +582,7 @@ static void activate(Part part, int index) {
             if (id.empty() || agents::specById(id)) id = "agent" + std::to_string(n);
             for (int k = 2; std::any_of(list.begin(), list.end(), [&](const agents::CustomAgent& ca) { return ca.id == id; }); ++k) id = id.substr(0, id.find_last_of('-')) + "-" + std::to_string(k);
             agentfiles::addCustomAgent(id, agentfiles::utf8(name));
-            std::wstring cmd = L"notnow-agent.exe report --agent " + agentfiles::wide(id) + L" --status working";
+            std::wstring cmd = reportCommand(id);
             copyToClipboard(window, cmd);
             load();
             for (auto& cn : connections)
