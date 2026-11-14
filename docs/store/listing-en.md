@@ -60,7 +60,7 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 - Instant search filter and item pinning for frequently used templates.
 - **Privacy by Design:** Disabled by default. Automatically respects password manager privacy flags (`ExcludeClipboardContentFromMonitorProcessing` and `CanIncludeInClipboardHistory=0`), keeping your credentials safe.
 
-#### 7. Screen Snip & Annotation Utility (Win+Shift+S)
+#### 7. Screen Snip & Annotation Utility (Win+Shift+S, switch on in Settings > Shortcuts)
 - Quick rectangular area screen capture with a frozen background layer.
 - Built-in vector markup tools: rectangles, arrows, freehand pen, and pixelation/blur mosaic for masking sensitive details.
 - Instant clipboard copy (Enter / Ctrl+C), PNG file export (Ctrl+S), or Pin-to-Desktop mode to keep reference screenshots floating above other windows.

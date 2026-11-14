@@ -19,8 +19,8 @@ Package: `./package-msix.ps1 -Store` → `dist/NotNowShell-x64-store.msix` (the 
 ## Age ratings
 Answers: `docs/store/age-rating-answers.md`.
 
-## Store listing (en-us, ru-ru)
-Texts: `docs/store/listing-en.md`, `docs/store/listing-ru.md`. Screenshots: `docs/store/screenshots-plan.md`.
+## Store listing (en-us only, decision 14.11.2026)
+Text: `docs/store/listing-en.md`. Screenshots: `docs/store/screenshots/` (01–06, 1920x1080, captions in its README).
 
 ## Restricted capability `runFullTrust` — justification (paste into the submission)
 NotNow Shell is a desktop shell utility for Windows 11 that runs next to File Explorer. It draws its own taskbar,
