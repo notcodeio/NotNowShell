@@ -166,7 +166,7 @@ struct Panel {
     ULONGLONG buttonStyleAt = 0;
     panel::Layout layout;
     bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
-    bool clockOver = false, clockPressed = false; // the clock opens the notification centre
+    bool clockOver = false, clockPressed = false, clockTipOff = false; // the clock opens the notification centre
     ui::Press press; // the held element (PressClock, PressMode, PressSpace + i, PressTask + i): the ui::press rule, drawn by timer 6
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
     // The highlight of the current desktop glides from the old number to the new one (Hover, 120 ms; block L2):

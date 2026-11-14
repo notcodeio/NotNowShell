@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Okno správce: stiskněte Ctrl+V
 Admin window: keys are blocked	Okno správce: klávesy jsou blokovány
 Could not write the file: check free space and access	Soubor se nepodařilo zapsat: zkontrolujte volné místo a přístup
 The shelf clears when NotNow closes	Police se vyprázdní při zavření NotNow
+History is off in Privacy	Historie je vypnutá v části „Soukromí“
+Focus is over	Soustředění skončilo
+Notifications are back on.	Oznámení jsou opět zapnutá.
+Missed: 	Zmeškáno: 
+Nothing missed.	Nic nezmeškáno.
+ more — Windows mixer	 dalších — mixážní pult Windows
+Previous	Předchozí
+Customize	Přizpůsobit

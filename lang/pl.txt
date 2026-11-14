@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Okno administratora: naciśnij Ctrl+V
 Admin window: keys are blocked	Okno administratora: klawisze zablokowane
 Could not write the file: check free space and access	Nie można zapisać pliku: sprawdź wolne miejsce i dostęp
 The shelf clears when NotNow closes	Półka opróżnia się po zamknięciu NotNow
+History is off in Privacy	Historia jest wyłączona w „Prywatności”
+Focus is over	Skupienie zakończone
+Notifications are back on.	Powiadomienia są znów włączone.
+Missed: 	Pominięte: 
+Nothing missed.	Nic nie ominięto.
+ more — Windows mixer	 więcej — mikser Windows
+Previous	Poprzedni
+Customize	Dostosuj

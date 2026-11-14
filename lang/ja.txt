@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	管理者ウィンドウ: Ctrl+V を押してくだ�
 Admin window: keys are blocked	管理者ウィンドウ: キー入力がブロックされています
 Could not write the file: check free space and access	ファイルを書き込めません。空き容量とアクセス権を確認してください
 The shelf clears when NotNow closes	NotNow を閉じると棚は空になります
+History is off in Privacy	履歴は「プライバシー」でオフになっています
+Focus is over	フォーカスが終了しました
+Notifications are back on.	通知が再び表示されます。
+Missed: 	見逃し: 
+Nothing missed.	見逃した通知はありません。
+ more — Windows mixer	 件 — Windows ミキサー
+Previous	前へ
+Customize	カスタマイズ

@@ -712,6 +712,27 @@ int wmain(int argc, wchar_t** argv) {
         for (auto& entry : history) found |= entry.title == L"Notification fixture" && entry.text.rfind(L"Native Unicode", 0) == 0 && !entry.app.empty();
         check(found, "a balloon is recorded in the history of the notification centre");
     }
+    {   // deleting one entry works on the file as it is now: the lines past the 100 shown and the ones added meanwhile stay
+        auto path = config + L".removetest.log";
+        DeleteFileW(path.c_str());
+        std::string middle;
+        for (int i = 1; i <= 130; ++i) {
+            auto line = quick::formatLine((unsigned long long)i * 10000000ull, L"app.exe", L"title " + std::to_wstring(i), L"text");
+            if (i == 60) middle = line;
+            quick::appendHistory(path, line);
+        }
+        quick::appendHistory(path, quick::formatLine(999ull * 10000000ull, L"app.exe", L"newest", L"text")); // arrives after the centre read
+        check(quick::removeHistoryEntry(path, middle), "one history entry is removed by its line");
+        auto all = quick::parseAll(quick::readHistory(path), 1000);
+        bool gone = true, oldest = false, newest = false;
+        for (auto& entry : all) {
+            gone &= entry.raw != middle;
+            oldest |= entry.title == L"title 1";
+            newest |= entry.title == L"newest";
+        }
+        check(all.size() == 130 && gone && oldest && newest, "removing one entry keeps the oldest ones and the newest arrival");
+        DeleteFileW(path.c_str());
+    }
     WritePrivateProfileStringW(L"notifications", L"dnd", L"1", config.c_str());
     wcscpy(nid.szInfoTitle, L"Quiet fixture");
     wcscpy(nid.szInfo, L"Kept in the centre only");

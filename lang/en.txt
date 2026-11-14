@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Admin window: press Ctrl+V
 Admin window: keys are blocked	Admin window: keys are blocked
 Could not write the file: check free space and access	Could not write the file: check free space and access
 The shelf clears when NotNow closes	The shelf clears when NotNow closes
+History is off in Privacy	History is off in Privacy
+Focus is over	Focus is over
+Notifications are back on.	Notifications are back on.
+Missed: 	Missed: 
+Nothing missed.	Nothing missed.
+ more — Windows mixer	 more — Windows mixer
+Previous	Previous
+Customize	Customize

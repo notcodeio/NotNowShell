@@ -41,6 +41,16 @@ template <class Check> void runMediaTests(Check check) {
     b.title = L"x";
     check(!(a == b), "a changed title makes a new snapshot");
     a = b;
+    b.position = 1.5;
+    check(a == b, "a small drift of the position is not a change");
     b.position = 5;
-    check(a == b, "the moving position alone is not a change");
+    check(!(a == b), "a seek (position far from the forecast) is a new snapshot, so the window hears of it");
+    a.status = b.status = Status::Playing;
+    a.position = 10;
+    a.stamp = 1000000000ull;
+    b.position = 15;
+    b.stamp = a.stamp + 50000000ull; // five seconds later, five seconds further: as forecast
+    check(a == b, "a track that simply played on is not a change");
+    b.position = 40;
+    check(!(a == b), "a jump forward while playing is a change");
 }

@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Cửa sổ quản trị: nhấn Ctrl+V
 Admin window: keys are blocked	Cửa sổ quản trị: phím bị chặn
 Could not write the file: check free space and access	Không ghi được tệp: kiểm tra dung lượng trống và quyền truy cập
 The shelf clears when NotNow closes	Kệ sẽ được dọn khi NotNow đóng
+History is off in Privacy	Lịch sử đã tắt trong “Quyền riêng tư”
+Focus is over	Phiên tập trung đã kết thúc
+Notifications are back on.	Thông báo đã bật lại.
+Missed: 	Bỏ lỡ: 
+Nothing missed.	Không bỏ lỡ gì.
+ more — Windows mixer	 nữa — bộ trộn âm Windows
+Previous	Trước
+Customize	Tùy chỉnh

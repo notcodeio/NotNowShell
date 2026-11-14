@@ -2,6 +2,7 @@
 // "Now playing": the pure part (no Win32, unit-tested in tests/media_tests.hpp). media.hpp reads the system media sessions
 // (SMTC) and fills a Snapshot; the notification centre card and the panel module only look at the Snapshot.
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cwchar>
 #include <cwctype>
@@ -22,11 +23,9 @@ struct Snapshot {
     std::vector<uint32_t> art; // premultiplied BGRA, artWidth x artHeight, empty without a picture
     bool present() const { return status != Status::None; }
     bool playing() const { return status == Status::Playing; }
-    bool operator==(const Snapshot& o) const {
-        return status == o.status && app == o.app && title == o.title && artist == o.artist && canPlayPause == o.canPlayPause &&
-               canNext == o.canNext && canPrevious == o.canPrevious && duration == o.duration && artWidth == o.artWidth &&
-               artHeight == o.artHeight && art == o.art;
-    }
+    // Equal also in position: a snapshot whose position is off the forecast of this one by more than 2 s (a seek in the player,
+    // the same track started again) is a different one, so the window and the panel hear of it.
+    bool operator==(const Snapshot& o) const;
 };
 // Picks the session to show out of `statuses` (as listed by Windows): the first one that is playing, else the one Windows calls
 // current (`current`, -1 = none), else the first. -1 when the list is empty.
@@ -65,6 +64,11 @@ inline double positionAt(const Snapshot& s, uint64_t nowStamp) {
     if (s.playing() && s.stamp && nowStamp > s.stamp) position += (double)(nowStamp - s.stamp) / 1e7;
     if (s.duration > 0) position = std::min(position, s.duration);
     return std::max(0.0, position);
+}
+inline bool Snapshot::operator==(const Snapshot& o) const {
+    return status == o.status && app == o.app && title == o.title && artist == o.artist && canPlayPause == o.canPlayPause &&
+           canNext == o.canNext && canPrevious == o.canPrevious && duration == o.duration && artWidth == o.artWidth &&
+           artHeight == o.artHeight && art == o.art && std::abs(positionAt(*this, o.stamp) - positionAt(o, o.stamp)) <= 2.0;
 }
 // 0..1 of the track that has been played (0 when the length is unknown).
 inline float progress(const Snapshot& s, uint64_t nowStamp) {

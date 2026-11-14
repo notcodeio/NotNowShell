@@ -44,4 +44,14 @@ inline void appendHistory(const std::wstring& path, const std::string& line) {
     CloseHandle(file);
     if (big) writeHistory(path, parseAll(readHistory(path), 150));
 }
+// Deletes one entry, found by its exact line, from the file as it is now (not from a snapshot the centre read earlier): lines the
+// tray added since stay, and entries past the 100 shown stay too. The file is read and written at once to keep the gap short.
+inline bool removeHistoryEntry(const std::wstring& path, const std::string& raw) {
+    auto bytes = readHistory(path);
+    auto entries = parseAll(bytes, (size_t)-1);
+    auto it = std::find_if(entries.begin(), entries.end(), [&](const Entry& e) { return e.raw == raw; });
+    if (it == entries.end()) return true;
+    entries.erase(it);
+    return writeHistory(path, entries);
+}
 } // namespace quick

@@ -192,9 +192,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (overClock != p->clockOver) {
                 p->clockOver = overClock;
-                if (!overClock) p->clockPressed = false;
+                if (!overClock) p->clockPressed = p->clockTipOff = false;
                 SetTimer(w, 6, 15, nullptr);
             }
+            if (overClock && p->clockTipOff) overClock = false; // the calendar is open under the clock: no tip over its corner
             if (target >= 0 || overMode || overClock) {
                 RECT window{}, anchor = target >= 0 ? p->taskRects[target] : overClock ? p->layout.clock : p->layout.mode;
                 GetWindowRect(w, &window);
@@ -621,6 +622,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (PtInRect(&p->layout.clock, pt)) {
                 p->clockPressed = false;
+                p->clockTipOff = true;
+                p->tip.hideNow();
                 InvalidateRect(w, nullptr, FALSE);
                 // The clock opens the notification centre and calendar under it (a second click closes it).
                 openFlyoutAt(w, L"NotNowQuick.exe", L"--center", FlyoutClock);

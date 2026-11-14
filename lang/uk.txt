@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Вікно від адміністратора: на�
 Admin window: keys are blocked	Вікно від адміністратора: клавіші заблоковано
 Could not write the file: check free space and access	Не вдалося записати файл: перевірте вільне місце й доступ
 The shelf clears when NotNow closes	Полиця очищається, коли NotNow закривається
+History is off in Privacy	Історію вимкнено в «Приватності»
+Focus is over	Фокус закінчився
+Notifications are back on.	Сповіщення знову ввімкнено.
+Missed: 	Пропущено: 
+Nothing missed.	Нічого не пропущено.
+ more — Windows mixer	 ще — мікшер Windows
+Previous	Попередній
+Customize	Налаштувати

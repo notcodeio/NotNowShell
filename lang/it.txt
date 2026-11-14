@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	Finestra amministratore: premi Ctrl+V
 Admin window: keys are blocked	Finestra amministratore: tasti bloccati
 Could not write the file: check free space and access	Impossibile scrivere il file: controlla lo spazio libero e l'accesso
 The shelf clears when NotNow closes	Il ripiano si svuota alla chiusura di NotNow
+History is off in Privacy	La cronologia è disattivata in «Privacy»
+Focus is over	Il focus è terminato
+Notifications are back on.	Le notifiche sono di nuovo attive.
+Missed: 	Perse: 
+Nothing missed.	Niente di perso.
+ more — Windows mixer	 altre — mixer di Windows
+Previous	Precedente
+Customize	Personalizza

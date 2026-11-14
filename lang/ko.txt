@@ -1302,3 +1302,11 @@ Admin window: press Ctrl+V	관리자 창: Ctrl+V를 누르세요
 Admin window: keys are blocked	관리자 창: 키 입력이 차단되었습니다
 Could not write the file: check free space and access	파일을 쓸 수 없습니다: 여유 공간과 접근 권한을 확인하세요
 The shelf clears when NotNow closes	NotNow를 닫으면 보관함이 비워집니다
+History is off in Privacy	기록이 “개인 정보”에서 꺼져 있습니다
+Focus is over	집중 지원이 끝났습니다
+Notifications are back on.	알림이 다시 켜졌습니다.
+Missed: 	놓침: 
+Nothing missed.	놓친 알림이 없습니다.
+ more — Windows mixer	 개 더 — Windows 믹서
+Previous	이전
+Customize	사용자 지정

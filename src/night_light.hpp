@@ -12,6 +12,7 @@
 // wanted. The matrix lives exactly as long as the process that set it; a ramp stays, so the helper sets the straight ramp
 // back when it ends and leaves a marker file while a ramp is its own: after a crash the next `apply()` cleans up.
 #include "quick_model.hpp"
+#include "motion.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -241,7 +242,7 @@ struct Hold {
     // ones in FadeMs, from wherever they are now (switching on or off, a new warmth while the slider is dragged, a filter).
     // With nothing wanted they glide to the plain picture and the helper ends there. "Show animations in Windows" off: the new
     // colours are simply there.
-    static constexpr double FadeMs = 280.0;
+    double FadeMs = 280.0; // scaled by [appearance] motionSpeed when a fade starts
     static constexpr UINT_PTR FadeTimer = 2;
     struct Ramp {
         std::wstring device;
@@ -341,6 +342,11 @@ struct Hold {
         if (whole) SetPropW(window, WholeProperty, (HANDLE)1);
         else RemovePropW(window, WholeProperty);
         if (own && !held) mark(held = true);
+        {
+            wchar_t speed[16]{};
+            GetPrivateProfileStringW(L"appearance", L"motionSpeed", L"normal", speed, 16, config.c_str());
+            FadeMs = 280.0 * motion::speedFactor(speed);
+        }
         fadeStart = nowMs();
         if (reduced()) fadeStart -= FadeMs; // the first step is the last
         fading = true;
