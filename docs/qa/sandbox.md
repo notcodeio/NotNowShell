@@ -45,3 +45,16 @@
 - **Другой язык Windows** (кроме ru-RU) и **масштаб 125 %**: песочница берёт масштаб хоста (150 %), языковые пакеты без скачивания не добавить.
 - **Запасной путь запуска** (Проводник недоступен) и «режим Windows возвращается после выхода»: отдельно не воспроизводились.
 - Клавиши и мышь шли синтетически (`keybd_event`, `SendKeys`, `mouse_event`) только изнутри песочницы; на рабочем столе хозяина ничего не посылалось.
+
+## Повторная проверка после `a27f2ba` (алиас `notnow-agent.exe` в основном приложении)
+
+Пересобран и подписан тем же сертификатом `dist/NotNowShell-x64.msix` (dev-идентичность, 1.0.0.0), чистая песочница.
+
+| Проверка | Результат | Доказательство |
+|---|---|---|
+| Пакет ставится | **PASS** | `Add-AppxPackage` без ошибок, `NotNow.NotNowShell.Dev 1.0.0.0` |
+| В Пуске одна запись «NotNow Shell» | **PASS** | `Get-StartApps` → одна строка, AppID `…!NotNowShell`; в манифесте пакета одно приложение (`NotNowShell`) |
+| Алиас запускает `NotNowAgent.exe`, а не `NotNow.exe` | **PASS** | `%LOCALAPPDATA%\Microsoft\WindowsApps\notnow-agent.exe` есть; `Start-Process … --help` → модуль процесса `…\NotNow.NotNowShell.Dev_…\NotNowAgent.exe`, в stdout справка «NotNow agent helper …»; процессов `NotNow.exe` при этом нет |
+| NotNow нормально стартует из Пуска | **PASS** | `shell:AppsFolder\…!NotNowShell`: панель NotNow, панель Windows скрыта, процессы NotNow/Overview/Shelf/Onboarding (мастер) (`shots/sandbox-alias-start.png`) |
+
+Заметка: при перенаправлении вывода внутри песочницы без консоли (`cmd /c … > файл`) справка не писалась, а через `Start-Process -RedirectStandardOutput` писалась. Это особенность проверочного окружения (программа графическая и подключается к консоли родителя), в обычном cmd/PowerShell, судя по коду `src/agent.cpp:143-151`, вывод идёт в консоль.
