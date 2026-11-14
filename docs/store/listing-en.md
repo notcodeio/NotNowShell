@@ -47,7 +47,6 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 - Integrated file search across local fixed drives with zero background indexing penalties.
 - Built-in math evaluator (e.g. `2+2*3`, `sqrt(16)`) and unit conversion (`100 km to mi`).
 - Replaces the traditional Run dialog: type any system command, file path, or web query.
-- Optional recent execution history stored locally for instant completion.
 
 #### 5. AI Development Agents Status Bar
 - Dedicated panel status widget tracking local terminal AI agents: Claude Code, OpenAI Codex, Google Antigravity, and custom developer hooks.
@@ -70,7 +69,7 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 - Native Direct2D volume mixer (`NotNowMixer.exe`) providing individual volume sliders for every running audio application via Core Audio.
 
 #### 9. 100% Offline & Resilient Architecture
-- **Zero Telemetry:** No network libraries (`WinHTTP`/`WinINet`/sockets) are linked. No data leaves your machine.
+- **Zero Telemetry:** NotNow Shell has no network code of its own and sends nothing anywhere. The only online step is the Microsoft Store licence check, done by Windows.
 - All configurations are stored locally in plain-text `notnow.ini` and `%LOCALAPPDATA%\NotNow`.
 - Built-in independent crash recovery watchdog: in the rare event of a shell interruption, the watchdog restores normal desktop state and brings back Explorer automatically. Emergency recovery chord (Ctrl+Alt+Shift+Esc) is always available.
 
@@ -85,7 +84,7 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 - Privacy-aware clipboard history with password manager protection.
 - Built-in screenshot and annotation tool with pin-to-desktop capability.
 - Per-application Core Audio volume mixer and quick settings panel.
-- Zero network dependencies and complete offline privacy architecture.
+- No telemetry: nothing about you or your work leaves your PC.
 
 ---
 
