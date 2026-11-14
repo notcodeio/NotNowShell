@@ -19,6 +19,7 @@ Dated decisions of the owner. The rules that follow from them are in `AGENTS.md`
 - Chamfered panel dropped (14.11.2026): built and shown live (first four small 45° corners, then a whole tab hanging from the screen edge with soft slanted ends, islands excluded); the owner compared it with the reference and decided to remove it entirely. It is not in 1.0; the panel keeps rounded corners only. The removal of finished agent sessions stays.
 - Islands spread over the edge (14.11.2026, owner): already covered by panel zones (`panelZones`, 6b52433): in the panel editor every part, also in islands mode, is dragged into the left / middle / right third of the bar (top / middle / bottom on a side panel), the middle zone stays centred, the default reproduces the classic bar. Nothing new was built; the guide's panel page now says how to do it.
 - Store materials in English only (14.11.2026): Store screenshots show the English UI; the Store listing is submitted in English only (the Russian listing text stays in `docs/store/` unused for now). The app itself still follows the Windows language.
+- Store price (14.11.2026): paid with a free trial: $6.99, 7-day free trial (Partner Center can change the price later). When the Store trial has run out, NotNow asks to buy and does not run; builds outside the Store (setup, dev package) are not limited.
 
 ## Work and testing
 - Work directly on `main`. Build and test directly in `build/` (7.11.2026: no scratch copies; a copy under `%TEMP%` only in an emergency, e.g. the running shell blocks the build).
