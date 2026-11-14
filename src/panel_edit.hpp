@@ -177,6 +177,7 @@ static void applyEditOptions() {
         if (seconds) SetTimer(p->w, 1, 1000, nullptr);
     }
 }
+static int liveWidgetCells(const std::vector<std::wstring>& names); // below
 static EditSnapshot editOriginal;
 static std::vector<EditSnapshot> editUndo;
 static HWND editPreviousFocus=nullptr;
@@ -265,6 +266,7 @@ static void switchEditPanel(Panel* to) {
     if (int length = liveTrayLength(to)) {
         trayKept = length;
         trayKeptOn = to->monitor;
+        trayKeptCells = liveWidgetCells(widgetOrder);
     }
     SetPropW(to->w, L"NotNow.PanelEditing", (HANDLE)1);
     repaintAll();
@@ -284,10 +286,12 @@ static void setEditing(bool on, Panel* at = nullptr) {
         editOriginal=snapshotEdit(); editUndo.clear(); editSelected=0; editPreviousFocus=GetForegroundWindow();
         trayKept = 0;
         trayKeptOn = nullptr;
+        trayKeptCells = 0;
         for (auto p : panels)
             if (int length = liveTrayLength(p)) {
                 trayKept = length;
                 trayKeptOn = p->monitor;
+                trayKeptCells = liveWidgetCells(widgetOrder);
             }
     } else {
         closingEdit=true; restoreEdit(editOriginal); closingEdit=false;
@@ -393,32 +397,57 @@ static const wchar_t* widgetLabel(const std::wstring& name) {
     for(int i=0;i<8;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
     return L"?";
 }
-// The same widgets as icons (owner, 14.11.2026: words on the bar read badly while editing). Segoe Fluent / MDL2 code points:
-// keyboard, Wi-Fi, speed, volume, battery, sliders, pulse, robot. 0 = unknown (the word is drawn).
-static wchar_t widgetGlyph(const std::wstring& name) {
-    static const wchar_t glyphs[8] = {0xE765, 0xE701, 0xEC4A, 0xE767, 0xE83F, 0xE9E9, 0xE9D9, 0xE99A};
-    for(int i=0;i<8;++i) if(name==widgetNames[i]) return glyphs[i];
-    return 0;
+// What the tray module paints (tray_preview.hpp, called on this thread): the editor draws the tray widgets with the tray's own pictures,
+// so the bar looks while editing as it does outside it. Missing (tray module not loaded): the short name is drawn instead.
+struct TrayPictures {
+    int (*paint)(ID2D1DeviceContext*, const wchar_t*, const RECT*, float, float) = nullptr;
+    int (*live)(const wchar_t*) = nullptr;
+    int (*rest)(ID2D1DeviceContext*, const RECT*, float) = nullptr;
+};
+static const TrayPictures& trayPictures() {
+    static TrayPictures pictures;
+    static bool looked = false;
+    if (!looked) {
+        looked = true;
+        if (HMODULE tray = GetModuleHandleW(L"tray.dll")) {
+            pictures.paint = (decltype(pictures.paint))GetProcAddress(tray, "PaintWidget");
+            pictures.live = (decltype(pictures.live))GetProcAddress(tray, "WidgetLive");
+            pictures.rest = (decltype(pictures.rest))GetProcAddress(tray, "PaintTrayRest");
+        }
+    }
+    return pictures;
+}
+// Cells of a tray widget in the tray row (sound, battery and, on a vertical bar, speed take two; the agents island one per icon).
+static int widgetCells(const std::wstring& n, bool vertical) {
+    return n==L"agents" ? std::max(1,agentIslandCells()) : n==L"sound" || n==L"battery" || (vertical && n==L"speed") ? 2 : 1;
+}
+// The widgets of the draft that the live tray shows now, in cells: the tray length kept from before editing holds these (panel.cpp trayLength).
+static int liveWidgetCells(const std::vector<std::wstring>& names) {
+    int n=0;
+    auto& pictures=trayPictures();
+    for(auto& name:names) if(!pictures.live || pictures.live(name.c_str())==1) n+=widgetCells(name,panel::isVertical(edge));
+    return n;
+}
+static int editTrayDelta(const Panel* p) {
+    int cells=0;
+    for(auto& n:widgetOrder) cells+=widgetCells(n,panel::isVertical(edge));
+    return (cells-trayKeptCells)*MulDiv(30,p->dpi,96);
 }
 static std::vector<RECT> trayChips(const Panel* p) {
     std::vector<RECT> out;
     const RECT& block=p->layout.block[(int)panel::Block::Tray];
     if(!editing || widgetOrder.empty() || block.right<=block.left || block.bottom<=block.top) return out;
-    // A row on a horizontal bar, a column on a vertical one (there the speed readout is two cells, as in the tray).
+    // As in the tray: the widgets one after the other from the start of its slot, `cell` (30 dp) to a cell, then the drawer button.
     bool v=panel::isVertical(edge);
-    float s=p->dpi/96.f;
-    auto cells=[v](const std::wstring& n) { return n==L"agents" ? std::max(1,agentIslandCells()) : n==L"sound" || n==L"battery" || (v && n==L"speed") ? 2 : 1; };
-    float unit=30*s, gap=3*s, total=0;
-    for(auto& n:widgetOrder) total+=cells(n)*unit+gap;
-    float room=(float)(v ? block.bottom-block.top : block.right-block.left)-8*s, scale=total>room && total>0 ? room/total : 1.f;
+    long unit=MulDiv(30,p->dpi,96);
     const RECT& bar=p->layout.bar;
-    long across=std::max<long>((long)(16*s),(v ? bar.right-bar.left : bar.bottom-bar.top)-(long)(14*s));
+    long across=std::max<long>((long)(16*p->dpi/96.f),(v ? bar.right-bar.left : bar.bottom-bar.top)-(long)(14*p->dpi/96.f));
     long side=v ? (bar.left+bar.right-across)/2 : (bar.top+bar.bottom-across)/2;
-    float at=(v ? block.top : block.left)+4*s;
+    long at=v ? block.top : block.left;
     for(auto& n:widgetOrder) {
-        float length=(cells(n)*unit-gap)*scale;
-        out.push_back(v ? RECT{side,(long)at,side+across,(long)(at+length)} : RECT{(long)at,side,(long)(at+length),side+across});
-        at+=(cells(n)*unit+gap)*scale;
+        long length=widgetCells(n,v)*unit;
+        out.push_back(v ? RECT{side,at,side+across,at+length} : RECT{at,side,at+length,side+across});
+        at+=length;
     }
     return out;
 }

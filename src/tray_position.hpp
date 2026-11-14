@@ -81,6 +81,7 @@ static void position() {
     cell = MulDiv(30, GetDpiForWindow(tray), 96);
     // Indicators come first, then the drawer button when some icons sit in the drawer, then the pinned icons.
     int count = leadCells() + (hasChevron() ? 1 : 0);
+    previewChevron = hasChevron();
     for (auto& i : icons)
         if (!i.hidden && !inDrawerIcon(i)) ++count;
     if (drawerOpen && !hasChevron()) closeDrawer();

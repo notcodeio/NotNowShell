@@ -261,6 +261,16 @@ static int networkLink() {
     return best;
 }
 // Rebuilds the indicator list from the system; returns true when anything visible changed.
+// What the panel editor paints (tray_preview.hpp): a copy of the figures of every module, row and bar widgets alike, taken on this
+// thread after each refresh and read on the panel's thread.
+static std::mutex previewLock;
+static std::vector<Indicator> previewData;
+static std::atomic<bool> previewChevron{false}; // the drawer button is in the tray (set by position())
+static void publishPreview() {
+    std::lock_guard<std::mutex> hold(previewLock);
+    previewData = indicators;
+    previewData.insert(previewData.end(), satelliteData.begin(), satelliteData.end());
+}
 static bool refreshIndicators() {
     std::vector<Indicator> now;
     for (auto kind : wantedIndicators) {
@@ -405,5 +415,6 @@ static bool refreshIndicators() {
     else
         for (size_t k = 0; k < now.size(); ++k)
             if (now[k].kind == Indicator::System) indicators[k] = now[k]; // exact figures for the tooltip, no repaint
+    publishPreview();
     return changed;
 }
