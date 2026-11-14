@@ -617,6 +617,7 @@ static void fitHeight() {
     height = std::min<int>(height, mi.rcWork.bottom - r.top - 12);
     SetWindowPos(window, nullptr, r.left, r.top, r.right - r.left, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }
+#include "workarea.hpp"
 #include "settings_window.hpp"
 #include "launcher_filter.hpp"
 #include "launcher_actions.hpp"

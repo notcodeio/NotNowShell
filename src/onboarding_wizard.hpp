@@ -69,6 +69,7 @@ void initStyle(int dpi, HMONITOR monitor, DWORD look) {
     MONITORINFO mi{sizeof(mi)};
     fit = 1.f;
     if (GetMonitorInfoW(monitor, &mi)) {
+        workarea::trimPanels(mi);
         float full = style.s;
         RECT b{0, 0, (LONG)lroundf(Width * full), (LONG)lroundf(Height * full)};
         AdjustWindowRectExForDpi(&b, look, FALSE, WS_EX_APPWINDOW, dpi);
@@ -719,6 +720,7 @@ Result run(HINSTANCE instance, bool explicitConfig) {
     layout();
     MONITORINFO monitor{sizeof(monitor)};
     GetMonitorInfoW(monitorNow, &monitor);
+    workarea::trimPanels(monitor);
     RECT bounds{0, 0, P(Width), P(Height)};
     AdjustWindowRectExForDpi(&bounds, look, FALSE, WS_EX_APPWINDOW, GetDpiForWindow(wnd));
     int width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;

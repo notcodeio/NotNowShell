@@ -33,6 +33,27 @@ inline bool info(HMONITOR monitor, Monitor& out) {
     }
     return true;
 }
+// The work area of a monitor minus any visible NotNow panel on it (top, bottom or a side): the system value can be stale or
+// not yet reserved (first start, a screen that just changed size), and a window placed under the panel loses its title bar.
+// Only reads window rectangles (no messages to other threads). Used for placing NotNow's own windows.
+inline void trimPanels(MONITORINFO& mi) {
+    EnumWindows(
+        [](HWND w, LPARAM value) -> BOOL {
+            auto& m = *(MONITORINFO*)value;
+            wchar_t name[32]{};
+            RECT r{}, hit{};
+            if (!IsWindowVisible(w) || !GetClassNameW(w, name, 32) || wcscmp(name, L"NotNow.Panel") != 0 || !GetWindowRect(w, &r)) return TRUE;
+            if (!IntersectRect(&hit, &r, &m.rcMonitor)) return TRUE;
+            LONG pw = hit.right - hit.left, ph = hit.bottom - hit.top, cx = (hit.left + hit.right) / 2, cy = (hit.top + hit.bottom) / 2;
+            if (pw >= ph) {
+                if (cy < (m.rcMonitor.top + m.rcMonitor.bottom) / 2) m.rcWork.top = std::max(m.rcWork.top, hit.bottom);
+                else m.rcWork.bottom = std::min(m.rcWork.bottom, hit.top);
+            } else if (cx < (m.rcMonitor.left + m.rcMonitor.right) / 2) m.rcWork.left = std::max(m.rcWork.left, hit.right);
+            else m.rcWork.right = std::min(m.rcWork.right, hit.left);
+            return TRUE;
+        },
+        (LPARAM)&mi);
+}
 inline std::vector<Monitor> all() {
     std::vector<Monitor> list;
     EnumDisplayMonitors(
