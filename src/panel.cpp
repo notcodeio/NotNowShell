@@ -305,13 +305,15 @@ static int liveTrayLength(const Panel* p) {
 }
 // Edit mode hides the tray window (its icons would take the pointer from the bar), so its length is kept from before.
 static HMONITOR trayKeptOn = nullptr;
+static int trayKeptCells = 0; // the tray widgets (in cells) that length holds
+static int editTrayDelta(const Panel* p); // panel_edit.hpp: the draft's widgets against those
 static int trayLength(const Panel* p) {
     if (editingOn(p)) { // the edited bar keeps the tray's slot if the icons are (in the draft) on its monitor, at its own scale
         if (!holdsTray(p)) return 0;
         int measured = p->dpi;
         for (auto q : panels)
             if (q->monitor == trayKeptOn) measured = q->dpi;
-        return measured ? MulDiv(trayKept, p->dpi, measured) : trayKept;
+        return (measured ? MulDiv(trayKept, p->dpi, measured) : trayKept) + editTrayDelta(p);
     }
     return liveTrayLength(p);
 }

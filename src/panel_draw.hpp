@@ -466,13 +466,13 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     if (editingOn(p)) {
         // Every part is a frame to grab; the one in the hand is filled. The tray window is hidden, so its frame is labelled.
-        // A tray widget shows its icon (the icon font), or its short name where the font is missing.
-        const wchar_t* iconFace = ui::icons::family(write);
-        auto widgetMark = [&](const std::wstring& name, const RECT& at, float size) {
-            wchar_t glyph = widgetGlyph(name);
-            if (iconFace && glyph)
-                render::text(dc, write, std::wstring(1, glyph), at, iconFace, size * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .85f),
-                             DWRITE_TEXT_ALIGNMENT_CENTER);
+        // A tray widget is drawn by the tray module itself (tray_preview.hpp): the same icons, text and widths as on the live bar. One that the
+        // live tray does not show (switched off, no battery here) is the same picture, veiled.
+        const auto& pictures = trayPictures();
+        auto widgetMark = [&](const std::wstring& name, const RECT& at) {
+            bool live = !pictures.live || pictures.live(name.c_str()) == 1;
+            if (pictures.paint)
+                pictures.paint(dc, name.c_str(), &at, s, live ? 1.f : .5f);
             else
                 render::text(dc, write, widgetLabel(name), at, face, ui::font::scaled(9.5f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg, .85f),
                              DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -493,13 +493,18 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                                  render::color(t.accent, .8f), DWRITE_TEXT_ALIGNMENT_CENTER);
                 for (size_t c = 0; c < chips.size(); ++c) { // the tray widgets: drag one along the row to put it elsewhere
                     bool held = (int)c == p->dragChip || (int)c == editChip;
-                    auto chip = render::rect(chips[c]);
-                    render::fillRound(dc, chip, ui::radius::Button * s, render::color(t.accent, held ? .26f : .08f));
-                    widgetMark(widgetOrder[c], chips[c], 13.f);
+                    if (held) render::fillRound(dc, render::rect(chips[c]), ui::radius::Button * s, render::color(t.accent, .26f));
+                    widgetMark(widgetOrder[c], chips[c]);
+                }
+                if (pictures.rest && !chips.empty()) { // and what follows them in the live tray: the drawer button, the other modules
+                    RECT after = chips.back();
+                    if (vertical) { after.top = after.bottom; after.bottom = r.bottom; }
+                    else { after.left = after.right; after.right = r.right; }
+                    pictures.rest(dc, &after, s);
                 }
             }
             if (panel::isWidget((panel::Block)i)) // a tray widget on the bar: its icon (its window is hidden while editing)
-                widgetMark(panel::widgetOf((panel::Block)i), r, 15.f);
+                widgetMark(panel::widgetOf((panel::Block)i), r);
             if (partsHidden & (1u << i)) { // not shown outside edit mode: veiled, and named so it can be told from the others
                 render::fillRound(dc, box, ui::radius::Button * s, render::color(t.bg, .78f));
                 if (!vertical)

@@ -5,6 +5,10 @@
 static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT_2F icon, D2D1_POINT_2F text,
                           const D2D1_RECT_F& pill, float s, float amount) {
     float cx = icon.x, cy = icon.y;
+    // The factory of the context being drawn on: the panel editor draws these icons on the panel's context (tray_preview.hpp).
+    ID2D1Factory* dcFactory = nullptr;
+    dc->GetFactory(&dcFactory);
+    if (dcFactory) dcFactory->Release();
     if (amount > .01f) render::fillRound(dc, pill, ui::radius::Button * s, render::color(theme.fg, .12f * amount));
     float alpha = .72f + .23f * amount;
     // The colour the user chose for this widget (editor, Tray frame): normal text colour, the accent, or a muted tone.
@@ -35,10 +39,10 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         // stood taller and thinner than its neighbours).
         ID2D1SolidColorBrush* note = nullptr;
         dc->CreateSolidColorBrush(i.playing ? render::color(theme.accent, .75f + .25f * amount) : ink, &note);
-        if (note && device.d2dFactory) {
+        if (note && dcFactory) {
             float w = 1.6f * s, stem = cx + 2.5f * s;
-            glyphs::line(dc, device.d2dFactory, note, D2D1::Point2F(stem, cy + 4 * s), D2D1::Point2F(stem, cy - 7 * s), w);
-            glyphs::line(dc, device.d2dFactory, note, D2D1::Point2F(stem, cy - 7 * s), D2D1::Point2F(stem + 4.5f * s, cy - 4.5f * s), w);
+            glyphs::line(dc, dcFactory, note, D2D1::Point2F(stem, cy + 4 * s), D2D1::Point2F(stem, cy - 7 * s), w);
+            glyphs::line(dc, dcFactory, note, D2D1::Point2F(stem, cy - 7 * s), D2D1::Point2F(stem + 4.5f * s, cy - 4.5f * s), w);
             dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(stem - 2.6f * s, cy + 4.4f * s), 3.2f * s, 2.6f * s), note);
         }
         render::release(note);
@@ -58,7 +62,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
                      danger, DWRITE_TEXT_ALIGNMENT_CENTER);
         ID2D1SolidColorBrush* brush = nullptr;
         dc->CreateSolidColorBrush(danger, &brush);
-        if (brush && device.d2dFactory) glyphs::line(dc, device.d2dFactory, brush, D2D1::Point2F(cx - 7 * s, cy - 7 * s), D2D1::Point2F(cx + 7 * s, cy + 7 * s), 1.6f * s);
+        if (brush && dcFactory) glyphs::line(dc, dcFactory, brush, D2D1::Point2F(cx - 7 * s, cy - 7 * s), D2D1::Point2F(cx + 7 * s, cy + 7 * s), 1.6f * s);
         render::release(brush);
         return;
     }
@@ -99,12 +103,12 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
             RECT box{(LONG)(cx - 10 * s), (LONG)(cy - 9 * s) + down, (LONG)(cx + 10 * s), (LONG)(cy + 9 * s) + down};
             render::text(dc, device.write, initials, box, fontFace.c_str(), size,
                          DWRITE_FONT_WEIGHT_BOLD, waiting ? render::color(theme.warning, a) : inkOf(a), DWRITE_TEXT_ALIGNMENT_CENTER);
-        } else if (line && device.d2dFactory) {
+        } else if (line && dcFactory) {
             float w = 1.6f * s;
             float shrink = working ? .82f : 1.f; // room for the ring
             auto at = [&](float x, float y) { return D2D1::Point2F(cx + x * s * shrink, cy + y * s * shrink); };
             dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(at(-7, -4).x, at(-7, -4).y, at(7, 6.5f).x, at(7, 6.5f).y), 3 * s * shrink, 3 * s * shrink), line, w);
-            glyphs::line(dc, device.d2dFactory, line, at(0, -4), at(0, -7), w);
+            glyphs::line(dc, dcFactory, line, at(0, -4), at(0, -7), w);
             dc->FillEllipse(D2D1::Ellipse(at(0, -8), 1.6f * s * shrink, 1.6f * s * shrink), line);
             for (float side : {-1.f, 1.f}) dc->FillEllipse(D2D1::Ellipse(at(side * 3, 1.2f), 1.7f * s * shrink, 1.7f * s * shrink), line);
         }
@@ -131,9 +135,9 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
             if (fill) {
                 dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx, by), r, r), fill);
                 fill->SetColor(render::color(skin::onAccent(theme.accent)));
-                if (device.d2dFactory) {
-                    glyphs::line(dc, device.d2dFactory, fill, D2D1::Point2F(bx - 2.2f * s, by + .1f * s), D2D1::Point2F(bx - .5f * s, by + 1.8f * s), 1.3f * s);
-                    glyphs::line(dc, device.d2dFactory, fill, D2D1::Point2F(bx - .5f * s, by + 1.8f * s), D2D1::Point2F(bx + 2.4f * s, by - 1.6f * s), 1.3f * s);
+                if (dcFactory) {
+                    glyphs::line(dc, dcFactory, fill, D2D1::Point2F(bx - 2.2f * s, by + .1f * s), D2D1::Point2F(bx - .5f * s, by + 1.8f * s), 1.3f * s);
+                    glyphs::line(dc, dcFactory, fill, D2D1::Point2F(bx - .5f * s, by + 1.8f * s), D2D1::Point2F(bx + 2.4f * s, by - 1.6f * s), 1.3f * s);
                 }
             }
             render::release(fill);
@@ -144,11 +148,11 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     if (i.kind == Indicator::Shelf) { // a tray with a sheet in it, and the number of files on the shelf
         ID2D1SolidColorBrush* line = nullptr;
         dc->CreateSolidColorBrush(ink, &line);
-        if (line && device.d2dFactory) {
+        if (line && dcFactory) {
             float w = 1.6f * s;
-            glyphs::line(dc, device.d2dFactory, line, D2D1::Point2F(cx - 7 * s, cy), D2D1::Point2F(cx - 7 * s, cy + 6 * s), w);
-            glyphs::line(dc, device.d2dFactory, line, D2D1::Point2F(cx - 7 * s, cy + 6 * s), D2D1::Point2F(cx + 7 * s, cy + 6 * s), w);
-            glyphs::line(dc, device.d2dFactory, line, D2D1::Point2F(cx + 7 * s, cy + 6 * s), D2D1::Point2F(cx + 7 * s, cy), w);
+            glyphs::line(dc, dcFactory, line, D2D1::Point2F(cx - 7 * s, cy), D2D1::Point2F(cx - 7 * s, cy + 6 * s), w);
+            glyphs::line(dc, dcFactory, line, D2D1::Point2F(cx - 7 * s, cy + 6 * s), D2D1::Point2F(cx + 7 * s, cy + 6 * s), w);
+            glyphs::line(dc, dcFactory, line, D2D1::Point2F(cx + 7 * s, cy + 6 * s), D2D1::Point2F(cx + 7 * s, cy), w);
             dc->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 3.5f * s, cy - 6 * s, cx + 3.5f * s, cy + 3 * s), 1.5f * s, 1.5f * s), line, w);
         }
         render::release(line);
@@ -184,13 +188,13 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     if (i.kind == Indicator::Sound) {
         float dim = i.kind == Indicator::Sound && i.muted ? .55f : 1.f;
         auto box = D2D1::RectF(cx - cell / 2.f, cy - cell / 2.f, cx + cell / 2.f, cy + cell / 2.f);
-        glyphs::draw(dc, device.d2dFactory, glyphs::Kind::Sound, box,
+        glyphs::draw(dc, dcFactory, glyphs::Kind::Sound, box,
                      s * .72f, inkOf(alpha * dim));
         if (i.kind == Indicator::Sound) {
             if (i.muted) { // slashed speaker
                 ID2D1SolidColorBrush* brush = nullptr;
                 dc->CreateSolidColorBrush(render::color(theme.accent), &brush);
-                if (brush) glyphs::line(dc, device.d2dFactory, brush, D2D1::Point2F(cx - 7 * s, cy - 7 * s), D2D1::Point2F(cx + 7 * s, cy + 7 * s), 1.6f * s);
+                if (brush) glyphs::line(dc, dcFactory, brush, D2D1::Point2F(cx - 7 * s, cy - 7 * s), D2D1::Point2F(cx + 7 * s, cy + 7 * s), 1.6f * s);
                 render::release(brush);
             }
             percent(i.level, inkOf(alpha * dim));
@@ -199,7 +203,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     }
     ID2D1SolidColorBrush* brush = nullptr;
     dc->CreateSolidColorBrush(ink, &brush);
-    auto* factory = device.d2dFactory;
+    auto* factory = dcFactory;
     if (brush && factory) {
         if (i.kind == Indicator::Quick) {
             // Two sliders: a track with a knob each.

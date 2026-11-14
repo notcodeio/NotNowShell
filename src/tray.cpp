@@ -30,6 +30,7 @@
 #include <commctrl.h>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <thread>
 #include "media.hpp"
 #include "sysmon.hpp"
@@ -306,6 +307,7 @@ static void stepAnimations() {
 #include "tray_editor.hpp"
 #include "tray_window.hpp"
 #include "tray_satellite.hpp"
+#include "tray_preview.hpp"
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
