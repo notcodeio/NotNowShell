@@ -8,6 +8,21 @@ struct PreviewCell {
     explicit PreviewCell(float s) : kept(cell) { cell = MulDiv(30, (int)lroundf(s * 96.f), 96); }
     ~PreviewCell() { cell = kept; }
 };
+// The tray module is loaded but did not start (next to Explorer without `[tray] takeover=1`, Start returns early): no DirectWrite
+// factory, theme or font were made, and drawIndicator dereferenced the null `device.write` (17.11.2026: Edit panel crashed at once,
+// tray.dll render::text). Then the pictures get them here, on the panel's thread (no tray thread draws), again after EV_CONFIG.
+static bool previewStale = true;
+static bool previewReady() {
+    if (!tray && previewStale) {
+        previewStale = false;
+        theme.free();
+        theme.init(host.config, 96, 14, true);
+        panelEnabled = GetPrivateProfileIntW(L"modules", L"panel", 1, host.config) != 0; // vertical(), as loadLayout() reads them
+        panelEdge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
+        fontFace = panelFontName(host.config);
+    }
+    return device.factories();
+}
 static bool previewKind(const wchar_t* name, Indicator::Kind& kind) {
     static const std::pair<const wchar_t*, Indicator::Kind> names[] = {
         {L"layout", Indicator::Layout}, {L"network", Indicator::Network}, {L"speed", Indicator::Speed}, {L"sound", Indicator::Sound},
@@ -93,7 +108,7 @@ extern "C" __declspec(dllexport) int WidgetLive(const wchar_t* name) {
 // a module that is not live. Returns its cells.
 extern "C" __declspec(dllexport) int PaintWidget(ID2D1DeviceContext* dc, const wchar_t* name, const RECT* at, float s, float opacity) {
     Indicator::Kind kind;
-    if (!dc || !at || !name || !previewKind(name, kind)) return 0;
+    if (!dc || !at || !name || !previewKind(name, kind) || !previewReady()) return 0;
     auto items = previewItems(kind, nullptr);
     PreviewCell own(s);
     if (opacity < .99f)
@@ -110,7 +125,7 @@ extern "C" __declspec(dllexport) int PaintWidget(ID2D1DeviceContext* dc, const w
 // The rest of the live tray after the widgets: the modules that are not widgets (device charge, muted microphone, player,
 // shelf), then the drawer button. `at` starts where the widgets end. Returns the cells painted.
 extern "C" __declspec(dllexport) int PaintTrayRest(ID2D1DeviceContext* dc, const RECT* at, float s) {
-    if (!dc || !at) return 0;
+    if (!dc || !at || !previewReady()) return 0;
     PreviewCell own(s);
     std::vector<Indicator> rest;
     {

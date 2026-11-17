@@ -10,6 +10,7 @@
 #include <wct.h>
 #include <imm.h>
 #include <oleacc.h>
+#include <d2d1_1.h>
 static int count = 0;
 static UINT callbackEvent = 0;
 static int hostilePosts = 0;
@@ -82,6 +83,51 @@ static void check(bool ok, const char* name) {
         Sleep(400);
         std::exit(1);
     }
+}
+// The panel editor draws the tray widgets with tray.dll's PaintWidget/PaintTrayRest even when the tray module did not start
+// (next to Explorer without `[tray] takeover=1`): it then had no DirectWrite factory and crashed in render::text (17.11.2026).
+// Here the module is loaded and never started, and both pictures are painted on a DC render target (a device context).
+static void trayPicturesWithoutStart(const std::wstring& root) {
+    auto library = LoadLibraryW((root + L"\\tray.dll").c_str());
+    check(library != nullptr, "tray module loads for the editor's pictures");
+    auto paint = (int (*)(ID2D1DeviceContext*, const wchar_t*, const RECT*, float, float))GetProcAddress(library, "PaintWidget");
+    auto rest = (int (*)(ID2D1DeviceContext*, const RECT*, float))GetProcAddress(library, "PaintTrayRest");
+    auto stop = (void (*)())GetProcAddress(library, "Stop");
+    check(paint && rest && stop, "tray module exports the editor's pictures");
+    using FactoryFn = HRESULT(WINAPI*)(D2D1_FACTORY_TYPE, REFIID, const D2D1_FACTORY_OPTIONS*, void**);
+    auto create = (FactoryFn)GetProcAddress(LoadLibraryW(L"d2d1.dll"), "D2D1CreateFactory");
+    static const IID factoryId{0x06152247, 0x6f50, 0x465a, {0x92, 0x45, 0x11, 0x8b, 0xfd, 0x3b, 0x60, 0x07}};  // ID2D1Factory
+    static const IID contextId{0xe8f7fe7a, 0x191c, 0x466d, {0xad, 0x95, 0x97, 0x56, 0x78, 0xbd, 0xa9, 0x98}}; // ID2D1DeviceContext
+    ID2D1Factory* factory = nullptr;
+    D2D1_FACTORY_OPTIONS options{};
+    check(create && SUCCEEDED(create(D2D1_FACTORY_TYPE_SINGLE_THREADED, factoryId, &options, (void**)&factory)), "Direct2D factory for the pictures");
+    auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    ID2D1DCRenderTarget* target = nullptr;
+    ID2D1DeviceContext* dc = nullptr;
+    check(SUCCEEDED(factory->CreateDCRenderTarget(&props, &target)) && SUCCEEDED(target->QueryInterface(contextId, (void**)&dc)),
+          "device context for the pictures");
+    BITMAPINFO info{{sizeof(BITMAPINFOHEADER), 400, -60, 1, 32, BI_RGB}};
+    void* bits = nullptr;
+    HDC memory = CreateCompatibleDC(nullptr);
+    HBITMAP bitmap = CreateDIBSection(memory, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    auto old = SelectObject(memory, bitmap);
+    RECT all{0, 0, 400, 60};
+    target->BindDC(memory, &all);
+    target->BeginDraw();
+    int cells = 0;
+    RECT at{0, 0, 90, 45};
+    for (auto name : {L"sound", L"layout", L"speed", L"battery", L"system", L"agents"}) cells += paint(dc, name, &at, 1.5f, .5f);
+    rest(dc, &at, 1.5f);
+    check(SUCCEEDED(target->EndDraw()), "the editor's tray pictures are painted by a tray module that did not start");
+    check(cells >= 6, "every widget picture takes its cells");
+    dc->Release();
+    target->Release();
+    factory->Release();
+    SelectObject(memory, old);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    stop();
+    FreeLibrary(library);
 }
 static HWND locate(const wchar_t* cls) {
     return FindWindowW(cls, nullptr);
@@ -201,6 +247,7 @@ int wmain(int argc, wchar_t** argv) {
         check(start && !start((const Host*)&legacy), "module rejects a legacy host before reading extended ABI fields");
         FreeLibrary(library);
     }
+    trayPicturesWithoutStart(root);
     STARTUPINFOW si{sizeof(si)};
     si.lpDesktop = name.data();
     auto cmd = L"\"" + exe + L"\" --shell --config \"" + config + L"\"";
