@@ -1945,7 +1945,7 @@ public:
         propose(*entries()[selected], buffer);
     }
     // A slider spans the width under its label; its value sits at the right end of the same line.
-    float trackLeft() const { return style.px(20); }
+    float trackLeft() const { return style.px(20 + 8); } // 8 = the knob radius: at the low end the knob stays under its label's left edge
     float trackRight(const RECT& client) const { return client.right - style.px(76); }
     // Called when the button is released after a window pick started by beginDrag (the launcher forwards WM_LBUTTONUP).
     void endDrag() {
@@ -1975,7 +1975,7 @@ public:
             changed();
             return true;
         }
-        if (field->kind != Kind::Number || x < trackLeft() || y < box.top + rowHeight / 2) return false;
+        if (field->kind != Kind::Number || x < trackLeft() - style.px(8) || y < box.top + rowHeight / 2) return false;
         cancelEdit(); selected = index; dragging = true;
         drag(x, client);
         return true;

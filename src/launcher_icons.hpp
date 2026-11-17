@@ -139,3 +139,9 @@ static ID2D1Bitmap* iconBitmap(ID2D1RenderTarget* rt, const std::wstring& target
                          &icon.bitmap);
     return icon.bitmap;
 }
+// True while an app's icon is still loading: the row draws a neutral tile (no letter) so that nothing flashes when the icon arrives.
+static bool iconPending(const std::wstring& target) {
+    std::lock_guard<std::mutex> lock(iconLock);
+    auto found = icons.find(target);
+    return found == icons.end() || found->second.state == 0 || found->second.state == 1;
+}
