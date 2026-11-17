@@ -228,6 +228,7 @@ static std::vector<std::wstring> spaceNames;
 static int clockColor = 0, titleColor = 0, titleWidth = 220; // text colour of the clock / the title (0 text, 1 accent, 2 muted); title width in dp
 static bool zonedBar = false; // [appearance] panelZones: parts belong to the left / middle / right zone of the bar
 static int blockZone[panel::BlockCount]{}; // the zone of each part while zonedBar (0 left, 1 middle, 2 right)
+static int blockPad[panel::BlockCount]{}; // [appearance] panelPads: the free place of each part inside its zone, dp (panel::Metrics::pad); all 0 = every part next to its neighbour
 static bool panelIslands = false; // [appearance] panelIslands=1: the bar is drawn as separate floating plates (parts before the task strip, the strip, the parts after it)
 static bool lengthContent = false; // [appearance] panelLength=content
 static int lengthPercent = 100, panelAlign = 1; // panelLength=percent with panelLengthPercent; panelAlign start/center/end = 0/1/2
@@ -335,6 +336,8 @@ static void loadSettings() {
     }
     blockOrder = panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L""));
     zonedBar = panel::parseZones(ini(host.config, L"appearance", L"panelZones", L""), blockZone);
+    std::fill(std::begin(blockPad), std::end(blockPad), 0);
+    if (zonedBar) panel::parsePads(ini(host.config, L"appearance", L"panelPads", L""), blockZone, blockPad); // places made for other zones are dropped
     offMonitors = panel::parseOffMonitors(ini(host.config, L"appearance", L"panelOffMonitors", L""));
     trayScreen = trayscreen::normalized(ini(host.config, L"tray", L"monitor", L""));
     if (zonedBar) blockOrder = panel::zoneSorted(blockOrder, blockZone);
@@ -572,19 +575,59 @@ static void dragBlockTo(Panel* p, POINT pt) {
     }
     auto next = rest;
     next.insert(next.begin() + base + place, held);
-    if (next == blockOrder && blockZone[(int)held] == zone) { // nothing moved: a classic bar stays classic
-        zonedBar = wasZoned;
-        std::copy(std::begin(oldZone), std::end(oldZone), std::begin(blockZone));
-        return;
-    }
+    bool sameSlot = next == blockOrder && blockZone[(int)held] == zone;
     int newZone[panel::BlockCount];
     std::copy(std::begin(blockZone), std::end(blockZone), newZone);
+    newZone[(int)held] = zone;
+    // The free place (18.11.2026, owner: a part can stand anywhere along the bar): room is left beside the held part until it stands where
+    // the pointer holds it. The zone it is in decides which way the room has to go (the left zone starts at the left end, the right one
+    // ends at the right end, the middle one is centred), and the window strip takes none, so the answer is measured on probe layouts
+    // instead of worked out here.
+    int oldPad[panel::BlockCount];
+    std::copy(std::begin(blockPad), std::end(blockPad), oldPad);
+    const int heldIndex = (int)held;
+    int pad = 0;
+    if (held != panel::Block::Tasks) {
+        std::copy(std::begin(newZone), std::end(newZone), std::begin(blockZone));
+        auto startWith = [&](int dp, bool& fits) {
+            blockPad[heldIndex] = dp;
+            auto laid = layoutFor(p, &next);
+            fits = !laid.overfull;
+            const RECT& r = laid.block[heldIndex];
+            return (long)(vertical ? r.top : r.left);
+        };
+        bool fits = true;
+        long natural = startWith(0, fits), wanted = heldTarget(p), delta = wanted - natural;
+        if (std::labs(delta) > MulDiv(6, p->dpi, 96)) {
+            int probe = delta > 0 ? 40 : -40;
+            long moved = startWith(probe, fits) - natural;
+            if (fits && moved != 0 && (moved > 0) == (delta > 0)) { // this way of making room moves the part towards the pointer
+                double dp = (double)delta / (double)moved * probe;
+                pad = (int)std::clamp(std::lround(dp), (long)-panel::MaxPad, (long)panel::MaxPad);
+                for (int tries = 0; tries < 12 && pad; ++tries) { // too much for the bar: the zones would no longer fit side by side
+                    startWith(pad, fits);
+                    if (fits) break;
+                    pad = pad * 3 / 4;
+                }
+                if (!fits) pad = 0;
+            }
+        }
+        std::copy(std::begin(oldPad), std::end(oldPad), std::begin(blockPad));
+        std::copy(std::begin(oldZone), std::end(oldZone), std::begin(blockZone));
+    }
+    if (sameSlot && pad == oldPad[heldIndex]) { // nothing moved: a classic bar stays classic
+        zonedBar = wasZoned;
+        std::copy(std::begin(oldZone), std::end(oldZone), std::begin(blockZone));
+        std::copy(std::begin(oldPad), std::end(oldPad), std::begin(blockPad));
+        return;
+    }
     zonedBar = wasZoned; // the undo step records the bar as it was
     std::copy(std::begin(oldZone), std::end(oldZone), std::begin(blockZone));
+    std::copy(std::begin(oldPad), std::end(oldPad), std::begin(blockPad));
     rememberGesture(p);
     zonedBar = true;
     std::copy(std::begin(newZone), std::end(newZone), std::begin(blockZone));
-    blockZone[(int)held] = zone;
+    blockPad[heldIndex] = pad;
     blockOrder = next;
     p->blockMoved = true;
     repaintAll();

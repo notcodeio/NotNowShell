@@ -38,6 +38,7 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"appearance", L"panelLogoIcon", L"0", Kind::Toggle}, // 1: panel-logo.png beside the INI replaces the diamond
         {NoPage, L"appearance", L"panelLogoText", L"NOTNOW", Kind::Text}, // the word beside the logo diamond, typed on the bar in edit mode (at most 14 characters)
         {NoPage, L"appearance", L"panelZones", L"", Kind::Text}, // the zone (l, c, r) of each part of the panel, set by its edit mode and carried by themes
+        {NoPage, L"appearance", L"panelPads", L"", Kind::Text}, // free places of the parts inside their zones: "<zones>:<dp>,..." (panel::parsePads), set by the panel's edit mode; dropped when panelZones changes
         {NoPage, L"appearance", L"panelHidden", L"", Kind::Text}, // parts of the panel that are not shown (panel edit mode), carried by themes
         {NoPage, L"appearance", L"panelIslands", L"0", Kind::Toggle}, // 1: the bar is drawn as floating plates (panel edit mode), carried by themes
         {NoPage, L"appearance", L"panelLogoImage", L"", Kind::Text}, // a theme's own logo picture (a file of the pack; with panelLogoIcon=1 it is shown instead of panel-logo.png)
@@ -347,6 +348,11 @@ inline bool valid(const Field& field, const std::wstring& value) {
     if (field.section == L"appearance" && field.key == L"panelZones") {
         if (value.size() > 15) return false; // the seven parts of the bar, the tray widgets, then the Explorer button (panel::parseZones)
         for (auto c : value) if (c != L'l' && c != L'c' && c != L'r') return false;
+        return true;
+    }
+    if (field.section == L"appearance" && field.key == L"panelPads") {
+        if (value.size() > 200) return false;
+        for (auto c : value) if (!wcschr(L"lcr:,-0123456789", c)) return false;
         return true;
     }
     if (field.section == L"appearance" && (field.key == L"panelOrder" || field.key == L"panelHidden") && !panelOrderValid(value)) return false;

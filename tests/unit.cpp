@@ -708,6 +708,34 @@ int main() {
             check(!le.overfull && le.done.right > le.done.left && le.cancel.left > le.done.right && le.reset.left > le.cancel.right && le.reset.right <= le.bar.right &&
                       le.block[(int)Block::Clock].right < le.done.left,
                   "zones: edit mode puts Done, Cancel and Reset at the end of a zoned bar");
+            { // free places: room before a part of the left zone moves it from the start, room after one of the right zone from the end, a centred one by half
+                panel::Metrics f = m;
+                f.editing = false; f.width = 1600; f.tasks = 3;
+                auto base = panel::compute(f);
+                f.pad[(int)Block::Logo] = 100; // dp: px at 96 dpi
+                auto moved = panel::compute(f);
+                f.pad[(int)Block::Logo] = 0; f.pad[(int)Block::Clock] = -60;
+                auto right = panel::compute(f);
+                f.pad[(int)Block::Clock] = 0; f.pad[(int)Block::Tray] = 80;
+                auto centre = panel::compute(f);
+                f.pad[(int)Block::Tray] = 0; f.pad[(int)Block::Logo] = 5000; // far too much for the bar: the zones are given up, nothing leaves the bar
+                auto crowded = panel::compute(f);
+                bool kept = crowded.overfull;
+                for (auto& r : crowded.block)
+                    if (r.right > r.left) kept &= r.left >= crowded.bar.left && r.right <= crowded.bar.right;
+                check(!moved.overfull && moved.block[(int)Block::Logo].left == base.block[(int)Block::Logo].left + 100 &&
+                          right.block[(int)Block::Clock].right == base.block[(int)Block::Clock].right - 60 &&
+                          std::labs((centre.block[(int)Block::Tray].left - base.block[(int)Block::Tray].left) - 40) <= 2 && kept,
+                      "pads: a free place moves a part along its zone, a crowded bar gives the zones up");
+                int zoneText[panel::BlockCount]{}, otherZones[panel::BlockCount]{}, padsIn[panel::BlockCount]{}, padsOut[panel::BlockCount]{};
+                panel::parseZones(L"llcrrrr", zoneText);
+                panel::parseZones(L"cllrrrr", otherZones);
+                padsIn[0] = 40; padsIn[5] = -20;
+                auto text = panel::formatPads(zoneText, padsIn);
+                check(panel::parsePads(text, zoneText, padsOut) && padsOut[0] == 40 && padsOut[5] == -20 && !panel::parsePads(text, otherZones, padsOut) &&
+                          !panel::parsePads(L"", zoneText, padsOut) && !panel::parsePads(std::wstring(panel::formatZones(zoneText)) + L":x", zoneText, padsOut),
+                      "pads: the free places parse and format, places made for other zones are dropped");
+            }
             m.vertical = true; m.width = 60; m.height = 1200; m.editing = false;
             auto lv = panel::compute(m);
             check(lv.block[(int)Block::Logo].top <= lv.bar.top + 16 && lv.block[(int)Block::Clock].bottom >= lv.bar.bottom - 16, "zones: a vertical bar works the same along its length");

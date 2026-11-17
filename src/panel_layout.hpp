@@ -116,6 +116,9 @@ struct Metrics {
     // fills what lies between its zone and the next. Not zoned = one run in `order`, exactly as before.
     bool zoned = false;
     int zone[BlockCount]{};
+    // Free places (`[appearance] panelPads=`, 18.11.2026, owner: parts anywhere along the bar, not only in a third of it): dp of empty room
+    // beside a part inside its zone, positive before it, negative after it. Zoned bars only; the window strip takes none.
+    int pad[BlockCount]{};
     bool files = false; // the Explorer button stands as a part of its own (one task cell long)
     bool desktop = false; // the show-desktop corner button is on the bar (a thin strip, 12 dp)
     int widget[WidgetSlots]{}; // length of each detached tray widget along the bar in px (the panel asks the tray's cell size)
@@ -142,6 +145,38 @@ inline std::wstring formatZones(const int (&zone)[BlockCount]) {
     std::wstring text;
     for (int i = 0; i < BlockCount; ++i) text += zone[i] == 0 ? L'l' : zone[i] == 1 ? L'c' : L'r';
     return text;
+}
+// The free places of the parts (Metrics::pad): "<zone letters>:<dp>,<dp>,..." one number per part in the order of the Block enum. The zones come
+// first because a place only means something inside the zone it was made in: when `panelZones` is changed by hand or by a theme, the old
+// places no longer match it and are dropped (parsePads gets the current zones and returns false then).
+constexpr int MaxPad = 1500;
+inline bool anyPad(const int (&pad)[BlockCount]) {
+    for (int i = 0; i < BlockCount; ++i)
+        if (pad[i]) return true;
+    return false;
+}
+inline std::wstring formatPads(const int (&zone)[BlockCount], const int (&pad)[BlockCount]) {
+    std::wstring text = formatZones(zone) + L":";
+    for (int i = 0; i < BlockCount; ++i) text += (i ? L"," : L"") + std::to_wstring(pad[i]);
+    return text;
+}
+inline bool parsePads(const std::wstring& text, const int (&zone)[BlockCount], int (&pad)[BlockCount]) {
+    int out[BlockCount]{};
+    size_t colon = text.find(L':');
+    if (colon == std::wstring::npos || text.substr(0, colon) != formatZones(zone)) return false;
+    size_t from = colon + 1;
+    for (int i = 0; i < BlockCount && from <= text.size(); ++i) {
+        size_t to = text.find(L',', from);
+        if (to == std::wstring::npos) to = text.size();
+        auto word = text.substr(from, to - from);
+        wchar_t* end = nullptr;
+        long value = word.empty() ? 0 : wcstol(word.c_str(), &end, 10);
+        if (!word.empty() && (!end || *end)) return false;
+        out[i] = (int)std::clamp(value, (long)-MaxPad, (long)MaxPad);
+        from = to + 1;
+    }
+    std::copy(std::begin(out), std::end(out), std::begin(pad));
+    return true;
 }
 // Monitors without a bar (owner, 12.11.2026: "show the panel on this screen", a switch per monitor): `[appearance]
 // panelOffMonitors=` holds their identity keys (monitor_identity.hpp, `device:<path>`), joined by '|'. A monitor that is
@@ -274,6 +309,9 @@ inline Layout computeLegacy(const Metrics& m) {
         }
         return 0;
     };
+    // The free place of a part (zoned bars): room before it (positive) or after it (negative), in px. The window strip stretches, so it has none.
+    auto padBefore = [&](Block b) { return m.zoned && b != Block::Tasks && m.pad[(int)b] > 0 ? scale(std::min(m.pad[(int)b], MaxPad), m.dpi) : 0; };
+    auto padAfter = [&](Block b) { return m.zoned && b != Block::Tasks && m.pad[(int)b] < 0 ? scale(std::min(-m.pad[(int)b], MaxPad), m.dpi) : 0; };
     int shown = 0, fixed = 0;
     bool tasksShown = false;
     for (auto b : order) {
@@ -320,7 +358,10 @@ inline Layout computeLegacy(const Metrics& m) {
         int nonEmpty = 0;
         gaps = 0;
         for (int z = 0; z < 3; ++z) {
-            for (auto b : zl[z]) zoneWidth[z] += lengthOf(b);
+            for (auto b : zl[z]) {
+                zoneWidth[z] += lengthOf(b) + padBefore(b) + padAfter(b);
+                gaps += padBefore(b) + padAfter(b);
+            }
             if (!zl[z].empty()) {
                 int blockGap = islands ? gap + 2 * grow : gap;
                 zoneWidth[z] += ((int)zl[z].size() - 1) * blockGap;
@@ -458,11 +499,12 @@ inline Layout computeLegacy(const Metrics& m) {
             int atZone = start[z];
             for (auto b : zl[z]) {
                 int length = b == Block::Tasks ? taskLength : lengthOf(b);
+                atZone += padBefore(b);
                 put(b, atZone, length);
                 if (islands) {
                     if (length > 0) runs.push_back({atZone, atZone + length});
                 }
-                atZone += length + (islands ? gap + 2 * grow : gap);
+                atZone += length + padAfter(b) + (islands ? gap + 2 * grow : gap);
             }
             if (!islands) {
                 runs.push_back({start[z], atZone - gap});
@@ -498,7 +540,9 @@ inline Layout compute(const Metrics& m) {
         Metrics flat = m;
         flat.zoned = false;
         flat.order = zoneSorted(m.order.empty() ? defaultOrder() : m.order, m.zone);
-        return compute(flat);
+        auto laid = compute(flat);
+        laid.overfull = true; // the caller can tell that the zones (and the free places in them) were given up
+        return laid;
     }
     const bool v = m.vertical;
     const int minimum = scale(24, m.dpi), gap = scale(8, m.dpi), small = scale(4, m.dpi);
