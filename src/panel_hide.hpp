@@ -12,9 +12,39 @@ static void refresh(Panel* p);
 static void openFlyoutAt(HWND owner, const wchar_t* exe, const wchar_t* option, FlyoutKind kind);
 static void updatePanelLayout(Panel* p);
 static void autoHideArm(Panel* p);
+// The topmost application window on `monitor` (z-order, not focus) when it covers the whole monitor like a borderless game.
+// A game left running on one monitor while the focus is on the other keeps hiding that monitor's panel. Only cheap reads;
+// the walk stops at the first application window that touches the monitor. Skipped: ours, shell surfaces, tool windows,
+// click-through/no-activate overlays, minimized and cloaked windows.
+static HWND topmostCovering(HMONITOR monitor) {
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(monitor, &mi)) return nullptr;
+    DWORD self = GetCurrentProcessId();
+    int seen = 0;
+    for (HWND w = GetTopWindow(nullptr); w && seen < 400; w = GetWindow(w, GW_HWNDNEXT), ++seen) {
+        if (!IsWindowVisible(w)) continue;
+        RECT r{}, hit{};
+        if (!GetWindowRect(w, &r) || !IntersectRect(&hit, &r, &mi.rcMonitor)) continue;
+        if (IsIconic(w)) continue;
+        LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+        if (ex & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) continue;
+        DWORD cloaked = 0;
+        if (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) continue;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid == self) continue;
+        wchar_t cls[64]{};
+        GetClassNameW(w, cls, 64);
+        if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || !wcscmp(cls, L"Shell_TrayWnd")) continue;
+        if (shellSurfaceProcess(pid)) continue;
+        return coveringWindow(w, monitor); // the first real window decides: a small one over the game lets the panel back
+    }
+    return nullptr;
+}
 static HWND coveredApplication(Panel* p) {
     if(auto w=coveringForeground(p->monitor))return w;
-    return coveringWindow(applicationFront.observeCached(GetForegroundWindow(), 100),p->monitor);
+    if(auto w=coveringWindow(applicationFront.observeCached(GetForegroundWindow(), 100),p->monitor))return w;
+    return topmostCovering(p->monitor);
 }
 static void pauseSlide(Panel* p) {
     p->slidePump.enable(false);
