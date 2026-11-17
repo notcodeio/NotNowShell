@@ -1389,3 +1389,5 @@ Device charge	Carga de dispositivos
 Wireless devices: nothing to charge	Dispositivos inalámbricos: nada que cargar
 . Middle click turns it off	. El clic central lo apaga
 Player: nothing is playing	Reproductor: no se reproduce nada
+Drag a part anywhere along the bar: it stays where you let go of it.	Arrastra una parte a cualquier punto de la barra: se queda donde la sueltes.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Cualquier icono puede salir como isla propia: reproductor, micrófono, carga de dispositivos, estante de archivos, botón de iconos ocultos.

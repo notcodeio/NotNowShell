@@ -1390,3 +1390,5 @@ Device charge	Nabití zařízení
 Wireless devices: nothing to charge	Bezdrátová zařízení: není co nabíjet
 . Middle click turns it off	. Prostřední tlačítko myši ho vypne
 Player: nothing is playing	Přehrávač: nic nehraje
+Drag a part anywhere along the bar: it stays where you let go of it.	Přetáhněte část kamkoli na panel: zůstane tam, kde ji pustíte.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Libovolnou ikonu můžete vyjmout jako samostatný ostrůvek: přehrávač, mikrofon, nabití zařízení, polici na soubory, tlačítko skrytých ikon.

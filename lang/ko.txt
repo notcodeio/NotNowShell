@@ -1389,3 +1389,5 @@ Device charge	기기 배터리
 Wireless devices: nothing to charge	무선 장치: 충전할 것 없음
 . Middle click turns it off	. 가운데 버튼 클릭으로 끕니다
 Player: nothing is playing	플레이어: 재생 중인 항목 없음
+Drag a part anywhere along the bar: it stays where you let go of it.	부분을 막대의 원하는 위치로 끌어다 놓으면 놓은 자리에 그대로 있습니다.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	모든 아이콘을 독립된 섬으로 꺼낼 수 있습니다: 플레이어, 마이크, 기기 배터리, 파일 선반, 숨겨진 아이콘 버튼.

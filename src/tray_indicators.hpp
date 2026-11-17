@@ -6,7 +6,7 @@
 // Sound and battery are two cells wide (icon, then the percentage).
 static bool vertical();
 struct Indicator {
-    enum Kind { Layout, Network, Battery, Sound, Quick, Media, System, Devices, Speed, Mic, Agents, Shelf, AgentPin } kind;
+    enum Kind { Layout, Network, Battery, Sound, Quick, Media, System, Devices, Speed, Mic, Agents, Shelf, AgentPin, Drawer } kind;
     std::wstring text, tip;
     std::string agent;     // AgentPin: the pinned agent (its id)
     std::wstring text2;    // speed: the upload figure (text holds the download figure)
@@ -92,7 +92,7 @@ static void loadIndicators() {
         static const std::pair<const wchar_t*, Indicator::Kind> kinds[] = {
             {L"layout", Indicator::Layout}, {L"network", Indicator::Network}, {L"speed", Indicator::Speed}, {L"sound", Indicator::Sound},
             {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}, {L"agents", Indicator::Agents},
-            {L"media", Indicator::Media}, {L"mic", Indicator::Mic}, {L"devices", Indicator::Devices}, {L"shelf", Indicator::Shelf}};
+            {L"media", Indicator::Media}, {L"mic", Indicator::Mic}, {L"devices", Indicator::Devices}, {L"shelf", Indicator::Shelf}, {L"drawer", Indicator::Drawer}};
         // The modules that have a switch of their own: pulled out onto the bar they follow it (an island of a module that is off is not there).
         auto switchedOn = [&](Indicator::Kind kind) {
             switch (kind) {
@@ -101,6 +101,7 @@ static void loadIndicators() {
                 case Indicator::Mic: return GetPrivateProfileIntW(L"tray", L"micIcon", 1, host.config) != 0;
                 case Indicator::Devices: return GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0;
                 case Indicator::Media: return media::placement(host.config) == media::Placement::Icon;
+                case Indicator::Drawer: return GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0;
                 default: return true;
             }
         };
@@ -114,6 +115,7 @@ static void loadIndicators() {
                                 wantedIndicators.push_back(k.second);
                         }
     }
+    chevronDetached = std::find(detachedKinds.begin(), detachedKinds.end(), Indicator::Drawer) != detachedKinds.end();
     auto wanted = [&](Indicator::Kind kind) { return std::find(wantedIndicators.begin(), wantedIndicators.end(), kind) != wantedIndicators.end(); }; // already there when the island stands on the bar
     if (GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0 && !wanted(Indicator::Devices)) wantedIndicators.push_back(Indicator::Devices); // shown only while a device is low
     // `[tray] micIcon=1` (the default): a crossed-out microphone while the microphone is muted (tray_mic.hpp), else nothing.
@@ -399,6 +401,9 @@ static bool refreshIndicators() {
             int waiting = agents::waitingCount(agentstatus::records);
             i.text = waiting > 0 ? std::to_wstring(waiting) : L"";
             i.tip = agentstatus::tip();
+        } else if (kind == Indicator::Drawer) { // the drawer button on the bar: closed, or open while the drawer is
+            i.level = drawerOpen ? 1 : 0;
+            i.tip = std::wstring(tr::get(tr::TipHiddenIcons)) + tr::pick(L" · right click: arrange", L" · правая кнопка: настроить");
         } else if (kind == Indicator::Shelf) {
             int count = shelfCount();
             // An ordinary panel icon, always shown while the shelf is on; the count badge only when something lies on it.

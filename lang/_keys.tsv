@@ -1389,3 +1389,5 @@ Device charge	Заряд устройств
 Wireless devices: nothing to charge	Беспроводные устройства: заряжать нечего
 . Middle click turns it off	. Средняя кнопка мыши выключает
 Player: nothing is playing	Плеер: ничего не играет
+Drag a part anywhere along the bar: it stays where you let go of it.	Перетащите часть в любое место панели: она останется там, где вы её отпустите.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Любой значок можно вынести отдельным островком: плеер, микрофон, заряд устройств, полку, кнопку скрытых значков.

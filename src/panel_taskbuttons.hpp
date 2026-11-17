@@ -307,6 +307,17 @@ static int agentIslandCells() {
     }
     return cells;
 }
+// The drawer button as a part of its own exists while the tray collapses its icons (`[tray] collapse=1`); read at most once a second.
+static bool drawerButtonOn() {
+    static ULONGLONG at = 0;
+    static bool on = false;
+    auto tick = GetTickCount64();
+    if (!at || tick - at > 1000) {
+        at = tick;
+        on = GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0;
+    }
+    return on;
+}
 static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order = nullptr) {
     RECT r;
     GetClientRect(p->w, &r);
@@ -332,6 +343,7 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
     // The player, the microphone and the file shelf are one cell, the charge of the devices two (icon, then the percentage), as in the tray row.
     m.widget[(int)panel::Block::WMedia - panel::FirstWidget] = m.widget[(int)panel::Block::WMic - panel::FirstWidget] = m.widget[(int)panel::Block::WShelf - panel::FirstWidget] = MulDiv(30, p->dpi, 96);
     m.widget[(int)panel::Block::WDevices - panel::FirstWidget] = MulDiv(60, p->dpi, 96);
+    m.widget[(int)panel::Block::WDrawer - panel::FirstWidget] = drawerButtonOn() ? MulDiv(30, p->dpi, 96) : 0; // the drawer button: only while the tray collapses its icons
     m.order = order ? *order : blockOrder;
     m.desktop = std::find(m.order.begin(), m.order.end(), panel::Block::Desktop) != m.order.end();
     m.editing = editingOn(p); // the other bars show the draft as it will look

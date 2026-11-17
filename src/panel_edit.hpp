@@ -96,14 +96,15 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2},
     {L"appearance", L"", 0, 0, 1}, // the show-desktop button: written with panelOrder
     {L"tray", L"agents", 0, 0, 1}, {L"shelf", L"enabled", 0, 0, 1}}; // the tools of the Widgets tab: the core reloads after Done
-static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system", L"agents", L"media", L"mic", L"devices", L"shelf"}; // from "agents" on they are not `[tray] indicators=` names: each chip stands for the module's own switch (`[tray] agents`, `[media] mode`, `[tray] micIcon`, `[quick] devices`, `[shelf] enabled`)
-constexpr int pseudoWidgetFirst = 7, widgetNameCount = 12; // index of "agents" in widgetNames, and how many names there are
+static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system", L"agents", L"media", L"mic", L"devices", L"shelf", L"drawer"}; // from "agents" on they are not `[tray] indicators=` names: each chip stands for the module's own switch (`[tray] agents`, `[media] mode`, `[tray] micIcon`, `[quick] devices`, `[shelf] enabled`)
+constexpr int pseudoWidgetFirst = 7, widgetNameCount = 13; // index of "agents" in widgetNames, and how many names there are
 // Is the module behind a chip that has no toggle on the card switched on in the INI (the chip is there then, to be dragged out onto the bar)?
 static bool pseudoWidgetOn(const std::wstring& name) {
     if (name == L"agents") return GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0;
     if (name == L"shelf") return GetPrivateProfileIntW(L"shelf", L"enabled", 0, host.config) != 0;
     if (name == L"mic") return GetPrivateProfileIntW(L"tray", L"micIcon", 1, host.config) != 0;
     if (name == L"devices") return GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0;
+    if (name == L"drawer") return GetPrivateProfileIntW(L"tray", L"collapse", 0, host.config) != 0; // the button of the drawer of hidden tray icons
     if (name == L"media") return !_wcsicmp(ini(host.config, L"media", L"mode", L"icon").c_str(), L"icon");
     return false;
 }
@@ -414,9 +415,9 @@ static bool editChar(wchar_t c) {
 // The widgets beside the tray as chips inside the tray frame while editing (the tray window itself is hidden then): drag a chip along the row to
 // change the order of the widgets. Horizontal bars only.
 static const wchar_t* widgetLabel(const std::wstring& name) {
-    static const wchar_t* ru[12] = {L"Язык", L"Сеть", L"Скор.", L"Звук", L"Заряд", L"Быстр.", L"ЦП", L"Агент", L"Плеер", L"Микр.", L"Устр.", L"Полка"};
-    static const wchar_t* en[12] = {L"Lang", L"Net", L"Speed", L"Sound", L"Battery", L"Quick", L"CPU", L"Agents", L"Player", L"Mic", L"Devs", L"Shelf"};
-    for(int i=0;i<12;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
+    static const wchar_t* ru[13] = {L"Язык", L"Сеть", L"Скор.", L"Звук", L"Заряд", L"Быстр.", L"ЦП", L"Агент", L"Плеер", L"Микр.", L"Устр.", L"Полка", L"Скрыто"};
+    static const wchar_t* en[13] = {L"Lang", L"Net", L"Speed", L"Sound", L"Battery", L"Quick", L"CPU", L"Agents", L"Player", L"Mic", L"Devs", L"Shelf", L"Hidden"};
+    for(int i=0;i<13;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
     return L"?";
 }
 // What the tray module paints (tray_preview.hpp, called on this thread): the editor draws the tray widgets with the tray's own pictures,

@@ -238,8 +238,14 @@ static bool collapsing() {
 static bool inDrawerIcon(const Icon& i) {
     return traylayout::inDrawerKey(collapsing(), i.hidden, pinned, i.exe, i.key);
 }
-static bool hasChevron() {
+// Some icons wait in the drawer. The button that opens it stands in the tray row (hasChevron) unless it was pulled out onto the bar as a part
+// of its own (`w-drawer` in `panelOrder`, 18.11.2026): then a widget window carries it (tray_satellite.hpp) and the row has no slot for it.
+static bool chevronDetached = false;
+static bool drawerHasIcons() {
     return std::any_of(icons.begin(), icons.end(), [](const Icon& i) { return inDrawerIcon(i); });
+}
+static bool hasChevron() {
+    return drawerHasIcons() && !chevronDetached;
 }
 #include "shelf_model.hpp"
 #include "tray_agents.hpp"
@@ -263,6 +269,7 @@ static void stepAnimations() {
         drawerT = std::clamp(drawerT + (target > drawerT ? 1.f : -1.f) * (ui::reducedMotion() ? 1.f : dt / (drawerOpen ? ui::time::Open : ui::time::Close)), 0.f, 1.f);
         if ((target > 0.f && drawerT >= 1.f) || (target == 0.f && drawerT <= 0.f)) drawerT = target;
         active = true;
+        satellitesChanged(); // the drawer button on the bar turns with it
     }
     if (!drawerOpen && drawerT <= 0.f && drawer && IsWindowVisible(drawer)) hideDrawerNow();
     if (noticeVisible) { // the notification card: in, pointer feedback, out

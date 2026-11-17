@@ -34,6 +34,25 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
                      DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
+    if (i.kind == Indicator::Drawer) { // the drawer button: four rounded tiles that spread, turn into a diamond and take the accent colour while the drawer is open
+        float open = ui::ease(drawerT), emphasis = std::max(amount, open);
+        auto base = render::color(theme.fg, .65f + .25f * amount), lit = render::color(theme.accent);
+        auto mix = [&](float a, float b) { return a + (b - a) * open; };
+        if (open > .01f) render::fillRound(dc, pill, ui::radius::Button * s, render::color(theme.accent, .20f * open));
+        ID2D1SolidColorBrush* brush = nullptr;
+        dc->CreateSolidColorBrush(D2D1::ColorF(mix(base.r, lit.r), mix(base.g, lit.g), mix(base.b, lit.b), mix(base.a, 1.f)), &brush);
+        if (brush) {
+            dc->SetTransform(D2D1::Matrix3x2F::Rotation(45.f * open, D2D1::Point2F(cx, cy)));
+            float tile = 3.6f * s, gap = (1.8f + 1.2f * emphasis) * s, half = tile + gap / 2;
+            for (int k = 0; k < 4; ++k) {
+                float x = cx + ((k & 1) ? gap / 2 : -half), y = cy + ((k & 2) ? gap / 2 : -half);
+                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x, y, x + tile, y + tile), 1.3f * s, 1.3f * s), brush);
+            }
+            dc->SetTransform(D2D1::Matrix3x2F::Identity());
+        }
+        render::release(brush);
+        return;
+    }
     if (i.kind == Indicator::Media) { // a music note: it is a player (the buttons are in its window); accent while something plays
         // Drawn with the same 1.6 dp stroke and the same 14 dp height as the speaker and the folder beside it (the font glyph
         // stood taller and thinner than its neighbours).
@@ -354,6 +373,18 @@ static POINT flyoutPoint(int along) {
 static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, POINT flyout, int slot); // tray_window.hpp
 static void activateIndicatorAt(const Indicator& indicator, POINT anchor, bool middle, int slot) {
     const Indicator i = indicator; // a copy: a refresh may replace the module list meanwhile
+    if (i.kind == Indicator::Drawer) { // the drawer button on the bar: opens the drawer under it, a second click closes it
+        if (middle) return;
+        tip.hideNow();
+        if (drawerOpen) {
+            closeDrawer();
+        } else {
+            drawerAnchored = true;
+            drawerAnchorPt = anchor;
+            openDrawer();
+        }
+        return;
+    }
     if (!middle) { // opening something: no stale tooltip and no second popup next to it
         tip.hideNow();
         tipMuted = slot;

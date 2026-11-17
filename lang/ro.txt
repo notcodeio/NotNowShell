@@ -1389,3 +1389,5 @@ Device charge	Încărcarea dispozitivelor
 Wireless devices: nothing to charge	Dispozitive wireless: nimic de încărcat
 . Middle click turns it off	. Clic mijlociu îl oprește
 Player: nothing is playing	Player: nu se redă nimic
+Drag a part anywhere along the bar: it stays where you let go of it.	Trageți o parte oriunde pe bară: rămâne unde o lăsați.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Orice pictogramă poate deveni o insulă separată: player, microfon, încărcarea dispozitivelor, raftul de fișiere, butonul pictogramelor ascunse.

@@ -1389,3 +1389,5 @@ Device charge	Ladestand der Geräte
 Wireless devices: nothing to charge	Drahtlose Geräte: nichts zu laden
 . Middle click turns it off	. Mittlere Maustaste schaltet es aus
 Player: nothing is playing	Player: nichts wird wiedergegeben
+Drag a part anywhere along the bar: it stays where you let go of it.	Ziehen Sie einen Teil an eine beliebige Stelle der Leiste: Er bleibt dort, wo Sie ihn loslassen.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Jedes Symbol lässt sich als eigene Insel herauslösen: Player, Mikrofon, Ladestand der Geräte, Dateiablage, Schaltfläche der verborgenen Symbole.

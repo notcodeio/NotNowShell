@@ -10,6 +10,11 @@ static void indicatorMenuAt(const Indicator& indicator, POINT at, RECT avoid, PO
         activateIndicatorAt(shown, flyout, false, slot);
         return;
     }
+    if (kind == Indicator::Drawer) { // the button of the drawer: its right click arranges the tray icons, as on the tray row
+        tip.hideNow();
+        openEditor();
+        return;
+    }
     tip.hideNow();
     tipMuted = slot;
     closeDrawer();
@@ -393,7 +398,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (onChevron(x)) {
-                if (m == WM_LBUTTONUP) toggleDrawer();
+                if (m == WM_LBUTTONUP) {
+                    drawerAnchored = false;
+                    toggleDrawer();
+                }
                 if (m == WM_RBUTTONUP) openEditor();
                 return 0;
             }

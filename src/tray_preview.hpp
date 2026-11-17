@@ -27,7 +27,7 @@ static bool previewKind(const wchar_t* name, Indicator::Kind& kind) {
     static const std::pair<const wchar_t*, Indicator::Kind> names[] = {
         {L"layout", Indicator::Layout}, {L"network", Indicator::Network}, {L"speed", Indicator::Speed}, {L"sound", Indicator::Sound},
         {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}, {L"agents", Indicator::Agents},
-        {L"media", Indicator::Media}, {L"mic", Indicator::Mic}, {L"devices", Indicator::Devices}, {L"shelf", Indicator::Shelf}};
+        {L"media", Indicator::Media}, {L"mic", Indicator::Mic}, {L"devices", Indicator::Devices}, {L"shelf", Indicator::Shelf}, {L"drawer", Indicator::Drawer}};
     for (auto& n : names)
         if (!wcscmp(n.first, name)) {
             kind = n.second;
@@ -104,6 +104,7 @@ static RECT previewStrip(const RECT& at, int from, int cells) {
 extern "C" __declspec(dllexport) int WidgetLive(const wchar_t* name) {
     Indicator::Kind kind;
     if (!name || !previewKind(name, kind)) return -1;
+    if (kind == Indicator::Drawer) return previewChevron ? 1 : 0; // the drawer button: there while some icons wait in the drawer
     bool live = false;
     previewItems(kind, &live);
     return live ? 1 : 0;
@@ -126,26 +127,11 @@ extern "C" __declspec(dllexport) int PaintWidget(ID2D1DeviceContext* dc, const w
     if (opacity < .99f) dc->PopLayer();
     return cells;
 }
-// The rest of the live tray after the widgets: the drawer button. `at` starts where the widgets end. Returns the cells painted.
-// (Device charge, muted microphone, player and shelf are widgets of their own now, 18.11.2026: chips like the others.)
+// The rest of the live tray after the widgets: nothing now. Device charge, muted microphone, player, shelf and the drawer button are widgets of
+// their own (18.11.2026: chips like the others). Kept so that an older panel module finds the export.
 extern "C" __declspec(dllexport) int PaintTrayRest(ID2D1DeviceContext* dc, const RECT* at, float s) {
     if (!dc || !at || !previewReady()) return 0;
     PreviewCell own(s);
     int cells = 0;
-    if (previewChevron) { // the drawer button, closed: four rounded tiles
-        RECT one = previewStrip(*at, cells, 1);
-        float cx = (one.left + one.right) / 2.f, cy = (one.top + one.bottom) / 2.f;
-        ID2D1SolidColorBrush* brush = nullptr;
-        dc->CreateSolidColorBrush(render::color(theme.fg, .65f), &brush);
-        if (brush) {
-            float tile = 3.6f * s, gap = 1.8f * s, half = tile + gap / 2;
-            for (int k = 0; k < 4; ++k) {
-                float x = cx + ((k & 1) ? gap / 2 : -half), y = cy + ((k & 2) ? gap / 2 : -half);
-                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x, y, x + tile, y + tile), 1.3f * s, 1.3f * s), brush);
-            }
-        }
-        render::release(brush);
-        ++cells;
-    }
     return cells;
 }

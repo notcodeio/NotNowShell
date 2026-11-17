@@ -29,6 +29,7 @@ static const wchar_t* satelliteName(Indicator::Kind kind) {
         case Indicator::Mic: return L"mic";
         case Indicator::Devices: return L"devices";
         case Indicator::Shelf: return L"shelf";
+        case Indicator::Drawer: return L"drawer";
         default: return L"";
     }
 }
@@ -69,6 +70,13 @@ static RECT satelliteItemRect(HWND w, int item) {
         r.right = r.left + unit;
     }
     return r;
+}
+static bool overDrawerButton(POINT pt) {
+    for (auto& s : satellites) {
+        RECT r{};
+        if (s->kind == Indicator::Drawer && s->window && IsWindowVisible(s->window) && GetWindowRect(s->window, &r) && PtInRect(&r, pt)) return true;
+    }
+    return false;
 }
 static void satellitesChanged() {
     for (auto& s : satellites)
