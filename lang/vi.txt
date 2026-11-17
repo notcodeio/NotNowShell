@@ -1340,3 +1340,45 @@ Drop files here, then drag them out	Thả tệp vào đây, rồi
 into any program	kéo ra bất kỳ chương trình nào
 Settings and help	Cài đặt và trợ giúp
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Kệ tệp: một biểu tượng trên thanh có bộ đếm. Thả tệp lên đó, rồi kéo ra bất kỳ chương trình nào. Mặc định tắt: bật trong trình chỉnh sửa (Tiện ích, Công cụ).
+ waiting for you	 đang chờ bạn
+ working	 đang làm
+waiting for your answer	đang chờ bạn trả lời
+needs permission: 	cần cho phép: 
+thinking	đang suy nghĩ
+no news for a while	lâu rồi không có tin
+waiting for a task	đang chờ việc
+Go to	Đến
+%d more	Thêm %d
+Nobody is working right now	Hiện không ai đang làm việc
+ or 	 hoặc 
+Connect an agent on the Connections page.	Kết nối tác tử ở trang Kết nối.
+Start a task in %s: it shows up here.	Bắt đầu một việc trong %s: nó sẽ hiện ở đây.
+Connections ›	Kết nối ›
+Connected. Open a new session: it shows up here	Đã kết nối. Mở phiên mới: nó sẽ hiện ở đây
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Đã kết nối. Codex sẽ hỏi về hook: gõ /hooks rồi chọn Trust
+Working · last signal %s	Đang chạy · tín hiệu cuối %s
+Could not change the settings file: it is busy or damaged	Không thể đổi tệp cài đặt: tệp đang bận hoặc bị hỏng
+NotNow added %d commands to the file	NotNow đã thêm %d lệnh vào tệp
+NotNow adds %d commands to the file	NotNow sẽ thêm %d lệnh vào tệp
+A copy from before the change: %s	Bản sao trước khi đổi: %s
+Other settings stay as they are. A copy of the file is kept: %s	Các cài đặt khác giữ nguyên. Một bản sao của tệp được giữ lại: %s
+Test connection	Kiểm tra kết nối
+What changed	Những gì đã đổi
+Checking…	Đang kiểm tra…
+NotNow receives signals. Now start a session in the agent	NotNow nhận được tín hiệu. Giờ hãy bắt đầu một phiên trong tác tử
+NotNow's helper did not answer. Turn the switch off and on	Trình hỗ trợ NotNow không phản hồi. Tắt rồi bật lại công tắc
+Open folder	Mở thư mục
+Own icon on the panel	Biểu tượng riêng trên thanh
+Connections	Kết nối
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow biết tác tử đang làm gì qua các hook của nó: những lệnh ngắn do chính tác tử chạy. Nội dung yêu cầu và lệnh không bao giờ được lưu hay hiển thị.
+Found on this PC	Tìm thấy trên PC này
+Not found on this PC: %s	Không tìm thấy trên PC này: %s
+Your own script or program	Tập lệnh hoặc chương trình của bạn
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Cho tập lệnh của riêng bạn: thêm tên, rồi tập lệnh báo trạng thái bằng lệnh bên dưới. Chỉ trạng thái được ghi lại.
+Copied	Đã sao chép
+Disconnect all	Ngắt kết nối tất cả
+Do this before you uninstall NotNow	Hãy làm việc này trước khi gỡ NotNow
+just now	vừa xong
+%d min ago	%d phút trước
+%d h ago	%d giờ trước
+%d d ago	%d ngày trước

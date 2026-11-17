@@ -1341,3 +1341,45 @@ Drop files here, then drag them out	Dosyaları buraya bırakın, sonra
 into any program	istediğiniz programa sürükleyin
 Settings and help	Ayarlar ve yardım
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Dosya rafı: panelde sayaçlı bir simge. Dosyaları üzerine bırakın, sonra istediğiniz programa sürükleyin. Varsayılan olarak kapalı: düzenleyiciden açın (Pencere öğeleri, Araçlar).
+ waiting for you	 sizi bekliyor
+ working	 çalışıyor
+waiting for your answer	yanıtınızı bekliyor
+needs permission: 	izin istiyor: 
+thinking	düşünüyor
+no news for a while	uzun süredir haber yok
+waiting for a task	görev bekliyor
+Go to	Git
+%d more	%d tane daha
+Nobody is working right now	Şu anda kimse çalışmıyor
+ or 	 veya 
+Connect an agent on the Connections page.	Bağlantılar sayfasından bir ajan bağlayın.
+Start a task in %s: it shows up here.	%s içinde bir görev başlatın: burada görünür.
+Connections ›	Bağlantılar ›
+Connected. Open a new session: it shows up here	Bağlandı. Yeni bir oturum açın: burada görünür
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Bağlandı. Codex hook'ları soracak: /hooks yazın ve Trust'ı seçin
+Working · last signal %s	Çalışıyor · son sinyal %s
+Could not change the settings file: it is busy or damaged	Ayar dosyası değiştirilemedi: kullanımda veya bozuk
+NotNow added %d commands to the file	NotNow dosyaya %d komut ekledi
+NotNow adds %d commands to the file	NotNow dosyaya %d komut ekler
+A copy from before the change: %s	Değişiklikten önceki kopya: %s
+Other settings stay as they are. A copy of the file is kept: %s	Diğer ayarlar değişmez. Dosyanın bir kopyası saklanır: %s
+Test connection	Bağlantıyı test et
+What changed	Neler değişti
+Checking…	Denetleniyor…
+NotNow receives signals. Now start a session in the agent	NotNow sinyalleri alıyor. Şimdi ajanda bir oturum başlatın
+NotNow's helper did not answer. Turn the switch off and on	NotNow yardımcı programı yanıt vermedi. Anahtarı kapatıp açın
+Open folder	Klasörü aç
+Own icon on the panel	Panelde ayrı simge
+Connections	Bağlantılar
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow bir ajanın ne yaptığını hook'ları aracılığıyla öğrenir: ajanın kendisinin çalıştırdığı kısa komutlar. İstek ve komut metinleri asla saklanmaz veya gösterilmez.
+Found on this PC	Bu bilgisayarda bulunanlar
+Not found on this PC: %s	Bu bilgisayarda bulunamadı: %s
+Your own script or program	Kendi betiğiniz veya programınız
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Kendi betikleriniz için: bir ad ekleyin, betik durumunu aşağıdaki komutla bildirir. Yalnızca durum kaydedilir.
+Copied	Kopyalandı
+Disconnect all	Tümünün bağlantısını kes
+Do this before you uninstall NotNow	NotNow'u kaldırmadan önce bunu yapın
+just now	az önce
+%d min ago	%d dk önce
+%d h ago	%d sa önce
+%d d ago	%d gün önce

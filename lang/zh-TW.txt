@@ -1340,3 +1340,45 @@ Drop files here, then drag them out	把檔案拖到這裡，之後可以
 into any program	再拖到任何程式中
 Settings and help	設定與說明
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	檔案架：面板上帶計數的圖示。把檔案拖放到圖示上，之後再拖到任何程式中。預設關閉：在編輯器中開啟（小工具，工具）。
+ waiting for you	 等待你
+ working	 工作中
+waiting for your answer	等待你回答
+needs permission: 	要求權限：
+thinking	思考中
+no news for a while	很久沒有消息
+waiting for a task	等待工作
+Go to	前往
+%d more	還有 %d 個
+Nobody is working right now	現在沒有人在工作
+ or 	 或 
+Connect an agent on the Connections page.	在「連線」頁面連線代理程式。
+Start a task in %s: it shows up here.	在 %s 中開始工作：它會顯示在這裡。
+Connections ›	連線 ›
+Connected. Open a new session: it shows up here	已連線。開啟新工作階段：它會顯示在這裡
+Connected. Codex asks about the hooks: type /hooks and choose Trust	已連線。Codex 會詢問掛鉤：輸入 /hooks 並選擇 Trust
+Working · last signal %s	運作中 · 最後訊號 %s
+Could not change the settings file: it is busy or damaged	無法變更設定檔：檔案正被使用或已損毀
+NotNow added %d commands to the file	NotNow 已在檔案中加入 %d 個命令
+NotNow adds %d commands to the file	NotNow 將在檔案中加入 %d 個命令
+A copy from before the change: %s	變更前的副本：%s
+Other settings stay as they are. A copy of the file is kept: %s	其他設定維持不變。將保留檔案副本：%s
+Test connection	測試連線
+What changed	變更內容
+Checking…	正在檢查…
+NotNow receives signals. Now start a session in the agent	NotNow 能收到訊號。現在在代理程式中開始工作階段
+NotNow's helper did not answer. Turn the switch off and on	NotNow 協助程式沒有回應。請關閉再開啟開關
+Open folder	開啟資料夾
+Own icon on the panel	在面板上單獨顯示圖示
+Connections	連線
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow 透過代理程式的掛鉤得知它在做什麼：掛鉤是代理程式自己執行的簡短命令。要求與命令的文字從不儲存或顯示。
+Found on this PC	在這台電腦上找到
+Not found on this PC: %s	這台電腦上找不到：%s
+Your own script or program	自己的指令碼或程式
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	用於自己的指令碼：加入名稱後，指令碼會用下方命令回報狀態。只記錄狀態。
+Copied	已複製
+Disconnect all	全部中斷連線
+Do this before you uninstall NotNow	解除安裝 NotNow 前請先執行此操作
+just now	剛剛
+%d min ago	%d 分鐘前
+%d h ago	%d 小時前
+%d d ago	%d 天前

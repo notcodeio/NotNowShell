@@ -344,7 +344,7 @@ inline void divider(const Canvas& c, float x0, float x1, float y) {
 inline void hint(const Canvas& c, const std::wstring& value, const RECT& box) {
     c.text(value, box, font::Small, DWRITE_FONT_WEIGHT_NORMAL, c.fg(alpha::Hint));
 }
-inline void button(const Canvas& c, const D2D1_RECT_F& full, const std::wstring& caption, Kind kind, const State& state) {
+inline void button(const Canvas& c, const D2D1_RECT_F& full, const std::wstring& caption, Kind kind, const State& state, float size = 0) {
     const auto& st = c.st;
     float press = state.press();
     auto box = pressedBox(full, press, st.s);
@@ -367,11 +367,11 @@ inline void button(const Canvas& c, const D2D1_RECT_F& full, const std::wstring&
                : kind == Kind::Normal ? render::color(st.fg)
                                       : render::color(skin::onAccent(fill));
     // Token sizes already include textScale. Style::text is only for callers drawing literal sizes (Files).
-    render::text(c.rt, c.write, caption, t, st.face.c_str(), font::Text * st.s,
+    render::text(c.rt, c.write, caption, t, st.face.c_str(), (size > 0 ? size : font::Text) * st.s,
                  DWRITE_FONT_WEIGHT_SEMI_BOLD, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 // Check box with its caption; `box` is the whole control, the square sits at its left edge.
-inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& caption, bool on, const State& state) {
+inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& caption, bool on, const State& state, float size = 0) {
     const auto& st = c.st;
     float side = 18 * st.s, top = (box.top + box.bottom - side) / 2, left = box.left + 1.f;
     auto sq = pressedBox(D2D1::RectF(left, top, left + side, top + side), state.press(), st.s);
@@ -391,7 +391,7 @@ inline void check(const Canvas& c, const D2D1_RECT_F& box, const std::wstring& c
     }
     if (state.focus) focusRing(c, sq, radius::Check);
     RECT t{(LONG)(left + side + 12 * st.s), (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
-    c.text(caption, t, font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(state.disabled ? .4f : .9f + .1f * state.hot));
+    c.text(caption, t, size > 0 ? size : font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(state.disabled ? .4f : .9f + .1f * state.hot));
 }
 // On/off switch; `box` is the track.
 inline void toggle(const Canvas& c, const D2D1_RECT_F& full, bool on, const State& state) {

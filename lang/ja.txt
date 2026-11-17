@@ -1340,3 +1340,45 @@ Drop files here, then drag them out	ここにファイルをドロップして�
 into any program	好きなプログラムへドラッグできます
 Settings and help	設定とヘルプ
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	ファイル棚：件数付きのパネルアイコン。ファイルをドロップし、あとで好きなプログラムへドラッグできます。既定ではオフ：エディターで有効にします（ウィジェット、ツール）。
+ waiting for you	 件が待機中
+ working	 件作業中
+waiting for your answer	返答を待っています
+needs permission: 	許可が必要: 
+thinking	考え中
+no news for a while	しばらく応答なし
+waiting for a task	タスク待ち
+Go to	移動
+%d more	あと %d 件
+Nobody is working right now	作業中のエージェントはありません
+ or 	 または 
+Connect an agent on the Connections page.	［接続］ページでエージェントを接続してください。
+Start a task in %s: it shows up here.	%s でタスクを始めると、ここに表示されます。
+Connections ›	接続 ›
+Connected. Open a new session: it shows up here	接続済み。新しいセッションを開くと、ここに表示されます
+Connected. Codex asks about the hooks: type /hooks and choose Trust	接続済み。Codex がフックについて尋ねます: /hooks と入力して Trust を選びます
+Working · last signal %s	動作中 · 最終シグナル %s
+Could not change the settings file: it is busy or damaged	設定ファイルを変更できません: 使用中か破損しています
+NotNow added %d commands to the file	NotNow はファイルに %d 個のコマンドを追加しました
+NotNow adds %d commands to the file	NotNow はファイルに %d 個のコマンドを追加します
+A copy from before the change: %s	変更前のコピー: %s
+Other settings stay as they are. A copy of the file is kept: %s	ほかの設定は変わりません。ファイルのコピーが保存されます: %s
+Test connection	接続をテスト
+What changed	変更内容
+Checking…	確認中…
+NotNow receives signals. Now start a session in the agent	NotNow はシグナルを受信できます。エージェントでセッションを始めてください
+NotNow's helper did not answer. Turn the switch off and on	NotNow のヘルパーが応答しません。スイッチをオフにしてからオンにしてください
+Open folder	フォルダーを開く
+Own icon on the panel	パネルに専用アイコン
+Connections	接続
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow はエージェントのフック (エージェント自身が実行する短いコマンド) を通じて作業状況を知ります。依頼やコマンドの文章は保存も表示もしません。
+Found on this PC	この PC で見つかったもの
+Not found on this PC: %s	この PC で見つかりません: %s
+Your own script or program	独自のスクリプトやプログラム
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	独自のスクリプト用: 名前を追加すると、スクリプトは下のコマンドで状態を知らせます。記録されるのは状態だけです。
+Copied	コピーしました
+Disconnect all	すべて切断
+Do this before you uninstall NotNow	NotNow をアンインストールする前に実行してください
+just now	たった今
+%d min ago	%d 分前
+%d h ago	%d 時間前
+%d d ago	%d 日前

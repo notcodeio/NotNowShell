@@ -1340,3 +1340,45 @@ Drop files here, then drag them out	Aruncați fișierele aici, apoi
 into any program	trageți-le în orice program
 Settings and help	Setări și ajutor
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Raft de fișiere: o pictogramă pe panou, cu contor. Aruncați fișiere pe ea, apoi trageți-le în orice program. Dezactivat implicit: porniți-l în editor (Widgeturi, Instrumente).
+ waiting for you	 vă așteaptă
+ working	 lucrează
+waiting for your answer	așteaptă răspunsul dvs.
+needs permission: 	cere permisiunea: 
+thinking	se gândește
+no news for a while	fără vești de mult
+waiting for a task	așteaptă o sarcină
+Go to	Mergi la
+%d more	Încă %d
+Nobody is working right now	Nimeni nu lucrează acum
+ or 	 sau 
+Connect an agent on the Connections page.	Conectați un agent pe pagina Conexiuni.
+Start a task in %s: it shows up here.	Porniți o sarcină în %s: apare aici.
+Connections ›	Conexiuni ›
+Connected. Open a new session: it shows up here	Conectat. Deschideți o sesiune nouă: apare aici
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Conectat. Codex va întreba de hooks: tastați /hooks și alegeți Trust
+Working · last signal %s	Activ · ultimul semnal %s
+Could not change the settings file: it is busy or damaged	Fișierul de setări nu a putut fi modificat: este ocupat sau deteriorat
+NotNow added %d commands to the file	NotNow a adăugat %d comenzi în fișier
+NotNow adds %d commands to the file	NotNow adaugă %d comenzi în fișier
+A copy from before the change: %s	Copie de dinainte de modificare: %s
+Other settings stay as they are. A copy of the file is kept: %s	Celelalte setări rămân neschimbate. Se păstrează o copie a fișierului: %s
+Test connection	Testează conexiunea
+What changed	Ce s-a schimbat
+Checking…	Se verifică…
+NotNow receives signals. Now start a session in the agent	NotNow primește semnale. Acum porniți o sesiune în agent
+NotNow's helper did not answer. Turn the switch off and on	Programul NotNow nu răspunde. Opriți și porniți comutatorul
+Open folder	Deschide folderul
+Own icon on the panel	Pictogramă proprie pe panou
+Connections	Conexiuni
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow află ce face un agent prin hook-urile sale: comenzi scurte pe care agentul le rulează singur. Textul cererilor și comenzilor nu este niciodată salvat sau afișat.
+Found on this PC	Găsiți pe acest PC
+Not found on this PC: %s	Negăsiți pe acest PC: %s
+Your own script or program	Script sau program propriu
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Pentru scripturi proprii: adăugați un nume, apoi scriptul își raportează starea cu comanda de mai jos. Se înregistrează doar starea.
+Copied	Copiat
+Disconnect all	Deconectează tot
+Do this before you uninstall NotNow	Faceți asta înainte de a dezinstala NotNow
+just now	chiar acum
+%d min ago	acum %d min
+%d h ago	acum %d h
+%d d ago	acum %d z

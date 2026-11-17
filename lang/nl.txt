@@ -1340,3 +1340,45 @@ Drop files here, then drag them out	Zet hier bestanden neer en sleep ze
 into any program	daarna naar elk programma
 Settings and help	Instellingen en help
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Bestandenplank: een pictogram op het paneel met teller. Zet er bestanden op neer en sleep ze daarna naar elk programma. Standaard uit: schakel het in de editor in (Widgets, Hulpmiddelen).
+ waiting for you	 wacht op u
+ working	 bezig
+waiting for your answer	wacht op uw antwoord
+needs permission: 	vraagt toestemming: 
+thinking	denkt na
+no news for a while	al lang geen nieuws
+waiting for a task	wacht op een taak
+Go to	Ga naar
+%d more	Nog %d
+Nobody is working right now	Er werkt nu niemand
+ or 	 of 
+Connect an agent on the Connections page.	Verbind een agent op de pagina Verbindingen.
+Start a task in %s: it shows up here.	Start een taak in %s: die verschijnt hier.
+Connections ›	Verbindingen ›
+Connected. Open a new session: it shows up here	Verbonden. Open een nieuwe sessie: die verschijnt hier
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Verbonden. Codex vraagt naar de hooks: typ /hooks en kies Trust
+Working · last signal %s	Actief · laatste signaal %s
+Could not change the settings file: it is busy or damaged	Kan het instellingenbestand niet wijzigen: het is in gebruik of beschadigd
+NotNow added %d commands to the file	NotNow heeft %d opdrachten aan het bestand toegevoegd
+NotNow adds %d commands to the file	NotNow voegt %d opdrachten aan het bestand toe
+A copy from before the change: %s	Kopie van vóór de wijziging: %s
+Other settings stay as they are. A copy of the file is kept: %s	Andere instellingen blijven zoals ze zijn. Er wordt een kopie van het bestand bewaard: %s
+Test connection	Verbinding testen
+What changed	Wat is gewijzigd
+Checking…	Controleren…
+NotNow receives signals. Now start a session in the agent	NotNow ontvangt signalen. Start nu een sessie in de agent
+NotNow's helper did not answer. Turn the switch off and on	Het NotNow-hulpprogramma antwoordt niet. Zet de schakelaar uit en weer aan
+Open folder	Map openen
+Own icon on the panel	Eigen pictogram op het paneel
+Connections	Verbindingen
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow weet via de hooks van een agent wat die doet: korte opdrachten die de agent zelf uitvoert. Tekst van verzoeken en opdrachten wordt nooit opgeslagen of getoond.
+Found on this PC	Gevonden op deze pc
+Not found on this PC: %s	Niet gevonden op deze pc: %s
+Your own script or program	Eigen script of programma
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Voor eigen scripts: voeg een naam toe, dan meldt het script zijn status met de opdracht hieronder. Alleen de status wordt vastgelegd.
+Copied	Gekopieerd
+Disconnect all	Alles loskoppelen
+Do this before you uninstall NotNow	Doe dit voordat u NotNow verwijdert
+just now	zojuist
+%d min ago	%d min geleden
+%d h ago	%d u geleden
+%d d ago	%d d geleden

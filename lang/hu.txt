@@ -1341,3 +1341,45 @@ Drop files here, then drag them out	Dobja ide a fájlokat, majd
 into any program	húzza őket bármelyik programba
 Settings and help	Beállítások és súgó
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Fájlpolc: számlálós ikon a panelen. Dobjon rá fájlokat, majd húzza őket bármelyik programba. Alapból ki van kapcsolva: a szerkesztőben kapcsolható be (Widgetek, Eszközök).
+ waiting for you	 önre vár
+ working	 dolgozik
+waiting for your answer	a válaszára vár
+needs permission: 	engedélyt kér: 
+thinking	gondolkodik
+no news for a while	régóta nincs hír
+waiting for a task	feladatra vár
+Go to	Ugrás
+%d more	Még %d
+Nobody is working right now	Most senki sem dolgozik
+ or 	 vagy 
+Connect an agent on the Connections page.	Csatlakoztasson egy ügynököt a Kapcsolatok oldalon.
+Start a task in %s: it shows up here.	Indítson feladatot ebben: %s – itt jelenik meg.
+Connections ›	Kapcsolatok ›
+Connected. Open a new session: it shows up here	Csatlakoztatva. Nyisson új munkamenetet – itt jelenik meg
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Csatlakoztatva. A Codex rákérdez a hookokra: írja be: /hooks, és válassza a Trust lehetőséget
+Working · last signal %s	Működik · utolsó jel %s
+Could not change the settings file: it is busy or damaged	A beállításfájl nem módosítható: használatban van vagy sérült
+NotNow added %d commands to the file	A NotNow %d parancsot adott a fájlhoz
+NotNow adds %d commands to the file	A NotNow %d parancsot ad a fájlhoz
+A copy from before the change: %s	Másolat a módosítás előttről: %s
+Other settings stay as they are. A copy of the file is kept: %s	A többi beállítás nem változik. A fájlról másolat készül: %s
+Test connection	Kapcsolat tesztelése
+What changed	Mi változott
+Checking…	Ellenőrzés…
+NotNow receives signals. Now start a session in the agent	A NotNow fogadja a jeleket. Most indítson munkamenetet az ügynökben
+NotNow's helper did not answer. Turn the switch off and on	A NotNow segédprogram nem válaszolt. Kapcsolja ki, majd be a kapcsolót
+Open folder	Mappa megnyitása
+Own icon on the panel	Saját ikon a panelen
+Connections	Kapcsolatok
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	A NotNow az ügynök hookjain keresztül tudja meg, mit csinál: rövid parancsok, amelyeket az ügynök maga futtat. A kérések és parancsok szövegét sosem tárolja és nem mutatja.
+Found on this PC	Ezen a gépen található
+Not found on this PC: %s	Ezen a gépen nem található: %s
+Your own script or program	Saját szkript vagy program
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Saját szkriptekhez: adjon meg egy nevet, és a szkript az alábbi paranccsal jelenti az állapotát. Csak az állapot kerül rögzítésre.
+Copied	Másolva
+Disconnect all	Összes leválasztása
+Do this before you uninstall NotNow	Tegye meg a NotNow eltávolítása előtt
+just now	épp most
+%d min ago	%d perce
+%d h ago	%d órája
+%d d ago	%d napja

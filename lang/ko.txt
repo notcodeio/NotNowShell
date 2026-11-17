@@ -1340,3 +1340,45 @@ Drop files here, then drag them out	여기에 파일을 놓으면 나중에
 into any program	원하는 프로그램으로 끌어 놓을 수 있습니다
 Settings and help	설정 및 도움말
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	파일 선반: 개수가 표시되는 패널 아이콘. 파일을 놓은 뒤 원하는 프로그램으로 끌어 놓으세요. 기본값은 꺼짐: 편집기에서 켜세요(위젯, 도구).
+ waiting for you	개가 기다리는 중
+ working	개 작업 중
+waiting for your answer	답변을 기다리는 중
+needs permission: 	권한 요청: 
+thinking	생각 중
+no news for a while	한동안 소식 없음
+waiting for a task	작업 대기 중
+Go to	이동
+%d more	%d개 더
+Nobody is working right now	지금 작업 중인 에이전트가 없습니다
+ or 	 또는 
+Connect an agent on the Connections page.	[연결] 페이지에서 에이전트를 연결하세요.
+Start a task in %s: it shows up here.	%s에서 작업을 시작하면 여기에 표시됩니다.
+Connections ›	연결 ›
+Connected. Open a new session: it shows up here	연결됨. 새 세션을 열면 여기에 표시됩니다
+Connected. Codex asks about the hooks: type /hooks and choose Trust	연결됨. Codex가 훅에 대해 묻습니다: /hooks를 입력하고 Trust를 선택하세요
+Working · last signal %s	작동 중 · 마지막 신호 %s
+Could not change the settings file: it is busy or damaged	설정 파일을 바꿀 수 없습니다: 사용 중이거나 손상되었습니다
+NotNow added %d commands to the file	NotNow가 파일에 명령 %d개를 추가했습니다
+NotNow adds %d commands to the file	NotNow가 파일에 명령 %d개를 추가합니다
+A copy from before the change: %s	변경 전 사본: %s
+Other settings stay as they are. A copy of the file is kept: %s	다른 설정은 바뀌지 않습니다. 파일 사본이 보관됩니다: %s
+Test connection	연결 테스트
+What changed	변경 내용
+Checking…	확인 중…
+NotNow receives signals. Now start a session in the agent	NotNow가 신호를 받고 있습니다. 이제 에이전트에서 세션을 시작하세요
+NotNow's helper did not answer. Turn the switch off and on	NotNow 도우미가 응답하지 않습니다. 스위치를 껐다 켜세요
+Open folder	폴더 열기
+Own icon on the panel	패널에 별도 아이콘
+Connections	연결
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow는 에이전트의 훅(에이전트가 직접 실행하는 짧은 명령)으로 에이전트가 하는 일을 압니다. 요청과 명령의 텍스트는 저장하거나 표시하지 않습니다.
+Found on this PC	이 PC에서 찾음
+Not found on this PC: %s	이 PC에서 찾지 못함: %s
+Your own script or program	직접 만든 스크립트나 프로그램
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	직접 만든 스크립트용: 이름을 추가하면 스크립트가 아래 명령으로 상태를 알립니다. 상태만 기록됩니다.
+Copied	복사됨
+Disconnect all	모두 연결 해제
+Do this before you uninstall NotNow	NotNow를 제거하기 전에 하세요
+just now	방금
+%d min ago	%d분 전
+%d h ago	%d시간 전
+%d d ago	%d일 전

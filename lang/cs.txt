@@ -1341,3 +1341,45 @@ Drop files here, then drag them out	Pusťte sem soubory a pak je
 into any program	přetáhněte do libovolného programu
 Settings and help	Nastavení a nápověda
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Police na soubory: ikona na panelu s počítadlem. Pusťte na ni soubory a pak je přetáhněte do libovolného programu. Ve výchozím stavu vypnuto: zapněte v editoru (Widgety, Nástroje).
+ waiting for you	 čeká na vás
+ working	 pracuje
+waiting for your answer	čeká na vaši odpověď
+needs permission: 	žádá o povolení: 
+thinking	přemýšlí
+no news for a while	dlouho bez zpráv
+waiting for a task	čeká na úkol
+Go to	Přejít
+%d more	Dalších %d
+Nobody is working right now	Teď nikdo nepracuje
+ or 	 nebo 
+Connect an agent on the Connections page.	Připojte agenta na stránce Připojení.
+Start a task in %s: it shows up here.	Začněte úkol v %s – zobrazí se tady.
+Connections ›	Připojení ›
+Connected. Open a new session: it shows up here	Připojeno. Otevřete novou relaci – zobrazí se tady
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Připojeno. Codex se zeptá na hooky – zadejte /hooks a zvolte Trust
+Working · last signal %s	Pracuje · poslední signál %s
+Could not change the settings file: it is busy or damaged	Soubor nastavení nelze změnit: je používán nebo poškozený
+NotNow added %d commands to the file	NotNow přidal do souboru %d příkazů
+NotNow adds %d commands to the file	NotNow přidá do souboru %d příkazů
+A copy from before the change: %s	Kopie před změnou: %s
+Other settings stay as they are. A copy of the file is kept: %s	Ostatní nastavení se nemění. Kopie souboru se uloží: %s
+Test connection	Otestovat spojení
+What changed	Co se změnilo
+Checking…	Kontroluji…
+NotNow receives signals. Now start a session in the agent	NotNow přijímá signály. Teď začněte relaci v agentovi
+NotNow's helper did not answer. Turn the switch off and on	Program NotNow neodpovídá. Vypněte a zapněte přepínač
+Open folder	Otevřít složku
+Own icon on the panel	Vlastní ikona na panelu
+Connections	Připojení
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow zjišťuje, co agent dělá, pomocí jeho hooků – krátkých příkazů, které agent spouští sám. Texty požadavků a příkazů se nikdy neukládají ani nezobrazují.
+Found on this PC	Nalezeno v tomto počítači
+Not found on this PC: %s	V tomto počítači nenalezeno: %s
+Your own script or program	Vlastní skript nebo program
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Pro vlastní skripty: přidejte název a skript bude hlásit svůj stav příkazem níže. Zaznamenává se jen stav.
+Copied	Zkopírováno
+Disconnect all	Odpojit vše
+Do this before you uninstall NotNow	Udělejte to před odinstalováním NotNow
+just now	právě teď
+%d min ago	před %d min
+%d h ago	před %d h
+%d d ago	před %d d

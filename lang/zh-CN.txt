@@ -1340,3 +1340,45 @@ Drop files here, then drag them out	把文件拖到这里，之后可以
 into any program	再拖到任何程序中
 Settings and help	设置和帮助
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	文件架：面板上带计数的图标。把文件拖放到图标上，之后再拖到任何程序中。默认关闭：在编辑器中开启（小组件，工具）。
+ waiting for you	 等待你
+ working	 工作中
+waiting for your answer	等待你回答
+needs permission: 	请求权限：
+thinking	思考中
+no news for a while	很久没有消息
+waiting for a task	等待任务
+Go to	前往
+%d more	还有 %d 个
+Nobody is working right now	现在没有人在工作
+ or 	 或 
+Connect an agent on the Connections page.	在“连接”页面连接代理。
+Start a task in %s: it shows up here.	在 %s 中开始任务：它会显示在这里。
+Connections ›	连接 ›
+Connected. Open a new session: it shows up here	已连接。打开新会话：它会显示在这里
+Connected. Codex asks about the hooks: type /hooks and choose Trust	已连接。Codex 会询问钩子：输入 /hooks 并选择 Trust
+Working · last signal %s	运行中 · 最后信号 %s
+Could not change the settings file: it is busy or damaged	无法更改设置文件：文件被占用或已损坏
+NotNow added %d commands to the file	NotNow 已向文件添加 %d 条命令
+NotNow adds %d commands to the file	NotNow 将向文件添加 %d 条命令
+A copy from before the change: %s	更改前的副本：%s
+Other settings stay as they are. A copy of the file is kept: %s	其他设置保持不变。将保留文件副本：%s
+Test connection	测试连接
+What changed	更改内容
+Checking…	正在检查…
+NotNow receives signals. Now start a session in the agent	NotNow 能收到信号。现在在代理中开始会话
+NotNow's helper did not answer. Turn the switch off and on	NotNow 帮助程序没有响应。请关闭再打开开关
+Open folder	打开文件夹
+Own icon on the panel	在面板上单独显示图标
+Connections	连接
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow 通过代理的钩子了解它在做什么：钩子是代理自己运行的简短命令。请求和命令的文本从不保存或显示。
+Found on this PC	在此电脑上找到
+Not found on this PC: %s	此电脑上未找到：%s
+Your own script or program	自己的脚本或程序
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	用于自己的脚本：添加名称后，脚本用下面的命令报告状态。只记录状态。
+Copied	已复制
+Disconnect all	全部断开
+Do this before you uninstall NotNow	卸载 NotNow 前请先执行此操作
+just now	刚刚
+%d min ago	%d 分钟前
+%d h ago	%d 小时前
+%d d ago	%d 天前
