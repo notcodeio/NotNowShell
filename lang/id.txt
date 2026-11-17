@@ -1389,3 +1389,5 @@ Device charge	Daya perangkat
 Wireless devices: nothing to charge	Perangkat nirkabel: tidak ada yang perlu diisi
 . Middle click turns it off	. Klik tengah mematikannya
 Player: nothing is playing	Pemutar: tidak ada yang diputar
+Drag a part anywhere along the bar: it stays where you let go of it.	Seret sebuah bagian ke mana saja di bilah: bagian itu tetap di tempat Anda melepaskannya.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Ikon apa pun bisa dikeluarkan sebagai pulau tersendiri: pemutar, mikrofon, daya perangkat, rak berkas, tombol ikon tersembunyi.

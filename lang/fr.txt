@@ -1389,3 +1389,5 @@ Device charge	Charge des appareils
 Wireless devices: nothing to charge	Appareils sans fil : rien à recharger
 . Middle click turns it off	. Le clic central l'éteint
 Player: nothing is playing	Lecteur : rien en lecture
+Drag a part anywhere along the bar: it stays where you let go of it.	Faites glisser un élément n'importe où sur la barre : il reste là où vous le relâchez.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Chaque icône peut devenir un îlot à part : lecteur, micro, charge des appareils, étagère à fichiers, bouton des icônes masquées.

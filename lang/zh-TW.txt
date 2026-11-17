@@ -1389,3 +1389,5 @@ Device charge	裝置電量
 Wireless devices: nothing to charge	無線裝置：無需充電
 . Middle click turns it off	。按滑鼠中鍵可關閉
 Player: nothing is playing	播放器：沒有正在播放的內容
+Drag a part anywhere along the bar: it stays where you let go of it.	將元件拖到列上的任意位置：它會停在你放開的地方。
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	任何圖示都可以單獨取出成為一個島：播放器、麥克風、裝置電量、檔案架、隱藏圖示按鈕。

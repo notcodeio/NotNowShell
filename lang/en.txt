@@ -1389,3 +1389,5 @@ Device charge	Device charge
 Wireless devices: nothing to charge	Wireless devices: nothing to charge
 . Middle click turns it off	. Middle click turns it off
 Player: nothing is playing	Player: nothing is playing
+Drag a part anywhere along the bar: it stays where you let go of it.	Drag a part anywhere along the bar: it stays where you let go of it.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.

@@ -84,7 +84,7 @@ static void position() {
     previewChevron = hasChevron();
     for (auto& i : icons)
         if (!i.hidden && !inDrawerIcon(i)) ++count;
-    if (drawerOpen && !hasChevron()) closeDrawer();
+    if (drawerOpen && !drawerHasIcons()) closeDrawer();
     int width = std::max(cell, cell * count);
     RECT target{mi.rcWork.right - width - 12, mi.rcWork.bottom - cell - 12, 0, 0};
     target.right = target.left + width;

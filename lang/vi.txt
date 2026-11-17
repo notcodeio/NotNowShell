@@ -1389,3 +1389,5 @@ Device charge	Pin thiết bị
 Wireless devices: nothing to charge	Thiết bị không dây: không cần sạc
 . Middle click turns it off	. Nhấp chuột giữa để tắt
 Player: nothing is playing	Trình phát: không có gì đang phát
+Drag a part anywhere along the bar: it stays where you let go of it.	Kéo một phần tới bất kỳ vị trí nào trên thanh: nó ở lại nơi bạn thả.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Biểu tượng nào cũng có thể tách thành một đảo riêng: trình phát, micro, pin thiết bị, kệ tệp, nút biểu tượng ẩn.

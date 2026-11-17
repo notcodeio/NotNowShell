@@ -31,6 +31,10 @@ static int drawerHit(int x, int y) {
     int index = row * d.columns + column;
     return column < d.columns && row < d.rows && index < (int)list.size() ? index : -1;
 }
+// The drawer opened from its button standing on the bar (a widget window, tray_satellite.hpp): `drawerAnchorPt` is the open side of that button.
+static bool drawerAnchored = false;
+static POINT drawerAnchorPt{};
+static bool overDrawerButton(POINT pt); // tray_satellite.hpp: the pointer is over the drawer button on the bar
 static void openDrawer() {
     auto list = drawerIcons();
     if (!drawer || !tray || list.empty()) return;
@@ -43,7 +47,20 @@ static void openDrawer() {
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY), &mi);
     int x, y;
-    if (vertical()) {
+    if (drawerAnchored) { // from the button on the bar: under (or over) its middle, or beside it
+        GetMonitorInfoW(MonitorFromPoint(drawerAnchorPt, MONITOR_DEFAULTTONEAREST), &mi);
+        if (vertical()) {
+            bool right = panelEdge == panel::Edge::Left;
+            drawerSide = right ? Side::RightOf : Side::LeftOf;
+            x = right ? drawerAnchorPt.x + (int)(6 * d.s) : drawerAnchorPt.x - cardWidth - (int)(6 * d.s);
+            y = std::max((int)mi.rcMonitor.top + 8, std::min((int)drawerAnchorPt.y - cell / 2, (int)mi.rcMonitor.bottom - 8 - cardHeight));
+        } else {
+            x = std::max((int)mi.rcMonitor.left + 8, std::min((int)drawerAnchorPt.x - cell / 2, (int)mi.rcMonitor.right - cardWidth - 8));
+            bool above = panelEdge == panel::Edge::Bottom;
+            drawerSide = above ? Side::Above : Side::Below;
+            y = above ? drawerAnchorPt.y - cardHeight - (int)(6 * d.s) : drawerAnchorPt.y + (int)(6 * d.s);
+        }
+    } else if (vertical()) {
         // Beside the column, the card's bottom edge level with the tray's.
         bool right = panelEdge == panel::Edge::Left;
         drawerSide = right ? Side::RightOf : Side::LeftOf;
@@ -228,7 +245,7 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 GetWindowRect(w, &mine);
                 GetWindowRect(tray, &bar);
                 bool pressed = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
-                if ((pressed && !PtInRect(&mine, pt) && !PtInRect(&bar, pt)) ||
+                if ((pressed && !PtInRect(&mine, pt) && !PtInRect(&bar, pt) && !overDrawerButton(pt)) ||
                     coveringForeground(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY)))
                     closeDrawer();
                 return 0;

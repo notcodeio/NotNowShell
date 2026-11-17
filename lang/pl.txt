@@ -1390,3 +1390,5 @@ Device charge	Bateria urządzeń
 Wireless devices: nothing to charge	Urządzenia bezprzewodowe: nic do naładowania
 . Middle click turns it off	. Środkowy przycisk myszy wyłącza
 Player: nothing is playing	Odtwarzacz: nic nie jest odtwarzane
+Drag a part anywhere along the bar: it stays where you let go of it.	Przeciągnij część w dowolne miejsce panelu: zostanie tam, gdzie ją puścisz.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Każdą ikonę można wyjąć jako osobną wyspę: odtwarzacz, mikrofon, bateria urządzeń, półka na pliki, przycisk ukrytych ikon.
