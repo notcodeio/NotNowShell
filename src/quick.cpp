@@ -76,6 +76,7 @@ static bool keyed = false;
 // Opening like the other flyouts: the card grows from its first row while the rows come in group by group.
 static float heightShown = 0;
 static std::vector<float> appear;
+static float appearClock = 0.f; // seconds since the groups started to come in (they all finish within ui::time::Open)
 constexpr int MaxGroups = 8;
 static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
@@ -2626,9 +2627,10 @@ static void step() {
     bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= press.step(dt, ui::reducedMotion());
-    for (size_t g = 0; g < appear.size(); ++g) { // groups come in one after another, like the rows of the mixer
-        bool turn = g == 0 || appear[g - 1] > .35f;
-        busy |= ui::approach(appear[g], turn ? 1.f : 0.f, dt, ui::time::Open);
+    appearClock += dt;
+    for (size_t g = 0; g < appear.size(); ++g) { // groups come in one after another (bounded stagger), all done within the open time
+        appear[g] = ui::reducedMotion() ? 1.f : motion::staggerProgress(appearClock / ui::time::Open, (int)g);
+        busy |= appear[g] < 1.f;
     }
     if (clearingAt > 0) {
         busy = true;
@@ -2998,6 +3000,7 @@ static void openPage(int next) {
     keyed = false;
     press.up();
     std::fill(appear.begin(), appear.end(), ui::reducedMotion() ? 1.f : 0.f);
+    appearClock = 0.f;
     if (page == PageDisplay) startMonitors();
     else if (page == PageBluetooth) { // the worker starts with the first visit and reads again on every later one
         btService.start(window, BtReady);
@@ -3857,7 +3860,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     if (mode == 2) readNotices();
     relayout();
-    heightShown = ui::reducedMotion() ? (float)contentHeight : (float)std::min(contentHeight, mode == 1 ? px(52 + 52) : px(72 + 34));
+    // Quick settings open at full height (fade and shift only); the other cards still grow from their header.
+    heightShown = ui::reducedMotion() || mode == 1 ? (float)contentHeight : (float)std::min(contentHeight, px(72 + 34));
     place();
     openedAt = nowMs();
     applyGeometry();

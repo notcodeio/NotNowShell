@@ -148,8 +148,9 @@ static void layout() {
     }
     int pw = (width - 2 * margin - (perRow - 1) * gap) / perRow;
     int available = height - top - bottom - (lines - 1) * gap;
-    int ph = std::min<int>(available / lines, pw * (int)(screen.bottom - screen.top) / std::max<int>(1, (int)(screen.right - screen.left)) + px(44));
-    int usedHeight = lines * ph + (lines - 1) * gap, startY = top + std::max(0, (height - top - bottom - usedHeight) / 3);
+    // The row of workspaces takes the free height (a panel is at most about as tall as it is wide), so the cards inside get room.
+    int ph = std::min<int>(available / lines, pw * 5 / 4);
+    int usedHeight = lines * ph + (lines - 1) * gap, startY = top + std::max(0, (height - top - bottom - usedHeight) / 2);
     for (int i = 0; i < spaces; ++i) {
         int row = i / perRow, col = i % perRow;
         int inRow = row == lines - 1 ? spaces - row * perRow : perRow; // the last row is centred
@@ -163,7 +164,7 @@ static void layout() {
         for (size_t i = 0; i < cards.size(); ++i)
             if (cards[i].space == s) members.push_back((int)i);
         int shown = std::min<int>((int)members.size(), 9);
-        int cols = shown <= 1 ? 1 : shown <= 4 ? 2 : 3, rows = shown ? (shown + cols - 1) / cols : 0;
+        int cols = shown <= 2 ? 1 : shown <= 6 ? 2 : 3, rows = shown ? (shown + cols - 1) / cols : 0;
         int pad = px((int)ui::space::Small);
         RECT area{panels[s].box.left + pad, panels[s].header.bottom + pad / 2, panels[s].box.right - pad, panels[s].box.bottom - pad};
         int cw = cols ? (area.right - area.left - (cols - 1) * pad) / cols : 0;
@@ -374,10 +375,10 @@ static void draw() {
         ghost.bitmap = cards[dragCard].bitmap;
         drawCard(c, rt, ghost, true);
     }
-    RECT hint{px(48), r.bottom - px(40), r.right - px(48), r.bottom - px(12)};
+    RECT hint{px(48), r.bottom - px(44), r.right - px(48), r.bottom - px(14)};
     c.text(tr::pick(L"Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close",
                     L"Клик: перейти · перетащить: на другой стол · средняя кнопка: закрыть · 1–9: рабочий стол · Esc: закрыть"),
-           hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+           hint, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint), DWRITE_TEXT_ALIGNMENT_CENTER);
     if (shown < 1.f) // fade: a veil of the background colour over everything we drew (the thumbnails fade by their own opacity)
         c.fill(D2D1::RectF(0, 0, (float)r.right, (float)r.bottom), 0.f, render::color(ui::shade(style.bg, 55), 1.f - std::clamp(shown, 0.f, 1.f)));
     target.end();

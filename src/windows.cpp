@@ -1044,6 +1044,106 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     }
     return TRUE;
 }
+// ---- Workspace switch fade ----
+// The windows of the workspace being left must not vanish in the first frame. They belong to other processes, so nothing is
+// done to them (no layered alpha on a foreign window, no synchronous call across processes): before they are hidden their pixels
+// are copied from the screen into a click-through layered window of our own that sits where they were and fades out over
+// motion::Fast, uncovering the new workspace. `[windows] motion=off` and "Show animations" off skip it (instant, as before).
+constexpr UINT_PTR SwitchFadeTimer = 13;
+static HWND switchFadeWindow = nullptr;
+static HDC switchFadeDc = nullptr;
+static HBITMAP switchFadeBitmap = nullptr;
+static HGDIOBJ switchFadeOld = nullptr;
+static POINT switchFadeAt{};
+static SIZE switchFadeSize{};
+static ULONGLONG switchFadeStart = 0;
+static void switchFadeEnd() {
+    KillTimer(sink, SwitchFadeTimer);
+    if (switchFadeWindow) ShowWindow(switchFadeWindow, SW_HIDE);
+    if (switchFadeDc) {
+        if (switchFadeOld) SelectObject(switchFadeDc, switchFadeOld);
+        DeleteDC(switchFadeDc);
+    }
+    if (switchFadeBitmap) DeleteObject(switchFadeBitmap);
+    switchFadeDc = nullptr;
+    switchFadeBitmap = nullptr;
+    switchFadeOld = nullptr;
+}
+static void switchFadeDraw(BYTE alpha) {
+    POINT origin{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
+    UpdateLayeredWindow(switchFadeWindow, nullptr, &switchFadeAt, &switchFadeSize, switchFadeDc, &origin, 0, &blend, ULW_ALPHA);
+}
+static void switchFadeBegin(const std::vector<RECT>& rects) {
+    if (rects.empty() || !tileMotionOn || motion::reducedMotion()) return;
+    bool busy = switchFadeDc != nullptr;
+    switchFadeEnd(); // a switch inside the previous fade: that one ends at once, this one is not animated
+    if (busy) return;
+    RECT virtualScreen{GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), 0, 0};
+    virtualScreen.right = virtualScreen.left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    virtualScreen.bottom = virtualScreen.top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    std::vector<RECT> parts;
+    RECT bounds{};
+    for (auto r : rects) {
+        RECT clipped;
+        if (!IntersectRect(&clipped, &r, &virtualScreen) || clipped.right - clipped.left < 8 || clipped.bottom - clipped.top < 8) continue;
+        parts.push_back(clipped);
+        UnionRect(&bounds, &bounds, &clipped);
+    }
+    if (parts.empty()) return;
+    int width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB};
+    uint32_t* pixels = nullptr;
+    HDC screenDc = GetDC(nullptr);
+    switchFadeDc = CreateCompatibleDC(screenDc);
+    switchFadeBitmap = CreateDIBSection(screenDc, &info, DIB_RGB_COLORS, (void**)&pixels, nullptr, 0);
+    if (!switchFadeDc || !switchFadeBitmap || !pixels) {
+        ReleaseDC(nullptr, screenDc);
+        switchFadeEnd();
+        return;
+    }
+    switchFadeOld = SelectObject(switchFadeDc, switchFadeBitmap);
+    for (auto& part : parts) { // only the window rectangles are copied; the rest of the layer stays transparent
+        BitBlt(switchFadeDc, part.left - bounds.left, part.top - bounds.top, part.right - part.left, part.bottom - part.top, screenDc, part.left, part.top,
+               SRCCOPY | CAPTUREBLT);
+        for (int y = part.top - bounds.top; y < part.bottom - bounds.top; ++y)
+            for (int x = part.left - bounds.left; x < part.right - bounds.left; ++x) pixels[(size_t)y * width + x] |= 0xFF000000u;
+    }
+    ReleaseDC(nullptr, screenDc);
+    if (!switchFadeWindow) {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = DefWindowProcW;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = L"NotNow.SwitchFade";
+        RegisterClassW(&wc);
+        switchFadeWindow = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT, wc.lpszClassName, L"",
+                                           WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
+    }
+    if (!switchFadeWindow) {
+        switchFadeEnd();
+        return;
+    }
+    switchFadeAt = POINT{bounds.left, bounds.top};
+    switchFadeSize = SIZE{width, height};
+    switchFadeDraw(255);
+    ShowWindow(switchFadeWindow, SW_SHOWNOACTIVATE);
+    SetWindowPos(switchFadeWindow, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); // own window: not a cross-process call
+    switchFadeStart = GetTickCount64();
+    SetTimer(sink, SwitchFadeTimer, 15, nullptr);
+}
+static void switchFadeTick() {
+    if (!switchFadeWindow || !switchFadeDc) {
+        switchFadeEnd();
+        return;
+    }
+    float t = (float)(GetTickCount64() - switchFadeStart) / (motion::Fast * 1000.f);
+    if (t >= 1.f) {
+        switchFadeEnd();
+        return;
+    }
+    switchFadeDraw((BYTE)std::lround(255.f * (1.f - motion::ease(t))));
+}
 static void followForeground(HWND window, HWND foreground);
 static void refresh() {
     if (arranging) return;
@@ -1102,6 +1202,15 @@ static void refresh() {
     });
     if (auto active = find(GetForegroundWindow()))
         if (active->space == current && !active->hidden && !active->pinned && !active->scratchpad) focused[current] = active->w;
+    { // the windows about to be hidden for another workspace: their pixels are copied before the first SW_HIDE is posted
+        std::vector<RECT> leaving;
+        for (auto& c : clients)
+            if (!c.scratchpad && !c.pinned && c.space != current && !c.hidden && IsWindowVisible(c.w) && !IsIconic(c.w) && !isGame(c) && !borderlessFullscreen(c.w)) {
+                RECT rect;
+                if (GetWindowRect(c.w, &rect)) leaving.push_back(rect);
+            }
+        switchFadeBegin(leaving);
+    }
     for (auto& c : clients) {
         if (c.scratchpad) {
             if (pads[c.scratchpad - 1].shown) {
@@ -2012,6 +2121,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if (tiling || ribbon::pending()) refresh();
         return 0;
     }
+    if (m == WM_TIMER && a == SwitchFadeTimer) {
+        switchFadeTick();
+        return 0;
+    }
     if (m == WM_TIMER && a == 3) {
         padTick();
         return 0;
@@ -2486,6 +2599,8 @@ extern "C" __declspec(dllexport) void Stop() {
     pendingFocus = nullptr;
     RemovePropW(host.window, L"NotNow.WhySink");
     if (gripWindow) { DestroyWindow(gripWindow); gripWindow = nullptr; }
+    switchFadeEnd();
+    if (switchFadeWindow) { DestroyWindow(switchFadeWindow); switchFadeWindow = nullptr; }
     DestroyWindow(sink);
     UnregisterClassW(L"NotNow.Windows", GetModuleHandleW(nullptr));
 }

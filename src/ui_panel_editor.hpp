@@ -258,7 +258,7 @@ class PanelEditorCard {
             c.label = {pad, y, pad + inner * 2 / 3, y + D(20)};
             c.value = {pad + inner / 2, y, w - pad, y + D(20)};
             y += D(22);
-            c.track = {pad, y + D(8), w - pad, y + D(14)};
+            c.track = {pad + D(8), y + D(8), w - pad - D(8), y + D(14)}; // inset by the thumb radius: the knob stays inside the card margins
             c.box = {pad - D(6), y, w - pad + D(6), y + D(22)};
             y += D(28);
             out.push_back(c);

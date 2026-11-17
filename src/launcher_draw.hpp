@@ -219,6 +219,7 @@ static bool drawDirect() {
         if ((action || system) && glyphs::draw(rt, device.d2dFactory, glyphs::kindOf(appTarget), box, s,
                                                  litInk(action ? render::color(theme.accent) : render::color(theme.fg, .85f))))
             return;
+        if (!appTarget.empty() && !action && !system && iconPending(appTarget)) return; // the icon is on its way: a plain tile, no letter
         RECT g{(LONG)x, (LONG)y, (LONG)(x + size), (LONG)(y + size)};
         render::text(rt, write, glyph, g, face, ui::font::scaled(15) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      litInk(action ? render::color(theme.accent) : render::color(theme.fg, .85f)), DWRITE_TEXT_ALIGNMENT_CENTER);
