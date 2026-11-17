@@ -76,6 +76,8 @@ int wmain(int argc, wchar_t** argv) {
     RegisterClassW(&wc);
     wc.lpszClassName=L"ForegroundStaging";
     RegisterClassW(&wc);
+    wc.lpszClassName=L"AutoHideTestGame";
+    RegisterClassW(&wc);
     wc.lpszClassName=L"AutoHideTestFixture";
     auto monitor = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO mi{sizeof(mi)};
@@ -230,6 +232,21 @@ int wmain(int argc, wchar_t** argv) {
                      SWP_FRAMECHANGED|SWP_NOACTIVATE);
         front(fixture);
         if(mode[0]==L'o')check(until([&]{return panelShown(panel);},3000),say("panel returns after browser-like fullscreen").c_str());
+        // A borderless game that is topmost on its monitor keeps the panel hidden although the focus is elsewhere (the other
+        // monitor): the fixture plays the focused window, sent to the bottom of the z-order beneath the game.
+        {
+            auto core=FindWindowW(L"NotNow.Controller",nullptr);
+            auto game=CreateWindowExW(0,L"AutoHideTestGame",L"Game",WS_POPUP|WS_VISIBLE,mi.rcMonitor.left,mi.rcMonitor.top,
+                                      mi.rcMonitor.right-mi.rcMonitor.left,mi.rcMonitor.bottom-mi.rcMonitor.top,nullptr,nullptr,wc.hInstance,nullptr);
+            SetWindowPos(fixture,HWND_BOTTOM,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+            PostMessageW(core,EV_FOREGROUND,0,(LPARAM)fixture);
+            check(until([&]{return panelHidden(panel);},3000),say("topmost fullscreen game hides the panel while another window has the focus").c_str());
+            Sleep(700);pump();
+            check(panelHidden(panel),say("the panel stays hidden over the game that lost the focus").c_str());
+            DestroyWindow(game);
+            PostMessageW(core,EV_FOREGROUND,0,(LPARAM)fixture);
+            if(mode[0]!=L'a')check(until([&]{return panelShown(panel);},3000),say("game closed: panel returns").c_str());
+        }
         DestroyWindow(fixture);
         pump();
         auto controller = FindWindowW(L"NotNow.Controller", nullptr);
