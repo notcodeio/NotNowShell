@@ -20,6 +20,9 @@
 namespace nightlight {
 constexpr const wchar_t* HelperClass = L"NotNow.NightLight";
 constexpr const wchar_t* WholeProperty = L"NotNow.NightWhole"; // on the helper window: the whole-desktop light is on
+// On the helper window: this helper reads night-config.txt (the latest asker's settings). A helper without it is an older
+// build that keeps the settings file it was started with (a test copy's temp ini): apply() replaces it.
+constexpr const wchar_t* ObeysProperty = L"NotNow.NightObeys";
 constexpr UINT ReloadMessage = WM_APP + 1;
 struct ColorEffect {
     float transform[5][5];
@@ -222,6 +225,16 @@ inline std::wstring pathOfThisModule() {
 inline bool apply(const wchar_t* config, bool on) {
     noteConfig(config);
     HWND running = helper();
+    if (running && !GetPropW(running, ObeysProperty)) { // an older helper (a test build) that would ignore this asker: it goes
+        DWORD pid = 0;
+        GetWindowThreadProcessId(running, &pid);
+        if (HANDLE old = pid ? OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid) : nullptr) {
+            TerminateProcess(old, 0); // its ramps stay; the marker it left makes the new helper straighten them first
+            WaitForSingleObject(old, 2000);
+            CloseHandle(old);
+        }
+        running = helper();
+    }
     if (running) { // it reads the settings itself and glides out when nothing is wanted any more
         PostMessageW(running, ReloadMessage, 0, 0);
         return true;
@@ -436,6 +449,8 @@ inline LRESULT CALLBACK holdProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (hold) hold->watch(w);
             return 0;
         case WM_DESTROY:
+            RemovePropW(w, ObeysProperty);
+            RemovePropW(w, WholeProperty);
             PostQuitMessage(0);
             return 0;
     }
@@ -453,6 +468,11 @@ inline int runHold(const wchar_t* config) {
         }
         return 1;
     }
+    if (markerSet()) { // a helper that was killed left its ramps (a monitor whose switch is off now would stay warm): straight first
+        const float plain[3]{1, 1, 1};
+        for (auto& s : screensOf(config)) setRamp(s.device, plain);
+        mark(false);
+    }
     Hold state;
     state.config = config;
     state.library = LoadLibraryExW(L"Magnification.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -469,6 +489,7 @@ inline int runHold(const wchar_t* config) {
     wc.lpszClassName = HelperClass;
     RegisterClassW(&wc);
     HWND window = CreateWindowExW(0, HelperClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    if (window) SetPropW(window, ObeysProperty, (HANDLE)1); // at once: an asker must never take a new helper for an old one
     int result = window ? 0 : 1;
     state.follow();
     if (window) {

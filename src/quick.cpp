@@ -1137,7 +1137,13 @@ static void screenWorker(HWND notify) {
             {
                 std::lock_guard<std::mutex> lock(screenMutex);
                 screens.clear();
-                for (auto& one : listed) screens.push_back(one.screen);
+                for (auto& one : listed) {
+                    // The night light row needs only the INI (the gamma ramp asks nothing of the monitor): it is in the card
+                    // from the first frame, so the card does not grow and push the next one down a moment later.
+                    one.screen.night = nightOfMonitor(one.screen.key);
+                    one.screen.probed = true;
+                    screens.push_back(one.screen);
+                }
                 screensListed = true;
             }
             PostMessageW(notify, ScreensReady, 0, 0); // the cards show at once, their sliders wait for the readings
@@ -1170,13 +1176,10 @@ static void screenWorker(HWND notify) {
                 if (!listed[i].screen.key.empty())
                     GetPrivateProfileStringW(L"night", (listed[i].screen.key + L".orig").c_str(), L"", kept, 96, configPath.c_str());
                 bool can = kept[0] && !listed[i].screen.internal && readGains(listed[i].screen.monitor, gains);
-                auto night = nightOfMonitor(listed[i].screen.key);
                 std::lock_guard<std::mutex> lock(screenMutex);
                 if (i >= screens.size()) break;
                 screens[i].canWarm = can;
-                screens[i].gains = gains;
-                screens[i].night = night;
-                screens[i].probed = true;
+                screens[i].gains = gains; // the switch itself was read when the screens were listed (a click since then stays)
                 screens[i].nightDirty = can; // give its colours back
             }
             PostMessageW(notify, NightProbed, 0, 0);
@@ -1623,7 +1626,7 @@ static void layoutDisplay() {
             items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenSdrHeight)}, ScreenSdr + i});
             row += px(ScreenSdrHeight);
         }
-        if (night) { // the monitor's own night light (shown once the worker knows how it can be warmed)
+        if (night) { // the monitor's own night light (read from the INI with the list of screens)
             items.push_back({RECT{card.left + px(4), row, card.right - px(4), row + px(ScreenOptionHeight)}, ScreenNight + i});
             row += px(ScreenOptionHeight);
         }
@@ -2321,12 +2324,17 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
                 RECT line{row.left + px(16), row.top, row.right - px(16), row.bottom};
                 c.text(tr::pick(L"Brightness unavailable", L"Яркость недоступна"), line, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
             } else {
-                glyph(c, BrightnessSlider, (float)row.left + px(26), cy, 8 * s, c.fg(.9f));
-                ui::SliderState state;
-                state.hot = amount;
-                state.pressed = dragging == item.id ? 1.f : 0.f;
-                state.disabled = value < 0; // still reading
-                ui::slider(c, render::rect(sliderTrack(row)), value < 0 ? 0.f : value / 100.f, state);
+                glyph(c, BrightnessSlider, (float)row.left + px(26), cy, 8 * s, c.fg(value < 0 ? ui::alpha::TextDim : .9f));
+                if (value < 0) { // still reading (DDC/CI takes up to a few hundred ms): the bare track, no knob that would
+                                 // stand at 0 and then jump to the real value
+                    auto track = render::rect(sliderTrack(row));
+                    c.fill(track, (track.bottom - track.top) / 2.f / s, c.fg(ui::alpha::Selection * ui::alpha::TextDim));
+                } else {
+                    ui::SliderState state;
+                    state.hot = amount;
+                    state.pressed = dragging == item.id ? 1.f : 0.f;
+                    ui::slider(c, render::rect(sliderTrack(row)), value / 100.f, state);
+                }
                 RECT percent{row.right - px(84), row.top, row.right - px(16), row.bottom};
                 c.text(value < 0 ? std::wstring(L"…") : std::to_wstring(value) + L" %", percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim),
                        DWRITE_TEXT_ALIGNMENT_TRAILING);
