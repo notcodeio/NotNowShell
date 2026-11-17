@@ -1334,3 +1334,9 @@ Buy NotNow Shell	Acquista NotNow Shell
 Exit	Esci
 Free trial	Prova gratuita
 Days left: %d	Giorni rimanenti: %d
+File shelf	Mensola dei file
+File shelf: an icon on the panel	Mensola dei file: un'icona nel pannello
+Drop files here, then drag them out	Trascina qui i file, poi
+into any program	trascinali in qualsiasi programma
+Settings and help	Impostazioni e guida
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Mensola dei file: un'icona nel pannello con contatore. Trascinaci sopra i file e poi portali in qualsiasi programma. Disattivata di default: attivala nell'editor (Widget, Strumenti).

@@ -1335,3 +1335,9 @@ Buy NotNow Shell	Koupit NotNow Shell
 Exit	Ukončit
 Free trial	Bezplatná zkušební verze
 Days left: %d	Zbývající dny: %d
+File shelf	Police na soubory
+File shelf: an icon on the panel	Police na soubory: ikona na panelu
+Drop files here, then drag them out	Pusťte sem soubory a pak je
+into any program	přetáhněte do libovolného programu
+Settings and help	Nastavení a nápověda
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Police na soubory: ikona na panelu s počítadlem. Pusťte na ni soubory a pak je přetáhněte do libovolného programu. Ve výchozím stavu vypnuto: zapněte v editoru (Widgety, Nástroje).

@@ -1334,3 +1334,9 @@ Buy NotNow Shell	NotNow Shell を購入
 Exit	終了
 Free trial	無料試用版
 Days left: %d	残り日数: %d
+File shelf	ファイル棚
+File shelf: an icon on the panel	ファイル棚：パネル上のアイコン
+Drop files here, then drag them out	ここにファイルをドロップして、あとで
+into any program	好きなプログラムへドラッグできます
+Settings and help	設定とヘルプ
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	ファイル棚：件数付きのパネルアイコン。ファイルをドロップし、あとで好きなプログラムへドラッグできます。既定ではオフ：エディターで有効にします（ウィジェット、ツール）。

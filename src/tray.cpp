@@ -308,6 +308,7 @@ static void stepAnimations() {
 #include "tray_window.hpp"
 #include "tray_satellite.hpp"
 #include "tray_preview.hpp"
+#include "tray_shelf_drop.hpp"
 extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
@@ -370,6 +371,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
             if (!IsHungAppWindow(window)) SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         startupLog(host, FindWindowW(L"Shell_TrayWnd", nullptr) == tray ? L"Tray: takeover active" : L"Tray: takeover requested, Explorer's taskbar sinks asynchronously");
     }
+    startShelfDrop(); // files dropped on the file shelf icon (tray_shelf_drop.hpp)
     syncIndicators();
     PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0); // posted: a hung window cannot stall the shell
     // Windows that already exist get "your taskbar button was created" too: they set their overlay (unread count) and progress again.
@@ -440,6 +442,7 @@ extern "C" __declspec(dllexport) void Stop() {
     // longer answers (5.11.2026: Claude and v2rayN hung after a slow quit).
     stopMic(); // before the window: its hotkey is unregistered and the worker no longer posts to it
     if (tray) {
+        stopShelfDrop();
         hideDrawerNow();
         destroyEditor();
         if (editorClass) UnregisterClassW(L"NotNow.TrayEditor", editorInstance);

@@ -1334,3 +1334,9 @@ Buy NotNow Shell	Buy NotNow Shell
 Exit	Exit
 Free trial	Free trial
 Days left: %d	Days left: %d
+File shelf	File shelf
+File shelf: an icon on the panel	File shelf: an icon on the panel
+Drop files here, then drag them out	Drop files here, then drag them out
+into any program	into any program
+Settings and help	Settings and help
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).

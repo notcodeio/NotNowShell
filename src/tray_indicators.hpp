@@ -113,8 +113,8 @@ static void loadIndicators() {
         wantedIndicators.push_back(Indicator::AgentPin); // one icon per agent pinned in the card (`[agents] pinned=`); none while nothing is pinned
     } else
         agentstatus::stop();
-    // `[shelf] enabled=1` (the default; panel editor, Widgets tab): NotNowShelf.exe runs; its icon shows while files lie on the shelf.
-    if (GetPrivateProfileIntW(L"shelf", L"enabled", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Shelf);
+    // `[shelf] enabled=1` (off by default, 17.11.2026; panel editor, Widgets tab): NotNowShelf.exe runs and its icon always stands on the panel.
+    if (GetPrivateProfileIntW(L"shelf", L"enabled", 0, host.config) != 0) wantedIndicators.push_back(Indicator::Shelf);
 }
 // The file shelf (NotNowShelf.exe, src/shelf.cpp): its window says how many files lie on it in a window property.
 static HWND shelfWindow() { return FindWindowW(L"NotNow.Shelf", nullptr); }
@@ -368,10 +368,10 @@ static bool refreshIndicators() {
             i.tip = agentstatus::tip();
         } else if (kind == Indicator::Shelf) {
             int count = shelfCount();
-            if (count <= 0) continue; // an empty shelf has no icon: it slides out when a file is dragged to the screen edge
+            // An ordinary panel icon, always shown while the shelf is on; the count badge only when something lies on it.
             i.level = count;
-            i.text = std::to_wstring(count);
-            i.tip = tr::pick(L"Shelf: ", L"Полка: ") + shelf::countText((size_t)count, tr::russian()) + tr::pick(L". Click to open", L". Щёлкните, чтобы открыть");
+            i.text = count > 0 ? std::to_wstring(count) : L"";
+            i.tip = std::wstring(tr::pick(L"File shelf", L"Полка для файлов")) + (count > 0 ? L": " + shelf::countText((size_t)count, tr::russian()) : L"");
         } else if (kind == Indicator::Media) {
             auto now = mediaService.snapshot();
 

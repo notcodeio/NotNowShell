@@ -1335,3 +1335,9 @@ Buy NotNow Shell	Купити NotNow Shell
 Exit	Вийти
 Free trial	Пробний період
 Days left: %d	Залишилося днів: %d
+File shelf	Полиця для файлів
+File shelf: an icon on the panel	Полиця для файлів: значок на панелі
+Drop files here, then drag them out	Перетягніть сюди файли — потім їх
+into any program	можна витягнути в будь-яку програму
+Settings and help	Налаштування та довідка
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Полиця для файлів: значок на панелі з лічильником. Киньте на нього файли, потім витягніть у будь-яку програму. За замовчуванням вимкнена: вмикається в редакторі (Віджети, Інструменти).

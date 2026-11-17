@@ -1334,3 +1334,9 @@ Buy NotNow Shell	Cumpărați NotNow Shell
 Exit	Ieșire
 Free trial	Perioadă de probă gratuită
 Days left: %d	Zile rămase: %d
+File shelf	Raft de fișiere
+File shelf: an icon on the panel	Raft de fișiere: o pictogramă pe panou
+Drop files here, then drag them out	Aruncați fișierele aici, apoi
+into any program	trageți-le în orice program
+Settings and help	Setări și ajutor
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Raft de fișiere: o pictogramă pe panou, cu contor. Aruncați fișiere pe ea, apoi trageți-le în orice program. Dezactivat implicit: porniți-l în editor (Widgeturi, Instrumente).

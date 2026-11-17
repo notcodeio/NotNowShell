@@ -1334,3 +1334,9 @@ Buy NotNow Shell	Comprar NotNow Shell
 Exit	Salir
 Free trial	Prueba gratuita
 Days left: %d	Días restantes: %d
+File shelf	Estante de archivos
+File shelf: an icon on the panel	Estante de archivos: un icono en el panel
+Drop files here, then drag them out	Suelta aquí los archivos y luego
+into any program	arrástralos a cualquier programa
+Settings and help	Ajustes y ayuda
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Estante de archivos: un icono en el panel con contador. Suelta archivos sobre él y arrástralos después a cualquier programa. Desactivado por defecto: actívalo en el editor (Widgets, Herramientas).

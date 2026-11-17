@@ -1334,3 +1334,9 @@ Buy NotNow Shell	Acheter NotNow Shell
 Exit	Quitter
 Free trial	Essai gratuit
 Days left: %d	Jours restants : %d
+File shelf	Étagère à fichiers
+File shelf: an icon on the panel	Étagère à fichiers : une icône dans la barre
+Drop files here, then drag them out	Déposez des fichiers ici, puis
+into any program	glissez-les dans n'importe quel programme
+Settings and help	Paramètres et aide
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Étagère à fichiers : une icône dans la barre avec un compteur. Déposez-y des fichiers, puis glissez-les dans n'importe quel programme. Désactivée par défaut : activez-la dans l'éditeur (Widgets, Outils).

@@ -1334,3 +1334,9 @@ Buy NotNow Shell	NotNow Shell kaufen
 Exit	Beenden
 Free trial	Kostenlose Testphase
 Days left: %d	Verbleibende Tage: %d
+File shelf	Dateiablage
+File shelf: an icon on the panel	Dateiablage: ein Symbol in der Leiste
+Drop files here, then drag them out	Dateien hier ablegen, dann
+into any program	in ein beliebiges Programm ziehen
+Settings and help	Einstellungen und Hilfe
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Dateiablage: ein Symbol in der Leiste mit Zähler. Dateien darauf ablegen und später in ein beliebiges Programm ziehen. Standardmäßig aus: im Editor einschalten (Widgets, Werkzeuge).

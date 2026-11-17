@@ -1334,3 +1334,9 @@ Buy NotNow Shell	Beli NotNow Shell
 Exit	Keluar
 Free trial	Uji coba gratis
 Days left: %d	Sisa hari: %d
+File shelf	Rak berkas
+File shelf: an icon on the panel	Rak berkas: ikon di panel
+Drop files here, then drag them out	Letakkan berkas di sini, lalu
+into any program	seret ke program mana pun
+Settings and help	Pengaturan dan bantuan
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Rak berkas: ikon di panel dengan penghitung. Letakkan berkas di atasnya, lalu seret ke program mana pun. Nonaktif secara bawaan: aktifkan di editor (Widget, Alat).
