@@ -12,8 +12,10 @@
 // File shelf (NotNowShelf.exe). The tray module starts it while `[shelf] enabled=1` and closes it with the core.
 //  * While the left button is held and the pointer moves (any drag), a thin, almost invisible strip appears on the right
 //    edge of the screen (the left one when the panel is on the right). A drag that reaches it slides the card out.
-//  * Files dropped on the card stay on the shelf (as references: nothing is copied or moved). The panel shows an icon
-//    with their number (window property `NotNow.Shelf.Count`); a click on it opens the card (WM_APP+1, x/y anchor).
+//  * Files dropped on the card stay on the shelf (as references: nothing is copied or moved). The panel shows an icon (always,
+//    while the shelf is on) with their number (window property `NotNow.Shelf.Count`); a click on it opens the card (WM_APP+1,
+//    x/y anchor). Files can also be dropped on that icon: the core is the drop target there and hands the paths over in a file
+//    `<ini>.shelfdrop.<n>` (one path per line, UTF-16) and WM_APP+3; a drag hovering over the icon keeps the card open (WM_APP+2).
 //  * A row, or the "drag all" handle in the header, is dragged out into any program; files delivered leave the shelf.
 // While no button is held and the card is closed the mouse is looked at 5 times a second (60 ms during a press or while the card is up);
 // nothing shows over a fullscreen game. The card opened from the panel icon takes the keyboard: Up/Down, Enter (show in Explorer),
@@ -82,7 +84,8 @@ static void applyFrame() {
     SetWindowPos(card, HWND_TOPMOST, restRect.left + slide, restRect.top, restRect.right - restRect.left, cardHeight(), SWP_NOACTIVATE | SWP_SHOWWINDOW);
     SetLayeredWindowAttributes(card, 0, (BYTE)lroundf(v * 255.f), LWA_ALPHA);
 }
-static void open(POINT at, bool anchored) {
+// `focus`: the card opened by a click takes the keyboard; the one opened while a file is dragged over the panel icon does not (it goes by itself afterwards).
+static void open(POINT at, bool anchored, bool focus = true) {
     dpi = GetDpiForWindow(card);
     style.init(configPath.c_str(), dpi);
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
@@ -93,9 +96,9 @@ static void open(POINT at, bool anchored) {
         closing = false;
     }
     shown = true;
-    byDrag = !anchored;
+    byDrag = !anchored || !focus;
     focusRow = -1;
-    if (anchored) // from the panel icon: the card may take the keyboard (a card opened by a drag never takes the focus from the program)
+    if (anchored && focus) // from the panel icon: the card may take the keyboard (a card opened by a drag never takes the focus from the program)
         SetWindowLongPtrW(card, GWL_EXSTYLE, GetWindowLongPtrW(card, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_NOACTIVATE);
     else
         SetWindowLongPtrW(card, GWL_EXSTYLE, GetWindowLongPtrW(card, GWL_EXSTYLE) | WS_EX_NOACTIVATE);
@@ -103,7 +106,7 @@ static void open(POINT at, bool anchored) {
     leftAt = 0;
     hot.assign(items.size(), 0.f);
     applyFrame();
-    if (anchored) SetForegroundWindow(card);
+    if (anchored && focus) SetForegroundWindow(card);
     InvalidateRect(card, nullptr, FALSE);
     wake();
 }
@@ -210,9 +213,9 @@ static void draw() {
         glyph(c, 0xE896, cx, top + px(36), 22 * s, dropHover ? c.accent() : c.fg(.45f));
         RECT hint{px(16), (LONG)top + px(60), r.right - px(16), (LONG)top + px(78)};
         RECT hint2{px(16), (LONG)top + px(78), r.right - px(16), (LONG)top + px(96)};
-        c.text(tr::pick(L"The files stay where they are", L"Файлы останутся на своих местах"), hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f),
+        c.text(tr::pick(L"Drop files here, then drag them out", L"Перетащите сюда файлы — потом их"), hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.6f),
                DWRITE_TEXT_ALIGNMENT_CENTER);
-        c.text(tr::pick(L"The shelf clears when NotNow closes", L"Полка очищается при закрытии NotNow"), hint2, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.45f),
+        c.text(tr::pick(L"into any program", L"можно вытащить в любую программу"), hint2, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.6f),
                DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     for (int k = 0; k < (int)items.size() && k < MaxRows; ++k) {
@@ -421,6 +424,43 @@ static void dragOut(std::vector<std::wstring> paths) {
     }
     dropMissing();
 }
+// Files dropped on the panel icon: the core wrote their paths to `<ini>.shelfdrop.<n>` (UTF-16, one per line, no BOM).
+static void takeHandedOver() {
+    WIN32_FIND_DATAW found;
+    std::wstring base = configPath + L".shelfdrop.";
+    std::wstring dir = base.substr(0, base.find_last_of(L"\\/") + 1);
+    HANDLE find = FindFirstFileW((base + L"*").c_str(), &found);
+    if (find == INVALID_HANDLE_VALUE) return;
+    std::vector<std::wstring> paths;
+    do {
+        if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        std::wstring file = dir + found.cFileName;
+        HANDLE h = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        LARGE_INTEGER size{};
+        GetFileSizeEx(h, &size);
+        std::wstring text((size_t)std::min<LONGLONG>(size.QuadPart, 4 << 20) / sizeof(wchar_t), L'\0');
+        DWORD read = 0;
+        ReadFile(h, text.data(), (DWORD)(text.size() * sizeof(wchar_t)), &read, nullptr);
+        CloseHandle(h);
+        DeleteFileW(file.c_str());
+        size_t from = 0;
+        while (from < text.size()) {
+            size_t end = text.find(L'\n', from);
+            if (end == std::wstring::npos) end = text.size();
+            std::wstring line = text.substr(from, end - from);
+            if (!line.empty() && line.back() == L'\r') line.pop_back();
+            if (!line.empty()) paths.push_back(line);
+            from = end + 1;
+        }
+    } while (FindNextFileW(find, &found));
+    FindClose(find);
+    if (paths.empty()) return;
+    shelf::add(items, paths);
+    dropDone = true;
+    leftAt = 0;
+    relayout();
+}
 // ---- The edge strip ---------------------------------------------------------------------------------------------------
 // Every 60 ms: is a drag going on (the left button held and moved)? Then the strip waits at the edge, else it hides.
 static void poll() {
@@ -491,6 +531,11 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (shown && !closing) startClose();
             else open(POINT{(int)a, (int)b}, true);
             return 0;
+        case WM_APP + 2: // a file is dragged over the panel icon: the card opens beside it (no keyboard focus) and stays while this repeats
+            if (shown && !closing) leftAt = 0;
+            else open(POINT{(int)a, (int)b}, true, false);
+            return 0;
+        case WM_APP + 3: takeHandedOver(); return 0; // files dropped on the panel icon
         case WM_MOUSEMOVE: {
             int row, part;
             hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);

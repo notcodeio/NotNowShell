@@ -1335,3 +1335,9 @@ Buy NotNow Shell	NotNow Shell’i satın al
 Exit	Çıkış
 Free trial	Ücretsiz deneme
 Days left: %d	Kalan gün: %d
+File shelf	Dosya rafı
+File shelf: an icon on the panel	Dosya rafı: panelde bir simge
+Drop files here, then drag them out	Dosyaları buraya bırakın, sonra
+into any program	istediğiniz programa sürükleyin
+Settings and help	Ayarlar ve yardım
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Dosya rafı: panelde sayaçlı bir simge. Dosyaları üzerine bırakın, sonra istediğiniz programa sürükleyin. Varsayılan olarak kapalı: düzenleyiciden açın (Pencere öğeleri, Araçlar).

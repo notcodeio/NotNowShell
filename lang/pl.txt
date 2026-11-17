@@ -1335,3 +1335,9 @@ Buy NotNow Shell	Kup NotNow Shell
 Exit	Zakończ
 Free trial	Bezpłatny okres próbny
 Days left: %d	Pozostało dni: %d
+File shelf	Półka na pliki
+File shelf: an icon on the panel	Półka na pliki: ikona na panelu
+Drop files here, then drag them out	Upuść tu pliki, a potem
+into any program	przeciągnij je do dowolnego programu
+Settings and help	Ustawienia i pomoc
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Półka na pliki: ikona na panelu z licznikiem. Upuść na nią pliki, a potem przeciągnij je do dowolnego programu. Domyślnie wyłączona: włącz ją w edytorze (Widżety, Narzędzia).

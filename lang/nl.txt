@@ -1334,3 +1334,9 @@ Buy NotNow Shell	NotNow Shell kopen
 Exit	Afsluiten
 Free trial	Gratis proefperiode
 Days left: %d	Resterende dagen: %d
+File shelf	Bestandenplank
+File shelf: an icon on the panel	Bestandenplank: een pictogram op het paneel
+Drop files here, then drag them out	Zet hier bestanden neer en sleep ze
+into any program	daarna naar elk programma
+Settings and help	Instellingen en help
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Bestandenplank: een pictogram op het paneel met teller. Zet er bestanden op neer en sleep ze daarna naar elk programma. Standaard uit: schakel het in de editor in (Widgets, Hulpmiddelen).

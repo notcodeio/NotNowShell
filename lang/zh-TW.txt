@@ -1334,3 +1334,9 @@ Buy NotNow Shell	購買 NotNow Shell
 Exit	結束
 Free trial	免費試用
 Days left: %d	剩餘天數：%d
+File shelf	檔案架
+File shelf: an icon on the panel	檔案架：面板上的圖示
+Drop files here, then drag them out	把檔案拖到這裡，之後可以
+into any program	再拖到任何程式中
+Settings and help	設定與說明
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	檔案架：面板上帶計數的圖示。把檔案拖放到圖示上，之後再拖到任何程式中。預設關閉：在編輯器中開啟（小工具，工具）。

@@ -1334,3 +1334,9 @@ Buy NotNow Shell	Mua NotNow Shell
 Exit	Thoát
 Free trial	Dùng thử miễn phí
 Days left: %d	Số ngày còn lại: %d
+File shelf	Kệ tệp
+File shelf: an icon on the panel	Kệ tệp: một biểu tượng trên thanh
+Drop files here, then drag them out	Thả tệp vào đây, rồi
+into any program	kéo ra bất kỳ chương trình nào
+Settings and help	Cài đặt và trợ giúp
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Kệ tệp: một biểu tượng trên thanh có bộ đếm. Thả tệp lên đó, rồi kéo ra bất kỳ chương trình nào. Mặc định tắt: bật trong trình chỉnh sửa (Tiện ích, Công cụ).

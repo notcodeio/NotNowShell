@@ -128,6 +128,8 @@ inline const std::vector<Section>& sections() {
           {L"Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.",
            L"Перетащите остров в левую, среднюю или правую треть панели — острова разойдутся по всему краю."},
           {L"AI agents island: what your coding agents are doing; switch it on in the editor.", L"Остров ИИ-агентов: что делают ваши агенты; включается в редакторе."},
+          {L"File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).",
+           L"Полка для файлов: значок на панели со счётчиком. Бросьте на него файлы, потом вытащите в любую программу. По умолчанию выключена: включается в редакторе (Виджеты, Инструменты)."},
           {L"Your own font and colours for the panel are in Settings → Panel.", L"Свой шрифт и цвета панели — в «Настройки → Панель»."}}},
         {L"launcher", 1, 5, L"\uE721", Art::Launcher,
          {L"Search", L"Поиск и запуск"},

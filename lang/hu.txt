@@ -1335,3 +1335,9 @@ Buy NotNow Shell	NotNow Shell megvásárlása
 Exit	Kilépés
 Free trial	Ingyenes próbaidőszak
 Days left: %d	Hátralévő napok: %d
+File shelf	Fájlpolc
+File shelf: an icon on the panel	Fájlpolc: ikon a panelen
+Drop files here, then drag them out	Dobja ide a fájlokat, majd
+into any program	húzza őket bármelyik programba
+Settings and help	Beállítások és súgó
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Fájlpolc: számlálós ikon a panelen. Dobjon rá fájlokat, majd húzza őket bármelyik programba. Alapból ki van kapcsolva: a szerkesztőben kapcsolható be (Widgetek, Eszközök).

@@ -1334,3 +1334,9 @@ Buy NotNow Shell	Comprar o NotNow Shell
 Exit	Sair
 Free trial	Avaliação gratuita
 Days left: %d	Dias restantes: %d
+File shelf	Prateleira de arquivos
+File shelf: an icon on the panel	Prateleira de arquivos: um ícone no painel
+Drop files here, then drag them out	Solte os arquivos aqui e depois
+into any program	arraste-os para qualquer programa
+Settings and help	Configurações e ajuda
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Prateleira de arquivos: um ícone no painel com contador. Solte arquivos nele e depois arraste-os para qualquer programa. Desativada por padrão: ative no editor (Widgets, Ferramentas).

@@ -1334,3 +1334,9 @@ Buy NotNow Shell	Köp NotNow Shell
 Exit	Avsluta
 Free trial	Kostnadsfri provperiod
 Days left: %d	Dagar kvar: %d
+File shelf	Filhylla
+File shelf: an icon on the panel	Filhylla: en ikon på panelen
+Drop files here, then drag them out	Släpp filer här och dra dem sedan
+into any program	till vilket program som helst
+Settings and help	Inställningar och hjälp
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Filhylla: en ikon på panelen med räknare. Släpp filer på den och dra dem sedan till vilket program som helst. Avstängd som standard: slå på den i redigeraren (Widgets, Verktyg).

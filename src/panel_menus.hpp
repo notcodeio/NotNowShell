@@ -127,8 +127,8 @@ static void menu(HWND w) {
         quit.id = RestartNormal;
         quit.label = tr::pick(L"Restart NotNow", L"Перезапустить NotNow");
     }
-    // Short menu (owner, 7.11.2026): layout, settings, edit panel, recovery, exit. Launch, tiling pause, notifications,
-    // clipboard and the guide stay on their hotkeys / the panel itself.
+    // Short menu (owner, 7.11.2026): layout, settings and help, edit panel, recovery, exit. Launch, tiling pause, notifications,
+    // clipboard stay on their hotkeys / the panel itself.
     { // layout-specific actions live inside the layout submenu
         auto mode = ini(host.config, L"windows", L"layout");
         bool extra = false;
@@ -152,6 +152,7 @@ static void menu(HWND w) {
         }
     }
     MenuItem settings = item(ShowSettings, tr::MenuSettings);
+    settings.label = tr::pick(L"Settings and help", L"Настройки и справка"); // one entry (owner, 17.11.2026): the guide is on the About page of the settings ("Show the guide")
     settings.detail = hotkeyText(host.config, L"settings", L"Mod+S", host.shell);
     std::vector<MenuItem> items = {layout, settings};
     {

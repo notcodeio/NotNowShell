@@ -1334,3 +1334,9 @@ Buy NotNow Shell	NotNow Shell 구입
 Exit	종료
 Free trial	무료 체험
 Days left: %d	남은 일수: %d
+File shelf	파일 선반
+File shelf: an icon on the panel	파일 선반: 패널의 아이콘
+Drop files here, then drag them out	여기에 파일을 놓으면 나중에
+into any program	원하는 프로그램으로 끌어 놓을 수 있습니다
+Settings and help	설정 및 도움말
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	파일 선반: 개수가 표시되는 패널 아이콘. 파일을 놓은 뒤 원하는 프로그램으로 끌어 놓으세요. 기본값은 꺼짐: 편집기에서 켜세요(위젯, 도구).
